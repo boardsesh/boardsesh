@@ -58,9 +58,9 @@ it('expires board rollout decisions for both consumers', async () => {
   expect(nextTag).toHaveBeenCalledWith('server-feature-flag', { expire: 0 });
   expect(purge).toHaveBeenCalledWith(['marketing-directory-boards', 'marketing-directory-gyms']);
 });
-it('reports a failed spray purge to the backend', async () => {
+it('expires filtered gym data and reports a failed spray purge to the backend', async () => {
   purge.mockResolvedValueOnce(false);
   expect(await submit({ group: 'spraywalls' })).toBe(502);
   expect(purge).toHaveBeenCalledWith(['marketing-directory-spraywalls']);
-  expect(nextTag).not.toHaveBeenCalled();
+  expect(nextTag).toHaveBeenCalledExactlyOnceWith('gym-directory', { expire: 0 });
 });

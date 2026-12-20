@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-const { execute, anonymousStats } = vi.hoisted(() => ({ execute: vi.fn(), anonymousStats: vi.fn() }));
+const { execute, anonymousStats, webProfile } = vi.hoisted(() => ({
+  execute: vi.fn(),
+  anonymousStats: vi.fn(),
+  webProfile: vi.fn(),
+}));
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/graphql/profile-request.server', () => ({ getWebProfile: webProfile }));
 vi.mock('react', () => ({
   cache: <Arguments extends unknown[], Result>(callback: (...args: Arguments) => Result) => callback,
 }));
@@ -14,21 +19,21 @@ import { buildOgContentVersion } from '../og-family';
 
 beforeEach(() => {
   execute.mockReset();
+  webProfile.mockReset();
   anonymousStats.mockReset();
 });
 
 describe('public previews reauthorize through the backend', () => {
   it('never fetches activity for a private profile', async () => {
-    execute.mockResolvedValue({
-      publicProfile: { displayName: 'Private climber', avatarUrl: '/avatar', isPrivate: true },
-    });
+    webProfile.mockResolvedValue({ displayName: 'Private climber', avatarUrl: '/avatar', isPrivate: true });
     expect(await getProfileOgSummary('owner')).toBeNull();
-    expect(execute).toHaveBeenCalledTimes(1);
+    expect(webProfile).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(execute).not.toHaveBeenCalled();
     expect(anonymousStats).not.toHaveBeenCalled();
   });
 
   it("reads the card's own documents: stats with consensus grades and the hardest visible send", async () => {
-    execute.mockResolvedValueOnce({ publicProfile: { displayName: 'Alex', avatarUrl: null, isPrivate: false } });
+    webProfile.mockResolvedValueOnce({ displayName: 'Alex', avatarUrl: null, isPrivate: false });
     const cardStats = {
       totalDistinctClimbs: 14,
       layoutStats: [
@@ -61,7 +66,7 @@ describe('public previews reauthorize through the backend', () => {
       version: buildOgContentVersion('Alex', null, cardStats, 'c1', 24),
     });
     expect(anonymousStats).toHaveBeenCalledExactlyOnceWith('owner');
-    const [, [document, variables]] = execute.mock.calls;
+    const [[document, variables]] = execute.mock.calls;
     expect(String(document)).not.toContain('userProfileStats');
     expect(variables).toMatchObject({
       input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true },
@@ -69,7 +74,7 @@ describe('public previews reauthorize through the backend', () => {
   });
 
   it('leaves the name to the page when the climber has none, instead of inventing one', async () => {
-    execute.mockResolvedValueOnce({ publicProfile: { displayName: '  ', avatarUrl: null, isPrivate: false } });
+    webProfile.mockResolvedValueOnce({ displayName: '  ', avatarUrl: null, isPrivate: false });
     anonymousStats.mockResolvedValueOnce({ totalDistinctClimbs: 0, layoutStats: [] });
     execute.mockResolvedValueOnce({ userAscentsFeed: { items: [] } });
 
@@ -81,10 +86,10 @@ describe('public previews reauthorize through the backend', () => {
   });
 
   it('reauthorizes old profile URLs after a privacy change', async () => {
-    execute.mockResolvedValue({ publicProfile: { displayName: 'Alex', avatarUrl: null, isPrivate: true } });
+    webProfile.mockResolvedValue({ displayName: 'Alex', avatarUrl: null, isPrivate: true });
     expect(await getProfileOgSummary('owner')).toBeNull();
     expect(await getProfileOgSummary('owner')).toBeNull();
-    expect(execute).toHaveBeenCalledTimes(2);
+    expect(webProfile).toHaveBeenCalledTimes(2);
   });
 
   it('omits private sessions and playlists even when their IDs are known', async () => {

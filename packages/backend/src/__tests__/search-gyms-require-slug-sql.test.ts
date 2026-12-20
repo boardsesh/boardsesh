@@ -213,7 +213,7 @@ describe('searchGyms requireSlug — rendered SQL', () => {
     });
 
     for (const statement of [countSql, rowsSql]) {
-      expect(statement).toContain('ub.board_type IN (');
+      expect(statement).toContain('"user_boards"."board_type" in (');
       expect(statement).toContain(SLUG_PREDICATE);
     }
   });
@@ -359,8 +359,8 @@ describe('searchGyms angles — rendered SQL', () => {
   it('puts the angle predicate in BOTH proximity statements', async () => {
     const [countSql, rowsSql, ...extra] = await searchWith({ ...PROXIMITY_INPUT, angles: [40] });
     expect(extra).toEqual([]);
-    expect(countSql).toContain('ub.angle IN (');
-    expect(rowsSql).toContain('ub.angle IN (');
+    expect(countSql).toContain('"user_boards"."angle" in (');
+    expect(rowsSql).toContain('"user_boards"."angle" in (');
   });
 
   it('ANDs angle with type, layout and size inside ONE EXISTS', async () => {
@@ -373,26 +373,33 @@ describe('searchGyms angles — rendered SQL', () => {
     });
 
     // Exactly one EXISTS subquery over user_boards, carrying all four predicates.
-    expect(countSql.match(/EXISTS \(SELECT 1 FROM user_boards/g)).toHaveLength(1);
-    const existsClause = countSql.slice(countSql.indexOf('EXISTS (SELECT 1 FROM user_boards'));
-    for (const predicate of ['ub.board_type IN (', 'ub.layout_id IN (', 'ub.size_id IN (', 'ub.angle IN (']) {
+    expect(countSql.match(/EXISTS \(SELECT 1 FROM "user_boards"/g)).toHaveLength(1);
+    const existsClause = countSql.slice(countSql.indexOf('EXISTS (SELECT 1 FROM "user_boards"'));
+    for (const predicate of [
+      '"user_boards"."board_type" in (',
+      '"user_boards"."layout_id" in (',
+      '"user_boards"."size_id" in (',
+      '"user_boards"."angle" in (',
+    ]) {
       expect(existsClause).toContain(predicate);
     }
-    expect(existsClause).toContain('ub.deleted_at IS NULL');
+    expect(existsClause).toContain('"user_boards"."deleted_at" is null');
+    expect(existsClause).toContain('"user_boards"."is_unlisted"');
+    expect(existsClause).toContain('"resource_privacy"');
   });
 
   it('carries several angles as an OR within the one predicate', async () => {
     const [countSql] = await searchWith({ ...PROXIMITY_INPUT, angles: [40, 45] });
-    expect(countSql).toContain('ub.angle IN ($4, $5)');
+    expect(countSql).toContain('"user_boards"."angle" in ($4, $5)');
   });
 
   it('applies on the text path too — the one /gyms actually runs', async () => {
     const { wheres } = await textSearchWith({ ...TEXT_INPUT, boardTypes: ['tension'], angles: [40] });
     expect(wheres).toHaveLength(2);
     for (const where of wheres) {
-      expect(where.match(/exists \(select 1 from user_boards/gi)).toHaveLength(1);
-      expect(where).toContain('ub.angle IN (');
-      expect(where).toContain('ub.board_type IN (');
+      expect(where.match(/exists \(select 1 from "user_boards"/gi)).toHaveLength(1);
+      expect(where).toContain('"user_boards"."angle" in (');
+      expect(where).toContain('"user_boards"."board_type" in (');
     }
   });
 });

@@ -105,6 +105,7 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     loading: false,
     notFound: false,
     profile: null,
+    canSeedActivity: false,
     setProfile: vi.fn(),
     isOwnProfile: false,
     selectedBoard: 'all',
@@ -192,7 +193,7 @@ describe('ProfilePageContent', () => {
     mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: makeProfile() }));
     rerender(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
     expect(screen.getByTestId('profile-beta').textContent).toBe('refresh');
-    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: initialProfile }));
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: initialProfile, canSeedActivity: true }));
     rerender(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
     expect(screen.getByTestId('profile-beta').textContent).toBe('seed');
   });

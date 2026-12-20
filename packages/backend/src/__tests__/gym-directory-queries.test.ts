@@ -104,7 +104,9 @@ describe('public gym directory SQL', () => {
       expect(statement).toContain('"latitude" BETWEEN -90 AND 90');
       expect(statement).toContain('"longitude" BETWEEN -180 AND 180');
     }
-    const boardFilters = submit.mock.calls.map(([, params]) => params.filter((param) => typeof param === 'string'));
+    const boardFilters = submit.mock.calls.map(([, params]) =>
+      params.filter((param) => typeof param === 'string' && !['board', 'public'].includes(param)),
+    );
     expect(boardFilters).toEqual([[], ['kilter'], ['moonboard'], ['tension']]);
   });
 
@@ -146,7 +148,8 @@ describe('public gym directory SQL', () => {
     expect(variants?.[0]).toContain(
       'order by "user_boards"."gym_id", "user_boards"."board_type", "user_boards"."angle"',
     );
-    expect(variants?.[1]).toHaveLength(24);
+    expect(variants?.[0]).toContain('"resource_privacy"');
+    expect(variants?.[1].filter((param) => typeof param === 'number')).toHaveLength(24);
   });
 
   it('resolves aliased connection fields through fragments without fetching a proximity page', async () => {

@@ -5,7 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
-import { isFlightRequest, renderedRateFraction, withinRenderBudget } from './public-page-soak-traffic.mjs';
+import {
+  fetchClimb,
+  isFlightRequest,
+  isRenderedClimb,
+  retentionBaselineDue,
+  renderedRateFraction,
+  withinRenderBudget,
+} from './public-page-soak-traffic.mjs';
 
 function option(name, fallback) {
   const index = process.argv.indexOf(`--${name}`);
@@ -212,6 +219,7 @@ let attempted = 0;
 let skipped = 0;
 let transportErrors = 0;
 let invalidClimbBodies = 0;
+const renderedClimbs = { html: 0, flight: 0 };
 const unavailableClimbBodies = { beta: 0, related: 0 };
 let peakOutstanding = 0;
 const outstanding = new Set();
@@ -240,7 +248,7 @@ try {
       throw new Error(fatal);
     }
     try {
-      const health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1_000) });
+      const health = await fetch(`${origin}/api/health`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
       await health.body?.cancel();
       if (health.ok) {
         break;
@@ -265,7 +273,8 @@ try {
     sampling = true;
     try {
       const forceGc =
-        Boolean(snapshotDirectory) || (!collectedRetentionBaseline && performance.now() - startedAt >= 29.5 * 60_000);
+        Boolean(snapshotDirectory) ||
+        (!collectedRetentionBaseline && retentionBaselineDue(minutes, performance.now(), endAt));
       if (forceGc) {
         producerPaused = true;
       }
@@ -281,6 +290,7 @@ try {
           statuses,
           transportErrors,
           invalidClimbBodies,
+          renderedClimbs,
           unavailableClimbBodies,
           outstanding: outstanding.size,
           sample,
@@ -306,23 +316,16 @@ try {
     const path = paths[attempted % paths.length];
     const sequence = attempted++;
     const flight = isFlightRequest(sequence, paths.length);
-    const pending = fetch(`${origin}${path}${flight ? '?_rsc=' : ''}`, {
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        ...(flight ? { rsc: '1' } : {}),
-        'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36`,
-      },
-    })
+    const pending = fetchClimb(origin, path, flight, sequence)
       .then(async (response) => {
         const body = await response.text();
         statuses[response.status] = (statuses[response.status] ?? 0) + 1;
-        if (
-          response.status === 200 &&
-          (!body.includes('climb-similar-heading') || (!body.includes('<h1') && !body.includes('"h1"')))
-        ) {
-          invalidClimbBodies += 1;
-        }
         if (response.status === 200) {
+          if (isRenderedClimb(flight, response.headers.get('content-type'), body)) {
+            renderedClimbs[flight ? 'flight' : 'html'] += 1;
+          } else {
+            invalidClimbBodies += 1;
+          }
           if (renderedText(body, catalogue.frontDoor.beta.unavailable)) {
             unavailableClimbBodies.beta += 1;
           }
@@ -368,6 +371,8 @@ try {
     retainedGrowthBytes <= 64 * 1024 * 1024 &&
     transportErrors === 0 &&
     invalidClimbBodies === 0 &&
+    renderedClimbs.html > 0 &&
+    renderedClimbs.flight > 0 &&
     renderedFraction >= 0.9 &&
     !statuses[500] &&
     !statuses[502] &&
@@ -388,6 +393,7 @@ try {
     statuses,
     transportErrors,
     invalidClimbBodies,
+    renderedClimbs,
     unavailableClimbBodies,
     peakOutstanding,
     retainedGrowthBytes,
@@ -428,6 +434,7 @@ try {
         output,
         attempted,
         statuses,
+        renderedClimbs,
         retainedGrowthBytes: report.retainedGrowthBytes,
         fatal: report.fatal,
         shutdown: report.shutdown,

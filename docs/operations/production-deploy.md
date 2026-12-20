@@ -304,10 +304,12 @@ harness refuses configured production database/backend hosts and non-loopback
 HTTP fetches. `BACKEND_INTERNAL_URL` includes the full `/graphql` endpoint path.
 An isolated Docker run may opt into the Docker host alias with
 `--allow-docker-host`. The test-only sampler records natural heap usage every
-minute and requests full GC only at minutes 30 and 60, to measure retained growth
-without a forced collection masking pressure recovery each minute. Both the
+minute and requests full GC at the start and end of the final 30 minutes.
+That keeps forced collections from masking pressure recovery each minute. Both the
 pre-GC and post-GC values are recorded. The driver rotates each path through
-HTML and Flight over three passes. Passing requires 60 minutes, no heap
+HTML and Flight over three passes. It rejects redirects and checks the content
+type and climb headings for each format. The report counts successful HTML and
+Flight responses separately in `renderedClimbs`. Passing requires 60 minutes, no heap
 exhaustion, render timeouts, transport errors or 500/502 responses, at most
 16 active renders, and at most 64 MiB retained-heap growth over the final
 30 minutes. Both retention samples follow a drain of in-flight requests.

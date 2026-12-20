@@ -70,7 +70,10 @@ describe('profile-family server props', () => {
     expect(JSON.stringify(statistics)).toContain('OWNER_LOGBOOK');
     expect(JSON.stringify(statistics)).toContain('"initialIsOwnProfile":true');
     expect(JSON.stringify(sessions)).toContain('"isAuthenticatedSSR":true');
-    expect(controls.profile).toHaveBeenCalledWith('profile-owner', 'profile-owner');
+    expect(controls.profile).toHaveBeenCalledWith('profile-owner', 'profile-owner', {
+      authToken: 'private-server-token',
+      includeBoardMappings: true,
+    });
     expect(controls.stats).toHaveBeenCalledTimes(2);
     expect(controls.beta).toHaveBeenCalledTimes(1);
   });

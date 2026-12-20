@@ -42,8 +42,12 @@ export async function POST(request: Request) {
   } else {
     return new Response(null, { status: 400 });
   }
-  if (routes.some((route) => route.group === 'gyms')) {
+  // A linked spray wall can change a filtered gym search (e.g. two board
+  // types), even though the public gym cards and fixed facets omit spray.
+  if (routes.some((route) => route.group === 'gyms' || route.group === 'spraywalls')) {
     revalidateTag('gym-directory', { expire: 0 });
+  }
+  if (routes.some((route) => route.group === 'gyms')) {
     revalidateTag('gym-directory-facet-counts', { expire: 0 });
   }
   if (routes.some((route) => route.group === 'boards' || route.group === 'gyms')) {

@@ -210,6 +210,126 @@ it('keeps refreshing individually public ticks on the separate statistics page',
   }
 });
 
+it.each(['warm grant', 'stale denial'])('checks a replayed denial against a %s after a follow', async (prior) => {
+  const client = new QueryClient();
+  const check = Promise.withResolvers<Response>();
+  client.setQueryData(
+    ['userProfile', 'climber'],
+    prior === 'warm grant' ? allowedProfile : structuredClone(privateProfile),
+    {
+      updatedAt: Date.now() - (prior === 'warm grant' ? 0 : 60_000),
+    },
+  );
+  client.setQueryData(['userTicks', 'climber'], allowedSeed.initialAllBoardsTicks);
+  vi.mocked(fetch).mockReturnValueOnce(check.promise);
+  const hook = mountProfile(client, deniedSeed);
+  try {
+    expect(hook.result.current.profile?.canViewActivity).toBe(false);
+    expect(hook.result.current.filteredLogbook).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledOnce();
+    check.resolve(Response.json(allowedProfile));
+    await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(true));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2));
+    expect(hook.result.current.filteredLogbook).toEqual([]);
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
+});
+
+it('does not repopulate revoked statistics from an old history entry', async () => {
+  const client = new QueryClient();
+  let hook = mountProfile(client, allowedSeed);
+  try {
+    await act(() => revokeWebPrivacySnapshots(client));
+    await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(false));
+    hook.unmount();
+    request.mockClear();
+    hook = mountProfile(client, { ...allowedSeed, initialProfile: undefined });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    for (const render of hook.renders) {
+      expect(render.filteredLogbook).toEqual([]);
+      expect(render.percentile).toBeNull();
+      expect(render.layoutStats).toEqual([]);
+    }
+    expect(request).toHaveBeenCalledTimes(BOARD_TYPES.length + 2);
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
+});
+
+it('never restores follower-only activity from an old public profile after unfollowing', async () => {
+  const client = new QueryClient();
+  const publicProfile = { ...privateProfile, isPrivate: false, canViewActivity: true };
+  const followed = { ...publicProfile, isFollowedByMe: true };
+  client.setQueryData(['userProfile', 'climber'], publicProfile);
+  for (const key of ['userTicks', 'userBetaLinks']) {
+    client.setQueryData([key, 'climber'], []);
+    client
+      .getQueryCache()
+      .find({ queryKey: [key, 'climber'] })
+      ?.setState({ data: undefined, dataUpdatedAt: 0, status: 'pending' });
+  }
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json(publicProfile));
+  const hook = mountProfile(client, { ...allowedSeed, initialProfile: followed });
+  try {
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(hook.result.current.profile?.isFollowedByMe).toBe(false);
+    for (const render of hook.renders) {
+      expect(render.profile?.isFollowedByMe).not.toBe(true);
+      expect(render.filteredLogbook).toEqual([]);
+      expect(render.canSeedActivity).toBe(false);
+    }
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
+});
+
+it.each([allowedSeed, deniedSeed])(
+  'checks a stale browser grant once without cancelling the denial ($initialProfile.canViewActivity)',
+  async (seed) => {
+    const client = new QueryClient();
+    client.setQueryData(['userProfile', 'climber'], structuredClone(allowedProfile), {
+      updatedAt: Date.now() - 60_000,
+    });
+    client.setQueryData(['userTicks', 'climber'], allowedSeed.initialAllBoardsTicks);
+    const hook = mountProfile(client, seed);
+    try {
+      await waitFor(() => expect(hook.result.current.profile?.canViewActivity).toBe(false));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(request).not.toHaveBeenCalled();
+      expect(hook.renders.every((render) => render.filteredLogbook.length === 0)).toBe(true);
+    } finally {
+      hook.unmount();
+      client.clear();
+    }
+  },
+);
+
+it('ignores a replayed overview even when only its beta snapshot was cleared', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['userProfile', 'climber'], allowedProfile);
+  client.setQueryData(['userBetaLinks', 'climber'], []);
+  client
+    .getQueryCache()
+    .find({ queryKey: ['userBetaLinks', 'climber'] })
+    ?.setState({ data: undefined, dataUpdatedAt: 0, status: 'pending' });
+  const hook = mountProfile(client, allowedSeed);
+  try {
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(hook.renders.every((render) => !render.canSeedActivity)).toBe(true);
+    expect(hook.renders.every((render) => render.filteredLogbook.length === 0)).toBe(true);
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
+});
+
 it('does not restore old activity or beta if checking an older grant fails after a 404', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});

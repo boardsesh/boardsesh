@@ -60,7 +60,8 @@ const PROFILE_STALE_TIME_MS = 30 * 1000;
 // A finite SSR gcTime would pin each request's QueryClient with four timers.
 // Only the browser needs to match the lifetime of the persisted IDB cache.
 const PROFILE_GC_TIME_MS = typeof window === 'undefined' ? Infinity : PERSIST_MAX_AGE_MS;
-const ACTIVITY_QUERY_KEYS = new Set(['userTicks', 'userProfileStats', 'userClimbPercentile', 'userBetaLinks']);
+const STATS_QUERY_KEYS = ['userTicks', 'userProfileStats', 'userClimbPercentile'];
+const ACTIVITY_QUERY_KEYS = new Set([...STATS_QUERY_KEYS, 'userBetaLinks']);
 
 export function useProfileData(userId: string, initialData?: InitialData) {
   const { data: session, status: sessionStatus } = useSession();
@@ -97,9 +98,19 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const previousProfileSeed = useRef<UserProfile | undefined>(undefined);
   const newSeed = profileInitial !== previousProfileSeed.current ? profileInitial : undefined;
   const prior = newSeed ? queryClient.getQueryState<UserProfile | null>(['userProfile', userId]) : undefined;
-  const recheckGrant =
-    newSeed?.canViewActivity !== false && !!prior && (!prior.data || prior.data.canViewActivity === false);
-  const incomingProfile = recheckGrant ? undefined : newSeed;
+  // A public account can still have follower-only ticks. A conflicting follow
+  // state or a stale decision needs a fresh check even on a public overview.
+  const recheckAccess =
+    !!newSeed &&
+    !!prior &&
+    (!prior.data ||
+      newSeed.canViewActivity !== prior.data.canViewActivity ||
+      newSeed.isFollowedByMe !== prior.data.isFollowedByMe ||
+      prior.isInvalidated ||
+      Date.now() - prior.dataUpdatedAt >= PROFILE_STALE_TIME_MS);
+  const maskGrant =
+    recheckAccess && newSeed.canViewActivity !== false && !!prior.data && prior.data.canViewActivity !== false;
+  const incomingProfile = recheckAccess && (newSeed.canViewActivity !== false || !prior.data) ? undefined : newSeed;
   const profileQuery = useQuery<UserProfile | null>({
     queryKey: ['userProfile', userId],
     queryFn: async ({ signal }) => {
@@ -130,7 +141,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     enabled: !initialData?.initialNotFound,
     staleTime: PROFILE_STALE_TIME_MS,
     gcTime: PROFILE_GC_TIME_MS,
-    refetchOnMount: profileInitial ? true : 'always',
+    refetchOnMount: profileInitial ? !recheckAccess : 'always',
     retry: shouldRetryQuery,
     initialData: incomingProfile,
     initialDataUpdatedAt: incomingProfile ? Date.now() : undefined,
@@ -140,24 +151,44 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const { data: cachedProfile, error: profileError, refetch: refetchProfile } = profileQuery;
   useEffect(() => {
     previousProfileSeed.current = profileInitial;
-    if (recheckGrant) {
-      void refetchProfile({ cancelRefetch: false });
-      return;
-    }
     const queryKey = ['userProfile', userId];
-    if (incomingProfile && queryClient.getQueryData(queryKey) !== incomingProfile) {
+    if (maskGrant) {
+      // Drop the cached grant too, so a failed check cannot revive it.
+      queryClient.getQueryCache().find({ queryKey, exact: true })?.setState({
+        data: undefined,
+        dataUpdatedAt: 0,
+        error: null,
+        status: 'pending',
+      });
+    } else if (incomingProfile && queryClient.getQueryData(queryKey) !== incomingProfile) {
       void queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData(queryKey, incomingProfile);
     }
-  }, [incomingProfile, profileInitial, queryClient, recheckGrant, refetchProfile, userId]);
+    // Back navigation can also replay a denial from before a follow was
+    // approved. Keep the denial in place until a fresh read confirms access.
+    if (recheckAccess) {
+      void refetchProfile({ cancelRefetch: false });
+    }
+  }, [incomingProfile, maskGrant, profileInitial, queryClient, recheckAccess, refetchProfile, userId]);
 
-  const profile = incomingProfile ?? cachedProfile ?? null;
+  const profile = maskGrant ? null : (incomingProfile ?? cachedProfile ?? null);
   const notFound = !!initialData?.initialNotFound || (!incomingProfile && cachedProfile === null);
   // Only the overview has a profile seed. The statistics page separately
   // authorizes each tick, including public sends from a private account.
   const activityVisible = !notFound && (!profileInitial || (profile !== null && profile.canViewActivity !== false));
   const activityEnabled = activityVisible && sessionStatus !== 'loading' && (!session?.user?.id || !!token);
-  const activitySeed = activityVisible && (!profileInitial || incomingProfile) ? initialData : undefined;
+  // A privacy change clears snapshots in place. React Query will reapply
+  // initialData to an empty query, including stale props from browser history.
+  // Recheck all related activity, including separately authorized public ticks.
+  const canSeedActivity =
+    activityVisible &&
+    !!initialData &&
+    (!profileInitial || !!incomingProfile) &&
+    !(profileInitial ? [...ACTIVITY_QUERY_KEYS] : STATS_QUERY_KEYS).some((key) => {
+      const snapshot = queryClient.getQueryState([key, userId]);
+      return snapshot && snapshot.data === undefined;
+    });
+  const activitySeed = canSeedActivity ? initialData : undefined;
 
   // showMessage changes when the account does, so remember which error was already shown.
   const shownProfileErrorRef = useRef<unknown>(null);
@@ -311,7 +342,10 @@ export function useProfileData(userId: string, initialData?: InitialData) {
 
   const setProfile = useCallback(
     (next: UserProfile) => {
-      queryClient.setQueryData<UserProfile>(['userProfile', userId], next);
+      // A follow action supersedes any access check started on navigation.
+      const queryKey = ['userProfile', userId];
+      void queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<UserProfile>(queryKey, next);
     },
     [queryClient, userId],
   );
@@ -319,7 +353,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // `loading` is the first-paint gate. Only show it when there's genuinely no
   // data to render — if SSR seeded `initialData` we want to render immediately
   // even while the persister is still hydrating from IDB in the background.
-  const loading = !notFound && !profile && (isRestoring || profileQuery.isPending);
+  const loading = !notFound && !profile && (maskGrant || isRestoring || profileQuery.isPending);
   const loadingAggregated = activityVisible && !ticksQuery.data && (isRestoring || ticksQuery.isPending);
   const loadingProfileStats = activityVisible && !profileStats && (isRestoring || profileStatsQuery.isPending);
 
@@ -407,6 +441,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     loading,
     notFound,
     profile,
+    canSeedActivity,
     setProfile,
     isOwnProfile,
 

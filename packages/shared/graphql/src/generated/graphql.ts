@@ -21905,8 +21905,6 @@ export type GetUserTicksQuery = {
     attemptCount: number;
     difficulty?: number | null;
     effectiveDifficulty?: number | null;
-    boardseshDifficulty?: number | null;
-    boardseshConfidence?: string | null;
     climbedAt: string;
     layoutId?: number | null;
   }>;
@@ -35538,8 +35536,6 @@ export const GetUserTicksDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'effectiveDifficulty' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'boardseshConfidence' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
               ],

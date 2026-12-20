@@ -73,7 +73,7 @@ describe('profile page route', () => {
     profilePageTestState.notFoundMock.mockImplementation(() => {
       throw new Error('NEXT_NOT_FOUND');
     });
-    profilePageTestState.getServerAuthTokenMock.mockResolvedValue(null);
+    profilePageTestState.getServerAuthTokenMock.mockResolvedValue(undefined);
     profilePageTestState.getServerSessionMock.mockResolvedValue(null);
   });
 
@@ -200,7 +200,10 @@ describe('profile page route', () => {
       }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
 
-    expect(profilePageTestState.getProfileDataMock).toHaveBeenCalledWith('missing-user', undefined);
+    expect(profilePageTestState.getProfileDataMock).toHaveBeenCalledWith('missing-user', undefined, {
+      authToken: undefined,
+      includeBoardMappings: false,
+    });
     expect(profilePageTestState.fetchProfileStatsDataMock).not.toHaveBeenCalled();
   });
 
@@ -225,7 +228,10 @@ describe('profile page route', () => {
       params: Promise.resolve({ user_id: 'user-1' }),
     });
 
-    expect(profilePageTestState.getProfileDataMock).toHaveBeenCalledWith('user-1', undefined);
+    expect(profilePageTestState.getProfileDataMock).toHaveBeenCalledWith('user-1', undefined, {
+      authToken: undefined,
+      includeBoardMappings: false,
+    });
     expect(profilePageTestState.fetchProfileStatsDataMock).toHaveBeenCalledWith('user-1');
   });
 });

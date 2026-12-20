@@ -188,14 +188,22 @@ Check sparse layouts separately when comparing database timings.
 The anonymous gym directory batches board angles and staff status across
 one page. Its four facet counts use a separate GraphQL request that selects
 only totals. Ordinary page and count entries retain separate five-minute and
-15-minute lifetimes. Requests that populate the edge read both live.
+15-minute lifetimes. Requests that populate the edge read both live. Counts,
+filters and chips only include publicly listed boards. Gym editors see their
+accessible private boards on the gym detail page. A board visibility or setup
+change expires the gym listings. A spray wall change also expires filtered gym
+results because a linked wall can affect a multi-board search.
 
 Profile queries use the browser's persistence lifetime only in the browser.
 The server uses infinite query GC time to avoid scheduling timers that keep
 the whole request alive. Anonymous metadata and the profile page may share
-statistics within one render. Viewer-specific reads stay separate. A denied
-overview skips activity reads and hides previous activity immediately.
-The statistics page applies per-tick visibility independently.
+the public profile and statistics within one render. Viewer-specific reads stay
+separate. Only the owner's overview loads local board mappings. Logbooks use
+the effective difficulty without joining the grade and star rating tables.
+A denied overview skips activity reads and hides previous activity immediately.
+Back navigation rechecks conflicting access or follow status and stale grants
+before restoring activity. The statistics page applies per-tick visibility
+independently.
 
 ## Public climb streaming
 

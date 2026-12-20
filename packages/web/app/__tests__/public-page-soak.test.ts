@@ -4,8 +4,15 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vite-plus/test';
-import { isFlightRequest, renderedRateFraction, withinRenderBudget } from '../../scripts/public-page-soak-traffic.mjs';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import {
+  fetchClimb,
+  isFlightRequest,
+  isRenderedClimb,
+  retentionBaselineDue,
+  renderedRateFraction,
+  withinRenderBudget,
+} from '../../scripts/public-page-soak-traffic.mjs';
 
 const driver = fileURLToPath(new URL('../../scripts/public-page-soak.mjs', import.meta.url));
 const sampler = fileURLToPath(new URL('../../scripts/public-page-soak-sample.cjs', import.meta.url));
@@ -33,6 +40,40 @@ describe('public catalogue soak', () => {
       (_, position) => [0, 1, 2].filter((lap) => isFlightRequest(lap * count + position, count)).length,
     );
     expect(new Set(flights)).toEqual(new Set([1]));
+  });
+
+  it('requires the requested representation and a real climb heading', () => {
+    const html = '<h1 class="name">Climb</h1><h2 id="climb-similar-heading">Similar</h2>';
+    const flight = '1:["$","h1",null,{}]\n2:["$","h2",null,{"id":"climb-similar-heading"}]';
+    expect(isRenderedClimb(false, 'text/html; charset=utf-8', html)).toBe(true);
+    expect(isRenderedClimb(true, 'Text/X-Component; charset=utf-8', flight)).toBe(true);
+    expect(isRenderedClimb(true, 'text/html', html)).toBe(false);
+    expect(isRenderedClimb(false, 'text/x-component', flight)).toBe(false);
+    expect(isRenderedClimb(true, 'text/x-component', html)).toBe(false);
+    expect(isRenderedClimb(false, 'text/html', flight)).toBe(false);
+    expect(isRenderedClimb(true, null, flight)).toBe(false);
+    expect(isRenderedClimb(false, 'text/html', '<h1>Missing</h1>')).toBe(false);
+  });
+
+  it('rejects redirects for both page loads and client navigation', async () => {
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    try {
+      for (const flight of [false, true]) {
+        await fetchClimb('http://127.0.0.1', '/climb', flight, 0);
+        expect(request).toHaveBeenLastCalledWith(
+          'http://127.0.0.1/climb' + (flight ? '?_rsc=' : ''),
+          expect.objectContaining({ redirect: 'error' }),
+        );
+      }
+    } finally {
+      request.mockRestore();
+    }
+  });
+
+  it.each([60, 90, 120])('drains at the start of the final half hour for %i minutes', (minutes) => {
+    const endAt = minutes * 60_000;
+    expect(retentionBaselineDue(minutes, endAt - 31 * 60_000, endAt)).toBe(false);
+    expect(retentionBaselineDue(minutes, endAt - 30 * 60_000, endAt)).toBe(true);
   });
 
   it('measures successfully rendered traffic against the requested rate', () => {

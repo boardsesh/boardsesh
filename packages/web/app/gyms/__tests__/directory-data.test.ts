@@ -40,12 +40,39 @@ describe('directory query isolation', () => {
     expect(live).toHaveBeenNthCalledWith(2, SEARCH_GYMS_DIRECTORY_COUNTS, undefined, expect.anything());
   });
 
+  it('keeps spray walls out of the card and map props even if returned by a cached query', async () => {
+    const catalogue = { boardType: 'kilter', angle: 40 };
+    const card = { slug: 'gym', boardSummaries: [catalogue, { boardType: 'spray', angle: 20 }] };
+    request.mockResolvedValueOnce({ searchGyms: { gyms: [card], totalCount: 1 } });
+    expect(await fetchDirectoryPage(query)).toEqual({
+      ok: true,
+      gyms: [{ slug: 'gym', boardSummaries: [catalogue] }],
+      totalCount: 1,
+    });
+  });
+
   it('loads all four cached totals together for ordinary requests', async () => {
     request.mockResolvedValueOnce(facets);
     expect(await fetchFacetCounts()).toEqual({ ok: true, counts });
     expect(request).toHaveBeenCalledTimes(1);
     expect(live).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, null, -1, 1.5, '0'])(
+    'hides cached and live counts given an invalid total of %s',
+    async (totalCount) => {
+      const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const partial = { ...facets, moonboard: { totalCount } };
+        request.mockResolvedValueOnce(partial);
+        live.mockResolvedValueOnce(partial);
+        expect(await fetchFacetCounts()).toEqual({ ok: false });
+        expect(await fetchFacetCounts(true)).toEqual({ ok: false });
+      } finally {
+        errorLog.mockRestore();
+      }
+    },
+  );
 
   it('hides all counts when a live facet request fails', async () => {
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});

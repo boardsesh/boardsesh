@@ -36,8 +36,6 @@ export const GET_USER_TICKS = gql`
       attemptCount
       difficulty
       effectiveDifficulty
-      boardseshDifficulty
-      boardseshConfidence
       climbedAt
       layoutId
     }
@@ -104,16 +102,7 @@ type TickFromGetTicks = Pick<
 >;
 type TickFromGetUserTicks = Pick<
   Tick,
-  | 'climbUuid'
-  | 'angle'
-  | 'status'
-  | 'attemptCount'
-  | 'difficulty'
-  | 'effectiveDifficulty'
-  | 'boardseshDifficulty'
-  | 'boardseshConfidence'
-  | 'climbedAt'
-  | 'layoutId'
+  'climbUuid' | 'angle' | 'status' | 'attemptCount' | 'difficulty' | 'effectiveDifficulty' | 'climbedAt' | 'layoutId'
 >;
 type TickFromSaveTick = Pick<
   Tick,

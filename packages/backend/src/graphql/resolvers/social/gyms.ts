@@ -62,8 +62,7 @@ import {
 } from './gym-create-guards';
 import { syncLocationGeography } from './location-geography';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
-import { boardIsNotArchivedSprayWall } from '../board/spray-wall-listing';
-import { gymLocationFilter } from './gym-discovery-filters';
+import { gymBoardListingConditions, gymLocationFilter } from './gym-discovery-filters';
 import { gymListingState, projectGymDirectory, selectedDirectoryFields, summarizeGymBoards } from './gym-directory';
 import { publicGymSitemap } from './gym-sitemap';
 import type { BoardModerationActorRole } from '@boardsesh/db/schema';
@@ -318,10 +317,14 @@ function ownerHoldsClaimOrHandoverSql(gym: Pick<typeof dbSchema.gyms.$inferSelec
  * Exported so the kiosk resolvers can attach the same branding-carrying `Gym`
  * payload (logo + colours) to a public kiosk without duplicating the enrichment.
  */
-export async function enrichGym(gym: typeof dbSchema.gyms.$inferSelect, authenticatedUserId?: string) {
+export async function enrichGym(
+  gym: typeof dbSchema.gyms.$inferSelect,
+  authenticatedUserId?: string,
+  scope: 'detail' | 'directory' = 'detail',
+) {
+  const boardViewer = scope === 'detail' ? authenticatedUserId : undefined;
   const [
     ownerResult,
-    boardCountResult,
     boardVariantsResult,
     memberCountResult,
     followerCountResult,
@@ -344,25 +347,28 @@ export async function enrichGym(gym: typeof dbSchema.gyms.$inferSelect, authenti
       .where(eq(dbSchema.users.id, gym.ownerId))
       .limit(1),
 
-    // Count linked boards. Not a spray wall a reset archived: its successor is
-    // the same physical wall, and counting both would grow the gym by one per reset.
+    // Community roles need every nondeleted type. For a signed-in detail
+    // read, check board grants now and apply the editor gate once the role
+    // checks finish. Directory reads always use the anonymous listing rules.
     db
-      .select({ count: count() })
-      .from(dbSchema.userBoards)
-      .where(
-        and(
-          eq(dbSchema.userBoards.gymId, gym.id),
-          isNull(dbSchema.userBoards.deletedAt),
-          boardIsNotArchivedSprayWall(),
-        ),
-      ),
-
-    // One ordered set of distinct (board type, angle) pairs feeds both
-    // boardTypes and boardSummaries. Keep in sync with boardVariantsByGym.
-    db
-      .selectDistinct({ boardType: dbSchema.userBoards.boardType, angle: dbSchema.userBoards.angle })
+      .select({
+        boardType: dbSchema.userBoards.boardType,
+        angle: dbSchema.userBoards.angle,
+        isPublic: dbSchema.userBoards.isPublic,
+        isUnlisted: dbSchema.userBoards.isUnlisted,
+        listedCount:
+          sql<number>`count(*) FILTER (WHERE ${and(...gymBoardListingConditions(boardViewer, !!boardViewer))})`.mapWith(
+            Number,
+          ),
+      })
       .from(dbSchema.userBoards)
       .where(and(eq(dbSchema.userBoards.gymId, gym.id), isNull(dbSchema.userBoards.deletedAt)))
+      .groupBy(
+        dbSchema.userBoards.boardType,
+        dbSchema.userBoards.angle,
+        dbSchema.userBoards.isPublic,
+        dbSchema.userBoards.isUnlisted,
+      )
       .orderBy(dbSchema.userBoards.boardType, dbSchema.userBoards.angle),
 
     // Count members
@@ -406,8 +412,6 @@ export async function enrichGym(gym: typeof dbSchema.gyms.$inferSelect, authenti
   ]);
 
   const ownerInfo = ownerResult[0];
-  const boardCount = Number(boardCountResult[0]?.count || 0);
-  const { boardTypes, boardSummaries } = summarizeGymBoards(boardVariantsResult);
   const memberCount = Number(memberCountResult[0]?.count || 0);
   const followerCount = Number(followerCountResult[0]?.count || 0);
   const commentCount = Number(commentCountResult[0]?.count || 0);
@@ -424,10 +428,15 @@ export async function enrichGym(gym: typeof dbSchema.gyms.$inferSelect, authenti
   const viewerRoles = viewerRolesResult as Array<{ role: string; boardType: string | null }>;
   const hasCommunityAccess =
     rolesGrantAdminOrLeader(viewerRoles, null) ||
-    boardTypes.some((boardType) => rolesGrantAdminOrLeader(viewerRoles, boardType));
+    boardVariantsResult.some(({ boardType }) => rolesGrantAdminOrLeader(viewerRoles, boardType));
 
   // Editable by gym owner/admin/editor, or a covering community admin/leader.
   const canEdit = isOwner || memberRow?.role === 'admin' || memberRow?.role === 'editor' || hasCommunityAccess;
+  const visibleVariants = boardVariantsResult.filter(
+    (board) => board.listedCount > 0 && ((boardViewer && canEdit) || (board.isPublic && !board.isUnlisted)),
+  );
+  const boardCount = visibleVariants.reduce((sum, board) => sum + board.listedCount, 0);
+  const { boardTypes, boardSummaries } = summarizeGymBoards(visibleVariants);
   // Grantable (write-access grants) by owner/gym-admin or a covering community
   // admin/leader — NOT plain editors. Mirrors requireGymGrantAccess.
   const canGrantAccess = isOwner || memberRow?.role === 'admin' || hasCommunityAccess;
@@ -1193,7 +1202,7 @@ export const socialGymQueries = {
     const projectGyms = (rows: GymRow[]) =>
       directoryFields
         ? projectGymDirectory(rows, directoryFields)
-        : Promise.all(rows.map((gym) => enrichGym(gym, ctx.isAuthenticated ? ctx.userId : undefined)));
+        : Promise.all(rows.map((gym) => enrichGym(gym, ctx.isAuthenticated ? ctx.userId : undefined, 'directory')));
 
     // A board-level match: the gym must own ONE board satisfying every active
     // board filter (type AND layout AND size AND angle), so they're ANDed inside a
@@ -1202,60 +1211,30 @@ export const socialGymQueries = {
     // logic composes into the raw PostGIS SQL (`gyms.id`) and the text-only
     // Drizzle path (`dbSchema.gyms.id`). Returns null when no board filter is set.
     const boardMatchExists = (gymId: SQL): SQL | null => {
-      const parts: SQL[] = [];
-      if (boardTypes && boardTypes.length > 0) {
-        parts.push(
-          sql`ub.board_type IN (${sql.join(
-            boardTypes.map((boardType) => sql`${boardType}`),
-            sql`, `,
-          )})`,
-        );
-      }
-      if (layoutIds && layoutIds.length > 0) {
-        parts.push(
-          sql`ub.layout_id IN (${sql.join(
-            layoutIds.map((layoutId) => sql`${layoutId}`),
-            sql`, `,
-          )})`,
-        );
-      }
-      if (sizeIds && sizeIds.length > 0) {
-        parts.push(
-          sql`ub.size_id IN (${sql.join(
-            sizeIds.map((sizeId) => sql`${sizeId}`),
-            sql`, `,
-          )})`,
-        );
-      }
-      // Angle joins the same `parts` array deliberately: it must AND with the
-      // others inside ONE EXISTS, so "a Kilter Homewall at 40" means one wall
-      // that is all three. It is NOT widened by `ub.is_angle_adjustable` —
-      // that column defaults to true and the location sync hardcodes true for
-      // every Aurora wall it cannot read, so an `OR is_angle_adjustable`
-      // disjunct would make nearly every gym match every angle and the filter
-      // would read as broken. Reversible later behind its own input field.
-      if (angles && angles.length > 0) {
-        parts.push(
-          sql`ub.angle IN (${sql.join(
-            angles.map((angle) => sql`${angle}`),
-            sql`, `,
-          )})`,
-        );
-      }
-      if (parts.length === 0) {
+      const boards = dbSchema.userBoards;
+      // Match the actual angle. The sync defaults is_angle_adjustable to true
+      // when unknown, so treating it as a wildcard would match nearly every gym.
+      const parts = [
+        boardTypes?.length ? inArray(boards.boardType, boardTypes) : undefined,
+        layoutIds?.length ? inArray(boards.layoutId, layoutIds) : undefined,
+        sizeIds?.length ? inArray(boards.sizeId, sizeIds) : undefined,
+        angles?.length ? inArray(boards.angle, angles) : undefined,
+      ];
+      if (!parts.some(Boolean)) {
         return null;
       }
-      return sql`EXISTS (SELECT 1 FROM user_boards ub WHERE ub.gym_id = ${gymId} AND ub.deleted_at IS NULL AND ${sql.join(
-        parts,
-        sql` AND `,
-      )})`;
+      const where = and(eq(boards.gymId, gymId), ...parts, ...gymBoardListingConditions());
+      return sql`EXISTS (SELECT 1 FROM ${boards} WHERE ${where})`;
     };
 
-    // A gym-level match: at least two distinct board types present.
-    const multiBoardTypeExists = (gymId: SQL): SQL | null =>
-      multiBoardTypeOnly
-        ? sql`(SELECT count(DISTINCT ub2.board_type) FROM user_boards ub2 WHERE ub2.gym_id = ${gymId} AND ub2.deleted_at IS NULL) > 1`
-        : null;
+    const multiBoardTypeExists = (gymId: SQL): SQL | null => {
+      if (!multiBoardTypeOnly) {
+        return null;
+      }
+      const boards = dbSchema.userBoards;
+      const where = and(eq(boards.gymId, gymId), ...gymBoardListingConditions());
+      return sql`(SELECT count(DISTINCT ${boards.boardType}) FROM ${boards} WHERE ${where}) > 1`;
+    };
 
     if (useProximity) {
       const radiusMeters = (radiusKm ?? 50) * 1000;

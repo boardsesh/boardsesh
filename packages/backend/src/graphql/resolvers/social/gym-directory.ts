@@ -1,23 +1,24 @@
-import { and, inArray, isNull } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
 import type { GraphQLResolveInfo } from 'graphql';
 import { gyms, userBoards } from '@boardsesh/db/schema';
 import type { GymBoardSummary, GymListingState } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { selectedFieldNamesAt } from '../shared/selected-fields';
+import { gymBoardListingConditions } from './gym-discovery-filters';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
 
 /** Cap angles per type so a gym with many Kilters never loses its MoonBoard chip. */
 export const GYM_BOARD_SUMMARY_ANGLES_PER_TYPE = 6;
 
-/** Both the full gym and the directory read distinct pairs ordered by type and angle. */
+/** Both reads order by type and angle. A detail read can split a pair by audience. */
 export function summarizeGymBoards(variants: readonly GymBoardSummary[]) {
   const anglesByBoardType = new Map<string, number[]>();
   for (const { boardType, angle } of variants) {
     const angles = anglesByBoardType.get(boardType);
     if (!angles) {
       anglesByBoardType.set(boardType, [Number(angle)]);
-    } else if (angles.length < GYM_BOARD_SUMMARY_ANGLES_PER_TYPE) {
+    } else if (angles.at(-1) !== Number(angle) && angles.length < GYM_BOARD_SUMMARY_ANGLES_PER_TYPE) {
       angles.push(Number(angle));
     }
   }
@@ -65,7 +66,7 @@ async function boardVariantsByGym(gymIds: number[]) {
   const variants = await db
     .selectDistinct({ gymId: userBoards.gymId, boardType: userBoards.boardType, angle: userBoards.angle })
     .from(userBoards)
-    .where(and(inArray(userBoards.gymId, gymIds), isNull(userBoards.deletedAt)))
+    .where(and(inArray(userBoards.gymId, gymIds), ...gymBoardListingConditions()))
     .orderBy(userBoards.gymId, userBoards.boardType, userBoards.angle);
 
   for (const variant of variants) {

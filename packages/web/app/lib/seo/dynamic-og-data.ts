@@ -4,6 +4,7 @@ import { parseBoardPath, parseNamedBoardPath } from '@boardsesh/board-config';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { BOULDER_GRADES } from '@/app/lib/board-data';
 import { executeGraphQLInternal, getAnonymousProfileStats } from '@/app/lib/graphql/server-cached-client';
+import { getWebProfile } from '@/app/lib/graphql/profile-request.server';
 import { formatBoardDisplayName } from '@/app/lib/string-utils';
 import { buildOgVersionToken } from './og';
 import { buildOgContentVersion } from './og-family';
@@ -48,18 +49,7 @@ type HardestSendRead = {
 };
 
 export const getProfileOgSummary = cache(async (userId: string): Promise<ProfileOgSummary | null> => {
-  const { publicProfile } = await executeGraphQLInternal<{
-    publicProfile: {
-      displayName: string | null;
-      avatarUrl: string | null;
-      isPrivate: boolean;
-    } | null;
-  }>(
-    `query ProfilePreview($userId: ID!) {
-    publicProfile(userId: $userId) { displayName avatarUrl isPrivate }
-  }`,
-    { userId },
-  );
+  const publicProfile = await getWebProfile(userId);
   // A private account stops here, before any activity is read.
   if (!publicProfile || publicProfile.isPrivate) {
     return null;

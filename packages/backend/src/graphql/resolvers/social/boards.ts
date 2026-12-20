@@ -1,3 +1,4 @@
+import { gymBoardListingConditions } from './gym-discovery-filters';
 import { invalidateBoardWrite, invalidateBoardDirectories } from '../../../lib/directory-revalidation';
 import { boardGymListedCondition } from '@boardsesh/db/queries';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ import {
   visibleActivityUserIds,
 } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
-import { eq, ne, and, count, isNull, isNotNull, sql, ilike, or, asc, desc, inArray, like, type SQL } from 'drizzle-orm';
+import { eq, ne, and, count, isNull, isNotNull, sql, ilike, or, asc, desc, inArray, like } from 'drizzle-orm';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { ConnectionContext, SerialBoardRequestCard } from '@boardsesh/shared-schema';
 import { normaliseSetIds } from '@boardsesh/board-config';
@@ -1209,33 +1210,6 @@ async function projectAnonymousSerialBoards(boards: Array<typeof dbSchema.userBo
 // ============================================
 // Queries
 // ============================================
-
-/**
- * Which of a gym's boards a viewer may see listed, shared by `gymBoards` and the
- * gym share card so a card can never name a board the gym page would not.
- * The caller adds which gym.
- */
-function gymBoardListingConditions(viewerId: string | undefined, canEdit: boolean): SQL[] {
-  const conditions: SQL[] = [
-    isNull(dbSchema.userBoards.deletedAt),
-    // Enumerating a gym is not possession of each unlisted board's link.
-    // Board owners and explicit grants still pass this independent gate.
-    resourceAccessCondition('board', dbSchema.userBoards.uuid, viewerId, { allowUnlistedLink: false }),
-    // A spray wall with nothing published yet is a board nobody can climb on —
-    // not even for the gym's admins, who do see the private rows below. Its
-    // owner sees it, so they can go and finish it (SW-14).
-    listableSprayWallCondition(viewerId),
-  ];
-  // Non-editors (including anonymous) only see the gym's publicly LISTED
-  // boards — isPublic AND NOT isUnlisted, mirroring searchBoards (unlisted =
-  // reachable by direct link only, never enumerated). The leaderboard embed
-  // relies on this to enumerate boards without auth.
-  if (!canEdit) {
-    conditions.push(eq(dbSchema.userBoards.isPublic, true));
-    conditions.push(eq(dbSchema.userBoards.isUnlisted, false));
-  }
-  return conditions;
-}
 
 /** Most distinct (type, angle) pairs a gym card reads. More than a card could name. */
 const GYM_CARD_BOARD_VARIANTS_LIMIT = 40;

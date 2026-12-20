@@ -26,6 +26,7 @@ import {
   notifyBoardAccessApproved,
   notifyBoardAccessRequested,
 } from '../../../events/board-access-notifications';
+import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
 
 const resourceAudience = z.enum(['public', 'unlisted', 'followers', 'invite_only', 'only_me']);
@@ -337,10 +338,10 @@ async function lockOwnedResource(
   resourceId: string,
   userId: string,
 ): Promise<{ boardType: string | null }> {
-  const rows =
+  const [resource] =
     kind === 'board'
       ? await transaction
-          .select({ ownerId: schema.userBoards.ownerId, boardType: schema.userBoards.boardType })
+          .select({ boardType: schema.userBoards.boardType })
           .from(schema.userBoards)
           .where(
             and(
@@ -351,14 +352,11 @@ async function lockOwnedResource(
           )
           .for('update')
       : await transaction
-          .select({ ownerId: schema.boardSessions.createdByUserId, boardType: sql<string | null>`NULL` })
+          .select({ boardType: sql<string | null>`NULL` })
           .from(schema.boardSessions)
           .where(and(eq(schema.boardSessions.id, resourceId), eq(schema.boardSessions.createdByUserId, userId)))
           .for('update');
-  if (rows.length === 0) {
-    notFound();
-  }
-  return { boardType: rows[0].boardType };
+  return resource ?? notFound();
 }
 /** Delete one person's waiting request; true when there was one. Approved and revoked rows stay. */
 async function deletePendingGrant(
@@ -697,9 +695,7 @@ export const privacyMutations = {
         .where(eq(schema.userBoards.uuid, update.resourceId))
         .limit(1);
       if (board?.boardType === 'spray') {
-        // A spray wall is never listed in Friends' boards, so the switch has
-        // nothing to do there. Turning it on is refused rather than dropped;
-        // false (what a settings round trip sends) is accepted.
+        // Friends' boards excludes spray walls. A settings round trip can still send false.
         if (update.listedToFollowers === true) {
           throw new GraphQLError('Spray walls cannot be shown to friends', {
             extensions: { code: 'BAD_USER_INPUT' },
@@ -720,7 +716,7 @@ export const privacyMutations = {
         return getResourcePrivacy(update.kind, update.resourceId);
       }
     }
-    await db.transaction(async (transaction) => {
+    const linkedBoard = await db.transaction(async (transaction) => {
       // Serialize with other settings writers without changing the content owner.
       await transaction
         .select({ id: schema.users.id })
@@ -778,23 +774,26 @@ export const privacyMutations = {
           .update(schema.boardSessions)
           .set({ isPublic: update.audience === 'public' })
           .where(eq(schema.boardSessions.id, update.resourceId));
-      } else {
-        await transaction
-          .update(schema.userBoards)
-          .set({
-            isPublic: update.audience === 'public',
-            isUnlisted: update.audience === 'unlisted',
-            hideLocation: settings.locationAudience !== 'public',
-          })
-          .where(eq(schema.userBoards.uuid, update.resourceId));
-        // A share link belongs to a Followers or Invite-only board. Leaving those
-        // retires it, so an old link cannot reopen the board after a round trip
-        // through Public or Only me.
-        if (!isShareLinkAudience(update.audience)) {
-          await revokeBoardShareLinks(transaction, update.resourceId);
-        }
+        return false;
       }
+      const [board] = await transaction
+        .update(schema.userBoards)
+        .set({
+          isPublic: update.audience === 'public',
+          isUnlisted: update.audience === 'unlisted',
+          hideLocation: settings.locationAudience !== 'public',
+        })
+        .where(eq(schema.userBoards.uuid, update.resourceId))
+        .returning({ gymId: schema.userBoards.gymId });
+      // Leaving Followers or Invite-only retires share links permanently.
+      if (!isShareLinkAudience(update.audience)) {
+        await revokeBoardShareLinks(transaction, update.resourceId);
+      }
+      return board?.gymId != null;
     });
+    if (linkedBoard) {
+      invalidateDirectory('gyms');
+    }
     await invalidateBetaCache();
     await notifyResourceChanged(update.kind, update.resourceId);
     return getResourcePrivacy(update.kind, update.resourceId);

@@ -8,6 +8,7 @@ import {
   type SearchGymsDirectoryQueryResponse,
 } from '@boardsesh/graphql/operations';
 import type { SearchGymsInput } from '@boardsesh/shared-schema';
+import { isCatalogueBoardType } from '@boardsesh/board-constants';
 import { toGymBoardFilterInput } from '@boardsesh/gym-filters';
 import { createCachedGraphQLQuery, executeGraphQLInternal } from '@/app/lib/graphql/server-cached-client';
 import { DIRECTORY_PAGE_SIZE, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
@@ -126,7 +127,13 @@ export async function fetchDirectoryPage(
       ok: true,
       // A slugless gym cannot be linked. `requireSlug` should already have
       // excluded it; this is the render-side belt to that braces.
-      gyms: connection.gyms.filter((gym) => Boolean(gym.slug)),
+      gyms: connection.gyms
+        .filter((gym) => Boolean(gym.slug))
+        .map((gym) => ({
+          ...gym,
+          // Do not serialize non-catalogue walls into the map or card props.
+          boardSummaries: gym.boardSummaries.filter(({ boardType }) => isCatalogueBoardType(boardType)),
+        })),
       totalCount: connection.totalCount,
     };
   } catch (error) {
@@ -148,15 +155,16 @@ export async function fetchFacetCounts(fresh = false): Promise<FacetCountsResult
           AbortSignal.timeout(DIRECTORY_TIMEOUT_MS),
         )
       : await runFacetCountQuery();
-    return {
-      ok: true,
-      counts: {
-        all: response.all.totalCount,
-        kilter: response.kilter.totalCount,
-        moonboard: response.moonboard.totalCount,
-        tension: response.tension.totalCount,
-      },
+    const counts = {
+      all: response.all.totalCount,
+      kilter: response.kilter.totalCount,
+      moonboard: response.moonboard.totalCount,
+      tension: response.tension.totalCount,
     };
+    if (!Object.values(counts).every((count) => Number.isInteger(count) && count >= 0)) {
+      throw new Error('Invalid gym directory facet count');
+    }
+    return { ok: true, counts };
   } catch (error) {
     reportDirectoryFailure('fetchFacetCounts', error);
     return { ok: false };

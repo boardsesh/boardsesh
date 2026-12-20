@@ -6,6 +6,7 @@ import { buildAscentTickConditions, tickQueries } from '../graphql/resolvers/tic
 import { AscentFeedInputSchema } from '../validation/schemas';
 import { parse, type FieldNode, type GraphQLResolveInfo, type OperationDefinitionNode } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { GET_USER_TICKS } from '@boardsesh/graphql/operations/ticks';
 
 /**
  * Integration tests for the tick query resolvers, covering the three behavior
@@ -145,11 +146,9 @@ type SelectedUserTick = {
   boardseshDifficulty: number | null;
 };
 
-// userTicks as a GraphQL request selecting `fields` would reach it: with resolve
-// info, so the resolver trims the joins that selection doesn't need.
-const callUserTicksSelecting = (userId: string, boardType: string, fields: string) => {
-  const operation = parse(`{ userTicks(userId: "${userId}", boardType: "${boardType}") { ${fields} } }`)
-    .definitions[0] as OperationDefinitionNode;
+// Pass the actual operation's selection to the resolver so it can trim unused joins.
+const callUserTicksSelecting = (userId: string, boardType: string, document: string) => {
+  const operation = parse(document).definitions[0] as OperationDefinitionNode;
   const info = { fieldNodes: [operation.selectionSet.selections[0] as FieldNode], fragments: {} };
   return tickQueries.userTicks(
     undefined,
@@ -2037,7 +2036,7 @@ describe('tickQueries — behavior fixes', () => {
       await insertTick({ uuid: 'tick-rating-selected', climbUuid, climbedAt: '2026-05-09 10:00:00', status: 'send' });
       await insertClimbRating({ climbUuid, rating: 4 });
 
-      const rows = await callUserTicksSelecting(TEST_USER_ID, 'kilter', 'climbUuid effectiveQuality');
+      const rows = await callUserTicksSelecting(TEST_USER_ID, 'kilter', '{ userTicks { climbUuid effectiveQuality } }');
       expect(rows.find((item) => item.climbUuid === climbUuid)?.effectiveQuality).toBe(4);
     });
 
@@ -2050,11 +2049,7 @@ describe('tickQueries — behavior fixes', () => {
       await insertClimbRating({ climbUuid, rating: 4 });
 
       const fullRows = await callUserTicks(TEST_USER_ID, 'kilter');
-      const trimmedRows = await callUserTicksSelecting(
-        TEST_USER_ID,
-        'kilter',
-        'climbUuid angle status attemptCount difficulty effectiveDifficulty climbedAt layoutId',
-      );
+      const trimmedRows = await callUserTicksSelecting(TEST_USER_ID, 'kilter', GET_USER_TICKS);
       // Same rows in the same order — both joins are 1:1.
       expect(trimmedRows.map((item) => item.climbUuid)).toEqual(
         (fullRows as unknown as Array<{ climbUuid: string }>).map((item) => item.climbUuid),

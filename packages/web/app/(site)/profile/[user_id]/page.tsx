@@ -121,7 +121,10 @@ export default async function ProfilePage({ params }: PageProps) {
     viewerUserId = session?.user?.id;
   }
 
-  const initialProfile = await getProfileData(user_id, viewerUserId);
+  const initialProfile = await getProfileData(user_id, viewerUserId, {
+    authToken,
+    includeBoardMappings: viewerUserId === user_id,
+  });
 
   if (!initialProfile) {
     notFound();
