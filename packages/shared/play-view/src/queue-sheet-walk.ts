@@ -92,6 +92,9 @@ export function projectUpNext(
   // another copy of the climb that the walk left behind (#7237, #7250).
   if (source && prepared && position.kind !== 'off' && lastPlayed >= 0) {
     let next = (position.kind === 'list' ? position.trackIndex : position.resumeIndex) + 1;
+    // A backward step can only reuse the immediately preceding entry, so
+    // History is visited from its end without gaps. Never count those visits.
+    let unseenHistoryEnd = currentItem ? start - 1 : start;
     while (skipped.size && next < source.climbs.length) {
       const neighbour = findQueuedListNeighbour(
         queue,
@@ -103,8 +106,14 @@ export function projectUpNext(
         aheadOnly,
       );
       const index = neighbour && prepared.firstIndexByUuid.get(neighbour.uuid);
-      if (index == null || !skipped.delete(index)) {
+      if (index == null) {
         break;
+      }
+      if (index < unseenHistoryEnd) {
+        // From History a swipe can pass an incompatible Now and reach a saved row ahead.
+        unseenHistoryEnd = index;
+      } else if (!skipped.delete(index)) {
+        break; // Now or a previously reached entry.
       }
       // Moving behind an explicit pick makes that pick Next again. The
       // forward walk ends on this repeated entry, before any further list rows.

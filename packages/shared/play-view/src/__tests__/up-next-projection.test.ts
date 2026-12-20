@@ -24,13 +24,13 @@ function walked(uuid: string, entryClimb: Climb): ClimbQueueItem {
 }
 
 const LIST = ['s1', 's2', 's3', 's4', 's5', 's6'].map((uuid) => climb(uuid));
-const [S1, S2, S3, S4] = LIST;
+const [S1, S2, S3, S4, S5] = LIST;
 
-function projects(activatedClimb: Climb) {
+function projects(activatedClimb: Climb, climbs = LIST) {
   return createPlaylistSuggestionSource({
     playlistUuid: 'projects',
     activatedClimb,
-    climbs: LIST,
+    climbs,
     boardKey: 'kilter:1:10:1',
     label: 'Projects',
   });
@@ -64,6 +64,44 @@ describe('Up next before the list resumes', () => {
     const source = projects(S1);
     expect(projectUpNext([current, second, first], current, source).skipped).toEqual(new Map([[2, 'list']]));
     expect(projectUpNext([first, second], first, null).count).toBe(1);
+  });
+});
+
+describe('reusing History from a mixed-board list', () => {
+  const foreign = { boardType: 'tension', layoutId: 9 };
+  const current = entry('now', { ...S2, ...foreign });
+  const third = walked('third', S3);
+  const fourth = walked('fourth', S4);
+  const fifth = walked('fifth', S5);
+
+  it.each([
+    { history: [third], future: fourth },
+    { history: [fourth, entry('third', { ...S3, ...foreign })], future: fifth },
+    { history: [third], future: entry('manual', { ...S4, ...foreign }) },
+  ])('counts the exact $future.uuid entry after stepping through History', ({ history, future }) => {
+    const queue = [...history, current, future];
+    const expectedSteps = [...history].reverse().concat(future);
+    const source = projects(current.climb, [current.climb, ...expectedSteps.map((step) => step.climb)]);
+    let from = current;
+    for (const target of expectedSteps) {
+      const { item } = selectNextQueueItemWithSuggestions(queue, from, source, KILTER);
+      expect(item).toBe(target);
+      from = target;
+    }
+    expect(projectUpNext(queue, current, source, { activeConfig: KILTER })).toEqual({ count: 1, skipped: new Map() });
+  });
+
+  it('stops at the first repeat when stepping back exposes a playable manual pick', () => {
+    const pick = entry('manual', S3);
+    const queue = [fourth, pick, current, fifth];
+    const source = projects(current.climb, [current.climb, S3, S4, S5]);
+    expect(selectNextQueueItemWithSuggestions(queue, current, source, KILTER).item).toBe(pick);
+    expect(selectNextQueueItemWithSuggestions(queue, pick, source, KILTER).item).toBe(fourth);
+    expect(selectNextQueueItemWithSuggestions(queue, fourth, source, KILTER).item).toBe(pick);
+    expect(projectUpNext(queue, current, source, { activeConfig: KILTER })).toEqual({
+      count: 0,
+      skipped: new Map([[3, 'list']]),
+    });
   });
 });
 
