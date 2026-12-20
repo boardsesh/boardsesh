@@ -368,17 +368,21 @@ describe('Social Validation Schemas', () => {
 
   // Regression coverage for issue #3189: the mobile client sent `value: 0` on
   // un-vote, which this schema rejects — but nothing exercised it directly,
-  // so the gap shipped. Pins the exact domain (+1/-1 only) at the boundary
-  // that produced the Sentry error ("Vote value must be +1 or -1").
+  // so the gap shipped. Toggling a like still takes +1, never 0.
   describe('VoteInputSchema', () => {
-    it('should accept a value of +1', () => {
-      const result = VoteInputSchema.safeParse({ entityType: 'session', entityId: 'session-1', value: 1 });
+    it.each(['session', 'tick', 'comment', 'proposal'])('accepts +1 on a %s', (entityType) => {
+      const result = VoteInputSchema.safeParse({ entityType, entityId: 'target-1', value: 1 });
       expect(result.success).toBe(true);
     });
 
-    it('should accept a value of -1', () => {
-      const result = VoteInputSchema.safeParse({ entityType: 'session', entityId: 'session-1', value: -1 });
+    it.each(['comment', 'proposal'])('accepts -1 on a %s', (entityType) => {
+      const result = VoteInputSchema.safeParse({ entityType, entityId: 'target-1', value: -1 });
       expect(result.success).toBe(true);
+    });
+
+    it.each(['session', 'tick'])('rejects -1 on a %s', (entityType) => {
+      const result = VoteInputSchema.safeParse({ entityType, entityId: 'target-1', value: -1 });
+      expect(result.success).toBe(false);
     });
 
     it('should reject a value of 0 (the un-vote bug from #3189)', () => {

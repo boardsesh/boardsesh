@@ -13382,6 +13382,7 @@ export type SessionFeedItem = {
   __typename?: 'SessionFeedItem';
   boardTypes: Array<Scalars['String']['output']>;
   commentCount: Scalars['Int']['output'];
+  /** @deprecated Sessions and ticks only support likes. Use upvotes. */
   downvotes: Scalars['Int']['output'];
   durationMinutes?: Maybe<Scalars['Int']['output']>;
   featuredBeta?: Maybe<SessionFeedBetaHighlight>;
@@ -13404,6 +13405,7 @@ export type SessionFeedItem = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /** @deprecated Use upvotes for the number of likes. */
   voteScore: Scalars['Int']['output'];
 };
 
@@ -16519,7 +16521,7 @@ export type VoteInput = {
   entityId: Scalars['String']['input'];
   /** Entity type to vote on */
   entityType: SocialEntityType;
-  /** Vote value (+1 or -1) */
+  /** Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it. */
   value: Scalars['Int']['input'];
 };
 

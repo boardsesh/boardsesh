@@ -261,8 +261,8 @@ export const socialVoteMutations = {
           })
         : await writeVote(db);
 
-    // Only notify on first vote, not on direction changes or toggle-off
-    if (isFirstVote) {
+    // Recipients see a like, so downvotes, direction changes and toggles stay quiet.
+    if (isFirstVote && value === 1) {
       publishSocialEvent({
         type: 'vote.cast',
         actorId: userId,

@@ -396,7 +396,9 @@ export type SessionFeedItem = {
   goal?: string | null;
   notes?: string | null;
   upvotes: number;
+  /** @deprecated Sessions and ticks only support likes. Use upvotes. */
   downvotes: number;
+  /** @deprecated Use upvotes for the number of likes. */
   voteScore: number;
   commentCount: number;
 };

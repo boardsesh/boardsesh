@@ -2658,8 +2658,8 @@ type SessionFeedItem {
   goal: String
   notes: String
   upvotes: Int!
-  downvotes: Int!
-  voteScore: Int!
+  downvotes: Int! @deprecated(reason: "Sessions and ticks only support likes. Use upvotes.")
+  voteScore: Int! @deprecated(reason: "Use upvotes for the number of likes.")
   commentCount: Int!
 }
 
@@ -7485,7 +7485,7 @@ input VoteInput {
   entityType: SocialEntityType!
   "Entity ID to vote on"
   entityId: String!
-  "Vote value (+1 or -1)"
+  "Use +1 to like a session or tick. Other entities accept +1 or -1. Repeat a vote to remove it."
   value: Int!
 }
 
