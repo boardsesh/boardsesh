@@ -230,20 +230,19 @@ describe('resolveBoardBySlug', () => {
     getServerAuthTokenMock.mockResolvedValue('signed-session-token');
     const incoming = new Headers();
     vi.mocked(headers).mockResolvedValue(incoming);
-    const controller = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
     const failure = new DOMException('expired', 'TimeoutError');
     try {
       fetchMock
         .mockImplementationOnce(async () => {
-          controller.abort(failure);
+          clock.mockReturnValue(100 + SSR_BACKEND_FETCH_TIMEOUT_MS);
           throw failure;
         })
         .mockResolvedValueOnce(graphQlResponse(publicBoard));
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
-      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
-      await expect(resolveClimbViewBoard(publicBoard.slug)).rejects.toBe(failure);
-      await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toMatchObject({ name: 'TimeoutError' });
+      await expect(resolveClimbViewBoard(publicBoard.slug)).rejects.toMatchObject({ name: 'TimeoutError' });
+      await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toMatchObject({ name: 'TimeoutError' });
       expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledTimes(1);
@@ -252,7 +251,7 @@ describe('resolveBoardBySlug', () => {
       expect(getServerAuthTokenMock).toHaveBeenCalledTimes(2);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
-      timeout.mockRestore();
+      clock.mockRestore();
       vi.mocked(headers).mockImplementation(async () => new Headers({ 'x-railway-request-id': 'test-edge-request' }));
     }
   });

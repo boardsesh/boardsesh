@@ -346,6 +346,16 @@ Download `public-page-soak-<run-id>-<attempt>` for the canonical corpus,
 report, runtime/fixture logs and host/container resource samples, including on
 failure. A failed or missing report leaves the sustained-load gate unmet.
 
+For board links under `/b/`, check the board lookup deadline separately.
+Next can retry metadata with the same request headers after a page fails.
+Keep only a numeric expiry per request and slug so retries share the original
+three seconds. On Node 22, keeping an `AbortSignal.timeout()` signal in this
+map can retain a completed render even after the timeout fires. Node's timeout
+registry holds a timer whose async context reaches the headers. The headers
+then keep the signal reachable through the weak map, preventing cleanup.
+Run `vp test run --project web --reporter=agent board-lookup-deadline.test.ts`
+to check collection and the remaining retry budget when changing this code.
+
 The web-local [Next 16.4.6 patch](../../packages/web/patches/next@16.4.6.patch)
 releases request state from closed responses. Next's response adapter registers
 close callbacks with `once`, including its CJS, ESM and bundled production

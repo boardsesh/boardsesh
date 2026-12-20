@@ -3,29 +3,11 @@ import { headers } from 'next/headers';
 import { BOARD_LOOKUP_HEADER } from '@boardsesh/shared-schema/board-lookup';
 import { webLogger } from './observability/logger';
 import { RAILWAY_REQUEST_ID_HEADER } from './observability/sentry-tracing';
-import { isDeadlineError, SSR_BACKEND_FETCH_TIMEOUT_MS } from './ssr-fetch-deadline';
-
-// Next can render metadata again after a page failure, in a new React cache
-// scope but with the same request headers. Share only time, never access or
-// results. A fresh request (including Try again) gets a fresh deadline.
-const deadlines = new WeakMap<Headers, Map<string, AbortSignal>>();
+import { isDeadlineError } from './ssr-fetch-deadline';
+import { boardLookupSignal } from './board-lookup-deadline';
 
 export async function boardLookupDeadline(slug: string): Promise<AbortSignal> {
-  const incoming = await headers();
-  let boards = deadlines.get(incoming);
-  if (!boards) {
-    boards = new Map();
-    deadlines.set(incoming, boards);
-  }
-  let signal = boards.get(slug);
-  if (!signal) {
-    signal = AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS);
-    boards.set(slug, signal);
-  }
-  // A second render can otherwise start credential admission on the same
-  // stalled backend. Check again before dispatch if admission used the budget.
-  signal.throwIfAborted();
-  return signal;
+  return boardLookupSignal(await headers(), slug);
 }
 
 /** Keep the edge request id local. Only a fresh opaque attempt id goes upstream. */
