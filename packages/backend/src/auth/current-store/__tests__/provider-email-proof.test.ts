@@ -86,6 +86,11 @@ describe.each(['legacy', 'current-store', 'better-auth'] as const)('required pro
     await environment?.close();
   });
   beforeEach(async () => {
+    // Only the pre-enforcement writers require mirroring off. Both enforced
+    // writers inherit the suite setting so CI exercises the mirrored paths.
+    if (legacy) {
+      vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    }
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
     vi.stubEnv('CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE', 'required');
     const database = environment.database;
