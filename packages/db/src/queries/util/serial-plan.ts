@@ -51,6 +51,29 @@ function getExecute(db: SerialPlanDb): SerialPlanExecute | null {
   return typeof candidate.execute === 'function' ? (candidate.execute.bind(db) as SerialPlanExecute) : null;
 }
 
+/** Report the phase and return the remaining positive milliseconds, or throw if the caller has left. */
+export type SerialPlanReadBudget = (phase: 'acquire' | 'setup' | 'select') => number;
+
+/**
+ * Use the same transaction-local scope and round trip as setSerialPlan.
+ * pg_settings exposes statement_timeout in milliseconds, including when the
+ * configured value uses another unit. Zero disables the server limit. Leave
+ * any stricter limit in place and never change the next pool user's settings.
+ */
+async function setBoundedSerialPlan(db: SerialPlanStatementRunner, remainingMs: number): Promise<void> {
+  await db.execute(sql`
+    SELECT set_config('max_parallel_workers_per_gather', '0', true),
+           set_config(
+             'statement_timeout',
+             LEAST(
+               ${remainingMs}::bigint,
+               NULLIF((SELECT setting::bigint FROM pg_catalog.pg_settings WHERE name = 'statement_timeout'), 0)
+             )::text,
+             true
+           )
+  `);
+}
+
 /**
  * Run `query` with per-gather parallelism disabled.
  *
@@ -77,11 +100,23 @@ function getExecute(db: SerialPlanDb): SerialPlanExecute | null {
  * but not `transaction`; production call sites always pass a real client, so the
  * transaction branch is what scopes `SET LOCAL` correctly.
  */
-export async function withSerialPlan<T>(db: SerialPlanDb, query: (tx: SerialPlanDb) => Promise<T>): Promise<T> {
+export async function withSerialPlan<T>(
+  db: SerialPlanDb,
+  query: (tx: SerialPlanDb) => Promise<T>,
+  readBudget?: SerialPlanReadBudget,
+): Promise<T> {
   const transaction = getTransaction(db);
   if (transaction) {
+    // Every new transaction, including a fallback search, queues for a
+    // connection. Both this wait and the setup round trip can use the budget.
+    readBudget?.('acquire');
     return transaction(async (transactionDb) => {
-      await setSerialPlan(transactionDb);
+      if (readBudget) {
+        await setBoundedSerialPlan(transactionDb, readBudget('setup'));
+        readBudget('select');
+      } else {
+        await setSerialPlan(transactionDb);
+      }
       return query(transactionDb);
     });
   }

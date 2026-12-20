@@ -2,7 +2,7 @@ import { type SQL, desc, sql, and, eq } from 'drizzle-orm';
 import { alias, type SubqueryWithSelection } from 'drizzle-orm/pg-core';
 import type { DbInstance } from '../../client/postgres';
 import { boardClimbs, boardClimbStats, boardClimbGrades, boardClimbPopularity } from '../../schema/index';
-import { withSerialPlan } from '../util/serial-plan';
+import { withSerialPlan, type SerialPlanDb as SearchDb, type SerialPlanReadBudget } from '../util/serial-plan';
 import { isClimbPopularityReady } from './climb-popularity';
 import {
   createClimbFilters,
@@ -146,8 +146,7 @@ function mapResultToClimbRow(result: RawSelectResult, params: BoardRouteParams, 
   };
 }
 
-type TransactionDb = Parameters<Parameters<DbInstance['transaction']>[0]>[0];
-type SearchDb = DbInstance | TransactionDb;
+type SearchPlan = (query: (tx: SearchDb) => Promise<ClimbSearchResult>) => Promise<ClimbSearchResult>;
 export type StatsDrivenSort = 'ascents' | 'quality';
 
 export { MAX_SEARCH_PAGE };
@@ -174,18 +173,21 @@ export function getStatsDrivenSort(sortBy: string, sortOrder: 'asc' | 'desc'): S
  * Shared between the GraphQL backend resolver and Next.js SSR.
  *
  * @param db Top-level Drizzle database instance. Transaction-scoped callers
- * would need an explicit signature change and must preserve standardSearch's
- * and statsDrivenSearch's transaction-scoped SET LOCAL guards.
+ * would need an explicit signature change and must preserve the transaction-scoped
+ * guards around every page read.
  * @param params Board route parameters
  * @param searchParams Search/filter parameters
  * @param userId Optional user ID for personal progress filters
+ * @param readBudget Optional caller deadline shared by every search transaction
  */
 export const searchClimbs = async (
   db: DbInstance,
   params: BoardRouteParams,
   searchParams: ClimbSearchParams,
   userId?: string,
+  readBudget?: SerialPlanReadBudget,
 ): Promise<ClimbSearchResult> => {
+  const runPlan: SearchPlan = (query) => withSerialPlan(db, query, readBudget);
   const page = clampSearchPage(searchParams.page);
   const pageSize = searchParams.pageSize ?? 20;
 
@@ -209,6 +211,23 @@ export const searchClimbs = async (
   const sortOrder = searchParams.sortOrder === 'asc' ? 'asc' : 'desc';
   const statsDrivenSort = getStatsDrivenSort(sortBy, sortOrder);
 
+  const standardSearch = (orderStatsHavingFirst: boolean, popularTable: PopularTableOrdering | null = null) =>
+    runPlan((tx) =>
+      runStandardSearch(
+        tx,
+        params,
+        searchParams,
+        filters,
+        sortBy,
+        sortOrder,
+        isDraftsQuery,
+        page,
+        pageSize,
+        orderStatsHavingFirst,
+        popularTable,
+      ),
+    );
+
   const hasStatsFilters = filters.hasRequiredStatsFilters();
   // Cross-angle keeps the aggregation: it ranks every climb by its effective
   // row, which no per-angle walk can serve, and a per-candidate lookup of the
@@ -220,10 +239,9 @@ export const searchClimbs = async (
     !filters.isCrossAngleStats &&
     (await isClimbPopularityReady(db, params.board_name))
   ) {
-    return popularitySearch(db, params, searchParams, filters, page, pageSize);
-  }
-  if (!statsDrivenSort) {
-    return standardSearch(db, params, searchParams, filters, sortBy, sortOrder, isDraftsQuery, page, pageSize, false);
+    return popularitySearch(runPlan, params, searchParams, filters, page, pageSize, (ordering) =>
+      standardSearch(false, ordering),
+    );
   }
 
   const path = chooseSearchPath({
@@ -236,12 +254,12 @@ export const searchClimbs = async (
     hasStatsFilters,
   });
 
-  if (path === 'standard-only') {
-    return standardSearch(db, params, searchParams, filters, sortBy, sortOrder, isDraftsQuery, page, pageSize, false);
+  if (!statsDrivenSort || path === 'standard-only') {
+    return standardSearch(false);
   }
 
   // Both 'stats-driven-only' and 'stats-driven-with-fallback' start with statsDriven.
-  const statsResult = await statsDrivenSearch(db, params, filters, statsDrivenSort, page, pageSize);
+  const statsResult = await runPlan((tx) => runStatsDrivenSearch(tx, params, filters, statsDrivenSort, page, pageSize));
   if (statsResult.hasMore) {
     return statsResult;
   }
@@ -276,7 +294,7 @@ export const searchClimbs = async (
   // Future work: keyset pagination or a popular_climbs materialized view so the
   // stats-driven path can rank stats-less climbs natively.
   if (path === 'stats-driven-with-fallback') {
-    return standardSearch(db, params, searchParams, filters, sortBy, sortOrder, isDraftsQuery, page, pageSize, true);
+    return standardSearch(true);
   }
   return statsResult;
 };
@@ -386,17 +404,6 @@ export function chooseSearchPath(input: {
  * All climb filters (including personal progress like hideCompleted) are in
  * the WHERE clause — not the JOIN ON — so they apply correctly to the result set.
  */
-async function statsDrivenSearch(
-  db: SearchDb,
-  params: BoardRouteParams,
-  filters: ReturnType<typeof createClimbFilters>,
-  sortBy: StatsDrivenSort,
-  page: number,
-  pageSize: number,
-): Promise<ClimbSearchResult> {
-  return withSerialPlan(db, (tx) => runStatsDrivenSearch(tx, params, filters, sortBy, page, pageSize));
-}
-
 async function runStatsDrivenSearch(
   db: SearchDb,
   params: BoardRouteParams,
@@ -709,12 +716,13 @@ async function selectPageWithGradesJoined(
  * Never used under cross-angle (see searchClimbs).
  */
 async function popularitySearch(
-  db: DbInstance,
+  runPlan: SearchPlan,
   params: BoardRouteParams,
   searchParams: ClimbSearchParams,
   filters: ReturnType<typeof createClimbFilters>,
   page: number,
   pageSize: number,
+  fallback: (ordering: PopularTableOrdering) => Promise<ClimbSearchResult>,
 ): Promise<ClimbSearchResult> {
   // The walk reads the stats row without a grades join (like
   // selectPageThenJoinGrades), so it needs the split grade predicate; it
@@ -730,7 +738,7 @@ async function popularitySearch(
 
   if (canWalk) {
     const copyConditions = popularityCopyConditions(boardClimbPopularity, searchParams);
-    const walk = await withSerialPlan(db, (tx) =>
+    const walk = await runPlan((tx) =>
       runPopularityWalk(tx, params, filters, statsRowConditions, copyConditions, page, pageSize),
     );
     if (walk.hasMore) {
@@ -738,7 +746,7 @@ async function popularitySearch(
     }
   }
 
-  return standardSearch(db, params, searchParams, filters, 'popular', 'desc', false, page, pageSize, false, {
+  return fallback({
     copyConditions: canWalk ? popularityCopyConditions(popularityAtAngle, searchParams) : [],
   });
 }
@@ -881,38 +889,8 @@ function popularTableSortKeys(params: BoardRouteParams, ordering: PopularTableOr
  * draft queries.
  *
  * @param orderStatsHavingFirst Pass `true` only from the stats-driven fallback so
- * the result window lines up with statsDrivenSearch's pages. See runStandardSearch.
+ * the result window lines up with runStatsDrivenSearch's pages. See runStandardSearch.
  */
-async function standardSearch(
-  db: SearchDb,
-  params: BoardRouteParams,
-  searchParams: ClimbSearchParams,
-  filters: ReturnType<typeof createClimbFilters>,
-  sortBy: string,
-  sortOrder: string,
-  isDraftsQuery: boolean,
-  page: number,
-  pageSize: number,
-  orderStatsHavingFirst: boolean,
-  popularTable: PopularTableOrdering | null = null,
-): Promise<ClimbSearchResult> {
-  return withSerialPlan(db, (tx) =>
-    runStandardSearch(
-      tx,
-      params,
-      searchParams,
-      filters,
-      sortBy,
-      sortOrder,
-      isDraftsQuery,
-      page,
-      pageSize,
-      orderStatsHavingFirst,
-      popularTable,
-    ),
-  );
-}
-
 async function runStandardSearch(
   db: SearchDb,
   params: BoardRouteParams,
@@ -992,6 +970,7 @@ async function runStandardSearch(
   // Random sort: see `randomSortKeySql` for the seed and the cost.
   const randomOrderExpr = sortBy === 'random' ? randomSortKeySql(searchParams.sortSeed) : null;
 
+  const statsConditions = isDraftsQuery ? [] : filters.getClimbStatsConditions();
   const whereConditions = [
     ...filters.getClimbWhereConditions(),
     // Draft climbs may have NULL compatible_size_ids (denormalized columns not yet populated),
@@ -999,7 +978,7 @@ async function runStandardSearch(
     ...(isDraftsQuery ? [] : filters.getSizeConditions()),
     // Draft climbs never have board_climb_stats rows, so stats-based filters
     // (grade range, min ascents, quality, accuracy) would reject every draft.
-    ...(isDraftsQuery ? [] : filters.getClimbStatsConditions()),
+    ...statsConditions,
   ];
 
   const selectFields = {
@@ -1061,7 +1040,7 @@ async function runStandardSearch(
   // Stats-presence key, used ONLY by the stats-driven fallback (issue #1971). It
   // pins every climb that has a board_climb_stats row at this angle ahead of every
   // stats-less one, so the unified order becomes
-  //   [stats-having, in exactly statsDrivenSearch's order] ++ [stats-less by uuid DESC]
+  //   [stats-having, in exactly runStatsDrivenSearch's order] ++ [stats-less by uuid DESC]
   // and each fallback page is a prefix-compatible continuation of the stats-driven
   // pages — nothing duplicated or skipped at the boundary. Rows with a non-NULL sort
   // key are unaffected (they already sort ahead of every NULL); the key only
@@ -1077,11 +1056,29 @@ async function runStandardSearch(
         desc(boardClimbs.uuid),
       ];
 
+  // When a fallback filters and ranks without grades, cut the page of IDs
+  // before joining grades or loading the wide climb rows. The stats key is
+  // unique per climb and angle. Repeat the same order after hydration.
+  const statsJoin = and(...filters.getClimbStatsJoinConditions());
+  const pageIds =
+    orderStatsHavingFirst && !personalGradeJoin && statsConditions.length === 0
+      ? db
+          .select({ uuid: boardClimbs.uuid })
+          .from(boardClimbs)
+          .leftJoin(boardClimbStats, statsJoin)
+          .where(and(...whereConditions))
+          .orderBy(...orderByKeys)
+          .limit(pageSize + 1)
+          .offset(page * pageSize)
+          .as('fallback_page')
+      : null;
+
   // LEFT JOIN preserves climbs without stats (they get NULL stats columns).
-  const withStatsJoin = db
-    .select(selectFields)
-    .from(boardClimbs)
-    .leftJoin(boardClimbStats, and(...filters.getClimbStatsJoinConditions()));
+  const rows = db.select(selectFields);
+  const fromClimbs = pageIds
+    ? rows.from(pageIds).innerJoin(boardClimbs, eq(boardClimbs.uuid, pageIds.uuid))
+    : rows.from(boardClimbs);
+  const withStatsJoin = fromClimbs.leftJoin(boardClimbStats, statsJoin);
 
   // The climb's own set-angle row, joined only under cross-angle. Must come before
   // the grades join: that join's ON clause reads the resolved angle, which names
@@ -1128,11 +1125,13 @@ async function runStandardSearch(
       )
     : queryWithPopularCounts;
 
-  const results: RawSelectResult[] = (await queryWithJoins
-    .where(and(...whereConditions))
-    .orderBy(...orderByKeys)
-    .limit(pageSize + 1)
-    .offset(page * pageSize)) as unknown as RawSelectResult[];
+  const results = (await (pageIds
+    ? queryWithJoins.orderBy(...orderByKeys)
+    : queryWithJoins
+        .where(and(...whereConditions))
+        .orderBy(...orderByKeys)
+        .limit(pageSize + 1)
+        .offset(page * pageSize))) as unknown as RawSelectResult[];
 
   const hasMore = results.length > pageSize;
   const trimmed = hasMore ? results.slice(0, pageSize) : results;
