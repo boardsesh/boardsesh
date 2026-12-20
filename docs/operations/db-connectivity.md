@@ -230,6 +230,32 @@ process-local copy. An unbounded local map in a long-lived process is a worse
 failure than re-running the statement, and single-flight alone still covers the
 concurrency of the miss, which is the half that protects the pool.
 
+## Climb search concurrency on shared pools (#8584)
+
+Backend search pages and total counts share one queue per primary pool.
+The web server applies the same rule to its own uncached list reads.
+Cache hits and precomputed results skip the queue. A page keeps one slot for
+its popularity readiness check and any sequential fallback queries. The slot
+is released when the database work settles, even if the caller has left.
+
+| Shared pool size | Concurrent searches | Maximum queued searches |
+| --- | --- | --- |
+| 2 or 3 | 1 | 4 |
+| 5 | 2 | 8 |
+| 10 | 5 | 20 |
+
+Searches can use half the configured connections, rounded down. Other work can
+still use the whole pool. A dedicated read replica or a pool of one bypasses
+this limit. There are no additional connections. Up to four batches wait in
+arrival order for at most two seconds before postgres.js sees the work. This
+wait counts against the web read deadline. It does not cap SQL execution time.
+
+A full queue or an expired wait returns a retryable `SERVICE_UNAVAILABLE`
+for GraphQL searches. Place preview cards send an uncached 503 with
+`Retry-After`. Public list pages propagate the failure through the existing
+5xx path so the cache never stores a false empty list. For measurements see
+[Web board lookup timeouts](../backend/logging.md#web-board-lookup-timeouts-8584).
+
 ## Front-door read deadlines and pool sizing (#4461)
 
 The connect retry above bounds a _failed_ connect. It does nothing about a

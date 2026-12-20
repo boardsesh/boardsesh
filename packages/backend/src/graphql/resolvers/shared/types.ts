@@ -9,6 +9,7 @@ export type ClimbSearchContext = {
   params: ParsedBoardRouteParameters;
   searchParams: ClimbSearchParams;
   userId: string | undefined;
+  signal?: AbortSignal;
   // Cached results to avoid duplicate queries when multiple fields are requested
   _pendingClimbs?: Promise<Climb[]>;
   _cachedClimbs?: Climb[];

@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createPrivateOgImageHeaders } from '@boardsesh/board-render';
+import { ClimbSearchBusyError } from '@boardsesh/db/client';
 import { applyCorsHeaders } from './cors';
 import { getPublicClientIp } from '../utils/client-ip';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
@@ -141,7 +142,11 @@ function answerLoadFailure(req: IncomingMessage, res: ServerResponse, error: unk
     sendNotFound(req, res);
     return;
   }
-  if (error instanceof CardReadsSaturatedError || error instanceof PlacePhotoTemporarilyUnavailableError) {
+  if (
+    error instanceof CardReadsSaturatedError ||
+    error instanceof PlacePhotoTemporarilyUnavailableError ||
+    error instanceof ClimbSearchBusyError
+  ) {
     sendSaturated(req, res, error.message);
     return;
   }

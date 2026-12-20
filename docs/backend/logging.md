@@ -243,10 +243,16 @@ Never use it to grant access or identify a viewer.
   connection, including new connections being established. `reads.assigned`
   can include pipeline waits. `reads.unknown` means the driver did not
   expose assignment. None of these numbers measures SQL execution time.
-- `searches.waiting` counts search transactions awaiting BEGIN and
-  `searches.acquired` counts transactions from BEGIN through settlement on
-  that process. Compare these with the primary pool size only when
-  `searches.sharedPool` is true. Other traffic can also occupy slots.
+- `searches.queued` counts pages and counts waiting outside postgres.js.
+  `searches.limit` is their combined concurrency limit on this process.
+  After admission, `searches.waiting` counts transactions awaiting BEGIN and
+  `searches.acquired` counts transactions from BEGIN through settlement.
+  Only compare them with the primary pool size when `searches.sharedPool`
+  is true. Other traffic can also occupy connections.
+- `[climbSearch] admission refused` reports the operation, the same counters
+  and a reason of `full` or `timeout`. Compare those warnings with
+  `[SearchClimbsMetrics]` latency for successful searches and board lookup
+  failures. HTTP disconnects leave the queue without an overload warning.
 
 The web deadline is three seconds. A fresh HTTP request can try again.
 An expired route lookup stops starting new statements. A statement already

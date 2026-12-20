@@ -1,4 +1,6 @@
 import type { Climb } from '@boardsesh/shared-schema';
+import { ClimbSearchBusyError } from '@boardsesh/db/client';
+import { GraphQLError } from 'graphql';
 import { searchClimbs as searchClimbsQuery, countClimbs } from '../../../db/queries/climbs/index';
 import type { ClimbSearchContext } from '../shared/types';
 import { searchCache, DEFAULT_SEARCH_CACHE_TTL } from '../../../services/search-cache';
@@ -12,6 +14,22 @@ type CachedClimbsResult = {
   climbs: Climb[];
   hasMore: boolean;
 };
+
+async function readSearchField<Result>(
+  parent: ClimbSearchContext,
+  query: (...args: Parameters<typeof searchClimbsQuery>) => Promise<Result>,
+) {
+  try {
+    return await query(parent.params, parent.searchParams, parent.userId, parent.signal);
+  } catch (error) {
+    if (!(error instanceof ClimbSearchBusyError)) {
+      throw error;
+    }
+    throw new GraphQLError('Climb search is temporarily unavailable', {
+      extensions: { code: 'SERVICE_UNAVAILABLE', retryAfterSeconds: 1, http: { status: 503 } },
+    });
+  }
+}
 
 /** Pull the stable latency dimensions out of the search context. */
 function metricDimensions(parent: ClimbSearchContext): Omit<SearchClimbsMetricDimensions, 'resultCount'> {
@@ -41,7 +59,7 @@ async function loadClimbs(parent: ClimbSearchContext): Promise<Climb[]> {
 
   // User-specific queries bypass Redis cache entirely
   if (!parent._isCacheable) {
-    const result = await searchClimbsQuery(parent.params, parent.searchParams, parent.userId);
+    const result = await readSearchField(parent, searchClimbsQuery);
     parent._cachedClimbs = result.climbs;
     parent._cachedHasMore = result.hasMore;
     return finalize(result.climbs, 'db');
@@ -56,7 +74,7 @@ async function loadClimbs(parent: ClimbSearchContext): Promise<Climb[]> {
   }
 
   // Cache miss — query DB and store in Redis
-  const result = await searchClimbsQuery(parent.params, parent.searchParams, parent.userId);
+  const result = await readSearchField(parent, searchClimbsQuery);
   parent._cachedClimbs = result.climbs;
   parent._cachedHasMore = result.hasMore;
 
@@ -95,7 +113,7 @@ export const climbFieldResolvers = {
     }
 
     if (!parent._isCacheable) {
-      const count = await countClimbs(parent.params, parent.searchParams, parent.userId);
+      const count = await readSearchField(parent, countClimbs);
       parent._cachedTotalCount = count;
       return finalize(count, 'db');
     }
@@ -107,7 +125,7 @@ export const climbFieldResolvers = {
       return finalize(cached, 'redis');
     }
 
-    const count = await countClimbs(parent.params, parent.searchParams, parent.userId);
+    const count = await readSearchField(parent, countClimbs);
     parent._cachedTotalCount = count;
 
     searchCache.setCachedResult(cacheKey, count, DEFAULT_SEARCH_CACHE_TTL);

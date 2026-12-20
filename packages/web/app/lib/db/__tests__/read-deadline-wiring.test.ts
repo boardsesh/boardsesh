@@ -43,6 +43,7 @@ vi.mock('@/app/lib/db/db', () => ({
   sql: mockSqlTag,
   rowsFromResult: <T>(result: unknown): T[] => (Array.isArray(result) ? (result as T[]) : []),
   getReadDb: vi.fn(() => ({})),
+  getClimbSearchAdmission: () => ({ run: (work: () => Promise<unknown>) => work() }),
 }));
 
 vi.mock('@boardsesh/db/queries', async (importOriginal) => ({

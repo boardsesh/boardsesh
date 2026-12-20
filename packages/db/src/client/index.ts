@@ -20,6 +20,7 @@ export {
   executeCommandCount,
 } from './postgres';
 export type { DbInstance, DedicatedPoolOverrides, PoolInstance } from './postgres';
+export { ClimbSearchAdmission, ClimbSearchBusyError, getClimbSearchAdmission } from './climb-search-admission';
 export { getConnectionConfig, isLocalDevelopment } from './config';
 export type { ConnectionConfig } from './config';
 export {

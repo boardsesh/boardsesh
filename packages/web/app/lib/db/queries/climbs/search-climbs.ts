@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { getReadDb } from '@/app/lib/db/db';
+import { getClimbSearchAdmission, getReadDb } from '@/app/lib/db/db';
 import {
   searchClimbs as sharedSearchClimbs,
   mapSearchInputToParams,
@@ -43,11 +43,11 @@ async function runListSearch(run: (readBudget: SerialPlanReadBudget) => ReturnTy
   let phaseStartedAt = startedAt;
   let searchPhase: Parameters<SerialPlanReadBudget>[0] = 'acquire';
   let searchTransaction = 0;
-  let timedOut = false;
+  const controller = new AbortController();
   const readBudget: SerialPlanReadBudget = (nextPhase) => {
     const now = performance.now();
     const remainingMs = FRONT_DOOR_READ_DEADLINE_MS - Math.floor(now - startedAt);
-    if (timedOut || remainingMs <= 0) {
+    if (controller.signal.aborted || remainingMs <= 0) {
       throw new DbReadTimeoutError('climb-search', FRONT_DOOR_READ_DEADLINE_MS);
     }
     if (nextPhase === 'acquire') {
@@ -59,10 +59,13 @@ async function runListSearch(run: (readBudget: SerialPlanReadBudget) => ReturnTy
   };
 
   try {
-    return await withReadDeadline('climb-search', run(readBudget));
+    // The page and any fallback run sequentially. Keep their slot until the
+    // actual work settles, even if the caller's deadline wins the race.
+    const pending = getClimbSearchAdmission().run(() => run(readBudget), controller.signal);
+    return await withReadDeadline('climb-search', pending);
   } catch (error) {
     if (error instanceof DbReadTimeoutError) {
-      timedOut = true;
+      controller.abort();
       // The list page already logs the error. Include the stuck phase without
       // any search text, credentials or raw SQL.
       Object.assign(error, {

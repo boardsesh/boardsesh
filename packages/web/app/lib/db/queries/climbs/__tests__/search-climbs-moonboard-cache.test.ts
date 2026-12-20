@@ -41,6 +41,7 @@ vi.mock('next/cache', () => ({
 
 vi.mock('@/app/lib/db/db', () => ({
   getReadDb: vi.fn(() => ({})),
+  getClimbSearchAdmission: () => ({ run: (work: () => Promise<unknown>) => work() }),
 }));
 
 vi.mock('@boardsesh/db/queries', () => ({

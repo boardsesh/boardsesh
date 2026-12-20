@@ -405,7 +405,7 @@ export const climbQueries = {
   searchClimbs: async (
     _: unknown,
     { input }: { input: ClimbSearchInput },
-    ctx: ConnectionContext,
+    ctx: ConnectionContext & { request?: Request },
   ): Promise<ClimbSearchContext> => {
     // 120/min/identity. This is the app's hottest query and infinite scroll fires one
     // request per page, so the limit sits well above any interactive cadence while
@@ -524,12 +524,12 @@ export const climbQueries = {
     // same page for every viewer.
     const userId = ctx.isAuthenticated && hasUserSpecificFilters ? ctx.userId : undefined;
 
-    // Return context for field resolvers - queries are executed lazily per field
-    // Personal progress filters now use boardsesh_ticks table with NextAuth user ID
+    // Yoga aborts request.signal on HTTP disconnect. Keep it out of Redis keys.
     return {
       params,
       searchParams,
       userId,
+      signal: ctx.request?.signal,
       _isCacheable: !hasUserSpecificFilters && isCacheableBoard,
     };
   },
