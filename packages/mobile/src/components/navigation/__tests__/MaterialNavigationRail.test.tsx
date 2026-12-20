@@ -13,6 +13,7 @@ vi.mock('react-native', () => ({
   // branches on `Platform.OS` and only calls `PlatformColor` on iOS.
   Platform: { OS: 'android', select: (spec: Record<string, unknown>) => spec.android ?? spec.default },
   PlatformColor: (name: string) => name,
+  ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-scroll': true }, children),
   View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
     createElement('div', { 'data-style': style == null ? '' : JSON.stringify(style) }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -108,6 +109,11 @@ describe('MaterialNavigationRail', () => {
       row.getAttribute('data-testid')?.replace('tablet-rail-', ''),
     );
     expect(renderedOrder.filter((segment) => segment && SEGMENTS.includes(segment))).toEqual(SEGMENTS);
+  });
+
+  it('keeps Profile reachable by scrolling past the wall cell in a short window', () => {
+    const { container } = render(<MaterialNavigationRail showWallCell />);
+    expect(container.querySelector('[data-scroll] [data-testid="tablet-rail-profile"]')).not.toBeNull();
   });
 
   it('marks only the focused destination selected', () => {

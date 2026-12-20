@@ -160,7 +160,6 @@ vi.mock('../../hooks/use-current-climb-surface', async () => {
   return {
     useCurrentClimbSurface: () =>
       resolveCurrentClimbSurface({
-        isTablet: layoutCfg.widthClass === 'regular',
         widthClass: layoutCfg.widthClass,
         windowWidth: layoutCfg.windowWidth,
         nativeTabBar: layoutCfg.nativeTabBar,

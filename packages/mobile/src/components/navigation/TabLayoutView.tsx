@@ -95,7 +95,6 @@ export function TabLayoutView({
     material: m3.outlineVariant,
   });
   const eagerMountRecord = Platform.OS === 'android';
-  const keepInactiveTabsResident = Platform.OS === 'android';
   // The five tab screens are identical across the JS `Tabs` variants (Material
   // bar vs. the hidden-bar iPad shell), so share one definition. A flat keyed
   // ARRAY (not a Fragment) — Expo Router walks the navigator's direct children
@@ -160,7 +159,8 @@ export function TabLayoutView({
   // the JS rail and pane shell at every width. Native iPad instead keeps one UIKit
   // adaptive sidebar navigator below, with one content column and the current
   // climb in the bottom accessory, like Apple Music.
-  if (deviceLayout.isTablet && !nativeTabBar) {
+  // Keep the same navigator parent when a fold changes the Android display.
+  if ((Platform.OS === 'android' || deviceLayout.isTablet) && !nativeTabBar) {
     const isRegular = deviceLayout.widthClass === 'regular';
     const tabsNavigator = (
       <Tabs
@@ -220,11 +220,7 @@ export function TabLayoutView({
 
   if (!nativeTabBar) {
     return (
-      <Tabs
-        tabBar={renderTabBar}
-        screenOptions={JS_TABS_SCREEN_OPTIONS}
-        detachInactiveScreens={keepInactiveTabsResident ? false : undefined}
-      >
+      <Tabs tabBar={renderTabBar} screenOptions={JS_TABS_SCREEN_OPTIONS}>
         {tabScreens}
       </Tabs>
     );

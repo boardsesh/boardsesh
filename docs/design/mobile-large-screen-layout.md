@@ -86,28 +86,20 @@ these decisions. Screens supply semantic size, a label, and their close request 
 The rest of this section describes the **JS tablet shell**, which Android tablets, Expo web and an iPad
 on the Material variant still use.
 
-A **tablet-sized surface** on the JS shell — an Android tablet, a qualifying web screen, or an iPad on
-Material — gets a multi-column shell; every phone, and a tablet-sized surface in a narrow window, falls
-through to the phone UI **verbatim**. The shell is drawn in each platform's own chrome through
-`TabletSidebar` (`createVariantComponent`): **Material 3** (`MaterialNavigationRail`) on Android
-tablets and web, and the glass `IpadSidebar` rail where the Liquid Glass look applies.
-The size class is pure and unit-tested in `theme/size-class.ts` (`resolveDeviceLayout`), fed window
-width by `hooks/use-device-layout.ts`:
+Android keeps a single JS Tabs navigator across folds, split-screen changes and DeX
+resizes. From 600dp of current window width it uses the 96dp navigation rail. Below
+600dp it uses the bottom bar. The physical display’s short side still determines
+the Android tablet rotation policy and wall panel eligibility. It can change when
+the device unfolds.
 
-- **`compact`** — every phone, plus a tablet window narrower than `REGULAR_WIDTH_BREAKPOINT` (700dp:
-  iPad Slide Over / a narrow Split View, Android split-screen / freeform / DeX). Renders today's phone
-  UI; no phase may regress it.
-- **`regular`** — a tablet window wide enough for the sidebar rail (replacing the bottom tab bar) and a
-  content column. The detail pane needs its own width budget; `expanded` (≥1024dp) is a separate flag.
+On Material iPad and eligible web screens (physical short side at least 600 CSS px),
+the rail starts at 700pt or CSS px. Smaller windows retain the bottom bar. Each
+platform uses its own chrome through `TabletSidebar`.
 
-**Eligibility, not idiom.** The shell admits iPad (`Platform.isPad`) plus Android and web screens whose
-smallest physical-screen width clears **600dp/CSS px** (`resolveIsTablet`, matching Android's
-`sw600dp` tablet qualifier), fed to the same `resolveDeviceLayout`. The signal is launch-fixed (the
-physical screen, not the window), so an eligible device in a small multi-window/DeX/browser window is
-still a tablet surface but reads `compact` from the live width. The live breakpoints are shared across
-variants: below 700 uses the phone chrome, 700–815 adds the rail, 816–1175 also mounts the persistent
-detail pane, and 1176+ has room for the wall column when a board is bound. The `expanded` flag remains
-1024+, independently of those width-budgeted pane decisions.
+The size class in `theme/size-class.ts` comes from `useDeviceLayout`. Compact windows
+show the bottom bar. Regular windows show the rail. At 816 the persistent detail
+pane also fits, and 1176+ has room for a wall column on an eligible device with a
+bound board. The separate `expanded` flag begins at 1024.
 
 **The rail is variant-skinned, IA-identical.** The Material `MaterialNavigationRail` mirrors
 `MaterialTabBar`'s M3 roles laid out vertically — a `secondaryContainer` active-indicator pill
@@ -189,12 +181,7 @@ tab-bar analogue, so its active row follows the same chrome-glyph rule as `Nativ
 pill as the active affordance — not a brand-violet tint. Brand colour stays for genuine accents, per the
 chrome-glyph rule documented under Iconography in [ai-design-guidelines.md](ai-design-guidelines.md#iconography).
 
-**The shell is width-adaptive, not idiom-adaptive.** Size class is driven by the launch-fixed tablet
-flag (`Platform.isPad`, Android `sw600dp`, or web physical short side ≥600px) plus the live window
-width; only width is live. The guarantee is "the right layout for the current window width on a
-tablet-sized surface," not a layout that re-derives the device idiom across Stage Manager, DeX, a
-browser resize, or an external display. Note also the deliberate choice of a
-bespoke 96dp icon-over-label rail instead of a `UISplitViewController` sidebar (iOS) / a full Material
+The JS shell uses a bespoke 96dp icon-over-label rail instead of a `UISplitViewController` sidebar (iOS) / a full Material
 navigation **drawer** (Android, `expanded` width): a Phase-1 call that keeps the rail simple but means
 it won't inherit system sidebar behaviours (collapse control, pointer magnetism). Revisit in Phase 2+
 whether to adopt a true wide text sidebar / the iPadOS 18 floating-tab-bar-to-sidebar pattern, and the

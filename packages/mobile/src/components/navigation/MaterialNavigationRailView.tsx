@@ -2,7 +2,7 @@ import { MaterialDesignIcon } from '../MaterialDesignIcon';
 import { memo, useCallback, useMemo, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SidebarScrollView } from './SidebarScrollView';
 import { useTheme } from '../../providers/theme-provider';
 import { SIDEBAR_WIDTH } from '../../theme/layout';
 import { material, spacing } from '../../theme/tokens';
@@ -97,7 +97,6 @@ export function MaterialNavigationRailView({
   const { t } = useTranslation('common');
   const { t: tSession } = useTranslation('session');
   const { t: tPlaylists } = useTranslation('playlists');
-  const insets = useSafeAreaInsets();
   const { m3, m3SurfaceContainers } = useTheme();
 
   // Same destinations and i18n keys as IpadSidebar / MaterialTabBar so the rail,
@@ -148,46 +147,43 @@ export function MaterialNavigationRailView({
         styles.rail,
         {
           width: SIDEBAR_WIDTH,
-          paddingTop: insets.top + spacing[3],
-          paddingBottom: insets.bottom + spacing[3],
           // M3 depth by tone: the rail is chrome, a step above the content canvas.
           backgroundColor: m3SurfaceContainers.low,
           borderRightColor: m3.outlineVariant,
         },
       ]}
     >
-      {/* Primary destinations form one tab group; the account row and the wall cell
+      <SidebarScrollView>
+        {/* Primary destinations form one tab group; the account row and the wall cell
           are labelled siblings outside it, so screen readers read a coherent set. */}
-      <View style={styles.navGroup} accessibilityRole="tablist">
-        {primary.map((destination) => (
-          <RailItem
-            key={destination.segment}
-            destination={destination}
-            focused={destination.segment === activeSegment}
-            onPress={handleNavigate}
-          />
-        ))}
-      </View>
-      <View style={styles.spacer} />
-      {/* Ambient "now on the wall" anchor, pinned above the account row. Hidden when
+        <View style={styles.navGroup} accessibilityRole="tablist">
+          {primary.map((destination) => (
+            <RailItem
+              key={destination.segment}
+              destination={destination}
+              focused={destination.segment === activeSegment}
+              onPress={handleNavigate}
+            />
+          ))}
+        </View>
+        <View style={styles.spacer} />
+        {/* Ambient "now on the wall" anchor, pinned above the account row. Hidden when
           the shell shows the full wall column/strip so there's one wall surface per
           layout. Reads the Material tonal `systemColors` on Android. */}
-      {wallCell}
-      {/* Profile is a nav destination too, so its `tab` role must live inside a
+        {wallCell}
+        {/* Profile is a nav destination too, so its `tab` role must live inside a
           tablist — its own here, keeping the ambient wall cell (a plain button)
           outside so it doesn't split the primary tab run. */}
-      <View style={styles.accountGroup} accessibilityRole="tablist">
-        <RailItem destination={account} focused={account.segment === activeSegment} onPress={handleNavigate} />
-      </View>
+        <View style={styles.accountGroup} accessibilityRole="tablist">
+          <RailItem destination={account} focused={account.segment === activeSegment} onPress={handleNavigate} />
+        </View>
+      </SidebarScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   rail: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: spacing[1],
     borderRightWidth: StyleSheet.hairlineWidth,
   },
   navGroup: {

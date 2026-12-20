@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SidebarScrollView } from './SidebarScrollView';
 import { GlassSurface } from '../GlassSurface';
 import { PressableSurface } from '../PressableSurface';
 import { SidebarWallCell } from './SidebarWallCell';
@@ -102,7 +102,6 @@ function IpadSidebarComponent({ showWallCell = true }: { showWallCell?: boolean 
   const { t: tPlaylists } = useTranslation('playlists');
   const router = useRouter();
   const segments = useSegments();
-  const insets = useSafeAreaInsets();
   const { systemColors } = useTheme();
 
   // Default to the cold-start tab so the rail always shows a selection on first
@@ -145,8 +144,6 @@ function IpadSidebarComponent({ showWallCell = true }: { showWallCell?: boolean 
         styles.rail,
         {
           width: SIDEBAR_WIDTH,
-          paddingTop: insets.top + spacing[3],
-          paddingBottom: insets.bottom + spacing[3],
           borderRightColor: systemColors.separator,
         },
       ]}
@@ -160,30 +157,32 @@ function IpadSidebarComponent({ showWallCell = true }: { showWallCell?: boolean 
         level="level0"
         pointerEvents="none"
       />
-      {/* The primary destinations form one tab group; the account row and the
+      <SidebarScrollView>
+        {/* The primary destinations form one tab group; the account row and the
           wall cell are labelled siblings outside it, so VoiceOver reads a coherent
           set rather than a flat run of tabs split by a button. */}
-      <View style={styles.navGroup} accessibilityRole="tablist">
-        {primary.map((destination) => (
-          <SidebarItem
-            key={destination.segment}
-            destination={destination}
-            focused={destination.segment === activeSegment}
-            onPress={handleNavigate}
-          />
-        ))}
-      </View>
-      <View style={styles.spacer} />
-      {/* Ambient "now on the wall" anchor, pinned above the account row. Hidden
+        <View style={styles.navGroup} accessibilityRole="tablist">
+          {primary.map((destination) => (
+            <SidebarItem
+              key={destination.segment}
+              destination={destination}
+              focused={destination.segment === activeSegment}
+              onPress={handleNavigate}
+            />
+          ))}
+        </View>
+        <View style={styles.spacer} />
+        {/* Ambient "now on the wall" anchor, pinned above the account row. Hidden
           when the shell shows the full wall column (landscape) so there's one
           wall surface per layout. */}
-      {showWallCell ? <SidebarWallCell /> : null}
-      {/* Profile is a nav destination too, so its `tab` role must live inside a
+        {showWallCell ? <SidebarWallCell /> : null}
+        {/* Profile is a nav destination too, so its `tab` role must live inside a
           tablist — its own here, keeping the ambient wall cell (a plain button)
           outside so it doesn't split the primary tab run. */}
-      <View style={styles.accountGroup} accessibilityRole="tablist">
-        <SidebarItem destination={account} focused={account.segment === activeSegment} onPress={handleNavigate} />
-      </View>
+        <View style={styles.accountGroup} accessibilityRole="tablist">
+          <SidebarItem destination={account} focused={account.segment === activeSegment} onPress={handleNavigate} />
+        </View>
+      </SidebarScrollView>
     </View>
   );
 }
@@ -192,9 +191,6 @@ export const IpadSidebar = memo(IpadSidebarComponent);
 
 const styles = StyleSheet.create({
   rail: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: spacing[1],
     borderRightWidth: StyleSheet.hairlineWidth,
   },
   navGroup: {
