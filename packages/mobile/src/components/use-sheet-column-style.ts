@@ -87,20 +87,20 @@ export function useSheetColumnStyle(
       return fillStyle;
     }
     const index = Math.min(Math.max(activeIndex, 0), snapPoints.length - 1);
-    // Reached only on iOS (early return above), so `Platform.Version` is the iOS
-    // version string (e.g. "26.1"). The card gap exists only from iOS 26.
-    const topGapPt = parseInt(String(Platform.Version), 10) >= 26 ? SHEET_TOP_GAP_PT : 0;
-    const height = detentColumnHeight(snapPoints[index], windowHeight, insets.top, topGapPt);
+    const height = iosDetentColumnHeight(snapPoints[index], windowHeight, insets.top);
     return height == null ? fillStyle : { height };
   }, [snapPoints, enableDynamicSizing, activeIndex, windowHeight, insets.top, contentSizedOnAndroid, fillsDetent]);
 }
 
-function detentColumnHeight(
+/** Estimate available space for a snap point without applying a fixed column style. */
+export function iosDetentColumnHeight(
   snapPoint: string | number,
   windowHeight: number,
   topInset: number,
-  topGapPt: number,
 ): number | null {
+  if (Platform.OS !== 'ios') {
+    return null;
+  }
   if (typeof snapPoint === 'number') {
     return Math.round(snapPoint) - SHEET_TOP_CHROME_PT;
   }
@@ -112,5 +112,6 @@ function detentColumnHeight(
   if (!Number.isFinite(fraction)) {
     return null;
   }
+  const topGapPt = parseInt(String(Platform.Version), 10) >= 26 ? SHEET_TOP_GAP_PT : 0;
   return Math.round((windowHeight - topInset - topGapPt) * fraction) - SHEET_TOP_CHROME_PT;
 }
