@@ -60,7 +60,7 @@ import {
 } from './gym-page-view-model';
 import { GymPageHeaderActions } from './GymPageHeaderActions';
 import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-item';
-import type { GymPageActions } from './GymPageSections';
+import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymReportAction } from './use-gym-report-action';
@@ -360,77 +360,22 @@ function GymPageContent({
   }, []);
   const mapsUrl = useMemo(() => gymMapsUrl(gym, MAPS_PLATFORM), [gym]);
 
-  const actions = useMemo<GymPageActions>(
-    () => ({
-      onOpenAddress: () => void openExternal(mapsUrl, isGymPageExternalUrl),
-      onClaim: claim,
-      onSignIn: claimSignIn,
-      onStartRow: (row: GymStartRow) => {
-        if (row === 'boards') {
-          scrollToBoards();
-        } else if (row === 'hours') {
-          editGym();
-        } else {
-          openManage('kiosks');
-        }
-      },
-      onStaffTool: (tool: GymStaffTool) => {
-        if (tool === 'editDetails') {
-          editGym();
-        } else if (tool === 'insights') {
-          hapticSelection();
-          router.push(gymAnalyticsHref(gym.uuid, stack));
-        } else if (tool === 'nearbyBoards') {
-          openManage('boards');
-        } else {
-          openManage(tool);
-        }
-      },
-      onInfoRow: (row: GymInfoRow) => {
-        if (row === 'website') {
-          void openExternal(gymWebsiteUrl(gym.website), isGymPageExternalUrl);
-        } else if (row === 'phone') {
-          void openExternal(gymPhoneUrl(gym.contactPhone), isGymPageExternalUrl);
-        } else if (row === 'email') {
-          void openExternal(gymEmailUrl(gym.contactEmail), isGymPageExternalUrl);
-        }
-      },
-      onSetUpBoard: () => {
-        hapticSelection();
-        // With the add-a-board wizard on the gym is already known: open the
-        // wizard on its boards ("Boards at {gym}"), where an existing one can
-        // be taken before a copy is added. Off, the builder as before.
-        if (wizardEnabled) {
-          trackBoardPickerAddSelected({ kind: 'board', surface: 'gym_page', boardKind: 'gym' });
-          trackBoardKindChosen({ kind: 'gym', surface: 'gym_page', preAnswered: true });
-          router.push(wizardGymBoardsHref({ returnTo: boardReturnTo, entry: 'gym_page', trail: [] }, gym.uuid));
-          return;
-        }
-        router.push(addBoardRoute('board', { returnTo: boardReturnTo }));
-      },
-      onRetryBoards: () => void refetchBoards(),
-      onReport: () => reportAction?.open(),
-    }),
-    [
-      openExternal,
-      mapsUrl,
-      claim,
-      claimSignIn,
-      scrollToBoards,
-      editGym,
-      openManage,
-      gym.website,
-      gym.uuid,
-      gym.contactPhone,
-      gym.contactEmail,
-      router,
-      stack,
-      boardReturnTo,
-      wizardEnabled,
-      refetchBoards,
-      reportAction,
-    ],
-  );
+  const actions = useGymPageActions({
+    gym,
+    router,
+    stack,
+    boardReturnTo,
+    wizardEnabled,
+    mapsUrl,
+    openExternal,
+    openManage,
+    claim,
+    claimSignIn,
+    scrollToBoards,
+    editGym,
+    refetchBoards,
+    reportAction,
+  });
 
   // --- the header: share, and ⋯ with follow, edit and report ---
   const headerActions = useMemo(
