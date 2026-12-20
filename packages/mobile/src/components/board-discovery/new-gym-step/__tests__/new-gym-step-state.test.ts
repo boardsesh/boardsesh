@@ -239,6 +239,16 @@ describe('the line under the map', () => {
       expected: { kind: 'fallbackYou' },
     },
     {
+      name: 'no map, a new device fix differs from the attempted pin',
+      args: {
+        ...base,
+        mapAvailable: false,
+        pin: { ...PIN, source: 'device' as const },
+        deviceCoords: { ...PIN, latitude: 52.38 },
+      },
+      expected: { kind: 'fallbackPlace', place: '52.37000, 4.89000' },
+    },
+    {
       name: 'no map, a town (only a fix or an address places it)',
       args: { ...base, mapAvailable: false, pin: { ...PIN, source: 'town' as const }, placeLabel: 'Amsterdam' },
       expected: { kind: 'fallbackNeeded' },

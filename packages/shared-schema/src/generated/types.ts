@@ -3020,6 +3020,8 @@ export type CreateGymInput = {
   address?: InputMaybe<Scalars['String']['input']>;
   /** Optional board UUID to link on creation */
   boardUuid?: InputMaybe<Scalars['String']['input']>;
+  /** Optional UUID for retries of the same save by this account. Cannot be combined with boardUuid. */
+  clientMutationId?: InputMaybe<Scalars['ID']['input']>;
   /** Contact email */
   contactEmail?: InputMaybe<Scalars['String']['input']>;
   /** Contact phone */

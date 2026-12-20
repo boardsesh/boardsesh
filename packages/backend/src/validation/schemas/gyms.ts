@@ -123,24 +123,29 @@ export const GymDuplicateCheckSchema = z.object({
 /**
  * Create gym input validation schema
  */
-export const CreateGymInputSchema = z.object({
-  // Trimmed before the length checks, so "  " is empty and the stored name,
-  // the slug and the duplicate check all see the same text.
-  name: z.string().trim().min(1, 'Gym name cannot be empty').max(100, 'Gym name too long'),
-  description: z.string().max(500, 'Description too long').optional(),
-  hours: GymHoursSchema.optional(),
-  address: z.string().max(300, 'Address too long').optional(),
-  website: GymWebsiteSchema.optional(),
-  contactEmail: z.string().email('Invalid email').max(200).optional(),
-  contactPhone: z.string().max(30, 'Phone number too long').optional(),
-  latitude: LatitudeSchema.optional(),
-  longitude: LongitudeSchema.optional(),
-  isPublic: z.boolean().optional(),
-  isListed: z.boolean().optional(),
-  imageUrl: GymPhotoUrlSchema.optional(),
-  boardUuid: UUIDSchema.optional(),
-  duplicateCheck: GymDuplicateCheckSchema.nullish(),
-});
+export const CreateGymInputSchema = z
+  .object({
+    clientMutationId: UUIDSchema.nullish(),
+    // Trimmed before the length checks, so "  " is empty and the stored name,
+    // the slug and the duplicate check all see the same text.
+    name: z.string().trim().min(1, 'Gym name cannot be empty').max(100, 'Gym name too long'),
+    description: z.string().max(500, 'Description too long').optional(),
+    hours: GymHoursSchema.optional(),
+    address: z.string().max(300, 'Address too long').optional(),
+    website: GymWebsiteSchema.optional(),
+    contactEmail: z.string().email('Invalid email').max(200).optional(),
+    contactPhone: z.string().max(30, 'Phone number too long').optional(),
+    latitude: LatitudeSchema.optional(),
+    longitude: LongitudeSchema.optional(),
+    isPublic: z.boolean().optional(),
+    isListed: z.boolean().optional(),
+    imageUrl: GymPhotoUrlSchema.optional(),
+    boardUuid: UUIDSchema.optional(),
+    duplicateCheck: GymDuplicateCheckSchema.nullish(),
+  })
+  .refine((input) => !input.clientMutationId || !input.boardUuid, {
+    message: 'A gym save with clientMutationId cannot include boardUuid',
+  });
 
 /**
  * Update gym input validation schema

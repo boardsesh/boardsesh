@@ -1,5 +1,7 @@
 import { and, eq, isNull, not, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
+import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
+import type { CreateGymInput } from '@boardsesh/shared-schema';
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { normalizeGymName } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -50,6 +52,52 @@ export async function lockGymCreate(transaction: DbTransaction, ownerId: string,
   await transaction.execute(
     sql`SELECT pg_advisory_xact_lock(${GYM_CREATE_NAME_LOCK_NAMESPACE}::int, hashtext(${normalizeGymName(gymName)}))`,
   );
+}
+
+/**
+ * A save key identifies one attempt by one account, never an existing gym
+ * chosen by the caller. Using the gym's unique UUID as the receipt keeps the
+ * receipt and the create atomic. Old clients still get a random UUID.
+ */
+export function gymCreateDetails(input: CreateGymInput, ownerId: string) {
+  const uuid = input.clientMutationId
+    ? uuidv5(
+        `https://boardsesh.com/gyms/create/${encodeURIComponent(ownerId)}/${input.clientMutationId.toLowerCase()}`,
+        uuidv5.URL,
+      )
+    : uuidv4();
+  return {
+    uuid,
+    ownerId,
+    name: input.name,
+    description: input.description ?? null,
+    hours: input.hours?.trim() || null,
+    address: input.address ?? null,
+    website: input.website ?? null,
+    // The creator is the owner. A website they supply may drive a domain claim (#3431).
+    websiteVouchedByOwner: input.website != null,
+    contactEmail: input.contactEmail ?? null,
+    contactPhone: input.contactPhone ?? null,
+    latitude: input.latitude ?? null,
+    longitude: input.longitude ?? null,
+    isPublic: input.isPublic ?? true,
+    isListed: input.isListed ?? true,
+    imageUrl: input.imageUrl ?? null,
+  };
+}
+
+/** Called under the owner lock. Confirmations may change between attempts, the gym itself may not. */
+export async function findCommittedGym(transaction: DbTransaction, details: ReturnType<typeof gymCreateDetails>) {
+  const [gym] = await transaction.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.uuid, details.uuid)).for('share');
+  if (!gym) {
+    return null;
+  }
+  const fields = Object.keys(details) as (keyof typeof details)[];
+  if (gym.deletedAt || gym.mergedIntoGymId !== null || fields.some((field) => gym[field] !== details[field])) {
+    // Never follow a transfer, merge or deletion to another owner's listing.
+    throw new GraphQLError('This save no longer matches the gym', { extensions: { code: 'GYM_CREATE_CONFLICT' } });
+  }
+  return gym;
 }
 
 export function gymLimitReachedError(): GraphQLError {

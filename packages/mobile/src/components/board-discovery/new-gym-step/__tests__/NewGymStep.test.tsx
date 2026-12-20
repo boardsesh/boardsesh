@@ -315,6 +315,15 @@ function renderStep() {
   return render(createElement(NewGymStep, { stepLabel: 'Step 3 of 4', ...props }));
 }
 
+function grantLocation() {
+  state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
+}
+
+function renderAtDevice() {
+  grantLocation();
+  return renderStep();
+}
+
 function typeName(name: string) {
   fireEvent.change(screen.getByTestId('new-gym-name'), { target: { value: name } });
 }
@@ -373,8 +382,7 @@ describe('Save is the ✓ in the bar', () => {
   });
 
   it('says why it is held under the map, until there is a name and a pin', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     expect(saveAction().disabled).toBe(true);
     expect(screen.getByTestId('new-gym-save-hint').textContent).toBe('mobile.newGym.saveHint');
     typeName('Boulder Space');
@@ -383,8 +391,7 @@ describe('Save is the ✓ in the bar', () => {
   });
 
   it('saves the gym from the ✓', async () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     typeName('Boulder Space');
     await tapSave();
     expect(createGymMock).toHaveBeenCalledExactlyOnceWith(
@@ -396,8 +403,7 @@ describe('Save is the ✓ in the bar', () => {
 
 describe('the map stays while a field is in use', () => {
   it('pins the card, and never hides it for a field: the name keeps the whole card, search and address go compact', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     expect(state.list).toMatchObject({ cardPinned: true, mapAvailable: true, cardCompact: false });
     expect(state.list?.mapHidden).toBeFalsy();
     setCenterMock.mockClear();
@@ -482,8 +488,7 @@ describe('what Save needs', () => {
   });
 
   it('starts the pin at a fix location already allowed', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     expect(setCenterMock).toHaveBeenCalledWith(DEVICE, 16);
     expect(screen.getByTestId('new-gym-pin-caption').textContent).toBe('mobile.newGym.pinAtYou');
     typeName('Boulder Space');
@@ -497,8 +502,7 @@ describe('what Save needs', () => {
   });
 
   it('follows the map once it is still, and has no pin zoomed out past a town', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     typeName('Boulder Space');
     // Our own fly-in settling is not a pan.
     act(() => state.onRegionChange?.(DEVICE, 16));
@@ -546,9 +550,7 @@ describe('what Save needs', () => {
 });
 
 describe('"is it one of these?"', () => {
-  beforeEach(() => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-  });
+  beforeEach(grantLocation);
 
   it('asks about listed gyms as the name and pin settle; a tap goes to that gym', () => {
     state.similar = [similarGym('listed-1'), similarGym('listed-2', { isClaimable: true })];
@@ -638,9 +640,7 @@ describe('"is it one of these?"', () => {
 });
 
 describe('when the save does not go through', () => {
-  beforeEach(() => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-  });
+  beforeEach(grantLocation);
 
   it('says the gym cap is reached', async () => {
     createGymMock.mockRejectedValueOnce({
@@ -654,16 +654,23 @@ describe('when the save does not go through', () => {
     expect(createdEvents()).toEqual([]);
   });
 
-  it('says it failed otherwise, and lets the climber try again', async () => {
+  it.each([false, true])('moves a retried pin only on request (%s)', async (relocate) => {
     createGymMock.mockRejectedValueOnce(new Error('network'));
-    renderStep();
+    const view = renderStep();
     typeName('Boulder Space');
     await tapSave();
     expect(screen.getByTestId('notice').textContent).toBe('mobile.newGym.saveFailed');
+    state.location = { ...state.location, coords: { latitude: 52.371, longitude: 4.891 } };
+    view.rerender(createElement(NewGymStep, { stepLabel: 'Step 3 of 4', ...props }));
+    if (relocate) {
+      act(() => state.onMapUnavailable?.());
+      fireEvent.click(screen.getByTestId('new-gym-use-location'));
+    }
     // The ✓ is free again for another try.
     expect(saveAction()).toMatchObject({ disabled: false, loading: false });
     await tapSave();
     expect(createGymMock).toHaveBeenCalledTimes(2);
+    expect(createGymMock).toHaveBeenLastCalledWith(expect.objectContaining(relocate ? state.location.coords! : DEVICE));
     expect(props.onCreated).toHaveBeenCalledOnce();
   });
 
@@ -679,14 +686,13 @@ describe('when the save does not go through', () => {
 
 describe('never two gyms', () => {
   it('ignores a second Save while the first is out, and any after it went through', async () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
     let resolveCreate: (gym: typeof CREATED) => void = () => {};
     createGymMock.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveCreate = resolve;
       }),
     );
-    renderStep();
+    renderAtDevice();
     typeName('Boulder Space');
     // Two taps on the same ✓ before the bar redraws: the second is refused.
     const tick = saveAction();
@@ -734,8 +740,7 @@ describe('every camera report counts', () => {
   });
 
   it('keeps the fix through per-frame reports (Android) that settle on it, Save on the last good pin throughout', async () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     typeName('Boulder Space');
     // A long flight, a frame every 16 ms for 2 s (past the 1.5 s window): the
     // window only ends once the camera has been quiet.
@@ -758,8 +763,7 @@ describe('every camera report counts', () => {
   });
 
   it('drops a held report once one settles on the target', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     act(() => {
       state.onRegionChange?.(PANNED, 16);
       vi.advanceTimersByTime(300);
@@ -770,8 +774,7 @@ describe('every camera report counts', () => {
   });
 
   it('saves a pan that ended a moment ago', async () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    renderStep();
+    renderAtDevice();
     typeName('Boulder Space');
     act(() => {
       state.onRegionChange?.(DEVICE, 16);
@@ -783,8 +786,7 @@ describe('every camera report counts', () => {
   });
 
   it('never moves a map the climber zoomed out when location is read again', () => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-    const view = renderStep();
+    const view = renderAtDevice();
     act(() => {
       state.onRegionChange?.(DEVICE, 16);
       vi.advanceTimersByTime(2000);
@@ -801,9 +803,7 @@ describe('every camera report counts', () => {
 });
 
 describe('a "not my gym" answers one question', () => {
-  beforeEach(() => {
-    state.location = { ...state.location, status: 'granted', permission: 'granted', coords: DEVICE };
-  });
+  beforeEach(grantLocation);
 
   it('asks again about a gym dismissed 3 km away once the pin is on it', async () => {
     state.similar = [similarGym('far', { distanceMeters: 3000 })];
