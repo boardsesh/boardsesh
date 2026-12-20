@@ -17,6 +17,10 @@ drawer host's tap routing all read it, so the climb never shows twice. Tab conte
 accessory through the measured in-tab inset (`tabBarAtBottom: false`, the same path as the iPhone
 Duo's side rail).
 
+On the open iPhone Duo, the player pane always reserves one rest-timer pill above
+the MiniPlayer. The board keeps its scale as the timer starts and stops. A screen
+that replaces the player with a preview keeps the standard footer clearance.
+
 **Desktop browsers keep a MiniPlayer beside their panes.** On the browser sidebar shell,
 the shared floating card stays across the bottom of every tab root, Profile included. Its
 three-dot menu opens the queue; the optional Queue button uses the same action. The card
