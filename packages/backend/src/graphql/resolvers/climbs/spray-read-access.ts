@@ -71,7 +71,8 @@ export async function boardContentReader(
   board: { ownerId: string; uuid: string } | null | undefined,
 ): Promise<string | null | undefined> {
   if (!ctx.controllerId && !ctx.controllerApiKey && !ctx.controllerOwnerUserId) {
-    return ctx.userId;
+    // Older anonymous contexts use null. Reserve null here for a denied device.
+    return ctx.userId ?? undefined;
   }
   const ownerId = await currentControllerOwner(ctx);
   if (!board || !ownerId) {

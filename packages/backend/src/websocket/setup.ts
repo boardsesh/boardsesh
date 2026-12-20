@@ -373,31 +373,30 @@ export function setupWebSocketServer(httpServer: HttpServer): {
           return false;
         }
         const mac = connectionParams?.controllerMac;
+        const controllerMac = typeof mac === 'string' && mac ? mac.slice(0, CONTROLLER_MAC_LENGTH) : undefined;
+        if (controllerMac) {
+          logger.info(`[Auth] Controller MAC: ${controllerMac}`);
+        }
 
-        // Rate-limit identity for anonymous callers. Without this every
-        // reconnect got a fresh uuidv4 connectionId and therefore a fresh
-        // bucket, which defeated the tier-1 limiter entirely (issue #2863).
+        // Keep anonymous rate limits stable across reconnects with new connection IDs (#2863).
         const upgradeRequest = ctx.extra.request;
         const clientIp = resolveWebSocketClientIp(upgradeRequest);
         const socketPeerIp = resolveWebSocketSocketPeerIp(upgradeRequest);
         const trustedClientIp = upgradeRequest ? getTrustedClientIp(upgradeRequest) : undefined;
 
-        // Which client app this is (identification only, gates nothing).
-        // Browsers cannot set headers on the upgrade request, so every platform
-        // sends it as a connectionParam; resolveClientIdentity ignores a
-        // non-string value the same way controllerMac does above.
+        // Browsers cannot set upgrade headers. All platforms identify the app
+        // in connectionParams for logging only. Non-string values are ignored.
         const { clientIdentity, clientIdentityRaw } = resolveClientIdentity(
           connectionParams?.[CLIENT_IDENTITY_CONNECTION_PARAM],
         );
 
-        // Create context on initial connection with auth info
         const context = createContext({
           isAuthenticated,
           userId: authenticatedUserId,
           credentialExpiresAt,
           controllerId: controller?.controllerId,
           controllerApiKey: controller?.controllerApiKey,
-          controllerMac: typeof mac === 'string' ? mac.slice(0, CONTROLLER_MAC_LENGTH) : undefined,
+          controllerMac,
           controllerOwnerUserId: controller?.userId ?? undefined,
           clientIp,
           socketPeerIp,
