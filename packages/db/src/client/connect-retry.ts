@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { observeReadAttempt } from './read-observation';
 
 /**
  * Bounded retry for Postgres *connect* failures.
@@ -219,7 +220,7 @@ function createRetryingUnsafe(client: Pool, options?: DbConnectRetryOptions) {
       return query;
     };
 
-    const run = (): Promise<unknown> => withDbConnectRetry(build, options);
+    const run = (): Promise<unknown> => withDbConnectRetry(() => observeReadAttempt(build), options);
 
     const lazy: LazyQuery = {
       values() {

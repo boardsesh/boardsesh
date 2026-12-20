@@ -71,6 +71,14 @@ beforeEach(() => {
 });
 
 describe('/b/[board_slug] redirect', () => {
+  it('keeps a stalled lookup retryable and redirects on the next attempt', async () => {
+    const timeout = new DOMException('expired', 'TimeoutError');
+    resolveBoardBySlug.mockRejectedValueOnce(timeout);
+    await expect(redirectTargetFor('main-kilter', {})).rejects.toBe(timeout);
+    expect(notFound).not.toHaveBeenCalled();
+    await expect(redirectTargetFor('main-kilter', {})).resolves.toBe('/b/main-kilter/40/list');
+  });
+
   it('carries the kiosk QR attribution params onto the board list', () => {
     // Before this change the target was a bare template string, so the whole
     // query was dropped and a kiosk scan arrived indistinguishable from someone

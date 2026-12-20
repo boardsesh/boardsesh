@@ -225,6 +225,35 @@ messages, thresholds and what to do is
 structured logs for routine diagnostics and Sentry for these actionable
 failures; business events and aggregate growth snapshots remain in PostHog.
 
+## Web board lookup timeouts (#8584)
+
+Start with a production BOARDSESH-J7 event. Find its `railway_request_id` in
+the web logs as `requestId` on `[boardBySlug] web lookup`. Follow that line's
+`lookupId` into the backend logs on the same deployment window. Each fetch
+attempt gets a new random ID. Only that ID crosses the service boundary.
+Never use it to grant access or identify a viewer.
+
+- `[boardBySlug] slow read` breaks down the parent resolver into lookup,
+  access and projection. It appears after one second of resolver time.
+- `[boardBySlug] HTTP lookup` includes time before and after the parent and
+  snapshots near 1,000 and 2,800 ms, if the request lasted that long. A
+  disconnect or failed traced read also produces a line. A fast backend can
+  finish before a downstream web timeout and leave no slow log.
+- `reads.unassigned` counts pending statements that have yet to get a
+  connection, including new connections being established. `reads.assigned`
+  can include pipeline waits. `reads.unknown` means the driver did not
+  expose assignment. None of these numbers measures SQL execution time.
+- `searches.waiting` counts search transactions awaiting BEGIN and
+  `searches.acquired` counts transactions from BEGIN through settlement on
+  that process. Compare these with the primary pool size only when
+  `searches.sharedPool` is true. Other traffic can also occupy slots.
+
+The web deadline is three seconds. A fresh HTTP request can try again.
+An expired route lookup stops starting new statements. A statement already
+submitted to postgres.js can finish later. Compare J7 and HTTP failures per
+route and release, including search latency and overload responses, before
+changing concurrency or pool size.
+
 ## Out of scope
 
 - A request-id propagation layer is a separate concern (separate issue).

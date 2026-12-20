@@ -56,6 +56,11 @@
       "import": "./src/client/index.ts",
       "default": "./src/client/index.ts"
     },
+    "./client/read-observation": {
+      "types": "./src/client/read-observation.ts",
+      "import": "./src/client/read-observation.ts",
+      "default": "./src/client/read-observation.ts"
+    },
     "./client/config": {
       "types": "./src/client/config.ts",
       "import": "./src/client/config.ts",

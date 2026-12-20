@@ -2,6 +2,7 @@
 import { createDb, createReadDb } from '@boardsesh/db/client';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { logger } from '../utils/logger';
+import { searchTransaction } from './search-transactions';
 
 // Singleton primary client for the backend (writes + auth + party-mode reads).
 const primaryDb = createDb();
@@ -53,6 +54,9 @@ function scopedDatabase(fallback: Database): Database {
           }
         };
         return scopedTransaction;
+      }
+      if (property === 'transaction' && target === readDb) {
+        return searchTransaction(target);
       }
       const member: unknown = Reflect.get(executor, property);
       return typeof member === 'function' ? member.bind(executor) : member;

@@ -27,6 +27,7 @@ import {
   redactQueueClimb,
   redactSessionUsers,
 } from '../../../services/board-session-privacy';
+import { runBoardPrivacyRead } from '../../board-lookup-request';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
 
 // These field projections also cover mutation payloads and buffered events;
@@ -184,7 +185,7 @@ function boardLocationField(board: UserBoard, ctx: ConnectionContext): Promise<B
 export const boardSessionPrivacyResolvers = {
   UserBoard: {
     ownerId: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
-      (await visibleIdentity(board.ownerId, ctx)) ? board.ownerId : null,
+      runBoardPrivacyRead(board, async () => ((await visibleIdentity(board.ownerId, ctx)) ? board.ownerId : null)),
     ownerDisplayName: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
       (await visibleIdentity(board.ownerId, ctx)) ? board.ownerDisplayName : null,
     ownerAvatarUrl: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
@@ -194,7 +195,7 @@ export const boardSessionPrivacyResolvers = {
     longitude: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
       (await boardLocationField(board, ctx)).longitude,
     locationName: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
-      (await boardLocationField(board, ctx)).locationName,
+      runBoardPrivacyRead(board, async () => (await boardLocationField(board, ctx)).locationName),
     gymName: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>
       (await boardLocationField(board, ctx)).gymName,
     gymUuid: async (board: UserBoard, _: unknown, ctx: ConnectionContext) =>

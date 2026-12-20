@@ -27,7 +27,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { resolveBoardLinkBySlug } from '../shared/board-lookup';
-import { logSlowRead } from '../shared/slow-read-log';
+import { runBoardLookup } from '../../board-lookup-request';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import {
   CreateBoardInputSchema,
@@ -1469,41 +1469,24 @@ async function boardBySlug(
   ctx: ConnectionContext,
   info?: GraphQLResolveInfo,
 ) {
-  const startedAt = performance.now();
   const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
   const selected = selectedFieldNames(info);
   const routeOnly = selected !== null && [...selected].every((field) => BOARD_ROUTE_FIELDS.has(field));
-  let accessStartedAt: number | undefined;
-  let projectionStartedAt: number | undefined;
-  let failed = false;
-  try {
+  return runBoardLookup(routeOnly, async (enter) => {
     const resolved = await resolveBoardLinkBySlug(slug);
     if (!resolved) {
       return null;
     }
 
-    accessStartedAt = performance.now();
+    enter('access');
     const { board, slugIsLink } = resolved;
     if (!(await canReadBoardBySlug(board, slugIsLink, wallUuid, viewerId))) {
       return null;
     }
 
-    projectionStartedAt = performance.now();
-    return await (routeOnly ? projectBoardRoute(board, viewerId, selected) : enrichBoard(board, viewerId));
-  } catch (error) {
-    failed = true;
-    throw error;
-  } finally {
-    const finishedAt = performance.now();
-    logSlowRead('boardBySlug', startedAt, {
-      projection: routeOnly ? 'route' : 'full',
-      lookupMs: Math.round((accessStartedAt ?? finishedAt) - startedAt),
-      accessMs:
-        accessStartedAt === undefined ? undefined : Math.round((projectionStartedAt ?? finishedAt) - accessStartedAt),
-      projectionMs: projectionStartedAt === undefined ? undefined : Math.round(finishedAt - projectionStartedAt),
-      failed,
-    });
-  }
+    enter('projection');
+    return routeOnly ? projectBoardRoute(board, viewerId, selected) : enrichBoard(board, viewerId);
+  });
 }
 
 export const socialBoardQueries = {

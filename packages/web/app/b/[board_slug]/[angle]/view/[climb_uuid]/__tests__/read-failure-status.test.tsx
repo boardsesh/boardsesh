@@ -112,6 +112,14 @@ describe('climb view read-failure status (/b slug tree)', () => {
     expect(notFound).toHaveBeenCalled();
   });
 
+  it('propagates a board timeout to the retry boundary before reading the climb', async () => {
+    const timeout = new DOMException('expired', 'TimeoutError');
+    vi.mocked(resolveBoardBySlug).mockRejectedValueOnce(timeout);
+    await expect(BoardSlugViewPage(props)).rejects.toBe(timeout);
+    expect(getClimb).not.toHaveBeenCalled();
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
   it('rethrows a failed board-slug lookup instead of 404-ing an indexed URL', async () => {
     // The first read on the request, and it sits above the try — a backend blip
     // used to become a 404 that Vercel then CDN-cached for up to 24 hours.
