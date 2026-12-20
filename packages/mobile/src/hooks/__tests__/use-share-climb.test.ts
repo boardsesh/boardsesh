@@ -93,10 +93,11 @@ const expectedOgImageUrl = `https://ws.boardsesh.com/og/climb?board_name=kilter&
 describe('useShareClimb', () => {
   it('previews the current mirror and angle, retaining the link for system share', async () => {
     ctrl.highlight = vi.fn().mockResolvedValue('opened');
-    const { result } = renderHook(() => useShareClimb({ ...baseArgs, climb, mirrored: true }));
+    const { result } = renderHook(() => useShareClimb({ ...baseArgs, climb: climbWithFrames, mirrored: true }));
     await act(async () => result.current());
     expect(ctrl.highlight).toHaveBeenCalledWith({
       url: expectedReadableShareUrl,
+      climbSummary: { name: 'Test Climb', frames: 'p1145r15p1146r12' },
       target: {
         kind: 'climb',
         id: 'climb-uuid-123',
@@ -109,6 +110,7 @@ describe('useShareClimb', () => {
       },
     });
     expect(shareMock).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
   beforeEach(() => {
     vi.clearAllMocks();

@@ -49,7 +49,7 @@ export function useHighlightArtwork(
   style: InstagramArtworkStyle | null,
   crew: boolean,
   onOpened: () => void,
-  reelCaption?: string,
+  { reelCaption, story = false }: { reelCaption?: string; story?: boolean } = {},
 ) {
   const { gradeFormat } = useGradeFormat();
   const [available, setAvailable] = useState<{ story: boolean; reel: boolean }>();
@@ -67,9 +67,9 @@ export function useHighlightArtwork(
           : target),
         gradeFormat,
         style,
-        branded: true,
+        branded: !story,
       },
-    [target, style, gradeFormat, crew],
+    [target, style, gradeFormat, crew, story],
   );
 
   const cancel = useCallback(() => {
