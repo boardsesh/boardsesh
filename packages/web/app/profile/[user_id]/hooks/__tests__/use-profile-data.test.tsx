@@ -4,7 +4,7 @@ import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vite-plus/test';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSession } from 'next-auth/react';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { useGradeFormat } from '@/app/hooks/use-grade-format';
 import { GET_USER_CLIMB_PERCENTILE, GET_USER_PROFILE_STATS, GET_USER_TICKS } from '@boardsesh/graphql/operations';
@@ -13,8 +13,8 @@ import { useProfileData } from '../use-profile-data';
 
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: 'viewer-token' }) }));
 
-vi.mock('next-auth/react', () => ({
-  useSession: vi.fn(),
+vi.mock('@/app/components/providers/session-provider', () => ({
+  useBrowserSession: vi.fn(),
 }));
 
 vi.mock('@/app/components/providers/snackbar-provider', () => ({
@@ -30,7 +30,7 @@ vi.mock('@/app/lib/graphql/client', () => ({
   createGraphQLHttpClient: () => ({ request: mockRequest }),
 }));
 
-const mockUseSession = vi.mocked(useSession);
+const mockUseBrowserSession = vi.mocked(useBrowserSession);
 const mockUseSnackbar = vi.mocked(useSnackbar);
 const mockUseGradeFormat = vi.mocked(useGradeFormat);
 
@@ -53,7 +53,7 @@ function renderProfileDataHook<T>(callback: () => T, options?: { isRestoring?: b
 describe('useProfileData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseSession.mockReturnValue({
+    mockUseBrowserSession.mockReturnValue({
       status: 'authenticated',
       data: { user: { id: 'user-1' }, expires: '' },
       update: vi.fn(),
@@ -420,7 +420,7 @@ describe('useProfileData', () => {
       ]),
     );
 
-    mockUseSession.mockReturnValue({
+    mockUseBrowserSession.mockReturnValue({
       status: 'authenticated',
       data: { user: { id: 'viewer-id' }, expires: '' },
       update: vi.fn(),

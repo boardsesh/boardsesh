@@ -5,7 +5,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { useQuery } from '@tanstack/react-query';
-import { useSession } from 'next-auth/react';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useTranslation } from 'react-i18next';
 import { themeTokens } from '@/app/theme/theme-config';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
@@ -31,7 +31,7 @@ type UserBetaResponse = {
 
 export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaSectionProps) {
   const { t } = useTranslation('profile');
-  const { status } = useSession();
+  const { status } = useBrowserSession();
   const { token } = useWsAuthToken();
 
   const { data: rows = [] } = useQuery<RecentBetaLinkRow[]>({
