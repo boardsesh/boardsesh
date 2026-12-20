@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-20T06:28:32.651Z",
+  "generatedAt": "2026-12-20T21:45:16.088Z",
   "entries": [
+    {
+      "prNumber": 8907,
+      "category": "fixed",
+      "title": "Open a shared climb without interrupting the climb on your wall.",
+      "mergedAt": "2026-12-20T21:42:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8907",
+      "body": "Preview it at your wall’s angle or find a similar climb that fits.\nSee all nearby boards straight away, with your saved board first."
+    },
+    {
+      "prNumber": 8912,
+      "category": "fixed",
+      "title": "Switch climbs without a graphics crash on Pixel 5 running Android 14.",
+      "mergedAt": "2026-12-20T21:29:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8912"
+    },
+    {
+      "prNumber": 8908,
+      "category": "fixed",
+      "title": "Shared climb links load more reliably while other climbers are searching.",
+      "mergedAt": "2026-12-20T12:58:49Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8908"
+    },
     {
       "prNumber": 8900,
       "category": "fixed",

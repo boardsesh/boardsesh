@@ -12,6 +12,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Open a shared climb without interrupting the climb on your wall. ([#8907](https://github.com/boardsesh/boardsesh/pull/8907))
+  Preview it at your wall’s angle or find a similar climb that fits.
+  See all nearby boards straight away, with your saved board first.
+- Switch climbs without a graphics crash on Pixel 5 running Android 14. ([#8912](https://github.com/boardsesh/boardsesh/pull/8912))
+- Shared climb links load more reliably while other climbers are searching. ([#8908](https://github.com/boardsesh/boardsesh/pull/8908))
 - On an unfolded iPhone Duo, starting a rest keeps the holds in place. ([#8900](https://github.com/boardsesh/boardsesh/pull/8900))
 - Your crew’s rest timer keeps the next climb moving when you switch workout stages. ([#8899](https://github.com/boardsesh/boardsesh/pull/8899))
 - Retry a timed-out gym save without listing the gym twice. ([#8897](https://github.com/boardsesh/boardsesh/pull/8897))
