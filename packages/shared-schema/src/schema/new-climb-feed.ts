@@ -213,6 +213,16 @@ export const newClimbFeedTypeDefs = /* GraphQL */ `
     sprayWallUuid: String
   }
 
+  extend type Query {
+    "Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt."
+    climbUpdateReceipt(
+      clientMutationId: ID!
+      climbUuid: ID!
+      boardType: String!
+      sprayWallUuid: String
+    ): UpdateClimbResult
+  }
+
   type UpdateClimbResult {
     uuid: ID!
     createdAt: String

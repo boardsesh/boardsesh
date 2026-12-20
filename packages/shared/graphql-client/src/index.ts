@@ -16,6 +16,7 @@ export {
 
 export type { GraphQLErrorExtensions, ParsedRateLimit } from './errors';
 export {
+  GraphQLMutationTimeoutError,
   GraphQLOperationError,
   GraphQLTransportClosedError,
   isClimbDuplicateExtension,

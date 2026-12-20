@@ -115,9 +115,10 @@ vi.mock('../../db', () => ({
 // The sync cycle must run on the offline-sync client (the one with a hard
 // request deadline), never on the interactive client behind `executeHttp`: a
 // fetch that never resolves would hold runSync's single-flight latch forever.
+const httpRequestMock = vi.hoisted(() => vi.fn());
 const offlineSyncRequestMock = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock('../../lib/graphql/client', () => ({
-  getHttpClient: () => ({ request: vi.fn() }),
+  getHttpClient: () => ({ request: httpRequestMock }),
   getOfflineSyncHttpClient: () => ({ request: offlineSyncRequestMock }),
 }));
 
@@ -189,6 +190,7 @@ beforeEach(() => {
   offlineEnabled = false;
   credential.generation = 7;
   executeMock.mockReset();
+  httpRequestMock.mockReset();
   capturedAdapter = undefined;
   isOnlineMock.mockReturnValue(true);
   writeTickLocalMock.mockResolvedValue(undefined);
@@ -210,6 +212,7 @@ export {
   drainMutationQueueMock,
   enqueueTickOutboxOnlyMock,
   executeMock,
+  httpRequestMock,
   isOnlineMock,
   offlineSyncRequestMock,
   reportHandledErrorMock,

@@ -8,7 +8,8 @@ import {
   type UpdateClimbMutationResponse,
 } from '@boardsesh/graphql/operations/new-climb-feed';
 import type { BoardName, UpdateClimbInput } from '@boardsesh/shared-schema';
-import { useBoardAdapter } from './adapter';
+import { GraphQLMutationTimeoutError } from '@boardsesh/graphql-client';
+import { useBoardAdapter, type BoardAdapter } from './adapter';
 import {
   isDuplicateClimbError,
   toSaveClimbInput,
@@ -17,6 +18,12 @@ import {
   type SaveClimbResponse,
   type UpdateClimbResponse,
 } from './climb-helpers';
+
+// Both operations return a single result. A socket can drop between the
+// confirmed write and its completion frame, including during create recovery.
+function climbWriteOptions(authEpoch: number | undefined) {
+  return { resolveOnNext: true, ...(authEpoch !== undefined ? { authEpoch } : {}) };
+}
 
 /**
  * Save a new climb via GraphQL WS mutation. Auth-gated; throws on
@@ -38,6 +45,7 @@ export function useSaveClimb(boardName: BoardName | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: ['saveClimb'],
     mutationFn: async (options: SaveClimbOptions): Promise<SaveClimbResponse> => {
       if (!isAuthenticated) {
         throw new Error('Authentication required to create climbs');
@@ -53,10 +61,10 @@ export function useSaveClimb(boardName: BoardName | null) {
       if (queued) {
         return queued;
       }
-      const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>({
-        query: SAVE_CLIMB_MUTATION,
-        variables,
-      });
+      const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>(
+        { query: SAVE_CLIMB_MUTATION, variables },
+        climbWriteOptions(authEpoch),
+      );
       let savedClimb: SaveClimbResponse = result.saveClimb;
       if (result.saveClimb.replayed) {
         if (authEpoch !== undefined && isAuthEpochCurrent?.(authEpoch) === false) {
@@ -67,10 +75,13 @@ export function useSaveClimb(boardName: BoardName | null) {
         // create replay only acknowledges the original write, so apply the
         // submitted form before reporting that these edits were saved.
         const { layoutId: _layoutId, ...editableInput } = variables.input;
-        const updateResult = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>({
-          query: UPDATE_CLIMB_MUTATION,
-          variables: { input: { ...editableInput, uuid: result.saveClimb.uuid } },
-        });
+        const updateResult = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
+          {
+            query: UPDATE_CLIMB_MUTATION,
+            variables: { input: { ...editableInput, uuid: result.saveClimb.uuid } },
+          },
+          climbWriteOptions(authEpoch),
+        );
         savedClimb = updateResult.updateClimb;
       }
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
@@ -125,7 +136,54 @@ export type UpdateClimbOptions = UpdateClimbInput & {
   onlineAttempt?: { retry: boolean; onStart: () => void };
 };
 
+// On resume the deadline can fire before a socket delivers its reply. Check
+// the original receipt once over HTTP. Never resend an edit automatically:
+// it might not have reached the server, and newer work could now be there.
+async function confirmTimedOutEdit(
+  error: unknown,
+  { uuid, boardType, clientMutationId, sprayWallUuid }: UpdateClimbInput,
+  authEpoch: number | undefined,
+  { isAuthEpochCurrent, readClimbUpdateReceipt }: BoardAdapter,
+): Promise<UpdateClimbMutationResponse> {
+  if (
+    !(error instanceof GraphQLMutationTimeoutError) ||
+    error.operationName !== 'UpdateClimb' ||
+    !clientMutationId ||
+    !readClimbUpdateReceipt ||
+    authEpoch === undefined ||
+    !isAuthEpochCurrent?.(authEpoch)
+  ) {
+    throw error;
+  }
+
+  // Bound the extra wait even if HTTP deadlines are disabled or the transport
+  // ignores cancellation. A failed confirmation preserves the original error.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, 2_000);
+  });
+  try {
+    const receipt = await Promise.race([
+      readClimbUpdateReceipt({ clientMutationId, climbUuid: uuid, boardType, sprayWallUuid }, controller.signal),
+      deadline,
+    ]);
+    if (receipt?.uuid === uuid && typeof receipt.isDraft === 'boolean' && isAuthEpochCurrent(authEpoch)) {
+      return { updateClimb: receipt };
+    }
+  } catch {
+    // An older API or lost connection cannot confirm this edit.
+  } finally {
+    clearTimeout(timer);
+  }
+  throw error;
+}
+
 export function useUpdateClimb() {
+  const adapter = useBoardAdapter();
   const {
     isAuthenticated,
     executeWs,
@@ -134,10 +192,11 @@ export function useUpdateClimb() {
     captureAuthEpoch,
     isAuthEpochCurrent,
     updateClimbOffline,
-  } = useBoardAdapter();
+  } = adapter;
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: ['updateClimb'],
     mutationFn: async ({
       editorBoard,
       clientMutationId,
@@ -169,8 +228,8 @@ export function useUpdateClimb() {
       onlineAttempt?.onStart();
       const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
         { query: UPDATE_CLIMB_MUTATION, variables },
-        { resolveOnNext: true, ...(authEpoch !== undefined ? { authEpoch } : {}) },
-      );
+        climbWriteOptions(authEpoch),
+      ).catch((error: unknown) => confirmTimedOutEdit(error, variables.input, authEpoch, adapter));
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
         try {
           await afterClimbWrite?.({

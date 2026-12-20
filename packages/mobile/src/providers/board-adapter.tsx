@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { randomUUID } from 'expo-crypto';
 import { BoardAdapterProvider, type BoardAdapter } from '@boardsesh/board-react';
 import { execute } from '@boardsesh/graphql-client';
+import { CLIMB_UPDATE_RECEIPT, type ClimbUpdateReceiptResponse } from '@boardsesh/graphql/operations/new-climb-feed';
 import {
   CLIMB_STATS_FOR_CLIMBS,
   type ClimbStatsForClimbsResponse,
@@ -136,6 +137,14 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
           operation,
           executeOptions,
         );
+      },
+      readClimbUpdateReceipt: async (variables, signal) => {
+        const { climbUpdateReceipt } = await getHttpClient().request<ClimbUpdateReceiptResponse>({
+          document: CLIMB_UPDATE_RECEIPT,
+          variables,
+          signal,
+        });
+        return climbUpdateReceipt;
       },
       afterClimbWrite: mirrorWrittenClimb,
       saveClimbOffline: !offlineEnabled

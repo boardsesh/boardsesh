@@ -10329,6 +10329,8 @@ export type Query = {
    * Despite the name this is no longer a time series; prefer climbStatsForAngles.
    */
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
+  /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
+  climbUpdateReceipt?: Maybe<UpdateClimbResult>;
   /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
@@ -11492,6 +11494,14 @@ export type QueryClimbStatsForClimbsArgs = {
 export type QueryClimbStatsHistoryArgs = {
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbUpdateReceiptArgs = {
+  boardType: Scalars['String']['input'];
+  clientMutationId: Scalars['ID']['input'];
+  climbUuid: Scalars['ID']['input'];
+  sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -18980,6 +18990,24 @@ export type UpdateClimbMutation = {
     publishedAt?: string | null;
     isDraft: boolean;
   };
+};
+
+export type ClimbUpdateReceiptQueryVariables = Exact<{
+  clientMutationId: Scalars['ID']['input'];
+  climbUuid: Scalars['ID']['input'];
+  boardType: Scalars['String']['input'];
+  sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimbUpdateReceiptQuery = {
+  __typename?: 'Query';
+  climbUpdateReceipt?: {
+    __typename?: 'UpdateClimbResult';
+    uuid: string;
+    createdAt?: string | null;
+    publishedAt?: string | null;
+    isDraft: boolean;
+  } | null;
 };
 
 export type DeleteDraftClimbMutationVariables = Exact<{
@@ -27952,6 +27980,78 @@ export const UpdateClimbDocument = {
     },
   ],
 } as unknown as DocumentNode<UpdateClimbMutation, UpdateClimbMutationVariables>;
+export const ClimbUpdateReceiptDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbUpdateReceipt' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'clientMutationId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sprayWallUuid' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbUpdateReceipt' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'clientMutationId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'clientMutationId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'climbUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sprayWallUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sprayWallUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'publishedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isDraft' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbUpdateReceiptQuery, ClimbUpdateReceiptQueryVariables>;
 export const DeleteDraftClimbDocument = {
   kind: 'Document',
   definitions: [

@@ -39,6 +39,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
 
   // --- stats and grades: numbers keyed on a uuid the caller already holds -----
   'Query.angles': 'the static angle catalogue for a board type; the layout id is not read',
+  'Query.climbUpdateReceipt':
+    'the setter’s original draft state and timestamps for a specific edit UUID, with the input climb UUID echoed. climb-update-receipt.test.ts checks live wall access and ownership.',
   'Query.climbStatsHistory': 'ascent/quality/grade numbers per angle, never a name or a frame',
   'Query.climbStatsForAngles': 'counts and grades per angle, never a name or a frame',
   'Query.climbStatsForClimbs': 'counts and grades per uuid, echoing only the uuids the caller sent',

@@ -1,9 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
+import { z } from 'zod';
 import { boardClimbs, climbMutationReceipts } from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
-import type { UpdateClimbResult } from '@boardsesh/shared-schema';
+import type { ConnectionContext, UpdateClimbResult } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
+import { BoardNameSchema, UUIDSchema } from '../../../validation/schemas/primitives';
+import { applyRateLimit, requireAuthenticated } from '../shared/helpers';
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type ClimbUpdateDatabase = typeof db | Transaction;
@@ -66,4 +69,52 @@ export async function withClimbUpdateReceipt(
     });
     return result;
   });
+}
+
+const receiptIdentity = z.object({
+  clientMutationId: UUIDSchema,
+  climbUuid: z.string().min(1).max(100),
+  boardType: BoardNameSchema,
+  sprayWallUuid: UUIDSchema.nullish(),
+});
+
+/**
+ * A timeout can mean the edit never arrived. Read the primary without entering
+ * the replay path, which would apply a missing edit over any newer changes.
+ * Check access and the receipt in one snapshot. An absent, mismatched or
+ * inaccessible receipt always returns the same answer.
+ */
+export async function climbUpdateReceipt(
+  _: unknown,
+  args: unknown,
+  ctx: ConnectionContext,
+): Promise<UpdateClimbResult | null> {
+  requireAuthenticated(ctx);
+  await applyRateLimit(ctx, 20, 'climbUpdateReceipt');
+  const identity = receiptIdentity.safeParse(args);
+  if (!identity.success || !ctx.userId) {
+    return null;
+  }
+  const { clientMutationId, climbUuid, boardType, sprayWallUuid } = identity.data;
+  const [receipt] = await db
+    .select({ result: climbMutationReceipts.result })
+    .from(climbMutationReceipts)
+    .innerJoin(
+      boardClimbs,
+      and(
+        eq(boardClimbs.uuid, climbMutationReceipts.climbUuid),
+        eq(boardClimbs.boardType, climbMutationReceipts.boardType),
+        eq(boardClimbs.userId, climbMutationReceipts.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(climbMutationReceipts.operationKey, 'update:' + clientMutationId),
+        eq(climbMutationReceipts.userId, ctx.userId),
+        eq(climbMutationReceipts.boardType, boardType),
+        eq(climbMutationReceipts.climbUuid, climbUuid),
+        sprayClimbVisibilityCondition(boardClimbs, ctx.userId, sprayWallUuid),
+      ),
+    );
+  return receipt?.result?.uuid === climbUuid ? receipt.result : null;
 }

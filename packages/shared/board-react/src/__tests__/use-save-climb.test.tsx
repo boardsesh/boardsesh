@@ -108,7 +108,7 @@ describe('useSaveClimb (shared)', () => {
       .mockResolvedValueOnce({ saveClimb: { uuid: 'stable-uuid', replayed: true } })
       .mockResolvedValueOnce({ updateClimb: { uuid: 'stable-uuid', isDraft: true } });
     const afterClimbWrite = vi.fn();
-    const { wrapper } = createWrapper({ executeWs: executeWs as unknown as ExecuteWs, afterClimbWrite });
+    const { wrapper, queryClient } = createWrapper({ executeWs, afterClimbWrite, captureAuthEpoch: () => 7 });
     const { result } = renderHook(() => useSaveClimb('spray'), { wrapper });
 
     await act(async () => {
@@ -116,6 +116,9 @@ describe('useSaveClimb (shared)', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
+    expect(queryClient.getMutationCache().getAll()[0].options.mutationKey).toEqual(['saveClimb']);
+    expect.soft(executeWs.mock.calls[0][1]).toEqual({ resolveOnNext: true, authEpoch: 7 });
+    expect.soft(executeWs.mock.calls[1][1]).toEqual({ resolveOnNext: true, authEpoch: 7 });
     expect(executeWs.mock.calls[1][0].variables.input).toMatchObject({
       uuid: 'stable-uuid',
       boardType: 'spray',
@@ -377,6 +380,7 @@ describe('durable platform climb writes', () => {
 
     expect(executeWs).toHaveBeenCalledWith(
       expect.objectContaining({ variables: { input: expect.objectContaining({ uuid, boardType: 'spray' }) } }),
+      { resolveOnNext: true },
     );
   });
 
@@ -441,7 +445,7 @@ describe('durable platform climb writes', () => {
       .mockRejectedValueOnce(new Error('Lost reply'))
       .mockResolvedValueOnce({ updateClimb: response });
     const onStart = vi.fn();
-    const { wrapper } = createWrapper({ updateClimbOffline, executeWs, captureAuthEpoch: () => 7 });
+    const { wrapper, queryClient } = createWrapper({ updateClimbOffline, executeWs, captureAuthEpoch: () => 7 });
     const { result } = renderHook(() => useUpdateClimb(), { wrapper });
     const input = { uuid, boardType: 'spray', name: 'Remote edit', clientMutationId: 'network-receipt' };
 
@@ -454,6 +458,7 @@ describe('durable platform climb writes', () => {
       );
     });
 
+    expect(queryClient.getMutationCache().getAll()[0].options.mutationKey).toEqual(['updateClimb']);
     expect(updateClimbOffline).toHaveBeenCalledOnce();
     expect(onStart).toHaveBeenCalledTimes(2);
     expect(executeWs.mock.calls).toEqual([

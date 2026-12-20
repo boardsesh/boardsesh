@@ -38,6 +38,7 @@ import { logbookImportQueries, logbookImportMutations } from './users/logbook-im
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
+import { climbUpdateReceipt } from './climbs/mutation-receipts';
 import { climbMutations } from './climbs/mutations';
 import { deleteClimbMutations } from './climbs/delete-climb';
 import { climbFieldResolvers } from './climbs/field-resolvers';
@@ -159,6 +160,7 @@ export const resolvers = {
     ...sprayWallModerationQueries,
     ...sprayTrainingQueries,
     ...climbQueries,
+    climbUpdateReceipt,
     ...tickQueries,
     // Must follow tickQueries: wraps userAscentsFeed + userGroupedAscentsFeed with session ids and summaries.
     ...logbookSessionFeedQueries,

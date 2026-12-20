@@ -98,6 +98,7 @@ type Documents = {
   '\n  mutation SaveClimb($input: SaveClimbInput!) {\n    saveClimb(input: $input) {\n      uuid\n      replayed\n      controllerRouteUuid\n      synced\n      createdAt\n      publishedAt\n    }\n  }\n': typeof types.SaveClimbDocument;
   '\n  mutation SaveMoonBoardClimb($input: SaveMoonBoardClimbInput!) {\n    saveMoonBoardClimb(input: $input) {\n      uuid\n      synced\n      createdAt\n      publishedAt\n    }\n  }\n': typeof types.SaveMoonBoardClimbDocument;
   '\n  mutation UpdateClimb($input: UpdateClimbInput!) {\n    updateClimb(input: $input) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n': typeof types.UpdateClimbDocument;
+  '\n  query ClimbUpdateReceipt($clientMutationId: ID!, $climbUuid: ID!, $boardType: String!, $sprayWallUuid: String) {\n    climbUpdateReceipt(\n      clientMutationId: $clientMutationId\n      climbUuid: $climbUuid\n      boardType: $boardType\n      sprayWallUuid: $sprayWallUuid\n    ) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n': typeof types.ClimbUpdateReceiptDocument;
   '\n  mutation DeleteDraftClimb($uuid: ID!, $boardType: String!) {\n    deleteDraftClimb(uuid: $uuid, boardType: $boardType)\n  }\n': typeof types.DeleteDraftClimbDocument;
   '\n  mutation DeleteClimb($uuid: ID!, $boardType: String!) {\n    deleteClimb(uuid: $uuid, boardType: $boardType)\n  }\n': typeof types.DeleteClimbDocument;
   '\n  query GetNotifications($unreadOnly: Boolean, $limit: Int, $offset: Int) {\n    notifications(unreadOnly: $unreadOnly, limit: $limit, offset: $offset) {\n      notifications {\n        uuid\n        type\n        actorId\n        actorDisplayName\n        actorAvatarUrl\n        entityType\n        entityId\n        commentBody\n        climbName\n        climbUuid\n        boardType\n        proposalUuid\n        proposalType\n        proposalValue\n        sprayWallName\n        sprayWallUuid\n        sprayVersionId\n        sprayResetOfWallUuid\n        isRead\n        createdAt\n      }\n      totalCount\n      unreadCount\n      hasMore\n    }\n  }\n': typeof types.GetNotificationsDocument;
@@ -407,6 +408,8 @@ const documents: Documents = {
     types.SaveMoonBoardClimbDocument,
   '\n  mutation UpdateClimb($input: UpdateClimbInput!) {\n    updateClimb(input: $input) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n':
     types.UpdateClimbDocument,
+  '\n  query ClimbUpdateReceipt($clientMutationId: ID!, $climbUuid: ID!, $boardType: String!, $sprayWallUuid: String) {\n    climbUpdateReceipt(\n      clientMutationId: $clientMutationId\n      climbUuid: $climbUuid\n      boardType: $boardType\n      sprayWallUuid: $sprayWallUuid\n    ) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n':
+    types.ClimbUpdateReceiptDocument,
   '\n  mutation DeleteDraftClimb($uuid: ID!, $boardType: String!) {\n    deleteDraftClimb(uuid: $uuid, boardType: $boardType)\n  }\n':
     types.DeleteDraftClimbDocument,
   '\n  mutation DeleteClimb($uuid: ID!, $boardType: String!) {\n    deleteClimb(uuid: $uuid, boardType: $boardType)\n  }\n':
@@ -1206,6 +1209,12 @@ export function graphql(
 export function graphql(
   source: '\n  mutation UpdateClimb($input: UpdateClimbInput!) {\n    updateClimb(input: $input) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n',
 ): (typeof documents)['\n  mutation UpdateClimb($input: UpdateClimbInput!) {\n    updateClimb(input: $input) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbUpdateReceipt($clientMutationId: ID!, $climbUuid: ID!, $boardType: String!, $sprayWallUuid: String) {\n    climbUpdateReceipt(\n      clientMutationId: $clientMutationId\n      climbUuid: $climbUuid\n      boardType: $boardType\n      sprayWallUuid: $sprayWallUuid\n    ) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbUpdateReceipt($clientMutationId: ID!, $climbUuid: ID!, $boardType: String!, $sprayWallUuid: String) {\n    climbUpdateReceipt(\n      clientMutationId: $clientMutationId\n      climbUuid: $climbUuid\n      boardType: $boardType\n      sprayWallUuid: $sprayWallUuid\n    ) {\n      uuid\n      createdAt\n      publishedAt\n      isDraft\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -10332,6 +10332,8 @@ export type Query = {
    * Despite the name this is no longer a time series; prefer climbStatsForAngles.
    */
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
+  /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
+  climbUpdateReceipt?: Maybe<UpdateClimbResult>;
   /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
@@ -11495,6 +11497,14 @@ export type QueryClimbStatsForClimbsArgs = {
 export type QueryClimbStatsHistoryArgs = {
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbUpdateReceiptArgs = {
+  boardType: Scalars['String']['input'];
+  clientMutationId: Scalars['ID']['input'];
+  climbUuid: Scalars['ID']['input'];
+  sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -24211,6 +24221,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryClimbStatsHistoryArgs, 'boardName' | 'climbUuid'>
+  >;
+  climbUpdateReceipt?: Resolver<
+    Maybe<ResolversTypes['UpdateClimbResult']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryClimbUpdateReceiptArgs, 'boardType' | 'clientMutationId' | 'climbUuid'>
   >;
   cncCatalog?: Resolver<ResolversTypes['CncCatalog'], ParentType, ContextType>;
   cncComputation?: Resolver<

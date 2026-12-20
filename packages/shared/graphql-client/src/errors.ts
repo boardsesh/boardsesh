@@ -1,3 +1,16 @@
+// Preserve the existing error message for clients and monitoring. Callers can
+// distinguish our own deadline from a server rejection with similar wording.
+export class GraphQLMutationTimeoutError extends Error {
+  readonly operationName: string;
+  readonly timeoutMs: number;
+
+  constructor(operationName: string, timeoutMs: number) {
+    super(`GraphQL mutation '${operationName}' timed out after ${timeoutMs}ms`);
+    this.operationName = operationName;
+    this.timeoutMs = timeoutMs;
+  }
+}
+
 /**
  * Strict shape for the `extensions` blob the backend attaches to GraphQL
  * errors. Always carries an optional string `code`; payload fields for
