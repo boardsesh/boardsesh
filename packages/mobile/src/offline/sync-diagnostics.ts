@@ -31,6 +31,18 @@ export function createSyncDiagnostics(name: string) {
         });
         operation = undefined;
       } else {
+        // The pull client emits a weighted progress bar update just before
+        // the snapshot or paged board data. Recording that as "bootstrap"
+        // would resend the whole native diagnostic context on every update.
+        const { download } = progress;
+        if (
+          progress.phase === 'bootstrap' &&
+          !progress.snapshot &&
+          download &&
+          (download.phase === 'downloading' || download.phase === 'unpacking')
+        ) {
+          return;
+        }
         const phase = progress.snapshot ? `snapshot_${progress.snapshot.stage}` : progress.phase;
         const transition = `${phase}:${progress.snapshot?.scopeKey ?? ''}`;
         if (transition === lastPhase) {
