@@ -198,11 +198,7 @@ export type SimilarGym = {
   providerOrigins: string[];
 };
 
-export type FindSimilarGymsInput = {
-  name: string;
-  latitude?: number;
-  longitude?: number;
-};
+export type FindSimilarGymsInput = Pick<CreateGymInput, 'name' | 'latitude' | 'longitude'>;
 
 /** Why a board is surfaced as a candidate to attach to a gym. */
 export type StrayBoardReason = 'MERGED_TWIN' | 'NEARBY';
@@ -242,6 +238,8 @@ export type DetachBoardFromGymInput = {
 };
 
 export type CreateGymInput = {
+  /** Reuse this UUID to retry the same gym save. Omit when linking a board. */
+  clientMutationId?: string | null;
   name: string;
   description?: string;
   /** Nonblank hours are trimmed and receive a confirmation timestamp on creation. */

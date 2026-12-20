@@ -332,10 +332,10 @@ export const gymsTypeDefs = /* GraphQL */ `
     hasMore: Boolean!
   }
 
-  """
-  Input for creating a gym.
-  """
+  "Input for creating a gym."
   input CreateGymInput {
+    "Optional UUID for retries of the same save by this account. Cannot be combined with boardUuid."
+    clientMutationId: ID
     "Gym name"
     name: String!
     "Optional description"

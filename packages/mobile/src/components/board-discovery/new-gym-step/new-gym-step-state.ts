@@ -308,6 +308,10 @@ export function pinCaptionFor({
       return { kind: 'fallbackNeeded' };
     }
     if (pin.source === 'device') {
+      // A failed save keeps its original pin even if the next GPS fix moves.
+      if (deviceCoords && distanceBetweenMeters(deviceCoords, pin) >= AT_CLIMBER_METERS) {
+        return { kind: 'fallbackPlace', place: `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}` };
+      }
       return { kind: 'fallbackYou' };
     }
     // Without a map a town can't be narrowed down to the gym: only a fix or an address places it.

@@ -51,7 +51,14 @@ import {
   PROXIMITY_MATCH_RADIUS_METERS,
   toSimilarGymResults,
 } from './gym-matching';
-import { assertGymCapNotReached, blockingSimilarGyms, lockGymCreate, similarGymsExistError } from './gym-create-guards';
+import {
+  assertGymCapNotReached,
+  blockingSimilarGyms,
+  findCommittedGym,
+  gymCreateDetails,
+  lockGymCreate,
+  similarGymsExistError,
+} from './gym-create-guards';
 import { syncLocationGeography } from './location-geography';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { boardIsNotArchivedSprayWall } from '../board/spray-wall-listing';
@@ -1498,8 +1505,7 @@ export const socialGymMutations = {
     const duplicateCheckMode = validatedInput.duplicateCheck?.mode ?? 'REJECT_IF_FOUND';
     const acknowledgedGymUuids = validatedInput.duplicateCheck?.acknowledgedGymUuids ?? [];
 
-    const uuid = uuidv4();
-    const hours = validatedInput.hours?.trim() || null;
+    const details = gymCreateDetails(validatedInput, userId);
 
     // The cap, the similar-gym read, the slug and the insert share one
     // transaction under the create locks (owner, then normalized name), so a
@@ -1508,6 +1514,12 @@ export const socialGymMutations = {
     const createInTransaction = () =>
       transactionWithAfterCommit(async (tx) => {
         await lockGymCreate(tx, userId, validatedInput.name);
+        if (validatedInput.clientMutationId) {
+          const gym = await findCommittedGym(tx, details);
+          if (gym) {
+            return { kind: 'replayed' as const, gym };
+          }
+        }
         await assertGymCapNotReached(tx, userId);
 
         // Reads past the five the form shows, so gyms after the first five a
@@ -1541,29 +1553,7 @@ export const socialGymMutations = {
         const slug = await generateUniqueGymSlug(validatedInput.name, tx);
         const [createdGym] = await tx
           .insert(dbSchema.gyms)
-          .values({
-            uuid,
-            slug,
-            ownerId: userId,
-            name: validatedInput.name,
-            description: validatedInput.description ?? null,
-            hours,
-            hoursUpdatedAt: hours === null ? null : new Date(),
-            address: validatedInput.address ?? null,
-            website: validatedInput.website ?? null,
-            // The creator IS the owner, so a website supplied at creation is
-            // owner-vouched and may drive the self-service domain claim (#3431).
-            // Written explicitly rather than leaning on the DB default so the intent
-            // reads here, next to the website it describes.
-            websiteVouchedByOwner: validatedInput.website != null,
-            contactEmail: validatedInput.contactEmail ?? null,
-            contactPhone: validatedInput.contactPhone ?? null,
-            latitude: validatedInput.latitude ?? null,
-            longitude: validatedInput.longitude ?? null,
-            isPublic: validatedInput.isPublic ?? true,
-            isListed: validatedInput.isListed ?? true,
-            imageUrl: validatedInput.imageUrl ?? null,
-          })
+          .values({ ...details, slug, hoursUpdatedAt: details.hours === null ? null : new Date() })
           .returning();
         invalidateDirectory('gyms', tx);
         return { kind: 'created' as const, gym: createdGym };
@@ -1588,6 +1578,9 @@ export const socialGymMutations = {
       throw similarGymsExistError(await toSimilarGymResults(outcome.blocking.slice(0, MAX_SIMILAR_GYMS), userId));
     }
     const { gym } = outcome;
+    if (outcome.kind === 'replayed') {
+      return enrichGym(gym, userId);
+    }
 
     if (validatedInput.latitude != null && validatedInput.longitude != null) {
       await syncLocationGeography({

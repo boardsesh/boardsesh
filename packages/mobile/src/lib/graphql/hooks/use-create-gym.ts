@@ -8,7 +8,9 @@
 // Its own module, not the `hooks` barrel, so the screen and its tests import
 // it without reaching react-native's Flow source (see `use-gym-boards.ts`).
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { hashKey, keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateGymInput, FindSimilarGymsInput } from '@boardsesh/shared-schema';
 import {
   CREATE_GYM,
@@ -48,6 +50,11 @@ export function useSimilarGyms(input: FindSimilarGymsInput | null, options?: { e
   });
 }
 
+async function submitGym(input: CreateGymInput) {
+  const response = await getHttpClient().request<CreateGymMutationResponse>(CREATE_GYM, { input });
+  return response.createGym;
+}
+
 /**
  * Create a gym the climber owns. A new gym shows up in the gym finders and the
  * climber's own gym lists, so those refetch; the similar-gyms answers do too,
@@ -55,10 +62,22 @@ export function useSimilarGyms(input: FindSimilarGymsInput | null, options?: { e
  */
 export function useCreateGym() {
   const queryClient = useQueryClient();
+  const pending = useRef<{ details: string; id: string } | null>(null);
   return useMutation({
     mutationFn: async (input: CreateGymInput) => {
-      const response = await getHttpClient().request<CreateGymMutationResponse>(CREATE_GYM, { input });
-      return response.createGym;
+      if (input.boardUuid || input.clientMutationId) {
+        return submitGym(input);
+      }
+      // Acknowledging more candidates still saves the same gym. Editing the
+      // name, address or pin starts a different save in this wizard.
+      const details = hashKey([{ ...input, duplicateCheck: undefined }]);
+      const attempt = pending.current?.details === details ? pending.current : { details, id: randomUUID() };
+      pending.current = attempt;
+      const gym = await submitGym({ ...input, clientMutationId: attempt.id });
+      if (pending.current === attempt) {
+        pending.current = null;
+      }
+      return gym;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });

@@ -211,8 +211,8 @@ export function NewGymStep({
   const cameraTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The map has been flown somewhere: until then its centre is the world view's.
   const mapCenteredRef = useRef(false);
-  // The climber placed the pin themselves (a pan, a town, an address): a
-  // location read when the app comes back to the front never moves it.
+  // Panning, searching or saving fixes the pin until the climber moves
+  // it again. A foreground GPS refresh must never change a retried save.
   const climberChoseRef = useRef(false);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -237,9 +237,7 @@ export function NewGymStep({
     }
     cameraTimerRef.current = null;
     lastReportRef.current = null;
-    if (next.source !== 'device') {
-      climberChoseRef.current = true;
-    }
+    climberChoseRef.current = next.source !== 'device';
     pinRef.current = next;
     setPin(next);
     setRefused(null);
@@ -260,20 +258,15 @@ export function NewGymStep({
   deviceCoordsRef.current = deviceCoords;
   const locateRequestedRef = useRef(false);
   // A fix the climber asked for ("Use my location") moves the pin there,
-  // whatever was chosen before. Unasked (the read on open, or again when the
-  // app comes back to the front) it only starts a pin nobody has placed, or
-  // follows a pin that is the device fix already: it never moves a map the
-  // climber panned, zoomed out or searched.
+  // whatever was chosen before. A passive fix only follows an automatic
+  // device pin until the climber chooses where it belongs.
   useEffect(() => {
     if (!deviceCoords) {
       return;
     }
     const asked = locateRequestedRef.current;
     locateRequestedRef.current = false;
-    const current = pinRef.current;
-    const unclaimed = current === null && !climberChoseRef.current;
-    const followsFix = current?.source === 'device';
-    if (!asked && !unclaimed && !followsFix) {
+    if (!asked && climberChoseRef.current) {
       return;
     }
     placePin({ ...deviceCoords, source: 'device' }, PIN_ZOOM);
@@ -569,6 +562,8 @@ export function NewGymStep({
       }
       // Only the answers given for this name and this spot.
       const acknowledgedGymUuids = acknowledgedFor(acknowledgementToSend, nameRef.current, savedPin);
+      climberChoseRef.current = true;
+      locateRequestedRef.current = false;
       submittingRef.current = true;
       setSubmitting(true);
       onSubmittingChange?.(true);
@@ -691,6 +686,7 @@ export function NewGymStep({
   }
   // Moving the map is how the pin is placed: say so once there is one.
   const showMoveHint = mapAvailable && pin !== null;
+  const offerLocation = pin?.source !== 'device' || caption.kind === 'fallbackPlace';
   const showMapUnavailable = !mapAvailable && Platform.OS !== 'web';
   const locating = location.status === 'loading';
   const saveEnabled = canSaveGym(name, pin);
@@ -717,7 +713,7 @@ export function NewGymStep({
           </Text>
         ) : null}
         <View style={styles.pinActions}>
-          {pin?.source !== 'device' ? (
+          {offerLocation ? (
             <PressableSurface
               onPress={onUseMyLocation}
               accessibilityRole="button"
@@ -745,7 +741,7 @@ export function NewGymStep({
       showMoveHint,
       placeNotFound,
       saveEnabled,
-      pin?.source,
+      offerLocation,
       locating,
       showMapUnavailable,
       onUseMyLocation,
