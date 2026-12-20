@@ -1,10 +1,11 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { sprayWalls, userBoards } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { applyRateLimit } from '../shared/helpers';
 import { registeredControllerOwner } from './access';
+import { controllerPickerUuids } from './board-access';
 
 export type ControllerBoardRow = {
   boardId: number;
@@ -20,7 +21,7 @@ export type ControllerBoardRow = {
 
 export const controllerBoardQueries = {
   /**
-   * The key owner's own boards, for a wall device's setup screen
+   * Owned and explicitly shared boards for a wall device's setup screen
    * (docs/boards/wall-devices.md). Without it the owner had nowhere to read a board's
    * id: no screen shows it, and a private wall has no share link.
    *
@@ -29,7 +30,7 @@ export const controllerBoardQueries = {
    * is WS-only by construction, and a signed-in user without a key is refused:
    * their own boards are already on `myBoards`.
    *
-   * An invitation, a gym role or public visibility never substitutes for ownership.
+   * A device can follow a public board by ID without listing the entire catalogue.
    */
   controllerBoards: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<ControllerBoardRow[]> => {
     await applyRateLimit(ctx, 60, 'controllerBoards');
@@ -57,7 +58,8 @@ export const controllerBoardQueries = {
       .leftJoin(sprayWalls, eq(sprayWalls.boardUuid, userBoards.uuid))
       .where(
         and(
-          eq(userBoards.ownerId, ownerId),
+          inArray(userBoards.uuid, controllerPickerUuids(ownerId)),
+          or(eq(userBoards.ownerId, ownerId), isNull(sprayWalls.hiddenAt)),
           isNull(userBoards.deletedAt),
           isNull(sprayWalls.archivedAt),
           isNull(sprayWalls.deletedAt),

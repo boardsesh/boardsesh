@@ -200,7 +200,7 @@ describe('board grade visibility and wall-device authorization', () => {
     await expect(read({ boardUuid: randomUUID() })).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
     expect(await read({ boardUuid })).toHaveLength(1);
   });
-  it('honors a registered wall key only for its owner’s own board', async () => {
+  it('limits a private board without shares to its owner’s registered key', async () => {
     await db.update(schema.userBoards).set({ isPublic: false }).where(eq(schema.userBoards.id, boardId));
     const apiKey = randomUUID();
     const [controller] = await db

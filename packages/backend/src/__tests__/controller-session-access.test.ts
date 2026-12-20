@@ -75,12 +75,13 @@ describe('controller session assignment', () => {
     'unbound',
     'deleted board',
     'transferred board',
+    'shared board',
     'wrong layout',
     'wrong sets',
     'no participant',
     'private',
   ] as const)('denies both stale assignments and manual reauthorization after %s', async (change) => {
-    const { sessionId, session, board, assign, navigate, light, stream } = await fixture();
+    const { sessionId, session, board, key, assign, navigate, light, stream } = await fixture();
     switch (change) {
       case 'ended':
         await db.update(boardSessions).set({ status: 'ended' }).where(session);
@@ -97,6 +98,14 @@ describe('controller session assignment', () => {
       case 'transferred board':
         await db.update(userBoards).set({ ownerId: 'user-123', isPublic: true }).where(board);
         break;
+      case 'shared board': {
+        const [shared] = await db.update(userBoards).set({ ownerId: 'user-123' }).where(board).returning();
+        await db.insert(resourcePrivacy).values({ kind: 'board', resourceId: shared.uuid, audience: 'invite_only' });
+        await db
+          .insert(resourceGrants)
+          .values({ kind: 'board', resourceId: shared.uuid, userId: key.controllerOwnerUserId, status: 'approved' });
+        break;
+      }
       case 'wrong sets':
         await db.update(userBoards).set({ setIds: '1,2' }).where(board);
         break;

@@ -1163,14 +1163,8 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
   );
 });
 
-/**
- * A wall device (an ESP32 controller, or an external projector such as
- * LZRvision) connects with `connectionParams.controllerApiKey`. Its context has
- * no `userId`; `controllerOwnerUserId` carries the key's owner, which
- * `readViewerIdForBoard` honours only on a board that owner OWNS and only while
- * the registration still exists. These pin both halves: the owner's key reads the
- * owner's private wall, and a key opens nothing beyond its owner's own boards.
- */
+// ESP32 and LZRvision devices authenticate with controllerApiKey. They can
+// monitor owned, shared and public boards without a signed-in userId.
 describe('a wall device key', () => {
   /** A context as websocket/setup.ts builds it, with no registration behind it. */
   const unregisteredDeviceCtx = (ownerId: string): ConnectionContext =>
@@ -1317,22 +1311,25 @@ describe('a wall device key', () => {
     );
   });
 
-  it('reads only boards its owner owns, never one the owner was granted', async () => {
-    // OWNER's invite-only board, granted to GRANTEE. Signed in, GRANTEE reads it;
-    // GRANTEE's controller key must not.
-    const board = await makeInviteOnlyBoard('Device Granted Board');
+  it('ends shared monitoring on the next event when approval is revoked', async () => {
+    const board = await makeSprayBoard(makeInviteOnlyBoard, 'Device Granted Board');
+    const climb = await makeSprayClimbDisplay(board);
+    const key = await deviceCtx(GRANTEE);
+    await expect(openSubscription('now-playing', board.id, board.uuid, key)).rejects.toThrow('Board not found');
     await grant(board, GRANTEE);
-    await openSubscription('now-playing', board.id, undefined, authCtx(GRANTEE));
-    await boardPresenceQueries.boardRecentClimbs(undefined, { boardId: board.id }, authCtx(GRANTEE));
-    const granteeKey = await deviceCtx(GRANTEE);
-    await expect(openSubscription('now-playing', board.id, undefined, granteeKey)).rejects.toThrow('Board not found');
-    await expect(boardPresenceQueries.boardRecentClimbs(undefined, { boardId: board.id }, granteeKey)).rejects.toThrow(
-      'Board not found',
-    );
-    // The owner's own key reads it.
-    await expect(openSubscription('now-playing', board.id, undefined, await deviceCtx(OWNER))).resolves.toBe(
-      'subscribed',
-    );
+    const feed = await openFeed(board.id, key);
+    try {
+      feed.push({ __typename: 'BoardClimbSet', climb });
+      expect((await feed.firstRead).value?.boardNowPlaying).toMatchObject({ climb: { frames: climb.frames } });
+      await db
+        .update(dbSchema.resourceGrants)
+        .set({ status: 'revoked' })
+        .where(eq(dbSchema.resourceGrants.resourceId, board.uuid));
+      feed.push({ __typename: 'BoardClimbCleared', clearedAt: new Date().toISOString(), seq: 2 });
+      await expect(feed.next()).rejects.toThrow('Board not found');
+    } finally {
+      await feed.iterator.return(undefined).catch(() => undefined);
+    }
   });
 
   it('stops an open stream once the controller is deleted and the recheck window has passed', async () => {
@@ -1382,7 +1379,7 @@ describe('a wall device key', () => {
     }
   });
 
-  it("lists only its owner's own live boards, private spray walls included", async () => {
+  it('lists owned boards including private walls and omits unrelated public boards', async () => {
     const privateWall = await makePrivateSprayWall('Device List Private Wall');
     const homeBoard = await insertBoard('Device List Home Board', { isPublic: true });
     const deletedBoard = await insertBoard('Device List Deleted Board', { isPublic: true });

@@ -16,7 +16,7 @@ Ne construis que sur ces opérations :
 
 | Opération | Ce qu'elle te donne |
 | --- | --- |
-| `controllerBoards` | Les boards du propriétaire de la clé, pour ton écran de configuration. |
+| `controllerBoards` | Tes boards et celles que d'autres ont explicitement partagées avec toi, pour ton écran de configuration. |
 | `boardNowPlaying` | Un flux en direct de ce qui passe sur le mur d'une board. |
 | `boardRecentClimbs` | Les blocs allumés récemment sur cette board, pour partir de quelque chose. |
 | `sprayWallRenderData` | Les prises et la photo d'un Spraywall. Voir [Spraywalls](/fr/help/wall-device-holds#spray-coordinates). |
@@ -41,7 +41,7 @@ Les grimpeurs de cette board touchent alors Prendre le mur au lieu de se connect
 
 ## Obtiens une clé de contrôleur [#key]
 
-L'appareil ne se connecte jamais comme une personne. Il utilise une clé de contrôleur que le propriétaire de la board crée sur le site web.
+Crée une clé de contrôleur sur le site avec ton propre compte. L'appareil utilise cette clé pour se connecter sans ouvrir de session à ton nom.
 
 <Steps>
 <Step>Connecte-toi sur [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
@@ -51,9 +51,9 @@ L'appareil ne se connecte jamais comme une personne. Il utilise une clé de cont
 </Steps>
 
 - La clé ne s'affiche qu'une fois. Si tu la perds, touche Supprimer le contrôleur, puis Oui, supprimer, et enregistres-en un nouveau.
-- Pour les opérations de ce guide, toute combinaison valide de type de board, de layout, de taille et de sets de prises convient. Pour un Spraywall, le type suffit. Choisis la board à suivre avec le `boardId` fourni par `controllerBoards`.
-- La clé ne peut lire que les boards du compte qui l'a créée, Spraywalls privés compris. Les boards des autres restent inaccessibles, même si elles sont publiques, si tu les suis ou si tu y as accès via un lien, une invitation ou une salle.
-- La clé ne peut ni enregistrer de blocs, ni modifier une board, ni lire le compte du propriétaire.
+- Pour suivre l'activité, toute combinaison valide de type de board, de layout, de taille et de sets de prises convient. Pour un Spraywall, le type suffit.
+- Ton appareil peut afficher l'activité de tes propres boards, Spraywalls privés compris. Il peut aussi suivre les boards publiques et celles qui ont été explicitement partagées avec ton compte. Avoir un lien, suivre la board ou avoir un rôle dans une salle ne suffit pas à donner accès à l'appareil.
+- L'accès aux boards des autres est en lecture seule. Le contrôleur ne peut lire ou modifier la file d'attente que pour une session autorisée sur l'une de tes propres boards. Il ne peut ni enregistrer de blocs, ni modifier une board, ni lire les données du compte.
 - Protège la clé comme un mot de passe. Pour la révoquer, touche Supprimer le contrôleur dans Paramètres. Les flux ouverts perdent l'accès en 30 secondes au maximum.
 
 ## Connecte-toi [#connect]
@@ -179,9 +179,9 @@ Un seul socket porte l'abonnement et les requêtes, donc l'appareil n'a pas beso
 
 ## Trouve la board [#find-board]
 
-L'appareil liste lui-même les boards de son propriétaire, pour que personne n'ait à copier un identifiant. Lance ceci dans ton écran de configuration une fois le socket connecté, affiche les noms et laisse le propriétaire en choisir une.
+Une fois le socket connecté, lance cette requête sur l'écran de configuration pour permettre de choisir une board par son nom.
 
-```graphql title="Les boards du propriétaire"
+```graphql title="Tes boards et celles partagées avec toi"
 query MyBoards {
   controllerBoards {
     boardId
@@ -197,13 +197,12 @@ query MyBoards {
 }
 ```
 
-- Elle retourne chaque board du propriétaire de la clé, privées comprises.
-- Les boards supprimées et les Spraywalls archivés (l'ancien Spraywall après une réinitialisation) en sont exclus. Les boards que le propriétaire suit seulement ou où il est invité aussi.
-- Réinitialiser un Spraywall crée un nouveau Spraywall avec un nouveau `boardId` et un nouvel `uuid`, et archive l'ancien dès que le nouveau est publié. Rien dans le flux de l'ancien Spraywall ne pointe vers le nouveau. Lance cette requête à chaque démarrage de l'appareil et, si le `boardId` enregistré n'y est plus, demande au propriétaire de choisir à nouveau. Le nouveau Spraywall garde le nom de l'ancien.
+- `controllerBoards` liste tes propres boards et celles pour lesquelles le propriétaire a explicitement approuvé l'accès de ton compte. Les boards supprimées et les Spraywalls archivés en sont exclus.
+- Si tu connais le `boardId` numérique d'une board publique, tu peux suivre son activité même si elle ne figure pas dans la liste. Passe cet identifiant à `boardNowPlaying` et `boardRecentClimbs`. Le `boardUuid` est facultatif.
+- Réinitialiser un Spraywall crée un nouveau `boardId` et un nouvel `uuid`. La publication du nouveau Spraywall archive l'ancien. Lance `controllerBoards` à chaque démarrage de l'appareil. Si la board choisie dans la liste n'y figure plus, refais ton choix. Le nouveau Spraywall garde le nom de l'ancien.
 - Elle ne marche que sur un socket connecté avec une clé de contrôleur valide. Sinon, tu obtiens `UNAUTHENTICATED`, y compris avec une clé supprimée, même sur un socket déjà ouvert.
-- Les apps n'affichent pas le `boardId` numérique d'une board : cette requête est donc le moyen pour un appareil de l'obtenir.
 
-Garde le `boardId` et l'`uuid` de la board choisie, et passe les deux à `boardNowPlaying` et `boardRecentClimbs`. Un Spraywall a `boardType: "spray"`, et son `uuid` est la clé de `sprayWallRenderData`. Pour toute autre board, `boardType`, `layoutId`, `sizeId` et `setIds` sont ce dont a besoin le [téléchargement des positions de prises](/fr/help/wall-device-holds#board-coordinates). `setIds` est une chaîne séparée par des virgules.
+Pour une board choisie dans `controllerBoards`, garde son `boardId` et son `uuid`, et passe les deux à `boardNowPlaying` et `boardRecentClimbs`. Un Spraywall a `boardType: "spray"`, et son `uuid` est la clé de `sprayWallRenderData`. Pour toute autre board, `boardType`, `layoutId`, `sizeId` et `setIds` sont ce dont a besoin le [téléchargement des positions de prises](/fr/help/wall-device-holds#board-coordinates). `setIds` est une chaîne séparée par des virgules.
 
 ## Suis le mur [#follow]
 
@@ -241,8 +240,8 @@ Pour afficher tout de suite le bloc actuel, lis `boardRecentClimbs(boardId, boar
 
 ### Quand le flux se termine [#feed-ends]
 
-- `Board not found` (code `NOT_FOUND`) signifie que la board n'existe pas ou que la clé ne peut pas la lire. Cherche le `boardId` dans la liste de `controllerBoards`. Si tu obtiens `UNAUTHENTICATED`, consulte [Une mauvaise clé se connecte quand même](#bad-key).
-- Si la clé perd l'accès pendant l'abonnement, par exemple quand la board change de propriétaire, le flux se termine à l'événement suivant. Il se termine avec `Board not found` ou sans aucune erreur (`complete`). Ne te reconnecte pas en boucle serrée. Attends, puis réessaie avec un délai croissant.
+- `Board not found` (code `NOT_FOUND`) signifie que la board n'existe pas ou que la clé ne peut pas la lire. Vérifie le `boardId` et assure-toi que la board est encore publique ou figure dans `controllerBoards`. Si tu obtiens `UNAUTHENTICATED`, consulte [Une mauvaise clé se connecte quand même](#bad-key).
+- Si le propriétaire révoque ton accès ou si la clé perd ses droits pour une autre raison, le flux se termine à l'événement suivant avec `Board not found` ou `complete`. Attends avant de te reconnecter et augmente le délai entre les essais.
 
 Quand il n'y a plus rien à écouter, graphql-ws ferme le socket : la reconnexion en ouvre donc un autre, et la clé est revérifiée. Si ton client garde son socket ouvert, ferme-le toi-même d'abord.
 

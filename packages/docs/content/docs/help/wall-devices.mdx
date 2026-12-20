@@ -16,7 +16,7 @@ Build only on these operations:
 
 | Operation | What it gives you |
 | --- | --- |
-| `controllerBoards` | The boards the key's owner owns, for your setup screen. |
+| `controllerBoards` | The boards you own or that others have explicitly shared with you, for your setup screen. |
 | `boardNowPlaying` | A live stream of what goes on one board's wall. |
 | `boardRecentClimbs` | The climbs lit on that board lately, to start from. |
 | `sprayWallRenderData` | A spray wall's holds and photo. See [Spray walls](/en/help/wall-device-holds#spray-coordinates). |
@@ -41,7 +41,7 @@ Climbers on that board then tap Take the wall instead of connecting, and each cl
 
 ## Get a controller key [#key]
 
-The device never signs in as a person. It uses a controller key that the board's owner makes on the website.
+Create a controller key on the website using your own account. The device connects with that key and never signs in as you.
 
 <Steps>
 <Step>Sign in at [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
@@ -51,9 +51,9 @@ The device never signs in as a person. It uses a controller key that the board's
 </Steps>
 
 - The key is shown once. If you lose it, tap Delete Controller, then Yes, delete, and register a new one.
-- Any valid Board Type, Layout, Size and Hold Sets work for the operations in this guide. Spraywall only needs the board type. Choose the board to follow by its `boardId` from `controllerBoards`.
-- The key can read only boards owned by the account that created it, including private spray walls. Other people's boards are off limits even if they're public, you follow them, or you have access through a link, invitation or gym.
-- The key cannot log climbs, edit a board or read the owner's account.
+- Any valid Board Type, Layout, Size and Hold Sets work for monitoring. Spraywall only needs the board type.
+- Your device can monitor your own boards, including private spray walls. It can also monitor public boards and boards explicitly shared with your account. A link, a follow or a gym role alone doesn't grant the device access.
+- Access to other people's boards is read-only. A controller can read or change a queue only in an authorized session on a board you own. It can't log climbs, edit boards or read account data.
 - Treat the key like a password. To revoke it, tap Delete Controller in Settings. Open feeds lose access within 30 seconds.
 
 ## Connect [#connect]
@@ -179,9 +179,9 @@ One socket runs the subscription and the queries, so the device needs no second 
 
 ## Find the board [#find-board]
 
-The device lists its owner's boards itself, so nobody has to copy an id. Run this in your setup screen once the socket is connected, show the names, and let the owner pick one.
+Once the socket connects, run this query on your setup screen and let the user choose a board by name.
 
-```graphql title="The owner's boards"
+```graphql title="Your boards and boards shared with you"
 query MyBoards {
   controllerBoards {
     boardId
@@ -197,13 +197,12 @@ query MyBoards {
 }
 ```
 
-- It returns every board the key's owner owns, private ones included.
-- Deleted boards and archived spray walls (the old wall after a reset) are left out. So are boards the owner only follows or was invited to.
-- Resetting a spray wall makes a new wall with a new `boardId` and `uuid`, and archives the old one once the new one is published. Nothing on the old wall's feed points to the new one. Run this query each time the device starts, and if the stored `boardId` is missing, ask the owner to pick again. The new wall keeps the old one's name.
+- `controllerBoards` lists boards you own and boards whose owners explicitly approved access for your account. It leaves out deleted boards and archived spray walls.
+- You can also monitor a public board outside this list if you know its numeric `boardId`. Pass that ID to `boardNowPlaying` and `boardRecentClimbs`. The `boardUuid` is optional.
+- Resetting a spray wall creates a new `boardId` and `uuid`. Publishing the new wall archives the old one. Refresh `controllerBoards` at startup. If a board you picked from the list disappears, pick again. The new wall keeps the old name.
 - It works only on a socket connected with a valid controller key. Anything else gets `UNAUTHENTICATED`, and so does a key that was deleted, even on an open socket.
-- The apps don't show a board's numeric `boardId`, so this query is how a device gets it.
 
-Store the chosen board's `boardId` and `uuid`, and send both to `boardNowPlaying` and `boardRecentClimbs`. A spray wall has `boardType: "spray"`, and its `uuid` is the key for `sprayWallRenderData`. For any other board, `boardType`, `layoutId`, `sizeId` and `setIds` are what the [hold-position download](/en/help/wall-device-holds#board-coordinates) needs. `setIds` is a comma-separated string.
+For a board chosen from `controllerBoards`, store its `boardId` and `uuid`, and send both to `boardNowPlaying` and `boardRecentClimbs`. A spray wall has `boardType: "spray"`, and its `uuid` is the key for `sprayWallRenderData`. For any other board, `boardType`, `layoutId`, `sizeId` and `setIds` are what the [hold-position download](/en/help/wall-device-holds#board-coordinates) needs. `setIds` is a comma-separated string.
 
 ## Follow the wall [#follow]
 
@@ -241,8 +240,8 @@ To show the current climb straight away, read `boardRecentClimbs(boardId, boardU
 
 ### When the feed ends [#feed-ends]
 
-- `Board not found` (code `NOT_FOUND`) means the board is missing or the key cannot read it. Check the `boardId` against `controllerBoards`. If you get `UNAUTHENTICATED`, see [A bad key still connects](#bad-key).
-- If the key loses access while subscribed, for example when the board changes owner, the feed ends at the next event. It ends with `Board not found` or with no error at all (`complete`). Don't reconnect in a tight loop. Wait, then try again with backoff.
+- `Board not found` (code `NOT_FOUND`) means the board is missing or the key cannot read it. Check the `boardId` and whether the board is still public or listed in `controllerBoards`. If you get `UNAUTHENTICATED`, see [A bad key still connects](#bad-key).
+- If the owner revokes your access or the board no longer qualifies, the feed ends at the next event with `Board not found` or `complete`. Wait before reconnecting and increase the delay between retries.
 
 With nothing left to listen to, graphql-ws closes the socket, so the retry opens a new one and the key is checked again. If your client keeps its socket open, close it yourself first.
 

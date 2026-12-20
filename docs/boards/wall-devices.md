@@ -47,10 +47,14 @@ The socket refuses a user token alongside a controller key. An invalid key still
 acknowledgement, but GraphQL operations return `UNAUTHENTICATED` until the client reconnects.
 If the registration lookup fails at connect, the socket closes with `1013` so the device can retry.
 
-`boardContentReader` in `packages/backend/src/graphql/resolvers/climbs/spray-read-access.ts` checks
-the board owner against the registered key owner. An invitation, gym membership, a public board or
-a valid share link cannot open another account's board. A denied presence read returns
-`Board not found`. The nullable spray wall queries return `null`.
+The board picker lists owned boards and boards explicitly shared with the key owner through
+an approved board grant. A device can also monitor a public board by ID. Public reads use
+signed-out visibility. A share link, follower status, session invitation or gym role alone
+cannot grant device access. A revoked grant or a change to Only me blocks the device on a
+board it does not own. These rules apply to current climbs, recent displays, grades and
+published spray wall geometry. They confer no access to party queues or device writes.
+See `packages/backend/src/graphql/resolvers/controller/board-access.ts`. A denied presence read
+returns `Board not found`. The nullable spray wall queries return `null`.
 
 `boardNowPlaying` reloads the board on each event. The feed, recent climbs, recent history, grades
 and spray wall queries cache the registration on that socket for at most `CONTROLLER_RECHECK_MS`

@@ -428,7 +428,7 @@ export const queriesTypeDefs = /* GraphQL */ `
     "Read a gym's device configuration using a registered gym owner/admin's controller API key."
     controllerGymManifest(gymRef: String!): ControllerGymManifest!
     """
-    The boards the controller API key's owner owns (home boards and spray walls,
+    Boards owned by or explicitly shared with the key owner (including spray walls,
     deleted and archived ones left out), so a wall device can let its owner pick
     one. Requires a WebSocket connected with \`connectionParams.controllerApiKey\`;
     without one it fails UNAUTHENTICATED, signed in or not.

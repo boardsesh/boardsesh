@@ -7,6 +7,7 @@ import {
 } from '@boardsesh/db/queries';
 import { rowsFromResult } from '@boardsesh/db/client';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { nonOwnerBoardReader } from '../controller/board-access';
 import { registeredControllerOwner } from '../controller/access';
 import { dbRead } from '../../../db/client';
 
@@ -61,26 +62,29 @@ async function currentControllerOwner(ctx: ConnectionContext): Promise<string | 
 }
 
 /**
- * Return a viewer only for board content. A wall device must own the board
- * even if it is public or the request includes a share link. Never retry a
- * refused key as an anonymous visitor. Keep names, edit rights, leases and
- * rate limits on ctx.userId.
+ * Only valid devices may read owned, explicitly shared or public boards.
+ * Null means denied. Undefined means use signed-out content after verifying
+ * public visibility. Names, edit rights, leases and rate limits stay on ctx.userId.
  */
 export async function boardContentReader(
   ctx: ConnectionContext,
-  board: { ownerId: string } | null | undefined,
+  board: { ownerId: string; uuid: string } | null | undefined,
 ): Promise<string | null | undefined> {
   if (!ctx.controllerId && !ctx.controllerApiKey && !ctx.controllerOwnerUserId) {
     return ctx.userId;
   }
-  if (!board || board.ownerId !== ctx.controllerOwnerUserId) {
+  const ownerId = await currentControllerOwner(ctx);
+  if (!board || !ownerId) {
     return null;
   }
-  return (await currentControllerOwner(ctx)) ?? null;
+  return board.ownerId === ownerId ? ownerId : nonOwnerBoardReader(board.uuid, ownerId);
 }
 
 /** Presence reports a missing board on denial. Spray wall queries return null instead. */
-export async function readViewerIdForBoard(ctx: ConnectionContext, board: { ownerId: string } | null | undefined) {
+export async function readViewerIdForBoard(
+  ctx: ConnectionContext,
+  board: { ownerId: string; uuid: string } | null | undefined,
+) {
   const reader = await boardContentReader(ctx, board);
   if (reader === null) {
     throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });

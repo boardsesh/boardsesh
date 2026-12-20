@@ -16,7 +16,7 @@ description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 
 
 | 操作 | 提供什么 |
 | --- | --- |
-| `controllerBoards` | 密钥所有者拥有的训练板，用于你的设置界面。 |
+| `controllerBoards` | 在设置界面中列出你拥有的训练板和他人明确共享给你的训练板。 |
 | `boardNowPlaying` | 一块训练板岩墙上情况的实时数据流。 |
 | `boardRecentClimbs` | 该训练板最近点亮的线路，用作起点。 |
 | `sprayWallRenderData` | Spraywall（喷点墙）的岩点和照片。见[Spraywall](/zh-CN/help/wall-device-holds#spray-coordinates)。 |
@@ -41,7 +41,7 @@ description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 
 
 ## 获取控制器密钥 [#key]
 
-设备不会以个人身份登录。它使用训练板所有者在网站上生成的控制器密钥。
+用自己的账号在网站上创建控制器密钥。设备使用该密钥连接，不会以你的身份登录。
 
 <Steps>
 <Step>在 [boardsesh.com/settings](https://www.boardsesh.com/settings) 登录。</Step>
@@ -51,9 +51,9 @@ description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 
 </Steps>
 
 - 密钥只显示一次。丢失后，点击删除控制器，再点击确认删除，然后重新注册一个。
-- 使用本指南中的操作时，训练板类型、布局、尺寸和岩点套装只要组合有效即可。选择 Spraywall 时只需指定类型。用 `controllerBoards` 返回的 `boardId` 选择要跟随的训练板。
-- 密钥只能读取创建该密钥的账号所拥有的训练板，包括私密的 Spraywall。即使他人的训练板是公开的、你关注了它，或你能通过链接、邀请或岩馆访问它，密钥也无法读取。
-- 密钥不能记录线路、编辑训练板，也不能读取所有者的账号。
+- 要查看训练板动态，训练板类型、布局、尺寸和岩点套装只要组合有效即可。选择 Spraywall 时只需指定类型。
+- 设备可以查看你拥有的训练板的动态，包括私密的 Spraywall。它也能查看公开训练板和他人明确共享给你账号的训练板。仅有链接、关注了训练板或在岩馆担任某个职务，都不能让设备获得访问权限。
+- 对于他人的训练板，设备只有读取权限。控制器只能在你自己的训练板上，读取或更改已获授权的攀爬活动的队列。它不能记录攀爬、编辑训练板或读取账号数据。
 - 请像保护密码一样保护密钥。在设置中点击删除控制器即可吊销密钥。已打开的数据流会在 30 秒内失去访问权限。
 
 ## 连接 [#connect]
@@ -179,9 +179,9 @@ followWall();
 
 ## 找到训练板 [#find-board]
 
-设备自己列出所有者的训练板，所以没有人需要手动复制 ID。socket 连接好之后，在你的设置界面里运行下面的查询，显示名称，让所有者选一个。
+连接好 socket 后，在设置界面运行下面的查询，让用户按名称选择训练板。
 
-```graphql title="所有者的训练板"
+```graphql title="你拥有的训练板和共享给你的训练板"
 query MyBoards {
   controllerBoards {
     boardId
@@ -197,13 +197,12 @@ query MyBoards {
 }
 ```
 
-- 它会返回密钥所有者拥有的每块训练板，包括私密的。
-- 已删除的训练板和已归档的 Spraywall（重置后的旧墙）不在其中。所有者只是关注或受邀使用的训练板也不在其中。
-- 重置 Spraywall 会生成一面新的 Spraywall，带有新的 `boardId` 和 `uuid`；新 Spraywall 发布后，旧的会被归档。旧 Spraywall 的数据流里没有任何内容指向新的。每次设备启动时都运行这个查询，如果保存的 `boardId` 不在结果里，请所有者重新选择。新 Spraywall 沿用旧 Spraywall 的名称。
+- `controllerBoards` 列出你拥有的训练板，以及所有者已明确批准与你的账号共享的训练板。已删除的训练板和已归档的 Spraywall 不会出现在列表中。
+- 如果你知道某块公开训练板的数字 `boardId`，即使它不在列表中，也可以查看它的动态。将这个 ID 传给 `boardNowPlaying` 和 `boardRecentClimbs` 即可。`boardUuid` 为可选参数。
+- 重置 Spraywall 后会生成新的 `boardId` 和 `uuid`。发布新的 Spraywall 后，旧的 Spraywall 会归档。每次设备启动时都运行 `controllerBoards`。如果之前从列表中选择的训练板不再显示，请重新选择。新的 Spraywall 仍沿用原来的名称。
 - 只有用有效控制器密钥连接的 socket 才能使用。其他情况会得到 `UNAUTHENTICATED`，密钥已删除时也一样，即使 socket 仍然打开。
-- 应用里不会显示训练板的数字 `boardId`，所以设备要靠这个查询拿到它。
 
-保存所选训练板的 `boardId` 和 `uuid`，并把两者都传给 `boardNowPlaying` 和 `boardRecentClimbs`。Spraywall 的 `boardType` 是 `"spray"`，它的 `uuid` 是 `sprayWallRenderData` 的键。对其他训练板，[下载岩点位置](/zh-CN/help/wall-device-holds#board-coordinates)需要 `boardType`、`layoutId`、`sizeId` 和 `setIds`。`setIds` 是以逗号分隔的字符串。
+如果你从 `controllerBoards` 中选择了训练板，请保存它的 `boardId` 和 `uuid`，并把两者都传给 `boardNowPlaying` 和 `boardRecentClimbs`。Spraywall 的 `boardType` 是 `"spray"`，它的 `uuid` 是 `sprayWallRenderData` 的键。对其他训练板，[下载岩点位置](/zh-CN/help/wall-device-holds#board-coordinates)需要 `boardType`、`layoutId`、`sizeId` 和 `setIds`。`setIds` 是以逗号分隔的字符串。
 
 ## 跟随岩墙 [#follow]
 
@@ -241,8 +240,8 @@ query MyBoards {
 
 ### 数据流结束时 [#feed-ends]
 
-- `Board not found`（代码 `NOT_FOUND`）表示训练板不存在，或密钥无权读取它。请在 `controllerBoards` 返回的列表中核对 `boardId`。如果收到 `UNAUTHENTICATED`，请参阅[密钥错误也能连上](#bad-key)。
-- 如果订阅期间密钥失去了访问权限，例如训练板换了所有者，数据流会在下一个事件时结束。结束时会返回 `Board not found`，或者没有任何错误（`complete`）。不要在紧密循环里重连。先等待，再用退避策略重试。
+- `Board not found`（代码 `NOT_FOUND`）表示训练板不存在，或密钥无权读取它。请核对 `boardId`，并确认训练板仍然公开或仍在 `controllerBoards` 的列表中。如果收到 `UNAUTHENTICATED`，请参阅[密钥错误也能连上](#bad-key)。
+- 如果所有者撤销了你的访问权限，或密钥因其他原因失去了访问权限，数据流会在下一个事件到来时结束，并返回 `Board not found` 或 `complete`。请等待一段时间再重新连接，并逐次延长重试间隔。
 
 没有可监听的内容时，graphql-ws 会关闭 socket，所以重试会打开一个新的 socket，并重新检查密钥。如果你的客户端让 socket 一直开着，请先自己关闭它。
 

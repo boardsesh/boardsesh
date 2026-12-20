@@ -5,15 +5,18 @@ import { createClient } from 'graphql-ws';
 import { WebSocket } from 'ws';
 import { eq } from 'drizzle-orm';
 import {
+  boardClimbs,
   boardSessionQueues,
   boardSessions,
   esp32Controllers,
   gyms,
+  resourceGrants,
   resourcePrivacy,
   sprayWalls,
   sprayWallVersions,
   sprayWallHolds,
   userBoards,
+  userFollows,
 } from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import * as auth from '../middleware/auth';
@@ -241,11 +244,15 @@ describe('controller-only GraphQL sockets', () => {
       controllerGymManifest: { boards: [{ uuid: owned.uuid, serialNumber: owned.serialNumber }] },
     });
     expect(art).toHaveBeenCalledTimes(1);
-    expect((await run(recent, other)).value?.errors).toMatchObject([{ extensions: { code: 'NOT_FOUND' } }]);
+    // A public board can be watched without disclosing its hardware.
+    expect((await run(recent, other)).value?.data).toEqual({ boardRecentClimbs: [] });
+    const picker = await run('{ controllerBoards { uuid } }');
+    expect(picker.value?.data).toEqual({ controllerBoards: [{ uuid: owned.uuid }] });
   });
 
   it('keeps projector setup, published geometry, backfill and live clear on an owned private spray wall', async () => {
-    const key = await registerSessionController(randomUUID());
+    const sessionId = randomUUID();
+    const key = await registerSessionController(sessionId);
     const ownerId = key.controllerOwnerUserId;
     const [board] = await db
       .update(userBoards)
@@ -302,9 +309,61 @@ describe('controller-only GraphQL sockets', () => {
       boardNowPlaying: { __typename: 'BoardClimbCleared', seq: 2 },
     });
 
+    const display = { climbUuid: randomUUID(), name: 'Shared line', frames: 'p7r1', seq: 1 };
+    await db.insert(boardClimbs).values({
+      uuid: display.climbUuid,
+      name: display.name,
+      frames: display.frames,
+      boardType: 'spray',
+      layoutId: board.layoutId,
+      userId: 'user-123',
+      isListed: true,
+      isDraft: false,
+    });
+    onTestFinished(async () => {
+      await db.delete(boardClimbs).where(eq(boardClimbs.uuid, display.climbUuid));
+    });
+    vi.spyOn(pubsub, 'getRecentBoardClimbs').mockResolvedValue([{ ...display, sentAt: new Date().toISOString() }]);
+    const monitor = async () => {
+      expect((await run(holds, { uuid: board.uuid })).value?.data).toMatchObject({
+        sprayWallRenderData: { holds: [{ id: 7, cx: 45, cy: 57 }] },
+      });
+      expect((await run(recent, { boardId: board.id })).value?.data).toEqual({ boardRecentClimbs: [display] });
+      expect((await run(live, variables)).value?.data).toMatchObject({
+        boardNowPlaying: { __typename: 'BoardClimbCleared', seq: 2 },
+      });
+      await expect(run(events, { sessionId })).rejects.toMatchObject([forbidden]);
+      expect((await run(navigate, { sessionId })).value?.errors).toMatchObject([forbidden]);
+    };
+    const denied = async () => {
+      expect((await run('{ controllerBoards { uuid } }')).value?.data).toEqual({ controllerBoards: [] });
+      expect((await run(holds, { uuid: board.uuid })).value?.data).toEqual({ sprayWallRenderData: null });
+      expect((await run(recent, variables)).value?.errors).toMatchObject([{ extensions: { code: 'NOT_FOUND' } }]);
+      await expect(run(live, variables)).rejects.toMatchObject([{ extensions: { code: 'NOT_FOUND' } }]);
+    };
+    // The wall changes hands. Monitor by ID while public, then require an
+    // approved share even when the device retained the exact wall UUID.
     await db.update(userBoards).set({ ownerId: 'user-123', isPublic: true }).where(eq(userBoards.id, board.id));
-    expect((await run(holds, { uuid: board.uuid })).value?.data).toEqual({ sprayWallRenderData: null });
-    expect((await run(recent, variables)).value?.errors).toMatchObject([{ extensions: { code: 'NOT_FOUND' } }]);
-    await expect(run(live, variables)).rejects.toMatchObject([{ extensions: { code: 'NOT_FOUND' } }]);
+    await monitor();
+    await db.insert(resourcePrivacy).values({ kind: 'board', resourceId: board.uuid, audience: 'unlisted' });
+    await denied();
+    await db.insert(userFollows).values({ followerId: ownerId, followingId: 'user-123' });
+    await db.update(resourcePrivacy).set({ audience: 'followers' }).where(eq(resourcePrivacy.resourceId, board.uuid));
+    await denied();
+    await db
+      .insert(resourceGrants)
+      .values({ kind: 'board', resourceId: board.uuid, userId: ownerId, status: 'pending' });
+    await db.update(resourcePrivacy).set({ audience: 'invite_only' }).where(eq(resourcePrivacy.resourceId, board.uuid));
+    await denied();
+    await db.update(resourceGrants).set({ status: 'approved' }).where(eq(resourceGrants.resourceId, board.uuid));
+    await monitor();
+    expect((await run('{ controllerBoards { uuid } }')).value?.data).toEqual({
+      controllerBoards: [{ uuid: board.uuid }],
+    });
+    await db.update(resourcePrivacy).set({ audience: 'only_me' }).where(eq(resourcePrivacy.resourceId, board.uuid));
+    await denied();
+    await db.update(resourcePrivacy).set({ audience: 'public' }).where(eq(resourcePrivacy.resourceId, board.uuid));
+    await db.update(resourceGrants).set({ status: 'revoked' }).where(eq(resourceGrants.resourceId, board.uuid));
+    await denied();
   });
 });
