@@ -1,9 +1,10 @@
-import { and, asc, eq, exists, inArray, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { CreateWorkoutSchema, FINISHED_WORKOUT_RETENTION_DAYS } from '@boardsesh/public-api';
 import { appWorkouts, appWorkoutRequests, boardSessions } from '@boardsesh/db/schema';
 import { users } from '@boardsesh/db/schema/auth';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { lockPartnerConnection } from '../../auth/partner/locks';
+import type { Database } from '../../db/client';
 import { enqueuePartnerWebhookEvent } from '../partner-webhooks/events';
 import { lockAppWorkoutSession, type AppWorkoutRow } from './workouts';
 
@@ -49,11 +50,7 @@ function guestWorkout(database: PartnerDatabase, sessionId: string, userId: stri
  * A detached socket can acknowledge a lost reply without repeating a write.
  * A guest's workout must have finished. A creator's stays open across Leave.
  */
-export async function canConfirmWorkoutLeave(
-  database: PartnerDatabase,
-  sessionId: string,
-  userId: string,
-): Promise<boolean> {
+export async function canConfirmWorkoutLeave(database: Database, sessionId: string, userId: string): Promise<boolean> {
   const [workout] = await database
     .select({ id: appWorkouts.id })
     .from(appWorkouts)
@@ -66,6 +63,22 @@ export async function canConfirmWorkoutLeave(
       ),
     );
   return !!workout;
+}
+
+/** Use the same session transaction and lock order as a host ending the room. */
+export async function finishGuestWorkouts(database: Database, sessionId: string, userId: string) {
+  return database.transaction(async (sessionTransaction) => {
+    // Bound contention with End so the guest can retry a blocked Leave.
+    await sessionTransaction.execute(
+      sql`select set_config('lock_timeout', '2s', true),
+                 set_config('statement_timeout', '5s', true),
+                 set_config('idle_in_transaction_session_timeout', '10s', true)`,
+    );
+    const transaction = sessionTransaction as unknown as PartnerDatabase;
+    const workouts = await lockSessionAppWorkouts(transaction, sessionId, userId);
+    await completeSessionAppWorkouts(transaction, workouts, 'completed', new Date());
+    return workouts;
+  });
 }
 
 /** Run before locking/updating the session, using the caller's existing pool/transaction. */

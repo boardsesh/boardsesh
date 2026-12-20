@@ -1,13 +1,7 @@
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { runInPartnerTransaction } from '../../../auth/partner/transaction';
-import type { PartnerDatabase } from '../../../auth/partner/tables';
 import { db } from '../../../db/client';
 import { pubsub } from '../../../pubsub/index';
-import {
-  completeSessionAppWorkouts,
-  canConfirmWorkoutLeave,
-  lockSessionAppWorkouts,
-} from '../../../services/public-api/workout-lifecycle';
+import { canConfirmWorkoutLeave, finishGuestWorkouts } from '../../../services/public-api/workout-lifecycle';
 import { reportCompletedAppWorkouts } from '../../../services/public-api/workout-telemetry';
 import { roomManager } from '../../../services/room-manager';
 import type { SessionLeaveResult } from '../../../services/room-manager/types';
@@ -51,7 +45,7 @@ export async function leaveSession(
     }
     validateInput(SessionIdSchema, requestedSession, 'finishGuestWorkoutIn');
     await applyRateLimit(ctx, 30, 'confirmGuestWorkoutLeave');
-    return canConfirmWorkoutLeave(db as unknown as PartnerDatabase, requestedSession, userId);
+    return canConfirmWorkoutLeave(db, requestedSession, userId);
   }
 
   if (requestedSession != null) {
@@ -61,11 +55,7 @@ export async function leaveSession(
     }
     // Complete before detaching. If the transaction fails the guest can retry
     // on this connection. Other connections (e.g. Live Activity) can persist.
-    const finished = await runInPartnerTransaction(db as unknown as PartnerDatabase, async (transaction) => {
-      const workouts = await lockSessionAppWorkouts(transaction, sessionId, userId);
-      await completeSessionAppWorkouts(transaction, workouts, 'completed', new Date());
-      return workouts;
-    });
+    const finished = await finishGuestWorkouts(db, sessionId, userId);
     await reportCompletedAppWorkouts(finished, 'completed');
     // A new join may have taken over this socket while the transaction ran.
     if (!inSameRoom()) {
