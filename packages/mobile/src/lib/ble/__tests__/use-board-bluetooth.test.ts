@@ -6720,7 +6720,7 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
     return renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid }));
   }
 
-  it.each([undefined, 'qa-kilter'])('reveals cached boards on grace expiry for board %s', async (boardUuid) => {
+  it.each([undefined, 'qa-kilter'])('shows all boards throughout reconnect for %s', async (boardUuid) => {
     const { result } = renderBluetooth(boardUuid);
     await act(async () => {
       void result.current.connect(undefined, undefined, 'NEEDLE');
@@ -6733,26 +6733,21 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
       closing: false,
       devices: [],
     });
-    expect(result.current.pickerState?.handleSearchAnyBoard).toBeInstanceOf(Function);
+    expect(result.current.pickerState?.stopAutoSelect).toBeInstanceOf(Function);
 
-    // Another board advertises while we search: held back, not listed.
     act(() => scanCallbacks[0](null, advert('OTHER', 'other-device')));
-    expect(result.current.pickerState?.devices).toEqual([]);
+    expect(result.current.pickerState).toMatchObject({ mode: 'searching', devices: [{ deviceId: 'other-device' }] });
 
-    // The grace window ends: the list takes over with what was heard.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
     });
     expect(result.current.pickerState).toMatchObject({
       mode: 'list',
       presented: true,
-      showAllBoards: false,
       devices: [{ deviceId: 'other-device' }],
     });
-    expect(result.current.pickerState?.handleSearchAnyBoard).toBeUndefined();
-    expect(result.current.pickerState?.targetBoard).toEqual(
-      boardUuid ? { boardUuid, boardName: 'kilter', searchExpired: true } : undefined,
-    );
+    expect(result.current.pickerState?.stopAutoSelect).toBeUndefined();
+    expect(result.current.pickerState?.targetBoard).toEqual(boardUuid ? { boardUuid, boardName: 'kilter' } : undefined);
 
     // A late match is available to pick but cannot take over from the list.
     await act(async () => {
@@ -6766,25 +6761,29 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
     expect(mockBleManager.connectToDevice).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'qa-kilter'])('ends auto-selection on "Search for any board" for %s', async (boardUuid) => {
+  it.each([undefined, 'qa-kilter'])('manual selection stops auto-connect for %s', async (boardUuid) => {
     const { result } = renderBluetooth(boardUuid);
     await act(async () => {
       void result.current.connect(undefined, undefined, 'NEEDLE');
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    act(() => result.current.pickerState?.handleSearchAnyBoard?.());
-    expect(result.current.pickerState).toMatchObject({ mode: 'list', presented: true, showAllBoards: true });
-    expect(result.current.pickerState?.targetBoard?.searchExpired).toBeFalsy();
-
-    // The saved board advertising now is listed, not auto-selected.
-    act(() => scanCallbacks[0](null, advert('NEEDLE', 'needle-device')));
-    expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual(['needle-device']);
-    expect(result.current.pickerState?.showAllBoards).toBe(true);
+    act(() => scanCallbacks[0](null, advert('OTHER', 'other-device')));
+    act(() => result.current.pickerState?.stopAutoSelect?.());
+    expect(result.current.pickerState).toMatchObject({ mode: 'list', presented: true });
+    expect(result.current.pickerState?.stopAutoSelect).toBeUndefined();
+    await act(async () => {
+      scanCallbacks[0](null, advert('NEEDLE', 'needle-device'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual([
+      'other-device',
+      'needle-device',
+    ]);
     expect(mockBleManager.connectToDevice).not.toHaveBeenCalled();
   });
 
-  it('keeps first-connect raw results for resolution and preserves the escape on later scan updates', async () => {
+  it('keeps every first-connect result available without a remembered serial', async () => {
     const { result } = renderBluetooth('qa-kilter');
     await act(async () => {
       void result.current.connect();
@@ -6793,49 +6792,45 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
     expect(result.current.pickerState).toMatchObject({
       mode: 'list',
       targetBoard: { boardUuid: 'qa-kilter', boardName: 'kilter' },
-      showAllBoards: false,
     });
+    expect(result.current.pickerState?.stopAutoSelect).toBeUndefined();
     act(() => scanCallbacks[0](null, advert('OTHER', 'other-device')));
     expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual(['other-device']);
-    act(() => result.current.pickerState?.handleSearchAnyBoard?.());
     act(() => scanCallbacks[0](null, advert('LATER', 'later-device')));
-    expect(result.current.pickerState?.showAllBoards).toBe(true);
     expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual([
       'other-device',
       'later-device',
     ]);
   });
 
-  it('snapshots the target and resets escape for a new session, ignoring an old escape callback', async () => {
+  it('snapshots the target and ignores a stale auto-select cancellation in a new session', async () => {
     const { result, rerender } = renderHook(
       ({ boardUuid }) => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid }),
       { initialProps: { boardUuid: 'first-board' } },
     );
     let firstConnect: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
-      firstConnect = result.current.connect();
+      firstConnect = result.current.connect(undefined, undefined, 'FIRST');
       await vi.advanceTimersByTimeAsync(0);
     });
-    const oldEscape = result.current.pickerState?.handleSearchAnyBoard;
+    const oldStop = result.current.pickerState?.stopAutoSelect;
+    expect(oldStop).toBeInstanceOf(Function);
     rerender({ boardUuid: 'second-board' });
     expect(result.current.pickerState?.targetBoard?.boardUuid).toBe('first-board');
-    act(() => oldEscape?.());
-    expect(result.current.pickerState?.showAllBoards).toBe(true);
     await act(async () => {
       result.current.pickerState?.handleCancel();
       await vi.advanceTimersByTimeAsync(0);
     });
     await expect(firstConnect).resolves.toBe(false);
     await act(async () => {
-      void result.current.connect();
+      void result.current.connect(undefined, undefined, 'SECOND');
       await vi.advanceTimersByTimeAsync(0);
     });
+    act(() => oldStop?.());
     expect(result.current.pickerState).toMatchObject({
       targetBoard: { boardUuid: 'second-board', boardName: 'kilter' },
-      showAllBoards: false,
+      mode: 'searching',
     });
-    act(() => oldEscape?.());
-    expect(result.current.pickerState?.showAllBoards).toBe(false);
   });
 
   it('does not constrain an anonymous first connect', async () => {
@@ -6845,7 +6840,7 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(result.current.pickerState?.targetBoard).toBeUndefined();
-    expect(result.current.pickerState?.handleSearchAnyBoard).toBeUndefined();
+    expect(result.current.pickerState?.stopAutoSelect).toBeUndefined();
   });
 
   // #7038: nobody can pick from a list in the background, so the grace window

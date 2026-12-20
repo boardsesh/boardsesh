@@ -1283,7 +1283,7 @@ describe('RNBleAdapter', () => {
       serviceUUIDs: ['aurora-uuid'],
     };
 
-    it('opens the picker at the tap in its searching state and keeps the list back until the grace ends (#5658)', async () => {
+    it('opens the picker at the tap and keeps auto-select enabled until the grace ends (#5658)', async () => {
       vi.useFakeTimers();
       try {
         setupNeedleBoard();
@@ -1299,7 +1299,7 @@ describe('RNBleAdapter', () => {
         expect(record.opened).toBe(1);
         expect(record.targetSearch).toBeDefined();
 
-        // The list does not take over before the grace window ends (#3609):
+        // Auto-select stays enabled for the full grace window (#3609):
         // a board slow to re-advertise still gets the whole window.
         await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS - 1);
         expect(record.searchEnded).toBe(0);
@@ -1356,7 +1356,7 @@ describe('RNBleAdapter', () => {
       }
     });
 
-    it('lists a late match after "Search for any board" instead of auto-selecting it (#5658)', async () => {
+    it('lists a late match without overriding a manual selection (#5658)', async () => {
       vi.useFakeTimers();
       try {
         const captured = setupNeedleBoard();
@@ -1365,10 +1365,10 @@ describe('RNBleAdapter', () => {
         const connectPromise = adapter.requestAndConnect('NEEDLE');
         await Promise.resolve();
 
-        record.targetSearch?.searchAnyBoard();
+        record.targetSearch?.stopAutoSelect();
         expect(record.searchEnded).toBe(1);
         // Idempotent: a second tap, and the grace window later, do nothing more.
-        record.targetSearch?.searchAnyBoard();
+        record.targetSearch?.stopAutoSelect();
         await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
         expect(record.searchEnded).toBe(1);
 

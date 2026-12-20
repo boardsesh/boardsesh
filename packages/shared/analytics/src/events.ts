@@ -747,8 +747,7 @@ export const SHARED_EVENTS = {
   // not an absent board. Analyse it by USERS, not events — see
   // posthog-empty-picker-oracle-is-weak.
   // 2.7 release watch (built by `blePickerSessionProps`, ble-picker-events.ts):
-  // `targetFiltered` (the list first showed filtered to a known gym or saved
-  // board), `searchedAnyBoard` (Search for any board tapped), `listedCount`
+  // `targetFiltered` and `searchedAnyBoard` (legacy, now false), `listedCount`
   // (boards the list showed at close), `targetNotListedSeen` ("your board isn't
   // in the list" showed), `tipsSeen` (the troubleshooting tips showed; from
   // 2026-11 they show 5 s into the scan, and for a known board while nothing

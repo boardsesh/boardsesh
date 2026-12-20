@@ -10,14 +10,11 @@
  * a newcomer's first picker from a regular's.
  */
 export type BlePickerSessionInput = {
-  /** The list first showed filtered to a known gym or saved board. */
+  /** Legacy flag. Always false for clients that list every nearby board. */
   targetFiltered: boolean;
-  /** The climber tapped "Search for any board" (in the search, or on the filtered list). */
+  /** Legacy flag. Always false for clients without a separate search button. */
   searchedAnyBoard: boolean;
-  /**
-   * Rows at close. With a known-board filter and a match, count target and
-   * unidentified rows. Otherwise count every board, including automatic fallback.
-   */
+  /** Rows on the last visible list, excluding devices found as the sheet closes. */
   listedCount: number;
   /** "Your board isn't in the list" showed: boards were found, none of them the target. */
   targetNotListedSeen: boolean;
@@ -47,7 +44,7 @@ export type BlePickerSessionProps = {
    * Milliseconds from the list showing to the tips first showing, never
    * negative; null when the tips never showed. From 2026-11 the tips come in 5 s
    * into the scan, so a list that came up straight from the tap reads about
-   * 5,000, and one that took over from a saved-board search reads near 0.
+   * 5,000. Automatic reconnect can delay the tips even while rows are visible.
    */
   tipsShownAtMs: number | null;
   browsedForNow: boolean;

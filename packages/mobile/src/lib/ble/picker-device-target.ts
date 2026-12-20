@@ -13,8 +13,6 @@ export type PickerBoardTarget = {
   boardUuid: string;
   boardName: string;
   rememberedDeviceId?: string;
-  /** A remembered controller missed the auto-select window. Keep nearby boards visible even on a late match. */
-  searchExpired?: boolean;
 };
 
 /**
@@ -29,7 +27,7 @@ export type PickerBoardTarget = {
  *   every bare-name Kilter or Tension box this phone doesn't remember), a
  *   serial nobody has recorded, or a recording that names no board.
  *
- * The picker always lists `target` then `unknown`. Nothing resolved in 2,521 of 2,522
+ * The picker lists `target`, `unknown`, then `other`. Nothing resolved in 2,521 of 2,522
  * MoonBoard pickers and half of Android Kilter pickers (30 days to 2026-10-31),
  * so hiding `unknown` as well opened those gym connects on "Your selected board
  * was not found" with nothing listed. For the same reason the picker's tips
@@ -74,8 +72,8 @@ export function classifyPickerDevice(
 export type PickerDeviceGroups = Record<PickerTargetMatch, DiscoveredDevice[]>;
 
 /**
- * Split a scan into the three groups, keeping scan order inside each. Shared by
- * the picker sheet and the picker analytics so the two count the same rows.
+ * Split a scan into the three groups, keeping scan order inside each. Used by
+ * the picker sheet and the picker analytics.
  */
 export function groupPickerDevices(
   devices: ReadonlyArray<DiscoveredDevice>,
@@ -89,28 +87,17 @@ export function groupPickerDevices(
   return groups;
 }
 
-/**
- * Called when the picker has handed the choice to the climber. With no exact
- * match, show nearby boards even if some boxes are unidentified. After a
- * remembered search expires the full list stays available for this connect.
- * An explicit "Search for any board" drops the grouping too.
- */
+/** Every nearby controller stays selectable. A saved board changes priority only. */
 export function listPickerDevices(
   devices: DiscoveredDevice[],
   resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
   target: PickerBoardTarget | undefined,
-  showAllBoards: boolean,
 ) {
-  if (!target?.boardUuid || showAllBoards) {
+  if (!target?.boardUuid) {
     return { listedDevices: devices, targetNotListed: false };
   }
   const groups = groupPickerDevices(devices, resolvedBoards, target);
-  const listedDevices = [...groups.target, ...groups.unknown];
-  // A bare or unresolved box could be the selected board. Only show the
-  // missing-board hint if every box is positively identified as another board.
-  const targetNotListed = listedDevices.length === 0 && groups.other.length > 0;
-  if (target.searchExpired || groups.target.length === 0) {
-    listedDevices.push(...groups.other);
-  }
-  return { listedDevices, targetNotListed };
+  // A bare or unresolved box could be the selected board.
+  const targetNotListed = devices.length > 0 && groups.other.length === devices.length;
+  return { listedDevices: [...groups.target, ...groups.unknown, ...groups.other], targetNotListed };
 }

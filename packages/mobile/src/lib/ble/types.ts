@@ -65,20 +65,15 @@ export type BleDisconnectInfo = {
   description?: string;
 };
 
-// A connect with a saved board (serial or device id) opens the picker at the tap
-// in a "searching for your board" state, while the adapter keeps trying to
-// auto-select that board (#5658). The adapter hands the picker this handle.
+// A saved-board search can still auto-connect while the list fills.
 export type DevicePickerTargetSearch = {
-  // The picker's "Search for any board": stop auto-selecting the saved board
-  // and show the normal list now. Idempotent, and a no-op once the search ended.
-  searchAnyBoard: () => void;
+  // Idempotently stop matching before a manual pick starts its asynchronous lookup.
+  stopAutoSelect: () => void;
 };
 
-// Adapter → picker signals for a targeted connect. Exactly one of them fires,
-// at most once.
+// Adapter → picker signals for a targeted connect. At most one fires.
 export type DevicePickerTargetListeners = {
-  // The saved board was not matched (the grace window ran out, or the climber
-  // tapped "Search for any board"): show the normal list of boards.
+  // The grace window ran out or the climber tapped a row.
   onTargetSearchEnded: () => void;
   // The adapter auto-selected the saved board and has ALREADY settled its
   // selection. The picker closes without a choice.

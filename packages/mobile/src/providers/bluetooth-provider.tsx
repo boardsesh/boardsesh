@@ -57,7 +57,6 @@ import {
 } from '../lib/ble/board-config-match';
 import { pickerMismatchMessage } from '../lib/ble/picker-mismatch-message';
 import { summarizePickerResolution, type PickerResolutionStats } from '../lib/ble/picker-resolution-stats';
-import { listPickerDevices } from '../lib/ble/picker-device-target';
 import { getAndroidLocationPermissionState } from '../lib/ble/android-location-permission';
 import {
   readPhoneNeverConnected,
@@ -352,30 +351,16 @@ function emptyPickerSeen(): PickerSeen {
   return { targetNotListed: false, tipsAt: null, browsedForNow: false };
 }
 
-/** The list just showed: when, filtered or not, and the tap and phone it came from. Synchronous reads only. */
-function openPickerSessionWatch(picker: PickerState): PickerSessionWatch {
+/** Keep the historical event fields for older clients' dashboards. */
+function openPickerSessionWatch(): PickerSessionWatch {
   return {
-    targetFiltered:
-      Boolean(picker.targetBoard?.boardUuid) && !picker.targetBoard?.searchExpired && !picker.showAllBoards,
-    searchedAnyBoard: picker.showAllBoards,
+    targetFiltered: false,
+    searchedAnyBoard: false,
     listedCount: 0,
     openedAt: Date.now(),
     phoneNeverConnected: readPhoneNeverConnected(),
     entrySurface: readRecentBoardConnectSurface(),
   };
-}
-
-/** Count the same rows the sheet shows, keeping automatic fallback separate from a manual search. */
-function updatePickerSessionWatch(
-  watch: PickerSessionWatch,
-  picker: PickerState,
-  resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
-): void {
-  if (picker.showAllBoards) {
-    watch.searchedAnyBoard = true;
-  }
-  const { listedDevices } = listPickerDevices(picker.devices, resolvedBoards, picker.targetBoard, picker.showAllBoards);
-  watch.listedCount = listedDevices.length;
 }
 
 type PendingWallReport = {
@@ -2093,10 +2078,11 @@ export function BluetoothProvider({
   const pickerEvidenceContextRef = useRef<PickerState['getEvidenceContext']>(undefined);
   const pickerEvidenceSessionRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    // Only a picker that showed its list counts (#5658). One still searching for
-    // the saved board lists nothing, so a session that found it (or was
-    // cancelled) before the list came up must not flush an empty summary.
-    if (pickerState?.mode === 'list') {
+    // Record a foreground list as soon as a row is visible, even during
+    // reconnect. A silent match with no visible list has nothing to report.
+    const listVisible =
+      pickerState?.presented && !pickerState.closing && (pickerState.mode === 'list' || pickerState.devices.length > 0);
+    if (pickerState && (listVisible || pickerResolutionStatsRef.current)) {
       if (pickerResolutionStatsRef.current === null) {
         const sessionId = pickerSessionIdRef.current + 1;
         pickerSessionIdRef.current = sessionId;
@@ -2107,7 +2093,7 @@ export function BluetoothProvider({
           }
           pickerLocationPermissionRef.current = granted;
         });
-        pickerSessionWatchRef.current = openPickerSessionWatch(pickerState);
+        pickerSessionWatchRef.current = openPickerSessionWatch();
       }
       // The UI session identifies this partial cache, not the adapter's radio scan.
       // The cache enriches these device objects between React updates. Build
@@ -2121,8 +2107,8 @@ export function BluetoothProvider({
         currentBoardConfig,
         pickerState.targetBoard,
       );
-      if (pickerSessionWatchRef.current) {
-        updatePickerSessionWatch(pickerSessionWatchRef.current, pickerState, resolvedPickerBoards);
+      if (listVisible && pickerSessionWatchRef.current) {
+        pickerSessionWatchRef.current.listedCount = pickerState.devices.length;
       }
       return;
     }
@@ -2459,9 +2445,12 @@ export function BluetoothProvider({
   const handlePickerSelect = useCallback(
     (deviceId: string) => {
       const activePickerState = pickerStateRef.current;
-      if (!activePickerState) {
+      if (!activePickerState || activePickerState.closing || !activePickerState.presented) {
         return;
       }
+      // Stop the adapter synchronously. A saved board advertising during a
+      // serial lookup or confirmation must not override this tap.
+      activePickerState.stopAutoSelect?.();
       const activeBoardConfig = currentBoardConfigRef.current;
       const selectionGeneration = ++pickerSelectionGenerationRef.current;
       const credentialGeneration = getCredentialGeneration();
@@ -3272,7 +3261,6 @@ export function BluetoothProvider({
             resolvedBoards={resolvedPickerBoards}
             currentBoardConfig={currentBoardConfig}
             targetBoard={pickerState.targetBoard}
-            showAllBoards={pickerState.showAllBoards}
             onNoLeds={takeVirtualWallAfterPickerDismiss}
             onScanAgain={handlePickerScanAgain}
             onBrowseForNow={handlePickerBrowseForNow}
@@ -3280,7 +3268,6 @@ export function BluetoothProvider({
             open={pickerState.presented}
             closing={pickerState.closing}
             onClosed={pickerState.handleClosed}
-            onSearchAnyBoard={pickerState.handleSearchAnyBoard}
             onDisplaced={pickerState.handleDisplaced}
             onSeen={handlePickerSeen}
           />

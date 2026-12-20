@@ -549,7 +549,6 @@
     "scanning": "Recherche de boards à proximité…",
     "searchingForBoard": "Recherche de votre {{board}}…",
     "searchingForSavedBoard": "Recherche de votre board…",
-    "searchAnyBoard": "Chercher n'importe quelle board",
     "selectedBoardNotFound": "La board sélectionnée est introuvable",
     "writing": "Allumage de la board…",
     "selectBoard": "Sélectionner une board",

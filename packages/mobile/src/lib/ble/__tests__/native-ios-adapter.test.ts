@@ -362,7 +362,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     rssi: -50,
   };
 
-  it('opens the picker at the tap in its searching state and keeps the list back until the grace ends (#5658)', async () => {
+  it('opens the picker at the tap and keeps auto-select enabled until the grace ends (#5658)', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     let settledWith: unknown = 'pending';
@@ -376,7 +376,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(record.targetSearch).toBeDefined();
     await Promise.resolve();
 
-    // The list does not take over before the grace window ends (#3609).
+    // Auto-select stays enabled for the full grace window (#3609).
     await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS - 1);
     expect(record.searchEnded).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
@@ -391,7 +391,7 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(settledWith).toBe('pending');
   });
 
-  it('lets the user pick the saved board once the grace window has switched to the list', async () => {
+  it('lets the user pick the saved board once automatic selection has ended', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     const connectPromise = adapter.requestAndConnect('NEEDLE-SERIAL');
@@ -438,16 +438,16 @@ describe('NativeIosBleAdapter scan timeout', () => {
     expect(record.scanStopped).toBe(0);
   });
 
-  it('lists a late match after "Search for any board" instead of auto-selecting it (#5658)', async () => {
+  it('lists a late match without overriding a manual selection (#5658)', async () => {
     const { picker, record } = recordingTargetPicker();
     const adapter = new NativeIosBleAdapter(picker);
     const connectPromise = adapter.requestAndConnect('NEEDLE-SERIAL');
     await Promise.resolve();
 
-    record.targetSearch?.searchAnyBoard();
+    record.targetSearch?.stopAutoSelect();
     expect(record.searchEnded).toBe(1);
     // Idempotent: a second tap, and the grace window later, do nothing more.
-    record.targetSearch?.searchAnyBoard();
+    record.targetSearch?.stopAutoSelect();
     await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
     expect(record.searchEnded).toBe(1);
 

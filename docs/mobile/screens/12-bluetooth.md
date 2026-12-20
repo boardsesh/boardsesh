@@ -72,23 +72,18 @@ MoonBoard and every bare-name Kilter or Tension box this phone doesn't remember
 (they advertise no serial), a serial nobody has recorded, and a recording that
 names no board.
 
-The picker lists target rows first, then unknown rows, strongest signal first
-within each. With no remembered controller and no exact match, it also lists
-other boards after the unknown rows. An exact match narrows the list to target
-and unknown rows. #7125 first shipped hiding unknown rows too. In the
-30 days to 2026-10-31 nothing resolved in 2,521 of 2,522 MoonBoard pickers and
-1,265 of 2,512 Android Kilter pickers, so a gym connect there listed nothing but
-"Your selected board was not found". The broad scan keeps feeding serial
-resolution; a delayed lookup can move a row between groups but never selects it.
+The picker immediately lists every discovered controller, even during a
+saved-board search. The saved board comes first, followed by unidentified
+controllers and then other boards. Each group sorts by signal strength.
+Without a saved target, the whole list sorts by signal strength. Serial
+lookups can move rows between groups without hiding or selecting them.
 
-For a remembered serial or device ID the picker first searches for an exact
-match. After 10 seconds without one it reveals all nearby boards, including
-those already discovered. Auto-selection ends for this connect. Even a late
-match stays in the list alongside the alternatives until the climber picks
-or cancels. "Search for any board" opens the full list immediately in signal
-order. The same choice survives sheet-host changes. A new connect starts with
-its own target again. "Your selected board was not found" shows only when
-every controller heard is another board. That is
+A foreground reconnect can automatically pick the remembered serial or
+device ID for up to 10 seconds. Tapping any row ends automatic selection
+before the serial lookup or confirmation starts. A late match stays available
+to pick alongside the other rows, including after cancelling a warning.
+"Your selected board was not found" shows only once the scan finishes and
+every controller heard belongs to another board. That is
 distinct from an empty scan, so it does not trigger location-permission or
 no-lights advice. `BLE Picker Devices Resolved` counts the three groups as
 `targetMatchedDevices`, `targetUnknownDevices` and `targetOtherDevices`. It
@@ -105,9 +100,9 @@ recorded only on a connect (so the first Boardsesh connect at a board lists its
 box as unknown), and a box whose serial lookup is still out is unknown until the
 reply lands. A same-type neighbour with an unrecorded serial therefore keeps the
 tips off too; that is the rarer case. They stay once the scan ends and go as
-soon as a possible match appears. A `searching` picker hands over to the
-list at 10 s, where they are already due. One line per tip, in this order:
-power, distance, Bluetooth, then another phone. On a MoonBoard (the target's
+soon as a possible match appears. During automatic reconnect, the list fills immediately and the tips wait
+until auto-selection ends. Each tip gets one line in this order, starting with
+power, followed by distance, Bluetooth and another phone. On a MoonBoard (the target's
 board, or the active board) another phone comes second, in its own wording: an
 older box can keep the first phone until it is switched off and on. The Android
 location hints replace the tips from the same 5 s, but only when nothing at all
@@ -208,8 +203,7 @@ itself is unchanged.
 **Remembered boards.** A connect remembers the box for the board in view: by
 serial for Aurora boxes, by BLE device id for a MoonBoard or a serial-less
 Kilter-built box named for that board type (`Kilter Board`, `isKilterBuiltBox`).
-The next tap on the bulb reconnects to it while the picker shows "searching",
-with no board list. A drop, a config switch and Disconnect Bluetooth when
+The next tap on the bulb searches for it while listing every nearby board. A drop, a config switch and Disconnect Bluetooth when
 driving ends keep it with no limit. A hang-up keeps it for 10 minutes, then it
 is forgotten, the iOS native pairing included, unless the Lock Screen bulb
 already reconnected it: that link is kept and the board is remembered again.
@@ -218,14 +212,10 @@ route moves to another board.
 A hang-up after a wrong-box connect, and a sign-out, forget it at once. The rules and their reasons are in
 `docs/boards/board-connection-holder.md`.
 
-The simulator comparison uses the same resolved QA gym fixtures with a stronger
-Tension signal. The [expanded list](../images/7125-picker-all.png) follows an
-actual tap on "Search for any board". The [original missing-target state](../images/7125-picker-missing.png)
-predates automatic fallback. These captures show presentation only.
-
-| Before | After |
-| --- | --- |
-| ![Tension listed first for a Kilter connection](../images/7125-picker-before.png) | ![Only the intended Kilter listed, with the search escape](../images/7125-picker-after.png) |
+The `device-picker--first-connection`, `device-picker--all-boards` and
+`device-picker--target-missing` stories cover the first connection,
+a reconnect and a missing Kilter respectively. They use a stronger Tension
+signal to verify that every row remains visible in the expected order.
 
 On iOS, adopting a connection restored outside JavaScript waits until reconnect
 memory finishes loading, including a failed read (#5429). A named controller's

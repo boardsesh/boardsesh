@@ -67,7 +67,6 @@ export function DevicePickerSheetHost({ registerExternal = false }: DevicePicker
       resolvedBoards={resolvedBoards}
       currentBoardConfig={currentBoardConfig}
       targetBoard={pickerState.targetBoard}
-      showAllBoards={pickerState.showAllBoards}
       onNoLeds={onNoLeds}
       onScanAgain={onScanAgain}
       onBrowseForNow={onBrowseForNow}
@@ -75,7 +74,6 @@ export function DevicePickerSheetHost({ registerExternal = false }: DevicePicker
       open={pickerState.presented}
       closing={pickerState.closing}
       onClosed={pickerState.handleClosed}
-      onSearchAnyBoard={pickerState.handleSearchAnyBoard}
       onDisplaced={pickerState.handleDisplaced}
       onSeen={onSeen}
     />

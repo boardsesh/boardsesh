@@ -173,11 +173,11 @@ describe('listPickerDevices', () => {
   ]);
 
   it('lists a nearby saved wall even when the selected setup has no remembered controller', () => {
-    expect(listPickerDevices([other], resolutions, target, false)).toEqual({
+    expect(listPickerDevices([other], resolutions, target)).toEqual({
       listedDevices: [other],
       targetNotListed: true,
     });
-    expect(listPickerDevices([other, unknown], resolutions, target, false)).toEqual({
+    expect(listPickerDevices([other, unknown], resolutions, target)).toEqual({
       listedDevices: [unknown, other],
       targetNotListed: false,
     });
@@ -186,15 +186,11 @@ describe('listPickerDevices', () => {
   it.each([
     ['serial', kilter, target],
     ['device ID', unknown, { ...target, rememberedDeviceId: unknown.deviceId }],
-  ] as const)('keeps alternatives visible after a late %s match', (_type, late, remembered) => {
-    const afterTimeout = { ...remembered, searchExpired: true };
-    const devices = [other, late];
-    expect(listPickerDevices(devices, resolutions, afterTimeout, false)).toEqual({
+  ] as const)('keeps alternatives visible alongside a %s match', (_type, late, remembered) => {
+    expect(listPickerDevices([other, late], resolutions, remembered)).toEqual({
       listedDevices: [late, other],
       targetNotListed: false,
     });
-    expect(listPickerDevices(devices, resolutions, remembered, false).listedDevices).toEqual([late]);
-    expect(listPickerDevices(devices, resolutions, remembered, true).listedDevices).toBe(devices);
   });
 });
 

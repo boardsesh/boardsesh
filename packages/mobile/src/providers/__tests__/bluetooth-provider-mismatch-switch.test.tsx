@@ -81,8 +81,7 @@ type PickerSheetProps = {
   onSelect: (deviceId: string) => void;
   onScanAgain?: () => void;
   targetBoard?: { boardUuid: string; boardName: string };
-  showAllBoards?: boolean;
-  onSearchAnyBoard?: () => void;
+  devices: PickerState['devices'];
   onSeen?: (seen: 'target_not_listed' | 'tips') => void;
   onBrowseForNow?: () => void;
 };
@@ -321,7 +320,6 @@ function makeMismatchingPickerState(): PickerState {
     handleSelect: vi.fn(),
     handleCancel: vi.fn(),
     sessionId: 1,
-    showAllBoards: false,
     mode: 'list',
     presented: true,
     closing: false,
@@ -434,6 +432,8 @@ describe('BluetoothProvider mismatch switch', () => {
 
   it('rechecks a shared serial for the selected type and offers the correct saved wall', async () => {
     const pickerState = openPicker('Kilter Board#99000001@3');
+    pickerState.mode = 'searching';
+    pickerState.stopAutoSelect = vi.fn();
     resolvedBoards.value = new Map([['99000001', { kind: 'saved', board: makeBoard({ serialNumber: '99000001' }) }]]);
     const pending = pendingBoardResolution();
     resolvedBoards.resolve.mockReturnValue(pending.promise);
@@ -443,6 +443,7 @@ describe('BluetoothProvider mismatch switch', () => {
     pickerSheet.props?.onSelect('device-2');
     expect(pickerState.handleSelect).not.toHaveBeenCalled();
     expect(alert.alert).not.toHaveBeenCalled();
+    expect(pickerState.stopAutoSelect).toHaveBeenCalledBefore(resolvedBoards.resolve);
     expect(resolvedBoards.resolve).toHaveBeenCalledWith(['99000001'], undefined, new Map([['99000001', 'kilter']]));
     await act(async () => pending.resolve(new Map([['99000001', { kind: 'saved', board: savedBoard }]])));
 
@@ -516,8 +517,11 @@ describe('BluetoothProvider mismatch switch', () => {
 
   it('keeps a bare-name mismatch disconnected on cancel', () => {
     const picker = openPicker('Tension Board');
+    picker.mode = 'searching';
+    picker.stopAutoSelect = vi.fn();
     renderProvider(KILTER_PROPS);
     pickerSheet.props?.onSelect('device-2');
+    expect(picker.stopAutoSelect).toHaveBeenCalledBefore(alert.alert);
     expect(lastAlertButtons()).toHaveLength(2);
     lastAlertButtons()[0]?.onPress?.();
     expect(picker.handleSelect).not.toHaveBeenCalled();
@@ -661,7 +665,7 @@ describe('BluetoothProvider mismatch switch', () => {
 
   it('switches to an alternative after confirmation and reconnects when its config matches', async () => {
     const pickerState = makeMismatchingPickerState();
-    pickerState.targetBoard = { boardUuid: 'board-kilter', boardName: 'kilter', searchExpired: true };
+    pickerState.targetBoard = { boardUuid: 'board-kilter', boardName: 'kilter' };
     bluetooth.state.pickerState = pickerState;
     const savedBoard = makeBoard();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: savedBoard }]]);
@@ -1077,18 +1081,19 @@ describe('BluetoothProvider mismatch switch', () => {
       rerender(createElement(BluetoothProvider, { ...KILTER_PROPS, children: createElement('div', null) }));
     };
 
-    it('says how the list was filtered, searched, what it showed and saw, how long, and the tap behind it', () => {
+    it('counts visible rows through reconnect and list handoff as one unfiltered session', () => {
       trackBoardConnectTapped({ surface: 'put_on_wall', boardName: 'kilter', reconnect: false });
-      const filtered: PickerState = {
+      const searching: PickerState = {
         ...makeMismatchingPickerState(),
+        mode: 'searching',
         targetBoard: { boardUuid: 'board-kilter', boardName: 'kilter' },
       };
-      bluetooth.state.pickerState = filtered;
+      bluetooth.state.pickerState = searching;
       const { rerender } = renderProvider(KILTER_PROPS);
       // The Tension box found is not the gym's Kilter: the sheet says so.
       act(() => pickerSheet.props?.onSeen?.('target_not_listed'));
       vi.setSystemTime(NOW + 8_000);
-      bluetooth.state.pickerState = { ...filtered, showAllBoards: true };
+      bluetooth.state.pickerState = { ...searching, mode: 'list' };
       rerender(createElement(BluetoothProvider, { ...KILTER_PROPS, children: createElement('div', null) }));
       vi.setSystemTime(NOW + 12_400);
       closePicker(rerender);
@@ -1096,8 +1101,8 @@ describe('BluetoothProvider mismatch switch', () => {
       expect(resolvedCalls()).toHaveLength(1);
       expect(resolvedCalls()[0]?.[1]).toMatchObject({
         devicesTotal: 1,
-        targetFiltered: true,
-        searchedAnyBoard: true,
+        targetFiltered: false,
+        searchedAnyBoard: false,
         listedCount: 1,
         targetNotListedSeen: true,
         tipsSeen: false,
@@ -1110,16 +1115,25 @@ describe('BluetoothProvider mismatch switch', () => {
       });
     });
 
-    it.each([false, true])('counts fallback rows without a manual search (expired %s)', (searchExpired) => {
-      bluetooth.state.pickerState = {
+    it.each(['searching', 'list'] as const)('counts only rows visible before closing in %s mode', (mode) => {
+      const visible = {
         ...makeMismatchingPickerState(),
-        targetBoard: { boardUuid: 'board-kilter', boardName: 'kilter', searchExpired },
+        mode,
+        targetBoard: { boardUuid: 'board-kilter', boardName: 'kilter' },
       };
+      bluetooth.state.pickerState = visible;
       const { rerender } = renderProvider(KILTER_PROPS);
       act(() => pickerSheet.props?.onSeen?.('tips'));
+      bluetooth.state.pickerState = {
+        ...visible,
+        closing: true,
+        devices: [...visible.devices, { deviceId: 'late', name: 'Kilter Board', rssi: -55 }],
+      };
+      rerender(createElement(BluetoothProvider, { ...KILTER_PROPS, children: createElement('div', null) }));
       closePicker(rerender);
       expect(resolvedCalls()[0]?.[1]).toMatchObject({
-        targetFiltered: !searchExpired,
+        devicesTotal: 2,
+        targetFiltered: false,
         searchedAnyBoard: false,
         listedCount: 1,
         targetNotListedSeen: false,
@@ -1213,7 +1227,7 @@ describe('BluetoothProvider mismatch switch', () => {
     });
   });
 
-  it('flushes no resolution-stats event for a picker that never left its searching state (#5658)', async () => {
+  it('flushes no resolution-stats event for a search that never showed any rows (#5658)', async () => {
     // The saved board was found (or the climber cancelled) while the sheet was
     // still "searching": it never listed anything, so there is nothing to summarise.
     bluetooth.state.pickerState = { ...makeMismatchingPickerState(), mode: 'searching', devices: [] };
@@ -1311,33 +1325,18 @@ describe('BluetoothProvider external picker host stacking (#5868)', () => {
     expect(sheetCount(container)).toBe(1);
   });
 
-  it('keeps the session target and escape across root and route host handoffs (#7125)', () => {
+  it('keeps the target and full device list across root and route host handoffs', () => {
     const targetBoard = { boardUuid: 'qa-kilter', boardName: 'kilter' };
-    const handleSearchAnyBoard = vi.fn();
-    bluetooth.state.pickerState = {
-      ...makeMismatchingPickerState(),
-      targetBoard,
-      showAllBoards: true,
-      handleSearchAnyBoard,
-    };
+    const picker = openPicker();
+    picker.targetBoard = targetBoard;
+    picker.mode = 'searching';
     const { rerender } = render(renderHosts([]));
-    expect(pickerSheet.props).toMatchObject({
-      targetBoard,
-      showAllBoards: true,
-      onSearchAnyBoard: handleSearchAnyBoard,
-    });
+    const expected = { targetBoard, devices: picker.devices, mode: 'searching' };
+    expect(pickerSheet.props).toMatchObject(expected);
     rerender(renderHosts(['play']));
-    expect(pickerSheet.props).toMatchObject({
-      targetBoard,
-      showAllBoards: true,
-      onSearchAnyBoard: handleSearchAnyBoard,
-    });
+    expect(pickerSheet.props).toMatchObject(expected);
     rerender(renderHosts([]));
-    expect(pickerSheet.props).toMatchObject({
-      targetBoard,
-      showAllBoards: true,
-      onSearchAnyBoard: handleSearchAnyBoard,
-    });
+    expect(pickerSheet.props).toMatchObject(expected);
   });
 
   it('hands both the root and a route-hosted sheet the same Browse for now', () => {

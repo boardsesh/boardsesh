@@ -294,12 +294,8 @@ export class RNBleAdapter implements BluetoothAdapter {
   //              scan auto-selects the saved board if it advertises.
   //   found:     auto-select settled the selection FIRST, then tells the picker
   //              to close (onTargetFound). The connect carries on.
-  //   list:      the grace window ran out, or the climber tapped "Search for
-  //              any board". Auto-select stops for good and the picker shows the
-  //              list (onTargetSearchEnded). The climber picks or cancels.
-  // Without a saved board the picker opens straight into `list`. The scan
-  // timeout ends a search still running (backstop), then tells the picker the
-  // scan stopped so it drops its spinner.
+  //   list:      the grace window expired or a row was tapped. Auto-selection
+  //              stays off. The list receives all devices in both visible states.
   async requestAndConnect(targetSerial?: string, targetDeviceId?: string): Promise<BleConnection> {
     // Reset up front so a reused adapter whose reconnect fails before MTU
     // negotiation can't write with the previous connection's stale MTU, and
@@ -337,7 +333,7 @@ export class RNBleAdapter implements BluetoothAdapter {
     let autoSelecting = hasTarget;
     let targetListeners: DevicePickerTargetListeners | null = null;
     // searching → list. Idempotent: the grace timer, the scan timeout and the
-    // picker's "Search for any board" can each call it.
+    // picker's row press can each call it.
     const endTargetSearch = () => {
       if (!autoSelecting) {
         return;
@@ -356,7 +352,7 @@ export class RNBleAdapter implements BluetoothAdapter {
         targetListeners = listeners ?? null;
         pushDevices();
       },
-      hasTarget ? { searchAnyBoard: endTargetSearch } : undefined,
+      hasTarget ? { stopAutoSelect: endTargetSearch } : undefined,
     ).then(resolveSelection, rejectSelection);
 
     // The scan start and the timers live inside the try so that a
@@ -447,11 +443,8 @@ export class RNBleAdapter implements BluetoothAdapter {
         }
       });
 
-      // Grace window: if the saved board hasn't matched by now, stop auto-selecting
-      // and let the picker show the list. The scan keeps running, so the list
-      // live-updates. Never for a background connect (#7038): its list is never
-      // shown, so ending auto-select would leave a board that turns up later in
-      // a list nobody can see.
+      // Keep scanning after the grace window. Background connects have no
+      // manual picker, so they keep auto-selecting until the scan stops.
       pickerFallbackId =
         hasTarget && !backgroundConnect ? setTimeout(endTargetSearch, SERIAL_RECONNECT_GRACE_MS) : undefined;
 
@@ -463,7 +456,7 @@ export class RNBleAdapter implements BluetoothAdapter {
           void getBleManager().stopDeviceScan();
         }
         // Belt-and-suspenders: end a search still running even if the grace
-        // window never fired, so the picker is showing the list.
+        // window never fired.
         endTargetSearch();
         // The picker stays open whatever the scan found: tell it the scan stopped
         // so it drops the spinner. With boards listed the climber can still pick
