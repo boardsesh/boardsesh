@@ -265,10 +265,10 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
     return null;
   };
   const board = resolveBoard();
-  const nudge = useOfflineNudge({ surface: 'similar_climbs', board });
+  const isOffline = useIsOffline();
+  const nudge = useOfflineNudge({ surface: 'similar_climbs', board, armOnly: isOffline });
   const { confirmAndDownload, armWithoutConfirm } = useConfirmBoardDownload();
   const [enabledScopeKeys] = useSetting('syncEnabledBoards');
-  const isOffline = useIsOffline();
   const { showToast } = useToast();
 
   const handleDownload = useCallback(() => {
@@ -276,13 +276,14 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
       return;
     }
     void Haptics.selectionAsync();
-    const attribution = { trigger: 'similar_climbs', source: 'play_drawer' } as const;
+    const nudgeExposureId = nudge.expose();
+    const attribution = { nudgeExposureId, trigger: 'similar_climbs', source: 'play_drawer' } as const;
     // No signal: arm only. A cycle kicked from here would fail and spend a
     // bootstrap attempt (see OfflineCatalogCta); the scheduler pulls the board
     // the moment the phone reconnects.
     if (isOffline) {
-      nudge.accept('armed');
       armWithoutConfirm(board, attribution);
+      nudge.accept('armed', nudgeExposureId);
       showToast(tBoards('mobile.offline.nudge.noCatalog.armedToast', { name: board.name }), 'success');
       return;
     }
@@ -290,7 +291,7 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
     // confirmed download counts as an accept.
     void confirmAndDownload(board, attribution).then((confirmed) => {
       if (confirmed) {
-        nudge.accept('download');
+        nudge.accept('single_board', nudgeExposureId);
       }
     });
   }, [board, isOffline, nudge, armWithoutConfirm, confirmAndDownload, showToast, tBoards]);
@@ -300,6 +301,8 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
   if (board && nudge.visible) {
     return (
       <OfflineNudgeCard
+        viewRef={nudge.viewRef}
+        onLayout={nudge.onLayout}
         testID="similar-climbs-download-offer"
         title={tBoards('mobile.offline.nudge.similarClimbs.title')}
         body={tBoards('mobile.offline.nudge.similarClimbs.body', { name: board.name })}

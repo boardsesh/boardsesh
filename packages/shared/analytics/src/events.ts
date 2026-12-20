@@ -2075,9 +2075,9 @@ export const SHARED_EVENTS = {
   // download started / OfflineBoardDownloadCompleted above). Props on all three:
   // { surface: 'post_session' | 'no_catalog' | 'whats_new' | 'board_card' | 'onboarding'
   //   | 'similar_climbs' | 'hold_heatmap',
-  //   boardType, layoutId, scopeKey, downloadedBoardCount }.
+  //   boardType, layoutId, scopeKey, downloadedBoardCount, nudgeExposureId, primaryAction, offersAllBoards }.
   OfflineNudgeShown: 'Offline Nudge Shown',
-  // Plus { armedOnly }: true when the accept could only ARM the scope, so the pull
+  // Plus action (single_board, all_boards, armed, handoff) and armedOnly. When armed, the pull
   // waits for the scheduler's reconnect trigger. Reported by the surface from what
   // it actually did, never from a connectivity probe — `useIsOffline()` reads
   // ONLINE on captive-portal wifi, where the arm-only CTA still downloads nothing.

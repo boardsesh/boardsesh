@@ -95,7 +95,12 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => 
 vi.mock('../../../lib/offline-nudges/use-offline-nudge', () => ({
   useOfflineNudge: ({ board }: { board: unknown }) => {
     offer.nudgeBoards.push(board);
-    return { visible: offer.nudgeVisible && board != null, accept: offer.accept, dismiss: vi.fn() };
+    return {
+      visible: offer.nudgeVisible && board != null,
+      accept: offer.accept,
+      expose: () => 'shown',
+      dismiss: vi.fn(),
+    };
   },
 }));
 vi.mock('../../../offline/use-confirm-board-download', () => ({
@@ -239,8 +244,12 @@ describe('SimilarClimbsSection — source states', () => {
     await act(async () => {
       fireEvent.click(getByText('mobile.offline.nudge.similarClimbs.cta'));
     });
-    expect(offer.confirmAndDownload).toHaveBeenCalledWith(garage, { trigger: 'similar_climbs', source: 'play_drawer' });
-    expect(offer.accept).toHaveBeenCalledWith('download');
+    expect(offer.confirmAndDownload).toHaveBeenCalledWith(garage, {
+      trigger: 'similar_climbs',
+      source: 'play_drawer',
+      nudgeExposureId: 'shown',
+    });
+    expect(offer.accept).toHaveBeenCalledWith('single_board', 'shown');
   });
 
   it('download while offline: arms the board instead of kicking a doomed download', async () => {
@@ -251,8 +260,12 @@ describe('SimilarClimbsSection — source states', () => {
       fireEvent.click(getByText('mobile.offline.nudge.similarClimbs.cta'));
     });
     expect(offer.confirmAndDownload).not.toHaveBeenCalled();
-    expect(offer.armWithoutConfirm).toHaveBeenCalledWith(garage, { trigger: 'similar_climbs', source: 'play_drawer' });
-    expect(offer.accept).toHaveBeenCalledWith('armed');
+    expect(offer.armWithoutConfirm).toHaveBeenCalledWith(garage, {
+      trigger: 'similar_climbs',
+      source: 'play_drawer',
+      nudgeExposureId: 'shown',
+    });
+    expect(offer.accept).toHaveBeenCalledWith('armed', 'shown');
   });
 
   it('download on a climb from another board: neutral line, no offer, never "no similar climbs"', () => {

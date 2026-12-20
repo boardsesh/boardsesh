@@ -66,7 +66,7 @@ export function sampleDownloadStorage(downloadRequest: DownloadRequestCorrelatio
   }
 }
 
-function tracker() {
+function tracker(nudgeExposureId?: string) {
   return createDownloadRequestTracker({
     read: () => getSetting(LEDGER_KEY),
     write: (ledger) => setSetting(LEDGER_KEY, ledger),
@@ -84,6 +84,9 @@ function tracker() {
       };
       track(resolveReport(), {
         ...contextProperties(context),
+        // Only the consent-gated Requested event needs the join. Later events
+        // already have a durable, account-bound requestId and batchId.
+        ...(kind === 'requested' && nudgeExposureId ? { nudgeExposureId } : {}),
         ...(kind === 'resolved' ? { outcome: context.state, resolvedAt: new Date().toISOString() } : {}),
       });
       if (kind === 'resolved' || (kind === 'requested' && lastSampledRequestBatch !== context.batchId)) {
@@ -98,7 +101,7 @@ function tracker() {
 // gap; it must never prevent the board preference or actual download from working.
 export function recordDownloadRequests(
   scopes: readonly string[],
-  options: { trigger: string; source: string; replaceDisabled?: boolean },
+  options: { trigger: string; source: string; replaceDisabled?: boolean; nudgeExposureId?: string },
 ): void {
   try {
     if (accountClearPending) {
@@ -127,7 +130,7 @@ export function recordDownloadRequests(
         setSetting(LEDGER_KEY, retained);
       }
     }
-    tracker().request(scopes, options);
+    tracker(options.nudgeExposureId).request(scopes, options);
   } catch {
     // Requested/start joins remain unknown if durable attribution was unavailable.
   }

@@ -50,9 +50,10 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
     if (!board) {
       return;
     }
-    void confirmAndDownload(board).then((confirmed) => {
+    const nudgeExposureId = nudge.expose();
+    void confirmAndDownload(board, { nudgeExposureId }).then((confirmed) => {
       if (confirmed) {
-        nudge.accept('download');
+        nudge.accept('single_board', nudgeExposureId);
       }
     });
   }, [board, nudge, confirmAndDownload]);
@@ -71,18 +72,19 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
     if (!board) {
       return;
     }
-    void confirmAndDownload(board).then((confirmed) => {
-      if (!confirmed) {
+    const nudgeExposureId = nudge.expose();
+    void confirmAndDownload(board, { nudgeExposureId }).then((confirmed) => {
+      if (!confirmed || !nudge.current()) {
         return;
       }
-      nudge.accept('download');
+      nudge.accept('all_boards', nudgeExposureId);
       setSetting('autoOfflineBoards', true);
       // Read the setting rather than close over it: confirmAndDownload has just
       // enabled this board, and re-enabling it here would kick a second cycle.
       const alreadyEnabled = new Set(getSetting('syncEnabledBoards'));
       const missing = myBoards.filter((owned) => !alreadyEnabled.has(offlineBoardKeyForBoard(owned)));
       if (missing.length > 0) {
-        enableBoardsOffline(missing);
+        enableBoardsOffline(missing, { nudgeExposureId });
       }
     });
   }, [board, nudge, confirmAndDownload, myBoards, enableBoardsOffline]);
@@ -98,6 +100,8 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
 
   return (
     <OfflineNudgeCard
+      viewRef={nudge.viewRef}
+      onLayout={nudge.onLayout}
       testID="post-session-offline-nudge"
       title={t('mobile.offline.nudge.postSession.title', { name: board.name })}
       body={t('mobile.offline.nudge.postSession.body')}

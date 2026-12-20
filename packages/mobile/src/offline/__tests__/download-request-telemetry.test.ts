@@ -107,6 +107,24 @@ describe('download request attribution', () => {
     expect(events(SHARED_EVENTS.OfflineDownloadStorageSampled)).toHaveLength(1);
   });
 
+  it('links a visible offer to deferred and cached scopes without persisting the prompt', () => {
+    const scopes = [scopeKey, 'tension:2:11'];
+    setSetting('syncEnabledBoards', scopes);
+    recordDownloadRequests(scopes, { ...options, nudgeExposureId: 'prompt-1' });
+    const requested = events(SHARED_EVENTS.OfflineBoardDownloadRequested);
+    expect(requested.map((event) => event.nudgeExposureId)).toEqual(['prompt-1', 'prompt-1']);
+    expect(JSON.stringify(fixture.settings.get('offlineDownloadRequestsV1'))).not.toContain('prompt-1');
+    const fresh = getDownloadRequestContext(scopeKey);
+    const cached = getDownloadRequestContext(scopes[1]);
+    recordDownloadStarted(scopeKey, fresh);
+    recordDownloadCompleted(scopeKey, fresh);
+    observeDownloadScope({ scopeKey: scopes[1], complete: true, downloadRequest: cached });
+    expect(events(SHARED_EVENTS.OfflineBoardDownloadRequestResolved)).toEqual([
+      expect.objectContaining({ requestId: requested[0].requestId, outcome: 'completed' }),
+      expect.objectContaining({ requestId: requested[1].requestId, outcome: 'already_available' }),
+    ]);
+  });
+
   it('reads persisted attribution for later calls and does not count retry as another request', () => {
     const context = request();
     recordDownloadRequests([scopeKey], { trigger: 'retry', source: 'manage' });

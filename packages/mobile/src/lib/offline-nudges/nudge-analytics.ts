@@ -9,6 +9,9 @@ import type { NudgeSurface } from './nudge-policy';
 
 export type NudgeEventContext = {
   surface: NudgeSurface;
+  nudgeExposureId?: string;
+  primaryAction: Exclude<NudgeAcceptAction, 'all_boards'>;
+  offersAllBoards: boolean;
   boardType: string;
   layoutId: number;
   scopeKey: string;
@@ -29,8 +32,9 @@ export function trackNudgeShown(context: NudgeEventContext): void {
 export type NudgeAcceptAction =
   /** The scope was marked only; the scheduler pulls it on the next reconnect. */
   | 'armed'
-  /** A size dialog was confirmed and a real download started. */
-  | 'download'
+  /** A size dialog was confirmed. The request can still be cached or deferred. */
+  | 'single_board'
+  | 'all_boards'
   /** The user was handed off to the screen where the download lives. */
   | 'handoff';
 
@@ -41,7 +45,7 @@ export type NudgeAcceptAction =
  * straight away — so the drop-off it leaves behind is real and worth counting.
  */
 export function trackNudgeAccepted(context: NudgeEventContext, action: NudgeAcceptAction): void {
-  track(SHARED_EVENTS.OfflineNudgeAccepted, { ...context, armedOnly: action === 'armed' });
+  track(SHARED_EVENTS.OfflineNudgeAccepted, { ...context, action, armedOnly: action === 'armed' });
 }
 
 export function trackNudgeDismissed(context: NudgeEventContext, dismissKind: 'once' | 'forever'): void {

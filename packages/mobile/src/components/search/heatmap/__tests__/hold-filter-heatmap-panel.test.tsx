@@ -87,7 +87,12 @@ vi.mock('../../../../lib/filter-summary', () => ({ getFilterSummary: () => 'V4â€
 vi.mock('../../../../lib/offline-nudges/use-offline-nudge', () => ({
   useOfflineNudge: ({ surface, board }: { surface: string; board: unknown }) => {
     offer.nudgeSurfaces.push(surface);
-    return { visible: offer.nudgeVisible && board != null, accept: offer.accept, dismiss: vi.fn() };
+    return {
+      visible: offer.nudgeVisible && board != null,
+      accept: offer.accept,
+      expose: () => 'shown',
+      dismiss: vi.fn(),
+    };
   },
 }));
 vi.mock('../../../../offline/use-confirm-board-download', () => ({
@@ -158,8 +163,12 @@ describe('HoldFilterHeatmapPanel', () => {
     await act(async () => {
       fireEvent.click(getByText('mobile.heatmap.download'));
     });
-    expect(offer.confirmAndDownload).toHaveBeenCalledWith(board, { trigger: 'hold_heatmap', source: 'hold_filter' });
-    expect(offer.accept).toHaveBeenCalledWith('download');
+    expect(offer.confirmAndDownload).toHaveBeenCalledWith(board, {
+      trigger: 'hold_heatmap',
+      source: 'hold_filter',
+      nudgeExposureId: 'shown',
+    });
+    expect(offer.accept).toHaveBeenCalledWith('single_board', 'shown');
   });
 
   it('holds the offer back while the source is still resolving', () => {

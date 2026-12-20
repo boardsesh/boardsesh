@@ -26,10 +26,11 @@ import {
   readBootstrapRetryState,
   restoreBootstrapRetryBudget,
 } from '@boardsesh/offline-sync';
-import { offlineBoardKeyForBoard, offlineBoardScopeForBoard, type OfflineDownloadTrigger } from '../settings';
+import { offlineBoardKeyForBoard, offlineBoardScopeForBoard } from '../settings';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../lib/auth-store';
 import { useConfirm } from '../providers/dialog-provider';
 import { formatBytes } from '../lib/format-bytes';
-import { useBoardDownloads, type ToggleSource } from './use-board-downloads';
+import { useBoardDownloads, type BoardDownloadOptions } from './use-board-downloads';
 import { useSnapshotManifest } from './use-snapshot-manifest';
 import { notifyBootstrapMetadataChanged } from '../sync';
 
@@ -78,15 +79,13 @@ export function useConfirmBoardDownload() {
    * says where the download came from. Every nudge surface passes its own.
    */
   const confirmAndDownload = useCallback(
-    async (
-      board: UserBoard,
-      options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource },
-    ): Promise<boolean> => {
+    async (board: UserBoard, options?: BoardDownloadOptions & { onDialog?: () => void }): Promise<boolean> => {
       // The file belongs to a newer bundle and `db` refuses every call: nothing
       // can be downloaded into it until the app updates (db/schema-downgrade).
       if (getSchemaDowngrade() !== null) {
         return false;
       }
+      const generation = captureAuthCredentialGeneration();
       const scope = offlineBoardScopeForBoard(board);
       const key = offlineBoardKeyForBoard(board);
       // How big is this download? Only the snapshot path can answer honestly, and
@@ -125,6 +124,9 @@ export function useConfirmBoardDownload() {
         isBootstrapDone: bootstrapAlreadyDone,
         now,
       });
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return false;
+      }
       const confirmed = await confirm({
         title: t('mobile.offline.enableTitle', { name: board.name }),
         message:
@@ -138,6 +140,12 @@ export function useConfirmBoardDownload() {
         confirmLabel: t('mobile.offline.enableConfirm'),
         cancelLabel: t('mobile.manage.cancel'),
       });
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return false;
+      }
+      // A queued Android dialog can sit behind another one indefinitely.
+      // Only a settled dialog proves that this offer reached the user.
+      options?.onDialog?.();
       if (!confirmed) {
         return false;
       }
@@ -146,6 +154,9 @@ export function useConfirmBoardDownload() {
         // heal as explicitly requested so the engine does not quote ~128 MB and
         // then silently choose 500-row paging solely because the link is metered.
         await restoreBootstrapRetryBudget(db, key);
+        if (!isAuthCredentialGenerationCurrent(generation)) {
+          return false;
+        }
         notifyBootstrapMetadataChanged({ scopeKey: key });
       }
       // Enable + kick a download now via the shared hook (single-flight, reads the
@@ -158,7 +169,7 @@ export function useConfirmBoardDownload() {
 
   /** Mark the board for offline; the scheduler pulls it on the next reconnect. */
   const armWithoutConfirm = useCallback(
-    (board: UserBoard, options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }): void => {
+    (board: UserBoard, options?: BoardDownloadOptions): void => {
       armBoardsOffline(board, options);
     },
     [armBoardsOffline],
