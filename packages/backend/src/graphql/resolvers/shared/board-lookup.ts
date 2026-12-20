@@ -1,9 +1,18 @@
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { resourceAccessCondition } from '@boardsesh/db/queries';
 import { userBoards } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
-import { followBoardMergeChain } from '../board-presence/shared';
+import { canAccessBoard, canAccessResource, canAccessResourceWithoutLink } from '../../../services/privacy';
+import { isSprayBoardType, sprayBoardRowIsReadable } from '../climbs/spray-read-access';
+import { followBoardMergeChain, isRowAnonReadable } from '../board-presence/shared';
 
 type BoardRow = typeof userBoards.$inferSelect;
+type BoardSlugLink = {
+  board: BoardRow;
+  slugIsLink: boolean;
+  /** Only valid for the active row's own link and an anonymous, non-spray read. */
+  anonymousLinkAccess?: boolean;
+};
 
 /**
  * Resolve a valid slug to its active board, following merge tombstones when the
@@ -22,19 +31,26 @@ export async function resolveBoardBySlug(slug: string): Promise<BoardRow | null>
  * shared link must not open somebody else's Unlisted board. When `slugIsLink`
  * is false the caller reads the survivor without the link.
  */
-export async function resolveBoardLinkBySlug(slug: string): Promise<{ board: BoardRow; slugIsLink: boolean } | null> {
+export async function resolveBoardLinkBySlug(slug: string, checkAnonymousLink = false): Promise<BoardSlugLink | null> {
   if (!slug || slug.length > 120 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) {
     return null;
   }
 
-  // An active row wins even when an older merged board used the same slug.
+  // Project access rather than filtering: a denied active slug must still
+  // shadow an older tombstone. Use the shared link policy in the same
+  // snapshot as the board. A merged slug needs the survivor's own check.
   const [active] = await db
-    .select()
+    .select({
+      board: userBoards,
+      ...(checkAnonymousLink
+        ? { anonymousLinkAccess: sql<boolean>`${resourceAccessCondition('board', userBoards.uuid, null)}` }
+        : {}),
+    })
     .from(userBoards)
     .where(and(eq(userBoards.slug, slug), isNull(userBoards.deletedAt)))
     .limit(1);
   if (active) {
-    return { board: active, slugIsLink: true };
+    return { ...active, slugIsLink: true };
   }
 
   // A slug can have several merged losers; the latest deletion is authoritative.
@@ -50,4 +66,31 @@ export async function resolveBoardLinkBySlug(slug: string): Promise<{ board: Boa
   }
   const survivor = await followBoardMergeChain(merged.mergedIntoBoardUuid);
   return survivor ? { board: survivor, slugIsLink: survivor.ownerId === merged.ownerId } : null;
+}
+
+export async function canReadBoardBySlug(
+  { board, slugIsLink, anonymousLinkAccess }: BoardSlugLink,
+  wallUuid: string | null | undefined,
+  viewerId: string | undefined,
+): Promise<boolean> {
+  if (!isSprayBoardType(board.boardType)) {
+    if (!viewerId && slugIsLink && anonymousLinkAccess !== undefined) {
+      return anonymousLinkAccess === true;
+    }
+    return canAccessBoard(board.uuid, viewerId, slugIsLink ? board.uuid : null);
+  }
+  if (wallUuid === board.uuid) {
+    return (
+      (await sprayBoardRowIsReadable(board, viewerId, 'capability')) && canAccessResource('board', board.uuid, viewerId)
+    );
+  }
+  // The spray wall's slug alone takes the wall's enumerable rule and the
+  // no-link reading, behind the legacy anonymous mask.
+  if (!viewerId && !isRowAnonReadable(board)) {
+    return false;
+  }
+  return (
+    (await sprayBoardRowIsReadable(board, viewerId, 'enumerable')) &&
+    canAccessResourceWithoutLink('board', board.uuid, viewerId)
+  );
 }

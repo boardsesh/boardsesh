@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { SEARCH_GYMS_DIRECTORY_COUNTS } from '@boardsesh/graphql/operations';
 import type { DirectoryQuery } from '../directory-facets';
 
 const { request, live } = vi.hoisted(() => ({ request: vi.fn(), live: vi.fn() }));
@@ -10,27 +11,51 @@ vi.mock('@/app/lib/graphql/server-cached-client', () => ({
 import { fetchDirectoryPage, fetchFacetCounts } from '../directory-data';
 
 const query: DirectoryQuery = { query: '', boardTypes: [], latitude: null, longitude: null, radiusKm: null, page: 1 };
+const facets = {
+  all: { totalCount: 30 },
+  kilter: { totalCount: 20 },
+  moonboard: { totalCount: 18 },
+  tension: { totalCount: 0 },
+};
+const counts = { all: 30, kilter: 20, moonboard: 18, tension: 0 };
 
 beforeEach(() => {
+  live.mockReset();
   request.mockReset().mockResolvedValue({ searchGyms: { gyms: [], totalCount: 0 } });
 });
 
 describe('directory query isolation', () => {
   it('bypasses stale cards and facet counts for a new edge fill', async () => {
-    live.mockReset().mockResolvedValue({ searchGyms: { gyms: [], totalCount: 3 } });
+    live.mockResolvedValueOnce({ searchGyms: { gyms: [], totalCount: 3 } }).mockResolvedValueOnce(facets);
     expect(await fetchDirectoryPage(query, { fresh: true })).toMatchObject({ ok: true, totalCount: 3 });
-    expect(await fetchFacetCounts(true)).toMatchObject({
-      ok: true,
-      counts: { all: 3, kilter: 3, moonboard: 3, tension: 3 },
-    });
+    expect(await fetchFacetCounts(true)).toEqual({ ok: true, counts });
     expect(request).not.toHaveBeenCalled();
-    expect(live).toHaveBeenCalledTimes(5);
+    expect(live).toHaveBeenCalledTimes(2);
     expect(live).toHaveBeenNthCalledWith(
       1,
       expect.anything(),
       { input: { limit: 24, offset: 0, requireSlug: true, requireLocation: true } },
       expect.anything(),
     );
+    expect(live).toHaveBeenNthCalledWith(2, SEARCH_GYMS_DIRECTORY_COUNTS, undefined, expect.anything());
+  });
+
+  it('loads all four cached totals together for ordinary requests', async () => {
+    request.mockResolvedValueOnce(facets);
+    expect(await fetchFacetCounts()).toEqual({ ok: true, counts });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(live).not.toHaveBeenCalled();
+  });
+
+  it('hides all counts when a live facet request fails', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      live.mockRejectedValueOnce(new Error('unavailable'));
+      expect(await fetchFacetCounts(true)).toEqual({ ok: false });
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('searches the selected city by coordinates without using its label as gym text', async () => {

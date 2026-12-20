@@ -8,7 +8,7 @@ import { getGraphQLHttpUrl } from '@/app/lib/graphql/client';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
 import { parseBoardAngleSegment, toBoardName } from '@boardsesh/board-config';
 
-export type ResolvedBoard = {
+export type ClimbViewBoard = {
   uuid: string;
   slug: string;
   boardType: string;
@@ -16,26 +16,86 @@ export type ResolvedBoard = {
   sizeId: number;
   setIds: string;
   name: string;
-  description?: string | null;
-  locationName?: string | null;
   isPublic: boolean;
   // Link-only: reachable anonymously (when isPublic) but excluded from
   // search/browse and, per this fix, from crawler indexing (noindex,follow).
   isUnlisted: boolean;
   /** Parent gym listing controls discovery without changing link access. */
   gymIsListed?: boolean | null;
+};
+
+export type ResolvedBoard = ClimbViewBoard & {
+  description?: string | null;
+  locationName?: string | null;
   isOwned: boolean;
   ownerId: string;
   angle: number;
   isAngleAdjustable: boolean;
 };
 
+// The backend checks access for every lookup. Selecting ownerId or locationName
+// also triggers separate privacy reads that a climb view never uses.
+const CLIMB_VIEW_FIELDS = `
+  uuid
+  slug
+  boardType
+  layoutId
+  sizeId
+  setIds
+  name
+  isPublic
+  isUnlisted
+  gymIsListed
+`;
+
+const BOARD_DETAIL_FIELDS = `
+  ownerId
+  description
+  locationName
+  isOwned
+  angle
+  isAngleAdjustable
+`;
+
+// A partial success must not reach route code that maps a missing field to 404.
+const climbViewRoutingFields = z.object({
+  uuid: z.string().min(1),
+  slug: z.string().min(1),
+  boardType: z.string().min(1),
+  layoutId: z.number().int(),
+  sizeId: z.number().int(),
+  setIds: z.string(),
+  isPublic: z.boolean(),
+  isUnlisted: z.boolean(),
+});
+
+// Keep each document statically readable by the schema validation test.
+const BOARD_BY_SLUG = {
+  routingFields: climbViewRoutingFields.extend({ angle: z.number().int() }),
+  plain: `query BoardBySlug($slug: String!) {
+    boardBySlug(slug: $slug) { ${CLIMB_VIEW_FIELDS} ${BOARD_DETAIL_FIELDS} }
+  }`,
+  withWall: `query BoardBySlugWithWall($slug: String!, $wallUuid: ID) {
+    boardBySlug(slug: $slug, wallUuid: $wallUuid) { ${CLIMB_VIEW_FIELDS} ${BOARD_DETAIL_FIELDS} }
+  }`,
+};
+
+const CLIMB_VIEW_BOARD_BY_SLUG = {
+  routingFields: climbViewRoutingFields,
+  plain: `query ClimbViewBoardBySlug($slug: String!) {
+    boardBySlug(slug: $slug) { ${CLIMB_VIEW_FIELDS} }
+  }`,
+  withWall: `query ClimbViewBoardBySlugWithWall($slug: String!, $wallUuid: ID) {
+    boardBySlug(slug: $slug, wallUuid: $wallUuid) { ${CLIMB_VIEW_FIELDS} }
+  }`,
+};
+
+type BoardLookup = typeof BOARD_BY_SLUG | typeof CLIMB_VIEW_BOARD_BY_SLUG;
+
 /**
- * Resolve a board entity by its slug.
- * Uses React cache() to deduplicate within a single server request.
- *
- * Each request checks access afresh. A schema compatibility retry shares the
- * original fetch deadline, including time already spent reading the first body.
+ * Each selection has its own request-scoped React cache. Metadata and page
+ * share the same viewer-authorized lookup for a slug and wall capability.
+ * Compatibility retries and re-renders share the original request deadline.
  *
  * `null` means one thing only: the backend answered cleanly and there is no such
  * board (or it is masked from this viewer). Every failure — a rejected fetch, a
@@ -51,22 +111,25 @@ export type ResolvedBoard = {
  * and never answers is otherwise not a failure at all, just a render that never
  * finishes.
  */
-export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string): Promise<ResolvedBoard | null> => {
-  const signal = await boardLookupDeadline(slug);
-  const authToken = await getServerAuthToken();
-  try {
-    return await fetchBoardBySlug(slug, wallUuid, signal, authToken);
-  } catch (error) {
-    // The deploy window where www is ahead of the backend: an older schema has no
-    // `wallUuid` argument and rejects the whole document. Ask again without it, so
-    // the request gets exactly what it got before this argument existed (an
-    // unlisted wall is a 404, everything else renders) instead of a 500.
-    if (error instanceof UnknownWallUuidArgumentError) {
-      return fetchBoardBySlug(slug, undefined, signal, authToken);
+function createBoardResolver<Board extends ClimbViewBoard>(queries: BoardLookup) {
+  return cache(async (slug: string, wallUuid?: string) => {
+    const signal = await boardLookupDeadline(slug);
+    const authToken = await getServerAuthToken();
+    try {
+      return await fetchBoardBySlug<Board>(queries, slug, wallUuid, signal, authToken);
+    } catch (error) {
+      // Older backends reject the wallUuid argument. Retry the same selection
+      // without the capability, which leaves unlisted walls masked.
+      if (error instanceof UnknownWallUuidArgumentError) {
+        return fetchBoardBySlug<Board>(queries, slug, undefined, signal, authToken);
+      }
+      throw error;
     }
-    throw error;
-  }
-});
+  });
+}
+
+export const resolveBoardBySlug = createBoardResolver<ResolvedBoard>(BOARD_BY_SLUG);
+export const resolveClimbViewBoard = createBoardResolver<ClimbViewBoard>(CLIMB_VIEW_BOARD_BY_SLUG);
 
 /**
  * The board as a stranger holding only its slug sees it: what an unfurler sees,
@@ -84,42 +147,10 @@ export const resolveBoardBySlugAsStranger = cache(async (slug: string): Promise<
   if (!(await getServerAuthToken())) {
     return resolveBoardBySlug(slug, undefined);
   }
-  return fetchBoardBySlug(slug, undefined, signal);
+  return fetchBoardBySlug<ResolvedBoard>(BOARD_BY_SLUG, slug, undefined, signal);
 });
 
 class UnknownWallUuidArgumentError extends Error {}
-
-// A partial success must not reach route code that maps a missing field to 404.
-const routingFields = z.object({
-  uuid: z.string().min(1),
-  slug: z.string().min(1),
-  boardType: z.string().min(1),
-  layoutId: z.number().int(),
-  sizeId: z.number().int(),
-  setIds: z.string(),
-  angle: z.number().int(),
-  isPublic: z.boolean(),
-  isUnlisted: z.boolean(),
-});
-
-const BOARD_BY_SLUG_FIELDS = `
-        uuid
-        slug
-        ownerId
-        boardType
-        layoutId
-        sizeId
-        setIds
-        name
-        description
-        locationName
-        isPublic
-        isUnlisted
-        gymIsListed
-        isOwned
-        angle
-        isAngleAdjustable
-`;
 
 /**
  * `wallUuid` is a spray wall's share-link capability (`?wall=`). The backend
@@ -127,17 +158,15 @@ const BOARD_BY_SLUG_FIELDS = `
  * open an UNLISTED wall; it is sent only when the request carried one, so every
  * other lookup sends the same document, and hits the same cache entry, as before.
  */
-async function fetchBoardBySlug(
+async function fetchBoardBySlug<Board extends ClimbViewBoard>(
+  queries: BoardLookup,
   slug: string,
   wallUuid: string | undefined,
   signal: AbortSignal,
   authToken?: string,
-): Promise<ResolvedBoard | null> {
+): Promise<Board | null> {
   const url = getGraphQLHttpUrl();
-  const query =
-    wallUuid === undefined
-      ? `query BoardBySlug($slug: String!) { boardBySlug(slug: $slug) { ${BOARD_BY_SLUG_FIELDS} } }`
-      : `query BoardBySlugWithWall($slug: String!, $wallUuid: ID) { boardBySlug(slug: $slug, wallUuid: $wallUuid) { ${BOARD_BY_SLUG_FIELDS} } }`;
+  const query = wallUuid === undefined ? queries.plain : queries.withWall;
   const variables = wallUuid === undefined ? { slug } : { slug, wallUuid };
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...webClientIdentityHeaders() };
@@ -160,7 +189,7 @@ async function fetchBoardBySlug(
     }
 
     const payload = (await response.json()) as {
-      data?: { boardBySlug?: ResolvedBoard | null } | null;
+      data?: { boardBySlug?: Board | null } | null;
       errors?: unknown[];
     } | null;
 
@@ -176,7 +205,7 @@ async function fetchBoardBySlug(
     if (
       (payload?.errors != null && !Array.isArray(payload.errors)) ||
       board === undefined ||
-      (board !== null && !routingFields.safeParse(board).success)
+      (board !== null && !queries.routingFields.safeParse(board).success)
     ) {
       throw new Error('[board-slug] incomplete boardBySlug response');
     }
@@ -195,7 +224,7 @@ function isUnknownWallUuidArgument(error: unknown): boolean {
 /**
  * Convert a resolved board entity to ParsedBoardRouteParameters.
  */
-export function boardToRouteParams(board: ResolvedBoard, angle: number): ParsedBoardRouteParameters {
+export function boardToRouteParams(board: ClimbViewBoard, angle: number): ParsedBoardRouteParameters {
   return {
     board_name: board.boardType as BoardName,
     layout_id: board.layoutId,
@@ -207,7 +236,7 @@ export function boardToRouteParams(board: ResolvedBoard, angle: number): ParsedB
 
 /** Convert a `/b` angle segment only when it is canonical and supported. */
 export function boardToRouteParamsFromAngleSegment(
-  board: ResolvedBoard,
+  board: ClimbViewBoard,
   angleSegment: string,
 ): ParsedBoardRouteParameters | null {
   const boardName = toBoardName(board.boardType);

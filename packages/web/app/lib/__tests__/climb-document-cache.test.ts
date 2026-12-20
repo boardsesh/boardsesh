@@ -26,6 +26,8 @@ const content = {
   betaLinks: { status: 'loaded', items: [] },
 } as unknown as FrontDoorRelatedContent;
 
+let recommendations: Promise<FrontDoorRelatedContent>;
+let beforeHeaders: (() => Promise<void>) | undefined;
 class GuardedResponse extends ServerResponse {}
 installErrorResponseCdnCacheGuard(GuardedResponse);
 const server = createServer(
@@ -35,7 +37,8 @@ const server = createServer(
     if (fixture !== 'personalized') {
       markNeutralClimbShell();
     }
-    await prepareClimbDocument(request.url ?? '', 'kilter', uuid, Promise.resolve(content));
+    await prepareClimbDocument(request.url ?? '', 'kilter', uuid, recommendations);
+    await beforeHeaders?.();
     response.setHeader('Content-Type', fixture === 'flight' ? 'text/x-component' : 'text/html; charset=utf-8');
     if (fixture === 'cookie') {
       response.setHeader('Set-Cookie', 'test=1');
@@ -58,10 +61,12 @@ beforeAll(async () => {
   origin = 'http://127.0.0.1:' + address.port;
 });
 beforeEach(() => {
+  recommendations = Promise.resolve(content);
+  beforeHeaders = undefined;
   vi.stubEnv('CLOUDFLARE_CLIMB_PURGE_TOKEN', 'fixture');
   vi.stubEnv('CLOUDFLARE_CLIMB_ZONE_ID', 'a'.repeat(32));
   vi.stubEnv('REVALIDATE_SECRET', 'fixture');
-  visible.mockClear();
+  vi.clearAllMocks();
   canPurge.mockResolvedValue(true);
   visible.mockResolvedValue(true);
 });
@@ -84,9 +89,49 @@ it('gives only Cloudflare the month and tags every distinct public dependency', 
   expect(eligible.get(ttl)).toBe('public, s-maxage=2592000, must-revalidate');
   expect(eligible.get('cache-tag')).toBe('climb-' + uuid + ',climb-' + linked);
   expect(visible).toHaveBeenCalledTimes(1);
-  expect(visible).toHaveBeenCalledWith('kilter', [uuid, linked]);
+  expect(visible).toHaveBeenCalledWith('kilter', [uuid, linked], expect.any(Number));
+  expect(visible.mock.calls[0][2]).toBeLessThanOrEqual(350);
   expect(signed.get(ttl)).toBe('no-store');
   expect(signed.has('cache-tag')).toBe(false);
+});
+it('lets the page stream privately while supplementary content is still pending', async () => {
+  const pending = Promise.withResolvers<FrontDoorRelatedContent>();
+  recommendations = pending.promise;
+  try {
+    expect((await read()).get(ttl)).toBe('no-store');
+  } finally {
+    pending.resolve(content);
+  }
+  await recommendations;
+  expect(canPurge).not.toHaveBeenCalled();
+  expect(visible).not.toHaveBeenCalled();
+});
+it('skips the primary read when a purge probe consumes nearly all the budget', async () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    canPurge.mockImplementationOnce(async () => {
+      now.mockReturnValue(340);
+      return true;
+    });
+    expect((await read()).get(ttl)).toBe('no-store');
+    expect(canPurge).toHaveBeenCalledOnce();
+    expect(visible).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
+});
+it.each(['purge', 'visibility'])('cannot install late tags after %s times out', async (stage) => {
+  const pending = Promise.withResolvers<boolean>();
+  (stage === 'purge' ? canPurge : visible).mockReturnValueOnce(pending.promise);
+  beforeHeaders = async () => {
+    pending.resolve(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const headers = await read();
+  expect(headers.get(ttl)).toBe('no-store');
+  expect(headers.has('cache-tag')).toBe(false);
+  expect(canPurge).toHaveBeenCalledTimes(1);
+  expect(visible).toHaveBeenCalledTimes(stage === 'purge' ? 0 : 1);
 });
 it.each(['cookie', 'personalized', 'flight', 'override', '204', '302', '404', '500', '503'])(
   'vetoes %s responses',

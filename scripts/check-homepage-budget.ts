@@ -264,6 +264,13 @@ export async function checkHomepageBudget(webDirectory: string) {
         result = { communityStats: fixture.communityStats };
       } else if (operation === 'SearchGymsDirectory') {
         result = { searchGyms: { gyms: [], totalCount: 1234, hasMore: false } };
+      } else if (operation === 'SearchGymsDirectoryCounts') {
+        result = {
+          all: { totalCount: 1234 },
+          kilter: { totalCount: 800 },
+          moonboard: { totalCount: 600 },
+          tension: { totalCount: 200 },
+        };
       } else {
         throw new Error(`Unexpected fixture operation: ${operation ?? '<missing>'}`);
       }

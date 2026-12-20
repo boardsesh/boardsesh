@@ -144,7 +144,9 @@ export default function ProfilePageContent({
         )}
 
         {/* Beta videos contributed by this user */}
-        <ProfileBetaSection userId={userId} initialBeta={initialUserBeta} />
+        {profile && (
+          <ProfileBetaSection userId={userId} initialBeta={profile === initialProfile ? initialUserBeta : undefined} />
+        )}
 
         {/* Navigation cards */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

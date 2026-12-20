@@ -26,7 +26,7 @@ import { readSprayWallImportProgress } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
-import { resolveBoardLinkBySlug } from '../shared/board-lookup';
+import { canReadBoardBySlug, resolveBoardLinkBySlug } from '../shared/board-lookup';
 import { runBoardLookup } from '../../board-lookup-request';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import {
@@ -73,12 +73,7 @@ import {
 import { onBoardDeleted } from './directory-reports/lifecycle';
 import { transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
 import { loadBoardReportFlags } from './directory-reports/read';
-import {
-  SYSTEM_BOARD_OWNER_ID,
-  followBoardMergeChain,
-  isRowAnonReadable,
-  requireAnonReadableBoard,
-} from '../board-presence/shared';
+import { SYSTEM_BOARD_OWNER_ID, followBoardMergeChain, requireAnonReadableBoard } from '../board-presence/shared';
 import { assertKnownBoardConfig } from '../board-presence/board-catalog';
 import { isSprayBoardType, sprayBoardRowIsReadable } from '../climbs/spray-read-access';
 import { publishBoardQueuePreviewTombstoneForBoard } from '../../../services/board-queue-preview';
@@ -1427,31 +1422,6 @@ async function searchBoardPage(
   };
 }
 
-async function canReadBoardBySlug(
-  board: BoardRow,
-  slugIsLink: boolean,
-  wallUuid: string | null | undefined,
-  viewerId: string | undefined,
-): Promise<boolean> {
-  if (!isSprayBoardType(board.boardType)) {
-    return canAccessBoard(board.uuid, viewerId, slugIsLink ? board.uuid : null);
-  }
-  if (wallUuid === board.uuid) {
-    return (
-      (await sprayBoardRowIsReadable(board, viewerId, 'capability')) && canAccessResource('board', board.uuid, viewerId)
-    );
-  }
-  // The spray wall's slug alone takes the wall's enumerable rule and the
-  // no-link reading, behind the legacy anonymous mask.
-  if (!viewerId && !isRowAnonReadable(board)) {
-    return false;
-  }
-  return (
-    (await sprayBoardRowIsReadable(board, viewerId, 'enumerable')) &&
-    canAccessResourceWithoutLink('board', board.uuid, viewerId)
-  );
-}
-
 type BoardSlugArgs = { slug: string; wallUuid?: string | null };
 type EnrichedBoard = Awaited<ReturnType<typeof enrichBoard>>;
 
@@ -1473,18 +1443,18 @@ async function boardBySlug(
   const selected = selectedFieldNames(info);
   const routeOnly = selected !== null && [...selected].every((field) => BOARD_ROUTE_FIELDS.has(field));
   return runBoardLookup(routeOnly, async (enter) => {
-    const resolved = await resolveBoardLinkBySlug(slug);
+    const resolved = await resolveBoardLinkBySlug(slug, routeOnly && !viewerId);
     if (!resolved) {
       return null;
     }
 
     enter('access');
-    const { board, slugIsLink } = resolved;
-    if (!(await canReadBoardBySlug(board, slugIsLink, wallUuid, viewerId))) {
+    if (!(await canReadBoardBySlug(resolved, wallUuid, viewerId))) {
       return null;
     }
 
     enter('projection');
+    const { board } = resolved;
     return routeOnly ? projectBoardRoute(board, viewerId, selected) : enrichBoard(board, viewerId);
   });
 }

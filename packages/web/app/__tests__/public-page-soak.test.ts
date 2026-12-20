@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vite-plus/test';
+import { isFlightRequest, renderedRateFraction, withinRenderBudget } from '../../scripts/public-page-soak-traffic.mjs';
 
 const driver = fileURLToPath(new URL('../../scripts/public-page-soak.mjs', import.meta.url));
 const sampler = fileURLToPath(new URL('../../scripts/public-page-soak-sample.cjs', import.meta.url));
@@ -26,6 +27,31 @@ function checkArguments(paths: string[], args: string[] = [], ci = false) {
 }
 
 describe('public catalogue soak', () => {
+  it.each([10_000, 10_002])('rotates every one of %i routes through HTML and Flight', (count) => {
+    const flights = Array.from(
+      { length: count },
+      (_, position) => [0, 1, 2].filter((lap) => isFlightRequest(lap * count + position, count)).length,
+    );
+    expect(new Set(flights)).toEqual(new Set([1]));
+  });
+
+  it('measures successfully rendered traffic against the requested rate', () => {
+    expect(renderedRateFraction({ 200: 600, 503: 400 }, 0, 1_000)).toBe(0.6);
+    expect(renderedRateFraction({ 200: 920 }, 20, 1_000)).toBe(0.9);
+    expect(renderedRateFraction({ 503: 1_000 }, 0, 1_000)).toBe(0);
+  });
+
+  it('detects peaks and timeouts even after draining every request', () => {
+    const drained = { active: 0, admitted: 100, peakActive: 16, pressure: false, pressureRejected: 0, deadline: 0 };
+    const initial = { guard: { ...drained, admitted: 0, peakActive: 0 } };
+    expect(withinRenderBudget([initial, { guard: drained }], 100)).toBe(true);
+    expect(withinRenderBudget([initial], 100)).toBe(false);
+    expect(withinRenderBudget([{ guard: { ...drained, peakActive: 17 } }], 100)).toBe(false);
+    expect(withinRenderBudget([{ guard: { ...drained, deadline: 1 } }], 100)).toBe(false);
+    expect(withinRenderBudget([{ guard: { ...drained, pressureRejected: 1 } }], 100)).toBe(false);
+    expect(withinRenderBudget([{}], 100)).toBe(false);
+  });
+
   it('requires 10,000 distinct climbs even with RSC variants', () => {
     expect(checkArguments([...corpus.slice(1), `${corpus[1]}?_rsc=`])).toContain('10,000 distinct');
     expect(checkArguments(corpus)).toContain('Set DATABASE_URL');

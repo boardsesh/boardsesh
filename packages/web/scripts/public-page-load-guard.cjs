@@ -60,7 +60,10 @@ function matchesPublicCataloguePath(pathname) {
   ) {
     return false;
   }
-  if (['setter', 'profile', 'gym'].includes(family)) {
+  if (family === 'profile') {
+    return segments.length === 2 || (segments.length === 3 && segments[2] === 'statistics');
+  }
+  if (['setter', 'gym'].includes(family)) {
     return segments.length === 2;
   }
   if (family === 'playlists') {

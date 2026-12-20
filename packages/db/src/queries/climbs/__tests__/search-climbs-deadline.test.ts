@@ -69,6 +69,24 @@ void describe('climb search request deadline', () => {
     assert.deepEqual(calls, ['acquire', 'setup', 'select']);
   });
 
+  void it('stops after a short public list prefix if the deadline has passed', async () => {
+    const { db, calls, budget, expired } = fixture('select');
+    await assert.rejects(
+      searchClimbs(db, { ...moonboard, angle: 40 }, { sortBy: 'ascents' }, undefined, budget, { publicList: true }),
+      expired,
+    );
+    assert.deepEqual(calls, ['acquire', 'setup', 'select']);
+  });
+
+  void it('shares one deadline across the public list prefix, full ranking and fallback', async () => {
+    const { db, setup, budget } = fixture();
+    await searchClimbs(db, { ...moonboard, angle: 25 }, { sortBy: 'ascents' }, undefined, budget, { publicList: true });
+    assert.deepEqual(
+      setup.map(({ params }) => params),
+      [[5900], [5600], [5300]],
+    );
+  });
+
   void it('keeps both queries serial and gives the fallback only the time left after acquisition', async () => {
     const { db, calls, setup, budget } = fixture();
     const result = await searchClimbs(db, moonboard, {}, undefined, budget);

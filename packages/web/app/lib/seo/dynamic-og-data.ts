@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { parseBoardPath, parseNamedBoardPath } from '@boardsesh/board-config';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { BOULDER_GRADES } from '@/app/lib/board-data';
-import { executeGraphQLInternal } from '@/app/lib/graphql/server-cached-client';
+import { executeGraphQLInternal, getAnonymousProfileStats } from '@/app/lib/graphql/server-cached-client';
 import { formatBoardDisplayName } from '@/app/lib/string-utils';
 import { buildOgVersionToken } from './og';
 import { buildOgContentVersion } from './og-family';
@@ -39,15 +39,6 @@ export type ProfileOgSummary = {
   version: string;
 };
 
-type ProfileStatsRead = {
-  totalDistinctClimbs: number;
-  layoutStats: Array<{
-    boardType: string;
-    distinctClimbCount: number;
-    gradeCounts: Array<{ grade: string; count: number }>;
-  }>;
-};
-
 type HardestSendRead = {
   climbUuid: string;
   climbName: string;
@@ -77,21 +68,17 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
   // The card's own reads: `userProfileStats` takes a tick's grade from the
   // consensus when the climber logged none, and `userAscentsFeed` applies tick
   // privacy, spray visibility and the community-hidden filter.
-  const { userProfileStats, userAscentsFeed } = await executeGraphQLInternal<{
-    userProfileStats: ProfileStatsRead;
-    userAscentsFeed: { items: HardestSendRead[] };
-  }>(
-    `query ProfilePreviewActivity($userId: ID!, $input: AscentFeedInput) {
-    userProfileStats(userId: $userId) {
-      totalDistinctClimbs
-      layoutStats { boardType distinctClimbCount gradeCounts { grade count } }
-    }
-    userAscentsFeed(userId: $userId, input: $input) {
-      items { climbUuid climbName boardType difficulty consensusDifficulty }
-    }
-  }`,
-    { userId, input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true } },
-  );
+  const [userProfileStats, { userAscentsFeed }] = await Promise.all([
+    getAnonymousProfileStats(userId),
+    executeGraphQLInternal<{ userAscentsFeed: { items: HardestSendRead[] } }>(
+      `query ProfilePreviewActivity($userId: ID!, $input: AscentFeedInput) {
+        userAscentsFeed(userId: $userId, input: $input) {
+          items { climbUuid climbName boardType difficulty consensusDifficulty }
+        }
+      }`,
+      { userId, input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true } },
+    ),
+  ]);
 
   const sendsByBoard = new Map<string, number>();
   for (const layout of userProfileStats.layoutStats) {
@@ -122,7 +109,15 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
     version: buildOgContentVersion(
       publicProfile.displayName,
       publicProfile.avatarUrl,
-      userProfileStats,
+      // The page also reads layout IDs, which do not affect the card version.
+      {
+        totalDistinctClimbs: userProfileStats.totalDistinctClimbs,
+        layoutStats: userProfileStats.layoutStats.map(({ boardType, distinctClimbCount, gradeCounts }) => ({
+          boardType,
+          distinctClimbCount,
+          gradeCounts,
+        })),
+      },
       hardest?.climbUuid ?? null,
       hardestDifficulty,
     ),

@@ -8,6 +8,7 @@ export * from './comments-votes';
 export * from './boards';
 export * from './board-presence';
 export * from './gyms';
+export * from './gym-directory';
 export * from './places';
 export * from './gym-kiosks';
 export * from './notifications';

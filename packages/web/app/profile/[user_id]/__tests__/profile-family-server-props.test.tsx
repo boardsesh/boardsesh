@@ -75,6 +75,18 @@ describe('profile-family server props', () => {
     expect(controls.beta).toHaveBeenCalledTimes(1);
   });
 
+  it('skips activity and beta reads when the viewer can only see the profile card', async () => {
+    controls.token.mockResolvedValue(undefined);
+    controls.profile.mockResolvedValue({ ...ownerProfile, isPrivate: true, canViewActivity: false });
+    const profile = await ProfilePage({ params: params() });
+    expect(controls.stats).not.toHaveBeenCalled();
+    expect(controls.beta).not.toHaveBeenCalled();
+    expect(JSON.stringify(profile)).toContain('"canViewActivity":false');
+    for (const marker of ownerSeedMarkers) {
+      expect(JSON.stringify(profile)).not.toContain(marker);
+    }
+  });
+
   it('propagates credential uncertainty before any profile-family data fetch', async () => {
     controls.token.mockRejectedValue(new Error('primary authority unavailable'));
     controls.session.mockRejectedValue(new Error('primary authority unavailable'));

@@ -30,6 +30,9 @@ import {
   type ClimbSearchResult,
 } from './types';
 import { MAX_SEARCH_PAGE } from './search-limits';
+import { chooseSearchPath, getStatsDrivenSort, type StatsDrivenSort } from './search-path';
+
+export { chooseSearchPath, getStatsDrivenSort, type SearchPath, type StatsDrivenSort } from './search-path';
 
 // Runtime shape of a search row. postgres.js returns numeric/bigint columns as
 // JS strings (no `types` parser is configured), so the ROUND(...::numeric) and
@@ -146,8 +149,7 @@ function mapResultToClimbRow(result: RawSelectResult, params: BoardRouteParams, 
   };
 }
 
-type SearchPlan = (query: (tx: SearchDb) => Promise<ClimbSearchResult>) => Promise<ClimbSearchResult>;
-export type StatsDrivenSort = 'ascents' | 'quality';
+type SearchPlan = <Result>(query: (tx: SearchDb) => Promise<Result>) => Promise<Result>;
 
 export { MAX_SEARCH_PAGE };
 
@@ -156,16 +158,6 @@ export function clampSearchPage(page: number | undefined): number {
     return 0;
   }
   return Math.min(Math.max(Math.trunc(page as number), 0), MAX_SEARCH_PAGE);
-}
-
-export function getStatsDrivenSort(sortBy: string, sortOrder: 'asc' | 'desc'): StatsDrivenSort | null {
-  if (sortOrder !== 'desc') {
-    return null;
-  }
-  if (sortBy === 'ascents' || sortBy === 'quality') {
-    return sortBy;
-  }
-  return null;
 }
 
 /**
@@ -179,6 +171,7 @@ export function getStatsDrivenSort(sortBy: string, sortOrder: 'asc' | 'desc'): S
  * @param searchParams Search/filter parameters
  * @param userId Optional user ID for personal progress filters
  * @param readBudget Optional caller deadline shared by every search transaction
+ * @param options Enable the bounded first-page read for anonymous public lists
  */
 export const searchClimbs = async (
   db: DbInstance,
@@ -186,6 +179,7 @@ export const searchClimbs = async (
   searchParams: ClimbSearchParams,
   userId?: string,
   readBudget?: SerialPlanReadBudget,
+  options?: { publicList?: boolean },
 ): Promise<ClimbSearchResult> => {
   const runPlan: SearchPlan = (query) => withSerialPlan(db, query, readBudget);
   const page = clampSearchPage(searchParams.page);
@@ -259,7 +253,15 @@ export const searchClimbs = async (
   }
 
   // Both 'stats-driven-only' and 'stats-driven-with-fallback' start with statsDriven.
-  const statsResult = await runPlan((tx) => runStatsDrivenSearch(tx, params, filters, statsDrivenSort, page, pageSize));
+  const statsResult = await runStatsDrivenSearch(
+    runPlan,
+    params,
+    filters,
+    statsDrivenSort,
+    page,
+    pageSize,
+    !userId && !!options?.publicList,
+  );
   if (statsResult.hasMore) {
     return statsResult;
   }
@@ -300,93 +302,6 @@ export const searchClimbs = async (
 };
 
 /**
- * Three search paths, distinguished by post-statsDriven behavior:
- *   - 'standard-only'              — skip statsDriven entirely (LEFT JOIN path)
- *   - 'stats-driven-only'          — run statsDriven; whatever it returns is final
- *   - 'stats-driven-with-fallback' — run statsDriven; if partial page, retry via
- *                                    standardSearch to surface stats-less climbs
- */
-export type SearchPath = 'standard-only' | 'stats-driven-only' | 'stats-driven-with-fallback';
-
-/**
- * Pure routing decision for `searchClimbs`. Exported for unit testing — exercising
- * each branch via SQL integration tests would require seeded data and is brittle
- * compared to direct assertions on the routing logic.
- *
- * Decision tree:
- *   - non-indexed sort      → standard-only
- *   - cross-angle stats     → standard-only (the stats-driven INNER JOIN at the browsed
- *                             angle is precisely what hides the climbs cross-angle exists
- *                             to surface, so the whole fast path is bypassed — issue #5405)
- *   - drafts query          → standard-only (drafts have no stats rows)
- *   - projectsOnly          → standard-only (the user explicitly wants stats-less climbs)
- *   - routesOnly            → standard-only (routes are few + often unclimbed; the stats path drops them)
- *   - hasStatsFilters       → stats-driven-only (a stats predicate can't be satisfied through the
- *                             LEFT JOIN either, so a fallback would return nothing new)
- *   - otherwise             → stats-driven-with-fallback (any page — see issue #1971)
- *
- * `hasStatsFilters` is `filters.hasRequiredStatsFilters()`, NOT
- * `filters.getClimbStatsConditions().length > 0` — it deliberately excludes the
- * grade-range filter, which can now be satisfied by a climb with a
- * board_climb_grades row but no board_climb_stats row at this angle (a MoonBoard
- * wide angle, or an unclimbed angle with a published cross-angle estimate). The
- * INNER JOIN this flag forces would drop exactly those climbs before the WHERE
- * clause's Boardsesh-grade fallback ever runs, so a grade-range-only filter must
- * fall through to `stats-driven-with-fallback` (or `standard-only`) instead.
- *
- * An angle-bound search WITHOUT cross-angle needs no branch of its own. Its
- * browsed-angle restriction (issue #5642) is one more predicate in
- * `getClimbWhereConditions`, and its stats arm is the browsed-angle row-presence
- * probe — always true under the stats-driven INNER JOIN. So the stats-driven
- * pages are exactly what they were, the fallback applies the same WHERE and only
- * loses the stats-less climbs set at other angles, and its stats-having prefix
- * still lines up with the stats-driven pages row for row.
- */
-export function chooseSearchPath(input: {
-  statsDrivenSort: StatsDrivenSort | null;
-  crossAngle: boolean;
-  isDraftsQuery: boolean;
-  projectsOnly: boolean;
-  routesOnly: boolean;
-  hasStatsFilters: boolean;
-}): SearchPath {
-  if (!input.statsDrivenSort) {
-    return 'standard-only';
-  }
-  // Before every other branch, and in particular before the hasStatsFilters one
-  // below: a grade or ascent filter under cross-angle is evaluated against the
-  // effective row, which only the LEFT JOIN path can see. Routing it to
-  // stats-driven-only would keep the bug alive behind exactly the filters a
-  // climber reaches for when the unfiltered list looks too short.
-  if (input.crossAngle) {
-    return 'standard-only';
-  }
-  if (input.isDraftsQuery) {
-    return 'standard-only';
-  }
-  if (input.projectsOnly) {
-    return 'standard-only';
-  }
-  // Routes (frames_count > 1) are a small, frequently-unclimbed set. The
-  // stats-driven path INNER JOINs board_climb_stats at the angle, which drops
-  // routes with no stats row — the count query still counts them, so the list
-  // comes back empty while the count says e.g. 66. Force the LEFT JOIN path so
-  // unclimbed routes surface; the tiny routes dataset makes the index plan moot.
-  if (input.routesOnly) {
-    return 'standard-only';
-  }
-  // Stats filters that genuinely require a real board_climb_stats row (minAscents,
-  // quality, accuracy, benchmarks — NOT grade range, see the doc comment above)
-  // exclude stats-less climbs from the LEFT JOIN path too, so a fallback would
-  // return nothing new and just double the query count. countClimbs applies the
-  // same conditions, so the count and the list already agree on this branch.
-  if (input.hasStatsFilters) {
-    return 'stats-driven-only';
-  }
-  return 'stats-driven-with-fallback';
-}
-
-/**
  * Stats-driven search: FROM board_climb_stats INNER JOIN board_climbs.
  * PostgreSQL usually reads the relevant stats covering index in sort order and
  * stops after pageSize+1 qualifying rows — but with a narrow grade band + size
@@ -405,12 +320,13 @@ export function chooseSearchPath(input: {
  * the WHERE clause — not the JOIN ON — so they apply correctly to the result set.
  */
 async function runStatsDrivenSearch(
-  db: SearchDb,
+  runPlan: SearchPlan,
   params: BoardRouteParams,
   filters: ReturnType<typeof createClimbFilters>,
   sortBy: StatsDrivenSort,
   page: number,
   pageSize: number,
+  publicList: boolean,
 ): Promise<ClimbSearchResult> {
   // Personal grades (#4828). The grade filter in getClimbStatsConditions()
   // references this join's alias, so it is NOT optional here — when the filter
@@ -422,10 +338,39 @@ async function runStatsDrivenSearch(
   // ranked query. Otherwise the grades join waits until the page is chosen.
   const statsRowConditions = filters.getStatsRowClimbStatsConditions();
 
-  const rows =
-    personalGradeJoin || statsRowConditions === null
-      ? await selectPageWithGradesJoined(db, params, filters, sortBy, page, pageSize, personalGradeJoin)
-      : await selectPageThenJoinGrades(db, params, filters, statsRowConditions, sortBy, page, pageSize);
+  let rows: RawSelectResult[];
+  if (personalGradeJoin || statsRowConditions === null) {
+    rows = await runPlan((tx) =>
+      selectPageWithGradesJoined(tx, params, filters, sortBy, page, pageSize, personalGradeJoin),
+    );
+  } else {
+    const tryPrefix =
+      publicList &&
+      params.board_name === 'moonboard' &&
+      (params.angle === 25 || params.angle === 40) &&
+      page === 0 &&
+      sortBy === 'ascents';
+    // Each attempt gets only the remaining time, even if the prefix used the
+    // entire budget before we could queue the full search.
+    const selectPage = (usePrefix: boolean) =>
+      runPlan((tx) =>
+        selectPageThenJoinGrades(
+          tx,
+          params,
+          filters,
+          statsRowConditions,
+          sortBy,
+          page,
+          pageSize,
+          usePrefix ? leadingAscents(tx, params) : undefined,
+        ),
+      );
+
+    // A full page plus the lookahead proves no later row can enter this page.
+    // On sparse layouts or restricted hold sets discard a short result entirely.
+    const first = tryPrefix ? await selectPage(true) : undefined;
+    rows = first && first.length > pageSize ? first : await selectPage(false);
+  }
 
   const hasMore = rows.length > pageSize;
   const trimmed = hasMore ? rows.slice(0, pageSize) : rows;
@@ -515,6 +460,23 @@ function statsDrivenScopeConditions(params: BoardRouteParams, filters: ReturnTyp
 }
 
 /**
+ * For broad MoonBoard lists the planner can underestimate compatible sets
+ * enough to probe every climb on a layout before sorting. Read the front
+ * of the covering index first, with exactly the same ordering as the page.
+ * The bound limits extra work on a miss. All visibility and fit predicates
+ * still run in the enclosing query, before its final LIMIT.
+ */
+function leadingAscents(db: SearchDb, params: BoardRouteParams) {
+  return db
+    .select()
+    .from(boardClimbStats)
+    .where(and(eq(boardClimbStats.boardType, params.board_name), eq(boardClimbStats.angle, params.angle)))
+    .orderBy(sql`${boardClimbStats.ascensionistCount} DESC NULLS LAST`, desc(boardClimbStats.climbUuid))
+    .limit(2048)
+    .as('board_climb_stats');
+}
+
+/**
  * The default stats-driven query: rank and cut the page with no
  * `board_climb_grades` join, THEN look up the Boardsesh grade for the
  * pageSize + 1 rows that made it.
@@ -539,11 +501,12 @@ async function selectPageThenJoinGrades(
   sortBy: StatsDrivenSort,
   page: number,
   pageSize: number,
+  prefix?: ReturnType<typeof leadingAscents>,
 ): Promise<RawSelectResult[]> {
   const sortColumn = statsDrivenSortColumn(sortBy);
   const rankedPage = db
     .select(rankedPageFields(sql`${sortColumn}`, sql`${boardClimbStats.climbUuid}`))
-    .from(boardClimbStats)
+    .from(prefix ?? boardClimbStats)
     .innerJoin(boardClimbs, eq(boardClimbs.uuid, boardClimbStats.climbUuid))
     .where(and(...statsDrivenScopeConditions(params, filters), ...statsRowConditions))
     // Same keys as selectPageWithGradesJoined — see the tiebreak note there.

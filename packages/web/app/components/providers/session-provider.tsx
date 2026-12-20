@@ -2,7 +2,8 @@
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from 'next-auth';
-import { getSession, SessionContext, type SessionContextValue } from 'next-auth/react';
+import { SessionContext, type SessionContextValue } from 'next-auth/react';
+import { BroadcastChannel as nextAuthChannel } from 'next-auth/client/_utils';
 import { installNextAuthCookieFetchLock } from '../../lib/auth/nextauth-cookie-fetch-lock';
 import {
   beginWebSessionIntent,
@@ -438,9 +439,9 @@ export default function SessionProviderWrapper({
       return;
     }
     broadcastIdentityRef.current = identity;
-    // Public NextAuth notification reaches already-open Expo/legacy pages.
-    // Its nullable result is never accepted as an authority decision here.
-    void getSession().catch(() => {});
+    // Use the same hint as NextAuth's getSession(). The owned read already
+    // checked the cookie, so don't issue a second cookie-writing session GET.
+    nextAuthChannel(NEXT_AUTH_STORAGE_KEY).post({ event: 'session', data: { trigger: 'getSession' } });
   }, [enableExpoAuthBridge, session, settled]);
 
   const context = useMemo<SessionContextValue>(() => {

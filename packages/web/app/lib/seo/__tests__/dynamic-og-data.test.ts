@@ -1,15 +1,20 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-const { execute } = vi.hoisted(() => ({ execute: vi.fn() }));
+const { execute, anonymousStats } = vi.hoisted(() => ({ execute: vi.fn(), anonymousStats: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('react', () => ({
   cache: <Arguments extends unknown[], Result>(callback: (...args: Arguments) => Result) => callback,
 }));
-vi.mock('@/app/lib/graphql/server-cached-client', () => ({ executeGraphQLInternal: execute }));
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  executeGraphQLInternal: execute,
+  getAnonymousProfileStats: anonymousStats,
+}));
 import { getPlaylistOgSummary, getProfileOgSummary, getSessionOgSummary, getSetterOgSummary } from '../dynamic-og-data';
+import { buildOgContentVersion } from '../og-family';
 
 beforeEach(() => {
   execute.mockReset();
+  anonymousStats.mockReset();
 });
 
 describe('public previews reauthorize through the backend', () => {
@@ -19,19 +24,24 @@ describe('public previews reauthorize through the backend', () => {
     });
     expect(await getProfileOgSummary('owner')).toBeNull();
     expect(execute).toHaveBeenCalledTimes(1);
+    expect(anonymousStats).not.toHaveBeenCalled();
   });
 
   it("reads the card's own documents: stats with consensus grades and the hardest visible send", async () => {
     execute.mockResolvedValueOnce({ publicProfile: { displayName: 'Alex', avatarUrl: null, isPrivate: false } });
+    const cardStats = {
+      totalDistinctClimbs: 14,
+      layoutStats: [
+        { boardType: 'tension', distinctClimbCount: 2, gradeCounts: [] },
+        { boardType: 'kilter', distinctClimbCount: 12, gradeCounts: [{ grade: '24', count: 1 }] },
+        { boardType: 'moonboard', distinctClimbCount: 0, gradeCounts: [] },
+      ],
+    };
+    anonymousStats.mockResolvedValueOnce({
+      ...cardStats,
+      layoutStats: cardStats.layoutStats.map((layout) => ({ ...layout, layoutId: 1, layoutKey: layout.boardType })),
+    });
     execute.mockResolvedValueOnce({
-      userProfileStats: {
-        totalDistinctClimbs: 14,
-        layoutStats: [
-          { boardType: 'tension', distinctClimbCount: 2, gradeCounts: [] },
-          { boardType: 'kilter', distinctClimbCount: 12, gradeCounts: [{ grade: '24', count: 1 }] },
-          { boardType: 'moonboard', distinctClimbCount: 0, gradeCounts: [] },
-        ],
-      },
       userAscentsFeed: {
         items: [
           { climbUuid: 'c1', climbName: 'Swooped', boardType: 'kilter', difficulty: null, consensusDifficulty: 23.6 },
@@ -48,9 +58,11 @@ describe('public previews reauthorize through the backend', () => {
       sentClimbCount: 14,
       // No logged grade, so the consensus (rounded to 24) stands in.
       hardestSend: { climbName: 'Swooped', grade: '7b/V8' },
+      version: buildOgContentVersion('Alex', null, cardStats, 'c1', 24),
     });
+    expect(anonymousStats).toHaveBeenCalledExactlyOnceWith('owner');
     const [, [document, variables]] = execute.mock.calls;
-    expect(String(document)).toContain('userProfileStats');
+    expect(String(document)).not.toContain('userProfileStats');
     expect(variables).toMatchObject({
       input: { limit: 1, sortBy: 'hardest', statusMode: 'send', excludeHiddenClimbs: true },
     });
@@ -58,10 +70,8 @@ describe('public previews reauthorize through the backend', () => {
 
   it('leaves the name to the page when the climber has none, instead of inventing one', async () => {
     execute.mockResolvedValueOnce({ publicProfile: { displayName: '  ', avatarUrl: null, isPrivate: false } });
-    execute.mockResolvedValueOnce({
-      userProfileStats: { totalDistinctClimbs: 0, layoutStats: [] },
-      userAscentsFeed: { items: [] },
-    });
+    anonymousStats.mockResolvedValueOnce({ totalDistinctClimbs: 0, layoutStats: [] });
+    execute.mockResolvedValueOnce({ userAscentsFeed: { items: [] } });
 
     expect(await getProfileOgSummary('owner')).toMatchObject({
       displayName: null,

@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { useQuery } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import { themeTokens } from '@/app/theme/theme-config';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
@@ -18,7 +19,7 @@ import BoardseshBetaList from '@/app/components/beta-videos/boardsesh-beta-list'
 
 type ProfileBetaSectionProps = {
   userId: string;
-  initialBeta: RecentBetaLinkRow[];
+  initialBeta?: RecentBetaLinkRow[];
 };
 
 const USER_BETA_LIMIT = 50;
@@ -30,10 +31,12 @@ type UserBetaResponse = {
 
 export default function ProfileBetaSection({ userId, initialBeta }: ProfileBetaSectionProps) {
   const { t } = useTranslation('profile');
+  const { status } = useSession();
   const { token } = useWsAuthToken();
 
   const { data: rows = [] } = useQuery<RecentBetaLinkRow[]>({
     queryKey: ['userBetaLinks', userId],
+    enabled: status === 'unauthenticated' || (status === 'authenticated' && !!token),
     queryFn: async ({ signal }) => {
       const client = createGraphQLHttpClient(token);
       const result = await client.request<UserBetaResponse>({

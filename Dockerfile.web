@@ -262,9 +262,9 @@ ENV PORT=3000
 # An HTTP probe, not a TCP connect. Next keeps listening after a failed server
 # prepare and answers every request with a 500, so a socket that accepts proves
 # nothing — measured: the pre-#4651 container reported `healthy` while 100% of
-# requests 500'd. /robots.txt is prerendered static and touches no database, so
-# a non-5xx here means the app really did prepare.
+# requests 500'd. Match Railway's dependency-free probe. The crawler rules
+# in /robots.txt now query the database for public spray wall exceptions.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-  CMD node -e "require('http').get({host:'127.0.0.1',port:3000,path:'/robots.txt'},(r)=>{r.resume();process.exit(r.statusCode<500?0:1)}).on('error',()=>process.exit(1))"
+  CMD node -e "require('http').get({host:'127.0.0.1',port:3000,path:'/api/health'},(r)=>{r.resume();process.exit(r.statusCode===200?0:1)}).on('error',()=>process.exit(1))"
 
 CMD ["node", "--expose-gc", "--require", "./packages/web/scripts/public-page-load-guard-preload.cjs", "packages/web/server.js"]

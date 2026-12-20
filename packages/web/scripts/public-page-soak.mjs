@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
+import { isFlightRequest, renderedRateFraction, withinRenderBudget } from './public-page-soak-traffic.mjs';
 
 function option(name, fallback) {
   const index = process.argv.indexOf(`--${name}`);
@@ -95,6 +96,7 @@ const cataloguePath = fileURLToPath(new URL('../../shared/i18n/locales/en-US/cli
 const catalogue = JSON.parse(await readFile(cataloguePath, 'utf8'));
 const sourceFiles = {
   harness: fileURLToPath(import.meta.url),
+  traffic: fileURLToPath(new URL('./public-page-soak-traffic.mjs', import.meta.url)),
   guardPreload,
   guard: resolve(guardPreload, '../public-page-load-guard.cjs'),
   samplerPreload,
@@ -303,16 +305,17 @@ try {
     }
     const path = paths[attempted % paths.length];
     const sequence = attempted++;
-    const pending = fetch(`${origin}${path}${sequence % 3 === 0 ? '?_rsc=' : ''}`, {
+    const flight = isFlightRequest(sequence, paths.length);
+    const pending = fetch(`${origin}${path}${flight ? '?_rsc=' : ''}`, {
       signal: AbortSignal.timeout(15_000),
-      headers:
-        sequence % 3 === 0
-          ? { rsc: '1', 'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36` }
-          : { 'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36` },
+      headers: {
+        ...(flight ? { rsc: '1' } : {}),
+        'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36`,
+      },
     })
       .then(async (response) => {
-        statuses[response.status] = (statuses[response.status] ?? 0) + 1;
         const body = await response.text();
+        statuses[response.status] = (statuses[response.status] ?? 0) + 1;
         if (
           response.status === 200 &&
           (!body.includes('climb-similar-heading') || (!body.includes('<h1') && !body.includes('"h1"')))
@@ -354,6 +357,8 @@ try {
   const retainedGrowthBytes =
     finalWindow.length > 1 ? finalWindow.at(-1).heapUsedBytes - finalWindow[0].heapUsedBytes : null;
   const distinctAttemptedPaths = Math.min(attempted, paths.length);
+  const targetRequests = minutes * requestsPerMinute;
+  const renderedFraction = renderedRateFraction(statuses, invalidClimbBodies, targetRequests);
   const passed =
     !fatal &&
     minutes >= 60 &&
@@ -363,14 +368,11 @@ try {
     retainedGrowthBytes <= 64 * 1024 * 1024 &&
     transportErrors === 0 &&
     invalidClimbBodies === 0 &&
-    attempted >= minutes * requestsPerMinute * 0.9 &&
+    renderedFraction >= 0.9 &&
     !statuses[500] &&
     !statuses[502] &&
-    (statuses[200] ?? 0) > attempted * 0.5 &&
     unavailableClimbBodies.related < (statuses[200] ?? 0) * 0.5 &&
-    samples.every(
-      (sample) => (sample.guard?.active ?? 0) <= 16 && !sample.guard?.pressure && !sample.guard?.pressureRejected,
-    );
+    withinRenderBudget(samples, statuses[200] ?? 0);
   report = {
     passed,
     minutes,
@@ -378,8 +380,9 @@ try {
     distinctPaths: paths.length,
     distinctAttemptedPaths,
     evidence,
-    targetRequests: minutes * requestsPerMinute,
-    achievedRateFraction: attempted / (minutes * requestsPerMinute),
+    targetRequests,
+    achievedRateFraction: attempted / targetRequests,
+    renderedRateFraction: renderedFraction,
     attempted,
     skipped,
     statuses,

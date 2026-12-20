@@ -49,15 +49,6 @@ type InitialData = {
 
 type BoardTicks = Record<string, LogbookEntry[]>;
 
-// 404 from the profile endpoint is meaningful: the user wants the "not found"
-// page. Tag it so the query consumer can branch on it without parsing strings.
-class ProfileNotFoundError extends Error {
-  readonly code = 'PROFILE_NOT_FOUND';
-  constructor() {
-    super('Profile not found');
-  }
-}
-
 // Brief freshness window so consumers with SSR-seeded `initialData` (tagged
 // with `initialDataUpdatedAt: Date.now()`) don't fire a redundant network
 // request the moment they mount — `refetchOnMount` defaults to `true` for
@@ -66,12 +57,13 @@ class ProfileNotFoundError extends Error {
 // irrelevant there: every visit triggers a background refetch.
 const PROFILE_STALE_TIME_MS = 30 * 1000;
 
-// Persisted IDB cache lifetime — aligned with the persister so a query never
-// outlives its dehydrated copy.
-const PROFILE_GC_TIME_MS = PERSIST_MAX_AGE_MS;
+// A finite SSR gcTime would pin each request's QueryClient with four timers.
+// Only the browser needs to match the lifetime of the persisted IDB cache.
+const PROFILE_GC_TIME_MS = typeof window === 'undefined' ? Infinity : PERSIST_MAX_AGE_MS;
+const ACTIVITY_QUERY_KEYS = new Set(['userTicks', 'userProfileStats', 'userClimbPercentile', 'userBetaLinks']);
 
 export function useProfileData(userId: string, initialData?: InitialData) {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { token } = useWsAuthToken();
   const { showMessage } = useSnackbar();
   const { gradeFormat } = useGradeFormat();
@@ -99,12 +91,23 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const isOwnProfile = session?.user?.id ? session.user.id === userId : (initialData?.initialIsOwnProfile ?? false);
 
   const profileInitial = initialData?.initialProfile;
-  const profileQuery = useQuery<UserProfile>({
+  // Back/forward can replay a grant older than the browser's revocation.
+  // Honor denials immediately. Check a conflicting grant with the server
+  // before exposing either the profile or its activity snapshots.
+  const previousProfileSeed = useRef<UserProfile | undefined>(undefined);
+  const newSeed = profileInitial !== previousProfileSeed.current ? profileInitial : undefined;
+  const prior = newSeed ? queryClient.getQueryState<UserProfile | null>(['userProfile', userId]) : undefined;
+  const recheckGrant =
+    newSeed?.canViewActivity !== false && !!prior && (!prior.data || prior.data.canViewActivity === false);
+  const incomingProfile = recheckGrant ? undefined : newSeed;
+  const profileQuery = useQuery<UserProfile | null>({
     queryKey: ['userProfile', userId],
     queryFn: async ({ signal }) => {
       const response = await guardedFetch(`/api/internal/profile/${userId}`, { signal });
       if (response.status === 404) {
-        throw new ProfileNotFoundError();
+        // A 404 must replace any previous grant. Throwing keeps the prior
+        // data in React Query, where a failed retry can expose it again.
+        return null;
       }
       if (!response.ok) {
         throw new Error('Failed to fetch profile');
@@ -128,35 +131,38 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     staleTime: PROFILE_STALE_TIME_MS,
     gcTime: PROFILE_GC_TIME_MS,
     refetchOnMount: profileInitial ? true : 'always',
-    retry: (failureCount, error) => !(error instanceof ProfileNotFoundError) && shouldRetryQuery(failureCount, error),
-    initialData: profileInitial,
-    initialDataUpdatedAt: profileInitial ? Date.now() : undefined,
+    retry: shouldRetryQuery,
+    initialData: incomingProfile,
+    initialDataUpdatedAt: incomingProfile ? Date.now() : undefined,
     meta: { persist: isOwnProfile },
   });
 
-  // RSC refreshes bring new authorization decisions without remounting this
-  // client component. Only new props replace the cache; never reinstall the
-  // original SSR snapshot after the revocation bridge has cleared it.
-  const previousProfileSeed = useRef(profileInitial);
+  const { data: cachedProfile, error: profileError, refetch: refetchProfile } = profileQuery;
   useEffect(() => {
-    if (profileInitial !== previousProfileSeed.current) {
-      previousProfileSeed.current = profileInitial;
-      if (profileInitial) {
-        queryClient.setQueryData(['userProfile', userId], profileInitial);
-      }
+    previousProfileSeed.current = profileInitial;
+    if (recheckGrant) {
+      void refetchProfile({ cancelRefetch: false });
+      return;
     }
-  }, [profileInitial, queryClient, userId]);
+    const queryKey = ['userProfile', userId];
+    if (incomingProfile && queryClient.getQueryData(queryKey) !== incomingProfile) {
+      void queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, incomingProfile);
+    }
+  }, [incomingProfile, profileInitial, queryClient, recheckGrant, refetchProfile, userId]);
 
-  const profileError = profileQuery.error;
-  const notFound = (initialData?.initialNotFound ?? false) || profileError instanceof ProfileNotFoundError;
+  const profile = incomingProfile ?? cachedProfile ?? null;
+  const notFound = !!initialData?.initialNotFound || (!incomingProfile && cachedProfile === null);
+  // Only the overview has a profile seed. The statistics page separately
+  // authorizes each tick, including public sends from a private account.
+  const activityVisible = !notFound && (!profileInitial || (profile !== null && profile.canViewActivity !== false));
+  const activityEnabled = activityVisible && sessionStatus !== 'loading' && (!session?.user?.id || !!token);
+  const activitySeed = activityVisible && (!profileInitial || incomingProfile) ? initialData : undefined;
 
   // showMessage changes when the account does, so remember which error was already shown.
   const shownProfileErrorRef = useRef<unknown>(null);
   useEffect(() => {
     if (!profileError || shownProfileErrorRef.current === profileError) {
-      return;
-    }
-    if (profileError instanceof ProfileNotFoundError) {
       return;
     }
     if (isAbortError(profileError) || isSessionSuperseded(profileError)) {
@@ -170,10 +176,10 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // The other three queries don't surface a snackbar (the page still renders
   // partial data), but their failures shouldn't be silent in logs/Sentry.
 
-  const ticksInitial = initialData?.initialAllBoardsTicks;
+  const ticksInitial = activitySeed?.initialAllBoardsTicks;
   const ticksQuery = useQuery<BoardTicks>({
     queryKey: ['userTicks', userId],
-    enabled: !session?.user?.id || !!token,
+    enabled: activityEnabled,
     queryFn: async ({ signal }) => {
       const client = createGraphQLHttpClient(token);
       const collected: BoardTicks = {};
@@ -208,10 +214,10 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     meta: { persist: isOwnProfile },
   });
 
-  const profileStatsInitial = initialData?.initialProfileStats;
+  const profileStatsInitial = activitySeed?.initialProfileStats;
   const profileStatsQuery = useQuery<GetUserProfileStatsQueryResponse['userProfileStats']>({
     queryKey: ['userProfileStats', userId],
-    enabled: !session?.user?.id || !!token,
+    enabled: activityEnabled,
     queryFn: async ({ signal }) => {
       const client = createGraphQLHttpClient(token);
       const variables: GetUserProfileStatsQueryVariables = { userId };
@@ -234,11 +240,11 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // when SSR explicitly returned no percentile (e.g. user with zero climbs).
   // Treat both presences of a key as "have initial data" so a legitimate null
   // doesn't trigger an unnecessary refetch.
-  const hasPercentileInitial = initialData ? 'initialPercentile' in initialData : false;
-  const percentileInitial = initialData?.initialPercentile;
+  const hasPercentileInitial = activitySeed ? 'initialPercentile' in activitySeed : false;
+  const percentileInitial = activitySeed?.initialPercentile;
   const percentileQuery = useQuery<GetUserClimbPercentileQueryResponse['userClimbPercentile'] | null>({
     queryKey: ['userClimbPercentile', userId],
-    enabled: !session?.user?.id || !!token,
+    enabled: activityEnabled,
     queryFn: async ({ signal }) => {
       const client = createGraphQLHttpClient(token);
       const response = await client.request<GetUserClimbPercentileQueryResponse>({
@@ -280,10 +286,28 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     console.error('Error fetching climb percentile:', err);
   }, [percentileQuery.error]);
 
-  const profile = profileQuery.data ?? null;
-  const profileStats = profileStatsQuery.data ?? null;
-  const percentile = percentileQuery.data ?? null;
-  const allBoardsTicks = useMemo<BoardTicks>(() => ticksQuery.data ?? {}, [ticksQuery.data]);
+  // Disabled observers can still read warm data. Mask it immediately and
+  // clear the snapshots in place, like the privacy bridge. Removing a query
+  // with mounted observers would orphan its 24-hour timer on unsubscribe.
+  useEffect(() => {
+    if (profileInitial && !activityVisible) {
+      const activityQueries = queryClient.getQueryCache().findAll({
+        type: 'inactive',
+        predicate: ({ queryKey }) => queryKey[1] === userId && ACTIVITY_QUERY_KEYS.has(String(queryKey[0])),
+      });
+      for (const query of activityQueries) {
+        void query.cancel({ revert: true });
+        query.setState({ data: undefined, dataUpdatedAt: 0, error: null, status: 'pending' });
+      }
+    }
+  }, [activityVisible, profileInitial, queryClient, userId]);
+
+  const profileStats = activityVisible ? (profileStatsQuery.data ?? null) : null;
+  const percentile = activityVisible ? (percentileQuery.data ?? null) : null;
+  const allBoardsTicks = useMemo<BoardTicks>(
+    () => (activityVisible ? (ticksQuery.data ?? {}) : {}),
+    [activityVisible, ticksQuery.data],
+  );
 
   const setProfile = useCallback(
     (next: UserProfile) => {
@@ -296,8 +320,8 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // data to render — if SSR seeded `initialData` we want to render immediately
   // even while the persister is still hydrating from IDB in the background.
   const loading = !notFound && !profile && (isRestoring || profileQuery.isPending);
-  const loadingAggregated = !notFound && !ticksQuery.data && (isRestoring || ticksQuery.isPending);
-  const loadingProfileStats = !notFound && !profileStats && (isRestoring || profileStatsQuery.isPending);
+  const loadingAggregated = activityVisible && !ticksQuery.data && (isRestoring || ticksQuery.isPending);
+  const loadingProfileStats = activityVisible && !profileStats && (isRestoring || profileStatsQuery.isPending);
 
   // Filter allBoardsTicks by selected board
   const filteredBoardsTicks = useMemo<BoardTicks>(() => {

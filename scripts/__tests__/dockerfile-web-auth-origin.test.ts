@@ -65,7 +65,8 @@ describe('Dockerfile.web canonical auth origin', () => {
     expect(runnerStage).toContain('HEALTHCHECK');
     expect(runnerStage).not.toContain("require('net')");
     expect(runnerStage).toContain("require('http')");
-    expect(runnerStage).toContain('statusCode<500');
+    expect(runnerStage).toContain("path:'/api/health'");
+    expect(runnerStage).toContain('statusCode===200');
   });
 
   it('keeps the runner on NODE_ENV=production, which is what the boot guard keys on', () => {
