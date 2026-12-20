@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
-import { buildClimbStub, formatByline, rankBySizeCompatibility } from './similar-climbs-utils';
+import { buildClimbStub, formatByline, rankBySizeCompatibility, type RankedSimilarClimb } from './similar-climbs-utils';
 import { useSimilarClimbs } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useOfflineNudge } from '../../lib/offline-nudges/use-offline-nudge';
@@ -53,9 +53,7 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
   onClimbPress,
 }: SimilarClimbsSectionProps) {
   const { t } = useTranslation('session');
-  const { t: tClimbs } = useTranslation('climbs');
   const { systemColors } = useTheme();
-  const { resolveGrade } = useDisplayGrade();
   const scope = useMemo(() => ({ boardName, layoutId, sizeId }), [boardName, layoutId, sizeId]);
   const {
     data: climbs,
@@ -155,6 +153,26 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
   }
 
   return (
+    <SimilarClimbCards ranked={ranked} boardName={boardName} sizeId={sizeId} setIds={setIds} onPress={handlePress} />
+  );
+});
+
+/** The strip is shared, but tapping a shared-link suggestion only changes the preview. */
+export function SimilarClimbCards({
+  ranked,
+  boardName,
+  sizeId,
+  setIds,
+  onPress,
+}: Pick<SimilarClimbsSectionProps, 'boardName' | 'sizeId' | 'setIds'> & {
+  ranked: RankedSimilarClimb[];
+  onPress: (climb: SimilarClimb) => void;
+}) {
+  const { t } = useTranslation('session');
+  const { t: tClimbs } = useTranslation('climbs');
+  const { systemColors } = useTheme();
+  const { resolveGrade } = useDisplayGrade();
+  return (
     <ScrollView
       horizontal
       nestedScrollEnabled
@@ -172,7 +190,7 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
         return (
           <PressableSurface
             key={similar.uuid}
-            onPress={() => handlePress(similar)}
+            onPress={() => onPress(similar)}
             style={({ pressed }) => [styles.card, !compatible && styles.cardDimmed, pressed && styles.cardPressed]}
             accessibilityRole="button"
             accessibilityLabel={similar.name || t('mobile.queue.unknownClimb')}
@@ -204,7 +222,7 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
       })}
     </ScrollView>
   );
-});
+}
 
 function SimilarClimbsEmpty({ message }: { message: string }) {
   const { systemColors } = useTheme();

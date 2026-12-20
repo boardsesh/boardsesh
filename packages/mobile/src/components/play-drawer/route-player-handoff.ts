@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import type { PlayDrawerOpenOptions } from './play-drawer-types';
 import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions } from '@boardsesh/queue';
 
 /**
@@ -22,6 +23,7 @@ import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions }
  */
 
 export type RoutePlayerPreview = {
+  shared?: Pick<PlayDrawerOpenOptions, 'sharedClimb' | 'sharedBoard' | 'showOnMyBoard' | 'endSharedPreview'>;
   item: ClimbQueueItem;
   suggestionSource: PlaylistSuggestionSource | null;
   isWallClimb: boolean;

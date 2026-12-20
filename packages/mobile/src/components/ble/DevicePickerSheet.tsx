@@ -10,7 +10,7 @@ import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
 import type { BleBoardConfig } from '../../lib/ble/board-config-match';
-import { groupPickerDevices, type PickerBoardTarget } from '../../lib/ble/picker-device-target';
+import { listPickerDevices, type PickerBoardTarget } from '../../lib/ble/picker-device-target';
 import { noListedBoardMatchesSelectedType } from '../../lib/ble/picker-resolution-stats';
 import type { DevicePickerSeen } from '../../lib/ble/picker-seen';
 import { useScanTipsDue } from '../../lib/ble/scan-tips';
@@ -150,24 +150,16 @@ export function DevicePickerSheet({
     };
   }, [closing]);
 
-  // A known board (gym or saved) lists its own controller first, then the
-  // controllers nothing identifies (no serial, or a serial nobody recorded),
-  // strongest signal first within each. Only controllers that are positively a
-  // different board wait behind "Search for any board" (#7125).
-  //
   // Sorted once per scan push, never per serial lookup: the scan cache refreshes
   // RSSI in place between pushes, so re-sorting on a lookup could swap rows the
   // climber is about to tap. Grouping keeps the sorted order, so a lookup moves
   // a row only when its group changes, and the full list keeps its identity.
   const filteringTarget = Boolean(targetBoard?.boardUuid) && !showAllBoards;
   const devicesByRssi = useMemo(() => sortByRssi(devices), [devices]);
-  const listedDevices = useMemo(() => {
-    if (!filteringTarget || !targetBoard) {
-      return devicesByRssi;
-    }
-    const groups = groupPickerDevices(devicesByRssi, resolvedBoards, targetBoard);
-    return [...groups.target, ...groups.unknown];
-  }, [devicesByRssi, filteringTarget, resolvedBoards, targetBoard]);
+  const { listedDevices, targetNotListed } = useMemo(
+    () => listPickerDevices(devicesByRssi, resolvedBoards, targetBoard, showAllBoards),
+    [devicesByRssi, resolvedBoards, targetBoard, showAllBoards],
+  );
 
   // Pre-compute once per devices update; name is stable for a given device
   // throughout a scan session so parsing per renderItem invocation is wasteful.
@@ -212,8 +204,6 @@ export function DevicePickerSheet({
   const { systemColors } = theme;
 
   const searching = mode === 'searching';
-  // "Not found" only when every controller heard is positively another board.
-  const targetNotListed = !searching && filteringTarget && listedDevices.length === 0 && devices.length > 0;
   const showScanningState = !searching && isScanning && devices.length === 0;
   const showEmptyState = !searching && !isScanning && devices.length === 0;
 
@@ -223,11 +213,8 @@ export function DevicePickerSheet({
   // hands over to the list at 10 s, where the tips are already due.
   const tipsDue = useScanTipsDue(isScanning);
   const tipsTime = !searching && (tipsDue || !isScanning);
-  // Nothing to pick yet: nothing listed. For a known board every listed box may
-  // be theirs: the target group, and every unknown box. On a first Boardsesh
-  // connect at a board (serials are recorded on connect) or while the serial
-  // lookup is still out, the climber's own box is one of the unknown ones.
-  const boardNotHeard = listedDevices.length === 0;
+  // Listing other boards should not suppress troubleshooting for the missing one.
+  const boardNotHeard = listedDevices.length === 0 || targetNotListed;
 
   // On a binary whose manifest declares `BLUETOOTH_SCAN` without
   // `neverForLocation` (before Android versionCode 2000761), an empty list on
@@ -316,22 +303,22 @@ export function DevicePickerSheet({
 
   // Shared by both bodies below. For a known board: "Search for any board",
   // and while every box heard is another board, "not found" above it.
-  const targetRow =
-    !searching && filteringTarget ? (
-      <View style={targetNotListed ? styles.scanningContainer : styles.searchAnyBoardRow}>
-        {targetNotListed && (
-          <>
-            {isScanning && <ActivityIndicator size="small" color={theme.systemColors.accent} />}
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {isScanning ? t('ble.searchingForSavedBoard') : t('ble.selectedBoardNotFound')}
-            </Text>
-          </>
-        )}
-        {onSearchAnyBoard && (
-          <Button title={t('ble.searchAnyBoard')} onPress={onSearchAnyBoard} variant="tonal" size="medium" />
-        )}
-      </View>
-    ) : null;
+  const showTargetRow = !searching && filteringTarget && (targetNotListed || onSearchAnyBoard);
+  const targetRow = showTargetRow ? (
+    <View style={styles.searchAnyBoardRow}>
+      {targetNotListed && (
+        <>
+          {isScanning && <ActivityIndicator size="small" color={theme.systemColors.accent} />}
+          <Text variant="subheadline" color={systemColors.secondaryLabel}>
+            {isScanning ? t('ble.searchingForSavedBoard') : t('ble.selectedBoardNotFound')}
+          </Text>
+        </>
+      )}
+      {onSearchAnyBoard && (
+        <Button title={t('ble.searchAnyBoard')} onPress={onSearchAnyBoard} variant="tonal" size="medium" />
+      )}
+    </View>
+  ) : null;
 
   const hints = showHints ? (
     <View style={styles.hints}>
@@ -523,6 +510,7 @@ export function DevicePickerSheet({
 const styles = StyleSheet.create({
   searchAnyBoardRow: {
     alignItems: 'center',
+    gap: spacing[2],
     paddingVertical: spacing[3],
   },
   // Grows into the space the hints leave, centred, but never below its own

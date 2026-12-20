@@ -62,18 +62,25 @@ board type is not the target's, since Kilter and Tension serial numbers can
 overlap. **Unknown**: nothing says either way, which covers every stock
 MoonBoard and every bare-name Kilter or Tension box this phone doesn't remember
 (they advertise no serial), a serial nobody has recorded, and a recording that
-names no board. The picker
-lists target rows first, then unknown rows, strongest signal first within each,
-and hides only other rows. #7125 first shipped hiding unknown rows too. In the
+names no board.
+
+The picker lists target rows first, then unknown rows, strongest signal first
+within each. With no remembered controller and no exact match, it also lists
+other boards after the unknown rows. An exact match narrows the list to target
+and unknown rows. #7125 first shipped hiding unknown rows too. In the
 30 days to 2026-10-31 nothing resolved in 2,521 of 2,522 MoonBoard pickers and
 1,265 of 2,512 Android Kilter pickers, so a gym connect there listed nothing but
 "Your selected board was not found". The broad scan keeps feeding serial
 resolution; a delayed lookup can move a row between groups but never selects it.
-"Search for any board" reveals the full scan and keeps that choice through
-sheet-host changes for this connect. A new connect starts with its own target
-again. Saved-device reconnects keep their existing search and auto-selection;
-using their search escape also reveals the full list. "Your selected board was
-not found" shows only when every controller heard is another board. That is
+
+For a remembered serial or device ID the picker first searches for an exact
+match. After 10 seconds without one it reveals all nearby boards, including
+those already discovered. Auto-selection ends for this connect. Even a late
+match stays in the list alongside the alternatives until the climber picks
+or cancels. "Search for any board" opens the full list immediately in signal
+order. The same choice survives sheet-host changes. A new connect starts with
+its own target again. "Your selected board was not found" shows only when
+every controller heard is another board. That is
 distinct from an empty scan, so it does not trigger location-permission or
 no-lights advice. `BLE Picker Devices Resolved` counts the three groups as
 `targetMatchedDevices`, `targetUnknownDevices` and `targetOtherDevices`. It
@@ -82,15 +89,15 @@ because this phone remembers it by id still counts where its serial puts it.
 
 **Tips while the scan runs.** "Don't see your board?" and its tips come in 5 s
 into the scan (`SCAN_TIPS_DELAY_MS` in `lib/ble/scan-tips.ts`), while the scan
-goes on, instead of after the 30 s scan ends empty. They show while nothing is
-there to pick: no board heard at all, or for a known board nothing listed. Every
-listed box may be the climber's, the unknown group included: a MoonBoard or a
+goes on, instead of after the 30 s scan ends empty. They show when the scan
+hears nothing or hears only controllers known to belong to other boards.
+An unknown box may be the climber's. A MoonBoard or a
 Kilter-built box has nothing but its BLE id to tell it apart, a serial is
 recorded only on a connect (so the first Boardsesh connect at a board lists its
 box as unknown), and a box whose serial lookup is still out is unknown until the
 reply lands. A same-type neighbour with an unrecorded serial therefore keeps the
 tips off too; that is the rarer case. They stay once the scan ends and go as
-soon as a board is there. A `searching` picker shows none; it hands over to the
+soon as a possible match appears. A `searching` picker hands over to the
 list at 10 s, where they are already due. One line per tip, in this order:
 power, distance, Bluetooth, then another phone. On a MoonBoard (the target's
 board, or the active board) another phone comes second, in its own wording: an
@@ -104,7 +111,7 @@ after an empty scan and takes the wall with no Bluetooth. `BLE Picker Devices
 Resolved` carries `tipsShownAtMs` and `browsedForNow`. The sheet opens at a
 medium detent, so the hints never sit pinned under the rest: with boards listed
 they are the list's footer, and with none the state above them ("No boards
-found", "not found", the spinner) scrolls with them. The `/boards` Bluetooth
+found" or the spinner) scrolls with them. The `/boards` Bluetooth
 quickstart sheet showed the same tips until the picker's In range slot replaced
 it in 2026-11. The picker shows no tips: a scan that heard nothing draws nothing
 at the top (no "No boards in range" line and no Scan again; the next shelf leads),
@@ -205,8 +212,8 @@ A hang-up after a wrong-box connect, and a sign-out, forget it at once. The rule
 
 The simulator comparison uses the same resolved QA gym fixtures with a stronger
 Tension signal. The [expanded list](../images/7125-picker-all.png) follows an
-actual tap on "Search for any board"; the [missing-target state](../images/7125-picker-missing.png)
-shows dark Material styling. These captures verify presentation, not radio behavior.
+actual tap on "Search for any board". The [original missing-target state](../images/7125-picker-missing.png)
+predates automatic fallback. These captures show presentation only.
 
 | Before | After |
 | --- | --- |

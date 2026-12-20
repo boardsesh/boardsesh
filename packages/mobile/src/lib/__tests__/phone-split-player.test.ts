@@ -155,6 +155,20 @@ describe('buildCarriedPaneTarget', () => {
     expect(target?.claimFirstApply?.()).toBe(false);
   });
 
+  it('keeps a shared preview private when moving it to the split pane', () => {
+    const item = queueItem('shared');
+    const shared = { sharedClimb: true, showOnMyBoard: () => undefined };
+    const target = buildCarriedPaneTarget(
+      {
+        climbUuid: item.climb.uuid,
+        offsetY: 0,
+        preview: { item, shared, suggestionSource: null, isWallClimb: false },
+      },
+      2,
+    );
+    expect(target?.options).toMatchObject({ ...shared, previewQueueItem: item });
+  });
+
   it('carries nothing when the route shows the current climb or is gone', () => {
     expect(buildCarriedPaneTarget({ climbUuid: 'current', offsetY: 40, preview: null }, 1)).toBeNull();
     expect(buildCarriedPaneTarget(null, 1)).toBeNull();

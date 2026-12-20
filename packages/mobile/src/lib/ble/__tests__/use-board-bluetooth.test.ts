@@ -6720,8 +6720,8 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
     return renderHook(() => useBoardBluetooth({ boardName: 'kilter', layoutId: 1, sizeId: 1, boardUuid }));
   }
 
-  it('opens the sheet at the tap searching for the saved board, and lists nothing until the list starts', async () => {
-    const { result } = renderBluetooth();
+  it.each([undefined, 'qa-kilter'])('reveals cached boards on grace expiry for board %s', async (boardUuid) => {
+    const { result } = renderBluetooth(boardUuid);
     await act(async () => {
       void result.current.connect(undefined, undefined, 'NEEDLE');
       await vi.advanceTimersByTimeAsync(0);
@@ -6743,52 +6743,43 @@ describe('useBoardBluetooth connect sheet for a saved board (#5658)', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
     });
-    expect(result.current.pickerState).toMatchObject({ mode: 'list', presented: true });
+    expect(result.current.pickerState).toMatchObject({
+      mode: 'list',
+      presented: true,
+      showAllBoards: false,
+      devices: [{ deviceId: 'other-device' }],
+    });
     expect(result.current.pickerState?.handleSearchAnyBoard).toBeUndefined();
-    expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual(['other-device']);
+    expect(result.current.pickerState?.targetBoard).toEqual(
+      boardUuid ? { boardUuid, boardName: 'kilter', searchExpired: true } : undefined,
+    );
+
+    // A late match is available to pick but cannot take over from the list.
+    await act(async () => {
+      scanCallbacks[0](null, advert('NEEDLE', 'needle-device'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual([
+      'other-device',
+      'needle-device',
+    ]);
+    expect(mockBleManager.connectToDevice).not.toHaveBeenCalled();
   });
 
-  it('switches to the list at once on "Search for any board"', async () => {
-    const { result } = renderBluetooth();
+  it.each([undefined, 'qa-kilter'])('ends auto-selection on "Search for any board" for %s', async (boardUuid) => {
+    const { result } = renderBluetooth(boardUuid);
     await act(async () => {
       void result.current.connect(undefined, undefined, 'NEEDLE');
       await vi.advanceTimersByTimeAsync(0);
     });
 
     act(() => result.current.pickerState?.handleSearchAnyBoard?.());
-    expect(result.current.pickerState).toMatchObject({ mode: 'list', presented: true });
+    expect(result.current.pickerState).toMatchObject({ mode: 'list', presented: true, showAllBoards: true });
+    expect(result.current.pickerState?.targetBoard?.searchExpired).toBeFalsy();
 
     // The saved board advertising now is listed, not auto-selected.
     act(() => scanCallbacks[0](null, advert('NEEDLE', 'needle-device')));
     expect(result.current.pickerState?.devices.map((device) => device.deviceId)).toEqual(['needle-device']);
-    expect(mockBleManager.connectToDevice).not.toHaveBeenCalled();
-  });
-
-  it('keeps the known-board filter through saved-search grace expiry, with an explicit escape', async () => {
-    const { result } = renderBluetooth('qa-kilter');
-    await act(async () => {
-      void result.current.connect(undefined, undefined, 'NEEDLE');
-      await vi.advanceTimersByTimeAsync(SERIAL_RECONNECT_GRACE_MS);
-    });
-    expect(result.current.pickerState).toMatchObject({
-      mode: 'list',
-      targetBoard: { boardUuid: 'qa-kilter', boardName: 'kilter' },
-      showAllBoards: false,
-    });
-    expect(result.current.pickerState?.handleSearchAnyBoard).toBeInstanceOf(Function);
-    act(() => result.current.pickerState?.handleSearchAnyBoard?.());
-    expect(result.current.pickerState?.showAllBoards).toBe(true);
-  });
-
-  it('makes the saved-search escape reveal all boards as it ends auto-selection', async () => {
-    const { result } = renderBluetooth('qa-kilter');
-    await act(async () => {
-      void result.current.connect(undefined, undefined, 'NEEDLE');
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    act(() => result.current.pickerState?.handleSearchAnyBoard?.());
-    expect(result.current.pickerState).toMatchObject({ mode: 'list', showAllBoards: true });
-    act(() => scanCallbacks[0](null, advert('NEEDLE', 'needle-device')));
     expect(result.current.pickerState?.showAllBoards).toBe(true);
     expect(mockBleManager.connectToDevice).not.toHaveBeenCalled();
   });

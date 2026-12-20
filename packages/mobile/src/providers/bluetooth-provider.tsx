@@ -57,7 +57,7 @@ import {
   type PickerSelectionDecision,
 } from '../lib/ble/board-config-match';
 import { summarizePickerResolution, type PickerResolutionStats } from '../lib/ble/picker-resolution-stats';
-import { groupPickerDevices } from '../lib/ble/picker-device-target';
+import { listPickerDevices } from '../lib/ble/picker-device-target';
 import { getAndroidLocationPermissionState } from '../lib/ble/android-location-permission';
 import {
   readPhoneNeverConnected,
@@ -355,7 +355,8 @@ function emptyPickerSeen(): PickerSeen {
 /** The list just showed: when, filtered or not, and the tap and phone it came from. Synchronous reads only. */
 function openPickerSessionWatch(picker: PickerState): PickerSessionWatch {
   return {
-    targetFiltered: Boolean(picker.targetBoard?.boardUuid) && !picker.showAllBoards,
+    targetFiltered:
+      Boolean(picker.targetBoard?.boardUuid) && !picker.targetBoard?.searchExpired && !picker.showAllBoards,
     searchedAnyBoard: picker.showAllBoards,
     listedCount: 0,
     openedAt: Date.now(),
@@ -364,11 +365,7 @@ function openPickerSessionWatch(picker: PickerState): PickerSessionWatch {
   };
 }
 
-/**
- * Each scan push: whether Search for any board was tapped, and how many boards
- * the list shows: while filtered, the sheet's target and unknown groups
- * (`groupPickerDevices`, #7202); otherwise every device heard.
- */
+/** Count the same rows the sheet shows, keeping automatic fallback separate from a manual search. */
 function updatePickerSessionWatch(
   watch: PickerSessionWatch,
   picker: PickerState,
@@ -377,14 +374,8 @@ function updatePickerSessionWatch(
   if (picker.showAllBoards) {
     watch.searchedAnyBoard = true;
   }
-  const target = picker.targetBoard;
-  const filtering = Boolean(target?.boardUuid) && !picker.showAllBoards;
-  if (filtering && target) {
-    const groups = groupPickerDevices(picker.devices, resolvedBoards, target);
-    watch.listedCount = groups.target.length + groups.unknown.length;
-  } else {
-    watch.listedCount = picker.devices.length;
-  }
+  const { listedDevices } = listPickerDevices(picker.devices, resolvedBoards, picker.targetBoard, picker.showAllBoards);
+  watch.listedCount = listedDevices.length;
 }
 
 function formatPickerBoardConfig(t: TFunction<'settings'>, config: BleBoardConfig): string {

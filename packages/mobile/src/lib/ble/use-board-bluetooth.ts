@@ -248,9 +248,8 @@ export type PickerState = {
   // New per picker session. Hosts key the sheet on it so a new connect never
   // reuses the previous session's sheet instance.
   sessionId: number;
-  // A first connect to a known board shows only devices resolving to that
-  // physical board. Keep this snapshot and the escape on the session so moving
-  // between root and route sheet hosts cannot reset the climber's choice.
+  // Keep the target and manual override across root and route sheet hosts.
+  // showAllBoards records only an explicit "Search for any board" tap.
   targetBoard?: PickerBoardTarget;
   showAllBoards: boolean;
   // Kept EMPTY while `searching`: boards only reach the sheet (and the serial
@@ -1242,7 +1241,8 @@ export function useBoardBluetooth({
                     // on a paused activity, where nobody can pick from it (#7038).
                     presented: presentedAtOpen,
                     devices: latestDevices,
-                    handleSearchAnyBoard: targetBoard ? handleSearchAnyBoard : undefined,
+                    targetBoard: targetBoard && { ...targetBoard, searchExpired: !current.showAllBoards },
+                    handleSearchAnyBoard: undefined,
                   }));
                 },
                 onTargetFound: () => {

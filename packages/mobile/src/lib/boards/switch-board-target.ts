@@ -5,7 +5,8 @@
 // same board and name it the same way, so the rule lives here and not inline
 // in the drawer host.
 
-import type { UserBoard } from '@boardsesh/shared-schema';
+import { fitsSharedClimb, sameWall, sharedBoardConfig } from './shared-climb';
+import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { boardLooselyMatches } from './board-matches';
@@ -42,6 +43,8 @@ export type SwitchBoardTargetInput = {
    * Without it a spray wall reads as `formatBoardDisplayName`'s English.
    */
   sprayKindLabel?: string;
+  sharedClimb?: Climb;
+  sharedBoard?: UserBoard;
 };
 
 /** The words `name` needs from the caller's catalogue. */
@@ -81,9 +84,33 @@ export function resolveSwitchBoardTarget({
   ownedBoards,
   isBoardVisible,
   sprayKindLabel,
+  sharedClimb,
+  sharedBoard,
 }: SwitchBoardTargetInput): SwitchBoardTarget | null {
   if (!climbBoard || !isBoardVisible(climbBoard)) {
     return null;
+  }
+
+  if (sharedClimb) {
+    const matches = (board: UserBoard) => {
+      const config = sharedBoardConfig(board);
+      return (
+        board.uuid !== activeBoard?.uuid &&
+        sameWall(config, climbBoard) &&
+        isBoardVisible(config) &&
+        fitsSharedClimb(sharedClimb, config)
+      );
+    };
+    // A named link can identify a particular accessible wall. Positional
+    // links carry only geometry, never another climber's device identity.
+    const linked = sharedBoard && matches(sharedBoard) ? sharedBoard : undefined;
+    const gym = linked ? gymBoards?.find((board) => board.uuid === linked.uuid) : gymBoards?.find(matches);
+    const destination = linked ?? gym ?? ownedBoards?.find(matches);
+    const label = formatRenderBoardLabel(climbBoard, sprayKindLabel);
+    if (!destination) {
+      return { via: 'picker', name: label };
+    }
+    return { via: gym ? 'gym' : 'owned', board: destination, name: destination.name.trim() || label };
   }
 
   const gymBoard = findGymBoardForClimb(climbBoard, activeBoard?.uuid, gymBoards);

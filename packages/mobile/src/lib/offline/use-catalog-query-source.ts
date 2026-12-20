@@ -42,7 +42,8 @@ export type CatalogQuerySourceState = {
   isResolving: boolean;
 };
 
-export function useCatalogQuerySourceState(scope: CatalogQueryScope | null): CatalogQuerySourceState {
+/** A shared-climb preview can also use the public index, without an admin lookup. */
+export function useCatalogDownloadState(scope: CatalogQueryScope | null) {
   const [enabledScopeKeys] = useSetting('syncEnabledBoards');
   const { data: downloadedScopeKeys, isLoading: downloadedLoading } = useDownloadedScopeKeys();
   const scopeKey = scope
@@ -50,6 +51,11 @@ export function useCatalogQuerySourceState(scope: CatalogQueryScope | null): Cat
     : null;
   const isLocal =
     scopeKey !== null && enabledScopeKeys.includes(scopeKey) && (downloadedScopeKeys ?? []).includes(scopeKey);
+  return { scopeKey, isLocal, downloadedLoading };
+}
+
+export function useCatalogQuerySourceState(scope: CatalogQueryScope | null): CatalogQuerySourceState {
+  const { scopeKey, isLocal, downloadedLoading } = useCatalogDownloadState(scope);
   // Only ask the server who the viewer is when the answer matters.
   const { isAdmin, isLoading: adminLoading } = useIsAdmin({ enabled: scopeKey !== null && !isLocal });
 

@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "{{board}}-Boulder",
       "otherBoardClimbYoureOn": "{{board}}-Boulder · aktiv: {{active}}"
     },
+    "sharedClimb": {
+      "show": "Auf meinem Board anzeigen",
+      "showHint": "Zeigt den Boulder im aktuellen Winkel deines Boards an. Die LEDs bleiben unverändert.",
+      "missingHolds": "Dieser Boulder nutzt Griffe, die auf deinem Board fehlen.",
+      "otherLayout": "Dieser Boulder hat ein anderes Grifflayout.",
+      "similar": "Ähnliche Boulder für dein Board",
+      "confirm": "Zu {{board}} wechseln?",
+      "remember": "Dieses Board bleibt beim nächsten Öffnen der App ausgewählt."
+    },
     "wallControl": {
       "connectHint": "Verbindet dein Board und beleuchtet diesen Boulder",
       "litHint": "Tippen zum Trennen. Halten für die Board-Steuerung.",

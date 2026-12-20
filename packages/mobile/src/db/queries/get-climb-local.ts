@@ -88,7 +88,7 @@ export async function getClimbLocal(db: OfflineDatabase, input: GetClimbLocalInp
     LEFT JOIN board_climb_grades g
       ON g.climb_uuid = c.uuid AND g.board_type = ? AND g.angle = ${gradeAngleSql}
     ${localGrade.sql}
-    WHERE c.uuid = ? AND c.board_type = ?
+    WHERE c.uuid = ? AND c.board_type = ? AND c.layout_id = ?
       AND (COALESCE(c.is_draft, 0) = 0 OR c.user_id = ?
         OR (c.board_type = 'spray' AND EXISTS (SELECT 1 FROM spray_walls wall WHERE wall.layout_id = c.layout_id)))
       ${boardHidesWithdrawnClimbs(boardName) ? `AND (${withdrawnClimbTombstoneSql('c.')}) IS NOT TRUE` : ''}
@@ -111,6 +111,7 @@ export async function getClimbLocal(db: OfflineDatabase, input: GetClimbLocalInp
     ...localGrade.binds,
     climbUuid,
     boardName,
+    layoutId,
     viewerId,
   ];
   const row = await db.getFirstAsync<LocalClimbRow>(query, binds);

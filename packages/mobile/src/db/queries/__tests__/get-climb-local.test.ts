@@ -54,6 +54,19 @@ describe('getClimbLocal — Boardsesh grade join', () => {
     await runMigrations(db);
   });
 
+  it('does not relabel a downloaded climb when the shared link names a different layout', async () => {
+    await insertClimb(db, 'original');
+    const lookup = { boardName: 'kilter', angle: 35, climbUuid: 'original', viewerId: null };
+
+    expect(await getClimbLocal(db, { ...lookup, layoutId: 8 })).toBeNull();
+    expect(await getClimbLocal(db, { ...lookup, layoutId: 1 })).toMatchObject({
+      uuid: 'original',
+      boardType: 'kilter',
+      layoutId: 1,
+      angle: 35,
+    });
+  });
+
   it('surfaces the grade + confidence for the requested angle (universal preferred)', async () => {
     await insertClimb(db, 'c1');
     await insertGrade(db, { climbUuid: 'c1', angle: 40, localGrade: 21.0, universalGrade: 19.5 });

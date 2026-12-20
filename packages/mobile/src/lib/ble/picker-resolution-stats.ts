@@ -80,7 +80,7 @@ export type PickerResolutionStats = {
    * For a picker opened for a known board (gym or saved board), how many
    * devices fell in each group of `groupPickerDevices`: resolved to that board,
    * unidentified (no serial, or an unrecorded one), and positively another
-   * board, which waits behind "Search for any board". All three are null when
+   * board. All three are null when
    * the picker had no board identity and listed everything. Counted by serial
    * resolution alone, as since #7202: the box this phone remembers by id
    * (`rememberedDeviceId`) lists in the sheet's target group but counts where

@@ -6,6 +6,7 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 const rollout = vi.hoisted(() => ({ enabled: false }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => rollout.enabled }));
 import { buildBoardClimbTarget, type BoardRouteTarget } from '../board-route-target';
+import { parseBoardLinkPath } from '../board-deep-link';
 import { createClimbHandoffIntent } from '../climb-handoff-intent';
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'internal-tick-intent' }));
@@ -139,7 +140,8 @@ const { resolveBoardForSession: realResolveBoardForSession } = await vi.importAc
 
 const CLIMB_UUID = '0A1B2C3D4E5F60718293A4B5C6D7E8F9';
 const OTHER_CLIMB_UUID = 'F9E8D7C6B5A4938271605F4E3D2C1B0A';
-const KILTER_BOARD = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
+const KILTER_BOARD = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
+const KILTER_CLIMB: BoardRouteTarget = { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID };
 const RESOLVED_BOARD = {
   uuid: 'board-uuid',
   ownerId: 'viewer-1',
@@ -422,7 +424,7 @@ describe('useBoardRouteTarget', () => {
     expect(createBoardMutateAsync).not.toHaveBeenCalled();
   });
 
-  it('adopts a capability-authorized wall before opening an authorized climb', async () => {
+  it('previews a capability-authorized climb without adopting the wall or changing its angle', async () => {
     useRealResolver();
     const wallBoard = board({
       uuid: WALL_UUID,
@@ -443,7 +445,7 @@ describe('useBoardRouteTarget', () => {
     );
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
-    expect(setActiveBoard).toHaveBeenCalledWith({ ...wallBoard, angle: 40 }, expect.any(Function));
+    expect(setActiveBoard).not.toHaveBeenCalled();
     expect(openClimbInPlayDrawer).toHaveBeenCalledWith(
       {
         kind: 'climb',
@@ -451,27 +453,27 @@ describe('useBoardRouteTarget', () => {
         boardConfig: { boardName: 'spray', layoutId: 4242, sizeId: 4242, setIds: '4242', angle: 40 },
       },
       { openPlayDrawer, router },
-      { preview: true },
+      { preview: true, sharedClimb: true, sharedBoard: wallBoard },
     );
-    expect(setActiveBoard.mock.invocationCallOrder[0]).toBeLessThan(openClimbInPlayDrawer.mock.invocationCallOrder[0]);
     expect(fetchBoardBySlug).not.toHaveBeenCalled();
     expect(createBoardMutateAsync).not.toHaveBeenCalled();
   });
 
-  it('does not adopt a locally stored wall when its explicit capability is denied', async () => {
-    useRealResolver();
-    getStoredActiveBoard.mockResolvedValue(board({ uuid: 'old-wall', slug: 'unlisted-wall', boardType: 'spray' }));
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'slug-list', slug: 'unlisted-wall', angle: null },
-        wallUuid: WALL_UUID,
-      }),
-    );
-    await waitFor(() => expect(statusOf(container)).toBe('not-found'));
-    expect(setActiveBoard).not.toHaveBeenCalled();
-    expect(getStoredActiveBoard).not.toHaveBeenCalled();
-    expect(fetchBoardBySlug).not.toHaveBeenCalled();
-  });
+  it.each(['slug-list', 'slug-climb'] as const)(
+    'does not use a cached wall when a %s capability is denied',
+    async (kind) => {
+      useRealResolver();
+      getStoredActiveBoard.mockResolvedValue(board({ uuid: 'old-wall', slug: 'unlisted-wall', boardType: 'spray' }));
+      const target = { kind, slug: 'unlisted-wall', angle: null, climbUuid: CLIMB_UUID };
+      const { container } = render(createElement(Harness, { target, wallUuid: WALL_UUID }));
+      await waitFor(() => expect(statusOf(container)).toBe('not-found'));
+      expect(setActiveBoard).not.toHaveBeenCalled();
+      expect(getStoredActiveBoard).not.toHaveBeenCalled();
+      expect(fetchBoardBySlug).not.toHaveBeenCalled();
+      expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
+      expect(climbQueryVariables.current.every((variables) => variables === null)).toBe(true);
+    },
+  );
 
   it.each([true, false])(
     'heals a rejected capability after reconnecting (initially online: %s)',
@@ -595,21 +597,33 @@ describe('useBoardRouteTarget', () => {
     expect(resolveBoardForSession).toHaveBeenCalledWith('kilter/1/10/1,20/40', expect.anything());
   });
 
-  it('opens a deep-linked climb as a preview so a session queue is left alone', async () => {
-    climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
-
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
+  it.each([
+    'boulders-on-shoulders-1A5D4FC09FE34D5C98AB69C7B81A475B',
+    'lightest-pair-of-shorts-A6E04278AE294E03AD9DD2A8E0CDE31F',
+  ])('previews a shared Homewall climb on its 10x12 without replacing the 7x10 (%s)', async (segment) => {
+    const url = `https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/${segment}`;
+    const [, boardName, layoutId, sizeId, setIds, angle, , climbSegment] = parseBoardLinkPath(url)!.split('/');
+    const target = buildBoardClimbTarget({ boardName, layoutId, sizeId, setIds, angle }, 'view', climbSegment);
+    const climb = { uuid: segment.slice(-32) };
+    getStoredActiveBoard.mockResolvedValue(
+      board({ uuid: 'current', layoutId: 8, sizeId: 17, setIds: '26,27', angle: 40 }),
     );
+    climbQuery.current = { data: climb, isError: false, isSuccess: true };
 
+    render(createElement(Harness, { target }));
+
+    const boardConfig = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 35 };
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
+    expect(climbQueryVariables.current).toContainEqual({ ...boardConfig, climbUuid: climb.uuid });
     expect(openClimbInPlayDrawer).toHaveBeenCalledWith(
-      { kind: 'climb', climb: { uuid: CLIMB_UUID }, boardConfig: KILTER_BOARD },
-      expect.anything(),
-      { preview: true },
+      { kind: 'climb', climb, boardConfig },
+      { openPlayDrawer, router },
+      { preview: true, sharedClimb: true },
     );
+    expect(resolveBoardForSession).not.toHaveBeenCalled();
+    expect(fetchAllMyOwnedBoards).not.toHaveBeenCalled();
+    expect(createBoardMutateAsync).not.toHaveBeenCalled();
+    expect(setActiveBoard).not.toHaveBeenCalled();
   });
 
   // `/play` is a root modal, which iOS presents ABOVE the launch update
@@ -619,14 +633,9 @@ describe('useBoardRouteTarget', () => {
     launchHold.released = false;
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    render(createElement(Harness, { target: KILTER_CLIMB }));
 
-    // Everything the hand-off needs has resolved; only the hold is in the way.
-    await waitFor(() => expect(setActiveBoard).toHaveBeenCalled());
+    expect(setActiveBoard).not.toHaveBeenCalled();
     expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
 
@@ -640,16 +649,19 @@ describe('useBoardRouteTarget', () => {
   // so it leaves by replacing the current route — do that after the open and the
   // replace lands on `/play` itself, dropping the drawer and leaving the user on
   // a bare climbs tab.
-  it('replaces the redirector before opening the drawer on a deep link', async () => {
+  it('waits for auth, then replaces the redirector before previewing with no active board', async () => {
+    authState.current = { isAuthenticated: false, isLoading: true };
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { rerender } = render(createElement(Harness, { target: KILTER_CLIMB }));
+    expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
+    expect(climbQueryVariables.current).toEqual([null]);
+    authState.current = { isAuthenticated: true, isLoading: false };
+    rerender(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
+    expect(setActiveBoard).not.toHaveBeenCalled();
+    expect(createBoardMutateAsync).not.toHaveBeenCalled();
     const [replaceOrder] = router.replace.mock.invocationCallOrder;
     const [openOrder] = openClimbInPlayDrawer.mock.invocationCallOrder;
     expect(replaceOrder).toBeLessThan(openOrder);
@@ -687,11 +699,7 @@ describe('useBoardRouteTarget', () => {
   // once-per-mount hand-off guard would leave them on the spinner.
   it('hands off again when a new target arrives on the same mounted screen', async () => {
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
-    const { rerender } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { rerender } = render(createElement(Harness, { target: KILTER_CLIMB }));
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
 
     climbQuery.current = { data: { uuid: OTHER_CLIMB_UUID }, isError: false, isSuccess: true };
@@ -721,14 +729,10 @@ describe('useBoardRouteTarget', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('stays on the spinner while the climb query is still settling', async () => {
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+  it('stays on the spinner while the climb query is still settling', () => {
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
-    await waitFor(() => expect(setActiveBoard).toHaveBeenCalled());
+    expect(setActiveBoard).not.toHaveBeenCalled();
     expect(statusOf(container)).toBe('resolving');
     expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
   });
@@ -736,13 +740,12 @@ describe('useBoardRouteTarget', () => {
   it('is not found once the climb query says the climb is gone', async () => {
     climbQuery.current = { data: undefined, isError: false, isSuccess: true };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(statusOf(container)).toBe('not-found'));
+    expect(setActiveBoard).not.toHaveBeenCalled();
+    expect(createBoardMutateAsync).not.toHaveBeenCalled();
+    expect(openClimbInPlayDrawer).not.toHaveBeenCalled();
   });
 
   // The in-app `ref` push carries a config the app already had; adopting it would
@@ -1036,6 +1039,25 @@ describe('useBoardRouteTarget', () => {
     expect(fetchBoardBySlug).not.toHaveBeenCalled();
   });
 
+  it('previews a downloaded slug offline but still adopts a later list link for that slug', async () => {
+    useRealResolver();
+    connectivity.isOnline = false;
+    const gymBoard = board({ uuid: 'gym-uuid', slug: 'the-gym', angle: 25, isAngleAdjustable: false });
+    getOfflineBoards.mockReturnValue([gymBoard]);
+    climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
+    const link = { slug: 'the-gym', angle: 40 };
+    const target: BoardRouteTarget = { kind: 'slug-climb', ...link, climbUuid: CLIMB_UUID };
+    const { rerender } = render(createElement(Harness, { target }));
+    await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
+    expect(openClimbInPlayDrawer.mock.calls[0][2].sharedBoard).toEqual(gymBoard);
+    expect(openClimbInPlayDrawer.mock.calls[0][0].boardConfig.angle).toBe(40);
+    expect(setActiveBoard).not.toHaveBeenCalled();
+    expect(fetchBoardBySlug).not.toHaveBeenCalled();
+
+    rerender(createElement(Harness, { target: { kind: 'slug-list', ...link } }));
+    await waitFor(() => expect(setActiveBoard).toHaveBeenCalledWith({ ...gymBoard, angle: 40 }));
+  });
+
   it('keeps the named board angle when a slug URL carries none', async () => {
     useRealResolver();
     connectivity.isOnline = false;
@@ -1185,11 +1207,7 @@ describe('useBoardRouteTarget', () => {
     held.release();
   });
 
-  // The new target is visible a render before the resolve effect can clear the
-  // old board, so an untagged board would hand off climb B while board A is
-  // still the active board — drawer on B, Climbs tab and BLE on A. Both targets
-  // must name DIFFERENT boards for this to bite, which is why the same-board
-  // re-target test above can't catch it.
+  // The second slug must not open on the first one's cached config.
   it('waits for the new board before handing off a second, different-board target', async () => {
     useRealResolver();
     const boardA = board({ uuid: 'gym-a-uuid', slug: 'gym-a', angle: 25 });
@@ -1228,7 +1246,7 @@ describe('useBoardRouteTarget', () => {
     });
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(2));
-    expect(setActiveBoard).toHaveBeenNthCalledWith(2, { ...boardB, angle: 40 });
+    expect(setActiveBoard).not.toHaveBeenCalled();
     // The drawer opened on board B's layout, not board A's.
     expect(openClimbInPlayDrawer.mock.calls[1][0]).toMatchObject({
       climb: { uuid: OTHER_CLIMB_UUID },
@@ -1256,7 +1274,7 @@ describe('useBoardRouteTarget', () => {
     const [openOrder] = openClimbInPlayDrawer.mock.invocationCallOrder;
     expect(replaceOrder).toBeLessThan(openOrder);
     expect(router.back).not.toHaveBeenCalled();
-    // Still in-app: a cold open must not adopt (or mint) the URL's board.
+    expect(openClimbInPlayDrawer.mock.calls[0]?.[2]).toMatchObject({ sharedClimb: true, preview: true });
     expect(setActiveBoard).not.toHaveBeenCalled();
   });
 });
@@ -1421,11 +1439,7 @@ describe('useBoardRouteTarget signed-out on web', () => {
     authState.current = { isAuthenticated: false, isLoading: false };
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(statusOf(container)).toBe('anonymous-climb'));
     // The climb the route hands the drawer, and the config it draws it against —
@@ -1488,11 +1502,7 @@ describe('useBoardRouteTarget signed-out on web', () => {
     authState.current = { isAuthenticated: false, isLoading: false };
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(statusOf(container)).toBe('anonymous-climb'));
     expect(angleAdjustableOf(container)).toBe('true');
@@ -1509,11 +1519,7 @@ describe('useBoardRouteTarget signed-out on web', () => {
     authState.current = { isAuthenticated: false, isLoading: false };
     climbQuery.current = { data: undefined, isError: false, isSuccess: false };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(climbQueryVariables.current.length).toBeGreaterThan(0));
     expect(statusOf(container)).toBe('resolving');
@@ -1558,18 +1564,14 @@ describe('useBoardRouteTarget signed-out on web', () => {
   // Phrased positively on purpose: the pre-existing `not.toBe('auth-required')`
   // assertion stays GREEN under exactly the mutation it looks like it catches,
   // because the anonymous branch is not 'auth-required' either.
-  it('still adopts and hands off on the native fork, byte for byte', async () => {
+  it('still hands off to the play drawer on the native fork', async () => {
     gateState.relaxesRoutes = false;
     authState.current = { isAuthenticated: false, isLoading: false };
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
-    await waitFor(() => expect(setActiveBoard).toHaveBeenCalledWith(RESOLVED_BOARD));
+    expect(setActiveBoard).not.toHaveBeenCalled();
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
     expect(statusOf(container)).not.toBe('anonymous-climb');
   });
@@ -1634,11 +1636,7 @@ describe('useBoardRouteTarget signed-out on web', () => {
     authState.current = { isAuthenticated: false, isLoading: false };
     climbQuery.current = { data: undefined, isError: false, isSuccess: true };
 
-    const { container } = render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    const { container } = render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(statusOf(container)).toBe('not-found'));
   });
@@ -1649,11 +1647,7 @@ describe('useBoardRouteTarget signed-out on web', () => {
     gateState.relaxesRoutes = true;
     climbQuery.current = { data: { uuid: CLIMB_UUID }, isError: false, isSuccess: true };
 
-    render(
-      createElement(Harness, {
-        target: { kind: 'climb', board: KILTER_BOARD, climbUuid: CLIMB_UUID } as BoardRouteTarget,
-      }),
-    );
+    render(createElement(Harness, { target: KILTER_CLIMB }));
 
     await waitFor(() => expect(openClimbInPlayDrawer).toHaveBeenCalledTimes(1));
     expect(climbQueryVariables.current).toContainEqual({ ...KILTER_BOARD, climbUuid: CLIMB_UUID });

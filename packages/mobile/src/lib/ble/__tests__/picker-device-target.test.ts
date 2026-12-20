@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { classifyPickerDevice, groupPickerDevices } from '../picker-device-target';
+import { classifyPickerDevice, groupPickerDevices, listPickerDevices } from '../picker-device-target';
 import type { ResolvedBoardEntry } from '../resolve-serials';
 
 const target = { boardUuid: 'qa-kilter', boardName: 'kilter' };
@@ -160,6 +160,40 @@ describe('groupPickerDevices', () => {
     expect(groups.target.map((device) => device.deviceId)).toEqual(['bare']);
     expect(groups.unknown.map((device) => device.deviceId)).toEqual(['other-bare', 'kilter']);
     expect(groups.other.map((device) => device.deviceId)).toEqual(['tension']);
+  });
+});
+
+describe('listPickerDevices', () => {
+  const other = { deviceId: 'other', name: 'Kilter Board#777@3', rssi: -25 };
+  const unknown = { deviceId: 'unknown', name: 'Kilter Board', rssi: -60 };
+  const resolutions = new Map<string, ResolvedBoardEntry>([
+    ['777', { kind: 'saved', board: { ...savedBoard(), uuid: 'smaller-wall', serialNumber: '777' } }],
+    ['12345', recorded('qa-kilter')],
+  ]);
+
+  it('lists a nearby saved wall even when the selected setup has no remembered controller', () => {
+    expect(listPickerDevices([other], resolutions, target, false)).toEqual({
+      listedDevices: [other],
+      targetNotListed: true,
+    });
+    expect(listPickerDevices([other, unknown], resolutions, target, false)).toEqual({
+      listedDevices: [unknown, other],
+      targetNotListed: false,
+    });
+  });
+
+  it.each([
+    ['serial', kilter, target],
+    ['device ID', unknown, { ...target, rememberedDeviceId: unknown.deviceId }],
+  ] as const)('keeps alternatives visible after a late %s match', (_type, late, remembered) => {
+    const afterTimeout = { ...remembered, searchExpired: true };
+    const devices = [other, late];
+    expect(listPickerDevices(devices, resolutions, afterTimeout, false)).toEqual({
+      listedDevices: [late, other],
+      targetNotListed: false,
+    });
+    expect(listPickerDevices(devices, resolutions, remembered, false).listedDevices).toEqual([late]);
+    expect(listPickerDevices(devices, resolutions, remembered, true).listedDevices).toBe(devices);
   });
 });
 

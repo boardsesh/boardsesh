@@ -67,3 +67,29 @@ export function rankBySizeCompatibility(climbs: SimilarClimb[], sizeId: number):
   }
   return [...compatible, ...incompatible];
 }
+
+// Setters often append a wall size or "(short)" to a variant. Match complete
+// names, keeping words such as "shorts" and the climber's displayed title intact.
+function versionName(name: string | null | undefined): string {
+  return (name ?? '')
+    .toLowerCase()
+    .replace(/\b\d{1,2}\s*[x×]\s*\d{1,2}\b/g, ' ')
+    .replace(/[\s()[\]{}_:.,/–—-]+/g, ' ')
+    .trim()
+    .replace(/ (?:short(?:er)?|tall|long|low)(?: version)?$/, '');
+}
+
+/** Rank only hold matches. A name or setter alone never creates a suggestion. */
+export function rankSharedClimbSuggestions(source: Climb, candidates: SimilarClimb[]): SimilarClimb[] {
+  const sourceName = versionName(source.name);
+  const sourceSetter = source.setter_username?.trim().toLowerCase() ?? '';
+  return candidates
+    .filter((climb) => climb.uuid !== source.uuid && climb.sharedHoldCount > 0 && climb.similarity >= 0.5)
+    .map((climb) => {
+      const relatedName = sourceName !== '' && versionName(climb.name) === sourceName;
+      const sameSetter = sourceSetter !== '' && climb.setterUsername?.trim().toLowerCase() === sourceSetter;
+      return { climb, rank: relatedName ? 1 + Number(sameSetter) : 0 };
+    })
+    .sort((left, right) => right.rank - left.rank || right.climb.similarity - left.climb.similarity)
+    .map(({ climb }) => climb);
+}

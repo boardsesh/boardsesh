@@ -4,12 +4,18 @@ import type { ResolvedBoardEntry } from './resolve-serials';
 import type { DiscoveredDevice } from './types';
 
 /**
- * Physical board identity captured when a picker session opens.
+ * Physical board identity for one picker session.
  * `rememberedDeviceId`: the BLE id of the box this phone remembers for that
  * board, when it is remembered by id (a MoonBoard or a serial-less Kilter-built
  * box) and a hang-up's 10 minutes have not run out.
  */
-export type PickerBoardTarget = { boardUuid: string; boardName: string; rememberedDeviceId?: string };
+export type PickerBoardTarget = {
+  boardUuid: string;
+  boardName: string;
+  rememberedDeviceId?: string;
+  /** A remembered controller missed the auto-select window. Keep nearby boards visible even on a late match. */
+  searchExpired?: boolean;
+};
 
 /**
  * How a scanned controller relates to the board a picker session is for.
@@ -23,8 +29,7 @@ export type PickerBoardTarget = { boardUuid: string; boardName: string; remember
  *   every bare-name Kilter or Tension box this phone doesn't remember), a
  *   serial nobody has recorded, or a recording that names no board.
  *
- * The picker lists `target` then `unknown` and hides only `other` until the
- * climber asks for every board (#7125). Nothing resolved in 2,521 of 2,522
+ * The picker always lists `target` then `unknown`. Nothing resolved in 2,521 of 2,522
  * MoonBoard pickers and half of Android Kilter pickers (30 days to 2026-10-31),
  * so hiding `unknown` as well opened those gym connects on "Your selected board
  * was not found" with nothing listed. For the same reason the picker's tips
@@ -82,4 +87,30 @@ export function groupPickerDevices(
     groups[classifyPickerDevice(device, resolvedBoards, target)].push(device);
   }
   return groups;
+}
+
+/**
+ * Called when the picker has handed the choice to the climber. With no exact
+ * match, show nearby boards even if some boxes are unidentified. After a
+ * remembered search expires the full list stays available for this connect.
+ * An explicit "Search for any board" drops the grouping too.
+ */
+export function listPickerDevices(
+  devices: DiscoveredDevice[],
+  resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
+  target: PickerBoardTarget | undefined,
+  showAllBoards: boolean,
+) {
+  if (!target?.boardUuid || showAllBoards) {
+    return { listedDevices: devices, targetNotListed: false };
+  }
+  const groups = groupPickerDevices(devices, resolvedBoards, target);
+  const listedDevices = [...groups.target, ...groups.unknown];
+  // A bare or unresolved box could be the selected board. Only show the
+  // missing-board hint if every box is positively identified as another board.
+  const targetNotListed = listedDevices.length === 0 && groups.other.length > 0;
+  if (target.searchExpired || groups.target.length === 0) {
+    listedDevices.push(...groups.other);
+  }
+  return { listedDevices, targetNotListed };
 }

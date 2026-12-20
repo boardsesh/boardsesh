@@ -71,11 +71,48 @@ export function reanchorPreviewAtAngle(
   if (!item || !climbAtAngle) {
     return item;
   }
-  if (item.climb?.uuid !== climbAtAngle.uuid) {
+  if (item.climb?.uuid !== climbAtAngle.uuid || (climbAtAngle.angle != null && climbAtAngle.angle !== angle)) {
     return item;
   }
   if (!previewNeedsAngleReanchor(item, angle)) {
     return item;
   }
-  return { ...item, climb: { ...item.climb, ...toRegradePatch(climbAtAngle, angle) } };
+  const climb: Climb = {
+    ...item.climb,
+    ...toRegradePatch(climbAtAngle, angle),
+    statsAngle: climbAtAngle.statsAngle,
+    myDifficulty: climbAtAngle.myDifficulty,
+    stars: climbAtAngle.stars,
+    userAscents: climbAtAngle.userAscents,
+    userAttempts: climbAtAngle.userAttempts,
+  };
+  return { ...item, climb };
+}
+
+/** Shared previews may be committed before the new grade arrives. Both the
+ * UI and the commit must use the target angle without carrying over a grade. */
+export function sharedPreviewAtAngle(item: ClimbQueueItem, angle: number): ClimbQueueItem {
+  const climb: Climb = item.climb;
+  if (climb.angle === angle && (climb.statsAngle == null || climb.statsAngle === angle)) {
+    return item;
+  }
+  return {
+    ...item,
+    climb: {
+      ...climb,
+      angle,
+      statsAngle: null,
+      difficulty: '',
+      difficulty_error: '',
+      quality_average: '',
+      stars: 0,
+      ascensionist_count: 0,
+      benchmark_difficulty: null,
+      boardseshDifficulty: null,
+      boardseshConfidence: null,
+      myDifficulty: null,
+      userAscents: null,
+      userAttempts: null,
+    } as Climb,
+  };
 }

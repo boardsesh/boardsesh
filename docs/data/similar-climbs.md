@@ -29,6 +29,19 @@ Supporters are meant to join the admin row. That is one change in
 
 The live path accepts 30 requests per minute and the materialised path accepts 600.
 
+## Shared climbs that do not fit the active wall
+
+The mobile drawer compares the shared climb’s frames with the active wall’s
+download, even when the original climb is missing from that download. Without
+a download, an online device requests up to 25 public neighbours anonymously
+by UUID. This keeps admins on the same nightly index and leaves the frames on
+the phone. Both paths read grades at the active angle and check the layout,
+size, installed sets and actual placements before showing a suggestion.
+Related names and matching setters help likely shorter versions rank first
+among hold matches. The catalogue has no explicit version links, and a match
+outside the index’s top 25 can be missing online. Tapping a suggestion opens
+another preview. The ordinary Similar climbs section keeps its download policy.
+
 ## Cached public climb previews
 
 Public marketing pages use `publicClimbRelatedContent` to read related climbs,

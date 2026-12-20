@@ -70,6 +70,22 @@ Fixed, and why:
 | Playback slider                          | Belongs to the board, so it always sits next to it.                         |
 | Top row ⌄ · list · rest timer · ⋯        | ⋯ is how a hidden button comes back. Where you are (the list, "Projects · 4 of 23", or the workout stage, "4x4 · Rep 3 of 4 · Set 2 of 4") sits between ⌄ and the timer and costs the board nothing. A second, smaller line there is for what the wall is doing. |
 
+## Shared climbs
+
+A climb link previews the original wall and angle even while the phone drives the wall.
+Closing the player or going back to the live climb leaves the queue, lights and selected
+board alone. Editing the angle in a shared preview stays local to that preview.
+
+- **Show on my board** redraws a compatible climb when the linked size, hold sets or
+  angle differ. It uses the selected board’s current angle, including on adjustable walls.
+  The grade refreshes for that angle. **Put on board** then follows the usual lighting
+  and crew confirmation rules. A matching setup goes straight to the normal controls.
+- **Switch board** appears when the climb needs a different layout or holds. A direct
+  switch asks for confirmation and remembers the destination. When there is no matching
+  destination, the climber can choose one in the board picker.
+- [Similar climbs that fit the selected wall](../data/similar-climbs.md#shared-climbs-that-do-not-fit-the-active-wall)
+  each open their own preview. The chosen climb gets the tick.
+
 ## The board control (#7000)
 
 The board control is the whole answer to "is this climb on the wall, how do I get it there, and whose board is it".

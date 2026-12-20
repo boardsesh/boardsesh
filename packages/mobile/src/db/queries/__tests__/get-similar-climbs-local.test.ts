@@ -192,6 +192,22 @@ describe('getSimilarClimbsLocal', () => {
     expect(result[0].ascensionistCount).toBe(500);
   });
 
+  it('finds a shorter version at the active angle when the shared climb is missing from the download', async () => {
+    const shortHolds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    await insertClimb(db, { uuid: 'short', holds: shortHolds, angle: 35 });
+    await insertStat(db, 'short', 40, { ascents: 10, difficulty: 16 });
+    await buildIndex(db, KILTER);
+    const frames = framesFor('kilter', [...shortHolds, 10, 11, 12]);
+    const result = await getSimilarClimbsLocal(
+      db,
+      { ...KILTER, frames, excludeClimbUuid: 'tall', angle: 40 },
+      parseHoldRows,
+    );
+    expect(result).toMatchObject([
+      { uuid: 'short', sharedHoldCount: 9, targetHoldCount: 12, similarity: 0.75, difficultyName: getGradeLabel(16) },
+    ]);
+  });
+
   it('honours threshold and limit', async () => {
     await seedKilter();
     const strict = await getSimilarClimbsLocal(

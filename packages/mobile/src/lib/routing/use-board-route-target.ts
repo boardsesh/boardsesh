@@ -2,18 +2,9 @@ import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { useIsBoardConfigVisible, useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
 // Turns a canonical board URL into an open play drawer / climbs list.
 //
-// `app.boardsesh.com` serves the same URL shapes the Next app does, and Expo
-// Router hands those to the entry routes under `app/[board_name]/…` and
-// `app/b/[board_slug]/…`. Every one of them is a thin wrapper around the hook
-// here: resolve the URL to a real `UserBoard`, adopt it as the active board,
-// then hand off to the surfaces that already exist (the Climbs tab and the play
-// drawer). Nothing renders a board from URL params directly — the whole app
-// reads the active board, so adopting it is what makes a deep link work.
-//
-// Board resolution reuses `resolveBoardForSession`, the same owned-reuse /
-// create-if-missing path a party-session join takes. The only thing this module
-// adds is understanding the *named-slug* URL form (`/kilter/original/…`), which
-// `parseBoardPath` deliberately doesn't parse.
+// A board-list link adopts a UserBoard through the same path as a session
+// join. A shared climb only needs a render config. Tuple links carry it in
+// full, and named links read the board without adopting or editing it.
 //
 // Resolution is local-first, then server, and never reactive. Every lookup here
 // is imperative (`fetchAllMyOwnedBoards`, `fetchBoardBySlug`) because React Query
@@ -24,7 +15,7 @@ import { useIsBoardConfigVisible, useIsBoardTypeVisible } from '../../hooks/use-
 //
 // Losing the paused retryer costs one thing worth replacing: it used to resume
 // when the network came back, so a link opened with no signal eventually landed.
-// `useAdoptedBoard` therefore watches `onlineManager` and re-runs a resolve that
+// `useRouteBoard` therefore watches `onlineManager` and re-runs a resolve that
 // failed while offline — the redirector renders a static not-found with no retry
 // affordance, so without that the first tap would be a permanent dead end.
 
@@ -100,9 +91,8 @@ export type BoardRouteResult = {
 /**
  * Where the target came from, which decides two things the caller can't:
  *
- * - `deep-link` (the canonical URL routes): the URL is the user's entry point,
- *   so its board becomes the active board and the redirector lands them on the
- *   Climbs tab.
+ * - `deep-link`: replace the redirector with Climbs. Lists select the linked
+ *   board. Climbs preview the linked setup over the existing selection.
  * - `in-app`: the app itself pushed a climb reference it already has a config
  *   for (the `ref` branch of `openClimbInPlayDrawer`). Adopting that board would
  *   switch — or worse, mint — a board behind the user's back just because they
@@ -200,27 +190,20 @@ async function resolveBoardSlugLocalFirst(slug: string): Promise<UserBoard | nul
  * A finished resolve, tagged with the path it finished for. `board: null` means
  * that path is unresolvable.
  *
- * The tag is load-bearing. When a second URL lands on the same mounted screen,
- * the new `boardPath` is visible a full render before the resolve effect can
- * clear anything, so an untagged board would still read as the PREVIOUS target's
- * — and the hand-off effect, which only asks whether *a* board exists, would
- * fire for the new target with the old board adopted: drawer on climb B, Climbs
- * tab and BLE still on board A, and B's in-flight create minting a server board
- * nobody ever adopts. Comparing the tag makes "resolved for the path being asked
- * about" the only way to read a board out of here, and retires the stale-error
- * flash on the same edge.
+ * When the same screen receives another URL the new path is visible a
+ * render before the effect starts. Keying the result prevents handing off
+ * climb B with board A's config or acting on a previous lookup's error.
  */
-type AdoptedBoardState = { path: string; board: UserBoard | null };
+type RouteBoardState = { path: string; board: UserBoard | null };
 
 /**
- * Resolve the URL's board to a `UserBoard` and adopt it as active. Runs once
+ * Resolve a named preview or adopt the board for a list route. Runs once
  * per target; `null` while resolving, and `error` once the board can't be
  * resolved at all (dead slug, board config that no longer exists, offline with
  * nothing local that matches).
  */
-function useAdoptedBoard(
-  target: BoardRouteTarget | null,
-  enabled: boolean,
+function useRouteBoard(
+  target: Exclude<BoardRouteTarget, { kind: 'climb' }> | null,
   wallUuid?: string,
   inviteToken?: string,
   confirmBoardJoin?: (boardName: string) => Promise<boolean>,
@@ -235,7 +218,7 @@ function useAdoptedBoard(
   const setActiveBoard = useSetActiveBoard();
   const queryClient = useQueryClient();
 
-  const [adopted, setAdopted] = useState<AdoptedBoardState | null>(null);
+  const [routeBoard, setRouteBoard] = useState<RouteBoardState | null>(null);
   // Bumped by the reconnect watcher below to re-enter the resolve effect for a
   // path it has already run — the only thing that distinguishes a retry from the
   // re-renders the effect deliberately ignores.
@@ -243,7 +226,8 @@ function useAdoptedBoard(
 
   // Only the tuple form can mint a board, and only that path reads the owned
   // list; a `/b/{slug}` URL resolves by slug, locally or server-side.
-  const needsOwnedBoards = target?.kind === 'list' || target?.kind === 'climb';
+  const needsOwnedBoards = target?.kind === 'list';
+  const previewSlug = target?.kind === 'slug-climb' ? target.slug : null;
   // Resolution must not start on an unsettled session. A signed-in state that
   // hasn't resolved yet reads as signed-out, which skips the owned-boards wait
   // below and mints a duplicate of a board the user already has (or fails
@@ -255,26 +239,26 @@ function useAdoptedBoard(
   const waitingForAuth = (needsOwnedBoards || !!wallUuid || !!inviteToken) && authIsLoading;
   // Key the effect on the resolved path rather than the target object so a
   // re-render with an equivalent target doesn't re-run board creation.
-  const boardPath = enabled && target && !waitingForAuth ? toBoardPath(target) : null;
+  const boardPath = target && !waitingForAuth ? toBoardPath(target) : null;
   // Capability changes on the same slug are separate resolutions. A denied or
   // pending earlier link must not keep the next link's answer out of the route.
-  const resolutionKey = boardPath ? JSON.stringify([boardPath, wallUuid ?? null, inviteToken ?? null]) : null;
+  const resolutionKey = boardPath ? JSON.stringify([target?.kind, boardPath, wallUuid, inviteToken]) : null;
   const resolvedPathRef = useRef<string | null>(null);
   const blockedTypeRef = useRef<{ path: string; boardType: string } | null>(null);
   const knownBoardType =
     urlBoardConfig(target)?.boardName ??
-    (adopted?.path === resolutionKey ? adopted.board?.boardType : undefined) ??
+    (routeBoard?.path === resolutionKey ? routeBoard.board?.boardType : undefined) ??
     (blockedTypeRef.current?.path === resolutionKey ? blockedTypeRef.current.boardType : undefined);
   const previousVisibility = visibilityRef.current;
   visibilityRef.current = isBoardTypeVisible;
   if (knownBoardType && previousVisibility(knownBoardType) !== isBoardTypeVisible(knownBoardType)) {
     resolvedPathRef.current = null;
-    setAdopted(null);
+    setRouteBoard(null);
     setRetryNonce((nonce) => nonce + 1);
   }
 
-  // Only a resolve that finished for THIS path may be read; see AdoptedBoardState.
-  const settled = adopted && adopted.path === resolutionKey ? adopted : null;
+  // Only a resolve that finished for THIS path may be read; see RouteBoardState.
+  const settled = routeBoard && routeBoard.path === resolutionKey ? routeBoard : null;
   const settledBoard = settled?.board ?? null;
   const board = settledBoard && isBoardConfigVisible(settledBoard) ? settledBoard : null;
   const error = settled?.board === null || (settledBoard !== null && board === null);
@@ -316,7 +300,7 @@ function useAdoptedBoard(
       // Clearing the ref is what lets the effect re-enter for the same path;
       // the nonce is what re-runs it at all.
       resolvedPathRef.current = null;
-      setAdopted(null);
+      setRouteBoard(null);
       setRetryNonce((previousNonce) => previousNonce + 1);
     });
   }, []);
@@ -422,9 +406,9 @@ function useAdoptedBoard(
           }
           return resolveBoardSlugLocalFirst;
         };
-        const resolved =
-          localBoard ??
-          (await resolveBoardForSession(boardPath, {
+        const fetchSlug = resolveFetchBoardBySlug();
+        const resolveListBoard = () =>
+          resolveBoardForSession(boardPath, {
             isOperationCurrent: () => !cancelled,
             isBoardAvailable: boardConfigIsVisible,
             // The account-verified snapshot is already collected above, so the
@@ -445,21 +429,28 @@ function useAdoptedBoard(
                 () => !cancelled && boardConfigIsVisible(input),
               );
             },
-            // Local first here too, so a named board already on the device opens
-            // offline. The named-path angle rule (URL angle, else the board's
-            // own) stays inside `resolveBoardForSession` for both branches.
-            fetchBoardBySlug: resolveFetchBoardBySlug(),
-          }));
+            fetchBoardBySlug: fetchSlug,
+          });
+
+        // Read a named climb's actual board, retaining its fixed angle for
+        // a later confirmed switch. The URL tilt only belongs to the preview.
+        const resolved =
+          previewSlug !== null ? await fetchSlug(previewSlug) : (localBoard ?? (await resolveListBoard()));
         if (cancelled) {
           return;
         }
-        if (!boardConfigIsVisible(resolved)) {
+        if (!resolved || !boardConfigIsVisible(resolved)) {
           throw new Error('Board unavailable');
         }
         if (
           credentialGeneration !== null &&
           !credentialStore?.isAuthCredentialGenerationCurrent(credentialGeneration)
         ) {
+          return;
+        }
+        if (previewSlug !== null) {
+          settledThisRun = true;
+          setRouteBoard({ path: resolutionKey, board: resolved });
           return;
         }
         const adoptionIsCurrent = () =>
@@ -480,11 +471,11 @@ function useAdoptedBoard(
         }
         if (!boardConfigIsVisible(resolved) || !adoptedBoard) {
           settledThisRun = true;
-          setAdopted({ path: resolutionKey, board: null });
+          setRouteBoard({ path: resolutionKey, board: null });
           return;
         }
         settledThisRun = true;
-        setAdopted({ path: resolutionKey, board: resolved });
+        setRouteBoard({ path: resolutionKey, board: resolved });
       } catch (resolveError) {
         if (__DEV__) {
           console.warn('[board-route] could not resolve board from URL', boardPath, resolveError);
@@ -493,7 +484,7 @@ function useAdoptedBoard(
           return;
         }
         settledThisRun = true;
-        setAdopted({ path: resolutionKey, board: null });
+        setRouteBoard({ path: resolutionKey, board: null });
       }
     })();
 
@@ -512,7 +503,17 @@ function useAdoptedBoard(
     };
     // `retryNonce` is a dep purely so a reconnect re-enters this effect; nothing
     // in the body reads it.
-  }, [boardPath, inviteToken, needsOwnedBoards, queryClient, resolutionKey, retryNonce, setActiveBoard, wallUuid]);
+  }, [
+    boardPath,
+    inviteToken,
+    needsOwnedBoards,
+    previewSlug,
+    queryClient,
+    resolutionKey,
+    retryNonce,
+    setActiveBoard,
+    wallUuid,
+  ]);
 
   return { board, error };
 }
@@ -520,14 +521,14 @@ function useAdoptedBoard(
 /**
  * The board behind a `/b/{slug}` climb URL for a reader with no account.
  *
- * Separate from `useAdoptedBoard` rather than a mode inside it, because almost
+ * Separate from `useRouteBoard` rather than a mode inside it, because almost
  * nothing it does applies: there is no owned-board list to walk, no board to
  * mint, and no active board to write. What is left is one public read.
  *
  * Server only — deliberately no local-first pass. The device's stored active
  * board and downloaded cards belong to whoever last signed in on this browser,
  * and matching a slug against them would show an anonymous reader a board from
- * somebody else's session. The offline healing `useAdoptedBoard` does is absent
+ * somebody else's session. The offline healing `useRouteBoard` does is absent
  * for the same reason: this path only exists on the web export.
  *
  * `boardBySlug` returns `null` for a board a signed-out viewer may not see,
@@ -574,7 +575,7 @@ function useAnonymousSlugBoard(slug: string | null): AnonymousSlugBoard {
     };
   }, [slug]);
 
-  // Same tagging rule as `useAdoptedBoard`: a result may only be read for the
+  // Same tagging rule as `useRouteBoard`: a result may only be read for the
   // slug it was fetched for, so a second URL through the same mounted screen
   // cannot render the previous board.
   const settled = resolved && resolved.slug === slug ? resolved : null;
@@ -646,7 +647,8 @@ export function useBoardRouteTarget(
 ): BoardRouteResult {
   const mode = options?.mode ?? 'deep-link';
   const activationIntent = options?.activationIntent;
-  const adoptsBoard = mode === 'deep-link';
+  const isDeepLink = mode === 'deep-link';
+  const wantsClimb = target?.kind === 'climb' || target?.kind === 'slug-climb';
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
   const { isAuthenticated, isLoading: authIsLoading } = useAuth();
@@ -656,7 +658,7 @@ export function useBoardRouteTarget(
   // behaviour in the native bundle — is what holds the store fleet still across
   // the OTA this ships in. An unsettled session waits: bouncing on `isLoading`
   // would send a signed-in visitor to login on every cold open.
-  const signedOutOnWeb = RELAXES_ANONYMOUS_ROUTES && adoptsBoard && !authIsLoading && !isAuthenticated;
+  const signedOutOnWeb = RELAXES_ANONYMOUS_ROUTES && isDeepLink && !authIsLoading && !isAuthenticated;
   // A climb URL is renderable with no account at all. Every input is in the URL
   // — the tuple carries the whole board config, board art is a local catalogue
   // lookup, and the `climb` resolver takes no viewer — so the route draws it in
@@ -667,10 +669,7 @@ export function useBoardRouteTarget(
   // default has to be the feature. A flag that must resolve before the anonymous
   // branch turns on would show a login redirect as the first frame of the very
   // surface this exists to build.
-  const anonymousClimbUrl =
-    signedOutOnWeb &&
-    (options?.anonymousClimbEnabled ?? true) &&
-    (target?.kind === 'climb' || target?.kind === 'slug-climb');
+  const anonymousClimbUrl = signedOutOnWeb && (options?.anonymousClimbEnabled ?? true) && wantsClimb;
   // A shared gym-board link is the same kind of arrival as a search result, so
   // it must not be the one that still hits the login wall. It carries no config
   // in the URL, so unlike the tuple form it does have to resolve — but by a
@@ -687,9 +686,6 @@ export function useBoardRouteTarget(
   // is what it cost yesterday.
   const anonymousClimb = anonymousClimbUrl && anonymousSlugBoard.state !== 'unresolved';
   const authRequired = signedOutOnWeb && !anonymousClimb;
-  // Neither signed-out branch adopts. Adoption's first act is a CREATE_BOARD the
-  // backend refuses without a session, and it is not a render input for either
-  // one — so it is skipped rather than gated on the outcome.
   const wallParam = Array.isArray(options?.wallUuid) ? options.wallUuid[0] : options?.wallUuid;
   const wallUuid =
     (target?.kind === 'slug-list' || target?.kind === 'slug-climb') && isWallUuidParam(wallParam)
@@ -701,31 +697,22 @@ export function useBoardRouteTarget(
   // A native Join dialog must wait for the launch update gate: a cold-open
   // update could otherwise reload after the climber approved the invite.
   const launchHoldReleased = useLaunchHoldReleased();
-  const { board: adoptedBoard, error: boardError } = useAdoptedBoard(
-    target,
-    adoptsBoard && !signedOutOnWeb && (!inviteToken || launchHoldReleased),
+  // While auth settles, a shared climb might still belong to the anonymous
+  // web reader. Never resolve their slug from another account's local boards.
+  const pendingClimbAuth = isDeepLink && wantsClimb && authIsLoading;
+  const resolveBoard = isDeepLink && !signedOutOnWeb && !pendingClimbAuth && (!inviteToken || launchHoldReleased);
+  const { board: routeBoard, error: boardError } = useRouteBoard(
+    resolveBoard && target?.kind !== 'climb' ? target : null,
     wallUuid,
     inviteToken,
     options?.confirmBoardJoin,
   );
-  const anonymousBoard = anonymousSlugBoard.state === 'resolved' ? anonymousSlugBoard.board : null;
-  const board = adoptedBoard ?? anonymousBoard;
-
-  const wantsClimb = target?.kind === 'climb' || target?.kind === 'slug-climb';
+  const board = routeBoard ?? (anonymousSlugBoard.state === 'resolved' ? anonymousSlugBoard.board : null);
   const climbUuid = wantsClimb ? target.climbUuid : undefined;
-
-  // A tuple URL already carries the whole config, so its climb loads in parallel
-  // with board adoption. A `/b/{slug}` URL carries none and has to wait for the
-  // resolved board. One config feeds both the query and the drawer so the frames
-  // the user sees can't drift from the ones we asked for.
   const configFromUrl = urlBoardConfig(target);
-  // A `/b/{slug}/{angle}/…` URL's angle wins over the board's stored one; a
-  // `/b/{slug}` URL carries none and the board's own angle is what the reader
-  // lands on. The ADOPTED board already arrives with that applied —
-  // `resolveBoardForSession` owns the rule for the signed-in path and the two
-  // branches must not encode it twice — so this covers only the anonymous slug
-  // read, which bypasses that resolver entirely.
-  const anonymousUrlAngle = anonymousBoard && target?.kind === 'slug-climb' ? target.angle : null;
+  // One config feeds both query and drawer. Never write a shared link's
+  // angle to the actual board, even when the slug is the active wall.
+  const previewAngle = target?.kind === 'slug-climb' ? target.angle : null;
   const configFromBoard = useMemo<BoardConfig | null>(
     () =>
       board
@@ -734,10 +721,10 @@ export function useBoardRouteTarget(
             layoutId: board.layoutId,
             sizeId: board.sizeId,
             setIds: board.setIds,
-            angle: anonymousUrlAngle ?? board.angle,
+            angle: previewAngle ?? board.angle,
           }
         : null,
-    [board, anonymousUrlAngle],
+    [board, previewAngle],
   );
   const boardConfig = configFromUrl ?? configFromBoard;
   const isBoardConfigVisible = useIsBoardConfigVisible();
@@ -747,7 +734,7 @@ export function useBoardRouteTarget(
   // tuple form carries its whole config in the URL, so without this the climb
   // query would fire for a visitor we have already decided to send to login.
   const resolveClimbQuery = () => {
-    if (!rolloutBlocked && !authRequired && boardConfig && climbUuid) {
+    if (!pendingClimbAuth && !rolloutBlocked && !authRequired && boardConfig && climbUuid) {
       return {
         ...boardConfig,
         climbUuid,
@@ -795,17 +782,11 @@ export function useBoardRouteTarget(
     // and `AuthProvider` re-reads `window.location.pathname` on every
     // navigation — so the drawer opening is exactly the moment the visitor gets
     // bounced back to the login wall this branch exists to remove.
-    //
-    // Ahead of the `!board` check below, not behind it. That check would happen
-    // to stop a TUPLE climb (which resolves no board at all), but a slug climb
-    // resolves one from the public read — so for `/b/{slug}/…` this line is the
-    // only thing between an anonymous reader and a hand-off to `/play`.
-    if (anonymousClimb) {
+    if (anonymousClimb || pendingClimbAuth) {
       return;
     }
-    // A deep link has to land on the adopted board — the Climbs tab behind the
-    // drawer renders whatever the active board is.
-    if (adoptsBoard && !board) {
+    // Only board lists need the active-board write before navigating.
+    if (isDeepLink && !wantsClimb && !board) {
       return;
     }
 
@@ -816,7 +797,7 @@ export function useBoardRouteTarget(
     // rollout 307s the whole cohort's numeric climb URLs straight at it — so it
     // has nothing behind it and must replace like a deep link. Asked before the
     // drawer opens, because opening navigates and would make `canGoBack` true.
-    const canPop = !adoptsBoard && router.canGoBack();
+    const canPop = !isDeepLink && router.canGoBack();
 
     const leave = () => {
       if (canPop) {
@@ -827,7 +808,7 @@ export function useBoardRouteTarget(
     };
 
     // The config's board name is the board type: the URL's own for a tuple
-    // link, the adopted board's for a `/b/{slug}` one.
+    // link, the resolved board's for a `/b/{slug}` one.
     const handedOff: BoardRouteHandedOff = { boardType: boardConfig?.boardName ?? null };
 
     if (!wantsClimb) {
@@ -843,9 +824,16 @@ export function useBoardRouteTarget(
     handedOffRef.current = targetKey;
     onHandedOffRef.current?.(handedOff);
     // Public URLs preview. Only the internal tick's one-use target-bound intent activates.
-    const activate = !adoptsBoard && consumeClimbHandoffIntent(activationIntent, target);
-    const openDrawer = () =>
-      openClimbInPlayDrawer({ kind: 'climb', climb, boardConfig }, { openPlayDrawer, router }, { preview: !activate });
+    const openDrawer = () => {
+      const activate = !isDeepLink && consumeClimbHandoffIntent(activationIntent, target);
+      openClimbInPlayDrawer(
+        { kind: 'climb', climb, boardConfig },
+        { openPlayDrawer, router },
+        !canPop && !activate
+          ? { preview: true, sharedClimb: true, sharedBoard: board ?? undefined }
+          : { preview: !activate },
+      );
+    };
 
     // This screen gets out of the way FIRST, whichever way it leaves.
     //
@@ -868,7 +856,8 @@ export function useBoardRouteTarget(
     openDrawer();
   }, [
     rolloutBlocked,
-    adoptsBoard,
+    isDeepLink,
+    pendingClimbAuth,
     anonymousClimb,
     authRequired,
     board,

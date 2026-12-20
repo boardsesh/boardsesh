@@ -647,8 +647,9 @@ describe('BluetoothProvider mismatch switch', () => {
     expect(resolved?.[1]).toMatchObject({ action: 'connect_anyway', serial: 'SN-2' });
   });
 
-  it('switches the active board and silently auto-connects once after the config matches', async () => {
+  it('switches to an alternative after confirmation and reconnects when its config matches', async () => {
     const pickerState = makeMismatchingPickerState();
+    pickerState.targetBoard = { boardUuid: 'board-kilter', boardName: 'kilter', searchExpired: true };
     bluetooth.state.pickerState = pickerState;
     const savedBoard = makeBoard();
     resolvedBoards.value = new Map([['SN-2', { kind: 'saved', board: savedBoard }]]);
@@ -1098,7 +1099,6 @@ describe('BluetoothProvider mismatch switch', () => {
         devicesTotal: 1,
         targetFiltered: true,
         searchedAnyBoard: true,
-        // Every board found, once Search for any board showed them all.
         listedCount: 1,
         targetNotListedSeen: true,
         tipsSeen: false,
@@ -1111,19 +1111,18 @@ describe('BluetoothProvider mismatch switch', () => {
       });
     });
 
-    it('counts only the target board while filtered, and starts the next session clean', () => {
-      const filtered: PickerState = {
+    it.each([false, true])('counts fallback rows without a manual search (expired %s)', (searchExpired) => {
+      bluetooth.state.pickerState = {
         ...makeMismatchingPickerState(),
-        targetBoard: { boardUuid: 'board-kilter', boardName: 'kilter' },
+        targetBoard: { boardUuid: 'board-kilter', boardName: 'kilter', searchExpired },
       };
-      bluetooth.state.pickerState = filtered;
       const { rerender } = renderProvider(KILTER_PROPS);
       act(() => pickerSheet.props?.onSeen?.('tips'));
       closePicker(rerender);
       expect(resolvedCalls()[0]?.[1]).toMatchObject({
-        targetFiltered: true,
+        targetFiltered: !searchExpired,
         searchedAnyBoard: false,
-        listedCount: 0,
+        listedCount: 1,
         targetNotListedSeen: false,
         tipsSeen: true,
         entrySurface: null,

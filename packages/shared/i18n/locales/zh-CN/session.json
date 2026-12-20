@@ -1061,6 +1061,15 @@
       "otherBoardClimb": "{{board}} 线路",
       "otherBoardClimbYoureOn": "{{board}} 线路 · 你在 {{active}} 上"
     },
+    "sharedClimb": {
+      "show": "在我的训练板上查看",
+      "showHint": "按训练板当前的角度预览这条线路，不会点亮岩点。",
+      "missingHolds": "你的训练板上缺少这条线路需要的岩点。",
+      "otherLayout": "这条线路使用的是另一种训练板布局。",
+      "similar": "适合你训练板的相似线路",
+      "confirm": "切换到{{board}}？",
+      "remember": "下次打开应用时仍会选用这块训练板。"
+    },
     "wallControl": {
       "connectHint": "连接训练板并点亮此线路",
       "litHint": "点按可断开连接，长按打开训练板控制。",

@@ -43,7 +43,7 @@ import { render as renderInitial, act, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import { configKey, type ClimbQueueItem, type PlaylistSuggestionSource } from '@boardsesh/queue';
-
+vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 const toggleFavorite = vi.hoisted(() => vi.fn());
 const announceMock = vi.hoisted(() => vi.fn());
