@@ -22,6 +22,9 @@ export async function boardLookupDeadline(slug: string): Promise<AbortSignal> {
     signal = AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS);
     boards.set(slug, signal);
   }
+  // A second render can otherwise start credential admission on the same
+  // stalled backend. Check again before dispatch if admission used the budget.
+  signal.throwIfAborted();
   return signal;
 }
 

@@ -170,6 +170,7 @@ describe('resolveBoardBySlug', () => {
   });
 
   it('does not restart a timed-out page lookup in a second metadata render', async () => {
+    getServerAuthTokenMock.mockResolvedValue('signed-session-token');
     const incoming = new Headers();
     vi.mocked(headers).mockResolvedValue(incoming);
     const controller = new AbortController();
@@ -184,14 +185,33 @@ describe('resolveBoardBySlug', () => {
         .mockResolvedValueOnce(graphQlResponse(publicBoard));
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toBe(failure);
+      expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledTimes(1);
       vi.mocked(headers).mockResolvedValueOnce(new Headers());
       await expect(resolveBoardBySlug(publicBoard.slug)).resolves.toEqual(publicBoard);
+      expect(getServerAuthTokenMock).toHaveBeenCalledTimes(2);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
       timeout.mockRestore();
       vi.mocked(headers).mockImplementation(async () => new Headers({ 'x-railway-request-id': 'test-edge-request' }));
+    }
+  });
+
+  it('does not start a board fetch when session admission consumes the deadline', async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
+    const failure = new DOMException('expired', 'TimeoutError');
+    getServerAuthTokenMock.mockImplementationOnce(async () => {
+      controller.abort(failure);
+      return 'signed-session-token';
+    });
+    try {
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
     }
   });
 

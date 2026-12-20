@@ -52,8 +52,8 @@ export type ResolvedBoard = {
  * finishes.
  */
 export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string): Promise<ResolvedBoard | null> => {
-  const authToken = await getServerAuthToken();
   const signal = await boardLookupDeadline(slug);
+  const authToken = await getServerAuthToken();
   try {
     return await fetchBoardBySlug(slug, wallUuid, signal, authToken);
   } catch (error) {
@@ -80,10 +80,11 @@ export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string):
  * No `?wall=` capability is ever sent: an unlisted spray wall must read as missing.
  */
 export const resolveBoardBySlugAsStranger = cache(async (slug: string): Promise<ResolvedBoard | null> => {
+  const signal = await boardLookupDeadline(slug);
   if (!(await getServerAuthToken())) {
     return resolveBoardBySlug(slug, undefined);
   }
-  return fetchBoardBySlug(slug, undefined, await boardLookupDeadline(slug));
+  return fetchBoardBySlug(slug, undefined, signal);
 });
 
 class UnknownWallUuidArgumentError extends Error {}
