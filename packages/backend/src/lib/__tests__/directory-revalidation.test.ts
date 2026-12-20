@@ -100,6 +100,22 @@ describe('public directory cache invalidation', () => {
     ]);
   });
 
+  it.each(['isPublic', 'isUnlisted', 'layoutId', 'sizeId'])(
+    'refreshes linked gym cards when %s changes',
+    async (field) => {
+      const board = { boardType: 'kilter', gymId: 123, deletedAt: null, isPublic: true };
+      await transactionWithAfterCommit(async (tx) =>
+        invalidateBoardEdit(tx, { board, mutation: 'updateBoard', fields: [field] }),
+      );
+      const next = field.endsWith('Id') ? 2 : field === 'isUnlisted';
+      await transactionWithAfterCommit(async (tx) => invalidateBoardWrite(tx, board, { [field]: next }));
+      await transactionWithAfterCommit(async (tx) =>
+        invalidateBoardWrite(tx, { ...board, gymId: null }, { [field]: next }),
+      );
+      expect(request.mock.calls.map(([, init]) => init?.body)).toEqual(['{"group":"gyms"}', '{"group":"gyms"}']);
+    },
+  );
+
   it('updates the gym directory when a metadata change implicitly restores a linked board', async () => {
     await transactionWithAfterCommit(async (tx) =>
       invalidateBoardWrite(

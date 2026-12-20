@@ -10,6 +10,10 @@ import { getClimbCacheTag, isClimbPurgeConfigured } from './climb-cache-tag';
 import type { FrontDoorRelatedContent } from './data/front-door-data.server';
 
 export const CLIMB_EDGE_TTL = 'public, s-maxage=2592000, must-revalidate';
+// The previous visibility-only allowance now covers the whole optional decision.
+const ADMISSION_BUDGET_MS = 350;
+// Don't start a primary read just to cancel it on the next event-loop turn.
+const MIN_VISIBILITY_BUDGET_MS = 50;
 const key = Symbol.for('boardsesh.climb-document-cache');
 type ClimbDocument = { path: string; generation: number; neutralShell?: boolean; tags?: string };
 const catalogue =
@@ -74,6 +78,31 @@ export function publicClimbDependencies(uuid: string, content: FrontDoorRelatedC
   return [...new Set([uuid, ...related.map((climb) => climb.uuid)])];
 }
 
+async function resolveClimbTags(
+  board: string,
+  uuid: string,
+  related: Promise<FrontDoorRelatedContent>,
+  deadline: number,
+) {
+  const ids = publicClimbDependencies(uuid, await related);
+  if (!ids || ids.length > 64 || performance.now() >= deadline) {
+    return;
+  }
+  const tags = ids.map(getClimbCacheTag);
+  if (tags.some((tag) => !tag)) {
+    return;
+  }
+  const { canPurgeClimbCache } = await import('./climb-purge.server');
+  if (!(await canPurgeClimbCache()) || performance.now() >= deadline) {
+    return;
+  }
+  const { arePublicCatalogueClimbs } = await import('./data/public-catalogue-climbs.server');
+  const remainingMs = Math.floor(deadline - performance.now());
+  if (remainingMs >= MIN_VISIBILITY_BUDGET_MS && (await arePublicCatalogueClimbs(board, ids, remainingMs))) {
+    return tags.join(',');
+  }
+}
+
 export async function prepareClimbDocument(
   path: string,
   board: string,
@@ -81,30 +110,28 @@ export async function prepareClimbDocument(
   related: Promise<FrontDoorRelatedContent>,
 ) {
   const state = currentDocument();
-  if (!state || state.path !== path || catalogue.exec(path)?.[1] !== board) {
+  if (!state || state.path !== path || catalogue.exec(path)?.[1] !== board || !getClimbCacheTag(uuid)) {
     return;
   }
+  // A slow recommendations read must still reach Suspense. Only the winner
+  // can install tags, even if a late probe succeeds while HTML is streaming.
+  const deadline = performance.now() + ADMISSION_BUDGET_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ADMISSION_BUDGET_MS);
+    timer.unref?.();
+  });
   try {
-    const ids = publicClimbDependencies(uuid, await related);
-    if (!ids || ids.length > 64) {
-      return;
-    }
-    const tags = ids.map(getClimbCacheTag);
-    if (tags.some((tag) => !tag)) {
-      return;
-    }
-    const { canPurgeClimbCache } = await import('./climb-purge.server');
-    if (!(await canPurgeClimbCache())) {
-      return;
-    }
-    const { arePublicCatalogueClimbs } = await import('./data/public-catalogue-climbs.server');
-    if (await arePublicCatalogueClimbs(board, ids)) {
-      state.tags = tags.join(',');
+    const tags = await Promise.race([resolveClimbTags(board, uuid, related, deadline), expired]);
+    if (tags && performance.now() < deadline) {
+      state.tags = tags;
     }
   } catch {
     // Cache admission is optional. Neither outages nor missing data should
     // convert an otherwise usable page into a cached error or an origin 500.
     return;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

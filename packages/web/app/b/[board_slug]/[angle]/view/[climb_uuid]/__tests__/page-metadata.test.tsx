@@ -49,7 +49,7 @@ const resolveBoardBySlug = vi.fn<(slug: string, wallUuid?: string) => Promise<Re
 }));
 
 vi.mock('@/app/lib/board-slug-utils', () => ({
-  resolveBoardBySlug,
+  resolveClimbViewBoard: resolveBoardBySlug,
   boardToRouteParams: vi.fn(() => ({
     board_name: 'kilter',
     layout_id: 1,

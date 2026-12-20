@@ -67,7 +67,9 @@ Runtime configuration comes from the dependency-free, uncached health endpoint.
 It enables the Expo browser auth bridge, updates the developer documentation
 link and controls monthly support banner eligibility without freezing service
 settings into the static document. The account lookup does not wait for this
-request.
+request. Once a session is accepted, the Expo bridge posts NextAuth's session
+notification directly. Broadcasting must not issue a second session request
+or rotate the cookie again.
 
 The device consent coordinator is available immediately. Signed-in preference
 synchronization loads separately, after the session is accepted. Analytics stays
@@ -167,6 +169,42 @@ Pre-rendering removes request-time rendering work at origin. It does not remove
 the CSS, fonts, images or JavaScript needed by the browser. Measure both origin
 responses and CDN hits before attributing an LCP change to static rendering.
 
+## Public page reads
+
+An anonymous climb view under `/b` requests the board geometry and discovery
+flags. For an active catalogue board, the slug lookup checks link access in
+the same database statement. A linked gym adds one listing lookup. A denied
+active slug still blocks fallback to a previous owner's merged board. Merges,
+signed-in reads and spray walls keep their specific access checks. Board
+resolution is shared by metadata and the page within one render only.
+
+Public MoonBoard lists sorted by most ascents at 25° or 40° can take their
+first page from the first 2,048 stats rows in index order. All eligibility
+checks run before the final page limit. If the qualifying rows cannot fill
+the page **and** its lookahead, the search discards the sample and runs the
+full query. Each attempt draws on the [same request deadline](db-connectivity.md).
+Check sparse layouts separately when comparing database timings.
+
+The anonymous gym directory batches board angles and staff status across
+one page. Its four facet counts use a separate GraphQL request that selects
+only totals. Ordinary page and count entries retain separate five-minute and
+15-minute lifetimes. Requests that populate the edge read both live. Counts,
+filters and chips only include publicly listed boards. Gym editors see their
+accessible private boards on the gym detail page. A board visibility or setup
+change expires the gym listings. A spray wall change also expires filtered gym
+results because a linked wall can affect a multi-board search.
+
+Profile queries use the browser's persistence lifetime only in the browser.
+The server uses infinite query GC time to avoid scheduling timers that keep
+the whole request alive. Anonymous metadata and the profile page may share
+the public profile and statistics within one render. Viewer-specific reads stay
+separate. Only the owner's overview loads local board mappings. Logbooks use
+the effective difficulty without joining the grade and star rating tables.
+A denied overview skips activity reads and hides previous activity immediately.
+Back navigation rechecks conflicting access or follow status and stale grants
+before restoring activity. The statistics page applies per-tick visibility
+independently.
+
 ## Public climb streaming
 
 Both catalogue climb route families keep climb resolution, access checks,
@@ -178,10 +216,13 @@ supplementary-content promise behind server Suspense boundaries. They remain
 server-rendered; loading does not mean the climb has no beta or related climbs.
 Existing empty and unavailable states remain distinct after completion.
 
-Related-content caching stays in the backend. Streaming does not make climb
-HTML or Flight responses safe to share-cache: visibility and user media are
-revocable. The admission guard must retain its slot through the final HTTP
-write, including pending supplementary sections.
+Only an eligible anonymous catalogue document with a neutral shell can opt
+into Cloudflare caching. Related content, purge readiness and the primary
+visibility check share a 350 ms budget. With less than 50 ms left, skip the
+primary read. A timeout keeps the response private and the same content
+promise continues through Suspense. A late result cannot attach tags.
+Named board and Flight responses remain private. The admission guard retains
+its slot through the final HTTP write, including pending supplementary sections.
 
 The 2 December 2026 investigation confirmed an avoidable dependency on related
 content in both page functions. Its cited production trace lasted 1,032 ms with

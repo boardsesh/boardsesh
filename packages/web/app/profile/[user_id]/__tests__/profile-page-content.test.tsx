@@ -51,7 +51,9 @@ vi.mock('../components/profile-nav-card', () => ({
 }));
 
 vi.mock('../components/profile-beta-section', () => ({
-  default: () => null,
+  default: ({ initialBeta }: { initialBeta?: unknown[] }) => (
+    <div data-testid="profile-beta">{initialBeta ? 'seed' : 'refresh'}</div>
+  ),
 }));
 
 vi.mock('@/app/components/charts/css-bar-chart', () => ({
@@ -103,6 +105,7 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     loading: false,
     notFound: false,
     profile: null,
+    canSeedActivity: false,
     setProfile: vi.fn(),
     isOwnProfile: false,
     selectedBoard: 'all',
@@ -181,6 +184,18 @@ describe('ProfilePageContent', () => {
     expect(userCard.getAttribute('data-user-id')).toBe('user-2');
     expect(screen.getByTestId('profile-header-share-injector').getAttribute('data-active')).toBe('true');
     expect(screen.getByTestId('profile-header-share-injector').getAttribute('data-display-name')).toBe('Test Climber');
+  });
+
+  it('withholds beta until the profile is confirmed and drops a superseded seed', () => {
+    const initialProfile = makeProfile();
+    const { rerender } = render(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
+    expect(screen.queryByTestId('profile-beta')).toBeNull();
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: makeProfile() }));
+    rerender(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
+    expect(screen.getByTestId('profile-beta').textContent).toBe('refresh');
+    mockUseProfileData.mockReturnValue(mockProfileDataReturn({ profile: initialProfile, canSeedActivity: true }));
+    rerender(<ProfilePageContent userId="user-2" initialProfile={initialProfile} />);
+    expect(screen.getByTestId('profile-beta').textContent).toBe('seed');
   });
 
   it('renders Statistics and Sessions navigation cards', () => {

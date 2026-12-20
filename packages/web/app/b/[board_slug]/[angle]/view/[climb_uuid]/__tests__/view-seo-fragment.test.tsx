@@ -56,7 +56,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@/app/lib/board-slug-utils', () => ({
-  resolveBoardBySlug: vi.fn(async () => ({
+  resolveClimbViewBoard: vi.fn(async () => ({
     slug: 'my-board',
     boardType: 'kilter',
     layoutId: 1,

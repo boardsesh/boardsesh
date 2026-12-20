@@ -121,15 +121,19 @@ export default async function ProfilePage({ params }: PageProps) {
     viewerUserId = session?.user?.id;
   }
 
-  const initialProfile = await getProfileData(user_id, viewerUserId);
+  const initialProfile = await getProfileData(user_id, viewerUserId, {
+    authToken,
+    includeBoardMappings: viewerUserId === user_id,
+  });
 
   if (!initialProfile) {
     notFound();
   }
 
+  const canViewActivity = initialProfile.canViewActivity !== false;
   const [statsData, initialUserBeta, locale] = await Promise.all([
-    fetchProfileStatsData(user_id),
-    getUserBetaLinks(user_id),
+    canViewActivity ? fetchProfileStatsData(user_id) : undefined,
+    canViewActivity ? getUserBetaLinks(user_id) : undefined,
     getLocale(),
   ]);
 
@@ -147,10 +151,10 @@ export default async function ProfilePage({ params }: PageProps) {
       <ProfilePageContent
         userId={user_id}
         initialProfile={initialProfile}
-        initialProfileStats={statsData.initialProfileStats}
-        initialPercentile={statsData.initialPercentile}
-        initialAllBoardsTicks={statsData.initialAllBoardsTicks}
-        initialLogbook={statsData.initialLogbook}
+        initialProfileStats={statsData?.initialProfileStats}
+        initialPercentile={statsData?.initialPercentile}
+        initialAllBoardsTicks={statsData?.initialAllBoardsTicks}
+        initialLogbook={statsData?.initialLogbook}
         initialIsOwnProfile={viewerUserId === user_id}
         initialUserBeta={initialUserBeta}
       />

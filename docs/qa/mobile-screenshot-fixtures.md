@@ -184,6 +184,12 @@ or hashes. Spray boards, unknown board types, non-null import state and every
 other document change still fail the drift check; selection coverage checks the
 same adapted response the replay server sends.
 
+The pinned `GetUserTicks` recordings include two grade fields the logbook
+no longer requests. Replay drops only `boardseshDifficulty` and
+`boardseshConfidence` between `effectiveDifficulty` and `climbedAt`. It preserves
+the effective grade and recorded errors. A different selection or argument
+still requires a matching recording.
+
 The pinned `GetSessionDetail`, `GetSessionGroupedFeed` and
 `GetUserGroupedAscentsFeed` recordings predate each tick's nullable
 `characteristics` (#5245). Replay accepts the current document only when it is the

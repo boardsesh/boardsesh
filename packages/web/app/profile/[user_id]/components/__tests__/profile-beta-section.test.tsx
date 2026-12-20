@@ -10,7 +10,9 @@ import { dedupeBetaLinks } from '@boardsesh/shared-schema';
 const mockRequest = vi.fn();
 const boardseshBetaListSpy = vi.fn();
 
-vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: 'viewer-token' }) }));
+const viewer = vi.hoisted(() => ({ status: 'authenticated', token: 'viewer-token' as string | null }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: viewer.status }) }));
+vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: viewer.token }) }));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -98,11 +100,35 @@ function renderSection(initialBeta: RecentBetaLinkRow[], userId = 'user-1') {
 }
 
 beforeEach(() => {
+  viewer.status = 'authenticated';
+  viewer.token = 'viewer-token';
   mockRequest.mockReset();
   boardseshBetaListSpy.mockReset();
 });
 
 describe('ProfileBetaSection', () => {
+  it.each(['authenticated', 'unauthenticated'])('waits for the %s viewer before refreshing beta', async (status) => {
+    const client = createTestQueryClient();
+    const section = () => (
+      <QueryClientProvider client={client}>
+        <ProfileBetaSection userId="user-1" />
+      </QueryClientProvider>
+    );
+    mockRequest.mockResolvedValue({ userBetaLinks: [] });
+    viewer.token = null;
+    viewer.status = 'loading';
+    const { rerender } = render(section());
+    expect(mockRequest).not.toHaveBeenCalled();
+    viewer.status = status;
+    if (status === 'authenticated') {
+      rerender(section());
+      expect(mockRequest).not.toHaveBeenCalled();
+      viewer.token = 'viewer-token';
+    }
+    rerender(section());
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledOnce());
+  });
+
   it('renders nothing when the user has no beta rows', () => {
     const { container } = renderSection([]);
     expect(container.firstChild).toBeNull();

@@ -1,3 +1,4 @@
+import { gymBoardListingConditions } from './gym-discovery-filters';
 import { invalidateBoardWrite, invalidateBoardDirectories } from '../../../lib/directory-revalidation';
 import { boardGymListedCondition } from '@boardsesh/db/queries';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ import {
   visibleActivityUserIds,
 } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
-import { eq, ne, and, count, isNull, isNotNull, sql, ilike, or, asc, desc, inArray, like, type SQL } from 'drizzle-orm';
+import { eq, ne, and, count, isNull, isNotNull, sql, ilike, or, asc, desc, inArray, like } from 'drizzle-orm';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { ConnectionContext, SerialBoardRequestCard } from '@boardsesh/shared-schema';
 import { normaliseSetIds } from '@boardsesh/board-config';
@@ -26,7 +27,7 @@ import { readSprayWallImportProgress } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
-import { resolveBoardLinkBySlug } from '../shared/board-lookup';
+import { canReadBoardBySlug, resolveBoardLinkBySlug } from '../shared/board-lookup';
 import { runBoardLookup } from '../../board-lookup-request';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import {
@@ -73,12 +74,7 @@ import {
 import { onBoardDeleted } from './directory-reports/lifecycle';
 import { transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
 import { loadBoardReportFlags } from './directory-reports/read';
-import {
-  SYSTEM_BOARD_OWNER_ID,
-  followBoardMergeChain,
-  isRowAnonReadable,
-  requireAnonReadableBoard,
-} from '../board-presence/shared';
+import { SYSTEM_BOARD_OWNER_ID, followBoardMergeChain, requireAnonReadableBoard } from '../board-presence/shared';
 import { assertKnownBoardConfig } from '../board-presence/board-catalog';
 import { isSprayBoardType, sprayBoardRowIsReadable } from '../climbs/spray-read-access';
 import { publishBoardQueuePreviewTombstoneForBoard } from '../../../services/board-queue-preview';
@@ -1215,33 +1211,6 @@ async function projectAnonymousSerialBoards(boards: Array<typeof dbSchema.userBo
 // Queries
 // ============================================
 
-/**
- * Which of a gym's boards a viewer may see listed, shared by `gymBoards` and the
- * gym share card so a card can never name a board the gym page would not.
- * The caller adds which gym.
- */
-function gymBoardListingConditions(viewerId: string | undefined, canEdit: boolean): SQL[] {
-  const conditions: SQL[] = [
-    isNull(dbSchema.userBoards.deletedAt),
-    // Enumerating a gym is not possession of each unlisted board's link.
-    // Board owners and explicit grants still pass this independent gate.
-    resourceAccessCondition('board', dbSchema.userBoards.uuid, viewerId, { allowUnlistedLink: false }),
-    // A spray wall with nothing published yet is a board nobody can climb on —
-    // not even for the gym's admins, who do see the private rows below. Its
-    // owner sees it, so they can go and finish it (SW-14).
-    listableSprayWallCondition(viewerId),
-  ];
-  // Non-editors (including anonymous) only see the gym's publicly LISTED
-  // boards — isPublic AND NOT isUnlisted, mirroring searchBoards (unlisted =
-  // reachable by direct link only, never enumerated). The leaderboard embed
-  // relies on this to enumerate boards without auth.
-  if (!canEdit) {
-    conditions.push(eq(dbSchema.userBoards.isPublic, true));
-    conditions.push(eq(dbSchema.userBoards.isUnlisted, false));
-  }
-  return conditions;
-}
-
 /** Most distinct (type, angle) pairs a gym card reads. More than a card could name. */
 const GYM_CARD_BOARD_VARIANTS_LIMIT = 40;
 
@@ -1427,31 +1396,6 @@ async function searchBoardPage(
   };
 }
 
-async function canReadBoardBySlug(
-  board: BoardRow,
-  slugIsLink: boolean,
-  wallUuid: string | null | undefined,
-  viewerId: string | undefined,
-): Promise<boolean> {
-  if (!isSprayBoardType(board.boardType)) {
-    return canAccessBoard(board.uuid, viewerId, slugIsLink ? board.uuid : null);
-  }
-  if (wallUuid === board.uuid) {
-    return (
-      (await sprayBoardRowIsReadable(board, viewerId, 'capability')) && canAccessResource('board', board.uuid, viewerId)
-    );
-  }
-  // The spray wall's slug alone takes the wall's enumerable rule and the
-  // no-link reading, behind the legacy anonymous mask.
-  if (!viewerId && !isRowAnonReadable(board)) {
-    return false;
-  }
-  return (
-    (await sprayBoardRowIsReadable(board, viewerId, 'enumerable')) &&
-    canAccessResourceWithoutLink('board', board.uuid, viewerId)
-  );
-}
-
 type BoardSlugArgs = { slug: string; wallUuid?: string | null };
 type EnrichedBoard = Awaited<ReturnType<typeof enrichBoard>>;
 
@@ -1473,18 +1417,18 @@ async function boardBySlug(
   const selected = selectedFieldNames(info);
   const routeOnly = selected !== null && [...selected].every((field) => BOARD_ROUTE_FIELDS.has(field));
   return runBoardLookup(routeOnly, async (enter) => {
-    const resolved = await resolveBoardLinkBySlug(slug);
+    const resolved = await resolveBoardLinkBySlug(slug, routeOnly && !viewerId);
     if (!resolved) {
       return null;
     }
 
     enter('access');
-    const { board, slugIsLink } = resolved;
-    if (!(await canReadBoardBySlug(board, slugIsLink, wallUuid, viewerId))) {
+    if (!(await canReadBoardBySlug(resolved, wallUuid, viewerId))) {
       return null;
     }
 
     enter('projection');
+    const { board } = resolved;
     return routeOnly ? projectBoardRoute(board, viewerId, selected) : enrichBoard(board, viewerId);
   });
 }

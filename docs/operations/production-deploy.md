@@ -243,8 +243,10 @@ standalone handler. It limits active renders across IPs and user agents, includi
 HTML and RSC requests in every locale. The default is 16 concurrent renders with
 no waiting queue. `WEB_PUBLIC_RENDER_MAX_CONCURRENCY` accepts 1–256; invalid values
 use 16. `WEB_PUBLIC_RENDER_TIMEOUT_MS` accepts 1–60000 and defaults to 10000 ms.
-Climb views/lists, setter/profile pages, playlists and gym pages share that budget.
-Health, authentication, APIs, app traffic and static assets are exempt.
+Climb views and lists, setter pages, profiles (including statistics), playlists
+and gym pages share that budget. Health, authentication, APIs, app traffic and
+static assets are exempt. Both the web container and Railway check `/api/health`.
+The crawler rules in `/robots.txt` depend on the public spray wall catalogue.
 
 A full budget answers `503`, `Retry-After: 5` and `no-store`, without entering
 Next or setting cookies. A render deadline does the same before headers; after
@@ -302,13 +304,17 @@ harness refuses configured production database/backend hosts and non-loopback
 HTTP fetches. `BACKEND_INTERNAL_URL` includes the full `/graphql` endpoint path.
 An isolated Docker run may opt into the Docker host alias with
 `--allow-docker-host`. The test-only sampler records natural heap usage every
-minute and requests full GC only at minutes 30 and 60, to measure retained growth
-without a forced collection masking pressure recovery each minute. Both the
-pre-GC and post-GC values are recorded. Passing requires 60 minutes, no heap exhaustion or
-transport/500/502 failures, at least half of requests successfully rendering real
-climb bodies, no more than 16 active renders, and less than 64 MiB retained-heap growth
-over the final 30 minutes. The two retention samples are taken after in-flight
-requests drain, and the driver must achieve at least 90% of its requested rate.
+minute and requests full GC at the start and end of the final 30 minutes.
+That keeps forced collections from masking pressure recovery each minute. Both the
+pre-GC and post-GC values are recorded. The driver rotates each path through
+HTML and Flight over three passes. It rejects redirects and checks the content
+type and climb headings for each format. The report counts successful HTML and
+Flight responses separately in `renderedClimbs`. Passing requires 60 minutes, no heap
+exhaustion, render timeouts, transport errors or 500/502 responses, at most
+16 active renders, and at most 64 MiB retained-heap growth over the final
+30 minutes. Both retention samples follow a drain of in-flight requests.
+Valid climb bodies must reach 90% of the target rate (`renderedRateFraction`).
+The attempted rate (`achievedRateFraction`) counts rejections too.
 The report records source hashes, optional beta/related-section failures and
 Next's final shutdown code/duration. At least half of successful bodies must
 include available related content; heap-pressure rejections or a forced shutdown

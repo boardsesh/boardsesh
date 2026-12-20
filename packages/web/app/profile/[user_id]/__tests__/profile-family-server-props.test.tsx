@@ -70,9 +70,24 @@ describe('profile-family server props', () => {
     expect(JSON.stringify(statistics)).toContain('OWNER_LOGBOOK');
     expect(JSON.stringify(statistics)).toContain('"initialIsOwnProfile":true');
     expect(JSON.stringify(sessions)).toContain('"isAuthenticatedSSR":true');
-    expect(controls.profile).toHaveBeenCalledWith('profile-owner', 'profile-owner');
+    expect(controls.profile).toHaveBeenCalledWith('profile-owner', 'profile-owner', {
+      authToken: 'private-server-token',
+      includeBoardMappings: true,
+    });
     expect(controls.stats).toHaveBeenCalledTimes(2);
     expect(controls.beta).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips activity and beta reads when the viewer can only see the profile card', async () => {
+    controls.token.mockResolvedValue(undefined);
+    controls.profile.mockResolvedValue({ ...ownerProfile, isPrivate: true, canViewActivity: false });
+    const profile = await ProfilePage({ params: params() });
+    expect(controls.stats).not.toHaveBeenCalled();
+    expect(controls.beta).not.toHaveBeenCalled();
+    expect(JSON.stringify(profile)).toContain('"canViewActivity":false');
+    for (const marker of ownerSeedMarkers) {
+      expect(JSON.stringify(profile)).not.toContain(marker);
+    }
   });
 
   it('propagates credential uncertainty before any profile-family data fetch', async () => {

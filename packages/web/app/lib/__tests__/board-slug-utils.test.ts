@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { parse, visit } from 'graphql';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { headers } from 'next/headers';
 
@@ -30,7 +31,13 @@ vi.mock('@/app/lib/graphql/client', () => ({
 
 vi.stubGlobal('fetch', fetchMock);
 
-import { resolveBoardBySlug, resolveBoardBySlugAsStranger, type ResolvedBoard } from '../board-slug-utils';
+import {
+  resolveBoardBySlug,
+  resolveBoardBySlugAsStranger,
+  resolveClimbViewBoard,
+  type ClimbViewBoard,
+  type ResolvedBoard,
+} from '../board-slug-utils';
 import { SSR_BACKEND_FETCH_TIMEOUT_MS } from '../ssr-fetch-deadline';
 
 const publicBoard: ResolvedBoard = {
@@ -45,6 +52,7 @@ const publicBoard: ResolvedBoard = {
   locationName: null,
   isPublic: true,
   isUnlisted: false,
+  gymIsListed: null,
   isOwned: true,
   ownerId: 'owner-1',
   angle: 40,
@@ -59,11 +67,24 @@ const privateBoard: ResolvedBoard = {
   isPublic: false,
 };
 
-function graphQlResponse(board: ResolvedBoard | null): Response {
+function graphQlResponse(board: ClimbViewBoard | null): Response {
   return new Response(JSON.stringify({ data: { boardBySlug: board } }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+function selectedBoardFields(request: RequestInit | undefined): string[] {
+  const { query } = JSON.parse(request?.body as string) as { query: string };
+  const fields: string[] = [];
+  visit(parse(query), {
+    Field(node) {
+      if (!node.selectionSet) {
+        fields.push(node.name.value);
+      }
+    },
+  });
+  return fields.sort();
 }
 
 describe('resolveBoardBySlug', () => {
@@ -81,6 +102,7 @@ describe('resolveBoardBySlug', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, requestInit] = fetchMock.mock.calls[0];
+    expect(selectedBoardFields(requestInit)).toEqual(Object.keys(publicBoard).sort());
     expect(new Headers(requestInit?.headers).get('Authorization')).toBeNull();
     // SSR of /b/<slug> names www as the calling client.
     expect(new Headers(requestInit?.headers).get('x-boardsesh-client')).toBe('boardsesh-web/0.1.0 (server)');
@@ -89,6 +111,37 @@ describe('resolveBoardBySlug', () => {
       cache: 'no-store',
     });
     expect(requestInit).not.toHaveProperty('next');
+  });
+
+  it('requests only the fields needed by catalogue and spray climb views', async () => {
+    const board: ClimbViewBoard = {
+      uuid: publicBoard.uuid,
+      slug: publicBoard.slug,
+      boardType: 'spray',
+      layoutId: 1,
+      sizeId: 10,
+      setIds: '1,20',
+      name: 'Community Wall',
+      isPublic: false,
+      isUnlisted: true,
+      gymIsListed: false,
+    };
+    getServerAuthTokenMock.mockResolvedValueOnce('signed-session-token');
+    fetchMock.mockResolvedValueOnce(graphQlResponse(board)).mockResolvedValueOnce(graphQlResponse(null));
+
+    await expect(resolveClimbViewBoard(board.slug, board.uuid)).resolves.toEqual(board);
+    await expect(resolveClimbViewBoard(board.slug, undefined)).resolves.toBeNull();
+
+    const [, signedIn] = fetchMock.mock.calls[0];
+    const [, anonymous] = fetchMock.mock.calls[1];
+    for (const request of [signedIn, anonymous]) {
+      expect(selectedBoardFields(request)).toEqual(Object.keys(board).sort());
+      expect(request).toMatchObject({ cache: 'no-store', method: 'POST' });
+    }
+    expect(new Headers(signedIn?.headers).get('Authorization')).toBe('Bearer signed-session-token');
+    expect(new Headers(anonymous?.headers).get('Authorization')).toBeNull();
+    expect(JSON.parse(signedIn?.body as string).variables).toEqual({ slug: board.slug, wallUuid: board.uuid });
+    expect(JSON.parse(anonymous?.body as string).variables).toEqual({ slug: board.slug });
   });
 
   it('keeps an anonymously masked private lookup as not found', async () => {
@@ -145,7 +198,10 @@ describe('resolveBoardBySlug', () => {
     expect(wallBody.query).toContain('boardBySlug(slug: $slug, wallUuid: $wallUuid)');
   });
 
-  it('asks again without the capability when the backend predates it, instead of a 500', async () => {
+  it.each([
+    { selection: 'full', resolve: resolveBoardBySlug },
+    { selection: 'climb view', resolve: resolveClimbViewBoard },
+  ])('retries the $selection fields without the capability when the backend predates it', async ({ resolve }) => {
     fetchMock
       .mockResolvedValueOnce(
         new Response(
@@ -155,7 +211,7 @@ describe('resolveBoardBySlug', () => {
       )
       .mockResolvedValueOnce(graphQlResponse(publicBoard));
 
-    await expect(resolveBoardBySlug(publicBoard.slug, privateBoard.uuid)).resolves.toEqual(publicBoard);
+    await expect(resolve(publicBoard.slug, privateBoard.uuid)).resolves.toEqual(publicBoard);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1]?.signal).toBe(fetchMock.mock.calls[0][1]?.signal);
@@ -165,6 +221,7 @@ describe('resolveBoardBySlug', () => {
     expect(attemptIds[0]).toBeTruthy();
     expect(attemptIds[1]).not.toBe(attemptIds[0]);
     expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
+    expect(selectedBoardFields(fetchMock.mock.calls[1][1])).toEqual(selectedBoardFields(fetchMock.mock.calls[0][1]));
     const retryBody = JSON.parse(fetchMock.mock.calls[1][1]?.body as string) as { variables: object };
     expect(retryBody.variables).toEqual({ slug: publicBoard.slug });
   });
@@ -185,6 +242,7 @@ describe('resolveBoardBySlug', () => {
         .mockResolvedValueOnce(graphQlResponse(publicBoard));
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
       await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveClimbViewBoard(publicBoard.slug)).rejects.toBe(failure);
       await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toBe(failure);
       expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -257,8 +315,16 @@ describe('resolveBoardBySlug', () => {
     ...[false, 0, '', {}, { ...publicBoard, boardType: null }].map((boardBySlug) => ({ data: { boardBySlug } })),
     { data: { boardBySlug: null }, errors: 'failed' },
   ])('rejects an incomplete result instead of caching a false 404 (%j)', async (payload) => {
-    fetchMock.mockResolvedValueOnce(Response.json(payload));
+    fetchMock.mockResolvedValueOnce(Response.json(payload)).mockResolvedValueOnce(Response.json(payload));
     await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toThrow(/incomplete/);
+    await expect(resolveClimbViewBoard(publicBoard.slug)).rejects.toThrow(/incomplete/);
+  });
+
+  it('requires the default angle only for full board lookups', async () => {
+    const board = { ...publicBoard, angle: undefined };
+    fetchMock.mockResolvedValueOnce(graphQlResponse(board)).mockResolvedValueOnce(graphQlResponse(board));
+    await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toThrow(/incomplete/);
+    await expect(resolveClimbViewBoard(publicBoard.slug)).resolves.toEqual(board);
   });
 
   it('still throws any other GraphQL error on a lookup that carried the capability', async () => {

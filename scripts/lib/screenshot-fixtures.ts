@@ -9,6 +9,8 @@
  * vitest project without dragging Node builtins into that graph.
  */
 
+import { replayUserTicksWithoutGrades } from './screenshot-tick-replay';
+
 /** Prefix every line the screenshot backend logs, so a tee'd capture log is greppable. */
 export const SCREENSHOT_BACKEND_LOG_PREFIX = '[screenshot-backend]';
 
@@ -287,7 +289,7 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
 }
 
 /**
- * Pinned recordings that predate a field the current document now selects.
+ * Pinned recordings that predate a change to the current selection.
  * Adapt those responses in memory; never rewrite their bytes or hashes. A
  * nullable field may replay as null; a non-null one only as a value the same
  * set recorded. An exact selection match keeps every other document/schema
@@ -307,16 +309,10 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
  *   recording with a positional board path.
  * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
  *   tick's `characteristics`.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
- *   `litByWallDevice`, as `false` (`replayBoardsWithoutWallDevice`). It
- *   composes with the `sprayImport` adapter above.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
- *   `canDelete` and `canRemoveFromGym`, as `false`
- *   (`replayBoardsWithoutStaffActions`). It composes with both adapters above.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's nullable
- *   `openReportCount` and `viewerHasOpenReport`, as null
- *   (`replayBoardsWithoutReportFlags`). It composes with every board adapter
- *   above.
+ * - GetUserTicks drops two unused grade fields and keeps effectiveDifficulty.
+ * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher compose the board adapters
+ *   with `sprayImport`. Replay `litByWallDevice`, `canDelete`, `canRemoveFromGym`
+ *   as false and nullable `openReportCount`, `viewerHasOpenReport` as null.
  * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
  */
 export function replayCompatibleFixtureResponse(
@@ -334,6 +330,10 @@ export function replayCompatibleFixtureResponse(
   }
   if (operationName === 'GetIntegrations') {
     return replayUnreleasedStravaAvailability(requestQuery, fixture);
+  }
+  if (operationName === 'GetUserTicks') {
+    const recorded = normalizeDocument(fixture.query);
+    return replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
   }
   if (operationName === 'GetSession') {
     return replayGetSessionWithPermanence(requestQuery, fixture, evidence);

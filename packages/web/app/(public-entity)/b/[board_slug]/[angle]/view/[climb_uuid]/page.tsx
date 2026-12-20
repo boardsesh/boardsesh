@@ -5,7 +5,7 @@ import { boardTypeLabel } from '@boardsesh/board-constants';
 import React from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { resolveBoardBySlug, boardToRouteParamsFromAngleSegment } from '@/app/lib/board-slug-utils';
+import { resolveClimbViewBoard, boardToRouteParamsFromAngleSegment } from '@/app/lib/board-slug-utils';
 import { getBoardImageDetailsForBoard } from '@/app/lib/board-image-details';
 import { getClimb, getClimbStatsForAllAngles } from '@/app/lib/data/queries';
 import { getFrontDoorRelatedContent } from '@/app/lib/data/front-door-data.server';
@@ -46,7 +46,7 @@ export async function generateMetadata(props: BoardSlugViewPageProps): Promise<M
   const wallParam = searchParams[WALL_CAPABILITY_PARAM];
 
   try {
-    const board = await resolveBoardBySlug(params.board_slug, readWallCapability(wallParam));
+    const board = await resolveClimbViewBoard(params.board_slug, readWallCapability(wallParam));
     if (!board) {
       return createBoardContentPageMetadata({
         title: t('metadata.view.fallbackTitle'),
@@ -94,9 +94,8 @@ export async function generateMetadata(props: BoardSlugViewPageProps): Promise<M
 
     const climbName = resolveClimbDisplayName(currentClimb.name, boardDetails.board_name);
     const climbGrade = climbGradeForSearch(currentClimb.difficulty || '');
-    // Unlisted is link-only by design, and a private board is readable to a
-    // slug holder until #4087 masks it — neither belongs in the index. This is
-    // indexation only; it is not the access control, which #4087 owns.
+    // The backend has checked the viewer's access. Private and unlisted
+    // boards still stay out of the index when the viewer can read them.
     //
     // A climb hidden by an approved report joins them: the page still resolves,
     // because links and logbook entries pointing at it must not start 404ing,
@@ -179,7 +178,7 @@ export default async function BoardSlugViewPage(props: BoardSlugViewPageProps) {
 
     // The capability has to reach the backend: without it an anonymous caller gets
     // no row at all for an unlisted wall, because a slug alone is a guess.
-    const board = await resolveBoardBySlug(params.board_slug, readWallCapability(wallParam));
+    const board = await resolveClimbViewBoard(params.board_slug, readWallCapability(wallParam));
     if (!board) {
       return notFound();
     }

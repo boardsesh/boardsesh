@@ -51,6 +51,7 @@ vi.mock('@boardsesh/db/queries', () => ({
   mapSearchInputToParams: vi.fn((input: unknown) => input),
 }));
 
+import { searchClimbs } from '@boardsesh/db/queries';
 import { cachedSearchClimbs } from '../search-climbs';
 import type { ParsedBoardRouteParameters, SearchRequestPagination } from '@/app/lib/types';
 
@@ -87,6 +88,16 @@ describe('cachedSearchClimbs — MoonBoard and Woods front-door caching', () => 
     await cachedSearchClimbs(moonboardParams, searchParams, true, undefined, { cacheable: true });
 
     expect(searchExecutions.count).toBe(1);
+    expect(searchClimbs).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      undefined,
+      expect.any(Function),
+      {
+        publicList: true,
+      },
+    );
   });
 
   it('holds a MoonBoard front-door entry for 15 minutes, not the 24-hour default', async () => {

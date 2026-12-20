@@ -447,7 +447,7 @@ async function renderSettledSession(expectedState: string) {
     </SessionProviderWrapper>,
   );
   await waitFor(() => expect(screen.getByText(expectedState)).toBeTruthy());
-  await waitFor(() => expect(MockBroadcastChannel.instances).toHaveLength(1));
+  expect(MockBroadcastChannel.instances.map((channel) => channel.name)).toEqual(['boardsesh-expo-web-auth-v1']);
   return rendered;
 }
 
@@ -564,14 +564,14 @@ describe('SessionProviderWrapper auth bridge', () => {
   it('refreshes the local NextAuth provider from anonymous to the new Expo login', async () => {
     const { unmount } = await renderSettledSession('unauthenticated:none:none');
     const channel = MockBroadcastChannel.instances[0];
-    expect(channel?.name).toBe('boardsesh-expo-web-auth-v1');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(window.localStorage.getItem('nextauth.message')).toContain('"trigger":"getSession"');
 
     serverSession = session('user-b', 'login-b');
     act(() => channel?.emit({ type: 'auth-token-cleared', sourceId: 'expo-tab-b' }));
 
     await waitFor(() => expect(screen.getByText('authenticated:user-b:login-b')).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalled();
-
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     unmount();
     expect(channel?.close).toHaveBeenCalledOnce();
     expect(channel?.listeners.size).toBe(0);

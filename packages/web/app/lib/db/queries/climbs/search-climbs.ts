@@ -104,7 +104,7 @@ async function _executeClimbSearch(
   // GraphQL resolver share the same input → params shape. Don't duplicate the
   // falsy-collapse rules here.
   const result = await runListSearch((readBudget) =>
-    sharedSearchClimbs(db, params, mapSearchInputToParams(searchParams), userId, readBudget),
+    sharedSearchClimbs(db, params, mapSearchInputToParams(searchParams), userId, readBudget, { publicList: true }),
   );
 
   const climbs: Climb[] = result.climbs.map((row) => ({

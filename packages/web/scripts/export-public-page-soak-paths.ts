@@ -6,7 +6,7 @@ import { boardClimbAliases, boardClimbs, boardClimbStats } from '@boardsesh/db/s
 import { getDefaultRenderBoard } from '@boardsesh/board-config/resolve-render-board';
 import { tryBuildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 
-// One in three requests uses RSC. Keep that assignment stable across cycles.
+// One third of each pass uses RSC. The driver rotates those paths each pass.
 const corpusSize = 10_002;
 
 async function main() {

@@ -1,5 +1,6 @@
 import { CredentialAuthorityUnavailable } from '@/app/lib/auth/credential-admission.server';
 import 'server-only';
+import { cache } from 'react';
 import { getServerAuthToken } from '@/app/lib/auth/server-auth';
 import { executeAuthenticatedGraphQL } from './server-graphql';
 import { unstable_cache } from 'next/cache';
@@ -217,6 +218,20 @@ export async function cachedCommunityPlaylists(viewerId?: string | null): Promis
   }
 }
 
+async function readProfileStats(userId: string, authToken?: string) {
+  const { GET_USER_PROFILE_STATS } = await import('@boardsesh/graphql/operations/ticks');
+  const result = await executeAuthenticatedGraphQL<GetUserProfileStatsQueryResponse>(
+    GET_USER_PROFILE_STATS,
+    { userId },
+    authToken,
+  );
+  return result.userProfileStats;
+}
+
+// Metadata is always anonymous. Only an anonymous page in the same render
+// may reuse this read. Never pass a viewer credential into the memoized path.
+export const getAnonymousProfileStats = cache((userId: string) => readProfileStats(userId));
+
 export async function cachedUserProfileStats(
   userId: string,
 ): Promise<GetUserProfileStatsQueryResponse['userProfileStats'] | null> {
@@ -231,14 +246,9 @@ export async function cachedUserProfileStats(
 export async function serverUserProfileStats(
   userId: string,
 ): Promise<GetUserProfileStatsQueryResponse['userProfileStats'] | null> {
-  const { GET_USER_PROFILE_STATS } = await import('@boardsesh/graphql/operations/ticks');
   try {
-    const result = await executeAuthenticatedGraphQL<GetUserProfileStatsQueryResponse>(
-      GET_USER_PROFILE_STATS,
-      { userId },
-      await getServerAuthToken(),
-    );
-    return result.userProfileStats;
+    const authToken = await getServerAuthToken();
+    return await (authToken ? readProfileStats(userId, authToken) : getAnonymousProfileStats(userId));
   } catch (error) {
     if (error instanceof CredentialAuthorityUnavailable) {
       throw error;

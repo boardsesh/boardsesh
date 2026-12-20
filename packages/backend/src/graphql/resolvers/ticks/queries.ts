@@ -470,11 +470,9 @@ export const tickQueries = {
     // The two per-tick grade/quality joins are only paid for when the client asks
     // for their fields. On a heavy logbook they are a third of the query's
     // buffers: board_climb_grades is the largest single probe, and the
-    // board_climb_ratings join plans as a full seq scan on every call. The You
-    // page's GET_USER_TICKS never asks for effectiveQuality, so it skips the
-    // ratings join today; it still selects the two Boardsesh-grade fields no
-    // screen reads, and dropping them skips the grades join too. With no resolve
-    // info (a direct call) both joins stay on, so a caller never loses a field.
+    // board_climb_ratings join plans as a full seq scan on every call.
+    // GET_USER_TICKS uses effectiveDifficulty and skips both joins. With no
+    // resolve info (a direct call) both stay on so a caller never loses a field.
     const selected = selectedFieldNames(info);
     const needsGrades =
       isFieldSelected(selected, 'boardseshDifficulty') || isFieldSelected(selected, 'boardseshConfidence');

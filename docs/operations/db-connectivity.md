@@ -261,9 +261,11 @@ and any nonzero database limit, in the same round trip that disables parallel
 workers. A running query can outlive the caller by setup and network latency.
 The list still returns a 5xx on failure. Other callers keep their own timeouts.
 
-For a `climb-search` deadline, inspect `searchTransaction` (1 for the first
-search and 2 for the fallback), `searchPhase` (`acquire`, `setup` or `select`)
-and `searchPhaseMs` in the existing list-page error log. Acquisition includes
+For a `climb-search` deadline, inspect `searchTransaction` (starting at 1),
+`searchPhase` (`acquire`, `setup` or `select`) and `searchPhaseMs` in the
+list-page error log. A [public MoonBoard list](marketing-page-performance.md#public-page-reads)
+can try a bounded first page before the full ranking, moving the fallback
+from transaction 2 to transaction 3. Acquisition includes
 connecting and beginning the transaction. The select phase includes committing
 and receiving the result.
 

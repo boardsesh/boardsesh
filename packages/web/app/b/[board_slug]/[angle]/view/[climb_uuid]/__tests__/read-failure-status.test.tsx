@@ -29,7 +29,7 @@ vi.mock('@/app/lib/data/front-door-data.server', () => ({
 }));
 
 vi.mock('@/app/lib/board-slug-utils', () => ({
-  resolveBoardBySlug: vi.fn(async () => ({ id: 'board-1', isUnlisted: false, isPublic: true })),
+  resolveClimbViewBoard: vi.fn(async () => ({ id: 'board-1', isUnlisted: false, isPublic: true })),
   boardToRouteParams: vi.fn(() => ({
     board_name: 'kilter',
     layout_id: 8,
@@ -78,7 +78,7 @@ vi.mock('@/app/lib/seo/metadata', () => ({
 
 import { notFound } from 'next/navigation';
 import { getClimb } from '@/app/lib/data/queries';
-import { resolveBoardBySlug } from '@/app/lib/board-slug-utils';
+import { resolveClimbViewBoard } from '@/app/lib/board-slug-utils';
 import BoardSlugViewPage from '@/app/(public-entity)/b/[board_slug]/[angle]/view/[climb_uuid]/page';
 import { DbReadTimeoutError } from '@/app/lib/db/read-deadline';
 
@@ -106,7 +106,7 @@ describe('climb view read-failure status (/b slug tree)', () => {
   });
 
   it('404s when the board slug resolves cleanly to nothing', async () => {
-    vi.mocked(resolveBoardBySlug).mockResolvedValueOnce(null);
+    vi.mocked(resolveClimbViewBoard).mockResolvedValueOnce(null);
 
     await expect(BoardSlugViewPage(props)).rejects.toMatchObject({ digest: NOT_FOUND_DIGEST });
     expect(notFound).toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe('climb view read-failure status (/b slug tree)', () => {
 
   it('propagates a board timeout to the retry boundary before reading the climb', async () => {
     const timeout = new DOMException('expired', 'TimeoutError');
-    vi.mocked(resolveBoardBySlug).mockRejectedValueOnce(timeout);
+    vi.mocked(resolveClimbViewBoard).mockRejectedValueOnce(timeout);
     await expect(BoardSlugViewPage(props)).rejects.toBe(timeout);
     expect(getClimb).not.toHaveBeenCalled();
     expect(notFound).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe('climb view read-failure status (/b slug tree)', () => {
   it('rethrows a failed board-slug lookup instead of 404-ing an indexed URL', async () => {
     // The first read on the request, and it sits above the try — a backend blip
     // used to become a 404 that Vercel then CDN-cached for up to 24 hours.
-    vi.mocked(resolveBoardBySlug).mockRejectedValueOnce(new Error('boardBySlug lookup failed with HTTP 502'));
+    vi.mocked(resolveClimbViewBoard).mockRejectedValueOnce(new Error('boardBySlug lookup failed with HTTP 502'));
 
     await expect(BoardSlugViewPage(props)).rejects.toThrow('HTTP 502');
     expect(notFound).not.toHaveBeenCalled();

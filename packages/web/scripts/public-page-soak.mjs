@@ -5,6 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
+import {
+  fetchClimb,
+  isFlightRequest,
+  isRenderedClimb,
+  retentionBaselineDue,
+  renderedRateFraction,
+  withinRenderBudget,
+} from './public-page-soak-traffic.mjs';
 
 function option(name, fallback) {
   const index = process.argv.indexOf(`--${name}`);
@@ -95,6 +103,7 @@ const cataloguePath = fileURLToPath(new URL('../../shared/i18n/locales/en-US/cli
 const catalogue = JSON.parse(await readFile(cataloguePath, 'utf8'));
 const sourceFiles = {
   harness: fileURLToPath(import.meta.url),
+  traffic: fileURLToPath(new URL('./public-page-soak-traffic.mjs', import.meta.url)),
   guardPreload,
   guard: resolve(guardPreload, '../public-page-load-guard.cjs'),
   samplerPreload,
@@ -210,6 +219,7 @@ let attempted = 0;
 let skipped = 0;
 let transportErrors = 0;
 let invalidClimbBodies = 0;
+const renderedClimbs = { html: 0, flight: 0 };
 const unavailableClimbBodies = { beta: 0, related: 0 };
 let peakOutstanding = 0;
 const outstanding = new Set();
@@ -238,7 +248,7 @@ try {
       throw new Error(fatal);
     }
     try {
-      const health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1_000) });
+      const health = await fetch(`${origin}/api/health`, { redirect: 'error', signal: AbortSignal.timeout(1_000) });
       await health.body?.cancel();
       if (health.ok) {
         break;
@@ -263,7 +273,8 @@ try {
     sampling = true;
     try {
       const forceGc =
-        Boolean(snapshotDirectory) || (!collectedRetentionBaseline && performance.now() - startedAt >= 29.5 * 60_000);
+        Boolean(snapshotDirectory) ||
+        (!collectedRetentionBaseline && retentionBaselineDue(minutes, performance.now(), endAt));
       if (forceGc) {
         producerPaused = true;
       }
@@ -279,6 +290,7 @@ try {
           statuses,
           transportErrors,
           invalidClimbBodies,
+          renderedClimbs,
           unavailableClimbBodies,
           outstanding: outstanding.size,
           sample,
@@ -303,23 +315,17 @@ try {
     }
     const path = paths[attempted % paths.length];
     const sequence = attempted++;
-    const pending = fetch(`${origin}${path}${sequence % 3 === 0 ? '?_rsc=' : ''}`, {
-      signal: AbortSignal.timeout(15_000),
-      headers:
-        sequence % 3 === 0
-          ? { rsc: '1', 'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36` }
-          : { 'user-agent': `Mozilla/5.0 Chrome/${120 + (sequence % 40)}.0.0.0 Safari/537.36` },
-    })
+    const flight = isFlightRequest(sequence, paths.length);
+    const pending = fetchClimb(origin, path, flight, sequence)
       .then(async (response) => {
-        statuses[response.status] = (statuses[response.status] ?? 0) + 1;
         const body = await response.text();
-        if (
-          response.status === 200 &&
-          (!body.includes('climb-similar-heading') || (!body.includes('<h1') && !body.includes('"h1"')))
-        ) {
-          invalidClimbBodies += 1;
-        }
+        statuses[response.status] = (statuses[response.status] ?? 0) + 1;
         if (response.status === 200) {
+          if (isRenderedClimb(flight, response.headers.get('content-type'), body)) {
+            renderedClimbs[flight ? 'flight' : 'html'] += 1;
+          } else {
+            invalidClimbBodies += 1;
+          }
           if (renderedText(body, catalogue.frontDoor.beta.unavailable)) {
             unavailableClimbBodies.beta += 1;
           }
@@ -354,6 +360,8 @@ try {
   const retainedGrowthBytes =
     finalWindow.length > 1 ? finalWindow.at(-1).heapUsedBytes - finalWindow[0].heapUsedBytes : null;
   const distinctAttemptedPaths = Math.min(attempted, paths.length);
+  const targetRequests = minutes * requestsPerMinute;
+  const renderedFraction = renderedRateFraction(statuses, invalidClimbBodies, targetRequests);
   const passed =
     !fatal &&
     minutes >= 60 &&
@@ -363,14 +371,13 @@ try {
     retainedGrowthBytes <= 64 * 1024 * 1024 &&
     transportErrors === 0 &&
     invalidClimbBodies === 0 &&
-    attempted >= minutes * requestsPerMinute * 0.9 &&
+    renderedClimbs.html > 0 &&
+    renderedClimbs.flight > 0 &&
+    renderedFraction >= 0.9 &&
     !statuses[500] &&
     !statuses[502] &&
-    (statuses[200] ?? 0) > attempted * 0.5 &&
     unavailableClimbBodies.related < (statuses[200] ?? 0) * 0.5 &&
-    samples.every(
-      (sample) => (sample.guard?.active ?? 0) <= 16 && !sample.guard?.pressure && !sample.guard?.pressureRejected,
-    );
+    withinRenderBudget(samples, statuses[200] ?? 0);
   report = {
     passed,
     minutes,
@@ -378,13 +385,15 @@ try {
     distinctPaths: paths.length,
     distinctAttemptedPaths,
     evidence,
-    targetRequests: minutes * requestsPerMinute,
-    achievedRateFraction: attempted / (minutes * requestsPerMinute),
+    targetRequests,
+    achievedRateFraction: attempted / targetRequests,
+    renderedRateFraction: renderedFraction,
     attempted,
     skipped,
     statuses,
     transportErrors,
     invalidClimbBodies,
+    renderedClimbs,
     unavailableClimbBodies,
     peakOutstanding,
     retainedGrowthBytes,
@@ -425,6 +434,7 @@ try {
         output,
         attempted,
         statuses,
+        renderedClimbs,
         retainedGrowthBytes: report.retainedGrowthBytes,
         fatal: report.fatal,
         shutdown: report.shutdown,

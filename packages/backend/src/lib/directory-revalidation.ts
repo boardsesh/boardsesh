@@ -73,6 +73,7 @@ export function invalidateBoardDirectories(
 }
 
 const locationFields = ['name', 'latitude', 'longitude', 'isPublic', 'isUnlisted', 'hideLocation'];
+const gymBoardFields = ['angle', 'layoutId', 'sizeId', 'isPublic', 'isUnlisted'];
 const sprayFields = [...locationFields, 'locationName', 'angle', 'gymId', 'slug'];
 
 export function invalidateBoardEdit(
@@ -91,7 +92,7 @@ export function invalidateBoardEdit(
     ) {
       invalidateDirectory('spraywalls', executor);
     }
-  } else if (edit.board.gymId != null && edit.fields?.includes('angle')) {
+  } else if (edit.board.gymId != null && edit.fields?.some((field) => gymBoardFields.includes(field))) {
     invalidateDirectory('gyms', executor);
   }
 }
@@ -109,7 +110,7 @@ export function invalidateBoardWrite(
     } else {
       invalidateSprayWallEdit(executor, before, changes);
     }
-  } else if (before.gymId != null && (restored || 'angle' in changes)) {
+  } else if (before.gymId != null && (restored || gymBoardFields.some((field) => field in changes))) {
     invalidateDirectory('gyms', executor);
   }
 }

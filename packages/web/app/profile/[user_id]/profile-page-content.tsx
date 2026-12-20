@@ -54,9 +54,8 @@ export default function ProfilePageContent({
   const { t } = useTranslation('profile');
   const { t: tSettings } = useTranslation('settings');
 
-  const { loading, notFound, profile, setProfile, isOwnProfile, statisticsSummary, allBoardsTicks } = useProfileData(
-    userId,
-    {
+  const { loading, notFound, profile, canSeedActivity, setProfile, isOwnProfile, statisticsSummary, allBoardsTicks } =
+    useProfileData(userId, {
       initialProfile: initialProfile ?? undefined,
       initialProfileStats: initialProfileStats ?? undefined,
       initialPercentile,
@@ -64,8 +63,7 @@ export default function ProfilePageContent({
       initialLogbook,
       initialIsOwnProfile,
       initialNotFound,
-    },
-  );
+    });
 
   // Build overview bars from the live cache rather than the SSR-only prop, so
   // the chart updates after a tick mutation invalidates ['userTicks', ...].
@@ -144,7 +142,12 @@ export default function ProfilePageContent({
         )}
 
         {/* Beta videos contributed by this user */}
-        <ProfileBetaSection userId={userId} initialBeta={initialUserBeta} />
+        {profile && (
+          <ProfileBetaSection
+            userId={userId}
+            initialBeta={canSeedActivity && profile === initialProfile ? initialUserBeta : undefined}
+          />
+        )}
 
         {/* Navigation cards */}
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>

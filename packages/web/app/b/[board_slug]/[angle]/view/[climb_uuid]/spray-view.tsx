@@ -1,7 +1,7 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import type { ResolvedBoard } from '@/app/lib/board-slug-utils';
+import type { ClimbViewBoard } from '@/app/lib/board-slug-utils';
 import SprayClimbFrontDoor from '@/app/components/spray-wall/spray-climb-front-door';
 import { buildSprayOgImageUrl } from '@/app/components/board-renderer/util';
 import { getClimb } from '@/app/lib/data/queries';
@@ -53,7 +53,7 @@ import type { ParsedBoardRouteParametersWithUuid } from '@/app/lib/types';
  */
 
 type SprayViewMetadataArgs = {
-  board: ResolvedBoard;
+  board: ClimbViewBoard;
   parsedParams: ParsedBoardRouteParametersWithUuid;
   boardSlugParam: string;
   wallParam: string | string[] | undefined;
@@ -125,7 +125,7 @@ export async function buildSprayViewMetadata({
 }
 
 type SprayViewPageArgs = {
-  board: ResolvedBoard;
+  board: ClimbViewBoard;
   parsedParams: ParsedBoardRouteParametersWithUuid;
   wallParam: string | string[] | undefined;
 };

@@ -10,7 +10,7 @@ import type { BoardName } from '../types';
 /** Check the primary at admission, including every rendered recommendation.
  * Deleted accounts can leave user_id null, so check authorship independently.
  */
-export async function arePublicCatalogueClimbs(board: string, uuids: string[]) {
+export async function arePublicCatalogueClimbs(board: string, uuids: string[], budgetMs: number) {
   const query = new QueryBuilder()
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
@@ -30,7 +30,7 @@ export async function arePublicCatalogueClimbs(board: string, uuids: string[]) {
   const rows = await withReadDeadline(
     'public-climb-cache-admission',
     pool.unsafe(query.sql, query.params as Parameters<typeof pool.unsafe>[1]),
-    Math.min(350, remainingReadBudgetMs()),
+    Math.min(budgetMs, remainingReadBudgetMs()),
   );
   return rows.length === uuids.length;
 }

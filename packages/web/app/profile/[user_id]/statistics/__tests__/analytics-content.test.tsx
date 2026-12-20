@@ -30,6 +30,7 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     loading: false,
     notFound: false,
     profile: null,
+    canSeedActivity: false,
     setProfile: vi.fn(),
     isOwnProfile: false,
     selectedBoard: 'all',

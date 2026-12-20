@@ -146,13 +146,7 @@ const resolveBoardBySlug = vi.fn(async () => resolvedBoard);
 
 vi.mock('@/app/lib/board-slug-utils', () => ({
   resolveBoardBySlug,
-  boardToRouteParams: vi.fn(() => ({
-    board_name: 'kilter',
-    layout_id: boardConfig.layoutId,
-    size_id: boardConfig.sizeId,
-    set_ids: boardConfig.setIds,
-    angle: boardConfig.angle,
-  })),
+  resolveClimbViewBoard: resolveBoardBySlug,
   boardToRouteParamsFromAngleSegment: vi.fn(() => ({
     board_name: 'kilter',
     layout_id: boardConfig.layoutId,

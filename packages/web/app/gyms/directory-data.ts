@@ -2,10 +2,13 @@ import 'server-only';
 import * as Sentry from '@sentry/nextjs';
 import {
   SEARCH_GYMS_DIRECTORY,
+  SEARCH_GYMS_DIRECTORY_COUNTS,
   type GymDirectoryCard,
+  type SearchGymsDirectoryCountsQueryResponse,
   type SearchGymsDirectoryQueryResponse,
 } from '@boardsesh/graphql/operations';
 import type { SearchGymsInput } from '@boardsesh/shared-schema';
+import { isCatalogueBoardType } from '@boardsesh/board-constants';
 import { toGymBoardFilterInput } from '@boardsesh/gym-filters';
 import { createCachedGraphQLQuery, executeGraphQLInternal } from '@/app/lib/graphql/server-cached-client';
 import { DIRECTORY_PAGE_SIZE, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
@@ -45,11 +48,9 @@ const runDirectoryQuery = createCachedGraphQLQuery<SearchGymsDirectoryQueryRespo
   DIRECTORY_TIMEOUT_MS,
 );
 
-// Same document, separate cache tag and a longer revalidate: the four facet
-// totals are identical for every visitor and every page of results, so they
-// should not be evicted every time somebody types a new search.
-const runFacetCountQuery = createCachedGraphQLQuery<SearchGymsDirectoryQueryResponse, { input: SearchGymsInput }>(
-  SEARCH_GYMS_DIRECTORY,
+// The four totals are identical for every visitor and every page of results.
+const runFacetCountQuery = createCachedGraphQLQuery<SearchGymsDirectoryCountsQueryResponse>(
+  SEARCH_GYMS_DIRECTORY_COUNTS,
   FACET_COUNT_CACHE_TAG,
   FACET_COUNT_REVALIDATE_SECONDS,
   DIRECTORY_TIMEOUT_MS,
@@ -126,7 +127,13 @@ export async function fetchDirectoryPage(
       ok: true,
       // A slugless gym cannot be linked. `requireSlug` should already have
       // excluded it; this is the render-side belt to that braces.
-      gyms: connection.gyms.filter((gym) => Boolean(gym.slug)),
+      gyms: connection.gyms
+        .filter((gym) => Boolean(gym.slug))
+        .map((gym) => ({
+          ...gym,
+          // Do not serialize non-catalogue walls into the map or card props.
+          boardSummaries: gym.boardSummaries.filter(({ boardType }) => isCatalogueBoardType(boardType)),
+        })),
       totalCount: connection.totalCount,
     };
   } catch (error) {
@@ -138,59 +145,28 @@ export async function fetchDirectoryPage(
 export type FacetCounts = Record<DirectoryFacet, number>;
 export type FacetCountsResult = { ok: true; counts: FacetCounts } | { ok: false };
 
-export async function fetchFacetTotal(boardTypes: string[], fresh = false): Promise<number | null> {
-  try {
-    const runQuery = fresh ? runLiveDirectoryQuery : runFacetCountQuery;
-    const response = await runQuery({
-      input: {
-        ...(boardTypes.length > 0 ? { boardTypes } : {}),
-        requireSlug: true,
-        requireLocation: true,
-        // `totalCount` is what we're after; one row is the cheapest page the
-        // connection will hand back. It is still a full enriched row that gets
-        // thrown away — see the note on `fetchFacetCounts`.
-        limit: 1,
-        offset: 0,
-      },
-    });
-    return response.searchGyms.totalCount;
-  } catch (error) {
-    reportDirectoryFailure('fetchFacetTotal', error);
-    return null;
-  }
-}
-
-/**
- * Live counts for the four facets.
- *
- * These count GYMS, one `totalCount` per board type — not boards. DB-04's
- * board-mix numbers (moonboard 2,586 / kilter 1,786 / tension 465) count
- * BOARDS and will not match what renders here; that is expected and the two are
- * not meant to be reconciled. The `countHint` string on the page says so to
- * readers as well.
- *
- * COST, known and accepted for now: four `searchGyms` calls that each enrich a
- * row they discard, purely to read `totalCount`. Cached for 15 minutes and
- * shared across every visitor and every page, so it is four queries per cold
- * render, not per request. A count-only backend path would remove them; it is
- * not worth a GraphQL addition in this PR.
- *
- * A single failed total fails the whole set rather than showing three real
- * numbers next to a fabricated zero.
- */
+/** One request counts gyms per facet. A failed total hides the entire set. */
 export async function fetchFacetCounts(fresh = false): Promise<FacetCountsResult> {
-  // Spelled out rather than mapped over BOARD_FACETS so the destructuring is a
-  // real tuple and a renamed facet is a compile error, not a silent zero.
-  const [all, kilter, moonboard, tension] = await Promise.all([
-    fetchFacetTotal([], fresh),
-    fetchFacetTotal(['kilter'], fresh),
-    fetchFacetTotal(['moonboard'], fresh),
-    fetchFacetTotal(['tension'], fresh),
-  ]);
-
-  if (all === null || kilter === null || moonboard === null || tension === null) {
+  try {
+    const response = fresh
+      ? await executeGraphQLInternal<SearchGymsDirectoryCountsQueryResponse>(
+          SEARCH_GYMS_DIRECTORY_COUNTS,
+          undefined,
+          AbortSignal.timeout(DIRECTORY_TIMEOUT_MS),
+        )
+      : await runFacetCountQuery();
+    const counts = {
+      all: response.all.totalCount,
+      kilter: response.kilter.totalCount,
+      moonboard: response.moonboard.totalCount,
+      tension: response.tension.totalCount,
+    };
+    if (!Object.values(counts).every((count) => Number.isInteger(count) && count >= 0)) {
+      throw new Error('Invalid gym directory facet count');
+    }
+    return { ok: true, counts };
+  } catch (error) {
+    reportDirectoryFailure('fetchFacetCounts', error);
     return { ok: false };
   }
-
-  return { ok: true, counts: { all, kilter, moonboard, tension } };
 }
