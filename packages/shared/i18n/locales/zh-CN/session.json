@@ -472,6 +472,7 @@
       "noSticker": "无",
       "chooseClip": "选择要分享到 Instagram 的视频",
       "stickerHint": "我们会复制配文。发布前记得在 Instagram 中粘贴。",
+      "stickerHintIos": "发布前，回到 Boardsesh，点击“复制配文”，再粘贴到 Instagram。如果你的 iPhone 支持面容 ID，沿屏幕底边滑动即可切换 App。",
       "stickerFailed": "无法添加贴纸。请重试，或选择「无」打开 Instagram。",
       "instagramNotInstalled": "未安装 Instagram，已改为打开网站",
       "instagramOpenFailed": "无法打开 Instagram",

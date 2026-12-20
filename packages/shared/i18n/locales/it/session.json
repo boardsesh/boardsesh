@@ -472,6 +472,7 @@
       "noSticker": "Nessuno",
       "chooseClip": "Scegli un video per Instagram",
       "stickerHint": "Copieremo la didascalia. Incollala su Instagram prima di pubblicare.",
+      "stickerHintIos": "Prima di pubblicare, torna a Boardsesh, tocca «Copia didascalia» e incollala su Instagram. Su iPhone con Face ID, scorri lungo il bordo inferiore per cambiare app.",
       "stickerFailed": "Impossibile aggiungere l’adesivo. Riprova o scegli «Nessuno» per aprire Instagram.",
       "instagramNotInstalled": "Instagram non è installato: si è aperto il sito",
       "instagramOpenFailed": "Impossibile aprire Instagram",
