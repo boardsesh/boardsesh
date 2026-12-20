@@ -1153,7 +1153,7 @@ pre-import empty result set.
 
   | Property | Interval or calculation |
   | --- | --- |
-  | `wallMs` | Whole operation, including disk preparation, validation and retention work |
+  | `wallMs` | Operation through the transfer report, including preparation and verification |
   | `firstByteMs` | From operation start to the first positive progress callback |
   | `wireKbps` | Historical rate using the manifest's stored bytes × 8 / positive `wallMs` on completion |
   | `taskMs` | JS invocation of `downloadAsync()` to observed settlement, in milliseconds |

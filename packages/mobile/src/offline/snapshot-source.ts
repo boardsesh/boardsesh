@@ -57,6 +57,8 @@ import {
   type ArtifactTransferReport,
 } from './artifact-transfer-telemetry';
 
+type TransferTiming = Pick<ArtifactTransferReport, 'firstByteMs' | 'taskFirstProgressMs' | 'taskMs'>;
+
 // Fixed per platform for the lifetime of the bundle: iOS uses a background
 // URLSession so locking the phone does not kill a 100 MB transfer; Android uses
 // the DownloadTask foreground arm (its native implementation ignores session
@@ -332,8 +334,6 @@ function sweepSupersededArtifacts(keepFileName: string): void {
     deleteArtifactWithSidecar(entry);
   }
 }
-
-type TransferTiming = Pick<ArtifactTransferReport, 'firstByteMs' | 'taskFirstProgressMs' | 'taskMs'>;
 
 /**
  * The task strategy passes `sessionType` explicitly on both platforms so the
