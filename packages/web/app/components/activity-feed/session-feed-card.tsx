@@ -109,7 +109,6 @@ export default function SessionFeedCard({ session, workoutHeadline = null }: Ses
     goal,
     notes,
     upvotes,
-    downvotes,
     commentCount,
     socialEntityType,
     socialEntityId,
@@ -371,13 +370,7 @@ export default function SessionFeedCard({ session, workoutHeadline = null }: Ses
             social on the day's hardest tick and reports that via socialEntityType /
             socialEntityId. Hard-coding "session" here posts a `daily:...` id that
             validateEntityExists rejects, so voting and commenting fail outright. */}
-        <VoteButton
-          entityType={socialEntityType}
-          entityId={socialEntityId}
-          initialUpvotes={upvotes}
-          initialDownvotes={downvotes}
-          likeOnly
-        />
+        <VoteButton entityType={socialEntityType} entityId={socialEntityId} initialUpvotes={upvotes} likeOnly />
         <FeedCommentButton entityType={socialEntityType} entityId={socialEntityId} commentCount={commentCount} />
       </Box>
     </Card>

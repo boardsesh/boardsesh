@@ -731,8 +731,8 @@ export const activityFeedTypeDefs = /* GraphQL */ `
     goal: String
     notes: String
     upvotes: Int!
-    downvotes: Int!
-    voteScore: Int!
+    downvotes: Int! @deprecated(reason: "Sessions and ticks only support likes. Use upvotes.")
+    voteScore: Int! @deprecated(reason: "Use upvotes for the number of likes.")
     commentCount: Int!
   }
 

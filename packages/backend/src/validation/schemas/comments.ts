@@ -49,16 +49,21 @@ export const UpdateCommentInputSchema = z.object({
 /**
  * Vote input validation schema
  */
-export const VoteInputSchema = z.object({
-  entityType: SocialEntityTypeSchema,
-  entityId: z.string().min(1, 'Entity ID cannot be empty').max(200, 'Entity ID too long'),
-  value: z
-    .number()
-    .int()
-    .refine((v) => v === 1 || v === -1, {
-      message: 'Vote value must be +1 or -1',
-    }),
-});
+export const VoteInputSchema = z
+  .object({
+    entityType: SocialEntityTypeSchema,
+    entityId: z.string().min(1, 'Entity ID cannot be empty').max(200, 'Entity ID too long'),
+    value: z
+      .number()
+      .int()
+      .refine((direction) => direction === 1 || direction === -1, {
+        message: 'Vote value must be +1 or -1',
+      }),
+  })
+  .refine(({ entityType, value }) => value !== -1 || (entityType !== 'session' && entityType !== 'tick'), {
+    path: ['value'],
+    message: 'Sessions and ticks only support likes (+1)',
+  });
 
 /**
  * Comments query input validation schema
