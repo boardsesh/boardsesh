@@ -5601,7 +5601,7 @@
   },
   {
     "name": "ws",
-    "version": "7.5.13",
+    "version": "7.5.16",
     "license": "MIT",
     "repository": "https://github.com/websockets/ws",
     "publisher": "Einar Otto Stangvik",
@@ -5609,7 +5609,7 @@
   },
   {
     "name": "ws",
-    "version": "8.22.2",
+    "version": "8.23.4",
     "license": "MIT",
     "repository": "https://github.com/websockets/ws",
     "publisher": "Einar Otto Stangvik",

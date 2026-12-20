@@ -7,7 +7,7 @@ settings:
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@1.6.0
   vitest@*: 5.1.0
-  ws@>=8.0.0 <9.0.0: 8.22.2
+  ws@>=8.0.0 <9.0.0: 8.23.4
   baseline-browser-mapping: 2.11.24
   caniuse-lite: 1.0.30001810
   expo-updates-interface: 58.0.1
@@ -128,8 +128,8 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@25.9.5)(@vitest/browser-preview@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0(vitest@5.1.0))(@voidzero-dev/vite-plus-core@1.6.0(@types/node@25.9.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.0))(happy-dom@20.11.6(bufferutil@4.1.0))(jsdom@28.1.0(@noble/hashes@2.4.0)(canvas@3.2.3)(supports-color@8.1.1))
       ws:
-        specifier: 8.22.2
-        version: 8.22.2(bufferutil@4.1.0)
+        specifier: 8.23.4
+        version: 8.23.4(bufferutil@4.1.0)
       xcode:
         specifier: ^3.0.1
         version: 3.0.1
@@ -388,7 +388,7 @@ importers:
         version: 0.3.2(graphql@16.14.2)
       graphql-ws:
         specifier: ^6.2.0
-        version: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
+        version: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
       graphql-yoga:
         specifier: ^5.21.2
         version: 5.22.0(graphql@16.14.2)
@@ -429,8 +429,8 @@ importers:
         specifier: ^4.9.0
         version: 4.9.0
       ws:
-        specifier: 8.22.2
-        version: 8.22.2(bufferutil@4.1.0)
+        specifier: 8.23.4
+        version: 8.23.4(bufferutil@4.1.0)
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -1144,7 +1144,7 @@ importers:
         version: 7.4.0(graphql@16.14.2)
       graphql-ws:
         specifier: ^6.2.0
-        version: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
+        version: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
       i18next:
         specifier: ^26.3.6
         version: 26.4.0(typescript@7.0.2)
@@ -1731,7 +1731,7 @@ importers:
     dependencies:
       graphql-ws:
         specifier: ^6.2.0
-        version: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
+        version: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
     devDependencies:
       graphql-request:
         specifier: ^7.4.0
@@ -2463,7 +2463,7 @@ importers:
         version: 7.4.0(graphql@16.14.2)
       graphql-ws:
         specifier: ^6.2.0
-        version: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
+        version: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
       i18next:
         specifier: ^26.3.6
         version: 26.4.0(typescript@7.0.2)
@@ -2537,8 +2537,8 @@ importers:
         specifier: ^6.0.1
         version: 6.1.1
       ws:
-        specifier: 8.22.2
-        version: 8.22.2(bufferutil@4.1.0)
+        specifier: 8.23.4
+        version: 8.23.4(bufferutil@4.1.0)
       yup:
         specifier: ^1.7.1
         version: 1.7.1
@@ -4197,7 +4197,7 @@ packages:
   '@expo/ws-tunnel@2.1.2':
     resolution: {integrity: sha512-rL1m6Foo2nsgjT2FTXGJv29ctNopCfNxiP1TRntI4ZJt2+CVAi4S91+9eRHyoBdp/0sAM9XGFEt5poVaiHPziQ==}
     peerDependencies:
-      ws: 8.22.2
+      ws: 8.23.4
 
   '@expo/xcpretty@4.4.6':
     resolution: {integrity: sha512-uRaZZ/IsX1WkFW69xxTZtMeRvI5ziD9yoian+FMqdhITkU6NGvIWd5uRMh2Gbo/6xstpQ4v0GtF1V5YatTwzDA==}
@@ -9944,7 +9944,7 @@ packages:
       '@fastify/websocket': ^10 || ^11
       crossws: ~0.3
       graphql: ^15.10.1 || ^16 || ^17
-      ws: 8.22.2
+      ws: 8.23.4
     peerDependenciesMeta:
       '@fastify/websocket':
         optional: true
@@ -10263,12 +10263,12 @@ packages:
   isomorphic-ws@5.0.0:
     resolution: {integrity: sha512-muId7Zzn9ywDsyXgTIafTry2sV3nySZeUDe6YedVd1Hvuuep5AsIlqK+XefWpYTyJG5e503F2xIuT2lcU6rCSw==}
     peerDependencies:
-      ws: 8.22.2
+      ws: 8.23.4
 
   isows@1.0.7:
     resolution: {integrity: sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg==}
     peerDependencies:
-      ws: 8.22.2
+      ws: 8.23.4
 
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
@@ -13296,8 +13296,8 @@ packages:
     resolution: {integrity: sha512-OTIk8iR8/aCRWBqvxrzxR0hgxWpnYBblY1S5hDWBQfk/VFmJwzmJgQFN3WsoUKHISv2eAwe+PpbUzyL1CKTLXg==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  ws@7.5.13:
-    resolution: {integrity: sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA==}
+  ws@7.5.16:
+    resolution: {integrity: sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -13308,8 +13308,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.22.2:
-    resolution: {integrity: sha512-/rEZ2ejown2N5gxVTHUu9bVVC7ttu0/Tgzf5hbTOixR3Fs7mbbXgn2DbdbcKgJOmpQMtrIUWivtYuVMnp/W/yA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -14833,7 +14833,7 @@ snapshots:
       '@expo/router-server': 58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12)(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@8.1.1)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.22.2(bufferutil@4.1.0))
+      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.23.4(bufferutil@4.1.0))
       '@expo/xcpretty': 4.4.6
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2(bufferutil@4.1.0)(supports-color@8.1.1)
@@ -14871,7 +14871,7 @@ snapshots:
       tinyglobby: 0.2.17
       toqr: 0.1.1
       wrap-ansi: 7.0.0
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     optionalDependencies:
       expo-router: 58.1.1(2155c1e20b5d47b5a5d62a4484a6d3e0)
       react-native: 0.88.2(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.2.18)(bufferutil@4.1.0)(react@19.2.8)(supports-color@8.1.1)
@@ -14914,7 +14914,7 @@ snapshots:
       '@expo/router-server': 58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12)(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@8.1.1)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.22.2(bufferutil@4.1.0))
+      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.23.4(bufferutil@4.1.0))
       '@expo/xcpretty': 4.4.6
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2(bufferutil@4.1.0)(supports-color@8.1.1)
@@ -14952,7 +14952,7 @@ snapshots:
       tinyglobby: 0.2.17
       toqr: 0.1.1
       wrap-ansi: 7.0.0
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     optionalDependencies:
       expo-router: 58.1.1(297aeeff7bb2b227c228da7044a0e30d)
       react-native: 0.88.2(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.2.8)(supports-color@8.1.1)
@@ -14994,7 +14994,7 @@ snapshots:
       '@expo/router-server': 58.0.28(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12)(expo-router@58.1.1)(expo-server@58.1.2)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(supports-color@8.1.1)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.22.2(bufferutil@4.1.0))
+      '@expo/ws-tunnel': 2.1.2(typescript@7.0.2)(ws@8.23.4(bufferutil@4.1.0))
       '@expo/xcpretty': 4.4.6
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2(bufferutil@4.1.0)(supports-color@8.1.1)
@@ -15032,7 +15032,7 @@ snapshots:
       tinyglobby: 0.2.17
       toqr: 0.1.1
       wrap-ansi: 7.0.0
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     optionalDependencies:
       expo-router: 58.1.1(f85b3a7255f42aecce7f4d971f03ea08)
       react-native: 0.88.2(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1)
@@ -15587,11 +15587,11 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       react-native-worklets: 0.14.2(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(react-native@0.88.2(patch_hash=b96480f634ad5f1a5a4ebe0aebac02809ab86b8e07357ec0c19afa93f45a05fa)(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@8.1.1))(bufferutil@4.1.0)(supports-color@8.1.1))(@types/react@19.3.0)(bufferutil@4.1.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
 
-  '@expo/ws-tunnel@2.1.2(typescript@7.0.2)(ws@8.22.2(bufferutil@4.1.0))':
+  '@expo/ws-tunnel@2.1.2(typescript@7.0.2)(ws@8.23.4(bufferutil@4.1.0))':
     dependencies:
       2g: 1.0.1(typescript@7.0.2)
       fetch-nodeshim: 0.4.12
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - typescript
 
@@ -15909,10 +15909,10 @@ snapshots:
       '@graphql-tools/utils': 10.11.0(graphql@16.14.2)
       '@whatwg-node/disposablestack': 0.0.6
       graphql: 16.14.2
-      graphql-ws: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
-      isomorphic-ws: 5.0.0(ws@8.22.2(bufferutil@4.1.0))
+      graphql-ws: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
+      isomorphic-ws: 5.0.0(ws@8.23.4(bufferutil@4.1.0))
       tslib: 2.9.1
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - '@fastify/websocket'
       - bufferutil
@@ -15925,10 +15925,10 @@ snapshots:
       '@graphql-tools/utils': 11.2.2(graphql@16.14.2)
       '@whatwg-node/disposablestack': 0.0.6
       graphql: 16.14.2
-      graphql-ws: 6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0))
-      isows: 1.0.7(ws@8.22.2(bufferutil@4.1.0))
+      graphql-ws: 6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0))
+      isows: 1.0.7(ws@8.23.4(bufferutil@4.1.0))
       tslib: 2.9.1
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - '@fastify/websocket'
       - bufferutil
@@ -15970,9 +15970,9 @@ snapshots:
       '@graphql-tools/utils': 12.0.0(graphql@16.14.2)
       '@types/ws': 8.18.1
       graphql: 16.14.2
-      isomorphic-ws: 5.0.0(ws@8.22.2(bufferutil@4.1.0))
+      isomorphic-ws: 5.0.0(ws@8.23.4(bufferutil@4.1.0))
       tslib: 2.9.1
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -16132,10 +16132,10 @@ snapshots:
       '@whatwg-node/fetch': 0.10.13
       '@whatwg-node/promise-helpers': 1.3.2
       graphql: 16.14.2
-      isomorphic-ws: 5.0.0(ws@8.22.2(bufferutil@4.1.0))
+      isomorphic-ws: 5.0.0(ws@8.23.4(bufferutil@4.1.0))
       sync-fetch: 0.6.0-2
       tslib: 2.8.1
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - '@fastify/websocket'
       - '@types/node'
@@ -16154,10 +16154,10 @@ snapshots:
       '@whatwg-node/fetch': 0.10.13
       '@whatwg-node/promise-helpers': 1.3.2
       graphql: 16.14.2
-      isomorphic-ws: 5.0.0(ws@8.22.2(bufferutil@4.1.0))
+      isomorphic-ws: 5.0.0(ws@8.23.4(bufferutil@4.1.0))
       sync-fetch: 0.6.0
       tslib: 2.8.1
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - '@fastify/websocket'
       - '@types/node'
@@ -18020,7 +18020,7 @@ snapshots:
       nullthrows: 1.1.1
       open: 8.4.2
       serve-static: 1.16.3(supports-color@8.1.1)
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -19185,7 +19185,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@25.9.5)(@vitest/browser-preview@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0(vitest@5.1.0))(@voidzero-dev/vite-plus-core@1.6.0(@types/node@25.9.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.0))(happy-dom@20.11.6(bufferutil@4.1.0))(jsdom@28.1.0(@noble/hashes@2.4.0)(canvas@3.2.3)(supports-color@8.1.1))
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -19203,7 +19203,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@25.9.5)(@vitest/browser-preview@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@25.9.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))(happy-dom@20.11.6(bufferutil@4.1.0))(jsdom@28.1.0(@noble/hashes@2.4.0)(canvas@3.2.3)(supports-color@8.1.1))
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -22035,11 +22035,11 @@ snapshots:
     dependencies:
       graphql: 16.14.2
 
-  graphql-ws@6.2.1(graphql@16.14.2)(ws@8.22.2(bufferutil@4.1.0)):
+  graphql-ws@6.2.1(graphql@16.14.2)(ws@8.23.4(bufferutil@4.1.0)):
     dependencies:
       graphql: 16.14.2
     optionalDependencies:
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
 
   graphql-yoga@5.22.0(graphql@16.14.2):
     dependencies:
@@ -22067,7 +22067,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -22413,13 +22413,13 @@ snapshots:
 
   isexe@4.0.0: {}
 
-  isomorphic-ws@5.0.0(ws@8.22.2(bufferutil@4.1.0)):
+  isomorphic-ws@5.0.0(ws@8.23.4(bufferutil@4.1.0)):
     dependencies:
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
 
-  isows@1.0.7(ws@8.22.2(bufferutil@4.1.0)):
+  isows@1.0.7(ws@8.23.4(bufferutil@4.1.0)):
     dependencies:
-      ws: 8.22.2(bufferutil@4.1.0)
+      ws: 8.23.4(bufferutil@4.1.0)
 
   jackspeak@3.4.3:
     dependencies:
@@ -23304,7 +23304,7 @@ snapshots:
       serialize-error: 2.1.0
       source-map: 0.5.7
       throat: 5.0.0
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
       yargs: 17.7.3
     transitivePeerDependencies:
       - bufferutil
@@ -23351,7 +23351,7 @@ snapshots:
       serialize-error: 2.1.0
       source-map: 0.5.7
       throat: 5.0.0
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
       yargs: 17.7.3
     transitivePeerDependencies:
       - bufferutil
@@ -24588,7 +24588,7 @@ snapshots:
   react-devtools-core@6.1.5(bufferutil@4.1.0):
     dependencies:
       shell-quote: 1.10.0
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -24976,7 +24976,7 @@ snapshots:
       stacktrace-parser: 0.1.11
       tinyglobby: 0.2.17
       whatwg-fetch: 3.6.20
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
       yargs: 17.7.3
     optionalDependencies:
       '@types/react': 19.2.18
@@ -25019,7 +25019,7 @@ snapshots:
       stacktrace-parser: 0.1.11
       tinyglobby: 0.2.17
       whatwg-fetch: 3.6.20
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
       yargs: 17.7.3
     optionalDependencies:
       '@types/react': 19.3.0
@@ -25061,7 +25061,7 @@ snapshots:
       stacktrace-parser: 0.1.11
       tinyglobby: 0.2.17
       whatwg-fetch: 3.6.20
-      ws: 7.5.13(bufferutil@4.1.0)
+      ws: 7.5.16(bufferutil@4.1.0)
       yargs: 17.7.3
     optionalDependencies:
       '@types/react': 19.3.0
@@ -26477,11 +26477,11 @@ snapshots:
     dependencies:
       signal-exit: 4.1.0
 
-  ws@7.5.13(bufferutil@4.1.0):
+  ws@7.5.16(bufferutil@4.1.0):
     optionalDependencies:
       bufferutil: 4.1.0
 
-  ws@8.22.2(bufferutil@4.1.0):
+  ws@8.23.4(bufferutil@4.1.0):
     optionalDependencies:
       bufferutil: 4.1.0
 
