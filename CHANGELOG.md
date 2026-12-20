@@ -6,8 +6,18 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-20
 
+### New
+
+- Copy a link in one tap or share a Story or Reel. A larger preview makes the holds easier to see before you post. ([#8906](https://github.com/boardsesh/boardsesh/pull/8906))
+
 ### Fixed
 
+- On an unfolded iPhone Duo, starting a rest keeps the holds in place. ([#8900](https://github.com/boardsesh/boardsesh/pull/8900))
+- Your crew’s rest timer keeps the next climb moving when you switch workout stages. ([#8899](https://github.com/boardsesh/boardsesh/pull/8899))
+- Retry a timed-out gym save without listing the gym twice. ([#8897](https://github.com/boardsesh/boardsesh/pull/8897))
+- If the queue empties while you pick a Quantum color, the picker stays open and explains why nothing lit. ([#8896](https://github.com/boardsesh/boardsesh/pull/8896))
+- Downvoting a comment no longer tells its author you liked it. ([#8895](https://github.com/boardsesh/boardsesh/pull/8895))
+- If a shared climb takes too long to load, you can try again sooner. ([#8893](https://github.com/boardsesh/boardsesh/pull/8893))
 - Join Discord opens the invite in Discord or your browser on iPhone. ([#8898](https://github.com/boardsesh/boardsesh/pull/8898))
 - Public climb lists load faster on boards with few logged ascents at your angle. ([#8892](https://github.com/boardsesh/boardsesh/pull/8892))
 - When you return to an edit after losing connection, Boardsesh can confirm a save that already went through. ([#8891](https://github.com/boardsesh/boardsesh/pull/8891))

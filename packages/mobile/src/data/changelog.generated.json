@@ -1,6 +1,55 @@
 {
-  "generatedAt": "2026-12-20T05:55:58.938Z",
+  "generatedAt": "2026-12-20T06:28:32.651Z",
   "entries": [
+    {
+      "prNumber": 8900,
+      "category": "fixed",
+      "title": "On an unfolded iPhone Duo, starting a rest keeps the holds in place.",
+      "mergedAt": "2026-12-20T06:18:14Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8900"
+    },
+    {
+      "prNumber": 8899,
+      "category": "fixed",
+      "title": "Your crew’s rest timer keeps the next climb moving when you switch workout stages.",
+      "mergedAt": "2026-12-20T06:17:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8899"
+    },
+    {
+      "prNumber": 8897,
+      "category": "fixed",
+      "title": "Retry a timed-out gym save without listing the gym twice.",
+      "mergedAt": "2026-12-20T06:17:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8897"
+    },
+    {
+      "prNumber": 8896,
+      "category": "fixed",
+      "title": "If the queue empties while you pick a Quantum color, the picker stays open and explains why nothing lit.",
+      "mergedAt": "2026-12-20T06:16:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8896"
+    },
+    {
+      "prNumber": 8895,
+      "category": "fixed",
+      "title": "Downvoting a comment no longer tells its author you liked it.",
+      "mergedAt": "2026-12-20T06:16:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8895"
+    },
+    {
+      "prNumber": 8893,
+      "category": "fixed",
+      "title": "If a shared climb takes too long to load, you can try again sooner.",
+      "mergedAt": "2026-12-20T06:16:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8893"
+    },
+    {
+      "prNumber": 8906,
+      "category": "new",
+      "title": "Copy a link in one tap or share a Story or Reel. A larger preview makes the holds easier to see before you post.",
+      "mergedAt": "2026-12-20T06:14:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8906"
+    },
     {
       "prNumber": 8898,
       "category": "fixed",
