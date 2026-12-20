@@ -277,6 +277,20 @@ describe('board slug list share preview', () => {
 });
 
 describe('board slug list page — unresolvable board', () => {
+  it('propagates a board timeout to the retry boundary', async () => {
+    const { notFound } = await import('next/navigation');
+    vi.mocked(notFound).mockClear();
+    const timeout = new DOMException('expired', 'TimeoutError');
+    resolveBoardBySlug.mockRejectedValueOnce(timeout);
+    await expect(
+      pageModule.default({
+        params: Promise.resolve({ board_slug: 'my-board', angle: '40' }),
+        searchParams: Promise.resolve({} as never),
+      }),
+    ).rejects.toBe(timeout);
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
   it('404s instead of rendering the list when the slug does not resolve', async () => {
     const { notFound } = await import('next/navigation');
     vi.mocked(notFound).mockClear();

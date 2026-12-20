@@ -36,6 +36,11 @@
       "import": "./src/sync-error-codes.ts",
       "default": "./src/sync-error-codes.ts"
     },
+    "./board-lookup": {
+      "types": "./src/board-lookup.ts",
+      "import": "./src/board-lookup.ts",
+      "default": "./src/board-lookup.ts"
+    },
     "./client-identity": {
       "types": "./src/client-identity.ts",
       "import": "./src/client-identity.ts",

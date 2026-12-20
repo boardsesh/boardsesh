@@ -1,5 +1,6 @@
 import { sql, and } from 'drizzle-orm';
 import { dbRead } from '../../client';
+import { runSearchRead } from '../../search-transactions';
 import { boardClimbs, boardClimbStats, boardClimbGrades } from '@boardsesh/db/schema';
 import {
   boardClimbStatsAtSetAngle,
@@ -76,22 +77,24 @@ export const countClimbs = async (
   // (getClimbStatsConditions) can reference it as a Boardsesh-grade fallback for
   // a climb with no board_climb_stats row at this angle.
   try {
-    return await withSerialPlan(dbRead, async (tx) => {
-      const base = tx
-        .select({ count: sql<number>`count(*)` })
-        .from(boardClimbs)
-        .leftJoin(boardClimbStats, and(...filters.getClimbStatsJoinConditions()));
-      const withSetAngle = filters.isCrossAngleStats
-        ? base.leftJoin(boardClimbStatsAtSetAngle, and(...filters.getSetAngleStatsJoinConditions()))
-        : base;
-      const withGrades = withSetAngle.leftJoin(boardClimbGrades, and(...filters.getClimbGradesJoinConditions()));
-      // LEFT JOIN, never INNER — an inner join would count only the climbs this
-      // climber has graded, which is the opposite of what the badge means.
-      const result = await (
-        personalGradeJoin ? withGrades.leftJoin(personalGradeJoin.subquery, personalGradeJoin.on) : withGrades
-      ).where(and(...whereConditions));
-      return Number(result[0]?.count ?? 0);
-    });
+    const runCount = () =>
+      withSerialPlan(dbRead, async (tx) => {
+        const base = tx
+          .select({ count: sql<number>`count(*)` })
+          .from(boardClimbs)
+          .leftJoin(boardClimbStats, and(...filters.getClimbStatsJoinConditions()));
+        const withSetAngle = filters.isCrossAngleStats
+          ? base.leftJoin(boardClimbStatsAtSetAngle, and(...filters.getSetAngleStatsJoinConditions()))
+          : base;
+        const withGrades = withSetAngle.leftJoin(boardClimbGrades, and(...filters.getClimbGradesJoinConditions()));
+        // LEFT JOIN, never INNER — an inner join would count only the climbs this
+        // climber has graded, which is the opposite of what the badge means.
+        const result = await (
+          personalGradeJoin ? withGrades.leftJoin(personalGradeJoin.subquery, personalGradeJoin.on) : withGrades
+        ).where(and(...whereConditions));
+        return Number(result[0]?.count ?? 0);
+      });
+    return await runSearchRead(runCount);
   } catch (error) {
     logger.error('Error in countClimbs:', error);
     throw error;

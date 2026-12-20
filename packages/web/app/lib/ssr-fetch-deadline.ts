@@ -1,4 +1,5 @@
 import 'server-only';
+import { BOARD_LOOKUP_TIMEOUT_MS } from '@boardsesh/shared-schema/board-lookup';
 
 /**
  * Wall-clock ceiling for a server-render fetch to the GraphQL backend.
@@ -25,7 +26,7 @@ import 'server-only';
  * over against a slow backend can still hold a response open past this deadline.
  * The deadline bounds the COLD render; the stale-revalidate hole is upstream.
  */
-export const SSR_BACKEND_FETCH_TIMEOUT_MS = 3000;
+export const SSR_BACKEND_FETCH_TIMEOUT_MS = BOARD_LOOKUP_TIMEOUT_MS;
 
 /**
  * Ceiling for per-user GraphQL reads (`executeAuthenticatedGraphQL`): profile,

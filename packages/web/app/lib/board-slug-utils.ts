@@ -1,10 +1,11 @@
 import 'server-only';
 import { cache } from 'react';
+import { z } from 'zod';
+import { boardLookupDeadline, runBoardLookup } from './board-lookup-request';
 import type { ParsedBoardRouteParameters, BoardName } from '@/app/lib/types';
 import { getServerAuthToken } from '@/app/lib/auth/server-auth';
 import { getGraphQLHttpUrl } from '@/app/lib/graphql/client';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
-import { SSR_BACKEND_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { parseBoardAngleSegment, toBoardName } from '@boardsesh/board-config';
 
 export type ResolvedBoard = {
@@ -33,11 +34,8 @@ export type ResolvedBoard = {
  * Resolve a board entity by its slug.
  * Uses React cache() to deduplicate within a single server request.
  *
- * This read is anonymous, and its result lands in a cross-user data cache, so
- * treat every field it returns as disclosable to whoever holds the slug. That
- * is what #4087 changes: it forwards the viewer's token and splits the cache so
- * `boardBySlug` can mask a private board. Until it lands, `isPublic` here is
- * only good enough to drive `noindex` — never to decide what a page renders.
+ * Each request checks access afresh. A schema compatibility retry shares the
+ * original fetch deadline, including time already spent reading the first body.
  *
  * `null` means one thing only: the backend answered cleanly and there is no such
  * board (or it is masked from this viewer). Every failure — a rejected fetch, a
@@ -54,18 +52,17 @@ export type ResolvedBoard = {
  * finishes.
  */
 export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string): Promise<ResolvedBoard | null> => {
-  if (wallUuid === undefined) {
-    return fetchBoardBySlug(slug, undefined);
-  }
+  const signal = await boardLookupDeadline(slug);
+  const authToken = await getServerAuthToken();
   try {
-    return await fetchBoardBySlug(slug, wallUuid);
+    return await fetchBoardBySlug(slug, wallUuid, signal, authToken);
   } catch (error) {
     // The deploy window where www is ahead of the backend: an older schema has no
     // `wallUuid` argument and rejects the whole document. Ask again without it, so
     // the request gets exactly what it got before this argument existed (an
     // unlisted wall is a 404, everything else renders) instead of a 500.
     if (error instanceof UnknownWallUuidArgumentError) {
-      return fetchBoardBySlug(slug, undefined);
+      return fetchBoardBySlug(slug, undefined, signal, authToken);
     }
     throw error;
   }
@@ -83,13 +80,27 @@ export const resolveBoardBySlug = cache(async (slug: string, wallUuid?: string):
  * No `?wall=` capability is ever sent: an unlisted spray wall must read as missing.
  */
 export const resolveBoardBySlugAsStranger = cache(async (slug: string): Promise<ResolvedBoard | null> => {
+  const signal = await boardLookupDeadline(slug);
   if (!(await getServerAuthToken())) {
     return resolveBoardBySlug(slug, undefined);
   }
-  return fetchBoardBySlug(slug, undefined, false);
+  return fetchBoardBySlug(slug, undefined, signal);
 });
 
 class UnknownWallUuidArgumentError extends Error {}
+
+// A partial success must not reach route code that maps a missing field to 404.
+const routingFields = z.object({
+  uuid: z.string().min(1),
+  slug: z.string().min(1),
+  boardType: z.string().min(1),
+  layoutId: z.number().int(),
+  sizeId: z.number().int(),
+  setIds: z.string(),
+  angle: z.number().int(),
+  isPublic: z.boolean(),
+  isUnlisted: z.boolean(),
+});
 
 const BOARD_BY_SLUG_FIELDS = `
         uuid
@@ -119,7 +130,8 @@ const BOARD_BY_SLUG_FIELDS = `
 async function fetchBoardBySlug(
   slug: string,
   wallUuid: string | undefined,
-  asViewer = true,
+  signal: AbortSignal,
+  authToken?: string,
 ): Promise<ResolvedBoard | null> {
   const url = getGraphQLHttpUrl();
   const query =
@@ -128,46 +140,48 @@ async function fetchBoardBySlug(
       : `query BoardBySlugWithWall($slug: String!, $wallUuid: ID) { boardBySlug(slug: $slug, wallUuid: $wallUuid) { ${BOARD_BY_SLUG_FIELDS} } }`;
   const variables = wallUuid === undefined ? { slug } : { slug, wallUuid };
 
-  const authToken = asViewer ? await getServerAuthToken() : undefined;
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...webClientIdentityHeaders() };
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
   }
 
-  // A public board can become private between requests, including anonymous reads.
-  const cacheOptions = { cache: 'no-store' as const };
+  return runBoardLookup(signal, headers, async () => {
+    // A public board can become private between requests, even for anonymous reads.
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query, variables }),
+      signal,
+      cache: 'no-store',
+    });
 
-  // An abort lands in the same bucket as a rejected fetch: it throws, so
-  // `/b/{slug}` answers 5xx (retried by crawlers, never CDN-cached) instead of
-  // holding the connection open for as long as the backend cares to stall.
-  const response = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
-    ...cacheOptions,
-  });
-
-  if (!response.ok) {
-    throw new Error(`[board-slug] boardBySlug lookup for "${slug}" failed with HTTP ${response.status}`);
-  }
-
-  const payload = (await response.json()) as {
-    data?: { boardBySlug?: ResolvedBoard | null } | null;
-    errors?: unknown[];
-  };
-
-  // A 200 carrying `errors` is the shape a backend read deadline produces, and
-  // `data.boardBySlug` is `null` alongside it — indistinguishable from a real
-  // miss unless we look at `errors`.
-  if (Array.isArray(payload.errors) && payload.errors.length > 0) {
-    if (wallUuid !== undefined && payload.errors.some(isUnknownWallUuidArgument)) {
-      throw new UnknownWallUuidArgumentError(`[board-slug] backend has no boardBySlug(wallUuid:) yet`);
+    if (!response.ok) {
+      throw new Error(`[board-slug] boardBySlug lookup failed with HTTP ${response.status}`);
     }
-    throw new Error(`[board-slug] boardBySlug lookup for "${slug}" returned GraphQL errors`);
-  }
 
-  return payload.data?.boardBySlug ?? null;
+    const payload = (await response.json()) as {
+      data?: { boardBySlug?: ResolvedBoard | null } | null;
+      errors?: unknown[];
+    } | null;
+
+    if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+      if (wallUuid !== undefined && payload.errors.every(isUnknownWallUuidArgument)) {
+        throw new UnknownWallUuidArgumentError('[board-slug] backend has no boardBySlug(wallUuid:) yet');
+      }
+      throw new Error('[board-slug] boardBySlug lookup returned GraphQL errors');
+    }
+
+    // Only a clean, explicit null may become a cacheable 404.
+    const board = payload?.data?.boardBySlug;
+    if (
+      (payload?.errors != null && !Array.isArray(payload.errors)) ||
+      board === undefined ||
+      (board !== null && !routingFields.safeParse(board).success)
+    ) {
+      throw new Error('[board-slug] incomplete boardBySlug response');
+    }
+    return board;
+  });
 }
 
 function isUnknownWallUuidArgument(error: unknown): boolean {

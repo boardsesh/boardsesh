@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { headers } from 'next/headers';
 
 const { fetchMock, getServerAuthTokenMock } = vi.hoisted(() => ({
   fetchMock: vi.fn<typeof fetch>(),
@@ -7,6 +8,11 @@ const { fetchMock, getServerAuthTokenMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('server-only', () => ({}));
+const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock('../observability/logger', () => ({ webLogger: { warn } }));
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => new Headers({ 'x-railway-request-id': 'test-edge-request' })),
+}));
 
 vi.mock('react', () => ({
   // React cache is request-scoped in Server Components. Keep the unit under
@@ -62,6 +68,7 @@ function graphQlResponse(board: ResolvedBoard | null): Response {
 
 describe('resolveBoardBySlug', () => {
   beforeEach(() => {
+    warn.mockClear();
     fetchMock.mockReset();
     getServerAuthTokenMock.mockReset();
     getServerAuthTokenMock.mockResolvedValue(undefined);
@@ -151,8 +158,107 @@ describe('resolveBoardBySlug', () => {
     await expect(resolveBoardBySlug(publicBoard.slug, privateBoard.uuid)).resolves.toEqual(publicBoard);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1]?.signal).toBe(fetchMock.mock.calls[0][1]?.signal);
+    const attemptIds = fetchMock.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('x-boardsesh-board-lookup'),
+    );
+    expect(attemptIds[0]).toBeTruthy();
+    expect(attemptIds[1]).not.toBe(attemptIds[0]);
+    expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
     const retryBody = JSON.parse(fetchMock.mock.calls[1][1]?.body as string) as { variables: object };
     expect(retryBody.variables).toEqual({ slug: publicBoard.slug });
+  });
+
+  it('does not restart a timed-out page lookup in a second metadata render', async () => {
+    getServerAuthTokenMock.mockResolvedValue('signed-session-token');
+    const incoming = new Headers();
+    vi.mocked(headers).mockResolvedValue(incoming);
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
+    const failure = new DOMException('expired', 'TimeoutError');
+    try {
+      fetchMock
+        .mockImplementationOnce(async () => {
+          controller.abort(failure);
+          throw failure;
+        })
+        .mockResolvedValueOnce(graphQlResponse(publicBoard));
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      await expect(resolveBoardBySlugAsStranger(publicBoard.slug)).rejects.toBe(failure);
+      expect(getServerAuthTokenMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+      vi.mocked(headers).mockResolvedValueOnce(new Headers());
+      await expect(resolveBoardBySlug(publicBoard.slug)).resolves.toEqual(publicBoard);
+      expect(getServerAuthTokenMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      timeout.mockRestore();
+      vi.mocked(headers).mockImplementation(async () => new Headers({ 'x-railway-request-id': 'test-edge-request' }));
+    }
+  });
+
+  it('does not start a board fetch when session admission consumes the deadline', async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
+    const failure = new DOMException('expired', 'TimeoutError');
+    getServerAuthTokenMock.mockImplementationOnce(async () => {
+      controller.abort(failure);
+      return 'signed-session-token';
+    });
+    try {
+      await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toBe(failure);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('never dispatches a second request once the compatibility lookup has timed out', async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(controller.signal);
+    try {
+      fetchMock.mockImplementationOnce(async () => {
+        controller.abort(new DOMException('expired', 'TimeoutError'));
+        return Response.json({ errors: [{ message: 'Unknown argument "wallUuid"' }] });
+      });
+      await expect(resolveBoardBySlug(publicBoard.slug, privateBoard.uuid)).rejects.toMatchObject({
+        name: 'TimeoutError',
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('logs the request and attempt ids without the viewer, board or capability on timeout', async () => {
+    getServerAuthTokenMock.mockResolvedValueOnce('private-viewer-credential');
+    const failure = new DOMException('expired', 'TimeoutError');
+    fetchMock.mockRejectedValueOnce(failure);
+    await expect(resolveBoardBySlug(privateBoard.slug, privateBoard.uuid)).rejects.toBe(failure);
+    const sent = new Headers(fetchMock.mock.calls[0][1]?.headers);
+    expect(sent.has('x-railway-request-id')).toBe(false);
+    expect(warn).toHaveBeenCalledWith('[boardBySlug] web lookup', {
+      lookupId: sent.get('x-boardsesh-board-lookup'),
+      requestId: 'test-edge-request',
+      durationMs: expect.any(Number),
+      outcome: 'timeout',
+    });
+    for (const secret of [privateBoard.slug, privateBoard.uuid, 'private-viewer-credential']) {
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+    }
+  });
+
+  it.each([
+    {},
+    { data: null },
+    { data: {} },
+    ...[false, 0, '', {}, { ...publicBoard, boardType: null }].map((boardBySlug) => ({ data: { boardBySlug } })),
+    { data: { boardBySlug: null }, errors: 'failed' },
+  ])('rejects an incomplete result instead of caching a false 404 (%j)', async (payload) => {
+    fetchMock.mockResolvedValueOnce(Response.json(payload));
+    await expect(resolveBoardBySlug(publicBoard.slug)).rejects.toThrow(/incomplete/);
   });
 
   it('still throws any other GraphQL error on a lookup that carried the capability', async () => {
@@ -241,6 +347,7 @@ describe('resolveBoardBySlug', () => {
 // follower's page would advertise a card the backend answers 404 for.
 describe('resolveBoardBySlugAsStranger', () => {
   beforeEach(() => {
+    warn.mockClear();
     fetchMock.mockReset();
     getServerAuthTokenMock.mockReset();
   });

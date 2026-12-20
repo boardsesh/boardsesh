@@ -101,6 +101,7 @@ import { handleCurrentStoreLocationSync } from './handlers/current-store-locatio
 import { handleIntegrationOAuthStart, handleIntegrationOAuthCallback } from './handlers/integrations-oauth';
 import { handleStravaWebhook } from './handlers/strava-webhook';
 import { createYogaInstance } from './graphql/yoga';
+import { handleBoardLookupRequest } from './graphql/board-lookup-request';
 import { setupWebSocketServer } from './websocket/setup';
 import { warmRecentBetaLinksCache } from './graphql/resolvers/beta-videos/queries';
 import {
@@ -969,8 +970,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           Object.assign(req, { originalUrl: url.pathname + url.search });
         }
 
-        // Yoga handles the request and writes directly to the response
-        await yoga.handle(req, res);
+        await handleBoardLookupRequest(req, res, () => yoga.handle(req, res));
         return;
       }
 
