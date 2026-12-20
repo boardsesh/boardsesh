@@ -12,8 +12,7 @@ import {
   createWebOAuthLogger,
   type WebOAuthRequestBinding,
 } from './web-oauth-auth.server';
-import { withSessionLinkGuard } from './oauth-link-guard.server';
-import { withProviderEmailProof } from './provider-email-proof.server';
+import { withSessionLinkGuard, withProviderEmailProof } from './oauth-link-guard.server';
 import { resolvePublicAuthOrigin } from './canonical-auth-url';
 import {
   createWebOAuthCookieScope,

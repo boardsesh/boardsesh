@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import type { SignInResponse } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -10,6 +9,8 @@ import Typography from '@mui/material/Typography';
 import { requestAccountEmail, type AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
 import { getBackendHttpUrl } from '@/app/lib/backend-url';
 import { ChangeEmailForm } from './change-email-form';
+
+type SignInResult = { error?: string | null; url?: string | null };
 
 type Challenge = { email: string; delivery: AccountEmailReply['status'] | 'sending'; legacy?: boolean };
 
@@ -39,7 +40,7 @@ async function requestLink(email: string, locale: string): Promise<Challenge> {
   return { email, delivery: 'unavailable', legacy: true };
 }
 
-function requiresVerification(result?: SignInResponse): boolean {
+function requiresVerification(result?: SignInResult): boolean {
   if (result?.error === 'EmailNotVerified') {
     return true;
   }
@@ -68,7 +69,7 @@ export function useEmailVerification() {
     );
   }
 
-  function intercept(result: SignInResponse | undefined, email: string) {
+  function intercept(result: SignInResult | undefined, email: string) {
     if (!requiresVerification(result)) {
       return false;
     }

@@ -1,5 +1,4 @@
 // @vitest-environment node
-import type { Account, NextAuthOptions } from 'next-auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const database = vi.hoisted(() => ({
@@ -26,14 +25,15 @@ vi.mock('@/app/lib/db/db', () => ({
       }),
   }),
 }));
-import { providerVerifiedAddress, withProviderEmailProof } from '../provider-email-proof.server';
+import { providerVerifiedAddress } from '../provider-email-proof.server';
+import { withProviderEmailProof } from '../oauth-link-guard.server';
 
 const email = 'climber@example.test';
 const user = { id: 'owner', email, emailVerified: null };
-const account = { type: 'oauth', provider: 'google', providerAccountId: 'stable-subject' } as const satisfies Account;
+const account = { type: 'oauth', provider: 'google', providerAccountId: 'stable-subject' } as const;
 const profile = { sub: account.providerAccountId, email: 'Climber@EXAMPLE.TEST', email_verified: true };
 const link = { ...account, userId: user.id };
-const base: NextAuthOptions = {
+const base: Parameters<typeof withProviderEmailProof>[0] = {
   providers: [],
   callbacks: { signIn: async () => true },
   adapter: { getUser: database.getUser },
