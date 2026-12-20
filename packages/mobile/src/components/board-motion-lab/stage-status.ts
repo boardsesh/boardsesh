@@ -11,9 +11,10 @@ export type StageStatusInput = {
   /** `climbOverlayGpuApiVersion`: 0 without the module, 1 on the iOS Simulator. */
   apiVersion: number;
   hasMotionView: boolean;
+  driverBlocked: boolean;
   /** Settings › Board › GPU acceleration. */
   gpuSettingOn: boolean;
-  /** `useGpuClimbOverlayEnabled` under the lab's forced flag: false only when switched off. */
+  /** The same renderer eligibility check the player uses. */
   gpuAllowed: boolean;
   /** `usePlayerGpuBoard`: this board and render style have a GPU drawing. */
   gpuBoard: boolean;
@@ -41,6 +42,9 @@ export function stageStatus(input: StageStatusInput): LabRenderStatus {
   }
   if (apiVersion === 0) {
     return png('this build has no GPU board');
+  }
+  if (input.driverBlocked) {
+    return png('GPU board disabled for this graphics driver');
   }
   if (!input.hasMotionView) {
     return png(

@@ -14,6 +14,7 @@ import { SwipeBoardCarousel } from '../play-drawer/SwipeBoardCarousel';
 import { usePlayerGpuBoard } from '../play-drawer/use-player-gpu-board';
 import { useSwipeNavigation, useSwipePager, useSwipePages } from '../play-drawer/use-swipe-pager';
 import { getBoardRenderData } from '../../lib/board-details';
+import { isBoardGpuDriverBlocked } from '../../lib/board-render/gpu-driver';
 import {
   climbOverlayGpuApiVersion,
   climbOverlaySwapLookProbe,
@@ -184,6 +185,7 @@ function LabBoardStage({
         hasRenderData,
         hasClimbs,
         apiVersion: climbOverlayGpuApiVersion,
+        driverBlocked: isBoardGpuDriverBlocked(),
         hasMotionView: NativeMotionClimbOverlayGPU !== null,
         gpuSettingOn,
         gpuAllowed,

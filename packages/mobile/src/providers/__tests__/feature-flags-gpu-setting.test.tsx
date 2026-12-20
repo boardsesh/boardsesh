@@ -4,6 +4,14 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 const capability = vi.hoisted(() => ({ apiVersion: 6 }));
+const phone = vi.hoisted(() => ({
+  OS: 'android',
+  Version: 35,
+  constants: { Manufacturer: 'Google', Model: 'Pixel 5' },
+}));
+vi.mock('react-native', () => ({ Platform: phone }));
+// Metro selects the Android implementation on a phone. Vitest resolves the default.
+vi.mock('../../lib/board-render/gpu-driver', () => import('../../lib/board-render/gpu-driver.android'));
 vi.mock('../../lib/board-render/gpu-native-capability', () => ({
   get climbOverlayGpuApiVersion() {
     return capability.apiVersion;
@@ -28,6 +36,40 @@ function withFlag(flag: boolean | undefined) {
 afterEach(() => {
   setSetting('gpuAcceleration', DEFAULT_SETTINGS.gpuAcceleration);
   capability.apiVersion = 6;
+  phone.Version = 35;
+  phone.constants.Model = 'Pixel 5';
+  phone.constants.Manufacturer = 'Google';
+});
+
+describe('Android GPU driver safety', () => {
+  it.each([undefined, true])('uses PNG before the first draw with a rollout flag of %s', (flag) => {
+    phone.Version = 34;
+    const { result } = renderHook(
+      () => ({
+        homewall: useGpuClimbOverlayEnabled('kilter', 8),
+        quantum: useGpuClimbOverlayEnabled('quantum', 1),
+        setting: useGpuAccelerationSettingOffered(),
+      }),
+      { wrapper: withFlag(flag) },
+    );
+    expect(result.current).toEqual({ homewall: false, quantum: false, setting: false });
+    expect(getSetting('gpuAcceleration')).toBe(true);
+  });
+
+  it.each([
+    ['Google', 'Pixel 5a', 34],
+    ['Google', 'Pixel 5', 33],
+    ['Google', 'Pixel 5', 35],
+    ['Another manufacturer', 'Pixel 5', 34],
+  ])('keeps acceleration available for %s %s on SDK %s', (manufacturer, model, sdk) => {
+    phone.constants.Manufacturer = manufacturer;
+    phone.constants.Model = model;
+    phone.Version = sdk;
+    const { result } = renderHook(() => [useGpuClimbOverlayEnabled('kilter', 8), useGpuAccelerationSettingOffered()], {
+      wrapper: withFlag(true),
+    });
+    expect(result.current).toEqual([true, true]);
+  });
 });
 
 describe('GPU acceleration setting', () => {

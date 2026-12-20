@@ -18,6 +18,20 @@ The upcoming-climb prefetch is off on the stationary GPU carousel whether the dr
 
 Settings > Board has a **GPU acceleration** switch (MMKV key `gpuAcceleration`, on by default, read synchronously so a board never mounts on the GPU and then drops to PNG). Off sends every surface (player, swipe carousel, Create Climb editor, any other caller of `useGpuClimbOverlayEnabled`) to the PNG renderer at once, mounted boards included; no restart. Precedence is remote kill switch, then this switch, then the rollout: the switch can only turn the GPU off, so a family the rollout has not enabled stays on PNG when it is on. The row is hidden when the binary has no native overlay module (`climbOverlayGpuApiVersion` is 0) or `aura-gpu-enabled` is false, because it would do nothing. A change reports the usual `Setting Changed { page: 'board', key: 'gpuAcceleration', value }`.
 
+### Pixel 5 on Android 14
+
+On Google Pixel 5 (redfin, SDK 34), the app uses the same Aura artwork through
+the Rust PNG renderer. Play reported repeated native crashes in the Adreno
+driver during `ClimbOverlayGPUView.resumeDraw` on this combination. The process
+can exit before the renderer reports an error, so the app checks the device
+before the first draw, including offline launches. It hides the GPU switch,
+leaves the saved preference intact and prevents the comparison story from
+opening the driver. The motion lab reports the driver restriction.
+
+Keep this exception scoped to the affected model and OS. Before removing it,
+exercise repeated swipes, editing and background/foreground transitions on a
+physical Pixel 5 running Android 14 with the replacement renderer or driver.
+
 ## Swipe and edit feedback
 
 Native API v3 supports the stationary play-drawer wall. The photograph stays in one zoomable surface while the existing pager slides the title continuously with the finger and supplies an absolute page position directly from its UI-thread shared values. Current, previous and next hold lists share one atlas. Moving the finger only changes a numeric native property; it does not parse the layout, upload geometry or update React state per frame.
