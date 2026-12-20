@@ -6,6 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const headers = { 'x-boardsesh-qa-session': 'test-session', 'x-boardsesh-qa-platform': 'ios' };
 const command = { runId: 'control-test', phase: 'prepare-reload', receiptPort: 8096, rows: 1000 };
 const originalRuntimeId = '11111111-1111-4111-8111-111111111111';
 const replacementRuntimeId = '22222222-2222-4222-8222-222222222222';
@@ -59,7 +60,7 @@ describe('native QA loopback commands', () => {
     const transport = vi.fn(async () => ({ ok: true, json: async () => payloads.shift() }));
     vi.stubGlobal('fetch', transport);
     const receive = vi.fn();
-    const stop = startQaCommandPolling(8096, receive);
+    const stop = startQaCommandPolling(8096, receive, headers);
     await vi.advanceTimersByTimeAsync(2500);
     expect(receive.mock.calls.map(([request]) => request.phase)).toEqual([
       'prepare-reload',
@@ -69,7 +70,7 @@ describe('native QA loopback commands', () => {
     expect(transport.mock.calls).toHaveLength(6);
     expect(transport).toHaveBeenCalledWith(
       'http://127.0.0.1:8096/command',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ signal: expect.any(AbortSignal), headers }),
     );
     stop();
   });
@@ -86,7 +87,7 @@ describe('native QA loopback commands', () => {
     );
     vi.stubGlobal('fetch', transport);
     const receive = vi.fn();
-    const stop = startQaCommandPolling(8096, receive);
+    const stop = startQaCommandPolling(8096, receive, headers);
     await vi.advanceTimersByTimeAsync(3500);
     expect(signals).toHaveLength(2);
     expect(signals[0].aborted).toBe(true);
@@ -104,7 +105,7 @@ describe('native QA loopback commands', () => {
     const transport = vi.fn(async () => ({ ok: true, json: () => body }));
     vi.stubGlobal('fetch', transport);
     const receive = vi.fn();
-    const stop = startQaCommandPolling(8096, receive);
+    const stop = startQaCommandPolling(8096, receive, headers);
     await vi.advanceTimersByTimeAsync(0);
     stop();
     resolveBody(command);
@@ -117,7 +118,7 @@ describe('native QA loopback commands', () => {
     const transport = vi.fn();
     vi.stubGlobal('fetch', transport);
     for (const port of [0, 1023, 65536, NaN]) {
-      expect(() => startQaCommandPolling(port, vi.fn())).toThrow('control port');
+      expect(() => startQaCommandPolling(port, vi.fn(), headers)).toThrow('control port');
     }
     expect(transport).not.toHaveBeenCalled();
   });

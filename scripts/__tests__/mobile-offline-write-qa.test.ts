@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertRuntimeReplacement,
+  assertQaRunContinuity,
+  createQaControlServer,
   prepareIosQaLaunch,
   MAX_RECEIPT_BYTES,
   parseQaOptions,
@@ -21,18 +23,82 @@ const holding: QaReceipt = {
   phase: 'prepare-reload',
   status: 'holding',
   runtimeId: 'old-runtime',
-  databaseName: 'qa-7985-test.db',
+  platform: 'ios',
+  databaseName: 'offline-write-qa-7985-test-reload.db',
 };
 const verified: QaReceipt = {
   ...holding,
   phase: 'verify-reload',
   status: 'passed',
   runtimeId: 'new-runtime',
+  details: { previousRuntimeId: holding.runtimeId },
 };
 
 afterEach(() => vi.useRealTimers());
 
 describe('offline write QA evidence', () => {
+  it('keeps stale simulator sessions from receiving commands or submitting receipts', async () => {
+    const session = '11111111-1111-4111-8111-111111111111';
+    const receive = vi.fn();
+    const headers = { 'x-boardsesh-qa-session': session, 'x-boardsesh-qa-platform': 'ios' };
+    const server = createQaControlServer(session, 'ios', () => ({ runId }), receive);
+    try {
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const address = server.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('no control port');
+      }
+      const url = 'http://127.0.0.1:' + address.port;
+      for (const foreign of [
+        {},
+        { ...headers, 'x-boardsesh-qa-session': 'other' },
+        { ...headers, 'x-boardsesh-qa-platform': 'android' },
+      ]) {
+        expect((await fetch(url + '/command', { headers: foreign })).status).toBe(403);
+        expect((await fetch(url + '/receipt', { method: 'POST', headers: foreign, body: '{}' })).status).toBe(403);
+      }
+      expect(receive).not.toHaveBeenCalled();
+      expect(await (await fetch(url + '/command', { headers })).json()).toEqual({ runId });
+      const encoded = JSON.stringify(verified);
+      expect((await fetch(url + '/receipt', { method: 'POST', headers, body: encoded })).status).toBe(200);
+      expect(receive).toHaveBeenCalledExactlyOnceWith(encoded);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('requires a session before starting automated commands', () => {
+    for (const session of [undefined, '', 'invalid']) {
+      expect(() => createQaControlServer(session, 'ios', () => null, vi.fn())).toThrow(
+        'EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID',
+      );
+    }
+  });
+
+  it('checks every receipt belongs to a single runtime transition', () => {
+    const started: QaReceipt = { ...holding, phase: 'contention', status: 'passed' };
+    const reloaded: QaReceipt = { ...verified, phase: 'prepare-reload', status: 'reloaded' };
+    const check = (receipts: QaReceipt[]) => assertQaRunContinuity(receipts, runId, 'ios');
+    const chain = [started, holding, reloaded, verified];
+    expect(() => check(chain)).not.toThrow();
+    for (const [index, changes] of [
+      [0, { runtimeId: 'other' }],
+      [1, { platform: 'android' }],
+      [2, { runtimeId: 'other' }],
+      [2, { databaseName: 'wrong' }],
+      [2, { details: { previousRuntimeId: 'other' } }],
+      [3, { details: undefined }],
+      [3, { runId: 'other' }],
+      [3, { status: 'failed' }],
+    ] as const) {
+      expect(() =>
+        check(chain.map((receipt, position) => (position === index ? { ...receipt, ...changes } : receipt))),
+      ).toThrow();
+    }
+    expect(() => check([...chain, verified])).toThrow();
+    expect(() => check([started, holding, verified])).toThrow();
+  });
+
   it('prewarms the selected Metro port before launching the explicit simulator URL', () => {
     const bundle = 'http://localhost:8103/index.bundle?platform=ios&transform.bytecode=1';
     nativeCommand

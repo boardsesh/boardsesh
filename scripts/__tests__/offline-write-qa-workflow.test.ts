@@ -29,6 +29,10 @@ describe('native offline write QA delivery contract', () => {
     }
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA=1');
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT=');
+    expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID');
+    expect(wrapper.indexOf('export EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID')).toBeLessThan(
+      wrapper.indexOf('vp run dev:mobile'),
+    );
     expect(wrapper).toContain('unset EXPO_PUBLIC_SCREENSHOT_MODE EXPO_PUBLIC_STORY_MODE');
   });
 
@@ -51,7 +55,9 @@ describe('native offline write QA delivery contract', () => {
   });
 
   it('writes QA notes before Metro and never clears app storage', () => {
-    expect(wrapper.indexOf('cat > .boardsesh/qa-notes.md')).toBeLessThan(wrapper.indexOf('vp run dev:mobile'));
+    expect(wrapper).toContain('cat > "$output_dir/qa-notes.md"');
+    expect(wrapper.indexOf('cat > "$output_dir/qa-notes.md"')).toBeLessThan(wrapper.indexOf('vp run dev:mobile'));
+    expect(wrapper).toContain('--qa-notes-file "$output_dir/qa-notes.md"');
     expect(wrapper).toContain('[dev:mobile] QA notes:');
     expect(wrapper).toContain('vp exec tsx scripts/mobile-offline-write-qa.ts');
     expect(wrapper).not.toMatch(/pm clear|uninstall|simctl erase/);

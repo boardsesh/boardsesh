@@ -38,7 +38,11 @@ export function createQaRuntimeReload(runtimeId: string, reload: () => void) {
 }
 
 /** A durable loopback command survives JS startup and reload without OS dialogs. */
-export function startQaCommandPolling(port: number, receive: (request: QaHostCommand) => void): () => void {
+export function startQaCommandPolling(
+  port: number,
+  receive: (request: QaHostCommand) => void,
+  headers: Record<string, string>,
+): () => void {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error('Invalid QA control port');
   }
@@ -49,7 +53,7 @@ export function startQaCommandPolling(port: number, receive: (request: QaHostCom
     controller = new AbortController();
     const deadline = setTimeout(() => controller?.abort(), 3000);
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/command`, { signal: controller.signal });
+      const response = await fetch(`http://127.0.0.1:${port}/command`, { signal: controller.signal, headers });
       if (!response.ok) {
         throw new Error('QA command transport failed');
       }

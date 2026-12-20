@@ -15,6 +15,8 @@ import { parseQaRequest, runQaPhase, type QaReceipt } from './cases';
 import { createQaRuntimeReload, startQaCommandPolling, type QaHostCommand } from './control';
 
 const runtimeId = randomUUID();
+const sessionId = process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID;
+const controlHeaders = { 'x-boardsesh-qa-session': sessionId ?? '', 'x-boardsesh-qa-platform': Platform.OS };
 const runs = new Map<string, Promise<void>>();
 const requestRuntimeReload = createQaRuntimeReload(runtimeId, () => DevSettings.reload('Offline write QA'));
 
@@ -28,7 +30,11 @@ export default function OfflineWriteScreen() {
     if (port === undefined) {
       return;
     }
-    return startQaCommandPolling(Number(port), setHostCommand);
+    if (!sessionId) {
+      setResult('Automated checks require a matching offline-write QA session.');
+      return;
+    }
+    return startQaCommandPolling(Number(port), setHostCommand, controlHeaders);
   }, []);
   const { runId, phase, rows, receiptPort } = hostCommand ?? params;
   useEffect(() => {
@@ -52,7 +58,7 @@ export default function OfflineWriteScreen() {
         // parseQaRequest validates the port before this reporter can run.
         const response = await fetch(`http://127.0.0.1:${Number(receiptPort)}/receipt`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...controlHeaders, 'Content-Type': 'application/json' },
           body: encoded,
         });
         if (!response.ok) {

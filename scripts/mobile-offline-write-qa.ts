@@ -3,24 +3,23 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { adbPath, resolveAndroidHome } from './lib/android-sdk';
 import { acquireSimulatorLease } from './lib/ios-simulator-lease';
 import { prewarmMetroBundle } from './lib/metro-dev-server';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PHASES = ['contention', 'prepare-reload', 'verify-reload'] as const;
-export const MAX_RECEIPT_BYTES = 256 * 1024;
-type Phase = (typeof PHASES)[number];
-export type QaReceipt = Record<string, unknown> & {
-  runId: string;
-  phase: Phase;
-  status: 'passed' | 'failed' | 'holding' | 'reloaded';
-  runtimeId: string;
-};
+import {
+  assertQaRunContinuity,
+  createQaControlServer,
+  MAX_RECEIPT_BYTES,
+  PHASES,
+  type Phase,
+  type QaReceipt,
+} from './lib/offline-write-qa-control';
+export { assertQaRunContinuity, createQaControlServer, MAX_RECEIPT_BYTES, type QaReceipt };
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export type QaOptions = {
   platform: 'android' | 'ios';
   device: string;
@@ -216,38 +215,19 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
   const receiptPath = join(options.outputDir, `${runId}-receipts.jsonl`);
   let activePhase: Phase | undefined;
   let reloadRuntimeId: string | undefined;
-  const server = createServer(async (request, response) => {
-    if (request.method === 'GET' && request.url === '/command') {
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(
-        JSON.stringify(
-          activePhase
-            ? { runId, phase: activePhase, rows: options.rows, receiptPort: options.controlPort, reloadRuntimeId }
-            : null,
-        ),
-      );
-      return;
-    }
-    if (request.method !== 'POST' || request.url !== '/receipt') {
-      response.writeHead(404).end();
-      return;
-    }
-    try {
-      let body = '';
-      for await (const chunk of request) {
-        body += String(chunk);
-        if (Buffer.byteLength(body) > MAX_RECEIPT_BYTES) {
-          throw new Error('Receipt too large');
-        }
-      }
+  const server = createQaControlServer(
+    process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID,
+    options.platform,
+    () =>
+      activePhase
+        ? { runId, phase: activePhase, rows: options.rows, receiptPort: options.controlPort, reloadRuntimeId }
+        : null,
+    (body) => {
       const receipt = parseQaReceipt(body, runId);
       receipts.push(receipt);
       appendFileSync(receiptPath, `${JSON.stringify(receipt)}\n`);
-      response.writeHead(200).end('ok');
-    } catch {
-      response.writeHead(400).end('Invalid receipt');
-    }
-  });
+    },
+  );
   let releaseLease: (() => void) | undefined;
   let receiptPort: number | undefined;
   const adb = options.platform === 'android' ? adbPath(resolveAndroidHome()) : '';
@@ -403,6 +383,7 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
     const verified = await phaseReceipt('verify-reload', 'passed');
     const afterPid = readPid();
     summary.pidAfterReload = afterPid;
+    assertQaRunContinuity(receipts, runId, options.platform);
     assertRuntimeReplacement(holding, verified, beforePid, afterPid);
     summary.status = 'passed';
     console.log(`[offline-write-qa] passed ${runId}; native PID ${afterPid} survived reload`);

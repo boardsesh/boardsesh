@@ -54,17 +54,22 @@ with `vp install --frozen-lockfile`. Put substantial temporary output in a task
 scratch folder and retain review evidence in `.boardsesh/offline-write-qa/`.
 Use a matching dev-client native tree; an old cached SDK57 APK cannot verify SDK58.
 
-The CI wrapper writes QA notes before starting Metro, confirms the notes marker,
-and starts Metro on port 8095 with `EXPO_PUBLIC_OFFLINE_WRITE_QA=1` and
+The CI wrapper writes QA notes in the platform output folder, starts Metro,
+and confirms the notes marker. It runs Metro on port 8095 with
+`EXPO_PUBLIC_OFFLINE_WRITE_QA=1` and
 `EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT=8096`. The QA flag makes
 the development root idle in isolation before the first phase deep link. It keeps
 normal auth, sync and telemetry providers out of the experiment. Production builds
 cannot activate the development root.
 
 Automated commands and receipts share one loopback HTTP listener on port 8096.
-The isolated screen polls validated commands, including after runtime replacement;
-the host keeps each phase available until its receipt arrives. iOS starts with
-Expo's native `--initialUrl` argument and resumes the existing process directly.
+The wrapper generates a fresh public session UUID before starting Metro.
+The listener checks the session and platform on every poll and receipt, keeping
+leftover simulators from joining a later run. The host holds each phase until
+its receipt arrives. Contention and the open writer must report the same runtime.
+Both recovery receipts must name that writer and the same replacement runtime.
+
+iOS starts with Expo's native `--initialUrl` argument and resumes the existing process directly.
 This avoids custom-scheme confirmation dialogs during the automated test. A port
 collision fails the run before native startup. Use matching control ports in the
 Metro environment and the driver's `--control-port` option when overriding 8096.
@@ -79,7 +84,7 @@ bash scripts/ci-offline-write-qa.sh android emulator-5554 /absolute/path/boardse
 On macOS, use an explicit dedicated simulator UDID and matching simulator app:
 
 ```sh
-vp run mobile:build-sim-app -- --app-out packages/mobile/.app-cache
+BOARDSESH_METRO_PORT=8095 vp run mobile:build-sim-app -- --app-out packages/mobile/.app-cache
 bash scripts/ci-offline-write-qa.sh ios SIMULATOR-UDID packages/mobile/.app-cache/Boardsesh.app
 ```
 
@@ -101,8 +106,20 @@ and omit `receiptPort`; receipts remain visible on screen and in the Xcode conso
 Use a new `runId` for every repeat. This development-menu reload is distinct from
 the app-initiated OTA update path, which requires its own receiving-build evidence.
 
-When Metro is already running in the isolated mode with QA notes, invoke the
-driver directly:
+To use the driver directly, prepare test notes and start a dedicated Metro
+session with a fresh UUID for each run. The first terminal prints an export
+command for the driver.
+
+```sh
+export BOARDSESH_METRO_PORT=8095 EXPO_PUBLIC_OFFLINE_WRITE_QA=1
+export EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT=8096
+export EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID="$(vp exec node -p "require('node:crypto').randomUUID()")"
+printf 'export EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID=%s\n' "$EXPO_PUBLIC_OFFLINE_WRITE_QA_SESSION_ID"
+unset EXPO_PUBLIC_SCREENSHOT_MODE EXPO_PUBLIC_STORY_MODE
+vp run dev:mobile -- --host localhost --port "$BOARDSESH_METRO_PORT"
+```
+
+In another terminal, paste the printed export command. Then start the driver.
 
 ```sh
 vp exec tsx scripts/mobile-offline-write-qa.ts --platform android --device emulator-5554 --app-path /absolute/path/boardsesh-dev-android.apk --output-dir .boardsesh/offline-write-qa/android
