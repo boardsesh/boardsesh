@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertRuntimeReplacement,
+  prepareIosQaLaunch,
   MAX_RECEIPT_BYTES,
   parseQaOptions,
   parseQaReceipt,
   waitForQaReceipt,
   type QaReceipt,
 } from '../mobile-offline-write-qa';
+
+const nativeCommand = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  spawnSync: nativeCommand,
+}));
 
 const runId = '7985-test';
 const holding: QaReceipt = {
@@ -26,12 +33,43 @@ const verified: QaReceipt = {
 afterEach(() => vi.useRealTimers());
 
 describe('offline write QA evidence', () => {
+  it('prewarms the selected Metro port before launching the explicit simulator URL', () => {
+    const bundle = 'http://localhost:8103/index.bundle?platform=ios&transform.bytecode=1';
+    nativeCommand
+      .mockReturnValueOnce({ status: 0, stdout: JSON.stringify({ launchAsset: { url: bundle } }) })
+      .mockReturnValueOnce({ status: 0, stdout: '' });
+    expect(
+      prepareIosQaLaunch({ device: 'dedicated', metroPort: 8103 }, 'com.boardsesh.app', 'http://localhost:8103'),
+    ).toEqual(['launch', 'dedicated', 'com.boardsesh.app', '--initialUrl', 'http://localhost:8103']);
+    expect(nativeCommand.mock.calls[0][1]).toEqual(
+      expect.arrayContaining(['http://localhost:8103/', 'expo-platform: ios']),
+    );
+    expect(nativeCommand.mock.calls[1][1]).toContain(bundle);
+  });
+
+  it('rejects a simulator build baked for a different Metro port before prewarming', () => {
+    nativeCommand.mockClear();
+    expect(() =>
+      prepareIosQaLaunch({ device: 'dedicated', metroPort: 8095 }, 'com.boardsesh.app', 'http://localhost:8081'),
+    ).toThrow('BOARDSESH_METRO_PORT=8095');
+    expect(nativeCommand).not.toHaveBeenCalled();
+  });
+
+  it('fails setup when a running Metro cannot serve its iOS bundle', () => {
+    nativeCommand.mockReturnValue({ status: 1, stdout: '' });
+    expect(() =>
+      prepareIosQaLaunch({ device: 'dedicated', metroPort: 8095 }, 'com.boardsesh.app', 'http://localhost:8095'),
+    ).toThrow('prewarm');
+  });
+
   it('re-delivers the first command when inspector readiness precedes JS linking listeners', async () => {
     vi.useFakeTimers();
     const receipts: QaReceipt[] = [];
     const completed: QaReceipt = { ...verified, phase: 'contention' };
     const open = vi.fn(() => {
-      if (open.mock.calls.length === 2) receipts.push(completed);
+      if (open.mock.calls.length === 2) {
+        receipts.push(completed);
+      }
     });
     const waiting = waitForQaReceipt(receipts, 'contention', 'passed', 9000, open);
     await vi.advanceTimersByTimeAsync(2500);
@@ -44,7 +82,9 @@ describe('offline write QA evidence', () => {
     const receipts: QaReceipt[] = [holding];
     const reloaded: QaReceipt = { ...holding, status: 'reloaded', runtimeId: 'replacement-runtime' };
     const reopen = vi.fn(() => {
-      if (reopen.mock.calls.length === 2) receipts.push(reloaded);
+      if (reopen.mock.calls.length === 2) {
+        receipts.push(reloaded);
+      }
     });
     const waiting = waitForQaReceipt(receipts, 'prepare-reload', 'reloaded', 9000, reopen);
     await vi.advanceTimersByTimeAsync(2500);

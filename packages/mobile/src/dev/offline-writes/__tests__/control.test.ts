@@ -116,8 +116,9 @@ describe('native QA loopback commands', () => {
   it('refuses an invalid port before any network request', () => {
     const transport = vi.fn();
     vi.stubGlobal('fetch', transport);
-    for (const port of [0, 1023, 65536, NaN])
+    for (const port of [0, 1023, 65536, NaN]) {
       expect(() => startQaCommandPolling(port, vi.fn())).toThrow('control port');
+    }
     expect(transport).not.toHaveBeenCalled();
   });
 });

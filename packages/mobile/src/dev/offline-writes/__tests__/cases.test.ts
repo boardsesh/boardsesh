@@ -3,6 +3,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestDatabase } from '@boardsesh/offline-sync/testing';
+import '../../../hooks/__tests__/offline-mutation-fixture';
+import {
+  writeTickLocal,
+  addFavoriteLocal,
+  favoriteAddKey,
+  writeAuthorFollowLocal,
+} from '../../../hooks/use-offline-mutations';
 import {
   beginImmediateWrite,
   configureMainConnection,
@@ -23,13 +30,16 @@ import {
   type QaReceipt,
 } from '../cases';
 
-const failingImport = vi.hoisted(() => ({ enabled: false }));
+const failingImport = vi.hoisted(() => ({ enabled: false, database: undefined as unknown }));
 vi.mock('@boardsesh/offline-sync', async (importOriginal) => {
   const engine = await importOriginal<typeof import('@boardsesh/offline-sync')>();
   return {
     ...engine,
     bootstrapScopeFromSnapshot: async (params: Parameters<typeof engine.bootstrapScopeFromSnapshot>[0]) => {
-      if (!failingImport.enabled) return engine.bootstrapScopeFromSnapshot(params);
+      if (!failingImport.enabled) {
+        return engine.bootstrapScopeFromSnapshot(params);
+      }
+      failingImport.database = params.db;
       await params.db.withExclusiveTransactionAsync(async (transaction) => {
         await engine.beginImmediateWrite(transaction, 0);
         throw new Error('deliberate import failure');
@@ -46,8 +56,12 @@ function open(name: string): Promise<QaDatabase> {
   return Promise.resolve(
     new Proxy(database, {
       get(target, property, receiver) {
-        if (property === 'databasePath') return join(directory, name);
-        if (property === 'closeAsync') return async () => target.close();
+        if (property === 'databasePath') {
+          return join(directory, name);
+        }
+        if (property === 'closeAsync') {
+          return async () => target.close();
+        }
         const member: unknown = Reflect.get(target, property, receiver);
         return typeof member === 'function' ? member.bind(target) : member;
       },
@@ -255,11 +269,12 @@ describe('isolated native write QA command', () => {
         const database = await open(name);
         return new Proxy(database, {
           get(target, property, receiver) {
-            if (property === 'closeAsync')
+            if (property === 'closeAsync') {
               return async () => {
                 await target.closeAsync();
                 throw new Error('deliberate close failure');
               };
+            }
             const member: unknown = Reflect.get(target, property, receiver);
             return typeof member === 'function' ? member.bind(target) : member;
           },
@@ -271,20 +286,58 @@ describe('isolated native write QA command', () => {
     },
   );
 
+  it('persists exactly six writes per import through the production write paths and recovers after a lock', async () => {
+    await runQaPhase(parseQaRequest({ runId: 'real', phase: 'contention', rows: 1000 }), {
+      ...dependencies(),
+      writeTick: writeTickLocal,
+      addFavorite: addFavoriteLocal,
+      favoriteKey: favoriteAddKey,
+      follow: writeAuthorFollowLocal,
+    });
+    expect(receipts[0]?.details?.error).toBeUndefined();
+    expect(receipts).toMatchObject([
+      {
+        status: 'passed',
+        details: {
+          fresh: { reopenedOutboxRows: 6 },
+          partial: { reopenedOutboxRows: 6 },
+          prolonged: { acknowledgedFailedWrite: false, newWriteSucceeded: true },
+        },
+      },
+    ]);
+  }, 20000);
+
+  it('shares one writer coordinator between snapshot import and all foreground saves', async () => {
+    failingImport.enabled = true;
+    const supplied = dependencies();
+    const saves = vi.fn(async (_database: unknown) => {});
+    supplied.writeTick = saves;
+    supplied.addFavorite = saves;
+    supplied.follow = saves;
+    await runQaPhase(parseQaRequest({ runId: 'shared', phase: 'contention', rows: '1000' }), supplied);
+    expect(saves).toHaveBeenCalledTimes(3);
+    for (const [database] of saves.mock.calls) {
+      expect(database === failingImport.database, 'Import and foreground saves need the same handle').toBe(true);
+    }
+  });
+
   it('retains lock-holder evidence when import and close both fail', async () => {
     failingImport.enabled = true;
     const supplied = dependencies();
     supplied.writeTick = async () => {};
     supplied.open = async (name) => {
       const database = await open(name);
-      if (!name.endsWith('-fresh.db')) return database;
+      if (!name.endsWith('-fresh.db')) {
+        return database;
+      }
       return new Proxy(database, {
         get(target, property, receiver) {
-          if (property === 'closeAsync')
+          if (property === 'closeAsync') {
             return async () => {
               await target.closeAsync();
               throw new Error('deliberate close failure');
             };
+          }
           const member: unknown = Reflect.get(target, property, receiver);
           return typeof member === 'function' ? member.bind(target) : member;
         },

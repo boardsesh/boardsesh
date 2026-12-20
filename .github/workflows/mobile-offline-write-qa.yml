@@ -129,7 +129,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: packages/mobile/.app-cache
-          key: ${{ steps.appkey.outputs.key }}
+          key: offline-write-${{ env.BOARDSESH_METRO_PORT }}-${{ steps.appkey.outputs.key }}
       - name: Build matching simulator dev client
         if: steps.app-cache.outputs.cache-hit != 'true'
         run: vp run mobile:build-sim-app -- --app-out packages/mobile/.app-cache
@@ -142,7 +142,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: packages/mobile/.app-cache
-          key: ${{ steps.appkey.outputs.key }}
+          key: offline-write-${{ env.BOARDSESH_METRO_PORT }}-${{ steps.appkey.outputs.key }}
       - name: Create a dedicated simulator
         id: device
         run: |

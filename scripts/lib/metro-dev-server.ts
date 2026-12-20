@@ -330,7 +330,7 @@ export function dumpMetroLogTail(lines = 80, logPath: string = METRO_LOG_PATH): 
  * so Metro caches the right variant. Best-effort: a miss just falls back to
  * Maestro cold-loading the bundle (its wait is generous).
  */
-export function prewarmMetroBundle(platform: 'ios' | 'android' = 'ios'): boolean {
+export function prewarmMetroBundle(platform: 'ios' | 'android' = 'ios', metroPort = METRO_PORT): boolean {
   // This is load-bearing for reach-home: the dev-client requests this exact bundle
   // on launch, and if it isn't already cached the cold build (30s+, 4600+ modules)
   // overruns the dev-client's load timeout — the app then shows the "Searching for
@@ -344,7 +344,7 @@ export function prewarmMetroBundle(platform: 'ios' | 'android' = 'ios'): boolean
       '-fsS',
       '--max-time',
       '30',
-      `http://localhost:${METRO_PORT}/`,
+      `http://localhost:${metroPort}/`,
       '-H',
       `expo-platform: ${platform}`,
       '-H',

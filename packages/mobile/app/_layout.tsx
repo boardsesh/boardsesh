@@ -19,7 +19,9 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
   const pathname = usePathname();
   if (__DEV__ && (process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA === '1' || pathname === '/dev/integration/offline-writes')) {
     const Boundary = loadOfflineWriteErrorBoundary();
-    if (Boundary) return <Boundary {...props} />;
+    if (Boundary) {
+      return <Boundary {...props} />;
+    }
   }
   if (
     __DEV__ &&
@@ -45,7 +47,9 @@ export default function RootLayout() {
   const pathname = usePathname();
   if (__DEV__ && (process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA === '1' || pathname === '/dev/integration/offline-writes')) {
     const OfflineWriteRoot = loadOfflineWriteRoot();
-    if (OfflineWriteRoot) return <OfflineWriteRoot />;
+    if (OfflineWriteRoot) {
+      return <OfflineWriteRoot />;
+    }
   }
   if (
     __DEV__ &&

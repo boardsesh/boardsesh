@@ -24,7 +24,9 @@ describe('native offline write QA delivery contract', () => {
     expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch', 'pull_request']);
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.jobs.ios['runs-on']).toBe('xcode-27');
-    for (const job of Object.values(workflow.jobs)) expect(job.environment).toBeUndefined();
+    for (const job of Object.values(workflow.jobs)) {
+      expect(job.environment).toBeUndefined();
+    }
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA=1');
     expect(wrapper).toContain('export EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT=');
     expect(wrapper).toContain('unset EXPO_PUBLIC_SCREENSHOT_MODE EXPO_PUBLIC_STORY_MODE');
@@ -38,6 +40,14 @@ describe('native offline write QA delivery contract', () => {
     expect(iosCommands).toContain('--minimum-sdk 27.1');
     expect(iosCommands).toContain('xcrun simctl create');
     expect(iosCommands).not.toContain('simctl erase');
+  });
+
+  it('partitions simulator app caches by the baked Metro port without altering the validated identity', () => {
+    const cacheSteps = workflow.jobs.ios.steps.filter((step) => step.uses?.startsWith('actions/cache/'));
+    expect(cacheSteps.map((step) => step.with?.key)).toEqual([
+      'offline-write-${{ env.BOARDSESH_METRO_PORT }}-${{ steps.appkey.outputs.key }}',
+      'offline-write-${{ env.BOARDSESH_METRO_PORT }}-${{ steps.appkey.outputs.key }}',
+    ]);
   });
 
   it('writes QA notes before Metro and never clears app storage', () => {

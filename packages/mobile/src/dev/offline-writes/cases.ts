@@ -9,71 +9,29 @@ import {
   runMigrations,
   SNAPSHOT_MANIFEST_FORMAT_VERSION,
   stampLocalUserId,
-  type OfflineDatabase,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
-import type { SaveTickInput, FavoriteInput } from '../../hooks/use-offline-mutations';
+import type { SaveTickInput } from '../../hooks/use-offline-mutations';
+import {
+  QA_USER_ID,
+  qaDatabaseName,
+  type QaDatabase,
+  type QaDependencies,
+  type QaReceipt,
+  type QaRequest,
+} from './request';
+import { tracedDatabase, type WriteTrace } from './write-trace';
 
-export const QA_USER_ID = 'offline-write-qa-user';
-export const DEFAULT_IMPORT_ROWS = 369_000;
+export { parseQaRequest, qaDatabaseName, QA_USER_ID, DEFAULT_IMPORT_ROWS } from './request';
+export type { QaPhase, QaDatabase, QaDependencies, QaReceipt, QaRequest } from './request';
+export type { WriteTrace } from './write-trace';
+
 const WATERMARK = '2026-01-01T00:00:00.000Z';
 
-export type QaPhase = 'contention' | 'prepare-reload' | 'verify-reload';
-export type QaRequest = { runId: string; phase: QaPhase; rows: number; receiptPort?: number };
-export type QaDatabase = OfflineDatabase & { databasePath: string; closeAsync(): Promise<void> };
-export type WriteTrace = { site: string; stage: string; elapsedMs: number };
-export type QaReceipt = {
-  runId: string;
-  phase: QaPhase;
-  status: 'passed' | 'failed' | 'holding' | 'reloaded';
-  runtimeId: string;
-  databaseName: string;
-  details?: Record<string, unknown>;
-};
-export type QaDependencies = {
-  open: (name: string) => Promise<QaDatabase>;
-  writeTick: (database: OfflineDatabase, input: SaveTickInput, tickUuid: string) => Promise<void>;
-  addFavorite: (database: OfflineDatabase, input: FavoriteInput) => Promise<void>;
-  favoriteKey: (input: FavoriteInput) => string;
-  follow: (
-    database: OfflineDatabase,
-    userId: string,
-    kind: 'user',
-    identifier: string,
-    follow: true,
-  ) => Promise<unknown>;
-  emit: (receipt: QaReceipt) => Promise<void>;
-  runtimeId: string;
-};
-
-/** A filename can never escape the test namespace, even from an arbitrary deep link. */
-export function parseQaRequest(params: Record<string, unknown>): QaRequest {
-  if (typeof params.runId !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(params.runId)) {
-    throw new Error('runId must contain 1–64 letters, digits or hyphens');
-  }
-  if (!['contention', 'prepare-reload', 'verify-reload'].includes(String(params.phase))) {
-    throw new Error('Unknown offline-write QA phase');
-  }
-  const rows = params.rows === undefined ? DEFAULT_IMPORT_ROWS : Number(params.rows);
-  if (!Number.isSafeInteger(rows) || rows < 1_000 || rows > 500_000) {
-    throw new Error('rows must be an integer between 1000 and 500000');
-  }
-  const receiptPort = params.receiptPort === undefined ? undefined : Number(params.receiptPort);
-  if (receiptPort !== undefined && (!Number.isInteger(receiptPort) || receiptPort < 1024 || receiptPort > 65535)) {
-    throw new Error('receiptPort must be an integer between 1024 and 65535');
-  }
-  return { runId: params.runId, phase: params.phase as QaPhase, rows, receiptPort };
-}
-
-export function qaDatabaseName(runId: string, suffix = 'reload'): string {
-  // Validate again at the I/O boundary rather than trusting a caller's type assertion.
-  parseQaRequest({ runId, phase: 'prepare-reload' });
-  if (!['reload', 'fresh', 'partial', 'artifact', 'prolonged'].includes(suffix)) throw new Error('Unknown QA database');
-  return `offline-write-qa-${runId}-${suffix}.db`;
-}
-
 function assert(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 function tickInput(uuid: string): SaveTickInput {
@@ -155,59 +113,6 @@ export async function verifyNonTickPairs(
       );
     }
   }
-}
-
-/** Track only statements that acquire/release a writer, never the enclosing ATTACH lifetime. */
-function tracedDatabase(
-  database: QaDatabase,
-  site: string,
-  trace: WriteTrace[],
-  startedAt: number,
-  onAcquired?: () => void,
-): QaDatabase {
-  const record = (stage: string) => {
-    // Keep the initial reconciliation evidence as well as the latest cleanup.
-    if (trace.length >= 500) trace.splice(100, 1);
-    trace.push({ site, stage, elapsedMs: Date.now() - startedAt });
-  };
-  return new Proxy(database, {
-    get(target, property, receiver) {
-      if (property === 'withExclusiveTransactionAsync') {
-        return async (task: (transaction: SqlExecutor) => Promise<void>) => {
-          record('transaction-start');
-          try {
-            await target.withExclusiveTransactionAsync((transaction) =>
-              task(
-                new Proxy(transaction, {
-                  get(executor, member, executorReceiver) {
-                    if (member === 'execAsync')
-                      return async (statement: string) => {
-                        const acquiring = /^BEGIN (?:IMMEDIATE|EXCLUSIVE)$/i.test(statement.trim());
-                        const releasing = /^(?:COMMIT|ROLLBACK)$/i.test(statement.trim());
-                        if (acquiring) record('waiting');
-                        if (releasing) record('cleanup-start');
-                        await executor.execAsync(statement);
-                        if (acquiring) {
-                          record('acquired');
-                          onAcquired?.();
-                        }
-                        if (releasing) record('released');
-                      };
-                    const method: unknown = Reflect.get(executor, member, executorReceiver);
-                    return typeof method === 'function' ? method.bind(executor) : method;
-                  },
-                }),
-              ),
-            );
-          } finally {
-            record('transaction-settled');
-          }
-        };
-      }
-      const method: unknown = Reflect.get(target, property, receiver);
-      return typeof method === 'function' ? method.bind(target) : method;
-    },
-  });
 }
 
 async function makeArtifact(database: QaDatabase, rows: number): Promise<void> {
@@ -296,30 +201,34 @@ async function runImportCase(
       writes.push({ operation, elapsedMs: Date.now() - writeStartedAt, importActiveAtCompletion: importing });
     };
     const startWrites = (group: 'reconcile' | 'batch') => {
-      if (groups.has(group)) return;
+      if (groups.has(group)) {
+        return;
+      }
       groups.add(group);
-      const foregroundDatabase = tracedDatabase(database, `${group}-foreground`, trace, startedAt);
       const tickUuid = `qa-${caseName}-${group}-tick`;
       foreground.push(
         Promise.allSettled([
-          measure(`${group}:tick`, () => dependencies.writeTick(foregroundDatabase, tickInput(tickUuid), tickUuid)),
+          measure(`${group}:tick`, () => dependencies.writeTick(sharedDatabase, tickInput(tickUuid), tickUuid)),
           measure(`${group}:favorite`, () =>
-            dependencies.addFavorite(foregroundDatabase, {
+            dependencies.addFavorite(sharedDatabase, {
               boardName: 'kilter',
               climbUuid: group === 'reconcile' ? 'qa-climb-1' : 'qa-climb-2',
               angle: 40,
             }),
           ),
           measure(`${group}:follow`, () =>
-            dependencies.follow(foregroundDatabase, QA_USER_ID, 'user', `qa-followed-${group}`, true),
+            dependencies.follow(sharedDatabase, QA_USER_ID, 'user', `qa-followed-${group}`, true),
           ),
         ]),
       );
     };
+    // The production coordinator keys its queue by object identity. Separate
+    // proxies for snapshot and interactive writes would bypass that queue.
+    const sharedDatabase = tracedDatabase(database, trace, startedAt, () => startWrites('reconcile'));
     let importResult;
     try {
       importResult = await bootstrapScopeFromSnapshot({
-        db: tracedDatabase(database, 'snapshot', trace, startedAt, () => startWrites('reconcile')),
+        db: sharedDatabase,
         scope: { boardType: 'kilter', layoutId: 1, sizeId: 10 },
         scopeKey: 'kilter:1:10',
         filePath,
@@ -333,12 +242,18 @@ async function runImportCase(
     }
     assert(groups.size === 2, 'Import must exercise reconciliation and committed batches');
     const outcomes = (await Promise.all(foreground)).flat();
-    for (const outcome of outcomes) if (outcome.status === 'rejected') throw outcome.reason;
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') {
+        throw outcome.reason;
+      }
+    }
     assert(writes.length === 6, 'All six foreground operations must complete');
-    for (const write of writes)
+    for (const write of writes) {
       assert(write.elapsedMs <= OFFLINE_LOCAL_WRITE_BUDGET_MS, `${write.operation} exceeded the foreground budget`);
-    for (const group of groups)
+    }
+    for (const group of groups) {
       assertPair(await tickPair(database, `qa-${caseName}-${group}-tick`), 1, `Contended ${group} tick`);
+    }
     const catalog = await database.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM board_climbs');
     assert(catalog?.count === request.rows, 'Imported catalogue differs from artifact');
     const favorite = await database.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM user_favorites');
@@ -348,8 +263,9 @@ async function runImportCase(
     open = false;
     database = await dependencies.open(databaseName);
     open = true;
-    for (const group of groups)
+    for (const group of groups) {
       assertPair(await tickPair(database, `qa-${caseName}-${group}-tick`), 1, `Reopened ${group} tick`);
+    }
     await verifyNonTickPairs(database, dependencies.favoriteKey);
     const outbox = await database.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM pending_mutations');
     assert(outbox?.count === 6, 'Expected exactly six durable queued writes');
@@ -371,18 +287,22 @@ async function runImportCase(
         await database.closeAsync();
       } catch (cleanupError) {
         const cleanup = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
-        if (failure) failure.evidence.cleanupError = cleanup;
-        else
+        if (failure) {
+          failure.evidence.cleanupError = cleanup;
+        } else {
           failure = new QaCaseFailure(cleanupError, {
             case: partial ? 'partial' : 'fresh',
             databaseName,
             trace,
             cleanupError: cleanup,
           });
+        }
       }
     }
   }
-  if (failure) throw failure;
+  if (failure) {
+    throw failure;
+  }
   assert(caseResult, 'Import case produced no result');
   return caseResult;
 }
@@ -426,7 +346,9 @@ async function prolongedLock(request: QaRequest, dependencies: QaDependencies): 
     return { databaseName, elapsedMs, acknowledgedFailedWrite: false, newWriteSucceeded: true };
   } finally {
     release?.();
-    if (holder) await holder.catch(() => {});
+    if (holder) {
+      await holder.catch(() => {});
+    }
     await database.closeAsync();
   }
 }
@@ -481,7 +403,7 @@ export async function runQaPhase(request: QaRequest, dependencies: QaDependencie
         // Suspend the ACTUAL tick writer after its two INSERTs, before COMMIT.
         const heldDatabase = new Proxy(database, {
           get(target, property, receiver) {
-            if (property === 'withExclusiveTransactionAsync')
+            if (property === 'withExclusiveTransactionAsync') {
               return async (task: (transaction: SqlExecutor) => Promise<void>) =>
                 target.withExclusiveTransactionAsync(async (transaction) => {
                   await task(transaction);
@@ -494,6 +416,7 @@ export async function runQaPhase(request: QaRequest, dependencies: QaDependencie
                   // the host's real JS reload ends this fixture's writer lifetime.
                   await new Promise<void>(() => {});
                 });
+            }
             const method: unknown = Reflect.get(target, property, receiver);
             return typeof method === 'function' ? method.bind(target) : method;
           },
@@ -534,10 +457,15 @@ export async function runQaPhase(request: QaRequest, dependencies: QaDependencie
       await database.closeAsync();
     } catch (cleanupError) {
       const cleanup = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
-      if (failure) failure.evidence.cleanupError = cleanup;
-      else failure = new QaCaseFailure(cleanupError, { case: request.phase, databaseName, cleanupError: cleanup });
+      if (failure) {
+        failure.evidence.cleanupError = cleanup;
+      } else {
+        failure = new QaCaseFailure(cleanupError, { case: request.phase, databaseName, cleanupError: cleanup });
+      }
     }
-    if (failure) throw failure;
+    if (failure) {
+      throw failure;
+    }
     assert(completion, 'Reload case produced no result');
     await emit(completion.status, completion.details);
   } catch (error) {

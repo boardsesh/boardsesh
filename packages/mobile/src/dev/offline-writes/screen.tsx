@@ -25,12 +25,16 @@ export default function OfflineWriteScreen() {
   const [hostCommand, setHostCommand] = useState<QaHostCommand>();
   useEffect(() => {
     const port = process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT;
-    if (port === undefined) return;
+    if (port === undefined) {
+      return;
+    }
     return startQaCommandPolling(Number(port), setHostCommand);
   }, []);
   const { runId, phase, rows, receiptPort } = hostCommand ?? params;
   useEffect(() => {
-    if (runId === undefined && phase === undefined) return;
+    if (runId === undefined && phase === undefined) {
+      return;
+    }
     const emit = async (receipt: QaReceipt) => {
       const complete = {
         ...receipt,
@@ -51,7 +55,9 @@ export default function OfflineWriteScreen() {
           headers: { 'Content-Type': 'application/json' },
           body: encoded,
         });
-        if (!response.ok) throw new Error(`QA receipt transport returned ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`QA receipt transport returned ${response.status}`);
+        }
       }
     };
     try {

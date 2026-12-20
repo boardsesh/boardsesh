@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { adbPath, resolveAndroidHome } from './lib/android-sdk';
 import { acquireSimulatorLease } from './lib/ios-simulator-lease';
+import { prewarmMetroBundle } from './lib/metro-dev-server';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PHASES = ['contention', 'prepare-reload', 'verify-reload'] as const;
@@ -50,27 +51,40 @@ export function parseQaOptions(args: readonly string[]): QaOptions {
     ) {
       throw new Error(`Unknown argument: ${flag}`);
     }
-    if (!argument || argument.startsWith('--') || options[flag]) throw new Error(`Invalid argument: ${flag}`);
+    if (!argument || argument.startsWith('--') || options[flag]) {
+      throw new Error(`Invalid argument: ${flag}`);
+    }
     options[flag] = argument;
   }
   const platform = options['--platform'];
-  if (platform !== 'android' && platform !== 'ios') throw new Error('--platform must be android or ios');
+  if (platform !== 'android' && platform !== 'ios') {
+    throw new Error('--platform must be android or ios');
+  }
   const device = options['--device'];
   if (!device || (platform === 'ios' ? !/^[a-f\d-]{36}$/i.test(device) : !/^emulator-\d+$/.test(device))) {
     throw new Error('Use an explicit simulator UDID or emulator serial; physical installs are excluded');
   }
-  if (!options['--app-path'] || !options['--output-dir']) throw new Error('--app-path and --output-dir are required');
+  if (!options['--app-path'] || !options['--output-dir']) {
+    throw new Error('--app-path and --output-dir are required');
+  }
   const metroPort = Number(options['--metro-port'] ?? process.env.BOARDSESH_METRO_PORT ?? '8095');
   const controlPort = Number(
     options['--control-port'] ?? process.env.EXPO_PUBLIC_OFFLINE_WRITE_QA_CONTROL_PORT ?? '8096',
   );
   const timeoutMs = Number(options['--timeout-ms'] ?? '600000');
   const rows = Number(options['--rows'] ?? '369000');
-  if (!Number.isInteger(metroPort) || metroPort < 1024 || metroPort > 65535) throw new Error('Invalid Metro port');
-  if (!Number.isInteger(controlPort) || controlPort < 1024 || controlPort > 65535 || controlPort === metroPort)
+  if (!Number.isInteger(metroPort) || metroPort < 1024 || metroPort > 65535) {
+    throw new Error('Invalid Metro port');
+  }
+  if (!Number.isInteger(controlPort) || controlPort < 1024 || controlPort > 65535 || controlPort === metroPort) {
     throw new Error('Invalid control port');
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 1800000) throw new Error('Invalid timeout');
-  if (!Number.isSafeInteger(rows) || rows < 1000 || rows > 500000) throw new Error('Invalid fixture row count');
+  }
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 1800000) {
+    throw new Error('Invalid timeout');
+  }
+  if (!Number.isSafeInteger(rows) || rows < 1000 || rows > 500000) {
+    throw new Error('Invalid fixture row count');
+  }
   return {
     platform,
     device,
@@ -84,9 +98,13 @@ export function parseQaOptions(args: readonly string[]): QaOptions {
 }
 
 export function parseQaReceipt(body: string, runId: string): QaReceipt {
-  if (Buffer.byteLength(body) > MAX_RECEIPT_BYTES) throw new Error('Receipt too large');
+  if (Buffer.byteLength(body) > MAX_RECEIPT_BYTES) {
+    throw new Error('Receipt too large');
+  }
   const receipt: unknown = JSON.parse(body);
-  if (typeof receipt !== 'object' || receipt === null) throw new Error('Invalid receipt');
+  if (typeof receipt !== 'object' || receipt === null) {
+    throw new Error('Invalid receipt');
+  }
   const fields = receipt as Record<string, unknown>;
   if (
     fields.runId !== runId ||
@@ -94,15 +112,22 @@ export function parseQaReceipt(body: string, runId: string): QaReceipt {
     !['passed', 'failed', 'holding', 'reloaded'].includes(String(fields.status)) ||
     typeof fields.runtimeId !== 'string' ||
     !fields.runtimeId
-  )
+  ) {
     throw new Error('Receipt identity or phase mismatch');
+  }
   return fields as QaReceipt;
 }
 
 export function assertRuntimeReplacement(holding: QaReceipt, verified: QaReceipt, beforePid: string, afterPid: string) {
-  if (!/^\d+$/.test(beforePid) || beforePid !== afterPid) throw new Error('Native process changed across reload');
-  if (holding.runtimeId === verified.runtimeId) throw new Error('JavaScript runtime did not change');
-  if (holding.runId !== verified.runId || verified.status !== 'passed') throw new Error('Reload verification failed');
+  if (!/^\d+$/.test(beforePid) || beforePid !== afterPid) {
+    throw new Error('Native process changed across reload');
+  }
+  if (holding.runtimeId === verified.runtimeId) {
+    throw new Error('JavaScript runtime did not change');
+  }
+  if (holding.runId !== verified.runId || verified.status !== 'passed') {
+    throw new Error('Reload verification failed');
+  }
   if (typeof holding.databaseName !== 'string' || holding.databaseName !== verified.databaseName) {
     throw new Error('Reload verification used a different database');
   }
@@ -120,7 +145,9 @@ async function waitFor<T>(read: () => T | undefined | Promise<T | undefined>, ti
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const result = await read();
-    if (result !== undefined) return result;
+    if (result !== undefined) {
+      return result;
+    }
     await delay(250);
   }
   throw new Error(`Timed out after ${timeoutMs}ms`);
@@ -136,7 +163,9 @@ export async function waitForQaReceipt(
   let nextReopenAt = 0;
   return waitFor(() => {
     const failure = receipts.find((receipt) => receipt.status === 'failed');
-    if (failure) throw new Error(`Harness failed: ${JSON.stringify(failure)}`);
+    if (failure) {
+      throw new Error(`Harness failed: ${JSON.stringify(failure)}`);
+    }
     const receipt = receipts.find((candidate) => candidate.phase === phase && candidate.status === status);
     if (!receipt && reopen && Date.now() >= nextReopenAt) {
       // A runtime can start polling after this phase is selected. Keep the
@@ -146,6 +175,22 @@ export async function waitForQaReceipt(
     }
     return receipt;
   }, timeoutMs);
+}
+
+/** A live /status can precede a usable Hermes bundle on a cold Metro. */
+export function prepareIosQaLaunch(
+  { device, metroPort }: Pick<QaOptions, 'device' | 'metroPort'>,
+  bundleId: string,
+  bakedLauncherUrl: string,
+): string[] {
+  const url = `http://localhost:${metroPort}`;
+  if (bakedLauncherUrl !== url) {
+    throw new Error(`Rebuild the QA simulator app with BOARDSESH_METRO_PORT=${metroPort} to match Metro`);
+  }
+  if (!prewarmMetroBundle('ios', metroPort)) {
+    throw new Error(`Failed to prewarm the iOS bundle on Metro port ${metroPort}`);
+  }
+  return ['launch', device, bundleId, '--initialUrl', url];
 }
 
 export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
@@ -191,7 +236,9 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
       let body = '';
       for await (const chunk of request) {
         body += String(chunk);
-        if (Buffer.byteLength(body) > MAX_RECEIPT_BYTES) throw new Error('Receipt too large');
+        if (Buffer.byteLength(body) > MAX_RECEIPT_BYTES) {
+          throw new Error('Receipt too large');
+        }
       }
       const receipt = parseQaReceipt(body, runId);
       receipts.push(receipt);
@@ -212,7 +259,9 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
       ? adbCommand(['shell', `am start -a android.intent.action.VIEW -d '${url}' -p '${bundleId}'`])
       : simCommand(['openurl', options.device, url]);
   const readPid = () => {
-    if (options.platform === 'android') return adbCommand(['shell', 'pidof', bundleId]);
+    if (options.platform === 'android') {
+      return adbCommand(['shell', 'pidof', bundleId]);
+    }
     const processLine = simCommand(['spawn', options.device, 'launchctl', 'list'])
       .split('\n')
       .find((line) => line.includes(`UIKitApplication:${bundleId}[`));
@@ -222,11 +271,15 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
     waitForQaReceipt(receipts, phase, status, options.timeoutMs, () => {
       summary.stage = phase;
       activePhase = phase;
-      if (phase !== 'prepare-reload') reloadRuntimeId = undefined;
+      if (phase !== 'prepare-reload') {
+        reloadRuntimeId = undefined;
+      }
     });
   try {
     summary.stage = 'installing';
-    if (!existsSync(options.appPath)) throw new Error(`Missing dev-client artifact: ${options.appPath}`);
+    if (!existsSync(options.appPath)) {
+      throw new Error(`Missing dev-client artifact: ${options.appPath}`);
+    }
     if (options.platform === 'android') {
       const toolsDir = join(resolveAndroidHome(), 'build-tools');
       const aapt = readdirSync(toolsDir)
@@ -234,19 +287,25 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
         .reverse()
         .map((version) => join(toolsDir, version, 'aapt'))
         .find((candidate) => existsSync(candidate));
-      if (!aapt) throw new Error('Android build-tools/aapt is required to verify the APK identity');
+      if (!aapt) {
+        throw new Error('Android build-tools/aapt is required to verify the APK identity');
+      }
       const badging = command(aapt, ['dump', 'badging', options.appPath]);
       bundleId = /^package: name='([^']+)'/m.exec(badging)?.[1] ?? '';
-      if (bundleId !== 'com.boardsesh.app.dev')
+      if (bundleId !== 'com.boardsesh.app.dev') {
         throw new Error('Only the Android development package may be installed');
+      }
       summary.binarySha256 = createHash('sha256').update(readFileSync(options.appPath)).digest('hex');
       summary.apkBadging = badging.split('\n').filter((line) => /^(package:|native-code:|sdkVersion:)/.test(line));
-      if (adbCommand(['get-state']) !== 'device') throw new Error('Selected Android emulator is not ready');
+      if (adbCommand(['get-state']) !== 'device') {
+        throw new Error('Selected Android emulator is not ready');
+      }
       adbCommand(['install', '-r', options.appPath]);
       summary.osVersion = adbCommand(['shell', 'getprop', 'ro.build.version.release']);
     } else {
-      if (process.platform !== 'darwin' || !statSync(options.appPath).isDirectory())
+      if (process.platform !== 'darwin' || !statSync(options.appPath).isDirectory()) {
         throw new Error('iOS requires a simulator .app on macOS');
+      }
       const lease = acquireSimulatorLease(options.device, ROOT);
       releaseLease = () => lease.release();
       bundleId = command('/usr/libexec/PlistBuddy', [
@@ -254,7 +313,9 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
         'Print:CFBundleIdentifier',
         join(options.appPath, 'Info.plist'),
       ]);
-      if (bundleId !== 'com.boardsesh.app') throw new Error('Unexpected iOS simulator bundle identity');
+      if (bundleId !== 'com.boardsesh.app') {
+        throw new Error('Unexpected iOS simulator bundle identity');
+      }
       const executable = command('/usr/libexec/PlistBuddy', [
         '-c',
         'Print:CFBundleExecutable',
@@ -277,21 +338,34 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
       server.listen(options.controlPort, '127.0.0.1', done);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('No receipt listener address');
+    if (!address || typeof address === 'string') {
+      throw new Error('No receipt listener address');
+    }
     receiptPort = address.port;
     if (options.platform === 'android') {
-      for (const port of [options.metroPort, receiptPort]) adbCommand(['reverse', `tcp:${port}`, `tcp:${port}`]);
+      for (const port of [options.metroPort, receiptPort]) {
+        adbCommand(['reverse', `tcp:${port}`, `tcp:${port}`]);
+      }
     }
     const metroResponse = await fetch(`http://127.0.0.1:${options.metroPort}/status`, {
       signal: AbortSignal.timeout(5000),
     });
-    if (!(await metroResponse.text()).includes('packager-status:running'))
+    if (!(await metroResponse.text()).includes('packager-status:running')) {
       throw new Error('Start dev:mobile with the offline-write QA environment first');
+    }
     summary.stage = 'starting-runtime';
     if (options.platform === 'ios') {
       // Expo consumes the native initial URL without an OS scheme-confirmation
       // dialog or the default launcher's React-host reset (same as screenshots).
-      simCommand(['launch', options.device, bundleId, '--initialUrl', `http://localhost:${options.metroPort}`]);
+      summary.stage = 'prewarming-metro';
+      const launcherUrl = command('/usr/libexec/PlistBuddy', [
+        '-c',
+        'Print:DEV_CLIENT_DEFAULT_LAUNCHER_URL',
+        join(options.appPath, 'Info.plist'),
+      ]);
+      const launchArgs = prepareIosQaLaunch(options, bundleId, launcherUrl);
+      summary.stage = 'starting-runtime';
+      simCommand(launchArgs);
     } else {
       openUrl(
         `exp+boardsesh://expo-development-client/?url=${encodeURIComponent(`http://localhost:${options.metroPort}`)}`,
@@ -301,14 +375,20 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
     // readiness signal; a slow inspector endpoint must not abort a cold bundle.
     await phaseReceipt('contention', 'passed');
     const beforePid = readPid();
-    if (!/^\d+$/.test(beforePid)) throw new Error('Cannot identify one native process before reload');
+    if (!/^\d+$/.test(beforePid)) {
+      throw new Error('Cannot identify one native process before reload');
+    }
     summary.pidBeforeReload = beforePid;
     const holding = await phaseReceipt('prepare-reload', 'holding');
-    if (options.platform === 'android') adbCommand(['shell', 'input', 'keyevent', 'KEYCODE_HOME']);
-    else simCommand(['launch', options.device, 'com.apple.Preferences']);
+    if (options.platform === 'android') {
+      adbCommand(['shell', 'input', 'keyevent', 'KEYCODE_HOME']);
+    } else {
+      simCommand(['launch', options.device, 'com.apple.Preferences']);
+    }
     await delay(1500);
-    if (options.platform === 'ios') simCommand(['launch', options.device, bundleId]);
-    else {
+    if (options.platform === 'ios') {
+      simCommand(['launch', options.device, bundleId]);
+    } else {
       // This dev client accepts VIEW links but has no resolvable MAIN/LAUNCHER
       // intent. Repeat the held phase; its per-runtime cache preserves the writer.
       openUrl(
@@ -366,7 +446,9 @@ export async function runOfflineWriteQa(options: QaOptions): Promise<void> {
   } finally {
     summary.finishedAt = new Date().toISOString();
     writeFileSync(join(options.outputDir, `${runId}-summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
-    if (server.listening) await new Promise<void>((done) => server.close(() => done()));
+    if (server.listening) {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
     if (options.platform === 'android' && receiptPort) {
       try {
         adbCommand(['reverse', '--remove', `tcp:${receiptPort}`]);
