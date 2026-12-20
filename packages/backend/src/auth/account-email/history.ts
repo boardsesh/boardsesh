@@ -2,12 +2,13 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, sql } from 'drizzle-
 import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
-  accountEmailProofs as proofs,
-  accountEmailRequests as requests,
+  accountEmailProofs,
+  accountEmailRequests,
   authEmailVerificationTokens,
   authPasswordRecoveryTokens,
   users,
 } from '@boardsesh/db/schema/auth';
+import { lockIdentityManifest } from '../current-store/foundation-context';
 import { transactionSettings } from '../current-store/command-context';
 
 /** Only consumed, UID-bound receipts issued during this user's lifetime qualify.
@@ -22,6 +23,9 @@ export async function importAccountEmailProofs(database: DbInstance, apply: bool
     for (;;) {
       const page = await database.transaction(async (transaction) => {
         await transactionSettings(transaction);
+        if (apply) {
+          await lockIdentityManifest(transaction);
+        }
         const query = transaction
           .select({
             userId: users.id,
@@ -33,7 +37,7 @@ export async function importAccountEmailProofs(database: DbInstance, apply: bool
           })
           .from(receipts)
           .innerJoin(users, eq(receipts.userId, users.id))
-          .leftJoin(proofs, eq(proofs.userId, users.id))
+          .leftJoin(accountEmailProofs, eq(accountEmailProofs.userId, users.id))
           .where(
             and(
               gt(receipts.tokenHash, cursor),
@@ -42,7 +46,7 @@ export async function importAccountEmailProofs(database: DbInstance, apply: bool
               lte(users.createdAt, receipts.issuedAt),
               lte(receipts.issuedAt, receipts.consumedAt),
               lte(receipts.consumedAt, receipts.expiresAt),
-              isNull(proofs.userId),
+              isNull(accountEmailProofs.userId),
             ),
           )
           .orderBy(asc(receipts.tokenHash))
@@ -61,7 +65,7 @@ export async function importAccountEmailProofs(database: DbInstance, apply: bool
           seen.add(row.userId);
           if (apply) {
             const saved = await transaction
-              .insert(proofs)
+              .insert(accountEmailProofs)
               .values({
                 userId: row.userId,
                 email: row.normalized,
@@ -69,7 +73,7 @@ export async function importAccountEmailProofs(database: DbInstance, apply: bool
                 source,
               })
               .onConflictDoNothing()
-              .returning({ userId: proofs.userId });
+              .returning({ userId: accountEmailProofs.userId });
             imported += saved.length;
           }
         }
@@ -89,16 +93,16 @@ export async function pruneAccountEmailRequests(database: DbInstance) {
   return database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     const expired = transaction
-      .select({ hash: requests.tokenHash })
-      .from(requests)
-      .where(lte(requests.expiresAt, sql`clock_timestamp()`))
-      .orderBy(asc(requests.expiresAt))
+      .select({ hash: accountEmailRequests.tokenHash })
+      .from(accountEmailRequests)
+      .where(lte(accountEmailRequests.expiresAt, sql`clock_timestamp()`))
+      .orderBy(asc(accountEmailRequests.expiresAt))
       .limit(1000)
       .for('update', { skipLocked: true });
     const removed = await transaction
-      .delete(requests)
-      .where(inArray(requests.tokenHash, expired))
-      .returning({ id: requests.userId });
+      .delete(accountEmailRequests)
+      .where(inArray(accountEmailRequests.tokenHash, expired))
+      .returning({ id: accountEmailRequests.userId });
     return removed.length;
   });
 }

@@ -9,7 +9,7 @@ import {
   recordAccountEmailProof,
 } from '@boardsesh/db/queries/account-email';
 import {
-  accountEmailRequests as requests,
+  accountEmailRequests,
   authEmailVerificationTokens,
   authPasswordRecoveryTokens,
   verificationTokens,
@@ -22,12 +22,12 @@ import type { CurrentStoreTransaction } from '../current-store/foundation-contex
 import { registrationEmailHolders } from '../current-store/registration-context';
 import { emailAuthority, lockEmailOwner, passwordVersion, replaceAddress } from './identity';
 
-type Request = typeof requests.$inferSelect;
+type Request = typeof accountEmailRequests.$inferSelect;
 export type EmailResult = { reply: AccountEmailReply; notice?: AccountEmailNotice };
 const tokenHash = (token: string) => createHash('sha256').update('account-email-v1:').update(token).digest('hex');
 const reply = (status: AccountEmailReply['status']): EmailResult => ({ reply: { status } });
 const pending = (userId: string, purpose: Request['purpose']) =>
-  and(eq(requests.userId, userId), eq(requests.purpose, purpose));
+  and(eq(accountEmailRequests.userId, userId), eq(accountEmailRequests.purpose, purpose));
 const sameProof = (left: Date | null, right: Date | null) => left?.getTime() === right?.getTime();
 
 type SendInput = {
@@ -94,10 +94,10 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
       expiresAt: new Date(now + 60 * 60 * 1000),
     };
     await transaction
-      .insert(requests)
+      .insert(accountEmailRequests)
       .values(record)
       .onConflictDoUpdate({
-        target: [requests.userId, requests.purpose],
+        target: [accountEmailRequests.userId, accountEmailRequests.purpose],
         set: record,
       });
     return { reply: { status: 'sent' }, notice: { purpose: input.purpose, recipient, locale: input.locale, token } };
@@ -115,10 +115,10 @@ export async function accountEmailSettings(
       return { status: 'invalid' };
     }
     if (cancel) {
-      await transaction.delete(requests).where(pending(userId, 'change'));
+      await transaction.delete(accountEmailRequests).where(pending(userId, 'change'));
       return { status: 'cancelled' };
     }
-    const [request] = await transaction.select().from(requests).where(pending(userId, 'change'));
+    const [request] = await transaction.select().from(accountEmailRequests).where(pending(userId, 'change'));
     const current = { email: owner.email, hasPassword: !!owner.version };
     if (
       request &&
@@ -144,25 +144,24 @@ async function retireOldLinks(transaction: CurrentStoreTransaction, request: Req
       addresses.flatMap((email) => [email, `password-reset:${email}`]),
     ),
   );
-  for (const tokens of [authEmailVerificationTokens, authPasswordRecoveryTokens]) {
-    await transaction
-      .update(tokens)
-      .set({ supersededAt: sql`clock_timestamp()` })
-      .where(and(eq(tokens.userId, userId), isNull(tokens.consumedAt), isNull(tokens.supersededAt)));
-  }
+  const outstanding = (tokens: typeof authEmailVerificationTokens | typeof authPasswordRecoveryTokens) =>
+    and(eq(tokens.userId, userId), isNull(tokens.consumedAt), isNull(tokens.supersededAt));
+  const retired = { supersededAt: sql`clock_timestamp()` };
+  await transaction.update(authEmailVerificationTokens).set(retired).where(outstanding(authEmailVerificationTokens));
+  await transaction.update(authPasswordRecoveryTokens).set(retired).where(outstanding(authPasswordRecoveryTokens));
 }
 
 export async function confirmAccountEmail(database: DbInstance, token: string): Promise<EmailResult> {
   return database.transaction(async (transaction) => {
     const authority = await emailAuthority(transaction);
-    const matches = eq(requests.tokenHash, tokenHash(token));
-    const [hint] = await transaction.select().from(requests).where(matches);
+    const matches = eq(accountEmailRequests.tokenHash, tokenHash(token));
+    const [hint] = await transaction.select().from(accountEmailRequests).where(matches);
     if (!hint) {
       return reply('invalid');
     }
     await lockAccountEmailKey(transaction, hint.recipient);
     const owner = await lockEmailOwner(transaction, hint.userId, authority);
-    const [request] = await transaction.select().from(requests).where(matches).for('update');
+    const [request] = await transaction.select().from(accountEmailRequests).where(matches).for('update');
     if (
       !owner ||
       !request ||
@@ -205,7 +204,7 @@ export async function confirmAccountEmail(database: DbInstance, token: string): 
     ) {
       throw new Error('Stale account email');
     }
-    await transaction.delete(requests).where(eq(requests.userId, owner.id));
+    await transaction.delete(accountEmailRequests).where(eq(accountEmailRequests.userId, owner.id));
     return purpose === 'change' && owner.proofAt
       ? { reply: { status: 'confirmed' }, notice: { purpose: 'alert', recipient: owner.email, locale } }
       : reply('confirmed');

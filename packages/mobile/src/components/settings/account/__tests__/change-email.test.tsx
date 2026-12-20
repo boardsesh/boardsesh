@@ -149,6 +149,12 @@ describe('Change email settings', () => {
     expect(screen.queryByText('accountEmail.sent next@example.com')).toBeNull();
   });
 
+  it('offers cancellation alone when delivery is paused', async () => {
+    account.fetch.mockResolvedValueOnce(Response.json({ ...pending, canResend: false }));
+    show();
+    expect(await screen.findByRole('button', { name: 'accountEmail.cancelChange' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'accountEmail.resend' })).toBeNull();
+  });
   it('requires the password again to resend and surfaces conflicts', async () => {
     account.fetch
       .mockResolvedValueOnce(Response.json(pending))

@@ -184,7 +184,11 @@ describe('account email ownership', () => {
     expect((await login(newEmail)).code).toBe(401);
     expect((await login(email)).code).toBe(200);
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'drain');
-    expect(await settings({ action: 'status' })).toMatchObject({ status: 'pending', pendingEmail: newEmail });
+    expect(await settings({ action: 'status' })).toMatchObject({
+      status: 'pending',
+      pendingEmail: newEmail,
+      canResend: false,
+    });
     expect(await settings({ action: 'cancel' })).toEqual({ status: 'cancelled' });
     expect(await settings({ action: 'status' })).toEqual({ status: 'disabled' });
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');

@@ -34,6 +34,7 @@ const replySchema = z.object({
   ]),
   email: z.string().optional(),
   pendingEmail: z.string().optional(),
+  canResend: z.boolean().optional(),
   hasPassword: z.boolean().optional(),
 });
 

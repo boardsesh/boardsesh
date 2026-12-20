@@ -132,6 +132,9 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     return changeEmail(command, actor.userId);
   }
   const settings = await accountEmailSettings(db, actor.userId, command.action === 'cancel');
+  if (draining && settings.status === 'pending') {
+    return { ...settings, canResend: false };
+  }
   return draining && settings.status === 'idle' ? { status: 'disabled' } : settings;
 }
 

@@ -90,6 +90,12 @@ describe('Changing account email', () => {
     expect(screen.getByText(email)).toBeTruthy();
   });
 
+  it('retains cancellation when new links are paused', async () => {
+    respond({ ...account, status: 'pending', pendingEmail: newEmail, canResend: false });
+    render(<AccountEmailSection hasPassword />);
+    expect(await screen.findByRole('button', { name: 'Cancel change' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Resend email' })).toBeNull();
+  });
   it('offers first-password setup and support for a provider-only account', async () => {
     respond({ ...account, hasPassword: false });
     render(<AccountEmailSection hasPassword />);

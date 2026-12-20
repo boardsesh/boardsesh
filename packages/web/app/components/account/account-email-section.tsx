@@ -136,9 +136,11 @@ function AccountEmailSettings({ bearer, hasPassword, supportOnly }: EmailSection
                         ? t('accountEmail.sent', { email: sentTo })
                         : t('accountEmail.pending', { email: pendingEmail })}
                     </Alert>
-                    <Button variant="outlined" disabled={cancelling} onClick={edit}>
-                      {t('accountEmail.resend')}
-                    </Button>
+                    {account.canResend !== false && (
+                      <Button variant="outlined" disabled={cancelling} onClick={edit}>
+                        {t('accountEmail.resend')}
+                      </Button>
+                    )}
                     <Button disabled={cancelling} onClick={() => void cancel()}>
                       {t('accountEmail.cancelChange')}
                     </Button>

@@ -46,6 +46,7 @@ export function ChangeEmailScreen() {
         key={`${profile.data?.id}:${account.generation}:${status.data.email}`}
         email={status.data.email}
         pendingEmail={status.data.pendingEmail}
+        canResend={status.data.canResend !== false}
         update={account.update}
       />
     );
@@ -71,10 +72,12 @@ export function ChangeEmailScreen() {
 function ChangeEmailFields({
   email,
   pendingEmail,
+  canResend,
   update,
 }: {
   email: string;
   pendingEmail?: string;
+  canResend: boolean;
   update: ReturnType<typeof useAccountEmail>['update'];
 }) {
   const { t } = useTranslation('auth');
@@ -110,14 +113,16 @@ function ChangeEmailFields({
               : t('accountEmail.pending', { email: pendingEmail })}
           </Text>
           <Text tone="secondary">{t('accountEmail.keepCurrent')}</Text>
-          <Button
-            title={t('accountEmail.resend')}
-            disabled={cancelling}
-            onPress={() => {
-              setFeedback(undefined);
-              setResending(true);
-            }}
-          />
+          {canResend && (
+            <Button
+              title={t('accountEmail.resend')}
+              disabled={cancelling}
+              onPress={() => {
+                setFeedback(undefined);
+                setResending(true);
+              }}
+            />
+          )}
           <Button
             title={t('accountEmail.cancelChange')}
             disabled={cancelling}
