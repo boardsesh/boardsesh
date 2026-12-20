@@ -13,6 +13,7 @@ export {
   closePool,
   createReadDb as getReadDb,
   createReadPool as getReadPool,
+  getClimbSearchAdmission,
   closeReadPool,
   getConnectionConfig,
   rowsFromResult,

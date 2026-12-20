@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RateLimitError } from '../utils/rate-limiter';
+import { ClimbSearchBusyError } from '@boardsesh/db/client';
 
 const { renderFamily, ensureRenderer, FakeSaturated } = vi.hoisted(() => {
   class FakeSaturated extends Error {}
@@ -22,7 +23,15 @@ vi.mock('../services/og-family/load-cards', () => ({
   loadSetterCard: vi.fn(),
 }));
 
-import { handleOgPlaylist, handleOgProfile, handleOgSession, handleOgSetter } from '../handlers/og-family';
+vi.mock('../services/og-family/load-place-cards', () => ({ loadBoardPlaceCard: vi.fn(), loadGymPlaceCard: vi.fn() }));
+import { loadBoardPlaceCard, loadGymPlaceCard } from '../services/og-family/load-place-cards';
+import {
+  handleOgPlace,
+  handleOgPlaylist,
+  handleOgProfile,
+  handleOgSession,
+  handleOgSetter,
+} from '../handlers/og-family';
 import {
   loadPlaylistCard,
   loadProfileCard,
@@ -108,6 +117,17 @@ describe('family card handlers', () => {
       cache: 'miss',
       timings: { wasmMs: 1, planeMs: 2, composeMs: 3 },
     });
+  });
+
+  it.each(['board', 'gym'])('returns a retryable 503 when a %s preview cannot start a search', async (kind) => {
+    const load = kind === 'board' ? loadBoardPlaceCard : loadGymPlaceCard;
+    vi.mocked(load).mockRejectedValueOnce(new ClimbSearchBusyError('full'));
+    const res = makeRes();
+    await handleOgPlace(makeReq(), res as unknown as ServerResponse, url(`/og/place?kind=${kind}&slug=test-place`));
+    expect(res.statusCode).toBe(503);
+    expect(res.headers['Retry-After']).toBe('5');
+    expect(res.headers['Cache-Control']).toBe('no-store');
+    expect(renderFamily).not.toHaveBeenCalled();
   });
 
   it('serves an image with private no-store headers', async () => {

@@ -1,6 +1,6 @@
 import { sql, and } from 'drizzle-orm';
 import { dbRead } from '../../client';
-import { runSearchRead } from '../../search-transactions';
+import { logSearchFailure, runSearchRead } from '../../search-transactions';
 import { boardClimbs, boardClimbStats, boardClimbGrades } from '@boardsesh/db/schema';
 import {
   boardClimbStatsAtSetAngle,
@@ -11,7 +11,6 @@ import {
   type BoardRouteParams,
   type ClimbSearchParams,
 } from '@boardsesh/db/queries';
-import { logger } from '../../../utils/logger';
 
 /**
  * Counts the total number of climbs matching the search criteria.
@@ -28,6 +27,7 @@ export const countClimbs = async (
   params: BoardRouteParams,
   searchParams: ClimbSearchParams,
   userId?: string,
+  signal?: AbortSignal,
 ): Promise<number> => {
   // Same derivation searchClimbs uses, from the same two helpers, so the count can
   // never describe a different universe than the list it labels — including the
@@ -94,9 +94,9 @@ export const countClimbs = async (
         ).where(and(...whereConditions));
         return Number(result[0]?.count ?? 0);
       });
-    return await runSearchRead(runCount);
+    return await runSearchRead(runCount, signal);
   } catch (error) {
-    logger.error('Error in countClimbs:', error);
+    logSearchFailure('countClimbs', error);
     throw error;
   }
 };
