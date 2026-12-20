@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OfflineDownloadStorageMeasurement } from '../download-storage-measurement';
 import type { SettingsChange } from '../../settings/hooks';
-import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { SHARED_EVENTS, sanitizeForPosthog, type AnalyticsEventProperties } from '@boardsesh/analytics';
 
 const fixture = vi.hoisted(() => ({
   settings: new Map<string, unknown>(),
@@ -8,14 +9,7 @@ const fixture = vi.hoisted(() => ({
   track: vi.fn(),
   uuid: 0,
   writeFails: false,
-  measurement: vi.fn(
-    (): { databaseBytes: number; artifactBytes: number; photoBytes: number; totalBytes: number } | null => ({
-      databaseBytes: 100,
-      artifactBytes: 200,
-      photoBytes: 30,
-      totalBytes: 330,
-    }),
-  ),
+  measurement: vi.fn<() => OfflineDownloadStorageMeasurement>(),
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => `random-${++fixture.uuid}` }));
 vi.mock('../../settings/hooks', () => ({
@@ -62,10 +56,10 @@ import {
 
 const scopeKey = 'kilter:1:10';
 const options = { trigger: 'auto-download-all', source: 'more' };
-function events(name: string): Record<string, unknown>[] {
+function events(name: string): AnalyticsEventProperties[] {
   return fixture.track.mock.calls
     .filter(([event]) => event === name)
-    .map(([, properties]) => properties as Record<string, unknown>);
+    .map(([, properties]) => properties as AnalyticsEventProperties);
 }
 function request(scopes: string[] = [scopeKey]) {
   setSetting('syncEnabledBoards', scopes);
@@ -85,7 +79,15 @@ beforeEach(() => {
   fixture.uuid = 0;
   fixture.track.mockReset();
   fixture.measurement.mockClear();
-  fixture.measurement.mockReturnValue({ databaseBytes: 100, artifactBytes: 200, photoBytes: 30, totalBytes: 330 });
+  fixture.measurement.mockReturnValue({
+    mainDatabaseBytes: 80,
+    walBytes: 15,
+    shmBytes: 5,
+    databaseBytes: 100,
+    artifactBytes: 200,
+    photoBytes: 30,
+    totalBytes: 330,
+  });
   clearDownloadRequestAttribution();
 });
 
@@ -260,12 +262,53 @@ describe('download request attribution', () => {
     expect(current.requestId).not.toBe(previous.requestId);
   });
 
+  it('links storage components by batch and request without copying private scope details', () => {
+    const scope = 'spray:private-wall:42';
+    const context = request([scope]);
+    sampleDownloadStorage(context, 'transfer-completed');
+    recordDownloadCompleted(scope, context);
+    const samples = events(SHARED_EVENTS.OfflineDownloadStorageSampled);
+    expect(samples.map((sample) => sample.phase)).toEqual(['requested', 'transfer-completed', 'resolved']);
+    for (const sample of samples) {
+      expect(sample).toMatchObject({
+        ...context,
+        measurementAvailable: true,
+        mainDatabaseBytes: 80,
+        walBytes: 15,
+        shmBytes: 5,
+        databaseBytes: 100,
+        artifactBytes: 200,
+        photoBytes: 30,
+        totalBytes: 330,
+        peakCoverage: 'incomplete',
+      });
+      expect(sample).not.toHaveProperty('scopeKey');
+    }
+  });
+
   it('reports unknown storage and never presents a lifecycle sample as the peak', () => {
-    fixture.measurement.mockReturnValue(null);
+    fixture.measurement.mockReturnValue({
+      mainDatabaseBytes: 80,
+      walBytes: undefined,
+      shmBytes: 0,
+      databaseBytes: undefined,
+      artifactBytes: 200,
+      photoBytes: 30,
+      totalBytes: undefined,
+    });
     request();
     expect(events(SHARED_EVENTS.OfflineDownloadStorageSampled)).toEqual([
-      expect.objectContaining({ measurementAvailable: false, peakCoverage: 'incomplete' }),
+      expect.objectContaining({
+        mainDatabaseBytes: 80,
+        shmBytes: 0,
+        measurementAvailable: false,
+        peakCoverage: 'incomplete',
+      }),
     ]);
-    expect(events(SHARED_EVENTS.OfflineDownloadStorageSampled)[0]).not.toHaveProperty('totalBytes');
+    const outgoing = sanitizeForPosthog(events(SHARED_EVENTS.OfflineDownloadStorageSampled)[0]);
+    expect(outgoing).toMatchObject({ mainDatabaseBytes: 80, shmBytes: 0 });
+    expect(outgoing).not.toHaveProperty('walBytes');
+    expect(outgoing).not.toHaveProperty('databaseBytes');
+    expect(outgoing).not.toHaveProperty('totalBytes');
   });
 });
