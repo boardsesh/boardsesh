@@ -18,6 +18,12 @@ import {
   type UpdateClimbResponse,
 } from './climb-helpers';
 
+// Both operations return a single result. A socket can drop between the
+// confirmed write and its completion frame, including during create recovery.
+function climbWriteOptions(authEpoch: number | undefined) {
+  return { resolveOnNext: true, ...(authEpoch !== undefined ? { authEpoch } : {}) };
+}
+
 /**
  * Save a new climb via GraphQL WS mutation. Auth-gated; throws on
  * unauthenticated or no-board callers (kept as plain `Error` because
@@ -38,6 +44,7 @@ export function useSaveClimb(boardName: BoardName | null) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: ['saveClimb'],
     mutationFn: async (options: SaveClimbOptions): Promise<SaveClimbResponse> => {
       if (!isAuthenticated) {
         throw new Error('Authentication required to create climbs');
@@ -53,10 +60,10 @@ export function useSaveClimb(boardName: BoardName | null) {
       if (queued) {
         return queued;
       }
-      const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>({
-        query: SAVE_CLIMB_MUTATION,
-        variables,
-      });
+      const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>(
+        { query: SAVE_CLIMB_MUTATION, variables },
+        climbWriteOptions(authEpoch),
+      );
       let savedClimb: SaveClimbResponse = result.saveClimb;
       if (result.saveClimb.replayed) {
         if (authEpoch !== undefined && isAuthEpochCurrent?.(authEpoch) === false) {
@@ -67,10 +74,13 @@ export function useSaveClimb(boardName: BoardName | null) {
         // create replay only acknowledges the original write, so apply the
         // submitted form before reporting that these edits were saved.
         const { layoutId: _layoutId, ...editableInput } = variables.input;
-        const updateResult = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>({
-          query: UPDATE_CLIMB_MUTATION,
-          variables: { input: { ...editableInput, uuid: result.saveClimb.uuid } },
-        });
+        const updateResult = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
+          {
+            query: UPDATE_CLIMB_MUTATION,
+            variables: { input: { ...editableInput, uuid: result.saveClimb.uuid } },
+          },
+          climbWriteOptions(authEpoch),
+        );
         savedClimb = updateResult.updateClimb;
       }
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
@@ -138,6 +148,7 @@ export function useUpdateClimb() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: ['updateClimb'],
     mutationFn: async ({
       editorBoard,
       clientMutationId,
@@ -169,7 +180,7 @@ export function useUpdateClimb() {
       onlineAttempt?.onStart();
       const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>(
         { query: UPDATE_CLIMB_MUTATION, variables },
-        { resolveOnNext: true, ...(authEpoch !== undefined ? { authEpoch } : {}) },
+        climbWriteOptions(authEpoch),
       );
       if (authEpoch === undefined || isAuthEpochCurrent?.(authEpoch) !== false) {
         try {
