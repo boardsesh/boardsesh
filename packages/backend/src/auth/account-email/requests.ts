@@ -1,0 +1,213 @@
+import type { AccountEmailNotice } from '@boardsesh/email';
+import { createHash, randomBytes } from 'node:crypto';
+import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
+import type { AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
+import type { DbInstance } from '@boardsesh/db/client';
+import {
+  findAccountHoldersByEmail,
+  lockAccountEmailKey,
+  recordAccountEmailProof,
+} from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailRequests as requests,
+  authEmailVerificationTokens,
+  authPasswordRecoveryTokens,
+  verificationTokens,
+} from '@boardsesh/db/schema/auth';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { VerifiedIdentityPasswordSnapshot } from '../authority/password-verification';
+import { bindIdentityAuthority } from '../authority/identity-authority';
+import { verificationClock } from '../current-store/verification-receipts';
+import type { CurrentStoreTransaction } from '../current-store/foundation-context';
+import { registrationEmailHolders } from '../current-store/registration-context';
+import { emailAuthority, lockEmailOwner, passwordVersion, replaceAddress } from './identity';
+
+type Request = typeof requests.$inferSelect;
+export type EmailResult = { reply: AccountEmailReply; notice?: AccountEmailNotice };
+const tokenHash = (token: string) => createHash('sha256').update('account-email-v1:').update(token).digest('hex');
+const reply = (status: AccountEmailReply['status']): EmailResult => ({ reply: { status } });
+const pending = (userId: string, purpose: Request['purpose']) =>
+  and(eq(requests.userId, userId), eq(requests.purpose, purpose));
+const sameProof = (left: Date | null, right: Date | null) => left?.getTime() === right?.getTime();
+
+type SendInput = {
+  email: string;
+  locale: string;
+} & (
+  | { purpose: 'verify'; userId?: string }
+  | {
+      purpose: 'change';
+      newEmail: string;
+      password: VerifiedIdentityPasswordSnapshot;
+      actorId?: string;
+    }
+);
+
+export async function issueAccountEmail(database: DbInstance, input: SendInput): Promise<EmailResult> {
+  return database.transaction(async (transaction) => {
+    const authority = await emailAuthority(transaction);
+    const address = normalizeAccountEmail(input.email);
+    const recipient = input.purpose === 'change' ? normalizeAccountEmail(input.newEmail) : address;
+    let userId = input.purpose === 'change' ? input.password.userId : input.userId;
+    if (!userId) {
+      const found = await findAccountHoldersByEmail(transaction, input.email);
+      if (found.rows.length !== 1) {
+        return reply('sent');
+      }
+      userId = found.rows[0].id;
+    }
+    const owner = await lockEmailOwner(transaction, userId, authority);
+    if (!owner || normalizeAccountEmail(owner.email) !== address) {
+      return reply(input.purpose === 'verify' ? 'sent' : 'invalid');
+    }
+    if (input.purpose === 'verify') {
+      if (owner.proofAt) {
+        return reply('sent');
+      }
+      const members = await registrationEmailHolders(transaction, address);
+      if (members.length !== 1 || members[0].id !== userId) {
+        return reply('sent');
+      }
+    } else {
+      if (input.actorId ? input.actorId !== userId : owner.proofAt !== null) {
+        return reply('invalid');
+      }
+      if (!owner.version || owner.version !== passwordVersion(input.password.passwordHash, input.password.generation)) {
+        return reply('invalid');
+      }
+      if (recipient === address || (await registrationEmailHolders(transaction, recipient)).length) {
+        return reply('conflict');
+      }
+    }
+    const now = await verificationClock(transaction);
+    const token = randomBytes(32).toString('base64url');
+    const record: Request = {
+      userId,
+      purpose: input.purpose,
+      currentEmail: owner.email,
+      recipient,
+      locale: input.locale,
+      tokenHash: tokenHash(token),
+      passwordVersion: owner.version,
+      proofAt: owner.proofAt,
+      issuedAt: new Date(now),
+      expiresAt: new Date(now + 60 * 60 * 1000),
+    };
+    await transaction
+      .insert(requests)
+      .values(record)
+      .onConflictDoUpdate({
+        target: [requests.userId, requests.purpose],
+        set: record,
+      });
+    return { reply: { status: 'sent' }, notice: { purpose: input.purpose, recipient, locale: input.locale, token } };
+  });
+}
+
+export async function accountEmailSettings(
+  database: DbInstance,
+  userId: string,
+  cancel: boolean,
+): Promise<AccountEmailReply> {
+  return database.transaction(async (transaction) => {
+    const owner = await lockEmailOwner(transaction, userId, await emailAuthority(transaction));
+    if (!owner) {
+      return { status: 'invalid' };
+    }
+    if (cancel) {
+      await transaction.delete(requests).where(pending(userId, 'change'));
+      return { status: 'cancelled' };
+    }
+    const [request] = await transaction.select().from(requests).where(pending(userId, 'change'));
+    const current = { email: owner.email, hasPassword: !!owner.version };
+    if (
+      request &&
+      request.currentEmail === owner.email &&
+      request.passwordVersion === owner.version &&
+      sameProof(request.proofAt, owner.proofAt) &&
+      request.expiresAt.getTime() > Date.now()
+    ) {
+      return { ...current, status: 'pending', pendingEmail: request.recipient };
+    }
+    return { ...current, status: 'idle' };
+  });
+}
+
+async function retireOldLinks(transaction: CurrentStoreTransaction, request: Request) {
+  const { userId, currentEmail, recipient } = request;
+  // Old readers use the address as the identifier. Neither mailbox may carry
+  // an outstanding link into its new ownership, even if the address is reused.
+  const addresses = [currentEmail, recipient];
+  await transaction.delete(verificationTokens).where(
+    inArray(
+      verificationTokens.identifier,
+      addresses.flatMap((email) => [email, `password-reset:${email}`]),
+    ),
+  );
+  for (const tokens of [authEmailVerificationTokens, authPasswordRecoveryTokens]) {
+    await transaction
+      .update(tokens)
+      .set({ supersededAt: sql`clock_timestamp()` })
+      .where(and(eq(tokens.userId, userId), isNull(tokens.consumedAt), isNull(tokens.supersededAt)));
+  }
+}
+
+export async function confirmAccountEmail(database: DbInstance, token: string): Promise<EmailResult> {
+  return database.transaction(async (transaction) => {
+    const authority = await emailAuthority(transaction);
+    const matches = eq(requests.tokenHash, tokenHash(token));
+    const [hint] = await transaction.select().from(requests).where(matches);
+    if (!hint) {
+      return reply('invalid');
+    }
+    await lockAccountEmailKey(transaction, hint.recipient);
+    const owner = await lockEmailOwner(transaction, hint.userId, authority);
+    const [request] = await transaction.select().from(requests).where(matches).for('update');
+    if (
+      !owner ||
+      !request ||
+      request.currentEmail !== owner.email ||
+      request.passwordVersion !== owner.version ||
+      !sameProof(request.proofAt, owner.proofAt)
+    ) {
+      return reply('invalid');
+    }
+    if (request.expiresAt.getTime() <= (await verificationClock(transaction))) {
+      return reply('expired');
+    }
+    const { purpose, recipient, locale } = request;
+    if (purpose === 'change') {
+      if (!owner.version || !(await replaceAddress(transaction, owner, recipient, authority))) {
+        return reply('conflict');
+      }
+      await retireOldLinks(transaction, request);
+    } else {
+      const holders = await registrationEmailHolders(transaction, recipient);
+      if (holders.length !== 1 || holders[0].id !== owner.id || owner.proofAt) {
+        return reply('invalid');
+      }
+      if (authority) {
+        await bindIdentityAuthority(transaction, authority).verifyEmail(
+          owner.id,
+          owner.email,
+          owner.generation,
+          new Date(),
+        );
+      }
+    }
+    if (
+      !(await recordAccountEmailProof(
+        transaction,
+        owner.id,
+        recipient,
+        purpose === 'verify' ? 'confirmation' : 'change',
+      ))
+    ) {
+      throw new Error('Stale account email');
+    }
+    await transaction.delete(requests).where(eq(requests.userId, owner.id));
+    return purpose === 'change' && owner.proofAt
+      ? { reply: { status: 'confirmed' }, notice: { purpose: 'alert', recipient: owner.email, locale } }
+      : reply('confirmed');
+  });
+}

@@ -2,6 +2,7 @@ import { readFirstPartySession } from '../authority/session-reader';
 import { readLockedWebSubjectState } from './web-credential-state';
 import { issueWebCredentialProof } from './web-credential-proof';
 import { type DbInstance } from '@boardsesh/db/client';
+import { accountEmailProofsEnabled } from '@boardsesh/db/queries/account-email';
 import { authWebOAuthIntents, users } from '@boardsesh/db/schema/auth';
 import { eq, sql } from 'drizzle-orm';
 import {
@@ -157,7 +158,7 @@ export async function resolveWebOAuthIdentity(
   const ownedActorOnly = providerSecurityMode(process.env) === 'backend-staging';
   const configuredAuthority = captureExpectedAuthority(authorityInput);
   const { requestId, issuedAt, credentialProofVersion } = input;
-  const { provider, flow, actorCookie, subject, email, name, image } = input.payload;
+  const { provider, flow, actorCookie, subject, email, name, image, emailVerified } = input.payload;
   if (!webOAuthProviderSchema.safeParse(provider).success) {
     return denied('resolve', requestId);
   }
@@ -394,8 +395,12 @@ export async function resolveWebOAuthIdentity(
         transaction,
         authority,
         provider,
-        { sub: subject, email, name, image, emailVerified: false },
-        { storeProviderImage: true, emailVerification: 'unverified', actorUserId: captured.actor?.userId ?? null },
+        { sub: subject, email, name, image, emailVerified: emailVerified === true },
+        {
+          storeProviderImage: true,
+          emailVerification: accountEmailProofsEnabled() ? 'provider' : 'unverified',
+          actorUserId: captured.actor?.userId ?? null,
+        },
         undefined,
         receipt,
       );

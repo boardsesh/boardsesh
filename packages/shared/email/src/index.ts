@@ -4,3 +4,4 @@ export { sendVerificationEmail, sendPasswordResetEmail } from './auth-emails';
 export { sendFirstPasswordConfirmationEmail } from './first-password-email';
 export { buildBugReportIssueEmail, sendBugReportIssueEmail } from './bug-report-email';
 export type { BugReportIssueEmail } from './bug-report-email';
+export { sendAccountEmail, accountEmailMessage, type AccountEmailNotice } from './account-email';

@@ -1,3 +1,4 @@
+import { handleAccountEmail } from './handlers/account-email';
 import { assertNativeRevocationActivationConfiguration } from './auth/authority/native-revocation-configuration';
 import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
 import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
@@ -90,6 +91,7 @@ import {
   startRefreshTokenCleanup,
   stopRefreshTokenCleanup,
 } from './handlers/native-auth';
+
 import { handleApnsStats } from './handlers/apns-stats';
 import { handleCurrentStoreWebAuth } from './handlers/current-store-web-auth';
 import { handleCurrentStorePasswordLogin } from './handlers/current-store-password-login';
@@ -129,6 +131,16 @@ import { setDbConnectObserver } from '@boardsesh/db/client';
 import { captureFixedSystemOwnerOrderMode } from '@boardsesh/db/fixed-system-owner-order';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
 import type { QueueEvent } from '@boardsesh/shared-schema';
+
+const authEndpoints = new Map([
+  ['/auth/account-email', handleAccountEmail],
+  ['/auth/native/exchange', handleNativeAuthExchange],
+  ['/auth/native/credentials', handleNativeAuthCredentials],
+  ['/auth/native/register', handleNativeAuthRegister],
+  ['/auth/native/oauth', handleNativeAuthOAuth],
+  ['/auth/native/refresh', handleNativeAuthRefresh],
+  ['/auth/native/revoke', handleNativeAuthRevoke],
+]);
 
 /**
  * Start the Boardsesh Backend server
@@ -889,34 +901,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
-      // Native auth endpoints for React Native mobile app
-      if (pathname === '/auth/native/exchange' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthExchange(req, res);
-        return;
-      }
-
-      if (pathname === '/auth/native/credentials' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthCredentials(req, res);
-        return;
-      }
-
-      if (pathname === '/auth/native/register' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthRegister(req, res);
-        return;
-      }
-
-      if (pathname === '/auth/native/oauth' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthOAuth(req, res);
-        return;
-      }
-
-      if (pathname === '/auth/native/refresh' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthRefresh(req, res);
-        return;
-      }
-
-      if (pathname === '/auth/native/revoke' && (req.method === 'POST' || req.method === 'OPTIONS')) {
-        await handleNativeAuthRevoke(req, res);
+      const authHandler = authEndpoints.get(pathname);
+      if (authHandler && (req.method === 'POST' || req.method === 'OPTIONS')) {
+        await authHandler(req, res);
         return;
       }
 

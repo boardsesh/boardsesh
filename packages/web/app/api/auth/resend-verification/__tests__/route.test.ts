@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.org' }));
 
 const mockCheckRateLimit = vi.fn();
 const mockGetClientIp = vi.fn();
@@ -83,6 +84,41 @@ describe('POST /api/auth/resend-verification', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['legacy', 'backend-staging'])('uses required verification delivery even in %s mode', async (mode) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    const deliver = vi.fn().mockResolvedValue(Response.json({ status: 'sent' }));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(
+      createRequest({ email: 'test@example.com' }, undefined, { ...edgeHeaders, 'Accept-Language': 'fr,en;q=0.8' }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      message: 'If an account exists and needs verification, a verification email will be sent',
+    });
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(
+      'https://api.example.org/auth/account-email',
+      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: 'test@example.com', locale: 'fr' }) }),
+    );
+    expect(findAccountsByEmail).not.toHaveBeenCalled();
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not fall back to a legacy token or expose delivery failures when verification is required', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const deliver = vi.fn().mockRejectedValue(new Error('Private delivery details'));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(createRequest({ email: 'test@example.com' }));
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'AuthBackendUnavailable' });
+    expect(mockValues).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+    expect(mockCaptureException).not.toHaveBeenCalled();
   });
 
   it('does not issue or mail a link after the account address changed', async () => {

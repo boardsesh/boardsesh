@@ -65,7 +65,7 @@ vi.mock('../../../src/providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({ colorScheme: 'light', systemColors: {}, radii: { button: 10 } }),
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'fr' } }) }));
 vi.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   useRouter: () => router,
@@ -264,10 +264,10 @@ describe('RegisterScreen analytics', () => {
       signup_at: expect.any(String),
       signup_auth_method: 'credentials',
     });
-    expect(screen.getByText('login.toasts.checkEmail')).toBeTruthy();
+    expect(screen.getByText('accountEmail.afterConfirm')).toBeTruthy();
   });
 
-  it('offers a cross-origin resend (via www) before claiming a failed verification email was delivered', async () => {
+  it('offers a cross-origin resend (via the account email endpoint) before claiming a failed verification email was delivered', async () => {
     platform.os = 'web';
     auth.register.mockResolvedValue({
       success: true,
@@ -275,30 +275,48 @@ describe('RegisterScreen analytics', () => {
       requiresVerification: true,
       emailSent: false,
     });
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ message: 'accepted' }), { status: 200 }));
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ status: 'sent' }), { status: 200 }));
 
     await fillAndSubmit();
 
     await waitFor(() => expect(screen.getByText('login.signUp.verificationEmailNotSent')).toBeTruthy());
-    expect(screen.queryByText('login.toasts.checkEmail')).toBeNull();
+    expect(screen.queryByText('accountEmail.afterConfirm')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'verifyRequest.resend' }));
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.resend' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
-    // Routed through webApiUrl() with included credentials so the standalone
-    // app.boardsesh.com export reaches www (a relative URL would 404 on the
-    // static origin); in this jsdom realm the origins differ, so the absolute
-    // form is used.
-    expect(url).toBe('https://www.boardsesh.com/api/auth/resend-verification');
-    expect(options.credentials).toBe('include');
+    // Login has no bearer or browser session. Target the backend directly
+    // even in an export served from an independent origin.
+    expect(url).toBe('https://ws.boardsesh.com/auth/account-email');
+    expect(options.credentials).toBe('omit');
     expect(options.method).toBe('POST');
     if (typeof options.body !== 'string') {
       throw new Error('Expected a JSON request body');
     }
-    expect(JSON.parse(options.body)).toEqual({ email: 'new@example.com' });
-    await waitFor(() => expect(screen.getByText('login.toasts.checkEmail')).toBeTruthy());
+    expect(JSON.parse(options.body)).toEqual({ action: 'resend', email: 'new@example.com', locale: 'fr' });
+    await waitFor(() => expect(screen.getByText('accountEmail.afterConfirm')).toBeTruthy());
     expect(screen.queryByText('login.signUp.verificationEmailNotSent')).toBeNull();
+  });
+
+  it('can still resend through www on a web rollback and hides address correction', async () => {
+    platform.os = 'web';
+    auth.register.mockResolvedValue({
+      success: true,
+      authenticated: false,
+      requiresVerification: true,
+      emailSent: false,
+    });
+    fetchMock.mockResolvedValueOnce(Response.json({ status: 'disabled' })).mockResolvedValueOnce(Response.json({}));
+    await fillAndSubmit();
+    fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
+    expect(await screen.findByText('accountEmail.afterConfirm')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://www.boardsesh.com/api/auth/resend-verification',
+      expect.objectContaining({ credentials: 'include', body: JSON.stringify({ email: 'new@example.com' }) }),
+    );
+    expect(screen.queryByRole('button', { name: 'accountEmail.useDifferent' })).toBeNull();
   });
 
   it('keeps the resend action available when verification delivery fails again', async () => {
@@ -312,11 +330,12 @@ describe('RegisterScreen analytics', () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: 'unavailable' }), { status: 503 }));
 
     await fillAndSubmit();
-    fireEvent.click(await screen.findByRole('button', { name: 'verifyRequest.resend' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
 
     await waitFor(() => expect(screen.getByText('verifyRequest.toasts.failed')).toBeTruthy());
-    expect(screen.getByRole('button', { name: 'verifyRequest.resend' })).toBeTruthy();
-    expect(screen.queryByText('login.toasts.checkEmail')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'accountEmail.resend' })).toBeTruthy();
+    expect(screen.queryByText('accountEmail.afterConfirm')).toBeNull();
   });
 
   it('keeps native anonymous registration creation unknown without proof', async () => {

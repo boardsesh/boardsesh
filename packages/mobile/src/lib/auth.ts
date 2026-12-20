@@ -17,6 +17,7 @@ import { BACKEND_URL, WEB_BASE_URL } from './env';
 import { clientIdentityHeaders } from './client-identity';
 import { parseVerifiedAuthResult, type VerifiedAuthResult } from './verified-auth-result';
 import { deviceTokenHeadersForCredentialsSignIn, rememberDeviceTokenFromReply } from './device-token-store';
+import { passwordEmailHeaders, readPasswordRefusal } from './native-password-response';
 
 export type AuthProvider = 'google' | 'apple';
 
@@ -249,10 +250,10 @@ export { signInWithAppleWeb, signInWithGoogleWeb } from './browser-sign-in';
 
 export type CredentialsSignInResult =
   | ({ success: true } & Partial<VerifiedAuthResult>)
-  | (NativeAuthFailure & { retryAfterSeconds?: number });
+  | (NativeAuthFailure & { retryAfterSeconds?: number; emailSent?: boolean });
 export type RegistrationResult =
   | ({ success: true; authenticated?: true } & Partial<VerifiedAuthResult>)
-  | { success: true; authenticated: false; requiresVerification: true }
+  | { success: true; authenticated: false; requiresVerification: true; emailSent: boolean }
   | { success: true; authenticated: false; requiresVerification: false; autoLoginUnavailable: true }
   | NativeAuthFailure;
 
@@ -270,7 +271,12 @@ async function signInWithCredentialsInternal(
   try {
     response = await fetch(`${BACKEND_URL}/auth/native/credentials`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...clientIdentityHeaders(), ...deviceTokenHeaders },
+      headers: {
+        'Content-Type': 'application/json',
+        ...clientIdentityHeaders(),
+        ...passwordEmailHeaders(),
+        ...deviceTokenHeaders,
+      },
       body: JSON.stringify({ email, password }),
       signal: createTimeoutSignal(15_000),
     });
@@ -281,25 +287,17 @@ async function signInWithCredentialsInternal(
 
   operation.step('response', { status: response.status });
   if (!response.ok) {
-    let serverError = `HTTP ${response.status}`;
-    try {
-      const parsed = (await response.json()) as { error?: unknown };
-      if (typeof parsed.error === 'string' && parsed.error.length > 0) {
-        serverError = parsed.error;
-      }
-    } catch {
-      // Body wasn't JSON; fall back to the HTTP status string above.
-    }
+    const refusal = await readPasswordRefusal(response);
     if (response.status === 429) {
       const delay = response.headers.get('Retry-After');
       if (delay && /^\d+$/.test(delay)) {
         const retryAfterSeconds = Number(delay);
         if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds > 0) {
-          return { success: false, status: response.status, error: serverError, retryAfterSeconds };
+          return { success: false, status: response.status, ...refusal, retryAfterSeconds };
         }
       }
     }
-    return { success: false, status: response.status, error: serverError };
+    return { success: false, status: response.status, ...refusal };
   }
 
   const data = (await response.json()) as { jwt: string; refreshToken: string; expiresAt: string };
@@ -310,11 +308,8 @@ async function signInWithCredentialsInternal(
 }
 
 /**
- * Create a Boardsesh account and sign the new user straight in. Mirrors
- * signInWithCredentials: the backend's /auth/native/register returns the same
- * JWT pair, so a 2xx response means the account exists AND the device is
- * authenticated. A 409 (preserved in `status`) is how the UI tells "this email
- * already has an account" apart from a real failure. `name` is optional.
+ * The verification challenge means the account was created without a session.
+ * A compatible backend can still return the legacy signed-in response.
  */
 async function registerWithCredentialsInternal(
   operation: DiagnosticOperation,
@@ -327,7 +322,7 @@ async function registerWithCredentialsInternal(
   try {
     response = await fetch(`${BACKEND_URL}/auth/native/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...clientIdentityHeaders() },
+      headers: { 'Content-Type': 'application/json', ...clientIdentityHeaders(), ...passwordEmailHeaders() },
       body: JSON.stringify({ email, password, ...(name ? { name } : {}) }),
       signal: createTimeoutSignal(15_000),
     });
@@ -338,16 +333,11 @@ async function registerWithCredentialsInternal(
 
   operation.step('response', { status: response.status });
   if (!response.ok) {
-    let serverError = `HTTP ${response.status}`;
-    try {
-      const parsed = (await response.json()) as { error?: unknown };
-      if (typeof parsed.error === 'string' && parsed.error.length > 0) {
-        serverError = parsed.error;
-      }
-    } catch {
-      // Body wasn't JSON; fall back to the HTTP status string above.
+    const refusal = await readPasswordRefusal(response);
+    if (refusal.emailSent !== undefined) {
+      return { success: true, authenticated: false, requiresVerification: true, emailSent: refusal.emailSent };
     }
-    return { success: false, status: response.status, error: serverError };
+    return { success: false, status: response.status, error: refusal.error };
   }
 
   const data = (await response.json()) as { jwt: string; refreshToken: string; expiresAt: string };

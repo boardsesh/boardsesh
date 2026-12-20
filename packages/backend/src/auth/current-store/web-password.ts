@@ -18,7 +18,7 @@ import {
   normalizeAccountEmail,
   resolveAccountEmail,
 } from '@boardsesh/auth-protocol/account-email';
-import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
+import { accountEmailCandidates, accountEmailProof, accountEmailRequired } from '@boardsesh/db/queries/account-email';
 import { authSubjectCutoffs, users } from '@boardsesh/db/schema/auth';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -415,8 +415,12 @@ export async function authenticateWebPassword(
     }
     // The web refuses a sign-in that still needs email verification, so no
     // session is issued for it and the presented one stays.
+    const required = accountEmailRequired() || authority.emailVerificationEnabled;
+    const verified = accountEmailRequired()
+      ? !!(await accountEmailProof(transaction, selected.userId, selected.email))
+      : selected.emailVerified !== null;
     const webSession =
-      input.webSession && !(authority.emailVerificationEnabled && selected.emailVerified === null)
+      input.webSession && (!required || verified)
         ? await issueWebSession(transaction, {
             userId: selected.userId,
             authenticatedAt: now,
@@ -466,9 +470,10 @@ export async function authenticateWebPassword(
         : {}),
       user: { id: selected.userId, email: selected.email, name: selected.name, image: selected.image },
       verification: {
+        ...(accountEmailRequired() ? { policy: 'address-v1' as const } : {}),
         userId: selected.userId,
-        required: authority.emailVerificationEnabled,
-        verified: selected.emailVerified !== null,
+        required,
+        verified,
       },
     };
   });

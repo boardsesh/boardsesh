@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.org' }));
 
 // EMAIL_VERIFICATION_ENABLED is a module-level constant — must be set before
 // the route module is imported and evaluated.
@@ -36,7 +37,11 @@ vi.mock('bcryptjs', () => ({
 const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[] }));
 vi.mock('@boardsesh/db/queries/account-email', async () => {
   const { fakeAccountEmailLookup } = await import('@/app/test-utils/account-email-lookup');
-  return fakeAccountEmailLookup(() => lookup.stored);
+  return {
+    ...fakeAccountEmailLookup(() => lookup.stored),
+    lockAccountEmailKey: vi.fn(),
+    registrationEmailHolders: vi.fn().mockResolvedValue([]),
+  };
 });
 
 const mockProfileValues = vi.fn();
@@ -80,7 +85,11 @@ vi.mock('@/app/lib/db/schema', () => ({
 }));
 
 import type { StoredAccount } from '@/app/test-utils/account-email-lookup';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import {
+  findAccountsByEmail,
+  lockAccountEmailKey,
+  registrationEmailHolders,
+} from '@boardsesh/db/queries/account-email';
 import { POST } from '../route';
 
 function createRequest(
@@ -124,6 +133,49 @@ describe('POST /api/auth/register', () => {
     expect(response.status).toBe(429);
     expect(mockCheckRateLimit).toHaveBeenCalledWith('register:127.0.0.1', 10, 60_000);
     expect(mockGetClientIp).toHaveBeenCalledOnce();
+  });
+
+  it('serializes registration with a still-live replacement during drain', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'drain');
+    const response = await POST(createRequest({ email: 'New@Example.com', password: 'password123' }));
+    expect(response.status).toBe(201);
+    expect(lockAccountEmailKey).toHaveBeenCalledWith(expect.anything(), 'new@example.com');
+    expect(await response.json()).toMatchObject({ requiresVerification: true });
+    expect(mockSendVerificationEmail).toHaveBeenCalledOnce();
+  });
+
+  it.each(['sent', 'unavailable'])('requires verification after registration when delivery is %s', async (status) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const deliver = vi.fn().mockResolvedValue(Response.json({ status }));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(
+      createRequest({ email: 'New@Example.com', password: 'password123' }, 'https://other.test', {
+        'Accept-Language': 'de,fr;q=0.6',
+      }),
+    );
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ requiresVerification: true, emailSent: status === 'sent' });
+    expect(lockAccountEmailKey).toHaveBeenCalledWith(expect.anything(), 'new@example.com');
+    expect(mockUserValues).toHaveBeenCalledWith(expect.objectContaining({ emailVerified: null }));
+    expect(mockTokenValues).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(
+      'https://api.example.org/auth/account-email',
+      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: 'new@example.com', locale: 'de' }) }),
+    );
+  });
+
+  it('rechecks address ownership after locking before issuing verification', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.mocked(registrationEmailHolders).mockResolvedValueOnce([
+      { id: 'other', email: 'taken@example.com ', emailVerified: null, createdAt: new Date() },
+    ]);
+    const deliver = vi.fn();
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(createRequest({ email: 'taken@example.com', password: 'password123' }));
+    expect(response.status).toBe(409);
+    expect(mockUserValues).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   // Sign-in compares an unknown address against a cost-12 stand-in. A new
@@ -281,6 +333,9 @@ describe('backend-staging registration public adapter', () => {
   });
   function backend(outcome: Record<string, unknown>, status: number) {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (_url === 'https://api.example.org/auth/account-email') {
+        return Response.json({ status: 'sent' });
+      }
       if (typeof init.body !== 'string') {
         throw new Error('Expected serialized command');
       }
@@ -293,6 +348,26 @@ describe('backend-staging registration public adapter', () => {
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
+  it('requires verification for staged registration and sends only the committed recipient to delivery', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const fetchMock = backend(created(true), 201);
+    const response = await POST(createRequest({ email: 'input@example.org', password: 'password123' }));
+    expect(await response.json()).toEqual({ requiresVerification: true, emailSent: true });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://api.example.org/auth/account-email',
+      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: committedEmail }) }),
+    );
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when staged registration disagrees on verification policy', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const fetchMock = backend(created(false), 201);
+    const response = await POST(createRequest({ email: 'x', password: 'x' }));
+    expect(response.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
   function created(requiresVerification: boolean) {
     return {
       outcome: 'created',

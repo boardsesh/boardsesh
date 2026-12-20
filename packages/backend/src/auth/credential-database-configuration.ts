@@ -37,7 +37,15 @@ function parseConnectionUrl(connectionString: string | undefined): URL {
 export function credentialWriterContract(environment: CredentialDatabaseEnvironment): CredentialWriterContract {
   const selectedContract = environment.AUTH_IDENTITY_DATABASE_CONTRACT;
   const contract = selectedContract === undefined || selectedContract === '' ? 'private-web-v1' : selectedContract;
+  const proofProfile = contract === 'private-registration-email-v1' || contract === 'private-account-email-v1';
   if (
+    proofProfile !==
+    (environment.ACCOUNT_EMAIL_VERIFICATION === 'required' || environment.ACCOUNT_EMAIL_VERIFICATION === 'drain')
+  ) {
+    throw new Error('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+  }
+  if (
+    !proofProfile &&
     contract !== 'private-registration-v1' &&
     contract !== 'private-web-v1' &&
     contract !== 'private-browser-v1' &&

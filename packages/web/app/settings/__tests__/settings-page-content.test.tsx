@@ -1,7 +1,6 @@
 /**
- * W-21 (#4440): `/settings` is scoped down to the two things only the web can
- * do — register an ESP32 controller and set a first password for an OAuth-only
- * account — plus a hand-off to the app for everything else.
+ * The settings shell includes account security, controller registration and
+ * a hand-off to the app for editing a profile.
  *
  * This is the oracle for the issue's headline Verifies row. The dropped blocks
  * (profile form, grade-format toggle, logbook shortcut, board accounts, watch
@@ -9,7 +8,7 @@
  * assertions below are shaped to red the moment one of them is rendered again.
  */
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 
@@ -19,13 +18,18 @@ import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 // the shared prod default (same premise as middleware.test.ts:617).
 const EXPECTED_HANDOFF_HREF = 'https://app.boardsesh.com/settings';
 
-vi.mock('react-i18next', () => ({
-  useTranslation: (ns?: string) => ({
-    t: (key: string, options?: Record<string, unknown>) => tFromCatalog(ns, key, options),
-    i18n: { language: 'en-US' },
-  }),
-  Trans: ({ children }: { children?: React.ReactNode }) => children ?? null,
-}));
+vi.mock('react-i18next', () => {
+  const translations = new Map<string, (key: string, options?: Record<string, unknown>) => string>();
+  return {
+    useTranslation: (ns = 'settings') => {
+      if (!translations.has(ns)) {
+        translations.set(ns, (key, options) => tFromCatalog(ns, key, options));
+      }
+      return { t: translations.get(ns), i18n: { language: 'en-US' } };
+    },
+    Trans: ({ children }: { children?: React.ReactNode }) => children ?? null,
+  };
+});
 
 vi.mock('server-only', () => ({}));
 
@@ -55,8 +59,12 @@ vi.mock('@/app/components/account/controllers-section', () => ({
   default: () => <div data-testid="controllers-section" />,
 }));
 
+vi.mock('@/app/components/account/account-email-section', () => ({
+  default: () => <div data-testid="account-email-section" />,
+}));
+
 vi.mock('@/app/components/account/set-password-section', () => ({
-  default: () => <div data-testid="set-password-section" />,
+  default: ({ userEmail }: { userEmail: string }) => <div data-testid="set-password-section">{userEmail}</div>,
 }));
 
 vi.mock('@/app/components/account/sign-in-methods-section', () => ({
@@ -90,12 +98,59 @@ async function renderSettings() {
 }
 
 describe('SettingsPageContent', () => {
+  it('refreshes the password card address on return from a confirmation link', async () => {
+    const profile = { hasPassword: true, linkedProviders: ['apple'] };
+    vi.mocked(global.fetch)
+      .mockResolvedValueOnce(Response.json({ ...profile, email: 'old@example.com' }))
+      .mockResolvedValueOnce(Response.json({ ...profile, email: 'new@example.com' }));
+    await renderSettings();
+    expect(screen.getByText('old@example.com')).toBeTruthy();
+    fireEvent.focus(window);
+    expect(await screen.findByText('new@example.com')).toBeTruthy();
+    expect(screen.queryByText('old@example.com')).toBeNull();
+  });
+
+  it('requires a link in the current inbox before offering a first password', async () => {
+    render(<SettingsPageContent passwordSetup="recovery" />);
+    const send = await screen.findByRole('button', { name: 'Email me a link' });
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    fireEvent.click(send);
+    expect((await screen.findByRole('status')).textContent).toContain('Check your email');
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      '/api/auth/forgot-password',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ email: 'climber@example.com', firstPassword: true }),
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Send another link' })).toBeTruthy();
+  });
+
+  it('links directly to the same-session inbox challenge where available', async () => {
+    render(<SettingsPageContent passwordSetup="challenge" />);
+    expect((await screen.findByRole('link', { name: 'Set a password' })).getAttribute('href')).toBe(
+      '/settings/first-password',
+    );
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+  });
+
+  it('routes unsupported provider-only accounts to support without offering a password form', async () => {
+    render(<SettingsPageContent passwordSetup="support" />);
+    expect((await screen.findByRole('link', { name: 'Contact support' })).getAttribute('href')).toBe(
+      'mailto:support@boardsesh.com',
+    );
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email me a link' })).toBeNull();
+  });
+
   it('renders the set-password and ESP32 controller sections', async () => {
     await renderSettings();
 
     expect(screen.getByTestId('set-password-section')).toBeTruthy();
     expect(screen.getByTestId('controllers-section')).toBeTruthy();
     expect(screen.getByTestId('connected-apps-section')).toBeTruthy();
+    expect(screen.getByTestId('account-email-section')).toBeTruthy();
   });
 
   it('shows no sign-in methods card unless the browser session mode is on (#7596 B5e2)', async () => {

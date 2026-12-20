@@ -13,7 +13,7 @@ vi.mock('../../../src/components/PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,10 @@ const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 const form = vi.hoisted(() => ({
   setters: {} as Record<string, (text: string) => void>,
   submit: null as (() => void) | null,
+}));
+const challenge = vi.hoisted(() => ({ platform: 'android', request: vi.fn() }));
+vi.mock('@boardsesh/auth-protocol/account-email-client', () => ({
+  requestAccountEmail: challenge.request,
 }));
 
 vi.mock('../../../src/lib/analytics', () => ({
@@ -57,6 +61,7 @@ vi.mock('../../../src/providers/theme-provider', () => ({
 // Echo the translation key and its substitutions to exercise the displayed wait.
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { language: 'es' },
     t: (key: string, substitutions?: Record<string, unknown>) => [key, ...Object.values(substitutions ?? {})].join(' '),
   }),
 }));
@@ -64,7 +69,11 @@ vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => 
 vi.mock('expo-image', () => ({ Image: () => null }));
 vi.mock('react-native', () => ({
   KeyboardAvoidingView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  Platform: { OS: 'android' },
+  Platform: {
+    get OS() {
+      return challenge.platform;
+    },
+  },
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
     createElement('button', { onClick: onPress }, children),
   ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
@@ -98,6 +107,8 @@ vi.mock('../../../src/components/Button', () => ({
 import LoginScreen from '../login';
 
 beforeEach(() => {
+  challenge.platform = 'android';
+  challenge.request.mockReset();
   auth.signInWithCredentials.mockReset();
   analytics.track.mockClear();
   reporting.reportError.mockClear();
@@ -115,6 +126,63 @@ async function submitLogin() {
     form.submit?.();
   });
 }
+
+describe('LoginScreen verification', () => {
+  it.each(['ios', 'android', 'web'])('sends once and lets a climber correct the address on %s', async (os) => {
+    challenge.platform = os;
+    challenge.request.mockResolvedValue({ status: 'sent' });
+    auth.signInWithCredentials.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'email_not_verified',
+      emailSent: true,
+    });
+    await submitLogin();
+    expect(await screen.findByText('accountEmail.verifyToContinue climber@example.com')).toBeTruthy();
+    expect(challenge.request).toHaveBeenCalledTimes(os === 'web' ? 1 : 0);
+    if (os === 'web') {
+      expect(challenge.request).toHaveBeenCalledWith(expect.any(String), {
+        action: 'resend',
+        email: 'climber@example.com',
+        locale: 'es',
+      });
+    }
+    expect(reporting.reportError).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.useDifferent' }));
+    await act(async () => {
+      form.setters.newEmail(' corrected@example.com ');
+      form.setters.password('entered-again');
+    });
+    await act(async () => {
+      form.submit?.();
+    });
+    expect(challenge.request).toHaveBeenLastCalledWith(expect.any(String), {
+      action: 'change',
+      email: 'climber@example.com',
+      newEmail: 'corrected@example.com',
+      password: 'entered-again',
+      locale: 'es',
+    });
+    expect(screen.getByText('accountEmail.sent corrected@example.com')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.signIn' }));
+    expect(screen.queryByText('accountEmail.checkInbox')).toBeNull();
+  });
+
+  it('shows a retry instead of claiming delivery when the native sender failed', async () => {
+    auth.signInWithCredentials.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'email_not_verified',
+      emailSent: false,
+    });
+    challenge.request.mockResolvedValue({ status: 'rate_limited' });
+    await submitLogin();
+    expect(screen.getByText('verifyRequest.toasts.failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.resend' }));
+    expect(await screen.findByText('accountEmail.rateLimited')).toBeTruthy();
+    expect(screen.queryByText('accountEmail.afterConfirm')).toBeNull();
+  });
+});
 
 describe('LoginScreen error copy', () => {
   it('shows translated copy, never the raw "HTTP 504", when the gateway times out', async () => {

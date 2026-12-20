@@ -1,3 +1,4 @@
+import { accountEmailProofsEnabled, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import { randomBytes } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hash } from 'bcryptjs';
@@ -155,6 +156,9 @@ export async function finalizeFirstPasswordChallenge(
       context.session.generation,
       context.challenge.preparedAt,
     );
+    if (accountEmailProofsEnabled()) {
+      await recordAccountEmailProof(transaction, context.user.id, context.user.email, 'confirmation');
+    }
     await context.identity.insertPassword(
       context.session.userId,
       context.challenge.pendingPasswordHash,

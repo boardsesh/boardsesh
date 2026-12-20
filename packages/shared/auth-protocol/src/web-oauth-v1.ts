@@ -77,7 +77,18 @@ export const webOAuthResolveCommandSchema = z
     credentialProofVersion: z.literal(WEB_CREDENTIAL_PROOF_VERSION).optional(),
     webSession: webOAuthSessionRequestSchema.optional(),
     issuedAt: timestamp,
-    payload: z.object({ ...intentPayload, subject, email: email.nullable(), name, image }).strict(),
+    // The trusted web delegate only asserts this for the actual address the
+    // provider verified. Older delegates omit it and prove no mailbox.
+    payload: z
+      .object({
+        ...intentPayload,
+        subject,
+        email: email.nullable(),
+        name,
+        image,
+        emailVerified: z.boolean().optional(),
+      })
+      .strict(),
   })
   .strict();
 export const webOAuthCommandSchema = z.union([webOAuthIntentCommandSchema, webOAuthResolveCommandSchema]);

@@ -13,6 +13,7 @@ import {
   type WebOAuthRequestBinding,
 } from './web-oauth-auth.server';
 import { withSessionLinkGuard } from './oauth-link-guard.server';
+import { withProviderEmailProof } from './provider-email-proof.server';
 import { resolvePublicAuthOrigin } from './canonical-auth-url';
 import {
   createWebOAuthCookieScope,
@@ -301,7 +302,10 @@ export async function withWebOAuthIdentity(
       return unavailableResponse(request, false, provider ?? 'google');
     }
     // Only a callback can link an account; a sign-in start never reaches the adapter.
-    return invoke(request, action === 'callback' ? await withSessionLinkGuard(base, request) : base);
+    return invoke(
+      request,
+      action === 'callback' ? await withSessionLinkGuard(withProviderEmailProof(base), request) : base,
+    );
   }
   if (!provider) {
     return unavailableResponse(request, false, 'google');

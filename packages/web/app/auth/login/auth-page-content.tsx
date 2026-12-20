@@ -6,14 +6,9 @@ import Tab from '@mui/material/Tab';
 import Typography from '@mui/material/Typography';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Skeleton from '@mui/material/Skeleton';
-import PersonOutlined from '@mui/icons-material/PersonOutlined';
-import LockOutlined from '@mui/icons-material/LockOutlined';
-import MailOutlined from '@mui/icons-material/MailOutlined';
 import { useSession } from 'next-auth/react';
 import { signInWithSessionIntent as signIn } from '@/app/lib/auth/web-session-events';
 import { isAuthBackendUnavailable } from '@boardsesh/auth-protocol/client-errors';
@@ -24,7 +19,9 @@ import { useLocaleRouter, usePathnameWithoutLocale } from '@/app/lib/i18n/use-lo
 import Logo from '@/app/components/brand/logo';
 import StoreInstallButtons from '@/app/components/marketing/store-install-buttons';
 import SocialLoginButtons from '@/app/components/auth/social-login-buttons';
-import { FormShell, FormSection, FormField, FormActions, focusFirstInvalidAfterRender } from '@/app/components/form';
+import { useEmailVerification } from '@/app/components/auth/email-verification-prompt';
+import { RegisterFields } from '@/app/components/auth/register-fields';
+import { FormShell, FormActions, focusFirstInvalidAfterRender } from '@/app/components/form';
 import {
   initialLoginValues,
   initialRegisterValues,
@@ -54,6 +51,7 @@ export default function AuthPageContent() {
   const { showMessage } = useSnackbar();
   const loginFormId = useId();
   const registerFormId = useId();
+  const verification = useEmailVerification();
 
   const [loginValues, setLoginValues] = useState(initialLoginValues);
   const [loginErrors, setLoginErrors] = useState<LoginErrors>({});
@@ -150,6 +148,10 @@ export default function AuthPageContent() {
         redirect: false,
       });
 
+      if (verification.intercept(result, loginValues.email)) {
+        setLoginValues(initialLoginValues);
+        return;
+      }
       if (result?.error) {
         setLoginServerError(
           isAuthBackendUnavailable(result.error) ? t('login.toasts.authFailed') : t('login.toasts.invalidCredentials'),
@@ -231,9 +233,9 @@ export default function AuthPageContent() {
 
       // Check if email verification is required
       if (data.requiresVerification) {
-        showMessage(t('login.toasts.checkEmail'), 'info');
-        setActiveTab('login');
-        setLoginValues((prev) => ({ ...prev, email: registerValues.email }));
+        verification.registered(registerValues.email, data.emailSent);
+        setLoginValues(initialLoginValues);
+        setRegisterValues(initialRegisterValues);
         return;
       }
 
@@ -246,6 +248,10 @@ export default function AuthPageContent() {
         redirect: false,
       });
 
+      if (verification.intercept(loginResult, registerValues.email)) {
+        setRegisterValues(initialRegisterValues);
+        return;
+      }
       if (loginResult?.ok) {
         track('Login Succeeded', {
           auth_method: 'credentials',
@@ -292,6 +298,23 @@ export default function AuthPageContent() {
 
   if (status === 'authenticated') {
     return null;
+  }
+
+  const prompt = verification.prompt((email) => {
+    setActiveTab('login');
+    setLoginValues({ ...initialLoginValues, email });
+  });
+  if (prompt) {
+    return (
+      <Box
+        component="main"
+        sx={{ maxWidth: 448, mx: 'auto', px: 3, pt: 'calc(var(--global-header-height) + var(--spacing-8))' }}
+      >
+        <Card>
+          <CardContent>{prompt}</CardContent>
+        </Card>
+      </Box>
+    );
   }
 
   return (
@@ -362,138 +385,15 @@ export default function AuthPageContent() {
                 error={registerServerError}
                 maxWidth={false}
               >
-                <FormSection>
-                  <FormField label={t('login.fields.name')} error={registerErrors.name}>
-                    {(field) => (
-                      <TextField
-                        id={field.id}
-                        autoComplete="name"
-                        placeholder={t('login.placeholders.name')}
-                        fullWidth
-                        value={registerValues.name}
-                        onChange={(e) => {
-                          setRegisterValues((prev) => ({ ...prev, name: e.target.value }));
-                          if (registerErrors.name) {
-                            setRegisterErrors((prev) => ({ ...prev, name: undefined }));
-                          }
-                          if (registerServerError) {
-                            setRegisterServerError(null);
-                          }
-                        }}
-                        error={Boolean(field.error)}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <PersonOutlined />
-                              </InputAdornment>
-                            ),
-                          },
-                          htmlInput: { 'aria-describedby': field.describedBy },
-                        }}
-                      />
-                    )}
-                  </FormField>
-
-                  <FormField label={t('login.fields.email')} error={registerErrors.email}>
-                    {(field) => (
-                      <TextField
-                        id={field.id}
-                        type="email"
-                        autoComplete="email"
-                        placeholder={t('login.placeholders.email')}
-                        fullWidth
-                        value={registerValues.email}
-                        onChange={(e) => {
-                          setRegisterValues((prev) => ({ ...prev, email: e.target.value }));
-                          if (registerErrors.email) {
-                            setRegisterErrors((prev) => ({ ...prev, email: undefined }));
-                          }
-                          if (registerServerError) {
-                            setRegisterServerError(null);
-                          }
-                        }}
-                        error={Boolean(field.error)}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <MailOutlined />
-                              </InputAdornment>
-                            ),
-                          },
-                          htmlInput: { autoCapitalize: 'none', 'aria-describedby': field.describedBy },
-                        }}
-                      />
-                    )}
-                  </FormField>
-
-                  <FormField label={t('login.fields.password')} error={registerErrors.password}>
-                    {(field) => (
-                      <TextField
-                        id={field.id}
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder={t('login.placeholders.passwordWithMin')}
-                        fullWidth
-                        value={registerValues.password}
-                        onChange={(e) => {
-                          setRegisterValues((prev) => ({ ...prev, password: e.target.value }));
-                          if (registerErrors.password) {
-                            setRegisterErrors((prev) => ({ ...prev, password: undefined }));
-                          }
-                          if (registerServerError) {
-                            setRegisterServerError(null);
-                          }
-                        }}
-                        error={Boolean(field.error)}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <LockOutlined />
-                              </InputAdornment>
-                            ),
-                          },
-                          htmlInput: { 'aria-describedby': field.describedBy },
-                        }}
-                      />
-                    )}
-                  </FormField>
-
-                  <FormField label={t('login.fields.confirmPassword')} error={registerErrors.confirmPassword}>
-                    {(field) => (
-                      <TextField
-                        id={field.id}
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder={t('login.placeholders.confirmPassword')}
-                        fullWidth
-                        value={registerValues.confirmPassword}
-                        onChange={(e) => {
-                          setRegisterValues((prev) => ({ ...prev, confirmPassword: e.target.value }));
-                          if (registerErrors.confirmPassword) {
-                            setRegisterErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                          }
-                          if (registerServerError) {
-                            setRegisterServerError(null);
-                          }
-                        }}
-                        error={Boolean(field.error)}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <LockOutlined />
-                              </InputAdornment>
-                            ),
-                          },
-                          htmlInput: { 'aria-describedby': field.describedBy },
-                        }}
-                      />
-                    )}
-                  </FormField>
-                </FormSection>
+                <RegisterFields
+                  values={registerValues}
+                  errors={registerErrors}
+                  onFieldChange={(field, input) => {
+                    setRegisterValues((prev) => ({ ...prev, [field]: input }));
+                    setRegisterErrors((prev) => ({ ...prev, [field]: undefined }));
+                    setRegisterServerError(null);
+                  }}
+                />
 
                 <FormActions submitLabel={t('login.submit.signUp')} submitting={registerLoading} layout="stacked" />
               </FormShell>

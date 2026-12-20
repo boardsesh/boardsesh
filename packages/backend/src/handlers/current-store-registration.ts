@@ -126,7 +126,10 @@ export async function handleCurrentStoreRegistration(
     }
     const reply = await work.run(async () => {
       const credentialDatabase = database ?? (await getCredentialDatabase('private-registration-v1'));
-      const policy = { emailVerificationEnabled: process.env.EMAIL_VERIFICATION_ENABLED === 'true' };
+      const policy = {
+        emailVerificationEnabled:
+          process.env.ACCOUNT_EMAIL_VERIFICATION === 'required' || process.env.EMAIL_VERIFICATION_ENABLED === 'true',
+      };
       let operationReply: AuthCommandReply;
       if (command.operation === 'register') {
         operationReply = await registerBeforeEnforcement(credentialDatabase, policy, command);

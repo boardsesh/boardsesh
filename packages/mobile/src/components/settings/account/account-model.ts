@@ -11,6 +11,8 @@ export type AccountModelInput = {
   syncIssues: SyncIssuesSectionInput | null;
   /** The signed-in email, shown under Edit profile. `null` while it loads, or offline. */
   email: string | null;
+  pendingEmail?: string;
+  onChangeEmail?: () => void;
   onEditProfile: () => void;
   onExportData: () => void;
   onSignOut: () => void;
@@ -47,6 +49,20 @@ export function buildAccountModel(input: AccountModelInput): MoreFormModel {
           icon: 'editProfile',
           onPress: input.onEditProfile,
         },
+        ...(input.onChangeEmail
+          ? [
+              {
+                kind: 'nav' as const,
+                key: 'changeEmail',
+                label: t('auth:accountEmail.title'),
+                subtitle: input.pendingEmail
+                  ? t('auth:accountEmail.pending', { email: input.pendingEmail })
+                  : undefined,
+                icon: 'account' as const,
+                onPress: input.onChangeEmail,
+              },
+            ]
+          : []),
       ],
     },
     {

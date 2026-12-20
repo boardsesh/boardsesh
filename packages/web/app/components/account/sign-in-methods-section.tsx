@@ -94,7 +94,7 @@ function methodsOf(answer: AccountSecurityAnswer): Methods | undefined {
  * change keeps this browser signed in (same session, new generation): the
  * page fetches a new access token and every other device signs in again.
  */
-export default function SignInMethodsSection() {
+export default function SignInMethodsSection({ supportOnly = false }: { supportOnly?: boolean } = {}) {
   const { t, i18n } = useTranslation('settings');
   const locale = isSupportedLocale(i18n?.language) ? i18n.language : DEFAULT_LOCALE;
   const { showMessage } = useSnackbar();
@@ -381,7 +381,7 @@ export default function SignInMethodsSection() {
               {t('signInMethods.results.too_many_pending')}
             </Alert>
           )}
-          {!methods.passwordUsable && (
+          {!methods.passwordUsable && !supportOnly && (
             <Alert
               severity="info"
               action={

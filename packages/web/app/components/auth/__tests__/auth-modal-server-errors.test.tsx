@@ -25,6 +25,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('../social-login-buttons', () => ({
   default: () => null,
 }));
+vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.com' }));
 
 const mockShowMessage = vi.fn();
 vi.mock('../../providers/snackbar-provider', () => ({
@@ -73,6 +74,18 @@ describe('AuthModal — login server errors', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Invalid email or password/i);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps a verification redirect in the dialog even if the response code was 200', async () => {
+    const onSuccess = vi.fn();
+    mockSignIn.mockResolvedValueOnce({ url: '/auth/verify-request?error=EmailNotVerified', ok: true });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ status: 'sent' })));
+    render(<AuthModal open onClose={vi.fn()} onSuccess={onSuccess} />);
+    submitLogin();
+    expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
+    expect(onSuccess).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByDisplayValue('climber@example.com')).toBeTruthy();
   });
 
   it('shows retryable authentication failure for backend unavailability, keeping the form open', async () => {

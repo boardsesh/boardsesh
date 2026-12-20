@@ -1,0 +1,161 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { z } from 'zod';
+import { accountEmailProofsEnabled, accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import type { AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
+import { emailSchema } from '@boardsesh/email';
+import { db } from '../db/client';
+import { applyCorsHeaders } from './cors';
+import { authenticateSessionRequest } from './session-auth';
+import { authenticateIdentityPassword } from '../auth/authority/password-verification';
+import { passwordGuessLimiter } from '../auth/password-guess-limit';
+import { accountEmailSettings, confirmAccountEmail, issueAccountEmail } from '../auth/account-email/requests';
+import { alertPreviousInbox, deliverNotice, limitAccountEmail } from '../auth/account-email/delivery';
+import { getTrustedClientIp } from '../utils/client-ip';
+import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
+import { RateLimitError } from '../utils/rate-limiter';
+
+const locale = z.string().max(64).optional();
+const email = z.string().trim().max(320).email();
+const requestSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('resend'), email, locale }),
+  z.object({
+    action: z.literal('change'),
+    // Older native signups accepted malformed addresses. Let their owners correct them.
+    email: z.string().trim().min(1).max(320),
+    password: z.string().min(1).max(128),
+    newEmail: z.string().trim().max(320).pipe(emailSchema),
+    locale,
+  }),
+  z.object({ action: z.literal('confirm'), token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }),
+  z.object({ action: z.enum(['status', 'cancel']) }),
+]);
+type Command = z.infer<typeof requestSchema>;
+
+async function parseBody(req: IncomingMessage) {
+  if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    return null;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 8192) {
+      req.resume();
+      return null;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return requestSchema.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8'))).data;
+  } catch {
+    return null;
+  }
+}
+
+async function changeEmail(
+  input: Extract<Command, { action: 'change' }>,
+  actorId?: string,
+): Promise<AccountEmailReply> {
+  await limitAccountEmail(input.email, 'password');
+  const guess = await passwordGuessLimiter().admit({ email: input.email, deviceToken: undefined });
+  if (guess.outcome === 'refused') {
+    throw new RateLimitError(guess.retryAfterSeconds);
+  }
+  let verdict: 'rejected' | 'accepted' | 'no_verdict' = 'no_verdict';
+  try {
+    const password = await authenticateIdentityPassword(db, input.email, input.password);
+    verdict = password ? 'accepted' : 'rejected';
+    if (!password || (actorId && password.userId !== actorId)) {
+      return { status: 'invalid' };
+    }
+    await limitAccountEmail(input.newEmail, 'change');
+    const { reply, notice } = await issueAccountEmail(db, {
+      purpose: 'change',
+      actorId,
+      password,
+      email: input.email,
+      newEmail: input.newEmail,
+      locale: input.locale ?? 'en',
+    });
+    if (notice && !(await deliverNotice(notice))) {
+      return { status: 'unavailable' };
+    }
+    return reply;
+  } finally {
+    await guess.settle(verdict);
+  }
+}
+
+async function execute(req: IncomingMessage, command: Command): Promise<AccountEmailReply> {
+  if (command.action === 'confirm') {
+    if (!accountEmailProofsEnabled()) {
+      return { status: 'disabled' };
+    }
+    const { reply, notice } = await confirmAccountEmail(db, command.token);
+    // The account has already switched. A failed security alert must not
+    // mislead the owner into retrying a consumed confirmation.
+    if (notice) {
+      void alertPreviousInbox(notice);
+    }
+    return reply;
+  }
+  const draining = !accountEmailRequired();
+  if (draining && (!accountEmailProofsEnabled() || command.action === 'resend' || command.action === 'change')) {
+    return { status: 'disabled' };
+  }
+  if (command.action === 'resend') {
+    // Don't reveal whether the address exists, is ambiguous, or was verified.
+    const floor = new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    try {
+      await limitAccountEmail(command.email, 'verify');
+      const { notice } = await issueAccountEmail(db, {
+        purpose: 'verify',
+        email: command.email,
+        locale: command.locale ?? 'en',
+      });
+      if (notice) {
+        void deliverNotice(notice);
+      }
+    } finally {
+      await floor;
+    }
+    return { status: 'sent' };
+  }
+  if (!req.headers.authorization && command.action === 'change') {
+    return changeEmail(command);
+  }
+  const actor = await authenticateSessionRequest(req);
+  if (!actor.ok) {
+    return { status: actor.status === 503 ? 'unavailable' : 'invalid' };
+  }
+  if (command.action === 'change') {
+    return changeEmail(command, actor.userId);
+  }
+  const settings = await accountEmailSettings(db, actor.userId, command.action === 'cancel');
+  return draining && settings.status === 'idle' ? { status: 'disabled' } : settings;
+}
+
+export async function handleAccountEmail(req: IncomingMessage, res: ServerResponse) {
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Type', 'application/json');
+  let result: AccountEmailReply;
+  try {
+    if (process.env.DEBUG_SQL === 'true') {
+      throw new Error('Unsafe account email logging');
+    }
+    await checkRateLimitRedis(getTrustedClientIp(req), 'account-email', 60, 60_000);
+    const command = await parseBody(req);
+    result = command ? await execute(req, command) : { status: 'invalid' };
+  } catch (error) {
+    result = { status: error instanceof RateLimitError ? 'rate_limited' : 'unavailable' };
+  }
+  if (result.status === 'rate_limited') {
+    res.statusCode = 429;
+  } else if (result.status === 'unavailable') {
+    res.statusCode = 503;
+  }
+  res.end(JSON.stringify(result));
+}

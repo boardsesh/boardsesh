@@ -1,11 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
-import { findAccountHoldersByEmail, lockAccountEmailSnapshot } from '@boardsesh/db/queries/account-email';
+import { normalizeAccountEmail, resolveAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
+import {
+  accountEmailProofsEnabled,
+  findAccountHoldersByEmail,
+  lockAccountEmailSnapshot,
+  recordAccountEmailProof,
+} from '@boardsesh/db/queries/account-email';
 import { accounts, users, userProfiles } from '@boardsesh/db/schema/auth';
 import { and, eq, isNull } from 'drizzle-orm';
 import { identityMirrorMode } from '../authority/mirror-configuration';
 import { requireHumanSubjectForIssuance } from '../human-admission';
-import { lockEmailKeyForCreation, lockProviderSubject, type CurrentStoreTransaction } from './foundation-context';
+import {
+  lockEmailKeyForCreation,
+  lockProviderSubject,
+  lockSubjectRow,
+  type CurrentStoreTransaction,
+} from './foundation-context';
 import { lockLegacyIdentityWriterManifest } from './identity-writer-gate';
 import {
   resolveNativeOAuthDisplayName,
@@ -33,6 +43,7 @@ export async function resolveLegacyNativeOAuthIdentity(
     throw new Error('AUTH_IDENTITY_MIRROR refuses legacy native OAuth writes');
   }
   const manifest = await lockLegacyIdentityWriterManifest(transaction);
+  const required = accountEmailProofsEnabled();
   await lockProviderSubject(transaction, provider, identity.sub);
   const providerSubject = and(eq(accounts.provider, provider), eq(accounts.providerAccountId, identity.sub));
   const [linked] = await transaction
@@ -42,11 +53,26 @@ export async function resolveLegacyNativeOAuthIdentity(
     .where(providerSubject)
     .limit(1);
   if (linked) {
+    if (required && identity.emailVerified && identity.email && manifest?.phase !== 'enforced') {
+      // The subject remains authoritative when Apple omits or changes the
+      // email. Only a matching claim can confirm the stored address.
+      assertPreEnforcementManifest(manifest);
+      const owner = await lockSubjectRow(transaction, linked.userId);
+      const [current] = await transaction
+        .select({ userId: accounts.userId })
+        .from(accounts)
+        .where(providerSubject)
+        .for('update');
+      if (!owner || current?.userId !== owner.id) {
+        return { status: 'conflict' };
+      }
+      await recordAccountEmailProof(transaction, linked.userId, identity.email, provider);
+    }
     return { status: 'ok', ...linked, created: false };
   }
 
   const email = identity.email && normalizeAccountEmail(identity.email);
-  if (!email) {
+  if (!email || (required && !identity.emailVerified)) {
     return { status: 'no_email' };
   }
 
@@ -55,7 +81,11 @@ export async function resolveLegacyNativeOAuthIdentity(
   assertPreEnforcementManifest(manifest);
   // Password registration takes this same key before its final ownership check.
   await lockEmailKeyForCreation(transaction, email);
-  const holders = await findAccountHoldersByEmail(transaction, email);
+  const matches = required ? await registrationEmailHolders(transaction, email) : null;
+  if (matches && matches.length > 1) {
+    return { status: 'conflict' };
+  }
+  const holders = matches ? resolveAccountEmail(email, matches) : await findAccountHoldersByEmail(transaction, email);
   if (holders.kind !== 'none') {
     const matched = identity.emailVerified && soleAccount(holders);
     if (!matched || !(await lockAccountEmailSnapshot(transaction, matched))) {
@@ -75,7 +105,11 @@ export async function resolveLegacyNativeOAuthIdentity(
     if (persisted?.userId !== matched.id) {
       return { status: 'conflict' };
     }
-    if (!matched.emailVerified) {
+    if (required) {
+      if (!(await recordAccountEmailProof(transaction, matched.id, email, provider))) {
+        throw new Error('Provider email changed during link');
+      }
+    } else if (!matched.emailVerified) {
       await transaction
         .update(users)
         .set({ emailVerified: new Date() })
@@ -86,7 +120,7 @@ export async function resolveLegacyNativeOAuthIdentity(
 
   // Historical whitespace and Unicode can be missed by the indexed legacy
   // lookup. They occupy the key but cannot establish a new provider link.
-  if ((await registrationEmailHolders(transaction, email)).length) {
+  if (!required && (await registrationEmailHolders(transaction, email)).length) {
     return { status: 'conflict' };
   }
   const userId = randomUUID();
@@ -100,5 +134,8 @@ export async function resolveLegacyNativeOAuthIdentity(
   });
   await transaction.insert(userProfiles).values({ userId }).onConflictDoNothing();
   await transaction.insert(accounts).values({ userId, type: 'oauth', provider, providerAccountId: identity.sub });
+  if (required && !(await recordAccountEmailProof(transaction, userId, email, provider))) {
+    throw new Error('Provider email changed during creation');
+  }
   return { status: 'ok', userId, createdAt, created: true };
 }

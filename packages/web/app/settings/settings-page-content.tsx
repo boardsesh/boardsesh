@@ -1,7 +1,7 @@
 'use client';
 
 import ConsentSettingsCard from '@/app/components/consent/consent-settings-card';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Box from '@mui/material/Box';
 import MuiDivider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
@@ -17,8 +17,11 @@ import { useTranslation } from 'react-i18next';
 import Logo from '@/app/components/brand/logo';
 import ControllersSection from '@/app/components/account/controllers-section';
 import SetPasswordSection from '@/app/components/account/set-password-section';
+import InboxPasswordSection from '@/app/components/account/inbox-password-section';
+import type { PasswordSetupMode } from '@/app/lib/auth/password-setup.server';
 import SignInMethodsSection from '@/app/components/account/sign-in-methods-section';
 import ConnectedAppsSection from '@/app/components/account/connected-apps-section';
+import AccountEmailSection from '@/app/components/account/account-email-section';
 import BackButton from '@/app/components/back-button';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
@@ -27,7 +30,7 @@ import ReloadPageAlert from '@/app/components/account/reload-page-alert';
 import LocaleLink from '@/app/components/i18n/locale-link';
 
 /**
- * Web settings keeps only what the app can't do: register an ESP32 controller
+ * Web settings also offers actions the app can't do: register an ESP32 controller
  * (Web Bluetooth/serial hardware that never moved to the SPA) and set a first
  * password for an OAuth-only account (the app has reset-password, not
  * set-password). Profile, board accounts and account deletion all live in the
@@ -54,15 +57,20 @@ type SettingsPageContentProps = {
    * methods card replaces the set-password card. Off, the page is as before.
    */
   signInMethods?: boolean;
+  passwordSetup?: PasswordSetupMode;
 };
 
-export default function SettingsPageContent({ signInMethods = false }: SettingsPageContentProps = {}) {
+export default function SettingsPageContent({
+  signInMethods = false,
+  passwordSetup = 'legacy',
+}: SettingsPageContentProps = {}) {
   const { data: session, status, update } = useSession();
   const router = useLocaleRouter();
   const { t, i18n } = useTranslation('settings');
   const activeLocale: Locale = isSupportedLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE;
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const profileRevision = useRef(0);
   const [reloadRequired, setReloadRequired] = useState(false);
   const { showMessage } = useSnackbar();
 
@@ -75,15 +83,18 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
   }, [status, router, activeLocale]);
 
   const fetchProfile = useCallback(async () => {
+    const request = ++profileRevision.current;
     try {
       const response = await guardedActionFetch('/api/internal/profile');
       if (!response.ok) {
         throw new Error('Failed to fetch profile');
       }
-      const data = await response.json();
-      setProfile(data);
+      const refreshedProfile = await response.json();
+      if (request === profileRevision.current) {
+        setProfile(refreshedProfile);
+      }
     } catch (error) {
-      if (isSessionSuperseded(error)) {
+      if (request !== profileRevision.current || isSessionSuperseded(error)) {
         return;
       }
       if (isReloadRequired(error)) {
@@ -93,7 +104,9 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
       console.error('Failed to fetch profile:', error);
       showMessage(t('loading.profileError'), 'error');
     } finally {
-      setLoading(false);
+      if (request === profileRevision.current) {
+        setLoading(false);
+      }
     }
   }, [showMessage, t]);
 
@@ -102,10 +115,15 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
     await fetchProfile();
   }, [update, fetchProfile]);
 
-  // Fetch profile on mount
+  // Email and first-password links may be confirmed in another tab.
   useEffect(() => {
     if (status === 'authenticated') {
       void fetchProfile();
+      window.addEventListener('focus', fetchProfile);
+      return () => {
+        ++profileRevision.current;
+        window.removeEventListener('focus', fetchProfile);
+      };
     }
   }, [status, fetchProfile]);
 
@@ -136,6 +154,12 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
   if (status === 'unauthenticated') {
     return null;
   }
+
+  const setup =
+    passwordSetup === 'recovery' &&
+    !profile?.linkedProviders.some((provider) => provider === 'apple' || provider === 'google')
+      ? 'support'
+      : passwordSetup;
 
   return (
     // Page-level translate="no" was removed because it blocked browser
@@ -183,10 +207,17 @@ export default function SettingsPageContent({ signInMethods = false }: SettingsP
         </Button>
         <ConsentSettingsCard />
         <MuiDivider sx={{ my: 2 }} />
+        <AccountEmailSection
+          key={JSON.stringify([session?.user?.id, session?.authSessionId])}
+          hasPassword={profile?.hasPassword ?? false}
+          supportOnly={setup === 'support'}
+        />
         <Box id="password">
-          {signInMethods ? (
-            <SignInMethodsSection />
-          ) : (
+          {signInMethods && <SignInMethodsSection supportOnly={setup === 'support'} />}
+          {(!signInMethods || setup === 'support') && !profile?.hasPassword && setup !== 'legacy' && (
+            <InboxPasswordSection key={profile?.email} mode={setup} email={profile?.email || ''} />
+          )}
+          {!signInMethods && (profile?.hasPassword || setup === 'legacy') && (
             <SetPasswordSection
               hasPassword={profile?.hasPassword ?? false}
               userEmail={profile?.email || session?.user?.email || ''}
