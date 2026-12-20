@@ -47,7 +47,7 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
   // dialog as an accept: it inflates the funnel, and it starts the 30-day
   // post-acceptance quiet period for someone who just said no.
   const handleDownload = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     const nudgeExposureId = nudge.expose();
@@ -69,7 +69,7 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
   // scoped to the More screen, so without this a user with three boards would
   // get one — and the other two whenever they next happened to open Settings.
   const handleDownloadAll = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     const nudgeExposureId = nudge.expose();

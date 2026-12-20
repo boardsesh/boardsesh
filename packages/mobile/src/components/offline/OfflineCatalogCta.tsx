@@ -35,7 +35,7 @@ export function OfflineCatalogCta({ board, style }: OfflineCatalogCtaProps) {
   const nudge = useOfflineNudge({ surface: 'no_catalog', board });
 
   const handleArm = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     // 'armed', unconditionally, because that is all this button ever does.

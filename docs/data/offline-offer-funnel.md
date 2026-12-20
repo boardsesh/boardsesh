@@ -34,6 +34,11 @@ restart. The app keeps the exposure ID in memory and sends these events through
 the existing consent gate. Missing events or identifiers leave attribution
 unknown. Never infer consent, success or failure from silence.
 
+For private spray walls the nudge and request events retain only the board
+type and opaque IDs for attribution. The wall scope and layout stay out of
+these events. A missing spray scope cannot support comparisons across
+requests for the same wall.
+
 ## Unique people by surface and action
 
 Use the [bulk validation filters](offline-bulk-validation.md) for the native

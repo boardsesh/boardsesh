@@ -33,7 +33,8 @@ function contextProperties(context: DownloadRequestContext): AnalyticsEventPrope
   return {
     requestId: context.requestId,
     batchId: context.batchId,
-    scopeKey: context.scopeKey,
+    // Spray scopes contain private wall IDs. Join them on the opaque requestId.
+    ...(context.scopeKey.startsWith('spray:') ? { boardType: 'spray' } : { scopeKey: context.scopeKey }),
     trigger: context.trigger,
     source: context.source,
     requestedAt: context.requestedAt,

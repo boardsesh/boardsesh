@@ -44,7 +44,7 @@ export const HeatmapDownloadLine = memo(function HeatmapDownloadLine({
 
   // Accept only once the size dialog said yes, like every other nudge surface.
   const handleDownload = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     const nudgeExposureId = nudge.expose();

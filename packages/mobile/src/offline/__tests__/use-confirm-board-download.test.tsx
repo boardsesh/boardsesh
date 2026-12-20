@@ -34,6 +34,7 @@ const spies = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/auth-store', () => ({
+  subscribeAuthCredentialGenerationChanges: () => () => {},
   captureAuthCredentialGeneration: () => fixtures.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => fixtures.generation === generation,
 }));
@@ -83,6 +84,15 @@ afterEach(() => {
 });
 
 describe('useConfirmBoardDownload', () => {
+  it('rejects a download handler captured by the previous account', async () => {
+    const { result } = renderHook(() => useConfirmBoardDownload());
+    const { confirmAndDownload } = result.current;
+    fixtures.generation += 1;
+    await expect(confirmAndDownload(fixtures.board)).resolves.toBe(false);
+    expect(spies.confirm).not.toHaveBeenCalled();
+    expect(spies.enableBoardsOffline).not.toHaveBeenCalled();
+  });
+
   it('does not enable a download for another account while the dialog is open', async () => {
     const { result } = renderHook(() => useConfirmBoardDownload());
     const onDialog = vi.fn();

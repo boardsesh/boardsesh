@@ -272,7 +272,7 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
   const { showToast } = useToast();
 
   const handleDownload = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     void Haptics.selectionAsync();

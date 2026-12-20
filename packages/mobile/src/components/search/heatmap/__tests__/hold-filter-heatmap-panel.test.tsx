@@ -91,6 +91,7 @@ vi.mock('../../../../lib/offline-nudges/use-offline-nudge', () => ({
       visible: offer.nudgeVisible && board != null,
       accept: offer.accept,
       expose: () => 'shown',
+      current: () => true,
       dismiss: vi.fn(),
     };
   },

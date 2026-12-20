@@ -107,6 +107,21 @@ describe('download request attribution', () => {
     expect(events(SHARED_EVENTS.OfflineDownloadStorageSampled)).toHaveLength(1);
   });
 
+  it('joins spray requests by opaque IDs without exposing the private wall', () => {
+    const sprayKey = 'spray:4200:4200';
+    setSetting('syncEnabledBoards', [sprayKey]);
+    recordDownloadRequests([sprayKey], { ...options, nudgeExposureId: 'prompt-1' });
+    const [requested] = events(SHARED_EVENTS.OfflineBoardDownloadRequested);
+    const context = getDownloadRequestContext(sprayKey);
+    expect(requested).toMatchObject({ ...context, nudgeExposureId: 'prompt-1', boardType: 'spray' });
+    expect(requested).not.toHaveProperty('scopeKey');
+    expect(downloadRequestProperties(sprayKey, context)).not.toHaveProperty('scopeKey');
+    observeDownloadScope({ scopeKey: sprayKey, complete: true, downloadRequest: context });
+    const [resolved] = events(SHARED_EVENTS.OfflineBoardDownloadRequestResolved);
+    expect(resolved).toMatchObject({ requestId: requested.requestId, outcome: 'already_available' });
+    expect(resolved).not.toHaveProperty('scopeKey');
+  });
+
   it('links a visible offer to deferred and cached scopes without persisting the prompt', () => {
     const scopes = [scopeKey, 'tension:2:11'];
     setSetting('syncEnabledBoards', scopes);

@@ -19,8 +19,14 @@ export type NudgeEventContext = {
   downloadedBoardCount: number;
 };
 
+// The full scope identifies a private spray wall. Only the local exposure
+// cache needs it. Analytics can join the offer on its random ID.
+function nudgeProperties({ scopeKey, layoutId, ...properties }: NudgeEventContext) {
+  return properties.boardType === 'spray' ? properties : { ...properties, scopeKey, layoutId };
+}
+
 export function trackNudgeShown(context: NudgeEventContext): void {
-  track(SHARED_EVENTS.OfflineNudgeShown, { ...context });
+  track(SHARED_EVENTS.OfflineNudgeShown, nudgeProperties(context));
 }
 
 /**
@@ -45,9 +51,9 @@ export type NudgeAcceptAction =
  * straight away — so the drop-off it leaves behind is real and worth counting.
  */
 export function trackNudgeAccepted(context: NudgeEventContext, action: NudgeAcceptAction): void {
-  track(SHARED_EVENTS.OfflineNudgeAccepted, { ...context, action, armedOnly: action === 'armed' });
+  track(SHARED_EVENTS.OfflineNudgeAccepted, { ...nudgeProperties(context), action, armedOnly: action === 'armed' });
 }
 
 export function trackNudgeDismissed(context: NudgeEventContext, dismissKind: 'once' | 'forever'): void {
-  track(SHARED_EVENTS.OfflineNudgeDismissed, { ...context, dismissKind });
+  track(SHARED_EVENTS.OfflineNudgeDismissed, { ...nudgeProperties(context), dismissKind });
 }

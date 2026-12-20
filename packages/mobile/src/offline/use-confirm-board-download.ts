@@ -12,7 +12,7 @@
 //     reachable, and there is nothing to consent to yet — nothing downloads).
 //     See armBoardsOffline for why kicking a cycle here is actively harmful.
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOfflineDatabase } from '../db/use-offline-database';
 import { getSchemaDowngrade } from '../db/schema-downgrade';
@@ -27,7 +27,11 @@ import {
   restoreBootstrapRetryBudget,
 } from '@boardsesh/offline-sync';
 import { offlineBoardKeyForBoard, offlineBoardScopeForBoard } from '../settings';
-import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../lib/auth-store';
+import {
+  captureAuthCredentialGeneration,
+  isAuthCredentialGenerationCurrent,
+  subscribeAuthCredentialGenerationChanges,
+} from '../lib/auth-store';
 import { useConfirm } from '../providers/dialog-provider';
 import { formatBytes } from '../lib/format-bytes';
 import { useBoardDownloads, type BoardDownloadOptions } from './use-board-downloads';
@@ -62,6 +66,8 @@ export function useConfirmBoardDownload() {
   // connection without the provider ever re-rendering, so the context value would
   // still be the wrapper around the dead native instance (#5410).
   const db = useOfflineDatabase();
+  // A saved menu callback or an onboarding continuation can outlive its owner.
+  const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
   const confirm = useConfirm();
   const { enableBoardsOffline, armBoardsOffline } = useBoardDownloads();
   // A ref, not a dep: the manifest arrives asynchronously and must not rebuild
@@ -82,10 +88,9 @@ export function useConfirmBoardDownload() {
     async (board: UserBoard, options?: BoardDownloadOptions & { onDialog?: () => void }): Promise<boolean> => {
       // The file belongs to a newer bundle and `db` refuses every call: nothing
       // can be downloaded into it until the app updates (db/schema-downgrade).
-      if (getSchemaDowngrade() !== null) {
+      if (!isAuthCredentialGenerationCurrent(generation) || getSchemaDowngrade() !== null) {
         return false;
       }
-      const generation = captureAuthCredentialGeneration();
       const scope = offlineBoardScopeForBoard(board);
       const key = offlineBoardKeyForBoard(board);
       // How big is this download? Only the snapshot path can answer honestly, and
@@ -164,7 +169,7 @@ export function useConfirmBoardDownload() {
       enableBoardsOffline(board, options);
       return true;
     },
-    [confirm, t, i18n.language, db, enableBoardsOffline],
+    [confirm, t, i18n.language, db, enableBoardsOffline, generation],
   );
 
   /** Mark the board for offline; the scheduler pulls it on the next reconnect. */
