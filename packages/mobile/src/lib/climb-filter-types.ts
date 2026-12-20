@@ -2,7 +2,13 @@
 // callers and the existing `ClimbFilters` / `DEFAULT_FILTERS` symbols
 // continue to work without churn.
 import { getBoardCapabilities } from '@boardsesh/board-config';
-import { type ClimbFilterState, DEFAULT_CLIMB_FILTER_STATE, type SortOption } from '@boardsesh/climb-filters';
+import {
+  type ClimbFilterState,
+  DEFAULT_CLIMB_FILTER_STATE,
+  type SortOption,
+  climbRulesForBoard,
+  hasClimbRuleOffBoard,
+} from '@boardsesh/climb-filters';
 
 export type ClimbFilters = ClimbFilterState;
 
@@ -23,7 +29,9 @@ export type { SortOption };
  * nothing to change.
  */
 export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): ClimbFilters {
-  if (isAuthenticated) return filters;
+  if (isAuthenticated) {
+    return filters;
+  }
   const needsStatusReset = filters.status === 'drafts';
   const needsProgressReset =
     filters.hideAttempted ||
@@ -34,7 +42,9 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
     filters.onlyRatedByMe ||
     filters.onlyFollowedAuthors ||
     filters.onlyFavorited;
-  if (!needsStatusReset && !needsProgressReset) return filters;
+  if (!needsStatusReset && !needsProgressReset) {
+    return filters;
+  }
   return {
     ...filters,
     status: needsStatusReset ? 'any' : filters.status,
@@ -50,13 +60,17 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
 }
 
 /**
- * Drops the filters this board has no control for. Today that is only
- * `includeOtherAngles`: its switch renders on angle-bound boards (Woods) alone,
- * but recent pills are shared across boards, so a Woods pill replayed on Kilter
- * would carry it over with no switch to turn it off, and opt that search into the
- * cross-angle query, which costs ~5.6 s on Kilter's catalogue (see
- * `angleBoundClimbs` in @boardsesh/board-config). Returns the same reference when
- * there's nothing to drop.
+ * Drops the filters this board has no control for:
+ *
+ * - `includeOtherAngles`: its switch renders on angle-bound boards (Woods) alone,
+ *   but recent pills are shared across boards, so a Woods pill replayed on Kilter
+ *   would carry it over with no switch to turn it off, and opt that search into the
+ *   cross-angle query, which costs ~5.6 s on Kilter's catalogue (see
+ *   `angleBoundClimbs` in @boardsesh/board-config).
+ * - a climb rule the board's climbs cannot carry (MoonBoard's Footless + kickboard on
+ *   Kilter): it has no chip in the Rules section there and would match nothing.
+ *
+ * Returns the same reference when there's nothing to drop.
  *
  * Applied where a pill is replayed, and again in every builder that turns filter
  * state into a search input — the list's `searchInput`, the play drawer's
@@ -64,7 +78,12 @@ export function statusForAuth(filters: ClimbFilters, isAuthenticated: boolean): 
  * filter state across boards cannot reach the slow query either.
  */
 export function filtersForBoard(filters: ClimbFilters, boardName: string): ClimbFilters {
-  if (!filters.includeOtherAngles || getBoardCapabilities(boardName).angleBoundClimbs) return filters;
+  const dropOtherAngles = !!filters.includeOtherAngles && !getBoardCapabilities(boardName).angleBoundClimbs;
+  const dropRules = hasClimbRuleOffBoard(filters, boardName);
+  if (!dropOtherAngles && !dropRules) {
+    return filters;
+  }
   const { includeOtherAngles: _droppedOtherAngles, ...filtersWithoutOtherAngles } = filters;
-  return filtersWithoutOtherAngles;
+  const kept = dropOtherAngles ? filtersWithoutOtherAngles : filters;
+  return dropRules ? { ...kept, climbRules: climbRulesForBoard(filters, boardName) } : kept;
 }

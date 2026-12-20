@@ -21,7 +21,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       const flat = Object.entries(options)
         .map(([k, v]) => `${k}=${String(v)}`)
         .join(',');
@@ -73,7 +75,7 @@ vi.mock('@/app/components/climb-front-door/static-list-front-door', () => ({
   default: () => null,
 }));
 
-const pageModule = await import('../page');
+const pageModule = await import('@/app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page');
 const { buildCanonicalClimbListUrl } = await import('@/app/lib/url-utils');
 const { getBoardImageDetailsForBoard } = await import('@/app/lib/board-image-details');
 const { FRONT_DOOR_MAX_PAGE } = await import('@/app/lib/seo/list-page-robots');
@@ -226,5 +228,31 @@ describe('legacy board list page ?page bounds', () => {
 
     expect(metadata.alternates).toBeUndefined();
     expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe('legacy board list search copy', () => {
+  it('names the layout and size in the title and description, not just the board brand', async () => {
+    const metadata = await pageModule.generateMetadata({ params, searchParams: emptySearchParams() });
+
+    // Every Kilter layout, size and set at 40° used to share "Kilter climbs at 40°".
+    expect(metadata.title).toEqual({
+      absolute: 'metadata.list.title(boardName=Kilter Board Original 12x12 with kickboard,angle=40) | Boardsesh',
+    });
+    expect(metadata.description).toBe(
+      'metadata.list.description(boardName=Kilter Board Original 12x12 with kickboard,angle=40)',
+    );
+  });
+
+  it('keeps the layout and size on a paginated title', async () => {
+    const metadata = await pageModule.generateMetadata({
+      params,
+      searchParams: Promise.resolve({ page: '2' } as never),
+    });
+
+    expect(metadata.title).toEqual({
+      absolute:
+        'metadata.list.paginatedTitle(boardName=Kilter Board Original 12x12 with kickboard,angle=40,page=2) | Boardsesh',
+    });
   });
 });

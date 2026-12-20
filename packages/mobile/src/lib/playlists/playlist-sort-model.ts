@@ -123,7 +123,9 @@ export function makeListSortModel<K extends ListSortKey>(config: ListSortModelCo
     defaultOrder: (sortBy) => defaultOrder[sortBy],
     patchFor: (sortBy) => {
       const sort: SessionSort<K> = { sortBy, sortOrder: defaultOrder[sortBy] };
-      if (sortBy === 'random') sort.sortSeed = newSortSeed();
+      if (sortBy === 'random') {
+        sort.sortSeed = newSortSeed();
+      }
       return sort;
     },
     hasDirection,

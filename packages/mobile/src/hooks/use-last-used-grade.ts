@@ -13,7 +13,9 @@ export function useLastUsedGrade() {
   useEffect(() => {
     let active = true;
     void getLastUsedGradeId().then((value) => {
-      if (active && value !== undefined) setLastUsedGradeState(value);
+      if (active && value !== undefined) {
+        setLastUsedGradeState(value);
+      }
     });
     return () => {
       active = false;
@@ -21,7 +23,9 @@ export function useLastUsedGrade() {
   }, []);
 
   const rememberGrade = useCallback((difficultyId: number | undefined) => {
-    if (difficultyId === undefined) return;
+    if (difficultyId === undefined) {
+      return;
+    }
     setLastUsedGradeState(difficultyId);
     void setLastUsedGradeId(difficultyId);
   }, []);

@@ -13,7 +13,7 @@ import {
   type MoonBoardGradeRepairStore,
   type MoonBoardStoredGradeRow,
 } from './moonboard-grade-repair.js';
-import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogProblem } from './moonboard-catalog-helpers.js';
+import { HOLDSETUP_TO_LAYOUT, type MoonBoardCatalogProblem } from '../src/moonboard-catalog/catalog-helpers.js';
 
 void test('repair CLI is dry-run unless --apply is explicitly present', () => {
   assert.deepEqual(parseMoonBoard8cRepairArgs(['/catalog']), { apply: false, catalogPath: '/catalog' });
@@ -259,17 +259,25 @@ void test('execution is dry-run by default input, guarded on apply, and idempote
         (candidateRow) =>
           candidateRow.climbUuid === update.target.canonicalUuid && candidateRow.statsAngle === update.target.angle,
       );
-      if (row === undefined) return false;
+      if (row === undefined) {
+        return false;
+      }
       if (update.fillDisplayDifficulty) {
-        if (row.displayDifficulty !== null) return false;
+        if (row.displayDifficulty !== null) {
+          return false;
+        }
         row.displayDifficulty = update.target.difficultyId;
       }
       if (update.fillBenchmarkDifficulty) {
-        if (row.benchmarkDifficulty !== null) return false;
+        if (row.benchmarkDifficulty !== null) {
+          return false;
+        }
         row.benchmarkDifficulty = update.target.difficultyId;
       }
       if (update.fillDifficultyAverage) {
-        if (row.difficultyAverage !== null) return false;
+        if (row.difficultyAverage !== null) {
+          return false;
+        }
         row.difficultyAverage = update.target.difficultyId;
       }
       writes++;

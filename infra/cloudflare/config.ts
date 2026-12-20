@@ -1,5 +1,20 @@
 /// <reference types="node" />
 
+import {
+  USER_EXPORT_LIFECYCLE_RULE,
+  OTA_SOURCEMAP_LIFECYCLE_RULE,
+  OTA_BACKUP_LIFECYCLE_RULE,
+  STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
+  VIDEO_PREVIEW_LIFECYCLE_RULE,
+} from './r2-lifecycle';
+import {
+  MARKETING_CACHE_PATHS,
+  MARKETING_LOCALE_REDIRECT_PATHS,
+  MARKETING_LOCALE_COOKIE,
+  MARKETING_ROUTER_HEADERS,
+  MARKETING_SESSION_COOKIE_SUBSTRINGS,
+} from '../../packages/web/app/lib/marketing-page-cache';
+
 import { OTA_HOSTING_PROVIDER, type OtaHostingProvider } from '../ota/server';
 
 import { CONSENT_REGION_EDGE_HEADER_NAME } from '../../packages/shared/consent/src/consent-region';
@@ -10,6 +25,12 @@ import {
   AUTOMATION_SIGNATURE_TOKENS,
   BLOCKED_CRAWLER_TOKENS,
   CRAWLER_ALLOW_TOKENS,
+  CLAUDE_SEARCH_CRAWLER_TOKEN,
+  CLAUDE_SEARCH_BOARD_PATH_PREFIXES,
+  CLAUDE_SEARCH_SETTER_PATHS,
+  CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
+  CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS,
+  CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES,
 } from '../../packages/web/app/lib/crawler-policy';
 
 // Declarative desired-state for the Cloudflare-managed boardsesh.com zone. This
@@ -77,8 +98,21 @@ export const API_RAILWAY_VERIFY_VALUE =
 /** Public custom domain for the content-addressed static-assets bucket. */
 export const ASSETS_HOSTNAME = 'assets.boardsesh.com';
 
+/** Cloudflare Pages owns the certificate after this custom domain is attached. */
+export const DOCS_HOSTNAME = 'docs.boardsesh.com';
+export const DOCS_PAGES_CNAME_TARGET = 'boardsesh-docs.pages.dev';
+
 /** Retained Tigris DNS target for rollback; absent from the desired DNS records. */
 export const ASSETS_CNAME_TARGET = 'boardsesh-static-assets.t3.tigrisbucket.io';
+
+/**
+ * Partner climb image URLs on the API host (`GET /v1/images/{token}.{ext}`,
+ * docs/integrations/partner-api.md "Climb images"). Served with no bearer and
+ * `Cache-Control: public, max-age=N, s-maxage=N`, N at most a day and never
+ * past the URL's expiry; every error is `no-store`. The path is repeated in
+ * packages/backend/src/handlers/public-api/http.ts (no workspace imports here).
+ */
+export const PARTNER_IMAGES_PATH_PREFIX = '/v1/images/';
 
 /** Path prefix whose responses are immutable (`Cache-Control: … immutable`, 1y) and safe to edge-cache. */
 export const OG_PATH_PREFIX = '/og/';
@@ -165,13 +199,13 @@ export const BOARD_RENDER_PATH_PREFIX = '/api/internal/board-render';
 export const BACKEND_BOARD_RENDER_PATH = '/render/board';
 
 /**
- * Stable marker identifying the one cache rule this tool owns. The apply script
- * finds our rule by this exact description and upserts only it, leaving every other
- * rule in the cache phase untouched. Never change it without a migration — a new
- * value orphans the old rule (the tool would create a second rule and leave the
- * first behind).
+ * Stable marker for the share-card and partner-image cache rule. Keep the
+ * original marker so the apply script updates the live rule in place.
  */
 export const CACHE_RULE_DESCRIPTION = 'boardsesh:og-edge-cache (managed by scripts/cloudflare-apply.ts)';
+/** Previous standalone rule replaced by the shared cache rule in the same phase write. */
+export const LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION =
+  'boardsesh:partner-images-edge-cache (managed by scripts/cloudflare-apply.ts)';
 
 /** Marker for the www board-render cache rule. Same never-rename contract as above. */
 export const BOARD_RENDER_CACHE_RULE_DESCRIPTION =
@@ -184,9 +218,16 @@ export const BACKEND_BOARD_RENDER_CACHE_RULE_DESCRIPTION =
 /** Marker for the www list/climb-view HTML cache rule. Never rename without migrating the live rule. */
 export const WWW_HTML_CACHE_RULE_DESCRIPTION = 'boardsesh:www-html-edge-cache (managed by scripts/cloudflare-apply.ts)';
 
+/** Marketing has a separate rule so the board prefix expression stays below 4096 bytes. Never rename. */
+export const WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION =
+  'boardsesh:www-marketing-html-edge-cache (managed by scripts/cloudflare-apply.ts)';
+
 /** Markers for the allow and block WAF custom rules. Same never-rename contract as above. */
 export const CRAWLER_ALLOW_RULE_DESCRIPTION =
   'boardsesh:allow-search-crawlers (managed by scripts/cloudflare-apply.ts)';
+/** Marker for the narrow Perplexity public-guide bot exception. Never rename without migrating the live rule. */
+export const PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION =
+  'boardsesh:perplexity-public-guides (managed by scripts/cloudflare-apply.ts)';
 export const CRAWLER_BLOCK_RULE_DESCRIPTION = 'boardsesh:block-seo-scrapers (managed by scripts/cloudflare-apply.ts)';
 /** Marker for the automation default-deny WAF rule. Same never-rename contract as above. */
 export const AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION =
@@ -204,6 +245,14 @@ export const BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION =
 /** Marker for the climb-view rate-limit rule. Same never-rename contract as above. */
 export const CLIMB_VIEW_RATE_LIMIT_RULE_DESCRIPTION =
   'boardsesh:climb-view-rate-limit (managed by scripts/cloudflare-apply.ts)';
+
+/** Marker for the partner API flood rate limit on api.boardsesh.com. Same never-rename contract as above. */
+export const PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION =
+  'boardsesh:partner-api-flood (managed by scripts/cloudflare-apply.ts)';
+
+/** Marker for the WAF rule that exempts named addresses from that rate limit. Same never-rename contract. */
+export const PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION =
+  'boardsesh:partner-api-flood-exempt (managed by scripts/cloudflare-apply.ts)';
 
 /** Marker for the apex → www redirect rule. Same never-rename contract as above. */
 export const APEX_REDIRECT_RULE_DESCRIPTION = 'boardsesh:apex-to-www (managed by scripts/cloudflare-apply.ts)';
@@ -273,6 +322,9 @@ export const RESPONSE_HEADER_RULE_PHASE = 'http_response_headers_transform';
  */
 export const COMPRESSION_RULE_PHASE = 'http_response_compression';
 
+/** Page-scoped feature settings; this does not change the zone-wide defaults. */
+export const CONFIGURATION_RULE_PHASE = 'http_config_settings';
+
 /** Request-header rewrites sent from Cloudflare to origins. */
 export const REQUEST_HEADER_RULE_PHASE = 'http_request_late_transform';
 
@@ -287,7 +339,9 @@ export function otaDnsRecords(
   provider: OtaHostingProvider,
   tunnelId: string | null = OTA_TUNNEL_ID,
 ): DnsRecordDesired[] {
-  if (provider === 'railway') return [];
+  if (provider === 'railway') {
+    return [];
+  }
   if (provider !== 'homelab' || !tunnelId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(tunnelId)) {
     throw new Error('Homelab OTA DNS requires the created Cloudflare tunnel UUID before cutover');
   }
@@ -361,6 +415,7 @@ export interface CacheRuleActionParameters {
      * send no Cache-Control and must never be edge-cached.
      */
     mode: 'bypass_by_default';
+    status_code_ttl?: { status_code_range: { from: number; to: number }; value: number }[];
   };
   browser_ttl: {
     /** Honour the origin max-age so a zone-level Browser Cache TTL can't override it. */
@@ -381,9 +436,9 @@ export interface SslDesired {
 }
 
 /**
- * A WAF custom rule. `skip` carries `{ ruleset: 'current' }` — skip every
- * remaining rule in this phase — which is what makes the allow rule a true
- * escape hatch. `block` needs no action parameters.
+ * A WAF custom rule. The crawler allow rule skips the remaining custom rules;
+ * the public-guide exception skips only the bot phase, and the partner API
+ * exemption skips only the rate-limit phase. `block` needs no action parameters.
  */
 export interface WafRuleDesired {
   description: string;
@@ -396,7 +451,7 @@ export interface WafRuleDesired {
    * RateLimitRuleDesired) — custom rules accept it on every plan.
    */
   action: 'block' | 'skip' | 'managed_challenge';
-  action_parameters?: { ruleset: 'current' };
+  action_parameters?: { ruleset: 'current' } | { phases: ['http_request_sbfm'] } | { phases: ['http_ratelimit'] };
   enabled: boolean;
 }
 
@@ -487,17 +542,27 @@ export interface CompressionRuleDesired {
   enabled: boolean;
 }
 
+/** Only the email transform is managed; other page settings remain foreign. */
+export interface ConfigurationRuleDesired {
+  description: string;
+  expression: string;
+  action: 'set_config';
+  action_parameters: {
+    email_obfuscation: boolean;
+  };
+  enabled: boolean;
+}
+
 /**
- * A Request Header Transform rule. The expression value is evaluated at the
- * edge, so the origin receives Cloudflare's country lookup rather than a value
- * supplied by the client.
+ * A Request Header Transform rule can remove an incoming header or replace it
+ * with an expression evaluated at the edge before forwarding to the origin.
  */
 export interface RequestHeaderRuleDesired {
   description: string;
   expression: string;
   action: 'rewrite';
   action_parameters: {
-    headers: Record<string, { operation: 'set'; expression: string }>;
+    headers: Record<string, { operation: 'set'; expression: string } | { operation: 'remove' }>;
   };
   enabled: boolean;
 }
@@ -505,12 +570,13 @@ export interface RequestHeaderRuleDesired {
 export interface CloudflareDesiredState {
   zoneName: string;
   dnsRecords: DnsRecordDesired[];
-  /** Order is not significant: cache rules are matched by expression, not precedence. */
+  /** Place more specific overrides after rules that can match the same request. */
   cacheRules: CacheRuleDesired[];
   /**
-   * Order IS significant and is preserved on apply: the allow rule must be
-   * evaluated before the block rule, or a token collision would take out a
-   * search engine. See upsertManagedRules in ./plan.
+   * Order IS significant and is preserved on apply: the partner API rate-limit
+   * exemption and the bot-phase exception must precede the allow rule, whose
+   * current-ruleset skip would bypass them. The allow rule must precede the
+   * block rule. See upsertManagedRules in ./plan.
    */
   wafRules: WafRuleDesired[];
   /**
@@ -522,11 +588,143 @@ export interface CloudflareDesiredState {
   redirectRules: RedirectRuleDesired[];
   /** Order is not significant: the rule is host-scoped and identified by description. */
   requestHeaderRules: RequestHeaderRuleDesired[];
-  /** Order is not significant: matched by expression, like cache rules. */
+  /** The current response-header rules match distinct hosts. */
   responseHeaderRules: ResponseHeaderRuleDesired[];
   /** Order is not significant: each rule is scoped to its own host. */
   compressionRules: CompressionRuleDesired[];
+  /** Keep overrides scoped to the public pages that need them. */
+  configurationRules: ConfigurationRuleDesired[];
   ssl: SslDesired;
+}
+
+/** Cloudflare zone plans, cheapest first. The values are the API's `plan.legacy_id`. */
+export const ZONE_PLANS = ['free', 'pro', 'business', 'enterprise'] as const;
+export type ZonePlan = (typeof ZONE_PLANS)[number];
+
+/**
+ * How many rules each plan lets a zone hold in the phases where we can run
+ * out. Our rules and any added in the dashboard count together: the declared
+ * rules are checked at load time, and `cf:apply` checks the live phases
+ * (`ruleQuotaProblems` in ./plan) before its first write. From
+ * Cloudflare's availability tables:
+ * https://developers.cloudflare.com/cache/how-to/cache-rules/ ("Availability"),
+ * https://developers.cloudflare.com/waf/custom-rules/ ("Number of rules") and
+ * https://developers.cloudflare.com/waf/rate-limiting-rules/ ("Availability").
+ */
+export const ZONE_PLAN_RULE_QUOTAS: Readonly<
+  Record<ZonePlan, { cacheRules: number; customRules: number; rateLimitRules: number }>
+> = {
+  free: { cacheRules: 10, customRules: 5, rateLimitRules: 1 },
+  pro: { cacheRules: 25, customRules: 20, rateLimitRules: 2 },
+  business: { cacheRules: 50, customRules: 100, rateLimitRules: 5 },
+  enterprise: { cacheRules: 300, customRules: 1000, rateLimitRules: 100 },
+};
+
+/**
+ * The plan boardsesh.com is on. `cf:apply` reads the live plan on every run and
+ * stops before writing anything if the zone is on a cheaper plan than this, and
+ * warns if it is on a dearer one.
+ *
+ * Evidence for Free: production refused `period: 60` on the climb-view rate
+ * limit with `not entitled to use the period 60, can only use a period among
+ * [10]`. Pro accepts 60, so only Free gives that answer. All 5 custom rule
+ * slots and the 1 rate-limit slot are in use.
+ *
+ * Moving the zone to Pro: buy it in the dashboard, then change this line to
+ * 'pro' in a PR; nothing else has to change, and the tests derive their
+ * expectations from it. The merge applies every rule in MINIMUM_PLAN_BY_RULE
+ * that Pro allows. See "Partner API flood rule" in docs/operations/cloudflare.md.
+ */
+export const CLOUDFLARE_ZONE_PLAN: ZonePlan = 'free';
+
+/** True when `plan` is `minimumPlan` or dearer. */
+export function zonePlanAllows(plan: ZonePlan, minimumPlan: ZonePlan): boolean {
+  return ZONE_PLANS.indexOf(plan) >= ZONE_PLANS.indexOf(minimumPlan);
+}
+
+/** A declared rule held back because the zone's plan has no room for it. */
+export interface WithheldCloudflareRule {
+  phase: typeof WAF_RULE_PHASE | typeof RATE_LIMIT_RULE_PHASE;
+  description: string;
+  minimumPlan: ZonePlan;
+}
+
+export interface ResolvedCloudflareState {
+  /** What `cf:apply` converges: every declared rule this plan has room for. */
+  desired: CloudflareDesiredState;
+  /** Declared rules left out, in declared order. Printed on every run. */
+  withheld: WithheldCloudflareRule[];
+}
+
+/**
+ * The declared state with every rule the plan cannot hold left out, checked
+ * against the plan's quotas.
+ *
+ * The gate is a lookup by description rather than a field on the rule, so a
+ * rule object is still exactly the body Cloudflare receives: nothing has to be
+ * stripped before the PUT, and nothing can leak into it.
+ *
+ * Throws, so the tests and every `cf:apply` run fail before any API call, when
+ * a gate names a rule that is not declared (a typo would otherwise apply the
+ * rule on every plan), or when what is left still exceeds the plan's quota
+ * (Cloudflare would refuse the whole phase write).
+ */
+export function resolveCloudflareStateForPlan(
+  declared: CloudflareDesiredState,
+  plan: ZonePlan,
+  minimumPlanByRule: Readonly<Partial<Record<string, ZonePlan>>>,
+): ResolvedCloudflareState {
+  const gatedPhases = [
+    { phase: WAF_RULE_PHASE, rules: declared.wafRules },
+    { phase: RATE_LIMIT_RULE_PHASE, rules: declared.rateLimitRules },
+  ] as const;
+  const declaredDescriptions = new Set(gatedPhases.flatMap(({ rules }) => rules.map((rule) => rule.description)));
+  for (const description of Object.keys(minimumPlanByRule)) {
+    if (!declaredDescriptions.has(description)) {
+      throw new Error(`MINIMUM_PLAN_BY_RULE names "${description}", which is not a declared WAF or rate-limit rule.`);
+    }
+  }
+
+  const withheld: WithheldCloudflareRule[] = [];
+  const allowed = <TRule extends { description: string }>(
+    phase: WithheldCloudflareRule['phase'],
+    rules: readonly TRule[],
+  ): TRule[] =>
+    rules.filter((rule) => {
+      const minimumPlan = minimumPlanByRule[rule.description];
+      if (minimumPlan === undefined || zonePlanAllows(plan, minimumPlan)) {
+        return true;
+      }
+      withheld.push({ phase, description: rule.description, minimumPlan });
+      return false;
+    });
+
+  const desired: CloudflareDesiredState = {
+    ...declared,
+    wafRules: allowed(WAF_RULE_PHASE, declared.wafRules),
+    rateLimitRules: allowed(RATE_LIMIT_RULE_PHASE, declared.rateLimitRules),
+  };
+
+  const quota = ZONE_PLAN_RULE_QUOTAS[plan];
+  if (desired.cacheRules.length > quota.cacheRules) {
+    throw new Error(
+      `${desired.cacheRules.length} cache rules declared for the ${plan} plan, which allows ${quota.cacheRules}. ` +
+        'Fold the new one into an existing rule.',
+    );
+  }
+  if (desired.wafRules.length > quota.customRules) {
+    throw new Error(
+      `${desired.wafRules.length} WAF custom rules declared for the ${plan} plan, which allows ${quota.customRules}. ` +
+        'Gate the new one in MINIMUM_PLAN_BY_RULE or fold it into an existing rule.',
+    );
+  }
+  if (desired.rateLimitRules.length > quota.rateLimitRules) {
+    throw new Error(
+      `${desired.rateLimitRules.length} rate-limit rules declared for the ${plan} plan, which allows ` +
+        `${quota.rateLimitRules}. Gate the new one in MINIMUM_PLAN_BY_RULE.`,
+    );
+  }
+  return { desired, withheld };
 }
 
 /** The Cloudflare Rules-language expression matching og share-card requests on the ws host. */
@@ -534,6 +732,13 @@ export const OG_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and starts_wi
 
 /** Board-image renders on www. Host-scoped so a future origin on another hostname can't inherit it silently. */
 export const BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WWW_HOSTNAME}" and starts_with(http.request.uri.path, "${BOARD_RENDER_PATH_PREFIX}"))`;
+
+/**
+ * Only the image URLs: everything else on the API host carries a bearer token
+ * and answers `no-store`, and must never be cached at the edge.
+ */
+export const PARTNER_IMAGES_CACHE_EXPRESSION = `(http.host eq "${API_HOSTNAME}" and starts_with(http.request.uri.path, "${PARTNER_IMAGES_PATH_PREFIX}"))`;
+export const OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION = `(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION})`;
 
 /** Canonical and released Live Activity Railway renders; adjacent REST and GraphQL routes stay dynamic. */
 export const BACKEND_BOARD_RENDER_CACHE_EXPRESSION = `(http.host eq "${WS_HOSTNAME}" and (http.request.uri.path eq "${BACKEND_BOARD_RENDER_PATH}" or http.request.uri.path eq "${BOARD_RENDER_PATH_PREFIX}"))`;
@@ -569,10 +774,11 @@ export const WWW_HTML_CACHE_LOCALE_PREFIXES = ['', '/es', '/fr', '/de', '/it', '
  * NOT be edge-cached: a spray wall is a climber's own wall, private or unlisted
  * by default, reached at `/b/{slug}` and 404ed on the numeric path (SW-03,
  * #5453). Caching its HTML at the edge would serve one visitor's wall page —
- * presigned photo URL included — to the next anonymous visitor. The test below
- * expects every schema board here EXCEPT these.
+ * presigned photo URL included — to the next anonymous visitor. Quantum also
+ * has no www board tree: its signed runtime geometry is rendered in the app.
+ * The test below expects every schema board here EXCEPT these.
  */
-export const WWW_HTML_CACHE_EXCLUDED_BOARDS = ['spray'] as const;
+export const WWW_HTML_CACHE_EXCLUDED_BOARDS = ['spray', 'quantum'] as const;
 
 export const WWW_HTML_CACHE_ROOT_SEGMENTS = [
   'b',
@@ -696,53 +902,23 @@ export function buildWwwHtmlCachePathPrefixes(): string[] {
 }
 
 /**
- * List and climb-view HTML on www — the surface `packages/web/middleware.ts`
- * decorates with `CDN-Cache-Control: s-maxage=86400, stale-while-revalidate=604800`
- * (TTLs from app/lib/list-page-cache.ts).
- *
- * Those headers have been inert since www moved behind this proxy: measured
- * 2026-09-02, a logged-out list page returns the header and
- * `cf-cache-status: DYNAMIC`, because Cloudflare caches by file extension by
- * default and an HTML page route has none. Every crawler hit re-renders at the
- * single us-west2 Railway replica against Postgres. This rule is what makes the
- * origin's own declared TTL take effect.
- *
- * Read as five ANDed gates:
- *
- * 1. `http.host` — www only. ws, assets, app and updates keep serving themselves.
- * 2. Shape — a `/list` suffix or a `/view/` segment, the two things
- *    `getListPageCacheTTL` and `getClimbViewPageCacheTTL` key on. Cloudflare
- *    cannot count path segments without `matches`, which needs a Business plan,
- *    so the segment-count half of those functions is not reproduced; the origin
- *    still applies it, and gate 5 defers to the origin.
- * 3. Prefix — the full {locale} × {board tree root} cross product, because the
- *    middleware tests the first segment of the LOCALE-STRIPPED path and
- *    Cloudflare cannot strip. Enumerated rather than loosened so a future www
- *    route that happens to end in `/list` and sets its own public max-age
- *    cannot inherit this rule.
- * 4. Bypasses — session cookie, RSC header, `?_rsc`, a spray wall's `?wall=`,
- *    a home board's `?invite=`. See the constants above.
- *    `Vary` is not a substitute for any of them: Cloudflare ignores it except
- *    for Accept-Encoding.
- * 5. `edge_ttl: bypass_by_default` on the rule itself, which is the real
- *    guarantee: a response with no cacheable directive never enters the edge.
- *    A list page carrying a user-specific filter (`?onlyDrafts=true`,
- *    `?minUserRating=4`) was measured returning `Cache-Control: private,
- *    no-cache, no-store` and NO `CDN-Cache-Control`, so it bypasses without the
- *    expression having to enumerate USER_SPECIFIC_SEARCH_PARAMS.
- *
- * Not bypassed on purpose: the legacy numeric `/view/` URLs that 308 to their
- * slug form. Caching that deterministic redirect is the point — see the comment
- * on CLIMB_VIEW_PAGE_CACHE_TTL_SECONDS in list-page-cache.ts.
+ * Lists retain their existing query and locale semantics. Only clean, anonymous
+ * catalogue documents may reuse a climb entry. Exclude router headers here:
+ * Cloudflare does not partition HTML by Next's Vary header. The final Node
+ * writer checks visibility and response safety before opting in via CDN TTL.
+ * The origin's no-store default applies to all aliases and localized views.
  */
 export const WWW_HTML_CACHE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
-  ` and (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
-  ` or ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
-  ` or http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}")` +
-  ` and (${buildWwwHtmlCachePathPrefixes()
-    .map((pathPrefix) => `starts_with(http.request.uri.path, "${pathPrefix}")`)
-    .join(' or ')})` +
+  ` and ((ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}") and not (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}")` +
+  ` and (${buildExactPathPrefixesExpression(buildWwwHtmlCachePathPrefixes())}))` +
+  ` or (http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
+  ` and http.request.method in {"GET" "HEAD"} and http.request.uri.query eq ""` +
+  ` and not (http.cookie contains "${MARKETING_LOCALE_COOKIE}")` +
+  ['authorization', ...MARKETING_ROUTER_HEADERS.filter((header) => header !== RSC_REQUEST_HEADER_NAME)]
+    .map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`)
+    .join('') +
+  ` and (${buildExactPathPrefixesExpression(WWW_HTML_CACHE_ROOT_SEGMENTS.filter((root) => root !== 'b').map((root) => `/${root}/`))})))` +
   ` and not starts_with(http.request.uri.path, "${WWW_API_PATH_PREFIX}")` +
   ` and not (http.cookie contains "${SESSION_COOKIE_NAME_SUBSTRING}")` +
   FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +
@@ -750,6 +926,21 @@ export const WWW_HTML_CACHE_EXPRESSION =
   ` and not (http.request.uri.query contains "${RSC_QUERY_PARAM}")` +
   ` and not (http.request.uri.query contains "${SPRAY_WALL_CAPABILITY_QUERY}")` +
   ` and not (http.request.uri.query contains "${BOARD_INVITE_QUERY}"))`;
+
+const MARKETING_DOCUMENT_GUARDS =
+  ` and http.request.uri.query eq ""` +
+  ` and not (any(http.request.headers["authorization"][*] != ""))` +
+  MARKETING_ROUTER_HEADERS.map((header) => ` and not (any(http.request.headers["${header}"][*] != ""))`).join('') +
+  MARKETING_SESSION_COOKIE_SUBSTRINGS.map((name) => ` and not (http.cookie contains "${name}")`).join('') +
+  ` and not (http.request.uri.path in {${MARKETING_LOCALE_REDIRECT_PATHS.map((pathname) => `"${pathname}"`).join(' ')}} and http.cookie contains "${MARKETING_LOCALE_COOKIE}")`;
+
+/** Exact public documents; no locale aliases, queries, credentials or router requests. */
+export const WWW_MARKETING_HTML_CACHE_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}"` +
+  ` and http.request.method in {"GET" "HEAD"}` +
+  ` and http.request.uri.path in {${MARKETING_CACHE_PATHS.map((pathname) => `"${pathname}"`).join(' ')}}` +
+  MARKETING_DOCUMENT_GUARDS +
+  ')';
 
 /**
  * The allow list lives in crawler-policy.ts beside the block list, so the
@@ -816,6 +1007,40 @@ export function buildUserAgentExpression(tokens: readonly string[]): string {
 }
 
 /**
+ * Group exact prefixes by length to stay under the Free-plan 4096-character
+ * expression cap. substring(..., 0, length) is exactly starts_with(prefix),
+ * while one set per length avoids repeating a function for every locale/root.
+ */
+function buildExactPathPrefixesExpression(prefixes: readonly string[]): string {
+  const prefixesByLength = new Map<number, string[]>();
+  for (const prefix of prefixes) {
+    const sameLength = prefixesByLength.get(prefix.length) ?? [];
+    sameLength.push(prefix);
+    prefixesByLength.set(prefix.length, sameLength);
+  }
+  return [...prefixesByLength]
+    .map(
+      ([length, matchingPrefixes]) =>
+        `substring(http.request.uri.path, 0, ${length}) in {${matchingPrefixes.map((prefix) => `"${prefix}"`).join(' ')}}`,
+    )
+    .join(' or ');
+}
+
+const claudeSearchTokenExpression = `lower(http.user_agent) contains "${CLAUDE_SEARCH_CRAWLER_TOKEN}"`;
+export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
+  `((http.request.uri.path in {${CLAUDE_SEARCH_SETTER_PATHS.map((path) => `"${path}"`).join(' ')}})` +
+  ` or (${buildExactPathPrefixesExpression(CLAUDE_SEARCH_SETTER_PATH_PREFIXES)})` +
+  ` or ((${buildExactPathPrefixesExpression(CLAUDE_SEARCH_BOARD_PATH_PREFIXES)}) and (` +
+  [
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.map((segment) => `http.request.uri.path contains "${segment}"`),
+    ...CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.map((suffix) => `ends_with(http.request.uri.path, "${suffix}")`),
+  ].join(' or ') +
+  ')))';
+export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${claudeSearchTokenExpression}` +
+  ` and ${CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
+
+/**
  * Scoped to GET on purpose.
  *
  * The allow rule's action is `skip` with `ruleset: 'current'`, so an agent that
@@ -835,17 +1060,34 @@ export function buildUserAgentExpression(tokens: readonly string[]): string {
  * read, but nothing in this ruleset blocks them today, so widening the skip
  * would buy nothing.
  */
+// Claude reaches the scoped block instead of skipping it. Permitted Claude
+// paths fall through; its token is exempted from automation default-deny below.
 export const CRAWLER_ALLOW_EXPRESSION = `(http.request.method eq "GET" and (${buildUserAgentExpression(
   CRAWLER_ALLOW_TOKENS,
-)}))`;
-export const CRAWLER_BLOCK_EXPRESSION = buildUserAgentExpression(CRAWLER_BLOCK_TOKENS);
+)}) and not (${claudeSearchTokenExpression}))`;
+export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}`;
+
+/**
+ * Bot Preference Sync's training rule catches PerplexityBot even while Search
+ * is allowed. Exempt only these cached marketing paths and discovery documents from the bot phase;
+ * API, auth, climb-view and write traffic retain every existing protection.
+ * This must run before the general crawler allow rule skips the custom phase.
+ */
+export const PERPLEXITY_PUBLIC_GUIDE_PATHS = [
+  ...MARKETING_CACHE_PATHS,
+  '/sitemap.xml',
+  '/sitemaps/app-guides.xml',
+  '/robots.txt',
+] as const;
+export const PERPLEXITY_PUBLIC_GUIDES_EXPRESSION = `(http.request.method eq "GET" and http.host eq "${WWW_HOSTNAME}" and lower(http.user_agent) contains "perplexitybot" and http.request.uri.path in {${PERPLEXITY_PUBLIC_GUIDE_PATHS.map((path) => `"${path}"`).join(' ')}}${MARKETING_DOCUMENT_GUARDS})`;
 
 /**
  * Default-deny for self-identified automation: a GET whose UA carries a
  * generic signature (`bot`, `crawler`, `curl/` … see AUTOMATION_SIGNATURE_TOKENS
  * in crawler-policy.ts) is blocked unless the agent is on CRAWLER_ALLOW_TOKENS.
  *
- * The "unless" is not in this expression. It is rule order: the allow rule runs
+ * Claude search is explicitly exempt here: its path-scoped block runs first.
+ * The other agents' "unless" is rule order: the allow rule runs
  * first and its action is `skip` over the current ruleset, so an allow-listed
  * agent never reaches this rule. Both are GET-only, so the exemption covers
  * exactly what this rule can block. Repeating the allow tokens here as
@@ -872,6 +1114,7 @@ export const CRAWLER_BLOCK_EXPRESSION = buildUserAgentExpression(CRAWLER_BLOCK_T
 export const AUTOMATION_DEFAULT_DENY_EXPRESSION =
   `((http.host eq "${WWW_HOSTNAME}" or http.host eq "${WS_HOSTNAME}")` +
   ` and http.request.method eq "GET"` +
+  ` and not (${claudeSearchTokenExpression})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATHS.map((path) => `http.request.uri.path eq "${path}"`).join(' or ')})` +
   ` and not (${AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES.map(
     (pathPrefix) => `starts_with(http.request.uri.path, "${pathPrefix}")`,
@@ -904,6 +1147,141 @@ export const CLIMB_VIEW_SURFACE_EXPRESSION = `(http.host eq "${WWW_HOSTNAME}" an
 export const CLIMB_VIEW_RATE_LIMIT_EXPRESSION = CLIMB_VIEW_SURFACE_EXPRESSION;
 
 /**
+ * The partner API flood rule. Declared now and held back until the zone is on
+ * Pro (MINIMUM_PLAN_BY_RULE); not a stage D gate. See "Partner API flood rule"
+ * in docs/operations/cloudflare.md.
+ *
+ * The whole API host, not just `/v1/` and `/api/auth/oauth2/`: the host is the
+ * `boardsesh-backend` service that also serves `ws.boardsesh.com`, so a flood
+ * of 404s for made-up paths costs the same Node process as a flood of real
+ * routes. Host only, because a rate-limit expression below Business may not
+ * read the client address, the method or any header.
+ */
+export const PARTNER_API_FLOOD_EXPRESSION = `http.host eq "${API_HOSTNAME}"`;
+
+/**
+ * Requests per minute one address may send to the API host, per Cloudflare
+ * data centre. Sized against the backend's own limits (all per minute):
+ *
+ * - The heaviest legitimate address is a server running an app at its whole
+ *   `/v1` budget (6,000, `API_PER_APP`) while refreshing every connection (600,
+ *   `REFRESH_PER_APP_AND_IP`) and exchanging codes (60, `TOKEN_PER_APP_AND_IP`):
+ *   6,660. 15,000 leaves room for two such apps behind one NAT address.
+ * - It is 12.5 times the largest per-address limit, 1,200 body reads
+ *   (`BODY_READS_PER_IP`), and 25 times the 600 failed token lookups.
+ * - A bulk logbook bootstrap is bounded by 120 requests per connection per
+ *   minute and by the `/v1` lanes (16 places per address), so it cannot
+ *   reach this without first hitting the backend's own `503`s.
+ *
+ * So the rule refuses only an address carrying more than two apps' full
+ * budgets, and its job is to refuse that before it reaches Node. It is not a
+ * ceiling the backend shares: three apps at full budget behind one address
+ * (19,980 a minute) are within every backend limit and would be blocked here.
+ * One machine sending 5,000 requests a second (300,000 a minute) crosses 15,000
+ * in 3 seconds and is then blocked for the 60-second mitigation, so roughly
+ * 15,000 a minute (roughly 5%) reaches the backend.
+ *
+ * What it cannot do: stop many addresses that each send a little. 18 separate
+ * /48s each keeping one request waiting fill the shared `/v1` lane at a few
+ * requests a second each, far below any per-address threshold. Counting by
+ * network (ASN) needs Enterprise Advanced Rate Limiting.
+ */
+export const PARTNER_API_FLOOD_REQUESTS_PER_MINUTE = 15_000;
+
+/**
+ * The one address every Cloudflare Worker on another zone reaches us from
+ * (`CLOUDFLARE_WORKER_EGRESS_ADDRESS` in packages/backend/src/utils/client-ip.ts;
+ * a test keeps the two equal).
+ */
+export const CLOUDFLARE_WORKER_EGRESS_ADDRESS = '2a06:98c0:3600::103';
+
+/**
+ * Partner servers the flood rule never counts, by egress address or prefix
+ * (`203.0.113.7`, `2001:db8:1234::/48`). Each entry names the app and the date
+ * in a comment. Empty: no partner has needed it. The backend's per-app limits
+ * still apply to an exempt address.
+ */
+export const PARTNER_API_FLOOD_EXEMPT_ADDRESSES: readonly string[] = [];
+
+/**
+ * Partner apps hosted on Cloudflare Workers that the flood rule never counts,
+ * by the zone that owns the Worker. Each entry names the app and the date.
+ * Empty: no Worker-hosted partner yet.
+ *
+ * Why a zone list and not the Worker address. Every Worker on every Cloudflare
+ * account reaches us from CLOUDFLARE_WORKER_EGRESS_ADDRESS, so exempting the
+ * address would let any Worker anywhere skip the rule. Until a zone is listed,
+ * all Workers in one data centre share one 15,000-a-minute counter, and one
+ * junk Worker can get every Worker-hosted partner there blocked for a minute.
+ * The backend still limits each Worker zone separately (#7403, #7404).
+ *
+ * Why `cf.worker.upstream_zone` and not the `CF-Worker` header the backend
+ * reads. Cloudflare documents that custom rules run before it adds `CF-Worker`
+ * to a Worker's request, so a rule on the header never matches, and points to
+ * this field instead (developers.cloudflare.com/fundamentals/reference/http-headers/,
+ * read 2026-12-03). The field is set by Cloudflare, not sent by the client.
+ * The rule also requires the Worker address, so a non-Worker client cannot
+ * match it. Not verified: whether someone else's Worker can run under a zone
+ * name a partner uses.
+ */
+export const PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES: readonly string[] = [];
+
+/**
+ * The exemption's expression, or null when both lists are empty. Null means
+ * no exemption rule is declared at all, so it takes no custom-rule slot.
+ */
+export function buildPartnerApiFloodExemptExpression(
+  addresses: readonly string[],
+  workerZones: readonly string[],
+): string | null {
+  const clauses: string[] = [];
+  if (addresses.length > 0) {
+    clauses.push(`ip.src in {${addresses.join(' ')}}`);
+  }
+  if (workerZones.length > 0) {
+    clauses.push(
+      `(ip.src eq ${CLOUDFLARE_WORKER_EGRESS_ADDRESS} and cf.worker.upstream_zone in {${workerZones
+        .map((zone) => `"${zone}"`)
+        .join(' ')}})`,
+    );
+  }
+  if (clauses.length === 0) {
+    return null;
+  }
+  return `(http.host eq "${API_HOSTNAME}" and (${clauses.join(' or ')}))`;
+}
+
+/**
+ * The exemption rule, or none. It skips the whole rate-limit phase for the
+ * requests it matches: the flood rule today, and any rate-limit rule added to
+ * the API host later. A test lists the API-host rate-limit rules it skips, so
+ * adding one means updating that list on purpose.
+ */
+export function partnerApiFloodExemptRules(
+  addresses: readonly string[],
+  workerZones: readonly string[],
+): WafRuleDesired[] {
+  const expression = buildPartnerApiFloodExemptExpression(addresses, workerZones);
+  if (expression === null) {
+    return [];
+  }
+  return [
+    {
+      description: PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      expression,
+      action: 'skip',
+      action_parameters: { phases: ['http_ratelimit'] },
+      enabled: true,
+    },
+  ];
+}
+
+const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
+  PARTNER_API_FLOOD_EXEMPT_ADDRESSES,
+  PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES,
+);
+
+/**
  * Managed-challenge the climb-view surface for anything the allow rule did not
  * already wave through.
  *
@@ -929,16 +1307,6 @@ export const CLIMB_VIEW_RATE_LIMIT_EXPRESSION = CLIMB_VIEW_SURFACE_EXPRESSION;
  * were added there in the same change: they send people back and were relying
  * on passing by default, which this rule ends.
  *
- * **What it costs.** A first-time human visitor landing on a climb page from
- * search gets one sub-second check, then a `cf_clearance` cookie covers them.
- * At roughly 30-50 real web visitors a day that is a small price for dropping
- * the majority of origin renders.
- *
- * Deliberately NOT excluding signed-in visitors on a session-cookie check. The
- * WAF can only test that a cookie NAME is present, so `Cookie:
- * <session-name>=anything` would be a one-line bypass for the scraper. The
- * clearance cookie already keeps a logged-in climber from being re-challenged.
- *
  * **Broadened from `/view/` alone to `/view/` + `/list` + `/setter/` three
  * hours after it shipped, because the farm did not leave — it moved.** Same
  * nine rotating strings, measured 2026-09-11 08:34-08:53 UTC (n=501): zero
@@ -955,28 +1323,27 @@ export const CLIMB_VIEW_RATE_LIMIT_EXPRESSION = CLIMB_VIEW_SURFACE_EXPRESSION;
  * Mastodon, Teams and a plain Safari string all got `403 cf-mitigated:
  * challenge` and never saw the tag.
  *
- * That is structural, not a tuning problem: **you cannot JavaScript-challenge a
- * page you want people to share**, because naming every unfurler that will ever
- * exist is not a list anyone can finish. The allow list was widened anyway so
- * the common ones survive if `/view/` is ever re-challenged, but the durable
- * answer is to leave shareable surfaces out of this rule.
- *
- * It costs nothing today: the farm had already abandoned `/view/` entirely by
- * the 08:34 sample. If it returns there, the lever is a non-JavaScript signal,
- * not this one.
- *
- * The homepage is deliberately still NOT challenged. The farm hit it 8 times
- * in that window, and it is the one page a real first-time visitor is most
- * likely to land on before any clearance cookie exists.
- *
- * `/setter/` is a `contains`, not a `starts_with`, so the `/de`, `/es` and
- * `/fr` twins come along; Cloudflare cannot strip a locale prefix. `/list`
- * keeps `ends_with` to match the cache rule's definition of the same surface.
+ * Browser versions rotated beyond the observed desktop signatures within hours.
+ * Include browsers that request HTML and Mozilla-compatible clients that omit
+ * Accept. Known preview agents skip first. Cookie names are a convenience
+ * exemption, never proof of identity. See docs/operations/cloudflare.md.
  */
+const anonymousClimbChallenge =
+  `(http.request.method eq "GET" and http.request.uri.path contains "${CLIMB_VIEW_PATH_SEGMENT}"` +
+  ` and not starts_with(http.request.uri.path, "${WWW_API_PATH_PREFIX}") and not cf.client.bot` +
+  ` and not (any(http.request.headers["${RSC_REQUEST_HEADER_NAME}"][*] != ""))` +
+  ` and not (http.request.uri.query contains "${RSC_QUERY_PARAM}")` +
+  [SESSION_COOKIE_NAME_SUBSTRING, ...FIRST_PARTY_SESSION_COOKIE_NAME_SUBSTRINGS]
+    .map((name) => ` and not (http.cookie contains "${name}")`)
+    .join('') +
+  ` and (lower(http.user_agent) contains "mozilla/" or any(http.request.headers["accept"][*] contains "text/html")))`;
+
 export const BOARD_CONTENT_CHALLENGE_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}"` +
   ` and (ends_with(http.request.uri.path, "${LIST_PAGE_PATH_SUFFIX}")` +
-  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"))`;
+  ` or http.request.uri.path contains "${SETTER_PATH_SEGMENT}"` +
+  ` or ${anonymousClimbChallenge}))` +
+  ` and not (http.request.method eq "GET" and ${claudeSearchTokenExpression})`;
 
 /**
  * The apex, and only the apex. `http.host` is the request's Host header, so this
@@ -1040,6 +1407,14 @@ export const ASSETS_CACHE_EXPRESSION =
   `((http.host eq "${ASSETS_HOSTNAME}" or http.host eq "${ASSETS_STAGING_HOSTNAME}") ` +
   `and (starts_with(http.request.uri.path, "/static/v1/") or starts_with(http.request.uri.path, "/_next/static/")))`;
 
+export const NEXT_STATIC_CACHE_RULE_DESCRIPTION =
+  'boardsesh:next-static-edge-cache (managed by scripts/cloudflare-apply.ts)';
+export const NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION =
+  'boardsesh:next-static-request-headers (managed by scripts/cloudflare-apply.ts)';
+
+const nextStaticPath = 'starts_with(http.request.uri.path, "/_next/static/")';
+const nextStaticHosts = `http.host in {"${WWW_HOSTNAME}" "${ASSETS_HOSTNAME}" "${ASSETS_STAGING_HOSTNAME}"}`;
+
 export const ASSETS_CORS_HEADER_RULE_DESCRIPTION =
   'boardsesh:assets-cors-header (managed by scripts/cloudflare-apply.ts)';
 
@@ -1080,6 +1455,24 @@ export const OTA_ASSETS_CACHE_EXPRESSION = `http.host eq "${OTA_ASSETS_HOSTNAME}
 export const OTA_ASSETS_COMPRESSION_RULE_DESCRIPTION =
   'boardsesh:ota-assets-compression (managed by scripts/cloudflare-apply.ts)';
 export const OTA_ASSETS_COMPRESSION_EXPRESSION = `http.host eq "${OTA_ASSETS_HOSTNAME}"`;
+
+/** Keep this marker stable: it identifies the managed Next transport policy. */
+export const NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION =
+  'boardsesh:next-static-compression (managed by scripts/cloudflare-apply.ts)';
+export const NEXT_STATIC_COMPRESSION_EXPRESSION =
+  `(http.host in {"${WWW_HOSTNAME}" "${ASSETS_HOSTNAME}" "${ASSETS_STAGING_HOSTNAME}"}` +
+  ' and http.request.method in {"GET" "HEAD"}' +
+  ' and starts_with(http.request.uri.path, "/_next/static/")' +
+  ' and (ends_with(http.request.uri.path, ".js")' +
+  ' or ends_with(http.request.uri.path, ".mjs")' +
+  ' or ends_with(http.request.uri.path, ".css")))';
+
+export const MARKETING_EMAIL_RULE_DESCRIPTION =
+  'boardsesh:critical-marketing-email (managed by scripts/cloudflare-apply.ts)';
+export const MARKETING_EMAIL_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}"` +
+  ' and http.request.method in {"GET" "HEAD"}' +
+  ' and http.request.uri.path in {"/" "/apps/kilter"})';
 
 export const OBSERVE_COUNTRY_HEADER_RULE_DESCRIPTION =
   'boardsesh:observe-country-header (managed by scripts/cloudflare-apply.ts)';
@@ -1135,47 +1528,12 @@ export interface R2LifecycleRule {
   [property: string]: unknown;
 }
 
-export const USER_EXPORT_LIFECYCLE_RULE: R2LifecycleRule = {
-  id: 'boardsesh-user-data-exports-14d',
-  enabled: true,
-  conditions: { prefix: 'user-data-exports/' },
-  deleteObjectsTransition: { condition: { type: 'Age', maxAge: 14 * 24 * 60 * 60 } },
-};
-
-/**
- * Every publish stores one Hermes source map per platform (44 MB for iOS on
- * 2026-10-10), previews included, so without a rule the bucket only grows.
- * xprem keeps each map and its index under `sourcemaps/{appId}/`, with no
- * branch in the key, so the rule cannot spare production maps.
- *
- * The clock runs from the day a map was uploaded, not from the error. So this
- * is a trade: an update still running 35 days after it was published (the last
- * OTA of an old binary) gets raw stack traces for any error xprem has not
- * already symbolicated. Errors grouped before then keep their trace, which is
- * stored in ClickHouse. Lengthen the window if that tail matters more than the
- * storage; nothing expires until 35 days after source maps are switched on.
- */
-export const OTA_SOURCEMAP_LIFECYCLE_RULE: R2LifecycleRule = {
-  id: 'boardsesh-ota-sourcemaps-35d',
-  enabled: true,
-  conditions: { prefix: 'sourcemaps/' },
-  deleteObjectsTransition: { condition: { type: 'Age', maxAge: 35 * 24 * 60 * 60 } },
-};
-
-/** Only routine backups expire. rehearsal/ and cutover/ stay until explicit retirement. */
-export const OTA_BACKUP_LIFECYCLE_RULE: R2LifecycleRule = {
-  id: 'boardsesh-ota-scheduled-backups-14d',
-  enabled: true,
-  conditions: { prefix: 'scheduled/' },
-  deleteObjectsTransition: { condition: { type: 'Age', maxAge: 14 * 24 * 60 * 60 } },
-};
-
-export const STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE: R2LifecycleRule = {
-  id: 'boardsesh-store-creatives-candidates-30d',
-  enabled: true,
-  conditions: { prefix: 'candidates/' },
-  deleteObjectsTransition: { condition: { type: 'Age', maxAge: 30 * 24 * 60 * 60 } },
-};
+export {
+  USER_EXPORT_LIFECYCLE_RULE,
+  OTA_SOURCEMAP_LIFECYCLE_RULE,
+  OTA_BACKUP_LIFECYCLE_RULE,
+  STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
+} from './r2-lifecycle';
 
 export interface R2BucketDesired {
   name: string;
@@ -1206,6 +1564,22 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
     r2DevDomainEnabled: false,
     locationHint: 'oc',
     lifecycleRule: OTA_BACKUP_LIFECYCLE_RULE,
+  },
+  // Asset import credentials must not be able to change a publication receipt.
+  { name: 'boardsesh-video-assets', customDomain: null, r2DevDomainEnabled: false },
+  { name: 'boardsesh-video-state', customDomain: null, r2DevDomainEnabled: false },
+  {
+    name: 'boardsesh-video-previews',
+    customDomain: 'video-previews.boardsesh.com',
+    r2DevDomainEnabled: false,
+    cors: PUBLIC_READ_CORS,
+    lifecycleRule: VIDEO_PREVIEW_LIFECYCLE_RULE,
+  },
+  {
+    name: 'boardsesh-videos',
+    customDomain: 'videos.boardsesh.com',
+    r2DevDomainEnabled: false,
+    cors: PUBLIC_READ_CORS,
   },
   // Public review media; approved creatives and reviewed physical footage never expire.
   {
@@ -1264,10 +1638,45 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
   },
 ];
 
-export const desiredCloudflareState: CloudflareDesiredState = {
+/**
+ * The rules a plan gate may name. A gate on any other description is a type
+ * error, and `resolveCloudflareStateForPlan` refuses a gate on a rule that is
+ * not declared.
+ */
+export type PlanGatedRuleDescription =
+  | typeof PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION
+  | typeof PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION;
+
+/**
+ * Rules that need a dearer plan than Free, by description.
+ *
+ * - The flood rate limit is a second rate-limit rule. Free allows 1, which the
+ *   climb-view rule holds; Pro allows 2.
+ * - The exemption, declared only once an exempt list has an entry, is a sixth
+ *   WAF custom rule. Free allows 5, all in use; Pro allows 20.
+ */
+export const MINIMUM_PLAN_BY_RULE: Readonly<Partial<Record<PlanGatedRuleDescription, ZonePlan>>> = {
+  [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
+  ...(declaredPartnerApiFloodExemptRules.length > 0 ? { [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro' } : {}),
+};
+
+/**
+ * Every rule this repo wants, whatever the plan. `desiredCloudflareState`
+ * below is what `cf:apply` converges: this, minus the rules the zone's plan
+ * has no room for.
+ */
+export const declaredCloudflareState: CloudflareDesiredState = {
   zoneName: ZONE_NAME,
   dnsRecords: [
     ...otaDnsRecords(OTA_HOSTING_PROVIDER),
+    {
+      management: 'full',
+      name: DOCS_HOSTNAME,
+      type: 'CNAME',
+      content: DOCS_PAGES_CNAME_TARGET,
+      ttl: 1,
+      proxied: true,
+    },
     {
       management: 'proxied-only',
       name: WS_HOSTNAME,
@@ -1355,7 +1764,9 @@ export const desiredCloudflareState: CloudflareDesiredState = {
   cacheRules: [
     {
       description: CACHE_RULE_DESCRIPTION,
-      expression: OG_CACHE_EXPRESSION,
+      // Both paths honor the origin's cache headers. Sharing the existing
+      // slot leaves room for the live dashboard rule on the Free plan.
+      expression: OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
       action: 'set_cache_settings',
       action_parameters: {
         cache: true,
@@ -1412,15 +1823,14 @@ export const desiredCloudflareState: CloudflareDesiredState = {
         // 307) reaches the edge with NO CDN-Cache-Control and so bypasses on
         // its own. `override_origin` would be the dangerous setting here: it
         // ignores the origin AND strips Set-Cookie in order to cache.
+        // A 4xx or 5xx also bypasses: the origin rewrites the middleware's
+        // CDN-Cache-Control to `no-store` on any error response
+        // (packages/web/app/lib/error-response-cdn-cache.server.ts).
         edge_ttl: { mode: 'bypass_by_default' },
         browser_ttl: { mode: 'respect_origin' },
       },
       enabled: true,
     },
-    // Appended rather than prepended: two fixtures in
-    // scripts/cloudflare-apply.test.ts address the og rule by index 0. Cache
-    // rules are matched by expression and their order carries no meaning (see
-    // the field comment on cacheRules), so the end is the right place.
     {
       description: ASSETS_CACHE_RULE_DESCRIPTION,
       expression: ASSETS_CACHE_EXPRESSION,
@@ -1463,9 +1873,48 @@ export const desiredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
+    {
+      description: WWW_MARKETING_HTML_CACHE_RULE_DESCRIPTION,
+      expression: WWW_MARKETING_HTML_CACHE_EXPRESSION,
+      action: 'set_cache_settings',
+      action_parameters: {
+        cache: true,
+        edge_ttl: { mode: 'bypass_by_default' },
+        browser_ttl: { mode: 'respect_origin' },
+      },
+      enabled: true,
+    },
+    {
+      // The narrower policy wins when an R2 URL also matches ASSETS_CACHE_EXPRESSION.
+      description: NEXT_STATIC_CACHE_RULE_DESCRIPTION,
+      expression: `(${nextStaticHosts} and http.request.method in {"GET" "HEAD"} and ${nextStaticPath})`,
+      action: 'set_cache_settings',
+      action_parameters: {
+        cache: true,
+        edge_ttl: {
+          mode: 'bypass_by_default',
+          status_code_ttl: [{ status_code_range: { from: 400, to: 599 }, value: -1 }],
+        },
+        browser_ttl: { mode: 'respect_origin' },
+      },
+      enabled: true,
+    },
   ],
   wafRules: [
-    // MUST stay first — see the ordering contract on CloudflareDesiredState.wafRules.
+    // Absent while both exempt lists are empty. Pro and above once declared
+    // (MINIMUM_PLAN_BY_RULE). First, so the allow rule's skip of the remaining
+    // custom rules can never jump over it. It skips only the rate-limit phase:
+    // every other custom rule still runs for the requests it matches.
+    ...declaredPartnerApiFloodExemptRules,
+    // MUST precede the general allow rule, which skips the remaining custom rules.
+    {
+      description: PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
+      expression: PERPLEXITY_PUBLIC_GUIDES_EXPRESSION,
+      action: 'skip',
+      action_parameters: { phases: ['http_request_sbfm'] },
+      enabled: true,
+    },
+    // MUST precede every block rule — see CloudflareDesiredState.wafRules.
     {
       description: CRAWLER_ALLOW_RULE_DESCRIPTION,
       expression: CRAWLER_ALLOW_EXPRESSION,
@@ -1527,6 +1976,27 @@ export const desiredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
+    // Pro and above (MINIMUM_PLAN_BY_RULE). Numbers and their reasons are on
+    // PARTNER_API_FLOOD_REQUESTS_PER_MINUTE. `block` answers 429, which every
+    // partner already retries; a challenge would be useless here, because an
+    // API client cannot run one.
+    {
+      description: PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION,
+      expression: PARTNER_API_FLOOD_EXPRESSION,
+      action: 'block',
+      ratelimit: {
+        characteristics: ['ip.src', 'cf.colo.id'],
+        // One minute, the same window as every backend partner limit. Pro
+        // accepts 10 or 60; Free accepts only 10.
+        period: 60,
+        requests_per_period: PARTNER_API_FLOOD_REQUESTS_PER_MINUTE,
+        // An address that crosses the threshold loses the API host for one
+        // minute, then is counted afresh. Long enough to cut a flood to
+        // roughly 5%; short enough that a false positive costs one minute.
+        mitigation_timeout: 60,
+      },
+      enabled: true,
+    },
   ],
   redirectRules: [
     {
@@ -1568,6 +2038,19 @@ export const desiredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
+    {
+      description: NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION,
+      expression: `(${nextStaticHosts} and ${nextStaticPath})`,
+      action: 'rewrite',
+      action_parameters: {
+        headers: {
+          cookie: { operation: 'remove' },
+          authorization: { operation: 'remove' },
+          referer: { operation: 'remove' },
+        },
+      },
+      enabled: true,
+    },
   ],
   responseHeaderRules: [
     {
@@ -1605,8 +2088,41 @@ export const desiredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
+    {
+      description: NEXT_STATIC_COMPRESSION_RULE_DESCRIPTION,
+      expression: NEXT_STATIC_COMPRESSION_EXPRESSION,
+      action: 'compress_response',
+      action_parameters: {
+        // Measured smaller than Zstandard on startup JS/CSS; keep both fallbacks.
+        algorithms: [{ name: 'brotli' }, { name: 'zstd' }, { name: 'gzip' }],
+      },
+      enabled: true,
+    },
+  ],
+  configurationRules: [
+    {
+      description: MARKETING_EMAIL_RULE_DESCRIPTION,
+      expression: MARKETING_EMAIL_EXPRESSION,
+      action: 'set_config',
+      // These public contacts already appear in the server's Flight data.
+      // Preserve native mail links without injecting a parser-blocking decoder.
+      action_parameters: { email_obfuscation: false },
+      enabled: true,
+    },
   ],
   ssl: {
     mode: REQUIRED_SSL_MODE,
   },
 };
+
+const resolvedForZonePlan = resolveCloudflareStateForPlan(
+  declaredCloudflareState,
+  CLOUDFLARE_ZONE_PLAN,
+  MINIMUM_PLAN_BY_RULE,
+);
+
+/** What `cf:apply` converges on today's plan. */
+export const desiredCloudflareState: CloudflareDesiredState = resolvedForZonePlan.desired;
+
+/** Declared rules today's plan has no room for. `cf:apply` prints them on every run. */
+export const withheldCloudflareRules: readonly WithheldCloudflareRule[] = resolvedForZonePlan.withheld;

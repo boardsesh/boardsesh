@@ -232,13 +232,17 @@ vi.mock('../WallWindowClock', async () => {
   // The 10 s step's own snapshot, as the real hook's: it changes only on a step.
   const readStepped = () => {
     const seconds = windowClock.secondsLeft;
-    if (seconds === null) return null;
+    if (seconds === null) {
+      return null;
+    }
     return seconds < 10 ? 0 : Math.floor(seconds / 10) * 10;
   };
   return {
     useWindowSecondsLeft: (step: 1 | 10) => {
       const seconds = useSyncExternalStore(subscribe, step === 1 ? read : readStepped);
-      if (seconds === null) return null;
+      if (seconds === null) {
+        return null;
+      }
       return { secondsLeft: seconds, totalMs: 45_000 };
     },
     WallWindowDigits: ({ color }: { color: string }) =>
@@ -255,9 +259,33 @@ vi.mock('../WallWindowClock', async () => {
 /** The window's clock moves on: every view that reads it hears it. */
 function tickWindow(secondsLeft: number) {
   windowClock.secondsLeft = secondsLeft;
-  for (const listener of windowClock.listeners) listener();
+  for (const listener of windowClock.listeners) {
+    listener();
+  }
 }
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+// The cross-fade after a switch runs on its own (wall-switch-fade test); here
+// only what the button hands it: the state, the label, and the row it wraps.
+const switchFadeCtrl = vi.hoisted(() => ({
+  calls: [] as { state: string | null; label: string; reduceMotion: boolean; outgoing: unknown }[],
+}));
+vi.mock('../WallSwitchFade', () => ({
+  WallSwitchFade: ({
+    state,
+    label,
+    reduceMotion,
+    children,
+    renderOutgoing,
+  }: Children & {
+    state: string | null;
+    label: string;
+    reduceMotion: boolean;
+    renderOutgoing: (label: string) => ReactNode;
+  }) => {
+    switchFadeCtrl.calls.push({ state, label, reduceMotion, outgoing: renderOutgoing('Switch to Spray wall') });
+    return createElement('div', { 'data-testid': 'wall-switch-fade' }, children);
+  },
+}));
 
 import { act } from '@testing-library/react';
 import { WallControlButton, type WallControlSwap } from '../WallControlButton';
@@ -279,6 +307,7 @@ afterEach(() => {
   swipeCtrl.noteLongPress.mockClear();
   swipeCtrl.options = [];
   platformCtrl.os = 'ios';
+  switchFadeCtrl.calls = [];
 });
 
 type ModelOptions = {
@@ -298,20 +327,27 @@ type ModelOptions = {
 function modelFor(state: WallControlState, options: ModelOptions = {}): WallControlModel {
   const { holder = null, crewName = 'Sam', commitLabel = 'putOnWall' } = options;
   const self = holder === 'self';
+  const resolvePressAction = () => {
+    if (state === 'take_wall') {
+      return 'takeWall' as const;
+    }
+    if (state === 'release_wall') {
+      return 'releaseWall' as const;
+    }
+    if (state === 'connect') {
+      return 'connect' as const;
+    }
+    if (holder === 'crew') {
+      return 'relay' as const;
+    }
+    if (self) {
+      return 'disconnect' as const;
+    }
+    return 'noop' as const;
+  };
   return resolveWallControl({
     commitButton: state === 'put_on_wall' ? 'putOnWall' : null,
-    pressAction:
-      state === 'take_wall'
-        ? 'takeWall'
-        : state === 'release_wall'
-          ? 'releaseWall'
-          : state === 'connect'
-            ? 'connect'
-            : holder === 'crew'
-              ? 'relay'
-              : self
-                ? 'disconnect'
-                : 'noop',
+    pressAction: resolvePressAction(),
     holderIsAuthoritative: holder === 'crew',
     localConnected: self && state !== 'release_wall',
     pending: options.pending ?? false,
@@ -503,6 +539,61 @@ describe('WallControlButton', () => {
       ]);
       cleanup();
     }
+  });
+
+  // #8510: Switch to {board} is the one state without the bulb. This phone
+  // holds the link, so the model's bulb look is lit; the button stays tonal.
+  it('draws the transfer glyph for Switch to {board}, with no face, no chevrons and no hold', () => {
+    const model = resolveWallControl({
+      commitButton: null,
+      pressAction: 'disconnect',
+      holderIsAuthoritative: false,
+      localConnected: true,
+      pending: false,
+      displayedLit: false,
+      offWall: true,
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
+      wallHeldLocally: false,
+      holderIsSelfAccount: false,
+      selfFace: { name: 'Me', avatarUrl: 'me.png' },
+      crewFace: null,
+      confirmArmed: false,
+      commitLabel: 'putOnWall',
+      otherClimbLit: false,
+      writing: false,
+      navigationCommits: true,
+      swipeToDriveEnabled: true,
+    });
+    expect(model.look).toBe('lit');
+    const onSwipe = vi.fn(() => 'started' as const);
+    const { container, getByTestId } = renderButton(model, { onSwipe });
+    expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(container.querySelector('[data-avatar]')).toBeNull();
+    expect(container.querySelector('[data-testid="play-drawer-wall-control-swipe-hint"]')).toBeNull();
+    expect(getByTestId('play-drawer-wall-control').getAttribute('data-long-press')).toBe('false');
+    // This file's `t` echoes keys (wall-control-model test measures real English).
+    expect(getByTestId('play-drawer-wall-control').getAttribute('aria-label')).toBe(
+      'playView.wallControl.switchToBoard:{"board":"Spray wall"}, playView.wallControl.youAreOn:{"board":"Kilter"}',
+    );
+    // The fade wraps the resting row, and knows the state it leaves from.
+    expect(switchFadeCtrl.calls.at(-1)).toMatchObject({
+      state: 'switch_board',
+      label: 'playView.wallControl.switchToBoard:{"board":"Spray wall"}',
+      reduceMotion: false,
+    });
+  });
+
+  it('draws the transfer glyph on the outgoing copy the fade lays over the new label', () => {
+    renderButton(modelFor('connect'));
+    const outgoing = render(createElement('div', null, switchFadeCtrl.calls.at(-1)?.outgoing as ReactNode));
+    expect(outgoing.container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(outgoing.container.textContent).toBe('Switch to Spray wall');
   });
 
   it('shows the model’s holder face at the trailing edge, and no face with no holder', () => {
@@ -831,9 +922,18 @@ describe('WallControlButton', () => {
     it.each(['connect', 'put_on_wall', 'dark', 'crew'] as const)(
       'keeps the physical %s action plain without driving',
       (state) => {
+        const resolveHolder = () => {
+          if (state === 'connect') {
+            return null;
+          }
+          if (state === 'crew') {
+            return 'crew' as const;
+          }
+          return 'self' as const;
+        };
         const view = renderButton(
           modelFor(state, {
-            holder: state === 'connect' ? null : state === 'crew' ? 'crew' : 'self',
+            holder: resolveHolder(),
             navigationCommits: false,
           }),
           { glow: GLOW },
@@ -1017,7 +1117,9 @@ describe('WallControlButton', () => {
         expect(startDrive).not.toHaveBeenCalled();
         expect(swipeCtrl.options.at(-1)?.onSwipe?.()).toBe('started');
         expect(startDrive).toHaveBeenCalledOnce();
-        if (phase === 'drag') expect(view.queryByText('playView.wallControl.releaseToDrive')).not.toBeNull();
+        if (phase === 'drag') {
+          expect(view.queryByText('playView.wallControl.releaseToDrive')).not.toBeNull();
+        }
       },
     );
 
@@ -1118,7 +1220,9 @@ describe('WallControlButton: Put on board’s timed drive', () => {
     windowClock.secondsLeft = 39;
     const view = renderButton(windowModel(), { onSwipe: () => 'started' });
     const before = pressableCtrl.renders;
-    for (let seconds = 38; seconds >= 30; seconds -= 1) act(() => tickWindow(seconds));
+    for (let seconds = 38; seconds >= 30; seconds -= 1) {
+      act(() => tickWindow(seconds));
+    }
     expect(pressableCtrl.renders).toBe(before);
     act(() => tickWindow(29));
     expect(pressableCtrl.renders).toBe(before + 1);

@@ -1,17 +1,15 @@
 import { z } from 'zod';
+import { MAX_DIODES_PER_LAYER, MAX_OCCUPIED_PLACEMENTS } from '@boardsesh/board-layers';
+import { isReleasedQuantumConfig, QUANTUM_RELEASED_LAYOUT_IDS } from '@boardsesh/board-constants/quantum';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { CONFIDENCE, MAX_SEARCH_PAGE } from '@boardsesh/db/queries/constants';
 
 import { CLIMB_CHARACTERISTICS, TOGGLEABLE_CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema';
 import { ClimbUuidSchema, ExternalUUIDSchema, BoardNameSchema, UUIDSchema } from './primitives';
 import { BOARD_ANGLE_VALIDATION_MESSAGE, isBoardAngleSupported } from './board-angles';
+import { CharacteristicsAnySchema, HoldsFilterSchema, ZoneBoxSchema } from './climb-search-filters';
 
 type ConfidenceTier = (typeof CONFIDENCE)[keyof typeof CONFIDENCE];
-
-// Cap holdsFilter entries: each ANY entry becomes a LIKE scan over board_climbs.frames
-// (no trigram index there), so an unbounded record is a cheap amplification vector on
-// an anonymous endpoint. 300 is far above the number of holds anyone taps by hand —
-// though no longer above every board's hold count, since a Woods 12x12 has 894.
-const MAX_HOLD_FILTER_ENTRIES = 300;
 
 /** One transport batch for primary-backed live climb-stat reconciliation. */
 export const ClimbStatsForClimbsUuidsSchema = z.array(ExternalUUIDSchema).min(1).max(50);
@@ -49,6 +47,11 @@ export const ClimbInputSchema = z.object({
     .max(10000)
     .nullish()
     .transform((v) => v ?? ''),
+  // Controller-native route identity. QuantumBoard uses this UUID for BLE
+  // activation while Boardsesh keeps its own UUID as the catalogue identity.
+  // Nullish preserves queue compatibility with existing board types and older
+  // clients. ExternalUUIDSchema is intentionally tolerant for upstream IDs.
+  controllerRouteUuid: ExternalUUIDSchema.nullish(),
   // Live board angle; Aurora supports negative tilt. ClimbInputSchema is only
   // consumed by the presence/queue climb payload (ClimbQueueItemSchema,
   // ReportBoardClimbInputSchema) — catalogue-write schemas (SaveClimbInputSchema,
@@ -206,30 +209,8 @@ export const ClimbSearchInputSchema = z
     onlyTallClimbs: z.boolean().optional(),
     onlyWideClimbs: z.boolean().optional(),
     onlyWithBetaVideos: z.boolean().optional(),
-    // Per-hold map of type→mode filters. Each hold can carry filters for
-    // multiple types (e.g. STARTING:include + FOOT:exclude). ANY means "hold
-    // present in any state" (the wildcard, was the legacy `ANY`/`NOT` value).
-    // Uses an explicit z.object instead of nested z.record because Zod 4's
-    // two-arg z.record(keyEnum, valueEnum) emits one "expected include|exclude"
-    // error per outer key when the inner record uses an enum key — the explicit
-    // object form sidesteps that and is clearer about which keys are allowed.
-    holdsFilter: z
-      .record(
-        z.string(),
-        z
-          .object({
-            STARTING: z.enum(['include', 'exclude']).optional(),
-            HAND: z.enum(['include', 'exclude']).optional(),
-            FINISH: z.enum(['include', 'exclude']).optional(),
-            FOOT: z.enum(['include', 'exclude']).optional(),
-            ANY: z.enum(['include', 'exclude']).optional(),
-          })
-          .strict(),
-      )
-      .refine((holds) => Object.keys(holds).length <= MAX_HOLD_FILTER_ENTRIES, {
-        message: 'Too many hold filters',
-      })
-      .optional(),
+    characteristicsAny: CharacteristicsAnySchema,
+    holdsFilter: HoldsFilterSchema,
     hideAttempted: z.boolean().optional(),
     hideCompleted: z.boolean().optional(),
     showOnlyAttempted: z.boolean().optional(),
@@ -272,22 +253,20 @@ export const ClimbSearchInputSchema = z
     // toClimbSearchInput first, not just the web client.
     boulders: z.boolean().optional(),
     routes: z.boolean().optional(),
-    zoneBox: z
-      .object({
-        edgeLeft: z.number().int(),
-        edgeRight: z.number().int(),
-        edgeBottom: z.number().int(),
-        edgeTop: z.number().int(),
-      })
-      .refine((box) => box.edgeRight > box.edgeLeft && box.edgeTop > box.edgeBottom, {
-        message: 'zoneBox edges must form a non-empty box (right > left, top > bottom)',
-      })
-      .optional(),
+    // Every confirmed layer on the wall, each at its board's per-layer light cap.
+    occupiedPlacementIds: z.array(z.number().int().min(0)).max(MAX_OCCUPIED_PLACEMENTS).optional(),
+    maxOccupiedOverlap: z.union([z.literal(0), z.literal(1)]).optional(),
+    zoneBox: ZoneBoxSchema,
     zoneMode: z.enum(['allHolds', 'anyHold']).optional(),
   })
   .refine((input) => input.draftScope !== 'WALL' || input.boardName === 'spray', {
     message: 'Wall draft scope is only supported for spray walls',
     path: ['draftScope'],
+  })
+  .refine((input) => isBoardConfigReleased(input.boardName, { layoutId: input.layoutId, sizeId: input.sizeId }), {
+    // Quantum is the only board with a release rule; make this text generic when a second board gets one.
+    message: 'Unknown Quantum Board layout or size',
+    path: ['sizeId'],
   });
 
 // Only the freely-toggleable characteristics (no_kickboard, campus) are settable
@@ -317,6 +296,64 @@ const ToggleableCharacteristicsSchema = z
 // null means "off"; on update it means "leave the row alone". Nullable for the
 // same reason as ToggleableCharacteristicsSchema: clients send explicit null.
 const RuleFlagSchema = z.boolean().optional().nullable();
+
+const QUANTUM_CANONICAL_PLACEMENT_ID_MIN = 1_000_000;
+const QUANTUM_CANONICAL_PLACEMENT_ID_MAX = 5_999_999;
+
+export function isQuantumLayoutId(layoutId: number): boolean {
+  return QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId);
+}
+
+/** Strictly decode the single-frame Quantum format accepted by create/edit.
+ * Invalid role codes, duplicate placements, multiple frames, and partial
+ * regex matches all fail closed. */
+export function parseQuantumClimbPlacementIds(frames: string): number[] | null {
+  const placementIds: number[] = [];
+  const seenPlacementIds = new Set<number>();
+  const tokenPattern = /p(\d+)r(12|13|14)/g;
+  let consumedCharacters = 0;
+  let token: RegExpExecArray | null;
+  while ((token = tokenPattern.exec(frames)) !== null) {
+    if (token.index !== consumedCharacters) {
+      return null;
+    }
+    consumedCharacters = tokenPattern.lastIndex;
+    const placementId = Number(token[1]);
+    if (
+      !Number.isSafeInteger(placementId) ||
+      placementId < QUANTUM_CANONICAL_PLACEMENT_ID_MIN ||
+      placementId > QUANTUM_CANONICAL_PLACEMENT_ID_MAX ||
+      seenPlacementIds.has(placementId)
+    ) {
+      return null;
+    }
+    seenPlacementIds.add(placementId);
+    placementIds.push(placementId);
+    if (placementIds.length > MAX_DIODES_PER_LAYER) {
+      return null;
+    }
+  }
+  return consumedCharacters === frames.length && placementIds.length > 0 ? placementIds : null;
+}
+
+function addQuantumFrameIssues(
+  input: { boardType: string; frames?: string; framesCount?: number },
+  context: z.RefinementCtx,
+): void {
+  if (input.boardType !== 'quantum') {
+    return;
+  }
+  if (input.framesCount !== undefined && input.framesCount !== 1) {
+    context.addIssue({ code: 'custom', path: ['framesCount'], message: 'Quantum climbs require exactly one frame' });
+  }
+  if (input.frames !== undefined && parseQuantumClimbPlacementIds(input.frames) === null) {
+    context.addIssue({
+      code: 'custom',
+      path: ['frames'],
+      message: `Quantum climbs require 1 to ${MAX_DIODES_PER_LAYER} unique canonical placement IDs (${QUANTUM_CANONICAL_PLACEMENT_ID_MIN}-${QUANTUM_CANONICAL_PLACEMENT_ID_MAX}) with role codes 12, 13, or 14`,
+    });
+  }
+}
 
 // Physical board size. Only Woods requires it (and only at creation) — the
 // resolver enforces that, because "which boards care" is a board-capability
@@ -381,6 +418,16 @@ export const SaveClimbInputSchema = z
     remixOfClimbUuid: ClimbUuidSchema.optional(),
     privacy: DeprecatedClimbPrivacySchema,
   })
+  .superRefine((input, context) => {
+    addQuantumFrameIssues(input, context);
+    if (input.boardType === 'quantum') {
+      if (!isQuantumLayoutId(input.layoutId)) {
+        context.addIssue({ code: 'custom', path: ['layoutId'], message: 'Unknown Quantum Board layout' });
+      } else if (input.sizeId != null && !isReleasedQuantumConfig(input.layoutId, input.sizeId)) {
+        context.addIssue({ code: 'custom', path: ['sizeId'], message: 'Unknown Quantum Board size for this layout' });
+      }
+    }
+  })
   .refine((input) => isBoardAngleSupported(input.boardType, input.angle), {
     message: BOARD_ANGLE_VALIDATION_MESSAGE,
     path: ['angle'],
@@ -418,6 +465,7 @@ export const UpdateClimbInputSchema = z
     sprayWallUuid: UUIDSchema.optional(),
     privacy: DeprecatedClimbPrivacySchema,
   })
+  .superRefine(addQuantumFrameIssues)
   .refine((input) => isBoardAngleSupported(input.boardType, input.angle), {
     message: BOARD_ANGLE_VALIDATION_MESSAGE,
     path: ['angle'],

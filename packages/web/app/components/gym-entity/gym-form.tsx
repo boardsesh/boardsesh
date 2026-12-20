@@ -71,11 +71,16 @@ export default function GymForm({
   const [website, setWebsite] = useState(initialValues.website);
   const [contactEmail, setContactEmail] = useState(initialValues.contactEmail);
   const [contactPhone, setContactPhone] = useState(initialValues.contactPhone);
-  const initialVisibility = !initialValues.isPublic
-    ? 'private'
-    : initialValues.isListed === false
-      ? 'unlisted'
-      : 'public';
+  const resolveInitialVisibility = (): string => {
+    if (!initialValues.isPublic) {
+      return 'private' as const;
+    }
+    if (initialValues.isListed === false) {
+      return 'unlisted' as const;
+    }
+    return 'public' as const;
+  };
+  const initialVisibility = resolveInitialVisibility();
   const [visibility, setVisibility] = useState(initialVisibility);
   const [latitude, setLatitude] = useState<number | null>(initialValues.latitude);
   const [longitude, setLongitude] = useState<number | null>(initialValues.longitude);
@@ -105,7 +110,9 @@ export default function GymForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current) {
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 

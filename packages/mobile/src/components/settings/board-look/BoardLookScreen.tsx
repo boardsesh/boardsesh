@@ -120,7 +120,9 @@ export function BoardLookScreen({ leadWithLighting = false }: { leadWithLighting
   useEffect(() => {
     let cancelled = false;
     void loadBoardLookSuggestionDismissals().then((loaded) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setDismissals(loaded);
       setDismissalsLoaded(true);
     });

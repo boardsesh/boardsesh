@@ -132,6 +132,8 @@ export type WorkoutRunnerRest = {
   endsWorkout: boolean;
   /** Every rep of the current 4x4 set is logged, so this is the set rest. */
   closesSet: boolean;
+  /** The current visit ends a partner 4x4 round. Display only. */
+  closesRound: boolean;
   armed: boolean;
   /** Armed and frozen. */
   paused: boolean;
@@ -212,7 +214,9 @@ export function workoutClimbGo(
   if (stage?.pacing?.mode === 'afterTick' && stage.pacing.advanceOn === 'round') {
     const { rounds } = stage.pacing;
     const ordinal = rounds.positionByItemUuid[queueItemUuid];
-    if (ordinal === undefined) return null;
+    if (ordinal === undefined) {
+      return null;
+    }
     return {
       kind: 'round',
       number: Math.floor(ordinal / rounds.climbCount) + 1,
@@ -226,11 +230,17 @@ export function workoutClimbGo(
     const repsLogged = countWorkoutRunTicks(log, queueItemUuid);
     return { kind: 'rep', number: Math.min(repsLogged + 1, repsPerSet), total: repsPerSet };
   }
-  if (!stageHoldsUntilSent(stage)) return null;
+  if (!stageHoldsUntilSent(stage)) {
+    return null;
+  }
   let attempts = 0;
   for (const entry of log) {
-    if (entry.queueItemUuid !== queueItemUuid) continue;
-    if (entry.status === 'flash' || entry.status === 'send') return null;
+    if (entry.queueItemUuid !== queueItemUuid) {
+      continue;
+    }
+    if (entry.status === 'flash' || entry.status === 'send') {
+      return null;
+    }
     attempts += 1;
   }
   return { kind: 'try', number: attempts + 1 };
@@ -242,9 +252,13 @@ function emptyTally(): WorkoutClimbTally {
 
 function addToTally(tally: WorkoutClimbTally, outcome: WorkoutClimbOutcomeKind): void {
   tally.total += 1;
-  if (outcome === 'sent') tally.sent += 1;
-  else if (outcome === 'tried') tally.tried += 1;
-  else if (outcome === 'skipped') tally.skipped += 1;
+  if (outcome === 'sent') {
+    tally.sent += 1;
+  } else if (outcome === 'tried') {
+    tally.tried += 1;
+  } else if (outcome === 'skipped') {
+    tally.skipped += 1;
+  }
 }
 
 /**
@@ -278,17 +292,25 @@ export function describeWorkoutRunner({
   canAdvanceQueue,
 }: WorkoutRunnerInput): WorkoutRunnerReadout | null {
   const runReadout = describeWorkoutRun(run, queueUuids, currentUuid);
-  if (!runReadout) return null;
+  if (!runReadout) {
+    return null;
+  }
   const position = runReadout.current;
 
   const queuePositionByUuid = new Map<string, number>();
   queueUuids.forEach((uuid, queuePosition) => {
-    if (!queuePositionByUuid.has(uuid)) queuePositionByUuid.set(uuid, queuePosition);
+    if (!queuePositionByUuid.has(uuid)) {
+      queuePositionByUuid.set(uuid, queuePosition);
+    }
   });
   const runStageById = new Map(run.stages.map((runStage) => [runStage.id, runStage]));
   const stageIdByUuid = new Map<string, string>();
   for (const runStage of run.stages) {
-    for (const uuid of runStage.itemUuids) if (!stageIdByUuid.has(uuid)) stageIdByUuid.set(uuid, runStage.id);
+    for (const uuid of runStage.itemUuids) {
+      if (!stageIdByUuid.has(uuid)) {
+        stageIdByUuid.set(uuid, runStage.id);
+      }
+    }
   }
   const climbLogs = logByQueueItem(log);
   const climbLog = (uuid: string): ClimbLog => climbLogs.get(uuid) ?? NOT_LOGGED;
@@ -323,12 +345,16 @@ export function describeWorkoutRunner({
     (isBeforeCurrent(uuid) && uuid !== leftUnclimbedUuid) || (lastBeatRanOut && uuid === currentUuid);
 
   const lastStagedMetItsRule = (() => {
-    if (lastStagedUuid === undefined || !onLastStaged) return false;
+    if (lastStagedUuid === undefined || !onLastStaged) {
+      return false;
+    }
     const logged = climbLog(lastStagedUuid);
     const stageId = stageIdByUuid.get(lastStagedUuid);
     const lastStage = stageId === undefined ? undefined : runStageById.get(stageId);
     const repsPerSet = stageRepsPerSet(lastStage);
-    if (repsPerSet !== null) return logged.attempts >= repsPerSet;
+    if (repsPerSet !== null) {
+      return logged.attempts >= repsPerSet;
+    }
     return stageHoldsUntilSent(lastStage) ? logged.sent : logged.attempts > 0;
   })();
   const done = lastStagedUuid !== undefined && (isPassed(lastStagedUuid) || lastStagedMetItsRule);
@@ -341,17 +367,32 @@ export function describeWorkoutRunner({
     rest.anchorMs !== null &&
     rest.lastTick !== null &&
     rest.lastTick.queueItemUuid === currentUuid;
-  const phase: WorkoutRunnerPhase = done ? 'done' : resting ? 'resting' : 'climbing';
+  const resolvePhase = (): WorkoutRunnerPhase => {
+    if (done) {
+      return 'done' as const;
+    }
+    if (resting) {
+      return 'resting' as const;
+    }
+    return 'climbing' as const;
+  };
+  const phase: WorkoutRunnerPhase = resolvePhase();
 
   const outcomeOf = (uuid: string): WorkoutClimbOutcome => {
     const { attempts, sent } = climbLog(uuid);
-    const outcome: WorkoutClimbOutcomeKind = sent
-      ? 'sent'
-      : attempts > 0
-        ? 'tried'
-        : isPassed(uuid)
-          ? 'skipped'
-          : 'upcoming';
+    const resolveOutcome = (): WorkoutClimbOutcomeKind => {
+      if (sent) {
+        return 'sent' as const;
+      }
+      if (attempts > 0) {
+        return 'tried' as const;
+      }
+      if (isPassed(uuid)) {
+        return 'skipped' as const;
+      }
+      return 'upcoming' as const;
+    };
+    const outcome: WorkoutClimbOutcomeKind = resolveOutcome();
     return { queueItemUuid: uuid, attempts, sent, outcome };
   };
 
@@ -361,10 +402,14 @@ export function describeWorkoutRunner({
     const stageUuids = new Set(runStage?.itemUuids.filter((uuid) => stageIdByUuid.get(uuid) === stageReadout.id));
     const climbs = stagedInQueueOrder.filter((uuid) => stageUuids.has(uuid)).map(outcomeOf);
     const tally = emptyTally();
-    for (const { outcome } of climbs) addToTally(tally, outcome);
+    for (const { outcome } of climbs) {
+      addToTally(tally, outcome);
+    }
     const logged = tally.sent + tally.tried > 0;
     if (logged) {
-      for (const { outcome } of climbs) addToTally(totals, outcome);
+      for (const { outcome } of climbs) {
+        addToTally(totals, outcome);
+      }
     }
     const nothingLeft = climbs.every(({ outcome }) => outcome !== 'upcoming');
     return { ...stageReadout, tally, climbs, finished: nothingLeft && (done || !stageReadout.isCurrent), logged };
@@ -419,6 +464,7 @@ export function describeWorkoutRunner({
         drivesWall: canAdvanceQueue,
         endsWorkout: onTheMinute && onLastStaged,
         closesSet: stagePacing.closesSet,
+        closesRound: stagePacing.closesRound === true,
         armed: rest.armed,
         paused: rest.armed && !rest.isRunning,
         timing: rest.armed && rest.anchorMs !== null && (resting || (!done && onTheMinute && !rest.queueEnded)),

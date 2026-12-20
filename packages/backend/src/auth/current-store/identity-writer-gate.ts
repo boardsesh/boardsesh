@@ -17,7 +17,8 @@ export async function assertLegacyIdentityWriterAllowed(transaction: CurrentStor
  */
 export async function lockLegacyIdentityWriterManifest(transaction: CurrentStoreTransaction) {
   const manifest = await lockIdentityManifest(transaction);
-  if (manifest?.phase === 'enforced' && manifest.writerAuthority !== 'current-store')
+  if (manifest?.phase === 'enforced' && manifest.writerAuthority !== 'current-store') {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   return manifest;
 }

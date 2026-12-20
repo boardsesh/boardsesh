@@ -1,3 +1,4 @@
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { and, eq, inArray, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -11,12 +12,21 @@ import {
 import { executeRows } from '@boardsesh/db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { logger } from '../../../utils/logger';
 import { canViewResourceLocation, resourceAccessCondition, resourceLocationCondition } from '../../../services/privacy';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { AttachBoardToGymInputSchema, DetachBoardFromGymInputSchema, UUIDSchema } from '../../../validation/schemas';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { requireGymEditAccess } from './gyms';
+import {
+  boardHeldOffGymCondition,
+  isHeldBoardRelistable,
+  recordBoardModerationEvent,
+  recordOwnerGymLinkChange,
+  resolveGymEditActorRole,
+  type ModerationExecutor,
+} from './board-moderation-events';
 import { PROXIMITY_MATCH_RADIUS_METERS } from './gym-matching';
 import { getUserCommunityRoles } from './roles';
 import type { FixedSystemOwnerOrderMode } from '@boardsesh/db/fixed-system-owner-order';
@@ -87,9 +97,11 @@ const BOUNDING_BOX_SAFETY_FACTOR = 1.02;
  * IDs of every gym whose `merged_into_gym_id` chain resolves to `canonicalGymId`
  * — the reverse of resolveCanonicalGym. Walks children (rows pointing INTO the
  * frontier) breadth-first, bounded to MAX_MERGE_HOPS with a visited guard so a
- * cyclic pointer terminates. The canonical gym itself is excluded.
+ * cyclic pointer terminates. The canonical gym itself is excluded. Exported for
+ * the existing-wall check (existing-wall-check.ts), which searches a merged
+ * listing's strays as part of the chosen gym.
  */
-async function collectMergedTwinGymIds(canonicalGymId: number): Promise<number[]> {
+export async function collectMergedTwinGymIds(canonicalGymId: number): Promise<number[]> {
   const twinIds = new Set<number>();
   let frontier: number[] = [canonicalGymId];
   for (let hop = 0; hop < MAX_MERGE_HOPS && frontier.length > 0; hop++) {
@@ -99,7 +111,9 @@ async function collectMergedTwinGymIds(canonicalGymId: number): Promise<number[]
       .where(inArray(dbSchema.gyms.mergedIntoGymId, frontier));
     const next: number[] = [];
     for (const { id } of children) {
-      if (id === canonicalGymId || twinIds.has(id)) continue;
+      if (id === canonicalGymId || twinIds.has(id)) {
+        continue;
+      }
       twinIds.add(id);
       next.push(id);
     }
@@ -158,11 +172,16 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
       ),
     ),
   ];
-  const adminBoardScope = rolesGrantAdmin(viewerRoles)
-    ? sql`true`
-    : scopedAdminBoardTypes.length > 0
-      ? inArray(dbSchema.userBoards.boardType, scopedAdminBoardTypes)
-      : undefined;
+  const resolveAdminBoardScope = () => {
+    if (rolesGrantAdmin(viewerRoles)) {
+      return sql`true`;
+    }
+    if (scopedAdminBoardTypes.length > 0) {
+      return inArray(dbSchema.userBoards.boardType, scopedAdminBoardTypes);
+    }
+    return undefined;
+  };
+  const adminBoardScope = resolveAdminBoardScope();
   // Admin status never bypasses resource or location privacy, and does not
   // authorize moving a person's board off another gym's listing.
   const adminCandidateCondition = adminBoardScope
@@ -175,6 +194,11 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
         resourceLocationCondition(dbSchema.userBoards.uuid, viewerUserId),
       )
     : undefined;
+
+  // A board this gym's staff took off their listing stays off "boards near your
+  // gym". Without this, a removed synced board would be offered straight back.
+  // Staff can still put it back by uuid (`attachBoardToGym`'s re-list path).
+  const notHeldOffThisGym = sql`NOT ${boardHeldOffGymCondition(dbSchema.userBoards.id, gym.id)}`;
 
   const twinRows =
     twinGymIds.length > 0
@@ -193,7 +217,13 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
           })
           .from(dbSchema.userBoards)
           .innerJoin(dbSchema.gyms, eq(dbSchema.userBoards.gymId, dbSchema.gyms.id))
-          .where(and(inArray(dbSchema.userBoards.gymId, twinGymIds), isNull(dbSchema.userBoards.deletedAt)))
+          .where(
+            and(
+              inArray(dbSchema.userBoards.gymId, twinGymIds),
+              isNull(dbSchema.userBoards.deletedAt),
+              notHeldOffThisGym,
+            ),
+          )
           .limit(STRAY_BOARD_LIMIT)
       : [];
 
@@ -216,6 +246,7 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
         .where(
           and(
             isNull(dbSchema.userBoards.deletedAt),
+            notHeldOffThisGym,
             // Never reuse a board whose owner asked to hide its location.
             eq(dbSchema.userBoards.hideLocation, false),
             boardWithinBoundingBox(gym.latitude!, gym.longitude!, PROXIMITY_MATCH_RADIUS_METERS),
@@ -262,10 +293,14 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
 
   const nearbyCandidates: StrayBoardCandidate[] = [];
   for (const row of nearbyRows) {
-    if (seen.has(row.uuid)) continue; // a twin-and-nearby board keeps the twin reason
+    if (seen.has(row.uuid)) {
+      continue;
+    } // a twin-and-nearby board keeps the twin reason
     const distance = distanceFromGym(gym, row);
     // Exact circle refine — the SQL box is a superset of the 150 m circle.
-    if (distance == null || distance > PROXIMITY_MATCH_RADIUS_METERS) continue;
+    if (distance == null || distance > PROXIMITY_MATCH_RADIUS_METERS) {
+      continue;
+    }
     seen.add(row.uuid);
     nearbyCandidates.push({
       boardId: row.boardId,
@@ -311,7 +346,9 @@ async function markLastBoardAtCurrentGym(candidates: StrayBoardCandidate[]): Pro
         .filter((gymId): gymId is number => typeof gymId === 'number'),
     ),
   ];
-  if (listingIds.length === 0) return;
+  if (listingIds.length === 0) {
+    return;
+  }
 
   const counts = await db
     .select({ gymId: dbSchema.userBoards.gymId, boardCount: sql<number>`count(*)::int` })
@@ -330,7 +367,9 @@ async function markLastBoardAtCurrentGym(candidates: StrayBoardCandidate[]): Pro
 
   const boardCountByGymId = new Map(counts.map((row) => [Number(row.gymId), Number(row.boardCount)]));
   for (const candidate of candidates) {
-    if (candidate.currentGymId == null) continue;
+    if (candidate.currentGymId == null) {
+      continue;
+    }
     candidate.isLastBoardAtCurrentGym = boardCountByGymId.get(candidate.currentGymId) === 1;
   }
 }
@@ -518,6 +557,71 @@ async function retireEmptiedSourceGym(
 // Resolvers
 // ============================================
 
+/** What `attachBoardToGym` re-points: a stray candidate, or a held board being re-listed. */
+type AttachTarget = Pick<StrayBoardCandidate, 'boardId' | 'currentGymId' | 'currentGymUuid'> & {
+  relistsHeldBoard?: boolean;
+};
+
+/** What gym staff read when they try to remove a synced board from their gym. */
+export const SYSTEM_BOARD_REMOVE_MESSAGE = 'This board comes from public board data. Delete it instead, or report it.';
+export const SYSTEM_BOARD_REMOVE_CODE = 'SYSTEM_BOARD_DELETE_INSTEAD';
+
+/** System-owned boards require the same global-admin exception on a write or its receipt replay. */
+export async function requireBoardDetachmentAccess(
+  board: { ownerId: string },
+  userId: string,
+  executor: ModerationExecutor = db,
+): Promise<void> {
+  if (
+    board.ownerId === SYSTEM_BOARD_OWNER_ID &&
+    !rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)
+  ) {
+    throw new GraphQLError(SYSTEM_BOARD_REMOVE_MESSAGE, { extensions: { code: SYSTEM_BOARD_REMOVE_CODE } });
+  }
+}
+
+/**
+ * A board this gym's staff removed and may put back by uuid, though the stray
+ * list no longer offers it, whoever owns it: it restores the listing the board
+ * had before their own removal. Bounded so it never overrides the creator: the
+ * board is live and unlinked, its location is not hidden, and its creator has
+ * not linked or unlinked it anywhere since the removal (`isHeldBoardRelistable`).
+ * `attachBoardToGym` asks again under the board's row lock (`lockRow`) before
+ * it writes.
+ */
+async function findRelistableHeldBoard(
+  gymId: number,
+  boardCondition: SQL,
+  executor: ModerationExecutor = db,
+  lockRow = false,
+): Promise<{ id: number; ownerId: string } | undefined> {
+  const query = executor
+    .select({ id: dbSchema.userBoards.id, ownerId: dbSchema.userBoards.ownerId })
+    .from(dbSchema.userBoards)
+    .where(
+      and(
+        boardCondition,
+        isNull(dbSchema.userBoards.deletedAt),
+        isNull(dbSchema.userBoards.gymId),
+        eq(dbSchema.userBoards.hideLocation, false),
+      ),
+    )
+    .limit(1);
+  const [board] = lockRow ? await query.for('update') : await query;
+  if (!board || !(await isHeldBoardRelistable(board, gymId, executor))) {
+    return undefined;
+  }
+  return board;
+}
+
+async function findHeldOffBoardToRelist(gym: GymRow, boardUuid: string): Promise<AttachTarget | undefined> {
+  const board = await findRelistableHeldBoard(gym.id, eq(dbSchema.userBoards.uuid, boardUuid));
+  if (!board) {
+    return undefined;
+  }
+  return { boardId: board.id, currentGymId: null, currentGymUuid: null, relistsHeldBoard: true };
+}
+
 export const socialGymStrayBoardQueries = {
   strayBoardsForGym: async (
     _: unknown,
@@ -551,9 +655,14 @@ export const socialGymStrayBoardMutations = {
 
     // Only a board the Boards tab would surface as a stray can be attached — the
     // exact same candidate set as strayBoardsForGym, so gym-edit access can't be
-    // used to pull an arbitrary board off another listing.
+    // used to pull an arbitrary board off another listing. The one addition is
+    // a board this gym's staff removed and that is still unlinked: putting it
+    // back restores the listing it had, and lifts the creator's hold. Only while
+    // its location is shown and its creator has not moved it since.
     const candidates = await findStrayBoardCandidates(gym, userId);
-    const target = candidates.find((candidate) => candidate.uuid === validatedInput.boardUuid);
+    const target: AttachTarget | undefined =
+      candidates.find((candidate) => candidate.uuid === validatedInput.boardUuid) ??
+      (await findHeldOffBoardToRelist(gym, validatedInput.boardUuid));
     if (!target) {
       if (validatedInput.expectedCurrentGymUuid !== undefined) {
         throw new GraphQLError('This board changed before it could be attached. Refresh and try again.', {
@@ -573,42 +682,77 @@ export const socialGymStrayBoardMutations = {
       });
     }
 
+    const relistActorRole = target.relistsHeldBoard ? await resolveGymEditActorRole(gym, userId) : null;
+    if (target.relistsHeldBoard && !relistActorRole) {
+      throw new Error('Not authorized to edit this gym');
+    }
+
     // Compare-and-swap: only re-point if the board's gym_id is still what we saw
     // when we vetted it, so a concurrent re-link (the owner moving the board
     // between the check and this write) can't be silently clobbered. `IS NOT
     // DISTINCT FROM` handles the unlinked (NULL) case; the ::bigint cast anchors
     // the bound param's type against the bigint column.
-    const updated = await db
-      .update(dbSchema.userBoards)
-      .set({
-        gymId: gym.id,
-        // A deliberate human link. Without the freeze the next location-sync run
-        // re-points the board straight back to the synced listing it came from
-        // (upsert.ts's board upsert is guarded only by
-        // `setWhere: isNull(userBoards.syncFrozenAt)`), silently undoing the
-        // attach and re-populating the listing we are about to retire. Mirrors
-        // updateBoard.
-        syncFrozenAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(dbSchema.userBoards.id, target.boardId),
-          sql`${dbSchema.userBoards.gymId} IS NOT DISTINCT FROM ${target.currentGymId}::bigint`,
-        ),
-      )
-      .returning({ id: dbSchema.userBoards.id });
+    await transactionWithAfterCommit(async (tx) => {
+      // A re-list is decided again under the board's row lock: a creator's link
+      // or a hidden location committing since the check above wins.
+      if (
+        target.relistsHeldBoard &&
+        !(await findRelistableHeldBoard(gym.id, eq(dbSchema.userBoards.id, target.boardId), tx, true))
+      ) {
+        throw new GraphQLError('This board changed before it could be attached. Refresh and try again.', {
+          extensions: { code: 'CONFLICT' },
+        });
+      }
+      const updated = await tx
+        .update(dbSchema.userBoards)
+        .set({
+          gymId: gym.id,
+          // A deliberate human link. Without the freeze the next location-sync run
+          // re-points the board straight back to the synced listing it came from
+          // (upsert.ts's board upsert is guarded only by
+          // `setWhere: isNull(userBoards.syncFrozenAt)`), silently undoing the
+          // attach and re-populating the listing we are about to retire. Mirrors
+          // updateBoard.
+          syncFrozenAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(dbSchema.userBoards.id, target.boardId),
+            sql`${dbSchema.userBoards.gymId} IS NOT DISTINCT FROM ${target.currentGymId}::bigint`,
+          ),
+        )
+        .returning({ id: dbSchema.userBoards.id, ownerId: dbSchema.userBoards.ownerId });
 
-    if (updated.length === 0) {
-      throw new GraphQLError('This board changed before it could be attached. Refresh and try again.', {
-        extensions: { code: 'CONFLICT' },
-      });
-    }
+      if (updated.length === 0) {
+        throw new GraphQLError('This board changed before it could be attached. Refresh and try again.', {
+          extensions: { code: 'CONFLICT' },
+        });
+      }
+      if (!relistActorRole && updated[0].ownerId === userId) {
+        // Staff attaching their own board: a creator's link change, on the record.
+        await recordOwnerGymLinkChange(tx, {
+          boardId: target.boardId,
+          actorUserId: userId,
+          fromGymId: target.currentGymId,
+          toGymId: gym.id,
+          mutation: 'attachBoardToGym',
+        });
+      }
+      if (relistActorRole) {
+        await recordBoardModerationEvent(tx, {
+          boardId: target.boardId,
+          gymId: gym.id,
+          actorUserId: userId,
+          actorRole: relistActorRole,
+          action: 'relinked',
+          details: { mutation: 'attachBoardToGym' },
+        });
+      }
+    });
 
-    // The board has moved and that write is committed. If it was the last board
-    // on a synced listing, fold that now-empty listing into this gym so it stops
-    // showing up in search as a board-less twin (#4188). A failure here must not
-    // turn a successful attach into a GraphQL error.
+    // Fold an emptied synced listing into the gym (#4188). A failed fold
+    // must not turn an already committed attach into a GraphQL error.
     if (validatedInput.allowSourceGymMerge !== false && target.currentGymId != null && target.currentGymId !== gym.id) {
       try {
         await retireEmptiedSourceGym(target.currentGymId, gym, userId, ownerOrderMode);
@@ -623,6 +767,7 @@ export const socialGymStrayBoardMutations = {
         });
       }
     }
+    invalidateGymAndWallDirectories();
     return true;
   },
 
@@ -634,7 +779,15 @@ export const socialGymStrayBoardMutations = {
    * #4166 none existed — `linkBoardToGym`'s unlink branch is board-owner-only and
    * `deleteGym` was the only other thing that cleared `gym_id`.
    *
-   * Only clears the link; the board itself is untouched and stays its owner's.
+   * This is the staff tool for a climber's board (docs/product/gym-board-governance.md,
+   * decision 1): it clears the link and freezes the board against the location
+   * sync; the board itself stays its owner's. The removal is recorded, and a
+   * removal by staff holds the creator off self-linking it back to this gym.
+   *
+   * Not for a synced (SYSTEM) board, except by a global admin: removed, it would
+   * be a frozen pin with no gym that the stray list hides and only a global
+   * admin could delete. The gym's owner or admin deletes it instead
+   * (`requireBoardDeleteAccess`).
    */
   detachBoardFromGym: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
@@ -645,7 +798,7 @@ export const socialGymStrayBoardMutations = {
     const gym = await requireGymEditAccess(validatedInput.gymUuid, userId);
 
     const [board] = await db
-      .select({ id: dbSchema.userBoards.id, gymId: dbSchema.userBoards.gymId })
+      .select({ id: dbSchema.userBoards.id, gymId: dbSchema.userBoards.gymId, ownerId: dbSchema.userBoards.ownerId })
       .from(dbSchema.userBoards)
       .where(and(eq(dbSchema.userBoards.uuid, validatedInput.boardUuid), isNull(dbSchema.userBoards.deletedAt)))
       .limit(1);
@@ -655,19 +808,50 @@ export const socialGymStrayBoardMutations = {
         extensions: { code: 'BAD_USER_INPUT' },
       });
     }
+    await requireBoardDetachmentAccess(board, userId);
 
-    // Compare-and-swap so a concurrent re-link isn't silently clobbered.
-    const updated = await db
-      .update(dbSchema.userBoards)
-      .set({ gymId: null })
-      .where(and(eq(dbSchema.userBoards.id, board.id), eq(dbSchema.userBoards.gymId, gym.id)))
-      .returning({ id: dbSchema.userBoards.id });
-
-    if (updated.length === 0) {
-      throw new GraphQLError('This board changed before it could be detached. Refresh and try again.', {
-        extensions: { code: 'CONFLICT' },
-      });
+    // The role used, read while the board still counts toward the gym's board
+    // types (a covering community role may rest on this very board). A creator
+    // removing their own board places no hold on it.
+    const actorRole = board.ownerId === userId ? 'board_owner' : await resolveGymEditActorRole(gym, userId);
+    if (!actorRole) {
+      throw new Error('Not authorized to edit this gym');
     }
+
+    await transactionWithAfterCommit(async (tx) => {
+      // Compare-and-swap so a concurrent re-link isn't silently clobbered, nor a
+      // board that changed hands (to SYSTEM, say) removed on the old owner's terms.
+      const now = new Date();
+      const updated = await tx
+        .update(dbSchema.userBoards)
+        // Frozen like a stray attach: otherwise the next location-sync run writes
+        // a synced board's gym link straight back (the board upsert is skipped
+        // only for frozen rows), undoing the removal within the hour.
+        .set({ gymId: null, syncFrozenAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(dbSchema.userBoards.id, board.id),
+            eq(dbSchema.userBoards.gymId, gym.id),
+            eq(dbSchema.userBoards.ownerId, board.ownerId),
+            isNull(dbSchema.userBoards.deletedAt),
+          ),
+        )
+        .returning({ id: dbSchema.userBoards.id });
+
+      if (updated.length === 0) {
+        throw new GraphQLError('This board changed before it could be detached. Refresh and try again.', {
+          extensions: { code: 'CONFLICT' },
+        });
+      }
+      await recordBoardModerationEvent(tx, {
+        boardId: board.id,
+        gymId: gym.id,
+        actorUserId: userId,
+        actorRole,
+        action: 'removed_from_gym',
+        details: { mutation: 'detachBoardFromGym' },
+      });
+    });
     return true;
   },
 };

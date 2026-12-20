@@ -3,19 +3,18 @@
 How a MoonBoard capture becomes rows in production: the three scripts, the order
 they run in, what each of them refuses to do, and how to read the counters.
 
-MoonBoard has no sync daemon. Unlike Kilter and Tension, whose catalogs stream in
-continuously, the MoonBoard catalog only moves when someone runs these scripts by
-hand against a capture. `packages/moonboard-sync` covers gym locations only.
+The scripts import a capture manually. The packaged library also supports
+[comparing two full captures](#daily-catalog-comparison) for scheduled imports.
+`packages/moonboard-sync` covers gym locations only.
 
 ## The capture
 
 A capture is a directory of seven JSON files, one per board, each shaped
 `{ count, holdsetup, problems[] }`, plus a separate beta-video JSON keyed by
-problem id. They come from the MoonBoard iOS app's REST API (see the
-`moonboard-scraper` repo). They are large — roughly 260 MB for the catalog — and
-are **not committed**.
+problem id. They come from the private capture tooling. They are large — roughly
+260 MB for the catalog — and are **not committed**.
 
-`HOLDSETUP_TO_LAYOUT` in `packages/db/scripts/moonboard-catalog-helpers.ts` maps
+`HOLDSETUP_TO_LAYOUT` in `packages/db/src/moonboard-catalog/catalog-helpers.ts` maps
 the app's `holdsetup` ids onto our layout ids:
 
 | holdsetup | Board | Layout | Angles |
@@ -29,7 +28,7 @@ the app's `holdsetup` ids onto our layout ids:
 | 23 | MoonBoard 2010 | 1 | 40° |
 
 **Check the capture's own handoff notes before importing.** Captures are produced
-in stages and not every directory is finished; the scraper repo marks the ones
+in stages and not every directory is finished; the capture tooling marks the ones
 that must never be imported. A partial capture looks exactly like a complete one
 to these scripts.
 
@@ -77,7 +76,8 @@ is registered at the root, so it takes the short form.
 
 ## Step 2: the catalog import
 
-`packages/db/scripts/import-moonboard-catalog.ts`. One climb row per problem
+`packages/db/scripts/import-moonboard-catalog.ts` parses the flags; the import
+itself is `packages/db/src/moonboard-catalog/import.ts`. One climb row per problem
 (angle-agnostic, like Kilter and Tension), one `board_climb_stats` row per graded
 angle. One transaction per board file, so a crash leaves completed boards
 committed and the whole thing is idempotent on re-run.
@@ -99,13 +99,156 @@ they never overwrite a grade with null or shrink an ascent count.
 | `skippedProblems` | not importable at all (withdrawn, holdless, or no graded angle) | small |
 | `skippedAmbiguous` | several listed rows already share the holds | **0** |
 | `skippedDrifted` | hold-match miss, but the problem already owns rows | **0** |
-| `skippedHijacked` | merging would repoint live rows the problem owns | a handful |
+| `skippedHijacked` | merging would repoint other rows the problem owns, listed or not, or a method variant conflicts (see below) | a handful |
+| `aliasedVariants` | method variant of a listed twin: nothing of its own written (see below) | a handful |
 
 `skippedDrifted` above zero means a problem's holds changed under a climb we
 already imported — the import cannot tell that apart from a parser regression, so
 it refuses. Diff the capture's `moves` against the previous one before doing
 anything else. `skippedAmbiguous` above zero on a migrated database means a
-cross-problem duplicate group needing manual dedup.
+cross-problem duplicate group needing manual dedup. A `skippedHijacked` problem
+whose owned row is unlisted may be a merged duplicate that never got its
+redirect. The `moonboard_dedup_alias_repair` migration restores the unambiguous
+ones, after which the next import run picks the problem up; any left after that
+need reconciling by hand. The migration takes the import's run lock, so it fails
+without writing anything if an import is running when it deploys; deploy again
+once the import finishes.
+
+**Method variants.** MoonBoard sometimes publishes one set of holds twice: once
+with the default method and once with another, such as "No kickboard". When the
+variant already owns an old unlisted row, the hijack guard used to skip it and
+its logbook entries never resolved. A brand-new variant, and one whose ids an
+earlier ordinary merge redirected to the twin, had its stats written over the
+twin's. The import now treats all three as the twin's climb (`variants.ts`). It
+writes aliases from the variant's ids, and from its own old rows, to the twin
+with source
+`moonboard-catalog-variant:<method>`, for example
+`moonboard-catalog-variant:method_no_kickboard`. The variant's name,
+grade and stats are not written; the twin keeps its own. Every condition
+must hold, or the usual guards decide:
+
+- its holds match exactly one listed climb on the same layout, and that
+  climb's own row has those holds on that layout (a listed row with the holds
+  that only redirects to the climb does not count);
+- it has a method that the twin does not have. The twin's own problem decides
+  when the catalogue file holds it, which it normally does, since one file
+  covers one hold setup. That is the problem whose id-based or legacy uuid is
+  the twin's, or, for a twin that kept an older importer's uuid, the one problem
+  whose ids resolve to the twin and whose name is the twin's. Without it, the
+  twin's stored row decides;
+- the twin is not one of the problem's own rows and does not share its name. A
+  listed row of the problem's own that already redirects to the twin does not
+  count: it carries the problem's name, not the twin's;
+- every row it owns, if any, is unlisted, on that layout, with the same holds
+  and the same method, and resolves to itself or already to the twin;
+- no other alias points at those rows;
+- every id the run would write, including an id that has an alias but no climb
+  row, has no alias yet or already resolves to the twin or to one of those rows.
+
+A problem whose method matches the method of the twin's own problem in the file
+is a plain duplicate, not a variant. It keeps the ordinary merge on every run,
+whether or not its ids already resolve to the twin. Without the twin's own
+problem in the file, a duplicate with the twin's stored method is skipped (see
+below).
+
+Any of the problem's ids that already resolve to the twin or to one of its own
+old rows, such as a legacy alias at an angle it is no longer graded at, take the
+variant source too, and every one points straight at the twin. If a problem
+aliased as a variant stops qualifying later (a relabelled method, or a twin that
+gains the same method), it is counted in `skippedHijacked` and left alone rather
+than merged over the twin. An alias that goes back to an ordinary source drops
+the variant source.
+
+Four more cases are counted in `skippedHijacked`, with or without the opt-in,
+and change nothing, with a warning that names the problem and the ids involved:
+
+- the holds reach the twin only through another listed row's redirect, and the
+  twin's own holds or layout differ;
+- an id the run would write already resolves to another climb or into a cycle;
+- the file does not hold the twin's own problem, and the twin's stored row
+  already carries the variant's method. That can be the twin's own method,
+  which makes the problem a duplicate rather than a variant, or a stale one an
+  earlier ordinary merge of this or another variant left behind. The importer cannot tell
+  them apart, so it merges neither. A duplicate with the same method, brand new
+  or merged onto the twin by an earlier run, is skipped this way too, until the
+  twin's own problem is back in the file or it is reconciled by hand;
+- an earlier ordinary merge already redirected its ids to the twin, but a row it
+  owns does not qualify: no method (a row imported before methods were stored),
+  another method, other holds, or listed. The hijack guard cannot see rows that
+  already redirect to the twin, so a merge would write the problem's stats,
+  method and description over the twin's again. This is skipped on every run
+  until those rows are reconciled by hand.
+
+A variant with no row of its own and no alias at the twin yet is recognised on
+its first run too, so its stats never reach the twin. Older imports sent it
+through the ordinary merge; recovery from that is described below.
+
+On full imports the command line enables `aliasMethodVariants`. Other full
+import callers can opt in. Without the option the importer still recognises
+variants and keeps their stats off the twin.
+
+Daily comparisons always stage aliases for new or changed variants. The twin
+keeps its own grades, even when a variant has more ascents or a different
+angle. If both appear for the first time in a capture, the default problem
+is staged first. When two different methods qualify and neither a listed
+nor a default twin exists, stop for review. The digest covers the selected
+alias keys, previous and proposed destinations and method sources. The transaction verifies all three, including on replay.
+A method change on either problem can turn a former ordinary duplicate into a
+variant. Recompute the winning grade and mark the former duplicate's aliases.
+An unrelated edit to a twin does not backfill unchanged variants. A changed
+variant with an unsafe redirect blocks the setup.
+
+Deploy the variant-aware logbook worker and the variant tick note grant before
+enabling daily writes. Reapply the catalog writer grants for reading and
+updating `board_climb_aliases.source` as well.
+
+A variant never keeps its twin listed either. If the twin's own problem is
+withdrawn while the variant is still published, a full import unlists the twin,
+and a daily comparison holds the withdrawal back until someone reconciles it by
+hand. Once the twin is unlisted, the variant's holds match no listed climb. A
+problem an earlier run aliased as a variant is then counted in
+`skippedHijacked` on every run and left alone, so it never gets a climb of its
+own and its ids keep resolving to the twin until someone reconciles it by hand.
+The same holds for a problem with a method whose ids an earlier ordinary merge
+redirected to an unlisted climb with its holds and layout, whatever source
+those aliases carry.
+
+If an earlier run merged a variant onto its twin through an ordinary redirect,
+recovery is only partly automatic. The merge never renamed an existing climb.
+The next run whose file holds the twin's own problem keeps the variant's stats
+off the twin and writes back the twin's method, description and benchmark grade.
+It writes back the grade, difficulty average and upstream quality only where the
+twin's own value is set: the stats upsert keeps the stored value when the
+incoming one is null, which happens for an unmapped grade or a problem nobody
+has rated (a rating of 0). The variant's value then stays. In that same run the
+variant is aliased (opted in) or left alone (not opted in) if it has no row of
+its own or its rows qualify, and skipped otherwise. Without the twin's own
+problem in the file the twin keeps the variant's method, and the variant stays
+skipped. A variant whose row has no method, another method, or is listed stays
+skipped until that row is reconciled by hand. Ascent counts do not recover: the
+stats upsert keeps the greater of the stored and incoming
+`upstream_ascensionist_count`, so an inflated count, the `ascensionist_count`
+built on it and the weight it gives the quality blend stay until corrected by
+hand. A stats row at an angle the twin is not graded at
+stays as well.
+
+The logbook import reads the method from the alias source and adds a short line
+to the tick's comment naming the variant's method (see "Method variants" in
+`docs/backend/moonboard-migration.md`). Run the opt-in import only after a
+logbook worker with that change is live, and after its migration and grant (same
+doc, "Database login"). An older logbook import does not read the alias source:
+it sends each variant entry, new or matching a climber's tick, to the twin,
+inserts or claims the tick with no line, writes the receipt and counts nothing,
+so no later run adds the line. Tick text, results and pairing are not affected.
+
+A withdrawn variant does not unlist its twin through a variant alias: the
+withdrawn pass ignores those. Its ids can still reach the twin through an
+ordinary alias, left by an earlier ordinary merge that no opted-in run has
+rewritten yet, or on any run without the opt-in, which never writes variant
+aliases. The withdrawn pass then keeps the twin listed when the file holds the
+twin's own problem and it is not withdrawn, even if this run staged nothing for
+it. That holds for any climb a withdrawn problem reaches, not only a twin. When
+the file does not hold the twin's own problem, the twin is unlisted.
 
 Unmapped grades are reported by name. Add them to `MOONBOARD_GRADE_TO_DIFFICULTY`
 in `moonboard-helpers.ts` and re-run; until then those configurations import with
@@ -178,7 +321,11 @@ matching what the MoonBoard app shows.
 
 A climb a still-published problem also resolves to is never unlisted. Two problems
 sharing holds collapse onto one climb, and one of them being withdrawn says
-nothing about the other.
+nothing about the other. Nor is a climb whose own problem the file still
+publishes, even when this run staged nothing for it (no graded angle, or a skip
+guard): the climb's own problem is the one whose id-based or legacy uuid is the
+climb's, or the one problem whose ids resolve to it and whose name is the
+climb's.
 
 A problem that **disappears from the API entirely** is a different thing, and the
 importer does not act on it. The app's paginated endpoint filters rows out of its
@@ -242,7 +389,7 @@ separate repair. Do not force those problems through the importer guards.
 The audited September 7 capture has unchanged raw moves for every problem ID
 also present in the older `app-catalog` capture. That comparison rules out edits
 between those captures; it does not establish how the older database rows got
-their different holds. Captures marked incomplete in the scraper handoff remain
+their different holds. Captures marked incomplete in the capture handoff remain
 excluded. Snapshot and alias distribution follow the normal schedules below.
 
 ## Step 3: `required_set_ids`
@@ -251,6 +398,111 @@ The importer leaves `required_set_ids` NULL. Until the backfill runs, new climbs
 are invisible to the search set filter — the "I don't own the wooden holds" case.
 The backfill is idempotent and reprocesses every MoonBoard climb, not just the new
 ones, so it is safe to run whenever you are unsure whether it happened.
+
+## From the packaged library
+
+The catalogue import can run from the packaged library as well as the repo
+script. `@boardsesh/db/moonboard-catalog` exports the same code the two scripts
+call, so the run lock, the report-directory write probe and the report are
+identical:
+
+```ts
+import { backfillMoonBoardRequiredSetIds, runMoonBoardCatalogImport } from '@boardsesh/db/moonboard-catalog';
+
+// Both calls take the same connection settings.
+const database = { databaseUrl: process.env.DB_URL ?? '', ssl: 'require' as const }; // ssl is optional
+
+const { report, outcome, insertedClimbUuids } = await runMoonBoardCatalogImport({
+  ...database,
+  catalogDir: '/path/to/catalog',
+  dryRun: true,
+  reportPath: '/tmp/moonboard-import-report.json', // optional; the report is returned either way
+});
+// Boards commit one at a time, so a run that failed later still committed these.
+if (!report.dryRun && insertedClimbUuids.length > 0) {
+  await backfillMoonBoardRequiredSetIds({ ...database, climbUuids: insertedClimbUuids });
+}
+```
+
+- `report` is the `--report-json` object described above.
+- `outcome` is `completed`, `failed` or `lock-busy`; the script maps them to exit
+  codes 0, 1 and 75.
+- `insertedClimbUuids` lists the climbs from committed boards that were new. Pass
+  it as `climbUuids` to recompute only those; omit `climbUuids` to recompute every
+  MoonBoard climb, as the script does.
+- Each call opens one connection of its own and closes it when done. It takes
+  no client: the run lock lives on that session, and a shared pool would let a
+  second run take the same lock.
+- `databaseUrl` must name its host and database in the URL itself; a URL
+  without a port means 5432. A missing, blank or partial URL, or one whose
+  query string names a target (`?database=`, `?host=`, `?port=`), is refused:
+  the import returns a `failed` report and the backfill throws. The host, port
+  and database never come from `PGHOST`, `PGPORT` or `PGDATABASE`. The user and
+  password still come from `PGUSER` and `PGPASSWORD` when the URL leaves them
+  out.
+- The library does not load `.env` files or force TLS. Put `sslmode` in the URL
+  or pass `ssl`.
+- `batchSize` for the backfill must be from 1 to 10,000.
+- If the scoped backfill fails, run it again without `climbUuids`. It
+  recomputes every MoonBoard climb and is safe to repeat.
+
+### Daily catalog comparison
+
+Use the packaged library with `MOONBOARD_CATALOG_DAILY_VERSION === 3`. The daily result includes
+`changedProblemIds` and the actual `unlistings` with their owning problem IDs.
+The digest covers both lists. Keep the details in the private review file and
+log only counts. `unlistedClimbUuids` also includes hidden rows that need
+verification on replay. Check
+that export before passing daily options. Older packages ignore unknown options
+and would run the ordinary import.
+
+```ts
+const setup = { ...database, catalogDir, holdsetup: 21 };
+const rehearsal = await runMoonBoardCatalogImport({
+  ...setup, dryRun: true, daily: { baselineDir },
+});
+if (rehearsal.outcome !== 'completed' || !rehearsal.daily || rehearsal.daily.unresolvedWithdrawals) {
+  throw new Error('Review the setup before publishing');
+}
+// Keep the checked capture and digest together until all setups pass.
+const result = await runMoonBoardCatalogImport({
+  ...setup, dryRun: false, daily: { baselineDir, expectedDigest: rehearsal.daily.digest },
+});
+```
+
+- **Input.** Call once per setup. The selected board file and its namesake
+  in `baselineDir` must be complete captures. Use the last verified import as
+  the baseline. The importer rejects partial captures, duplicate IDs and a
+  decreasing version.
+- **Matching.** Resolve owners and the winning stats against the whole current
+  setup. Repeated identical hold states count once, matching the stored holds.
+  A changed problem requires review if its move list parses to zero holds,
+  assigns conflicting roles to a hold, or contains an unmapped nonempty
+  grade on an importable configuration. Check the winning grade even if
+  only another co-owner changed. Ungraded configurations stay skipped.
+  An older import may have stored two rows for distinct move lists that
+  differ only by repeated holds. The daily import can refresh existing stats
+  when every row, problem and angle alias still proves the original ownership.
+  It leaves those identities untouched. Other ambiguous changes require review.
+  Only new or changed problems and their shared climbs qualify for
+  writes. Missing problems stay listed. A missing co-owner blocks publication
+  when another problem sharing that climb is withdrawn. If a missing
+  problem owns a listed canonical row with no other alias proving that
+  ownership, `unresolvedWithdrawals` blocks advancement immediately.
+  This protects against a duplicate arriving after the owner disappeared.
+  A broken redirect on any changed withdrawal also blocks publication.
+- **Rehearsal.** The live transaction checks the captured input, destinations,
+  existing catalog values and proposed write counts against the dry-run digest
+  before commit. A mismatch requires a fresh comparison. Local ticks and votes
+  still count toward totals. Repeating an unchanged import leaves catalog rows,
+  aliases and sync timestamps alone.
+- **Results.** The usual report counts the full capture. Read `daily.written`
+  for actual writes and `insertedClimbUuids` for new climbs. A committed setup
+  can need more work if the process stops before search filters are populated.
+  Use `daily.affectedClimbUuids` to recover those needing set IDs, then check
+  `daily.targets` by problem, angle and the winning `displayDifficulty`.
+  Check `daily.unlistedClimbUuids` for
+  withdrawals. Advance the baseline only after the full verification passes.
 
 ## Step 4: beta videos
 

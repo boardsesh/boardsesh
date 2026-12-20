@@ -78,13 +78,17 @@ async function admin(statement: SQL) {
   });
 }
 async function startApple(context: BrowserContext, page: Page, app = harness) {
-  if (!app) throw new Error('Missing owned browser fixture');
+  if (!app) {
+    throw new Error('Missing owned browser fixture');
+  }
   page.setDefaultTimeout(6000);
   page.setDefaultNavigationTimeout(6000);
   let blocked = 0;
   await context.route('**/*', async (intercepted) => {
     const address = new URL(intercepted.request().url());
-    if (address.origin === app.origin || address.origin === app.providerOrigin) return intercepted.continue();
+    if (address.origin === app.origin || address.origin === app.providerOrigin) {
+      return intercepted.continue();
+    }
     blocked += 1;
     return intercepted.abort('blockedbyclient');
   });
@@ -103,12 +107,16 @@ async function startApple(context: BrowserContext, page: Page, app = harness) {
     await page.waitForURL(`${app.providerOrigin}/owned-authorization/**`);
   } catch {
     const settled = new URL(page.url());
-    const location =
-      settled.origin === app.origin
-        ? 'application'
-        : settled.origin === app.providerOrigin
-          ? 'owned-provider'
-          : 'other';
+    const resolveLocation = () => {
+      if (settled.origin === app.origin) {
+        return 'application' as const;
+      }
+      if (settled.origin === app.providerOrigin) {
+        return 'owned-provider' as const;
+      }
+      return 'other' as const;
+    };
+    const location = resolveLocation();
     const snapshot = (await app.call('snapshot')) as { logs: string[] };
     throw new Error(
       `Owned browser failed at ${checkpoint} (blocked=${blocked}, location=${location}, logs=${snapshot.logs.filter((code) => /^[A-Z_]+$/.test(code)).join(',')})`,
@@ -185,11 +193,15 @@ describe('real Chromium transport around actual App Router bridge', () => {
         failures.push(new Error('Owned browser role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned browser cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned browser cleanup failed');
+    }
   });
 
   it('shows actual Apple cross-site POST omits the Lax actor but delivers None state/PKCE and replaces that login', async () => {
-    if (!harness || !browser) throw new Error('Missing owned browser fixture');
+    if (!harness || !browser) {
+      throw new Error('Missing owned browser fixture');
+    }
     await db.insert(users).values([
       { id: actorId, email: `${actorId}@example.test` },
       { id: ownerId, email },
@@ -284,7 +296,9 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
         failures.push(new Error('Owned continuation resource cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned continuation cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned continuation cleanup failed');
+    }
   }
   async function seedOwner(userId: string, provider: 'apple' | 'google', providerSubject: string) {
     const email = `${userId}@example.test`;
@@ -299,7 +313,9 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
     return email;
   }
   async function fixture(providerSubject: string, providerEmail: string) {
-    if (!pool) throw new Error('Missing owned continuation pool');
+    if (!pool) {
+      throw new Error('Missing owned continuation pool');
+    }
     const nextAuthSecret = randomBytes(32).toString('base64url');
     const compound = await startAppRouterCompound({ database: drizzle(pool), authority, nextAuthSecret });
     resources.push(compound);
@@ -420,11 +436,15 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
         failures.push(new Error('Owned continuation role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned continuation teardown failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned continuation teardown failed');
+    }
   });
 
   it('restores the initiating Lax actor on a same-origin GET before the real callback exchange', async () => {
-    if (!guardedBrowser) throw new Error('Missing owned continuation browser');
+    if (!guardedBrowser) {
+      throw new Error('Missing owned continuation browser');
+    }
     const owner = randomUUID();
     const providerSubject = randomUUID();
     const providerEmail = await seedOwner(owner, 'apple', providerSubject);
@@ -485,12 +505,16 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
   it.each(['different-owner', 'same-user-new-sid'] as const)(
     'retains the current browser login when continuation actor changes: %s',
     async (change) => {
-      if (!guardedBrowser) throw new Error('Missing owned continuation browser');
+      if (!guardedBrowser) {
+        throw new Error('Missing owned continuation browser');
+      }
       const owner = randomUUID();
       const providerSubject = randomUUID();
       const providerEmail = await seedOwner(owner, 'apple', providerSubject);
       const actor = change === 'different-owner' ? randomUUID() : owner;
-      if (actor !== owner) await seedOwner(actor, 'google', randomUUID());
+      if (actor !== owner) {
+        await seedOwner(actor, 'google', randomUUID());
+      }
       const current = await fixture(providerSubject, providerEmail);
       const source = await current.compound.issueSource(actor, null);
       const context = await guardedBrowser.newContext({ ignoreHTTPSErrors: true });
@@ -508,7 +532,7 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
         const page = await context.newPage();
         const controls = await startApple(context, page, current.bridge);
         const retained = change === 'same-user-new-sid' ? await current.compound.issueSource(actor, null) : source;
-        if (retained !== source)
+        if (retained !== source) {
           await context.addCookies([
             {
               url: current.bridge.origin,
@@ -519,6 +543,7 @@ describe('real Chromium with an explicitly synthetic actor-bound continuation', 
               sameSite: 'Lax',
             },
           ]);
+        }
         await page.getByRole('button', { name: 'Complete Apple' }).click();
         await page.waitForURL(`${current.bridge.origin}/__proof/continue/**`);
         const received = (await context.cookies(current.bridge.origin)).find(

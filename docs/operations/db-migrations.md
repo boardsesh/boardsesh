@@ -88,6 +88,38 @@ A concurrent build that fails leaves an `INVALID` index behind; it is not used b
 planner and must be dropped (`DROP INDEX CONCURRENTLY`) before retrying. Check with
 `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`.
 
+### Columns and triggers on a hot table: lock-guarded
+
+`ADD COLUMN` (nullable, no default) is metadata-only, but it needs `ACCESS EXCLUSIVE`.
+`CREATE TRIGGER` needs `SHARE ROW EXCLUSIVE`. The work under either lock takes
+milliseconds. The danger is the wait. The lock waits behind every open transaction on
+the table, and while it waits every new read and write queues behind it. The migrator
+sets no `lock_timeout`, so that wait has no limit.
+
+On `boardsesh_ticks`, `board_climbs`, `board_climb_stats` and the other write-hot tables,
+take the lock up front in one `DO` block. Set `lock_timeout = '1s'`, catch
+`lock_not_available`, `pg_sleep(1)` and retry up to 60 times. Copy the block from
+`0298_logbook_change_triggers` (triggers) or `0373_tick_edited_at` (a column). A
+generated migration gets the block prepended to its `.sql` by hand: the journal records
+the tag, not the body. The lock is then held until the migrator commits the whole pending
+run, so keep slow migrations out of that release.
+
+### Columns the companion import worker reads through views
+
+The companion import worker's restricted login reads eight tables through views in the
+`moonboard_import` schema: `aurora_credentials`, `user_board_mappings`,
+`sync_daemon_leases`, `board_climb_stats`, `playlists`, `playlist_ownership`,
+`playlist_climbs` and `user_favorites`. The views' filters also read columns of
+`moonboard_import_jobs` and `moonboard_list_receipts`.
+
+Postgres refuses to drop a column, or change its type, while a view depends on it, so a
+migration that does either to one of those columns fails while the views exist. Start
+that migration with `DROP SCHEMA IF EXISTS moonboard_import CASCADE;`. `boardsesh_owner`
+may run it because it owns that schema. After the migration, the operator re-applies the
+worker's grants file as `boardsesh_owner`; until then the worker's login stops at startup.
+
+Adding a column needs neither step.
+
 ## When main takes your number
 
 Migration numbers are first-come-first-served, and every open migration PR appends to

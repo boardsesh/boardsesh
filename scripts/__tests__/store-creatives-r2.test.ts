@@ -17,7 +17,9 @@ import {
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'store-r2-')));
@@ -36,7 +38,9 @@ function fixture() {
   }
   // Start from the real manifest's shape but none of its shipped assets, so the
   // fixture's one MoonBoard asset is the only file a case reads or uploads.
-  for (const variant of Object.values(manifest.variants)) variant.assets = [];
+  for (const variant of Object.values(manifest.variants)) {
+    variant.assets = [];
+  }
   manifest.variants.moonboard.assets = [
     {
       locale: 'en-US',
@@ -59,7 +63,9 @@ function fixture() {
       objects.set(destination, objects.get(source)!);
     }),
     get: vi.fn(async (key) => {
-      if (!objects.has(key)) throw new Error('missing');
+      if (!objects.has(key)) {
+        throw new Error('missing');
+      }
       return objects.get(key)!;
     }),
   };
@@ -161,7 +167,9 @@ describe('shipping a subset of page variants', () => {
   }
   function pending(): CreativeManifest {
     const { manifest } = fixture();
-    for (const configuration of Object.values(manifest.variants)) configuration.assets = [];
+    for (const configuration of Object.values(manifest.variants)) {
+      configuration.assets = [];
+    }
     return { ...manifest, marketingVersion: '2.7.0' };
   }
   it('selects all, one or a comma list of variants and rejects unknown or repeated names', () => {
@@ -169,8 +177,9 @@ describe('shipping a subset of page variants', () => {
     expect(selectCreativeVariants(manifest)).toEqual(['default', 'kilter', 'tension', 'moonboard', 'spray']);
     expect(selectCreativeVariants(manifest, 'spray')).toEqual(['spray']);
     expect(selectCreativeVariants(manifest, 'default,spray')).toEqual(['default', 'spray']);
-    for (const variant of ['', 'default,', 'default,default', 'kilterx', 'all,default'])
+    for (const variant of ['', 'default,', 'default,default', 'kilterx', 'all,default']) {
       expect(() => selectCreativeVariants(manifest, variant)).toThrow();
+    }
   });
   it('ships complete changed variants and skips pending ones', () => {
     const manifest = pending();

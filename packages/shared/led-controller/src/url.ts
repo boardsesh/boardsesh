@@ -2,7 +2,9 @@ import { LedControllerError } from './types';
 
 export function normalizeWledBleTarget(input: string): string {
   const target = input.trim();
-  if (!/^wled-ble:wled-[0-9a-f]{12}$/.test(target)) throw new LedControllerError('invalid-url');
+  if (!/^wled-ble:wled-[0-9a-f]{12}$/.test(target)) {
+    throw new LedControllerError('invalid-url');
+  }
   return target;
 }
 
@@ -14,7 +16,9 @@ export function normalizeLedControllerTarget(input: string): string {
 /** A controller base URL, including an optional reverse-proxy path. */
 export function normalizeControllerUrl(input: string): string {
   const trimmed = input.trim();
-  if (!trimmed || /[\s\\?#]/u.test(trimmed)) throw new LedControllerError('invalid-url');
+  if (!trimmed || /[\s\\?#]/u.test(trimmed)) {
+    throw new LedControllerError('invalid-url');
+  }
   // A bare LAN hostname/IP is convenient, but a malformed scheme is not one.
   if (/^https?:/iu.test(trimmed) && !/^https?:\/\//iu.test(trimmed)) {
     throw new LedControllerError('invalid-url');
@@ -53,10 +57,14 @@ function isPrivateIpv4(octets: readonly number[]): boolean {
 }
 
 function isLocalIpv6(address: string): boolean {
-  if (!/^[0-9a-f:.]+$/u.test(address)) return false;
+  if (!/^[0-9a-f:.]+$/u.test(address)) {
+    return false;
+  }
   // `::1`, `::ffff:192.168.1.1` and friends start with an empty group: not LAN devices.
   const firstGroup = Number.parseInt(address.split(':')[0], 16);
-  if (Number.isNaN(firstGroup)) return false;
+  if (Number.isNaN(firstGroup)) {
+    return false;
+  }
   const uniqueLocal = (firstGroup & 0xfe00) === 0xfc00;
   const linkLocal = (firstGroup & 0xffc0) === 0xfe80;
   return uniqueLocal || linkLocal;
@@ -65,16 +73,24 @@ function isLocalIpv6(address: string): boolean {
 /** A host a phone can only reach on its own network; never one that resolves on the public internet. */
 export function isLocalControllerHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
-  if (host.startsWith('[') && host.endsWith(']')) return isLocalIpv6(host.slice(1, -1));
+  if (host.startsWith('[') && host.endsWith(']')) {
+    return isLocalIpv6(host.slice(1, -1));
+  }
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/u.test(host)) {
     const octets = host.split('.').map(Number);
     return octets.every((octet) => octet <= 255) && isPrivateIpv4(octets);
   }
-  if (host.length > 253 || host === 'localhost') return false;
+  if (host.length > 253 || host === 'localhost') {
+    return false;
+  }
   const labels = host.split('.');
-  if (!labels.every((label) => HOSTNAME_LABEL.test(label))) return false;
+  if (!labels.every((label) => HOSTNAME_LABEL.test(label))) {
+    return false;
+  }
   // Numbers a URL parser did not turn into a dotted address (`2130706433`, `0x7f.1`).
-  if (labels.every((label) => /^(?:\d+|0x[0-9a-f]*)$/u.test(label))) return false;
+  if (labels.every((label) => /^(?:\d+|0x[0-9a-f]*)$/u.test(label))) {
+    return false;
+  }
   // A bare name is out: some are public TLDs (`http://ai`), and a phone may
   // complete the rest with whatever search domain its network hands out.
   return LOCAL_HOSTNAME_SUFFIXES.some((suffix) => host.endsWith(suffix));
@@ -87,6 +103,8 @@ export function isLocalControllerHost(hostname: string): boolean {
  */
 export function normalizeLocalControllerUrl(input: string): string {
   const normalized = normalizeControllerUrl(input);
-  if (!isLocalControllerHost(new URL(normalized).hostname)) throw new LedControllerError('not-local');
+  if (!isLocalControllerHost(new URL(normalized).hostname)) {
+    throw new LedControllerError('not-local');
+  }
   return normalized;
 }

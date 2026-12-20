@@ -626,7 +626,7 @@ private struct NavigationControlsView: View {
                 Button(intent: MirrorClimbIntent(sessionId: sessionId, queueItemUuid: queueItemUuid, mirrored: !mirrored)) {
                     // Velvet tokens, not the system accent: with no asset
                     // catalog accent colour, `Color.accentColor` drew system blue.
-                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Image(systemName: WidgetMirrorSymbol.name(mirrored: mirrored))
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(mirrored ? palette.tint : palette.label)
                         .frame(width: 40, height: 40)

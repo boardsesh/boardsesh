@@ -76,6 +76,8 @@ export type WallStatusCapsuleProps = {
   boardName?: string | null;
   /** History: `ageLabel` ("20m") is spoken, `ageByline` ("20m ago") shows under the name. */
   presentation?: { kind: 'live' } | { kind: 'history'; ageLabel: string; ageByline: string };
+  /** Physical wall owning this occurrence, retained while header content settles. */
+  boardId?: number;
   occurrenceKey?: string;
   onDismiss?: (occurrenceKey: string) => void;
 };
@@ -88,6 +90,7 @@ export type WallStatusCapsuleViewProps = WallStatusCapsuleProps & {
   thumbnail?: ReactNode;
   avatar: ReactNode;
   onPress: () => void;
+  previewEnabled?: boolean;
 };
 export function WallStatusCapsuleView({
   climb,
@@ -101,6 +104,7 @@ export function WallStatusCapsuleView({
   thumbnail,
   avatar,
   onPress,
+  previewEnabled = true,
 }: WallStatusCapsuleViewProps) {
   const { t } = useTranslation('session');
   const { variant, brandColors } = useTheme();
@@ -149,37 +153,70 @@ export function WallStatusCapsuleView({
       : leadingFits;
   const showFace = namedOther && hasSenderIdentity && faceFits;
 
-  const a11yLabel = history
-    ? senderName
-      ? t('mobile.boardPresence.stripHistoryA11yLabelWithSender', {
+  const resolveA11yLabel = () => {
+    if (history) {
+      if (senderName) {
+        return t('mobile.boardPresence.stripHistoryA11yLabelWithSender', {
           name,
           grade: formattedGrade ?? '',
           age: history.ageLabel,
           sender: senderName,
-        })
-      : t('mobile.boardPresence.stripHistoryA11yLabel', { name, grade: formattedGrade ?? '', age: history.ageLabel })
-    : senderName
-      ? t('mobile.boardPresence.stripA11yLabelWithSender', { name, grade: formattedGrade ?? '', sender: senderName })
-      : t('mobile.boardPresence.stripA11yLabel', { name, grade: formattedGrade ?? '' });
+        });
+      }
+      return t('mobile.boardPresence.stripHistoryA11yLabel', {
+        name,
+        grade: formattedGrade ?? '',
+        age: history.ageLabel,
+      });
+    }
+    if (senderName) {
+      return t('mobile.boardPresence.stripA11yLabelWithSender', {
+        name,
+        grade: formattedGrade ?? '',
+        sender: senderName,
+      });
+    }
+    return t('mobile.boardPresence.stripA11yLabel', {
+      name,
+      grade: formattedGrade ?? '',
+    });
+  };
+  const a11yLabel = resolveA11yLabel();
 
   // Announce peer-driven changes the user didn't initiate (debounced + de-duped on
   // the climb's uuid so a re-render doesn't re-announce the same climb). Done
   // explicitly rather than via accessibilityLiveRegion, because the capsule remounts
   // on each climb change (keyed Animated.View) — a fresh node has no "content
   // change" for a live region to catch.
-  const announceLabel = history
-    ? null
-    : senderName
-      ? t('mobile.boardPresence.stripAnnounceWithSender', { name, grade: formattedGrade ?? '', sender: senderName })
-      : t('mobile.boardPresence.stripAnnounce', { name, grade: formattedGrade ?? '' });
+  const resolveAnnounceLabel = () => {
+    if (history) {
+      return null;
+    }
+    if (senderName) {
+      return t('mobile.boardPresence.stripAnnounceWithSender', {
+        name,
+        grade: formattedGrade ?? '',
+        sender: senderName,
+      });
+    }
+    return t('mobile.boardPresence.stripAnnounce', {
+      name,
+      grade: formattedGrade ?? '',
+    });
+  };
+  const announceLabel = resolveAnnounceLabel();
   const climbUuid = climb.climbUuid;
   // De-dupe on the announced TEXT, not the uuid: a re-render with an unchanged label
   // shouldn't re-announce, but a locale switch (same climb, new label) should.
   const lastAnnouncedRef = useRef<string | null>(null);
   useEffect(() => {
     // History is read on focus; its minute-by-minute age is never a live announcement.
-    if (announceLabel === null) return undefined;
-    if (lastAnnouncedRef.current === announceLabel) return;
+    if (announceLabel === null) {
+      return undefined;
+    }
+    if (lastAnnouncedRef.current === announceLabel) {
+      return;
+    }
     const handle = setTimeout(() => {
       lastAnnouncedRef.current = announceLabel;
       AccessibilityInfo.announceForAccessibility(announceLabel);
@@ -196,7 +233,9 @@ export function WallStatusCapsuleView({
 
   const { consumePanned, dismiss } = swipe;
   const handlePress = useCallback(() => {
-    if (consumePanned()) return;
+    if (consumePanned()) {
+      return;
+    }
     onPress();
   }, [consumePanned, onPress]);
   // "Hide": the screen-reader action's name.
@@ -204,7 +243,9 @@ export function WallStatusCapsuleView({
   const accessibilityActions = onDismiss ? [{ name: 'dismiss', label: hideLabel }] : undefined;
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'dismiss') dismiss();
+      if (event.nativeEvent.actionName === 'dismiss') {
+        dismiss();
+      }
     },
     [dismiss],
   );
@@ -216,6 +257,15 @@ export function WallStatusCapsuleView({
   const climbLabelAvatar = showFace ? avatar : null;
 
   if (isMaterial) {
+    const resolveStyle = () => {
+      if (showThumbnail) {
+        return styles.appBarRowWithThumbnail;
+      }
+      if (showFace) {
+        return styles.appBarRowWithFace;
+      }
+      return null;
+    };
     capsule = (
       <Animated.View
         key={climbUuid}
@@ -224,7 +274,8 @@ export function WallStatusCapsuleView({
         style={[styles.appBarPill, { backgroundColor: brandColors.live }]}
       >
         <PressableSurface
-          onPress={handlePress}
+          onPress={previewEnabled ? handlePress : undefined}
+          disabled={!previewEnabled}
           // Android rides its native ripple, clipped by the pill's radius: the
           // M3 state layer is the fill's own ink.
           feedback="none"
@@ -234,10 +285,7 @@ export function WallStatusCapsuleView({
           accessibilityHint={accessibilityHint}
           accessibilityActions={accessibilityActions}
           onAccessibilityAction={handleAccessibilityAction}
-          style={[
-            styles.appBarRow,
-            showThumbnail ? styles.appBarRowWithThumbnail : showFace ? styles.appBarRowWithFace : null,
-          ]}
+          style={[styles.appBarRow, resolveStyle()]}
         >
           <HeaderCapsuleClimbLabel
             skin="material"
@@ -254,7 +302,7 @@ export function WallStatusCapsuleView({
             byline={byline}
             compact={!showThumbnail && !showFace}
             largeContentTitle={a11yLabel}
-            onActivate={handlePress}
+            onActivate={previewEnabled ? handlePress : undefined}
           />
         </PressableSurface>
       </Animated.View>
@@ -264,7 +312,7 @@ export function WallStatusCapsuleView({
       <HeaderStatusCapsule
         tintColor={brandColors.warning}
         entryKey={climbUuid}
-        onPress={handlePress}
+        onPress={previewEnabled ? handlePress : undefined}
         accessibilityLabel={a11yLabel}
         accessibilityHint={accessibilityHint}
         accessibilityActions={accessibilityActions}
@@ -284,7 +332,9 @@ export function WallStatusCapsuleView({
     );
   }
 
-  if (!onDismiss) return capsule;
+  if (!onDismiss) {
+    return capsule;
+  }
   return (
     <WallCapsuleSwipe swipe={swipe} style={isMaterial ? styles.appBarWidth : null}>
       {capsule}

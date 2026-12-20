@@ -1,11 +1,12 @@
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { communityRoles } from '@boardsesh/db/schema';
-import { lockDeveloper, requireRecentSignIn } from './developer-change';
+import { isPartnerDeveloperBanned } from './developer-ban';
+import { lockDeveloper, readDeveloperAddress, requireRecentSignIn } from './developer-change';
 import { hasVerifiedPartnerDeveloperEmail } from './developer-email';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthMiddleware, isAPIError } from 'better-auth/api';
-import { and, asc, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   oauthAppPolicy,
   oauthClient,
@@ -14,11 +15,17 @@ import {
   oauthConsent,
   oauthGrants,
   oauthVerification,
+  partnerAppRegistrations,
   users,
 } from '@boardsesh/db/schema/auth';
 import type { WebSignInProof } from '@boardsesh/shared-schema';
+import {
+  developerTermsVersionCovers,
+  isDraftDeveloperTermsVersion,
+  PARTNER_SUPPORT_EMAIL,
+} from '@boardsesh/auth-protocol/partner-oauth';
 // Type only: the email owns the notice's shape, and never reaches into this folder.
-import type { PartnerAppChangeNotice } from '../../email/partner-app-emails';
+import type { PartnerAppChangeNotice, PartnerAppDetail } from '../../email/partner-app-emails';
 import { logger } from '../../utils/logger';
 import type { PartnerAuthority } from './authority';
 import { lockAppForDeletion } from './locks';
@@ -28,7 +35,10 @@ import type { PartnerRegisteredOrigins } from './registered-origins';
 import {
   normalizePartnerAppInput,
   normalizePartnerAppPatch,
+  normalizeTermsAcceptance,
   PARTNER_APP_AUTH_METHODS,
+  PARTNER_APP_REGISTRATION_WINDOW_DAYS,
+  PARTNER_APP_REGISTRATIONS_PER_WINDOW,
   PARTNER_APPS_PER_DEVELOPER,
   PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
   PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
@@ -37,6 +47,7 @@ import {
   type PartnerAppAuthMethod,
   type PartnerAppCredentials,
   type PartnerAppInput,
+  type PartnerAppPatch,
   type PartnerAppRecord,
 } from './registration-rules';
 import type { PartnerDatabase } from './tables';
@@ -74,7 +85,9 @@ export function partnerRegistrationActorPlugin(): BetterAuthPlugin {
           matcher: (context) => context.path !== undefined && ACTOR_PATHS.has(context.path),
           handler: createAuthMiddleware(async (context) => {
             const actor = registrationActor.getStore();
-            if (!actor || context.request) return;
+            if (!actor || context.request) {
+              return;
+            }
             const now = new Date();
             context.context.session = {
               session: {
@@ -131,30 +144,79 @@ const MANAGED_GRANT_TYPES = ['authorization_code', 'refresh_token'];
  * A row registration may leave behind. The body above already fixes these
  * values; this refuses, rolling the registration back, if the provider stored
  * anything else, so a library change cannot quietly turn one of them on.
+ * Scopes included: a client with no scope list may ask for every scope the
+ * provider serves, the gym assistants' scopes among them, so an app's list must
+ * be present and hold only `PARTNER_SCOPES`.
  */
 export function managedClientProblem(row: OAuthClientRow, developerId: string): string | null {
   const authMethod = row.tokenEndpointAuthMethod;
-  if (row.userId !== developerId) return 'owner';
-  if (row.skipConsent !== false) return 'skip_consent';
-  if (row.requirePKCE !== true) return 'require_pkce';
-  if (!PARTNER_APP_AUTH_METHODS.some((method) => method === authMethod)) return 'token_endpoint_auth_method';
-  if (row.jwks !== null || row.jwksUri !== null) return 'jwks';
-  if (row.disabled === true) return 'disabled';
-  if (row.enableEndSession === true) return 'enable_end_session';
-  if (row.backchannelLogoutUri !== null) return 'backchannel_logout_uri';
-  if ((row.clientCredentialsScopes ?? []).length > 0) return 'client_credentials_scopes';
+  if (row.userId !== developerId) {
+    return 'owner';
+  }
+  if (!row.scopes || row.scopes.length === 0 || !row.scopes.every((scope) => PARTNER_SCOPES.includes(scope))) {
+    return 'scopes';
+  }
+  if (row.skipConsent !== false) {
+    return 'skip_consent';
+  }
+  if (row.requirePKCE !== true) {
+    return 'require_pkce';
+  }
+  if (!PARTNER_APP_AUTH_METHODS.some((method) => method === authMethod)) {
+    return 'token_endpoint_auth_method';
+  }
+  if (row.jwks !== null || row.jwksUri !== null) {
+    return 'jwks';
+  }
+  if (row.disabled === true) {
+    return 'disabled';
+  }
+  if (row.enableEndSession === true) {
+    return 'enable_end_session';
+  }
+  if (row.backchannelLogoutUri !== null) {
+    return 'backchannel_logout_uri';
+  }
+  if ((row.clientCredentialsScopes ?? []).length > 0) {
+    return 'client_credentials_scopes';
+  }
   const grantTypes = [...(row.grantTypes ?? [])].sort();
-  if (grantTypes.join(' ') !== [...MANAGED_GRANT_TYPES].sort().join(' ')) return 'grant_types';
-  if ((row.responseTypes ?? []).join(' ') !== 'code') return 'response_types';
-  if (authMethod === 'none' ? row.clientSecret !== null : !row.clientSecret) return 'client_secret';
+  if (grantTypes.join(' ') !== [...MANAGED_GRANT_TYPES].sort().join(' ')) {
+    return 'grant_types';
+  }
+  if ((row.responseTypes ?? []).join(' ') !== 'code') {
+    return 'response_types';
+  }
+  if (authMethod === 'none' ? row.clientSecret !== null : !row.clientSecret) {
+    return 'client_secret';
+  }
   return null;
 }
 
+/**
+ * Whether the console may record terms for the app: the current terms are
+ * published, and the app has a policy row (where the terms live), fits the
+ * managed policy and is not suspended. `acceptTerms` refuses every other app.
+ */
+function termsAcceptable(
+  row: OAuthClientRow,
+  policy: OAuthAppPolicyRow | null | undefined,
+  currentTermsVersion: string,
+): boolean {
+  if (isDraftDeveloperTermsVersion(currentTermsVersion) || !policy || isSuspended(row, policy)) {
+    return false;
+  }
+  return row.userId !== null && managedClientProblem(row, row.userId) === null;
+}
+
+/** `currentTermsVersion` is the deployment's developer terms, which the app may not have accepted yet. */
 function toRecord(
   row: OAuthClientRow,
   policy: OAuthAppPolicyRow | null | undefined,
   activeConnections: number,
+  currentTermsVersion: string,
 ): PartnerAppRecord {
+  const acceptedTermsVersion = policy?.termsVersion ?? null;
   return {
     clientId: row.clientId,
     name: row.name ?? '',
@@ -171,6 +233,9 @@ function toRecord(
     maxActiveConnections: policy?.maxActiveConnections ?? PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
     maxNewConnectionsPerDay: policy?.maxNewConnectionsPerDay ?? PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
     activeConnections,
+    acceptedTermsVersion,
+    acceptedTermsCurrent: developerTermsVersionCovers(acceptedTermsVersion, currentTermsVersion),
+    canAcceptTerms: termsAcceptable(row, policy, currentTermsVersion),
   };
 }
 
@@ -182,7 +247,9 @@ async function countActiveConnections(
   database: PartnerDatabase,
   clientIds: readonly string[],
 ): Promise<Map<string, number>> {
-  if (clientIds.length === 0) return new Map();
+  if (clientIds.length === 0) {
+    return new Map();
+  }
   const rows = await database
     .select({ clientId: oauthConnections.clientId, connections: count() })
     .from(oauthConnections)
@@ -205,6 +272,13 @@ function isSuspended(row: OAuthClientRow, policy: OAuthAppPolicyRow | null | und
   return row.disabled === true || Boolean(policy?.suspendedAt);
 }
 
+/**
+ * A row the console manages: one registered directly, never an assistant known
+ * by a client metadata document (`client_discovery_id = 'cimd'`), which belongs
+ * to the gym MCP server whatever its `user_id` says.
+ */
+const isRegisteredApp = isNull(oauthClient.clientDiscoveryId);
+
 /** The developer's own app. Another developer's app reads as missing, so ids reveal nothing. */
 async function findOwnedApp(
   transaction: PartnerDatabase,
@@ -215,13 +289,15 @@ async function findOwnedApp(
     .select({ row: oauthClient, policy: oauthAppPolicy })
     .from(oauthClient)
     .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
-    .where(and(eq(oauthClient.clientId, clientId), eq(oauthClient.userId, developerId)));
+    .where(and(eq(oauthClient.clientId, clientId), eq(oauthClient.userId, developerId), isRegisteredApp));
   return found ?? null;
 }
 
 async function requireOwnedApp(transaction: PartnerDatabase, developerId: string, clientId: string) {
   const found = await findOwnedApp(transaction, developerId, clientId);
-  if (!found) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  if (!found) {
+    throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  }
   if (isSuspended(found.row, found.policy)) {
     throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be changed.');
   }
@@ -235,9 +311,13 @@ async function assertManagedClient(
   resource: string,
 ) {
   const found = await findOwnedApp(transaction, developerId, clientId);
-  if (!found) throw new Error('Registered partner app is missing.');
+  if (!found) {
+    throw new Error('Registered partner app is missing.');
+  }
   const problem = managedClientProblem(found.row, developerId);
-  if (problem) throw new Error(`Registered partner app breaks the managed policy (${problem}).`);
+  if (problem) {
+    throw new Error(`Registered partner app breaks the managed policy (${problem}).`);
+  }
   const links = await transaction
     .select({ resourceId: oauthClientResource.resourceId })
     .from(oauthClientResource)
@@ -250,10 +330,14 @@ async function assertManagedClient(
 
 /** The provider refused metadata the rules let through. Show its reason, never its internals. */
 function providerRefusal(error: unknown): PartnerRegistrationError | null {
-  if (!isAPIError(error)) return null;
+  if (!isAPIError(error)) {
+    return null;
+  }
   const body = (error as { body?: { error?: unknown; error_description?: unknown } }).body;
   const code = typeof body?.error === 'string' ? body.error : undefined;
-  if (code !== 'invalid_redirect_uri' && code !== 'invalid_client_metadata' && code !== 'invalid_scope') return null;
+  if (code !== 'invalid_redirect_uri' && code !== 'invalid_client_metadata' && code !== 'invalid_scope') {
+    return null;
+  }
   const description = typeof body?.error_description === 'string' ? body.error_description : undefined;
   return new PartnerRegistrationError('invalid_input', description ?? 'These app details were refused.');
 }
@@ -270,15 +354,43 @@ export type PartnerAppChangeNotifier = (notice: PartnerAppChangeNotice) => Promi
 /** A notice a transaction prepared, sent or skipped once it commits. */
 type PendingNotice = { readonly notice: PartnerAppChangeNotice; readonly emailVerified: boolean };
 
+/** What climbers read about the app that an edit changes, in the order the console shows it. */
+function changedDetails(
+  row: OAuthClientRow,
+  policy: OAuthAppPolicyRow | null,
+  patch: PartnerAppPatch,
+): PartnerAppDetail[] {
+  const details: PartnerAppDetail[] = [];
+  if (patch.name !== undefined && patch.name !== row.name) {
+    details.push('name');
+  }
+  if (patch.publisherName !== undefined && patch.publisherName !== (policy?.publisherName ?? null)) {
+    details.push('publisher');
+  }
+  if (patch.homepageUrl !== undefined && patch.homepageUrl !== row.uri) {
+    details.push('homepage');
+  }
+  if (patch.privacyPolicyUrl !== undefined && patch.privacyPolicyUrl !== row.policy) {
+    details.push('privacy_policy');
+  }
+  return details;
+}
+
 /** The redirect URIs an edit adds and removes, or null when it leaves the set as it was. */
 function redirectUriChange(
   before: readonly string[],
   after: readonly string[] | undefined,
 ): { added: number; removed: number } | null {
-  if (after === undefined) return null;
+  if (after === undefined) {
+    return null;
+  }
   const added = after.filter((uri) => !before.includes(uri)).length;
   const removed = before.filter((uri) => !after.includes(uri)).length;
   return added === 0 && removed === 0 ? null : { added, removed };
+}
+
+function developerBanned(): PartnerRegistrationError {
+  return new PartnerRegistrationError('developer_banned', 'Boardsesh banned this account from registering apps.');
 }
 
 /** A lock or statement timeout is a retry, never a broken app. */
@@ -306,7 +418,9 @@ export interface PartnerRegistration {
   ): Promise<PartnerAppCredentials>;
   /**
    * `signIn` is the request's verified sign-in (`ConnectionContext.webSignIn`).
-   * An edit that adds or removes a redirect URI needs it recent; any other edit does not.
+   * An edit that adds or removes a redirect URI needs it recent; any other edit
+   * does not. A change to the name, publisher, homepage or privacy policy link
+   * is told to the developer like a redirect change.
    */
   updateApp(
     database: PartnerDatabase,
@@ -322,6 +436,20 @@ export interface PartnerRegistration {
     clientId: string,
     signIn: WebSignInProof | null | undefined,
   ): Promise<PartnerAppCredentials>;
+  /**
+   * Records that the developer accepted the current developer terms for an app
+   * registered under older ones (or none). Refused while the current terms are
+   * a draft, and for an app an edit is refused for (missing, suspended, or not
+   * the console's to manage), plus one with no policy row. Needs no recent
+   * sign-in. An app already on these terms or later ones is left as it is, so
+   * a newer version is never overwritten and the first acceptance time stays.
+   */
+  acceptTerms(
+    database: PartnerDatabase,
+    developerId: string,
+    clientId: string,
+    acceptedTermsVersion: unknown,
+  ): Promise<PartnerAppRecord>;
   /** False when the developer has no app with that id. Needs a recent `signIn`. */
   deleteApp(
     database: PartnerDatabase,
@@ -337,8 +465,9 @@ export interface PartnerRegistration {
  * join it through the partner handle. The developer id is the authenticated
  * Boardsesh account; eligibility (mode, allowlist) is the caller's to check.
  * A redirect URI change, a new secret and a deletion each need a recent
- * sign-in (`requireRecentSignIn`). Those and a new app, once committed, tell
- * `notifyDeveloper` when the developer's address is verified.
+ * sign-in (`requireRecentSignIn`). Those, a change to what climbers read about
+ * the app, and a new app, once committed, tell `notifyDeveloper` when the
+ * developer's address is verified.
  */
 export function createPartnerRegistration({
   authority,
@@ -366,7 +495,9 @@ export function createPartnerRegistration({
    * carry the change and the client ID, never an address.
    */
   function notifyAfterCommit(pending: PendingNotice | null): void {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const { notice, emailVerified } = pending;
     if (!emailVerified) {
       logger.warn('[PartnerApps] No app change email: the developer email is not verified', {
@@ -391,19 +522,25 @@ export function createPartnerRegistration({
         .select({ row: oauthClient, policy: oauthAppPolicy })
         .from(oauthClient)
         .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
-        .where(eq(oauthClient.userId, developerId))
+        .where(and(eq(oauthClient.userId, developerId), isRegisteredApp))
         .orderBy(asc(oauthClient.createdAt), asc(oauthClient.clientId));
       const active = await countActiveConnections(
         database,
         rows.map(({ row }) => row.clientId),
       );
-      return rows.map(({ row, policy }) => toRecord(row, policy, active.get(row.clientId) ?? 0));
+      return rows.map(({ row, policy }) =>
+        toRecord(row, policy, active.get(row.clientId) ?? 0, configuration.developerTermsVersion),
+      );
     },
 
     async createApp(database, developerId, rawInput, options) {
       const created = await inRegistrationTransaction(database, async (transaction) => {
         // Serializes this developer's registrations, so the app count below holds under a race.
         await lockDeveloper(transaction, developerId);
+        // Asked again under the lock a ban takes too: a ban committed while this waited wins.
+        if (await isPartnerDeveloperBanned(transaction, developerId, configuration.secrets)) {
+          throw developerBanned();
+        }
         const input = normalizePartnerAppInput(rawInput, configuration.developerTermsVersion, {
           allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
         });
@@ -424,6 +561,22 @@ export function createPartnerRegistration({
           throw new PartnerRegistrationError(
             'app_limit_reached',
             `An account can register at most ${PARTNER_APPS_PER_DEVELOPER} apps.`,
+          );
+        }
+        // Every app registered in the window, deleted ones included: the cap above
+        // counts only apps that still exist, so it alone allows delete-and-recreate.
+        const windowStart = new Date(Date.now() - PARTNER_APP_REGISTRATION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+        const registeredInWindow = await transaction.$count(
+          partnerAppRegistrations,
+          and(
+            eq(partnerAppRegistrations.developerUserId, developerId),
+            gt(partnerAppRegistrations.registeredAt, windowStart),
+          ),
+        );
+        if (registeredInWindow >= PARTNER_APP_REGISTRATIONS_PER_WINDOW) {
+          throw new PartnerRegistrationError(
+            'registration_limit_reached',
+            `An account can register at most ${PARTNER_APP_REGISTRATIONS_PER_WINDOW} apps in ${PARTNER_APP_REGISTRATION_WINDOW_DAYS} days, deleted apps included.`,
           );
         }
 
@@ -452,8 +605,12 @@ export function createPartnerRegistration({
             termsAcceptedAt: new Date(),
           })
           .returning();
+        // Outlives the app, so the window above still counts it after a delete.
+        await transaction
+          .insert(partnerAppRegistrations)
+          .values({ clientId: row.clientId, developerUserId: developerId, registeredAt: row.createdAt ?? new Date() });
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, 0),
+          app: toRecord(row, policy, 0, configuration.developerTermsVersion),
           clientSecret: registered.client_secret ?? null,
         };
         // Not gated: told instead, so a developer hears of an app someone else registered in their name.
@@ -477,13 +634,33 @@ export function createPartnerRegistration({
     async updateApp(database, developerId, clientId, rawPatch, signIn) {
       const { updated, notice } = await inRegistrationTransaction(database, async (transaction) => {
         await lockDeveloper(transaction, developerId);
-        const { row } = await requireOwnedApp(transaction, developerId, clientId);
-        const patch = normalizePartnerAppPatch(rawPatch, row.applicationType === 'native' ? 'native' : 'web', {
-          allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
-        });
+        const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
+        // Before any write: an app the managed policy does not describe (set up by
+        // Boardsesh, or by an older release) gets a clear refusal, not a rollback
+        // that reads as a server error after the edit was tried.
+        if (managedClientProblem(row, developerId) !== null) {
+          throw new PartnerRegistrationError(
+            'app_not_managed',
+            `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
+          );
+        }
+        const patch = normalizePartnerAppPatch(
+          rawPatch,
+          row.applicationType === 'native' ? 'native' : 'web',
+          { allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId) },
+          { name: row.name, publisherName: policy?.publisherName ?? null, redirectUris: row.redirectUris },
+        );
         // Checked after the input, so a developer fixes the form before signing in again.
         const redirectChange = redirectUriChange(row.redirectUris, patch.redirectUris);
-        const developer = redirectChange ? await requireRecentSignIn(transaction, developerId, signIn) : null;
+        const details = changedDetails(row, policy, patch);
+        // A redirect change needs a recent sign-in. A change to what climbers read
+        // does not (a typo fix should not cost a sign-in), but is told all the same.
+        let developer: Awaited<ReturnType<typeof readDeveloperAddress>> | null = null;
+        if (redirectChange) {
+          developer = await requireRecentSignIn(transaction, developerId, signIn);
+        } else if (details.length > 0) {
+          developer = await readDeveloperAddress(transaction, developerId);
+        }
         const now = new Date();
         // Written directly: the provider's update could also reach consent,
         // PKCE and the auth method, and none of those may ever change here.
@@ -515,22 +692,28 @@ export function createPartnerRegistration({
             .where(eq(oauthAppPolicy.clientId, clientId));
         }
         const current = await assertManagedClient(transaction, developerId, clientId, configuration.resource);
-        const changed: PendingNotice | null =
-          redirectChange && developer
-            ? {
-                notice: {
-                  developerEmail: developer.email,
-                  appName: current.row.name ?? '',
-                  clientId,
-                  changedAt: now,
+        let changed: PendingNotice | null = null;
+        if (developer) {
+          const app = { developerEmail: developer.email, appName: current.row.name ?? '', clientId, changedAt: now };
+          changed = {
+            notice: redirectChange
+              ? {
+                  ...app,
                   change: 'redirect_uris_changed',
                   ...redirectChange,
-                },
-                emailVerified: developer.emailVerified,
-              }
-            : null;
+                  ...(details.length > 0 ? { details } : {}),
+                }
+              : { ...app, change: 'details_changed', details },
+            emailVerified: developer.emailVerified,
+          };
+        }
         return {
-          updated: toRecord(current.row, current.policy, await activeConnectionsOf(transaction, clientId)),
+          updated: toRecord(
+            current.row,
+            current.policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           notice: changed,
         };
       });
@@ -555,7 +738,12 @@ export function createPartnerRegistration({
           throw new Error('Secret rotation returned no secret.');
         }
         const credentials: PartnerAppCredentials = {
-          app: toRecord(row, policy, await activeConnectionsOf(transaction, clientId)),
+          app: toRecord(
+            row,
+            policy,
+            await activeConnectionsOf(transaction, clientId),
+            configuration.developerTermsVersion,
+          ),
           clientSecret: provided.client_secret,
         };
         const changed: PendingNotice = {
@@ -574,11 +762,48 @@ export function createPartnerRegistration({
       return rotated;
     },
 
+    async acceptTerms(database, developerId, clientId, rawVersion) {
+      // Checked before the database: a draft, or terms the developer did not see, is refused for every app alike.
+      const acceptedTermsVersion = normalizeTermsAcceptance(rawVersion, configuration.developerTermsVersion);
+      return inRegistrationTransaction(database, async (transaction) => {
+        // The lock a ban takes: a ban committed while this waited has suspended the app by now.
+        await lockDeveloper(transaction, developerId);
+        const { row, policy } = await requireOwnedApp(transaction, developerId, clientId);
+        // Refused as an edit is: an app the managed policy does not describe is
+        // Boardsesh's to change. So is one with no policy row, where the terms live.
+        if (!policy || managedClientProblem(row, developerId) !== null) {
+          throw new PartnerRegistrationError(
+            'app_not_managed',
+            `Boardsesh manages this app's settings, so the console cannot change them. Write to ${PARTNER_SUPPORT_EMAIL}.`,
+          );
+        }
+        const activeConnections = await activeConnectionsOf(transaction, clientId);
+        // Already on these terms or later ones: write nothing, so a newer version
+        // is never overwritten and the record keeps when the developer first agreed.
+        if (developerTermsVersionCovers(policy.termsVersion, acceptedTermsVersion)) {
+          return toRecord(row, policy, activeConnections, configuration.developerTermsVersion);
+        }
+        const now = new Date();
+        const [accepted] = await transaction
+          .update(oauthAppPolicy)
+          .set({ termsVersion: acceptedTermsVersion, termsAcceptedAt: now, updatedAt: now })
+          .where(and(eq(oauthAppPolicy.clientId, clientId), isNull(oauthAppPolicy.suspendedAt)))
+          .returning();
+        // Suspended by an admin after the read above.
+        if (!accepted) {
+          throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be changed.');
+        }
+        return toRecord(row, accepted, activeConnections, configuration.developerTermsVersion);
+      });
+    },
+
     async deleteApp(database, developerId, clientId, signIn) {
       const notice = await inRegistrationTransaction(database, async (transaction) => {
         await lockDeveloper(transaction, developerId);
         const found = await findOwnedApp(transaction, developerId, clientId);
-        if (!found) return null;
+        if (!found) {
+          return null;
+        }
         if (isSuspended(found.row, found.policy)) {
           throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be deleted.');
         }
@@ -620,7 +845,9 @@ export function createPartnerRegistration({
         };
         return changed;
       });
-      if (!notice) return false;
+      if (!notice) {
+        return false;
+      }
       registeredOrigins.invalidate();
       notifyAfterCommit(notice);
       return true;

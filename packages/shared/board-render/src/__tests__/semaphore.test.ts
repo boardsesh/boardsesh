@@ -99,6 +99,41 @@ describe('createSemaphore', () => {
     expect(semaphore.pending).toBe(0);
   });
 
+  it('reports a low-priority grant in the same step that takes the queued task off `pending`', async () => {
+    const semaphore = createSemaphore(1);
+    const activeGate = deferred();
+    const grants: string[] = [];
+
+    // A free slot is granted inside the call itself.
+    const immediate = semaphore.runLowPriority(
+      async () => undefined,
+      () => grants.push('immediate'),
+    );
+    expect(grants).toEqual(['immediate']);
+    await immediate;
+
+    const active = semaphore.run(async () => {
+      await activeGate.promise;
+    });
+    let pendingAtGrant = -1;
+    const queued = semaphore.runLowPriority(
+      async () => undefined,
+      () => {
+        pendingAtGrant = semaphore.pending;
+        grants.push('queued');
+      },
+    );
+    expect(semaphore.pending).toBe(1);
+    expect(grants).toEqual(['immediate']);
+
+    activeGate.resolve();
+    await Promise.all([active, queued]);
+    // The waiter was already shifted off when the hook ran: no window where the
+    // caller believes it still waits while `pending` no longer counts it.
+    expect(pendingAtGrant).toBe(0);
+    expect(grants).toEqual(['immediate', 'queued']);
+  });
+
   it('releases the slot when a task throws', async () => {
     const semaphore = createSemaphore(1);
 

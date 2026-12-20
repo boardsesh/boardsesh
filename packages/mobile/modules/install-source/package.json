@@ -1,0 +1,11 @@
+{
+  "name": "@boardsesh/install-source-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android installation-source metadata for installed app details",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  }
+}

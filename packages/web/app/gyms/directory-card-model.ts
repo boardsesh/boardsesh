@@ -1,5 +1,8 @@
-import type { GymBoardSummary } from '@boardsesh/shared-schema';
+import type { GymClaimViewerState } from '@boardsesh/analytics';
+import type { GymBoardSummary, GymListingState } from '@boardsesh/shared-schema';
 import { CATALOGUE_BOARD_TYPES, isCatalogueBoardType } from '@boardsesh/board-constants';
+import type { Locale } from '@/app/lib/i18n/config';
+import { applyLocale } from '@/app/lib/i18n/locale-href';
 import { distanceKm } from './directory-facets';
 
 /** One board chip: a board type and the angle that wall is set at. */
@@ -36,7 +39,9 @@ export function boardChips(summaries: readonly GymBoardSummary[] | null | undefi
     // advertises something a visitor cannot turn up and climb on. Ordering alone
     // would still render it (an unranked type sorts to the end, it does not
     // disappear).
-    if (!isCatalogueBoardType(boardType)) continue;
+    if (!isCatalogueBoardType(boardType)) {
+      continue;
+    }
     const angle = Number.isFinite(summary.angle) ? Math.round(summary.angle) : 0;
     const key = `${boardType}-${angle}`;
     if (!unique.has(key)) {
@@ -50,7 +55,9 @@ export function boardChips(summaries: readonly GymBoardSummary[] | null | undefi
     // Unknown board types sort last rather than to the front on `-1`.
     const leftOrder = leftRank === -1 ? BOARD_TYPE_ORDER.length : leftRank;
     const rightOrder = rightRank === -1 ? BOARD_TYPE_ORDER.length : rightRank;
-    if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+    if (leftOrder !== rightOrder) {
+      return leftOrder - rightOrder;
+    }
     return left.angle - right.angle;
   });
 }
@@ -108,8 +115,12 @@ export function distanceChipKm(
   origin: { latitude: number; longitude: number } | null,
   location: CardLocation,
 ): number | null {
-  if (!origin || location?.kind !== 'address') return null;
-  if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') return null;
+  if (!origin || location?.kind !== 'address') {
+    return null;
+  }
+  if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') {
+    return null;
+  }
   return distanceKm(origin, { latitude: gym.latitude, longitude: gym.longitude });
 }
 
@@ -133,8 +144,32 @@ const numberFormatCache = new Map<string, Intl.NumberFormat>();
 
 export function numberFormatFor(locale: string): Intl.NumberFormat {
   const cached = numberFormatCache.get(locale);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const created = new Intl.NumberFormat(locale);
   numberFormatCache.set(locale, created);
   return created;
+}
+
+/**
+ * Who runs the listing, as the card's chip says it. A card from a backend that
+ * doesn't answer `listingState` falls back to the old reading, where any real
+ * owner reads as running it.
+ */
+export function cardListingState(gym: { listingState?: GymListingState | null; isClaimed: boolean }): GymListingState {
+  return gym.listingState ?? (gym.isClaimed ? 'RUN_BY_GYM' : 'UNCLAIMED');
+}
+
+/**
+ * Where a card's Claim this gym goes: the gym page with its claim dialog open
+ * (`?claim=1`, which the page's call-out reads). Signed out, through log-in
+ * first, which drops the visitor back there in the language they were reading:
+ * `LocaleLink` prefixes the href it is given, never a path inside its query.
+ */
+export function cardClaimHref(gymSlug: string, viewerState: GymClaimViewerState, locale: Locale): string {
+  const claimPath = `/gym/${encodeURIComponent(gymSlug)}?claim=1`;
+  return viewerState === 'signed-in'
+    ? claimPath
+    : `/auth/login?callbackUrl=${encodeURIComponent(applyLocale(claimPath, locale))}`;
 }

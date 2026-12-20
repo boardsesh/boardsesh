@@ -1,10 +1,21 @@
+import {
+  APP_ID,
+  COMMIT,
+  EXPORT_ASSET_HASH,
+  RUNTIME,
+  BASELINE_IDS,
+  requestUrl,
+  stageFixture,
+  refreshStageFileHashes,
+  writeSourcemaps,
+} from './__tests__/helpers/ota-archive-fixtures';
+import { hashSourceMapExport } from './mobile-upload-sourcemaps';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   captureProductionBaseline,
   connectEmptyBranchReader,
@@ -17,26 +28,6 @@ import { parsePromoteArgs } from './mobile-ota-promote';
 import type { EmptyBranchReader, RolloutReader } from './mobile-ota-promote';
 import type { XpremBranch, XpremChannel } from './lib/xprem-admin.mts';
 import { restoredIds, unlockProof, unlockReceipt } from './__tests__/helpers/ota-unlock-fixtures';
-
-const APP_ID = '007e6fd7-f200-448c-9449-8d48ba5d51fc';
-const COMMIT = 'a'.repeat(40);
-const EXPORT_ASSET_HASH = '0a328cd9c1afd0afe8e3b1ec5165b1b4';
-const RUNTIME = 'b'.repeat(40);
-// Real xprem IDs are content hashes in UUID shape, not RFC 4122 UUIDs: no
-// version or variant digits. The iOS one was served by production on 2026-09-26.
-const BASELINE_IDS = {
-  ios: 'a96bbffc-e084-91c9-61ee-0107f5b6857b',
-  android: '22222222-2222-9222-6222-222222222222',
-};
-
-const requestUrl = (input: RequestInfo | URL): URL =>
-  new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
-
-const temporaryDirectories: string[] = [];
-afterEach(() => {
-  vi.unstubAllEnvs();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
-});
 
 function emptyTargetReader(branch = 'pr-beta') {
   const target: XpremBranch = { branchId: 2, branchName: branch, protected: true };
@@ -56,62 +47,6 @@ function emptyTargetReader(branch = 'pr-beta') {
   return { reader, target, channel };
 }
 
-function stageFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'boardsesh-ota-promote-'));
-  temporaryDirectories.push(root);
-  const hashes: Record<'ios' | 'android', string> = { ios: '', android: '' };
-  for (const platform of ['ios', 'android'] as const) {
-    const directory = join(root, platform);
-    mkdirSync(join(directory, '_expo', 'static', 'js', platform), { recursive: true });
-    mkdirSync(join(directory, 'assets'), { recursive: true });
-    const bundle = `_expo/static/js/${platform}/main.hbc`;
-    const bytes = Buffer.from(`${platform}: original staged bundle`);
-    writeFileSync(join(directory, bundle), bytes);
-    // Real `expo export` shape: content-hash file name, type only in `ext`.
-    writeFileSync(join(directory, 'assets', EXPORT_ASSET_HASH), Buffer.from([1, 2, 3]));
-    writeFileSync(
-      join(directory, 'metadata.json'),
-      JSON.stringify({
-        version: 0,
-        bundler: 'metro',
-        fileMetadata: { [platform]: { bundle, assets: [{ path: `assets/${EXPORT_ASSET_HASH}`, ext: 'png' }] } },
-      }),
-    );
-    writeFileSync(
-      join(directory, 'expoConfig.json'),
-      JSON.stringify({
-        updates: { requestHeaders: { 'expo-app-id': APP_ID, 'expo-channel-name': 'production' } },
-      }),
-    );
-    hashes[platform] = createHash('sha256').update(bytes).digest('hex');
-  }
-  const receiptPath = join(root, 'receipt.json');
-  writeFileSync(
-    receiptPath,
-    JSON.stringify({
-      commitHash: COMMIT,
-      message: 'Test staged release',
-      platforms: {
-        ios: { runtimeVersion: RUNTIME, bundleSha256: hashes.ios },
-        android: { runtimeVersion: RUNTIME, bundleSha256: hashes.android },
-      },
-      baselineProductionUpdateIds: BASELINE_IDS,
-    }),
-  );
-  return { root, receiptPath, hashes, iosExport: join(root, 'ios'), androidExport: join(root, 'android') };
-}
-
-/** Put a Hermes map next to each staged bundle, where `expo export --dump-sourcemap` leaves it. */
-function writeSourcemaps(fixture: ReturnType<typeof stageFixture>) {
-  const write = (platform: 'ios' | 'android') => {
-    const path = `_expo/static/js/${platform}/main.hbc.map`;
-    const bytes = Buffer.from(JSON.stringify({ version: 3, sources: [`${platform}.tsx`], mappings: 'AAAA' }));
-    writeFileSync(join(fixture.root, platform, path), bytes);
-    return { path, bytes };
-  };
-  return { ios: write('ios'), android: write('android') };
-}
-
 function fetchServer(
   fixture: ReturnType<typeof stageFixture>,
   statusByPlatform: Partial<Record<'ios' | 'android', number>> = {},
@@ -124,7 +59,9 @@ function fetchServer(
     if (url.pathname.includes('/requestUploadUrl/production')) {
       const platform = url.searchParams.get('platform') as 'ios' | 'android';
       const uploadRequestStatus = uploadRequestStatusByPlatform[platform];
-      if (uploadRequestStatus !== undefined) return new Response('', { status: uploadRequestStatus });
+      if (uploadRequestStatus !== undefined) {
+        return new Response('', { status: uploadRequestStatus });
+      }
       const filePath = `_expo/static/js/${platform}/main.hbc`;
       return Response.json({
         updateId: platform === 'ios' ? 101 : 102,
@@ -170,7 +107,9 @@ function restoredControlServer(fixture: ReturnType<typeof stageFixture>, unchang
   const currentIds = { ...restoredIds };
   const fetchImpl = vi.fn<typeof fetch>(async (input, init = {}) => {
     const response = await server.fetchImpl(input, init);
-    if (requestUrl(input).pathname !== '/manifest') return response;
+    if (requestUrl(input).pathname !== '/manifest') {
+      return response;
+    }
     const platform = new Headers(init.headers).get('expo-platform') as 'ios' | 'android';
     manifestReads[platform] += 1;
     return Response.json({ ...((await response.json()) as object), id: currentIds[platform] });
@@ -213,8 +152,11 @@ describe('attested control replacements for immediate production', () => {
         EXPO_UPDATES_URL: 'http://127.0.0.1:1/manifest',
         EOO_TOKEN: 'test-token',
       };
-      if (missing === undefined) delete environment[variable];
-      else environment[variable] = missing;
+      if (missing === undefined) {
+        delete environment[variable];
+      } else {
+        environment[variable] = missing;
+      }
       const result = spawnSync(
         process.execPath,
         [
@@ -269,7 +211,9 @@ describe('attested control replacements for immediate production', () => {
     const fixture = stageFixture();
     const server = restoredControlServer(fixture);
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
-      if (server.manifestReads.ios >= 1) server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      if (server.manifestReads.ios >= 1) {
+        server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      }
       return server.fetchImpl(input, init);
     });
     await expect(
@@ -287,7 +231,9 @@ describe('attested control replacements for immediate production', () => {
     const fixture = stageFixture();
     const server = restoredControlServer(fixture, true);
     const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
-      if (server.manifestReads.ios >= 2) server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      if (server.manifestReads.ios >= 2) {
+        server.currentIds.ios = '99999999-9999-9999-6999-999999999999';
+      }
       return server.fetchImpl(input, init);
     });
     await expect(
@@ -355,6 +301,25 @@ describe('stage receipt and export validation', () => {
     ).toMatchObject({ appId: APP_ID, out: 'ota-stage/baseline.json' });
   });
 
+  it('reads a legacy receipt but blocks publication before any server request', async () => {
+    const fixture = stageFixture();
+    const receipt = parseStageReceipt(JSON.parse(readFileSync(fixture.receiptPath, 'utf8')) as unknown);
+    for (const platform of ['ios', 'android'] as const) {
+      delete receipt.platforms[platform].fileHashes;
+    }
+    writeFileSync(fixture.receiptPath, JSON.stringify(receipt));
+    expect(parseStageReceipt(receipt)).toEqual(receipt);
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(
+      promoteArchivedOta({
+        ...fixture,
+        manifestUrl: 'https://updates.example/manifest',
+        token: 'test-token',
+        fetchImpl,
+      }),
+    ).rejects.toThrow('Retained receipt has no valid complete export hash manifest');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it('rejects a bundle whose bytes differ from the receipt', () => {
     const fixture = stageFixture();
     writeFileSync(join(fixture.iosExport, '_expo/static/js/ios/main.hbc'), 'modified after staging');
@@ -676,6 +641,7 @@ describe('exact-byte production promotion', () => {
     const fixture = stageFixture();
     const maps = writeSourcemaps(fixture);
     rmSync(join(fixture.root, 'android', maps.android.path));
+    refreshStageFileHashes(fixture);
     const server = fetchServer(fixture);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -863,6 +829,9 @@ describe('exact-byte production promotion', () => {
     };
     androidMetadata.fileMetadata.android.assets[0].ext = 'xml';
     writeFileSync(androidMetadataPath, JSON.stringify(androidMetadata));
+    const receipt = parseStageReceipt(JSON.parse(readFileSync(fixture.receiptPath, 'utf8')));
+    receipt.platforms.android.fileHashes = hashSourceMapExport(fixture.androidExport);
+    writeFileSync(fixture.receiptPath, JSON.stringify(receipt));
     const server = fetchServer(fixture);
     const assetPath = `assets/${EXPORT_ASSET_HASH}`;
     const assetFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -1011,7 +980,9 @@ describe('exact-byte production promotion', () => {
     const server = fetchServer(fixture);
     const multipartFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const response = await server.fetchImpl(input, init);
-      if (requestUrl(input).pathname !== '/manifest') return response;
+      if (requestUrl(input).pathname !== '/manifest') {
+        return response;
+      }
       const manifestJson = await response.text();
       const boundary = 'xprem-test-boundary';
       return new Response(
@@ -1104,7 +1075,9 @@ function branchServer(
     if (url.pathname === `/${APP_ID}/requestUploadUrl/${branch}`) {
       behaviour.onRequest?.(platform);
       const status = behaviour.requestStatus?.[platform];
-      if (status !== undefined) return new Response('', { status });
+      if (status !== undefined) {
+        return new Response('', { status });
+      }
       const rolloutPercentage = url.searchParams.get('rolloutPercentage');
       return Response.json({
         updateId: LEASE_IDS[platform],
@@ -1142,7 +1115,9 @@ function branchServer(
         extra: { branch: headers.get('xprem-branch') || 'production', expoClient },
       });
     }
-    if (url.hostname === 'bucket.example') return new Response('', { status: 200 });
+    if (url.hostname === 'bucket.example') {
+      return new Response('', { status: 200 });
+    }
     throw new Error(`Unexpected request: ${init.method ?? 'GET'} ${url.href}`);
   }) as unknown as typeof fetch;
   const manifestCalls = () => calls.filter((call) => call.url.pathname === '/manifest');
@@ -1242,6 +1217,178 @@ function promoteOptions(fixture: ReturnType<typeof stageFixture>, fetchImpl: typ
   };
 }
 
+describe('stable promotion platform selection', () => {
+  it.each(['ios', 'android'] as const)('captures only the selected %s baseline', async (platform) => {
+    const fixture = stageFixture();
+    const server = branchServer(fixture, 'production');
+    const excluded = platform === 'ios' ? 'android' : 'ios';
+    await expect(
+      captureProductionBaseline({
+        manifestUrl: 'https://updates.example/manifest',
+        appId: APP_ID,
+        runtimeVersions: { ios: RUNTIME, android: RUNTIME },
+        selectedPlatforms: [platform],
+        fetchImpl: server.fetchImpl,
+      }),
+    ).resolves.toEqual({ [platform]: BASELINE_IDS[platform], [excluded]: null });
+    expect(server.manifestCalls().map((call) => new Headers(call.init.headers).get('expo-platform'))).toEqual([
+      platform,
+    ]);
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'publishes and recovers %s without querying or writing its sibling',
+    async (platform) => {
+      const fixture = stageFixture();
+      const receipt = parseStageReceipt(JSON.parse(readFileSync(fixture.receiptPath, 'utf8')) as unknown);
+      receipt.platforms.android.runtimeVersion = 'd'.repeat(40);
+      writeFileSync(fixture.receiptPath, JSON.stringify(receipt));
+      const excluded = platform === 'ios' ? 'android' : 'ios';
+      const admin = rolloutReader({
+        [excluded]: { updateId: 999, commitHash: 'f'.repeat(40), percentage: 25 },
+      });
+      const server = branchServer(fixture, 'production', {
+        onFinalize: (finalizedPlatform) => {
+          admin.live[finalizedPlatform] = {
+            updateId: LEASE_IDS[finalizedPlatform],
+            commitHash: COMMIT,
+            percentage: 5,
+          };
+        },
+      });
+      const options = {
+        ...promoteOptions(fixture, server.fetchImpl),
+        selectedPlatforms: [platform],
+        rollout: { percentage: 5, receiptPath: rolloutReceiptPath(fixture), connect: async () => admin.reader },
+      };
+      await promoteArchivedOta(options);
+      const firstPublication = [...server.calls];
+      await promoteArchivedOta(options);
+      // A retry adopts only its leased canary; it neither republishes nor probes manifests.
+      expect(server.calls).toEqual(firstPublication);
+      expect(admin.reads.some((read) => read.includes(receipt.platforms[excluded].runtimeVersion))).toBe(false);
+      expect(admin.reads).not.toContain('details 999');
+      expect(
+        server.calls.every(
+          (call) =>
+            call.url.searchParams.get('platform') === platform ||
+            new Headers(call.init.headers).get('expo-platform') === platform ||
+            call.url.pathname === `/${platform}/bundle`,
+        ),
+      ).toBe(true);
+      expect(server.calls.filter((call) => call.init.method === 'PUT')).toHaveLength(1);
+      expect(server.calls.filter((call) => call.url.pathname.includes('/markUpdateAsUploaded/'))).toHaveLength(1);
+      expect(JSON.parse(readFileSync(rolloutReceiptPath(fixture), 'utf8')).updateIds).toEqual({
+        [platform]: String(LEASE_IDS[platform]),
+      });
+      expect(admin.live[excluded]?.percentage).toBe(25);
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'refuses a changed %s baseline before creating a scoped lease',
+    async (platform) => {
+      const fixture = stageFixture();
+      const server = branchServer(fixture, 'production');
+      const changedHead = vi.fn<typeof fetch>(async (input, init) => {
+        const response = await server.fetchImpl(input, init);
+        if (requestUrl(input).pathname !== '/manifest') {
+          return response;
+        }
+        return Response.json({ ...((await response.json()) as object), id: '99999999-9999-9999-9999-999999999999' });
+      });
+      await expect(
+        promoteArchivedOta({
+          ...promoteOptions(fixture, changedHead),
+          selectedPlatforms: [platform],
+          rollout: {
+            percentage: 5,
+            receiptPath: rolloutReceiptPath(fixture),
+            connect: async () => rolloutReader({}).reader,
+          },
+        }),
+      ).rejects.toThrow(`${platform} production update changed since staging began`);
+      expect(server.calls).toHaveLength(1);
+      expect(server.calls[0].url.pathname).toBe('/manifest');
+    },
+  );
+
+  it.each([[], ['ios', 'ios'], ['windows'], null])(
+    'rejects invalid platform selection %j before any request',
+    async (selection) => {
+      const fixture = stageFixture();
+      const server = branchServer(fixture, 'production');
+      const connect = vi.fn(async () => rolloutReader({}).reader);
+      const selectedPlatforms = selection as unknown as readonly Platform[];
+      await expect(
+        promoteArchivedOta({
+          ...promoteOptions(fixture, server.fetchImpl),
+          selectedPlatforms,
+          rollout: { percentage: 5, receiptPath: rolloutReceiptPath(fixture), connect },
+        }),
+      ).rejects.toThrow('nonempty, unique list');
+      await expect(
+        captureProductionBaseline({
+          manifestUrl: 'https://updates.example/manifest',
+          appId: APP_ID,
+          runtimeVersions: { ios: RUNTIME, android: RUNTIME },
+          selectedPlatforms,
+          fetchImpl: server.fetchImpl,
+        }),
+      ).rejects.toThrow('nonempty, unique list');
+      expect(connect).not.toHaveBeenCalled();
+      expect(server.calls).toEqual([]);
+    },
+  );
+
+  it.each(['lease', 'unchanged'] as const)(
+    'rejects an excluded platform %s in a recovered receipt before connecting',
+    async (recordKind) => {
+      const fixture = stageFixture();
+      writeFileSync(
+        rolloutReceiptPath(fixture),
+        JSON.stringify({
+          branch: 'production',
+          commitHash: COMMIT,
+          updateIds: recordKind === 'lease' ? { android: '102' } : {},
+          baselineUpdateIds: BASELINE_IDS,
+          unchangedPlatforms: recordKind === 'unchanged' ? { android: BASELINE_IDS.android } : {},
+        }),
+      );
+      const server = branchServer(fixture, 'production');
+      const connect = vi.fn(async () => rolloutReader({}).reader);
+      await expect(
+        promoteArchivedOta({
+          ...promoteOptions(fixture, server.fetchImpl),
+          selectedPlatforms: ['ios'],
+          rollout: { percentage: 5, receiptPath: rolloutReceiptPath(fixture), connect },
+        }),
+      ).rejects.toThrow('excluded android');
+      expect(connect).not.toHaveBeenCalled();
+      expect(server.calls).toEqual([]);
+    },
+  );
+
+  it.each(['immediate', 'other-branch', 'unlock'] as const)('refuses scoped %s publication', async (mode) => {
+    const fixture = stageFixture();
+    const server = branchServer(fixture, 'production');
+    const connect = vi.fn(async () => rolloutReader({}).reader);
+    await expect(
+      promoteArchivedOta({
+        ...promoteOptions(fixture, server.fetchImpl),
+        selectedPlatforms: ['ios'],
+        ...(mode === 'other-branch' ? { branch: 'pr-beta' } : {}),
+        ...(mode !== 'immediate'
+          ? { rollout: { percentage: 5, receiptPath: rolloutReceiptPath(fixture), connect } }
+          : {}),
+        ...(mode === 'unlock' ? { unlockAuthorization: { receipt: {}, proof: unlockProof } } : {}),
+      }),
+    ).rejects.toThrow(mode === 'unlock' ? 'Unlock authorization' : 'production rollouts');
+    expect(connect).not.toHaveBeenCalled();
+    expect(server.calls).toEqual([]);
+  });
+});
+
 describe('promotion to a named branch', () => {
   it.each(['pr-beta', 'pr-stable-candidate'])(
     'captures null for verified empty %s runtimes without borrowing production UUIDs',
@@ -1282,15 +1429,30 @@ describe('promotion to a named branch', () => {
     const fixture = stageFixture();
     const server = branchServer(fixture, 'production');
     const { reader, target, channel } = emptyTargetReader();
-    if (scenario === 'existing-runtime') vi.mocked(reader.getRuntimeVersions).mockResolvedValue([RUNTIME]);
-    if (scenario === 'unprotected') target.protected = false;
-    if (scenario === 'missing-branch') vi.mocked(reader.getBranches).mockResolvedValue([]);
-    if (scenario === 'surfing-off') channel.branchSurfing = { enabled: false, pattern: 'pr-*' };
-    if (scenario === 'different-pattern') channel.branchSurfing = { enabled: true, pattern: 'pr-6*' };
-    if (scenario === 'different-mapping') channel.branchName = 'another-branch';
-    if (scenario === 'channel-rollout') channel.rollout = { percentage: 5, rolloutBranchName: 'other' };
-    if (scenario === 'admin-unavailable')
+    if (scenario === 'existing-runtime') {
+      vi.mocked(reader.getRuntimeVersions).mockResolvedValue([RUNTIME]);
+    }
+    if (scenario === 'unprotected') {
+      target.protected = false;
+    }
+    if (scenario === 'missing-branch') {
+      vi.mocked(reader.getBranches).mockResolvedValue([]);
+    }
+    if (scenario === 'surfing-off') {
+      channel.branchSurfing = { enabled: false, pattern: 'pr-*' };
+    }
+    if (scenario === 'different-pattern') {
+      channel.branchSurfing = { enabled: true, pattern: 'pr-6*' };
+    }
+    if (scenario === 'different-mapping') {
+      channel.branchName = 'another-branch';
+    }
+    if (scenario === 'channel-rollout') {
+      channel.rollout = { percentage: 5, rolloutBranchName: 'other' };
+    }
+    if (scenario === 'admin-unavailable') {
       vi.mocked(reader.getRuntimeVersions).mockRejectedValue(new Error('Admin unavailable'));
+    }
     const fallbackFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
       headers.set('xprem-branch', '');
@@ -1337,8 +1499,11 @@ describe('promotion to a named branch', () => {
         fetchImpl,
         emptyBranchReader: reader,
       });
-      if (existing) await expect(capture).rejects.toThrow('already has runtime');
-      else await expect(capture).resolves.toEqual({ ios: null, android: null });
+      if (existing) {
+        await expect(capture).rejects.toThrow('already has runtime');
+      } else {
+        await expect(capture).resolves.toEqual({ ios: null, android: null });
+      }
       expect(reader.getRuntimeVersions).toHaveBeenCalledWith('pr-beta');
     },
   );
@@ -1384,12 +1549,21 @@ describe('promotion to a named branch', () => {
           runtimeVersion: string;
           extra: { branch: string; expoClient: { updates: { requestHeaders: Record<string, string> } } };
         };
-        if (field === 'runtime') manifest.runtimeVersion = 'c'.repeat(40);
-        if (field === 'app')
+        if (field === 'runtime') {
+          manifest.runtimeVersion = 'c'.repeat(40);
+        }
+        if (field === 'app') {
           manifest.extra.expoClient.updates.requestHeaders['expo-app-id'] = '11111111-1111-4111-8111-111111111111';
-        if (field === 'channel') manifest.extra.expoClient.updates.requestHeaders['expo-channel-name'] = 'other';
-        if (field === 'uuid') manifest.id = 'not-a-native-uuid';
-        if (field === 'other-branch') manifest.extra.branch = 'pr-other';
+        }
+        if (field === 'channel') {
+          manifest.extra.expoClient.updates.requestHeaders['expo-channel-name'] = 'other';
+        }
+        if (field === 'uuid') {
+          manifest.id = 'not-a-native-uuid';
+        }
+        if (field === 'other-branch') {
+          manifest.extra.branch = 'pr-other';
+        }
         return Response.json(manifest);
       }) as unknown as typeof fetch;
       await expect(
@@ -1428,8 +1602,9 @@ describe('promotion to a named branch', () => {
     ]);
     const bootstrapFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
-      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? ''))
+      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? '')) {
         headers.set('xprem-branch', '');
+      }
       return server.fetchImpl(input, { ...init, headers });
     }) as unknown as typeof fetch;
     await promoteArchivedOta({
@@ -1454,8 +1629,9 @@ describe('promotion to a named branch', () => {
     vi.mocked(reader.getRuntimeVersions).mockImplementation(async () => (published.size ? [RUNTIME] : []));
     const bootstrapFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const headers = new Headers(init.headers);
-      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? ''))
+      if (requestUrl(input).pathname === '/manifest' && !published.has(headers.get('expo-platform') ?? '')) {
         headers.set('xprem-branch', '');
+      }
       return server.fetchImpl(input, { ...init, headers });
     }) as unknown as typeof fetch;
     await expect(
@@ -1847,7 +2023,9 @@ describe('promotion as a rollout', () => {
       // Another run of this same commit won the race for iOS. This run was never
       // leased that update, so it cannot vouch for what is in it.
       onRequest: (platform) => {
-        if (platform === 'ios') admin.live.ios = { updateId: 555, commitHash: COMMIT, percentage: 5 };
+        if (platform === 'ios') {
+          admin.live.ios = { updateId: 555, commitHash: COMMIT, percentage: 5 };
+        }
       },
     });
     await expect(
@@ -1940,10 +2118,11 @@ describe('promotion as a rollout', () => {
         },
       });
       const checkedFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-        if (init.method === 'PUT')
+        if (init.method === 'PUT') {
           expect(JSON.parse(readFileSync(rolloutReceiptPath(fixture), 'utf8'))).toMatchObject({
             unchangedPlatforms: { [unchanged]: BASELINE_IDS[unchanged] },
           });
+        }
         return server.fetchImpl(input, init);
       }) as unknown as typeof fetch;
       const options = {
@@ -1999,24 +2178,34 @@ describe('promotion as a rollout', () => {
       const wrongFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
         const response = await server.fetchImpl(input, init);
         const url = requestUrl(input);
-        if (url.pathname.includes('/requestUploadUrl/') && url.searchParams.get('platform') === 'android')
+        if (url.pathname.includes('/requestUploadUrl/') && url.searchParams.get('platform') === 'android') {
           requestSeen = true;
+        }
         if (
           url.pathname !== '/manifest' ||
           !requestSeen ||
           new Headers(init.headers).get('expo-platform') !== 'android'
-        )
+        ) {
           return response;
+        }
         const manifest = (await response.json()) as {
           id: string;
           launchAsset: { hash: string };
           assets: { hash: string }[];
           extra: { expoClient: unknown };
         };
-        if (mismatch === 'bundle') manifest.launchAsset.hash = 'wrong';
-        if (mismatch === 'assets') manifest.assets = [];
-        if (mismatch === 'config') manifest.extra.expoClient = {};
-        if (mismatch === 'uuid') manifest.id = BASELINE_IDS.ios;
+        if (mismatch === 'bundle') {
+          manifest.launchAsset.hash = 'wrong';
+        }
+        if (mismatch === 'assets') {
+          manifest.assets = [];
+        }
+        if (mismatch === 'config') {
+          manifest.extra.expoClient = {};
+        }
+        if (mismatch === 'uuid') {
+          manifest.id = BASELINE_IDS.ios;
+        }
         return Response.json(manifest);
       }) as unknown as typeof fetch;
       await expect(
@@ -2049,7 +2238,9 @@ describe('promotion as a rollout', () => {
     const server = branchServer(fixture, 'production');
     const wrongFetch = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const response = await server.fetchImpl(input, init);
-      if (requestUrl(input).pathname !== '/manifest') return response;
+      if (requestUrl(input).pathname !== '/manifest') {
+        return response;
+      }
       return Response.json({ ...((await response.json()) as Record<string, unknown>), id: BASELINE_IDS.android });
     }) as unknown as typeof fetch;
     await expect(

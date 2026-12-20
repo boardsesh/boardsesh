@@ -172,7 +172,7 @@ live. Untouched settings take each surface's preview path instead.
 | Setter page | For You setter card, the setter's name in the player, Home's "See all" | Since F4: commits, flagged `suggested`, with the setter's climbs as the track, named after the setter, and leaves the rest of the queue alone (`src/components/SetterPlaylistScreen.tsx`, behind both setter routes). Outside a drive: a preview with the same track. With the playlist switch on outside a drive (the default): loads Up next from the tapped climb and keeps the wall's climb (see the lighting settings under [Words we use](#words-we-use)). With the playlist switch on while driving: replaces the queue with the setter's climbs this board can draw, after "Start playlist?" if anything is queued after the current climb; there, Cancel previews the tapped climb and Play last appends the list and plays the tapped climb next, keeping everything already queued and queuing the tapped climb once. That climb plays from the queue, with no track: the list now sits behind what was queued, so a swipe walks what was queued and then the list, and never queues a second copy of a list climb. The same holds when the prompt comes up a second time, because climbs were queued while the list loaded. A replace longer than the 500-climb queue cap queues the tapped climb, the climbs after it and, near the end, the ones before it, 500 in all, and a toast says how many fit (#6673). | Walks the list, under the setter's name | Track end |
 | Playlist | Discover › a playlist | As the setter page (`usePlaylistActivation` in `app/(tabs)/discover/[playlist_uuid].tsx`). The header's **Play** button (both looks since F4) does the same with the first climb, and follows the same drive rule. The **Play next** and **Play last** rows put the whole list at the top or the bottom of Up next, in list order, with or without the switch (#6772). With a sort or filter on, all of them use the sorted, filtered list on screen (see [Sorting and filtering a playlist](#sorting-and-filtering-a-playlist)). | As the setter page | As the setter page |
 | For You and smart lists (Projects, Liked Climbs and the rest) | Discover › For You | As the setter page (`app/(tabs)/discover/smart/[type].tsx:119-128`) | As the setter page | As the setter page |
-| Logbook | You › Logbook, someone's logbook | Since F2: commits, flagged `suggested`, with the logbook's rows as the track, named "Logbook" (`src/components/you/LogbookTab.tsx:574`, through `src/lib/playlists/use-tick-list-activation.ts`). A tick on another board model opens as a preview on its own board. The tapped tick is drawn at the size and angle it was climbed at. Outside a drive: a preview with the same track. | Walks the rows on screen, in their order (one entry per climb) | Track end. The track pages on through the logbook's own feed as the climber nears its end, from the first climb not yet in the track and at most 5 of the feed's pages per request, so a logbook of repeats is never loaded in one go (`src/lib/playlists/loaded-list-pages.ts`). |
+| Logbook | You › Logbook, someone's logbook | Since F2: commits, flagged `suggested`, with the logbook's rows as the track, named "Logbook" (`src/components/you/LogbookTab.tsx:83`, through `src/lib/playlists/use-tick-list-activation.ts`). A tick on another board model opens as a preview on its own board. The tapped tick is drawn at the size and angle it was climbed at. Outside a drive: a preview with the same track. | Walks the rows on screen, in their order (one entry per climb) | Track end. The track pages on through the logbook's own feed as the climber nears its end, from the first climb not yet in the track and at most 5 of the feed's pages per request, so a logbook of repeats is never loaded in one go (`src/lib/playlists/loaded-list-pages.ts`). |
 | Session detail | Home session card, You › Sessions | As the logbook, named "Session climbs" (`src/components/session/SessionDetailScreen.tsx:91`) | Walks the session's ticks | Track end |
 | Profile climbs | You › Climbs, someone's profile | As the logbook, named "Created climbs" (`src/components/you/ProfileClimbsTab.tsx:98`, `src/lib/playlists/use-board-list-activation.ts`) | Walks the list | Track end, paging on through the same feed |
 | Home cards | Home tab | New-climb card: a trackless preview (`src/components/feed/NewClimbFeedCard.tsx:111`). A session card's climb (the hardest send): as the logbook, with a one-climb track named "Hardest send" (`app/(tabs)/home/index.tsx:253`; the Sessions tab's cards the same, `src/components/you/SessionsTab.tsx:106`). | New-climb card: nothing. Session card: the end card. | — |
@@ -240,7 +240,11 @@ notification, a deep link), the MiniPlayer's ⏮ ⏭ (`useDrivingWall`), and eve
 
 - **What stays a preview.** A climb from another board model (a wrong-board tick or
   playlist row, a similar climb from a climb on another board): the wall this phone drives
-  can't light it. The trackless previews (Home's new-climb card, a deep link, the workout
+  can't light it. Nothing else about it is locked (#8510): it can be logged (for a board
+  elsewhere the tick sheet names its board, "Spraywall · 40°"; a board at this gym keeps the
+  sheet's usual subtitle), saved, put in a playlist and queued, and Play
+  next meets the queue's cross-board prompt like any add from another board. The wall
+  button says **Switch to {board}** when that board isn't at this gym. The trackless previews (Home's new-climb card, a deep link, the workout
   preview) stay as they are. A swipe from a preview that walks a list
   commits the next climb on that list, with the list as its track.
 - **The crew's browse latch** is ignored while driving and comes back when driving ends if
@@ -468,7 +472,7 @@ with each climb that lights (in 5 s steps under Reduce Motion).
 | Browsing a list | The back chip (an arrow, plus the face of whoever lit the wall when back goes to the wall's climb), the "Preview · not on the wall" caption, and **Put on board** (or **Set active**) under the board. Screen readers hear "Back to your climb: …" or "Back to the climb on the wall: …" | Swipes walk the preview's source list. Without driving they stay previews. A live drive commits supported climb changes, including a tracked preview's next climb. |
 | Standalone preview | The same preview controls, with a back chip when there is a climb to return to | A deep link, Home new-climb card or workout preview may have no list to walk; Next and swipes then do nothing. |
 | A crewmate holds the board | **Put on board**, an outline bulb and their face | A tap relays the climb through their phone. There is no swipe-to-drive on that phone's connection. |
-| Another board | A switch-board overlay when it is unreachable, or **Put on {board}** for another reachable board at the gym | The reachable-board action moves to that board, connects and lights the climb. A crew already on that board relays through its holder instead. |
+| Another board | **Put on {board}** for another board at this gym, whether the queue put the climb there or a row opened it on its own board (a logbook tick). For a board elsewhere, **Switch to {board}** with a transfer glyph, and the top bar's caption "Spraywall climb · you're on Kilter" (#8510). Nothing else locks: Log, the heart, ⋯ and the angle pill stay live; only Fell / Sent stands down | Put on {board} moves to that board, connects and lights the climb. A crew already on that board relays through its holder instead. Switch to {board} makes the climb's board the climber's: one of their own boards, landing on its remembered angle, or the board picker when none fits. The climb stays open; the label cross-fades over 150 ms to what the new board offers and a screen reader hears "You're on {board}". A hold does nothing. |
 
 The default wall button sits full width under the board. View options can move it,
 or replace it with a lightbulb; that bulb has no swipe-to-drive gesture, and during a drive
@@ -650,7 +654,7 @@ long-press (`ClimbListRow.tsx:359,367`) but still swipes (`:471`).
 
 ![A climb row swiped right and left, next to a logbook row swiped right](images/list-model/climbs-row-swipe.png)
 
-_Left and middle: a Climbs row half-swiped right (1, Add to queue, since renamed Play next by #6772) and left (2, Add to Playlist). Right: a logbook row half-swiped right (3, Edit entry). A half swipe leaves the button showing; a full swipe runs it. A full left swipe on the logbook row deletes the tick after a confirm (`src/components/you/LogbookTab.tsx:564-568`)._
+_Left and middle: a Climbs row half-swiped right (1, Add to queue, since renamed Play next by #6772) and left (2, Add to Playlist). Right: a logbook row half-swiped right (3, Edit entry). A half swipe leaves the button showing; a full swipe runs it. A full left swipe on the logbook row deletes the tick after a confirm (`src/components/you/use-logbook-entry-actions.ts:158-174`)._
 
 ### 7. Playlists differ by platform
 
@@ -709,8 +713,9 @@ previews instead (`:325`).
 - **"Set active" and "Put on board"** are the preview's commit action. It says Set active
   when no reachable wall can be lit; otherwise the wall button says Put on board and
   connects if needed (`wall-state.ts` and `wall-control.ts`). Put on the wall is the retired label.
-- **"Projects" means three things.** The smart list: "Climbs you've worked the most without
-  sending" (`playlists.json` `library.smart.projects.description`). The Progress filter: tried and not sent
+- **"Projects" means three things.** The **Your Projects** smart list holds climbs with a logged attempt until the
+  climber sends or flashes them. A first log at any angle removes the climb from the climber's four
+  personal For You recommendation lists. The Progress filter shows climbs tried and not sent
   (`packages/shared/climb-filters/src/progress-filter.ts:64-65`). The chip on a climb card: a
   published climb nobody has graded yet, so nobody has sent it (`src/components/ProjectChip.tsx`).
 - **"Liked"** is both a smart list ("Liked Climbs") and an option of the Collection filter
@@ -973,16 +978,16 @@ Post this page in Discord before filing F1 to F6, and ask @brownbeagle whether i
 ## Follow-ups
 
 Filed on 2026-10-23 under #6238: F1 #6664, F2 #6665, F3 #6666, F4 #6667, F5 #6668, F6 #6669.
-A race found while filing them is #6670: swiping before a playlist finishes loading can jump back to the tapped climb.
+A race found while filing them, #6670 (swiping before a playlist finishes loading could jump back to the tapped climb), was fixed in #6671. F3 is the one still open.
 
 | ID | What changes for the climber                                                                                             | Closes or rescopes             | Notes                                                                          |
 | -- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ------------------------------------------------------------------------------ |
-| F1 | The player names the list it is walking and stops at its end with "Keep going with your queue (N)".                     | Closes #3841                   | Header wording with #6229. Removes the 250-climb track cap or pages past it. Today only a committed climb falls back into the queue at a list's end; previews (wrong board, crew) stop dead, so the end card needs its own way into the queue for them. |
+| F1 | The player names the list it is walking and stops at its end with "Keep going with your queue (N)".                     | Closes #3841                   | **Done** (#6671). The end card is in [Today](#today-surface-by-surface): previews go back to the queue's Now, and search results page past the first load. |
 | F2 | Every list opens a climb the same way. Record history and the board history sheet stop taking a crew's wall.            | Closes #5157                   | **Done** (#6665). Home taps follow F2 (#6289). The crew half only reaches climbers once `shared-session-browse` is turned on; that ramp is its own decision. The board history track stops at what the sheet had loaded; it does not page older history yet. |
 | F3 | Looking at a climb stops adding it to Up next, opening a climb that is already queued stops adding a second copy, and connecting after a long gap doesn't light an old climb. | #4979                          | Risk 4/5: changes what the server's queue holds. Option (b) above.            |
-| F4 | Playlists, For You and setter pages play from the list without wiping the queue. The iOS playlist header gets a play button. | Rescopes #3511              | **Done** (#6667). Adds the "Tapping a playlist loads it into my queue" switch, default off. Capping the replace at the 500-climb queue limit is #6673. |
-| F5 | Closing the player returns you to the list and scroll position you came from.                                            | Closes #5924                   |                                                                                |
-| F6 | The queue sheet labels Up next, History and Suggestions.                                                                 | —                              | Also fixes the stale swipe comment in `persistent-queue-bar.tsx:10`.          |
+| F4 | Playlists, For You and setter pages play from the list without wiping the queue. The iOS playlist header gets a play button. | Rescopes #3511              | **Done** (#6667). Adds the "Tapping a playlist loads it into my queue" switch, default off. Capping the replace at the 500-climb queue limit was #6673, fixed in #6695. |
+| F5 | Closing the player returns you to the list and scroll position you came from.                                            | Closes #5924                   | **Done** (#6671). See [8. Getting back](#8-getting-back).                      |
+| F6 | The queue sheet labels Up next, History and Suggestions.                                                                 | —                              | **Done** (#6671).                                                              |
 
 Workouts keep their "add to queue" behaviour until workout stages land (#5379, under #5399).
 Web is out of scope: the climbing UI left the web app in W-16 (#4435).

@@ -66,9 +66,27 @@ export function buildFeatureFlagRows(
 
     const overrideBool = typeof honouredOverride === 'boolean' ? honouredOverride : undefined;
     const baseBool = typeof base === 'boolean' ? base : undefined;
-    const choice = overrideBool === undefined ? 'default' : overrideBool ? 'on' : 'off';
+    const resolveChoice = () => {
+      if (overrideBool === undefined) {
+        return 'default' as const;
+      }
+      if (overrideBool) {
+        return 'on' as const;
+      }
+      return 'off' as const;
+    };
+    const choice = resolveChoice();
     // i18n-ignore-next-line — tester-only screen
-    const baseLabel = baseBool === undefined ? 'not set' : baseBool ? 'on' : 'off';
+    const resolveBaseLabel = () => {
+      if (baseBool === undefined) {
+        return 'not set' as const;
+      }
+      if (baseBool) {
+        return 'on' as const;
+      }
+      return 'off' as const;
+    };
+    const baseLabel = resolveBaseLabel();
     const configuredValue: boolean | undefined = overrideBool ?? baseBool;
     const effective = (configuredValue ?? definition.defaultEnabled) === true;
     return {
@@ -101,9 +119,15 @@ export type FeatureFlagOverrideAction = { action: 'clear' } | { action: 'set'; v
  */
 export function resolveFeatureFlagOverrideAction(choice: string): FeatureFlagOverrideAction {
   const variant = variantFromChoiceKey(choice);
-  if (variant !== null) return { action: 'set', value: variant };
-  if (choice === 'on') return { action: 'set', value: true };
-  if (choice === 'off') return { action: 'set', value: false };
+  if (variant !== null) {
+    return { action: 'set', value: variant };
+  }
+  if (choice === 'on') {
+    return { action: 'set', value: true };
+  }
+  if (choice === 'off') {
+    return { action: 'set', value: false };
+  }
   return { action: 'clear' };
 }
 
@@ -127,9 +151,13 @@ export function findStaleFeatureFlagOverrideKeys(
   return definitions
     .filter((definition) => {
       const override = overrides[definition.key];
-      if (override === undefined) return false;
+      if (override === undefined) {
+        return false;
+      }
       const variants = definition.variants ?? [];
-      if (variants.length > 0) return typeof override !== 'string' || !variants.includes(override);
+      if (variants.length > 0) {
+        return typeof override !== 'string' || !variants.includes(override);
+      }
       return typeof override !== 'boolean';
     })
     .map((definition) => definition.key);

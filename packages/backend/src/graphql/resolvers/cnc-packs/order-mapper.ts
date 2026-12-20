@@ -60,13 +60,19 @@ function isoOrNull(value: Date | null): string | null {
 function toPreviewImages(order: CncOrder): { name: string; url: string }[] {
   const keys = order.previewKeys;
   const ownerId = order.userId;
-  if (!Array.isArray(keys) || keys.length === 0) return [];
-  if (!ownerId || !isDownloadGrantConfigured()) return [];
+  if (!Array.isArray(keys) || keys.length === 0) {
+    return [];
+  }
+  if (!ownerId || !isDownloadGrantConfigured()) {
+    return [];
+  }
 
   const now = new Date();
   return keys.flatMap((key) => {
     const name = key.split('/').pop();
-    if (!name) return [];
+    if (!name) {
+      return [];
+    }
     const { token } = createDownloadGrant({ orderId: order.id, userId: ownerId }, now, CNC_PREVIEW_IMAGE_GRANT_TTL_MS);
     return [
       {
@@ -93,6 +99,15 @@ function toPreviewImages(order: CncOrder): { name: string; url: string }[] {
  */
 export function toGraphQLOrder(order: CncOrder) {
   const publicOrder = toPublicOrder(order);
+  const resolveErrorMessage = () => {
+    if (publicOrder.status === 'failed') {
+      return CNC_PUBLIC_FAILURE_MESSAGE;
+    }
+    if (publicOrder.status === 'preview_failed') {
+      return CNC_PUBLIC_PREVIEW_FAILURE_MESSAGE;
+    }
+    return null;
+  };
   return {
     id: String(publicOrder.id),
     licenceId: publicOrder.licenceId,
@@ -114,12 +129,7 @@ export function toGraphQLOrder(order: CncOrder) {
     zipSizeBytes: publicOrder.zipSizeBytes,
     downloadCount: publicOrder.downloadCount,
     lastDownloadedAt: isoOrNull(publicOrder.lastDownloadedAt),
-    errorMessage:
-      publicOrder.status === 'failed'
-        ? CNC_PUBLIC_FAILURE_MESSAGE
-        : publicOrder.status === 'preview_failed'
-          ? CNC_PUBLIC_PREVIEW_FAILURE_MESSAGE
-          : null,
+    errorMessage: resolveErrorMessage(),
     // Keyed off the zip, not the images: an order can have PNGs in the bucket
     // and still be mid-completion, and this is what a client gates "Download
     // preview" on.

@@ -24,7 +24,9 @@ const SERVER_SNAPSHOT: Snapshot = { days: [], loaded: false };
 
 function notify(): void {
   snapshot = { days, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function persist(): void {
@@ -39,7 +41,9 @@ function isDayList(value: unknown): value is string[] {
 
 let loadPromise: Promise<void> | null = null;
 function ensureLoaded(): Promise<void> {
-  if (hasLoaded) return Promise.resolve();
+  if (hasLoaded) {
+    return Promise.resolve();
+  }
   if (!loadPromise) {
     // A failed read (storage locked on a background launch, full disk) counts as
     // "no impressions yet", like `section-expand-store`: the worst case is the
@@ -47,7 +51,9 @@ function ensureLoaded(): Promise<void> {
     loadPromise = getPreference<unknown>(START_PROMPT_STORAGE_KEY)
       .catch(() => null)
       .then((stored) => {
-        if (hasLoaded) return;
+        if (hasLoaded) {
+          return;
+        }
         days = isDayList(stored) ? stored.slice(-MAX_STORED_DAYS) : [];
         hasLoaded = true;
         notify();
@@ -73,7 +79,9 @@ export function isStartPromptCollapsed(storedDays: readonly string[], today: str
 }
 
 export function recordStartPromptImpression(today: string): void {
-  if (days.includes(today)) return;
+  if (days.includes(today)) {
+    return;
+  }
   days = [...days, today].slice(-MAX_STORED_DAYS);
   hasLoaded = true;
   notify();
@@ -81,7 +89,9 @@ export function recordStartPromptImpression(today: string): void {
 }
 
 export function resetStartPromptImpressions(): void {
-  if (days.length === 0) return;
+  if (days.length === 0) {
+    return;
+  }
   days = [];
   hasLoaded = true;
   notify();

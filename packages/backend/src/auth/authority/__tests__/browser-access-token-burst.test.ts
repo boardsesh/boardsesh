@@ -34,7 +34,9 @@ vi.mock('../../admission-pool', async () => {
       mark();
       statements.count += 1;
       // A slow primary keeps every read in flight while the burst arrives.
-      if (statements.delayMs) await new Promise((resolve) => setTimeout(resolve, statements.delayMs));
+      if (statements.delayMs) {
+        await new Promise((resolve) => setTimeout(resolve, statements.delayMs));
+      }
       return read(database());
     },
   };
@@ -80,7 +82,9 @@ async function browserToken(): Promise<{ userId: string; token: string }> {
   const reply = webSessionAccessReplySchema.parse(
     (await post(WEB_SESSION_COMMAND_PATHS.access, command('access', { presented: canonical(session.token) }))).body,
   );
-  if (reply.outcome !== 'active') throw new Error('No access token');
+  if (reply.outcome !== 'active') {
+    throw new Error('No access token');
+  }
   return { userId: id, token: reply.accessToken };
 }
 
@@ -122,8 +126,12 @@ describe('a burst of browser requests on one replica', () => {
     // together so this case exercises callers arriving before the coalescer claims its batch.
     const verifier = vi.spyOn(browserAccessToken, 'verifyBrowserAccessToken').mockImplementation(async (...args) => {
       const verified = await realVerify(...args);
-      if (!verified) throw new Error('The fixture browser token failed verification');
-      if (++verifiedCallers === callers) verifiedTogether.resolve();
+      if (!verified) {
+        throw new Error('The fixture browser token failed verification');
+      }
+      if (++verifiedCallers === callers) {
+        verifiedTogether.resolve();
+      }
       await verifiedTogether.promise;
       return verified;
     });

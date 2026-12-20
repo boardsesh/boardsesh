@@ -35,10 +35,13 @@ const settingsFile = vi.hoisted(() => ({
   get: (key: string) => settings.values.get(key) ?? null,
   set: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 
+vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
@@ -58,7 +61,9 @@ vi.mock('react-native', () => ({
     testID?: string;
     onLayout?: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void;
   }) => {
-    if (testID && onLayout) captured.layoutHandlers.set(testID, onLayout);
+    if (testID && onLayout) {
+      captured.layoutHandlers.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -158,7 +163,9 @@ function rows() {
 }
 function rowOfKind(key: string, kind: string) {
   const row = rows().find((candidate) => candidate.key === key);
-  if (row?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (row?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row;
 }
 const toggle = (key: string) => rowOfKind(key, 'toggle') as MoreToggleRow;
@@ -169,7 +176,9 @@ const hostedRow = () => rowOfKind('movableSections', 'custom') as MoreCustomRow;
 /** Draws the hosted React Native row the way the native form would, into its own container. */
 function renderHostedRows() {
   const { content } = hostedRow();
-  if (!isValidElement(content)) throw new Error('hosted row has no element');
+  if (!isValidElement(content)) {
+    throw new Error('hosted row has no element');
+  }
   return render(content);
 }
 
@@ -214,15 +223,16 @@ describe('HomeSettingsScreen', () => {
     homeSectionsStore.move('playlists', -1);
     render(createElement(HomeSettingsScreen));
     expect(hostedRow().fullBleed).toBe(true);
-    // A first guess until the list reports what it drew: seven rows at the default text size.
-    expect(hostedRow().height).toBe(7 * 68);
+    // A first guess until the list reports what it drew: eight rows at the default text size.
+    expect(hostedRow().height).toBe(8 * 68);
     const { container } = renderHostedRows();
     expect(switchLabels(container)).toEqual([
       `${SECTION_KEY}.week`,
       `${SECTION_KEY}.session`,
       `${SECTION_KEY}.climbingNow`,
-      `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.projects`,
+      `${SECTION_KEY}.playlists`,
+      `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.board`,
       `${SECTION_KEY}.beta`,
     ]);
@@ -235,9 +245,11 @@ describe('HomeSettingsScreen', () => {
     render(createElement(HomeSettingsScreen));
     renderHostedRows();
     const reportLayout = captured.layoutHandlers.get('home-settings-sections');
-    if (!reportLayout) throw new Error('hosted rows report no layout');
+    if (!reportLayout) {
+      throw new Error('hosted rows report no layout');
+    }
     act(() => reportLayout({ nativeEvent: { layout: { width: 0, height: 0 } } }));
-    expect(hostedRow().height).toBe(7 * 68);
+    expect(hostedRow().height).toBe(8 * 68);
     act(() => reportLayout({ nativeEvent: { layout: { width: 343, height: 321.4 } } }));
     expect(hostedRow().height).toBe(322);
   });
@@ -254,6 +266,7 @@ describe('HomeSettingsScreen', () => {
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
       'beta',
       'board',
@@ -269,6 +282,7 @@ describe('HomeSettingsScreen', () => {
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
       'beta',
     ]);
@@ -280,6 +294,7 @@ describe('HomeSettingsScreen', () => {
       `${SECTION_KEY}.session`,
       `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
+      `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.board`,
@@ -297,8 +312,9 @@ describe('HomeSettingsScreen', () => {
       ['toggle', 'week'],
       ['toggle', 'session'],
       ['toggle', 'climbingNow'],
-      ['toggle', 'playlists'],
       ['toggle', 'projects'],
+      ['toggle', 'playlists'],
+      ['toggle', 'newBenchmarks'],
       ['toggle', 'board'],
       ['toggle', 'beta'],
     ]);
@@ -311,6 +327,7 @@ describe('HomeSettingsScreen', () => {
       ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:true'],
+      ['moveUp:true', 'moveDown:true'],
       ['moveUp:true', 'moveDown:false'],
     ]);
     expect(toggle('feed').actions).toBeUndefined();
@@ -318,18 +335,19 @@ describe('HomeSettingsScreen', () => {
     act(() => toggle('board').actions?.[0].onPress());
     expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'moveUp', value: 'board' }]);
     expect(settings.values.get('homeSectionsV1')).toMatchObject({
-      order: ['week', 'session', 'climbingNow', 'playlists', 'board', 'projects', 'beta', 'feed'],
+      order: ['week', 'session', 'climbingNow', 'projects', 'playlists', 'board', 'newBenchmarks', 'beta', 'feed'],
     });
     expect(announce.announceQueued).toHaveBeenCalledWith(
-      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.board`, position: 5, count: 7 })}`,
+      `mobile.settings.sectionLayout.moved ${JSON.stringify({ section: `${SECTION_KEY}.board`, position: 6, count: 8 })}`,
     );
     expect(sectionRows().map((row) => row.key)).toEqual([
       'week',
       'session',
       'climbingNow',
+      'projects',
       'playlists',
       'board',
-      'projects',
+      'newBenchmarks',
       'beta',
     ]);
 

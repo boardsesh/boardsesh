@@ -18,6 +18,7 @@ export * from './activity-feed';
 export * from './proposals';
 export * from './events';
 export * from './new-climb-feed';
+export * from './public-climb-related-content';
 export * from './board-presence';
 export * from './controller';
 export * from './device-logging';
@@ -41,3 +42,5 @@ export * from './release-context';
 
 export * from './admin-boards';
 export * from './cnc-packs';
+export * from './directory-reports';
+export * from './logbook-sessions';

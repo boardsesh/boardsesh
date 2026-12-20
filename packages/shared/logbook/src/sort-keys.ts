@@ -55,8 +55,12 @@ export function logbookSortFor(key: LogbookSortKey, direction: LogbookSortDirect
  */
 export function logbookSortKeyOf(sort: LogbookSortState): { key: LogbookSortKey; direction: LogbookSortDirection } {
   if (sort.mode === 'preset') {
-    if (sort.preset === 'hardest') return { key: 'grade', direction: 'desc' };
-    if (sort.preset === 'easiest') return { key: 'grade', direction: 'asc' };
+    if (sort.preset === 'hardest') {
+      return { key: 'grade', direction: 'desc' };
+    }
+    if (sort.preset === 'easiest') {
+      return { key: 'grade', direction: 'asc' };
+    }
     return { key: 'date', direction: 'desc' };
   }
   const direction: LogbookSortDirection = sort.primaryDirection === 'asc' ? 'asc' : 'desc';

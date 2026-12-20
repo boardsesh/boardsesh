@@ -52,6 +52,7 @@ import {
 import { useNativeTabContentInsetLeft, useNativeTabContentInsetRight } from '../../lib/native-tab-content-inset-store';
 import { MiniPlayerActionsMenu } from './MiniPlayerActionsMenu';
 import { resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
+import { isQuantumClimbTarget } from '../../hooks/use-climb-target-availability';
 import { resolvePlayerAngle } from '../play-drawer/player-angle';
 import { usePaneWallControl } from '../play-drawer/pane-wall-control-store';
 import { PaneWallControlBulb } from './PaneWallControlBulb';
@@ -88,7 +89,7 @@ type NativeAccessoryClimbRowProps = {
   /**
    * Who draws the bar around the row: UIKit's accessory platter (iOS 26), or the
    * Material card (`FloatingMiniPlayerCard`). It sets the phone's control budget
-   * (`miniPlayerPhoneGutter`), and only the platter keeps the zoom source.
+   * (`miniPlayerPhoneGutter`).
    */
   host?: MiniPlayerHost;
   testID?: string;
@@ -186,9 +187,7 @@ function ClimbLabel({
 }
 
 /**
- * Content for the iOS 26 tab-bar bottom accessory, and for the Material card
- * (`FloatingMiniPlayerCard`, `host="materialCard"`), which draws the same row.
- * UIKit supplies the glass platter, so this stays bare: the current climb, the
+ * Shared row for UIKit and both floating MiniPlayers: the current climb, the
  * climber's MiniPlayer buttons (#6940), then the lightbulb and the tick at the
  * trailing edge. In a timed workout block the climber's buttons step aside for
  * one-tap Fell / Sent (`useMiniPlayerWorkoutOutcome`). How many controls fit is `miniPlayerSlotCount`; which ones is
@@ -197,12 +196,8 @@ function ClimbLabel({
  * tick once someone holds it, except during Put on board's timed drive, when
  * the bulb's draining ring is the only sign of how long picks keep lighting.
  * A mark on the thumbnail says who holds it, in both placements. The
- * displayed climb is resolved once by {@link QueueBottomAccessory} and passed in,
- * so this component never re-gates (a second gate could blank the live platter for
- * a frame, which UIKit snapshotted as doubled text). Tap-to-open is shared with
- * the floating capsule via useAccessoryClimbTap. Its plain grade + board thumbnail
- * are tuned for the platter, so they intentionally differ from the floating
- * capsule's colorized grade.
+ * parent resolves the climb once so UIKit never snapshots a blank row.
+ * The capsule shares useAccessoryClimbTap but draws a colorized grade.
  */
 export function NativeAccessoryClimbRow({
   climb,
@@ -216,7 +211,7 @@ export function NativeAccessoryClimbRow({
   const { boardConfig, playDrawerPaneProps } = useDrawerHost();
   const { systemColors, brandColors } = useTheme();
   const { resolveGrade } = useDisplayGrade();
-  const { openPlay, preparePlay } = useAccessoryClimbTap();
+  const { openPlay } = useAccessoryClimbTap();
   const { t } = useTranslation('settings');
   const { bluetooth, inAppBoardConnection, localConnected, ledless, holderDisplayName } = useBoardConnectionState();
   // This phone's drive, as the bar's bulb reads it (`BulbDriveCue`). It changes
@@ -252,7 +247,9 @@ export function NativeAccessoryClimbRow({
   const paneWallControl = usePaneWallControl();
   // The board the climb is drawn on, resolved the way the player resolves it, so
   // the heart, the share and Fell / Sent point at the same climb, board and angle.
-  const climbBoardResolution = useMemo(() => resolveClimbRenderBoard(climb, boardConfig), [climb, boardConfig]);
+  const pickBoard = pick?.boardConfig ?? null;
+  const targetBoard = isQuantumClimbTarget(climb, pickBoard) ? (pickBoard ?? boardConfig) : boardConfig;
+  const climbBoardResolution = useMemo(() => resolveClimbRenderBoard(climb, targetBoard), [climb, targetBoard]);
   const climbBoard = climbBoardResolution?.boardConfig ?? null;
   const workout = useMiniPlayerWorkoutOutcome({
     climb,
@@ -292,21 +289,25 @@ export function NativeAccessoryClimbRow({
   const geometry = accessoryPlatterGeometry(
     platterHeight ?? (isTablet && !isInline ? TALL_PLATTER_MIN_HEIGHT : rowHeight),
   );
-  const thumbnailSize = boardConfig === null ? null : geometry.thumbnailSize;
+  const thumbnailSize = targetBoard === null ? null : geometry.thumbnailSize;
   const widthBesideName = accessoryWidthBesideName(geometry, thumbnailSize !== null);
   // iPad and the open Duo: as many as fit. An iPhone: three at most.
   const wide = isTablet || phoneSplit;
   // The open wide bar draws Music's iPad layout: ⏮ ⏭ first, ⋯ before 💡 ✓.
   const wideLayout = miniPlayerUsesWideLayout({ wide, placement });
   const rowWidth = wide ? wideRowCapacityWidth(measuredRowWidth, layoutKey) : (measuredRowWidth?.latest ?? null);
-  const capacityWidth = miniPlayerCapacityWidth({
-    windowWidth,
-    rowWidth,
-    wide,
-    verticalTabBar,
-    gutter: miniPlayerPhoneGutter(host),
-  });
-  const slotCount = miniPlayerSlotCount({ placement, rowWidth: capacityWidth, widthBesideName, wide });
+  // The classic row can share its width with Return to session and never collapses.
+  const capacityWidth =
+    host === 'classicAccessory' && rowWidth !== null
+      ? rowWidth
+      : miniPlayerCapacityWidth({
+          windowWidth,
+          rowWidth,
+          wide,
+          verticalTabBar,
+          gutter: miniPlayerPhoneGutter(host),
+        });
+  const slotCount = miniPlayerSlotCount({ placement, rowWidth: capacityWidth, widthBesideName, wide, host });
   // Tell the View options preview what this device's open bar measures.
   useEffect(() => {
     if (placement === 'regular' && capacityWidth !== null) {
@@ -315,8 +316,8 @@ export function NativeAccessoryClimbRow({
   }, [placement, capacityWidth, widthBesideName]);
   // The platter shows a plain (non-colorized) grade; only the label swaps to the
   // Boardsesh grade when the toggle is on and a trusted one exists.
-  const currentFormattedGrade = resolveGrade(climb, boardConfig?.boardName).label;
-  const byline = useClimbByline(climb, boardConfig, currentFormattedGrade);
+  const currentFormattedGrade = resolveGrade(climb, targetBoard?.boardName).label;
+  const byline = useClimbByline(climb, targetBoard, currentFormattedGrade);
 
   const connectionBadge = getBoardConnectionBadgeVisual({
     boardConnection: inAppBoardConnection,
@@ -454,21 +455,33 @@ export function NativeAccessoryClimbRow({
       ) : null}
     </>
   );
-  const trailingSlots = !wideLayout
-    ? PHONE_TRAILING_SLOTS
-    : controls.wallDisplay
-      ? bulbAvailable
-        ? WIDE_TRAILING_SLOTS_WALL
-        : WIDE_TRAILING_SLOTS_WALL_NO_BULB
-      : bulbAvailable
-        ? WIDE_TRAILING_SLOTS
-        : WIDE_TRAILING_SLOTS_NO_BULB;
-  const slotShown = (slot: TrailingControlSlot) =>
-    slot === 'more'
-      ? controls.more && climbBoard !== null
-      : slot === 'wallDisplay'
-        ? controls.wallDisplay
-        : controls.trailing.includes(slot);
+  const resolveTrailingSlots = () => {
+    if (!wideLayout) {
+      return PHONE_TRAILING_SLOTS;
+    }
+    if (controls.wallDisplay) {
+      if (bulbAvailable) {
+        return WIDE_TRAILING_SLOTS_WALL;
+      }
+      return WIDE_TRAILING_SLOTS_WALL_NO_BULB;
+    }
+    if (bulbAvailable) {
+      return WIDE_TRAILING_SLOTS;
+    }
+    return WIDE_TRAILING_SLOTS_NO_BULB;
+  };
+  const trailingSlots = resolveTrailingSlots();
+  const slotShown = (slot: TrailingControlSlot) => {
+    if (slot === 'more') {
+      return controls.more && climbBoard !== null;
+    } else {
+      if (slot === 'wallDisplay') {
+        return controls.wallDisplay;
+      } else {
+        return controls.trailing.includes(slot);
+      }
+    }
+  };
   // What ⋯ stands in for is everything the bar is not drawing, ⛶ included.
   const menuShownButtons = useMemo<readonly MiniPlayerButtonId[]>(
     () => (controls.wallDisplay ? [...controls.leading, 'wallDisplay'] : controls.leading),
@@ -503,8 +516,6 @@ export function NativeAccessoryClimbRow({
         accessibilityLabel={climb.name}
         accessibilityValue={connectionValue}
         onOpen={openPlay}
-        onPrepare={preparePlay}
-        zoomSourceRetained={host === 'nativeAccessory'}
       >
         <LargeContentViewer
           style={styles.labelSlot}
@@ -517,7 +528,7 @@ export function NativeAccessoryClimbRow({
             bylineColor={systemColors.secondaryLabel}
             byline={byline}
             thumbnailSize={thumbnailSize}
-            boardConfig={boardConfig}
+            boardConfig={targetBoard}
             connectionBadge={connectionBadge}
             nameVariant={wideLayout ? 'body' : 'subheadline'}
           />
@@ -553,57 +564,63 @@ export function NativeAccessoryClimbRow({
             },
           ]}
         >
-          {trailingSlots.map((slot) => (
-            <View
-              key={`trailing-${slot}`}
-              pointerEvents="box-none"
-              collapsable={false}
-              accessible={false}
-              style={[styles.controlSlot, { width: glassSize.inline, height: rowHeight }]}
-            >
-              {!slotShown(slot) ? null : slot === 'more' ? (
-                climbBoard ? (
-                  <MiniPlayerActionsMenu
-                    climb={climb}
-                    climbBoard={climbBoard}
-                    queueItemUuid={queueItemUuid}
-                    isAuthenticated={isAuthenticated}
-                    shownButtons={menuShownButtons}
-                    isAvailable={isAvailable}
-                    angleClimbUuid={angleClimbUuid}
-                    bluetoothConnected={bluetoothConnected}
-                    size={glassSize.inline}
-                  />
-                ) : null
-              ) : slot === 'wallDisplay' ? (
-                <MiniPlayerWallDisplayButton size={glassSize.inline} />
-              ) : slot === 'lightbulb' ? (
-                // Beside a player with the bulb chosen, the bulb is that
-                // player's board control (#7000): its model, its tap and its hold.
-                paneMode === 'mirror' && paneWallControl ? (
-                  <PaneWallControlBulb control={paneWallControl} size={glassSize.inline} iconSize={22} solidGlyphs />
-                ) : pick && pickBulb ? (
-                  // The last pick (owner decision A): unlit, the bulb puts it
-                  // on the board through the player's wall button path.
-                  <PickBulbSlot
-                    pick={pick}
-                    bulb={pickBulb}
-                    size={glassSize.inline}
-                    iconSize={22}
-                    solidGlyphs
-                    enableLongPress
-                    placement={platterPlacement}
-                    litBulb={
-                      <BoardControlIndicator
-                        size={glassSize.inline}
-                        iconSize={22}
-                        enableLongPress
-                        solidGlyphs
-                        placement={platterPlacement}
-                      />
-                    }
-                  />
-                ) : (
+          {trailingSlots.map((slot) => {
+            const renderAccessorySlot = () => {
+              if (!slotShown(slot)) {
+                return null;
+              }
+              if (slot === 'more') {
+                if (climbBoard) {
+                  return (
+                    <MiniPlayerActionsMenu
+                      climb={climb}
+                      climbBoard={climbBoard}
+                      queueItemUuid={queueItemUuid}
+                      isAuthenticated={isAuthenticated}
+                      shownButtons={menuShownButtons}
+                      isAvailable={isAvailable}
+                      angleClimbUuid={angleClimbUuid}
+                      bluetoothConnected={bluetoothConnected}
+                      size={glassSize.inline}
+                    />
+                  );
+                }
+                return null;
+              }
+              if (slot === 'wallDisplay') {
+                return <MiniPlayerWallDisplayButton size={glassSize.inline} />;
+              }
+              if (slot === 'lightbulb') {
+                if (paneMode === 'mirror' && paneWallControl) {
+                  return (
+                    <PaneWallControlBulb control={paneWallControl} size={glassSize.inline} iconSize={22} solidGlyphs />
+                  );
+                }
+                if (pick && pickBulb) {
+                  return (
+                    // The last pick (owner decision A): unlit, the bulb puts it
+                    // on the board through the player's wall button path.
+                    <PickBulbSlot
+                      pick={pick}
+                      bulb={pickBulb}
+                      size={glassSize.inline}
+                      iconSize={22}
+                      solidGlyphs
+                      enableLongPress
+                      placement={platterPlacement}
+                      litBulb={
+                        <BoardControlIndicator
+                          size={glassSize.inline}
+                          iconSize={22}
+                          enableLongPress
+                          solidGlyphs
+                          placement={platterPlacement}
+                        />
+                      }
+                    />
+                  );
+                }
+                return (
                   <BoardControlIndicator
                     size={glassSize.inline}
                     iconSize={22}
@@ -611,22 +628,41 @@ export function NativeAccessoryClimbRow({
                     solidGlyphs
                     placement={platterPlacement}
                   />
-                )
-              ) : (
+                );
+              }
+              return (
                 <LogAscentToolbarButton
                   queueItemUuid={queueItemUuid}
                   // A pick logs the flip the bar draws (its own, from the
                   // player or the bar's Mirror), never its queue slot's.
                   isMirror={pick ? pick.mirrored : undefined}
                   climb={climb}
+                  boardConfigOverride={pick?.boardConfig ?? undefined}
                   size={glassSize.inline}
                   iconSize={wideLayout ? WIDE_LOG_GLYPH_SIZE : geometry.logGlyphSize}
                   appearance={wideLayout ? 'hero' : 'plain'}
                   placement={platterPlacement}
                 />
-              )}
-            </View>
-          ))}
+              );
+            };
+            return (
+              <View
+                key={`trailing-${slot}`}
+                pointerEvents="box-none"
+                collapsable={false}
+                accessible={false}
+                style={[
+                  styles.controlSlot,
+                  {
+                    width: glassSize.inline,
+                    height: rowHeight,
+                  },
+                ]}
+              >
+                {renderAccessorySlot()}
+              </View>
+            );
+          })}
         </View>
       </View>
     </View>

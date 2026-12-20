@@ -84,7 +84,9 @@ describe('measureCachedImageBytes', () => {
     });
     const listDirectory = Directory.prototype.list;
     vi.spyOn(Directory.prototype, 'list').mockImplementation(function (this: Directory) {
-      if (this.path.includes('image_manager_disk_cache')) throw new Error('EACCES');
+      if (this.path.includes('image_manager_disk_cache')) {
+        throw new Error('EACCES');
+      }
       return listDirectory.call(this);
     });
     const measurement = await measureCachedImageBytes();

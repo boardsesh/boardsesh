@@ -185,14 +185,18 @@ vi.mock('../../../settings', async () => {
       }, []);
       const write = (next: unknown) => {
         settingsStore.values[key] = next;
-        for (const listener of settingsStore.listeners) listener();
+        for (const listener of settingsStore.listeners) {
+          listener();
+        }
       };
       return [settingsStore.values[key], write];
     },
     getSetting: (key: string) => settingsStore.values[key],
     setSetting: (key: string, next: unknown) => {
       settingsStore.values[key] = next;
-      for (const listener of settingsStore.listeners) listener();
+      for (const listener of settingsStore.listeners) {
+        listener();
+      }
     },
   };
 });
@@ -284,7 +288,9 @@ vi.mock('../../Button', () => ({
         'data-variant': variant ?? '',
         'data-disabled': String(Boolean(disabled)),
         onClick: () => {
-          if (!disabled) onPress();
+          if (!disabled) {
+            onPress();
+          }
         },
       },
       title,
@@ -299,7 +305,9 @@ vi.mock('../../SwitchRow', () => ({
       'data-disabled': String(Boolean(disabled)),
       'data-description': description ?? '',
       onClick: () => {
-        if (!disabled) onValueChange(!value);
+        if (!disabled) {
+          onValueChange(!value);
+        }
       },
     }),
 }));
@@ -394,29 +402,41 @@ function holdPill(container: HTMLElement) {
   fireEvent.contextMenu(container.querySelector(LENGTH_PILL) as HTMLElement);
 }
 
-describe('RestTimerSheet', () => {
-  beforeEach(() => {
-    harness.nowMs = NOW_MS;
-    harness.sessionId = 'session-1';
-    harness.isSharedSession = false;
-    harness.inAppBoardConnection = 'connectedByMe';
-    harness.fontScale = 1;
-    haptics.medium.mockClear();
-    haptics.selection.mockClear();
-    settingsStore.values = {
-      restTimerTargetSeconds: 120,
-      restTimerMode: 'afterTick',
-      restTimerAutoAdvance: false,
-      restTimerShowOnLockScreen: true,
-    };
-    settingsStore.listeners.clear();
-    sessionPresence.supportsRestTimer = true;
-    armRestTimer('afterTick', NOW_MS, 'session-1');
-  });
+beforeEach(() => {
+  harness.nowMs = NOW_MS;
+  harness.sessionId = 'session-1';
+  harness.isSharedSession = false;
+  harness.inAppBoardConnection = 'connectedByMe';
+  harness.fontScale = 1;
+  haptics.medium.mockClear();
+  haptics.selection.mockClear();
+  settingsStore.values = {
+    restTimerTargetSeconds: 120,
+    restTimerMode: 'afterTick',
+    restTimerAutoAdvance: false,
+    restTimerShowOnLockScreen: true,
+  };
+  settingsStore.listeners.clear();
+  sessionPresence.supportsRestTimer = true;
+  armRestTimer('afterTick', NOW_MS, 'session-1');
+});
 
-  afterEach(() => {
-    cleanup();
-    resetRestTimerStoreForTests();
+afterEach(() => {
+  cleanup();
+  resetRestTimerStoreForTests();
+});
+
+describe('RestTimerSheet', () => {
+  it('switches to a personal rest without changing the saved fixed window', () => {
+    settingsStore.values.restTimerMode = 'onTheMinute';
+    harness.isSharedSession = true;
+    armRestTimer('onTheMinute', NOW_MS, 'session-1');
+    const { container } = renderSheet();
+    fireEvent.click(container.querySelector('[data-switch="mobile.restTimer.personal"]') as HTMLElement);
+    expect(settingsStore.values.restTimerPersonal).toBe(true);
+    expect(settingsStore.values.restTimerMode).toBe('onTheMinute');
+    expect(container.querySelector(AUTO_ADVANCE_ROW)).toBeNull();
+    expect(container.querySelector('[data-button="mobile.restTimer.start"]')).not.toBeNull();
   });
 
   it('turns the Lock Screen countdown off and back on through the persisted setting', () => {
@@ -467,6 +487,11 @@ describe('RestTimerSheet', () => {
     fireEvent.click(container.querySelector('[data-button="mobile.restTimer.resume"]') as HTMLElement);
     expect(getRestTimerState().isRunning).toBe(true);
     expect(haptics.medium).toHaveBeenCalledTimes(2);
+    fireEvent.click(container.querySelector(PAUSE_BUTTON) as HTMLElement);
+    fireEvent.click(container.querySelector(RESET_BUTTON) as HTMLElement);
+    harness.nowMs += 60_000;
+    fireEvent.click(container.querySelector('[data-button="mobile.restTimer.start"]') as HTMLElement);
+    expect(getRestTimerState()).toMatchObject({ anchorMs: harness.nowMs, isRunning: true });
   });
 
   it('resets the cycle from the tonal Reset, which is a button and not a link', () => {
@@ -480,19 +505,13 @@ describe('RestTimerSheet', () => {
     expect(getRestTimerState().cycleId).toBeGreaterThan(beforeCycleId);
   });
 
-  it('keeps the transport mounted but DISABLED while waiting for the first tick', () => {
-    // `afterTick` before a climb: armed, nominally running, but with no anchor
-    // there is nothing to pause and nothing to reset.
+  it('starts manually before the first log, with no tick credit', () => {
     const { container } = renderSheet();
-    const pause = container.querySelector(PAUSE_BUTTON) as HTMLElement;
-    const reset = container.querySelector(RESET_BUTTON) as HTMLElement;
-
-    expect(pause.getAttribute('data-disabled')).toBe('true');
-    expect(reset.getAttribute('data-disabled')).toBe('true');
-
-    fireEvent.click(pause);
-    fireEvent.click(reset);
-    expect(getRestTimerState().isRunning).toBe(true);
+    expect(container.querySelector(RESET_BUTTON)?.getAttribute('data-disabled')).toBe('true');
+    fireEvent.click(container.querySelector('[data-button="mobile.restTimer.start"]') as HTMLElement);
+    expect(getRestTimerState()).toMatchObject({ anchorMs: NOW_MS, lastTick: null, lastTickAt: null });
+    expect(container.querySelector(PAUSE_BUTTON)).not.toBeNull();
+    expect(container.querySelector(RESET_BUTTON)?.getAttribute('data-disabled')).toBe('false');
   });
 
   it('shows the rest on ONE pill, in one notation, with no rail to scroll', () => {
@@ -756,26 +775,6 @@ describe('RestTimerSheet', () => {
 // (lib/session-timer/driver-rule.ts), so it can never offer an advance the
 // scheduler would refuse, or refuse one it would make.
 describe('RestTimerSheet auto-advance and who drives the wall', () => {
-  beforeEach(() => {
-    harness.nowMs = NOW_MS;
-    harness.sessionId = 'session-1';
-    harness.isSharedSession = false;
-    harness.inAppBoardConnection = 'connectedByMe';
-    harness.fontScale = 1;
-    settingsStore.values = {
-      restTimerTargetSeconds: 120,
-      restTimerMode: 'afterTick',
-      restTimerAutoAdvance: false,
-    };
-    settingsStore.listeners.clear();
-    armRestTimer('afterTick', NOW_MS, 'session-1');
-  });
-
-  afterEach(() => {
-    cleanup();
-    resetRestTimerStoreForTests();
-  });
-
   it('blocks the switch in a crew while nobody holds the wall', () => {
     harness.isSharedSession = true;
     harness.inAppBoardConnection = 'disconnected';

@@ -53,6 +53,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { sprayReferenceVisibilityCondition } from '@boardsesh/db/queries';
 import { redisClientManager } from '../../../redis/client';
 import { requireAdmin } from '../social/roles';
+import { publicClimbRelatedContent } from './public-climb-related-content';
 
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
@@ -88,7 +89,17 @@ export function holdHeatmapCacheKey(
 ): string {
   const relevant = Object.entries(input)
     .filter(([field, value]) => !HOLD_HEATMAP_IGNORED_FIELDS.has(field) && value !== undefined && value !== null)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   const digest = createHash('sha1')
     .update(JSON.stringify(relevant))
     .update(userId ?? '')
@@ -97,7 +108,9 @@ export function holdHeatmapCacheKey(
 }
 
 async function getCachedHoldHeatmap(cacheKey: string): Promise<HoldStat[] | null> {
-  if (!redisClientManager.isRedisConnected()) return null;
+  if (!redisClientManager.isRedisConnected()) {
+    return null;
+  }
   try {
     const cached = await redisClientManager.getClients().publisher.get(cacheKey);
     return cached === null ? null : (JSON.parse(cached) as HoldStat[]);
@@ -108,7 +121,9 @@ async function getCachedHoldHeatmap(cacheKey: string): Promise<HoldStat[] | null
 }
 
 function cacheHoldHeatmap(cacheKey: string, stats: HoldStat[]): void {
-  if (!redisClientManager.isRedisConnected()) return;
+  if (!redisClientManager.isRedisConnected()) {
+    return;
+  }
   try {
     redisClientManager
       .getClients()
@@ -120,6 +135,7 @@ function cacheHoldHeatmap(cacheKey: string, stats: HoldStat[]): void {
 }
 
 export const climbQueries = {
+  publicClimbRelatedContent,
   /**
    * Per-hold usage over the climbs a search matches — the hold heatmap's live
    * path. Admin only: every other climber answers this on device from the
@@ -173,11 +189,15 @@ export const climbQueries = {
     const cacheKey = isSpray ? null : holdHeatmapCacheKey(parsedInput, userId);
     if (cacheKey) {
       const cached = await getCachedHoldHeatmap(cacheKey);
-      if (cached) return cached;
+      if (cached) {
+        return cached;
+      }
     }
 
     const stats: HoldStat[] = await getHoldHeatmapData(dbRead, params, searchParams, userId);
-    if (cacheKey) cacheHoldHeatmap(cacheKey, stats);
+    if (cacheKey) {
+      cacheHoldHeatmap(cacheKey, stats);
+    }
     return stats;
   },
 
@@ -225,7 +245,9 @@ export const climbQueries = {
       // Spray walls are private catalogues and never materialised; the app
       // answers them from the wall it has mirrored on the phone. Checked first
       // so a wall answers every non-admin the same way, frames or not.
-      if (isSprayBoardType(boardType)) return [];
+      if (isSprayBoardType(boardType)) {
+        return [];
+      }
       const climbUuid = validated.climbUuid;
       if (!climbUuid) {
         // No materialised answer for an unsaved hold pattern. Throws: the
@@ -292,7 +314,9 @@ export const climbQueries = {
           ),
         )
         .limit(1);
-      if (!readableTarget) return [];
+      if (!readableTarget) {
+        return [];
+      }
       const targetHoldRows = await db
         .select({
           holdId: dbSchema.boardClimbHolds.holdId,
@@ -332,7 +356,9 @@ export const climbQueries = {
             holdState,
           }));
         }
-        if (needsTargetSize) sizeId = storedWoodsSizeId(climbRow?.compatibleSizeIds) ?? undefined;
+        if (needsTargetSize) {
+          sizeId = storedWoodsSizeId(climbRow?.compatibleSizeIds) ?? undefined;
+        }
       }
 
       // Always exclude the target climb itself from its own similar list.
@@ -344,14 +370,18 @@ export const climbQueries = {
       }));
     }
 
-    if (holds.length === 0) return [];
+    if (holds.length === 0) {
+      return [];
+    }
 
     // Fail closed rather than comparing across walls. On Woods the 8x10 and the
     // 12x12 both number their holds from 0, so an unscoped comparison happily
     // reports two unrelated climbs as a 100% match — worse than returning
     // nothing. Callers that can't supply a size (a frames-only lookup on a climb
     // that isn't saved yet) have to start sending one.
-    if (isSizeScopedSimilarityBoard(boardType) && sizeId === undefined) return [];
+    if (isSizeScopedSimilarityBoard(boardType) && sizeId === undefined) {
+      return [];
+    }
 
     // Redis-cached and single-flighted (#4968). The statement is a catalogue-wide
     // aggregate — see `similar-climbs-cache.ts` for the measured cost and for why
@@ -410,7 +440,9 @@ export const climbQueries = {
     // and the Redis cache key read this one object, so gating it here gates all
     // of them.
     const searchParams: ClimbSearchParams = gateCrossAngleStats(params.board_name, mapSearchInputToParams(parsedInput));
-    if (parsedInput.onlyFollowedAuthors) requireAuthenticated(ctx);
+    if (parsedInput.onlyFollowedAuthors) {
+      requireAuthenticated(ctx);
+    }
 
     if (DEBUG) {
       logger.info(
@@ -512,7 +544,9 @@ export const climbQueries = {
   ): Promise<SetterStat[]> => {
     await applyRateLimit(ctx, 60, 'setter-stats');
     const validated = validateInput(SetterStatsInputSchema, input, 'input');
-    if (validated.onlyFollowedAuthors) requireAuthenticated(ctx);
+    if (validated.onlyFollowedAuthors) {
+      requireAuthenticated(ctx);
+    }
 
     if (!isValidBoardName(validated.boardName)) {
       throw new Error(`Invalid board name: ${validated.boardName}. Must be one of: ${SUPPORTED_BOARDS.join(', ')}`);
@@ -591,14 +625,24 @@ export const climbQueries = {
     }
 
     // Validate all parameters
-    if (layoutId <= 0) throw new Error('Invalid layoutId: must be positive');
-    if (sizeId <= 0) throw new Error('Invalid sizeId: must be positive');
+    if (layoutId <= 0) {
+      throw new Error('Invalid layoutId: must be positive');
+    }
+    if (sizeId <= 0) {
+      throw new Error('Invalid sizeId: must be positive');
+    }
     // Aurora boards support negative tilt (e.g. -5°); mobile sends the live board angle here.
-    if (angle < -90 || angle > 90) throw new Error('Invalid angle: must be between -90 and 90');
+    if (angle < -90 || angle > 90) {
+      throw new Error('Invalid angle: must be between -90 and 90');
+    }
     validateInput(ExternalUUIDSchema, climbUuid, 'climbUuid');
-    if (sprayWallUuid != null) validateInput(UUIDSchema, sprayWallUuid, 'sprayWallUuid');
+    if (sprayWallUuid != null) {
+      validateInput(UUIDSchema, sprayWallUuid, 'sprayWallUuid');
+    }
 
-    if (DEBUG) logger.info('[climb] Fetching:', { boardName, layoutId, sizeId, setIds, angle, climbUuid });
+    if (DEBUG) {
+      logger.info('[climb] Fetching:', { boardName, layoutId, sizeId, setIds, angle, climbUuid });
+    }
 
     // A climb uuid is a 122-bit secret, so this is not an enumeration — but it is
     // the path a SHARED LINK takes, and a link that escaped once would otherwise
@@ -624,7 +668,9 @@ export const climbQueries = {
     // one. `!climb.userId` first, so an anonymous viewer never "equals" a
     // missing owner. Anything published is returned to everyone, whatever its
     // setter's account privacy; an unlisted climb resolves by its link.
-    if (boardName !== 'spray' && climb?.is_draft && (!climb.userId || climb.userId !== viewerUserId)) return null;
+    if (boardName !== 'spray' && climb?.is_draft && (!climb.userId || climb.userId !== viewerUserId)) {
+      return null;
+    }
     return climb;
   },
 
@@ -828,8 +874,11 @@ export const climbQueries = {
     for (const requestedUuid of uniqueClimbUuids) {
       const canonicalUuid = canonicalByAlias.get(requestedUuid) ?? requestedUuid;
       const requestedForCanonical = requestedUuidsByCanonical.get(canonicalUuid);
-      if (requestedForCanonical) requestedForCanonical.push(requestedUuid);
-      else requestedUuidsByCanonical.set(canonicalUuid, [requestedUuid]);
+      if (requestedForCanonical) {
+        requestedForCanonical.push(requestedUuid);
+      } else {
+        requestedUuidsByCanonical.set(canonicalUuid, [requestedUuid]);
+      }
     }
     const canonicalClimbUuids = [...requestedUuidsByCanonical.keys()];
     // One alias lookup plus this one stats query for the whole batch, whatever

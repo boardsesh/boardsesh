@@ -21,14 +21,16 @@ export class CrewParticipant {
         this.socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } })),
       );
       this.socket.on('message', (payload) => {
-        const message = JSON.parse(
-          (Buffer.isBuffer(payload)
-            ? payload
-            : Array.isArray(payload)
-              ? Buffer.concat(payload)
-              : Buffer.from(payload)
-          ).toString('utf8'),
-        ) as {
+        const resolveMessage = () => {
+          if (Buffer.isBuffer(payload)) {
+            return payload;
+          }
+          if (Array.isArray(payload)) {
+            return Buffer.concat(payload);
+          }
+          return Buffer.from(payload);
+        };
+        const message = JSON.parse(resolveMessage().toString('utf8')) as {
           type: string;
           id?: string;
           payload?: { data?: unknown; errors?: { message: string }[] };
@@ -37,15 +39,21 @@ export class CrewParticipant {
           clearTimeout(timer);
           resolveReady();
         }
-        if (message.type === 'ping') this.socket.send(JSON.stringify({ type: 'pong' }));
+        if (message.type === 'ping') {
+          this.socket.send(JSON.stringify({ type: 'pong' }));
+        }
         const pending = message.id ? this.pending.get(message.id) : undefined;
-        if (!pending) return;
+        if (!pending) {
+          return;
+        }
         if (message.type === 'next' || message.type === 'error') {
           clearTimeout(pending.timer);
           this.pending.delete(message.id!);
-          if (message.type === 'error' || message.payload?.errors?.length)
+          if (message.type === 'error' || message.payload?.errors?.length) {
             pending.reject(new Error(JSON.stringify(message.payload)));
-          else pending.resolve(message.payload?.data);
+          } else {
+            pending.resolve(message.payload?.data);
+          }
         }
       });
       this.socket.on('error', (error) => {
@@ -87,14 +95,18 @@ export function selectActiveTutorialSession(
   const active = sessions.filter(
     (session) => session.isActive && (session.boardPath === boardPath || session.boardPath.startsWith(`${boardPath}/`)),
   );
-  if (active.length !== 1) throw new Error(`Expected one active tutorial session, received ${active.length}.`);
+  if (active.length !== 1) {
+    throw new Error(`Expected one active tutorial session, received ${active.length}.`);
+  }
   return active[0].id;
 }
 
 type TutorialSession = { id: string; isActive: boolean; boardPath: string };
 
 async function readTutorialSessions(backend: URL, jwt: string | undefined): Promise<TutorialSession[]> {
-  if (!jwt) throw new Error('Primary tutorial account is not authenticated.');
+  if (!jwt) {
+    throw new Error('Primary tutorial account is not authenticated.');
+  }
   const response = await fetch(new URL('/graphql', backend), {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${jwt}` },
@@ -105,8 +117,12 @@ async function readTutorialSessions(backend: URL, jwt: string | undefined): Prom
     data?: { mySessions?: { id: string; isActive: boolean; boardPath: string }[] };
     errors?: unknown;
   };
-  if (!response.ok || result.errors) throw new Error('Could not discover the active tutorial session.');
-  if (!Array.isArray(result.data?.mySessions)) throw new Error('Tutorial session response has no session list.');
+  if (!response.ok || result.errors) {
+    throw new Error('Could not discover the active tutorial session.');
+  }
+  if (!Array.isArray(result.data?.mySessions)) {
+    throw new Error('Tutorial session response has no session list.');
+  }
   return result.data.mySessions;
 }
 
@@ -115,7 +131,9 @@ async function readTutorialSessionStatus(
   jwt: string | undefined,
   sessionId: string,
 ): Promise<'active' | 'ended'> {
-  if (!jwt) throw new Error('Primary tutorial account is not authenticated.');
+  if (!jwt) {
+    throw new Error('Primary tutorial account is not authenticated.');
+  }
   const response = await fetch(new URL('/graphql', backend), {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${jwt}` },
@@ -127,8 +145,9 @@ async function readTutorialSessionStatus(
     !response.ok ||
     result.errors ||
     (result.data?.sessionStatus !== 'active' && result.data?.sessionStatus !== 'ended')
-  )
+  ) {
     throw new Error('Captured tutorial session has no authoritative durable status.');
+  }
   return result.data!.sessionStatus as 'active' | 'ended';
 }
 
@@ -158,7 +177,9 @@ export async function tutorialSessionStillActive(
   sessionId: string,
 ): Promise<boolean> {
   const session = (await readTutorialSessions(backend, jwt)).find((candidate) => candidate.id === sessionId);
-  if (!session) throw new Error('Captured tutorial session is missing from its owner session list.');
+  if (!session) {
+    throw new Error('Captured tutorial session is missing from its owner session list.');
+  }
   return (await readTutorialSessionStatus(backend, jwt, sessionId)) === 'active';
 }
 
@@ -170,7 +191,9 @@ export async function authorizeTutorialCrew(
   sessionId: string,
   crewUserId: string,
 ): Promise<void> {
-  if (!crewUserId) throw new Error('Tutorial crew identity is missing.');
+  if (!crewUserId) {
+    throw new Error('Tutorial crew identity is missing.');
+  }
   const mutate = async (jwt: string, query: string, variables: Record<string, string>, field: string) => {
     const response = await fetch(new URL('/graphql', backend), {
       method: 'POST',
@@ -179,8 +202,9 @@ export async function authorizeTutorialCrew(
       signal: AbortSignal.timeout(15_000),
     });
     const result = (await response.json()) as { data?: Record<string, unknown>; errors?: unknown[] };
-    if (!response.ok || result.errors?.length || result.data?.[field] !== true)
+    if (!response.ok || result.errors?.length || result.data?.[field] !== true) {
       throw new Error('The private tutorial session could not authorize its authenticated crew participant.');
+    }
   };
   await mutate(crewJwt, REQUEST_RESOURCE_ACCESS, { kind: 'session', resourceId: sessionId }, 'requestResourceAccess');
   await mutate(

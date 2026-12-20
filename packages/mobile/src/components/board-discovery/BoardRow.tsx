@@ -8,6 +8,7 @@ import { spacing } from '../../theme/tokens';
 import { AppMenu } from '../AppMenu';
 import type { AppMenuHandle } from '../AppMenu.types';
 import { ArtRow } from '../ArtRow';
+import { StatusPill } from '../StatusPill';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import type { BoardCardMenu, DiscoveryBoardItem } from './BoardDiscoveryCardView';
@@ -49,8 +50,11 @@ function BoardRowSubtitle({ item, copy }: { item: DiscoveryBoardItem; copy: Boar
   const showGlyphs = !selected && copy.importLabel === null;
   const pinGlyph = showGlyphs && item.isPinned === true;
   const offlineGlyph = showGlyphs ? copy.offlineGlyph : null;
-  if (!text && !pinGlyph && offlineGlyph === null) return null;
-  return (
+  const detailLines = item.detailLines ?? EMPTY_LINES;
+  if (!text && !pinGlyph && offlineGlyph === null && detailLines.length === 0) {
+    return null;
+  }
+  const line = (
     <View style={styles.subtitleLine}>
       {copy.importLabel !== null ? (
         <View style={[styles.importDot, { backgroundColor: systemColors.secondaryLabel }]} />
@@ -66,7 +70,24 @@ function BoardRowSubtitle({ item, copy }: { item: DiscoveryBoardItem; copy: Boar
       ) : null}
     </View>
   );
+  if (detailLines.length === 0) {
+    return line;
+  }
+  return (
+    <View style={styles.subtitleBlock}>
+      {line}
+      {detailLines.map((detail, index) => (
+        // Lines of one row, fixed for its lifetime: the index is their identity.
+        // oxlint-disable-next-line react/no-array-index-key
+        <Text key={index} variant="footnote" tone="secondary" numberOfLines={2}>
+          {detail}
+        </Text>
+      ))}
+    </View>
+  );
 }
+
+const EMPTY_LINES: readonly string[] = [];
 
 /**
  * One board in an inset-grouped list: the picker's At {gym} and Your boards.
@@ -103,7 +124,7 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
   // otherwise leave without a route to the press.
   const accessibilityActions = useMemo(() => {
     const menuRows: AccessibilityActionInfo[] = rows
-      .filter((row) => row.action !== 'climb_here')
+      .filter((row) => row.action !== 'climb_here' && !row.disabled)
       .map((row) => ({ name: row.action, label: row.label }));
     return menuRows.length > 0 ? rowAccessibilityActionsWith(...menuRows) : undefined;
   }, [rows]);
@@ -114,13 +135,25 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
         handlePress();
         return;
       }
-      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here');
-      if (index >= 0) runMenuRow(index, 'accessibility');
+      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
+      if (index >= 0) {
+        runMenuRow(index, 'accessibility');
+      }
     },
     [rows, handlePress, runMenuRow],
   );
 
   const actionsLabel = t('mobile.discovery.cardActionsAria', { name: item.title });
+  // VoiceOver reads the row as one element, so the badge and the detail lines
+  // a wall list draws go into its label too.
+  const lockedLabel = item.accessLocked ? t('mobile.friendBoards.lockedAria') : null;
+  const rowAccessibilityLabel = useMemo(
+    () =>
+      [boardItemAccessibilityLabel(item, copy), item.badge, lockedLabel, ...(item.detailLines ?? [])]
+        .filter(Boolean)
+        .join(', '),
+    [item, copy, lockedLabel],
+  );
   const wrapTarget = useCallback(
     (target: ReactElement) => (
       <AppMenu
@@ -143,24 +176,47 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
   );
 
   const checkmark = selected ? <Icon name="check.small" size={17} color={selection.checkmark} /> : null;
-  const accessory = hasMenuRows ? (
-    <View style={styles.trailing}>
-      {checkmark}
-      <AppMenu
-        // A new board here gets a fresh ⋯, which closes a menu drawn for the last one.
-        key={item.key}
-        iconName="more"
-        iconAppearance="plain"
-        anchorSize={BOARD_MENU_BUTTON_SIZE}
-        accessibilityLabel={actionsLabel}
-        actions={menuActions}
-        onSelectIndex={selectFromMenuButton}
-      />
-    </View>
-  ) : selected ? (
-    'checkmark'
-  ) : undefined;
+  const resolveAccessory = () => {
+    if (hasMenuRows) {
+      return (
+        <View style={styles.trailing}>
+          {checkmark}
+          <AppMenu
+            // A new board here gets a fresh ⋯, which closes a menu drawn for the last one.
+            key={item.key}
+            iconName="more"
+            iconAppearance="plain"
+            anchorSize={BOARD_MENU_BUTTON_SIZE}
+            accessibilityLabel={actionsLabel}
+            actions={menuActions}
+            onSelectIndex={selectFromMenuButton}
+          />
+        </View>
+      );
+    }
+    if (selected) {
+      return 'checkmark' as const;
+    }
+    return undefined;
+  };
+  const accessory = resolveAccessory();
 
+  const resolveStatus = () => {
+    if ((item.openReportCount ?? 0) > 0) {
+      return <StatusPill label={t('reportReview.statusPill')} tone="warning" testID="board-row-reported" />;
+    }
+    if (item.badge) {
+      return <StatusPill label={item.badge} testID="board-row-badge" />;
+    }
+    if (item.accessLocked) {
+      return (
+        <View testID="board-row-locked">
+          <Icon name="lock" size={BOARD_SUBTITLE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
+        </View>
+      );
+    }
+    return undefined;
+  };
   return (
     <ArtRow
       art={art}
@@ -169,13 +225,15 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
       // A list to choose from: body titles, the one you're on in semibold.
       titleVariant="body"
       subtitle={<BoardRowSubtitle item={item} copy={copy} />}
+      // Beside the title, never on the art: a report waits on this climber.
+      status={resolveStatus()}
       accessory={accessory}
       selected={selected}
       onPress={handlePress}
       onLongPress={onLongPress}
       delayLongPress={BOARD_MENU_LONG_PRESS_DELAY_MS}
       longPressAccessibilityLabel={hasMenuRows ? actionsLabel : undefined}
-      accessibilityLabel={boardItemAccessibilityLabel(item, copy)}
+      accessibilityLabel={rowAccessibilityLabel}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
       wrapTarget={hasMenuRows ? wrapTarget : undefined}
@@ -191,6 +249,9 @@ const styles = StyleSheet.create({
   },
   subtitleText: {
     flexShrink: 1,
+  },
+  subtitleBlock: {
+    gap: 2,
   },
   importDot: {
     width: 6,

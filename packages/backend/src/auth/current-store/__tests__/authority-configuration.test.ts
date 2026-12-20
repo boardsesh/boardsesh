@@ -88,7 +88,9 @@ describe('the deleted-address digest key in every staged mode', () => {
       expect(logged).toHaveBeenCalledOnce();
       const [line] = logged.mock.calls[0] as unknown as [string];
       expect(line).toContain(DELETED_EMAIL_KEY_ENV);
-      if (key) expect(line.includes(key.trim())).toBe(false);
+      if (key) {
+        expect(line.includes(key.trim())).toBe(false);
+      }
     }
   });
 });

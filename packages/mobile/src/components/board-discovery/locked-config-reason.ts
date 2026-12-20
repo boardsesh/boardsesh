@@ -34,7 +34,11 @@ export type LockedConfigBoard = {
  * form has always read it.
  */
 export function lockedConfigReason(board: LockedConfigBoard): LockedConfigReason | null {
-  if (board.canEdit !== true) return 'permission';
-  if (toBoardName(board.boardType) === 'spray') return 'spray';
+  if (board.canEdit !== true) {
+    return 'permission';
+  }
+  if (toBoardName(board.boardType) === 'spray') {
+    return 'spray';
+  }
   return null;
 }

@@ -18,7 +18,9 @@ if (!process.argv.includes('--apply')) {
   console.log('Apply with SYNC_CUTOFF_ADMIN_DATABASE_URL and --apply. No application tables are changed.');
 } else {
   const adminUrl = process.env.SYNC_CUTOFF_ADMIN_DATABASE_URL;
-  if (!adminUrl) throw new Error('SYNC_CUTOFF_ADMIN_DATABASE_URL is required with --apply');
+  if (!adminUrl) {
+    throw new Error('SYNC_CUTOFF_ADMIN_DATABASE_URL is required with --apply');
+  }
   const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
   try {
     await admin.begin(async (transaction) => {
@@ -35,10 +37,11 @@ if (!process.argv.includes('--apply')) {
       `;
       if (existingHelper.exists) {
         const [existingContract] = await transaction.unsafe<{ matches: boolean }[]>(contractSql);
-        if (!existingContract.matches)
+        if (!existingContract.matches) {
           throw new Error(
             'Existing cutoff helper has unsafe body, owner, membership, or ACL; inspect it before applying',
           );
+        }
         return;
       }
       const [existingOwner] = await transaction<{ safe: boolean }[]>`
@@ -46,7 +49,9 @@ if (!process.argv.includes('--apply')) {
                AND rolinherit AND NOT rolreplication AND NOT rolbypassrls AS safe
         FROM pg_catalog.pg_roles WHERE rolname = ${OWNER_ROLE}
       `;
-      if (existingOwner && !existingOwner.safe) throw new Error('Existing cutoff owner has unsafe role attributes');
+      if (existingOwner && !existingOwner.safe) {
+        throw new Error('Existing cutoff owner has unsafe role attributes');
+      }
       if (!existingOwner) {
         await transaction.unsafe(
           `CREATE ROLE ${OWNER_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOREPLICATION NOBYPASSRLS`,
@@ -61,7 +66,9 @@ if (!process.argv.includes('--apply')) {
              OR (member.rolname = ${OWNER_ROLE} AND granted.rolname <> 'pg_read_all_stats')
         ) AS unsafe
       `;
-      if (memberships.unsafe) throw new Error('Cutoff owner must have no login/owner-role membership edges');
+      if (memberships.unsafe) {
+        throw new Error('Cutoff owner must have no login/owner-role membership edges');
+      }
       await transaction.unsafe(
         privileges.version >= 160000
           ? `GRANT pg_read_all_stats TO ${OWNER_ROLE} WITH ADMIN FALSE, INHERIT TRUE, SET FALSE`
@@ -77,10 +84,13 @@ if (!process.argv.includes('--apply')) {
       const [runtimeAccess] = await transaction<{ hasStats: boolean }[]>`
         SELECT pg_catalog.pg_has_role(${runtimeRole}, 'pg_read_all_stats', 'USAGE') AS "hasStats"
       `;
-      if (runtimeAccess.hasStats) throw new Error('Runtime role must not inherit pg_read_all_stats');
+      if (runtimeAccess.hasStats) {
+        throw new Error('Runtime role must not inherit pg_read_all_stats');
+      }
       const [installedContract] = await transaction.unsafe<{ matches: boolean }[]>(contractSql);
-      if (!installedContract.matches)
+      if (!installedContract.matches) {
         throw new Error('Installed cutoff helper does not satisfy its exact privilege contract');
+      }
     });
     console.log('Installed the cutoff helper; runtime has EXECUTE without activity visibility.');
   } finally {

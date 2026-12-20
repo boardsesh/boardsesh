@@ -25,7 +25,9 @@ export function resolveMoonBoardImportDecision(
   databaseUrl: string,
   allowRemoteEnvValue: string | undefined,
 ): MoonBoardImportDecision {
-  if (isLocalDatabaseUrl(databaseUrl)) return 'local';
+  if (isLocalDatabaseUrl(databaseUrl)) {
+    return 'local';
+  }
   return allowRemoteEnvValue === '1' ? 'remote-allowed' : 'remote-refused';
 }
 
@@ -42,7 +44,9 @@ export function resolveMoonBoardImportDecision(
 export function assertMoonBoardImportAllowed(databaseUrl: string, scriptLabel: string): void {
   const decision = resolveMoonBoardImportDecision(databaseUrl, process.env[MOONBOARD_IMPORT_ALLOW_REMOTE_ENV_VAR]);
 
-  if (decision === 'local') return;
+  if (decision === 'local') {
+    return;
+  }
 
   if (decision === 'remote-allowed') {
     console.warn(

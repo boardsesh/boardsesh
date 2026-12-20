@@ -11,8 +11,7 @@ import type { AuthResult } from '../middleware/auth';
 import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from '../websocket/client-ip';
 import { CLIENT_PLATFORM_HEADER, type ConnectionContext } from '@boardsesh/shared-schema';
 import { CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
-import { maxDepthPlugin } from '@escape.tech/graphql-armor-max-depth';
-import { costLimitPlugin } from '@escape.tech/graphql-armor-cost-limit';
+import { operationLimitsPlugin } from './query-validation';
 import { isLocalDevelopment, isTestEnvironment } from '@boardsesh/db/client/config';
 import { logger } from '../utils/logger';
 import { wasErrorReported } from '../utils/sentry-dedupe';
@@ -24,16 +23,23 @@ import { appleAdsTokenPrivacyPlugin, sanitizeAppleAdsLogArgument } from './apple
 import { resolveEdgeRegionCode, resolveFlagCountry } from '../utils/flag-country';
 import { getTrustedClientIp } from '../utils/client-ip';
 import { boardShareTokenPrivacyPlugin, sanitizeBoardShareLogArgument } from './board-share-token-privacy';
+import { addressLookupPrivacyPlugin, sanitizeAddressLookupLogArgument } from './address-lookup-privacy';
+import { OFFLINE_WRITE_DELIVERY_HEADER, OFFLINE_WRITE_RELEASE_HEADER } from '@boardsesh/shared-schema';
+import { parseOfflineWriteDeliveryId, parseOfflineWriteRelease } from './offline-write-delivery';
 
 function sanitizeTokenLogArgument(argument: unknown): unknown {
-  return sanitizeBoardShareLogArgument(sanitizeAppleAdsLogArgument(argument));
+  return sanitizeAddressLookupLogArgument(sanitizeBoardShareLogArgument(sanitizeAppleAdsLogArgument(argument)));
 }
 
 async function authenticateHttpBearer(authHeader: string | null): Promise<AuthResult | null> {
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const bearerMatch = /^Bearer(?:\s+(.*))?$/i.exec(authHeader.trim());
-  if (!bearerMatch) return null;
+  if (!bearerMatch) {
+    return null;
+  }
 
   const token = bearerMatch[1]?.trim() ?? '';
   // Preserve the deployed transport contract: an invalid or expired optional
@@ -49,7 +55,9 @@ async function authenticateHttpBearer(authHeader: string | null): Promise<AuthRe
         extensions: { code: 'UNAUTHENTICATED', http: { status: 401 } },
       });
     }
-    if (!isAuthAdmissionUnavailable(error)) throw error;
+    if (!isAuthAdmissionUnavailable(error)) {
+      throw error;
+    }
     throw new GraphQLError('Authentication is temporarily unavailable', {
       extensions: { code: 'SERVICE_UNAVAILABLE', http: { status: 503 } },
     });
@@ -112,6 +120,8 @@ export async function buildHttpConnectionContext({
   return {
     connectionId: `http-${uuidv4()}`,
     transport: 'http' as const,
+    offlineWriteDeliveryId: parseOfflineWriteDeliveryId(request.headers.get(OFFLINE_WRITE_DELIVERY_HEADER)),
+    offlineWriteRelease: parseOfflineWriteRelease(request.headers.get(OFFLINE_WRITE_RELEASE_HEADER)),
     sessionId: undefined,
     userId: authResult?.userId,
     credentialExpiresAt: authResult?.credentialExpiresAt,
@@ -145,19 +155,18 @@ export function createYogaInstance() {
   const yoga = createYoga<NodeServerContext>({
     schema,
     graphqlEndpoint: '/graphql',
-    // Depth/cost limiting for HTTP GraphQL requests.
-    // WebSocket subscriptions are protected separately via onSubscribe in websocket/setup.ts
+    // HTTP and WebSocket requests share the same depth and cost validation rules.
     // Response compression: Railway bills uncompressed egress even though
     // Cloudflare compresses to the client. See ./response-compression.ts.
     // clientUsagePlugin counts operations per client identity for the
     // once-a-minute usage summary (services/client-usage.ts); it gates nothing.
     plugins: [
-      maxDepthPlugin({ n: 10 }),
-      costLimitPlugin({ maxCost: 5000 }),
+      operationLimitsPlugin(),
       responseCompressionPlugin(),
       clientUsagePlugin(),
       appleAdsTokenPrivacyPlugin(),
       boardShareTokenPrivacyPlugin(),
+      addressLookupPrivacyPlugin(),
     ],
     // Context function - extract auth and the trusted client IP from HTTP requests.
     // `req` is the Node request `server.ts` hands to `yoga.handle`; it carries the
@@ -190,11 +199,17 @@ export function createYogaInstance() {
         // Skip GraphQLErrors triggered purely by client input (no originalError):
         // validation, parse, depth/cost limit, auth — high volume, low signal.
         for (const arg of safeArgs) {
-          if (!(arg instanceof Error)) continue;
-          if (arg instanceof GraphQLError && !arg.originalError) continue;
+          if (!(arg instanceof Error)) {
+            continue;
+          }
+          if (arg instanceof GraphQLError && !arg.originalError) {
+            continue;
+          }
           // A resolver already reported this with finer-grained tags/context
           // (e.g. createSession); don't emit a duplicate event.
-          if (wasErrorReported(arg)) continue;
+          if (wasErrorReported(arg)) {
+            continue;
+          }
           Sentry.captureException(arg, { tags: { source: 'graphql-yoga' } });
         }
       },

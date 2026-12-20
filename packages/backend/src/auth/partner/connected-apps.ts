@@ -6,6 +6,7 @@ import {
   oauthConnections,
   oauthConsent,
   oauthRefreshToken,
+  oauthMcpClientPolicy,
 } from '@boardsesh/db/schema/auth';
 import { endPartnerConnection } from './connection';
 import { lockPartnerConnection } from './locks';
@@ -57,10 +58,12 @@ export async function listConnectedApps(database: PartnerDatabase, userId: strin
       publisherName: oauthAppPolicy.publisherName,
       disabled: oauthClient.disabled,
       suspendedAt: oauthAppPolicy.suspendedAt,
+      mcpSuspendedAt: oauthMcpClientPolicy.suspendedAt,
     })
     .from(oauthConnections)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConnections.clientId))
     .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthConnections.clientId))
+    .leftJoin(oauthMcpClientPolicy, eq(oauthMcpClientPolicy.clientId, oauthConnections.clientId))
     .where(
       and(
         eq(oauthConnections.userId, userId),
@@ -69,13 +72,17 @@ export async function listConnectedApps(database: PartnerDatabase, userId: strin
       ),
     )
     .orderBy(desc(oauthConnections.connectedAt), oauthConnections.id);
-  if (connections.length === 0) return [];
+  if (connections.length === 0) {
+    return [];
+  }
 
   const clientIds = connections.map((connection) => connection.clientId);
   const scopesByClient = new Map<string, Set<string>>();
   const addScopes = (clientId: string, scopes: readonly string[]) => {
     const known = scopesByClient.get(clientId) ?? new Set<string>();
-    for (const scope of scopes) known.add(scope);
+    for (const scope of scopes) {
+      known.add(scope);
+    }
     scopesByClient.set(clientId, known);
   };
 
@@ -88,7 +95,9 @@ export async function listConnectedApps(database: PartnerDatabase, userId: strin
     .orderBy(desc(oauthConsent.updatedAt));
   const consentRead = new Set<string>();
   for (const consent of consents) {
-    if (consentRead.has(consent.clientId)) continue;
+    if (consentRead.has(consent.clientId)) {
+      continue;
+    }
     consentRead.add(consent.clientId);
     addScopes(consent.clientId, consent.scopes);
   }
@@ -123,7 +132,7 @@ export async function listConnectedApps(database: PartnerDatabase, userId: strin
     // Filtered on above; the column is nullable only for approvals not yet redeemed.
     connectedAt: connection.connectedAt as Date,
     lastUsedAt: connection.lastUsedAt,
-    suspended: connection.disabled === true || connection.suspendedAt !== null,
+    suspended: connection.disabled === true || connection.suspendedAt !== null || Boolean(connection.mcpSuspendedAt),
   }));
 }
 
@@ -145,18 +154,26 @@ export async function disconnectConnectedApp(
     .select({ clientId: oauthConnections.clientId })
     .from(oauthConnections)
     .where(and(eq(oauthConnections.id, connectionId), eq(oauthConnections.userId, userId)));
-  if (!owned) return 'not_found';
+  if (!owned) {
+    return 'not_found';
+  }
 
   try {
     return await runInPartnerTransaction(database, async (transaction) => {
       const connection = await lockPartnerConnection(transaction, userId, owned.clientId);
-      if (!connection || connection.id !== connectionId) return 'not_found';
-      if (connection.revokedAt) return 'already_disconnected';
+      if (!connection || connection.id !== connectionId) {
+        return 'not_found';
+      }
+      if (connection.revokedAt) {
+        return 'already_disconnected';
+      }
       await endPartnerConnection(transaction, connection, 'climber_disconnect');
       return 'disconnected';
     });
   } catch (error) {
-    if (isPartnerDatabaseBusy(error)) return 'busy';
+    if (isPartnerDatabaseBusy(error)) {
+      return 'busy';
+    }
     throw error;
   }
 }

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../lib/i18n/config';
+import { setGradeFormatLocale } from '../lib/grade-format-preference';
 import { syncDocumentLanguage } from '../lib/i18n/document-language';
 import {
   getStoredLocaleOverride,
@@ -31,6 +32,8 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
 
   useEffect(() => {
     syncDocumentLanguage(resolvedLanguage);
+    // Spanish, French, German and Italian climbers default to Font grades until they pick one.
+    setGradeFormatLocale(resolvedLanguage);
   }, [resolvedLanguage]);
 
   // Hydrate the persisted override and apply it before the first paint. The
@@ -43,7 +46,9 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
     let cancelled = false;
     async function hydrate() {
       const stored = initialLocale ?? (await getStoredLocaleOverride());
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setLocalePreferenceState(stored);
       const language = resolveLanguage(stored);
       if (language !== i18n.language) {
@@ -57,7 +62,9 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
         // lost for this session only.
       })
       .finally(() => {
-        if (!cancelled) setIsReady(true);
+        if (!cancelled) {
+          setIsReady(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -68,11 +75,12 @@ export function I18nProvider({ children, initialLocale, persistPreferences = tru
     (next: LocaleOverride) => {
       setLocalePreferenceState(next);
       void i18n.changeLanguage(resolveLanguage(next));
-      if (persistPreferences)
+      if (persistPreferences) {
         void setStoredLocaleOverride(next).catch(() => {
           // Keep the in-memory choice on a write failure so the session reflects
           // the pick; reverting would visibly snap the selection back.
         });
+      }
     },
     [persistPreferences],
   );

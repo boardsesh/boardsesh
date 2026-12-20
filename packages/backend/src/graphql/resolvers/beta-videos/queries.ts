@@ -14,6 +14,7 @@ import {
   normalizeBetaVideoUrl,
 } from '../../../lib/instagram-meta';
 import { fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
+import { resolveInstagramShareUrl } from './instagram-share-link';
 import {
   cacheInstagramThumbnail,
   cacheTikTokThumbnail,
@@ -93,9 +94,13 @@ const RECENT_BETA_LINKS_CACHE_SIZE = RECENT_BETA_LINKS_MAX_LIMIT;
 // doesn't look like a recognisable instagram.com profile URL. Exported for
 // the ascents feed's hasBetaVideo, which shares these ownership semantics.
 export function extractInstagramHandle(profileUrl: string | null): string | null {
-  if (!profileUrl) return null;
+  if (!profileUrl) {
+    return null;
+  }
   const trimmed = profileUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   const match = trimmed.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]+)\/?/i);
   return match ? match[1] : null;
 }
@@ -153,7 +158,9 @@ async function persistEnriched(row: Row, persistedThumbnail: string | null, newU
   const needsDbUpdate =
     (persistedThumbnail && persistedThumbnail !== row.thumbnail) ||
     (newUsername && newUsername !== row.foreignUsername);
-  if (!needsDbUpdate) return;
+  if (!needsDbUpdate) {
+    return;
+  }
   try {
     await db
       .update(dbSchema.boardBetaLinks)
@@ -261,7 +268,9 @@ function makeLimiter(concurrency: number): <T>(task: () => Promise<T>) => Promis
   const queue: Array<() => void> = [];
 
   const next = (): void => {
-    if (active >= concurrency) return;
+    if (active >= concurrency) {
+      return;
+    }
     const release = queue.shift();
     if (release) {
       active++;
@@ -296,17 +305,27 @@ async function withVisibleBetaBoards<T extends { boardId: number | null }>(
     items.map((item) => item.boardId),
     viewerId,
   );
-  return items.map((item) =>
-    item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)
-      ? item
-      : { ...item, boardId: null },
-  );
+  return items.map((item) => {
+    if (item.boardId == null || visible.has(item.boardId) || (!!viewerId && authorOf(item) === viewerId)) {
+      return item;
+    }
+    return {
+      ...item,
+      boardId: null,
+    };
+  });
 }
 
 async function enrichRowSafe(row: Row): Promise<BetaLinkResult | null> {
-  if (isKayaClimbUrl(row.link)) return null;
-  if (isInstagramUrl(row.link)) return enrichRow(row, INSTAGRAM_ENRICH);
-  if (isTikTokUrl(row.link)) return enrichRow(row, TIKTOK_ENRICH);
+  if (isKayaClimbUrl(row.link)) {
+    return null;
+  }
+  if (isInstagramUrl(row.link)) {
+    return enrichRow(row, INSTAGRAM_ENRICH);
+  }
+  if (isTikTokUrl(row.link)) {
+    return enrichRow(row, TIKTOK_ENRICH);
+  }
   // Unknown platform: serve only an already-cached thumbnail (don't hot-link
   // an arbitrary URL).
   return passthroughResult(row);
@@ -337,9 +356,13 @@ type RecentBetaLinksScope = {
 };
 
 function recentBetaLinksScopeKey(scope: RecentBetaLinksScope): string {
-  if (!scope.boardType) return 'global';
+  if (!scope.boardType) {
+    return 'global';
+  }
   const boardType = encodeURIComponent(scope.boardType);
-  if (scope.layoutId === null) return `board:${boardType}`;
+  if (scope.layoutId === null) {
+    return `board:${boardType}`;
+  }
   return `board:${boardType}:layout:${scope.layoutId}`;
 }
 
@@ -457,7 +480,9 @@ async function getCachedRecentBetaLinks(scope: RecentBetaLinksScope): Promise<Ca
     }
   } else {
     const fallback = localFallbackRows.get(scopeKey);
-    if (fallback && fallback.expiresAt > Date.now()) return fallback.rows;
+    if (fallback && fallback.expiresAt > Date.now()) {
+      return fallback.rows;
+    }
   }
 
   // Same pool-exhaustion hazard as popularBoardConfigs (#4463): the other half
@@ -511,7 +536,9 @@ export async function warmRecentBetaLinksCache(): Promise<void> {
   // No Redis means there's no cache to warm — running the CTE here would
   // just discard the result. Skip the work and the log so dev/test logs
   // stay honest.
-  if (!redisClientManager.isRedisConnected()) return;
+  if (!redisClientManager.isRedisConnected()) {
+    return;
+  }
 
   let generation: string;
   try {
@@ -555,7 +582,9 @@ export async function invalidateRecentBetaLinksCache(): Promise<void> {
   // Drop the Redis-less copy too, or a dev/CI server would serve the pre-save
   // strip for up to REDISLESS_FALLBACK_TTL_MS after a new link lands.
   dropRecentBetaLinksFallback();
-  if (!redisClientManager.isRedisConnected()) return;
+  if (!redisClientManager.isRedisConnected()) {
+    return;
+  }
   try {
     const { publisher } = redisClientManager.getClients();
     // A generation in every scope key makes invalidation atomic for global,
@@ -564,6 +593,28 @@ export async function invalidateRecentBetaLinksCache(): Promise<void> {
   } catch (err) {
     logger.error('[RecentBetaLinks] Redis invalidation failed:', err);
   }
+}
+
+/** Public marketing reads never enrich media or write metadata during rendering. */
+export async function getStoredPublicBetaLinks(boardType: string, climbUuid: string) {
+  if (isSprayBoardType(boardType)) {
+    return { links: [], hasMore: false };
+  }
+  const rows = await db
+    .select()
+    .from(dbSchema.boardBetaLinks)
+    .where(
+      and(
+        eq(dbSchema.boardBetaLinks.boardType, boardType),
+        eq(dbSchema.boardBetaLinks.climbUuid, climbUuid),
+        betaPrivacyCondition(undefined),
+      ),
+    )
+    .orderBy(desc(dbSchema.boardBetaLinks.createdAt), dbSchema.boardBetaLinks.link)
+    .limit(51);
+  const visibleRows = await withVisibleBetaBoards(rows, undefined);
+  const links = visibleRows.filter((row) => !isKayaClimbUrl(row.link)).map(passthroughResult);
+  return { links: links.slice(0, 50), hasMore: rows.length === 51 };
 }
 
 export const betaLinkQueries = {
@@ -618,9 +669,8 @@ export const betaLinkQueries = {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 30, 'beta-link-preview');
 
-    // Strip Instagram share-attribution params so the preview echoes the same
-    // clean URL we'd store, and the meta fetch keys off the canonical form.
-    const normalizedLink = normalizeBetaVideoUrl(link);
+    // Echo the URL we'd store (/share/ resolved, ?igsh= stripped) so the meta fetch keys off the permalink.
+    const normalizedLink = (await resolveInstagramShareUrl(link)) ?? normalizeBetaVideoUrl(link);
     const preview: BetaLinkPreviewResult = {
       link: normalizedLink,
       thumbnail: null,
@@ -729,7 +779,9 @@ export const betaLinkQueries = {
     const authorsByLink = new Map<BetaLinkResult, string | null>();
     const filtered: RecentBetaLinkResult[] = [];
     for (const r of cached) {
-      if (isKayaClimbUrl(r.link)) continue;
+      if (isKayaClimbUrl(r.link)) {
+        continue;
+      }
       // The CTE filters `thumbnail LIKE '/static/beta-link-thumbnails/%'`,
       // so every cached row's thumbnail is already on our static prefix —
       // no isOurS3Url() re-check needed in this path.
@@ -750,7 +802,9 @@ export const betaLinkQueries = {
         layoutId: r.layout_id ?? null,
       });
       authorsByLink.set(filtered[filtered.length - 1].betaLink, r.created_by_user_id);
-      if (filtered.length >= cappedLimit) break;
+      if (filtered.length >= cappedLimit) {
+        break;
+      }
     }
     const betaLinks = await withVisibleBetaBoards(
       filtered.map((item) => item.betaLink),
@@ -773,7 +827,9 @@ export const betaLinkQueries = {
     { userId, limit, offset }: { userId: string; limit?: number | null; offset?: number | null },
     ctx: ConnectionContext,
   ): Promise<RecentBetaLinkResult[]> => {
-    if (!(await canViewUserActivity(ctx?.userId, userId))) return [];
+    if (!(await canViewUserActivity(ctx?.userId, userId))) {
+      return [];
+    }
     const cappedLimit = Math.min(Math.max(limit ?? USER_BETA_LINKS_DEFAULT_LIMIT, 1), USER_BETA_LINKS_MAX_LIMIT);
     // Offset paging: the client advances by `limit` per page and infers
     // hasMore from a full page coming back. The post-fetch KayaClimb filter

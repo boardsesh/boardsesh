@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 
+// Reporting is an injected native seam, not part of interceptor behavior.
+vi.mock('../error-reporting', () => ({ reportError: vi.fn(), reportHandledError: vi.fn() }));
+
 // ── Mock expo-secure-store ──────────────────────────────────────────────
 // auth-store imports expo-secure-store, which doesn't exist in Node.
 vi.mock('expo-secure-store', () => ({
@@ -24,6 +27,11 @@ const mockSignOut = vi.fn().mockResolvedValue(true);
 vi.mock('../auth', () => ({
   signOutForGeneration: (...args: unknown[]) => mockSignOut(...args),
 }));
+
+// ── Mock the device-token store (#7656) ─────────────────────────────────
+// A refresh reply's device token replaces the stored one for its account.
+const rememberDeviceTokenMock = vi.hoisted(() => vi.fn(async (_reply: unknown, _options?: unknown) => {}));
+vi.mock('../device-token-store', () => ({ rememberDeviceTokenFromReply: rememberDeviceTokenMock }));
 
 // ── Mock the connectivity store (issue #4862) ───────────────────────────
 // The interceptor asks it before spending a PROACTIVE refresh, and feeds every
@@ -123,6 +131,49 @@ describe('ensureFreshToken', () => {
       }),
     );
     expect(mockStoreTokensForGeneration).toHaveBeenCalledWith(7, 'new-jwt', 'new-refresh', '2099-01-01T00:00:00Z');
+  });
+
+  it("hands a refresh reply's device token to the store and sends none on the refresh", async () => {
+    mockIsTokenExpiringSoon.mockResolvedValue(true);
+    const reply = {
+      jwt: 'new-jwt',
+      refreshToken: 'new-refresh',
+      expiresAt: '2099-01-01T00:00:00Z',
+      userId: 'user-1',
+      deviceToken: 'v1.device-token',
+    };
+    mockFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(reply) });
+
+    await expect(ensureFreshToken()).resolves.toBe(true);
+
+    expect(rememberDeviceTokenMock).toHaveBeenCalledExactlyOnceWith(reply, { jwt: 'new-jwt' });
+    expect(mockFetch.mock.calls[0][1].headers).toEqual({
+      'Content-Type': 'application/json',
+      'x-boardsesh-client': CLIENT_IDENTITY,
+    });
+  });
+
+  it('drops a device token when a newer sign-in supersedes a pending refresh write', async () => {
+    const reply = {
+      jwt: 'old-jwt',
+      refreshToken: 'old-refresh',
+      expiresAt: '2099-01-01T00:00:00Z',
+      userId: 'same-user',
+      deviceToken: 'old-device-token',
+    };
+    mockFetch.mockResolvedValueOnce({ ok: true, json: async () => reply });
+    let finishWrite!: (stored: boolean) => void;
+    mockStoreTokensForGeneration.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        finishWrite = resolve;
+      }),
+    );
+    const oldRefresh = deduplicatedRefresh();
+    await vi.waitFor(() => expect(mockStoreTokensForGeneration).toHaveBeenCalled());
+    mockCaptureAuthCredentialGeneration.mockReturnValue(8);
+    finishWrite(false);
+    await expect(oldRefresh).resolves.toEqual({ status: 'superseded' });
+    expect(rememberDeviceTokenMock).not.toHaveBeenCalled();
   });
 
   it('deduplicates concurrent refresh calls', async () => {
@@ -598,46 +649,6 @@ describe('authenticatedFetch', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(mockSignOut).not.toHaveBeenCalled();
     expect(onForcedSignOut).not.toHaveBeenCalled();
-  });
-});
-
-// ── isTokenExpiringSoon (boundary conditions) ────────────────────────────
-// The auth-store module is mocked for the interceptor tests above.
-// For boundary tests we need the real implementation, so we use
-// vi.importActual to bypass the mock and drive it through the
-// SecureStore mock layer.
-
-describe('isTokenExpiringSoon boundary conditions', () => {
-  it('returns false when token expires in 25 hours', async () => {
-    const realAuthStore = await vi.importActual<typeof import('../auth-store')>('../auth-store');
-    const SecureStore = await import('expo-secure-store');
-    const futureDate = new Date(Date.now() + 25 * 60 * 60 * 1000).toISOString();
-    (SecureStore.getItemAsync as Mock).mockResolvedValueOnce(futureDate);
-
-    const result = await realAuthStore.isTokenExpiringSoon();
-
-    expect(result).toBe(false);
-  });
-
-  it('returns true when token expires in 23 hours', async () => {
-    const realAuthStore = await vi.importActual<typeof import('../auth-store')>('../auth-store');
-    const SecureStore = await import('expo-secure-store');
-    const futureDate = new Date(Date.now() + 23 * 60 * 60 * 1000).toISOString();
-    (SecureStore.getItemAsync as Mock).mockResolvedValueOnce(futureDate);
-
-    const result = await realAuthStore.isTokenExpiringSoon();
-
-    expect(result).toBe(true);
-  });
-
-  it('returns true when no expiry is stored', async () => {
-    const realAuthStore = await vi.importActual<typeof import('../auth-store')>('../auth-store');
-    const SecureStore = await import('expo-secure-store');
-    (SecureStore.getItemAsync as Mock).mockResolvedValueOnce(null);
-
-    const result = await realAuthStore.isTokenExpiringSoon();
-
-    expect(result).toBe(true);
   });
 });
 

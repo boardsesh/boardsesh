@@ -1,3 +1,4 @@
+import { useIsBoardConfigVisible } from '../../../src/hooks/use-board-visibility';
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
 import type {
   CrewFeedItem,
@@ -11,15 +12,15 @@ import { type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list'
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type AppMenuAction } from '../../../src/components/AppMenu';
-import { AppStorePrompt } from '../../../src/components/AppStorePrompt';
 import { HomeTopChrome, TOP_ISLAND_BAND } from '../../../src/components/feed/HomeTopChrome';
 import { NewClimbFeedCard } from '../../../src/components/feed/NewClimbFeedCard';
 import { HomeCustomizeSheet } from '../../../src/components/home/HomeCustomizeSheet';
 import { HomeHeaderView } from '../../../src/components/home/HomeHeaderView';
 import { HomeSections } from '../../../src/components/home/HomeSections';
-import { HomeSupportCard } from '../../../src/components/home/HomeSupportCard';
+import { HomeNotices } from '../../../src/components/home/HomeNotices';
 import { HomeView } from '../../../src/components/home/HomeView';
 import { InviteSheet } from '../../../src/components/session-screen/InviteSheet';
 import { useSessionWorkoutHeadlines } from '../../../src/components/session/workout/use-session-workout-view';
@@ -40,6 +41,7 @@ import { useCrewFeed } from '../../../src/lib/graphql/hooks/use-crew-feed';
 import { useHomeBoard } from '../../../src/lib/graphql/hooks/use-home-board';
 import {
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY,
+  NEW_BENCHMARKS_FOR_ME_QUERY_KEY,
   RECENT_BETA_LINKS_QUERY_KEY,
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
@@ -111,7 +113,9 @@ export default function HomeTab() {
   // it resolves; the view stays on `crew`.
   const { board: homeBoard, isResolving: isResolvingHomeBoard, boards: ownedBoards } = useHomeBoard();
   const [mode, setMode] = useState<FeedMode>('crew');
-  const [selectedBoard, setSelectedBoard] = useState<UserBoard | null>(null);
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const [storedSelectedBoard, setSelectedBoard] = useState<UserBoard | null>(null);
+  const selectedBoard = storedSelectedBoard && isBoardConfigVisible(storedSelectedBoard) ? storedSelectedBoard : null;
   // Once home-board inference settles, point the crew/gym filter at the home
   // board. The view stays on `crew`; with no home board it's the unfiltered crew.
   // During render, not in an effect: React re-renders with the board before it
@@ -126,7 +130,9 @@ export default function HomeTab() {
   const homeBoardUuid = homeBoard?.uuid ?? null;
   if (!isResolvingHomeBoard && scopedHomeBoardUuid !== homeBoardUuid) {
     setScopedHomeBoardUuid(homeBoardUuid);
-    if (!hasChosenScope) setSelectedBoard(homeBoard);
+    if (!hasChosenScope) {
+      setSelectedBoard(homeBoard);
+    }
   }
   const hasDefaultedScope = scopedHomeBoardUuid !== undefined;
 
@@ -159,7 +165,9 @@ export default function HomeTab() {
 
   const feedItems = useMemo<CrewFeedItem[]>(() => {
     // A hidden feed shows nothing, even with pages still cached from before.
-    if (!feedVisible) return NO_FEED_ITEMS;
+    if (!feedVisible) {
+      return NO_FEED_ITEMS;
+    }
     if (mode === 'crew') {
       const items = crewFeed.data?.pages.flatMap((page) => page.crewFeed.items) ?? [];
       return [...new Map(items.map((item) => [item.id, item])).values()];
@@ -225,7 +233,9 @@ export default function HomeTab() {
   // feed page. Read through a ref like the vote map, so `renderItem` stays
   // stable; `listExtraData` below re-invokes it when a line arrives.
   const sessionIdPages = useMemo(() => {
-    if (!feedVisible) return NO_SESSION_ID_PAGES;
+    if (!feedVisible) {
+      return NO_SESSION_ID_PAGES;
+    }
     if (mode === 'crew') {
       return (
         crewFeed.data?.pages.map((page) =>
@@ -280,12 +290,15 @@ export default function HomeTab() {
     });
   }, [feedVisible, feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage, pageSource]);
   const handleEndReached = useCallback(() => {
-    if (!requiresManualPage) loadNextPage();
+    if (!requiresManualPage) {
+      loadNextPage();
+    }
   }, [requiresManualPage, loadNextPage]);
 
   const sessionCardVisible = sectionLayout.visible.session;
   const playlistsVisible = sectionLayout.visible.playlists;
   const betaVisible = sectionLayout.visible.beta;
+  const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
   // The spinner follows the feed's refetch while the feed shows, as it always
   // has. Without the feed it follows the sections' own refetches.
   const [sectionsRefreshing, setSectionsRefreshing] = useState(false);
@@ -299,30 +312,43 @@ export default function HomeTab() {
     if (climbingNowVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: FOLLOWED_LIVE_SESSIONS_QUERY_KEY }));
     }
-    if (sessionCardVisible)
+    if (sessionCardVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SESSION_SUMMARY_QUERY_KEY] }));
+    }
     if (playlistsVisible) {
       sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] }));
     }
-    if (betaVisible) sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }));
+    if (betaVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [RECENT_BETA_LINKS_QUERY_KEY] }));
+    }
+    if (newBenchmarksVisible) {
+      sectionRefetches.push(queryClient.invalidateQueries({ queryKey: [NEW_BENCHMARKS_FOR_ME_QUERY_KEY] }));
+    }
     if (sectionRefetches.length > 0) {
       latestRefreshRef.current += 1;
       const refresh = latestRefreshRef.current;
       setSectionsRefreshing(true);
       void Promise.allSettled(sectionRefetches).then(() => {
-        if (latestRefreshRef.current === refresh) setSectionsRefreshing(false);
+        if (latestRefreshRef.current === refresh) {
+          setSectionsRefreshing(false);
+        }
       });
     }
-    if (!feedVisible) return;
+    if (!feedVisible) {
+      return;
+    }
     void sessionVoteSummaries.refetch();
     void tickVoteSummaries.refetch();
-    if (isAuthenticated) void feed.refetch();
+    if (isAuthenticated) {
+      void feed.refetch();
+    }
   }, [
     queryClient,
     climbingNowVisible,
     sessionCardVisible,
     playlistsVisible,
     betaVisible,
+    newBenchmarksVisible,
     feedVisible,
     feed,
     isAuthenticated,
@@ -341,7 +367,9 @@ export default function HomeTab() {
     setInviteRequest((request) => request + 1);
   }, []);
   useEffect(() => {
-    if (inviteRequest === 0) return;
+    if (inviteRequest === 0) {
+      return;
+    }
     const frame = requestAnimationFrame(() => setInviteOpen(true));
     return () => cancelAnimationFrame(frame);
   }, [inviteRequest]);
@@ -382,7 +410,7 @@ export default function HomeTab() {
   // FlashList to re-render regardless of `extraData` (perf playbook rule 3).
   const renderItem = useCallback(
     ({ item, target }: ListRenderItemInfo<CrewFeedItem>) => (
-      <>
+      <View testID={target === 'Cell' ? 'home-feed-item' : undefined} collapsable={false}>
         {STARTUP_PROFILING_ENABLED && target === 'Cell' ? <HomeStartupCommit outcome="content" /> : null}
         {item.__typename === 'CrewClimbItem' || item.__typename === 'CrewClimbGroupItem' ? (
           <NewClimbFeedCard item={item} />
@@ -398,7 +426,7 @@ export default function HomeTab() {
             workoutHeadline={workoutHeadlinesRef.current.get(item.session.sessionId)}
           />
         )}
-      </>
+      </View>
     ),
     [handleOpenComments, handleSessionPress, handleOpenClimb],
   );
@@ -428,7 +456,9 @@ export default function HomeTab() {
       });
     }
     for (const board of ownedBoards) {
-      if (homeBoard && board.uuid === homeBoard.uuid) continue;
+      if (homeBoard && board.uuid === homeBoard.uuid) {
+        continue;
+      }
       items.push({
         action: {
           label: board.gymName ?? board.name,
@@ -451,12 +481,16 @@ export default function HomeTab() {
       run: handleFindGym,
     });
 
-    const title =
-      mode === 'crew'
-        ? t('mobile.home.scope.myCrew')
-        : selectedBoard == null
-          ? t('mobile.home.scope.everyone')
-          : (selectedBoard.gymName ?? selectedBoard.name);
+    const resolveTitle = () => {
+      if (mode === 'crew') {
+        return t('mobile.home.scope.myCrew');
+      }
+      if (selectedBoard == null) {
+        return t('mobile.home.scope.everyone');
+      }
+      return selectedBoard.gymName ?? selectedBoard.name;
+    };
+    const title = resolveTitle();
 
     return {
       title,
@@ -495,12 +529,7 @@ export default function HomeTab() {
               }
             : undefined
         }
-        notices={
-          <>
-            <HomeSupportCard />
-            <AppStorePrompt surface="home" />
-          </>
-        }
+        notices={<HomeNotices />}
         sections={
           <HomeSections
             sectionIds={topSectionIds}
@@ -535,6 +564,21 @@ export default function HomeTab() {
     ],
   );
 
+  const resolveOutcome = () => {
+    if (!feedVisible) {
+      if (homeEmpty) {
+        return 'empty' as const;
+      }
+      return 'content' as const;
+    }
+    return homeEmptyStartupOutcome({
+      authenticated: isAuthenticated,
+      blockedReason: feedOffline.isBlocked ? feedOffline.reason : null,
+      loading: feed.isLoading,
+      scopeReady,
+      error: feed.isError,
+    });
+  };
   return (
     <HomeView
       isAuthenticated={isAuthenticated}
@@ -590,25 +634,7 @@ export default function HomeTab() {
       selectedBoard={selectedBoard}
       feedOffline={feedOffline}
       feed={feed}
-      emptyMarker={
-        STARTUP_PROFILING_ENABLED ? (
-          <HomeStartupCommit
-            outcome={
-              !feedVisible
-                ? homeEmpty
-                  ? 'empty'
-                  : 'content'
-                : homeEmptyStartupOutcome({
-                    authenticated: isAuthenticated,
-                    blockedReason: feedOffline.isBlocked ? feedOffline.reason : null,
-                    loading: feed.isLoading,
-                    scopeReady,
-                    error: feed.isError,
-                  })
-            }
-          />
-        ) : undefined
-      }
+      emptyMarker={STARTUP_PROFILING_ENABLED ? <HomeStartupCommit outcome={resolveOutcome()} /> : undefined}
     />
   );
 }

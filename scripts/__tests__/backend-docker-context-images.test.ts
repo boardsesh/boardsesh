@@ -18,7 +18,9 @@ describe('backend Docker context', () => {
   const scratchDirs: string[] = [];
 
   afterAll(() => {
-    for (const directory of scratchDirs) rmSync(directory, { recursive: true, force: true });
+    for (const directory of scratchDirs) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('still ships the board images tree', () => {
@@ -83,7 +85,9 @@ describe('backend Docker context', () => {
 function walk(directory: string, root = directory): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const entryPath = join(directory, entry.name);
-    if (entry.isDirectory()) return walk(entryPath, root);
+    if (entry.isDirectory()) {
+      return walk(entryPath, root);
+    }
     return [relative(root, entryPath).split(sep).join('/')];
   });
 }

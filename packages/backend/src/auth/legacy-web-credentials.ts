@@ -79,7 +79,9 @@ function canonicalCompactJwe(credential: string): string {
  */
 function signedInAt(claim: unknown, issuedAtSeconds: number, currentTime: Date): Date | null {
   const authTime = readAuthTimeClaim(claim, currentTime.getTime());
-  if (authTime === null || authTime > issuedAtSeconds + AUTH_TIME_CLOCK_SKEW_SECONDS) return null;
+  if (authTime === null || authTime > issuedAtSeconds + AUTH_TIME_CLOCK_SKEW_SECONDS) {
+    return null;
+  }
   return new Date(authTime * 1000);
 }
 
@@ -118,8 +120,9 @@ export async function verifyLegacyNextAuthJwe(
     credential.length > MAX_CREDENTIAL_LENGTH ||
     credential.split('.').length !== 5 ||
     !Number.isFinite(currentTime.getTime())
-  )
+  ) {
     return null;
+  }
 
   try {
     // Cookie names are not a salt in NextAuth v4. Do not import Auth.js v5's
@@ -159,19 +162,25 @@ export async function verifyLegacyNextAuthJwe(
       payload.aud !== undefined ||
       payload.purpose !== undefined ||
       payload.token_use !== undefined
-    )
+    ) {
       return null;
+    }
 
     const generation = payload.gen ?? 0;
-    if (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 0) return null;
+    if (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 0) {
+      return null;
+    }
     const claimedSessionId = payload.authSessionId;
     if (
       claimedSessionId !== undefined &&
       (typeof claimedSessionId !== 'string' || claimedSessionId.trim().length === 0 || claimedSessionId.length > 256)
-    )
+    ) {
       return null;
+    }
     const authSessionId = typeof claimedSessionId === 'string' ? claimedSessionId : null;
-    if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) return null;
+    if (payload.legacy_no_sid !== undefined && payload.legacy_no_sid !== true) {
+      return null;
+    }
     const requiresAccountCutoff = authSessionId === null || payload.legacy_no_sid === true;
     const credentialFingerprint = fingerprint(canonicalCompactJwe(credential));
     const signIn = legacyWebSignIn(payload, currentTime);
@@ -207,13 +216,19 @@ export async function verifyLegacyNextAuthJwe(
 type CookieCredential = { credential: string; cookieNames: string[] };
 
 function cookieCredentials(cookieHeader: string): CookieCredential[] | null {
-  if (cookieHeader.length > MAX_COOKIE_HEADER_LENGTH) return null;
+  if (cookieHeader.length > MAX_COOKIE_HEADER_LENGTH) {
+    return null;
+  }
   const cookies = new Map<string, string>();
   for (const member of cookieHeader.split(';')) {
     const separator = member.indexOf('=');
-    if (separator < 0) continue;
+    if (separator < 0) {
+      continue;
+    }
     const name = member.slice(0, separator).trim();
-    if (!SESSION_COOKIE_NAMES.some((baseName) => name === baseName || name.startsWith(`${baseName}.`))) continue;
+    if (!SESSION_COOKIE_NAMES.some((baseName) => name === baseName || name.startsWith(`${baseName}.`))) {
+      continue;
+    }
     let content: string;
     try {
       content = decodeURIComponent(member.slice(separator + 1).trim());
@@ -221,7 +236,9 @@ function cookieCredentials(cookieHeader: string): CookieCredential[] | null {
       return null;
     }
     const existing = cookies.get(name);
-    if (existing !== undefined && existing !== content) return null;
+    if (existing !== undefined && existing !== content) {
+      return null;
+    }
     cookies.set(name, content);
   }
 
@@ -230,20 +247,32 @@ function cookieCredentials(cookieHeader: string): CookieCredential[] | null {
     const base = cookies.get(baseName);
     const chunks: { name: string; index: number; content: string }[] = [];
     for (const [name, content] of cookies) {
-      if (!name.startsWith(`${baseName}.`)) continue;
+      if (!name.startsWith(`${baseName}.`)) {
+        continue;
+      }
       const suffix = name.slice(baseName.length + 1);
-      if (!/^(0|[1-9]\d*)$/.test(suffix)) return null;
+      if (!/^(0|[1-9]\d*)$/.test(suffix)) {
+        return null;
+      }
       const index = Number(suffix);
-      if (!Number.isSafeInteger(index) || index >= MAX_COOKIE_CHUNKS) return null;
+      if (!Number.isSafeInteger(index) || index >= MAX_COOKIE_CHUNKS) {
+        return null;
+      }
       chunks.push({ name, index, content });
     }
-    if (base !== undefined && chunks.length > 0) return null;
+    if (base !== undefined && chunks.length > 0) {
+      return null;
+    }
     if (base !== undefined) {
-      if (!base) return null;
+      if (!base) {
+        return null;
+      }
       candidates.push({ credential: base, cookieNames: [baseName] });
     } else if (chunks.length > 0) {
       chunks.sort((firstChunk, secondChunk) => firstChunk.index - secondChunk.index);
-      if (chunks.some((chunk, index) => chunk.index !== index || chunk.content.length === 0)) return null;
+      if (chunks.some((chunk, index) => chunk.index !== index || chunk.content.length === 0)) {
+        return null;
+      }
       candidates.push({
         credential: chunks.map((chunk) => chunk.content).join(''),
         cookieNames: chunks.map((chunk) => chunk.name),
@@ -257,8 +286,12 @@ function cookieCredentials(cookieHeader: string): CookieCredential[] | null {
 function combinedSignIn(proofs: readonly VerifiedLegacyWebCredential[]): Date | null {
   let earliest: Date | null = null;
   for (const proof of proofs) {
-    if (!proof.originalAuthenticatedAt) return null;
-    if (!earliest || proof.originalAuthenticatedAt < earliest) earliest = proof.originalAuthenticatedAt;
+    if (!proof.originalAuthenticatedAt) {
+      return null;
+    }
+    if (!earliest || proof.originalAuthenticatedAt < earliest) {
+      earliest = proof.originalAuthenticatedAt;
+    }
   }
   return earliest;
 }
@@ -276,9 +309,13 @@ export async function verifyLegacyWebCookie(
   verificationSecret: string,
   currentTime = new Date(),
 ): Promise<VerifiedLegacyWebCredential | null> {
-  if (cookieHeader === null) return null;
+  if (cookieHeader === null) {
+    return null;
+  }
   const candidates = cookieCredentials(cookieHeader);
-  if (!candidates?.length) return null;
+  if (!candidates?.length) {
+    return null;
+  }
   const verified = await Promise.all(
     candidates.map(async (candidate) => {
       const proof = await verifyLegacyNextAuthJwe(candidate.credential, verificationSecret, currentTime);
@@ -286,15 +323,18 @@ export async function verifyLegacyWebCookie(
     }),
   );
   const proofs = verified.filter((proof) => proof !== null);
-  if (proofs.length === 0) return null;
+  if (proofs.length === 0) {
+    return null;
+  }
   const first = proofs[0];
   if (
     proofs.some(
       (proof) =>
         proof.userId !== first.userId || proof.lineageId !== first.lineageId || proof.generation !== first.generation,
     )
-  )
+  ) {
     return null;
+  }
   const fingerprints = [...new Set(proofs.map((proof) => proof.credentialFingerprint))].sort();
   return {
     ...first,

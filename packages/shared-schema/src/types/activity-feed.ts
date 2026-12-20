@@ -131,6 +131,9 @@ export type AscentFeedItem = {
   // of the climb. Null/undefined means unknown.
   climbRevision?: number | null;
   climbCurrentRevision?: number | null;
+  // The tick's session, from userAscentsFeed / userGroupedAscentsFeed only.
+  // Null without one, or on another climber's logbook when it is not listed.
+  sessionId?: string | null;
 };
 
 export type UserLoggedSettersInput = {
@@ -441,6 +444,7 @@ export type SessionDetailTick = {
 };
 
 export type SessionDetail = {
+  artworkScope?: 'personal' | 'crew' | 'both' | null;
   sessionId: string;
   sessionType: 'party' | 'daily_highlight';
   sessionName?: string | null;

@@ -4,11 +4,13 @@ import { renderHook, act } from '@testing-library/react';
 import { BOARD_RENDER_VERSION } from '@boardsesh/board-render/version';
 
 const ctrl = vi.hoisted(() => ({
+  highlight: null as ReturnType<typeof vi.fn> | null,
   os: 'ios' as string,
   showToast: vi.fn(),
   setStringAsync: vi.fn(async () => true),
   t: (key: string) => key,
 }));
+vi.mock('../use-highlight-share', () => ({ useHighlightShare: () => ctrl.highlight }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: ctrl.t }) }));
 vi.mock('../../providers/toast-provider', () => ({ useToast: () => ({ showToast: ctrl.showToast }) }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: ctrl.setStringAsync }));
@@ -89,9 +91,29 @@ const climbWithFrames = {
 const expectedOgImageUrl = `https://ws.boardsesh.com/og/climb?board_name=kilter&layout_id=1&size_id=7&set_ids=1%2C20&frames=p1145r15p1146r12&format=jpeg&render_mode=aura&field_color=%23181225&v=${BOARD_RENDER_VERSION}`;
 
 describe('useShareClimb', () => {
+  it('previews the current mirror and angle, retaining the link for system share', async () => {
+    ctrl.highlight = vi.fn().mockResolvedValue('opened');
+    const { result } = renderHook(() => useShareClimb({ ...baseArgs, climb, mirrored: true }));
+    await act(async () => result.current());
+    expect(ctrl.highlight).toHaveBeenCalledWith({
+      url: expectedReadableShareUrl,
+      target: {
+        kind: 'climb',
+        id: 'climb-uuid-123',
+        boardType: 'kilter',
+        layoutId: 1,
+        sizeId: 7,
+        setIds: '1,20',
+        angle: 40,
+        mirrored: true,
+      },
+    });
+    expect(shareMock).not.toHaveBeenCalled();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     ctrl.os = 'ios';
+    ctrl.highlight = null;
     ctrl.setStringAsync.mockResolvedValue(true);
     fetchMock.mockResolvedValue({ ok: true, text: async () => '' });
     vi.stubGlobal('fetch', fetchMock);
@@ -109,6 +131,24 @@ describe('useShareClimb', () => {
     });
     expect(shareMock).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shares the released Quantum climb through the normal URL and sheet', async () => {
+    const { result } = renderHook(() =>
+      useShareClimb({
+        climb: climbWithFrames,
+        boardName: 'quantum',
+        layoutId: 9101,
+        sizeId: 9201,
+        setIds: '1',
+        angle: 40,
+      }),
+    );
+    await act(async () => {
+      await result.current();
+    });
+    expect(shareMock).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/quantum/standard/'), expect.anything());
   });
 
   describe('share-time cache prewarm', () => {
@@ -220,7 +260,9 @@ describe('useShareClimb', () => {
         await result.current();
       });
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       return firstCall[0];
     }
 
@@ -272,9 +314,13 @@ describe('useShareClimb', () => {
       });
       expect(shareMock).toHaveBeenCalledTimes(1);
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       const payload = firstCall[0];
-      if (!('url' in payload)) throw new Error('Expected iOS payload shape { message, url }');
+      if (!('url' in payload)) {
+        throw new Error('Expected iOS payload shape { message, url }');
+      }
       expect(payload.url).toBe(expectedReadableShareUrl);
       expect(payload.url).not.toContain('/1/7/1,20/');
       expect(payload.message).toBe('Test Climb');
@@ -295,9 +341,13 @@ describe('useShareClimb', () => {
       });
       expect(shareMock).toHaveBeenCalledTimes(1);
       const firstCall = shareMock.mock.calls[0];
-      if (!firstCall) throw new Error('Share.share was not called');
+      if (!firstCall) {
+        throw new Error('Share.share was not called');
+      }
       const payload = firstCall[0];
-      if (!('message' in payload)) throw new Error('Expected Android payload shape { message }');
+      if (!('message' in payload)) {
+        throw new Error('Expected Android payload shape { message }');
+      }
       expect(payload.message).toContain('Test Climb');
       expect(payload.message).toContain(expectedReadableShareUrl);
       expect(payload.message).not.toContain('/1/7/1,20/');

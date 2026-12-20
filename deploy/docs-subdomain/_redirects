@@ -1,0 +1,2 @@
+# Explicit locale pages are static documents. Do not add an SPA fallback:
+# the export's top-level 404.html must answer unknown paths with a real 404.

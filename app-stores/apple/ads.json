@@ -1,0 +1,202 @@
+{
+  "version": 3,
+  "adAccountId": 21374740,
+  "appId": 6761350784,
+  "currency": "AUD",
+  "namespace": "Boardsesh Managed",
+  "legacyCampaignIds": [2143695506],
+  "discovery": {
+    "campaignId": 2144850955,
+    "adGroupId": 2151728892,
+    "status": "ENABLED",
+    "searchMatch": true,
+    "pausedExactKeywords": ["kilter", "moonboard", "spray wall", "tension"],
+    "budgetPercent": 26.31
+  },
+  "campaigns": [
+    {
+      "country": "US",
+      "status": "ENABLED",
+      "locale": "en-US",
+      "groups": [
+        {
+          "target": "kilter",
+          "status": "ENABLED",
+          "keywords": ["kilter", "kilterboard", "kilter board"],
+          "id": 2153628209,
+          "creativeId": 4119121,
+          "adId": 2145426787,
+          "bidPercent": 100
+        },
+        {
+          "target": "tension",
+          "status": "ENABLED",
+          "keywords": ["tension board", "tensionboard", "tension board 2", "tension"],
+          "id": 2153629630,
+          "creativeId": 4145667,
+          "adId": 2145426163,
+          "bidPercent": 100
+        },
+        {
+          "target": "moonboard",
+          "status": "ENABLED",
+          "keywords": ["moonboard", "moon board"],
+          "id": 2153628112,
+          "creativeId": 4144665,
+          "adId": 2145425962,
+          "bidPercent": 100
+        },
+        {
+          "target": "spray",
+          "status": "ENABLED",
+          "keywords": ["spray wall", "spraywall"],
+          "id": 2153628403,
+          "creativeId": 4119122,
+          "adId": 2145424772,
+          "bidPercent": 100
+        }
+      ],
+      "id": 2145358259,
+      "endTime": "2026-12-30T08:00:00.000Z",
+      "budgetPercent": 36.84
+    },
+    {
+      "country": "AU",
+      "status": "ENABLED",
+      "locale": "en-AU",
+      "groups": [
+        {
+          "target": "kilter",
+          "status": "ENABLED",
+          "keywords": ["kilter", "kilterboard", "kilter board"],
+          "id": 2153629678,
+          "creativeId": 4119121,
+          "adId": 2145426119,
+          "bidPercent": 100
+        },
+        {
+          "target": "tension",
+          "status": "ENABLED",
+          "keywords": ["tension board", "tensionboard", "tension board 2", "tension"],
+          "id": 2153627816,
+          "creativeId": 4145667,
+          "adId": 2145427278,
+          "bidPercent": 100
+        },
+        {
+          "target": "moonboard",
+          "status": "ENABLED",
+          "keywords": ["moonboard", "moon board"],
+          "id": 2153628599,
+          "creativeId": 4144665,
+          "adId": 2145426888,
+          "bidPercent": 100
+        },
+        {
+          "target": "spray",
+          "status": "ENABLED",
+          "keywords": ["spray wall", "spraywall"],
+          "id": 2153629728,
+          "creativeId": 4119122,
+          "adId": 2145425510,
+          "bidPercent": 100
+        }
+      ],
+      "id": 2145358857,
+      "endTime": "2026-12-30T08:00:00.000Z",
+      "budgetPercent": 15.79
+    },
+    {
+      "country": "CA",
+      "status": "ENABLED",
+      "locale": "en-CA",
+      "groups": [
+        {
+          "target": "kilter",
+          "status": "ENABLED",
+          "keywords": ["kilter", "kilterboard", "kilter board"],
+          "id": 2153628210,
+          "creativeId": 4119121,
+          "adId": 2145426303,
+          "bidPercent": 100
+        },
+        {
+          "target": "tension",
+          "status": "ENABLED",
+          "keywords": ["tension board", "tensionboard", "tension board 2"],
+          "id": 2153628600,
+          "creativeId": 4145667,
+          "adId": 2145425603,
+          "bidPercent": 100
+        },
+        {
+          "target": "moonboard",
+          "status": "ENABLED",
+          "keywords": ["moonboard", "moon board"],
+          "id": 2153628449,
+          "creativeId": 4144665,
+          "adId": 2145425860,
+          "bidPercent": 100
+        },
+        {
+          "target": "spray",
+          "status": "ENABLED",
+          "keywords": ["spray wall", "spraywall"],
+          "id": 2153629192,
+          "creativeId": 4119122,
+          "adId": 2145425667,
+          "bidPercent": 100
+        }
+      ],
+      "id": 2145360092,
+      "endTime": "2026-12-30T08:00:00.000Z",
+      "budgetPercent": 10.53
+    },
+    {
+      "country": "DE",
+      "status": "ENABLED",
+      "locale": "de-DE",
+      "groups": [
+        {
+          "target": "kilter",
+          "status": "ENABLED",
+          "keywords": ["kilter", "kilterboard", "kilter board"],
+          "id": 2153629097,
+          "creativeId": 4119121,
+          "adId": 2145426841,
+          "bidPercent": 100
+        },
+        {
+          "target": "tension",
+          "status": "ENABLED",
+          "keywords": ["tension board", "tensionboard", "tension board 2"],
+          "id": 2153628450,
+          "creativeId": 4145667,
+          "adId": 2145425721,
+          "bidPercent": 100
+        },
+        {
+          "target": "moonboard",
+          "status": "ENABLED",
+          "keywords": ["moonboard", "moon board"],
+          "id": 2153628113,
+          "creativeId": 4144665,
+          "adId": 2145427142,
+          "bidPercent": 100
+        },
+        {
+          "target": "spray",
+          "status": "ENABLED",
+          "keywords": ["spray wall", "spraywall", "spraywand"],
+          "id": 2153627949,
+          "creativeId": 4119122,
+          "adId": 2145426500,
+          "bidPercent": 100
+        }
+      ],
+      "id": 2145359839,
+      "endTime": "2026-12-30T08:00:00.000Z",
+      "budgetPercent": 10.53
+    }
+  ]
+}

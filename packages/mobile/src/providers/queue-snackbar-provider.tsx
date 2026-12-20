@@ -53,7 +53,9 @@ const QueueSnackbarContext = createContext<QueueSnackbarContextValue | null>(nul
 
 export function useQueueSnackbar(): QueueSnackbarContextValue {
   const context = useContext(QueueSnackbarContext);
-  if (!context) throw new Error('useQueueSnackbar must be used within QueueSnackbarProvider');
+  if (!context) {
+    throw new Error('useQueueSnackbar must be used within QueueSnackbarProvider');
+  }
   return context;
 }
 

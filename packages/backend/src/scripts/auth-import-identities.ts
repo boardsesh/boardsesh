@@ -23,7 +23,9 @@ export function identityArguments(arguments_: readonly string[], importing: bool
     // `vp run auth:import-identities -- import …` writes; reconcile is read-only.
     importing ? ['import'] : [],
   );
-  if (parsed.projectionId || parsed.planSha256) throw new Error('INVALID_ARGUMENTS');
+  if (parsed.projectionId || parsed.planSha256) {
+    throw new Error('INVALID_ARGUMENTS');
+  }
   const batch = Number(parsed.options.get('--batch') ?? '200');
   const pauseMs = Number(parsed.options.get('--pause-ms') ?? '100');
   const keyFile = parsed.options.get('--key-file');
@@ -37,8 +39,9 @@ export function identityArguments(arguments_: readonly string[], importing: bool
     !Number.isInteger(pauseMs) ||
     pauseMs < 0 ||
     pauseMs > 60000
-  )
+  ) {
     throw new Error('INVALID_ARGUMENTS');
+  }
   return { command: parsed.command, confirmHost: parsed.confirmHost, batch, pauseMs, keyFile, checkpoint };
 }
 
@@ -57,7 +60,9 @@ export async function runImportIdentities(
   );
   // The operator states every backend runs the live mirror. The database checks
   // below prove what a catalog can; this one only the deployment can.
-  if (environment.AUTH_IDENTITY_MIRROR !== 'on') throw new Error('IDENTITY_MIRROR_REQUIRED');
+  if (environment.AUTH_IDENTITY_MIRROR !== 'on') {
+    throw new Error('IDENTITY_MIRROR_REQUIRED');
+  }
   const client = postgres(connection);
   try {
     // Read-only checks first, so `plan` names the first database precondition that fails.
@@ -65,7 +70,7 @@ export async function runImportIdentities(
     // `enforced` is database state anyone with the admin login could set by hand; the
     // code gates `activate` refuses on are checked again here, never by flag or variable.
     assertAuthorityActivationGates();
-    if (!writing)
+    if (!writing) {
       return {
         mode: 'plan',
         status: 'ready',
@@ -73,15 +78,20 @@ export async function runImportIdentities(
         remainingUsers: await countUsersAfter(client, checkpoint.lastUserId),
         batch: options.batch,
       };
+    }
     let imported = 0;
     let lastUserId = checkpoint.lastUserId;
     for (;;) {
       const batch = await importIdentityBatch(client, lastUserId, options.batch, authority);
-      if (!batch.lastUserId) break;
+      if (!batch.lastUserId) {
+        break;
+      }
       checkpoint.save(batch.lastUserId);
       lastUserId = batch.lastUserId;
       imported += batch.count;
-      if (batch.count < options.batch) break;
+      if (batch.count < options.batch) {
+        break;
+      }
       await pause(options.pauseMs);
     }
     return {
@@ -102,11 +112,19 @@ export async function runImportIdentities(
  * connection details, so anything else collapses to one word.
  */
 export function identityRefusalCode(error: unknown): string {
-  if (error instanceof ExplicitConnectionConfigurationError) return 'CONNECTION_CONFIGURATION_REJECTED';
-  if (error instanceof CurrentStoreFoundationError) return error.code;
-  if (error instanceof Error && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.message)) return error.message;
+  if (error instanceof ExplicitConnectionConfigurationError) {
+    return 'CONNECTION_CONFIGURATION_REJECTED';
+  }
+  if (error instanceof CurrentStoreFoundationError) {
+    return error.code;
+  }
+  if (error instanceof Error && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.message)) {
+    return error.message;
+  }
   const sqlState = (error as { code?: unknown } | null)?.code;
-  if (typeof sqlState === 'string' && /^[0-9A-Z]{5}$/.test(sqlState)) return `SQLSTATE_${sqlState}`;
+  if (typeof sqlState === 'string' && /^[0-9A-Z]{5}$/.test(sqlState)) {
+    return `SQLSTATE_${sqlState}`;
+  }
   return 'UNEXPECTED_ERROR';
 }
 
@@ -118,4 +136,6 @@ async function main() {
     process.exitCode = 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

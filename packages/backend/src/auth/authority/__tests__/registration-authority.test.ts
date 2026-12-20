@@ -83,13 +83,14 @@ function command(email = `registration-${randomUUID()}@example.test`, verificati
 async function selectedAuthority(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 async function actualExpectation() {
@@ -191,11 +192,15 @@ describe('transaction-bound shared web/native password registration authority', 
   for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected} web signup preserves normalized identity, bcrypt bytes, profile and unverified mail receipt`, async () => {
       await selectedAuthority(selected);
-      if (selected === 'current-store') vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+      if (selected === 'current-store') {
+        vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+      }
       const typedEmail = `Mixed.${randomUUID()}@Example.test`;
       const reply = await registerWebPassword(environment.database, authority, command(typedEmail, 'Web Climber'));
       expect(reply.outcome).toBe('created');
-      if (reply.outcome !== 'created') throw new Error('Expected created registration');
+      if (reply.outcome !== 'created') {
+        throw new Error('Expected created registration');
+      }
       const saved = await persisted(reply.userId);
       expect(saved.user).toMatchObject({
         id: reply.userId,
@@ -205,7 +210,9 @@ describe('transaction-bound shared web/native password registration authority', 
       });
       expect(saved.user.createdAt.toISOString()).toBe(reply.createdAt);
       expect(reply.requiresVerification).toBe(true);
-      if (!reply.requiresVerification) throw new Error('Expected registration verification plan');
+      if (!reply.requiresVerification) {
+        throw new Error('Expected registration verification plan');
+      }
       expect(reply.mailPlan.recipient).toBe(typedEmail.toLowerCase());
       expect(getRounds(saved.credential.passwordHash)).toBe(12);
       expect(await compare(password, saved.credential.passwordHash)).toBe(true);
@@ -226,7 +233,9 @@ describe('transaction-bound shared web/native password registration authority', 
 
     it(`${selected} native signup retains201 flat tokens, exact same owner and verification policy`, async () => {
       await selectedAuthority(selected);
-      if (selected === 'current-store') vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+      if (selected === 'current-store') {
+        vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+      }
       vi.stubEnv('EMAIL_VERIFICATION_ENABLED', 'false');
       const email = `Native.${randomUUID()}@Example.test`;
       const reply = await nativeRegistration(` ${email} `, password, '  Native Climber  ');
@@ -415,7 +424,9 @@ describe('transaction-bound shared web/native password registration authority', 
       return pending;
     });
     expect(inserted.outcome).toBe('created');
-    if (inserted.outcome !== 'created') throw new Error('Expected captured registration');
+    if (inserted.outcome !== 'created') {
+      throw new Error('Expected captured registration');
+    }
     const saved = await persisted(inserted.identity.userId);
     expect(saved.credential.passwordHash).toBe(passwordHash);
     expect(saved.user.name).toBe('Captured climber');

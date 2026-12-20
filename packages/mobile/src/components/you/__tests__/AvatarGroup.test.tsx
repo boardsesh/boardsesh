@@ -28,10 +28,16 @@ vi.mock('../../Avatar', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
-vi.mock('../../../theme/colors', () => ({ brandColors: { primary: '#000' } }));
-vi.mock('../../../theme/ios-colors', () => ({ iosSystemColors: { white: '#fff' } }));
+vi.mock('../../../theme/colors', () => ({
+  avatarFallbackFill: { liquidGlass: { light: '#E5E5EA', dark: '#2C2C2E' } },
+  avatarFallbackInk: { liquidGlass: { light: '#5A5A5F', dark: '#9F9FA5' } },
+}));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: { secondaryBackground: '#eee' } }),
+  useTheme: () => ({
+    variant: 'liquidGlass',
+    colorScheme: 'dark',
+    systemColors: { secondaryBackground: '#eee' },
+  }),
 }));
 
 import { AvatarGroup } from '../AvatarGroup';

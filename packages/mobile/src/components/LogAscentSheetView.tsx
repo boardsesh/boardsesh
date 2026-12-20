@@ -5,8 +5,10 @@ import { getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import type { TickStatus } from '@boardsesh/play-view';
 import { PublicationAudiencePicker } from './privacy/PublicationAudiencePicker';
 import { ModalSheet } from './ModalSheet';
+import { SheetPresentationContent } from './sheet-presentation-context';
 import { useCreateTickSnapPoints } from './use-create-tick-snap-points';
-import { TickActionBar, TickNoteField, TickSheetHeader, CREATE_TICK_SNAP_POINTS, useSwipeUpToOpen } from './tick';
+import { BottomActionBar } from './BottomActionBar';
+import { TickNoteField, TickSheetHeader, CREATE_TICK_SNAP_POINTS, useSwipeUpToOpen } from './tick';
 import type { ManagedSheetHandle, PresenterGroup } from '../providers/sheet-presentation-provider';
 import type { QuickTickForm } from './play-drawer/use-quick-tick-form';
 import type { QuickTickBarProps } from './play-drawer/QuickTickBar';
@@ -23,6 +25,12 @@ export type LogAscentSheetViewProps = {
   angle: number;
   consensusGradeName?: string;
   baseAscensionistCount: number;
+  /**
+   * The climb's board, when it isn't the board the climber is on (#8510): the
+   * subtitle names it with the angle ("Spray wall · 40°"), so the tick plainly
+   * goes in that board's logbook.
+   */
+  boardLabel?: string | null;
   form: QuickTickForm;
   renderFields: (options: Omit<QuickTickBarProps, 'form'>) => ReactNode;
 };
@@ -38,6 +46,7 @@ export function LogAscentSheetView({
   angle,
   consensusGradeName,
   baseAscensionistCount,
+  boardLabel = null,
   form,
   renderFields,
 }: LogAscentSheetViewProps) {
@@ -77,10 +86,14 @@ export function LogAscentSheetView({
   );
 
   const handleDetentChange = useCallback((index: number) => {
-    if (index >= 0) setExpanded(index > 0);
+    if (index >= 0) {
+      setExpanded(index > 0);
+    }
   }, []);
   const handleNoteFocus = useCallback(() => {
-    if (Platform.OS !== 'android' && !expanded) sheetRef.current?.snapToIndex(CREATE_TICK_SNAP_POINTS.length - 1);
+    if (Platform.OS !== 'android' && !expanded) {
+      sheetRef.current?.snapToIndex(CREATE_TICK_SNAP_POINTS.length - 1);
+    }
   }, [expanded]);
 
   useEffect(() => {
@@ -113,10 +126,18 @@ export function LogAscentSheetView({
   // grade a climb carries is its setter's, not a crowd's. And only at the angle
   // the sheet opened at: the consensus and the send count are that angle's, so
   // once the climber picks another one the subtitle names just the angle.
-  const subtitle =
-    consensusGradeName && baseAscensionistCount > 0 && form.angle === angle
-      ? t('mobile.tick.consensusMeta', { grade: consensusGradeName, angle: form.angle })
-      : t('mobile.tick.angleMeta', { angle: form.angle });
+  // Another board's climb names its board instead of the consensus: which
+  // logbook the tick lands in matters more than the crowd's grade there.
+  const resolveSubtitle = () => {
+    if (boardLabel) {
+      return t('mobile.tick.boardAngleMeta', { board: boardLabel, angle: form.angle });
+    }
+    if (consensusGradeName && baseAscensionistCount > 0 && form.angle === angle) {
+      return t('mobile.tick.consensusMeta', { grade: consensusGradeName, angle: form.angle });
+    }
+    return t('mobile.tick.angleMeta', { angle: form.angle });
+  };
+  const subtitle = resolveSubtitle();
 
   return (
     <ModalSheet
@@ -125,6 +146,8 @@ export function LogAscentSheetView({
       stacked={stacked}
       ref={sheetRef}
       visible={visible}
+      accessibilityLabel={climbName ?? t('mobile.tick.fallbackTitle')}
+      onRequestClose={onClose}
       onClose={onClose}
       onFullyDismissed={onFullyDismissed}
       onPresented={onPresented}
@@ -153,33 +176,45 @@ export function LogAscentSheetView({
         </View>
       }
       footer={
-        <TickActionBar
-          note={
-            <TickNoteField
-              value={form.comment}
-              onChangeText={form.onCommentChange}
-              placeholder={t('mobile.tick.notePlaceholder')}
-              accessibilityLabel={t('mobile.tick.noteAria')}
-              compact={compactNote}
-              onFocus={handleNoteFocus}
+        <SheetPresentationContent>
+          {({ supportsDetents }) => (
+            // Attempt / Save stay in thumb reach while logging: the bottom
+            // action bar, with Save emphasised and the error slot reserved.
+            <BottomActionBar
+              placement="sheet"
+              layout="row"
+              emphasis="last"
+              reserveErrorSlot
+              note={
+                <TickNoteField
+                  value={form.comment}
+                  onChangeText={form.onCommentChange}
+                  placeholder={t('mobile.tick.notePlaceholder')}
+                  accessibilityLabel={t('mobile.tick.noteAria')}
+                  compact={supportsDetents && compactNote}
+                  onFocus={supportsDetents ? handleNoteFocus : undefined}
+                />
+              }
+              error={form.lastError}
+              actions={[
+                {
+                  title: t('mobile.tick.attempt'),
+                  onPress: form.onAttempt,
+                  disabled: form.isPending,
+                  accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns.attempt }),
+                },
+                {
+                  title: form.saveLabel,
+                  onPress: form.onSave,
+                  loading: form.isPending,
+                  disabled: form.saveBlockedByGrade,
+                  icon: SAVE_ICON,
+                  accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns[form.ascentType] }),
+                },
+              ]}
             />
-          }
-          error={form.lastError}
-          secondary={{
-            title: t('mobile.tick.attempt'),
-            onPress: form.onAttempt,
-            disabled: form.isPending,
-            accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns.attempt }),
-          }}
-          primary={{
-            title: form.saveLabel,
-            onPress: form.onSave,
-            loading: form.isPending,
-            disabled: form.saveBlockedByGrade,
-            icon: SAVE_ICON,
-            accessibilityLabel: t('mobile.tick.logAscentAria', { status: statusNouns[form.ascentType] }),
-          }}
-        />
+          )}
+        </SheetPresentationContent>
       }
     >
       <View
@@ -189,7 +224,16 @@ export function LogAscentSheetView({
         collapsable={false}
         {...swipeUpHandlers}
       >
-        {renderFields({ showNote: false, showDate: showDetails, showAngle: showDetails, detailsDisclosure })}
+        <SheetPresentationContent>
+          {({ supportsDetents }) =>
+            renderFields({
+              showNote: false,
+              showDate: !supportsDetents || showDetails,
+              showAngle: !supportsDetents || showDetails,
+              detailsDisclosure: supportsDetents ? detailsDisclosure : undefined,
+            })
+          }
+        </SheetPresentationContent>
         <PublicationAudiencePicker privacy={form.privacy} disabled={form.isPending} />
       </View>
     </ModalSheet>

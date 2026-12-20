@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Keyboard, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,9 +8,18 @@ import {
   DEFAULT_TNUT_CORNERS,
   generateTnutGrid,
   generateLedPositions,
+  createLedStripes,
+  MAX_LED_POSITIONS,
+  MAX_LED_STRIPES,
+  expandLedGrid,
+  hasStaleLedGrid,
   bindLedPositionsToHoles,
+  moveTnutLedLinks,
+  pruneTnutLedLinks,
+  migrateHoldLedLinksToTnuts,
   migrateTnutLayoutColumns,
   createWiring,
+  ledPairs,
   rowMajorLedIndices,
   setWiringInitialSkip,
   MAX_WIRING_SKIP,
@@ -25,6 +34,7 @@ import {
   type TnutPoint,
   type CanonicalSprayHold,
   type LedPosition,
+  type SprayLedPlacement,
 } from '@boardsesh/spray-wall-geometry';
 import { useTheme } from '../../providers/theme-provider';
 import { useHeaderActions } from '../../hooks/use-header-actions';
@@ -33,6 +43,7 @@ import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
 import { useAndroidKeyboardScroll } from '../../hooks/use-android-keyboard-scroll';
 import { useAuth } from '../../providers/auth-provider';
+import { useConfirm, type ConfirmOptions } from '../../providers/dialog-provider';
 import { useViewerUserId } from '../../hooks/use-viewer-user-id';
 import { fetchSprayWallRenderData, sprayWallPublishedRenderDataQueryKey } from '../../lib/spray/spray-wall-loader';
 import { sprayWallViewerGeneration } from '../../lib/spray/spray-wall-registry';
@@ -58,8 +69,10 @@ import { LedPlacementThumbnail } from './LedPlacementThumbnail';
 import { SprayPhotoStage } from './SprayPhotoStage';
 import { SpraySetupOverlay } from './SpraySetupOverlay';
 import { SprayLedMapEditor } from './SprayLedMapEditor';
+import { useSprayCableHistory } from './use-spray-cable-history';
 import { SprayLedLightingStep } from './SprayLedLightingStep';
 import { SprayHoldLedStep } from './SprayHoldLedStep';
+import { SprayLedStripeEditor } from './SprayLedStripeEditor';
 import { SprayPointToolbar, type SprayPointMode } from './SprayPointToolbar';
 import { nearestPhotoPointIndex } from './tnut-corner-viewport';
 import { CablePatternThumbnail } from './CablePatternThumbnail';
@@ -78,8 +91,10 @@ type Step =
   | 'align'
   | 'holes'
   | 'led'
+  | 'stripeConfig'
   | 'ledPositions'
   | 'holdLeds'
+  | 'holdAboveLeds'
   | 'cablePattern'
   | 'cableStart'
   | 'initialSkip'
@@ -91,6 +106,7 @@ type Step =
 const LED_WORK_STEPS: ReadonlySet<Step> = new Set<Step>([
   'ledPositions',
   'holdLeds',
+  'holdAboveLeds',
   'cablePattern',
   'cableStart',
   'initialSkip',
@@ -111,7 +127,9 @@ export function SprayWallLedSetupScreen({ wallUuid }: { wallUuid: string }) {
   const { isAuthenticated } = useAuth();
   const viewerId = useViewerUserId();
   const { t } = useTranslation('boards');
-  if (!isAuthenticated || !viewerId) return <Text>{t('sprayLedSetup.loading')}</Text>;
+  if (!isAuthenticated || !viewerId) {
+    return <Text>{t('sprayLedSetup.loading')}</Text>;
+  }
   return <SetupLoader key={`${wallUuid}:${viewerId}`} wallUuid={wallUuid} />;
 }
 
@@ -128,15 +146,18 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
     setFailure(null);
     void (async () => {
       try {
-        if (attempt > 0)
+        if (attempt > 0) {
           await queryClient.invalidateQueries({
             queryKey: sprayWallPublishedRenderDataQueryKey(wallUuid, sprayWallViewerGeneration()),
           });
+        }
         const [payload, saved] = await Promise.all([
           fetchSprayWallRenderData(queryClient, wallUuid),
-          loadSprayWallTnutLayout(wallUuid),
+          loadSprayWallTnutLayout(wallUuid, { forEditing: true }),
         ]);
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         // Any climber can light this wall; changing the setup follows Edit board.
         if (!payload?.wall.viewerCanEdit) {
           setFailure('access');
@@ -146,17 +167,21 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
           layoutId: payload.wall.layoutId,
           versionId: payload.wall.currentVersion?.id,
         });
-        if (!source) throw new Error('Missing wall frame');
+        if (!source) {
+          throw new Error('Missing wall frame');
+        }
         const photoUri = cachedPhotoUri(
           await ensureSprayPhotoCached(
             { layoutId: source.layoutId, versionId: source.versionId },
             { url: source.photoUrl, expiresAt: source.photoExpiresAt },
           ),
         );
-        if (!photoUri) throw new Error('Missing wall photo');
+        if (!photoUri) {
+          throw new Error('Missing wall photo');
+        }
         // Include the frame and calibration: no stale coordinates after a photo/reset/anchor change.
         const photoKey = sprayLedPhotoKey(source);
-        if (active)
+        if (active) {
           setLoaded({
             source,
             photoUri,
@@ -164,15 +189,29 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
             saved,
             holds: payload.holds.map(({ id, cx, cy, r, outline }) => ({ id, cx, cy, r, outline })),
           });
+        }
       } catch {
-        if (active) setFailure('load');
+        if (active) {
+          setFailure('load');
+        }
       }
     })();
     return () => {
       active = false;
     };
   }, [wallUuid, queryClient, attempt]);
-  if (loaded) return <SetupWizard wallUuid={wallUuid} loaded={loaded} />;
+  if (loaded) {
+    return <SetupWizard wallUuid={wallUuid} loaded={loaded} />;
+  }
+  const resolveSetupLoadMessage = () => {
+    if (failure === 'access') {
+      return t('sprayLedSetup.unavailable');
+    }
+    if (failure) {
+      return t('sprayLedSetup.loadFailed');
+    }
+    return t('sprayLedSetup.loading');
+  };
   return (
     <View
       style={[
@@ -185,13 +224,7 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
         },
       ]}
     >
-      <Text>
-        {failure === 'access'
-          ? t('sprayLedSetup.unavailable')
-          : failure
-            ? t('sprayLedSetup.loadFailed')
-            : t('sprayLedSetup.loading')}
-      </Text>
+      <Text>{resolveSetupLoadMessage()}</Text>
       {failure === 'load' ? (
         <Button title={t('sprayLedSetup.retry')} onPress={() => setAttempt((previous) => previous + 1)} />
       ) : null}
@@ -228,11 +261,14 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const { t } = useTranslation('boards');
   const { systemColors, brandColors, spacing } = useTheme();
   const router = useRouter();
+  const confirm = useConfirm();
   const viewerId = useViewerUserId();
   const fullscreenSession = useRef<string | null>(null);
   useEffect(
     () => () => {
-      if (fullscreenSession.current) closeTnutCalibrationSession(fullscreenSession.current);
+      if (fullscreenSession.current) {
+        closeTnutCalibrationSession(fullscreenSession.current);
+      }
     },
     [],
   );
@@ -254,6 +290,21 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       : initial;
   });
   const [step, setStep] = useState<Step>('pattern');
+  const cableHistory = useSprayCableHistory(layout, changeLayout);
+  const hasUpperLayer = layout.ledPlacement === 'below' || layout.ledPlacement === 'alternating';
+  const [ledCardContentHeights, setLedCardContentHeights] = useState<Partial<Record<SprayLedPlacement, number>>>({});
+  const resolveLedPlacements = (): SprayLedPlacement[] => {
+    if (layout.pattern === 'custom') {
+      return ['center', 'sides', 'below'];
+    }
+    if (layout.pattern === 'offset') {
+      return ['center', 'sides', 'below', 'stripe', 'alternating'];
+    }
+    return ['center', 'sides', 'below', 'stripe'];
+  };
+  const ledPlacements: SprayLedPlacement[] = resolveLedPlacements();
+  const supportedLedPlacement = layout.ledPlacement !== undefined && ledPlacements.includes(layout.ledPlacement);
+  const ledCardContentHeight = Math.max(0, ...ledPlacements.map((placement) => ledCardContentHeights[placement] ?? 0));
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
@@ -263,20 +314,27 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const persisted = useRef<TnutLayout | null>(layout);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [expansionTooLarge, setExpansionTooLarge] = useState(false);
   useEffect(
     () =>
       // The save lands on the phone first, so this is the only place a failed upload shows up.
       subscribeSprayWallLedUploadOutcome((changedWallUuid, outcome) => {
-        if (changedWallUuid === wallUuid) setSaveFailed(outcome === 'failed');
+        if (changedWallUuid === wallUuid) {
+          setSaveFailed(outcome === 'failed');
+        }
       }),
     [wallUuid],
   );
   const [dragging, setDragging] = useState(false);
   const [mode, setMode] = useState<SprayPointMode | null>(null);
   useEffect(() => {
-    if (step === 'holes') setMode(null);
+    if (step === 'holes') {
+      setMode(null);
+    }
   }, [step]);
-  const [history, setHistory] = useState<TnutPoint[][]>([]);
+  const [history, setHistory] = useState<
+    { layout: TnutLayout; ledSignature: string | null; ledBasis: TnutLayout | null }[]
+  >([]);
   const [viewportWidth, setViewportWidth] = useState(0);
   const busy = useRef(false);
   const finished = useRef(false);
@@ -290,6 +348,17 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const [direction, setDirection] = useState<CableDirection>(layout.wiring?.direction ?? 'horizontal');
   const [startCorner, setStartCorner] = useState<CableStartCorner>(layout.wiring?.startCorner ?? 'tl');
   const [initialSkipText, setInitialSkipText] = useState(String(layout.wiring?.initialSkip ?? 0));
+  const [stripeOrientation, setStripeOrientation] = useState<'vertical' | 'horizontal'>(
+    layout.ledStripes?.orientation ?? 'vertical',
+  );
+  const [stripeCountText, setStripeCountText] = useState(String(layout.ledStripes?.stripes[0]?.ledIds.length ?? 20));
+  const stripeConfigBasis = useRef(
+    layout.ledStripes
+      ? { orientation: layout.ledStripes.orientation, count: layout.ledStripes.stripes[0]?.ledIds.length ?? 20 }
+      : null,
+  );
+  const stripeCount = Number(stripeCountText);
+  const validStripeCount = /^\d+$/.test(stripeCountText) && stripeCount >= 1 && stripeCount <= MAX_LED_POSITIONS;
   const ledSignature = (draft: TnutLayout) =>
     JSON.stringify([
       draft.holes,
@@ -300,8 +369,11 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       draft.columnConvention,
       draft.firstRowOffset,
     ]);
-  const generatedLeds = useRef(layout.ledPositions ? ledSignature(layout) : null);
-  const untouchedLeds = useRef<readonly LedPosition[] | null>(null);
+  const [initialLedSignature] = useState(() =>
+    layout.ledPositions && !hasStaleLedGrid(layout) ? ledSignature(layout) : null,
+  );
+  const generatedLeds = useRef(initialLedSignature);
+  const ledBasis = useRef(layout.ledPositions ? layout : null);
   const wiringSignature = (draft: TnutLayout, axis: CableDirection, corner: CableStartCorner) =>
     JSON.stringify([draft.ledPositions?.map(({ id }) => id), axis, corner]);
   const generatedWiring = useRef(
@@ -319,6 +391,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const initialSkip = Number(initialSkipText);
   const validInitialSkip = /^\d+$/.test(initialSkipText) && initialSkip <= skipLimit;
   const generatedSignature = useRef(matchingSaved ? gridSignature(matchingSaved) : null);
+  const pendingPattern = useRef<{ layout: TnutLayout; gridSignature: string | null } | null>(null);
   const parsedRows = Number(rowsText);
   const parsedColumns = Number(columnsText);
   const maxColumns = layout.pattern === 'offset' ? 99 : 50;
@@ -339,33 +412,58 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
 
   function withUpdate(previous: TnutLayout, update: Partial<TnutLayout>): TnutLayout {
     const updated = { ...previous, ...update };
-    return update.ledPositions ? { ...updated, ledPositions: bindLedPositionsToHoles(updated, source.frame) } : updated;
+    const bound = update.ledPositions
+      ? { ...updated, ledPositions: bindLedPositionsToHoles(updated, source.frame) }
+      : updated;
+    return update.holes ? pruneTnutLedLinks(bound) : bound;
   }
 
   function changeLayout(update: Partial<TnutLayout>) {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     setLayout((previous) => withUpdate(previous, update));
     setSaveFailed(false);
+    setExpansionTooLarge(false);
   }
 
   /** Next stays instant: the store queues each wall's writes, so the newest always lands last. */
   function saveWork(draft: TnutLayout) {
-    if (persisted.current === draft) return;
+    pendingPattern.current = null;
+    if (persisted.current === draft) {
+      return;
+    }
     persisted.current = draft;
     setSaveFailed(false);
     saveSprayWallTnutLayout(wallUuid, draft).catch(() => {
-      if (persisted.current === draft) persisted.current = null;
-      if (mounted.current) setSaveFailed(true);
+      if (persisted.current === draft) {
+        persisted.current = null;
+      }
+      if (mounted.current) {
+        setSaveFailed(true);
+      }
     });
   }
 
   /** Untouched generated LEDs cost nothing to rebuild. Hand-placed ones and a cable path do. */
   function wouldDiscardHandWork() {
-    if (layout.wiring?.paths.length) return true;
+    if (layout.wiring?.paths.length) {
+      return true;
+    }
     // Rebuilding clears hand-made hold links too (the new LEDs reuse the old ids).
-    if (layout.holdLeds?.length) return true;
-    if (!layout.ledPositions?.length) return false;
-    const untouched = untouchedLeds.current ?? (matchingSaved ? generateLedPositions(matchingSaved) : []);
+    if (layout.holdLeds?.length || layout.holdAboveLeds?.length || layout.tnutLeds?.length) {
+      return true;
+    }
+    if (layout.ledGroups !== undefined) {
+      return true;
+    }
+    if (layout.ledStripes?.stripes.length) {
+      return true;
+    }
+    if (!layout.ledPositions) {
+      return false;
+    }
+    const untouched = ledBasis.current ? generateLedPositions(ledBasis.current) : [];
     return !sameLedPositions(layout.ledPositions, untouched);
   }
 
@@ -381,7 +479,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function openFullscreen() {
-    if (!viewerId || dragging || busy.current || fullscreenSession.current) return;
+    if (!viewerId || dragging || busy.current || fullscreenSession.current) {
+      return;
+    }
     Keyboard.dismiss();
     const sessionId = createTnutCalibrationSession(
       {
@@ -407,26 +507,58 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function previousStep() {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     Keyboard.dismiss();
-    if (LED_WORK_STEPS.has(step)) saveWork(layout);
-    if (step === 'offset') setStep('pattern');
-    else if (step === 'align') setStep(layout.pattern === 'offset' ? 'offset' : 'pattern');
-    else if (step === 'holes') setStep(layout.pattern === 'custom' ? 'pattern' : 'align');
-    else if (step === 'led') setStep('holes');
-    else if (step === 'ledPositions') setStep('led');
-    else if (step === 'holdLeds') setStep('ledPositions');
-    else if (step === 'cablePattern') setStep('holdLeds');
-    else if (step === 'cableStart') setStep('cablePattern');
-    else if (step === 'initialSkip') setStep(direction === 'custom' ? 'cablePattern' : 'cableStart');
-    else if (step === 'wiring') {
+    if (LED_WORK_STEPS.has(step)) {
+      saveWork(layout);
+    }
+    if (step === 'offset') {
+      setStep('pattern');
+    } else if (step === 'align') {
+      setStep(layout.pattern === 'offset' ? 'offset' : 'pattern');
+    } else if (step === 'holes') {
+      setStep(layout.pattern === 'custom' ? 'pattern' : 'align');
+    } else if (step === 'led') {
+      setStep('holes');
+    } else if (step === 'stripeConfig') {
+      setStep('led');
+    } else if (step === 'ledPositions') {
+      setStep(layout.ledPlacement === 'stripe' ? 'stripeConfig' : 'led');
+    } else if (step === 'holdLeds') {
+      setStep('ledPositions');
+    } else if (step === 'holdAboveLeds') {
+      setStep('holdLeds');
+    } else if (step === 'cablePattern') {
+      setStep(hasUpperLayer ? 'holdAboveLeds' : 'holdLeds');
+    } else if (step === 'cableStart') {
+      setStep('cablePattern');
+    } else if (step === 'initialSkip') {
+      setStep(direction === 'custom' ? 'cablePattern' : 'cableStart');
+    } else if (step === 'wiring') {
       // Light and tap (and Undo) can change the cable's starting index. Read
       // the current wiring before showing its field again, so Next preserves it.
       setInitialSkipText(String(layout.wiring?.initialSkip ?? 0));
       setStep('initialSkip');
-    } else if (step === 'skips') setStep('wiring');
-    else if (step === 'lighting') setStep('skips');
-    else router.back();
+    } else if (step === 'skips') {
+      setStep('wiring');
+    } else if (step === 'lighting') {
+      setStep('skips');
+    } else {
+      router.back();
+    }
+  }
+
+  async function confirmAction(options: ConfirmOptions, action: () => void) {
+    busy.current = true;
+    try {
+      if ((await confirm(options)) && mounted.current) {
+        action();
+      }
+    } finally {
+      busy.current = false;
+    }
   }
 
   useSprayWizardLeaveGuard((leave) => {
@@ -434,7 +566,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       leave();
       return;
     }
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     if (step !== 'pattern') {
       previousStep();
       return;
@@ -443,17 +577,34 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       leave();
       return;
     }
-    Alert.alert(t('sprayLedSetup.discardTitle'), t('sprayLedSetup.discardBody'), [
-      { text: t('sprayLedSetup.keepEditing'), style: 'cancel' },
-      { text: t('sprayLedSetup.discard'), style: 'destructive', onPress: leave },
-    ]);
+    void confirmAction(
+      {
+        title: t('sprayLedSetup.discardTitle'),
+        message: t('sprayLedSetup.discardBody'),
+        cancelLabel: t('sprayLedSetup.keepEditing'),
+        confirmLabel: t('sprayLedSetup.discard'),
+        destructive: true,
+      },
+      leave,
+    );
   });
 
   async function next() {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     Keyboard.dismiss();
     if (step === 'pattern') {
-      setStep(layout.pattern === 'offset' ? 'offset' : layout.pattern === 'grid' ? 'align' : 'holes');
+      const resolvePatternSetupStep = () => {
+        if (layout.pattern === 'offset') {
+          return 'offset' as const;
+        }
+        if (layout.pattern === 'grid') {
+          return 'align' as const;
+        }
+        return 'holes' as const;
+      };
+      setStep(resolvePatternSetupStep());
       return;
     }
     if (step === 'offset') {
@@ -461,10 +612,13 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'align') {
-      if (!validCounts || !validCorners || layout.pattern === 'custom') return;
+      if (!validCounts || !validCorners || layout.pattern === 'custom') {
+        return;
+      }
       const nextLayout = { ...layout, rows: parsedRows, columns: parsedColumns };
       const signature = gridSignature(nextLayout);
       if (generatedSignature.current !== signature) {
+        pendingPattern.current = null;
         changeLayout({ ...nextLayout, holes: generateTnutGrid({ ...nextLayout, pattern: layout.pattern }) });
         generatedSignature.current = signature;
         setHistory([]);
@@ -473,36 +627,128 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'led') {
-      if (!layout.ledPlacement) return;
+      if (!supportedLedPlacement) {
+        return;
+      }
+      if (layout.ledPlacement === 'stripe') {
+        setStep('stripeConfig');
+        return;
+      }
       const signature = ledSignature(layout);
       if (generatedLeds.current === signature) {
         saveWork(layout);
         setStep('ledPositions');
         return;
       }
-      const rebuildLeds = () => {
-        const ledPositions = generateLedPositions(layout);
-        // Regenerated LEDs reuse ids, so hand-made hold links would point at the wrong ones.
-        const draft = withUpdate(layout, { ledPositions, wiring: undefined, holdLeds: [], ledGroups: undefined });
-        untouchedLeds.current = ledPositions;
+      const finishRebuild = (draft: TnutLayout) => {
+        const bound = { ...draft, ledPositions: bindLedPositionsToHoles(draft, source.frame) };
         generatedLeds.current = signature;
-        generatedWiring.current = null;
-        setLayout(draft);
-        saveWork(draft);
+        ledBasis.current = bound;
+        generatedWiring.current = bound.wiring
+          ? wiringSignature(bound, bound.wiring.direction, bound.wiring.startCorner)
+          : null;
+        setLayout(bound);
+        saveWork(bound);
         setStep('ledPositions');
       };
+      const expanded = ledBasis.current && expandLedGrid(ledBasis.current, layout);
+      if (expanded === 'capacity') {
+        setExpansionTooLarge(true);
+        return;
+      }
+      if (expanded) {
+        const applyExpansion = () => finishRebuild(expanded.layout);
+        if (expanded.needsReview) {
+          await confirmAction(
+            {
+              title: t('sprayLedSetup.expandLedsTitle'),
+              message: t('sprayLedSetup.expandLedsBody'),
+              cancelLabel: t('sprayLedSetup.keepEditing'),
+              confirmLabel: t('sprayLedSetup.next'),
+            },
+            applyExpansion,
+          );
+        } else {
+          applyExpansion();
+        }
+        return;
+      }
+      const rebuildLeds = () => {
+        // Regenerated LEDs reuse ids, so hand-made hold links would point at the wrong ones.
+        finishRebuild({
+          ...layout,
+          ledPositions: generateLedPositions(layout),
+          wiring: undefined,
+          holdLeds: [],
+          holdAboveLeds: [],
+          tnutLeds: [],
+          ledGroups: undefined,
+          ledStripes: undefined,
+        });
+      };
       if (wouldDiscardHandWork()) {
-        Alert.alert(t('sprayLedSetup.rebuildLedsTitle'), t('sprayLedSetup.rebuildLedsBody'), [
-          { text: t('sprayLedSetup.keepEditing'), style: 'cancel' },
-          { text: t('sprayLedSetup.rebuildLeds'), style: 'destructive', onPress: rebuildLeds },
-        ]);
+        await confirmAction(
+          {
+            title: t('sprayLedSetup.rebuildLedsTitle'),
+            message: t('sprayLedSetup.rebuildLedsBody'),
+            cancelLabel: t('sprayLedSetup.keepEditing'),
+            confirmLabel: t('sprayLedSetup.rebuildLeds'),
+            destructive: true,
+          },
+          rebuildLeds,
+        );
       } else {
         rebuildLeds();
       }
       return;
     }
+    if (step === 'stripeConfig') {
+      if (!supportedLedPlacement || layout.ledPlacement !== 'stripe' || !validStripeCount) {
+        return;
+      }
+      const basis = stripeConfigBasis.current;
+      const unchanged =
+        layout.ledStripes &&
+        basis?.orientation === stripeOrientation &&
+        basis.count === stripeCount &&
+        generatedLeds.current === ledSignature(layout);
+      const draft = unchanged ? layout : createLedStripes(layout, stripeOrientation, stripeCount);
+      if (draft === 'capacity') {
+        setExpansionTooLarge(true);
+        return;
+      }
+      const apply = () => {
+        const bound = { ...draft, ledPositions: bindLedPositionsToHoles(draft, source.frame) };
+        setLayout(bound);
+        generatedLeds.current = ledSignature(bound);
+        ledBasis.current = bound;
+        generatedWiring.current = bound.wiring
+          ? wiringSignature(bound, bound.wiring.direction, bound.wiring.startCorner)
+          : null;
+        stripeConfigBasis.current = { orientation: stripeOrientation, count: stripeCount };
+        saveWork(bound);
+        setStep('ledPositions');
+      };
+      if (!unchanged && ledBasis.current && (wouldDiscardHandWork() || layout.ledStripes)) {
+        await confirmAction(
+          {
+            title: t('sprayLedSetup.rebuildLedsTitle'),
+            message: t('sprayLedSetup.rebuildLedsBody'),
+            cancelLabel: t('sprayLedSetup.keepEditing'),
+            confirmLabel: t('sprayLedSetup.rebuildLeds'),
+            destructive: true,
+          },
+          apply,
+        );
+      } else {
+        apply();
+      }
+      return;
+    }
     if (step === 'ledPositions') {
-      if (!layout.ledPositions?.length) return;
+      if (!layout.ledPositions?.length) {
+        return;
+      }
       saveWork(layout);
       // Holds are linked to LED positions before the cable: the links depend on
       // where the LEDs are, not on how the strip runs.
@@ -510,7 +756,16 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'holdLeds') {
-      saveWork(layout);
+      const confirmed = migrateHoldLedLinksToTnuts(layout, source.frame, loaded.holds);
+      setLayout(confirmed);
+      saveWork(confirmed);
+      setStep(hasUpperLayer ? 'holdAboveLeds' : 'cablePattern');
+      return;
+    }
+    if (step === 'holdAboveLeds') {
+      const confirmed = migrateHoldLedLinksToTnuts(layout, source.frame, loaded.holds);
+      setLayout(confirmed);
+      saveWork(confirmed);
       setStep('cablePattern');
       return;
     }
@@ -520,12 +775,14 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'initialSkip') {
-      if (!validInitialSkip) return;
+      if (!validInitialSkip) {
+        return;
+      }
       const signature = wiringSignature(layout, direction, startCorner);
       const wiring =
         preserveWiring && layout.wiring
           ? layout.wiring
-          : createWiring(layout.ledPositions ?? [], direction, startCorner, layout);
+          : createWiring(layout.ledPositions ?? [], direction, startCorner, layout, ledPairs(layout));
       const startingWiring = setWiringInitialSkip(wiring, initialSkip);
       const draft = startingWiring === layout.wiring ? layout : withUpdate(layout, { wiring: startingWiring });
       setLayout(draft);
@@ -535,14 +792,26 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'wiring' || step === 'skips') {
-      if (!layout.wiring || !layout.ledPositions?.length) return;
+      if (!layout.wiring || !layout.ledPositions?.length) {
+        return;
+      }
       saveWork(layout);
       setStep(step === 'wiring' ? 'skips' : 'lighting');
       return;
     }
     if (step === 'holes' || step === 'lighting') {
-      if (!layout.holes.length) return;
-      if (step === 'lighting' && (!layout.ledPositions?.length || !layout.wiring)) return;
+      if (!layout.holes.length) {
+        return;
+      }
+      if (step === 'lighting' && (!layout.ledPositions?.length || !layout.wiring)) {
+        return;
+      }
+      if (step === 'holes' && ledBasis.current && generatedLeds.current !== ledSignature(layout)) {
+        // Keep the saved hole and LED geometry in agreement if the wizard is
+        // closed here. The next step saves them together once reconciled.
+        setStep('led');
+        return;
+      }
       busy.current = true;
       setSaving(true);
       setSaveFailed(false);
@@ -552,17 +821,22 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
         if (mounted.current) {
           setSaveFailed(false);
           setPhotoChanged(false);
-          if (step === 'holes') setStep('led');
-          else {
+          if (step === 'holes') {
+            setStep('led');
+          } else {
             finished.current = true;
             router.back();
           }
         }
       } catch {
-        if (mounted.current) setSaveFailed(true);
+        if (mounted.current) {
+          setSaveFailed(true);
+        }
       } finally {
         busy.current = false;
-        if (mounted.current) setSaving(false);
+        if (mounted.current) {
+          setSaving(false);
+        }
       }
       return;
     }
@@ -573,7 +847,8 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     !dragging &&
     (step !== 'align' || (validCounts && validCorners)) &&
     (step !== 'holes' || layout.holes.length > 0) &&
-    (step !== 'led' || Boolean(layout.ledPlacement)) &&
+    (step !== 'led' || supportedLedPlacement) &&
+    (step !== 'stripeConfig' || (supportedLedPlacement && layout.ledPlacement === 'stripe' && validStripeCount)) &&
     (step !== 'initialSkip' || validInitialSkip) &&
     ((step !== 'ledPositions' && step !== 'wiring' && step !== 'skips') || Boolean(layout.ledPositions?.length));
   useHeaderActions({
@@ -586,16 +861,22 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     clearOnUnmount: true,
   });
 
-  function updateHoles(holes: TnutPoint[]) {
-    if (busy.current) return;
-    setHistory((previous) => [...previous.slice(-29), layout.holes]);
-    changeLayout({ holes });
+  function updateHoles(holes: TnutPoint[], draft: TnutLayout = layout) {
+    if (busy.current) {
+      return;
+    }
+    pendingPattern.current = null;
+    const snapshot = { layout, ledSignature: generatedLeds.current, ledBasis: ledBasis.current };
+    setHistory((previous) => [...previous.slice(-29), snapshot]);
+    changeLayout(pruneTnutLedLinks({ ...draft, holes }));
   }
 
   function tapHole(point: TnutPoint, width: number, height: number) {
     if (mode === 'remove') {
       const index = nearestPhotoPointIndex(layout.holes, point, width, height, 18);
-      if (index >= 0) updateHoles(layout.holes.filter((_, entry) => entry !== index));
+      if (index >= 0) {
+        updateHoles(layout.holes.filter((_, entry) => entry !== index));
+      }
     } else if (
       mode === 'add' &&
       layout.holes.length < MAX_TNUT_HOLES &&
@@ -606,11 +887,21 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function moveHole(start: TnutPoint, end: TnutPoint, width: number, height: number) {
-    if (mode !== 'move') return;
+    if (mode !== 'move') {
+      return;
+    }
     const index = nearestPhotoPointIndex(layout.holes, start, width, height, 22);
     const occupied = nearestPhotoPointIndex(layout.holes, end, width, height, 6);
     if (index >= 0 && (occupied < 0 || occupied === index)) {
-      updateHoles(layout.holes.map((hole, entry) => (entry === index ? end : hole)));
+      const holes = layout.holes.map((hole, entry) => (entry === index ? end : hole));
+      const moved = pruneTnutLedLinks({ ...moveTnutLedLinks(layout, layout.holes[index], end), holes });
+      updateHoles(holes, moved);
+      // Moving one mounting marker does not rebuild physical LEDs or the cable.
+      // Base grid/calibration changes still use the explicit rebuild path.
+      if (moved.ledPositions && generatedLeds.current === ledSignature(layout)) {
+        generatedLeds.current = ledSignature(moved);
+        ledBasis.current = moved;
+      }
     }
   }
 
@@ -620,8 +911,12 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     canUndo: history.length > 0 && !saving,
     onUndo: () => {
       const previous = history.at(-1);
-      if (!previous || busy.current) return;
-      changeLayout({ holes: previous });
+      if (!previous || busy.current) {
+        return;
+      }
+      changeLayout(previous.layout);
+      generatedLeds.current = previous.ledSignature;
+      ledBasis.current = previous.ledBasis;
       setHistory((entries) => entries.slice(0, -1));
     },
   };
@@ -632,33 +927,105 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     ),
     [source, photoUri],
   );
-  const title =
-    step === 'pattern'
-      ? t('sprayLedSetup.patternTitle')
-      : step === 'offset'
-        ? t('sprayLedSetup.offsetTitle')
-        : step === 'align'
-          ? t('sprayLedSetup.alignTitle')
-          : step === 'holes'
-            ? t('sprayLedSetup.editTitle')
-            : step === 'led'
-              ? t('sprayLedSetup.ledTitle')
-              : step === 'ledPositions'
-                ? t('sprayLedSetup.ledPositionsTitle')
-                : step === 'cablePattern'
-                  ? t('sprayLedSetup.cablePatternTitle')
-                  : step === 'cableStart'
-                    ? t('sprayLedSetup.cableStartTitle')
-                    : step === 'initialSkip'
-                      ? t('sprayLedSetup.initialSkipTitle')
-                      : step === 'lighting'
-                        ? t('sprayLedSetup.lightingTitle')
-                        : step === 'holdLeds'
-                          ? t('sprayLedSetup.holdLedsTitle')
-                          : step === 'skips'
-                            ? t('sprayLedSetup.skipsTitle')
-                            : t('sprayLedSetup.wiringTitle');
+  const resolveTitle = () => {
+    if (step === 'pattern') {
+      return t('sprayLedSetup.patternTitle');
+    }
+    if (step === 'offset') {
+      return t('sprayLedSetup.offsetTitle');
+    }
+    if (step === 'align') {
+      return t('sprayLedSetup.alignTitle');
+    }
+    if (step === 'holes') {
+      return t('sprayLedSetup.editTitle');
+    }
+    if (step === 'led') {
+      return t('sprayLedSetup.ledTitle');
+    }
+    if (step === 'stripeConfig') {
+      return t('sprayLedSetup.stripeConfigTitle');
+    }
+    if (step === 'ledPositions') {
+      if (layout.ledPlacement === 'stripe') {
+        return t('sprayLedSetup.stripeEditorTitle');
+      }
+      return t('sprayLedSetup.ledPositionsTitle');
+    }
+    if (step === 'cablePattern') {
+      return t('sprayLedSetup.cablePatternTitle');
+    }
+    if (step === 'cableStart') {
+      return t('sprayLedSetup.cableStartTitle');
+    }
+    if (step === 'initialSkip') {
+      return t('sprayLedSetup.initialSkipTitle');
+    }
+    if (step === 'lighting') {
+      return t('sprayLedSetup.lightingTitle');
+    }
+    if (step === 'holdLeds') {
+      if (hasUpperLayer) {
+        return t('sprayLedSetup.holdLedsBelowTitle');
+      }
+      return t('sprayLedSetup.holdLedsTitle');
+    }
+    if (step === 'holdAboveLeds') {
+      return t('sprayLedSetup.holdLedsAboveTitle');
+    }
+    if (step === 'skips') {
+      return t('sprayLedSetup.skipsTitle');
+    }
+    return t('sprayLedSetup.wiringTitle');
+  };
+  const title = resolveTitle();
 
+  const resolveLayoutAlignmentHint = () => {
+    if (layout.rows === 1 && layout.columns === 1) {
+      return t('sprayLedSetup.singlePointHint');
+    }
+    if (layout.rows === 1) {
+      if (layout.pattern === 'offset') {
+        return t('sprayLedSetup.singleOffsetRowHint');
+      }
+      return t('sprayLedSetup.singleRowHint');
+    }
+    if (layout.columns === 1) {
+      return t('sprayLedSetup.singleColumnHint');
+    }
+    if (layout.pattern === 'offset') {
+      return t('sprayLedSetup.offsetAlignHint');
+    }
+    return t('sprayLedSetup.gridHint');
+  };
+  const resolveMode = () => {
+    if (mode === 'move') {
+      return 'move' as const;
+    }
+    if (mode) {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
+  const renderLedMapStep = () => {
+    if ((step === 'ledPositions' && layout.ledPlacement !== 'stripe') || step === 'wiring' || step === 'skips') {
+      return (
+        <SprayLedMapEditor
+          key={step}
+          kind={step === 'ledPositions' ? 'positions' : step}
+          cableHistory={cableHistory}
+          layout={layout}
+          wallUuid={wallUuid}
+          onChange={changeLayout}
+          source={source}
+          photoUri={photoUri}
+          width={viewportWidth}
+          onInteractionChange={setDragging}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <ScrollView
       ref={scrollRef}
@@ -682,33 +1049,53 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
           <>
             <Text>{t('sprayLedSetup.patternHint')}</Text>
             <View style={[styles.row, { gap: spacing[2] }]}>
-              {(['grid', 'offset', 'custom'] as const).map((pattern) => (
-                <PatternCard
-                  key={pattern}
-                  pattern={pattern}
-                  label={
-                    pattern === 'grid'
-                      ? t('sprayLedSetup.grid')
-                      : pattern === 'offset'
-                        ? t('sprayLedSetup.offset')
-                        : t('sprayLedSetup.custom')
+              {(['grid', 'offset', 'custom'] as const).map((pattern) => {
+                const resolveLabel = () => {
+                  if (pattern === 'grid') {
+                    return t('sprayLedSetup.grid');
                   }
-                  selected={layout.pattern === pattern}
-                  onPress={() => {
-                    if (pattern !== layout.pattern) {
-                      changeLayout({
-                        pattern,
-                        columns: Math.min(pattern === 'offset' ? 99 : 50, layout.columns),
-                        holes: [],
-                        ledPlacement: layout.ledPlacement === 'alternating' ? undefined : layout.ledPlacement,
-                      });
-                      setColumnsText(String(Math.min(pattern === 'offset' ? 99 : 50, layout.columns)));
-                      setHistory([]);
-                      generatedSignature.current = null;
-                    }
-                  }}
-                />
-              ))}
+                  if (pattern === 'offset') {
+                    return t('sprayLedSetup.offset');
+                  }
+                  return t('sprayLedSetup.custom');
+                };
+                return (
+                  <PatternCard
+                    key={pattern}
+                    pattern={pattern}
+                    label={resolveLabel()}
+                    selected={layout.pattern === pattern}
+                    onPress={() => {
+                      if (pattern !== layout.pattern) {
+                        const basis = pendingPattern.current ?? {
+                          layout,
+                          gridSignature: generatedSignature.current,
+                        };
+                        const restored = pattern === basis.layout.pattern ? basis : null;
+                        pendingPattern.current = restored ? null : basis;
+                        // Browsing a pattern is reversible until its holes or LEDs
+                        // are committed. Restore manual holes and links together.
+                        const draft = restored?.layout ?? {
+                          ...layout,
+                          pattern,
+                          columns: Math.min(pattern === 'offset' ? 99 : 50, layout.columns),
+                          holes: [],
+                          ledPlacement:
+                            layout.ledPlacement === 'alternating' ||
+                            (pattern === 'custom' && layout.ledPlacement === 'stripe')
+                              ? undefined
+                              : layout.ledPlacement,
+                        };
+                        changeLayout(draft);
+                        setRowsText(String(draft.rows));
+                        setColumnsText(String(draft.columns));
+                        setHistory([]);
+                        generatedSignature.current = restored?.gridSignature ?? null;
+                      }
+                    }}
+                  />
+                );
+              })}
             </View>
             <Text variant="footnote" color={systemColors.secondaryLabel}>
               {t('sprayLedSetup.localHint')}
@@ -737,19 +1124,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
         ) : null}
         {step === 'align' ? (
           <>
-            <Text>
-              {layout.rows === 1 && layout.columns === 1
-                ? t('sprayLedSetup.singlePointHint')
-                : layout.rows === 1
-                  ? layout.pattern === 'offset'
-                    ? t('sprayLedSetup.singleOffsetRowHint')
-                    : t('sprayLedSetup.singleRowHint')
-                  : layout.columns === 1
-                    ? t('sprayLedSetup.singleColumnHint')
-                    : layout.pattern === 'offset'
-                      ? t('sprayLedSetup.offsetAlignHint')
-                      : t('sprayLedSetup.gridHint')}
-            </Text>
+            <Text>{resolveLayoutAlignmentHint()}</Text>
             <View style={[styles.stage, { width: viewportWidth, alignSelf: 'center' }]}>
               <SprayCornerMarker
                 photo={photo}
@@ -789,7 +1164,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               value={rowsText}
               onChange={(text) => {
                 setRowsText(text);
-                if (validCount(text)) changeLayout({ rows: Number(text) });
+                if (validCount(text)) {
+                  changeLayout({ rows: Number(text) });
+                }
               }}
             />
             <CountControl
@@ -798,7 +1175,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               value={columnsText}
               onChange={(text) => {
                 setColumnsText(text);
-                if (validCount(text, maxColumns)) changeLayout({ columns: Number(text) });
+                if (validCount(text, maxColumns)) {
+                  changeLayout({ columns: Number(text) });
+                }
               }}
             />
             {!validCounts ? (
@@ -827,7 +1206,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               canvas={{
                 source,
                 photoUri,
-                mode: mode === 'move' ? 'move' : mode ? 'tap' : 'pan',
+                mode: resolveMode(),
                 onTap: tapHole,
                 ignoreTapsOutsidePhoto: mode === 'add',
                 onMove: moveHole,
@@ -864,39 +1243,63 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
         {step === 'led' ? (
           <>
             <Text>{t('sprayLedSetup.ledHint')}</Text>
-            <View style={[styles.row, { gap: spacing[2] }]}>
-              {(['center', 'sides', 'below'] as const).map((placement) => (
-                <ChoiceCard
-                  key={placement}
-                  label={
-                    placement === 'center'
-                      ? t('sprayLedSetup.ledCenter')
-                      : placement === 'sides'
-                        ? t('sprayLedSetup.ledSides')
-                        : t('sprayLedSetup.ledBelow')
+            {expansionTooLarge ? <Text color={brandColors.error}>{t('sprayLedSetup.expandLedsCapacity')}</Text> : null}
+            <View style={[styles.ledGrid, { margin: -spacing[1] }]}>
+              {ledPlacements.map((placement) => {
+                const resolveLabel2 = () => {
+                  if (placement === 'center') {
+                    return t('sprayLedSetup.ledCenter');
                   }
-                  selected={layout.ledPlacement === placement}
-                  disabled={saving}
-                  onPress={() => changeLayout({ ledPlacement: placement })}
-                >
-                  <LedPlacementThumbnail placement={placement} />
-                </ChoiceCard>
-              ))}
+                  if (placement === 'sides') {
+                    return t('sprayLedSetup.ledSides');
+                  }
+                  if (placement === 'below') {
+                    return t('sprayLedSetup.ledBelow');
+                  }
+                  if (placement === 'stripe') {
+                    return t('sprayLedSetup.ledStripe');
+                  }
+                  return t('sprayLedSetup.ledAlternating');
+                };
+                return (
+                  <View
+                    key={placement}
+                    style={[
+                      styles.ledCell,
+                      {
+                        padding: spacing[1],
+                      },
+                    ]}
+                  >
+                    <ChoiceCard
+                      label={resolveLabel2()}
+                      selected={layout.ledPlacement === placement}
+                      disabled={saving}
+                      onPress={() =>
+                        changeLayout({
+                          ledPlacement: placement,
+                        })
+                      }
+                      minimumHeight={ledCardContentHeight ? ledCardContentHeight + spacing[2] * 2 + 4 : undefined}
+                      onMeasureContent={(height) =>
+                        setLedCardContentHeights((previous) =>
+                          previous[placement] === height
+                            ? previous
+                            : {
+                                ...previous,
+                                [placement]: height,
+                              },
+                        )
+                      }
+                    >
+                      <LedPlacementThumbnail placement={placement} firstRowOffset={layout.firstRowOffset} />
+                    </ChoiceCard>
+                  </View>
+                );
+              })}
             </View>
-            {layout.pattern === 'offset' ? (
-              <View style={[styles.row, { gap: spacing[2], alignItems: 'center' }]}>
-                <ChoiceCard
-                  label={t('sprayLedSetup.ledAlternating')}
-                  selected={layout.ledPlacement === 'alternating'}
-                  disabled={saving}
-                  onPress={() => changeLayout({ ledPlacement: 'alternating' })}
-                >
-                  <LedPlacementThumbnail placement="alternating" firstRowOffset={layout.firstRowOffset} />
-                </ChoiceCard>
-                <View style={{ flex: 2 }}>
-                  <Text variant="footnote">{t('sprayLedSetup.ledAlternatingHint')}</Text>
-                </View>
-              </View>
+            {layout.pattern === 'offset' && layout.ledPlacement === 'alternating' ? (
+              <Text variant="footnote">{t('sprayLedSetup.ledAlternatingHint')}</Text>
             ) : null}
 
             <Text variant="footnote" color={systemColors.secondaryLabel}>
@@ -904,39 +1307,83 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
             </Text>
           </>
         ) : null}
-        {step === 'ledPositions' || step === 'wiring' || step === 'skips' ? (
-          <SprayLedMapEditor
-            key={step}
-            kind={step === 'ledPositions' ? 'positions' : step}
+        {step === 'stripeConfig' ? (
+          <>
+            <Text>{t('sprayLedSetup.stripeConfigHint')}</Text>
+            <View style={[styles.row, { gap: spacing[2] }]}>
+              <Button
+                title={t('sprayLedSetup.vertical')}
+                variant={stripeOrientation === 'vertical' ? 'filled' : 'outlined'}
+                onPress={() => {
+                  setStripeOrientation('vertical');
+                  setExpansionTooLarge(false);
+                }}
+              />
+              <Button
+                title={t('sprayLedSetup.horizontal')}
+                variant={stripeOrientation === 'horizontal' ? 'filled' : 'outlined'}
+                onPress={() => {
+                  setStripeOrientation('horizontal');
+                  setExpansionTooLarge(false);
+                }}
+              />
+            </View>
+            <CountControl
+              label={t('sprayLedSetup.stripeCount')}
+              value={stripeCountText}
+              maximum={MAX_LED_POSITIONS}
+              onChange={(text) => {
+                setStripeCountText(text);
+                setExpansionTooLarge(false);
+              }}
+            />
+            {!validStripeCount ? (
+              <Text color={brandColors.error}>{t('sprayLedSetup.stripeCountRange', { max: MAX_LED_POSITIONS })}</Text>
+            ) : null}
+            {expansionTooLarge ? (
+              <Text color={brandColors.error} accessibilityLiveRegion="polite">
+                {t('sprayLedSetup.stripeCapacity', { max: MAX_LED_POSITIONS, stripes: MAX_LED_STRIPES })}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+        {step === 'ledPositions' && layout.ledPlacement === 'stripe' ? (
+          <SprayLedStripeEditor
             layout={layout}
-            wallUuid={wallUuid}
-            onChange={changeLayout}
+            defaultCount={validStripeCount ? stripeCount : 20}
             source={source}
             photoUri={photoUri}
             width={viewportWidth}
+            onChange={changeLayout}
             onInteractionChange={setDragging}
           />
         ) : null}
+        {renderLedMapStep()}
         {step === 'cablePattern' ? (
           <>
             <Text>{t('sprayLedSetup.cablePatternHint')}</Text>
             <View style={[styles.row, { gap: spacing[2] }]}>
-              {(['horizontal', 'vertical', 'custom'] as const).map((axis) => (
-                <ChoiceCard
-                  key={axis}
-                  label={
-                    axis === 'horizontal'
-                      ? t('sprayLedSetup.horizontal')
-                      : axis === 'vertical'
-                        ? t('sprayLedSetup.vertical')
-                        : t('sprayLedSetup.customCable')
+              {(['horizontal', 'vertical', 'custom'] as const).map((axis) => {
+                const resolveLabel3 = () => {
+                  if (axis === 'horizontal') {
+                    return t('sprayLedSetup.horizontal');
                   }
-                  selected={direction === axis}
-                  onPress={() => setDirection(axis)}
-                >
-                  <CablePatternThumbnail direction={axis} />
-                </ChoiceCard>
-              ))}
+                  if (axis === 'vertical') {
+                    return t('sprayLedSetup.vertical');
+                  }
+                  return t('sprayLedSetup.customCable');
+                };
+                return (
+                  <ChoiceCard
+                    key={axis}
+                    label={resolveLabel3()}
+                    selected={direction === axis}
+                    onPress={() => setDirection(axis)}
+                  >
+                    <CablePatternThumbnail direction={axis} />
+                  </ChoiceCard>
+                );
+              })}
             </View>
           </>
         ) : null}
@@ -944,22 +1391,28 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
           <>
             <Text>{t('sprayLedSetup.cableStartHint')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] }}>
-              {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
-                <Button
-                  key={corner}
-                  title={
-                    corner === 'tl'
-                      ? t('sprayLedSetup.topLeft')
-                      : corner === 'tr'
-                        ? t('sprayLedSetup.topRight')
-                        : corner === 'bl'
-                          ? t('sprayLedSetup.bottomLeft')
-                          : t('sprayLedSetup.bottomRight')
+              {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => {
+                const resolveTitle2 = () => {
+                  if (corner === 'tl') {
+                    return t('sprayLedSetup.topLeft');
                   }
-                  variant={startCorner === corner ? 'filled' : 'outlined'}
-                  onPress={() => setStartCorner(corner)}
-                />
-              ))}
+                  if (corner === 'tr') {
+                    return t('sprayLedSetup.topRight');
+                  }
+                  if (corner === 'bl') {
+                    return t('sprayLedSetup.bottomLeft');
+                  }
+                  return t('sprayLedSetup.bottomRight');
+                };
+                return (
+                  <Button
+                    key={corner}
+                    title={resolveTitle2()}
+                    variant={startCorner === corner ? 'filled' : 'outlined'}
+                    onPress={() => setStartCorner(corner)}
+                  />
+                );
+              })}
             </View>
           </>
         ) : null}
@@ -980,8 +1433,10 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
             ) : null}
           </>
         ) : null}
-        {step === 'holdLeds' ? (
+        {step === 'holdLeds' || step === 'holdAboveLeds' ? (
           <SprayHoldLedStep
+            key={step}
+            layer={step === 'holdAboveLeds' ? 'above' : 'primary'}
             wallUuid={wallUuid}
             layout={layout}
             holds={loaded.holds}
@@ -1035,14 +1490,26 @@ function ChoiceCard({
   disabled = false,
   onPress,
   children,
+  minimumHeight,
+  onMeasureContent,
 }: {
   label: string;
   selected: boolean;
   disabled?: boolean;
   onPress: () => void;
   children: ReactNode;
+  minimumHeight?: number;
+  onMeasureContent?: (height: number) => void;
 }) {
   const { systemColors, selection, spacing } = useTheme();
+  const content = (
+    <>
+      <View style={styles.thumbnail}>{children}</View>
+      <Text variant="footnote" style={styles.cardLabel}>
+        {label}
+      </Text>
+    </>
+  );
   return (
     <PressableSurface
       onPress={onPress}
@@ -1057,13 +1524,19 @@ function ChoiceCard({
           backgroundColor: selected ? selection.fill : systemColors.secondaryGroupedBackground,
           padding: spacing[2],
           gap: spacing[2],
+          minHeight: minimumHeight,
         },
       ]}
     >
-      <View style={styles.thumbnail}>{children}</View>
-      <Text variant="footnote" style={styles.cardLabel}>
-        {label}
-      </Text>
+      {onMeasureContent ? (
+        // Measure natural content, independently of the equal card height. Long
+        // translations and Dynamic Type can grow the entire LED grid safely.
+        <View onLayout={({ nativeEvent }) => onMeasureContent(nativeEvent.layout.height)} style={{ gap: spacing[2] }}>
+          {content}
+        </View>
+      ) : (
+        content
+      )}
     </PressableSurface>
   );
 }
@@ -1101,7 +1574,7 @@ function CountControl({
             keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
             returnKeyType="done"
             onSubmitEditing={() => Keyboard.dismiss()}
-            maxLength={3}
+            maxLength={String(maximum).length}
             selectTextOnFocus
           />
         </View>
@@ -1121,6 +1594,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   row: { flexDirection: 'row' },
+  ledGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  ledCell: { width: '33.333333%' },
   stage: { alignItems: 'center' },
   card: { flex: 1, minWidth: 0, borderWidth: 2, borderRadius: 16 },
   thumbnail: { width: '100%', aspectRatio: 1 },

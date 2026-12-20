@@ -72,7 +72,9 @@ function getPublishCountSnapshot(): number {
 }
 
 export function publishNativeTabContentInsetBottom(value: number): void {
-  if (measuredBottom !== null && Math.abs(measuredBottom - value) < PUBLISH_EPSILON) return;
+  if (measuredBottom !== null && Math.abs(measuredBottom - value) < PUBLISH_EPSILON) {
+    return;
+  }
   measuredBottom = value;
   publishCount += 1;
   notify();
@@ -83,7 +85,9 @@ function sameMeasurement(previous: number | null, value: number): boolean {
 }
 
 export function publishNativeTabContentInsetSides(left: number, right: number): void {
-  if (sameMeasurement(measuredLeft, left) && sameMeasurement(measuredRight, right)) return;
+  if (sameMeasurement(measuredLeft, left) && sameMeasurement(measuredRight, right)) {
+    return;
+  }
   measuredLeft = left;
   measuredRight = right;
   notify();

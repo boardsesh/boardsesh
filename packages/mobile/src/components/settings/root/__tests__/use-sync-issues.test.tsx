@@ -1,4 +1,18 @@
 // @vitest-environment jsdom
+// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
+vi.mock('../../../../offline/offline-write-context', () => ({
+  readOfflineWriteRelease: () => ({
+    platform: 'ios',
+    appVersion: null,
+    runtimeVersion: null,
+    updateId: null,
+    isEmbedded: null,
+    branch: null,
+  }),
+  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
+    (await import('@boardsesh/offline-sync')).enqueue(...args),
+}));
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -117,7 +131,9 @@ describe('useSyncIssues — retry', () => {
     const broken = new Error('row locked');
     mocks.deadLetters.mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
     mocks.retryDeadLetter.mockImplementation(async (_db: unknown, id: string) => {
-      if (id === 'a') throw broken;
+      if (id === 'a') {
+        throw broken;
+      }
     });
     const { result } = await renderWithIssues();
     await act(() => result.current?.retry() ?? Promise.resolve());
@@ -132,7 +148,9 @@ describe('useSyncIssues — retry', () => {
     mocks.deadLetters.mockReturnValueOnce(pending.promise);
     const { result } = await renderWithIssues();
     const retry = result.current?.retry;
-    if (!retry) throw new Error('no retry');
+    if (!retry) {
+      throw new Error('no retry');
+    }
     let first: Promise<void> = Promise.resolve();
     await act(async () => {
       first = retry();

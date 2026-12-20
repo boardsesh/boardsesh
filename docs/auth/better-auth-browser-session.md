@@ -66,8 +66,11 @@ Nothing turns it on but the owner. Before setting it, the owner (runbook #7430):
    `prompt=select_account consent` forces a password), real Apple sign-in and
    link in Safari and Chrome (the form_post hold and resume; a second sign-in
    with no name), app.boardsesh.com signed in after a Google and an Apple
-   return, and the partner consent page under the mode (not covered by the
-   browser run; a follow-up).
+   return, and the deployed partner grant under the mode.
+   `partner-consent.spec.ts` checks the consent page in Chromium and WebKit
+   with a real first-party session and local app metadata. A signed-out browser
+   sees the sign-in prompt. The [partner journey](../integrations/integration-platform.md#end-to-end-journey)
+   exercises a real password sign-in, consent and PKCE exchange against local services.
 6. **Decide the WebKit finding** (#7880, `cookie-order.spec.ts`): WebKit keeps
    a host-only login copy on www after a login sent from the app host, so such
    a browser stays signed out until it logs in on www. Production www should
@@ -1804,8 +1807,10 @@ refused; a lost `finalize` reply is recovered; a legacy-only browser gets
 Behind the eight gates sits a second design: host-only `__Host-boardsesh.*`
 cookies, a server row per browser (the "binding"), 120-second `bsbd1_` leases
 for app.boardsesh.com, per-request receipts and exact-ACK cookie publication.
-Its own doc calls its founding rules "agent engineering decisions"
-(`docs/auth/better-auth-session-publication.md:16`); no owner decision covers them.
+The publication investigation it grew from called its founding rules "agent
+engineering decisions, not new account-selection policy"; no owner decision
+covers them. What survives of that investigation is in
+[browser cookie response order](better-auth-browser-cookie-order.md#nextauth-server-reads-and-rolling-renewal).
 It needs every HTTP and GraphQL call site wrapped by hand (57 of 202 GraphQL
 sites are done), and it already caused a live native regression (climb delete,
 from #7547). #7596 estimates 50 to 80 agent-days to finish it, against 15 to 25
@@ -1990,7 +1995,45 @@ that shows it working in legacy mode in both engines:
 | `accountDatabase` | Steps on a run's own account: `removePassword` (a climber who only used Google), `ageSession(account, sessionId, days)` and `sessionExpiry(account, sessionId)` for the renewal check, `firstPasswordAccount(account)` (no password, a Google identity, an `@example.test` address and its owned reservation: the rows the backend's first-password proof makes) and `hasPassword(account)`. | `acceptance-1`, `acceptance-4` |
 | `mailbox` | What the run's mail sink took (`mail-sink.ts`, under `better-auth` only): `firstPasswordLink(email)` waits up to 20 s for the emailed first-password link and returns its token and operation key; `count(email)`. The sink is an SMTPS listener on 127.0.0.1 with the run's certificate and its own user and password; www's shared mailer sends to it unchanged, and it delivers nothing anywhere. | `acceptance-4-first-password` |
 | `responseHolds` | `arm({ host, method, path })` holds the next response to that request at the edge after the server answered it; `untilHeld()` waits until it is held, `release()` delivers it. One-shot; teardown releases every hold. The browser stores a held reply's `Set-Cookie` only on release. | `cookie-order` |
+| `profileReplyHolds` | Owns original App GraphQL requests from an explicitly committed Profile document, selected by the exact authenticated A session. Complete upstream bodies wait at the local edge; unique request fingerprints reconcile each original browser Request with one wire lease. `release()` closes and joins admission; `delivered()` requires every original body, full wire identity and edge completion. | `acceptance-3-held-response` |
 | Google and Apple stand-ins | `auth-proofs/google-oidc-fixture.ts` and `apple-oidc-fixture.ts`, started by the global setup: their sign-in pages on `accounts.google-stand-in.test` and `appleid.apple-stand-in.test` (other sites than the parent domain, so Apple's `form_post` reaches www cross-site), their token and key endpoints on loopback for www. Both services get a client for each; www's providers read the stand-ins through `BOARDSESH_E2E_GOOGLE_OIDC_WELL_KNOWN` and `BOARDSESH_E2E_APPLE_OIDC_WELL_KNOWN` (`oidc-stand-in.server.ts`: honoured only when `NEXTAUTH_URL` is an https host under `boardsesh.test` and no hosting platform runs www; set anywhere else, www does not boot). `signInWithGoogle` and `continueWithApple` (helpers.ts) press www's own buttons, or, for a browser already signed in, send the request those buttons send. With no Google auth-time mode on the backend, a Google sign-in here is `carried`. | `provider-sign-in`, `cookie-order` |
+
+The App held-reply fixture reads A's exact authenticated user and session from
+WWW's existing viewer route after login. It arms a never-navigated App page before
+its first direct Profile navigation and hands off that exact committed Response.
+It does not first open the App root or an unheld Profile document: that outgoing
+document could still issue A requests after the hold was armed. The earlier
+unheld name assertion is intentionally removed; the positive no-switch control
+still requires the same held original body to show A's name in the same document.
+The App's viewer must confirm the exact same session before release. Preparation
+keeps the existing consent handler/error logging without navigating; other
+`openApp` callers keep their root navigation behavior.
+
+The fixture keeps the original browser transport: no `page.route`, SDK replay,
+request tag, cookie override or extra application query. The edge selects actual
+App Origin and A's session claims for routing only; the backend still authenticates
+the request. Readiness means one uniquely paired exact GetProfile request has a
+real upstream 200 with its complete body held. Other replies keep their original
+status, headers and encoded bytes.
+
+Request identity has two phases because Playwright's Chromium raw request headers
+wait for a response. Before release, the shared fingerprint uses actual available
+method, URL, content type, Authorization and encoded body. After that exact browser
+response body finishes, actual raw Origin and the full fingerprint must match the
+same edge lease before delivery succeeds. Missing or mismatched final headers,
+duplicates, unmatched early traffic and transport failures fail the fixture.
+The required immutable purpose is `no-switch-control` or `cross-account-switch`.
+For the switch purpose, post-seal unregistered A traffic fails until owned
+delivery is proved, since it could otherwise trigger the viewer marker. The
+no-switch control permits it as ordinary outside traffic only while the browser
+still owns the explicitly committed main document. The edge stores the declared
+purpose; it cannot infer document identity. Outside traffic never joins the
+admitted cohort or satisfies an original's body, full identity or wire gates.
+Precommit, later-document, duplicate and unmatched early requests still fail.
+Cancellation closes admission,
+stops selected owned work and joins upload, response, browser and wire tasks.
+Local Chromium/WebKit proofs exercise original CORS refusal, gzip/Set-Cookie
+preservation and early responses; their results do not replace the real App pair.
 
 Legacy mode rewrites the session cookie on every `/api/auth/session` read, as
 well as at sign-in (both show in `set-cookie-recording.spec.ts`), and
@@ -2109,6 +2152,7 @@ section 4).
 | `acceptance-8-one-switch.spec.ts` | 8: two refused preconditions per service, by restart | Chromium |
 | `cookie-order.spec.ts` | 1 (the cookie-order fixture, B7c): races of login replies, held reads, a host-only copy, a late bridging reply, held Apple sign-ins; results per engine in [the cookie-order doc](./better-auth-browser-cookie-order.md) | Chromium, WebKit |
 | `provider-sign-in.spec.ts` | B5b in a browser: Google and Apple sign-in through www's buttons from a signed-in browser; Apple's cross-site `form_post` held with no session cookie, the same-site GET publishing the login | Chromium, WebKit |
+| `partner-consent.spec.ts` | The partner consent page asks a signed-out browser to sign in and shows the signed-in account beside the fixture app name after a real www login. Public app metadata comes from a fixture. | Chromium, WebKit |
 | `app-cold-start-offline.spec.ts` | #6979 criterion 4 on the app: one failed first session read is read again and the app opens signed in; with www unreachable the retry screen shows (never the splash for good) and its retry signs the same account back in | Chromium, WebKit |
 | `scripts/check-native-unchanged.ts` (workflow `web-lane-native-unchanged.yml`) | 7: no file that ships to phones changes in the web lane | not a browser test |
 
@@ -2146,9 +2190,10 @@ cutover lists after run 44397800602 passed five attempts in a row on one head
 (`45ee32ceae`; attempt 1 had 47 passed and 1 flaky, the one sanctioned WebKit
 rerun after a lost context; the others 48 passed and no harness retry). The
 nightly first runs the legacy baseline. Google and Apple sign-in in a browser
-and the cookie-order rerun are covered since #7880 (the table above). Not
-covered here: the partner consent page under the mode (it needs the partner
-OAuth journey's own stack, which runs in `legacy`; a follow-up). A lost WebKit
+and the cookie-order rerun are covered since #7880 (the table above). The
+[partner OAuth journey](../integrations/integration-platform.md#end-to-end-journey)
+has a separate canonical-session run for local grant issuance and exchange.
+A lost WebKit
 context counts once against the retry budget however many of its pages see it
 (`firstLossOfContext`).
 

@@ -1,0 +1,45 @@
+{
+  "name": "@boardsesh/docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prebuild": "tsx scripts/prepare.ts && tsx scripts/generate-api.ts",
+    "build": "next build && tsx scripts/finalize-agent-export.ts && tsx scripts/check-export.ts",
+    "dev": "tsx scripts/prepare.ts && tsx scripts/generate-api.ts && next dev --port 3002",
+    "typecheck": "tsx scripts/generate-api.ts && fumadocs-mdx && tsc --noEmit",
+    "postinstall": "node --input-type=module -e \"import { existsSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; if (existsSync('source.config.ts')) { const generation = spawnSync('fumadocs-mdx', { stdio: 'inherit', shell: true }); if (generation.error) throw generation.error; process.exitCode = generation.status ?? 1; }\""
+  },
+  "dependencies": {
+    "@boardsesh/auth-protocol": "workspace:*",
+    "@boardsesh/developer-docs": "workspace:*",
+    "@boardsesh/docs-links": "workspace:*",
+    "@boardsesh/i18n": "workspace:*",
+    "@boardsesh/public-api": "workspace:*",
+    "@boardsesh/shared-schema": "workspace:*",
+    "@boardsesh/static-assets": "workspace:*",
+    "@boardsesh/store-links": "workspace:*",
+    "@boardsesh/velvet-tokens": "workspace:*",
+    "@boardsesh/web-api-docs": "workspace:*",
+    "fumadocs-core": "16.19.8",
+    "fumadocs-mdx": "15.6.4",
+    "fumadocs-openapi": "12.6.8",
+    "fumadocs-ui": "16.19.8",
+    "graphql": "^16.14.2",
+    "lucide-react": "^0.577.0",
+    "next": "^16.4.6",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/mdx": "^2.0.13",
+    "@types/node": "^25.9.5",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.23.1",
+    "typescript": "~7.0.2"
+  }
+}

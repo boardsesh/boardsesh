@@ -119,8 +119,11 @@ describe('POST /api/auth/resend-verification', () => {
       const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
       expect(baseUrl).toBe('https://www.boardsesh.com');
     } finally {
-      if (savedBaseUrl === undefined) delete process.env.BASE_URL;
-      else process.env.BASE_URL = savedBaseUrl;
+      if (savedBaseUrl === undefined) {
+        delete process.env.BASE_URL;
+      } else {
+        process.env.BASE_URL = savedBaseUrl;
+      }
     }
   });
 
@@ -134,7 +137,9 @@ describe('POST /api/auth/resend-verification', () => {
       expect(baseUrl).toBe('https://www.boardsesh.com');
       expect(baseUrl).not.toBe('http://localhost:3000');
     } finally {
-      if (savedBaseUrl !== undefined) process.env.BASE_URL = savedBaseUrl;
+      if (savedBaseUrl !== undefined) {
+        process.env.BASE_URL = savedBaseUrl;
+      }
     }
   });
 
@@ -207,7 +212,9 @@ describe('UID resend public adapter', () => {
   });
   function backend(outcome: Record<string, unknown>, status = 200) {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-      if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+      if (typeof init.body !== 'string') {
+        throw new Error('Expected serialized command');
+      }
       const command = JSON.parse(init.body) as { requestId: string };
       return Response.json(
         { protocolVersion: 2, operation: 'resend-verification', requestId: command.requestId, ...outcome },

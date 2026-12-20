@@ -13,8 +13,12 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 
 /** "Near you", or "MoonBoards near you" / "Kilter boards near you" when narrowed. */
 export function nearbyListTitle(t: TFunction<'boards'>, boardType: BoardName | null): string {
-  if (!boardType) return t('mobile.discovery.nearbyTitle');
-  if (boardType === 'moonboard') return t('mobile.discovery.nearbyTitleMoonboard');
+  if (!boardType) {
+    return t('mobile.discovery.nearbyTitle');
+  }
+  if (boardType === 'moonboard') {
+    return t('mobile.discovery.nearbyTitleMoonboard');
+  }
   return t('mobile.discovery.nearbyTitleType', { board: formatBoardDisplayName(boardType) });
 }
 
@@ -23,7 +27,11 @@ export function nearbyListTitle(t: TFunction<'boards'>, boardType: BoardName | n
  * gym full of other boards "Nothing within 20 km" would be false.
  */
 export function nearbyEmptyLine(t: TFunction<'boards'>, boardType: BoardName | null): string {
-  if (!boardType) return t('mobile.firstBoard.nearbyEmpty');
-  if (boardType === 'moonboard') return t('mobile.firstBoard.nearbyEmptyMoonboard');
+  if (!boardType) {
+    return t('mobile.firstBoard.nearbyEmpty');
+  }
+  if (boardType === 'moonboard') {
+    return t('mobile.firstBoard.nearbyEmptyMoonboard');
+  }
   return t('mobile.firstBoard.nearbyEmptyType', { board: formatBoardDisplayName(boardType) });
 }

@@ -21,10 +21,23 @@ export function updateUserFollowCaches(
     (ownFollowing
       ? ownFollowing.pages.some((page) => page.users.some((person) => person.id === targetUserId))
       : !follow);
-  const countDelta = wasFollowed === follow ? 0 : follow ? 1 : -1;
+  const resolveCountDelta = () => {
+    if (wasFollowed === follow) {
+      return 0 as const;
+    }
+    if (follow) {
+      return 1 as const;
+    }
+    return -1;
+  };
+  const countDelta = resolveCountDelta();
   const updatePerson = (person: PublicUserProfile): PublicUserProfile => {
-    if (person.id === viewerId) return { ...person, followingCount: Math.max(0, person.followingCount + countDelta) };
-    if (person.id !== targetUserId || person.isFollowedByMe === follow) return person;
+    if (person.id === viewerId) {
+      return { ...person, followingCount: Math.max(0, person.followingCount + countDelta) };
+    }
+    if (person.id !== targetUserId || person.isFollowedByMe === follow) {
+      return person;
+    }
     return { ...person, isFollowedByMe: follow, followerCount: Math.max(0, person.followerCount + (follow ? 1 : -1)) };
   };
   queryClient.setQueriesData<PublicUserProfile>({ queryKey: ['publicProfile'] }, (profile) =>
@@ -43,19 +56,28 @@ export function updateUserFollowCaches(
   // Only the viewer's own Following connection changes membership. Other
   // people's lists retain their membership and only update follow-button state.
   queryClient.setQueryData<InfiniteData<FollowConnection>>(['following', viewerId], (connections) => {
-    if (!connections) return connections;
+    if (!connections) {
+      return connections;
+    }
     const alreadyListed = connections.pages.some((page) => page.users.some((person) => person.id === targetUserId));
     return {
       ...connections,
-      pages: connections.pages.map((page, index) => ({
-        ...page,
-        totalCount: Math.max(0, page.totalCount + countDelta),
-        users: follow
-          ? index === 0 && !alreadyListed && cachedTarget
-            ? [updatePerson(cachedTarget), ...page.users]
-            : page.users
-          : page.users.filter((person) => person.id !== targetUserId),
-      })),
+      pages: connections.pages.map((page, index) => {
+        const resolveUsers = () => {
+          if (follow) {
+            if (index === 0 && !alreadyListed && cachedTarget) {
+              return [updatePerson(cachedTarget), ...page.users];
+            }
+            return page.users;
+          }
+          return page.users.filter((person) => person.id !== targetUserId);
+        };
+        return {
+          ...page,
+          totalCount: Math.max(0, page.totalCount + countDelta),
+          users: resolveUsers(),
+        };
+      }),
     };
   });
   queryClient.setQueriesData<InfiniteData<UserSearchConnection>>({ queryKey: ['searchUsers'] }, (search) =>

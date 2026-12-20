@@ -39,6 +39,7 @@ import {
   type AngleGradeRow,
   applyDisplayDeltaHygiene,
   buildAngleSurfaceSql,
+  buildAdjustedAngleSurfaceSql,
   buildBacktestSampleSql,
   buildBehaviorEvidence,
   buildBehaviorSampleSql,
@@ -55,10 +56,12 @@ import {
   buildTensionBenchmarkHoldoutSql,
   buildZeroEvidenceSampleSql,
   computePosteriorGrade,
+  coefficientModelMatches,
   contentPriorKey,
   createDisplayDeltaHygieneStats,
   deherdCrowdMean,
   estimateAngleSurface,
+  estimateAdjustedAngleSurface,
   estimateBehaviorModels,
   estimateBoardOffsets,
   estimateEchoFractions,
@@ -91,6 +94,7 @@ import {
   STAGE2_RATER_MAX_EFFECTIVE_N,
   STAGE2_RATER_MAX_MOVE,
   type AngleSurfaceRow,
+  type AdjustedAngleSampleRow,
   type BacktestSampleRow,
   type BehaviorSampleRow,
   type BoardOffsetSampleRow,
@@ -111,6 +115,7 @@ import {
   type TauSampleRow,
 } from '../queries/grade-model';
 import { rowsOf } from '../queries/util/rows';
+import { nightlyGradeOwnership } from '../queries/grade-model/ownership';
 import {
   findReusableBacktest,
   gradeModelCodeHash,
@@ -142,10 +147,13 @@ async function readRows<Row>(db: JobDatabase, query: SQLWrapper): Promise<Row[]>
 function describeQueryFailure(error: unknown): string {
   const name = error instanceof Error ? error.name : 'unknown error';
   const cause: unknown = error instanceof Error && error.cause !== undefined ? error.cause : error;
-  const code =
-    typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
-      ? cause.code
-      : 'none';
+  const resolveCode = () => {
+    if (typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string') {
+      return cause.code;
+    }
+    return 'none' as const;
+  };
+  const code = resolveCode();
   return `${name}, SQLSTATE ${code}`;
 }
 
@@ -237,7 +245,7 @@ async function persistCoefficients(db: JobDatabase, coefficients: GradeCoefficie
 
 /**
  * The newest frozen coefficient set this pipeline wrote, or null when it is
- * older than a week (refit instead).
+ * older than a week or was fitted for a different model (refit instead).
  *
  * `moonboard_angle_offset` is excluded alongside `gate_results`: the MoonBoard
  * angle-estimate job shares this table but mints its own coeff_version on its
@@ -256,14 +264,21 @@ async function loadFrozenCoefficients(db: JobDatabase): Promise<GradeCoefficient
       LIMIT 1
     `,
   );
-  if (latest.length === 0) return null;
+  if (latest.length === 0) {
+    return null;
+  }
   const ageMs = Date.now() - new Date(latest[0].created_at).getTime();
-  if (ageMs > COEFF_MAX_AGE_DAYS * 24 * 3600 * 1000) return null;
+  if (ageMs > COEFF_MAX_AGE_DAYS * 24 * 3600 * 1000) {
+    return null;
+  }
 
   const rows = await readRows<CoefficientRow>(
     db,
     sql`SELECT coeff_version, kind, key, payload FROM board_grade_coefficients WHERE coeff_version = ${latest[0].coeff_version}`,
   );
+  if (!rows.some((row) => row.kind === 'gate_results' && coefficientModelMatches(row.payload, GRADE_MODEL_VERSION))) {
+    return null;
+  }
   // Payload-shape-by-kind knowledge lives next to the model rather than in this
   // script, so a reader of `board_grade_coefficients` doesn't have to restate it.
   return foldCoefficientRows(latest[0].coeff_version, rows);
@@ -281,7 +296,11 @@ async function refitCoefficients(db: JobDatabase, log: JobLogger): Promise<Grade
   const sigmaWithin = estimateSigmaWithin(sigmaRows);
 
   const angleRows = await readRows<AngleSurfaceRow>(db, buildAngleSurfaceSql());
-  const angleOffset = estimateAngleSurface(angleRows);
+  const adjustedAngleRows = await readRows<AdjustedAngleSampleRow>(db, buildAdjustedAngleSurfaceSql());
+  const angleOffset = {
+    ...estimateAngleSurface(angleRows),
+    ...estimateAdjustedAngleSurface(adjustedAngleRows),
+  };
 
   const tauRows = await readRows<TauSampleRow>(db, buildTauSampleSql());
   const tauSquared = estimateTauSquared(tauRows, angleOffset);
@@ -400,14 +419,18 @@ async function loadContentPriorsFromFile(
   try {
     for await (const line of reader) {
       const trimmed = line.trim();
-      if (!trimmed) continue;
+      if (!trimmed) {
+        continue;
+      }
       total += 1;
       const parsed = parseContentPriorLine(trimmed, boardType);
       if (parsed.status === 'malformed') {
         malformed += 1;
         continue;
       }
-      if (parsed.status === 'skip') continue;
+      if (parsed.status === 'skip') {
+        continue;
+      }
       map.set(parsed.key, parsed.entry);
     }
   } finally {
@@ -470,7 +493,9 @@ function applyCappedStage2Evidence(
   coefficients: GradeCoefficients,
   evidence: Stage2Evidence | undefined,
 ): ClimbAngleObservation {
-  if (!finiteNumber(observation.difficultyAverage)) return observation;
+  if (!finiteNumber(observation.difficultyAverage)) {
+    return observation;
+  }
 
   const echoFraction = echoFractionFor(coefficients, observation.boardType);
   const rawEffectiveN = effectiveN(observation.ascensionistCount, echoFraction);
@@ -537,7 +562,9 @@ function pooledStage2Evidence(
   angle: number,
   stage2Evidence: Stage2EvidenceMap,
 ): Stage2Evidence | undefined {
-  if (!pooled) return undefined;
+  if (!pooled) {
+    return undefined;
+  }
   let raterWeighted = 0;
   let raterEffectiveN = 0;
   let behaviorWeighted = 0;
@@ -553,7 +580,9 @@ function pooledStage2Evidence(
       behaviorEffectiveN += evidence.behaviorEffectiveN;
     }
   }
-  if (raterEffectiveN === 0 && behaviorEffectiveN === 0) return undefined;
+  if (raterEffectiveN === 0 && behaviorEffectiveN === 0) {
+    return undefined;
+  }
   return {
     raterMean: raterEffectiveN > 0 ? raterWeighted / raterEffectiveN : null,
     raterEffectiveN,
@@ -696,7 +725,7 @@ async function computeBoard(
           -- problem's non-graded fixed angle: 0 ascents, but display_difficulty
           -- and difficulty_average both populated from MoonBoard's own implied
           -- label for that angle (not from ascents -- see userDifficultyId in
-          -- moonboard-catalog-helpers.ts). Left in, that label reads as real
+          -- moonboard-catalog/catalog-helpers.ts). Left in, that label reads as real
           -- crowd evidence here and produces a fabricated setter_only grade,
           -- which then wins the upsert over the same-board transpose job's
           -- real moonboard_angle_estimate row for that angle (ON CONFLICT keys
@@ -709,7 +738,9 @@ async function computeBoard(
         LIMIT ${READ_PAGE_ROWS}
       `,
     );
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
     // Keep whole climb groups: drop the trailing (possibly split) climb unless
     // this is the final page.
     const isFinalPage = rows.length < READ_PAGE_ROWS;
@@ -720,7 +751,9 @@ async function computeBoard(
 
     let group: StatsRow[] = [];
     const flushGroup = () => {
-      if (group.length === 0) return;
+      if (group.length === 0) {
+        return;
+      }
       // Duplicated fingerprint → the whole group's pooled angle set stands in
       // for this climb's own rows (same physical problem, shared evidence).
       const fingerprintEvidence = group[0].hold_fingerprint
@@ -846,18 +879,24 @@ async function computeBoard(
           rawAverage: angleRows[i].observedMean,
           holdFingerprint: group[0].hold_fingerprint,
         });
-        if (angleRows[i].projectedAngle === true) projectedRows += 1;
+        if (angleRows[i].projectedAngle === true) {
+          projectedRows += 1;
+        }
       }
       group = [];
     };
     for (const row of effective) {
-      if (group.length > 0 && group[group.length - 1].climb_uuid !== row.climb_uuid) flushGroup();
+      if (group.length > 0 && group[group.length - 1].climb_uuid !== row.climb_uuid) {
+        flushGroup();
+      }
       group.push(row);
     }
     flushGroup();
 
     lastClimbUuid = effective[effective.length - 1].climb_uuid;
-    if (isFinalPage) break;
+    if (isFinalPage) {
+      break;
+    }
   }
   return { computed, isotonicStats, displayDeltaHygieneStats, projectedRows };
 }
@@ -867,12 +906,15 @@ function evaluateNoShock(computed: ComputedRow[]): GateResult {
   let violations = 0;
   let checked = 0;
   for (const row of computed) {
-    if (row.ascensionistCount < GATE_NO_SHOCK_MIN_ASCENTS || row.rawAverage === null || row.localGrade === null)
+    if (row.ascensionistCount < GATE_NO_SHOCK_MIN_ASCENTS || row.rawAverage === null || row.localGrade === null) {
       continue;
+    }
     checked += 1;
     // 1e-6 tolerance: the blend/isotonic clamps place grades exactly ON the
     // bound, and (x + 1.0) - x can exceed 1.0 by float noise.
-    if (Math.abs(row.localGrade - row.rawAverage) > GATE_NO_SHOCK_MAX_MOVE + 1e-6) violations += 1;
+    if (Math.abs(row.localGrade - row.rawAverage) > GATE_NO_SHOCK_MAX_MOVE + 1e-6) {
+      violations += 1;
+    }
   }
   return {
     gate: 'no_shock',
@@ -886,7 +928,9 @@ function evaluateNoShock(computed: ComputedRow[]): GateResult {
 function evaluateFingerprintConsistency(computed: ComputedRow[]): GateResult {
   const groups = new Map<string, { min: number; max: number; uuids: Set<string> }>();
   for (const row of computed) {
-    if (!row.holdFingerprint || row.localGrade === null) continue;
+    if (!row.holdFingerprint || row.localGrade === null) {
+      continue;
+    }
     const key = `${row.boardType}:${row.layoutId}:${row.holdFingerprint}:${row.angle}`;
     const group = groups.get(key) ?? { min: row.localGrade, max: row.localGrade, uuids: new Set<string>() };
     group.min = Math.min(group.min, row.localGrade);
@@ -897,9 +941,13 @@ function evaluateFingerprintConsistency(computed: ComputedRow[]): GateResult {
   let violations = 0;
   let multiGroups = 0;
   for (const group of groups.values()) {
-    if (group.uuids.size < 2) continue;
+    if (group.uuids.size < 2) {
+      continue;
+    }
     multiGroups += 1;
-    if (group.max - group.min > 1.0) violations += 1;
+    if (group.max - group.min > 1.0) {
+      violations += 1;
+    }
   }
   return evaluateFingerprintGate({ violations, groups: multiGroups });
 }
@@ -910,7 +958,9 @@ function computedRowKey(climbUuid: string, angle: number): string {
 
 function indexComputedRows(rows: ComputedRow[]): Map<string, ComputedRow> {
   const indexed = new Map<string, ComputedRow>();
-  for (const row of rows) indexed.set(computedRowKey(row.climbUuid, row.angle), row);
+  for (const row of rows) {
+    indexed.set(computedRowKey(row.climbUuid, row.angle), row);
+  }
   return indexed;
 }
 
@@ -945,7 +995,9 @@ function evaluateBehaviorEligibility(coefficients: GradeCoefficients): GateResul
   let modeledBoards = 0;
   for (const model of Object.values(coefficients.behaviorModel)) {
     modeledBoards += 1;
-    if (model.eligible) eligibleBoards += 1;
+    if (model.eligible) {
+      eligibleBoards += 1;
+    }
   }
   return {
     gate: 'behavior_eligibility',
@@ -986,7 +1038,9 @@ async function upsertGrades(
   let held = 0;
   let batch: (typeof boardClimbGrades.$inferInsert)[] = [];
   const flush = async () => {
-    if (batch.length === 0) return;
+    if (batch.length === 0) {
+      return;
+    }
     await db
       .insert(boardClimbGrades)
       .values(batch)
@@ -1016,7 +1070,9 @@ async function upsertGrades(
   // threshold, all of that climb's angles publish together.
   const publishClimb = new Map<string, boolean>();
   for (const row of computed) {
-    if (publishClimb.get(row.climbUuid)) continue;
+    if (publishClimb.get(row.climbUuid)) {
+      continue;
+    }
     const posteriorLike = {
       localGrade: row.localGrade,
       universalGrade: row.universalGrade,
@@ -1051,7 +1107,9 @@ async function upsertGrades(
       modelVersion: GRADE_MODEL_VERSION,
       coeffVersion: coefficients.coeffVersion,
     });
-    if (batch.length >= UPSERT_BATCH) await flush();
+    if (batch.length >= UPSERT_BATCH) {
+      await flush();
+    }
   }
   await flush();
   return { written, held };
@@ -1082,7 +1140,7 @@ async function insertRefreshKeys(db: JobDatabase, boardType: string, computed: C
 }
 
 /**
- * Reaps only rows THIS pipeline published (`model_version = GRADE_MODEL_VERSION`).
+ * Reaps only rows this pipeline published, including its previous model versions.
  *
  * MoonBoard shares `board_climb_grades` with two other, independent jobs —
  * moonboard-angle-model.ts (`moonboard-angle-v1`, transposes between 25°/40°)
@@ -1101,7 +1159,7 @@ async function deleteStaleGrades(db: JobDatabase, boardType: string): Promise<nu
       WITH deleted AS (
         DELETE FROM board_climb_grades g
         WHERE g.board_type = ${boardType}
-          AND g.model_version = ${GRADE_MODEL_VERSION}
+          AND ${nightlyGradeOwnership(sql`g.model_version`)}
           AND NOT EXISTS (
             SELECT 1
             FROM pg_temp.boardsesh_grade_refresh_keys k
@@ -1375,7 +1433,9 @@ async function validateOnly(
   }
   log.info('[grades] validate-only done (nothing written).');
   const blocking = blockingGates(gates);
-  if (blocking.length > 0) throw new GradeGatesFailedError(blocking);
+  if (blocking.length > 0) {
+    throw new GradeGatesFailedError(blocking);
+  }
   return gates;
 }
 
@@ -1568,7 +1628,9 @@ export async function runRefreshClimbGrades(options: RefreshClimbGradesOptions):
   const blocking = blockingGates(gates);
   if (dryRun) {
     log.info('[grades] dry run — no coefficients, gates, or grade rows written.');
-    if (blocking.length > 0) throw new GradeGatesFailedError(blocking);
+    if (blocking.length > 0) {
+      throw new GradeGatesFailedError(blocking);
+    }
     return { mode: 'dry-run', gates, published: [] };
   }
 

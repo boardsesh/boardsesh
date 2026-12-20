@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { Session } from 'next-auth';
-import { useSession } from 'next-auth/react';
+import { SessionContext, useSession } from 'next-auth/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SessionProviderWrapper from '../session-provider';
+import SessionProviderWrapper, { useOptionalBrowserSession } from '../session-provider';
 import {
   beginWebSessionIntent,
   requestWebSessionRefresh,
@@ -40,7 +40,9 @@ class MockBroadcastChannel {
   }
 
   emit(message: unknown): void {
-    for (const listener of this.listeners) listener(new MessageEvent('message', { data: message }));
+    for (const listener of this.listeners) {
+      listener(new MessageEvent('message', { data: message }));
+    }
   }
 }
 
@@ -120,6 +122,37 @@ function renderInitialSession() {
     </SessionProviderWrapper>,
   );
 }
+
+describe('optional browser session reads', () => {
+  function OptionalSessionState() {
+    const currentSession = useOptionalBrowserSession();
+    return <output>{currentSession?.status ?? 'no-provider'}</output>;
+  }
+
+  it('reads outside a provider without starting a session request', () => {
+    render(<OptionalSessionState />);
+    expect(screen.getByText('no-provider')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['authenticated', 'unauthenticated'] as const)('reads an existing %s context without fetching', (status) => {
+    const update = vi.fn(async () => null);
+    const existingSession =
+      status === 'authenticated'
+        ? { status, data: session('climber', 'login'), update }
+        : { status, data: null, update };
+
+    render(
+      <SessionContext.Provider value={existingSession}>
+        <OptionalSessionState />
+      </SessionContext.Provider>,
+    );
+
+    expect(screen.getByText(status)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+});
 
 describe('initial session read recovery', () => {
   it.each([
@@ -276,7 +309,9 @@ describe('initial session read recovery', () => {
     expect(cancelBody).toHaveBeenCalledOnce();
     expect(body.locked).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
-    if (action === 'new update') expect(screen.getByText('authenticated:user-b:login-b')).toBeTruthy();
+    if (action === 'new update') {
+      expect(screen.getByText('authenticated:user-b:login-b')).toBeTruthy();
+    }
     await advanceSessionClock(60_000);
     expect(fetchMock).toHaveBeenCalledTimes(action === 'unmount' ? 1 : 2);
   });
@@ -417,6 +452,71 @@ async function renderSettledSession(expectedState: string) {
 }
 
 describe('SessionProviderWrapper auth bridge', () => {
+  it.each([false, true])(
+    'revalidates an Expo sign-out before runtime configuration resolves (eventual enabled: %s)',
+    async (enabled) => {
+      let finishInitialSession!: (response: Response) => void;
+      fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (finishInitialSession = resolve)));
+      const view = render(
+        <SessionProviderWrapper awaitExpoAuthBridge>
+          <SessionState />
+        </SessionProviderWrapper>,
+      );
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+      const requestSignal = fetchMock.mock.calls[0]?.[1]?.signal as AbortSignal;
+      const initialChannel = MockBroadcastChannel.instances[0];
+      act(() => initialChannel?.emit({ type: 'auth-token-cleared', sourceId: 'expo-tab-signout' }));
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(requestSignal.aborted).toBe(true);
+      // The cookie lock waits for the pre-hint transport to settle. Its stale
+      // signed-in body must never publish, even while health remains unknown.
+      await act(async () => finishInitialSession(Response.json(session('previous-user', 'previous-login'))));
+      await waitFor(() => expect(screen.getByText('unauthenticated:none:none')).toBeTruthy());
+      view.rerender(
+        <SessionProviderWrapper enableExpoAuthBridge={enabled}>
+          <SessionState />
+        </SessionProviderWrapper>,
+      );
+      if (enabled) {
+        expect(initialChannel?.close).not.toHaveBeenCalled();
+        expect(MockBroadcastChannel.instances).toHaveLength(1);
+      } else {
+        expect(initialChannel?.close).toHaveBeenCalledOnce();
+      }
+      expect(screen.getByText('unauthenticated:none:none')).toBeTruthy();
+    },
+  );
+
+  it('changes the runtime bridge subscription without restarting a pending session read', async () => {
+    let finishSessionRead!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (finishSessionRead = resolve)));
+    const view = render(
+      <SessionProviderWrapper>
+        <SessionState />
+      </SessionProviderWrapper>,
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const requestSignal = fetchMock.mock.calls[0]?.[1]?.signal as AbortSignal;
+    view.rerender(
+      <SessionProviderWrapper enableExpoAuthBridge>
+        <SessionState />
+      </SessionProviderWrapper>,
+    );
+    expect(MockBroadcastChannel.instances).toHaveLength(1);
+    expect(requestSignal.aborted).toBe(false);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    view.rerender(
+      <SessionProviderWrapper>
+        <SessionState />
+      </SessionProviderWrapper>,
+    );
+    expect(MockBroadcastChannel.instances[0]?.close).toHaveBeenCalledOnce();
+    expect(requestSignal.aborted).toBe(false);
+    await act(async () => finishSessionRead(Response.json(session('user-a', 'login-a'))));
+    expect(screen.getByText('authenticated:user-a:login-a')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('does not mount the Expo bridge when the rollout flag is disabled', async () => {
     serverSession = session('user-a', 'login-a');
 
@@ -545,13 +645,27 @@ describe('owned session response acceptance', () => {
     act(() => requestWebSessionRefresh());
     await vi.waitFor(() => expect(releaseOldBody).toBeTypeOf('function'));
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const endpoint = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (endpoint.endsWith('/providers'))
+      const resolveEndpoint = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const endpoint = resolveEndpoint();
+      if (endpoint.endsWith('/providers')) {
         return Response.json({
           credentials: { id: 'credentials', type: 'credentials', name: 'Credentials', signinUrl: '', callbackUrl: '' },
         });
-      if (endpoint.endsWith('/csrf')) return Response.json({ csrfToken: 'fixture-csrf' });
-      if (endpoint.endsWith('/callback/credentials')) return Response.json({ url: 'http://localhost:3000/' });
+      }
+      if (endpoint.endsWith('/csrf')) {
+        return Response.json({ csrfToken: 'fixture-csrf' });
+      }
+      if (endpoint.endsWith('/callback/credentials')) {
+        return Response.json({ url: 'http://localhost:3000/' });
+      }
       return Response.json(session('user-b', 'login-b'));
     });
     let loginResult: Awaited<ReturnType<typeof signInWithSessionIntent>>;

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { SHARED_EVENTS } from '../events';
+import {
+  LOGBOOK_OPEN_SOURCES,
+  logbookFilterChanged,
+  logbookOpened,
+  logbookSearched,
+  logbookSessionOpened,
+  logbookSortChanged,
+} from '../logbook-events';
+
+describe('logbook events', () => {
+  it('pairs Logbook Opened with where it was opened from and whose logbook it is', () => {
+    expect(logbookOpened({ source: 'profile_card', own: true })).toEqual({
+      name: SHARED_EVENTS.LogbookOpened,
+      properties: { source: 'profile_card', own: true },
+    });
+    expect(SHARED_EVENTS.LogbookOpened).toBe('Logbook Opened');
+  });
+
+  it('names the four open sources, with other as the fallback', () => {
+    expect(LOGBOOK_OPEN_SOURCES).toEqual(['profile_card', 'profile_bar', 'deep_link', 'other']);
+  });
+
+  it('pairs Logbook Searched with the term length and whose logbook it was', () => {
+    expect(logbookSearched({ length: 5, own: true })).toEqual({
+      name: SHARED_EVENTS.LogbookSearched,
+      properties: { length: 5, own: true },
+    });
+  });
+
+  it('pairs Logbook Filter Changed with the field names, the surface and the source', () => {
+    expect(logbookFilterChanged({ fields: 'benchmarkOnly', surface: 'token', own: false })).toEqual({
+      name: SHARED_EVENTS.LogbookFilterChanged,
+      properties: { fields: 'benchmarkOnly', surface: 'token', own: false },
+    });
+  });
+
+  it('pairs Logbook Sort Changed with the sort choice, the surface and the source', () => {
+    expect(
+      logbookSortChanged({
+        preset: 'hardest',
+        sortKey: 'grade',
+        direction: 'desc',
+        surface: 'capsule',
+        own: true,
+      }),
+    ).toEqual({
+      name: SHARED_EVENTS.LogbookSortChanged,
+      properties: { preset: 'hardest', sortKey: 'grade', direction: 'desc', surface: 'capsule', own: true },
+    });
+  });
+
+  // Privacy: a builder copies only its declared keys, so a caller that hands
+  // it a wider object (the typed term, a grade) still sends nothing more.
+  it('sends only the declared keys', () => {
+    const widerSearch = { length: 5, own: true as const, term: 'crimp' };
+    const widerFilter = { fields: 'minGrade', surface: 'rail' as const, own: true as const, minGrade: 12 };
+    expect(Object.keys(logbookSearched(widerSearch).properties).sort()).toEqual(['length', 'own']);
+    expect(Object.keys(logbookFilterChanged(widerFilter).properties).sort()).toEqual(['fields', 'own', 'surface']);
+    const widerOpen = { source: 'deep_link' as const, own: false, userId: 'climber-1', month: '2026-12' };
+    expect(Object.keys(logbookOpened(widerOpen).properties).sort()).toEqual(['own', 'source']);
+    const widerSession = { source: 'header' as const, own: true, live: false, sessionId: 'session-1' };
+    expect(Object.keys(logbookSessionOpened(widerSession).properties).sort()).toEqual(['live', 'own', 'source']);
+  });
+
+  it('pairs Logbook Session Opened with the row tapped, whose logbook and whether it was live', () => {
+    expect(logbookSessionOpened({ source: 'summary', own: false, live: false })).toEqual({
+      name: SHARED_EVENTS.LogbookSessionOpened,
+      properties: { source: 'summary', own: false, live: false },
+    });
+    expect(SHARED_EVENTS.LogbookSessionOpened).toBe('Logbook Session Opened');
+  });
+});

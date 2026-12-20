@@ -92,6 +92,15 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
     .join(', ');
   const handlePress = useCallback(() => onPress(card), [onPress, card]);
 
+  const resolveParticipants = () => {
+    if (card.participants.length > 0) {
+      return card.participants;
+    }
+    if (card.host) {
+      return [card.host];
+    }
+    return [];
+  };
   return (
     <PressableSurface
       testID="board-live-session-row"
@@ -103,7 +112,7 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
       style={[styles.row, { backgroundColor: colors.surface }]}
     >
       <AvatarGroup
-        participants={card.participants.length > 0 ? card.participants : card.host ? [card.host] : []}
+        participants={resolveParticipants()}
         total={Math.max(card.participantCount, card.participants.length)}
         size={ROW_AVATAR_SIZE}
         max={3}
@@ -170,19 +179,27 @@ function BoardLiveSessionsBlockComponent({
 
   // Once per sheet open (the panel unmounts on dismiss), with settled data.
   const viewedRef = useRef(false);
-  const settledState =
-    query.data !== undefined
-      ? hasRows
-        ? 'loaded'
-        : 'empty'
-      : offline.isBlocked
-        ? offline.reason === 'offline' || offline.reason === 'offline_mode'
-          ? 'offline'
-          : 'error'
-        : null;
+  const resolveSettledState = () => {
+    if (query.data !== undefined) {
+      if (hasRows) {
+        return 'loaded' as const;
+      }
+      return 'empty' as const;
+    }
+    if (offline.isBlocked) {
+      if (offline.reason === 'offline' || offline.reason === 'offline_mode') {
+        return 'offline' as const;
+      }
+      return 'error' as const;
+    }
+    return null;
+  };
+  const settledState = resolveSettledState();
   const cardCount = cards.length;
   useEffect(() => {
-    if (settledState == null || viewedRef.current) return;
+    if (settledState == null || viewedRef.current) {
+      return;
+    }
     viewedRef.current = true;
     track(SHARED_EVENTS.LiveSessionsShelfViewed, { surface: 'board_sheet', count: cardCount, state: settledState });
   }, [settledState, cardCount]);
@@ -192,11 +209,15 @@ function BoardLiveSessionsBlockComponent({
   const leavingRef = useRef(false);
   const leaveSheetThen = useCallback(
     async (navigate: () => void) => {
-      if (leavingRef.current) return;
+      if (leavingRef.current) {
+        return;
+      }
       leavingRef.current = true;
       try {
         const proceed = onBeforeNavigate ? await onBeforeNavigate() : true;
-        if (proceed) navigate();
+        if (proceed) {
+          navigate();
+        }
       } finally {
         leavingRef.current = false;
       }
@@ -234,8 +255,12 @@ function BoardLiveSessionsBlockComponent({
   // Nothing before the first answer, and nothing on error or offline with no
   // answer yet: a sheet must not jump. Once rows have loaded, a failed poll
   // keeps them on screen rather than blinking the block away.
-  if (query.data === undefined) return null;
-  if (!hasRows && viewerInSession) return null;
+  if (query.data === undefined) {
+    return null;
+  }
+  if (!hasRows && viewerInSession) {
+    return null;
+  }
 
   const header = (
     <Text variant="footnote" color={colors.meta} style={styles.sectionHeader}>

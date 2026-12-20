@@ -36,9 +36,12 @@ export function buildPartnerWorkoutInitialSeed({
   const savedLine = normaliseHistoryCount(historyCount, queue, currentClimbQueueItem);
   const normalized = normaliseOrphanCurrent({ queue, currentClimbQueueItem, historyCount: savedLine ?? 0 });
   const available = MAX_SYNCED_QUEUE_ITEMS - normalized.queue.length;
-  if (available < 0) throw new Error('The existing solo queue exceeds the initial session budget');
-  if (items.length > Math.min(available, MAX_SESSION_WORKOUT_ITEMS))
+  if (available < 0) {
+    throw new Error('The existing solo queue exceeds the initial session budget');
+  }
+  if (items.length > Math.min(available, MAX_SESSION_WORKOUT_ITEMS)) {
     throw new Error('Partner workout exceeds available queue capacity');
+  }
   const landedItems = items;
   const partnerRun = appendBlockToRun(
     null,
@@ -71,10 +74,15 @@ export function buildPartnerWorkoutInitialSeed({
 
 function savedPacing(stage: SessionWorkoutPlanStage): WorkoutRunStage['pacing'] {
   const pacing = stage.pacing;
-  if (!pacing) return undefined;
-  if (pacing.mode === 'onTheMinute') return { mode: 'onTheMinute', restSeconds: pacing.restSeconds };
-  if (pacing.advanceOn === 'tick' || pacing.advanceOn === 'send')
+  if (!pacing) {
+    return undefined;
+  }
+  if (pacing.mode === 'onTheMinute') {
+    return { mode: 'onTheMinute', restSeconds: pacing.restSeconds };
+  }
+  if (pacing.advanceOn === 'tick' || pacing.advanceOn === 'send') {
     return { mode: 'afterTick', restSeconds: pacing.restSeconds, advanceOn: pacing.advanceOn };
+  }
   if (
     pacing.advanceOn === 'round' &&
     pacing.roundCount &&
@@ -111,11 +119,15 @@ export function restorePartnerWorkoutRun(
   candidate: unknown,
 ): { run: WorkoutRun; climbs: Record<string, WorkoutRunClimb> } | null {
   const plan = parseSessionWorkoutPlan(candidate);
-  if (!plan) return null;
+  if (!plan) {
+    return null;
+  }
   const stages: WorkoutRunStage[] = [];
   const climbs: Record<string, WorkoutRunClimb> = {};
   for (const stage of plan.stages) {
-    if (!isWorkoutStageKind(stage.kind)) continue;
+    if (!isWorkoutStageKind(stage.kind)) {
+      continue;
+    }
     stages.push({
       id: stage.id,
       kind: stage.kind,
@@ -124,12 +136,13 @@ export function restorePartnerWorkoutRun(
       ...(stage.coolDown ? { coolDown: true as const } : {}),
       pacing: savedPacing(stage),
     });
-    for (const item of stage.items)
+    for (const item of stage.items) {
       climbs[item.queueItemUuid] = {
         climbUuid: item.climbUuid,
         angle: item.angle,
         ...(item.isMirror === undefined ? {} : { isMirror: item.isMirror }),
       };
+    }
   }
   return { run: { stages }, climbs };
 }

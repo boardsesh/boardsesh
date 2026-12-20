@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../../src/components/MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 vi.mock('../../../../src/components/AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
@@ -61,6 +62,7 @@ const capturedEditRows = vi.hoisted(() => [] as CapturedPlaylistEditClimbRowProp
 
 // ── React Native ──────────────────────────────────────────────────────────────
 vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
   useWindowDimensions: () => ({ fontScale: 1 }),
   RefreshControl: () => null,
   View: ({
@@ -75,9 +77,15 @@ vi.mock('react-native', () => ({
     accessibilityLabel?: string;
   }) => {
     const attrs: Record<string, unknown> = {};
-    if (pointerEvents) attrs['data-pointer-events'] = pointerEvents;
-    if (onLayout) attrs['data-has-layout'] = 'true';
-    if (accessibilityLabel) attrs['aria-label'] = accessibilityLabel;
+    if (pointerEvents) {
+      attrs['data-pointer-events'] = pointerEvents;
+    }
+    if (onLayout) {
+      attrs['data-has-layout'] = 'true';
+    }
+    if (accessibilityLabel) {
+      attrs['aria-label'] = accessibilityLabel;
+    }
     return createElement('div', attrs, children);
   },
   Pressable: ({
@@ -337,12 +345,16 @@ vi.mock('../../../../src/components/playlist/PlaylistAddToQueueRow', () => ({
     }),
 }));
 
-vi.mock('../../../../src/components/playlist/PlaylistBoardBackdrop', () => ({
-  PlaylistBoardBackdrop: ({ boardType }: { boardType: string }) => createElement('div', { 'data-backdrop': boardType }),
+// The header cover draws a native climb render; this file is about the list.
+vi.mock('../../../../src/components/playlist/PlaylistDetailCover', () => ({
+  PlaylistDetailCover: () => createElement('div', { 'data-detail-cover': 'true' }),
 }));
 
 // Edit-mode helpers pull in react-native-gesture-handler / reanimated worklets
 // that don't parse under jsdom; the view defaults editMode off, so stub them.
+vi.mock('../../../../src/components/playlist/PlaylistPageHeader', () => ({
+  PlaylistPageHeader: () => createElement('div', { 'data-page-header': 'true' }),
+}));
 vi.mock('../../../../src/components/playlist/use-playlist-drag', () => ({
   usePlaylistDrag: () => ({
     isDragging: false,
@@ -356,7 +368,7 @@ vi.mock('../../../../src/components/playlist/PlaylistEditClimbRow', () => ({
   },
 }));
 
-// Use real playlist-gradient and playlist-colors (pure TS, no RN imports).
+// Use the real cover colours (`@boardsesh/playlist-covers`, pure TS).
 
 // ── Subject ───────────────────────────────────────────────────────────────────
 import {

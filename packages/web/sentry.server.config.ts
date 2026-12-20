@@ -87,5 +87,5 @@ Sentry.init({
 // processor rather than folded into `beforeSend` so it applies to transactions
 // as well as errors.
 Sentry.addEventProcessor(tagRailwayRequestId);
-// A share link's capability (a home board's ?invite=, an unlisted wall's ?wall=) never leaves in an event.
+// A share link's capability (?invite=, ?wall=, a recap's ?sig=) never leaves in an event.
 Sentry.addEventProcessor(redactShareCapabilitiesFromEvent);

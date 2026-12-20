@@ -53,7 +53,9 @@ vi.mock('react-native', () => ({
     onLayout?: (event: unknown) => void;
     testID?: string;
   }) => {
-    if (onLayout) frameLayout.onLayout = onLayout;
+    if (onLayout) {
+      frameLayout.onLayout = onLayout;
+    }
     useEffect(() => {
       onLayout?.({ nativeEvent: { layout: { width: frameLayout.width, height: 160, x: 0, y: 0 } } });
       // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once on mount, matching a real layout pass
@@ -76,6 +78,10 @@ vi.mock('react-i18next', () => ({
 type BarChartCall = {
   width?: number;
   height?: number;
+  maxValue?: number;
+  stepValue?: number;
+  noOfSections?: number;
+  yAxisLabelTexts?: string[];
   barWidth?: number;
   spacing?: number;
   initialSpacing?: number;
@@ -271,6 +277,35 @@ describe('StackedBarChart width budget (#3778, #3050)', () => {
   });
 });
 
+describe('StackedBarChart count axis', () => {
+  function weeks(counts: number[]): ColoredBar[] {
+    return counts.map((count, index) => ({
+      key: `week-${index}`,
+      label: `W${index + 1}`,
+      segments: [{ key: 'V3', label: 'V3', value: count }],
+    }));
+  }
+
+  it('labels a one-send week 0 and 1, never in tenths', () => {
+    render(<StackedBarChart bars={weeks([1, 0, 1, 1])} colorBy="grade" showYAxisScale />);
+
+    const call = barChartCalls[0]!;
+    expect(call.yAxisLabelTexts).toEqual(['0', '1']);
+    expect(call).toMatchObject({ maxValue: 1, stepValue: 1, noOfSections: 1 });
+  });
+
+  it('keeps a busy logbook on whole steps that stop just above the tallest week', () => {
+    render(<StackedBarChart bars={weeks([12, 37, 20])} colorBy="grade" showYAxisScale />);
+
+    expect(barChartCalls[0]!.yAxisLabelTexts).toEqual(['0', '10', '20', '30', '40']);
+  });
+
+  it('leaves the range alone when no scale is drawn', () => {
+    render(<StackedBarChart bars={weeks([1, 3])} colorBy="grade" />);
+    expect(barChartCalls[0]).toMatchObject({ maxValue: undefined, yAxisLabelTexts: undefined });
+  });
+});
+
 describe('GroupedBarChart width budget (#3778, #3050)', () => {
   const groupedBars: RawGroupedBar[] = Array.from({ length: 8 }, (_, index) => ({
     key: `V${index}`,
@@ -352,6 +387,7 @@ describe('GroupedBarChart width budget (#3778, #3050)', () => {
     expect(accessibilityScaleCall.topLabelContainerStyle?.width).toBeGreaterThan(
       normalScaleCall.topLabelContainerStyle?.width ?? 0,
     );
-    expect(accessibilityScaleCall.height).toBeLessThan(normalScaleCall.height ?? Number.POSITIVE_INFINITY);
+    // The standing label is taller, so the range stretches to leave it more room.
+    expect(accessibilityScaleCall.maxValue).toBeGreaterThan(normalScaleCall.maxValue ?? Number.POSITIVE_INFINITY);
   });
 });

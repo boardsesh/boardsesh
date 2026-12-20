@@ -45,7 +45,9 @@ export function buildMoonBridgeSampleSql(): SQL {
 }
 
 function median(values: number[]): number | null {
-  if (values.length === 0) return null;
+  if (values.length === 0) {
+    return null;
+  }
   const sorted = [...values].sort((left, right) => left - right);
   const midpoint = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[midpoint - 1] + sorted[midpoint]) / 2 : sorted[midpoint];
@@ -59,7 +61,9 @@ export function evaluateMoonBridgeReadiness(samples: MoonBridgeSampleRow[]): Moo
     looMaxDelta = 0;
     for (let gapIndex = 0; gapIndex < gaps.length; gapIndex++) {
       const leaveOneOut = median(gaps.slice(0, gapIndex).concat(gaps.slice(gapIndex + 1)));
-      if (leaveOneOut !== null) looMaxDelta = Math.max(looMaxDelta, Math.abs(leaveOneOut - candidateOffset));
+      if (leaveOneOut !== null) {
+        looMaxDelta = Math.max(looMaxDelta, Math.abs(leaveOneOut - candidateOffset));
+      }
     }
   }
   return {
@@ -131,11 +135,15 @@ function resolvePairwiseBridgeOptions(options: Partial<PairwiseBridgeOptions> | 
 }
 
 function looMaxDelta(values: number[], estimate: number): number {
-  if (values.length <= 1) return 0;
+  if (values.length <= 1) {
+    return 0;
+  }
   let maxDelta = 0;
   for (let valueIndex = 0; valueIndex < values.length; valueIndex++) {
     const leaveOneOut = median(values.slice(0, valueIndex).concat(values.slice(valueIndex + 1)));
-    if (leaveOneOut !== null) maxDelta = Math.max(maxDelta, Math.abs(leaveOneOut - estimate));
+    if (leaveOneOut !== null) {
+      maxDelta = Math.max(maxDelta, Math.abs(leaveOneOut - estimate));
+    }
   }
   return maxDelta;
 }
@@ -160,7 +168,9 @@ export function estimatePairwiseBridgeEdges(
     const userMedians = new Map<string, number>();
     for (const [boardType, grades] of userGrades) {
       const boardMedian = median(grades);
-      if (boardMedian === null) continue;
+      if (boardMedian === null) {
+        continue;
+      }
       userMedians.set(boardType, boardMedian);
       boards.add(boardType);
     }
@@ -177,11 +187,15 @@ export function estimatePairwiseBridgeEdges(
       for (const userMedians of perUserBoardMedian.values()) {
         const fromGrade = userMedians.get(fromBoard);
         const toGrade = userMedians.get(toBoard);
-        if (fromGrade === undefined || toGrade === undefined) continue;
+        if (fromGrade === undefined || toGrade === undefined) {
+          continue;
+        }
         gaps.push(toGrade - fromGrade);
       }
       const offset = median(gaps);
-      if (offset === null || gaps.length < resolvedOptions.minSharedUsers) continue;
+      if (offset === null || gaps.length < resolvedOptions.minSharedUsers) {
+        continue;
+      }
       edges.push({
         fromBoard,
         toBoard,
@@ -213,7 +227,9 @@ export function estimateAnchorBridgeOffsets(
       boardType = edge.toBoard;
       offset = -edge.offset;
     }
-    if (boardType === null || offset === null) continue;
+    if (boardType === null || offset === null) {
+      continue;
+    }
     if (edge.looMaxDelta > resolvedOptions.maxLooDelta) {
       withheldBoards.push(boardType);
       continue;

@@ -23,6 +23,14 @@ import {
 import { loadBoardPlaceCard, loadGymPlaceCard } from '../services/og-family/load-place-cards';
 import { PlacePhotoTemporarilyUnavailableError } from '../services/og-family/place-photo';
 import type { LoadedOgFamilyCard } from '../services/og-family/card-model';
+import {
+  loadProfileRecapCard,
+  loadProfileRecapSummary,
+  type ProfileRecapCardRequest,
+  type ProfileRecapSummary,
+} from '../services/og-family/load-profile-recap';
+import { parseProfileRecapRequest } from '../services/og-family/profile-recap-request';
+import { admitSignedRecapSummaryRead } from './og-recap-summary-limit';
 
 // The same limits as `/og/climb`: one image per crawl, and a card costs a render.
 const RATE_LIMIT_MAX = 120;
@@ -85,6 +93,20 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
   res.end(req.method === 'HEAD' ? undefined : encoded);
 }
 
+/** Answers a spent limit with the 429 and returns false; anything else is rethrown. */
+function answerRateLimit(req: IncomingMessage, res: ServerResponse, error: unknown): false {
+  if (!(error instanceof RateLimitError)) {
+    throw error;
+  }
+  res.writeHead(429, {
+    'Content-Type': 'application/json',
+    'Retry-After': String(error.retryAfterSeconds),
+    'Cache-Control': 'no-store',
+  });
+  res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Rate limit exceeded' }));
+  return false;
+}
+
 /** Applies the IP and peer limits. Returns false when the response has been sent. */
 async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   try {
@@ -97,27 +119,58 @@ async function passRateLimit(req: IncomingMessage, res: ServerResponse): Promise
     );
     return true;
   } catch (error) {
-    if (error instanceof RateLimitError) {
-      res.writeHead(429, {
-        'Content-Type': 'application/json',
-        'Retry-After': String(error.retryAfterSeconds),
-        'Cache-Control': 'no-store',
-      });
-      res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ error: 'Rate limit exceeded' }));
-      return false;
-    }
-    throw error;
+    return answerRateLimit(req, res, error);
   }
 }
 
-/** Shared path after a surface has validated its params: load, gate, render, answer. */
+/** The summary's limits: www's signed read by its visitor (`og-recap-summary-limit.ts`), anything else by address. */
+async function passSummaryRateLimit(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  try {
+    if (await admitSignedRecapSummaryRead(req)) {
+      return true;
+    }
+  } catch (error) {
+    return answerRateLimit(req, res, error);
+  }
+  return passRateLimit(req, res);
+}
+
+/** A loader that threw: a refusal is the one 404, a full queue a 503, anything else a 500. */
+function answerLoadFailure(req: IncomingMessage, res: ServerResponse, error: unknown): void {
+  if (error instanceof OgFamilyNotFoundError) {
+    sendNotFound(req, res);
+    return;
+  }
+  if (error instanceof CardReadsSaturatedError || error instanceof PlacePhotoTemporarilyUnavailableError) {
+    sendSaturated(req, res, error.message);
+    return;
+  }
+  logger.error('[OGFamily] load failed:', error);
+  sendJson(req, res, 500, { error: 'Render failed' });
+}
+
+/**
+ * Shared path after a surface has validated its params: load, gate, render, answer.
+ * `extraHeaders` joins a 200 only; every refusal stays the one 404.
+ */
 async function serveOgFamilyCard(
   req: IncomingMessage,
   res: ServerResponse,
-  surface: 'playlist' | 'session-join' | 'session-recap' | 'profile' | 'setter' | 'place-gym' | 'place-board',
+  surface:
+    | 'playlist'
+    | 'session-join'
+    | 'session-recap'
+    | 'profile'
+    | 'profile-recap'
+    | 'setter'
+    | 'place-gym'
+    | 'place-board',
   load: () => Promise<LoadedOgFamilyCard | null>,
+  extraHeaders: Readonly<Record<string, string>> = {},
 ): Promise<void> {
-  if (!(await passRateLimit(req, res))) return;
+  if (!(await passRateLimit(req, res))) {
+    return;
+  }
 
   // The gate runs here, inside the loader, before the byte cache is touched:
   // the cache is keyed on the drawn data, so a card that went private must never
@@ -126,16 +179,7 @@ async function serveOgFamilyCard(
   try {
     card = await load();
   } catch (error) {
-    if (error instanceof OgFamilyNotFoundError) {
-      sendNotFound(req, res);
-      return;
-    }
-    if (error instanceof CardReadsSaturatedError || error instanceof PlacePhotoTemporarilyUnavailableError) {
-      sendSaturated(req, res, error.message);
-      return;
-    }
-    logger.error('[OGFamily] load failed:', error);
-    sendJson(req, res, 500, { error: 'Render failed' });
+    answerLoadFailure(req, res, error);
     return;
   }
   if (!card) {
@@ -173,6 +217,7 @@ async function serveOgFamilyCard(
     });
     res.writeHead(200, {
       ...headers,
+      ...extraHeaders,
       'Content-Length': buffer.length,
       'X-Content-Type-Options': 'nosniff',
     });
@@ -185,8 +230,11 @@ async function serveOgFamilyCard(
       wasmMs: Math.round(timings.wasmMs),
       bytes: buffer.length,
     };
-    if (totalMs > SLOW_RENDER_MS) logger.warn('[OGFamily] served (slow)', logPayload);
-    else logger.info('[OGFamily] served', logPayload);
+    if (totalMs > SLOW_RENDER_MS) {
+      logger.warn('[OGFamily] served (slow)', logPayload);
+    } else {
+      logger.info('[OGFamily] served', logPayload);
+    }
   } catch (error) {
     if (error instanceof RenderQueueSaturatedError) {
       sendSaturated(req, res, error.message);
@@ -199,7 +247,9 @@ async function serveOgFamilyCard(
 
 /** GET/HEAD/OPTIONS /og/playlist?uuid=… */
 export async function handleOgPlaylist(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const playlistId = url.searchParams.get('uuid');
   if (!playlistId || !OG_RESOURCE_ID_PATTERN.test(playlistId)) {
     sendNotFound(req, res);
@@ -217,7 +267,9 @@ export async function handleOgPlaylist(req: IncomingMessage, res: ServerResponse
  * Any other variant is a 404, so a typo cannot be used to probe an id.
  */
 export async function handleOgSession(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const sessionId = url.searchParams.get('sessionId');
   const variant = url.searchParams.get('variant');
   if (!sessionId || !OG_RESOURCE_ID_PATTERN.test(sessionId) || (variant !== null && variant !== 'join')) {
@@ -236,7 +288,9 @@ export async function handleOgSession(req: IncomingMessage, res: ServerResponse,
 
 /** GET/HEAD/OPTIONS /og/profile?user_id=… */
 export async function handleOgProfile(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const userId = url.searchParams.get('user_id');
   if (!userId || !OG_USER_ID_PATTERN.test(userId)) {
     sendNotFound(req, res);
@@ -247,7 +301,9 @@ export async function handleOgProfile(req: IncomingMessage, res: ServerResponse,
 
 /** GET/HEAD/OPTIONS /og/setter?username=… */
 export async function handleOgSetter(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const username = url.searchParams.get('username');
   if (!isAcceptableSetterName(username)) {
     sendNotFound(req, res);
@@ -263,7 +319,9 @@ export async function handleOgSetter(req: IncomingMessage, res: ServerResponse, 
  * accepted, so a share link never carries an invite and nothing here can log one.
  */
 export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   const kind = url.searchParams.get('kind');
   const slug = url.searchParams.get('slug');
   if (
@@ -280,4 +338,114 @@ export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, u
     return;
   }
   await serveOgFamilyCard(req, res, 'place-board', () => loadBoardPlaceCard(slug, OG_FAMILY_FONT_FAMILY));
+}
+
+/**
+ * A signed card is a private profile's, opened by its owner for whoever holds the
+ * link. It is already `private, no-store` like every family card; it is also
+ * kept out of search and image indexes.
+ */
+const SIGNED_RECAP_HEADERS: Readonly<Record<string, string>> = { 'X-Robots-Tag': 'noindex, noimageindex' };
+
+/** The recap request, or null for the 404 (`parseProfileRecapRequest` checks the rest). */
+function readProfileRecapRequest(url: URL, now: number): ProfileRecapCardRequest | null {
+  const userId = url.searchParams.get('userId');
+  if (!userId || !OG_USER_ID_PATTERN.test(userId)) {
+    return null;
+  }
+  return parseProfileRecapRequest(userId, url.searchParams, now);
+}
+
+/**
+ * GET/HEAD/OPTIONS /og/profile-recap?userId=…&(month=YYYY-MM|year=YYYY)&timeZone=…[&boardType=…][&exp=…&sig=…]
+ *
+ * One climber's month or year (epic #8682). Unsigned, it is the card a stranger
+ * may see: a private profile, a missing or deleted account, a month with no
+ * visible send, a year with no recap and every malformed value all answer the
+ * family's one 404. Signed by the owner (`createProfileRecapShareLink`), it also
+ * opens a private profile's card.
+ */
+export async function handleOgProfileRecap(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
+  const request = readProfileRecapRequest(url, Date.now());
+  if (!request) {
+    sendNotFound(req, res);
+    return;
+  }
+  await serveOgFamilyCard(
+    req,
+    res,
+    'profile-recap',
+    () => loadProfileRecapCard(request, OG_FAMILY_FONT_FAMILY),
+    request.signedByOwner ? SIGNED_RECAP_HEADERS : {},
+  );
+}
+
+/**
+ * GET/HEAD/OPTIONS /og/profile-recap/summary?<exactly the card's query>
+ *
+ * The words www's recap share page (`/profile/{id}/recap/{month}`) prints
+ * beside the card: the climber's name and the card's headline numbers, as JSON.
+ * The same validation, signature check, rate limits, gate and held parts as the
+ * image, so the page and its `og:image` answer together: every refusal is the
+ * family's one 404, byte for byte, and a 200 here means the image draws.
+ *
+ * Never kept by any cache: a signed answer is a private profile's, and an
+ * unsigned one must stop the moment the profile turns private. Nothing about
+ * the request is logged, so a signature never reaches a log line.
+ */
+export async function handleOgProfileRecapSummary(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
+  const request = readProfileRecapRequest(url, Date.now());
+  // The share page is a month's: a year link has an image and no page, so it is the same 404 here.
+  if (!request || request.month === undefined) {
+    sendNotFound(req, res);
+    return;
+  }
+  if (!(await passSummaryRateLimit(req, res))) {
+    return;
+  }
+  let summary: ProfileRecapSummary | null;
+  try {
+    summary = await loadProfileRecapSummary(request, OG_FAMILY_FONT_FAMILY);
+  } catch (error) {
+    answerLoadFailure(req, res, error);
+    return;
+  }
+  if (!summary) {
+    sendNotFound(req, res);
+    return;
+  }
+  const encoded = JSON.stringify(summary);
+  res.writeHead(200, {
+    'Content-Type': 'application/json',
+    'Content-Length': Buffer.byteLength(encoded),
+    'Cache-Control': 'private, no-store',
+    'CDN-Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(req.method === 'HEAD' ? undefined : encoded);
+}
+
+type OgFamilyRoute = (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<void>;
+
+/** Every family card by path. A Map, so no inherited name (`__proto__`, `constructor`) is ever a route. */
+const OG_FAMILY_ROUTES: ReadonlyMap<string, OgFamilyRoute> = new Map([
+  ['/og/playlist', handleOgPlaylist],
+  ['/og/session', handleOgSession],
+  ['/og/profile', handleOgProfile],
+  ['/og/profile-recap', handleOgProfileRecap],
+  ['/og/profile-recap/summary', handleOgProfileRecapSummary],
+  ['/og/setter', handleOgSetter],
+  ['/og/place', handleOgPlace],
+]);
+
+/** The family handler for `pathname`, or undefined when it is not a family card. */
+export function ogFamilyRouteFor(pathname: string): OgFamilyRoute | undefined {
+  return OG_FAMILY_ROUTES.get(pathname);
 }

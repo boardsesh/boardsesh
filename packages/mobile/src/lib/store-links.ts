@@ -61,10 +61,18 @@ export type StorePlatform = 'ios' | 'android';
  *   yet, and an iPad in that mode has the room to run the browser app.
  */
 export function detectStorePlatform(userAgent: string | null | undefined): StorePlatform | null {
-  if (!userAgent) return null;
-  if (/HarmonyOS|OpenHarmony/i.test(userAgent)) return null;
-  if (/iPhone|iPad|iPod/i.test(userAgent)) return 'ios';
-  if (/Android/i.test(userAgent)) return 'android';
+  if (!userAgent) {
+    return null;
+  }
+  if (/HarmonyOS|OpenHarmony/i.test(userAgent)) {
+    return null;
+  }
+  if (/iPhone|iPad|iPod/i.test(userAgent)) {
+    return 'ios';
+  }
+  if (/Android/i.test(userAgent)) {
+    return 'android';
+  }
   return null;
 }
 
@@ -93,7 +101,9 @@ function playStoreUrl(medium: string, campaign: string): string {
 
 function appStoreUrl(campaignToken: string, providerToken?: string): string {
   const url = new URL(IOS_APP_STORE_URL);
-  if (providerToken) url.searchParams.set('pt', providerToken);
+  if (providerToken) {
+    url.searchParams.set('pt', providerToken);
+  }
   url.searchParams.set('ct', campaignToken);
   // 8 = iOS app. Apple's campaign-link generator always emits it.
   url.searchParams.set('mt', '8');
@@ -116,7 +126,9 @@ export function storeUrlForBrowserApp(platform: StorePlatform, surface: StorePro
 
 /** The store link the About share sheet hands on, tagged `app-share` / `about`. */
 export function storeUrlForAppShare(platform: StorePlatform): string {
-  if (platform === 'android') return playStoreUrl(APP_SHARE_UTM_MEDIUM, APP_SHARE_CAMPAIGN);
+  if (platform === 'android') {
+    return playStoreUrl(APP_SHARE_UTM_MEDIUM, APP_SHARE_CAMPAIGN);
+  }
   return appStoreUrl(`${APP_SHARE_UTM_MEDIUM}-${APP_SHARE_CAMPAIGN}`);
 }
 

@@ -4,7 +4,9 @@ import { admitBrowserResponse, assertBrowserResponseCurrent } from '../browser-r
 function fixture() {
   let current = true;
   const assert = () => {
-    if (!current) throw new Error('original request retired');
+    if (!current) {
+      throw new Error('original request retired');
+    }
   };
   return { assert, retire: () => (current = false) };
 }

@@ -1,64 +1,52 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
-import { SEARCH_PLACES, type SearchPlacesQueryResponse } from '@boardsesh/graphql/operations';
-import { isPlaceSearchQuery, PLACE_SEARCH_DEBOUNCE_MS, placeSuggestionLabel } from '@boardsesh/gym-filters';
-import { getHttpClient } from '../../lib/graphql/client';
+import { placeSuggestionLabel } from '@boardsesh/gym-filters';
+import { usePlaceSuggestions } from '../../lib/use-place-suggestions';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
 
-type PlaceLookup = {
-  query: string;
-  status: 'ready' | 'error';
-  suggestions: PlaceSuggestion[];
-};
+/** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
+const NO_PLACES: readonly PlaceSuggestion[] = [];
 
-/** Browser city search uses our gazetteer, independently of GPS permission. */
+/**
+ * Browser city search uses our gazetteer, independently of GPS permission.
+ * `suggestionsPlacement="inline"` draws no listbox: the towns go to
+ * `onSuggestionsChange` for the screen to list as rows, and stay open when
+ * focus leaves the field (a click on one of those rows blurs it first).
+ */
 export function GymSearchField({
   text,
   hasSelectedPlace,
+  placeholder,
   onChangeText,
   onSubmit,
   onSelectPlace,
   onClear,
+  suggestionsPlacement = 'overlay',
+  onSuggestionsChange,
 }: GymSearchFieldProps) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const listId = useId();
   const statusId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [lookup, setLookup] = useState<PlaceLookup | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const query = text.trim();
-  const canSearch = !hasSelectedPlace && isPlaceSearchQuery(query);
-  const currentLookup = canSearch && lookup?.query === query ? lookup : null;
-  const suggestions = currentLookup?.suggestions ?? [];
+  const { canSearch, lookup: currentLookup, suggestions } = usePlaceSuggestions(text, hasSelectedPlace);
+  const inline = suggestionsPlacement === 'inline';
   const showSuggestions = isOpen && suggestions.length > 0;
-  const activePlace = showSuggestions ? suggestions[activeIndex] : undefined;
-
+  // Inline towns are the screen's rows: no listbox here to move through.
+  const showListbox = showSuggestions && !inline;
+  const activePlace = showListbox ? suggestions[activeIndex] : undefined;
+  const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
   useEffect(() => {
-    if (!canSearch) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const response = await getHttpClient().request<SearchPlacesQueryResponse>({
-          document: SEARCH_PLACES,
-          variables: { query },
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted)
-          setLookup({ query, status: 'ready', suggestions: response.searchPlaces.slice(0, 5) });
-      } catch {
-        if (!controller.signal.aborted) setLookup({ query, status: 'error', suggestions: [] });
-      }
-    }, PLACE_SEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [canSearch, query]);
+    if (inline) {
+      onSuggestionsChange?.(inlineSuggestions);
+    }
+  }, [inline, inlineSuggestions, onSuggestionsChange]);
+  const fieldLabel = placeholder ?? t('mobile.gyms.searchPlaceholder');
 
   const selectPlace = (place: PlaceSuggestion) => {
     setIsOpen(false);
@@ -71,7 +59,7 @@ export function GymSearchField({
       event.preventDefault();
       setIsOpen(false);
       setActiveIndex(-1);
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0) {
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0 && !inline) {
       event.preventDefault();
       setIsOpen(true);
       setActiveIndex((previous) =>
@@ -97,28 +85,36 @@ export function GymSearchField({
     minHeight: 44,
     padding: `${spacing[2]}px ${spacing[3]}px`,
   };
-  const status =
-    canSearch && !currentLookup
-      ? t('mobile.gyms.placesLoading')
-      : currentLookup?.status === 'error'
-        ? t('mobile.gyms.placesError')
-        : currentLookup && suggestions.length === 0
-          ? t('mobile.gyms.placesEmpty')
-          : t('mobile.gyms.placesHint');
+  const resolveStatus = () => {
+    if (canSearch && !currentLookup) {
+      return t('mobile.gyms.placesLoading');
+    }
+    if (currentLookup?.status === 'error') {
+      return t('mobile.gyms.placesError');
+    }
+    if (currentLookup && suggestions.length === 0) {
+      return t('mobile.gyms.placesEmpty');
+    }
+    return t('mobile.gyms.placesHint');
+  };
+  const status = resolveStatus();
 
   return (
     <form
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (activePlace) selectPlace(activePlace);
-        else {
+        if (activePlace) {
+          selectPlace(activePlace);
+        } else {
           setIsOpen(false);
           onSubmit();
         }
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+        if (!inline && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
       }}
       style={{ width: '100%' }}
     >
@@ -126,13 +122,13 @@ export function GymSearchField({
         <input
           ref={inputRef}
           type="search"
-          role="combobox"
+          role={inline ? undefined : 'combobox'}
           value={text}
-          aria-label={t('mobile.gyms.searchPlaceholder')}
-          placeholder={t('mobile.gyms.searchPlaceholder')}
-          aria-autocomplete="list"
-          aria-expanded={showSuggestions}
-          aria-controls={showSuggestions ? listId : undefined}
+          aria-label={fieldLabel}
+          placeholder={fieldLabel}
+          aria-autocomplete={inline ? undefined : 'list'}
+          aria-expanded={inline ? undefined : showListbox}
+          aria-controls={showListbox ? listId : undefined}
           aria-activedescendant={activePlace ? `${listId}-${activePlace.id}` : undefined}
           aria-describedby={statusId}
           autoComplete="off"
@@ -172,7 +168,7 @@ export function GymSearchField({
           {t('mobile.gyms.searchSubmit')}
         </button>
       </div>
-      {showSuggestions ? (
+      {showListbox ? (
         <ul
           id={listId}
           role="listbox"

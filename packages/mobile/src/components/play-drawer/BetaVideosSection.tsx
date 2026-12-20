@@ -1,5 +1,4 @@
 import { PressableSurface } from '../PressableSurface';
-import { ContentAudienceControl } from '../privacy/ContentAudienceControl';
 import { memo, useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
 // The play drawer's outer scroll is a react-native-gesture-handler ScrollView, so
@@ -47,28 +46,33 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
 
   const hasContent = links !== undefined && links.length > 0;
 
-  return (
-    <View>
-      {hasContent && (
-        <View style={styles.headerRow}>
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {t('mobile.betaVideos.videoCount', { count: links.length })}
-          </Text>
-        </View>
-      )}
-
-      {isLoading ? (
+  const resolveBetaVideosSection = () => {
+    if (isLoading) {
+      return (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           scrollEnabled={false}
         >
-          {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
-            <View key={`skeleton-${index}`} style={[styles.skeletonCard, { backgroundColor: systemColors.fill }]} />
+          {Array.from({
+            length: SKELETON_COUNT,
+          }).map((_, index) => (
+            <View
+              key={`skeleton-${index}`}
+              style={[
+                styles.skeletonCard,
+                {
+                  backgroundColor: systemColors.fill,
+                },
+              ]}
+            />
           ))}
         </ScrollView>
-      ) : effectiveOffline && !hasContent ? (
+      );
+    }
+    if (effectiveOffline && !hasContent) {
+      return (
         // Nothing can reach us, so a red error glyph and a Retry that cannot
         // possibly work are noise in a drawer that is otherwise happily offline
         // — and "No beta videos yet" would be a claim we can't back. One muted
@@ -78,7 +82,10 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
             {tCommon('mobile.connectivity.needsConnection')}
           </Text>
         </View>
-      ) : isError ? (
+      );
+    }
+    if (isError) {
+      return (
         <View style={styles.errorContainer}>
           <Icon name="error" size={20} color={systemColors.error} />
           <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.errorText}>
@@ -91,9 +98,14 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
             accessibilityLabel={t('mobile.betaVideos.retry')}
             style={({ pressed }) => [
               styles.retryButton,
-              { borderColor: brandColors.primary },
+              {
+                borderColor: brandColors.primary,
+              },
               isRefetching && styles.retryButtonDisabled,
-              pressed && !isRefetching && { backgroundColor: `${brandColors.primary}1A` },
+              pressed &&
+                !isRefetching && {
+                  backgroundColor: `${brandColors.primary}1A`,
+                },
             ]}
           >
             <Text variant="footnote" color={systemColors.accent}>
@@ -101,31 +113,45 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
             </Text>
           </PressableSurface>
         </View>
-      ) : !links || links.length === 0 ? (
+      );
+    }
+    if (!links || links.length === 0) {
+      return (
         <View style={styles.emptyContainer}>
           <Icon name="video" size={20} color={systemColors.secondaryLabel} />
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
             {t('mobile.betaVideos.empty')}
           </Text>
         </View>
-      ) : (
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          snapToInterval={BETA_CARD_WIDTH + CARD_GAP}
-          decelerationRate="fast"
-          snapToAlignment="start"
-        >
-          {links.map((link) => (
-            <View key={betaLinkIdentity(link.link)}>
-              <BetaVideoCard link={link} />
-              <ContentAudienceControl entityType="beta" entityId={`${boardName}:${link.climb_uuid}:${link.link}`} />
-            </View>
-          ))}
-        </ScrollView>
+      );
+    }
+    return (
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        snapToInterval={BETA_CARD_WIDTH + CARD_GAP}
+        decelerationRate="fast"
+        snapToAlignment="start"
+      >
+        {links.map((link) => (
+          <BetaVideoCard key={betaLinkIdentity(link.link)} link={link} />
+        ))}
+      </ScrollView>
+    );
+  };
+  return (
+    <View>
+      {hasContent && (
+        <View style={styles.headerRow}>
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {t('mobile.betaVideos.videoCount', { count: links.length })}
+          </Text>
+        </View>
       )}
+
+      {resolveBetaVideosSection()}
     </View>
   );
 });

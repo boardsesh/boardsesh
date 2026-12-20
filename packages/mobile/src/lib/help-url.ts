@@ -1,31 +1,20 @@
-import { DEFAULT_LOCALE, isSupportedLocale } from '@boardsesh/i18n';
-import { WEB_BASE_URL } from './env';
+import { buildDocsUrl } from '@boardsesh/docs-links';
 
-/** The www /help topic pages the app links to. */
+/** The docs help topics the app links to. */
 export type HelpTopic = 'spray-walls' | 'board-and-bluetooth';
 
-/** The sections of a topic page the app links to, by their `PageSection` id. */
+/** Stable heading ids shared by every translation of a topic page. */
 export type HelpSection = 'driving';
 
 /**
- * A www help page in the language the app is running in.
- *
- * www carries locale as a path prefix (`/es/help/...`) with en-US unprefixed, so
- * the climber lands on the page in the language they were just reading. A
- * language www does not serve falls back to the unprefixed English page rather
- * than a 404.
+ * A docs help page in the app's language. The shared builder maps en-US to en
+ * and falls back to English for unsupported languages.
  */
-export function buildHelpUrl(topic: HelpTopic, language: string | undefined, baseUrl: string = WEB_BASE_URL): string {
-  const prefix = isSupportedLocale(language) && language !== DEFAULT_LOCALE ? `/${language}` : '';
-  return `${baseUrl.replace(/\/+$/, '')}${prefix}/help/${topic}`;
+export function buildHelpUrl(topic: HelpTopic, language: string | undefined): string {
+  return buildDocsUrl(`help/${topic}`, language);
 }
 
-/** A section of a www help page (`/help/board-and-bluetooth#driving`), in the app's language. */
-export function buildHelpSectionUrl(
-  topic: HelpTopic,
-  section: HelpSection,
-  language: string | undefined,
-  baseUrl: string = WEB_BASE_URL,
-): string {
-  return `${buildHelpUrl(topic, language, baseUrl)}#${section}`;
+/** A topic heading, in the app's language, without a www redirect. */
+export function buildHelpSectionUrl(topic: HelpTopic, section: HelpSection, language: string | undefined): string {
+  return `${buildHelpUrl(topic, language)}#${section}`;
 }

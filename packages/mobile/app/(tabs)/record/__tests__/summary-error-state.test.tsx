@@ -67,6 +67,14 @@ vi.mock('../../../../src/components/integrations/SaveToAppleHealthButton', () =>
 vi.mock('../../../../src/components/integrations/ShareToStravaButton', () => ({
   ShareToStravaButton: () => createElement('div', { 'data-testid': 'share-strava' }),
 }));
+// The Strava offer has its own suites (src/components/integrations/__tests__,
+// src/lib/integrations/__tests__); here it is simply never eligible.
+vi.mock('../../../../src/components/integrations/PostSessionStravaPrompt', () => ({
+  PostSessionStravaPrompt: () => null,
+}));
+vi.mock('../../../../src/lib/integrations/use-strava-prompt-eligibility', () => ({
+  useStravaPromptEligibility: () => false,
+}));
 vi.mock('../../../../src/providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: '#6D28D9' } }),
 }));

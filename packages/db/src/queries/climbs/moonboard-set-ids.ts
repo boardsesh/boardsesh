@@ -21,7 +21,9 @@ export async function populateMoonBoardRequiredSetIds(
   db: { execute: (query: SQL) => Promise<unknown> },
   climbUuids?: string[],
 ): Promise<void> {
-  if (climbUuids && climbUuids.length === 0) return;
+  if (climbUuids && climbUuids.length === 0) {
+    return;
+  }
 
   // Inline the cell->set map as raw SQL rather than thousands of bind params.
   // This is injection-safe ONLY because every value is coerced with Number()

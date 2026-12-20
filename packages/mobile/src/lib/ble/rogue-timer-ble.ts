@@ -117,22 +117,32 @@ export class RogueTimerController {
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const stopScan = () => {
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       stopped = true;
       this.scanActive = false;
-      if (scanTimeoutId) clearTimeout(scanTimeoutId);
+      if (scanTimeoutId) {
+        clearTimeout(scanTimeoutId);
+      }
       // A sheet closed before the gating finished has no scan to stop, and
       // reaching for the ble-plx manager here would create it, which on iOS
       // asks for Bluetooth (see ble-manager.ts).
-      if (scanStarted && releaseBleScan(this.scanToken)) void getBleManager().stopDeviceScan();
+      if (scanStarted && releaseBleScan(this.scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
     };
 
     void (async () => {
       // Android needs runtime BLE permissions; iOS prompts on first scan.
       const permitted = await requestBleRuntimePermissions();
-      if (!permitted || stopped) return;
+      if (!permitted || stopped) {
+        return;
+      }
       const poweredOn = await waitForBlePoweredOn();
-      if (!poweredOn || stopped) return;
+      if (!poweredOn || stopped) {
+        return;
+      }
 
       if (!claimBleScan(this.scanToken)) {
         stopScan();
@@ -146,13 +156,17 @@ export class RogueTimerController {
           stopScan();
           return;
         }
-        if (!scannedDevice) return;
+        if (!scannedDevice) {
+          return;
+        }
 
         const deviceName = scannedDevice.localName ?? scannedDevice.name ?? undefined;
         // The service filter narrows to FFE0 advertisers; the name check keeps
         // only genuine Rogue/Echo *timers* off that (shared, generic HM-10) UUID
         // — Echo cardio equipment is excluded.
-        if (!isDrivableTimer(deviceName)) return;
+        if (!isDrivableTimer(deviceName)) {
+          return;
+        }
 
         const device: DiscoveredDevice = {
           deviceId: scannedDevice.id,
@@ -202,7 +216,9 @@ export class RogueTimerController {
         }, CONNECTION_TIMEOUT_MS);
       }),
     ]).finally(() => {
-      if (connectionTimeoutId != null) clearTimeout(connectionTimeoutId);
+      if (connectionTimeoutId != null) {
+        clearTimeout(connectionTimeoutId);
+      }
     });
 
     // From here the OS link is established; any failure must cancel it so a
@@ -266,16 +282,22 @@ export class RogueTimerController {
     const candidates = new Map<string, DiscoveredDevice>();
 
     const permitted = await requestBleRuntimePermissions();
-    if (!permitted) throw new Error('Bluetooth permission denied');
+    if (!permitted) {
+      throw new Error('Bluetooth permission denied');
+    }
     const poweredOn = await waitForBlePoweredOn();
-    if (!poweredOn) throw new Error('Bluetooth is not powered on');
+    if (!poweredOn) {
+      throw new Error('Bluetooth is not powered on');
+    }
 
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let resolved = false;
     try {
       const found = await new Promise<DiscoveredDevice>((resolve, reject) => {
         const settleWith = (device: DiscoveredDevice) => {
-          if (resolved) return;
+          if (resolved) {
+            return;
+          }
           resolved = true;
           resolve(device);
         };
@@ -290,13 +312,19 @@ export class RogueTimerController {
           null,
           (scanError, scannedDevice) => {
             if (scanError) {
-              if (!resolved) reject(new Error(`BLE scan failed: ${scanError.message}`));
+              if (!resolved) {
+                reject(new Error(`BLE scan failed: ${scanError.message}`));
+              }
               return;
             }
-            if (!scannedDevice) return;
+            if (!scannedDevice) {
+              return;
+            }
 
             const deviceName = scannedDevice.localName ?? scannedDevice.name ?? undefined;
-            if (!isDrivableTimer(deviceName)) return;
+            if (!isDrivableTimer(deviceName)) {
+              return;
+            }
 
             const lowerName = deviceName?.trim().toLowerCase();
             const candidate: DiscoveredDevice = {
@@ -314,13 +342,19 @@ export class RogueTimerController {
         );
 
         scanTimeoutId = setTimeout(() => {
-          if (resolved) return;
+          if (resolved) {
+            return;
+          }
           // No exact match surfaced. Fall back to the strongest-RSSI timer whose
           // name includes the stored string.
           let best: DiscoveredDevice | undefined;
           for (const candidate of candidates.values()) {
-            if (!candidate.name?.trim().toLowerCase().includes(target)) continue;
-            if (!best || candidate.rssi > best.rssi) best = candidate;
+            if (!candidate.name?.trim().toLowerCase().includes(target)) {
+              continue;
+            }
+            if (!best || candidate.rssi > best.rssi) {
+              best = candidate;
+            }
           }
           if (best) {
             settleWith(best);
@@ -332,15 +366,23 @@ export class RogueTimerController {
       });
       // Stop the scan the moment the timer is resolved — scanning through the
       // (up to 12s) connect window degrades Android connection reliability.
-      if (scanTimeoutId) clearTimeout(scanTimeoutId);
+      if (scanTimeoutId) {
+        clearTimeout(scanTimeoutId);
+      }
       this.scanActive = false;
-      if (releaseBleScan(this.scanToken)) void getBleManager().stopDeviceScan();
+      if (releaseBleScan(this.scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
       return await this.connectById(found.deviceId);
     } finally {
       // Safety net: idempotent stop for the reject/throw paths too.
-      if (scanTimeoutId) clearTimeout(scanTimeoutId);
+      if (scanTimeoutId) {
+        clearTimeout(scanTimeoutId);
+      }
       this.scanActive = false;
-      if (releaseBleScan(this.scanToken)) void getBleManager().stopDeviceScan();
+      if (releaseBleScan(this.scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
     }
   }
 
@@ -389,7 +431,9 @@ export class RogueTimerController {
     // scan (e.g. an open pairing sheet).
     if (this.scanActive) {
       this.scanActive = false;
-      if (releaseBleScan(this.scanToken)) void getBleManager().stopDeviceScan();
+      if (releaseBleScan(this.scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
     }
 
     if (this.disconnectSubscription) {
@@ -417,7 +461,9 @@ export class RogueTimerController {
    */
   onDisconnect(callback: () => void): () => void {
     const device = this.connectedDevice;
-    if (!device) return () => {};
+    if (!device) {
+      return () => {};
+    }
     const subscription = getBleManager().onDeviceDisconnected(device.id, () => callback());
     return () => subscription.remove();
   }

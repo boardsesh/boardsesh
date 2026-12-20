@@ -45,7 +45,9 @@ export function subscribeSettings(listener: (change: SettingsChange) => void): (
 
 function readSetting<K extends SettingsKey>(key: K): AppSettings[K] {
   const raw = storage.getString(key);
-  if (raw === undefined) return DEFAULT_SETTINGS[key];
+  if (raw === undefined) {
+    return DEFAULT_SETTINGS[key];
+  }
 
   try {
     return JSON.parse(raw) as AppSettings[K];
@@ -55,7 +57,9 @@ function readSetting<K extends SettingsKey>(key: K): AppSettings[K] {
 }
 
 function readSettingSnapshot<K extends SettingsKey>(key: K): AppSettings[K] {
-  if (snapshotCache.has(key)) return snapshotCache.get(key) as AppSettings[K];
+  if (snapshotCache.has(key)) {
+    return snapshotCache.get(key) as AppSettings[K];
+  }
   const value = readSetting(key);
   snapshotCache.set(key, value);
   return value;
@@ -79,8 +83,16 @@ export function setSetting<K extends SettingsKey>(key: K, value: AppSettings[K])
   writeSetting(key, value);
 }
 
+/** Restore one preference to its default without persisting today's default. */
+export function resetSetting(key: SettingsKey): void {
+  storage.remove(key);
+  emitChange({ kind: 'setting', key });
+}
+
 export function getAllSettings(): AppSettings {
-  if (cachedSettings) return cachedSettings;
+  if (cachedSettings) {
+    return cachedSettings;
+  }
 
   const settings = { ...DEFAULT_SETTINGS };
   for (const key of Object.keys(DEFAULT_SETTINGS) as SettingsKey[]) {
@@ -119,7 +131,9 @@ export function useSettings(): AppSettings {
 /** A stored key's parsed value, retired keys included, or undefined when absent or unreadable. */
 function readStoredValue(key: string): unknown {
   const raw = storage.getString(key);
-  if (raw === undefined) return undefined;
+  if (raw === undefined) {
+    return undefined;
+  }
   try {
     return JSON.parse(raw) as unknown;
   } catch {

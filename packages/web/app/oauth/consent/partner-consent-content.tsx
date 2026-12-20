@@ -36,6 +36,8 @@ const READ_ONLY_SCOPES: ReadonlySet<string> = new Set([
   'logbook:read',
   'sessions:read',
   'workouts:read',
+  'gyms:read',
+  'gyms:admin:read',
   'offline_access',
 ]);
 
@@ -76,13 +78,23 @@ function ScopeLine({ scope, includesOnlyMeTicks }: ConsentDetails['scopes'][numb
         return t('consent.scopes.workoutsRead');
       case 'workouts:write':
         return t('consent.scopes.workoutsWrite');
+      case 'gyms:read':
+        return t('consent.scopes.gymsRead');
+      case 'gyms:write':
+        return t('consent.scopes.gymsWrite');
+      case 'gyms:access:write':
+        return t('consent.scopes.gymsAccessWrite');
+      case 'gyms:admin:read':
+        return t('consent.scopes.gymsAdminRead');
+      case 'gyms:admin:write':
+        return t('consent.scopes.gymsAdminWrite');
       default:
         return t('consent.scopes.other', { scope });
     }
   })();
   return (
     <Box component="li" sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-      <CheckCircleOutlined aria-hidden sx={{ color: themeTokens.colors.primary, fontSize: 22, mt: '1px' }} />
+      <CheckCircleOutlined aria-hidden sx={{ color: 'var(--neutral-500)', fontSize: 22, mt: '1px' }} />
       <Box>
         <Typography variant="body1">{label}</Typography>
         {/* Decision 21: approving logbook:read shares the ticks the climber keeps to "Only me". */}
@@ -135,7 +147,9 @@ function AppLinks({ details, appName }: { details: ConsentDetails; appName: stri
     { href: safeAppLink(details.client.privacyPolicyUrl), label: t('consent.links.privacy') },
     { href: safeAppLink(details.client.termsUrl), label: t('consent.links.terms') },
   ].filter((link): link is { href: string; label: string } => link.href !== null);
-  if (links.length === 0) return null;
+  if (links.length === 0) {
+    return null;
+  }
   return (
     <Box component="nav" aria-label={t('consent.links.label', { app: appName })}>
       <Box
@@ -170,8 +184,42 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
   const appName = appDisplayName(details, t('consent.unnamedApp'));
   const publisher = publisherDisplayName(details);
   const readOnly = details.scopes.length > 0 && details.scopes.every(({ scope }) => READ_ONLY_SCOPES.has(scope));
+  const gymAccess = details.scopes.some(({ scope }) => scope.startsWith('gyms:'));
   const headingId = useId();
 
+  const renderRedirectDestination = () => {
+    if (details.client.redirectScheme) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {t('consent.redirectApp', {
+            scheme: details.client.redirectScheme,
+          })}
+        </Typography>
+      );
+    }
+    if (details.client.redirectHost) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {t('consent.redirect', {
+            host: details.client.redirectHost,
+          })}
+        </Typography>
+      );
+    }
+    return null;
+  };
   return (
     <Stack spacing={3}>
       <Stack spacing={1.5}>
@@ -184,6 +232,15 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
             sx={{ overflowWrap: 'anywhere', fontWeight: themeTokens.typography.fontWeight.medium }}
           >
             {t('consent.publisher', { publisher })}
+          </Typography>
+        ) : null}
+        {/* An assistant names itself; the host it proved it controls is the part a climber can trust. */}
+        {details.client.identifierHost ? (
+          <Typography
+            variant="body1"
+            sx={{ overflowWrap: 'anywhere', fontWeight: themeTokens.typography.fontWeight.medium }}
+          >
+            {t('consent.clientIdentity', { host: details.client.identifierHost })}
           </Typography>
         ) : null}
         {view.account ? (
@@ -211,6 +268,11 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
             <ScopeLine key={scope.scope} {...scope} />
           ))}
         </Stack>
+        {gymAccess ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+            {t('consent.gymAccess')}
+          </Typography>
+        ) : null}
         {readOnly ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             {t('consent.cannot')}
@@ -228,11 +290,7 @@ function ConsentForm({ view, details, sending, focusTitle, onAnswer }: ConsentFo
           </Typography>
         )}
         <AppLinks details={details} appName={appName} />
-        {details.client.redirectHost ? (
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-            {t('consent.redirect', { host: details.client.redirectHost })}
-          </Typography>
-        ) : null}
+        {renderRedirectDestination()}
       </Stack>
 
       <Stack spacing={1.5} aria-busy={sending !== null}>
@@ -446,8 +504,11 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
 
   const loadDetails = useCallback(async () => {
     const outcome = await fetchConsentDetails(view.signedQuery);
-    if (outcome.kind === 'ready') moveTo({ kind: 'ready', details: outcome.details, sending: null });
-    else moveTo({ kind: 'problem', problem: outcome.problem, appName: null, retry: { kind: 'details' } });
+    if (outcome.kind === 'ready') {
+      moveTo({ kind: 'ready', details: outcome.details, sending: null });
+    } else {
+      moveTo({ kind: 'problem', problem: outcome.problem, appName: null, retry: { kind: 'details' } });
+    }
   }, [view.signedQuery, moveTo]);
 
   useEffect(() => {
@@ -474,7 +535,9 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
   );
 
   const retryHandler = (action: RetryAction | null, problem: ConsentProblem): (() => void) | null => {
-    if (!action || !RETRYABLE_PROBLEMS.has(problem)) return null;
+    if (!action || !RETRYABLE_PROBLEMS.has(problem)) {
+      return null;
+    }
     if (action.kind === 'details') {
       return () => {
         setPhase({ kind: 'loading' });
@@ -484,12 +547,16 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
     return () => void answer(action.details, action.accept);
   };
 
-  const status =
-    phase.kind === 'loading'
-      ? t('consent.loading')
-      : phase.kind === 'ready' && phase.sending !== null
-        ? t('consent.sending')
-        : '';
+  const resolveStatus = () => {
+    if (phase.kind === 'loading') {
+      return t('consent.loading');
+    }
+    if (phase.kind === 'ready' && phase.sending !== null) {
+      return t('consent.sending');
+    }
+    return '' as const;
+  };
+  const status = resolveStatus();
 
   return (
     <>

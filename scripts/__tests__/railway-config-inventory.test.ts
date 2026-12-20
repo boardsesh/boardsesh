@@ -64,7 +64,9 @@ describe('the OTA env contract', () => {
     const source = readRepoFile('scripts/mobile-ota-setup.ts');
     const wrong = otaConstrainedVars().flatMap((variable) => {
       const match = source.match(new RegExp(`^\\s*\`${variable.name}=([^\`]*)\``, 'm'));
-      if (!match) return [];
+      if (!match) {
+        return [];
+      }
       return variable.allowedValues.includes(match[1]) ? [] : [`${variable.name}=${match[1]}`];
     });
 

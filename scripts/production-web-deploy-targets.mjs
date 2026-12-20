@@ -44,7 +44,9 @@ const DEFAULT_TARGET = 'railway';
 
 function parseRequestedTargets(raw) {
   const rawTargets = String(raw ?? '');
-  if (rawTargets.trim() === '') return [];
+  if (rawTargets.trim() === '') {
+    return [];
+  }
 
   const targets = rawTargets.split(',').map((target) => target.trim().toLowerCase());
   if (targets.some((target) => target.length === 0)) {
@@ -210,8 +212,11 @@ function runCli() {
 
   const outputs = formatGithubOutputs(resolved);
   const outputPath = process.env.GITHUB_OUTPUT ?? '';
-  if (outputPath) appendFileSync(outputPath, outputs, 'utf8');
-  else process.stdout.write(outputs);
+  if (outputPath) {
+    appendFileSync(outputPath, outputs, 'utf8');
+  } else {
+    process.stdout.write(outputs);
+  }
 
   console.log(
     `::notice::Web deploy targets: ${resolved.targets} ` +

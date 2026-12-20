@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { getBoardLaunchFlags } from '@boardsesh/board-config/visibility';
 import {
   buildFeatureFlagRows,
   findStaleFeatureFlagOverrideKeys,
@@ -25,7 +26,9 @@ function rowFor(
   const row = buildFeatureFlagRows(FEATURE_FLAG_DEFINITIONS, overrides, baseFlags).find(
     (candidate) => candidate.key === key,
   );
-  if (!row) throw new Error(`no row for ${key}`);
+  if (!row) {
+    throw new Error(`no row for ${key}`);
+  }
   return row;
 }
 
@@ -52,6 +55,15 @@ describe('buildFeatureFlagRows', () => {
     expect(keys).not.toContain('offline-discovery-nudges');
   });
 
+  it('lists every board launch flag from the capability table', () => {
+    // A flag missing here is never read from PostHog, so its board would stay hidden for everyone.
+    const keys: readonly string[] = FEATURE_FLAG_DEFINITIONS.map((definition) => definition.key);
+    expect(getBoardLaunchFlags().length).toBeGreaterThan(0);
+    for (const launchFlag of getBoardLaunchFlags()) {
+      expect(keys).toContain(launchFlag);
+    }
+  });
+
   it('keeps ordinary flags on `=== true` semantics', () => {
     expect(captionFor('garmin-watch', {}, {})).toBe('Live default: not set · Effective: off');
     expect(captionFor('garmin-watch', { 'garmin-watch': true }, {})).toBe('Live default: not set · Effective: on');
@@ -60,7 +72,7 @@ describe('buildFeatureFlagRows', () => {
   it('maps the override to the segmented choice', () => {
     const rows = buildFeatureFlagRows(FEATURE_FLAG_DEFINITIONS, { 'garmin-watch': false }, {});
     expect(rows.find((row) => row.key === 'garmin-watch')?.choice).toBe('off');
-    expect(rows.find((row) => row.key === 'strava-integration')?.choice).toBe('default');
+    expect(rows.find((row) => row.key === 'kilter-oauth-linking')?.choice).toBe('default');
   });
 
   it('does not render a policy-controlled override as a forced choice on a store build', () => {
@@ -109,8 +121,11 @@ describe('buildFeatureFlagRows: multivariate flags', () => {
     for (const definition of FEATURE_FLAG_DEFINITIONS) {
       const row = rowFor(definition.key);
       const variants: readonly string[] = 'variants' in definition ? definition.variants : [];
-      if (variants.length > 0) expect(row.options).toHaveLength(variants.length + 1);
-      else expect(row.options.map((option) => option.key)).toEqual(['default', 'on', 'off']);
+      if (variants.length > 0) {
+        expect(row.options).toHaveLength(variants.length + 1);
+      } else {
+        expect(row.options.map((option) => option.key)).toEqual(['default', 'on', 'off']);
+      }
     }
   });
 
@@ -136,7 +151,9 @@ describe('buildFeatureFlagRows: multivariate flags', () => {
 
   it('writes a sample rate the observe config reads back', () => {
     const half = rowFor('observe-sample-rate').options.find((option) => option.label === '0.5');
-    if (!half) throw new Error('no 0.5 choice');
+    if (!half) {
+      throw new Error('no 0.5 choice');
+    }
     const resolved = resolveFeatureFlagOverrideAction(half.key);
     expect(resolved).toEqual({ action: 'set', value: '0.5' });
     expect(resolved.action === 'set' ? parseObserveSampleRate(resolved.value) : null).toBe(0.5);
@@ -202,7 +219,7 @@ describe('findStaleFeatureFlagOverrideKeys', () => {
     expect(
       findStaleFeatureFlagOverrideKeys(FEATURE_FLAG_DEFINITIONS, {
         'garmin-watch': true,
-        'strava-integration': false,
+        'kilter-oauth-linking': false,
         'first-connect-cta-arm': 'treatment',
         'observe-sample-rate': '0.25',
       }),

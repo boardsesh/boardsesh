@@ -19,7 +19,10 @@ export async function hydrateAccountsFixtureSchema(writer: postgres.Sql): Promis
     accountsStatements.length !== 2 ||
     !accountsTablePattern.test(accountsStatements[0] ?? '') ||
     !accountsForeignKeyPattern.test(accountsStatements[1] ?? '')
-  )
+  ) {
     throw new Error('Generated accounts fixture migration is unavailable.');
-  for (const statement of accountsStatements) await writer.unsafe(statement);
+  }
+  for (const statement of accountsStatements) {
+    await writer.unsafe(statement);
+  }
 }

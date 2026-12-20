@@ -1,67 +1,70 @@
-'use client';
-
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
+import Image from 'next/image';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import MuiLink from '@mui/material/Link';
-import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
-import InstallMobileOutlined from '@mui/icons-material/InstallMobileOutlined';
-import SystemUpdateOutlined from '@mui/icons-material/SystemUpdateOutlined';
-import { useTranslation } from 'react-i18next';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { isBoardTypeVisible } from '@boardsesh/board-config/visibility';
 import {
   compatibilityBoardSelected,
   spraywallPathClicked,
   gymClaimPathClicked,
   partnerContactClicked,
 } from '@boardsesh/analytics';
-import { trackWebsiteJourneyEvent } from '@/app/lib/website-journey-analytics';
-import { boardTypeLabel } from '@boardsesh/board-constants';
-import { useInboundCampaign } from '@/app/hooks/use-inbound-campaign';
-import { useInstallPlatform } from '@/app/hooks/use-install-platform';
-import { buildStoreUrl } from '@/app/lib/store-links';
-import { resolveHeroInstall } from '@/app/lib/hero-install';
-import { trackAppInstallClick } from '@/app/lib/track-app-install-click';
-import { brandCtaSx, brandCtaOutlinedSx } from '@/app/components/ui/brand-cta';
+import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
+import StoreInstallButtons from '@/app/components/marketing/store-install-buttons';
 import { PageSection, PageCard } from '@/app/components/ui/page-shell';
 import LocaleLink from '@/app/components/i18n/locale-link';
-import type { RecentBetaLinkRow } from '@/app/lib/server-recent-beta-links';
+import { resolveMarketingStaticAssetUrl } from '@/app/lib/marketing-static-asset-url';
+import { DEFAULT_LOCALE, type Locale } from '@/app/lib/i18n/config';
 import HomeRecentBetaSection from '@/app/components/beta-videos/home-recent-beta-section';
-import StartClimbingButton from '@/app/components/start-climbing-button';
-import { MarketingScreenshot, MarketingPreviewSwitch } from '@/app/components/marketing/marketing-screenshot';
+import { MarketingScreenshot } from '@/app/components/marketing/marketing-screenshot';
+import { MarketingPreviewSwitchControl } from '@/app/components/marketing/marketing-preview-switch-control';
 import HomeShowcaseVideo from '@/app/components/home/home-showcase-video';
+import HomeBuildPlansCard from '@/app/components/home/home-build-plans-card';
+import { WebsiteJourneyLink } from '@/app/components/marketing/website-journey-link';
+import { WebsiteJourneyChip } from '@/app/components/marketing/website-journey-chip';
+import { QuantumCompatibilityChip } from '@/app/components/marketing/quantum-compatibility-chip';
+import { getServerTranslationForLocale, loadServerResources } from '@/app/lib/i18n/server';
+import { selectI18nResources } from '@/app/lib/i18n/select-resources';
 import styles from './home-page-content.module.css';
 
 type HomePageContentProps = {
+  locale: Locale;
   heroProof?: string;
-  initialRecentBeta?: RecentBetaLinkRow[];
+  /**
+   * The laptop's install block: the QR code card with both store badges
+   * (`PhoneQrCard`). Rendered by the server page and handed down, so the code
+   * arrives as plain SVG and `qrcode.react` never ships to the browser. Shown
+   * from 1100px; below that the hero shows this visitor's store badge instead.
+   */
+  desktopInstall?: React.ReactNode;
   gymSearch?: React.ReactNode;
   featureStrip?: React.ReactNode;
   supportBlock?: React.ReactNode;
   supportBanner?: React.ReactNode;
   trustFaq?: React.ReactNode;
 };
-const HERO_PRIMARY = brandCtaSx({ size: 'large', glow: true });
-const HERO_SECONDARY = brandCtaOutlinedSx({ size: 'large' });
 const LINK_TARGET = { display: 'inline-flex', alignItems: 'center', minHeight: 44 } as const;
 
-export default function HomePageContent({
+export default async function HomePageContent({
+  locale,
   heroProof,
-  initialRecentBeta = [],
+  desktopInstall,
   gymSearch,
   featureStrip,
   supportBlock,
   supportBanner,
   trustFaq,
 }: HomePageContentProps) {
-  const { t, i18n } = useTranslation('marketing');
-  const { t: website } = useTranslation('website');
-  const { platform, nativeStore } = useInstallPlatform();
-  const inboundCampaign = useInboundCampaign();
-  const install = resolveHeroInstall(platform, nativeStore);
-  const HeroInstallIcon = install.mode === 'update' ? SystemUpdateOutlined : InstallMobileOutlined;
-  const showsHeroVideo = i18n.language === 'en-US';
+  const [{ t }, betaResources] = await Promise.all([
+    getServerTranslationForLocale(locale, 'marketing'),
+    loadServerResources(locale, ['common']),
+  ]);
+  const { t: website } = await getServerTranslationForLocale(locale, 'website');
+  const showsHeroVideo = locale === 'en-US';
+  const sprayGuideHref = buildDocsUrl('help/spray-walls', locale);
   return (
     <Box component="main" className={styles.main} sx={{ pt: 'var(--global-header-height)' }}>
       {supportBanner}
@@ -70,7 +73,7 @@ export default function HomePageContent({
           <MuiLink
             component={LocaleLink}
             href="/boards"
-            underline="hover"
+            underline="always"
             className={styles.heroEyebrow}
             sx={LINK_TARGET}
           >
@@ -82,52 +85,53 @@ export default function HomePageContent({
           <Typography component="p" className={styles.heroLead}>
             {t('home.hero.subtitle')}
           </Typography>
+          {/* Phones (and narrow windows): the official badge for this visitor's
+              store. A phone that scanned the laptop's code lands here, so the
+              badge's link id says `hero.desktop` after a scan. */}
           <Box className={styles.heroActions}>
-            {install.stores.map((store, index) => (
-              <Button
-                key={store}
-                variant={index === 0 ? 'contained' : 'outlined'}
-                size="large"
-                startIcon={<HeroInstallIcon />}
-                sx={index === 0 ? HERO_PRIMARY : HERO_SECONDARY}
-                href={buildStoreUrl(store, { placement: 'hero', inbound: inboundCampaign })}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackAppInstallClick({
-                    platform: store,
-                    source: store === 'ios' ? 'app-store' : 'google-play',
-                    placement: 'hero',
-                    mode: install.mode,
-                  })
-                }
-              >
-                {install.mode === 'update'
-                  ? t('home.hero.ctaUpdate')
-                  : install.stores.length === 1
-                    ? website('freeApp')
-                    : store === 'ios'
-                      ? t('home.hero.ctaInstallIos')
-                      : t('home.hero.ctaInstallAndroid')}
-              </Button>
-            ))}
-          </Box>
-          <Box className={styles.heroSecondary}>
-            <StartClimbingButton
-              label={t('home.hero.startClimbingWeb')}
-              ariaLabel={t('home.hero.startClimbingAria')}
-              variant="text"
-              sx={{ p: 0, minHeight: 44 }}
+            <StoreInstallButtons
+              placement="hero"
+              sharedHtml={showsHeroVideo}
+              align="start"
+              qrLanding="home"
+              labels={{
+                ios: t('home.hero.ctaInstallIos'),
+                android: t('home.hero.ctaInstallAndroid'),
+                update: t('home.hero.ctaUpdate'),
+                locale,
+              }}
             />
-            <MuiLink component={LocaleLink} href="/bring-your-logbook" sx={LINK_TARGET}>
-              {website('importLink')}
-            </MuiLink>
           </Box>
+          {desktopInstall ? <Box className={styles.heroDesktopInstall}>{desktopInstall}</Box> : null}
+          {/* Under whichever install block this width shows: the board app guides.
+              `/apps` is English-only, so every homepage links the unprefixed path
+              (no locale redirect) and the non-English labels say "(in English)". */}
+          <MuiLink
+            component={LocaleLink}
+            href="/apps"
+            locale={DEFAULT_LOCALE}
+            hrefLang="en"
+            underline="always"
+            sx={LINK_TARGET}
+          >
+            {t('home.hero.compareApps')}
+          </MuiLink>
         </Box>
         <Box className={styles.previewGroup}>
           {showsHeroVideo ? (
             <Box className={`${styles.heroPreview} ${styles.heroShowcase}`}>
-              <HomeShowcaseVideo />
+              <HomeShowcaseVideo
+                copy={{
+                  videoLabel: t('home.showcase.videoLabel'),
+                  unsupported: t('home.showcase.unsupported'),
+                  play: t('home.showcase.play'),
+                  pause: t('home.showcase.pause'),
+                  scenes: ['boards', 'spray', 'wall', 'crew', 'workouts', 'island', 'log', 'outro'].map((id) => ({
+                    id,
+                    headline: t(`home.showcase.scenes.${id}`),
+                  })),
+                }}
+              />
             </Box>
           ) : (
             <>
@@ -151,50 +155,91 @@ export default function HomePageContent({
                   className={`${styles.previewPhone} ${styles.previewPrimary}`}
                 />
               </Box>
-              <MarketingPreviewSwitch />
+              <MarketingPreviewSwitchControl
+                labels={{ label: t('preview.label'), ios: t('preview.ios'), android: t('preview.android') }}
+              />
             </>
           )}
         </Box>
       </Box>
-      <PageCard>
+      <PageCard className={styles.sprayCard}>
         <PageSection title={website('sprayTitle')} lead={website('sprayLead')}>
+          <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
+            {website('sprayRoute')}
+          </WebsiteJourneyLink>
           <MuiLink
             component={LocaleLink}
-            href="/spraywalls"
-            onClick={() => trackWebsiteJourneyEvent(spraywallPathClicked('home-chip'))}
-            sx={LINK_TARGET}
+            href={buildDocsUrl('help/spray-walls#photo', locale)}
+            sx={{ ...LINK_TARGET, ml: 2 }}
           >
-            {website('sprayRoute')}
-          </MuiLink>
-          <MuiLink component={LocaleLink} href="/help/spray-walls" sx={{ ...LINK_TARGET, ml: 2 }}>
             {website('photoGuide')}
           </MuiLink>
         </PageSection>
+        {/* The real home wall the spray wall guide shows: beside the copy on a laptop, under it on a phone. */}
+        <Image
+          src={resolveMarketingStaticAssetUrl('/images/help/spray-wall-photo.webp')}
+          alt={website('homeSprayPhotoAlt')}
+          width={1752}
+          height={2047}
+          sizes="(max-width: 760px) 90vw, 320px"
+          loading="lazy"
+          className={styles.sprayPhoto}
+        />
       </PageCard>
+      {/* Right under the spray wall: both are for climbers with a wall of their
+          own, and this is the one for people still building it. */}
+      <HomeBuildPlansCard
+        copy={{
+          title: website('buildPlans.title'),
+          lead: website('buildPlans.lead'),
+          includedLabel: website('buildPlans.includedLabel'),
+          included: [
+            {
+              id: 'dxf',
+              label: website('buildPlans.included.dxf.label'),
+              body: website('buildPlans.included.dxf.body'),
+            },
+            {
+              id: 'checkSheets',
+              label: website('buildPlans.included.checkSheets.label'),
+              body: website('buildPlans.included.checkSheets.body'),
+            },
+            {
+              id: 'cutList',
+              label: website('buildPlans.included.cutList.label'),
+              body: website('buildPlans.included.cutList.body'),
+            },
+            {
+              id: 'licence',
+              label: website('buildPlans.included.licence.label'),
+              body: website('buildPlans.included.licence.body'),
+            },
+          ],
+          cta: website('buildPlans.cta'),
+          compatibility: website('buildPlans.compatibility'),
+          drawingCaption: website('buildPlans.drawingCaption'),
+        }}
+      />
       <PageSection title={website('boardChoices')}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          {SUPPORTED_BOARDS.filter((board) => board !== 'spray').map((board) => (
-            <Chip
+          {SUPPORTED_BOARDS.filter((board) => board !== 'spray' && isBoardTypeVisible(board)).map((board) => (
+            <WebsiteJourneyChip
               key={board}
-              component={LocaleLink}
-              clickable
               href={`/boards#${board}`}
-              onClick={() => trackWebsiteJourneyEvent(compatibilityBoardSelected(board, 'home-chip'))}
+              event={compatibilityBoardSelected(board, 'home-chip')}
               label={boardTypeLabel(board)}
-              variant="outlined"
-              sx={{ minHeight: 44, borderColor: 'var(--control-border)' }}
             />
           ))}
-          <Chip
-            component={LocaleLink}
-            clickable
-            href="/spraywalls"
-            onClick={() => trackWebsiteJourneyEvent(spraywallPathClicked('home-chip'))}
+          <QuantumCompatibilityChip />
+          <WebsiteJourneyChip
+            href={sprayGuideHref}
+            event={spraywallPathClicked('home-chip')}
             label={website('wallCard')}
-            variant="outlined"
-            sx={{ minHeight: 44, borderColor: 'var(--control-border)' }}
           />
         </Box>
+        <MuiLink component={LocaleLink} href="/apps" locale="en-US" sx={{ ...LINK_TARGET, mt: 2 }}>
+          {website('appGuidesLink')}
+        </MuiLink>
       </PageSection>
       <PageCard>
         <PageSection title={website('importTitle')} lead={website('importBody')} className={styles.importBand}>
@@ -207,7 +252,12 @@ export default function HomePageContent({
         </PageSection>
       </PageCard>
       {featureStrip}
-      <HomeRecentBetaSection initialRecentBeta={initialRecentBeta} />
+      <HomeRecentBetaSection
+        locale={locale}
+        resources={selectI18nResources(betaResources, { common: ['betaVideos'] })}
+        title={t('home.recentBeta.title')}
+        lead={t('home.recentBeta.lead')}
+      />
       {heroProof ? (
         <Box component="aside" className={styles.proofStrip}>
           <Typography component="p" variant="h5">
@@ -223,14 +273,9 @@ export default function HomePageContent({
         <Box className={styles.wallGrid}>
           <PageCard>
             <PageSection headingLevel={3} title={website('gymCard')} lead={website('gymBody')}>
-              <MuiLink
-                component={LocaleLink}
-                href="/gyms?claim=1"
-                onClick={() => trackWebsiteJourneyEvent(gymClaimPathClicked('home'))}
-                sx={LINK_TARGET}
-              >
+              <WebsiteJourneyLink href="/gyms?claim=1" event={gymClaimPathClicked('home')} sx={LINK_TARGET}>
                 {website('claimGym')}
-              </MuiLink>
+              </WebsiteJourneyLink>
               <MuiLink component={LocaleLink} href="/for-gyms" sx={LINK_TARGET}>
                 {website('forGymsTitle')}
               </MuiLink>
@@ -238,25 +283,20 @@ export default function HomePageContent({
           </PageCard>
           <PageCard>
             <PageSection headingLevel={3} title={website('wallCard')} lead={website('sprayNoLights')}>
-              <MuiLink
-                component={LocaleLink}
-                href="/spraywalls"
-                onClick={() => trackWebsiteJourneyEvent(spraywallPathClicked('home-chip'))}
-                sx={LINK_TARGET}
-              >
+              <WebsiteJourneyLink href={sprayGuideHref} event={spraywallPathClicked('home-chip')} sx={LINK_TARGET}>
                 {website('sprayRoute')}
-              </MuiLink>
+              </WebsiteJourneyLink>
             </PageSection>
           </PageCard>
           <PageCard>
             <PageSection headingLevel={3} title={website('partnerCard')} lead={website('partnerBody')}>
-              <MuiLink
+              <WebsiteJourneyLink
                 href="mailto:support@boardsesh.com?subject=Boardsesh%20wall%20partnership"
-                onClick={() => trackWebsiteJourneyEvent(partnerContactClicked('partner', 'home'))}
+                event={partnerContactClicked('partner', 'home')}
                 sx={LINK_TARGET}
               >
                 {website('contact')}
-              </MuiLink>
+              </WebsiteJourneyLink>
             </PageSection>
           </PageCard>
         </Box>

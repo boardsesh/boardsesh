@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-const gymBoards = vi.hoisted(() => ({ data: undefined as UserBoard[] | undefined }));
+const gymBoards = vi.hoisted(() => ({ data: undefined as UserBoard[] | undefined, isPlaceholderData: false }));
 vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => gymBoards }));
 
-import { useReachableBoardKeys } from '../use-reachable-board-keys';
+import { useGymWallKeys, useReachableBoardKeys } from '../use-reachable-board-keys';
 
 function board(overrides: Partial<UserBoard>): UserBoard {
   return {
@@ -24,6 +24,7 @@ const ACTIVE = board({ uuid: 'active' });
 describe('useReachableBoardKeys', () => {
   beforeEach(() => {
     gymBoards.data = undefined;
+    gymBoards.isPlaceholderData = false;
   });
 
   it('is empty with no board bound', () => {
@@ -65,5 +66,47 @@ describe('useReachableBoardKeys', () => {
     const first = result.current;
     rerender();
     expect(result.current).toBe(first);
+  });
+});
+
+// A tick leaves its session only for a board known to be elsewhere (#8510), so
+// "not loaded yet" must never read as "no other walls of that model here".
+describe('useGymWallKeys listing', () => {
+  beforeEach(() => {
+    gymBoards.data = undefined;
+    gymBoards.isPlaceholderData = false;
+  });
+
+  it('is known at once for a board at no gym: there is no listing to wait for', () => {
+    const { result } = renderHook(() => useGymWallKeys(board({ uuid: 'home', gymUuid: null })));
+    expect(result.current.listingKnown).toBe(true);
+  });
+
+  it('is known once the server answers with the board you are on', () => {
+    gymBoards.data = [ACTIVE, board({ uuid: 'tension', boardType: 'tension', layoutId: 8 })];
+    const { result } = renderHook(() => useGymWallKeys(ACTIVE));
+    expect(result.current).toEqual({ keys: new Set(['tension:8']), listingKnown: true });
+  });
+
+  it.each<{
+    state: string;
+    data: UserBoard[] | undefined;
+    isPlaceholderData?: boolean;
+    activeBoard?: UserBoard | null;
+  }>([
+    { state: 'with no board bound', data: undefined, activeBoard: null },
+    { state: 'while it loads, or after a fetch that failed', data: undefined },
+    { state: 'while it is only the stand-in built from your own boards', data: [ACTIVE], isPlaceholderData: true },
+    // NOT_FOUND reads as an empty list, which leaves out the board you are on.
+    { state: 'when the gym is private to you', data: [] },
+    {
+      state: 'when the answer leaves out the board you are on',
+      data: [board({ uuid: 'tension', boardType: 'tension', layoutId: 8 })],
+    },
+  ])('is not known $state', ({ data, isPlaceholderData = false, activeBoard = ACTIVE }) => {
+    gymBoards.data = data;
+    gymBoards.isPlaceholderData = isPlaceholderData;
+    const { result } = renderHook(() => useGymWallKeys(activeBoard));
+    expect(result.current.listingKnown).toBe(false);
   });
 });

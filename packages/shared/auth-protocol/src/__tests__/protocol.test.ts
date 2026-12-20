@@ -40,7 +40,9 @@ describe('web credential ancestry proof', () => {
 
 describe('versioned four-command private contract', () => {
   it('keeps disabled mode configuration-free and rejects unknown activation modes', () => {
-    for (const mode of [undefined, '', 'legacy']) expect(parseWebAuthMode(mode)).toBe('legacy');
+    for (const mode of [undefined, '', 'legacy']) {
+      expect(parseWebAuthMode(mode)).toBe('legacy');
+    }
     expect(parseWebAuthMode('backend-staging')).toBe('backend-staging');
     expect(() => parseWebAuthMode('true')).toThrow('Invalid current-store web auth mode');
   });
@@ -186,16 +188,25 @@ describe('versioned four-command private contract', () => {
   it.each(['register', 'password', 'verify-email', 'resend-verification'] as const)(
     'requires JSON body version2 for %s, not a permissive absent/default version',
     (operation) => {
+      const resolvePayload = () => {
+        if (operation === 'password') {
+          return {
+            email: 'legacy',
+            password: 'x',
+          };
+        }
+        if (operation === 'verify-email') {
+          return {
+            token: `ev1_${'A'.repeat(43)}`,
+          };
+        }
+        return {};
+      };
       const command = {
         requestId,
         issuedAt: 0,
         operation,
-        payload:
-          operation === 'password'
-            ? { email: 'legacy', password: 'x' }
-            : operation === 'verify-email'
-              ? { token: `ev1_${'A'.repeat(43)}` }
-              : {},
+        payload: resolvePayload(),
       };
       expect(authCommandSchema.safeParse(command).success).toBe(false);
       expect(authCommandSchema.safeParse({ ...command, protocolVersion: 1 }).success).toBe(false);

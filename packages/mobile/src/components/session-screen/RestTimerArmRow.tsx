@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '../Card';
 import { SwitchRow } from '../SwitchRow';
 import { useQueueSessionId } from '../../providers/queue-provider';
+import { usePersonalRestTimer } from '../../hooks/use-personal-rest-timer';
 import { useRestTimerArmed } from '../../hooks/use-rest-timer';
 import { getEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
 import { nowMs } from '../../lib/clock';
@@ -39,6 +40,7 @@ import { RestTimerCrewNote } from '../queue-control/RestTimerCrewNote';
  */
 export function RestTimerArmRow() {
   const armed = useRestTimerArmed();
+  const personal = usePersonalRestTimer();
   const { sessionId } = useQueueSessionId();
 
   const handleArm = useCallback(
@@ -59,7 +61,12 @@ export function RestTimerArmRow() {
     <RestTimerArmRowView
       armed={armed}
       onArm={handleArm}
-      note={<RestTimerCrewNote placement="armRow" />}
+      note={
+        <>
+          {personal.value ? null : <RestTimerCrewNote placement="armRow" />}
+          <SwitchRow {...personal} />
+        </>
+      }
       controls={
         <>
           <RestTimerLengthControl />

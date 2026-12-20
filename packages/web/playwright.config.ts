@@ -111,7 +111,13 @@ export default defineConfig({
       // (playwright.production.config.ts) — never against the local dev server.
       // `browser-session/` boots its own HTTPS two-subdomain stack under its own
       // config (e2e/browser-session/playwright.config.ts).
-      testIgnore: ['**/layout-screenshots.spec.ts', '**/expo-web/**', '**/production/**', '**/browser-session/**'],
+      testIgnore: [
+        '**/layout-screenshots.spec.ts',
+        '**/help-screenshots/**',
+        '**/expo-web/**',
+        '**/production/**',
+        '**/browser-session/**',
+      ],
     },
 
     // Expo-web smoke — drives the mobile app compiled for the browser at /app.
@@ -152,6 +158,16 @@ export default defineConfig({
       timeout: 240_000,
       testMatch: ['**/expo-web/bob-regressions.spec.ts'],
     })),
+
+    // Help-site screenshots of the gym admin screens, written straight into
+    // packages/docs/media/images/help/gym. Run on demand with
+    // `vp run help:gym-shots`, never in CI: it writes a fixture gym to the dev DB.
+    {
+      name: 'help-screenshots',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 },
+      testMatch: ['**/help-screenshots/*.spec.ts'],
+      retries: 0,
+    },
 
     // Board-layout screenshots - iPhone 16 Pro Max viewport.
     // Captures every supported Kilter/Tension layout so board-rendering

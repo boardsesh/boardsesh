@@ -4,6 +4,20 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { recentMigrationsSQL } from './schema-sql-recent';
+const gymMcpSchema = readFileSync(new URL('../../../db/drizzle/0346_hosted_gym_mcp.sql', import.meta.url), 'utf8');
+const gymMcpReceiptRetentionSchema = readFileSync(
+  new URL('../../../db/drizzle/0347_gym_mcp_receipt_retention.sql', import.meta.url),
+  'utf8',
+);
+const gymMcpMetadataFreshnessSchema = readFileSync(
+  new URL('../../../db/drizzle/0361_gym_mcp_metadata_freshness.sql', import.meta.url),
+  'utf8',
+);
+const sitemapSummarySchema = readFileSync(
+  new URL('../../../db/drizzle/0203_bouncy_ken_ellis.sql', import.meta.url),
+  'utf8',
+);
 // Notification types are text in this fixture; reuse the generated conversation DDL.
 const feedbackConversationSchema = readFileSync(
   new URL('../../../db/drizzle/0331_feedback_github_conversations.sql', import.meta.url),
@@ -12,6 +26,49 @@ const feedbackConversationSchema = readFileSync(
   .split('--> statement-breakpoint')
   .filter((statement) => !statement.trim().startsWith('ALTER TYPE'))
   .join('\n');
+const gymReportingSchema = readFileSync(
+  new URL('../../../db/drizzle/0338_gym_reporting_foundation.sql', import.meta.url),
+  'utf8',
+);
+const gymReportingTickTimeBinding = readFileSync(
+  new URL('../../../db/drizzle/0339_gym_reporting_tick_time_binding.sql', import.meta.url),
+  'utf8',
+);
+const gymReportingAliasVenueGuard = readFileSync(
+  new URL('../../../db/drizzle/0340_gym_reporting_alias_venue_guard.sql', import.meta.url),
+  'utf8',
+);
+const gymReachObservationsSchema = readFileSync(
+  new URL('../../../db/drizzle/0342_gym_reach_observations.sql', import.meta.url),
+  'utf8',
+);
+const offlineWriteDeliverySchema = readFileSync(
+  new URL('../../../db/drizzle/0332_offline_write_delivery.sql', import.meta.url),
+  'utf8',
+);
+const boardModerationEventsSchema = readFileSync(
+  new URL('../../../db/drizzle/0333_board_moderation_events.sql', import.meta.url),
+  'utf8',
+).replaceAll('--> statement-breakpoint', '');
+// Notification types are text in this fixture, so the enum additions are skipped.
+const directoryReportsSchema = readFileSync(
+  new URL('../../../db/drizzle/0334_directory_reports.sql', import.meta.url),
+  'utf8',
+)
+  .split('--> statement-breakpoint')
+  .filter((statement) => !statement.trim().startsWith('ALTER TYPE'))
+  .join('\n');
+// Suggested setups on "Set up wrong" reports (migration 0341). Notification
+// types are text in this fixture, so only that enum addition is skipped; the
+// board moderation and resolver role enums are real types here.
+const boardSetupSuggestionsSchema = readFileSync(
+  new URL('../../../db/drizzle/0341_board_setup_suggestions.sql', import.meta.url),
+  'utf8',
+)
+  .split('--> statement-breakpoint')
+  .filter((statement) => !statement.trim().startsWith('ALTER TYPE "public"."notification_type"'))
+  .join('\n');
+
 const partnerSessionHintPrivacySchema = readFileSync(
   new URL('../../../db/drizzle/0330_session_hint_privacy.sql', import.meta.url),
   'utf8',
@@ -25,6 +82,10 @@ const partnerSessionTriggersSchema = readFileSync(
   'utf8',
 );
 
+const partnerWorkoutRetentionSchema = readFileSync(
+  new URL('../../../db/drizzle/0364_partner_workout_retention.sql', import.meta.url),
+  'utf8',
+);
 const partnerNoticeRetentionSchema = readFileSync(
   new URL('../../../db/drizzle/0326_partner_notice_retention_7811.sql', import.meta.url),
   'utf8',
@@ -33,12 +94,36 @@ const partnerReviewSchema = readFileSync(
   new URL('../../../db/drizzle/0325_partner_review_7811.sql', import.meta.url),
   'utf8',
 );
+const partnerWebhookFairnessSchema = readFileSync(
+  new URL('../../../db/drizzle/0363_partner_webhook_delivery_fairness.sql', import.meta.url),
+  'utf8',
+);
 const partnerInitialHistorySchema = readFileSync(
   new URL('../../../db/drizzle/0324_partner_workout_initial_history.sql', import.meta.url),
   'utf8',
 );
 const partnerSelfServiceSchema = readFileSync(
   new URL('../../../db/drizzle/0318_partner_self_service_admin.sql', import.meta.url),
+  'utf8',
+);
+const partnerDeveloperModerationSchema = readFileSync(
+  new URL('../../../db/drizzle/0354_partner_developer_moderation.sql', import.meta.url),
+  'utf8',
+);
+const partnerAppRegistrationsBackfill = readFileSync(
+  new URL('../../../db/drizzle/0355_backfill_partner_app_registrations.sql', import.meta.url),
+  'utf8',
+);
+const partnerDeveloperEmailSendsSchema = readFileSync(
+  new URL('../../../db/drizzle/0359_partner_developer_email_sends.sql', import.meta.url),
+  'utf8',
+);
+const partnerDeveloperEmailVouchesSchema = readFileSync(
+  new URL('../../../db/drizzle/0366_partner_developer_email_vouches.sql', import.meta.url),
+  'utf8',
+);
+const partnerRedirectOriginIndexSchema = readFileSync(
+  new URL('../../../db/drizzle/0360_partner_redirect_origin_index.sql', import.meta.url),
   'utf8',
 );
 const partnerWorkoutWebhookSchema = readFileSync(
@@ -59,6 +144,10 @@ const partnerEventGenerationsSchema = readFileSync(
 );
 const partnerReconcileFairnessSchema = readFileSync(
   new URL('../../../db/drizzle/0323_partner_webhook_reconcile_fairness.sql', import.meta.url),
+  'utf8',
+);
+const stravaReleaseSchema = readFileSync(
+  new URL('../../../db/drizzle/0365_strava_release_readiness.sql', import.meta.url),
   'utf8',
 );
 // Reuse the existing generated account table and FK for actual social writes.
@@ -195,6 +284,11 @@ const sprayWallDeletionSchema = readFileSync(
   'utf8',
 );
 
+const requestPushBudgetSchema = readFileSync(
+  new URL('../../../db/drizzle/0368_request_notification_push_budget.sql', import.meta.url),
+  'utf8',
+);
+
 // Exercise the generated migration instead of maintaining a second detection schema.
 const notificationDeviceSchema = readFileSync(
   new URL('../../../db/drizzle/0259_lumpy_cerise.sql', import.meta.url),
@@ -229,6 +323,10 @@ const climbPopularitySchema = readFileSync(
 );
 const playlistGradeSummariesSchema = readFileSync(
   new URL('../../../db/drizzle/0264_playlist_grade_summaries.sql', import.meta.url),
+  'utf8',
+);
+const playlistLayoutSummariesSchema = readFileSync(
+  new URL('../../../db/drizzle/0362_playlist_layout_summaries.sql', import.meta.url),
   'utf8',
 );
 const climbStatsRecomputePendingSchema = readFileSync(
@@ -268,6 +366,11 @@ const narrowedPrivacyTypeCheck = readFileSync(
   new URL('../../../db/drizzle/0282_narrow_content_privacy_type_check.sql', import.meta.url),
   'utf8',
 );
+// "Show to friends" (Friends' boards), on top of 0261's resource_privacy.
+const listedToFollowersSchema = readFileSync(
+  new URL('../../../db/drizzle/0351_resource_privacy_listed_to_followers.sql', import.meta.url),
+  'utf8',
+);
 const anonymousOnForeignBoardsSchema = readFileSync(
   new URL('../../../db/drizzle/0266_anonymous_on_foreign_boards.sql', import.meta.url),
   'utf8',
@@ -295,10 +398,20 @@ const sessionWorkoutsSchema = readFileSync(
   'utf8',
 );
 
+const gymInventorySchema = readFileSync(
+  new URL('../../../db/drizzle/0343_gym_grade_inventory.sql', import.meta.url),
+  'utf8',
+);
+const sprayExposureSchema = readFileSync(
+  new URL('../../../db/drizzle/0344_observe_spray_inventory.sql', import.meta.url),
+  'utf8',
+);
+
 export const schemaSQL = `
   DROP TABLE IF EXISTS logbook_snapshot_session_chunks;
   DROP TABLE IF EXISTS logbook_session_changes;
   DROP TABLE IF EXISTS "climb_mutation_receipts" CASCADE;
+  DROP TABLE IF EXISTS "offline_write_deliveries" CASCADE;
   DROP TABLE IF EXISTS "spray_wall_led_setups" CASCADE;
   DROP TABLE IF EXISTS "user_deleted_upstream_playlists" CASCADE;
   DROP TYPE IF EXISTS "upstream_playlist_source";
@@ -502,6 +615,7 @@ export const schemaSQL = `
     "frames_count" integer DEFAULT 1,
     "frames_pace" integer DEFAULT 0,
     "frames" text,
+    "controller_route_uuid" text,
     "is_draft" boolean DEFAULT false,
     "is_listed" boolean,
     "is_hidden" boolean DEFAULT false NOT NULL,
@@ -515,6 +629,7 @@ export const schemaSQL = `
     "published_at" text,
     "hold_fingerprint" text,
     "characteristics" text[],
+    "source_metadata" jsonb,
     "missing_hold_count" integer,
     "retired_by_reset" boolean,
     "revision_number" integer DEFAULT 1 NOT NULL,
@@ -526,6 +641,7 @@ export const schemaSQL = `
   CREATE INDEX IF NOT EXISTS "board_climbs_hold_fingerprint_idx" ON "board_climbs" ("board_type", "layout_id", "hold_fingerprint");
   -- Migration 0253: the climbs whose holds an edit has moved (#6023).
   CREATE INDEX IF NOT EXISTS "board_climbs_holds_moved_idx" ON "board_climbs" ("board_type", "uuid", "holds_revision_number") WHERE "holds_revision_number" > 1;
+  CREATE UNIQUE INDEX IF NOT EXISTS "board_climbs_controller_route_uuid_idx" ON "board_climbs" ("board_type", "layout_id", "controller_route_uuid") WHERE "controller_route_uuid" IS NOT NULL;
 
   CREATE TABLE IF NOT EXISTS "board_climb_aliases" (
     "board_type" text NOT NULL,
@@ -584,6 +700,13 @@ export const schemaSQL = `
   -- CREATE TABLE block never lands on a worker DB that already exists. Backfill
   -- it here so tick_graded_at is present everywhere.
   ALTER TABLE "board_climb_stats" ADD COLUMN IF NOT EXISTS "tick_graded_at" timestamp;
+
+  ALTER TABLE "board_climb_stats" ADD COLUMN IF NOT EXISTS "play_count" bigint DEFAULT 0 NOT NULL;
+  DO $$ BEGIN
+    ALTER TABLE "board_climb_stats" ADD CONSTRAINT "board_climb_stats_play_count_nonnegative" CHECK (play_count >= 0);
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$;
+  CREATE INDEX IF NOT EXISTS board_climb_stats_positive_play_count_idx ON board_climb_stats (board_type,climb_uuid,angle) WHERE play_count>0;
 
   CREATE TABLE IF NOT EXISTS "board_climb_grades" (
     "board_type" text NOT NULL,
@@ -672,6 +795,7 @@ export const schemaSQL = `
     "board_type" text NOT NULL,
     "table_name" text NOT NULL,
     "last_synchronized_at" text,
+    "metadata" jsonb,
     PRIMARY KEY ("board_type", "table_name")
   );
 
@@ -698,6 +822,13 @@ export const schemaSQL = `
   EXCEPTION WHEN duplicate_object THEN NULL;
   END $$;
 
+  -- Aurora's claim UPDATE casts to the production enum. A text-only fixture
+  -- hid that write path until the interrupted-import claim regressions.
+  DO $$ BEGIN
+    CREATE TYPE aurora_table_type AS ENUM ('ascents', 'bids');
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$;
+
   DROP TABLE IF EXISTS "boardsesh_ticks" CASCADE;
   CREATE TABLE IF NOT EXISTS "boardsesh_ticks" (
     "id" bigserial PRIMARY KEY NOT NULL,
@@ -720,7 +851,7 @@ export const schemaSQL = `
     "updated_at" timestamp DEFAULT now() NOT NULL,
     "session_id" text,
     "board_id" bigint,
-    "aurora_type" text,
+    "aurora_type" aurora_table_type,
     "aurora_id" text,
     "aurora_synced_at" timestamp,
     "aurora_sync_error" text,
@@ -734,6 +865,7 @@ export const schemaSQL = `
   -- JSON-import upserts (ON CONFLICT (aurora_id) / (kilter_id)) resolve an
   -- arbiter index. Postgres allows many NULLs under a unique index, so pending
   -- (unsynced) ticks are unaffected.
+  CREATE INDEX IF NOT EXISTS "boardsesh_ticks_board_climbed_at_idx" ON "boardsesh_ticks" ("board_id", "climbed_at");
   CREATE UNIQUE INDEX IF NOT EXISTS "boardsesh_ticks_aurora_id_unique" ON "boardsesh_ticks" ("aurora_id");
   CREATE UNIQUE INDEX IF NOT EXISTS "boardsesh_ticks_kilter_id_unique" ON "boardsesh_ticks" ("kilter_id");
 
@@ -1284,7 +1416,7 @@ export const schemaSQL = `
     "external_occurrence_key" text,
     "external_display_name" text,
     "climb_uuid" text NOT NULL,
-    "angle" integer NOT NULL,
+    "angle" integer,
     "user_id" text REFERENCES "users"("id") ON DELETE SET NULL,
     "session_id" text REFERENCES "board_sessions"("id") ON DELETE SET NULL,
     "seq" bigint NOT NULL,
@@ -1321,6 +1453,24 @@ CREATE TABLE "kilter_wall_sources" (
 
 ALTER TABLE "kilter_wall_sources" ADD CONSTRAINT "kilter_wall_sources_source_board_uuid_user_boards_uuid_fk" FOREIGN KEY ("source_board_uuid") REFERENCES "public"."user_boards"("uuid") ON DELETE cascade ON UPDATE no action;
 CREATE INDEX "kilter_wall_sources_board_idx" ON "kilter_wall_sources" USING btree ("source_board_uuid");
+DROP TABLE IF EXISTS "aurora_wall_sources";
+CREATE TABLE "aurora_wall_sources" (
+  "source_key" text PRIMARY KEY,
+  "source_board_uuid" text REFERENCES "user_boards"("uuid") ON DELETE CASCADE,
+  "board_type" text NOT NULL,
+  "gym_user_id" integer NOT NULL,
+  "wall_uuid" text NOT NULL,
+  "serial_number" text NOT NULL,
+  "layout_id" integer NOT NULL,
+  "size_id" integer NOT NULL,
+  "set_ids" text NOT NULL,
+  "is_listed" boolean NOT NULL DEFAULT true,
+  "updated_at" timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX "aurora_wall_sources_board_idx" ON "aurora_wall_sources"("source_board_uuid");
+CREATE INDEX "aurora_wall_sources_serial_idx" ON "aurora_wall_sources"("board_type", "serial_number");
+CREATE INDEX "aurora_wall_sources_gym_idx" ON "aurora_wall_sources"("board_type", "gym_user_id");
+
 CREATE UNIQUE INDEX "board_climb_events_external_occurrence_unique" ON "board_climb_events" USING btree ("source","external_occurrence_key");
 CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USING btree ("board_id","confirmed_at","seq");
 
@@ -1359,6 +1509,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
     "synced_at" timestamp DEFAULT now() NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS "unique_integration_export" ON "integration_exports" ("provider","user_id","session_type","session_id");
+  ${stravaReleaseSchema}
 
   -- Match production: enum/text comparisons and recursive UNIONs have different
   -- PostgreSQL typing rules, so plain text here hides real query failures.
@@ -1443,6 +1594,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   DROP TABLE IF EXISTS "notification_deliveries";
   DROP TABLE IF EXISTS "notification_devices";
   ${notificationDeviceSchema}
+  DROP TABLE IF EXISTS request_notification_push_budgets;
+  ${requestPushBudgetSchema}
 
 
   -- Beta links the session feed INNER-joins for featured-beta enrichment. Empty
@@ -1614,7 +1767,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
     "claim_id" bigint PRIMARY KEY NOT NULL REFERENCES "gym_claims"("id") ON DELETE CASCADE,
     "gym_uuid" text NOT NULL,
     "did_transfer" boolean NOT NULL,
-    "decided_at" timestamp NOT NULL
+    "decided_at" timestamp NOT NULL,
+    "previous_owner_id" text
   );
   CREATE INDEX IF NOT EXISTS "gym_claim_ownership_decisions_transfer_history_idx"
     ON "gym_claim_ownership_decisions" ("gym_uuid", "decided_at") WHERE "did_transfer";
@@ -1805,6 +1959,35 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
     ON "gym_owner_reassignments" ("gym_uuid", "created_at");
   CREATE INDEX IF NOT EXISTS "gym_owner_reassignments_performed_by_idx"
     ON "gym_owner_reassignments" ("performed_by");
+
+  -- The directory report tables (below) use board_moderation_actor_role, so
+  -- they go before the type does on a reapplied fixture.
+  DROP TABLE IF EXISTS "directory_notification_context" CASCADE;
+
+  -- Staff and admin actions on boards (migration 0333), straight from the
+  -- generated migration. Dropped first so a reapplied fixture starts clean.
+  DROP TABLE IF EXISTS "board_moderation_events" CASCADE;
+  DROP TYPE IF EXISTS board_moderation_action;
+  DROP TYPE IF EXISTS board_moderation_actor_role;
+  ${boardModerationEventsSchema}
+
+  -- Directory reports (migration 0334), straight from the generated migration.
+  DROP TABLE IF EXISTS "directory_notification_context" CASCADE;
+  DROP TABLE IF EXISTS "directory_report_reporters" CASCADE;
+  DROP TABLE IF EXISTS "directory_reports" CASCADE;
+  DROP TABLE IF EXISTS "admin_daily_digests" CASCADE;
+  DROP TYPE IF EXISTS directory_report_reason;
+  DROP TYPE IF EXISTS directory_report_recipient;
+  DROP TYPE IF EXISTS directory_report_resolver_role;
+  DROP TYPE IF EXISTS directory_report_status;
+  DROP TYPE IF EXISTS directory_report_target_kind;
+  ${directoryReportsSchema}
+
+  -- Suggested setups (migration 0341): enum values, the reporter's suggestion,
+  -- the notice's link to the setup change and the per-climber index on
+  -- board_moderation_events. The tables and types above are dropped and made
+  -- again first, so a reapplied fixture adds them once.
+  ${boardSetupSuggestionsSchema}
 
   -- Board followers (enrichBoard counts these per board).
   DROP TABLE IF EXISTS "board_follows" CASCADE;
@@ -2274,6 +2457,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
     "installed_version_id" bigint NOT NULL REFERENCES "spray_wall_versions"("id") ON DELETE CASCADE,
     "removed_version_id" bigint REFERENCES "spray_wall_versions"("id") ON DELETE RESTRICT,
     "moved_from_hold_id" integer,
+    "is_refinement" boolean DEFAULT false NOT NULL,
     "source" spray_hold_source DEFAULT 'manual' NOT NULL,
     "confidence" real,
     "created_at" timestamp DEFAULT now() NOT NULL,
@@ -2334,11 +2518,11 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   DROP TRIGGER IF EXISTS trg_boardsesh_ticks_set_updated_at ON boardsesh_ticks;
   CREATE TRIGGER trg_boardsesh_ticks_set_updated_at BEFORE UPDATE ON boardsesh_ticks
     FOR EACH ROW
-    WHEN ((to_jsonb(OLD) - ARRAY['id','board_id','updated_at',
+    WHEN ((to_jsonb(OLD) - ARRAY['id','board_id','updated_at','edited_at',
             'aurora_type','aurora_id','aurora_synced_at','aurora_sync_error',
             'kilter_type','kilter_id','kilter_synced_at','kilter_sync_error'])
           IS DISTINCT FROM
-          (to_jsonb(NEW) - ARRAY['id','board_id','updated_at',
+          (to_jsonb(NEW) - ARRAY['id','board_id','updated_at','edited_at',
             'aurora_type','aurora_id','aurora_synced_at','aurora_sync_error',
             'kilter_type','kilter_id','kilter_synced_at','kilter_sync_error']))
     EXECUTE FUNCTION set_updated_at();
@@ -2361,6 +2545,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${climbPopularitySchema}
   DROP TABLE IF EXISTS playlist_grade_summaries;
   ${playlistGradeSummariesSchema}
+  DROP TABLE IF EXISTS playlist_layout_summaries;
+  ${playlistLayoutSummariesSchema}
 
   CREATE UNIQUE INDEX IF NOT EXISTS "playlists_generated_recommendation_idx" ON "playlists" ("generated_recommendation");
 
@@ -2533,6 +2719,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${sessionBoardsSchema}
   ${privacySchema}
   ${narrowedPrivacyTypeCheck}
+  ${listedToFollowersSchema}
   ${anonymousOnForeignBoardsSchema};
   ${boardShareLinksSchema}
   ${sessionWorkoutsSchema}
@@ -2564,8 +2751,11 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${authAuthoritySchema}
   ${authNativeRevocationSchema}
   ${authDenialIndexSchema}
-  DROP TABLE IF EXISTS oauth_consent_interactions, oauth_refresh_ancestors, oauth_grants, oauth_subjects, oauth_connections, oauth_app_policy, oauth_consent, oauth_access_token, oauth_refresh_token, oauth_client_assertion, oauth_client_resource, oauth_resource, oauth_client, oauth_verification, oauth_session CASCADE;
+  DROP TABLE IF EXISTS gym_mcp_write_receipts, oauth_mcp_client_policy, oauth_consent_interactions, oauth_refresh_ancestors, oauth_grants, oauth_subjects, oauth_connections, oauth_app_policy, oauth_consent, oauth_access_token, oauth_refresh_token, oauth_client_assertion, oauth_client_resource, oauth_resource, oauth_client, oauth_verification, oauth_session CASCADE;
   ${partnerOAuthSchema}
+  ${gymMcpSchema}
+  ${gymMcpReceiptRetentionSchema}
+  ${gymMcpMetadataFreshnessSchema}
   DROP TABLE IF EXISTS logbook_changes;
   DROP TABLE IF EXISTS logbook_change_watermark;
   ${logbookChangesSchema};
@@ -2582,7 +2772,16 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${stampNewCredentialsSchema}
   DROP TABLE IF EXISTS partner_connection_notices, partner_developer_emails, partner_app_cap_audit;
   ${partnerSelfServiceSchema}
-  DROP TABLE IF EXISTS app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, oauth_client_webhooks;
+  DROP TABLE IF EXISTS partner_developer_bans, partner_app_registrations, partner_app_suspension_audit;
+  ${partnerDeveloperModerationSchema}
+  ${partnerAppRegistrationsBackfill}
+  DROP TABLE IF EXISTS partner_developer_email_sends;
+  ${partnerDeveloperEmailSendsSchema}
+  DROP TABLE IF EXISTS partner_developer_email_vouches;
+  ${partnerDeveloperEmailVouchesSchema}
+  DROP INDEX IF EXISTS oauth_client_https_redirect_origins_idx;
+  ${partnerRedirectOriginIndexSchema}
+  DROP TABLE IF EXISTS app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, partner_webhook_endpoint_state, oauth_client_webhooks;
   ${partnerWorkoutWebhookSchema}
   DROP TRIGGER IF EXISTS trg_partner_account_deletion_events ON users;
   ${partnerLifecycleEventsSchema}
@@ -2592,6 +2791,8 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerInitialHistorySchema}
   ${partnerReviewSchema}
   ${partnerNoticeRetentionSchema}
+  ${partnerWebhookFairnessSchema}
+  ${partnerWorkoutRetentionSchema};
   DROP TABLE IF EXISTS logbook_snapshot_session_chunks;
   DROP TABLE IF EXISTS logbook_session_changes;
   ALTER TABLE board_sessions DROP CONSTRAINT IF EXISTS board_sessions_export_id_unique;
@@ -2599,4 +2800,25 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerSessionSyncSchema};
   ${partnerSessionTriggersSchema};
   ${partnerSessionHintPrivacySchema};
+  ${offlineWriteDeliverySchema};
+  DROP TABLE IF EXISTS sitemap_shard_refreshes;
+  ${sitemapSummarySchema};
+  DROP TABLE IF EXISTS gym_reporting_board_aliases;
+  ALTER TABLE gyms DROP COLUMN IF EXISTS reporting_time_zone;
+  ${gymReportingSchema};
+  ${gymReportingTickTimeBinding};
+  DROP FUNCTION IF EXISTS public.revoke_gym_reporting_aliases_on_board_move();
+  ${gymReportingAliasVenueGuard};
+  DROP TABLE IF EXISTS gym_reporting_observations;
+  ${gymReachObservationsSchema};
+  DROP FUNCTION IF EXISTS spray_exposure_board_change(), spray_exposure_wall_change(),
+    spray_exposure_version_change(), spray_exposure_policy_change(), spray_exposure_climb_change(),
+    spray_exposure_invalidate(text, text, text), spray_exposure_policy_invalidate(text),
+    spray_exposure_fence_key(text, text), spray_exposure_climb_key(integer, text) CASCADE;
+  DROP TABLE IF EXISTS gym_board_grade_collections, spray_exposure_invalidations,
+    spray_exposure_observations, spray_exposure_checkpoints;
+  DROP SEQUENCE IF EXISTS spray_exposure_event_seq;
+  ${gymInventorySchema};
+  ${sprayExposureSchema};
+  ${recentMigrationsSQL}
 `;

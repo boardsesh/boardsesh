@@ -14,7 +14,8 @@ export const GYM_MATCH_GUARDED_DISTANCE_METERS = 150;
 const EARTH_RADIUS_METERS = 6_371_000;
 const MISSING_CREATED_AT = Number.POSITIVE_INFINITY;
 
-export type CanonicalGymCandidate = {
+/** An explicit merge only needs identity, metadata and ranking signals. */
+export type GymMergeCandidate = {
   id: number;
   uuid: string;
   name: string;
@@ -23,13 +24,16 @@ export type CanonicalGymCandidate = {
   contactPhone: string | null;
   description: string | null;
   imageUrl: string | null;
-  latitude: number;
-  longitude: number;
   createdAt: Date | string | null;
   boardCount: number;
   memberCount: number;
   followerCount: number;
   commentCount: number;
+};
+
+export type CanonicalGymCandidate = GymMergeCandidate & {
+  latitude: number;
+  longitude: number;
 };
 
 export type PhysicalGymCluster<T extends CanonicalGymCandidate> = {
@@ -125,7 +129,7 @@ export function distanceMeters(
   return 2 * EARTH_RADIUS_METERS * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 }
 
-export function gymCompletenessScore(candidate: CanonicalGymCandidate): number {
+export function gymCompletenessScore(candidate: GymMergeCandidate): number {
   let score = 0;
   if (hasText(candidate.address)) {
     score += 100;
@@ -150,8 +154,8 @@ export function gymCompletenessScore(candidate: CanonicalGymCandidate): number {
 }
 
 export function compareCanonicalGymCandidates(
-  firstCandidate: CanonicalGymCandidate,
-  secondCandidate: CanonicalGymCandidate,
+  firstCandidate: GymMergeCandidate,
+  secondCandidate: GymMergeCandidate,
 ): number {
   const scoreDifference = gymCompletenessScore(secondCandidate) - gymCompletenessScore(firstCandidate);
   if (scoreDifference !== 0) {
@@ -188,9 +192,13 @@ export function groupPhysicalGymCandidates<T extends CanonicalGymCandidate>(
     const nameClusters: Array<PhysicalGymCluster<T>> = [];
     const sortedCandidates = [...matchingNameCandidates].sort((firstCandidate, secondCandidate) => {
       const latitudeDifference = firstCandidate.latitude - secondCandidate.latitude;
-      if (latitudeDifference !== 0) return latitudeDifference;
+      if (latitudeDifference !== 0) {
+        return latitudeDifference;
+      }
       const longitudeDifference = firstCandidate.longitude - secondCandidate.longitude;
-      if (longitudeDifference !== 0) return longitudeDifference;
+      if (longitudeDifference !== 0) {
+        return longitudeDifference;
+      }
       return firstCandidate.id - secondCandidate.id;
     });
 

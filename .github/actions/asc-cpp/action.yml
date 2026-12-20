@@ -10,6 +10,9 @@ inputs:
   keyword-ids:
     default: ''
     description: 'Verified locale -> keyword -> Apple resource ID JSON.'
+  approved-versions:
+    default: ''
+    description: 'Target to APPROVED Apple version ID JSON for staging new drafts on main.'
   retained-receipt:
     default: ''
     description: 'Verified v2 retained replay receipt; only for stage-assets.'
@@ -61,6 +64,7 @@ runs:
         APP_STORE_CONNECT_ISSUER_ID: ${{ inputs.issuer-id }}
         CPP_PRIVATE_KEY_BASE64: ${{ inputs.key-base64 }}
         ASC_CPP_KEYWORD_IDS_JSON: ${{ inputs.keyword-ids }}
+        ASC_CPP_APPROVED_VERSIONS_JSON: ${{ inputs.approved-versions }}
         ASC_CPP_RETAINED_RECEIPT: ${{ inputs.retained-receipt }}
         ASC_CPP_RETAINED_RECEIPT_SHA256: ${{ inputs.retained-receipt-sha256 }}
         ASC_CPP_RETAINED_REPLAY_RUN_ID: ${{ inputs.retained-replay-run-id }}
@@ -71,6 +75,13 @@ runs:
         set -euo pipefail
         case "$CPP_TARGET" in all|kilter|tension|moonboard|spray) ;; *) echo '::error::Invalid CPP target'; exit 1 ;; esac
         case "$CPP_ACTION" in plan|create|stage-assets|upload|submit) ;; *) echo '::error::Invalid CPP action'; exit 1 ;; esac
+        if [ -n "$ASC_CPP_APPROVED_VERSIONS_JSON" ] && {
+          [ "$CPP_ACTION" != stage-assets ] || [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] ||
+          [ "$GITHUB_REF" != refs/heads/main ] || [ -n "$ASC_CPP_RETAINED_RECEIPT$ASC_CPP_KEYWORD_IDS_JSON" ];
+        }; then
+          echo '::error::Approved CPP versions require manual staging from main without retained assets or keyword overrides.'
+          exit 1
+        fi
         if [ -z "$ASC_CPP_KEYWORD_IDS_JSON" ]; then export ASC_CPP_KEYWORD_IDS_JSON='{}'; fi
         if [ "$CPP_ACTION" = plan ]; then export ASC_CPP_PLAN_OUTPUT="$RUNNER_TEMP/cpp-plan.json"; fi
         if [ "$CPP_ACTION" = create ]; then export ASC_CPP_CREATE_OUTPUT="$RUNNER_TEMP/cpp-create.json"; fi

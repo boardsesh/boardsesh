@@ -31,6 +31,7 @@ function makeInput(overrides: Partial<ClimbFilterFormInput> = {}): ClimbFilterFo
     },
     recent: { items: [], currentId: undefined, onSelect: vi.fn() },
     grade: { rail: null, height: 52 },
+    rules: null,
     accuracy: { options: [{ key: 'off', label: 'Off' }], onSelect: vi.fn() },
     progress: {
       labels: { all: 'All', sent: 'Sent', projects: 'Projects' } as unknown as Record<never, string>,
@@ -86,7 +87,9 @@ function makeInput(overrides: Partial<ClimbFilterFormInput> = {}): ClimbFilterFo
 
 function sectionOf(input: ClimbFilterFormInput, key: string) {
   const section = buildClimbFilterFormModel(input).sections.find((entry) => entry.key === key);
-  if (!section) throw new Error(`no section ${key}`);
+  if (!section) {
+    throw new Error(`no section ${key}`);
+  }
   return section;
 }
 
@@ -97,7 +100,9 @@ function rowOf<Kind extends ClimbFilterFormRow['kind']>(
   kind: Kind,
 ): Extract<ClimbFilterFormRow, { kind: Kind }> {
   const row = sectionOf(input, sectionKey).rows.find((entry) => entry.key === rowKey);
-  if (!row || row.kind !== kind) throw new Error(`no ${kind} row ${rowKey} in ${sectionKey}`);
+  if (!row || row.kind !== kind) {
+    throw new Error(`no ${kind} row ${rowKey} in ${sectionKey}`);
+  }
   return row as Extract<ClimbFilterFormRow, { kind: Kind }>;
 }
 

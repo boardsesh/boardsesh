@@ -19,6 +19,7 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useQueueActions } from '../../providers/queue-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { ActiveAwareClimbListRow } from '../ActiveAwareClimbListRow';
+import { ClimbListRow } from '../ClimbListRow';
 import { ClimbListRowSkeleton } from '../ClimbListRowSkeleton';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -31,7 +32,6 @@ import {
   type ClimbRowReorderRow,
 } from '../climb-row-layout';
 import type { WindowAnchorPoint } from '../navigation/AnchoredPopover.types';
-import { PlaylistBoardBackdrop } from './PlaylistBoardBackdrop';
 import { PlaylistDetailPresentation, type PlaylistDetailViewProps } from './PlaylistDetailPresentation';
 import { PlaylistEditClimbRow, type PlaylistEditRowBoard } from './PlaylistEditClimbRow';
 import { createStyles } from './playlist-detail-styles';
@@ -42,6 +42,7 @@ export type {
   PlaylistDetailFilterAction,
   PlaylistDetailHero,
   PlaylistDetailViewProps,
+  PlaylistRowBoard,
 } from './PlaylistDetailPresentation';
 const SKELETON_ROW_COUNT = 8;
 const noopReorder = () => {};
@@ -59,7 +60,18 @@ type ResolvedPlaylistClimbRow =
     };
 
 export function PlaylistDetailView(props: PlaylistDetailViewProps) {
-  const { climbs, renderBoard, onActivateClimb, editMode = false, onReorderClimb, onRemoveClimb, hero } = props;
+  const {
+    climbs,
+    renderBoard,
+    onActivateClimb,
+    editMode = false,
+    onReorderClimb,
+    onRemoveClimb,
+    onPressClimb,
+    renderRowContent,
+    highlightClimbUuid = null,
+    onDeleteUnrenderableClimb,
+  } = props;
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
   const rowDisplay = useClimbRowDisplay();
@@ -117,7 +129,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   }, [climbs, renderBoard]);
 
   const editRowHeight = useMemo(() => {
-    if (!editMode) return undefined;
+    if (!editMode) {
+      return undefined;
+    }
     const rowShapes: ClimbRowReorderRow[] = [];
     for (const climb of climbs) {
       const resolved = resolvedRowsByClimbUuid.get(climb.uuid);
@@ -143,7 +157,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const progressTargets = useMemo<ClimbProgressTarget[]>(() => {
     const targets: ClimbProgressTarget[] = [];
     for (const [climbUuid, row] of resolvedRowsByClimbUuid) {
-      if (row.kind === 'renderable') targets.push({ boardName: row.renderBoard.boardName as BoardName, climbUuid });
+      if (row.kind === 'renderable') {
+        targets.push({ boardName: row.renderBoard.boardName as BoardName, climbUuid });
+      }
     }
     return targets;
   }, [resolvedRowsByClimbUuid]);
@@ -153,16 +169,32 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const handleOpenActions = useCallback(
     (tapped: SchemaClimb) => {
       const resolved = resolvedRowsByClimbUuid.get(tapped.uuid);
-      if (!resolved || resolved.kind !== 'renderable') return;
+      if (!resolved || resolved.kind !== 'renderable') {
+        return;
+      }
       const { boardName, layoutId, sizeId, setIds, angle } = resolved.renderBoard;
       return getClimbActions(tapped, { boardName, layoutId, sizeId, setIds, angle });
     },
     [getClimbActions, resolvedRowsByClimbUuid],
   );
+  // Rows that open something (My climbs › Drafts) hand the tap the board the
+  // row is drawn on, so the creator opens on a board the climb fits.
+  const handlePressClimb = useCallback(
+    (tapped: SchemaClimb) => {
+      const resolved = resolvedRowsByClimbUuid.get(tapped.uuid);
+      if (!onPressClimb || !resolved || resolved.kind !== 'renderable') {
+        return;
+      }
+      onPressClimb(tapped, resolved.editBoard);
+    },
+    [onPressClimb, resolvedRowsByClimbUuid],
+  );
   const handleOpenPlaylist = useCallback(
     (climb: SchemaClimb, anchorPoint?: WindowAnchorPoint) => {
       const resolved = resolvedRowsByClimbUuid.get(climb.uuid);
-      if (!resolved || resolved.kind !== 'renderable') return;
+      if (!resolved || resolved.kind !== 'renderable') {
+        return;
+      }
       const { boardName, layoutId, sizeId, setIds, angle } = resolved.renderBoard;
       openAddToPlaylist(climb, { boardName, layoutId, sizeId, setIds, angle }, anchorPoint);
     },
@@ -172,7 +204,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const renderItem = useCallback(
     ({ item, index }: { item: Climb; index: number }) => {
       const resolvedRow = resolvedRowsByClimbUuid.get(item.uuid);
-      if (!resolvedRow) return null;
+      if (!resolvedRow) {
+        return null;
+      }
 
       if (resolvedRow.kind === 'unrenderable') {
         return (
@@ -181,6 +215,7 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
             editMode={editMode}
             minimumHeight={editRowHeight}
             onRemove={onRemoveClimb ?? noopRemove}
+            onDelete={onPressClimb ? onDeleteUnrenderableClimb : undefined}
           />
         );
       }
@@ -195,6 +230,26 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
             minimumHeight={editRowHeight}
             onRemove={onRemoveClimb ?? noopRemove}
             onReorder={onReorderClimb ?? noopReorder}
+          />
+        );
+      }
+
+      if (onPressClimb) {
+        return (
+          <ClimbListRow
+            climb={toSchemaClimb(item)}
+            boardName={resolvedRow.renderBoard.boardName as BoardName}
+            layoutId={resolvedRow.renderBoard.layoutId}
+            sizeId={resolvedRow.renderBoard.sizeId}
+            setIds={resolvedRow.renderBoard.setIds}
+            angle={resolvedRow.renderBoard.angle}
+            onPress={handlePressClimb}
+            onOpenActions={handleOpenActions}
+            onPlayNext={handlePlayNext}
+            onOpenPlaylist={handleOpenPlaylist}
+            selected={item.uuid === highlightClimbUuid}
+            renderContent={renderRowContent}
+            showMoreButton
           />
         );
       }
@@ -228,6 +283,11 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
       handleOpenActions,
       handlePlayNext,
       handleOpenPlaylist,
+      onPressClimb,
+      onDeleteUnrenderableClimb,
+      handlePressClimb,
+      highlightClimbUuid,
+      renderRowContent,
     ],
   );
 
@@ -256,9 +316,6 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
       loadingRows={SKELETON_PLACEHOLDERS.map((key) => (
         <ClimbListRowSkeleton key={key} showProgress={!editMode} />
       ))}
-      boardBackdrop={
-        hero.boardType ? <PlaylistBoardBackdrop boardType={hero.boardType} layoutId={hero.layoutId} /> : undefined
-      }
     />
   );
 }
@@ -266,11 +323,14 @@ function UnrenderablePlaylistClimbRow({
   climb,
   editMode,
   onRemove,
+  onDelete,
   minimumHeight,
 }: {
   climb: Climb;
   editMode: boolean;
   onRemove: (climbUuid: string) => void;
+  /** Outside edit mode: a delete button for a climb that can be deleted but not drawn (a stuck draft). */
+  onDelete?: (climb: Climb) => void;
   minimumHeight?: number;
 }) {
   const styles = useTypographyStyles(createStyles);
@@ -288,7 +348,38 @@ function UnrenderablePlaylistClimbRow({
   const handleRemove = useCallback(() => {
     onRemove(climb.uuid);
   }, [onRemove, climb.uuid]);
+  const handleDelete = useCallback(() => onDelete?.(climb), [onDelete, climb]);
+  const hasOwnButton = editMode || !!onDelete;
 
+  const renderRowAction = () => {
+    if (editMode) {
+      return (
+        <PressableSurface
+          onPress={handleRemove}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('editClimbs.removeAria', { name: climb.name })}
+          style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
+        >
+          <Icon name="minus.circle" size={24} color={systemColors.error} />
+        </PressableSurface>
+      );
+    }
+    if (onDelete) {
+      return (
+        <PressableSurface
+          onPress={handleDelete}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('climbs:mobile.climbActions.deleteDraft.row')}
+          style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
+        >
+          <Icon name="delete" size={22} color={systemColors.secondaryLabel} />
+        </PressableSurface>
+      );
+    }
+    return null;
+  };
   return (
     <View style={styles.unrenderableOuter}>
       <View
@@ -297,9 +388,10 @@ function UnrenderablePlaylistClimbRow({
           { backgroundColor: systemColors.background },
           minimumHeight === undefined ? null : { minHeight: minimumHeight },
         ]}
-        accessible={!editMode}
-        accessibilityRole={editMode ? undefined : 'text'}
-        accessibilityLabel={editMode ? undefined : accessibilityLabel}
+        // One element for a screen reader, unless it holds a button of its own.
+        accessible={!hasOwnButton}
+        accessibilityRole={hasOwnButton ? undefined : 'text'}
+        accessibilityLabel={hasOwnButton ? undefined : accessibilityLabel}
       >
         <View style={[styles.unrenderableContent, { opacity: opacity.disabled }]}>
           {hasThumbnail ? (
@@ -322,17 +414,7 @@ function UnrenderablePlaylistClimbRow({
             </Text>
           </View>
         </View>
-        {editMode ? (
-          <PressableSurface
-            onPress={handleRemove}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('editClimbs.removeAria', { name: climb.name })}
-            style={({ pressed }) => [styles.unrenderableRemove, pressed && styles.unrenderablePressed]}
-          >
-            <Icon name="minus.circle" size={24} color={systemColors.error} />
-          </PressableSurface>
-        ) : null}
+        {renderRowAction()}
       </View>
       <View
         style={[

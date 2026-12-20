@@ -27,6 +27,7 @@ import type { RecentFilter } from '../../lib/recent-filter-store';
 import type { MoreOption, MoreRow } from '../MoreForm.types';
 import type { SegmentOption } from '../SegmentedControl.types';
 import type { ClimbFilterFormModel, ClimbFilterFormRow, ClimbFilterFormSection } from '../ClimbFilterForm.types';
+import { climbRuleFormSection, type ClimbRuleFilterControl } from './climb-rule-filter-control';
 
 /** The Popularity menu: Unrepeated, then Any and the min-ascents buckets. */
 const POPULARITY_KEYS = ['any', 'projects', '2', '10', '100', '1000'] as const;
@@ -69,6 +70,8 @@ type SortInput =
 
 export type ClimbFilterFormInput = {
   t: TFunction<'climbs'>;
+  /** The lit-hold overlap section, set only on a board with layers. */
+  layerOverlap?: ClimbFilterFormSection;
   filters: ClimbFilters;
   isAuthenticated: boolean;
   name: {
@@ -116,6 +119,8 @@ export type ClimbFilterFormInput = {
   showFollowing: boolean;
   showBeta: boolean;
   boardFit: { value: boolean; onChange: (value: boolean) => void } | null;
+  /** The Rules section (climb-rule-filter-control.ts); null hides it. */
+  rules: ClimbRuleFilterControl | null;
   pickers: Record<FilterPickerRowKey, PickerRowInput>;
   sort: SortInput;
   /** The last row: opens the Quick filters settings screen. */
@@ -139,7 +144,9 @@ function starValue(key: string): number | undefined {
 }
 
 function popularityKey(filters: ClimbFilters): string {
-  if (filters.status === 'projects') return 'projects';
+  if (filters.status === 'projects') {
+    return 'projects';
+  }
   return filters.minAscents == null ? ANY : String(filters.minAscents);
 }
 
@@ -199,7 +206,9 @@ function difficultySection(input: ClimbFilterFormInput): ClimbFilterFormSection 
 
 function progressSection(input: ClimbFilterFormInput): ClimbFilterFormSection | null {
   const { t, progress, filters, setFiltersPatch } = input;
-  if (!progress) return null;
+  if (!progress) {
+    return null;
+  }
   const rows: MoreRow[] = [
     {
       kind: 'select',
@@ -275,21 +284,31 @@ function qualitySection(input: ClimbFilterFormInput): ClimbFilterFormSection {
         kind: 'select',
         key: 'popularity',
         label: t('mobile.filter.popularity'),
-        options: POPULARITY_KEYS.map((key) => ({
-          key,
-          label:
-            key === ANY
-              ? t('mobile.filter.anyAscents')
-              : key === 'projects'
-                ? t('mobile.filter.popularityUnrepeated')
-                : key === '2'
-                  ? t('mobile.filter.established2plus')
-                  : `${formatMinAscentsFilterCount(Number(key))}+`,
-        })),
+        options: POPULARITY_KEYS.map((key) => {
+          const resolveLabel = () => {
+            if (key === ANY) {
+              return t('mobile.filter.anyAscents');
+            }
+            if (key === 'projects') {
+              return t('mobile.filter.popularityUnrepeated');
+            }
+            if (key === '2') {
+              return t('mobile.filter.established2plus');
+            }
+            return `${formatMinAscentsFilterCount(Number(key))}+`;
+          };
+          return {
+            key,
+            label: resolveLabel(),
+          };
+        }),
         selectedKey: popularityKey(filters),
         onSelect: (key) => {
-          if (key === 'projects') popularity.onStatusChange('projects');
-          else popularity.onBucket(key === ANY ? undefined : Number(key));
+          if (key === 'projects') {
+            popularity.onStatusChange('projects');
+          } else {
+            popularity.onBucket(key === ANY ? undefined : Number(key));
+          }
         },
       },
     ],
@@ -369,7 +388,9 @@ function pickerSection(input: ClimbFilterFormInput): ClimbFilterFormSection | nu
   const rows: MoreRow[] = [];
   const pickerRow = (key: FilterPickerRowKey, label: string) => {
     const picker = pickers[key];
-    if (!picker.show || picker.disabled) return;
+    if (!picker.show || picker.disabled) {
+      return;
+    }
     rows.push({ kind: 'nav', key, label, value: picker.value, onPress: picker.onPress });
   };
   pickerRow('setters', t('mobile.filter.setters'));
@@ -462,6 +483,8 @@ export function buildClimbFilterFormModel(input: ClimbFilterFormInput): ClimbFil
     progressSection(input),
     qualitySection(input),
     climbSection(input),
+    climbRuleFormSection(input.rules),
+    input.layerOverlap ?? null,
     pickerSection(input),
     sortSection(input),
     quickFiltersSection(input),

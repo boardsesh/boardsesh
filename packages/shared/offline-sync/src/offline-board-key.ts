@@ -43,11 +43,15 @@ export function offlineBoardKeyForBoard(board: OfflineBoardLike): string {
  */
 export function parseOfflineBoardKey(key: string): OfflineBoardScope | null {
   const parts = key.split(':');
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) {
+    return null;
+  }
   const [boardType, layoutRaw, sizeRaw] = parts;
   const layoutId = Number(layoutRaw);
   const sizeId = Number(sizeRaw);
-  if (!boardType || !Number.isInteger(layoutId) || !Number.isInteger(sizeId)) return null;
+  if (!boardType || !Number.isInteger(layoutId) || !Number.isInteger(sizeId)) {
+    return null;
+  }
   return { boardType, layoutId, sizeId };
 }
 

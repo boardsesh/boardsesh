@@ -32,7 +32,9 @@ export type AccountModelInput = {
 export function buildAccountModel(input: AccountModelInput): MoreFormModel {
   const { t } = input;
   const sections: MoreSection[] = [];
-  if (input.syncIssues) sections.push(buildSyncIssuesSection(t, input.syncIssues));
+  if (input.syncIssues) {
+    sections.push(buildSyncIssuesSection(t, input.syncIssues));
+  }
   sections.push(
     {
       key: 'profile',

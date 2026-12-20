@@ -154,8 +154,12 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
   const locked = gate.kind !== 'open';
   const handleSelect = useCallback(
     (key: SprayWallBackground) => {
-      if (disabled) return;
-      if (locked && key !== 'photo') return;
+      if (disabled) {
+        return;
+      }
+      if (locked && key !== 'photo') {
+        return;
+      }
       onChange(key);
     },
     [disabled, locked, onChange],
@@ -170,12 +174,18 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
   const artWidth = art?.width ?? null;
   const artHeight = art?.height ?? null;
   const frame = useMemo<ReferenceSize>(() => {
-    if (previewSource) return previewSource.frame;
-    if (artWidth && artHeight) return { width: artWidth, height: artHeight };
+    if (previewSource) {
+      return previewSource.frame;
+    }
+    if (artWidth && artHeight) {
+      return { width: artWidth, height: artHeight };
+    }
     return FALLBACK_FRAME;
   }, [previewSource, artWidth, artHeight]);
   const tile = useMemo(() => {
-    if (rowWidth <= 0) return null;
+    if (rowWidth <= 0) {
+      return null;
+    }
     const slot = (rowWidth - 2 * spacing[2]) / LOOKS.length - 2 * TILE_RING;
     return lookPreviewTileSize(frame, slot, TILE_MAX_HEIGHT);
   }, [rowWidth, frame]);
@@ -196,7 +206,9 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
   // A Holds-only pick always hears about volumes, unless that is the note already.
   const showVolumes = gate.kind === 'open' && value === 'hold-cutouts' && note !== 'volumes';
 
-  if (gate.kind === 'loading' || gate.kind === 'unsupported') return null;
+  if (gate.kind === 'loading' || gate.kind === 'unsupported') {
+    return null;
+  }
 
   const fieldColor = BOARD_FIELD_COLORS[colorScheme];
 
@@ -223,6 +235,15 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
           const label = labels[look];
           const lookLocked = locked && look !== 'photo';
           const selected = value === look;
+          const resolveStoredUri = () => {
+            if (look === 'wall-crop') {
+              return storedCrop;
+            }
+            if (look === 'hold-cutouts') {
+              return storedCutout;
+            }
+            return null;
+          };
           return (
             <PressableSurface
               key={look}
@@ -245,7 +266,7 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
                   tile={tile}
                   source={previewSource}
                   photoUri={photoUri}
-                  storedUri={look === 'wall-crop' ? storedCrop : look === 'hold-cutouts' ? storedCutout : null}
+                  storedUri={resolveStoredUri()}
                   mask={mask}
                   fieldColor={fieldColor}
                   placeholderColor={systemColors.secondaryBackground}

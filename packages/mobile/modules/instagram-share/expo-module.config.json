@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["InstagramShareModule"]
+  },
+  "android": {
+    "modules": ["com.boardsesh.instagramshare.InstagramShareModule"]
+  }
+}

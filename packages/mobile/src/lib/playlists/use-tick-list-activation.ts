@@ -21,7 +21,9 @@ const describedTicks = new WeakMap<TickLike, BoardListRow>();
 /** The climb a tick plays, drawn on the board and at the angle it was climbed at. */
 export function describeTickRow(tick: TickLike): BoardListRow {
   const described = describedTicks.get(tick);
-  if (described) return described;
+  if (described) {
+    return described;
+  }
   const config = renderBoardToPlaylistConfig(tick.boardType, tick.layoutId, tick.renderBoard);
   const row: BoardListRow = {
     climb: tickToClimb(tick),

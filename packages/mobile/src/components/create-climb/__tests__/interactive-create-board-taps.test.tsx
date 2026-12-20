@@ -192,7 +192,9 @@ describe('InteractiveCreateBoard hold taps', () => {
     const withRing = renderBoard(vi.fn(), vi.fn(), { ghostTargets: [ghost], onGhostPress });
     const ringTargets = restTapCalls.at(-1)?.hitTargets as HoldHitTarget[];
     const live = ringTargets.find((target) => target.holdId === 20);
-    if (!live) throw new Error('live hold 20 has no hit target');
+    if (!live) {
+      throw new Error('live hold 20 has no hit target');
+    }
     const tapRing = resolveHoldAtPoint(live.x, live.y, ringTargets);
     expect(tapRing).toBe(99);
     (restTapCalls.at(-1)?.onTap as (holdId: number) => void)(tapRing as number);

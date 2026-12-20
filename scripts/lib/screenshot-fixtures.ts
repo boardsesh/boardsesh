@@ -48,7 +48,9 @@ export const DEFAULT_SCREENSHOT_FIXTURES_DIR = 'packages/mobile/screenshot-fixtu
  */
 export function resolveScreenshotBackendPort(rawPort: string | undefined): number {
   const parsed = Number.parseInt(rawPort ?? '', 10);
-  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) return SCREENSHOT_BACKEND_DEFAULT_PORT;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
+    return SCREENSHOT_BACKEND_DEFAULT_PORT;
+  }
   return parsed;
 }
 
@@ -96,9 +98,13 @@ export function finalizeRecordingFrozenNow(floorInstant: string, recordedAtInsta
   let latestResponseMs = -Infinity;
   for (const recordedAt of recordedAtInstants) {
     const parsedMs = Date.parse(recordedAt);
-    if (parsedMs > latestResponseMs) latestResponseMs = parsedMs;
+    if (parsedMs > latestResponseMs) {
+      latestResponseMs = parsedMs;
+    }
   }
-  if (latestResponseMs <= floorMs) return floorInstant;
+  if (latestResponseMs <= floorMs) {
+    return floorInstant;
+  }
   // +1000ms before ceiling guarantees the result lands at least one full
   // second past latestResponseMs, however its own sub-second remainder falls —
   // ceiling alone (without the +1s) can land under a second away when
@@ -131,6 +137,15 @@ export function normalizeDocument(query: string): string {
  * the cards without a band, exactly as they rendered when recorded.
  */
 const DISCOVER_PLAYLISTS_GRADE_SELECTION = 'gradeSummary { gradedClimbCount p10Difficulty p90Difficulty }';
+
+/**
+ * The selection a pinned DiscoverPlaylists recording also predates: the
+ * nullable layout each playlist is for (#8387). Discover only reads it to name
+ * another board under a card's title on a widened scope, which no capture
+ * opens, so it replays as null. Selected straight before
+ * `isGeneratedRecommendation`.
+ */
+const DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION = 'primaryLayoutId isGeneratedRecommendation';
 
 /**
  * The selection a pinned GetSmartPlaylist recording predates: a view's count
@@ -168,6 +183,7 @@ const WORKOUT_HEADLINE_BOARD_SELECTION = 'mainTargetGrade mainTargetBoardType';
  * `replayGetSessionWithPermanence`.
  */
 const GET_SESSION_PERMANENCE_SELECTION = 'isPermanent';
+const SESSION_RESTORE_BOARD_SELECTION = 'sessionRestoreBoardPath(sessionId: $sessionId)';
 
 /** Recordings from the same fixture set that a compatibility adapter may cite. */
 export type ReplayCompatibilityEvidence = {
@@ -176,6 +192,7 @@ export type ReplayCompatibilityEvidence = {
    * recording predates `isPermanent`, so callers can load it lazily.
    */
   joinSessionFixtures?: () => readonly GraphqlFixtureFile[];
+  getSessionFixtures?: () => readonly GraphqlFixtureFile[];
 };
 
 /**
@@ -204,6 +221,30 @@ const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 const BOARD_WALL_DEVICE_OPERATIONS = new Set(['GetBoard', 'GetMyBoards', 'GetGymBoardsForSwitcher']);
 const BOARD_WALL_DEVICE_SELECTION = 'hasLeds litByWallDevice';
 
+/**
+ * The same three operations predate each board's `canDelete` and
+ * `canRemoveFromGym` (#8043), which every board object now selects as a pair
+ * (after `isPinnedByMe` in BOARD_FIELDS, after `canEdit` in GYM_BOARD_FIELDS).
+ * Both are non-null and say what the viewer may do, which the recording cannot
+ * tell us, so they replay as `false`: the conservative answer, under which a
+ * screen offers no staff action the recording never showed. No capture opens a
+ * board card's menu, so no shot changes. A recording that already holds either
+ * field is not this case.
+ */
+const BOARD_STAFF_ACTION_SELECTION = ' canDelete canRemoveFromGym';
+
+/**
+ * The same three operations also predate each board's `openReportCount` and
+ * `viewerHasOpenReport` (#8043, report a problem), selected as a pair straight
+ * after `canRemoveFromGym` (in BOARD_FIELDS, and after GYM_BOARD_FIELDS in
+ * GetGymBoardsForSwitcher). Both are nullable and the server
+ * answers null for a viewer they don't concern, which is what the recording's
+ * viewer would have read for boards nobody had reported (reports did not exist
+ * when the sets were recorded). So they replay as null: no "Reported" pill, no
+ * review row. A recording that already holds either field is not this case.
+ */
+const BOARD_REPORT_FLAG_SELECTION = ' openReportCount viewerHasOpenReport';
+
 /** Exact optional capability-argument change; selections and fixture variable keys stay unchanged. */
 const PRESENCE_CAPABILITY_OPERATIONS = new Set([
   'BoardNowPlaying',
@@ -219,6 +260,32 @@ const PRESENCE_CAPABILITY_OPERATIONS = new Set([
   'BoardLiveSessions',
 ]);
 
+export const AURORA_HISTORY_CAPABILITY_OPERATIONS = new Set([
+  'BoardNowPlaying',
+  'BoardRecentHistory',
+  'BoardHistoryPage',
+]);
+
+/** The pinned wall must be the same one whose join the screenshot recorded. */
+export function legacyScreenshotJoinVariables(variables: unknown): Record<string, unknown> | null {
+  if (!isRecord(variables)) {
+    return null;
+  }
+  const { expectedBoardPath, ...recordedVariables } = variables;
+  const { boardPath } = recordedVariables;
+  if (typeof expectedBoardPath !== 'string' || typeof boardPath !== 'string') {
+    return null;
+  }
+  const positionalPath = /^\/?[a-z-]+\/\d+\/\d+\/[\d,]+\/-?\d+$/;
+  if (
+    !positionalPath.test(expectedBoardPath) ||
+    boardPath.replace(/^\//, '') !== expectedBoardPath.replace(/^\//, '')
+  ) {
+    return null;
+  }
+  return recordedVariables;
+}
+
 /**
  * Pinned recordings that predate a field the current document now selects.
  * Adapt those responses in memory; never rewrite their bytes or hashes. A
@@ -228,17 +295,28 @@ const PRESENCE_CAPABILITY_OPERATIONS = new Set([
  *
  * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
  *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`.
+ * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
+ *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
+ *   composes with the grade adapter.
  * - GetSmartPlaylist: the list's `unfilteredCount`.
  * - SessionUpdates: the crew rest clock's union member, which the recorded
  *   roster frame never is.
  * - GetSession: the non-null `isPermanent`, taken from what the set recorded
  *   (`replayGetSessionWithPermanence`), never defaulted.
+ * - SessionStatus: the active board geometry, from a same-session GetSession
+ *   recording with a positional board path.
  * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
  *   tick's `characteristics`.
  * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
  *   `litByWallDevice`, as `false` (`replayBoardsWithoutWallDevice`). It
  *   composes with the `sprayImport` adapter above.
+ * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's non-null
+ *   `canDelete` and `canRemoveFromGym`, as `false`
+ *   (`replayBoardsWithoutStaffActions`). It composes with both adapters above.
+ * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher: each board's nullable
+ *   `openReportCount` and `viewerHasOpenReport`, as null
+ *   (`replayBoardsWithoutReportFlags`). It composes with every board adapter
+ *   above.
  * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
  */
 export function replayCompatibleFixtureResponse(
@@ -247,36 +325,100 @@ export function replayCompatibleFixtureResponse(
   evidence: ReplayCompatibilityEvidence = {},
 ): { response: unknown } | null {
   const operationName = resolveOperationName({ query: requestQuery });
-  if (operationName !== fixture.operationName) return null;
-  if (operationName === 'GetSession') return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
+  if (operationName !== fixture.operationName) {
+    return null;
+  }
+  const controllerRouteAdaptation = replayWithoutControllerRoute(requestQuery, fixture, evidence);
+  if (controllerRouteAdaptation) {
+    return controllerRouteAdaptation;
+  }
+  if (operationName === 'GetIntegrations') {
+    return replayUnreleasedStravaAvailability(requestQuery, fixture);
+  }
+  if (operationName === 'GetSession') {
+    return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
+  }
+  if (operationName === 'SessionStatus') {
+    return replaySessionStatusWithBoard(requestQuery, fixture, evidence);
+  }
+  if (operationName === 'JoinSession') {
+    const guarded = normalizeDocument(requestQuery);
+    const declaration = ', $expectedBoardPath: String';
+    const argument = ', expectedBoardPath: $expectedBoardPath';
+    if (guarded.split(declaration).length === 2 && guarded.split(argument).length === 2) {
+      const legacy = guarded.replace(declaration, '').replace(argument, '');
+      if (legacy === normalizeDocument(fixture.query)) {
+        return { response: fixture.response };
+      }
+      return replayCompatibleFixtureResponse(legacy, fixture, evidence);
+    }
+  }
   if (BOARD_WALL_DEVICE_OPERATIONS.has(operationName ?? '')) {
+    // The newest board fields first: each adapter strips its own selection and
+    // hands the rest back here, so a recording that predates both still lands.
+    const withoutReportFlags = replayBoardsWithoutReportFlags(requestQuery, fixture, evidence);
+    if (withoutReportFlags) {
+      return withoutReportFlags;
+    }
+    const withoutStaffActions = replayBoardsWithoutStaffActions(requestQuery, fixture, evidence);
+    if (withoutStaffActions) {
+      return withoutStaffActions;
+    }
     const adapted = replayBoardsWithoutWallDevice(requestQuery, fixture, evidence);
-    if (adapted) return adapted;
+    if (adapted) {
+      return adapted;
+    }
   }
   if (PRESENCE_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
-    const normalized = normalizeDocument(requestQuery);
-    const declaration = ', $boardUuid: ID';
-    const argument = ', boardUuid: $boardUuid';
-    if (normalized.split(declaration).length !== 2 || normalized.split(argument).length !== 2) return null;
-    const withoutCapability = normalized.replace(declaration, '').replace(argument, '');
-    if (withoutCapability !== normalizeDocument(fixture.query)) return null;
+    let normalized = normalizeDocument(requestQuery);
+    const recorded = normalizeDocument(fixture.query);
+    const capabilities = [{ declaration: ', $boardUuid: ID', argument: ', boardUuid: $boardUuid' }];
+    if (AURORA_HISTORY_CAPABILITY_OPERATIONS.has(operationName ?? '')) {
+      capabilities.push({ declaration: ', $includeAurora: Boolean', argument: ', includeAurora: $includeAurora' });
+    }
+    for (const { declaration, argument } of capabilities) {
+      if (!recorded.includes(declaration) && normalized.includes(declaration)) {
+        if (normalized.split(declaration).length !== 2 || normalized.split(argument).length !== 2) {
+          return null;
+        }
+        normalized = normalized.replace(declaration, '').replace(argument, '');
+      }
+    }
+    if (normalized !== recorded) {
+      return null;
+    }
     // The replay backend selects an entry by the unchanged variables hash first.
     // Supplying a UUID therefore needs its own recording, never this old no-link response.
     return { response: fixture.response };
   }
-  if (operationName === 'DiscoverPlaylists') return replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture);
-  if (operationName === 'GetSmartPlaylist') return replaySmartPlaylistWithoutUnfilteredCount(requestQuery, fixture);
-  if (operationName === 'SessionUpdates') return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
+  if (operationName === 'DiscoverPlaylists') {
+    return (
+      replayDiscoverPlaylistsWithoutPrimaryLayout(requestQuery, fixture) ??
+      replayDiscoverPlaylistsWithoutGrades(requestQuery, fixture)
+    );
+  }
+  if (operationName === 'GetSmartPlaylist') {
+    return replaySmartPlaylistWithoutUnfilteredCount(requestQuery, fixture);
+  }
+  if (operationName === 'SessionUpdates') {
+    return replaySessionUpdatesWithoutRestCadence(requestQuery, fixture);
+  }
   if (operationName === 'GetSessionWorkoutHeadlines') {
     return replayWorkoutHeadlinesWithoutBoard(requestQuery, fixture);
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
     return replayTicksWithoutCharacteristics(requestQuery, fixture);
   }
-  if (!['GetBoard', 'GetMyBoards'].includes(operationName ?? '')) return null;
+  if (!['GetBoard', 'GetMyBoards'].includes(operationName ?? '')) {
+    return null;
+  }
   const selection = 'sprayImport { wallUuid versionId detectionId stage queuePosition retryAt resetOfWallUuid }';
-  if (!matchesWithoutSelection(requestQuery, selection, fixture)) return null;
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (!matchesWithoutSelection(requestQuery, selection, fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const response = fixture.response;
   const data = fixture.response.data;
   const manufacturerBoards = new Set(['kilter', 'tension', 'moonboard', 'grasshopper', 'woods', 'decoy']);
@@ -286,12 +428,20 @@ export function replayCompatibleFixtureResponse(
     manufacturerBoards.has(board.boardType) &&
     (board.sprayImport === undefined || board.sprayImport === null);
   if (operationName === 'GetBoard') {
-    if (data.board === null) return { response };
-    if (!compatibleBoard(data.board)) return null;
+    if (data.board === null) {
+      return { response };
+    }
+    if (!compatibleBoard(data.board)) {
+      return null;
+    }
     return { response: { ...response, data: { ...data, board: { ...data.board, sprayImport: null } } } };
   }
-  if (!isRecord(data.myBoards) || !Array.isArray(data.myBoards.boards)) return null;
-  if (!data.myBoards.boards.every(compatibleBoard)) return null;
+  if (!isRecord(data.myBoards) || !Array.isArray(data.myBoards.boards)) {
+    return null;
+  }
+  if (!data.myBoards.boards.every(compatibleBoard)) {
+    return null;
+  }
   return {
     response: {
       ...response,
@@ -303,10 +453,68 @@ export function replayCompatibleFixtureResponse(
   };
 }
 
+/** Historical non-Quantum climbs have no controller route identity. Keep recordings immutable. */
+function replayWithoutControllerRoute(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const compatibleOperations = new Set([
+    'GetClimb',
+    'SearchClimbs',
+    'GetSmartPlaylist',
+    'GetSessionQueueState',
+    'JoinSession',
+    'QueueUpdates',
+  ]);
+  if (!compatibleOperations.has(fixture.operationName ?? '')) {
+    return null;
+  }
+  const normalized = normalizeDocument(requestQuery);
+  const withoutControllerRoute = normalizeDocument(normalized.replace(/\bcontrollerRouteUuid\b/g, ''));
+  if (normalized === withoutControllerRoute) {
+    return null;
+  }
+  const adapted =
+    withoutControllerRoute === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutControllerRoute, fixture, evidence);
+  if (!adapted) {
+    return null;
+  }
+
+  let unsupported = false;
+  const addControllerIdentity = (node: unknown): unknown => {
+    if (Array.isArray(node)) {
+      return node.map(addControllerIdentity);
+    }
+    if (!isRecord(node)) {
+      return node;
+    }
+    // A Quantum recording needs genuine controller identities; never invent one.
+    if (node.boardType === 'quantum' || node.boardName === 'quantum') {
+      unsupported = true;
+    }
+    const result = Object.fromEntries(Object.entries(node).map(([key, entry]) => [key, addControllerIdentity(entry)]));
+    if (typeof node.uuid === 'string' && Object.hasOwn(node, 'frames')) {
+      if (node.controllerRouteUuid !== undefined) {
+        unsupported = true;
+      }
+      result.controllerRouteUuid = null;
+    }
+    return result;
+  };
+  addControllerIdentity(fixture.variables);
+  const response = addControllerIdentity(adapted.response);
+  return unsupported ? null : { response };
+}
+
 /** The request is the recorded document plus exactly one copy of `selection`, and nothing else. */
 function matchesWithoutSelection(requestQuery: string, selection: string, fixture: GraphqlFixtureFile): boolean {
   const normalized = normalizeDocument(requestQuery);
-  if (normalized.split(selection).length !== 2) return false;
+  if (normalized.split(selection).length !== 2) {
+    return false;
+  }
   return normalizeDocument(normalized.replace(selection, '')) === normalizeDocument(fixture.query);
 }
 
@@ -333,19 +541,35 @@ function replayGetSessionWithPermanence(
 ): { response: unknown } | null {
   // A whole token, exactly once: `matchesWithoutSelection` alone would also
   // accept the name spliced into another field's.
-  if (normalizeDocument(requestQuery).split(` ${GET_SESSION_PERMANENCE_SELECTION} `).length !== 2) return null;
-  if (!matchesWithoutSelection(requestQuery, GET_SESSION_PERMANENCE_SELECTION, fixture)) return null;
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (normalizeDocument(requestQuery).split(` ${GET_SESSION_PERMANENCE_SELECTION} `).length !== 2) {
+    return null;
+  }
+  if (!matchesWithoutSelection(requestQuery, GET_SESSION_PERMANENCE_SELECTION, fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const response = fixture.response;
   const data = fixture.response.data;
   const session = data.session;
-  if (!isRecord(session)) return null;
-  if (typeof session.isPermanent === 'boolean') return { response };
-  if (session.isPermanent !== undefined) return null;
+  if (!isRecord(session)) {
+    return null;
+  }
+  if (typeof session.isPermanent === 'boolean') {
+    return { response };
+  }
+  if (session.isPermanent !== undefined) {
+    return null;
+  }
   const sessionId = isRecord(fixture.variables) ? fixture.variables.sessionId : undefined;
-  if (typeof sessionId !== 'string' || session.id !== sessionId) return null;
+  if (typeof sessionId !== 'string' || session.id !== sessionId) {
+    return null;
+  }
   const isPermanent = recordedJoinSessionPermanence(sessionId, evidence.joinSessionFixtures?.() ?? []);
-  if (isPermanent === null) return null;
+  if (isPermanent === null) {
+    return null;
+  }
   return { response: { ...response, data: { ...data, session: { ...session, isPermanent } } } };
 }
 
@@ -361,26 +585,126 @@ export function recordedJoinSessionPermanence(
 ): boolean | null {
   const recorded = new Set<boolean>();
   for (const fixture of joinSessionFixtures) {
-    if (fixture.operationName !== 'JoinSession') continue;
-    if (!isRecord(fixture.variables) || fixture.variables.sessionId !== sessionId) continue;
-    if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) continue;
+    if (fixture.operationName !== 'JoinSession') {
+      continue;
+    }
+    if (!isRecord(fixture.variables) || fixture.variables.sessionId !== sessionId) {
+      continue;
+    }
+    if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+      continue;
+    }
     const joined = fixture.response.data.joinSession;
-    if (!isRecord(joined) || joined.id !== sessionId || typeof joined.isPermanent !== 'boolean') continue;
+    if (!isRecord(joined) || joined.id !== sessionId || typeof joined.isPermanent !== 'boolean') {
+      continue;
+    }
     recorded.add(joined.isPermanent);
   }
   return recorded.size === 1 ? [...recorded][0] : null;
+}
+
+/** Use only the durable board path witnessed by GetSession in this replay set. */
+function replaySessionStatusWithBoard(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  if (!matchesWithoutSelection(requestQuery, SESSION_RESTORE_BOARD_SELECTION, fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data) || !isRecord(fixture.variables)) {
+    return null;
+  }
+  const { sessionStatus } = fixture.response.data;
+  if (sessionStatus === null || sessionStatus === 'ended') {
+    return { response: { ...fixture.response, data: { ...fixture.response.data, sessionRestoreBoardPath: null } } };
+  }
+  const { sessionId } = fixture.variables;
+  if (sessionStatus !== 'active' || typeof sessionId !== 'string') {
+    return null;
+  }
+
+  const paths = new Set<string>();
+  for (const preview of evidence.getSessionFixtures?.() ?? []) {
+    if (
+      preview.operationName !== 'GetSession' ||
+      !isRecord(preview.variables) ||
+      preview.variables.sessionId !== sessionId
+    ) {
+      continue;
+    }
+    if (!isRecord(preview.response) || !isRecord(preview.response.data)) {
+      continue;
+    }
+    const session = preview.response.data.session;
+    if (!isRecord(session) || session.id !== sessionId || typeof session.boardPath !== 'string') {
+      continue;
+    }
+    paths.add(session.boardPath);
+  }
+  const [boardPath] = paths;
+  if (paths.size !== 1 || !/^\/?[a-z]+\/\d+\/\d+\//.test(boardPath)) {
+    return null;
+  }
+  return { response: { ...fixture.response, data: { ...fixture.response.data, sessionRestoreBoardPath: boardPath } } };
+}
+
+/**
+ * Test-only rollout default for the pinned, disconnected Strava capture. That
+ * unreleased integration was unavailable to the screenshot athlete. Keep the
+ * immutable recording bytes/hash untouched; never adapt an enrolled account,
+ * another provider, or any document change beyond these two new selections.
+ */
+function replayUnreleasedStravaAvailability(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  if (!matchesWithoutSelection(requestQuery, 'available unavailableReason', fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
+  const response = fixture.response;
+  const data = fixture.response.data;
+  if (!Array.isArray(data.integrations) || data.integrations.length !== 1) {
+    return null;
+  }
+  const strava = data.integrations[0];
+  if (
+    !isRecord(strava) ||
+    strava.provider !== 'STRAVA' ||
+    strava.connected !== false ||
+    strava.status !== null ||
+    strava.externalAccountName !== null ||
+    strava.available !== undefined
+  ) {
+    return null;
+  }
+  return {
+    response: {
+      ...response,
+      data: { ...data, integrations: [{ ...strava, available: false, unavailableReason: 'not_enabled' }] },
+    },
+  };
 }
 
 function replaySessionUpdatesWithoutRestCadence(
   requestQuery: string,
   fixture: GraphqlFixtureFile,
 ): { response: unknown } | null {
-  if (!matchesWithoutSelection(requestQuery, SESSION_REST_CADENCE_SELECTION, fixture)) return null;
+  if (!matchesWithoutSelection(requestQuery, SESSION_REST_CADENCE_SELECTION, fixture)) {
+    return null;
+  }
   // Only a frame of another member replays untouched: a recording that already
   // holds a rest clock frame was made with the fragment, so it is not this case.
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const event = fixture.response.data.sessionUpdates;
-  if (!isRecord(event) || event.__typename === 'SessionRestCadenceChanged') return null;
+  if (!isRecord(event) || event.__typename === 'SessionRestCadenceChanged') {
+    return null;
+  }
   return { response: fixture.response };
 }
 
@@ -388,14 +712,22 @@ function replayDiscoverPlaylistsWithoutGrades(
   requestQuery: string,
   fixture: GraphqlFixtureFile,
 ): { response: unknown } | null {
-  if (!matchesWithoutSelection(requestQuery, DISCOVER_PLAYLISTS_GRADE_SELECTION, fixture)) return null;
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (!matchesWithoutSelection(requestQuery, DISCOVER_PLAYLISTS_GRADE_SELECTION, fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const response = fixture.response;
   const data = fixture.response.data;
   const result = data.discoverPlaylists;
-  if (!isRecord(result) || !Array.isArray(result.playlists)) return null;
+  if (!isRecord(result) || !Array.isArray(result.playlists)) {
+    return null;
+  }
   // A recording that already carries a band is not one this shim was written for.
-  if (!result.playlists.every((playlist) => isRecord(playlist) && playlist.gradeSummary === undefined)) return null;
+  if (!result.playlists.every((playlist) => isRecord(playlist) && playlist.gradeSummary === undefined)) {
+    return null;
+  }
   return {
     response: {
       ...response,
@@ -410,17 +742,73 @@ function replayDiscoverPlaylistsWithoutGrades(
   };
 }
 
+/**
+ * A recording from before `primaryLayoutId` (#8387), with or without its grade
+ * band: strip the field, replay what is left (through the grade adapter when
+ * the recording predates that too), then answer null on every playlist.
+ */
+function replayDiscoverPlaylistsWithoutPrimaryLayout(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  if (normalized.split(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION).length !== 2) {
+    return null;
+  }
+  const legacy = normalizeDocument(
+    normalized.replace(DISCOVER_PLAYLISTS_PRIMARY_LAYOUT_SELECTION, 'isGeneratedRecommendation'),
+  );
+  const adapted =
+    legacy === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayDiscoverPlaylistsWithoutGrades(legacy, fixture);
+  if (!adapted || !isRecord(adapted.response) || !isRecord(adapted.response.data)) {
+    return null;
+  }
+  const response = adapted.response;
+  const data = adapted.response.data;
+  const result = data.discoverPlaylists;
+  if (!isRecord(result) || !Array.isArray(result.playlists)) {
+    return null;
+  }
+  // A recording that already carries the layout is not one this shim was written for.
+  if (!result.playlists.every((playlist) => isRecord(playlist) && playlist.primaryLayoutId === undefined)) {
+    return null;
+  }
+  return {
+    response: {
+      ...response,
+      data: {
+        ...data,
+        discoverPlaylists: {
+          ...result,
+          playlists: result.playlists.map((playlist: Record<string, unknown>) => ({
+            ...playlist,
+            primaryLayoutId: null,
+          })),
+        },
+      },
+    },
+  };
+}
+
 function replaySmartPlaylistWithoutUnfilteredCount(
   requestQuery: string,
   fixture: GraphqlFixtureFile,
 ): { response: unknown } | null {
-  if (!matchesWithoutSelection(requestQuery, SMART_PLAYLIST_UNFILTERED_COUNT_SELECTION, fixture)) return null;
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (!matchesWithoutSelection(requestQuery, SMART_PLAYLIST_UNFILTERED_COUNT_SELECTION, fixture)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const response = fixture.response;
   const data = fixture.response.data;
   const result = data.smartPlaylist;
   // A recording that already carries the count is not one this shim was written for.
-  if (!isRecord(result) || result.unfilteredCount !== undefined) return null;
+  if (!isRecord(result) || result.unfilteredCount !== undefined) {
+    return null;
+  }
   return {
     response: { ...response, data: { ...data, smartPlaylist: { ...result, unfilteredCount: null } } },
   };
@@ -433,15 +821,25 @@ function replayWorkoutHeadlinesWithoutBoard(
   const normalized = normalizeDocument(requestQuery);
   const pieces = normalized.split(WORKOUT_HEADLINE_BOARD_SELECTION);
   // Exactly one copy, straight after `mainTargetGrade`, and no other change.
-  if (pieces.length !== 2 || normalized.split('mainTargetBoardType').length !== 2) return null;
-  if (pieces.join('mainTargetGrade') !== normalizeDocument(fixture.query)) return null;
-  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) return null;
+  if (pieces.length !== 2 || normalized.split('mainTargetBoardType').length !== 2) {
+    return null;
+  }
+  if (pieces.join('mainTargetGrade') !== normalizeDocument(fixture.query)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || !isRecord(fixture.response.data)) {
+    return null;
+  }
   const response = fixture.response;
   const data = fixture.response.data;
   const headlines = data.sessionWorkoutHeadlines;
-  if (!Array.isArray(headlines)) return null;
+  if (!Array.isArray(headlines)) {
+    return null;
+  }
   // A recording that already carries the board was made with it, so it is not this case.
-  if (!headlines.every((headline) => isRecord(headline) && headline.mainTargetBoardType === undefined)) return null;
+  if (!headlines.every((headline) => isRecord(headline) && headline.mainTargetBoardType === undefined)) {
+    return null;
+  }
   return {
     response: {
       ...response,
@@ -464,11 +862,19 @@ function replayTicksWithoutCharacteristics(
   const pieces = normalized.split(TICK_CHARACTERISTICS_SELECTION);
   // Every tick selects the field, so a bare `isNoMatch` left over means some
   // other change, and the response walk below would answer a field nobody asked for.
-  if (pieces.length < 2 || normalized.split('isNoMatch').length !== pieces.length) return null;
-  if (pieces.join('isNoMatch') !== normalizeDocument(fixture.query)) return null;
-  if (!isRecord(fixture.response) || fixture.response.data === undefined) return null;
+  if (pieces.length < 2 || normalized.split('isNoMatch').length !== pieces.length) {
+    return null;
+  }
+  if (pieces.join('isNoMatch') !== normalizeDocument(fixture.query)) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) {
+    return null;
+  }
   // A recording that already carries the field was made with it, so it is not this case.
-  if (containsKey(fixture.response.data, 'characteristics')) return null;
+  if (containsKey(fixture.response.data, 'characteristics')) {
+    return null;
+  }
   return { response: { ...fixture.response, data: withNullCharacteristics(fixture.response.data) } };
 }
 
@@ -487,9 +893,15 @@ function replayBoardsWithoutWallDevice(
   const pieces = normalized.split(BOARD_WALL_DEVICE_SELECTION);
   // Every board selects it after `hasLeds`, so a stray copy anywhere else means
   // some other change.
-  if (pieces.length < 2 || normalized.split('litByWallDevice').length !== pieces.length) return null;
-  if (!isRecord(fixture.response) || fixture.response.data === undefined) return null;
-  if (containsKey(fixture.response.data, 'litByWallDevice')) return null;
+  if (pieces.length < 2 || normalized.split('litByWallDevice').length !== pieces.length) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) {
+    return null;
+  }
+  if (containsKey(fixture.response.data, 'litByWallDevice')) {
+    return null;
+  }
   const withoutWallDevice = pieces.join('hasLeds');
   // The request minus the field has no `litByWallDevice` left, so this cannot
   // come back here: it is the recorded document, or another adapter's change.
@@ -497,24 +909,160 @@ function replayBoardsWithoutWallDevice(
     withoutWallDevice === normalizeDocument(fixture.query)
       ? { response: fixture.response }
       : replayCompatibleFixtureResponse(withoutWallDevice, fixture, evidence);
-  if (!base || !isRecord(base.response)) return null;
+  if (!base || !isRecord(base.response)) {
+    return null;
+  }
   return { response: { ...base.response, data: withWallDeviceOff(base.response.data) } };
 }
 
+/**
+ * A board document recorded before `canDelete` and `canRemoveFromGym`: the
+ * request is the recorded one with the pair added to every board object, plus
+ * any change another adapter accepts. Every board in the response (each object
+ * that answers `canEdit`, which every board selection carries) gets both as
+ * `false`.
+ */
+function replayBoardsWithoutStaffActions(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  const pieces = normalized.split(BOARD_STAFF_ACTION_SELECTION);
+  // Always the pair, in that order: a lone copy of either means some other change.
+  if (pieces.length < 2) {
+    return null;
+  }
+  if (normalized.split('canDelete').length !== pieces.length) {
+    return null;
+  }
+  if (normalized.split('canRemoveFromGym').length !== pieces.length) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) {
+    return null;
+  }
+  if (containsKey(fixture.response.data, 'canDelete') || containsKey(fixture.response.data, 'canRemoveFromGym')) {
+    return null;
+  }
+  const withoutStaffActions = pieces.join('');
+  // The request minus the pair has neither field left, so this cannot come back
+  // here: it is the recorded document, or another adapter's change.
+  const base =
+    withoutStaffActions === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutStaffActions, fixture, evidence);
+  if (!base || !isRecord(base.response)) {
+    return null;
+  }
+  return { response: { ...base.response, data: withStaffActionsOff(base.response.data) } };
+}
+
+/**
+ * A board document recorded before `openReportCount` and `viewerHasOpenReport`:
+ * the request is the recorded one with the pair added to every board object,
+ * plus any change another adapter accepts. Every board in the response (each
+ * object that answers `canEdit`) gets both as null.
+ */
+function replayBoardsWithoutReportFlags(
+  requestQuery: string,
+  fixture: GraphqlFixtureFile,
+  evidence: ReplayCompatibilityEvidence,
+): { response: unknown } | null {
+  const normalized = normalizeDocument(requestQuery);
+  const pieces = normalized.split(BOARD_REPORT_FLAG_SELECTION);
+  // Always the pair, in that order: a lone copy of either means some other change.
+  if (pieces.length < 2) {
+    return null;
+  }
+  if (normalized.split('openReportCount').length !== pieces.length) {
+    return null;
+  }
+  if (normalized.split('viewerHasOpenReport').length !== pieces.length) {
+    return null;
+  }
+  if (!isRecord(fixture.response) || fixture.response.data === undefined) {
+    return null;
+  }
+  if (
+    containsKey(fixture.response.data, 'openReportCount') ||
+    containsKey(fixture.response.data, 'viewerHasOpenReport')
+  ) {
+    return null;
+  }
+  const withoutReportFlags = pieces.join('');
+  // The request minus the pair has neither field left, so this cannot come back
+  // here: it is the recorded document, or another adapter's change.
+  const base =
+    withoutReportFlags === normalizeDocument(fixture.query)
+      ? { response: fixture.response }
+      : replayCompatibleFixtureResponse(withoutReportFlags, fixture, evidence);
+  if (!base || !isRecord(base.response)) {
+    return null;
+  }
+  return { response: { ...base.response, data: withReportFlagsUnknown(base.response.data) } };
+}
+
+function withReportFlagsUnknown(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withReportFlagsUnknown);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  const adapted: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    adapted[key] = withReportFlagsUnknown(child);
+  }
+  if ('canEdit' in value) {
+    adapted.openReportCount = null;
+    adapted.viewerHasOpenReport = null;
+  }
+  return adapted;
+}
+
+function withStaffActionsOff(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withStaffActionsOff);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  const adapted: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    adapted[key] = withStaffActionsOff(child);
+  }
+  if ('canEdit' in value) {
+    adapted.canDelete = false;
+    adapted.canRemoveFromGym = false;
+  }
+  return adapted;
+}
+
 function withWallDeviceOff(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withWallDeviceOff);
-  if (!isRecord(value)) return value;
+  if (Array.isArray(value)) {
+    return value.map(withWallDeviceOff);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
   const adapted: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value)) {
     adapted[key] = withWallDeviceOff(child);
-    if (key === 'hasLeds') adapted.litByWallDevice = false;
+    if (key === 'hasLeds') {
+      adapted.litByWallDevice = false;
+    }
   }
   return adapted;
 }
 
 function containsKey(value: unknown, key: string): boolean {
-  if (Array.isArray(value)) return value.some((element) => containsKey(element, key));
-  if (!isRecord(value)) return false;
+  if (Array.isArray(value)) {
+    return value.some((element) => containsKey(element, key));
+  }
+  if (!isRecord(value)) {
+    return false;
+  }
   return key in value || Object.values(value).some((child) => containsKey(child, key));
 }
 
@@ -523,18 +1071,26 @@ function containsKey(value: unknown, key: string): boolean {
  * each of them now selects `characteristics` straight after it.
  */
 function withNullCharacteristics(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withNullCharacteristics);
-  if (!isRecord(value)) return value;
+  if (Array.isArray(value)) {
+    return value.map(withNullCharacteristics);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
   const adapted: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value)) {
     adapted[key] = withNullCharacteristics(child);
-    if (key === 'isNoMatch') adapted.characteristics = null;
+    if (key === 'isNoMatch') {
+      adapted.characteristics = null;
+    }
   }
   return adapted;
 }
 
 function toCanonicalValue(value: unknown): unknown {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   if (Array.isArray(value)) {
     // Array order is meaningful (it is an argument list), so only the elements
     // are canonicalised. A hole / explicit undefined becomes null, matching what
@@ -548,7 +1104,9 @@ function toCanonicalValue(value: unknown): unknown {
       const entry = source[key];
       // Dropped, not nulled: `{ limit: undefined }` and `{}` are the same
       // request, and must land on the same fixture.
-      if (entry === undefined) continue;
+      if (entry === undefined) {
+        continue;
+      }
       sorted[key] = toCanonicalValue(entry);
     }
     return sorted;
@@ -564,7 +1122,9 @@ function toCanonicalValue(value: unknown): unknown {
  */
 export function canonicalJson(value: unknown): string {
   const canonical = toCanonicalValue(value);
-  if (canonical === undefined) return 'null';
+  if (canonical === undefined) {
+    return 'null';
+  }
   return JSON.stringify(canonical) ?? 'null';
 }
 
@@ -602,10 +1162,14 @@ export const IGNORED_VARIABLE_PATHS: Readonly<Record<string, readonly string[]>>
 export const REDACTED_PER_RUN_VALUE = '<redacted:per-run>';
 
 function cloneJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(cloneJsonValue);
+  if (Array.isArray(value)) {
+    return value.map(cloneJsonValue);
+  }
   if (typeof value === 'object' && value !== null) {
     const cloned: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) cloned[key] = cloneJsonValue(entry);
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      cloned[key] = cloneJsonValue(entry);
+    }
     return cloned;
   }
   return value;
@@ -618,7 +1182,9 @@ function deleteDotPath(root: Record<string, unknown>, dotPath: string): void {
     const next = cursor[segments[index]];
     // Tolerant by design: a path that does not exist in these variables is not
     // an error, it just means this call did not carry that field.
-    if (typeof next !== 'object' || next === null || Array.isArray(next)) return;
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) {
+      return;
+    }
     cursor = next as Record<string, unknown>;
   }
   delete cursor[segments[segments.length - 1]];
@@ -631,11 +1197,15 @@ function redactDotPath(root: Record<string, unknown>, dotPath: string): void {
     const next = cursor[segments[index]];
     // Tolerant, exactly like deleteDotPath: a path this call did not carry is
     // not an error, and must not be invented by the redaction.
-    if (typeof next !== 'object' || next === null || Array.isArray(next)) return;
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) {
+      return;
+    }
     cursor = next as Record<string, unknown>;
   }
   const leaf = segments[segments.length - 1];
-  if (Object.hasOwn(cursor, leaf)) cursor[leaf] = REDACTED_PER_RUN_VALUE;
+  if (Object.hasOwn(cursor, leaf)) {
+    cursor[leaf] = REDACTED_PER_RUN_VALUE;
+  }
 }
 
 function ignoredPathsFor(operationName: string): readonly string[] {
@@ -645,10 +1215,16 @@ function ignoredPathsFor(operationName: string): readonly string[] {
 /** `variables` with this operation's ignored dot paths removed. Never mutates the input. */
 export function stripIgnoredVariablePaths(operationName: string, variables: unknown): unknown {
   const ignoredPaths = ignoredPathsFor(operationName);
-  if (ignoredPaths.length === 0) return variables;
-  if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) return variables;
+  if (ignoredPaths.length === 0) {
+    return variables;
+  }
+  if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) {
+    return variables;
+  }
   const stripped = cloneJsonValue(variables) as Record<string, unknown>;
-  for (const dotPath of ignoredPaths) deleteDotPath(stripped, dotPath);
+  for (const dotPath of ignoredPaths) {
+    deleteDotPath(stripped, dotPath);
+  }
   return stripped;
 }
 
@@ -667,10 +1243,16 @@ export function stripIgnoredVariablePaths(operationName: string, variables: unkn
  */
 export function redactIgnoredVariablePaths(operationName: string, variables: unknown): unknown {
   const ignoredPaths = ignoredPathsFor(operationName);
-  if (ignoredPaths.length === 0) return variables;
-  if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) return variables;
+  if (ignoredPaths.length === 0) {
+    return variables;
+  }
+  if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) {
+    return variables;
+  }
   const redacted = cloneJsonValue(variables) as Record<string, unknown>;
-  for (const dotPath of ignoredPaths) redactDotPath(redacted, dotPath);
+  for (const dotPath of ignoredPaths) {
+    redactDotPath(redacted, dotPath);
+  }
   return redacted;
 }
 
@@ -704,12 +1286,18 @@ export function findSensitiveVariableKeys(variables: unknown): string[] {
   const sensitiveKeys = new Set<string>();
   const walk = (value: unknown): void => {
     if (Array.isArray(value)) {
-      for (const element of value) walk(element);
+      for (const element of value) {
+        walk(element);
+      }
       return;
     }
-    if (typeof value !== 'object' || value === null) return;
+    if (typeof value !== 'object' || value === null) {
+      return;
+    }
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-      if (SENSITIVE_VARIABLE_KEY_PATTERN.test(key) && entry !== REDACTED_PER_RUN_VALUE) sensitiveKeys.add(key);
+      if (SENSITIVE_VARIABLE_KEY_PATTERN.test(key) && entry !== REDACTED_PER_RUN_VALUE) {
+        sensitiveKeys.add(key);
+      }
       walk(entry);
     }
   };
@@ -1034,7 +1622,9 @@ function visitPersonFields(root: unknown, options: ScreenshotPersonOptions, visi
       node.forEach((element, index) => walk(element, `${path}[${index}]`));
       return;
     }
-    if (typeof node !== 'object' || node === null) return;
+    if (typeof node !== 'object' || node === null) {
+      return;
+    }
     const container = node as Record<string, unknown>;
 
     // A field name claimed by an earlier group is not offered to a later one,
@@ -1042,11 +1632,15 @@ function visitPersonFields(root: unknown, options: ScreenshotPersonOptions, visi
     const claimed = new Set<string>();
     for (const group of PSEUDONYMISED_PERSON_FIELDS) {
       const personId = container[group.idKey];
-      if (typeof personId !== 'string' || personId.length === 0) continue;
+      if (typeof personId !== 'string' || personId.length === 0) {
+        continue;
+      }
       const fields: { key: string; kind: PersonFieldKind }[] = [];
       const collect = (keys: readonly string[], kind: PersonFieldKind): void => {
         for (const key of keys) {
-          if (claimed.has(key) || !Object.hasOwn(container, key)) continue;
+          if (claimed.has(key) || !Object.hasOwn(container, key)) {
+            continue;
+          }
           fields.push({ key, kind });
         }
       };
@@ -1054,29 +1648,45 @@ function visitPersonFields(root: unknown, options: ScreenshotPersonOptions, visi
       collect(group.handleKeys, 'handle');
       collect(group.avatarKeys, 'avatar');
       collect(group.emailKeys, 'email');
-      if (fields.length === 0) continue;
-      for (const field of fields) claimed.add(field.key);
+      if (fields.length === 0) {
+        continue;
+      }
+      for (const field of fields) {
+        claimed.add(field.key);
+      }
       // Claimed first, then skipped: our own account's fields must not fall
       // through to a later group and be rewritten by it.
-      if (personId === options.ownUserId || approvedTestUserIds.has(personId) || nonPersonIds.has(personId)) continue;
+      if (personId === options.ownUserId || approvedTestUserIds.has(personId) || nonPersonIds.has(personId)) {
+        continue;
+      }
       for (const field of fields) {
         const value = container[field.key];
-        if (typeof value !== 'string' || value.length === 0) continue;
+        if (typeof value !== 'string' || value.length === 0) {
+          continue;
+        }
         visit({ container, key: field.key, kind: field.kind, identity: personId, path: `${path}.${field.key}`, value });
       }
     }
 
     for (const key of PSEUDONYMISED_HANDLE_ONLY_KEYS) {
-      if (claimed.has(key)) continue;
+      if (claimed.has(key)) {
+        continue;
+      }
       const value = container[key];
-      if (typeof value !== 'string' || value.length === 0) continue;
+      if (typeof value !== 'string' || value.length === 0) {
+        continue;
+      }
       // The handle IS the identity here, so an already-rewritten one would hash
       // onto a different pseudonym every pass. Recognise and leave it.
-      if (PSEUDONYM_HANDLE_PATTERN.test(value)) continue;
+      if (PSEUDONYM_HANDLE_PATTERN.test(value)) {
+        continue;
+      }
       visit({ container, key, kind: 'handle', identity: value, path: `${path}.${key}`, value });
     }
 
-    for (const [key, entry] of Object.entries(container)) walk(entry, path ? `${path}.${key}` : key);
+    for (const [key, entry] of Object.entries(container)) {
+      walk(entry, path ? `${path}.${key}` : key);
+    }
   };
 
   walk(root, '');
@@ -1114,7 +1724,9 @@ export function pseudonymiseResponse(response: unknown, options: ScreenshotPerso
     const replacement = pseudonymFor(kind, identity);
     // Already pseudonymous: leave the bytes alone and do not count it, so a
     // second pass produces a byte-identical file and `persons=0`.
-    if (replacement === value) return;
+    if (replacement === value) {
+      return;
+    }
     container[key] = replacement;
     identities.add(identity);
     fields += 1;
@@ -1134,9 +1746,15 @@ export function pseudonymiseResponse(response: unknown, options: ScreenshotPerso
 export function findUnpseudonymisedPersonFields(response: unknown, options: ScreenshotPersonOptions): string[] {
   const offenders: string[] = [];
   visitPersonFields(response, options, ({ kind, path, value }) => {
-    if (kind === 'displayName' && isPseudonymDisplayName(value)) return;
-    if (kind === 'handle' && PSEUDONYM_HANDLE_PATTERN.test(value)) return;
-    if (kind === 'email' && value.endsWith(`@${PSEUDONYM_EMAIL_DOMAIN}`)) return;
+    if (kind === 'displayName' && isPseudonymDisplayName(value)) {
+      return;
+    }
+    if (kind === 'handle' && PSEUDONYM_HANDLE_PATTERN.test(value)) {
+      return;
+    }
+    if (kind === 'email' && value.endsWith(`@${PSEUDONYM_EMAIL_DOMAIN}`)) {
+      return;
+    }
     // An avatar that reaches here is a non-empty string, and a pseudonymised
     // avatar is always `null` — so there is nothing to forgive.
     offenders.push(`${path} = ${JSON.stringify(value)}`);
@@ -1189,7 +1807,9 @@ export function resolveOperationName(body: { operationName?: unknown; query?: un
   if (typeof body.operationName === 'string' && OPERATION_NAME_PATTERN.test(body.operationName)) {
     return body.operationName;
   }
-  if (typeof body.query !== 'string') return null;
+  if (typeof body.query !== 'string') {
+    return null;
+  }
   const declared = body.query.match(/\b(query|mutation|subscription)\s+([A-Za-z_]\w*)/);
   return declared ? declared[2] : null;
 }
@@ -1312,7 +1932,9 @@ export function batchedOperationSpec(operationName: string): BatchedOperationSpe
 function readDotPath(root: unknown, dotPath: string): unknown {
   let cursor: unknown = root;
   for (const segment of dotPath.split('.')) {
-    if (typeof cursor !== 'object' || cursor === null || Array.isArray(cursor)) return undefined;
+    if (typeof cursor !== 'object' || cursor === null || Array.isArray(cursor)) {
+      return undefined;
+    }
     cursor = (cursor as Record<string, unknown>)[segment];
   }
   return cursor;
@@ -1324,7 +1946,9 @@ function setDotPath(root: Record<string, unknown>, dotPath: string, value: unkno
   let cursor: Record<string, unknown> = root;
   for (let index = 0; index < segments.length - 1; index += 1) {
     const next = cursor[segments[index]];
-    if (typeof next !== 'object' || next === null || Array.isArray(next)) return false;
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) {
+      return false;
+    }
     cursor = next as Record<string, unknown>;
   }
   cursor[segments[segments.length - 1]] = value;
@@ -1339,8 +1963,12 @@ function setDotPath(root: Record<string, unknown>, dotPath: string, value: unkno
  */
 export function batchRequestIds(spec: BatchedOperationSpec, variables: unknown): string[] | null {
   const ids = readDotPath(variables, spec.idsVariablePath);
-  if (!Array.isArray(ids)) return null;
-  if (!ids.every((id): id is string => typeof id === 'string')) return null;
+  if (!Array.isArray(ids)) {
+    return null;
+  }
+  if (!ids.every((id): id is string => typeof id === 'string')) {
+    return null;
+  }
   return ids;
 }
 
@@ -1352,7 +1980,9 @@ export function batchRequestIds(spec: BatchedOperationSpec, variables: unknown):
  */
 export function batchScopeKey(operationName: string, spec: BatchedOperationSpec, variables: unknown): string {
   const stripped = stripIgnoredVariablePaths(operationName, variables ?? {});
-  if (typeof stripped !== 'object' || stripped === null || Array.isArray(stripped)) return canonicalJson(stripped);
+  if (typeof stripped !== 'object' || stripped === null || Array.isArray(stripped)) {
+    return canonicalJson(stripped);
+  }
   const withoutIds = cloneJsonValue(stripped) as Record<string, unknown>;
   deleteDotPath(withoutIds, spec.idsVariablePath);
   return canonicalJson(withoutIds);
@@ -1360,8 +1990,12 @@ export function batchScopeKey(operationName: string, spec: BatchedOperationSpec,
 
 /** The id one response item answers for, or `null` when the item does not carry one. */
 function batchItemId(spec: BatchedOperationSpec, item: unknown): string | null {
-  if (spec.responseIdField === null) return typeof item === 'string' ? item : null;
-  if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
+  if (spec.responseIdField === null) {
+    return typeof item === 'string' ? item : null;
+  }
+  if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+    return null;
+  }
   const id = (item as Record<string, unknown>)[spec.responseIdField];
   return typeof id === 'string' ? id : null;
 }
@@ -1381,15 +2015,24 @@ export function indexBatchItemsById(
   response: unknown,
 ): Map<string, unknown[]> | null {
   const items = readDotPath(response, spec.responseListPath);
-  if (!Array.isArray(items)) return null;
+  if (!Array.isArray(items)) {
+    return null;
+  }
   const itemsById = new Map<string, unknown[]>();
-  for (const id of recordedIds) itemsById.set(id, []);
+  for (const id of recordedIds) {
+    itemsById.set(id, []);
+  }
   for (const item of items) {
     const id = batchItemId(spec, item);
-    if (id === null) continue;
+    if (id === null) {
+      continue;
+    }
     const bucket = itemsById.get(id);
-    if (bucket) bucket.push(item);
-    else itemsById.set(id, [item]);
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      itemsById.set(id, [item]);
+    }
   }
   return itemsById;
 }
@@ -1412,7 +2055,9 @@ export function collectBatchItems(
   const answeredIds: string[] = [];
   const seenIds = new Set<string>();
   for (const requestedId of requestedIds) {
-    if (seenIds.has(requestedId)) continue;
+    if (seenIds.has(requestedId)) {
+      continue;
+    }
     seenIds.add(requestedId);
     const recordedItems = itemsById.get(requestedId);
     if (!recordedItems) {
@@ -1439,7 +2084,9 @@ export function composeBatchedResponse(
     return { ok: false };
   }
   const composed = cloneJsonValue(templateResponse) as Record<string, unknown>;
-  if (!setDotPath(composed, spec.responseListPath, [...items])) return { ok: false };
+  if (!setDotPath(composed, spec.responseListPath, [...items])) {
+    return { ok: false };
+  }
   return { ok: true, response: composed };
 }
 
@@ -1520,6 +2167,33 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
   GetPartnerAppsEnabled: {
     response: { data: { partnerAppsEnabled: false } },
     reason: 'partner apps are off in production, where the set is recorded',
+  },
+  // query GetUserPublicPlaylists — packages/shared/graphql/src/operations/playlists.ts
+  // (#8387). The captured profile Progress tab mounts the Playlists shelf, which
+  // renders nothing for an empty answer, so the profile shots draw exactly as
+  // they were recorded. The pinned set predates the query; record it in the next
+  // re-record once the backend that answers it is in production.
+  GetUserPublicPlaylists: {
+    response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
+    reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
+  },
+  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
+  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
+  // every night with the benchmark ledger, so a recorded copy would date the
+  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
+  GetNewBenchmarksForMe: {
+    response: { data: { newBenchmarksForMe: [] } },
+    reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
+  },
+  // query GetMyDraftClimbCount — packages/shared/graphql/src/operations/playlists.ts.
+  // The Climbs menu's "My drafts (N)" row and My climbs' "· N drafts" read it.
+  // At 0 the row hides and the hero reads
+  // "N climbs", exactly as the screens were recorded. The pinned set predates the
+  // query; record it in the next re-record once the backend that answers it is in
+  // production.
+  GetMyDraftClimbCount: {
+    response: { data: { myDraftClimbCount: 0 } },
+    reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',
   },
 };
 
@@ -1665,7 +2339,9 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function captureScenarioProblem(capture: unknown): string | null {
-  if (!isRecord(capture)) return 'capture must be an object';
+  if (!isRecord(capture)) {
+    return 'capture must be an object';
+  }
   if (
     capture.profileSessionId !== undefined &&
     (typeof capture.profileSessionId !== 'string' ||
@@ -1706,32 +2382,64 @@ function captureScenarioProblem(capture: unknown): string | null {
  * that failed, or `null` when the path is safe.
  */
 function unsafeFixtureFileRule(file: string, requiredPrefix: 'graphql/' | 'static/'): string | null {
-  if (file.startsWith('/')) return 'must not be an absolute path';
-  if (file.includes('\\')) return 'must not contain a backslash';
-  if (file.split('/').includes('..')) return 'must not contain a ".." segment';
-  if (!file.startsWith(requiredPrefix)) return `must start with "${requiredPrefix}"`;
+  if (file.startsWith('/')) {
+    return 'must not be an absolute path';
+  }
+  if (file.includes('\\')) {
+    return 'must not contain a backslash';
+  }
+  if (file.split('/').includes('..')) {
+    return 'must not contain a ".." segment';
+  }
+  if (!file.startsWith(requiredPrefix)) {
+    return `must start with "${requiredPrefix}"`;
+  }
   return null;
 }
 
 function graphqlEntryProblem(entry: unknown, index: number): string | null {
-  if (!isRecord(entry)) return `graphql[${index}] is not an object`;
-  if (!isNonEmptyString(entry.operationName)) return `graphql[${index}].operationName must be a non-empty string`;
-  if (!isNonEmptyString(entry.documentHash)) return `graphql[${index}].documentHash must be a non-empty string`;
-  if (!isNonEmptyString(entry.variablesHash)) return `graphql[${index}].variablesHash must be a non-empty string`;
-  if (!isNonEmptyString(entry.file)) return `graphql[${index}].file must be a non-empty string`;
+  if (!isRecord(entry)) {
+    return `graphql[${index}] is not an object`;
+  }
+  if (!isNonEmptyString(entry.operationName)) {
+    return `graphql[${index}].operationName must be a non-empty string`;
+  }
+  if (!isNonEmptyString(entry.documentHash)) {
+    return `graphql[${index}].documentHash must be a non-empty string`;
+  }
+  if (!isNonEmptyString(entry.variablesHash)) {
+    return `graphql[${index}].variablesHash must be a non-empty string`;
+  }
+  if (!isNonEmptyString(entry.file)) {
+    return `graphql[${index}].file must be a non-empty string`;
+  }
   const fileRule = unsafeFixtureFileRule(entry.file, 'graphql/');
-  if (fileRule) return `graphql[${index}].file ${fileRule}`;
+  if (fileRule) {
+    return `graphql[${index}].file ${fileRule}`;
+  }
   return null;
 }
 
 function staticEntryProblem(entry: unknown, index: number): string | null {
-  if (!isRecord(entry)) return `static[${index}] is not an object`;
-  if (!isNonEmptyString(entry.path)) return `static[${index}].path must be a non-empty string`;
-  if (typeof entry.query !== 'string') return `static[${index}].query must be a string`;
-  if (!isNonEmptyString(entry.file)) return `static[${index}].file must be a non-empty string`;
+  if (!isRecord(entry)) {
+    return `static[${index}] is not an object`;
+  }
+  if (!isNonEmptyString(entry.path)) {
+    return `static[${index}].path must be a non-empty string`;
+  }
+  if (typeof entry.query !== 'string') {
+    return `static[${index}].query must be a string`;
+  }
+  if (!isNonEmptyString(entry.file)) {
+    return `static[${index}].file must be a non-empty string`;
+  }
   const fileRule = unsafeFixtureFileRule(entry.file, 'static/');
-  if (fileRule) return `static[${index}].file ${fileRule}`;
-  if (!isNonEmptyString(entry.contentType)) return `static[${index}].contentType must be a non-empty string`;
+  if (fileRule) {
+    return `static[${index}].file ${fileRule}`;
+  }
+  if (!isNonEmptyString(entry.contentType)) {
+    return `static[${index}].contentType must be a non-empty string`;
+  }
   if (typeof entry.bytes !== 'number' || !Number.isInteger(entry.bytes) || entry.bytes < 0) {
     return `static[${index}].bytes must be a non-negative integer`;
   }
@@ -1762,8 +2470,9 @@ function staticEntryProblem(entry: unknown, index: number): string | null {
           typeof source.sha256 !== 'string' ||
           !/^[a-f0-9]{64}$/.test(source.sha256),
       )
-    )
+    ) {
       return `static[${index}].response is not a bounded CPP application failure`;
+    }
   }
   return null;
 }
@@ -1779,18 +2488,30 @@ export type ScreenshotFixtureManifestValidation =
  * checked and the reason names the field that failed.
  */
 export function validateScreenshotFixtureManifest(value: unknown): ScreenshotFixtureManifestValidation {
-  if (!isRecord(value)) return { ok: false, reason: 'manifest is not a JSON object' };
+  if (!isRecord(value)) {
+    return { ok: false, reason: 'manifest is not a JSON object' };
+  }
   if (value.formatVersion !== SCREENSHOT_FIXTURE_FORMAT_VERSION) {
     return {
       ok: false,
       reason: `formatVersion must be ${SCREENSHOT_FIXTURE_FORMAT_VERSION}, got ${JSON.stringify(value.formatVersion)}`,
     };
   }
-  if (!isNonEmptyString(value.recordedAt)) return { ok: false, reason: 'recordedAt must be a non-empty string' };
-  if (!isNonEmptyString(value.frozenNow)) return { ok: false, reason: 'frozenNow must be a non-empty string' };
-  if (!isNonEmptyString(value.upstream)) return { ok: false, reason: 'upstream must be a non-empty string' };
-  if (typeof value.accountEmail !== 'string') return { ok: false, reason: 'accountEmail must be a string' };
-  if (typeof value.accountUserId !== 'string') return { ok: false, reason: 'accountUserId must be a string' };
+  if (!isNonEmptyString(value.recordedAt)) {
+    return { ok: false, reason: 'recordedAt must be a non-empty string' };
+  }
+  if (!isNonEmptyString(value.frozenNow)) {
+    return { ok: false, reason: 'frozenNow must be a non-empty string' };
+  }
+  if (!isNonEmptyString(value.upstream)) {
+    return { ok: false, reason: 'upstream must be a non-empty string' };
+  }
+  if (typeof value.accountEmail !== 'string') {
+    return { ok: false, reason: 'accountEmail must be a string' };
+  }
+  if (typeof value.accountUserId !== 'string') {
+    return { ok: false, reason: 'accountUserId must be a string' };
+  }
   if (value.approvedTestUserIds !== undefined) {
     if (
       !Array.isArray(value.approvedTestUserIds) ||
@@ -1805,20 +2526,32 @@ export function validateScreenshotFixtureManifest(value: unknown): ScreenshotFix
       return { ok: false, reason: 'approvedTestUserIds must be an array of unique lowercase UUIDs' };
     }
   }
-  if (typeof value.flow !== 'string') return { ok: false, reason: 'flow must be a string' };
+  if (typeof value.flow !== 'string') {
+    return { ok: false, reason: 'flow must be a string' };
+  }
   if (value.capture !== undefined) {
     const problem = captureScenarioProblem(value.capture);
-    if (problem) return { ok: false, reason: problem };
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
   }
-  if (!Array.isArray(value.graphql)) return { ok: false, reason: 'graphql must be an array' };
-  if (!Array.isArray(value.static)) return { ok: false, reason: 'static must be an array' };
+  if (!Array.isArray(value.graphql)) {
+    return { ok: false, reason: 'graphql must be an array' };
+  }
+  if (!Array.isArray(value.static)) {
+    return { ok: false, reason: 'static must be an array' };
+  }
   for (const [index, entry] of value.graphql.entries()) {
     const problem = graphqlEntryProblem(entry, index);
-    if (problem) return { ok: false, reason: problem };
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
   }
   for (const [index, entry] of value.static.entries()) {
     const problem = staticEntryProblem(entry, index);
-    if (problem) return { ok: false, reason: problem };
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
   }
   return { ok: true, manifest: value as ScreenshotFixtureManifest };
 }
@@ -1963,7 +2696,9 @@ export function formatScreenshotBackendLine(line: ScreenshotBackendLogLine): str
       case 'hit':
         switch (line.kind) {
           case 'graphql': {
-            if (line.composed === null) return `HIT graphql ${line.operationName} ${line.hash12}`;
+            if (line.composed === null) {
+              return `HIT graphql ${line.operationName} ${line.hash12}`;
+            }
             const uncovered =
               line.uncoveredCount > 0 ? ` uncovered=${line.uncoveredCount} ids=${line.uncoveredIds.join(',')}` : '';
             return `HIT graphql ${line.operationName} ${line.hash12} composed=${line.composed}${uncovered}`;
@@ -2050,7 +2785,9 @@ function isAuthRoute(value: string): value is AuthRoute {
 /** Parse one log line, or `null` when it is not one of ours. */
 export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLogLine | null {
   const prefixIndex = line.indexOf(SCREENSHOT_BACKEND_LOG_PREFIX);
-  if (prefixIndex === -1) return null;
+  if (prefixIndex === -1) {
+    return null;
+  }
   // Sliced rather than anchored: the capture log is a tee of Metro/child output,
   // so our line often arrives behind a timestamp or a stream tag.
   const body = line.slice(prefixIndex + SCREENSHOT_BACKEND_LOG_PREFIX.length).trim();
@@ -2083,13 +2820,19 @@ export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLo
   }
 
   const hitStatic = HIT_STATIC_PATTERN.exec(body);
-  if (hitStatic) return { event: 'hit', kind: 'static', subject: hitStatic[1] };
+  if (hitStatic) {
+    return { event: 'hit', kind: 'static', subject: hitStatic[1] };
+  }
 
   const hitAuth = HIT_AUTH_PATTERN.exec(body);
-  if (hitAuth && isAuthRoute(hitAuth[1])) return { event: 'hit', kind: 'auth', route: hitAuth[1] };
+  if (hitAuth && isAuthRoute(hitAuth[1])) {
+    return { event: 'hit', kind: 'auth', route: hitAuth[1] };
+  }
 
   const defaulted = DEFAULT_GRAPHQL_PATTERN.exec(body);
-  if (defaulted) return { event: 'default', operationName: defaulted[1], hash12: defaulted[2] };
+  if (defaulted) {
+    return { event: 'default', operationName: defaulted[1], hash12: defaulted[2] };
+  }
 
   const missGraphql = MISS_GRAPHQL_PATTERN.exec(body);
   if (missGraphql && isGraphqlMissReason(missGraphql[3])) {
@@ -2104,13 +2847,19 @@ export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLo
   }
 
   const missStatic = MISS_STATIC_PATTERN.exec(body);
-  if (missStatic) return { event: 'miss', kind: 'static', subject: missStatic[1] };
+  if (missStatic) {
+    return { event: 'miss', kind: 'static', subject: missStatic[1] };
+  }
 
   const missRoute = MISS_ROUTE_PATTERN.exec(body);
-  if (missRoute) return { event: 'miss', kind: 'route', method: missRoute[1], path: missRoute[2] };
+  if (missRoute) {
+    return { event: 'miss', kind: 'route', method: missRoute[1], path: missRoute[2] };
+  }
 
   const missAuth = MISS_AUTH_PATTERN.exec(body);
-  if (missAuth) return { event: 'miss', kind: 'auth', email: missAuth[1], expectedEmail: missAuth[2] };
+  if (missAuth) {
+    return { event: 'miss', kind: 'auth', email: missAuth[1], expectedEmail: missAuth[2] };
+  }
 
   const recordedGraphql = RECORDED_GRAPHQL_PATTERN.exec(body);
   if (recordedGraphql) {
@@ -2129,13 +2878,19 @@ export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLo
   }
 
   const duplicate = DUP_PATTERN.exec(body);
-  if (duplicate) return { event: 'duplicate', operationName: duplicate[1], hash12: duplicate[2] };
+  if (duplicate) {
+    return { event: 'duplicate', operationName: duplicate[1], hash12: duplicate[2] };
+  }
 
   const upstreamError = UPSTREAM_ERROR_PATTERN.exec(body);
-  if (upstreamError) return { event: 'upstream-error', operationName: upstreamError[1], detail: upstreamError[2] };
+  if (upstreamError) {
+    return { event: 'upstream-error', operationName: upstreamError[1], detail: upstreamError[2] };
+  }
 
   const redacted = REDACTED_PATTERN.exec(body);
-  if (redacted) return { event: 'redacted', operationName: redacted[1] };
+  if (redacted) {
+    return { event: 'redacted', operationName: redacted[1] };
+  }
 
   const pseudonymised = PSEUDONYMISED_PATTERN.exec(body);
   if (pseudonymised) {
@@ -2148,15 +2903,23 @@ export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLo
   }
 
   const note = NOTE_PATTERN.exec(body);
-  if (note) return { event: 'note', operationName: note[1], note: note[2] };
+  if (note) {
+    return { event: 'note', operationName: note[1], note: note[2] };
+  }
 
-  if (body === 'WS connection_init ack') return { event: 'ws-ack' };
+  if (body === 'WS connection_init ack') {
+    return { event: 'ws-ack' };
+  }
 
   const wsSubscribe = WS_SUBSCRIBE_PATTERN.exec(body);
-  if (wsSubscribe) return { event: 'ws-subscribe', operationName: wsSubscribe[1] };
+  if (wsSubscribe) {
+    return { event: 'ws-subscribe', operationName: wsSubscribe[1] };
+  }
 
   const wsError = WS_ERROR_PATTERN.exec(body);
-  if (wsError) return { event: 'ws-error', message: wsError[1] };
+  if (wsError) {
+    return { event: 'ws-error', message: wsError[1] };
+  }
 
   return null;
 }
@@ -2240,7 +3003,9 @@ function describeProblem(line: ScreenshotBackendLogLine): ScreenshotBackendProbl
 
 /** The log lines that count as a problem in this mode. */
 function isProblemLine(line: ScreenshotBackendLogLine, mode: ScreenshotBackendMode): boolean {
-  if (mode === 'replay') return line.event === 'miss';
+  if (mode === 'replay') {
+    return line.event === 'miss';
+  }
   // Recording is ALLOWED to miss — that is what recording is. Only the two
   // things a recording run cannot fix by itself count against it.
   return line.event === 'upstream-error' || (line.event === 'miss' && (line.kind === 'route' || line.kind === 'auth'));
@@ -2280,11 +3045,19 @@ export function findScreenshotBackendProblems(logText: string, options: { mode: 
 
   for (const rawLine of logText.split('\n')) {
     const line = parseScreenshotBackendLogLine(rawLine);
-    if (!line) continue;
+    if (!line) {
+      continue;
+    }
     if (line.event === 'hit') {
-      if (line.kind !== 'graphql') continue;
-      if (line.composed !== 0) graphqlHitCount += 1;
-      if (batchedOperationSpec(line.operationName) === null) continue;
+      if (line.kind !== 'graphql') {
+        continue;
+      }
+      if (line.composed !== 0) {
+        graphqlHitCount += 1;
+      }
+      if (batchedOperationSpec(line.operationName) === null) {
+        continue;
+      }
       const coverage = batchCoverage.get(line.operationName) ?? {
         composedBatches: 0,
         covered: 0,
@@ -2295,17 +3068,26 @@ export function findScreenshotBackendProblems(logText: string, options: { mode: 
       } else {
         coverage.composedBatches += 1;
         coverage.covered += line.composed;
-        if (coverage.firstUncoveredIds.length === 0) coverage.firstUncoveredIds = [...line.uncoveredIds];
+        if (coverage.firstUncoveredIds.length === 0) {
+          coverage.firstUncoveredIds = [...line.uncoveredIds];
+        }
       }
       batchCoverage.set(line.operationName, coverage);
       continue;
     }
-    if (!isProblemLine(line, options.mode)) continue;
+    if (!isProblemLine(line, options.mode)) {
+      continue;
+    }
     const problem = describeProblem(line);
-    if (!problem) continue;
+    if (!problem) {
+      continue;
+    }
     const existing = problemCounts.get(problem.description);
-    if (existing) existing.count += 1;
-    else problemCounts.set(problem.description, { problem, count: 1 });
+    if (existing) {
+      existing.count += 1;
+    } else {
+      problemCounts.set(problem.description, { problem, count: 1 });
+    }
   }
 
   const problems = [...problemCounts.values()].map(
@@ -2320,7 +3102,9 @@ export function findScreenshotBackendProblems(logText: string, options: { mode: 
     // nothing else fills the row in, so the list would shoot with no send
     // marks and the gate would stay green.
     for (const [operationName, coverage] of batchCoverage) {
-      if (coverage.composedBatches === 0 || coverage.covered > 0) continue;
+      if (coverage.composedBatches === 0 || coverage.covered > 0) {
+        continue;
+      }
       problems.push(
         `${operationName} was asked for ${coverage.composedBatches} batch(es) and the recorded set covers none of ` +
           `the requested ids (e.g. ${coverage.firstUncoveredIds.join(', ')}) — the app is asking about rows the ` +
@@ -2329,7 +3113,9 @@ export function findScreenshotBackendProblems(logText: string, options: { mode: 
     }
   }
 
-  if (options.mode === 'replay' && graphqlHitCount === 0) problems.push(NO_GRAPHQL_HIT_PROBLEM);
+  if (options.mode === 'replay' && graphqlHitCount === 0) {
+    problems.push(NO_GRAPHQL_HIT_PROBLEM);
+  }
   return problems;
 }
 
@@ -2353,16 +3139,22 @@ export function findScreenshotBackendNotes(logText: string): string[] {
   const defaultedByOperation = new Map<string, number>();
   for (const rawLine of logText.split('\n')) {
     const line = parseScreenshotBackendLogLine(rawLine);
-    if (!line) continue;
+    if (!line) {
+      continue;
+    }
     if (line.event === 'default') {
       defaultedByOperation.set(line.operationName, (defaultedByOperation.get(line.operationName) ?? 0) + 1);
       continue;
     }
-    if (line.event !== 'hit' || line.kind !== 'graphql' || line.uncoveredCount === 0) continue;
+    if (line.event !== 'hit' || line.kind !== 'graphql' || line.uncoveredCount === 0) {
+      continue;
+    }
     const seen = uncoveredByOperation.get(line.operationName) ?? { batches: 0, ids: 0, emptyBatches: 0 };
     seen.batches += 1;
     seen.ids += line.uncoveredCount;
-    if (line.composed === 0) seen.emptyBatches += 1;
+    if (line.composed === 0) {
+      seen.emptyBatches += 1;
+    }
     uncoveredByOperation.set(line.operationName, seen);
   }
   const uncoveredNotes = [...uncoveredByOperation.entries()].map(([operationName, { batches, ids, emptyBatches }]) => {

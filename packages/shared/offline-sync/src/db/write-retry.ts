@@ -36,9 +36,9 @@
 //     no ladder could outlast; after it the longest holder is one batch.
 //   - A caller may then run a smaller fallback write (mobile's outbox-only tick
 //     degrade) on the remaining budget.
-// Worst case 2500 + 150 + 1500 + 1000 + 150 + 1000 = 6.3s, under the hard
-// OFFLINE_LOCAL_WRITE_BUDGET_MS wall-clock cap, so no composition of per-attempt
-// timeouts can overrun it.
+// Native waits and retry gaps total at most 2500 + 150 + 1500 + 1000 + 150 +
+// 1000 = 6.3s. Ticks can wait in the app queue until the shared nine-second
+// deadline. Always await an admitted transaction through commit or rollback.
 //
 // The case this deliberately does NOT try to outlast: VACUUM holds an exclusive
 // lock for the whole rebuild, order 5-20s on a 200-400MB database (see
@@ -166,8 +166,12 @@ export async function runLocalWriteWithRetry<T>(
 
   const settle = (recovered: boolean) => {
     // Only when the ladder actually ran — a clean first attempt reports nothing.
-    if (attempt <= 1 && recovered) return;
-    if (!onSettled) return;
+    if (attempt <= 1 && recovered) {
+      return;
+    }
+    if (!onSettled) {
+      return;
+    }
     try {
       onSettled({ attempts: attempt, error: lastError, recovered, elapsedMs: now() - startedAt });
     } catch {

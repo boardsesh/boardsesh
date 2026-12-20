@@ -1,4 +1,6 @@
 import { AppState, Platform } from 'react-native';
+import type { BleConnectionDiagnostics } from '../sentry';
+import type { DiagnosticAttributes } from '../mobile-diagnostics';
 import { type Device, type Characteristic, type BleError } from 'react-native-ble-plx';
 import {
   UART_SERVICE_UUID,
@@ -14,13 +16,21 @@ import {
   blePlxErrorCodes,
   BleWriteDisconnectedError,
 } from '@boardsesh/ble-protocol';
+import { writeChunkSeries } from '@boardsesh/ble-protocol/transport';
 import { getBleManager } from './ble-manager';
 import { noteBleScanStarted, releaseBleScan } from './ble-scan-slot';
 import { uint8ArrayToBase64, base64ToHex, serviceDataToHex } from './base64';
 import { waitForBlePoweredOn } from './availability';
 import { isLikelyBoardDevice } from './board-device-filter';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
+import { BleEvidenceCollector, blePlxEvidencePacket, type BleConnectionEvidence } from './controller-evidence';
 import { upsertDiscoveredDevice } from './scan-device-cache';
+import {
+  backgroundSafeDelay,
+  connectionTimeoutError,
+  remainingNativeTimeoutMs,
+  settleBeforeDeadline,
+} from './connect-deadline';
 import { setBackgroundSafeTimeout } from './background-safe-timeout';
 import type {
   BleAdapterOptions,
@@ -49,61 +59,6 @@ const MIN_RETRY_CONNECT_WINDOW_MS = 2_000;
 // the fallback when negotiation fails.
 const REQUESTED_ATT_MTU = 247;
 const DEFAULT_ATT_MTU = 23;
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-// The connect stage waits on the native clock as well as the JS one, so a
-// connect from the session notification's bulb (#7038) still gets its retry and
-// still ends on time while Android has paused JS timers. iOS gets the plain JS
-// timer from the same helper.
-const backgroundSafeDelay = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setBackgroundSafeTimeout(resolve, ms);
-  });
-
-type DeadlineSettlement<T> =
-  | { kind: 'fulfilled'; result: T }
-  | { kind: 'rejected'; error: unknown }
-  | { kind: 'deadline' };
-
-/**
- * Settle one connect-stage operation without extending the stage's shared
- * deadline. Both fulfillment and rejection handlers stay attached after the
- * deadline wins, so a late native promise cannot become an unhandled rejection.
- */
-async function settleBeforeDeadline<T>(
-  operation: () => Promise<T>,
-  deadlineMs: number,
-): Promise<DeadlineSettlement<T>> {
-  const remainingMs = deadlineMs - performance.now();
-  if (remainingMs <= 0) return { kind: 'deadline' };
-
-  let cancelDeadline: (() => void) | null = null;
-  const operationSettlement = Promise.resolve()
-    .then(operation)
-    .then(
-      (result): DeadlineSettlement<T> => ({ kind: 'fulfilled', result }),
-      (error: unknown): DeadlineSettlement<T> => ({ kind: 'rejected', error }),
-    );
-  const deadlineSettlement = new Promise<DeadlineSettlement<T>>((resolve) => {
-    cancelDeadline = setBackgroundSafeTimeout(() => resolve({ kind: 'deadline' }), remainingMs);
-  });
-
-  return Promise.race([operationSettlement, deadlineSettlement]).finally(() => {
-    cancelDeadline?.();
-  });
-}
-
-// What is left of the connect budget, in whole milliseconds, for ble-plx's
-// native connect timeout (#7038). Rounded up and never below 1: ble-plx reads
-// an integer, and a 0 would time the attempt out before it began.
-function remainingNativeTimeoutMs(deadlineMs: number): number {
-  return Math.max(1, Math.ceil(deadlineMs - performance.now()));
-}
-
-function connectionTimeoutError(): Error {
-  return new Error('Connection timed out — board may be powered off');
-}
 
 /**
  * Whether the inter-chunk pacing timer will actually fire right now.
@@ -145,6 +100,21 @@ async function findWriteCharacteristic(
 
 export class RNBleAdapter implements BluetoothAdapter {
   private connectedDevice: Device | null = null;
+  private controllerEvidence?: BleConnectionEvidence;
+  private evidenceCollector?: BleEvidenceCollector;
+  getControllerEvidence(): BleConnectionEvidence | undefined {
+    if (!this.controllerEvidence || !this.evidenceCollector) {
+      return this.controllerEvidence;
+    }
+    return {
+      ...this.controllerEvidence,
+      scan: this.evidenceCollector.snapshot(
+        this.controllerEvidence.selectedDeviceId,
+        this.controllerEvidence.scan.complete,
+      ),
+    };
+  }
+
   private writeCharacteristic: Characteristic | null = null;
   private disconnectCallback: ((info?: BleDisconnectInfo) => void) | null = null;
   private disconnectSubscription: { remove: () => void } | null = null;
@@ -174,12 +144,14 @@ export class RNBleAdapter implements BluetoothAdapter {
   // (133 or 147), null when Android left the status out, and undefined when no
   // retry ran. For analytics: which handshake failure the retry was spent on.
   private lastConnectFirstAttemptCode: number | null | undefined = undefined;
+  private readonly onDiagnosticPhase?: BleAdapterOptions['onDiagnosticPhase'];
 
   constructor(
     private readonly devicePicker: DevicePickerFn,
     private readonly scanFamily: BoardScanFamily = 'aurora',
     options?: BleAdapterOptions,
   ) {
+    this.onDiagnosticPhase = options?.onDiagnosticPhase;
     this.preferWriteWithResponse = options?.preferWriteWithResponse ?? false;
     this.enableAndroidConnectRetry = options?.enableAndroidConnectRetry ?? false;
   }
@@ -205,7 +177,9 @@ export class RNBleAdapter implements BluetoothAdapter {
     // a spinner. iOS keeps its fire-and-forget stop.
     if (this.enableAndroidConnectRetry) {
       const scanStop = await settleBeforeDeadline(() => scanStopped, deadlineMs);
-      if (scanStop.kind === 'deadline') throw connectionTimeoutError();
+      if (scanStop.kind === 'deadline') {
+        throw connectionTimeoutError();
+      }
     }
 
     // ble-plx also times each attempt out on a native (RxJava) timer, which
@@ -248,7 +222,9 @@ export class RNBleAdapter implements BluetoothAdapter {
       () => getBleManager().cancelDeviceConnection(selectedDeviceId),
       deadlineMs,
     );
-    if (cleanup.kind === 'deadline') throw firstError;
+    if (cleanup.kind === 'deadline') {
+      throw firstError;
+    }
 
     // Checked after cleanup, which can eat into the budget. With this much left
     // the backoff always ends before the deadline, so a plain wait is enough.
@@ -278,6 +254,32 @@ export class RNBleAdapter implements BluetoothAdapter {
     throw secondAttempt.error;
   }
 
+  private diagnosticPhase(phase: string, attributes?: DiagnosticAttributes): void {
+    try {
+      this.onDiagnosticPhase?.(phase, attributes);
+    } catch {
+      /* No transport side effects. */
+    }
+  }
+
+  async getConnectionDiagnostics(): Promise<BleConnectionDiagnostics | null> {
+    const characteristic = this.writeCharacteristic;
+    if (!this.connectedDevice || !characteristic) {
+      return null;
+    }
+    const usesWithoutResponse =
+      !this.preferWriteWithResponse &&
+      (this.scanFamily !== 'moonboard' || (characteristic.isWritableWithoutResponse ?? true));
+    return {
+      chosenWriteType: usesWithoutResponse ? 'withoutResponse' : 'withResponse',
+      supportsWriteWithoutResponse: characteristic.isWritableWithoutResponse,
+      supportsWriteWithResponse: characteristic.isWritableWithResponse,
+      negotiatedMtu: this.negotiatedMtu,
+      chunkSize:
+        this.scanFamily === 'moonboard' ? MAX_BLUETOOTH_MESSAGE_SIZE : effectiveChunkSizeForMtu(this.negotiatedMtu),
+    };
+  }
+
   async isAvailable(): Promise<boolean> {
     return waitForBlePoweredOn();
   }
@@ -303,6 +305,9 @@ export class RNBleAdapter implements BluetoothAdapter {
     // negotiation can't write with the previous connection's stale MTU, and
     // whose reconnect fails before the GATT connect (scan error, board not
     // found) reports 0 attempts rather than the previous connect's numbers.
+    const evidenceCollector = new BleEvidenceCollector('connection_picker', Platform.OS);
+    this.evidenceCollector = evidenceCollector;
+    this.controllerEvidence = { scan: evidenceCollector.snapshot() };
     this.negotiatedMtu = DEFAULT_ATT_MTU;
     this.lastConnectAttemptCount = 0;
     this.lastConnectRetrySucceeded = false;
@@ -334,13 +339,16 @@ export class RNBleAdapter implements BluetoothAdapter {
     // searching → list. Idempotent: the grace timer, the scan timeout and the
     // picker's "Search for any board" can each call it.
     const endTargetSearch = () => {
-      if (!autoSelecting) return;
+      if (!autoSelecting) {
+        return;
+      }
       autoSelecting = false;
       targetListeners?.onTargetSearchEnded();
     };
 
     // The picker opens at the tap for every connect: in `searching` with a saved
     // board, straight into the list without one.
+    this.diagnosticPhase('picker-present');
     this.devicePicker(
       (onUpdate, onScanStopped, listeners) => {
         updateListener = onUpdate;
@@ -382,18 +390,24 @@ export class RNBleAdapter implements BluetoothAdapter {
       // actively in the foreground and merges ADV + SCAN_RSP before filtering, so
       // the native iOS path keeps its service filter on purpose.
       // High-power scan options (LowLatency on Android) — see scan-options.ts.
+      this.diagnosticPhase('scan-start');
       noteBleScanStarted(scanToken);
       void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (scanError) {
-          if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
+          if (releaseBleScan(scanToken)) {
+            void getBleManager().stopDeviceScan();
+          }
           // Surface the failure immediately so the user sees feedback instead
           // of waiting out the 30s scan window (the picker, if open, closes too).
           rejectSelection(new Error(`BLE scan failed: ${scanError.message}`));
           return;
         }
 
-        if (!scannedDevice) return;
+        if (!scannedDevice) {
+          return;
+        }
 
+        const evidence = evidenceCollector.observe(blePlxEvidencePacket(scannedDevice));
         const deviceName = scannedDevice.localName ?? scannedDevice.name ?? undefined;
         // Overflow UUIDs cover iOS peripherals whose advertisement is too full
         // to carry the service list in the main packet.
@@ -409,6 +423,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
         const device: DiscoveredDevice = {
           deviceId: scannedDevice.id,
+          evidence,
           name: deviceName,
           rssi: scannedDevice.rssi ?? -100,
           // ble-plx surfaces these as base64; normalize to hex so the recon
@@ -448,7 +463,9 @@ export class RNBleAdapter implements BluetoothAdapter {
       // while the activity is paused, and a background connect would otherwise
       // scan until the app came back (#7038).
       cancelScanTimeout = setBackgroundSafeTimeout(() => {
-        if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
+        if (releaseBleScan(scanToken)) {
+          void getBleManager().stopDeviceScan();
+        }
         // Belt-and-suspenders: end a search still running even if the grace
         // window never fired, so the picker is showing the list.
         endTargetSearch();
@@ -463,10 +480,22 @@ export class RNBleAdapter implements BluetoothAdapter {
       }, SCAN_TIMEOUT_MS);
 
       selectedDeviceId = await selectionPromise;
+      evidenceCollector.select(
+        selectedDeviceId,
+        [...devices.values()].find((device) => device.deviceId === selectedDeviceId)?.evidence,
+      );
+      this.controllerEvidence = { scan: evidenceCollector.snapshot(selectedDeviceId, true), selectedDeviceId };
+      this.diagnosticPhase('picker-selected', { devicesFound: devices.size });
     } finally {
+      this.controllerEvidence = {
+        ...this.controllerEvidence,
+        scan: evidenceCollector.snapshot(this.controllerEvidence?.selectedDeviceId, true),
+      };
       // A late advert after a cancel or a pick must not auto-select.
       autoSelecting = false;
-      if (pickerFallbackId) clearTimeout(pickerFallbackId);
+      if (pickerFallbackId) {
+        clearTimeout(pickerFallbackId);
+      }
       cancelScanTimeout?.();
       // Kept, not voided: on Android the connect below waits for the scan to
       // stop first (connectSelectedDevice). A rejected stop never blocks it.
@@ -487,6 +516,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       }
     }
 
+    this.diagnosticPhase('native-connect');
     const { connected, retrySucceeded } = await this.connectSelectedDevice(selectedDeviceId, scanStopped);
 
     let deviceWithServices: Device;
@@ -503,6 +533,7 @@ export class RNBleAdapter implements BluetoothAdapter {
       // fewer GATT ops we throw at it, the better.
       // `||` (not `??`) is deliberate: ble-plx types mtu as number, so the only
       // bad runtime values are falsy ones (0/NaN), which must also fall back.
+      this.diagnosticPhase('mtu-request');
       if (this.scanFamily === 'moonboard') {
         this.negotiatedMtu = DEFAULT_ATT_MTU;
       } else {
@@ -515,7 +546,22 @@ export class RNBleAdapter implements BluetoothAdapter {
         }
       }
 
+      this.diagnosticPhase('service-discovery', { mtu: this.negotiatedMtu });
       const discoveredDevice = await connected.discoverAllServicesAndCharacteristics();
+      // services() reads the already-discovered cache; telemetry cannot make a
+      // usable connection fail when an older adapter does not expose it.
+      try {
+        const services =
+          typeof discoveredDevice.services === 'function' ? await discoveredDevice.services() : undefined;
+        this.controllerEvidence = {
+          ...this.controllerEvidence!,
+          discoveredServices: services?.map((service) => service.uuid),
+          discoveryMode: 'full',
+          discoveryOutcome: 'complete',
+        };
+      } catch {
+        /* diagnostic cache unavailable */
+      }
 
       // Newer controllers expose the write characteristic on the Nordic UART
       // service. The original MoonBoard (RedBearLab) LED box uses a different
@@ -539,7 +585,13 @@ export class RNBleAdapter implements BluetoothAdapter {
 
       deviceWithServices = discoveredDevice;
       writeCharacteristic = discoveredWriteCharacteristic;
+      this.controllerEvidence = {
+        ...this.controllerEvidence!,
+        writeServiceUuid: discoveredWriteCharacteristic.serviceUUID,
+        writeCharacteristicUuid: discoveredWriteCharacteristic.uuid,
+      };
     } catch (error) {
+      this.controllerEvidence = { ...this.controllerEvidence!, discoveryOutcome: 'failed' };
       // A failed cancellation must not replace the original setup error.
       await getBleManager()
         .cancelDeviceConnection(selectedDeviceId)
@@ -549,6 +601,7 @@ export class RNBleAdapter implements BluetoothAdapter {
 
     this.connectedDevice = deviceWithServices;
     this.writeCharacteristic = writeCharacteristic;
+    this.diagnosticPhase('transport-ready', { mtu: this.negotiatedMtu });
 
     this.disconnectSubscription = getBleManager().onDeviceDisconnected(selectedDeviceId, (error, _device) => {
       this.connectedDevice = null;
@@ -561,6 +614,7 @@ export class RNBleAdapter implements BluetoothAdapter {
     return {
       deviceId: selectedDeviceId,
       deviceName: selectedDeviceName,
+      evidence: this.controllerEvidence,
       manufacturerData: selectedManufacturerData,
       serviceData: selectedServiceData,
       retrySucceeded,
@@ -628,50 +682,47 @@ export class RNBleAdapter implements BluetoothAdapter {
       chunkCount: chunks.length,
     };
 
-    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
-      if (signal?.aborted) {
-        throw new DOMException('Write aborted', 'AbortError');
-      }
-
-      if (chunkIndex > 0 && canPaceChunksWithJsTimer()) {
-        await delay(INTER_CHUNK_DELAY_MS);
-        if (signal?.aborted) {
-          throw new DOMException('Write aborted', 'AbortError');
+    await writeChunkSeries(
+      chunks,
+      async (chunk) => {
+        // Re-check the characteristic before each chunk — a mid-write
+        // disconnect sets it to null via the onDeviceDisconnected handler.
+        const characteristic = this.writeCharacteristic;
+        if (!characteristic) {
+          throw new Error('Device disconnected during write');
         }
-      }
 
-      // Re-check the characteristic before each chunk — a mid-write
-      // disconnect sets it to null via the onDeviceDisconnected handler.
-      const characteristic = this.writeCharacteristic;
-      if (!characteristic) {
-        throw new Error('Device disconnected during write');
-      }
+        const base64Chunk = uint8ArrayToBase64(chunk);
 
-      const chunk = chunks[chunkIndex];
-      const base64Chunk = uint8ArrayToBase64(chunk);
-
-      try {
-        if (usesWithoutResponse) {
-          await characteristic.writeWithoutResponse(base64Chunk);
-        } else {
-          await characteristic.writeWithResponse(base64Chunk);
+        try {
+          if (usesWithoutResponse) {
+            await characteristic.writeWithoutResponse(base64Chunk);
+          } else {
+            await characteristic.writeWithResponse(base64Chunk);
+          }
+        } catch (error) {
+          // react-native-ble-plx surfaces a mid-write drop as a BleError whose
+          // message (e.g. CharacteristicWriteFailed — "Characteristic … write
+          // failed for device …") doesn't name the disconnect, so
+          // isDisconnectionError can't classify it from the message. Probe the
+          // live link: if the device is actually gone, normalise to the
+          // disconnect signature the write-failure path keys on so the lightbulb
+          // darkens; otherwise rethrow the original error untouched (a genuine
+          // transient write failure on a live link must not look like a drop).
+          const stillConnected = await this.connectedDevice?.isConnected().catch(() => false);
+          if (!stillConnected) {
+            throw new BleWriteDisconnectedError(error);
+          }
+          throw error;
         }
-      } catch (error) {
-        // react-native-ble-plx surfaces a mid-write drop as a BleError whose
-        // message (e.g. CharacteristicWriteFailed — "Characteristic … write
-        // failed for device …") doesn't name the disconnect, so
-        // isDisconnectionError can't classify it from the message. Probe the
-        // live link: if the device is actually gone, normalise to the
-        // disconnect signature the write-failure path keys on so the lightbulb
-        // darkens; otherwise rethrow the original error untouched (a genuine
-        // transient write failure on a live link must not look like a drop).
-        const stillConnected = await this.connectedDevice?.isConnected().catch(() => false);
-        if (!stillConnected) {
-          throw new BleWriteDisconnectedError(error);
-        }
-        throw error;
-      }
-    }
+      },
+      {
+        signal,
+        delayMs: INTER_CHUNK_DELAY_MS,
+        shouldDelay: canPaceChunksWithJsTimer,
+        abortError: () => new DOMException('Write aborted', 'AbortError'),
+      },
+    );
   }
 
   onDisconnect(callback: (info?: BleDisconnectInfo) => void): () => void {
@@ -716,7 +767,9 @@ export class RNBleAdapter implements BluetoothAdapter {
 // (RF loss, another central grabbing the board) carries a BleError whose
 // iosErrorCode/androidErrorCode is the platform's real reason code.
 function bleErrorToDisconnectInfo(error: BleError | null): BleDisconnectInfo {
-  if (!error) return { source: 'ble-plx' };
+  if (!error) {
+    return { source: 'ble-plx' };
+  }
   return {
     source: 'ble-plx',
     bleErrorCode: error.errorCode,

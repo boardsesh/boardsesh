@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { StoryBoard } from '../../dev/stories/StoryBoard';
 import { useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
+import type { LocationPermission } from '../../lib/use-device-location';
+import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
 import { BoardThumbnail } from '../boards/BoardThumbnail';
 import { SheetTopBar } from '../SheetTopBar';
@@ -24,12 +26,17 @@ import { BoardSelectorView } from './BoardSelectorView';
 import type { DiscoveryBoardArtProps } from './DiscoveryBoardArt';
 import { FirstBoardChoice } from './FirstBoardChoice';
 import { InRangeSection } from './InRangeSection';
-import { NearbyLocationBanner } from './NearbyLocationBanner';
+import { LocationAskCard } from '../location/LocationAskCard';
 import { NearbyQuietStatus } from './NearbyQuietStatus';
 import { NearbyReservedSlot } from './NearbyReservedSlot';
 import type { PickerTopView } from './picker-top-view';
 
 const noop = () => {};
+// The story's card answers like a climber who tapped and left it as it was.
+const answerPermission = async (): Promise<LocationPermission> => 'ask';
+const storyStyles = StyleSheet.create({
+  locationAskGutter: { paddingHorizontal: spacing[4] },
+});
 const EMPTY_BOARD = { ...STORY_CLIMBS[0], frames: '' };
 const ReadyContext = createContext<{ onDisplayed: (id: string) => void; onError: (error: unknown) => void }>({
   onDisplayed: noop,
@@ -264,7 +271,16 @@ type StateName = keyof typeof STATES;
 /** The boards whose art a state paints, so the story is ready only once all of it has. */
 function artKeys(state: SelectorState): string[] {
   const { content } = state.top;
-  const topItems = content.kind === 'at_gym' ? content.rows : content.kind === 'hero' ? [content.board] : [];
+  const resolveTopItems = () => {
+    if (content.kind === 'at_gym') {
+      return content.rows;
+    }
+    if (content.kind === 'hero') {
+      return [content.board];
+    }
+    return [];
+  };
+  const topItems = resolveTopItems();
   // A spray wall with no photo on disk draws the camera glyph, which never reports.
   const painted = [...topItems, ...state.yourBoards].filter((item) => item.boardName !== 'spray');
   return [
@@ -280,12 +296,14 @@ const YOUR_BOARDS_MENU: BoardCardMenuCapabilities = {
   canDownload: true,
   canOpenDetails: true,
   canManage: true,
+  canReport: false,
 };
 const NEARBY_MENU: BoardCardMenuCapabilities = {
   canPin: false,
   canDownload: false,
   canOpenDetails: true,
   canManage: false,
+  canReport: false,
 };
 
 /** The real thumbnail, reporting when its art has painted. */
@@ -297,8 +315,12 @@ function StoryBoardArt({ item, size }: DiscoveryBoardArtProps) {
   );
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(`art:${item.key}`);
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${item.key}`));
+      if (readiness === 'ready') {
+        onDisplayed(`art:${item.key}`);
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${item.key}`));
+      }
     },
     [item.key, onDisplayed, onError],
   );
@@ -337,9 +359,9 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
   const onDisplayed = useStoryArtReadiness(expectedKeys, onReady);
   const observer = useMemo(() => ({ onDisplayed, onError }), [onDisplayed, onError]);
   const mapAction = { label: t('mobile.discovery.nearbyMap'), onPress: noop };
-  const nearbySection = (
-    <ShelfSection title={t('mobile.discovery.nearbyTitle')} action={state.firstRun ? undefined : mapAction}>
-      {state.nearby === 'results' ? (
+  const resolveNearbySection = () => {
+    if (state.nearby === 'results') {
+      return (
         <BoardCarouselView
           Card={StoryCard}
           items={NEARBY_BOARDS}
@@ -347,19 +369,28 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
           menuCapabilities={NEARBY_MENU}
           onMenuAction={noop}
         />
-      ) : state.nearby === 'searching' ? (
+      );
+    }
+    if (state.nearby === 'searching') {
+      return (
         <NearbyReservedSlot searching quiet>
           {null}
         </NearbyReservedSlot>
-      ) : (
-        <NearbyQuietStatus
-          state="none_nearby"
-          allShownAbove={false}
-          onRetryNearby={noop}
-          onOpenSettings={noop}
-          onFindGymOnMap={noop}
-        />
-      )}
+      );
+    }
+    return (
+      <NearbyQuietStatus
+        state="none_nearby"
+        allShownAbove={false}
+        onRetryNearby={noop}
+        onOpenSettings={noop}
+        onFindGymOnMap={noop}
+      />
+    );
+  };
+  const nearbySection = (
+    <ShelfSection title={t('mobile.discovery.nearbyTitle')} action={state.firstRun ? undefined : mapAction}>
+      {resolveNearbySection()}
     </ShelfSection>
   );
   return (
@@ -384,6 +415,9 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
               BoardArt={StoryBoardArt}
               onStart={noop}
               onOpenSettings={noop}
+              bluetoothOffFix="control_center"
+              onTurnOnBluetooth={noop}
+              onBluetoothNotNow={noop}
               onRetryLookup={noop}
               onPickBoard={noop}
               onUseMyLocation={noop}
@@ -413,7 +447,13 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
           nearbySection={location === 'granted' ? nearbySection : undefined}
           locationBanner={
             location === 'granted' ? undefined : (
-              <NearbyLocationBanner permission={location} onAllowLocation={noop} onOpenSettings={noop} />
+              <LocationAskCard
+                surface="board_picker"
+                permission={location}
+                onAllow={answerPermission}
+                onRecheck={answerPermission}
+                style={storyStyles.locationAskGutter}
+              />
             )
           }
           firstBoardChoice={

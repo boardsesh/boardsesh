@@ -46,8 +46,12 @@ function request(
   requestOrigin = origin,
 ) {
   const url = new URL('/api/auth/verify-email', requestOrigin);
-  if (presentedToken !== null) url.searchParams.set('token', presentedToken);
-  if (presentedEmail !== null) url.searchParams.set('email', presentedEmail);
+  if (presentedToken !== null) {
+    url.searchParams.set('token', presentedToken);
+  }
+  if (presentedEmail !== null) {
+    url.searchParams.set('email', presentedEmail);
+  }
   return new NextRequest(url, {
     headers: { Cookie: `next-auth.session-token=existing-login; boardsesh-locale=${encodeURIComponent(locale)}` },
   });
@@ -57,7 +61,9 @@ function backend(
   status = outcome === 'legacy_unbound' ? 503 : 200,
 ) {
   const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-    if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+    if (typeof init.body !== 'string') {
+      throw new Error('Expected serialized command');
+    }
     const command = JSON.parse(init.body) as { requestId: string };
     return Response.json(
       { protocolVersion: AUTH_PROTOCOL_VERSION, operation: 'verify-email', requestId: command.requestId, outcome },
@@ -194,7 +200,9 @@ describe('UID verification public reader', () => {
       expect(fetchMock).toHaveBeenCalledOnce();
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('http://127.0.0.1:54321/api/internal/auth/current-store/verify-email');
-      if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+      if (typeof init.body !== 'string') {
+        throw new Error('Expected serialized command');
+      }
       expect(JSON.parse(init.body)).toMatchObject({
         protocolVersion: 2,
         operation: 'verify-email',
@@ -219,7 +227,9 @@ describe('UID verification public reader', () => {
     const fetchMock = backend('legacy_unbound');
     await unavailable(await GET(request(legacyToken)));
     const init = fetchMock.mock.calls[0][1];
-    if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+    if (typeof init.body !== 'string') {
+      throw new Error('Expected serialized command');
+    }
     expect((JSON.parse(init.body) as { payload: unknown }).payload).toEqual({ token: legacyToken, email });
   });
   it('does not call unsupported historical syntax invalid solely because it exceeds the DTO token bound', async () => {
@@ -417,7 +427,9 @@ describe('UID verification public reader', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init: RequestInit) => {
-        if (typeof init.body !== 'string') throw new Error('Expected serialized command');
+        if (typeof init.body !== 'string') {
+          throw new Error('Expected serialized command');
+        }
         const body = JSON.parse(init.body) as { requestId: string };
         return Response.json({ operation: 'verify-email', requestId: body.requestId, outcome: 'verified' });
       }),

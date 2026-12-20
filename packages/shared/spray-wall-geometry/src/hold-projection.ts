@@ -102,7 +102,9 @@ function mapHoldOutline(
   // `stored[index + 1]` as `undefined` on its last pair and build a canonical ring
   // with NaN in it. The downstream finite check catches the result, but the honest
   // answer to a malformed ring is the circle fallback, not a ring we half-mapped.
-  if (!stored || stored.length < 6 || stored.length % 2 !== 0 || hold.r <= 0) return undefined;
+  if (!stored || stored.length < 6 || stored.length % 2 !== 0 || hold.r <= 0) {
+    return undefined;
+  }
 
   const canonicalRing: number[] = [];
   for (let index = 0; index + 1 < stored.length; index += 2) {
@@ -114,8 +116,12 @@ function mapHoldOutline(
   for (let index = 0; index + 1 < photoRing.length; index += 2) {
     const offsetX = (photoRing[index] - mappedCx) / mappedR;
     const offsetY = (photoRing[index + 1] - mappedCy) / mappedR;
-    if (!isFinitePair(offsetX, offsetY)) return undefined;
-    if (Math.abs(offsetX) > MAX_RING_COORDINATE || Math.abs(offsetY) > MAX_RING_COORDINATE) return undefined;
+    if (!isFinitePair(offsetX, offsetY)) {
+      return undefined;
+    }
+    if (Math.abs(offsetX) > MAX_RING_COORDINATE || Math.abs(offsetY) > MAX_RING_COORDINATE) {
+      return undefined;
+    }
     relative.push(offsetX, offsetY);
   }
 
@@ -149,10 +155,14 @@ export function mapCanonicalHoldsToPhoto(
   const mapped: SprayPhotoHold[] = [];
   for (const hold of holds) {
     const [cx, cy] = mapPoint(inverse, hold.cx, hold.cy);
-    if (!isFinitePair(cx, cy)) continue;
+    if (!isFinitePair(cx, cy)) {
+      continue;
+    }
 
     const r = hold.r * mapRadius(inverse, hold.cx, hold.cy);
-    if (!Number.isFinite(r) || r < MIN_MAPPED_RADIUS_PX) continue;
+    if (!Number.isFinite(r) || r < MIN_MAPPED_RADIUS_PX) {
+      continue;
+    }
 
     const outline = mapHoldOutline(inverse, hold, cx, cy, r);
     // Provenance rides along unchanged — it is not geometry, and the homography
@@ -180,13 +190,17 @@ export function mapCanonicalHoldsToPhoto(
  * reads as "draw the photo instead".
  */
 export function scaleCanonicalHoldsToArt(holds: readonly CanonicalSprayHold[], scale: number): SprayPhotoHold[] | null {
-  if (!Number.isFinite(scale) || scale <= 0) return null;
+  if (!Number.isFinite(scale) || scale <= 0) {
+    return null;
+  }
   const scaled: SprayPhotoHold[] = [];
   for (const hold of holds) {
     const cx = hold.cx * scale;
     const cy = hold.cy * scale;
     const r = hold.r * scale;
-    if (!isFinitePair(cx, cy) || !Number.isFinite(r) || r < MIN_MAPPED_RADIUS_PX) continue;
+    if (!isFinitePair(cx, cy) || !Number.isFinite(r) || r < MIN_MAPPED_RADIUS_PX) {
+      continue;
+    }
     const outline = hold.outline && isValidOutlineRing(hold.outline) ? [...hold.outline] : undefined;
     const provenance = {
       source: hold.source,

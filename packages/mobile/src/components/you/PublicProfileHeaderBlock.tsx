@@ -104,7 +104,8 @@ export function PublicProfileHeaderBlock({ profile, instagramUrl, currentUserId 
   );
 }
 
-function FollowButton({
+/** Follow, Following or Requested for one climber; also the one-scroll Profile's hero action. */
+export function FollowButton({
   targetUserId,
   isFollowedByMe,
   currentUserId,
@@ -136,23 +137,29 @@ function FollowButton({
           onError: () => showToast(tSettings('privacy.followFailed'), 'error'),
         },
       );
-    } else toggleFollow.mutate({ userId: targetUserId, isFollowedByMe });
+    } else {
+      toggleFollow.mutate({ userId: targetUserId, isFollowedByMe });
+    }
   };
 
   // Following at rest reads as middle-emphasis: M3 → tonal, HIG → outlined capsule.
   const followingVariant = selectByVariant(variant, { liquidGlass: 'outlined', material: 'tonal' } as const);
 
+  const resolveTitle = () => {
+    if (pendingRequest) {
+      return tSettings('privacy.cancelRequest');
+    }
+    if (privateRequest) {
+      return tSettings('privacy.requestFollow');
+    }
+    if (isFollowedByMe) {
+      return t('mobile.social.following');
+    }
+    return t('mobile.social.followAction');
+  };
   return (
     <Button
-      title={
-        pendingRequest
-          ? tSettings('privacy.cancelRequest')
-          : privateRequest
-            ? tSettings('privacy.requestFollow')
-            : isFollowedByMe
-              ? t('mobile.social.following')
-              : t('mobile.social.followAction')
-      }
+      title={resolveTitle()}
       accessibilityLabel={
         isFollowedByMe
           ? t('mobile.social.unfollowUser', { name: displayName })
@@ -172,7 +179,8 @@ function FollowButton({
   );
 }
 
-function InstagramLink({ url }: { url: string }) {
+/** Their Instagram, as a chip; also under the name in the one-scroll Profile's hero. */
+export function InstagramLink({ url }: { url: string }) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const { showToast } = useToast();

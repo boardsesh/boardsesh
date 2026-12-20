@@ -36,16 +36,22 @@ export type Board = QaConfig['boards'][number] & {
 };
 
 export function record(candidate: unknown): Record<string, unknown> {
-  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('Expected an object');
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    throw new Error('Expected an object');
+  }
   return candidate as Record<string, unknown>;
 }
 export function string(candidate: unknown): string {
-  if (typeof candidate !== 'string' || !candidate.trim()) throw new Error('Expected nonempty text');
+  if (typeof candidate !== 'string' || !candidate.trim()) {
+    throw new Error('Expected nonempty text');
+  }
   return candidate;
 }
 export function loadConfig(filename: string): QaConfig {
   const candidate = record(JSON.parse(readFileSync(filename, 'utf8')) as unknown);
-  if (candidate.schemaVersion !== 1) throw new Error('Unsupported QA configuration version');
+  if (candidate.schemaVersion !== 1) {
+    throw new Error('Unsupported QA configuration version');
+  }
   const endpoint = new URL(string(candidate.backendUrl));
   if (
     endpoint.origin !== 'https://ws.boardsesh.com' ||
@@ -54,8 +60,9 @@ export function loadConfig(filename: string): QaConfig {
     endpoint.hash ||
     endpoint.username ||
     endpoint.password
-  )
+  ) {
     throw new Error('This suite is scoped to the production QA gym backend');
+  }
   const phones = record(candidate.phones);
   const parsePhone = (role: Role): Phone => {
     const phone = record(phones[role]);
@@ -65,10 +72,11 @@ export function loadConfig(filename: string): QaConfig {
       scheme: string(phone.scheme),
       email: string(phone.email),
     };
-    if (phone.labels !== undefined)
+    if (phone.labels !== undefined) {
       parsed.labels = Object.fromEntries(
         Object.entries(record(phone.labels)).map(([key, label]) => [key, string(label)]),
       );
+    }
     if (role === 'ios') {
       parsed.wdaUrl = string(phone.wdaUrl);
       const origin = new URL(parsed.wdaUrl);
@@ -77,36 +85,50 @@ export function loadConfig(filename: string): QaConfig {
         origin.protocol !== 'http:' ||
         origin.username ||
         origin.password
-      )
+      ) {
         throw new Error('Use a loopback USB-forwarded WDA endpoint');
+      }
       parsed.runnerBundleId = string(phone.runnerBundleId);
     }
     return parsed;
   };
   const parsedPhones = { ios: parsePhone('ios'), android: parsePhone('android') };
-  if (parsedPhones.ios.id === parsedPhones.android.id || parsedPhones.ios.email === parsedPhones.android.email)
+  if (parsedPhones.ios.id === parsedPhones.android.id || parsedPhones.ios.email === parsedPhones.android.email) {
     throw new Error('Two distinct phones and accounts are required');
-  if (!Array.isArray(candidate.boards) || candidate.boards.length !== 3)
+  }
+  if (!Array.isArray(candidate.boards) || candidate.boards.length !== 3) {
     throw new Error('All three QA boards are required');
+  }
   const boards = candidate.boards.map((entry) => {
     const board = record(entry);
     const family = string(board.family);
-    if (!['kilter', 'tension', 'moonboard'].includes(family) || !Array.isArray(board.climbs) || board.climbs.length < 3)
+    if (
+      !['kilter', 'tension', 'moonboard'].includes(family) ||
+      !Array.isArray(board.climbs) ||
+      board.climbs.length < 3
+    ) {
       throw new Error('Each QA board needs three named static climbs');
+    }
     const slug = string(board.slug);
-    if (!slug.startsWith('boardsesh-qa-')) throw new Error('Only named Boardsesh QA fixture boards may be driven');
+    if (!slug.startsWith('boardsesh-qa-')) {
+      throw new Error('Only named Boardsesh QA fixture boards may be driven');
+    }
     return {
       family: family as Family,
       slug,
       serial: string(board.serial),
       climbs: board.climbs.map((entry): ClimbFixture => {
-        if (typeof entry === 'string') return string(entry);
+        if (typeof entry === 'string') {
+          return string(entry);
+        }
         const climb = record(entry);
         return { name: string(climb.name), uuid: string(climb.uuid) };
       }),
     };
   });
-  if (new Set(boards.map((board) => board.family)).size !== 3) throw new Error('Missing QA board family');
+  if (new Set(boards.map((board) => board.family)).size !== 3) {
+    throw new Error('Missing QA board family');
+  }
   return {
     schemaVersion: 1,
     backendUrl: endpoint.href,
@@ -120,8 +142,9 @@ export function loadConfig(filename: string): QaConfig {
 
 export function loadPasswords(filename: string, emails: string[]): Record<string, string> {
   const metadata = statSync(filename);
-  if (!metadata.isFile() || (metadata.mode & 0o077) !== 0)
+  if (!metadata.isFile() || (metadata.mode & 0o077) !== 0) {
     throw new Error('Credentials must be an owner-only regular file (chmod 600)');
+  }
   const credentials = record(JSON.parse(readFileSync(filename, 'utf8')) as unknown);
   return Object.fromEntries(emails.map((email) => [email, string(credentials[email])]));
 }

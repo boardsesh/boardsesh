@@ -3,9 +3,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { Children, createElement, isValidElement, useEffect, type ReactNode } from 'react';
 
+type MaterialScreenOptions = {
+  lazy?: boolean;
+  href?: string | null;
+  tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode;
+};
+
 const accessoryMounts = vi.hoisted(() => ({ count: 0 }));
 
 const cfg = vi.hoisted(() => ({
+  fontsLoaded: true,
+  bottomChromeAvailable: true,
   jsQueueReserve: 0,
   bluetoothConnected: false,
   sessionId: null as string | null,
@@ -22,6 +30,7 @@ const cfg = vi.hoisted(() => ({
   // iOS reports a dotted string. `prominent` (Climbs kept on screen when the bar
   // collapses) is iOS 27+.
   platformVersion: '27.0',
+  deviceModelId: null as string | null,
   // 'regular' takes the tablet sidebar shell; 'compact' keeps the phone tab bars.
   widthClass: 'compact' as 'compact' | 'regular',
   // Tablet in a narrow split: compact width but still a tablet, which the shell keeps on
@@ -49,7 +58,13 @@ const cfg = vi.hoisted(() => ({
   // native-tab-content-inset-store, which the vertical-rail tests publish to.
   windowHeight: 1366,
   windowInsets: { left: 0, right: 0 },
-  materialScreens: [] as Array<{ name: string; options?: { lazy?: boolean; href?: string | null } }>,
+  materialScreens: [] as Array<{ name: string; options?: MaterialScreenOptions }>,
+}));
+
+vi.mock('expo-device', () => ({
+  get modelId() {
+    return cfg.deviceModelId;
+  },
 }));
 
 vi.mock('react-native', () => ({
@@ -72,7 +87,12 @@ vi.mock('react-native', () => ({
 }));
 
 vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
-  useBottomChromeMetrics: () => ({ jsQueueReserve: cfg.jsQueueReserve }),
+  useBottomChromeMetrics: () => {
+    if (!cfg.bottomChromeAvailable) {
+      throw new Error('No application bottom-chrome provider in isolated stories');
+    }
+    return { jsQueueReserve: cfg.jsQueueReserve };
+  },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -206,11 +226,14 @@ vi.mock('expo-router', () => {
         children,
       ),
     {
-      Screen: ({ name, options }: { name: string; options?: { lazy?: boolean } }) => {
+      Screen: ({ name, options }: { name: string; options?: MaterialScreenOptions }) => {
         const screen = { name, options };
         const existingIndex = cfg.materialScreens.findIndex((entry) => entry.name === name);
-        if (existingIndex === -1) cfg.materialScreens.push(screen);
-        else cfg.materialScreens[existingIndex] = screen;
+        if (existingIndex === -1) {
+          cfg.materialScreens.push(screen);
+        } else {
+          cfg.materialScreens[existingIndex] = screen;
+        }
         return null;
       },
     },
@@ -223,23 +246,35 @@ vi.mock('../../../src/components/navigation/MaterialTabBar', () => ({
   MaterialTabBar: () => createElement('nav', { 'data-material-tab-bar': 'true' }),
 }));
 
-vi.mock('@expo/vector-icons/MaterialCommunityIcons', () => ({
-  default: () => createElement('span', { 'data-icon': 'mci' }),
+vi.mock('../../../src/lib/material-design-icon-font', () => ({
+  isMaterialDesignIconFontReady: () => cfg.fontsLoaded,
+  subscribeToMaterialDesignIconFont: () => () => {},
+  loadMaterialDesignIconFont: () => Promise.resolve(),
+}));
+vi.mock('@react-native-vector-icons/material-design-icons', () => ({
+  MaterialDesignIcons: ({ name, color, size }: { name: string; color: string; size: number }) => {
+    if (!cfg.fontsLoaded) {
+      throw new Error('The icon font is not registered yet');
+    }
+    return createElement('span', { 'data-glyph': name, 'data-color': color, 'data-size': size });
+  },
 }));
 
-vi.mock('expo-router/unstable-native-tabs', () => {
+vi.mock('expo-router/native-tabs', () => {
   const Trigger = Object.assign(
     ({
       name,
       hidden,
       role,
       prominent,
+      disableAutomaticSearchActivation,
       children,
     }: {
       name: string;
       hidden?: boolean;
       role?: string;
       prominent?: boolean;
+      disableAutomaticSearchActivation?: boolean;
       children?: ReactNode;
     }) =>
       // Model NativeTabs: a `hidden` trigger declares the route but is not a tab.
@@ -247,7 +282,12 @@ vi.mock('expo-router/unstable-native-tabs', () => {
         ? null
         : createElement(
             'section',
-            { 'data-trigger': name, 'data-tab-role': role, 'data-prominent': String(prominent ?? false) },
+            {
+              'data-trigger': name,
+              'data-tab-role': role,
+              'data-prominent': String(prominent ?? false),
+              'data-search-activation-disabled': disableAutomaticSearchActivation,
+            },
             children,
           ),
     {
@@ -265,6 +305,7 @@ vi.mock('expo-router/unstable-native-tabs', () => {
   const NativeTabs = Object.assign(
     ({
       children,
+      disableTransparentOnScrollEdge,
       minimizeBehavior,
       iconColor,
       labelStyle,
@@ -275,6 +316,7 @@ vi.mock('expo-router/unstable-native-tabs', () => {
     }: {
       children?: ReactNode;
       sidebarAdaptable?: boolean;
+      disableTransparentOnScrollEdge?: boolean;
       minimizeBehavior?: string;
       iconColor?: unknown;
       labelStyle?: unknown;
@@ -288,11 +330,14 @@ vi.mock('expo-router/unstable-native-tabs', () => {
         (child) => isValidElement<{ name: string; hidden?: boolean }>(child) && child.type === Trigger,
       );
       const names = triggers.map((child) => (isValidElement<{ name: string }>(child) ? child.props.name : ''));
-      if (new Set(names).size !== names.length) throw new Error(`Screen names must be unique: ${names.join(',')}`);
+      if (new Set(names).size !== names.length) {
+        throw new Error(`Screen names must be unique: ${names.join(',')}`);
+      }
       return createElement(
         'nav',
         {
           'data-tabs': 'true',
+          'data-disable-transparent-on-scroll-edge': String(disableTransparentOnScrollEdge),
           'data-registered-trigger-names': JSON.stringify(names),
           'data-sidebar-adaptable': String(sidebarAdaptable ?? false),
           'data-minimize-behavior': minimizeBehavior ?? '',
@@ -316,16 +361,25 @@ vi.mock('expo-router/unstable-native-tabs', () => {
 });
 
 import TabLayout, { unstable_settings } from '../_layout';
+import { TabLayoutView } from '../../../src/components/navigation/TabLayoutView';
 import {
   publishNativeTabContentInsetSides,
   resetNativeTabContentInsetForTests,
 } from '../../../src/lib/native-tab-content-inset-store';
 import { TAB_BADGE_CONNECTED, TAB_BADGE_LIVE } from '../../../src/components/navigation/tab-badge';
 import { markWallDisplayMounted } from '../../../src/lib/wall-display-presence';
+import { resetClimbsTabBarSearchLaunchChoiceForTests } from '../../../src/hooks/use-climbs-tab-bar-search';
+// Static, unlike the start-up test's dynamic import: that test resets the module
+// graph, and the layout imported above reads this instance of the store.
+import { setSetting as setLoadedSetting } from '../../../src/settings/hooks';
 
 describe('TabLayout', () => {
+  const expectedTabOrder = ['home', 'record', 'discover', 'profile', 'climbs'];
+
   beforeEach(() => {
+    cfg.bottomChromeAvailable = true;
     cfg.jsQueueReserve = 0;
+    cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
     cfg.sessionId = null;
     cfg.nativeAccessoryActive = true;
@@ -335,6 +389,7 @@ describe('TabLayout', () => {
     cfg.glassCapable = true;
     cfg.platformOS = 'ios';
     cfg.platformVersion = '27.0';
+    cfg.deviceModelId = null;
     cfg.widthClass = 'compact';
     cfg.isTablet = false;
     cfg.windowWidth = 1024;
@@ -347,6 +402,85 @@ describe('TabLayout', () => {
     cfg.windowInsets = { left: 0, right: 0 };
     resetNativeTabContentInsetForTests();
     cfg.materialScreens = [];
+  });
+
+  it.each([
+    { platform: 'ios' as const, nativeTabBar: true, isTablet: false },
+    { platform: 'ios' as const, nativeTabBar: true, isTablet: true },
+    { platform: 'web' as const, nativeTabBar: false, isTablet: true },
+  ])('renders isolated tab stories without application chrome providers: %j', (layout) => {
+    cfg.bottomChromeAvailable = false;
+    cfg.platformOS = layout.platform;
+    cfg.variant = layout.nativeTabBar ? 'liquidGlass' : 'material';
+    const { container } = render(
+      <TabLayoutView
+        nativeTabBar={layout.nativeTabBar}
+        deviceLayout={{
+          isTablet: layout.isTablet,
+          isPad: layout.platform === 'ios' && layout.isTablet,
+          widthClass: layout.isTablet ? 'regular' : 'compact',
+        }}
+        showRecordBadge={false}
+        hasLiveSession={false}
+        tabBarMinimizeBehavior={undefined}
+        accessoryNativeProps={undefined}
+        prominentClimbsTab={false}
+        climbsSearchTab={false}
+        showDetailPane={layout.isTablet}
+        showWallColumn={false}
+        wallDisplayOpen={false}
+        playPaneWidth={320}
+        paneBottomClearance={0}
+        renderTabBar={() => null}
+      />,
+    );
+    expect(container.querySelector('nav')).not.toBeNull();
+    if (layout.platform === 'web') {
+      expect(container.querySelector('[data-testid="desktop-play-pane"]')?.getAttribute('data-style')).toContain(
+        '"paddingBottom":0',
+      );
+    }
+  });
+
+  it('keeps every Material tab glyph unmounted until its font is ready, then restores both states', () => {
+    cfg.platformOS = 'android';
+    cfg.variant = 'material';
+    cfg.fontsLoaded = false;
+    render(<TabLayout />);
+    const expectedGlyphs = [
+      ['home', 'home-outline'],
+      ['record-circle', 'record-circle-outline'],
+      ['bookmark-multiple', 'bookmark-multiple-outline'],
+      ['account-circle', 'account-circle-outline'],
+      ['magnify', 'magnify'],
+    ];
+    expect(cfg.materialScreens).toHaveLength(5);
+    const tabIcons = cfg.materialScreens.flatMap((screen) => {
+      const icon = screen.options?.tabBarIcon;
+      expect(icon).toBeTypeOf('function');
+      return [
+        icon!({ focused: true, color: '#A78BFA', size: 28 }),
+        icon!({ focused: false, color: '#C9C2D4', size: 24 }),
+      ];
+    });
+    const icons = render(<>{tabIcons}</>);
+    expect(icons.container.querySelector('[data-glyph]')).toBeNull();
+
+    cfg.fontsLoaded = true;
+    icons.rerender(
+      <>
+        {cfg.materialScreens.flatMap((screen) => [
+          screen.options!.tabBarIcon!({ focused: true, color: '#A78BFA', size: 28 }),
+          screen.options!.tabBarIcon!({ focused: false, color: '#C9C2D4', size: 24 }),
+        ])}
+      </>,
+    );
+    const glyphs = Array.from(icons.container.querySelectorAll('[data-glyph]'));
+    expect(glyphs.map((glyph) => glyph.getAttribute('data-glyph'))).toEqual(expectedGlyphs.flat());
+    for (const [index, glyph] of glyphs.entries()) {
+      expect(glyph.getAttribute('data-color')).toBe(index % 2 === 0 ? '#A78BFA' : '#C9C2D4');
+      expect(glyph.getAttribute('data-size')).toBe(index % 2 === 0 ? '28' : '24');
+    }
   });
 
   it('selects Climbs by default without changing the tab order', () => {
@@ -378,7 +512,7 @@ describe('TabLayout', () => {
       trigger.getAttribute('data-trigger'),
     );
 
-    expect(triggerNames).toEqual(['home', 'record', 'discover', 'profile', 'climbs']);
+    expect(triggerNames).toEqual(expectedTabOrder);
   });
 
   it.each([
@@ -407,19 +541,119 @@ describe('TabLayout', () => {
     },
   );
 
-  it('keeps Climbs an ordinary labelled tab on the iOS 26 bar, like Apple Music', () => {
-    // No role="search": since SDK 58 that is a UISearchTab, which iOS 26 sets apart
-    // from the other tabs and which moves the search field into the bottom bar.
+  it('makes Climbs the search tab on the iOS 26 iPhone bar by default, like Apple Music', () => {
+    // role="search" is a UISearchTab: iOS brings the Climbs screen's name search
+    // field into the bar. Selecting the tab must not focus it, or the list can
+    // never be reached without the keyboard.
     const { container } = render(<TabLayout />);
     const climbs = container.querySelector('[data-trigger="climbs"]');
 
-    expect(climbs?.hasAttribute('data-tab-role')).toBe(false);
+    expect(climbs?.getAttribute('data-tab-role')).toBe('search');
+    expect(container.querySelectorAll('[data-tab-role]')).toHaveLength(1);
+    expect(climbs?.getAttribute('data-search-activation-disabled')).toBe('true');
+  });
+
+  // iOS 27 sets a search tab apart only while it activates search on selection.
+  // With activation off, `prominent` keeps it apart; iOS 26.x does it unasked.
+  it.each([
+    ['27.0', true],
+    ['26.1', false],
+  ] as const)(
+    'keeps the search tab apart through prominent only where needed (iOS %s)',
+    (platformVersion, prominent) => {
+      cfg.platformVersion = platformVersion;
+      const { container } = render(<TabLayout />);
+      const climbs = container.querySelector('[data-trigger="climbs"]');
+
+      expect(climbs?.getAttribute('data-tab-role')).toBe('search');
+      expect(climbs?.getAttribute('data-prominent')).toBe(String(prominent));
+    },
+  );
+
+  it('keeps Climbs an ordinary labelled tab when the climber turned the search tab off', () => {
+    setLoadedSetting('climbsTabBarSearch', false);
+    resetClimbsTabBarSearchLaunchChoiceForTests();
+    try {
+      const { container } = render(<TabLayout />);
+      const climbs = container.querySelector('[data-trigger="climbs"]');
+
+      expect(climbs?.hasAttribute('data-tab-role')).toBe(false);
+      expect(climbs?.hasAttribute('data-search-activation-disabled')).toBe(false);
+      expect(container.querySelector('[data-tab-role]')).toBeNull();
+      expect(climbs?.textContent).toContain('mobile.nav.climbs');
+    } finally {
+      setLoadedSetting('climbsTabBarSearch', true);
+      resetClimbsTabBarSearchLaunchChoiceForTests();
+    }
+  });
+
+  it('holds the launch choice until the next start, so a flip never remounts the open tab', () => {
+    render(<TabLayout />);
+    setLoadedSetting('climbsTabBarSearch', false);
+    try {
+      const { container } = render(<TabLayout />);
+      expect(container.querySelector('[data-trigger="climbs"]')?.getAttribute('data-tab-role')).toBe('search');
+    } finally {
+      setLoadedSetting('climbsTabBarSearch', true);
+      resetClimbsTabBarSearchLaunchChoiceForTests();
+    }
+  });
+
+  it.each([
+    ['26.0', null],
+    ['26.1', 'search'],
+    ['26.4.1', 'search'],
+    ['27.0', 'search'],
+  ] as const)('makes Climbs the search tab only where iOS has a UISearchTab (iOS %s)', (platformVersion, role) => {
+    cfg.platformVersion = platformVersion;
+    const { container } = render(<TabLayout />);
+
+    expect(container.querySelector('[data-trigger="climbs"]')?.getAttribute('data-tab-role')).toBe(role);
+  });
+
+  it('keeps Climbs an ordinary tab in the iPad sidebar bar', () => {
+    cfg.isTablet = true;
+    const { container } = render(<TabLayout />);
+
     expect(container.querySelector('[data-tab-role]')).toBeNull();
-    expect(climbs?.textContent).toContain('mobile.nav.climbs');
+  });
+
+  it('keeps Duo on an ordinary tab before measurement and across every fold state', () => {
+    cfg.deviceModelId = 'iPhone19,4';
+    cfg.platformVersion = '27.2.1';
+    cfg.windowWidth = 466;
+    cfg.windowHeight = 678;
+    setLoadedSetting('climbsTabBarSearch', true);
+    resetClimbsTabBarSearchLaunchChoiceForTests();
+    const { container, rerender } = render(<TabLayout />);
+    const initialTrigger = container.querySelector('[data-trigger="climbs"]');
+    const expectOrdinaryTab = () => {
+      const climbs = container.querySelector('[data-trigger="climbs"]');
+      expect(climbs).toBe(initialTrigger);
+      expect(climbs?.hasAttribute('data-tab-role')).toBe(false);
+      expect(climbs?.hasAttribute('data-search-activation-disabled')).toBe(false);
+      expect(climbs?.getAttribute('data-prominent')).toBe('false');
+      expect(container.querySelectorAll('[data-trigger]')).toHaveLength(5);
+    };
+    expectOrdinaryTab();
+    act(() => publishNativeTabContentInsetSides(0, 84));
+    expectOrdinaryTab();
+    for (const [width, height, sideInset] of [
+      [669, 951, 0],
+      [951, 669, 84],
+      [466, 678, 84],
+    ]) {
+      cfg.windowWidth = width;
+      cfg.windowHeight = height;
+      act(() => publishNativeTabContentInsetSides(0, sideInset));
+      rerender(<TabLayout />);
+      expectOrdinaryTab();
+    }
   });
 
   // Apple Music keeps Search on screen at the right when the bar collapses. iOS 27
-  // does that for a prominent tab; the API does not exist below 27.
+  // does that for a prominent tab; the API does not exist below 27. Only asked of
+  // the ordinary Climbs tab: the search tab stays apart on its own.
   it.each([
     ['iOS 27 iPhone', '27.0', true, false, true],
     ['iOS 26 iPhone', '26.1', true, false, false],
@@ -428,13 +662,22 @@ describe('TabLayout', () => {
   ] as const)(
     'keeps Climbs prominent only where the bar collapses and the API exists (%s)',
     (_label, platformVersion, glassCapable, isTablet, expected) => {
+      setLoadedSetting('climbsTabBarSearch', false);
+      resetClimbsTabBarSearchLaunchChoiceForTests();
       cfg.platformVersion = platformVersion;
       cfg.glassCapable = glassCapable;
       cfg.isTablet = isTablet;
-      const { container } = render(<TabLayout />);
+      try {
+        const { container } = render(<TabLayout />);
 
-      expect(container.querySelector('[data-trigger="climbs"]')?.getAttribute('data-prominent')).toBe(String(expected));
-      expect(container.querySelectorAll('[data-prominent="true"]')).toHaveLength(expected ? 1 : 0);
+        expect(container.querySelector('[data-trigger="climbs"]')?.getAttribute('data-prominent')).toBe(
+          String(expected),
+        );
+        expect(container.querySelectorAll('[data-prominent="true"]')).toHaveLength(expected ? 1 : 0);
+      } finally {
+        setLoadedSetting('climbsTabBarSearch', true);
+        resetClimbsTabBarSearchLaunchChoiceForTests();
+      }
     },
   );
 
@@ -443,13 +686,7 @@ describe('TabLayout', () => {
 
     render(<TabLayout />);
 
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('gives an iOS 18 iPhone on Liquid Glass the native tab bar, not the JS Material bar', () => {
@@ -466,12 +703,23 @@ describe('TabLayout', () => {
     const triggerNames = Array.from(container.querySelectorAll('[data-trigger]')).map((trigger) =>
       trigger.getAttribute('data-trigger'),
     );
-    expect(triggerNames).toEqual(['home', 'record', 'discover', 'profile', 'climbs']);
+    expect(triggerNames).toEqual(expectedTabOrder);
+  });
+
+  it('keeps the classic iOS tab background visible over Home at the scroll edge', () => {
+    cfg.variant = 'liquidGlass';
+    cfg.platformVersion = '17.5';
+    cfg.glassCapable = false;
+
+    const { container } = render(<TabLayout />);
+    const tabs = container.querySelector('[data-tabs="true"]');
+
+    expect(tabs?.getAttribute('data-disable-transparent-on-scroll-edge')).toBe('true');
   });
 
   it('leaves the iOS 26-only extras off the iOS 18 native bar', () => {
     // No minimize behavior (react-native-screens warns below iOS 26), no search role
-    // (Climbs is an ordinary labelled tab everywhere), and no accessory even
+    // (iOS 18 has no separated search tab), and no accessory even
     // with a climb current: the floating JS queue bar carries it instead.
     cfg.variant = 'liquidGlass';
     cfg.glassCapable = false;
@@ -497,13 +745,7 @@ describe('TabLayout', () => {
 
     expect(container.querySelector('[data-tabs-material="true"]')).not.toBeNull();
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('keeps native iPad tabs across a sidebar resize', () => {
@@ -573,13 +815,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-ipad-wall-column="true"]')).toBeNull();
     expect(container.querySelector('[data-tablet-sidebar="true"]')?.getAttribute('data-show-wall-cell')).toBe('true');
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('mounts the same shell on an Android tablet (Material variant, regular width, no NativeTabs)', () => {
@@ -597,13 +833,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).not.toBeNull();
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('keeps a compact Android tablet (small multi-window split) on the Material bar, no rail', () => {
@@ -648,13 +878,7 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-wall-column="true"]')).not.toBeNull();
-    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual([
-      'home',
-      'record',
-      'discover',
-      'profile',
-      'climbs',
-    ]);
+    expect(cfg.materialScreens.map((screen) => screen.name)).toEqual(expectedTabOrder);
   });
 
   it('suppresses the detail pane on the tightest regular portraits, keeping the list full width', () => {

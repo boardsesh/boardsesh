@@ -118,11 +118,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ShelfHeader', () => {
-  it('sets the title in title 3 at its emphasized weight, as a heading', () => {
+  it('sets the title in title 2 at its emphasized weight, as a heading', () => {
     render(<ShelfHeader title="Your boards" />);
     const title = screen.getByRole('heading', { name: 'Your boards' });
-    expect(title.getAttribute('data-variant')).toBe('title3');
+    expect(title.getAttribute('data-variant')).toBe('title2');
     expect(title.getAttribute('data-emphasized')).toBe('true');
+  });
+
+  it('resolves that to 22/700 on Liquid Glass and 22/500 on Material', async () => {
+    const { textStyles, materialTextStyles, emphasizedWeights, materialEmphasizedWeights } =
+      await import('../../theme/typography');
+    expect([textStyles.title2.fontSize, emphasizedWeights.title2]).toEqual([22, '700']);
+    // M3 keeps heavy weights for display roles: title large in medium.
+    expect([materialTextStyles.title2.fontSize, materialEmphasizedWeights.title2]).toEqual([22, '500']);
   });
 
   it('owns the 16pt gutter and no height of its own', () => {
@@ -205,12 +213,15 @@ describe('ShelfSection', () => {
         const wrapped = mapLabel.top >= title.bottom;
         expect(wrapped).toBe(width < 200);
         // The tap box leans; the label stays where an unpadded label would be.
-        if (wrapped) expect(mapLabel.top).toBe(title.bottom + 4);
+        if (wrapped) {
+          expect(mapLabel.top).toBe(title.bottom + 4);
+        }
         // Yoga rounds to whole points, so centred is within half a point.
-        else
+        else {
           expect(Math.abs(mapLabel.top + mapLabel.height / 2 - (title.top + title.height / 2))).toBeLessThanOrEqual(
             0.5,
           );
+        }
         expect(contentLabel.top).toBe(Math.max(title.bottom, mapLabel.bottom) + SHELF_HEADER_CONTENT_GAP);
         // Both targets are full size, and the lower one never reaches into the upper one.
         expect(mapTarget.height).toBeGreaterThanOrEqual(TEXT_ACTION_MIN_TARGET[variant]);

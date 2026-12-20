@@ -61,7 +61,9 @@ const maintenanceTransport: SprayHoldMaintenanceTransport = {
       fetchSprayWallVersions(wallUuid),
       fetchSprayWallArchive(wallUuid, { force: true }),
     ]);
-    if (!wall) return null;
+    if (!wall) {
+      return null;
+    }
     return { ...wall, archivedAt: archive?.archivedAt ?? null };
   },
   createDraft: async (input) => {
@@ -71,10 +73,10 @@ const maintenanceTransport: SprayHoldMaintenanceTransport = {
     );
     return response.createSprayWallVersion;
   },
-  publishDraft: async (versionId) => {
+  publishDraft: async (input) => {
     const response = await getHttpClient().request<{ publishSprayWallVersion: SprayWallVersion }>(
       PUBLISH_SPRAY_WALL_VERSION,
-      { input: { versionId } },
+      { input },
     );
     return response.publishSprayWallVersion;
   },
@@ -87,7 +89,9 @@ type MaintenanceStatus = 'preparing' | 'editing' | 'publishing' | 'refreshing' |
  * and offers only the way back.
  */
 function isFinalRefusal(failure: unknown): boolean {
-  if (failure instanceof SprayHoldMaintenanceError) return failure.reason === 'archived';
+  if (failure instanceof SprayHoldMaintenanceError) {
+    return failure.reason === 'archived';
+  }
   return sprayWallRefusalMeansStaleWall(sprayWallLifecycleRefusal(failure));
 }
 
@@ -123,8 +127,11 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
   const editorHandingOverRef = useRef(false);
 
   const returnToBoards = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/boards');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/boards');
+    }
   }, [router]);
 
   // The wall's registry entry, refreshed when the server says this device's
@@ -134,25 +141,35 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
       failure instanceof SprayHoldMaintenanceError
         ? failure.reason === 'archived'
         : sprayWallRefusalMeansStaleWall(sprayWallLifecycleRefusal(failure));
-    if (!stale) return;
+    if (!stale) {
+      return;
+    }
     const registered = findRegisteredSprayWallByUuid(requestedWallUuidRef.current);
-    if (registered) refreshSprayWall(registered.layoutId);
+    if (registered) {
+      refreshSprayWall(registered.layoutId);
+    }
   }, []);
 
   const prepare = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current) {
+      return;
+    }
     busyRef.current = true;
     setFailure(null);
     setStatus('preparing');
     try {
       const prepared = await prepareSprayHoldDraft(requestedWallUuidRef.current, maintenanceTransport);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       draftRef.current = prepared;
       setDraft(prepared);
       setStatus('editing');
     } catch (error) {
       refreshRegisteredWall(error);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       setFailure(error);
       setStatus('failed');
     } finally {
@@ -170,7 +187,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
 
   const publishAndRefresh = useCallback(async () => {
     const prepared = draftRef.current;
-    if (!prepared || busyRef.current) return;
+    if (!prepared || busyRef.current) {
+      return;
+    }
     busyRef.current = true;
     const removalGeneration = sprayWallRemovalGeneration(prepared.layoutId);
     setFailure(null);
@@ -181,7 +200,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
         // Latched before refresh: a failed reload never retries this mutation.
         publishedRef.current = true;
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       setStatus('refreshing');
       // Under one ceiling, in the same order as ever. While this runs the leave
       // guard holds every way out (`busyRef`), and both awaits can sit on a
@@ -224,11 +245,15 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
         queryClient.invalidateQueries({ queryKey: mySprayWallsQueryKey }),
         refreshPublishedSprayClimbs(queryClient, prepared.layoutId),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       setFinished(true);
     } catch (error) {
       refreshRegisteredWall(error);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       setFailure(error);
       setStatus('failed');
     } finally {
@@ -237,7 +262,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
   }, [queryClient, refreshRegisteredWall]);
 
   const finish = useCallback(() => {
-    if (busyRef.current) return Promise.resolve();
+    if (busyRef.current) {
+      return Promise.resolve();
+    }
     const runCommit = editorPersistenceRef.current?.runCommit;
     return runCommit ? runCommit(publishAndRefresh) : publishAndRefresh();
   }, [publishAndRefresh]);
@@ -250,18 +277,24 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
   const [discardFailed, setDiscardFailed] = useState(false);
   const discardOpenDraft = useCallback(
     async (versionId: string) => {
-      if (busyRef.current) return;
+      if (busyRef.current) {
+        return;
+      }
       busyRef.current = true;
       setDiscardFailed(false);
       try {
         await discardLeftoverAsync(versionId);
       } catch {
-        if (mountedRef.current) setDiscardFailed(true);
+        if (mountedRef.current) {
+          setDiscardFailed(true);
+        }
         busyRef.current = false;
         return;
       }
       busyRef.current = false;
-      if (mountedRef.current) void prepare();
+      if (mountedRef.current) {
+        void prepare();
+      }
     },
     [discardLeftoverAsync, prepare],
   );
@@ -290,7 +323,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
 
   useSprayWizardLeaveGuard(
     (continueLeaving) => {
-      if (busyRef.current || editorHandingOverRef.current) return;
+      if (busyRef.current || editorHandingOverRef.current) {
+        return;
+      }
       if (editorPersistenceRef.current) {
         if (editorPersistenceRef.current.recoveryPending) {
           continueLeaving();
@@ -299,13 +334,17 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
         void editorPersistenceRef.current
           .flush()
           .then(() => {
-            if (!busyRef.current && !editorHandingOverRef.current) continueLeaving();
+            if (!busyRef.current && !editorHandingOverRef.current) {
+              continueLeaving();
+            }
           })
           .catch(() =>
             confirmDiscardSprayEdits(
               true,
               () => {
-                if (!busyRef.current && !editorHandingOverRef.current) continueLeaving();
+                if (!busyRef.current && !editorHandingOverRef.current) {
+                  continueLeaving();
+                }
               },
               {
                 title: t('sprayEditor.draft.leaveTitle'),
@@ -321,7 +360,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
         editorDirtyRef.current,
         () => {
           // A Save started while the dialog was up still owns the screen.
-          if (busyRef.current || editorHandingOverRef.current) return;
+          if (busyRef.current || editorHandingOverRef.current) {
+            return;
+          }
           continueLeaving();
         },
         {
@@ -343,7 +384,9 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
 
   useEffect(() => {
     // Let native-stack remove its dismissal guard before requesting the pop.
-    if (finished) returnToBoards();
+    if (finished) {
+      returnToBoards();
+    }
   }, [finished, returnToBoards]);
 
   const editorNode = draft ? (
@@ -366,31 +409,62 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
   // Only coded backend guidance is suitable for displaying verbatim.
   const schemaOrUncodedError =
     isGraphqlValidationFailedError(failure) || (graphqlMessage !== null && extractGraphqlCode(failure) === null);
-  const failureText =
-    failure instanceof SprayHoldMaintenanceError
-      ? maintenanceFailureText(failure.reason, t)
-      : lifecycleRefusal
-        ? sprayWallLifecycleMessage(lifecycleRefusal, t)
-        : schemaOrUncodedError
-          ? t('sprayMaintenance.temporarilyUnavailable')
-          : (graphqlMessage ??
-            (draft
-              ? publishedRef.current
-                ? t('sprayMaintenance.refreshFailed')
-                : t('sprayMaintenance.publishFailed')
-              : t('sprayMaintenance.loadFailed')));
-  const workingText =
-    status === 'preparing'
-      ? t('sprayMaintenance.preparing')
-      : status === 'publishing'
-        ? t('sprayMaintenance.publishing')
-        : t('sprayMaintenance.refreshing');
+  const resolveFailureText = () => {
+    if (failure instanceof SprayHoldMaintenanceError) {
+      return maintenanceFailureText(failure.reason, t);
+    }
+    if (lifecycleRefusal) {
+      return sprayWallLifecycleMessage(lifecycleRefusal, t);
+    }
+    if (schemaOrUncodedError) {
+      return t('sprayMaintenance.temporarilyUnavailable');
+    }
+    const resolveMaintenanceFailureMessage = () => {
+      if (draft) {
+        if (publishedRef.current) {
+          return t('sprayMaintenance.refreshFailed');
+        } else {
+          return t('sprayMaintenance.publishFailed');
+        }
+      } else {
+        return t('sprayMaintenance.loadFailed');
+      }
+    };
+    return graphqlMessage ?? resolveMaintenanceFailureMessage();
+  };
+  const failureText = resolveFailureText();
+  const resolveWorkingText = () => {
+    if (status === 'preparing') {
+      return t('sprayMaintenance.preparing');
+    }
+    if (status === 'publishing') {
+      return t('sprayMaintenance.publishing');
+    }
+    return t('sprayMaintenance.refreshing');
+  };
+  const workingText = resolveWorkingText();
   const leftoverVersionId =
     failure instanceof SprayHoldMaintenanceError && failure.reason === 'leftoverPhotoDraft'
       ? failure.leftoverVersionId
       : null;
   const finalRefusal = isFinalRefusal(failure);
 
+  const renderMaintenanceRecoveryAction = () => {
+    if (leftoverVersionId) {
+      return (
+        <Button
+          title={t('sprayMaintenance.discardLeftover')}
+          onPress={() => void discardOpenDraft(leftoverVersionId)}
+          loading={discardLeftover.isPending}
+          disabled={discardLeftover.isPending}
+        />
+      );
+    }
+    if (finalRefusal) {
+      return null;
+    }
+    return <Button title={t('sprayMaintenance.retry')} onPress={() => void (draft ? finish() : prepare())} />;
+  };
   return (
     <View style={styles.screen}>
       {editorNode ? <View style={status === 'editing' ? styles.screen : styles.hidden}>{editorNode}</View> : null}
@@ -406,16 +480,7 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
                   {t('sprayMaintenance.discardLeftoverFailed')}
                 </Text>
               ) : null}
-              {leftoverVersionId ? (
-                <Button
-                  title={t('sprayMaintenance.discardLeftover')}
-                  onPress={() => void discardOpenDraft(leftoverVersionId)}
-                  loading={discardLeftover.isPending}
-                  disabled={discardLeftover.isPending}
-                />
-              ) : finalRefusal ? null : (
-                <Button title={t('sprayMaintenance.retry')} onPress={() => void (draft ? finish() : prepare())} />
-              )}
+              {renderMaintenanceRecoveryAction()}
               <Button title={t('sprayWizard.back')} variant="text" onPress={returnToBoards} />
             </>
           ) : (

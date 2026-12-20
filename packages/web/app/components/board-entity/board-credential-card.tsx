@@ -128,7 +128,9 @@ export function BoardCredentialCard({
     variant === 'kilterAurora' ? t('aurora.card.kilterAuroraTitle') : `${boardName} ${t('aurora.card.boardSuffix')}`;
 
   const getSyncStatusTag = () => {
-    if (!credential) return null;
+    if (!credential) {
+      return null;
+    }
 
     switch (credential.syncStatus) {
       case 'active':
@@ -145,7 +147,9 @@ export function BoardCredentialCard({
   };
 
   const formatLastSync = (dateString: string | null) => {
-    if (!dateString) return t('aurora.card.never');
+    if (!dateString) {
+      return t('aurora.card.never');
+    }
     const date = new Date(dateString);
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
   };
@@ -207,6 +211,18 @@ export function BoardCredentialCard({
     );
   }
 
+  const resolveSyncWarning = () => {
+    if (syncWarningKind === 'foreign') {
+      return t('aurora.status.foreignAccountCircuits');
+    }
+    if (syncWarningKind === 'ambiguous') {
+      return t('aurora.status.ambiguousAccountCircuits');
+    }
+    if (syncWarningKind === 'legacy') {
+      return t('aurora.status.duplicateAccountCircuits');
+    }
+    return credential.syncError;
+  };
   return (
     <Card className={styles.credentialCard}>
       <CardContent>
@@ -236,13 +252,7 @@ export function BoardCredentialCard({
           {credential.syncError && (
             <div className={styles.errorRow}>
               <Typography variant="body2" component="span" color={syncWarningKind ? 'warning.main' : 'error'}>
-                {syncWarningKind === 'foreign'
-                  ? t('aurora.status.foreignAccountCircuits')
-                  : syncWarningKind === 'ambiguous'
-                    ? t('aurora.status.ambiguousAccountCircuits')
-                    : syncWarningKind === 'legacy'
-                      ? t('aurora.status.duplicateAccountCircuits')
-                      : credential.syncError}
+                {resolveSyncWarning()}
               </Typography>
             </div>
           )}
@@ -319,7 +329,7 @@ export function ImportProgressSteps({ progress }: { progress: ImportProgress | n
               {isPending && <RadioButtonUncheckedOutlined color="disabled" fontSize="small" />}
               <Typography
                 variant="body2"
-                color={isPending ? 'text.disabled' : 'text.primary'}
+                color={isPending ? 'text.secondary' : 'text.primary'}
                 fontWeight={isActive ? 600 : 400}
               >
                 {stepLabels[step]}

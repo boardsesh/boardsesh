@@ -1,9 +1,11 @@
 import { Fragment, memo, useCallback, useMemo, useState } from 'react';
+import type { ProfileChartId } from '@boardsesh/analytics';
 import { View, Pressable, StyleSheet, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Rect } from 'react-native-svg';
 import type { RawActivityDay, RawActivityHeatmap } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
+import { useChartInteractionTracking } from './use-chart-interaction-tracking';
 import { useTheme } from '../../providers/theme-provider';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -41,6 +43,7 @@ const WEEK_START_OPTIONS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 
 
 type ActivityHeatmapProps = {
   heatmap: RawActivityHeatmap;
+  trackAs?: ProfileChartId;
 };
 
 /**
@@ -53,12 +56,13 @@ type ActivityHeatmapProps = {
  * reads out the days climbed in it. Single instance on a scroll screen, so the
  * SVG grid isn't subject to the list-virtualization rule.
  */
-export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
+export function ActivityHeatmap({ heatmap, trackAs }: ActivityHeatmapProps) {
   const { colorScheme, chartColors, brandColors } = useTheme();
   const { t, i18n } = useTranslation('profile');
   const locale = i18n.language;
   const [width, setWidth] = useState(0);
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+  const trackInteraction = useChartInteractionTracking(trackAs);
 
   const weeks = useMemo(() => chunkIntoWeeks(heatmap.days), [heatmap.days]);
 
@@ -67,7 +71,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
     let activeDays = 0;
     for (const day of heatmap.days) {
       totalClimbs += day.count;
-      if (day.count > 0) activeDays += 1;
+      if (day.count > 0) {
+        activeDays += 1;
+      }
     }
     return { totalClimbs, activeDays };
   }, [heatmap.days]);
@@ -120,7 +126,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
 
   const weekdayLabels = useMemo(() => {
     const monday = weeks[0]?.[0]?.date;
-    if (!monday) return [];
+    if (!monday) {
+      return [];
+    }
     const formatter = getCachedDateTimeFormat(locale, WEEKDAY_OPTIONS);
     // Any week works: the grid is ISO-week aligned, so row 0 is always Monday.
     const mondayDate = localDateFromDayKey(monday);
@@ -142,7 +150,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
     return shown.map((week) => {
       const date = weekFormatter.format(localDateFromDayKey(week[0].date));
       const activeDays = week.filter((day) => day.count > 0);
-      if (activeDays.length === 0) return t('stats.calendarWeekEmptyAria', { date });
+      if (activeDays.length === 0) {
+        return t('stats.calendarWeekEmptyAria', { date });
+      }
       const days = activeDays
         .map((day) => `${dayFormatter.format(localDateFromDayKey(day.date))}, ${describeCount(day.count)}`)
         .join('; ');
@@ -153,10 +163,14 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
   // Only a visible cell can stay selected: a narrower layout or a refetch that
   // slides the window drops the readout rather than describing a hidden day.
   const selectedDay = useMemo<RawActivityDay | null>(() => {
-    if (!selectedDayKey) return null;
+    if (!selectedDayKey) {
+      return null;
+    }
     for (const week of shown) {
       const match = week.find((day) => day.date === selectedDayKey);
-      if (match) return match;
+      if (match) {
+        return match;
+      }
     }
     return null;
   }, [shown, selectedDayKey]);
@@ -169,7 +183,9 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
   const handleWeekPress = useCallback(
     (columnIndex: number, event: GestureResponderEvent) => {
       const week = shown[columnIndex];
-      if (!week || pitch <= 0) return;
+      if (!week || pitch <= 0) {
+        return;
+      }
       // Each row owns its cell plus half the gap on either side.
       const rowIndex = Math.min(
         CALENDAR_ROWS - 1,
@@ -178,10 +194,13 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
       const day = week[rowIndex];
       // Days later this week haven't happened yet; there's nothing to report.
       // Read the clock at tap time: no render happens at midnight.
-      if (!day || day.date > localDayKey(nowDate())) return;
+      if (!day || day.date > localDayKey(nowDate())) {
+        return;
+      }
       setSelectedDayKey((current) => (current === day.date ? null : day.date));
+      trackInteraction('tap');
     },
-    [shown, pitch],
+    [shown, pitch, trackInteraction],
   );
 
   const calendarAnchor = useShowcaseAnchor('activity-calendar');
@@ -244,16 +263,20 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
 
             <View style={{ width: gridWidth, height: gridHeight }}>
               <Svg width={gridWidth} height={gridHeight}>
-                {shown.map((week, columnIndex) =>
-                  week.map((day, rowIndex) => {
+                {shown.map((week, columnIndex) => {
+                  return week.map((day, rowIndex) => {
                     const cellX = columnIndex * pitch;
                     const cellY = rowIndex * pitch;
-                    const ringColor =
-                      day.date === selectedDay?.date
-                        ? chartColors.label
-                        : day.date === todayKey
-                          ? brandColors.accent
-                          : null;
+                    const resolveRingColor = () => {
+                      if (day.date === selectedDay?.date) {
+                        return chartColors.label;
+                      }
+                      if (day.date === todayKey) {
+                        return brandColors.accent;
+                      }
+                      return null;
+                    };
+                    const ringColor = resolveRingColor();
                     // Single pass: the base cell plus, only for today or the
                     // tapped day, an inset ring sibling — no second traversal.
                     return (
@@ -284,8 +307,8 @@ export function ActivityHeatmap({ heatmap }: ActivityHeatmapProps) {
                         ) : null}
                       </Fragment>
                     );
-                  }),
-                )}
+                  });
+                })}
               </Svg>
               {/* One hit area per week column: taps pick the row from
                   locationY, screen readers read the whole week. */}

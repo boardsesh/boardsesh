@@ -37,7 +37,9 @@ type TFunc = (key: string, options?: Record<string, unknown>) => string;
 
 function ordinalSuffix(n: number, t: TFunc): string {
   const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return t('detail.ordinalDefault', { n });
+  if (mod100 >= 11 && mod100 <= 13) {
+    return t('detail.ordinalDefault', { n });
+  }
   switch (n % 10) {
     case 1:
       return t('detail.ordinalFirst', { n });
@@ -52,18 +54,24 @@ function ordinalSuffix(n: number, t: TFunc): string {
 
 /** Attempt subtitle, mirroring web's `formatAttemptText`. */
 export function formatAttemptText(tick: SessionDetailTick, t: TFunc): string | null {
-  if (tick.status === 'flash') return null;
+  if (tick.status === 'flash') {
+    return null;
+  }
   const sessionAttempts = tick.attemptCount;
   const total = tick.totalAttempts;
 
   if (tick.status === 'send') {
     const parts = [t('detail.attemptOnNth', { ordinal: ordinalSuffix(sessionAttempts, t) })];
-    if (total != null && total > sessionAttempts) parts.push(t('detail.totalAttempts', { count: total }));
+    if (total != null && total > sessionAttempts) {
+      parts.push(t('detail.totalAttempts', { count: total }));
+    }
     return parts.join(', ');
   }
 
   const parts = [t('detail.attemptCount', { count: sessionAttempts })];
-  if (total != null && total > sessionAttempts) parts.push(t('detail.totalAttempts', { count: total }));
+  if (total != null && total > sessionAttempts) {
+    parts.push(t('detail.totalAttempts', { count: total }));
+  }
   return parts.join(', ');
 }
 

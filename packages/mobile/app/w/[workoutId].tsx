@@ -28,10 +28,21 @@ import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { spacing } from '../../src/theme/tokens';
 import { reportHandledError } from '../../src/lib/error-reporting';
 
-function isAccountMismatch(error: unknown): boolean {
-  const errors = (error as { response?: { errors?: { extensions?: { reason?: unknown } }[] } } | null)?.response
+type GraphErrorExtensions = { reason?: unknown; code?: unknown };
+
+function graphErrorExtensions(error: unknown): GraphErrorExtensions[] {
+  const errors = (error as { response?: { errors?: { extensions?: GraphErrorExtensions }[] } } | null)?.response
     ?.errors;
-  return Array.isArray(errors) && errors.some((entry) => entry.extensions?.reason === 'APP_WORKOUT_ACCOUNT_MISMATCH');
+  return Array.isArray(errors) ? errors.map((entry) => entry.extensions ?? {}) : [];
+}
+
+function isAccountMismatch(error: unknown): boolean {
+  return graphErrorExtensions(error).some((extensions) => extensions.reason === 'APP_WORKOUT_ACCOUNT_MISMATCH');
+}
+
+/** The workout no longer exists for this account: retrying cannot bring it back. */
+function isWorkoutGone(error: unknown): boolean {
+  return graphErrorExtensions(error).some((extensions) => extensions.code === 'NOT_FOUND');
 }
 
 export default function AppWorkoutRoute() {
@@ -55,11 +66,15 @@ export default function AppWorkoutRoute() {
     refetchOnMount: 'always',
   });
   useEffect(() => {
-    if (!enabled || isAuthenticated || !isAppWorkoutId(workoutId)) return;
+    if (!enabled || isAuthenticated || !isAppWorkoutId(workoutId)) {
+      return;
+    }
     let cancelled = false;
     void AsyncStorage.setItem(PENDING_APP_WORKOUT_KEY, serializePendingAppWorkout(workoutId))
       .then(() => {
-        if (!cancelled && generation === getCredentialGeneration()) router.replace('/auth/login');
+        if (!cancelled && generation === getCredentialGeneration()) {
+          router.replace('/auth/login');
+        }
       })
       .catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'partner-workout', op: 'stash-link' } });
@@ -77,13 +92,16 @@ export default function AppWorkoutRoute() {
       !isAuthenticated ||
       !consentSettled ||
       generation !== getCredentialGeneration()
-    )
+    ) {
       return;
+    }
     if (query.data.status === 'started' && query.data.sessionId === sessionId && sessionId) {
       activatePartnerWorkout(sessionId, query.data);
     } else if (query.data.status === 'created' || query.data.status === 'opened') {
       setPendingWorkout(query.data);
-    } else return;
+    } else {
+      return;
+    }
     if (opened.current !== query.data.id) {
       opened.current = query.data.id;
       track(SHARED_EVENTS.AppWorkoutOpened, partnerWorkoutAnalytics(query.data, board?.boardType ?? null));
@@ -115,17 +133,17 @@ export default function AppWorkoutRoute() {
       generation !== getCredentialGeneration() ||
       !isAuthenticated ||
       !consentSettled
-    )
+    ) {
       return;
+    }
     // Joining owns confirmation, board resolution and the authoritative queue.
     // Reopening a link never appends a second copy of an existing workout.
     activatePartnerWorkout(workout.sessionId, workout);
     router.replace({ pathname: '/join/[sessionId]', params: { sessionId: workout.sessionId } });
   };
-  return (
-    <View style={styles.body}>
-      <Stack.Screen options={{ title: t('partnerWorkouts.routeTitle') }} />
-      {!enabled ? (
+  const renderWorkoutLaunchState = () => {
+    if (!enabled) {
+      return (
         <>
           <Text>{t('partnerWorkouts.unavailable')}</Text>
           {isAppWorkoutId(workoutId) ? (
@@ -134,15 +152,24 @@ export default function AppWorkoutRoute() {
               onPress={() => {
                 // An in-app browser avoids re-entering iOS's universal-link association.
                 void WebBrowser.openBrowserAsync(`https://www.boardsesh.com/w/${workoutId}`).catch((error: unknown) => {
-                  reportHandledError(error, { tags: { source: 'partner-workout', op: 'open-website' } });
+                  reportHandledError(error, {
+                    tags: {
+                      source: 'partner-workout',
+                      op: 'open-website',
+                    },
+                  });
                 });
               }}
             />
           ) : null}
         </>
-      ) : !isAppWorkoutId(workoutId) ? (
-        <Text>{t('partnerWorkouts.loadError')}</Text>
-      ) : isAccountMismatch(query.error) ? (
+      );
+    }
+    if (!isAppWorkoutId(workoutId)) {
+      return <Text>{t('partnerWorkouts.loadError')}</Text>;
+    }
+    if (isAccountMismatch(query.error)) {
+      return (
         <>
           <Text>{t('partnerWorkouts.wrongAccount')}</Text>
           <Button
@@ -152,7 +179,13 @@ export default function AppWorkoutRoute() {
             }}
           />
         </>
-      ) : query.isError ? (
+      );
+    }
+    if (isWorkoutGone(query.error)) {
+      return <Text>{t('partnerWorkouts.finished')}</Text>;
+    }
+    if (query.isError) {
+      return (
         <>
           <Text>{t('partnerWorkouts.loadError')}</Text>
           <Button
@@ -162,13 +195,20 @@ export default function AppWorkoutRoute() {
             }}
           />
         </>
-      ) : query.data?.status === 'started' && query.data.sessionId ? (
-        <Button title={t('partnerWorkouts.resume')} onPress={resumeSession} />
-      ) : query.data && !['created', 'opened'].includes(query.data.status) ? (
-        <Text>{t('partnerWorkouts.finished')}</Text>
-      ) : (
-        <ActivityIndicator />
-      )}
+      );
+    }
+    if (query.data?.status === 'started' && query.data.sessionId) {
+      return <Button title={t('partnerWorkouts.resume')} onPress={resumeSession} />;
+    }
+    if (query.data && !['created', 'opened'].includes(query.data.status)) {
+      return <Text>{t('partnerWorkouts.finished')}</Text>;
+    }
+    return <ActivityIndicator />;
+  };
+  return (
+    <View style={styles.body}>
+      <Stack.Screen options={{ title: t('partnerWorkouts.routeTitle') }} />
+      {renderWorkoutLaunchState()}
     </View>
   );
 }

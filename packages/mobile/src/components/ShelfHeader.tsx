@@ -31,8 +31,10 @@ export type ShelfHeaderProps = {
 
 /**
  * The heading of a shelf: a run of content under a bold title, the way Apple
- * Music and the App Store head a row ("Recently played", "See all"). Title 3 at
- * the emphasized weight, a VoiceOver heading.
+ * Music and the App Store head a row ("Recently played", "See all"). Title 2 at
+ * the emphasized weight (22/700 on Liquid Glass; 22/500 on Material, M3's title
+ * large in medium), a VoiceOver heading. It outranks a card's 15pt title and sits
+ * under a hero's 28pt title 1.
  *
  * It owns the 16pt gutter and no vertical space: there is no 44pt minimum height,
  * so the title sits 8pt above its content instead of floating in a tall bar. The
@@ -44,7 +46,7 @@ export function ShelfHeader({ title, caption, action, trailing, testID }: ShelfH
   return (
     <View style={styles.header} testID={testID}>
       <View style={styles.titleRow}>
-        <Text variant="title3" emphasized accessibilityRole="header" style={styles.title}>
+        <Text variant="title2" emphasized accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
         {action ? (

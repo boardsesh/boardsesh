@@ -24,8 +24,12 @@ it('keeps web and shared copy helpers within the available hydration resources',
   const catalogKeys = loadCatalogKeys(SEED_NAMESPACES);
   const prunedNamespaces = new Set<string>();
   for (const [namespace, keys] of catalogKeys) {
-    if (Object.hasOwn(resources[namespace], 'mobile')) continue;
-    if ([...keys].some((key) => key.startsWith('mobile.'))) prunedNamespaces.add(namespace);
+    if (Object.hasOwn(resources[namespace], 'mobile')) {
+      continue;
+    }
+    if ([...keys].some((key) => key.startsWith('mobile.'))) {
+      prunedNamespaces.add(namespace);
+    }
     catalogKeys.set(namespace, new Set([...keys].filter((key) => !key.startsWith('mobile.'))));
   }
   const analyses = discoverFiles([
@@ -37,7 +41,9 @@ it('keeps web and shared copy helpers within the available hydration resources',
   const unsafeTemplates = analyses.flatMap(({ filename, globs }) =>
     [...globs].flatMap(([namespace, patterns]) => {
       // An unbound helper can receive a translator for a pruned namespace too.
-      if (!prunedNamespaces.has(namespace) && catalogKeys.has(namespace)) return [];
+      if (!prunedNamespaces.has(namespace) && catalogKeys.has(namespace)) {
+        return [];
+      }
       // A leading wildcard can resolve to mobile too; require explicit copy
       // when a template could enter a branch omitted from this web namespace.
       return patterns.some(({ segments }) => typeof segments[0] !== 'string' || segments[0] === 'mobile')

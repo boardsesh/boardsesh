@@ -132,7 +132,9 @@ export function BleLightbulbButton({
     ? () => {
         // A medium tap confirms the (heavier) disconnect action regardless of
         // the configured tap haptic.
-        if (longPressHaptic) hapticMedium();
+        if (longPressHaptic) {
+          hapticMedium();
+        }
         onLongPress();
       }
     : undefined;

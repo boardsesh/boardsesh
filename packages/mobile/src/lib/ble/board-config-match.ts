@@ -1,5 +1,6 @@
 import { normaliseSetIds, toBoardName } from '@boardsesh/board-config';
-import { parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseQuantumDeviceSerial } from '@boardsesh/ble-protocol/quantum';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { DiscoveredDevice } from './types';
 import type { ResolvedBoardEntry } from './resolve-serials';
@@ -18,10 +19,20 @@ export type PickerSelectionDecision =
   | { kind: 'forward' }
   | { kind: 'mismatch'; serial: string; config: BleBoardConfig; entry: ResolvedBoardEntry };
 
+/** The advertised family shown in the picker. Quantum verifies the model after connecting. */
+export function advertisedPickerBoardType(name: string | undefined): BoardName | undefined {
+  if (parseQuantumDeviceSerial(name)) {
+    return 'quantum';
+  }
+  return parseBoardTypeFromDeviceName(name);
+}
+
 export function configFromResolvedEntry(entry: ResolvedBoardEntry): BleBoardConfig | undefined {
   if (entry.kind === 'saved') {
     const boardName = toBoardName(entry.board.boardType);
-    if (!boardName) return undefined;
+    if (!boardName) {
+      return undefined;
+    }
     return {
       boardName,
       layoutId: entry.board.layoutId,
@@ -33,7 +44,9 @@ export function configFromResolvedEntry(entry: ResolvedBoardEntry): BleBoardConf
   }
 
   const boardName = toBoardName(entry.config.boardName);
-  if (!boardName) return undefined;
+  if (!boardName) {
+    return undefined;
+  }
   return {
     boardName,
     layoutId: entry.config.layoutId,
@@ -45,10 +58,14 @@ export function configFromResolvedEntry(entry: ResolvedBoardEntry): BleBoardConf
 }
 
 export function matchesBleBoardConfig(config: BleBoardConfig, currentConfig: BleBoardConfig | undefined): boolean {
-  if (!currentConfig) return true;
+  if (!currentConfig) {
+    return true;
+  }
   // Identical hold layouts can belong to two different physical boards. Only
   // known identities can contradict each other; anonymous resolutions use ''.
-  if (config.boardUuid && currentConfig.boardUuid && config.boardUuid !== currentConfig.boardUuid) return false;
+  if (config.boardUuid && currentConfig.boardUuid && config.boardUuid !== currentConfig.boardUuid) {
+    return false;
+  }
   return (
     config.boardName === currentConfig.boardName &&
     config.layoutId === currentConfig.layoutId &&
@@ -70,13 +87,19 @@ export function decideBlePickerSelection({
 }): PickerSelectionDecision {
   const device = devices.find((candidateDevice) => candidateDevice.deviceId === deviceId);
   const serial = device ? parseSerialNumber(device.name) : undefined;
-  if (!serial) return { kind: 'forward' };
+  if (!serial) {
+    return { kind: 'forward' };
+  }
 
   const resolvedEntry = resolvedBoards.get(serial);
-  if (!resolvedEntry) return { kind: 'forward' };
+  if (!resolvedEntry) {
+    return { kind: 'forward' };
+  }
 
   const config = configFromResolvedEntry(resolvedEntry);
-  if (!config || matchesBleBoardConfig(config, currentBoardConfig)) return { kind: 'forward' };
+  if (!config || matchesBleBoardConfig(config, currentBoardConfig)) {
+    return { kind: 'forward' };
+  }
 
   return { kind: 'mismatch', serial, config, entry: resolvedEntry };
 }

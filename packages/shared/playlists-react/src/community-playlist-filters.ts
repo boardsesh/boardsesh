@@ -96,7 +96,9 @@ export function effectiveCommunityCreatorScope(
   filters: CommunityPlaylistFilters,
   context: Pick<CommunityPlaylistsContext, 'viewerId'>,
 ): CommunityPlaylistCreatorScope {
-  if (filters.creator !== 'everyone' && !context.viewerId) return 'everyone';
+  if (filters.creator !== 'everyone' && !context.viewerId) {
+    return 'everyone';
+  }
   return filters.creator;
 }
 
@@ -111,11 +113,17 @@ export function buildCommunityPlaylistsInput(
     generatedRecommendation: false,
     sortBy: filters.sort,
   };
-  if (context.boardType !== undefined) input.boardType = context.boardType;
-  if (context.layoutId !== undefined) input.layoutId = context.layoutId;
+  if (context.boardType !== undefined) {
+    input.boardType = context.boardType;
+  }
+  if (context.layoutId !== undefined) {
+    input.layoutId = context.layoutId;
+  }
 
   const search = filters.search.trim().slice(0, COMMUNITY_PLAYLIST_SEARCH_MAX_LENGTH);
-  if (search.length > 0) input.name = search;
+  if (search.length > 0) {
+    input.name = search;
+  }
 
   const scope = effectiveCommunityCreatorScope(filters, context);
   if (scope === 'mine' && context.viewerId) {
@@ -128,11 +136,19 @@ export function buildCommunityPlaylistsInput(
   }
 
   const band = COMMUNITY_PLAYLIST_SIZE_BANDS[filters.size];
-  if (band.minClimbs !== undefined) input.minClimbs = band.minClimbs;
-  if (band.maxClimbs !== undefined) input.maxClimbs = band.maxClimbs;
+  if (band.minClimbs !== undefined) {
+    input.minClimbs = band.minClimbs;
+  }
+  if (band.maxClimbs !== undefined) {
+    input.maxClimbs = band.maxClimbs;
+  }
 
-  if (filters.minGrade !== null) input.minGrade = filters.minGrade;
-  if (filters.maxGrade !== null) input.maxGrade = filters.maxGrade;
+  if (filters.minGrade !== null) {
+    input.minGrade = filters.minGrade;
+  }
+  if (filters.maxGrade !== null) {
+    input.maxGrade = filters.maxGrade;
+  }
 
   return input;
 }

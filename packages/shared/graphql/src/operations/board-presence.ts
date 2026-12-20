@@ -48,6 +48,21 @@ const BOARD_PRESENCE_STATS_FIELDS = `
   lastSentAt
 `;
 
+const BOARD_LAYERS_FIELDS = `
+  boardId
+  layers {
+    color
+    remainingSeconds
+    climbUuid
+    angle
+    geometryKnown
+    placementIds
+  }
+  observedAt
+  stale
+  seq
+`;
+
 // Subscription — the live "now on the wall" feed for a board. Emits a
 // BoardPresenceEvent union discriminated by __typename: a BoardClimbSet carries
 // the full climb, a BoardClimbCleared carries the clear timestamp + seq and the
@@ -58,8 +73,8 @@ const BOARD_PRESENCE_STATS_FIELDS = `
 // BoardConnectionChanged carries the current connection holder (or null when the
 // board goes free) so consumers can show held-vs-free distinct from the lit climb.
 export const BOARD_NOW_PLAYING = `
-  subscription BoardNowPlaying($boardId: Int!, $boardUuid: ID) {
-    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid) {
+  subscription BoardNowPlaying($boardId: Int!, $boardUuid: ID, $includeAurora: Boolean) {
+    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid, includeAurora: $includeAurora) {
       __typename
       ... on BoardHistoryUpdated {
         seq
@@ -90,19 +105,24 @@ export const BOARD_NOW_PLAYING = `
         }
         seq
       }
+      ... on BoardLayersChanged {
+        snapshot {
+          ${BOARD_LAYERS_FIELDS}
+        }
+      }
     }
   }
 `;
 
 export const BOARD_RECENT_HISTORY = `
-  query BoardRecentHistory($boardId: Int!, $boardUuid: ID) {
-    boardRecentHistory(boardId: $boardId, boardUuid: $boardUuid) { ${BOARD_PRESENCE_CLIMB_FIELDS} }
+  query BoardRecentHistory($boardId: Int!, $boardUuid: ID, $includeAurora: Boolean) {
+    boardRecentHistory(boardId: $boardId, boardUuid: $boardUuid, includeAurora: $includeAurora) { ${BOARD_PRESENCE_CLIMB_FIELDS} }
   }
 `;
 
 export const BOARD_HISTORY_PAGE = `
-  query BoardHistoryPage($boardId: Int!, $boardUuid: ID, $limit: Int, $before: String) {
-    boardHistoryPage(boardId: $boardId, boardUuid: $boardUuid, limit: $limit, before: $before) {
+  query BoardHistoryPage($boardId: Int!, $boardUuid: ID, $limit: Int, $before: String, $includeAurora: Boolean) {
+    boardHistoryPage(boardId: $boardId, boardUuid: $boardUuid, limit: $limit, before: $before, includeAurora: $includeAurora) {
       entries { ${BOARD_PRESENCE_CLIMB_FIELDS} }
       nextCursor
     }
@@ -115,6 +135,14 @@ export const BOARD_HISTORY_PAGE = `
 export const REPORT_BOARD_CLIMB = `
   mutation ReportBoardClimb($boardId: Int!, $climb: ClimbQueueItemInput!, $angle: Int) {
     reportBoardClimb(boardId: $boardId, climb: $climb, angle: $angle)
+  }
+`;
+
+export const REPORT_BOARD_LAYERS = `
+  mutation ReportBoardLayers($boardId: Int!, $layers: [ReportBoardLayerInput!]!) {
+    reportBoardLayers(boardId: $boardId, layers: $layers) {
+      ${BOARD_LAYERS_FIELDS}
+    }
   }
 `;
 
@@ -269,9 +297,8 @@ export const BOARD_RECENT_CLIMBS = `
   }
 `;
 
-// Query — durable, keyset-paged history of what was lit on a board, from
-// `board_climb_events` (survives past the 1-week Redis window (BOARD_HISTORY_TTL)
-// that backs BOARD_RECENT_CLIMBS). Newest-first; `before` is an opaque cursor equal to the
+// Query — last seven days of native displays from `board_climb_events`.
+// Newest sequence first; `before` is an opaque cursor equal to the
 // `seq` of the previous page's last row, and `limit` is server-capped 1–100
 // (default 50). Reuses the same climb fields as the live feed so every wall
 // surface decodes one shape.
@@ -310,6 +337,14 @@ export const BOARD_PRESENCE_STATS = `
 // seed held-vs-free before the live BoardConnectionChanged subscription pushes.
 // Resolves null when the board is free.
 export const BOARD_CONNECTION = `query BoardConnection($boardId: Int!, $boardUuid: ID) { boardConnection(boardId: $boardId, boardUuid: $boardUuid) { userId displayName avatarUrl lastSentAt } }`;
+
+export const BOARD_LAYERS = `
+  query BoardLayers($boardId: Int!, $boardUuid: ID) {
+    boardLayers(boardId: $boardId, boardUuid: $boardUuid) {
+      ${BOARD_LAYERS_FIELDS}
+    }
+  }
+`;
 
 // Mutation — release this client's hold on a board (e.g. on BLE disconnect).
 // Returns Boolean! (accepted).
@@ -370,6 +405,18 @@ export const BOARD_QUEUE_PREVIEW_SUBSCRIPTION = `
   subscription BoardQueuePreviewUpdates($boardId: Int!, $boardUuid: ID) {
     boardQueuePreview(boardId: $boardId, boardUuid: $boardUuid) {
       ${BOARD_QUEUE_PREVIEW_FIELDS}
+    }
+  }
+`;
+
+/** Set-based grade projection behind the same physical-wall read gate as history. */
+export const BOARD_PRESENCE_CLIMB_GRADES = `
+  query BoardPresenceClimbGrades($boardId: Int!, $boardUuid: ID, $angle: Int!, $climbUuids: [ID!]!) {
+    boardPresenceClimbGrades(boardId: $boardId, boardUuid: $boardUuid, angle: $angle, climbUuids: $climbUuids) {
+      uuid
+      difficulty
+      boardseshDifficulty
+      boardseshConfidence
     }
   }
 `;

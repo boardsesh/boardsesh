@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uuidv5 } from './moonboard-helpers.js';
-import { fingerprintFromHolds } from './moonboard-2024-helpers.js';
+import { uuidv5 } from '../src/moonboard-catalog/moonboard-helpers.js';
+import { fingerprintFromHolds } from '../src/moonboard-catalog/moonboard-2024-helpers.js';
 import {
   WOODS_UUID_NAMESPACE,
   WOODS_LAYOUT_ID,

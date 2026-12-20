@@ -75,8 +75,9 @@ describe('serializeViewerMarkerCookie', () => {
     );
     expect(attributesOf(marker)).not.toContain('HttpOnly');
     const session = serializeBrowserSessionCookie({ kind: 'login', token: 'token', secret, domain, secure: true });
-    for (const name of ['Path', 'Domain', 'Max-Age', 'SameSite', 'Secure'])
+    for (const name of ['Path', 'Domain', 'Max-Age', 'SameSite', 'Secure']) {
       expect(attribute(marker, name), name).toBe(attribute(session, name));
+    }
     expect(attribute(marker, 'Max-Age')).toBe(`Max-Age=${BROWSER_SESSION_COOKIE_MAX_AGE_SECONDS}`);
   });
 

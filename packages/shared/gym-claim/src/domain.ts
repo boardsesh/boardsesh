@@ -125,9 +125,13 @@ export const FREE_EMAIL_PROVIDERS: ReadonlySet<string> = new Set([
  * properties — reject non-http(s) schemes and userinfo — on every platform.
  */
 export function extractDomain(websiteUrl: string | null | undefined): string | null {
-  if (!websiteUrl) return null;
+  if (!websiteUrl) {
+    return null;
+  }
   const trimmed = websiteUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
   // An explicit `scheme://` must be http(s) — never javascript:/data:/ftp:/etc.
   // A bare hostname (no scheme) is allowed and treated as a website.
@@ -135,7 +139,9 @@ export function extractDomain(websiteUrl: string | null | undefined): string | n
   let authority: string;
   if (schemeMatch) {
     const scheme = schemeMatch[1].toLowerCase();
-    if (scheme !== 'http' && scheme !== 'https') return null;
+    if (scheme !== 'http' && scheme !== 'https') {
+      return null;
+    }
     authority = trimmed.slice(schemeMatch[0].length);
   } else {
     authority = trimmed;
@@ -146,7 +152,9 @@ export function extractDomain(websiteUrl: string | null | undefined): string | n
 
   // Reject userinfo (`victim.com@evil.com`, `user:pass@gym.com`): the visible
   // host could mislead a viewer while the real host resolves elsewhere.
-  if (authority.includes('@')) return null;
+  if (authority.includes('@')) {
+    return null;
+  }
 
   // Strip a :port. A schemeless `javascript:alert(1)` lands here as
   // `javascript:alert(1)` → `javascript`, which then fails the dot check below.
@@ -157,8 +165,12 @@ export function extractDomain(websiteUrl: string | null | undefined): string | n
 
   // A real domain has at least one dot (`example.com`) and only hostname-legal
   // characters; reject bare labels (`localhost`) and garbage (`not a url`).
-  if (!normalized || !normalized.includes('.')) return null;
-  if (!/^[a-z0-9.-]+$/.test(normalized)) return null;
+  if (!normalized || !normalized.includes('.')) {
+    return null;
+  }
+  if (!/^[a-z0-9.-]+$/.test(normalized)) {
+    return null;
+  }
   return normalized;
 }
 
@@ -166,14 +178,20 @@ export function extractDomain(websiteUrl: string | null | undefined): string | n
  * Extract the lowercased domain from an email address, or null if malformed.
  */
 export function extractEmailDomain(email: string | null | undefined): string | null {
-  if (!email) return null;
+  if (!email) {
+    return null;
+  }
   const trimmed = email.trim().toLowerCase();
   const atIndex = trimmed.lastIndexOf('@');
-  if (atIndex <= 0 || atIndex === trimmed.length - 1) return null;
+  if (atIndex <= 0 || atIndex === trimmed.length - 1) {
+    return null;
+  }
   // Strip a leading `www.` so it matches extractDomain (which strips it too),
   // otherwise `x@www.gym.com` would fail to verify against website `gym.com`.
   const domain = trimmed.slice(atIndex + 1).replace(/^www\./, '');
-  if (!domain.includes('.') || /\s/.test(domain)) return null;
+  if (!domain.includes('.') || /\s/.test(domain)) {
+    return null;
+  }
   return domain;
 }
 
@@ -185,7 +203,9 @@ export function extractEmailDomain(email: string | null | undefined): string | n
  */
 function isFreeProviderDomain(domain: string): boolean {
   for (const provider of FREE_EMAIL_PROVIDERS) {
-    if (domain === provider || domain.endsWith(`.${provider}`)) return true;
+    if (domain === provider || domain.endsWith(`.${provider}`)) {
+      return true;
+    }
   }
   return false;
 }
@@ -220,10 +240,16 @@ export function emailDomainMatchesWebsite(
   email: string | null | undefined,
   websiteUrl: string | null | undefined,
 ): boolean {
-  if (!isClaimableDomain(websiteUrl)) return false;
+  if (!isClaimableDomain(websiteUrl)) {
+    return false;
+  }
   const websiteDomain = extractDomain(websiteUrl);
   const emailDomain = extractEmailDomain(email);
-  if (!websiteDomain || !emailDomain) return false;
-  if (isFreeProviderDomain(emailDomain)) return false;
+  if (!websiteDomain || !emailDomain) {
+    return false;
+  }
+  if (isFreeProviderDomain(emailDomain)) {
+    return false;
+  }
   return emailDomain === websiteDomain;
 }

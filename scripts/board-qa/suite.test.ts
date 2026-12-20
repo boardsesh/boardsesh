@@ -36,7 +36,9 @@ function phoneDriver(phone: Phone) {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function soloHarness(initiallyDriving: boolean, deliverNext: boolean) {
@@ -138,7 +140,9 @@ function soloHarness(initiallyDriving: boolean, deliverNext: boolean) {
     timeline.push(`flow:${name}`);
     if (name === 'open-climb') {
       lastLookIndex = board.catalog.findIndex((climb) => variables?.CLIMB_URL.endsWith(`/play/${climb.uuid}`));
-      if (lastLookIndex < 0) throw new Error('The preview route did not select a pinned climb');
+      if (lastLookIndex < 0) {
+        throw new Error('The preview route did not select a pinned climb');
+      }
       displayedIndex = lastLookIndex;
       timeline.push(`last-look:${lastLookIndex}`);
     } else if (name === 'queue-next') {
@@ -151,18 +155,27 @@ function soloHarness(initiallyDriving: boolean, deliverNext: boolean) {
       deliver(0, true);
       driving = initiallyDriving;
     } else if (name === 'drive') {
-      if (displayedIndex !== 0) throw new Error('Drive would commit the last-look preview instead of current');
+      if (displayedIndex !== 0) {
+        throw new Error('Drive would commit the last-look preview instead of current');
+      }
       // Production can deduplicate this same-climb history report for 10s.
       deliver(0, false);
       driving = true;
     } else if (name === 'next') {
-      if (!driving) throw new Error('Next ran without driving');
-      if (displayedIndex !== 0 || queuedNextIndex !== 1)
+      if (!driving) {
+        throw new Error('Next ran without driving');
+      }
+      if (displayedIndex !== 0 || queuedNextIndex !== 1) {
         throw new Error('Next did not start from the committed climb with the pinned successor');
-      if (deliverNext) deliver(1, true);
+      }
+      if (deliverNext) {
+        deliver(1, true);
+      }
     } else if (name === 'put') {
       deliver(0, true);
-    } else if (name === 'stop-driving') throw finished;
+    } else if (name === 'stop-driving') {
+      throw finished;
+    }
   });
   phones.ios.hierarchy.mockImplementation(
     async () =>
@@ -222,7 +235,9 @@ describe('physical suite solo driving action order', () => {
     const originalFlow = harness.phones.ios.flow.getMockImplementation()!;
     harness.phones.ios.flow.mockImplementation(async (name, variables) => {
       await originalFlow(name, variables);
-      if (name === 'drive') harness.status.boards[0].connectionGeneration++;
+      if (name === 'drive') {
+        harness.status.boards[0].connectionGeneration++;
+      }
     });
     const completed = harness.suite.solo().catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(35_000);
@@ -311,7 +326,9 @@ describe('physical suite named-board climb routes', () => {
     directories.push(directory);
     const evidence = new Evidence(directory);
     const configuredClimb = configured.climbs[0];
-    if (typeof configuredClimb === 'string') throw new Error('Expected pinned example climb UUID');
+    if (typeof configuredClimb === 'string') {
+      throw new Error('Expected pinned example climb UUID');
+    }
     const climb = { ...configuredClimb, frames: 'p1r12', commands: [], packetBytes: 8 };
     const board: Board = {
       ...configured,
@@ -355,7 +372,9 @@ describe('physical suite named-board climb routes', () => {
       android: phoneDriver({ ...EXAMPLE_CONFIG.phones.android, scheme: 'com.boardsesh.app.dev' }),
     };
     const backend = new Backend(EXAMPLE_CONFIG, evidence);
-    for (const role of roles) backend.users.set(EXAMPLE_CONFIG.phones[role].email, `qa-${role}`);
+    for (const role of roles) {
+      backend.users.set(EXAMPLE_CONFIG.phones[role].email, `qa-${role}`);
+    }
     const fixture = new Fixture('/dev/unused', 'route-test', evidence);
     vi.spyOn(fixture, 'request').mockResolvedValue(idle);
     const start = vi.spyOn(fixture, 'start').mockResolvedValue(idle);
@@ -376,7 +395,9 @@ describe('physical suite named-board climb routes', () => {
       expect(surface).toBe('play');
       const target = buildSlugClimbTarget(slug, angle, segment);
       expect(target).toEqual({ kind: 'slug-climb', slug: board.slug, angle: board.angle, climbUuid: climb.uuid });
-      if (!target) throw new Error('Expected a resolvable named-board target');
+      if (!target) {
+        throw new Error('Expected a resolvable named-board target');
+      }
       expect(toBoardPath(target)).toBe(`/b/${board.slug}/${board.angle}`);
       expect(variables?.CLIMB_LABEL_PATTERN).toContain(climb.name);
     }

@@ -54,13 +54,17 @@ export function raceBrowserSignIn(
     let settled = false;
 
     const clearCallbackGrace = () => {
-      if (callbackGraceTimer === null) return;
+      if (callbackGraceTimer === null) {
+        return;
+      }
       io.clearTimer(callbackGraceTimer);
       callbackGraceTimer = null;
     };
 
     const settle = (result: AuthSessionRaceResult) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       urlSubscription?.remove();
       appStateSubscription?.remove();
@@ -73,8 +77,12 @@ export function raceBrowserSignIn(
     };
 
     urlSubscription = io.addUrlListener(({ url }) => {
-      if (settled) return;
-      if (!url.startsWith(callbackUrlPrefix)) return;
+      if (settled) {
+        return;
+      }
+      if (!url.startsWith(callbackUrlPrefix)) {
+        return;
+      }
       // Close the browser left behind under the deep-link hand-off. Best-effort:
       // its own resolution below is a no-op once settled.
       io.dismissBrowser().catch(() => {});
@@ -102,7 +110,9 @@ export function raceBrowserSignIn(
     let deadlineWaitingForActive = false;
 
     const startCallbackGrace = (result: AuthSessionRaceResult) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       clearCallbackGrace();
       callbackGraceTimer = io.setTimer(() => settle(result), ANDROID_CALLBACK_GRACE_MS);
     };
@@ -111,14 +121,18 @@ export function raceBrowserSignIn(
     // only reliable close signal is the app actually leaving and later becoming
     // active, so a lone/initial active event is deliberately ignored.
     appStateSubscription = io.addAppStateListener((nextAppState) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       if (nextAppState === 'background') {
         backgroundObserved = true;
         deadlineWaitingForActive = deadlineExpired;
         clearCallbackGrace();
         return;
       }
-      if (nextAppState !== 'active') return;
+      if (nextAppState !== 'active') {
+        return;
+      }
 
       if (deadlineWaitingForActive) {
         deadlineWaitingForActive = false;
@@ -126,14 +140,18 @@ export function raceBrowserSignIn(
         startCallbackGrace({ type: 'timeout' });
         return;
       }
-      if (!backgroundObserved) return;
+      if (!backgroundObserved) {
+        return;
+      }
 
       backgroundObserved = false;
       startCallbackGrace(deadlineExpired ? { type: 'timeout' } : { type: 'cancel' });
     });
 
     authDeadlineTimer = io.setTimer(() => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       deadlineExpired = true;
       if (io.getCurrentAppState() === 'background' || backgroundObserved) {
         deadlineWaitingForActive = true;
@@ -150,7 +168,9 @@ export function raceBrowserSignIn(
         // Android resolves with `opened` immediately after launching the tab;
         // every other/unknown resolution is terminal so a future SDK result
         // cannot leave the race hanging forever.
-        if (!isOpenedBrowserResult(browserResult)) settle({ type: 'cancel' });
+        if (!isOpenedBrowserResult(browserResult)) {
+          settle({ type: 'cancel' });
+        }
       },
       (openBrowserError: unknown) =>
         settle({

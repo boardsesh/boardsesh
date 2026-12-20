@@ -86,8 +86,9 @@ previous links intact. A run prunes entries whose source PNG is gone; stored
 objects are retained, and content-hashed keys keep shared links stable.
 
 `vp run help:convert-shots` turns the same directory into
-`packages/web/public/images/help/<name>.webp`. It requires the complete set and
-names every absent capture rather than shipping a short one.
+`packages/docs/media/images/help/<name>.webp`. Shared `logbook.webp` and
+`live-sessions.webp` stay in www. It requires the complete set and names every
+absent capture rather than shipping a short one.
 
 Gestures a still cannot teach — a long press, a swipe, a drag across the board —
 ship as short silent screen recordings instead, through a separate pipeline:

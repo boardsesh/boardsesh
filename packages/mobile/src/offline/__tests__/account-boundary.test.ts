@@ -141,8 +141,12 @@ async function seedAccountA(): Promise<void> {
 /** The sequence `OfflineSyncBridge` runs once B's id is known. */
 async function ownerStampHandover(userId: string): Promise<string> {
   const ownership = await assertLocalUserDataOwner(db, userId);
-  if (ownership === 'mismatch') await wipePreviousAccountLocalData(db);
-  if (ownership !== 'ok') await stampLocalUserId(db, userId);
+  if (ownership === 'mismatch') {
+    await wipePreviousAccountLocalData(db);
+  }
+  if (ownership !== 'ok') {
+    await stampLocalUserId(db, userId);
+  }
   return ownership;
 }
 

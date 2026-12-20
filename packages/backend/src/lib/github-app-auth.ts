@@ -92,10 +92,14 @@ let hasWarnedUnusableKey = false;
  */
 export function normalizePrivateKey(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
   const unescaped = unescapeNewlines(trimmed);
-  if (unescaped.includes('-----BEGIN')) return isUsableRsaPem(unescaped) ? unescaped : null;
+  if (unescaped.includes('-----BEGIN')) {
+    return isUsableRsaPem(unescaped) ? unescaped : null;
+  }
 
   // Not a PEM yet — the remaining supported shape is base64 of one. No try/catch:
   // `Buffer.from(s, 'base64')` never throws, it just drops characters it does not
@@ -106,7 +110,9 @@ export function normalizePrivateKey(raw: string): string | null {
   // literal `\n`, which passes the header check and then fails deep inside the
   // key parser.
   const decoded = unescapeNewlines(Buffer.from(unescaped, 'base64').toString('utf8'));
-  if (decoded.includes('-----BEGIN')) return isUsableRsaPem(decoded) ? decoded : null;
+  if (decoded.includes('-----BEGIN')) {
+    return isUsableRsaPem(decoded) ? decoded : null;
+  }
   return null;
 }
 
@@ -140,7 +146,9 @@ const UNUSABLE_PEM_MARKERS = [
 ];
 
 function isUsableRsaPem(pem: string): boolean {
-  if (UNUSABLE_PEM_MARKERS.some((marker) => pem.includes(marker))) return false;
+  if (UNUSABLE_PEM_MARKERS.some((marker) => pem.includes(marker))) {
+    return false;
+  }
   // PKCS#8 (`BEGIN PRIVATE KEY`) does not name its algorithm in the header, so
   // it is passed through and `jose` decides — its error for a real PKCS#8 key
   // of the wrong type is at least honest about what it read.
@@ -162,7 +170,9 @@ function isUsableRsaPem(pem: string): boolean {
  * token" — see {@link mintInstallationToken}.
  */
 function toPkcs8(pem: string): string {
-  if (pem.includes('-----BEGIN PRIVATE KEY-----')) return pem;
+  if (pem.includes('-----BEGIN PRIVATE KEY-----')) {
+    return pem;
+  }
   return createPrivateKey(pem).export({ type: 'pkcs8', format: 'pem' }).toString();
 }
 
@@ -170,7 +180,9 @@ function toPkcs8(pem: string): string {
 function readCredentials(): { appId: string; privateKey: string } | null {
   const appId = process.env.FEEDBACK_GITHUB_APP_ID?.trim();
   const rawKey = process.env.FEEDBACK_GITHUB_APP_PRIVATE_KEY?.trim();
-  if (!appId || !rawKey) return null;
+  if (!appId || !rawKey) {
+    return null;
+  }
 
   const privateKey = normalizePrivateKey(rawKey);
   if (!privateKey) {
@@ -226,7 +238,9 @@ async function githubAppRequest<T>(path: string, jwt: string, method: 'GET' | 'P
 async function getInstallationId(owner: string, name: string, jwt: string): Promise<number> {
   const slug = `${owner}/${name}`;
   const cached = installationIdsByRepo.get(slug);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const installation = await githubAppRequest<{ id?: number }>(`/repos/${slug}/installation`, jwt, 'GET');
   if (typeof installation.id !== 'number') {
@@ -293,13 +307,19 @@ async function mintInstallationToken(repo: string, nowMs: number): Promise<strin
  */
 export async function getInstallationAccessToken(repo: string, now: number = Date.now()): Promise<string | undefined> {
   const cached = tokensByRepo.get(repo);
-  if (cached && cached.expiresAtMs - TOKEN_RENEWAL_MARGIN_MS > now) return cached.token;
+  if (cached && cached.expiresAtMs - TOKEN_RENEWAL_MARGIN_MS > now) {
+    return cached.token;
+  }
 
   const lastFailure = lastFailureByRepo.get(repo);
-  if (lastFailure !== undefined && now - lastFailure < MINT_FAILURE_TTL_MS) return undefined;
+  if (lastFailure !== undefined && now - lastFailure < MINT_FAILURE_TTL_MS) {
+    return undefined;
+  }
 
   const inFlight = inFlightByRepo.get(repo);
-  if (inFlight) return inFlight;
+  if (inFlight) {
+    return inFlight;
+  }
 
   const mint = (async () => {
     try {

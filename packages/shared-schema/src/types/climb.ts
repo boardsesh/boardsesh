@@ -1,18 +1,20 @@
 // Climb and Hold types
 import type { MoonBoardHoldsInput } from './new-climb-feed';
 import type { RenderBoardConfig } from './activity-feed';
+import type { HoldsFilter, ZoneBoxInput, ZoneMatchMode } from './climb-search-filters';
+
+export type {
+  HoldFilterEntry,
+  HoldFilterMode,
+  HoldFilterType,
+  HoldsFilter,
+  ZoneBoxInput,
+  ZoneMatchMode,
+} from './climb-search-filters';
 
 export type HoldState = 'OFF' | 'STARTING' | 'FINISH' | 'HAND' | 'FOOT' | 'ANY' | 'NOT' | 'AUX';
 export type LitupHold = { state: HoldState; color: string; displayColor: string };
 export type LitUpHoldsMap = Record<number, LitupHold>;
-
-// Search filter shape: each hold can carry a partial map of type→mode filters,
-// e.g. { STARTING: 'include', FOOT: 'exclude' }. ANY means "hold present in any
-// state". A hold with an empty entry should be removed from the filter.
-export type HoldFilterType = 'STARTING' | 'HAND' | 'FINISH' | 'FOOT' | 'ANY';
-export type HoldFilterMode = 'include' | 'exclude';
-export type HoldFilterEntry = Partial<Record<HoldFilterType, HoldFilterMode>>;
-export type HoldsFilter = Record<string, HoldFilterEntry>;
 
 export type Climb = {
   uuid: string;
@@ -27,6 +29,10 @@ export type Climb = {
   frames: string;
   // The BROWSED angle, despite the name — ticks, the queue and the BLE spill
   // guard all key on it. `statsAngle` says where the numbers below came from.
+  // External route identity understood by the physical controller. Quantum
+  // needs this because one controller route can be available on several board
+  // models while Boardsesh keeps a distinct climb UUID per layout.
+  controllerRouteUuid?: string | null;
   angle: number;
   // The angle the grade, ascents and quality were actually read from. Differs
   // from `angle` when the browsed angle had no stats row and the climb's own set
@@ -56,6 +62,9 @@ export type Climb = {
   published_at?: string | null;
   // ISO timestamp of when the climb row was created.
   created_at?: string | null;
+  // ISO timestamp of the climb's last edit. Only the owner's drafts list
+  // (userClimbs with visibility DRAFT) sets it.
+  updated_at?: string | null;
   // Number of animation frames encoded in `frames` (1 for static climbs;
   // >1 for variable-speed routes/circuits synced from Aurora). Null falls
   // back to "single frame" semantics on the playback engine.
@@ -123,6 +132,7 @@ export type ClimbInput = {
   name: string;
   description?: string | null;
   frames: string;
+  controllerRouteUuid?: string | null;
   angle: number;
   ascensionist_count: number;
   difficulty: string;
@@ -164,20 +174,6 @@ export type ClimbInput = {
   revisionNumber?: number | null;
 };
 
-/**
- * Bounding box on the board grid (same coordinate space as board_holes.x/y
- * and board_climbs edge columns). Used to filter search results to climbs
- * whose entire bounding box sits inside the zone.
- */
-export type ZoneBoxInput = {
-  edgeLeft: number;
-  edgeRight: number;
-  edgeBottom: number;
-  edgeTop: number;
-};
-
-export type ZoneMatchMode = 'allHolds' | 'anyHold';
-
 export type ClimbSearchInput = {
   boardName: string;
   layoutId: number;
@@ -208,6 +204,9 @@ export type ClimbSearchInput = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  // Climb rules: keep climbs carrying ANY of these characteristic tokens
+  // (`CLIMB_RULE_FILTER_TOKENS` in ../characteristics). Absent or empty = no filter.
+  characteristicsAny?: string[];
   // Hold filters: per-hold partial type→mode map (see HoldFilterEntry).
   holdsFilter?: HoldsFilter;
   // Personal progress filters
@@ -260,6 +259,10 @@ export type ClimbSearchInput = {
   // Zone filter — restrict climbs based on a user-drawn bounding box.
   zoneBox?: ZoneBoxInput;
   zoneMode?: ZoneMatchMode;
+  // Quantum-only live coexistence filter. The client sends only occupied
+  // placement IDs; controller user/route identities never cross this boundary.
+  occupiedPlacementIds?: number[];
+  maxOccupiedOverlap?: 0 | 1;
 };
 
 /**
@@ -402,6 +405,8 @@ export type SaveClimbResult = {
   /** The UUID already existed; the create did not apply this request's fields. */
   replayed?: boolean;
   uuid: string;
+  /** Stable controller-native route UUID. Present for user-created Quantum climbs. */
+  controllerRouteUuid?: string | null;
   synced: boolean;
   /** ISO timestamp of when the row was created */
   createdAt?: string | null;

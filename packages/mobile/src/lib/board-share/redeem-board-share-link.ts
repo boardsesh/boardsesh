@@ -1,9 +1,10 @@
 import {
-  GET_BOARD_SHARE_LINK_PREVIEW,
+  GET_BOARD_SHARE_LINK_ELIGIBILITY,
   REDEEM_BOARD_SHARE_LINK,
   type BoardShareLinkRedemption,
 } from '@boardsesh/graphql/operations/privacy';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { getHttpClient } from '../graphql/client';
 import { fetchBoardByUuid } from '../graphql/hooks/fetch-board-by-uuid';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
@@ -17,6 +18,14 @@ import { extractGraphqlCode } from '../graphql/extract-error-message';
 const FINAL_REFUSALS = new Set(['NOT_FOUND', 'PRIVACY_UNAVAILABLE', 'UNAUTHENTICATED', 'FORBIDDEN', 'BAD_USER_INPUT']);
 const RETRY_DELAY_MS = 1500;
 
+type ShareLinkPreview = {
+  name: string;
+  boardType?: string | null;
+  layoutId?: number | null;
+  sizeId?: number | null;
+  setIds?: string | null;
+};
+
 async function requestRedemption(token: string): Promise<BoardShareLinkRedemption> {
   return (
     await getHttpClient().request<{ redeemBoardShareLink: BoardShareLinkRedemption }>(REDEEM_BOARD_SHARE_LINK, {
@@ -28,14 +37,18 @@ async function requestRedemption(token: string): Promise<BoardShareLinkRedemptio
 /** Redeem, with one retry for a refusal that is not the server's final word. `null` when it opens nothing. */
 async function redeemWithOneRetry(token: string, canContinue: () => boolean): Promise<BoardShareLinkRedemption | null> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (!canContinue()) return null;
+    if (!canContinue()) {
+      return null;
+    }
     try {
       return await requestRedemption(token);
     } catch (redeemError) {
       const code = extractGraphqlCode(redeemError);
       // No code at all is a transport failure: the fallback's own request will
       // say so, and the route's reconnect watcher retries the whole resolve.
-      if (code === null || FINAL_REFUSALS.has(code) || attempt === 1) return null;
+      if (code === null || FINAL_REFUSALS.has(code) || attempt === 1) {
+        return null;
+      }
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     }
   }
@@ -68,37 +81,66 @@ export async function fetchBoardFromShareLink(
   fallback: (slug: string) => Promise<UserBoard | null>,
   confirmJoin: ((boardName: string) => Promise<boolean>) | undefined,
   routeIsCurrent: () => boolean = () => true,
+  isBoardAvailable: (config: BoardVisibilityConfig) => boolean = isBoardConfigVisible,
 ): Promise<UserBoard | null> {
   const credentialGeneration = captureAuthCredentialGeneration();
   const canContinue = () => routeIsCurrent() && isAuthCredentialGenerationCurrent(credentialGeneration);
   const resolveFallback = async () => {
     const board = await fallback(slug);
-    return canContinue() ? board : null;
+    return canContinue() && (!board || isBoardAvailable(board)) ? board : null;
   };
-  if (!canContinue()) return null;
-  let preview: { name: string } | null;
+  if (!canContinue()) {
+    return null;
+  }
+  let preview: ShareLinkPreview | null;
   try {
     preview = (
-      await getHttpClient().request<{ boardShareLinkPreview: { name: string } | null }>(GET_BOARD_SHARE_LINK_PREVIEW, {
-        token,
-      })
+      await getHttpClient().request<{ boardShareLinkPreview: ShareLinkPreview | null }>(
+        GET_BOARD_SHARE_LINK_ELIGIBILITY,
+        {
+          token,
+        },
+      )
     ).boardShareLinkPreview;
   } catch {
     // graphql-request errors carry the token: never report them.
     return canContinue() ? resolveFallback() : null;
   }
-  if (!canContinue()) return null;
-  if (!preview || !confirmJoin) return resolveFallback();
+  if (!canContinue()) {
+    return null;
+  }
+  if (!preview || !confirmJoin) {
+    return resolveFallback();
+  }
+  const boardType = preview.boardType;
+  if (typeof boardType !== 'string') {
+    return resolveFallback();
+  }
+  const canJoin = () => canContinue() && isBoardAvailable({ ...preview, boardType, setIds: preview.setIds ?? null });
+  if (!canJoin()) {
+    return null;
+  }
   const confirmed = await confirmJoin(preview.name);
   // A delayed alert must never join under a different account or after the
   // person navigated away. Every retry rechecks the same scope.
-  if (!canContinue()) return null;
-  if (!confirmed) return resolveFallback();
-  const redemption = await redeemWithOneRetry(token, canContinue);
+  if (!canJoin()) {
+    return null;
+  }
+  if (!confirmed) {
+    return resolveFallback();
+  }
+  const redemption = await redeemWithOneRetry(token, canJoin);
   // Signed out or switched accounts mid-request: the grant belongs to whoever
   // sent it, and this route must not adopt a board for someone else.
-  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return null;
-  if (!redemption) return resolveFallback();
+  if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+    return null;
+  }
+  if (!canJoin()) {
+    return null;
+  }
+  if (!redemption) {
+    return resolveFallback();
+  }
   const board = await fetchBoardByUuid(redemption.boardUuid);
-  return canContinue() ? board : null;
+  return canJoin() && (!board || isBoardAvailable(board)) ? board : null;
 }

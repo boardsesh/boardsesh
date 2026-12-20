@@ -106,7 +106,9 @@ export async function selectUpstreamPlaylistOwners(
 ): Promise<Map<string, string[]>> {
   const ownersByUpstreamId = new Map<string, string[]>();
   // drizzle's inArray([]) emits invalid `IN ()` SQL that throws at the DB.
-  if (upstreamIds.length === 0) return ownersByUpstreamId;
+  if (upstreamIds.length === 0) {
+    return ownersByUpstreamId;
+  }
 
   // Chunked so one enormous circuit batch can't push the statement past
   // Postgres' 65535-parameter ceiling — the same bound the playlist_climbs
@@ -124,13 +126,17 @@ export async function selectUpstreamPlaylistOwners(
     const rows = await upstreamPlaylistOwnersQuery(db, upstreamIdColumn, chunk);
 
     for (const row of rows) {
-      if (typeof row.upstreamId !== 'string') continue;
+      if (typeof row.upstreamId !== 'string') {
+        continue;
+      }
       let owners = ownersByUpstreamId.get(row.upstreamId);
       if (!owners) {
         owners = [];
         ownersByUpstreamId.set(row.upstreamId, owners);
       }
-      if (typeof row.ownerUserId === 'string') owners.push(row.ownerUserId);
+      if (typeof row.ownerUserId === 'string') {
+        owners.push(row.ownerUserId);
+      }
     }
   }
 

@@ -28,8 +28,11 @@ export function useGradeDisclosure(options: GradeDisclosureOptions) {
   }, []);
   const close = useCallback(() => {
     const current = latestRef.current;
-    if (current.usesPopover) setPopoverOpen(false);
-    else current.onRowShownChange(false);
+    if (current.usesPopover) {
+      setPopoverOpen(false);
+    } else {
+      current.onRowShownChange(false);
+    }
   }, []);
 
   return {

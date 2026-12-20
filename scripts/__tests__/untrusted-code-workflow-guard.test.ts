@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import * as appBuildInputs from '../lib/app-build-inputs.mjs';
 
 type Step = { name?: string; id?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Job = { if?: string; steps?: Step[]; uses?: string };
@@ -56,8 +57,8 @@ const ALLOWED: Record<string, string> = {
     'The inspect job runs only on ci-sandbox/web-preview refs and validates an exact trusted deployment request against the live PR head. Only its approved repository and SHA reach this secret-free, read-only build job; the trusted publisher independently revalidates the request.',
   'mobile-ota-preview.yml ${{ needs.gate.outputs.head_sha }}':
     'The gate emits action=publish only on a pull_request run (PR-scoped) or on its own ci-sandbox/ota-preview branch; a default-branch dispatch becomes action=handoff. The gate tests below execute it.',
-  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.event.repository.default_branch }}":
-    "Resolves to the PR head only on a same-repo pull_request run (the PR's own scope); every other event checks out the default branch.",
+  "mobile-ota-preview.yml ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.gate.outputs.head_sha || github.workflow_sha }}":
+    'Same-repo pull_request runs use their pinned PR head. A manual dispatch requires repository write access and pins its selected workflow commit; default-branch dispatches hand off before this publish job, and sandbox runs retain that trusted workflow SHA.',
   'db-migration-renumber.yml ${{ needs.gate.outputs.branch }}':
     'The gate sets run=true only on its own ci-sandbox/db-renumber branch, and the job holds no secret; a default-branch dispatch sets handoff=true instead. The gate tests below execute it.',
   'mobile-e2e-gate.yml ${{ needs.resolve.outputs.sha }}':
@@ -96,11 +97,15 @@ const ALLOWED: Record<string, string> = {
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
   'mobile-store-draft.yml::android::Take listing text from the selected binary source':
     'Copies only fastlane/metadata text from the exact uploaded source already verified in main history; trusted current workflow tooling remains in place.',
+  'public-page-startup.yml ${{ env.CANDIDATE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
+  'public-page-startup.yml ${{ env.BASELINE_SHA }}':
+    "A dispatch on the default branch fails its first step unless GitHub's compare API shows the SHA is in the run commit's history. A pull_request run is PR-scoped, a dispatch from another branch writes only to that branch's cache scope, and the job holds no secret (contents: read).",
   'postgres-image-publisher.yml ${{ inputs.expected_main_sha }}':
     'validate-main fails unless expected_main_sha equals github.sha and the live main head.',
   // Run steps whose git checkout arguments come from a variable (`file::job::step`).
   'mobile-ota-backport.yml::backport::Locate the release anchor and prepare the hotfix tree':
-    'Checks out a release/* anchor tag (only the release App may create one), then cherry-picks fix_commits only after each resolves to a single commit that is an ancestor of origin/main (mobile-ota-backport-fix-commits.test.ts).',
+    'Checks out the approved release anchor or an exact source_sha already on main and descended from that anchor. The baseline and patched tree must match the approved full native runtime; only fix_commits already on main can be applied (mobile-ota-backport-fix-commits.test.ts).',
   'mobile-ota-check.yml::ota-check::Prepare the baseline and merge trees':
     'Runs on branch pushes and same-repository PRs. Compares the selected base commit with its merge of the already-checked-out head.',
   'mobile-store-submit.yml::submit-ios::Take the listing text from the selected release commit':
@@ -114,15 +119,23 @@ const ALLOWED: Record<string, string> = {
 function triggers(workflow: Workflow): Record<string, unknown> {
   // YAML 1.1 reads a bare `on:` key as boolean true.
   const raw = workflow.on ?? workflow.true;
-  if (typeof raw === 'string') return { [raw]: null };
-  if (Array.isArray(raw)) return Object.fromEntries(raw.map((event: string) => [event, null]));
+  if (typeof raw === 'string') {
+    return { [raw]: null };
+  }
+  if (Array.isArray(raw)) {
+    return Object.fromEntries(raw.map((event: string) => [event, null]));
+  }
   return (raw ?? {}) as Record<string, unknown>;
 }
 
 function pushReachesMain(config: unknown): boolean {
-  if (config === null || typeof config !== 'object') return true;
+  if (config === null || typeof config !== 'object') {
+    return true;
+  }
   const { branches, tags } = config as { branches?: string[]; tags?: string[] };
-  if (Array.isArray(branches)) return branches.some((branch) => ['main', '*', '**'].includes(branch));
+  if (Array.isArray(branches)) {
+    return branches.some((branch) => ['main', '*', '**'].includes(branch));
+  }
   return !Array.isArray(tags);
 }
 
@@ -135,7 +148,9 @@ function runsInDefaultBranchContext(workflow: Workflow): boolean {
 /** Terms of a `${{ a || b && 'c' }}` expression, or null for a literal ref. */
 function expressionTerms(ref: string): string[] | null {
   const expressions = [...ref.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => match[1] ?? '');
-  if (expressions.length === 0) return null;
+  if (expressions.length === 0) {
+    return null;
+  }
   return expressions
     .flatMap((expression) => expression.split(/\|\||&&|==|!=|[()!]/))
     .map((term) => term.trim())
@@ -153,9 +168,13 @@ function scalarInput(step: Step, name: string): string {
 const checkoutRef = (step: Step) => scalarInput(step, 'ref');
 
 function isTrustedRef(ref: string, workflow: Workflow): boolean {
-  if (ref === '') return true;
+  if (ref === '') {
+    return true;
+  }
   const terms = expressionTerms(ref);
-  if (terms === null) return true;
+  if (terms === null) {
+    return true;
+  }
   const hasTarget = 'pull_request_target' in triggers(workflow);
   return terms.every(
     (term) =>
@@ -168,10 +187,14 @@ function isTrustedRef(ref: string, workflow: Workflow): boolean {
 
 /** True when a step runs code from the workspace a computed checkout may have filled. */
 function executes(step: Step): boolean {
-  if (typeof step.run === 'string' || (step.uses ?? '').startsWith('./')) return true;
+  if (typeof step.run === 'string' || (step.uses ?? '').startsWith('./')) {
+    return true;
+  }
   // setup-vp (and friends) can install the workspace, running its lifecycle scripts.
   const runInstall = scalarInput(step, 'run-install');
-  if (runInstall !== '' && runInstall !== 'false') return true;
+  if (runInstall !== '' && runInstall !== 'false') {
+    return true;
+  }
   // A github-script step that loads a module from disk runs whatever the checkout put there.
   const script = step.with?.script;
   if ((step.uses ?? '').startsWith('actions/github-script@') && typeof script === 'string') {
@@ -199,27 +222,40 @@ function findViolations(files: Array<{ file: string; workflow: Workflow }>) {
   const violations: string[] = [];
   const used = new Set<string>();
   for (const { file, workflow } of files) {
-    if (!runsInDefaultBranchContext(workflow)) continue;
+    if (!runsInDefaultBranchContext(workflow)) {
+      continue;
+    }
     for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
       const steps = job.steps ?? [];
       steps.forEach((step, index) => {
         const where = `${file}::${jobName}::${step.name ?? step.uses ?? step.id ?? index}`;
         if (typeof step.run === 'string' && (PR_FETCH.test(step.run) || COMPUTED_GIT_CHECKOUT.test(step.run))) {
-          if (ALLOWED[where]) used.add(where);
-          else violations.push(`${where}: checks out a pull request or computed ref in a run step`);
+          if (ALLOWED[where]) {
+            used.add(where);
+          } else {
+            violations.push(`${where}: checks out a pull request or computed ref in a run step`);
+          }
         }
-        if (!isCheckout(step)) return;
+        if (!isCheckout(step)) {
+          return;
+        }
         const foreign = foreignRepository(step);
-        if (!foreign && isTrustedRef(checkoutRef(step), workflow)) return;
-        if (!steps.slice(index + 1).some(executes)) return;
+        if (!foreign && isTrustedRef(checkoutRef(step), workflow)) {
+          return;
+        }
+        if (!steps.slice(index + 1).some(executes)) {
+          return;
+        }
         const key = foreign
           ? `${file} ${scalarInput(step, 'repository')} ${checkoutRef(step)}`
           : `${file} ${checkoutRef(step)}`;
-        if (ALLOWED[key]) used.add(key);
-        else
+        if (ALLOWED[key]) {
+          used.add(key);
+        } else {
           violations.push(
             `${where}: checks out ${foreign ? 'another repository' : checkoutRef(step)} and later runs code`,
           );
+        }
       });
     }
   }
@@ -306,7 +342,9 @@ describe('default-branch workflows never execute unreviewed checkouts', () => {
       job(['      - run: git checkout "$PR_SHA" && make']),
       job(['      - run: git worktree add ../pr "${{ inputs.sha }}"']),
     ];
-    for (const workflow of cases) expect(findViolations([{ file: 'x.yml', workflow }]).violations).toHaveLength(1);
+    for (const workflow of cases) {
+      expect(findViolations([{ file: 'x.yml', workflow }]).violations).toHaveLength(1);
+    }
     const builtinOnly = job([
       ...computed,
       '      - uses: actions/github-script@v7',
@@ -356,7 +394,9 @@ async function runGateStep(
 ): Promise<GateResult> {
   const workflow = parse(readFileSync(resolve(WORKFLOW_DIR, file), 'utf8')) as Workflow;
   const script = workflow.jobs?.[job]?.steps?.find((step) => step.id === stepId)?.with?.script;
-  if (typeof script !== 'string') throw new Error(`${file}: missing ${job}.${stepId} script`);
+  if (typeof script !== 'string') {
+    throw new Error(`${file}: missing ${job}.${stepId} script`);
+  }
   const outputs: GateResult = new Map();
   const core = {
     setOutput: (key: string, value: unknown) => outputs.set(key, value),
@@ -367,13 +407,20 @@ async function runGateStep(
     notice: vi.fn(),
     warning: vi.fn(),
   };
+  // Inject the imported module: Vitest's VM cannot dynamically import inside new Function.
+  const executable = script.replace(
+    /await import\(`\$\{process.env.GITHUB_WORKSPACE\}\/scripts\/lib\/app-build-inputs.mjs`\)/g,
+    'appBuildInputs',
+  );
   // oxlint-disable-next-line no-implied-eval
-  const run = new Function('github', 'context', 'core', `return (async () => {\n${script}\n})();`) as (
-    github: unknown,
-    context: unknown,
-    core: unknown,
-  ) => Promise<void>;
-  await run(github, context, core);
+  const run = new Function(
+    'github',
+    'context',
+    'core',
+    'appBuildInputs',
+    `return (async () => {\n${executable}\n})();`,
+  ) as (github: unknown, context: unknown, core: unknown, appBuildInputs: unknown) => Promise<void>;
+  await run(github, context, core, appBuildInputs);
   return outputs;
 }
 
@@ -419,6 +466,56 @@ describe('mobile-ota-preview gate', () => {
     );
     expect(outputs.get('action')).toBe('publish');
     expect(outputs.get('head_sha')).toBe(headSha);
+  });
+
+  it.each([
+    'packages/backend/src/server.ts',
+    'packages/db/src/schema/app/users.ts',
+    'packages/mobile/src/__tests__/queue.test.ts',
+    'packages/mobile/.maestro/login.yaml',
+    'packages/mobile/screenshot-fixtures/operations.json',
+    'packages/mobile/src/lib/auth.web.ts',
+  ])('does not build for an unrelated revision: %s', async (filename) => {
+    const client = { ...github, paginate: vi.fn(async () => [{ filename }]) };
+    const outputs = await runGateStep(
+      'mobile-ota-preview.yml',
+      'gate',
+      'decide',
+      client,
+      dispatchOn('refs/heads/main'),
+    );
+    expect(outputs.get('action')).toBe('cleanup');
+    expect(outputs.get('cleanup_reason')).toBe('no-mobile');
+  });
+
+  it('does not miss native inputs renamed into an unrelated directory', async () => {
+    const client = {
+      ...github,
+      paginate: vi.fn(async () => [
+        {
+          filename: 'docs/retired.ts',
+          previous_filename: 'packages/mobile/src/app.tsx',
+        },
+      ]),
+    };
+    const outputs = await runGateStep(
+      'mobile-ota-preview.yml',
+      'gate',
+      'decide',
+      client,
+      dispatchOn('refs/heads/main'),
+    );
+    expect(outputs.get('action')).toBe('handoff');
+  });
+
+  it('rejects the API file limit rather than skipping a possibly truncated app diff', async () => {
+    const client = {
+      ...github,
+      paginate: vi.fn(async () => Array.from({ length: 3000 }, () => ({ filename: 'docs/readme.md' }))),
+    };
+    await expect(
+      runGateStep('mobile-ota-preview.yml', 'gate', 'decide', client, dispatchOn('refs/heads/main')),
+    ).rejects.toThrow('complete changed-file listing limit');
   });
 
   it('only lets publish and announce run on action=publish', () => {

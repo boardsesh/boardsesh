@@ -12,8 +12,14 @@ on:
       - 'pnpm-workspace.yaml'
       - 'patches/**'
       - 'scripts/prepare-rn-ios-tests.mjs'
+      - 'scripts/check-swiftui-size-native.ts'
+      - 'scripts/__tests__/swiftui-size-native.test.ts'
+      - 'scripts/__tests__/fixtures/swiftui-size-reentrancy.swift'
       - 'scripts/mobile-framework-abi-check.ts'
       - 'scripts/__tests__/mobile-framework-abi-check.test.ts'
+      - 'scripts/check-ios-libcxx-symbols.ts'
+      - 'scripts/__tests__/check-ios-libcxx-symbols.test.ts'
+      - 'scripts/__tests__/helpers/native-gate.ts'
       - 'scripts/ios-release-launch-smoke.ts'
       - 'scripts/__tests__/ios-release-launch-smoke*.test.ts'
       - 'scripts/lib/ios-capture-diagnostics.ts'
@@ -95,6 +101,19 @@ jobs:
 
       - name: Install Node.js dependencies
         run: vp install --frozen-lockfile
+
+      - name: Check SwiftUI size reporting
+        run: vp test run --project scripts scripts/__tests__/swiftui-size-native.test.ts scripts/__tests__/expo-ui-sizing-patch.test.ts --reporter=agent
+
+      - name: Test WLED hotspot HTTP transport
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/wifi-join-module-cache" \
+            packages/mobile/modules/wifi-join/ios/HotspotHttp.swift \
+            packages/mobile/modules/wifi-join/ios/HotspotRequestRegistry.swift \
+            packages/mobile/modules/wifi-join/ios/tests/HotspotHttpTests.swift \
+            -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
+          vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
       - name: Check the Release launch guard
         run: >-
@@ -241,6 +260,7 @@ jobs:
           check 'ExpoModulesCore Exception.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-modules-core/ios/Core/Exceptions/Exception\.swift'
           check 'ExpoImage ImageView.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-image/ios/ImageView\.swift'
           check 'ExpoSQLite SQLiteModule.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-sqlite/ios/SQLiteModule\.swift'
+          check 'ExpoFileSystem FileSystemDownloadTask.swift' 'SwiftCompile normal [a-z0-9_]+ .*/expo-file-system/ios/FileSystemDownloadTask\.swift'
           exit $status
 
       # #5293: source builds must compile the patched delegate lifetime guard.
@@ -327,15 +347,18 @@ jobs:
       - name: Check embedded framework ABI
         run: vp run mobile:abi-check -- --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app
 
+      - name: Check older iOS libc++ compatibility
+        run: vp exec tsx scripts/check-ios-libcxx-symbols.ts --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app
+
       # Compiling #if !DEBUG is insufficient: #6312 compiled successfully but
       # crashed before JavaScript or a crash handler ran. Watch this exact PID;
       # a restart must never turn a launch crash into a passing smoke.
       - name: Launch the Release app and watch for crashes
         id: release-smoke
         # Leave time for the helper's bounded cold boot/install commands and
-        # diagnostic collection (about 16.5 min if every bound is hit);
+        # diagnostic collection (about 24 min if every bound is hit);
         # external cancellation would lose its summary.
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: >-
           vp exec tsx scripts/ios-release-launch-smoke.ts
           --app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app

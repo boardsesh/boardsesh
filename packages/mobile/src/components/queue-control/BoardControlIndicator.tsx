@@ -85,7 +85,8 @@ export function BoardControlIndicator({
 }: BoardControlIndicatorProps) {
   const { t } = useTranslation('settings');
   const { systemColors, brandColors } = useTheme();
-  const { inAppBoardConnection, localConnected, ledless, holderDisplayName, bluetooth } = useBoardConnectionState();
+  const { inAppBoardConnection, localConnected, ledless, holderDisplayName, controlAvailable } =
+    useBoardConnectionState();
   // Driving the wall (#7113): a tap on any climb lights it, so the bulb takes
   // the wall button's live fill. The board control's own rule
   // (`resolveWallBulbLook`), fed this phone's link and the drive.
@@ -98,7 +99,16 @@ export function BoardControlIndicator({
   // Shared connect/disconnect path so undo-arming and the press semantics match
   // the drawer + toolbar lightbulbs: connectedByMe → disconnect, disconnected →
   // connect. (Connect outcome telemetry is emitted inside bluetooth.connect().)
-  const { onPress: lightbulbPress } = useLightbulbControl({ surface: 'board_control_indicator', placement });
+  const {
+    onPress: lightbulbPress,
+    pressAction,
+    accessibilityLabel: actionLabel,
+    drivingAccessibilityLabel,
+  } = useLightbulbControl({
+    surface: 'board_control_indicator',
+    placement,
+    onOpenControls: openBoardControls,
+  });
   const { openPlay } = useAccessoryClimbTap();
   const stopDriving = useBarBulbStopDriving(localConnected, 'mini_bar');
   // This phone drives the wall over its own link, on a board with lights: the
@@ -119,7 +129,9 @@ export function BoardControlIndicator({
     }
     // A double tap's second tap after a stop, or a stop aimed at a timed
     // drive that ran out under the thumb: never a hang-up or a reconnect.
-    if (tap === 'held') return;
+    if (tap === 'held') {
+      return;
+    }
     // connectedByMe → disconnect (or release, on a wall with no lights);
     // disconnected → connect (or take). The destructive Disconnect's
     // confirmation moved to the long-press controls sheet.
@@ -130,20 +142,26 @@ export function BoardControlIndicator({
     // Gated on the BLE-only `localConnected`, NOT the widened in-app value: the
     // sheet's Re-light / Turn off / Disconnect actions all write the radio, and
     // there is no controller behind a virtual hold to write to.
-    if (!localConnected) return;
+    if (!localConnected) {
+      return;
+    }
     hapticMedium();
     openBoardControls({ surface: 'board_control_indicator', placement });
   }, [localConnected, openBoardControls, placement]);
 
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'longpress') handleLongPress();
+      if (event.nativeEvent.actionName === 'longpress') {
+        handleLongPress();
+      }
     },
     [handleLongPress],
   );
 
   // No board bound yet → nothing to indicate or connect to.
-  if (!bluetooth) return null;
+  if (!controlAvailable) {
+    return null;
+  }
 
   const heldByMe = inAppBoardConnection === 'connectedByMe';
   // The pin and the wall words only without a live link: this phone's link to a
@@ -179,22 +197,35 @@ export function BoardControlIndicator({
 
   // While driving the label says what a tap does, as the Live Activity's bulb
   // does; "Driving the wall" stays the value.
-  const accessibilityLabel = driveCue
-    ? t('ble.barControl.stopDrivingLabel')
-    : getBoardConnectionLabel(t, {
-        boardConnection: inAppBoardConnection,
-        ledless,
-        localConnected,
-        holderDisplayName,
-      });
+  const resolveAccessibilityLabel = () => {
+    if (driveCue) {
+      return drivingAccessibilityLabel;
+    }
+    if (pressAction === 'openControls') {
+      return actionLabel;
+    }
+    return getBoardConnectionLabel(t, {
+      boardConnection: inAppBoardConnection,
+      ledless,
+      localConnected,
+      holderDisplayName,
+    });
+  };
+  const accessibilityLabel = resolveAccessibilityLabel();
 
-  const accessibilityHint = driveCue
-    ? t('ble.barControl.stopDrivingHint')
-    : heldByMe
-      ? t(wallHoldLook ? 'ble.barControl.wallHeldHint' : 'ble.barControl.connectedHint')
-      : inAppBoardConnection === 'heldByPeer'
-        ? t('ble.barControl.peerHint')
-        : t(wallHoldLook ? 'ble.barControl.wallOpenHint' : 'ble.barControl.disconnectedHint');
+  const resolveAccessibilityHint = () => {
+    if (driveCue) {
+      return t('ble.barControl.stopDrivingHint');
+    }
+    if (heldByMe) {
+      return t(wallHoldLook ? 'ble.barControl.wallHeldHint' : 'ble.barControl.connectedHint');
+    }
+    if (inAppBoardConnection === 'heldByPeer') {
+      return t('ble.barControl.peerHint');
+    }
+    return t(wallHoldLook ? 'ble.barControl.wallOpenHint' : 'ble.barControl.disconnectedHint');
+  };
+  const accessibilityHint = resolveAccessibilityHint();
 
   // Surface the long-press shortcut to assistive tech without overriding the
   // default activate (so a VoiceOver/TalkBack double-tap still fires the tap).

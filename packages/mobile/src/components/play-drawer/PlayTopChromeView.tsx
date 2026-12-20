@@ -47,8 +47,7 @@ export function PlayTopChromeView({
                           transparent modal. The cluster runs from just right of the
                           grabber to the edge, so the grabber stays centred and a long
                           timer shrinks rather than sliding under it. It sits outside
-                          the commit bar and the switch-board scrim, so ⋯ stays in reach
-                          while browsing and on another board's climb. */}
+                          the commit bar, so ⋯ stays in reach while browsing. */}
       <View style={[styles.topTrailing, { height: chromeButtonSize }]} pointerEvents="box-none">
         <View style={styles.topTrailingContent} onLayout={onTrailingLayout}>
           {trailing}

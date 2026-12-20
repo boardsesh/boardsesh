@@ -14,6 +14,8 @@ export function gradeSortValue(gradeLabel: string): number {
     return 100 + number * 10 + letter * 2 + (fontMatch[3] ? 1 : 0);
   }
   const vMatch = gradeLabel.match(/V(\d+)/i);
-  if (vMatch) return Number(vMatch[1]);
+  if (vMatch) {
+    return Number(vMatch[1]);
+  }
   return Number.MAX_SAFE_INTEGER;
 }

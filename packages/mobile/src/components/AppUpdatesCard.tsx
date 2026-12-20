@@ -47,25 +47,29 @@ export function AppUpdatesCard({
 
   const handleChannelPick = useCallback(
     (index: number) => {
-      if (!available || inFlight.current) return;
+      if (!available || inFlight.current) {
+        return;
+      }
       const channel = index === 0 ? 'production' : 'staging';
       inFlight.current = true;
       setBusy(true);
       void (channel === 'staging' ? surfToStaging() : returnToOwnTrack(earlyUpdatesMember))
         .then((outcome) => {
-          if (outcome === 'reloading') return;
+          if (outcome === 'reloading') {
+            return;
+          }
           inFlight.current = false;
           setBusy(false);
-          showToast(
-            t(
-              outcome === 'early-updates-next-launch'
-                ? 'qa.pick.earlyUpdatesNextLaunch'
-                : channel === 'staging'
-                  ? 'qa.pick.stagingNextLaunch'
-                  : 'qa.pick.productionNextLaunch',
-            ),
-            'info',
-          );
+          const resolveChannelPickMessage = () => {
+            if (outcome === 'early-updates-next-launch') {
+              return t('qa.pick.earlyUpdatesNextLaunch');
+            }
+            if (channel === 'staging') {
+              return t('qa.pick.stagingNextLaunch');
+            }
+            return t('qa.pick.productionNextLaunch');
+          };
+          showToast(resolveChannelPickMessage(), 'info');
         })
         .catch((error: unknown) => {
           inFlight.current = false;
@@ -127,7 +131,9 @@ export function AppUpdatesCard({
       earlyRow={earlyRow}
       earlyState={earlyUpdates.state}
       onEarlyUpdatesChange={(next) => {
-        if (!inFlight.current && earlyRow?.kind === 'toggle') earlyRow.onValueChange(next);
+        if (!inFlight.current && earlyRow?.kind === 'toggle') {
+          earlyRow.onValueChange(next);
+        }
       }}
       showQa={qaMenu.show}
       currentPrNumber={currentPrNumber}

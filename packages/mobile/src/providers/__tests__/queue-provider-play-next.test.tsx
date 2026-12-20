@@ -210,7 +210,9 @@ async function renderWithQueue(items: ClimbQueueItem[], current: ClimbQueueItem 
 
   return () => {
     const latest = snapshots.at(-1);
-    if (!latest) throw new Error('provider never rendered');
+    if (!latest) {
+      throw new Error('provider never rendered');
+    }
     return latest;
   };
 }

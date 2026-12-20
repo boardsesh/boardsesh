@@ -80,8 +80,12 @@ export function behaviorOutcomeBucket(
   sample: Pick<BehaviorSampleRow, 'status' | 'attempt_count'>,
 ): BehaviorOutcomeBucket {
   const attempts = Math.max(1, numeric(sample.attempt_count));
-  if (sample.status === 'flash') return 'flash';
-  if (sample.status === 'send') return attempts <= 3 ? 'send_2_3' : 'send_4_plus';
+  if (sample.status === 'flash') {
+    return 'flash';
+  }
+  if (sample.status === 'send') {
+    return attempts <= 3 ? 'send_2_3' : 'send_4_plus';
+  }
   return attempts <= 3 ? 'attempt_1_3' : 'attempt_4_plus';
 }
 
@@ -103,7 +107,9 @@ interface UserAbilityAccumulator {
 function buildUserAbilityAccumulators(samples: BehaviorSampleRow[]): Map<string, UserAbilityAccumulator> {
   const userAccumulator = new Map<string, { boardType: string; difficultySum: number; successes: number }>();
   for (const sample of samples) {
-    if (sample.status !== 'flash' && sample.status !== 'send') continue;
+    if (sample.status !== 'flash' && sample.status !== 'send') {
+      continue;
+    }
     const accumulatorKey = `${sample.board_type}\u0000${sample.user_id}`;
     const accumulator = userAccumulator.get(accumulatorKey) ?? {
       boardType: sample.board_type,
@@ -121,7 +127,9 @@ function userAbilityFromAccumulator(
   accumulator: UserAbilityAccumulator,
   boardMeanByBoard: Map<string, number>,
 ): UserAbility | null {
-  if (accumulator.successes < MIN_USER_SUCCESS_OUTCOMES) return null;
+  if (accumulator.successes < MIN_USER_SUCCESS_OUTCOMES) {
+    return null;
+  }
   const boardMean = boardMeanByBoard.get(accumulator.boardType) ?? accumulator.difficultySum / accumulator.successes;
   const rawAbility = accumulator.difficultySum / accumulator.successes;
   const shrinkage = accumulator.successes / (accumulator.successes + USER_ABILITY_PRIOR_WEIGHT);
@@ -139,7 +147,9 @@ function buildUserAbilities(
   const userAbilities = new Map<string, UserAbility>();
   for (const [accumulatorKey, accumulator] of userAccumulator) {
     const ability = userAbilityFromAccumulator(accumulator, boardMeanByBoard);
-    if (ability) userAbilities.set(accumulatorKey, ability);
+    if (ability) {
+      userAbilities.set(accumulatorKey, ability);
+    }
   }
   return userAbilities;
 }
@@ -191,9 +201,13 @@ function buildBehaviorOffsetAccumulators(
   const usedUserOutcomesByBoard = new Map<string, Map<string, number>>();
 
   for (const sample of samples) {
-    if (numeric(sample.ascensionist_count) < 20) continue;
+    if (numeric(sample.ascensionist_count) < 20) {
+      continue;
+    }
     const ability = userAbilityByKey.get(`${sample.board_type}\u0000${sample.user_id}`);
-    if (!ability) continue;
+    if (!ability) {
+      continue;
+    }
     const bucket = behaviorOutcomeBucket(sample);
     const accumulatorKey = `${sample.board_type}\u0000${bucket}`;
     const accumulator = bucketAccumulator.get(accumulatorKey) ?? {
@@ -218,9 +232,13 @@ function behaviorOffsetFromAccumulator(
   accumulator: BehaviorOffsetAccumulator | undefined,
   heldOut: BehaviorOffsetAccumulator | undefined,
 ): number | null {
-  if (!accumulator) return null;
+  if (!accumulator) {
+    return null;
+  }
   const outcomes = accumulator.outcomes - (heldOut?.outcomes ?? 0);
-  if (outcomes < MIN_OUTCOME_BUCKET_SUPPORT) return null;
+  if (outcomes < MIN_OUTCOME_BUCKET_SUPPORT) {
+    return null;
+  }
   const userOutcomes = new Map(accumulator.userOutcomes);
   if (heldOut) {
     for (const [userId, heldOutcomes] of heldOut.userOutcomes) {
@@ -254,7 +272,9 @@ export function estimateBehaviorModels(samples: BehaviorSampleRow[]): Record<str
 
   const boardMeanByBoard = new Map<string, number>();
   for (const [boardType, accumulator] of boardMeanAccumulator) {
-    if (accumulator.outcomes > 0) boardMeanByBoard.set(boardType, accumulator.difficultySum / accumulator.outcomes);
+    if (accumulator.outcomes > 0) {
+      boardMeanByBoard.set(boardType, accumulator.difficultySum / accumulator.outcomes);
+    }
   }
   const { bucketAccumulator, usedUserOutcomesByBoard } = buildBehaviorOffsetAccumulators(samples, boardMeanByBoard);
 
@@ -282,9 +302,13 @@ export function estimateBehaviorModels(samples: BehaviorSampleRow[]): Record<str
     };
     for (const bucket of ['flash', 'send_2_3', 'send_4_plus', 'attempt_1_3', 'attempt_4_plus'] as const) {
       const accumulator = bucketAccumulator.get(`${boardType}\u0000${bucket}`);
-      if (!accumulator) continue;
+      if (!accumulator) {
+        continue;
+      }
       const offset = behaviorOffsetFromAccumulator(accumulator, undefined);
-      if (offset === null) continue;
+      if (offset === null) {
+        continue;
+      }
       model.outcomeOffset[bucket] = offset;
       model.summary.usedOutcomes += accumulator.outcomes;
     }
@@ -301,7 +325,9 @@ export function buildBehaviorEvidence(
   abilityTrainingSamples: BehaviorSampleRow[] = samples,
 ): Stage2EvidenceMap {
   const boardMeanByBoard = new Map<string, number>();
-  for (const model of Object.values(models)) boardMeanByBoard.set(model.boardType, model.boardMean);
+  for (const model of Object.values(models)) {
+    boardMeanByBoard.set(model.boardType, model.boardMean);
+  }
   const userAbilityAccumulatorByKey = buildUserAbilityAccumulators(abilityTrainingSamples);
   const heldOutSuccessByEvidenceUser = new Map<string, { difficultySum: number; successes: number }>();
   for (const sample of abilityTrainingSamples) {
@@ -321,13 +347,19 @@ export function buildBehaviorEvidence(
 
   for (const sample of samples) {
     const model = models[sample.board_type];
-    if (!model?.eligible) continue;
+    if (!model?.eligible) {
+      continue;
+    }
     const bucket = behaviorOutcomeBucket(sample);
     const evidenceKey = stage2EvidenceKey(sample.board_type, sample.climb_uuid, numeric(sample.angle));
     const offset = model.outcomeOffset[bucket];
-    if (offset === undefined) continue;
+    if (offset === undefined) {
+      continue;
+    }
     const fullAbilityAccumulator = userAbilityAccumulatorByKey.get(`${sample.board_type}\u0000${sample.user_id}`);
-    if (!fullAbilityAccumulator) continue;
+    if (!fullAbilityAccumulator) {
+      continue;
+    }
     const heldOutAbility = heldOutSuccessByEvidenceUser.get(
       `${stage2LeaveoutKey(sample)}\u0000${sample.board_type}\u0000${sample.user_id}`,
     );
@@ -339,7 +371,9 @@ export function buildBehaviorEvidence(
       },
       boardMeanByBoard,
     );
-    if (!ability) continue;
+    if (!ability) {
+      continue;
+    }
     const weight = behaviorWeight(bucket);
     const accumulator = evidenceAccumulator.get(evidenceKey) ?? { weightedDifficulty: 0, effectiveN: 0 };
     accumulator.weightedDifficulty += (ability.ability + offset) * weight;
@@ -442,9 +476,12 @@ export function behaviorOutcomeProbability(
   options?: Partial<BehaviorModelOptions>,
 ): number {
   const resolvedOptions = resolveBehaviorOptions(options);
-  if (status === 'flash') return clampProbability(resolvedOptions.flashProbability, resolvedOptions.probabilityClamp);
-  if (status === 'attempt')
+  if (status === 'flash') {
+    return clampProbability(resolvedOptions.flashProbability, resolvedOptions.probabilityClamp);
+  }
+  if (status === 'attempt') {
     return clampProbability(resolvedOptions.attemptProbability, resolvedOptions.probabilityClamp);
+  }
   const countedAttempts = attemptCount !== null && Number.isFinite(attemptCount) ? Math.max(2, attemptCount) : 2;
   const sendProbability =
     resolvedOptions.sendProbability - Math.max(0, countedAttempts - 2) * resolvedOptions.sendAttemptPenalty;
@@ -456,8 +493,12 @@ export function behaviorOutcomeProbability(
 
 export function behaviorObservationWeight(status: BehaviorTickStatus, options?: Partial<BehaviorModelOptions>): number {
   const resolvedOptions = resolveBehaviorOptions(options);
-  if (status === 'flash') return Math.max(0, resolvedOptions.flashWeight);
-  if (status === 'send') return Math.max(0, resolvedOptions.sendWeight);
+  if (status === 'flash') {
+    return Math.max(0, resolvedOptions.flashWeight);
+  }
+  if (status === 'send') {
+    return Math.max(0, resolvedOptions.sendWeight);
+  }
   return Math.max(0, resolvedOptions.attemptWeight);
 }
 
@@ -472,9 +513,13 @@ export function estimateBehaviorAbilities(
   >();
 
   for (const observation of observations) {
-    if (!isFiniteGrade(observation.referenceGrade)) continue;
+    if (!isFiniteGrade(observation.referenceGrade)) {
+      continue;
+    }
     const weight = behaviorObservationWeight(observation.status, resolvedOptions);
-    if (weight <= 0) continue;
+    if (weight <= 0) {
+      continue;
+    }
     const outcomeLogit = logitProbability(
       behaviorOutcomeProbability(observation.status, observation.attemptCount, resolvedOptions),
       resolvedOptions,
@@ -494,7 +539,9 @@ export function estimateBehaviorAbilities(
 
   const estimates = new Map<string, BehaviorAbilityEstimate>();
   for (const [raterId, accumulator] of accumulators) {
-    if (accumulator.effectiveWeight < resolvedOptions.minEffectiveWeight) continue;
+    if (accumulator.effectiveWeight < resolvedOptions.minEffectiveWeight) {
+      continue;
+    }
     const priorMean = accumulator.referenceGradeSum / accumulator.effectiveWeight;
     estimates.set(raterId, {
       raterId,
@@ -518,9 +565,13 @@ export function estimateBehaviorDifficulty(
 
   for (const observation of observations) {
     const ability = abilities.get(observation.raterId);
-    if (!ability) continue;
+    if (!ability) {
+      continue;
+    }
     const weight = behaviorObservationWeight(observation.status, resolvedOptions);
-    if (weight <= 0) continue;
+    if (weight <= 0) {
+      continue;
+    }
     const outcomeLogit = logitProbability(
       behaviorOutcomeProbability(observation.status, observation.attemptCount, resolvedOptions),
       resolvedOptions,
@@ -532,7 +583,9 @@ export function estimateBehaviorDifficulty(
     (weightTotal, impliedDifficulty) => weightTotal + impliedDifficulty.weight,
     0,
   );
-  if (effectiveWeight <= 0) return null;
+  if (effectiveWeight <= 0) {
+    return null;
+  }
 
   const grade =
     impliedDifficulties.reduce(

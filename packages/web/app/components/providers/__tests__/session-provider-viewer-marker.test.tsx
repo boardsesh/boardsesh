@@ -42,22 +42,26 @@ function setBrowserMarker(authSessionId: string | undefined) {
 }
 
 beforeEach(() => {
-  for (const key of [GUARD_KEY, LOCK_INSTALLATION_KEY])
+  for (const key of [GUARD_KEY, LOCK_INSTALLATION_KEY]) {
     delete (globalThis as typeof globalThis & { [key: symbol]: unknown })[key];
+  }
   reload.mockReset();
   serverSession = null;
   probeStatus = 200;
   vi.stubGlobal('BroadcastChannel', undefined);
   fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const endpoint = String(input instanceof Request ? input.url : input);
-    if (endpoint.endsWith('/api/internal/ws-auth'))
+    if (endpoint.endsWith('/api/internal/ws-auth')) {
       return Response.json(
         serverSession
           ? { authenticated: true, userId: serverSession.user.id, authSessionId: serverSession.authSessionId }
           : { authenticated: false },
         { status: probeStatus },
       );
-    if (endpoint.endsWith('/api/internal/profile')) return Response.json({ saved: true });
+    }
+    if (endpoint.endsWith('/api/internal/profile')) {
+      return Response.json({ saved: true });
+    }
     return Response.json(serverSession ?? {});
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -91,7 +95,9 @@ async function replyOutcome(): Promise<'delivered' | 'superseded'> {
   let outcome: 'delivered' | 'superseded' = 'delivered';
   await act(async () => {
     await guardedFetch('/api/internal/profile').catch((error: unknown) => {
-      if (!isSessionSuperseded(error)) throw error;
+      if (!isSessionSuperseded(error)) {
+        throw error;
+      }
       outcome = 'superseded';
     });
   });

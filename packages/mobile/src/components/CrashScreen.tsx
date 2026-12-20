@@ -194,8 +194,16 @@ export function CrashScreen({ error, retry }: ErrorBoundaryProps) {
   const primaryButtonStyle = [errorStyles.primaryButton, { backgroundColor: palette.brand.primaryFill }];
   const secondaryButtonStyle = [errorStyles.secondaryButton, { borderColor: palette.brand.primary }];
 
-  const recoveryLabel =
-    recovery.kind === 'busy' ? (recovery.phase === 'downloading' ? 'Downloading…' : 'Checking…') : 'Check for a fix';
+  const resolveRecoveryLabel = () => {
+    if (recovery.kind === 'busy') {
+      if (recovery.phase === 'downloading') {
+        return 'Downloading…' as const;
+      }
+      return 'Checking…' as const;
+    }
+    return 'Check for a fix' as const;
+  };
+  const recoveryLabel = resolveRecoveryLabel();
 
   return (
     <View style={[errorStyles.container, palette.background ? { backgroundColor: palette.background } : null]}>

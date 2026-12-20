@@ -37,7 +37,9 @@ const ws = vi.hoisted(() => {
         };
       }),
       subscribe: vi.fn((request: { query: string }, sink: { next: (payload: unknown) => void }) => {
-        if (request.query.includes('queueUpdates')) queueUpdatesSink = sink as QueueUpdatesSink;
+        if (request.query.includes('queueUpdates')) {
+          queueUpdatesSink = sink as QueueUpdatesSink;
+        }
         return vi.fn();
       }),
     },
@@ -246,7 +248,10 @@ function createJoinSessionResponse() {
   };
 }
 
-const statusResponse = (status: SessionStatus | null = 'active') => ({ sessionStatus: status });
+const statusResponse = (status: SessionStatus | null = 'active') => ({
+  sessionStatus: status,
+  sessionRestoreBoardPath: 'kilter/1/10/1/40',
+});
 
 function makeQueueItem(uuid: string, climbUuid = uuid): ClimbQueueItem {
   return {
@@ -306,7 +311,9 @@ async function renderWithPeerQueue(snapshots: Snapshot[], peerItems: WirePeerIte
     expect(snapshots.at(-1)?.sessionId).toBe('session-1');
   });
   const queueUpdatesSink = ws.getQueueUpdatesSink();
-  if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+  if (!queueUpdatesSink) {
+    throw new Error('queue updates sink was not captured');
+  }
   act(() => {
     queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1', peerItems) } });
   });
@@ -342,7 +349,9 @@ describe('QueueProvider queue-item attribution (#3995)', () => {
     graph.execute.mockResolvedValue(createJoinSessionResponse());
     http.request.mockReset();
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus')) return statusResponse();
+      if (operation.includes('SessionStatus')) {
+        return statusResponse();
+      }
       return { endSession: { sessionId: 'session-1' } };
     });
   });
@@ -431,7 +440,9 @@ describe('QueueProvider queue-item attribution (#3995)', () => {
     // Now this phone rewrites the whole queue (playlist activation, generated
     // session, reorder) — the vector that used to anonymise the crew's climbs.
     const peerItem = snapshots.at(-1)?.state.queue[0];
-    if (!peerItem) throw new Error('peer item was not applied to local state');
+    if (!peerItem) {
+      throw new Error('peer item was not applied to local state');
+    }
     act(() => {
       snapshots.at(-1)?.setQueue([peerItem, makeQueueItem('mine-1')]);
     });
@@ -469,7 +480,9 @@ describe('QueueProvider queue-item attribution (#3995)', () => {
     await renderWithPeerQueue(snapshots, [unattributed]);
 
     const queuedItem = snapshots.at(-1)?.state.queue[0];
-    if (!queuedItem) throw new Error('peer item was not applied to local state');
+    if (!queuedItem) {
+      throw new Error('peer item was not applied to local state');
+    }
     act(() => {
       snapshots.at(-1)?.setCurrentClimb(queuedItem);
     });
@@ -491,7 +504,9 @@ describe('QueueProvider queue-item attribution (#3995)', () => {
 
     const stampedItem = queueMutations.addQueueItem.mock.calls[0]?.[0];
     const toQueueItemInput = capturedMutationDeps.current?.toQueueItemInput;
-    if (!stampedItem || !toQueueItemInput) throw new Error('mutation deps were not captured');
+    if (!stampedItem || !toQueueItemInput) {
+      throw new Error('mutation deps were not captured');
+    }
 
     const wireInput = toQueueItemInput(stampedItem);
     expect(wireInput.addedByUser).toEqual(SELF_ATTRIBUTION);

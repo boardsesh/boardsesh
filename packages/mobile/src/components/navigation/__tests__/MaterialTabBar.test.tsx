@@ -190,22 +190,31 @@ function makeProps(overrides: {
   const activeIndex = overrides.activeIndex ?? 0;
 
   const descriptors = Object.fromEntries(
-    routes.map((route, i) => [
-      route.key,
-      {
-        options: {
-          title: overrides.title ?? route.name,
-          tabBarIcon:
-            overrides.tabBarIcon !== undefined
-              ? (overrides.tabBarIcon ?? undefined)
-              : i === 0
-                ? ({ focused }: { focused: boolean }) =>
-                    createElement('span', { 'data-icon': 'true', 'data-focused': String(focused) })
-                : undefined,
-          tabBarBadge: i === 0 && overrides.tabBarBadge !== undefined ? overrides.tabBarBadge : undefined,
+    routes.map((route, i) => {
+      const resolveTabBarIcon = () => {
+        if (overrides.tabBarIcon !== undefined) {
+          return overrides.tabBarIcon ?? undefined;
+        }
+        if (i === 0) {
+          return ({ focused }: { focused: boolean }) =>
+            createElement('span', {
+              'data-icon': 'true',
+              'data-focused': String(focused),
+            });
+        }
+        return undefined;
+      };
+      return [
+        route.key,
+        {
+          options: {
+            title: overrides.title ?? route.name,
+            tabBarIcon: resolveTabBarIcon(),
+            tabBarBadge: i === 0 && overrides.tabBarBadge !== undefined ? overrides.tabBarBadge : undefined,
+          },
         },
-      },
-    ]),
+      ];
+    }),
   );
 
   const navigation = {

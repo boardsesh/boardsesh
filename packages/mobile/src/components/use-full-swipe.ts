@@ -22,16 +22,22 @@ export function useFullSwipe({
   const opened = useRef<string | null>(null);
   const gestureScope = useSharedValue(scope);
   const reset = useCallback((originScope: string) => {
-    if (originScope !== latest.current.scope) return;
+    if (originScope !== latest.current.scope) {
+      return;
+    }
     committed.current = null;
     opened.current = null;
   }, []);
   const commit = useCallback((direction: SwipeDirection, originScope: string) => {
-    if (committed.current || !latest.current.enabled || originScope !== latest.current.scope) return;
+    if (committed.current || !latest.current.enabled || originScope !== latest.current.scope) {
+      return;
+    }
     committed.current = originScope;
     latest.current.onCommit(direction);
     // Reduce Motion can settle the open animation before this JS release call.
-    if (opened.current === originScope) latest.current.close();
+    if (opened.current === originScope) {
+      latest.current.close();
+    }
   }, []);
   const gesture = usePanGesture({
     enabled,
@@ -44,15 +50,23 @@ export function useFullSwipe({
     },
     onDeactivate: (event) => {
       'worklet';
-      if (event.canceled) return;
+      if (event.canceled) {
+        return;
+      }
       const direction = fullSwipeDirection(event.translationX);
-      if (direction) runOnJS(commit)(direction, gestureScope.value);
+      if (direction) {
+        runOnJS(commit)(direction, gestureScope.value);
+      }
     },
   });
   const onOpened = useCallback(() => {
-    if (scope !== latest.current.scope) return;
+    if (scope !== latest.current.scope) {
+      return;
+    }
     opened.current = scope;
-    if (committed.current === scope) latest.current.close();
+    if (committed.current === scope) {
+      latest.current.close();
+    }
   }, [scope]);
   const onClosed = useCallback(() => reset(scope), [scope, reset]);
   return { gesture, onOpened, onClosed };

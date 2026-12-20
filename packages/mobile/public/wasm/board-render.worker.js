@@ -25,7 +25,9 @@ function assetUrl(fileName) {
 }
 
 async function ensureWasmInitialized() {
-  if (renderOverlay) return renderOverlay;
+  if (renderOverlay) {
+    return renderOverlay;
+  }
   if (!wasmInitPromise) {
     wasmInitPromise = (async () => {
       try {
@@ -49,7 +51,9 @@ const MAX_RENDER_PIXELS = 32 * 1024 * 1024;
 // Mirror of index.web.ts's decodeRenderOutput: first 8 bytes are width/height as
 // u32 LE, followed by RGBA pixels. Validates dimensions before allocating.
 function decodeRenderOutput(rawBytes) {
-  if (rawBytes.byteLength < 8) throw new Error('Board renderer returned a truncated image header');
+  if (rawBytes.byteLength < 8) {
+    throw new Error('Board renderer returned a truncated image header');
+  }
   const header = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
   const width = header.getUint32(0, true);
   const height = header.getUint32(4, true);
@@ -72,7 +76,9 @@ async function encodeRgbaToPng(rgba, width, height) {
   const imageData = new ImageData(rgba, width, height);
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Failed to get 2d context from OffscreenCanvas');
+  if (!context) {
+    throw new Error('Failed to get 2d context from OffscreenCanvas');
+  }
   context.putImageData(imageData, 0, 0);
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   return blob.arrayBuffer();

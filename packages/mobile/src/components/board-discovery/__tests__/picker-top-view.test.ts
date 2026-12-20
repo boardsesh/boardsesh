@@ -64,6 +64,8 @@ const UNKNOWN_SETUP_ROW: QuickstartRow = {
   key: 'unknown_setup:tension',
   boardType: 'tension',
   rssi: -45,
+  serials: ['T-1'],
+  serialLessBoxCount: 0,
 };
 const LOOKUP_FAILED_ROW: QuickstartRow = { kind: 'lookup_failed', key: 'lookup_failed', rssi: -40 };
 
@@ -289,6 +291,23 @@ describe('the scan phases', () => {
     expect(top({ phase, activeBoard: cruxKilter })).toBe(expected);
   });
 
+  // After Not now the card is one line with Allow Bluetooth, and it never goes:
+  // a board can't be lit without Bluetooth.
+  it.each<{ phase: PickerScanPhase; expected: string }>([
+    { phase: 'needs_permission', expected: 'permission_line + none' },
+    { phase: 'blocked_denied', expected: 'blocked_denied + none' },
+    { phase: 'blocked_off', expected: 'blocked_off + none' },
+    { phase: 'tap_to_scan', expected: 'tap_to_scan + none' },
+  ])('after Not now, $phase shows $expected', ({ phase, expected }) => {
+    expect(top({ phase, bluetoothNotNow: true })).toBe(expected);
+  });
+
+  it('keeps the one-line ask above the gym of the board you are on after Not now', () => {
+    expect(top({ phase: 'needs_permission', activeBoard: cruxKilter, bluetoothNotNow: true })).toBe(
+      'permission_line + at_gym:Crux/active_board[crux-kilter*]',
+    );
+  });
+
   it('holds the placeholder while scanning for a climber with no board yet', () => {
     expect(top({ phase: 'scanning', lookup: 'none' })).toBe('looking (scanning)');
   });
@@ -416,7 +435,9 @@ describe("At {gym}'s rows", () => {
   it('orders by the name the row shows, without the gym prefix', () => {
     const roster = [rosterBoard('kilter', 'Crux - Kilter'), rosterBoard('arch', 'Arch'), rosterBoard('moon', 'Moon')];
     const view = pickerTopView({ phase: 'done', rows: [], lookup: 'none', activeBoard: roster[1] }, roster);
-    if (view.content.kind !== 'at_gym') throw new Error('expected At {gym}');
+    if (view.content.kind !== 'at_gym') {
+      throw new Error('expected At {gym}');
+    }
     expect(view.content.rows.map((row) => row.title)).toEqual(['Arch', 'Kilter', 'Moon']);
   });
 
@@ -429,7 +450,9 @@ describe("At {gym}'s rows", () => {
       { phase: 'done', rows: [heard(cruxKilter), heard(cruxTension)], lookup: 'resolved', activeBoard: cruxMoon },
       [narrowCruxKilter, narrowCruxMoon, board('crux-spray', CRUX)],
     );
-    if (view.content.kind !== 'at_gym') throw new Error('expected At {gym}');
+    if (view.content.kind !== 'at_gym') {
+      throw new Error('expected At {gym}');
+    }
     expect(view.content.rows.map((row) => row.board)).toEqual([
       cruxKilter,
       cruxMoon,

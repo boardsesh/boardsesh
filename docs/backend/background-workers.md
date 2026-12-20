@@ -120,7 +120,7 @@ or a new transaction guarantee. Compound backend adoption remains separate
 because fixed-owner user locks must be ordered with every content-transfer and
 legacy location writer.
 
-See [the identity contract and qualification](../auth/better-auth-batch-system-users.md)
+See [the identity contract](../auth/better-auth-batch-system-users.md)
 before any rollout. No production mode/grant change is authorized by this note.
 
 ### A new worker image can start before the migrator has run
@@ -171,7 +171,7 @@ before `migrate` keeps syncing those boards; only a spray recompute waits for
 the grant.
 
 `interactive-import` and `routine-provider` share the provider sync list
-(`PROVIDER_SYNC_GRANTS`):
+(`PROVIDER_SYNC_GRANTS` in `packages/db/src/provider-sync-grants.ts`):
 
 | Grant | Tables |
 | --- | --- |
@@ -179,10 +179,20 @@ the grant.
 | SELECT | `users (id, name)`, `user_profiles (user_id, display_name)`, `user_board_mappings`, `board_climb_aliases`, `climb_community_status (board_type, climb_uuid, angle, community_grade)`, `board_difficulty_grades (board_type, difficulty, boulder_name)`, `user_deleted_upstream_playlists` |
 | SELECT, INSERT, UPDATE, DELETE | `boardsesh_ticks`, `logbook_sync_skips`, `board_users`, `board_walls`, `board_climbs`, `board_tags`, `board_circuits`, `board_user_syncs`, `board_climb_stats`, `board_climb_ratings`, `playlists`, `playlist_climbs`, `playlist_ownership`, `climb_stats_recompute_pending` |
 | INSERT | `sync_deletions` (the `boardsesh_ticks` and `playlist*` delete triggers write it as the caller) |
+| SELECT, INSERT | `user_logbook_imports (user_id, board_type, first_imported_at)`, the brand's first-import time ([logbook-import-onboarding.md](../product/logbook-import-onboarding.md#when-the-first-imported-tick-landed)) |
+| UPDATE | `user_logbook_imports (first_imported_at, updated_at)`, written only where unset |
+| session grouping (`INFERRED_SESSION_GRANTS`) | `board_sessions` (SELECT `id, origin, anchor_tick_id, user_edited, is_public`; INSERT; DELETE; UPDATE `started_at, ended_at, last_activity, is_public`), `board_session_participants (session_id, user_id)` SELECT, `resource_privacy` and `resource_grants` SELECT, INSERT and UPDATE of the policy columns, `user_profiles (is_private, default_session_audience)` SELECT, `content_privacy` SELECT, INSERT, UPDATE, `comments` and `votes` SELECT, UPDATE `entity_id`, DELETE, `vote_counts` SELECT, INSERT, UPDATE, DELETE (the votes trigger runs as the caller), `feed_items (entity_type, entity_id, created_at)` SELECT |
 
 It is proven, not trusted: `services/__tests__/job-queue-roles.test.ts` runs a
 whole Aurora user sync (every applier branch) as a NOLOGIN role holding only
 these grants. A table the appliers start writing fails that test first.
+`services/__tests__/job-queue-roles-sessions.test.ts` does the same for the
+session grouping the user syncs run after each flush or page
+([inferred-sessions.md](../data/inferred-sessions.md#rollout)).
+
+The user syncs group what they import into sessions only when the worker
+environment sets `INFERRED_SESSIONS_ENABLED=true`, the same switch the backend
+reads. Without it they write ticks with no session, as before.
 
 `routine-provider` adds what the board-wide families write
 (`ROUTINE_PROVIDER_EXTRA_GRANTS`):
@@ -193,6 +203,9 @@ these grants. A table the appliers start writing fails that test first.
 | SELECT, INSERT, UPDATE, DELETE | `board_climb_aliases` (Kilter's folded aliases and the deletions that drop them) |
 | SELECT, INSERT | `board_climb_stats_history`, `notifications` |
 | SELECT | `setter_follows`, `user_follows`, `gym_claims`, `gym_members`, `gym_follows`, `comments (entity_id, entity_type, deleted_at)`, `kilter_aurora_benchmarks` |
+| SELECT | `board_difficulty_grades (route_name, is_listed)` for the Quantum reference upsert |
+| INSERT | `board_difficulty_grades (board_type, difficulty, boulder_name, route_name, is_listed)` |
+| UPDATE | `board_difficulty_grades (boulder_name, route_name, is_listed)` |
 | INSERT | `provider_sync_controls` (a control row for a credential linked before rows existed), `users (id, name, email, emailVerified, image, created_at, updated_at)` (the system user that owns public catalog boards; none of it readable) |
 
 `maintenance-delivery` gets the grants `climb-stats-self-heal` needs
@@ -207,8 +220,12 @@ these grants. A table the appliers start writing fails that test first.
 
 The export family adds SELECT on account email/creation date, tick notes and
 other archived climbing fields, authored climb frames/drafts, aliases, grade
-labels, favorites, and owned-playlist collections. It adds no credential access
-or application-table writes. The lists in `packages/db/src/job-queue-schema.ts`
+labels, favorites, and owned-playlist collections. Private offline delivery
+evidence adds SELECT only on its owner predicate and archived identity, queue
+state, acceptance/rejection and reconciliation timestamps. Operation binding
+hashes and the remaining receipt metadata stay unreadable; receipts remain
+unwritable by this worker. It adds no credential access or application-table
+writes. The lists in `packages/db/src/job-queue-schema.ts`
 are authoritative and a restricted-role export test proves them. Supply this
 worker with `PRIVATE_*` storage configuration before the backend deploys with
 `user-data-export` running (hold it in `BATCH_FAMILIES_DISABLED` until then). See [user-data-exports.md](../product/user-data-exports.md).
@@ -390,11 +407,14 @@ module. The module declares:
 | `community-monthly-stats` | `batch` | 900 s | 1, after 300 s | 20 h | `months`, `+retireMonths` when set, `:dry-run` on a dry run (`2` daily, `13+1` Mondays) |
 | `aurora-user-sync` | `interactive-import` | 1800 s (heartbeat 300 s) | 3, 30 s backoff to 300 s | 2 h | `userId:boardType:linkGeneration` |
 | `kilter-user-sync` | `interactive-import` | 1800 s (heartbeat 300 s) | 3, 30 s backoff to 300 s | 2 h | `userId:kilter:linkGeneration` |
-| `provider-routine-cycle` | `routine-provider` | 600 s (heartbeat 300 s) | none | 55 800 s (the fan-out budget) | `aurora` / `kilter` |
-| `aurora-shared-sync` | `routine-provider` | 3600 s (heartbeat 300 s) | 1, after 300 s | 55 800 s (the fan-out budget) | the board |
-| `kilter-catalog-sync` | `routine-provider` | 7200 s (heartbeat 300 s) | 1, after 300 s | 55 800 s (the fan-out budget) | `kilter` |
+| `provider-routine-cycle` | `routine-provider` | 600 s (heartbeat 300 s) | none | 57 060 s (the fan-out budget) | `aurora` / `kilter` |
+| `aurora-shared-sync` | `routine-provider` | 3600 s (heartbeat 300 s) | 1, after 300 s | 57 060 s (the fan-out budget) | the board |
+| `kilter-catalog-sync` | `routine-provider` | 7200 s (heartbeat 300 s) | 1, after 300 s | 57 060 s (the fan-out budget) | `kilter` |
+| `quantum-catalog-sync` | `routine-provider` | 600 s (heartbeat 300 s) | 1, after 60 s | 57 060 s (the fan-out budget) | `quantum` |
 | `moonboard-locations-sync` | `routine-provider` | 1800 s (heartbeat 120 s) | 1, after 600 s | 24 h | `moonboard` |
 | `climb-stats-self-heal` | `maintenance-delivery` | 900 s (heartbeat 120 s) | 1, after 300 s | 1 h | `climb-stats` |
+| `integration-export` | `maintenance-delivery` | 120 s (heartbeat 30 s) | 3, 30 s backoff to 300 s; safe 429 follow-ups capped separately | 1 h | export ID |
+| `strava-revocation` | `maintenance-delivery` | 120 s (heartbeat 30 s) | 5, 30 s backoff to 300 s | 30 min | credential ID + connection generation |
 | `user-data-export` | `maintenance-delivery` | 300 s (heartbeat 30 s) | 1, after 15 s | 30 min | `userId:boardType:ISO-week` |
 | `spray-wall-art` | `maintenance-delivery` | 300 s (heartbeat 30 s) | 2, 30 s backoff to 300 s | 1 h | `art:versionId:recipe` |
 | `reclaim-logbook-snapshots` | `maintenance-delivery` | 300 s (heartbeat 60 s) | 1, after 60 s | 15 min | `logbook-snapshots` |
@@ -473,7 +493,7 @@ fence (`context.transaction`). The worker never imports
 
 | Family | Cron (UTC) | Payload | Heartbeat | Writes | Workflow it replaces |
 | --- | --- | --- | --- | --- | --- |
-| `refresh-recommendations` | `0 6 * * *` | `{}` | 30 s | `board_setter_stats`, `board_climb_send_stats`, the public cohort playlists, the weekly `board_climb_stats_history` catch-up | `refresh-recommendations.yml` |
+| `refresh-recommendations` | `0 6 * * *` | `{}` | 30 s | `board_setter_stats`, `board_climb_send_stats`, the public cohort playlists, the weekly `board_climb_stats_history` catch-up, the `board_benchmark_marks` diff and the new-benchmarks playlists ([new-benchmarks.md](../data/new-benchmarks.md)) | `refresh-recommendations.yml` |
 | `refresh-hold-features` | `15 6 * * *` | `{ board = 'kilter', dryRun?, shadow? }` | 30 s | `board_hold_features`, the shadow `user_hold_classifications` | `refresh-hold-features.yml` |
 | `refresh-climb-grades` | `30 6 * * *` | `{ refit?, dryRun?, validateOnly? }` | 900 s | `board_grade_coefficients`, `board_climb_grades` | `refresh-climb-grades.yml` |
 | `refresh-climb-neighbors` | `45 6 * * *`, one job per board | `{ board, full?, dryRun?, refillGaps? }` | 60 s | `board_climb_neighbors`, `board_climb_neighbor_runs`, `board_climb_neighbor_group_runs` | `refresh-climb-neighbors.yml` |
@@ -603,7 +623,7 @@ columns of `boardsesh_ticks` (`user_id`, `board_type`, `climb_uuid`, `angle`,
 never comments or sessions) and on `user_boards (id, gym_id)` for the grade
 model's evidence, and the writes
 above: `board_setter_stats`, `board_climb_send_stats`, `playlists`,
-`playlist_ownership`, `playlist_climbs`, `playlist_grade_summaries` (the generated playlists' grade bands), `sync_deletions` (INSERT, from the
+`playlist_ownership`, `playlist_climbs`, `playlist_grade_summaries` (the generated playlists' grade bands) and `playlist_layout_summaries` (written in the same transaction), `sync_deletions` (INSERT, from the
 `playlist_climbs` delete trigger), `board_climb_stats_history`,
 `board_shared_syncs` (the weekly snapshot watermark), `board_hold_features`,
 `user_hold_classifications`, `board_climb_grades`, `board_grade_coefficients`,
@@ -830,9 +850,19 @@ The Kilter token refresh keeps its own unfenced `FOR UPDATE` transaction on the
 credential row, exactly as the daemon runs it. A fenced batch holds the run-row lock, so
 no heartbeat lands while it runs, and pg-boss fails an active job at
 `heartbeat_on + heartbeatSeconds`. The families' 300 s heartbeat window is
-therefore a hard ceiling on one batch: one Aurora page, one 500-op Kilter
-flush, or the whole circuits phase. A batch that needs longer can never
-succeed. The stats recompute those batches trigger is not part of them: with a
+therefore a hard ceiling on one batch. Aurora workers release those locks between
+100-row write units (duplicate log IDs stay together), and between individual
+circuits. Kilter keeps its 500-op flushes and existing circuits phase. A batch
+that needs longer can never succeed. Aurora advances the page's checkpoints only
+after every write unit and its stats flush finish. Interrupted pages replay from
+their previous checkpoint; already committed rows must remain idempotent. Ascents
+apply all page tombstones before live rows, and circuits are deduplicated and sorted
+across the complete page before slicing. A circuit's source, ownership arbitration
+and playlist replacement remain one transaction; an exceptionally large individual
+circuit can still exceed the heartbeat window. The standalone Aurora daemon keeps
+its atomic page writes because it has no job heartbeat.
+
+The stats recompute those batches trigger is not part of them: with a
 batch runner the appliers write the `(climb, angle)` keys they touched to
 `climb_stats_recompute_pending` in the page or flush transaction itself (an
 upsert, so the key commits with the ticks), and after the page or flush commits
@@ -937,8 +967,8 @@ clears the control rows.
 
 ## Routine provider sync
 
-Five families take over what the Aurora and Kilter daemons do on their own
-clock, plus MoonBoard's locations, which had no schedule at all. All run on the
+Six families cover the Aurora and Kilter daemon work, MoonBoard's locations,
+the Quantum catalog and the stats self-heal. All run on the
 `routine-provider` worker except the self-heal, which runs on
 `maintenance-delivery`. Worker startup refuses a role that serves
 `provider-routine-cycle`, `aurora-shared-sync` or `kilter-catalog-sync` without
@@ -950,6 +980,7 @@ Kilter); MoonBoard's credentials are optional.
 | `provider-routine-cycle` | `*/5 * * * *` | `{ provider: 'aurora' }`, `{ provider: 'kilter' }` | Syncs the next due credentials of one provider |
 | `aurora-shared-sync` | `7 * * * *` | one per Aurora board but Kilter, least recently synced first | Shared `/sync`, history snapshot, gym locations, one wall-crawl slice |
 | `kilter-catalog-sync` | `23 */6 * * *` | one | Kilter catalog, weekly stats repair, weekly history snapshot |
+| `quantum-catalog-sync` | `43 */6 * * *` | one | Bootstraps and applies scoped catalogue deltas directly from eWalls |
 | `moonboard-locations-sync` | `41 3 * * *` | one | MoonBoard gyms and boards |
 | `climb-stats-self-heal` | `13 * * * *` | one | Re-derives stats rows a dropped or deferred recompute left behind |
 
@@ -998,8 +1029,8 @@ they were queued. The arithmetic that keeps the board-wide jobs moving:
   maximum). The budget is soft: the credential running when it passes
   finishes, up to the lease. So each cycle takes 120 s plus that last
   credential's overrun, and 2 x 120 s plus the overruns has to fit the 300 s
-  window with room left for `aurora-shared-sync`, `kilter-catalog-sync` and
-  `moonboard-locations-sync`;
+  window with room left for `aurora-shared-sync`, `kilter-catalog-sync`,
+  `quantum-catalog-sync` and `moonboard-locations-sync`;
 - those are singleton-keyed (one queued per board), so a board-wide job
   queued at :07 waits for at most the cycles queued before it, never for the
   cycles queued after it.
@@ -1012,12 +1043,12 @@ with `ROUTINE_CYCLE_BUDGET_MS` above 120 000, and the error states this
 arithmetic; lower is safer.
 
 The run's absolute deadline is the full-fan-out budget
-(`BOARD_WIDE_FAN_OUT_DEADLINE_SECONDS`, 13.5 hours today), not the
+(`BOARD_WIDE_FAN_OUT_DEADLINE_SECONDS`, 15 hours 51 minutes today), not the
 lease's 10 minutes: the routine worker runs one job at
 a time, and a cycle queued just after :07 waits behind the whole hourly
 `aurora-shared-sync` fan-out, one run for every board in `AURORA_BOARDS` except
-Kilter (and the `kilter-catalog-sync` at :23), each with an
-hour's lease, at the same priority. With a shorter deadline such a cycle would
+Kilter, the `kilter-catalog-sync` at :23 and the `quantum-catalog-sync` at :43,
+with their own leases and retries at the same priority. With a shorter deadline such a cycle would
 already be past it when fetched and fail at claim, and the later ticks would
 coalesce onto that doomed run. A cycle that waited that long simply runs late;
 the next one is queued behind it (one queued plus one active per provider). A
@@ -1056,15 +1087,27 @@ one is 5 minutes away.
 except Kilter at :07, least recently synced board first (by its
 `board_shared_syncs` cooldown stamp; never-run boards lead). The routine worker
 runs one job at a time, so the last board can wait behind every other board's
-run and the Kilter catalog's. Aurora has a one-hour lease, Kilter a two-hour
-lease, and each may retry once. The deadline (`BOARD_WIDE_FAN_OUT_DEADLINE_SECONDS`, in
-`workers/families/fan-out-budget.ts`) is derived from both families' own
-options: boards x worst(shared) + worst(catalog) + an hour of slack for the
-routine cycles, where worst = lease x (1 + retryLimit) + retryDelay x
-retryLimit. Five boards give 5 x 7500 + 14 700 + 3600 = 55 800 s, 15.5 hours. A
+run and both catalogs. Aurora has a one-hour lease, Kilter a two-hour
+lease and Quantum a ten-minute lease; each may retry once. The deadline
+(`BOARD_WIDE_FAN_OUT_DEADLINE_SECONDS`, in `workers/families/fan-out-budget.ts`)
+is derived from the families' own options: boards x worst(shared) +
+worst(kilter) + worst(quantum) + an hour of slack for the routine cycles,
+where worst = lease x (1 + retryLimit) + retryDelay x retryLimit.
+Five boards give 5 x 7500 + 14 700 + 1260 + 3600 = 57 060 s. A
 late board runs late instead of expiring at claim, and a test fails if the
-options ever outgrow the budget. The Kilter catalog (queued at :23) and the routine
-cycle can wait behind the same runs, so they carry the same deadline.
+options ever outgrow the budget. Both catalogs and the routine cycle can wait
+behind the same runs, so they carry the same deadline.
+
+`quantum-catalog-sync` owns the Quantum refresh schedule; there is no separate
+Quantum daemon. The acquisition package reads the direct eWalls API through an
+explicitly configured shared-catalogue identity. Bounded bootstrap pagination
+must complete before publication; later reads use an opaque per-model server
+checkpoint. Acquisition runs outside transactions; import
+batches and the `board_shared_syncs.metadata` checkpoint use the job's attempt
+fence. Bundled hardware geometry must match before a catalog can be accepted.
+Personal account collections and outbound uploads are separate from this shared
+catalogue job. Credential configuration, scope rebinding, and remaining partner
+validation are described in [quantumboard.md](../boards/quantumboard.md).
 
 `aurora-shared-sync` and `kilter-catalog-sync` borrow a token from the board's
 most recently successful `active` credential (Kilter falls back to the
@@ -1217,6 +1260,14 @@ removed per invocation. Active/retryable records are never purged. A third step
 clears up to 100 `provider_sync_controls` rows whose `pending_run_id` or
 `active_run_id` points at a finished or purged run, so a worker that died
 mid-sync never leaves "Sync now" coalescing onto a dead run.
+
+Before clearing those pointers, reconciliation exposes an exhausted or expired
+interactive provider import through the existing credential sync error. It checks
+the run's account, board and link generation under the control-row lock, preserves
+a live replacement run, later successful sync, existing error or expired login,
+and keeps the account retryable. A missing ledger row cannot establish ownership
+and only clears the stale pointer. This does not backfill failures whose pointers
+were already cleared; those accounts need another Sync now after deployment.
 
 ## Operator commands and health
 

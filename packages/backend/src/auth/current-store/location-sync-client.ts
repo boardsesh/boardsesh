@@ -15,14 +15,21 @@ import { AuthBackendUnavailableError, createPrivateAuthCommandTransport } from '
 import type { LocationBatchWriter, PublicBoardLocationInput } from '@boardsesh/location-sync';
 
 type Environment = Readonly<Record<string, string | undefined>>;
-const wireCoordinate = (coordinate: number): number | 'NaN' | 'Infinity' | '-Infinity' =>
-  Number.isFinite(coordinate)
-    ? coordinate
-    : Number.isNaN(coordinate)
-      ? 'NaN'
-      : coordinate > 0
-        ? 'Infinity'
-        : '-Infinity';
+const wireCoordinate = (coordinate: number): number | 'NaN' | 'Infinity' | '-Infinity' => {
+  if (Number.isFinite(coordinate)) {
+    return coordinate;
+  } else {
+    if (Number.isNaN(coordinate)) {
+      return 'NaN';
+    } else {
+      if (coordinate > 0) {
+        return 'Infinity';
+      } else {
+        return '-Infinity';
+      }
+    }
+  }
+};
 
 /** Explicit projection excludes provider-only catalog fields such as layoutName. */
 function wireRecord(record: PublicBoardLocationInput): LocationSyncWireRecord {
@@ -56,7 +63,9 @@ export function createLocationBatchWriter(options: {
   timeoutMs?: number;
 }): LocationBatchWriter | undefined {
   const environment = { ...(options.environment ?? process.env) };
-  if (currentStoreLocationSyncMode(environment) === 'legacy') return undefined;
+  if (currentStoreLocationSyncMode(environment) === 'legacy') {
+    return undefined;
+  }
   const runId = options.runId;
   const attemptToken = options.attemptToken;
   const signal = options.signal;
@@ -64,9 +73,12 @@ export function createLocationBatchWriter(options: {
   const timeoutMs = options.timeoutMs ?? LOCATION_SYNC_CLIENT_TIMEOUT_MS;
   let transport: ReturnType<typeof createPrivateAuthCommandTransport> | undefined;
   const prepare = () => {
-    if (transport) return;
-    if (environment.CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE !== 'cooperative-staging')
+    if (transport) {
+      return;
+    }
+    if (environment.CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE !== 'cooperative-staging') {
       throw new AuthBackendUnavailableError();
+    }
     transport = createPrivateAuthCommandTransport({
       environment,
       fetch: send,
@@ -89,7 +101,9 @@ export function createLocationBatchWriter(options: {
     try {
       signal.throwIfAborted();
       prepare();
-      if (!transport) throw new AuthBackendUnavailableError();
+      if (!transport) {
+        throw new AuthBackendUnavailableError();
+      }
       const command = locationSyncCommandSchema.parse({
         protocolVersion: 1,
         operation: 'apply',
@@ -104,8 +118,9 @@ export function createLocationBatchWriter(options: {
         reply.operation !== command.operation ||
         locationSyncReplyStatus(reply) !== response.status ||
         reply.outcome !== 'applied'
-      )
+      ) {
         throw new AuthBackendUnavailableError();
+      }
       signal.throwIfAborted();
       return reply.summary;
     } catch {

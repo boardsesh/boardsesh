@@ -135,7 +135,9 @@ export function dedupeStrokePoints(points: RingPoint[], minDistance: number): Ri
     if (previous) {
       const deltaX = point[0] - previous[0];
       const deltaY = point[1] - previous[1];
-      if (deltaX * deltaX + deltaY * deltaY < minDistanceSquared) continue;
+      if (deltaX * deltaX + deltaY * deltaY < minDistanceSquared) {
+        continue;
+      }
     }
     kept.push(point);
   }
@@ -148,12 +150,16 @@ export function dedupeStrokePoints(points: RingPoint[], minDistance: number): Ri
  * whole stroke — the first two points always survive.
  */
 export function closeStrokeLoop(points: RingPoint[], tolerance: number): RingPoint[] {
-  if (points.length < 3) return points;
+  if (points.length < 3) {
+    return points;
+  }
   const [headX, headY] = points[0];
   let end = points.length;
   while (end > 2) {
     const [tailX, tailY] = points[end - 1];
-    if (Math.hypot(tailX - headX, tailY - headY) > tolerance) break;
+    if (Math.hypot(tailX - headX, tailY - headY) > tolerance) {
+      break;
+    }
     end -= 1;
   }
   return end === points.length ? points : points.slice(0, end);
@@ -219,7 +225,9 @@ export function ringCoversCentre(radiusRing: number[]): boolean {
 export function buildOutlineRing(strokeBoardPoints: RingPoint[], hold: BoardHoldTarget): StrokeResult {
   const deduped = dedupeStrokePoints(strokeBoardPoints, STROKE_MIN_SAMPLE_BOARD_PX);
   const looped = closeStrokeLoop(deduped, STROKE_CLOSE_TOLERANCE_BOARD_PX);
-  if (looped.length < 3) return { ok: false, reason: 'too-few-points' };
+  if (looped.length < 3) {
+    return { ok: false, reason: 'too-few-points' };
+  }
 
   // Decimate at the tracer's tolerance, then keep doubling it if the result is
   // still longer than a stored ring may be. A hand-drawn hold lands far under
@@ -234,15 +242,21 @@ export function buildOutlineRing(strokeBoardPoints: RingPoint[], hold: BoardHold
   // Still too many points after six doublings (epsilon 102 board px, far coarser
   // than any hold). Its own reason: the failure is the opposite of a short
   // stroke, and reporting "too short" here would send the editor the wrong way.
-  if (simplified.length * 2 > MAX_RING_NUMBERS) return { ok: false, reason: 'too-complex' };
+  if (simplified.length * 2 > MAX_RING_NUMBERS) {
+    return { ok: false, reason: 'too-complex' };
+  }
 
   // Round, THEN close — the server's order (see the note above).
   const radiusRing = closeRing(roundRing(boardRingToRadiusUnits(flattenRing(simplified), hold), OUTLINE_DECIMALS));
-  if (radiusRing.length < MIN_RING_NUMBERS) return { ok: false, reason: 'too-few-points' };
+  if (radiusRing.length < MIN_RING_NUMBERS) {
+    return { ok: false, reason: 'too-few-points' };
+  }
   if (radiusRing.some((value) => !Number.isFinite(value) || Math.abs(value) > MAX_RING_COORDINATE)) {
     return { ok: false, reason: 'out-of-bounds' };
   }
-  if (!ringCoversCentre(radiusRing)) return { ok: false, reason: 'centre-outside' };
+  if (!ringCoversCentre(radiusRing)) {
+    return { ok: false, reason: 'centre-outside' };
+  }
 
   return { ok: true, outline: radiusRing };
 }
@@ -253,7 +267,9 @@ export function buildOutlineRing(strokeBoardPoints: RingPoint[], hold: BoardHold
  * without guarding.
  */
 export function ringToPathData(ring: number[]): string {
-  if (ring.length < MIN_RING_NUMBERS) return '';
+  if (ring.length < MIN_RING_NUMBERS) {
+    return '';
+  }
   let path = `M${ring[0]} ${ring[1]}`;
   for (let index = 2; index < ring.length; index += 2) {
     path += `L${ring[index]} ${ring[index + 1]}`;

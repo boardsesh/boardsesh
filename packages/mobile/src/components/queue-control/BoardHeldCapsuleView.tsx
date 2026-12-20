@@ -136,6 +136,15 @@ export function HeldClimbCapsuleView({
     grade: grade ?? '',
   });
 
+  const resolveTextStyle = () => {
+    if (glowLayer) {
+      if (glowLayer.surface.frost) {
+        return styles.glowShadowDark;
+      }
+      return styles.glowShadowLight;
+    }
+    return undefined;
+  };
   return (
     <HeaderStatusCapsule
       tintColor={toneColor}
@@ -164,7 +173,7 @@ export function HeldClimbCapsuleView({
         name={climb.name}
         byline={{ grade: grade || null, detail: sendsDetail }}
         textColor={glowLayer?.surface.label}
-        textStyle={glowLayer ? (glowLayer.surface.frost ? styles.glowShadowDark : styles.glowShadowLight) : undefined}
+        textStyle={resolveTextStyle()}
         compact
         largeContentTitle={accessibilityLabel}
         // The viewer takes the hold at accessibility sizes; its lift is the long

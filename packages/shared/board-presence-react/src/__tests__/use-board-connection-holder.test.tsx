@@ -71,11 +71,15 @@ function makeHarness(initialHolder: BoardConnectionHolder | null = null) {
     },
     close: () =>
       act(() => {
-        for (const listener of invalidationListeners) listener();
+        for (const listener of invalidationListeners) {
+          listener();
+        }
       }),
     reconnect: () =>
       act(() => {
-        for (const listener of reconnectListeners) listener();
+        for (const listener of reconnectListeners) {
+          listener();
+        }
       }),
     publishStats: (seq: number) =>
       act(() => {
@@ -251,15 +255,22 @@ describe('useBoardConnectionHolder', () => {
     const harness = makeHarness();
     const release = vi.fn();
     harness.subscribeNowPlaying.mockImplementationOnce((_boardId, _onEvent, onError, onComplete) => {
-      if (outcome === 'throw') throw new Error('Synchronous transport failure');
-      if (outcome === 'error') onError?.(new Error('Synchronous transport failure'));
-      else onComplete?.();
+      if (outcome === 'throw') {
+        throw new Error('Synchronous transport failure');
+      }
+      if (outcome === 'error') {
+        onError?.(new Error('Synchronous transport failure'));
+      } else {
+        onComplete?.();
+      }
       return release;
     });
     const { result, unmount } = renderHook(() => useBoardConnectionHolder(harness.options));
     expect(result.current).toMatchObject({ holder: null, confirmed: false });
     expect(harness.fetchConnection).not.toHaveBeenCalled();
-    if (outcome !== 'throw') expect(release).toHaveBeenCalledOnce();
+    if (outcome !== 'throw') {
+      expect(release).toHaveBeenCalledOnce();
+    }
     expect(vi.getTimerCount()).toBe(outcome === 'complete' ? 0 : 1);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -367,7 +378,9 @@ describe('useBoardConnectionHolder', () => {
       }
       gapRead.resolve(null);
       await flush();
-      if (arrival === 'after') harness.publish(CREW_HOLDER, 11);
+      if (arrival === 'after') {
+        harness.publish(CREW_HOLDER, 11);
+      }
       expect(result.current).toMatchObject({ holder: null, confirmed: true });
       expect(harness.fetchConnection).toHaveBeenCalledTimes(2);
     },

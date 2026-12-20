@@ -12,10 +12,14 @@ export function countRenderedLines(element: HTMLElement): number {
   const range = document.createRange();
   range.selectNodeContents(element);
   // jsdom implements no layout; a renderer without rects reads as one line.
-  if (typeof range.getClientRects !== 'function') return 1;
+  if (typeof range.getClientRects !== 'function') {
+    return 1;
+  }
   const lineTops = new Set<number>();
   for (const rect of Array.from(range.getClientRects())) {
-    if (rect.width > 0) lineTops.add(Math.round(rect.top));
+    if (rect.width > 0) {
+      lineTops.add(Math.round(rect.top));
+    }
   }
   return lineTops.size;
 }
@@ -53,7 +57,9 @@ export function fitToBudget(
  */
 export function parseLineBudgets(budgetKey: string): LineBudgets | null {
   const [first, ...rest] = budgetKey.split(',').map(Number);
-  if (first === undefined) return null;
+  if (first === undefined) {
+    return null;
+  }
   const budgets: LineBudgets = [first, ...rest];
   return budgets.every((budget) => Number.isInteger(budget) && budget > 0) ? budgets : null;
 }

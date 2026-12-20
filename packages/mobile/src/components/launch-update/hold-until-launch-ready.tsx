@@ -45,7 +45,9 @@ export function holdUntilLaunchReady<ScreenProps extends object>(
 ): ComponentType<ScreenProps> {
   function HeldScreen(props: ScreenProps) {
     const released = useLaunchHoldReleased();
-    if (!released) return <LaunchHold header={options.header} />;
+    if (!released) {
+      return <LaunchHold header={options.header} />;
+    }
     return <Screen {...props} />;
   }
   HeldScreen.displayName = `HoldUntilLaunchReady(${Screen.displayName ?? Screen.name})`;

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
+import { purgeClimbCache } from '@/app/lib/climb-purge.server';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,12 +12,8 @@ const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET;
  * /[board]/.../view/[climb_uuid] render rebuilds with fresh data instead of
  * waiting for the 1h `unstable_cache` TTL to expire.
  *
- * This only reaches Next's data cache — it does not purge the CDN entry set
- * via Vercel-CDN-Cache-Control (see `getClimbViewPageCacheTTL` in
- * `list-page-cache.ts`). So after a backend climb mutation, the CDN can keep
- * serving the pre-mutation HTML for up to 24h (plus stale-while-revalidate)
- * even though the next origin render would already reflect the change.
- * Purging the CDN entry by tag on this same path is tracked in #4665.
+ * Queue invalidation of Next's case-sensitive data tag, then purge every public HTML
+ * variant carrying this climb's normalized Cloudflare tag.
  *
  * Auth: bearer token equal to REVALIDATE_SECRET — kept distinct from
  * CRON_SECRET so a leaked backend env doesn't grant access to other
@@ -35,12 +32,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const { climbUuid } = body;
+  const climbUuid = body?.climbUuid;
   if (typeof climbUuid !== 'string' || climbUuid.length === 0) {
     return NextResponse.json({ error: 'climbUuid is required' }, { status: 400 });
   }
 
   revalidateTag(`climb-${climbUuid}`, { expire: 0 });
+  if (!(await purgeClimbCache(climbUuid))) {
+    return NextResponse.json({ error: 'Climb cache purge failed' }, { status: 502 });
+  }
 
   return new NextResponse(null, { status: 204 });
 }

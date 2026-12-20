@@ -21,8 +21,12 @@ export const MAX_CAUSE_DEPTH = 3;
 
 /** The `message` of a thrown value, or the value itself when it is a string. */
 export function messageOf(error: unknown): string | null {
-  if (typeof error === 'string') return error;
-  if (error === null || typeof error !== 'object') return null;
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (error === null || typeof error !== 'object') {
+    return null;
+  }
   const message = (error as { message?: unknown }).message;
   return typeof message === 'string' ? message : null;
 }
@@ -40,13 +44,19 @@ export function causeChain(error: unknown): unknown[] {
   let current = error;
 
   for (let depth = 0; depth <= MAX_CAUSE_DEPTH; depth += 1) {
-    if (current === null || current === undefined) break;
+    if (current === null || current === undefined) {
+      break;
+    }
     if (typeof current === 'object') {
-      if (seen.has(current)) break;
+      if (seen.has(current)) {
+        break;
+      }
       seen.add(current);
     }
     chain.push(current);
-    if (typeof current !== 'object') break;
+    if (typeof current !== 'object') {
+      break;
+    }
     current = (current as { cause?: unknown }).cause;
   }
 
@@ -65,7 +75,9 @@ export function chainMessage(error: unknown): string {
   const messages: string[] = [];
   for (const link of causeChain(error)) {
     const message = messageOf(link);
-    if (message !== null) messages.push(message);
+    if (message !== null) {
+      messages.push(message);
+    }
   }
   return messages.join('\n');
 }

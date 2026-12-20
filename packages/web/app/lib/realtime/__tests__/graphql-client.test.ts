@@ -31,7 +31,9 @@ const BROWSER_IDENTITY = `boardsesh-web/${WEB_CLIENT_VERSION}`;
 
 function lastConnectionParams(): Promise<Record<string, unknown>> {
   const options = shared.capturedOptions.at(-1);
-  if (!options?.connectionParams) throw new Error('createGraphQLClient was not given a connectionParams provider');
+  if (!options?.connectionParams) {
+    throw new Error('createGraphQLClient was not given a connectionParams provider');
+  }
   return options.connectionParams();
 }
 
@@ -80,7 +82,9 @@ describe('web realtime createGraphQLClient socket wiring', () => {
       connectionName: 'privacy',
     });
     const options = shared.capturedOptions.at(-1);
-    if (!options?.webSocketImpl || !options.onClientCreated) throw new Error('Socket wiring was not passed');
+    if (!options?.webSocketImpl || !options.onClientCreated) {
+      throw new Error('Socket wiring was not passed');
+    }
 
     expect(Object.getPrototypeOf(options.webSocketImpl)).toBe(WebSocket);
     expect(options).not.toHaveProperty('lazyCloseTimeoutMs');
@@ -112,7 +116,9 @@ describe('acquireRealtimeClient', () => {
     shared.capturedOptions.length = 0;
   });
   afterEach(() => {
-    for (const handle of handles.splice(0)) handle.release();
+    for (const handle of handles.splice(0)) {
+      handle.release();
+    }
   });
 
   it('hands every holder of the same token one client and disposes it after the last release', () => {

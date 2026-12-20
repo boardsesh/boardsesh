@@ -124,7 +124,9 @@ function createDrainLoop(
 
     try {
       while (toSend) {
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         const item = toSend;
 
         // Spill guard (mirrors the component): an incompatible climb is skipped
@@ -182,7 +184,9 @@ function createDrainLoop(
         sentUuidsList.push(item.climb.uuid);
         const result = await sendFramesToBoard(item.climb.frames, !!item.climb.mirrored, signal);
 
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
 
         if (result === true) {
           lastSentSignature = sendSignature;
@@ -198,7 +202,9 @@ function createDrainLoop(
 
   return {
     enqueue(item: ClimbQueueItem) {
-      if (abortController.signal.aborted) return;
+      if (abortController.signal.aborted) {
+        return;
+      }
 
       lastEnqueuedItem = item;
 
@@ -234,12 +240,16 @@ function createDrainLoop(
     },
 
     reassert() {
-      if (abortController.signal.aborted) return;
+      if (abortController.signal.aborted) {
+        return;
+      }
       // The nonce bump flags a one-shot re-push; the drain loop clears the
       // signature when it picks the climb up (mirrors the component, and
       // survives an in-flight write).
       reassertPending = true;
-      if (!lastEnqueuedItem) return;
+      if (!lastEnqueuedItem) {
+        return;
+      }
       const item = lastEnqueuedItem;
       if (isWriting) {
         pendingClimb = item;
@@ -250,12 +260,16 @@ function createDrainLoop(
     },
 
     newConnectionGeneration() {
-      if (abortController.signal.aborted) return;
+      if (abortController.signal.aborted) {
+        return;
+      }
       // Mirrors the component: the prop change flags a pending link change and
       // re-drives the drain via the effect's connectionGeneration dep, so the
       // current climb is re-sent even though nothing about it changed.
       connectionChangedPending = true;
-      if (!lastEnqueuedItem) return;
+      if (!lastEnqueuedItem) {
+        return;
+      }
       const item = lastEnqueuedItem;
       if (isWriting) {
         pendingClimb = item;

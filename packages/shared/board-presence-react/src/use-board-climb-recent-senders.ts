@@ -154,19 +154,25 @@ export function useBoardClimbRecentSenders({
         currentScopeRef.current.client === client;
       void fetchClimbRecentSenders(boardId, normalizedClimbUuid, angle, ...(boardUuid ? [boardUuid] : []))
         .then((nextSenders) => {
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           // Refresh insertion order so the fixed-size map behaves as an LRU for
           // history scrubbing instead of growing for the lifetime of the kiosk.
           cacheRef.current.delete(currentCacheKey);
           cacheRef.current.set(currentCacheKey, nextSenders);
           if (cacheRef.current.size > RECENT_SENDER_CACHE_LIMIT) {
             const oldestKey = cacheRef.current.keys().next().value;
-            if (oldestKey !== undefined) cacheRef.current.delete(oldestKey);
+            if (oldestKey !== undefined) {
+              cacheRef.current.delete(oldestKey);
+            }
           }
           setSnapshot({ cacheKey: currentCacheKey, client, readerScope, senders: nextSenders, isLoading: false });
         })
         .catch(() => {
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           // No dedicated error chrome: a cached row remains useful during a
           // transient failure, while a first-load failure degrades to no byline.
           if (cachedSenders === undefined) {
@@ -219,9 +225,12 @@ export function useBoardClimbRecentSenders({
   }, [angle, boardId, boardUuid, client, currentCacheKey, normalizedClimbUuid, readerScope, stats]);
 
   return useMemo(() => {
-    if (currentCacheKey === null) return EMPTY_RECENT_SENDERS_STATE;
-    if (snapshot.cacheKey !== currentCacheKey || snapshot.client !== client || snapshot.readerScope !== readerScope)
+    if (currentCacheKey === null) {
+      return EMPTY_RECENT_SENDERS_STATE;
+    }
+    if (snapshot.cacheKey !== currentCacheKey || snapshot.client !== client || snapshot.readerScope !== readerScope) {
       return LOADING_RECENT_SENDERS_STATE;
+    }
     return { senders: snapshot.senders, isLoading: snapshot.isLoading };
   }, [client, currentCacheKey, readerScope, snapshot]);
 }

@@ -80,7 +80,9 @@ afterEach(async () => {
   // Together, not in turn: a session parked behind another's lock would otherwise
   // hold its own queued ROLLBACK until the one ahead of it released that lock.
   await Promise.allSettled([...openSessions].map((session) => session.sql`ROLLBACK`.execute()));
-  for (const session of openSessions) session.sql.release();
+  for (const session of openSessions) {
+    session.sql.release();
+  }
   openSessions.clear();
 });
 
@@ -97,7 +99,9 @@ async function waitUntilBlocked(pid: number): Promise<void> {
   const deadline = Date.now() + LOCK_WAIT_DEADLINE_MS;
   while (Date.now() < deadline) {
     const [row] = await pool`SELECT wait_event_type FROM pg_stat_activity WHERE pid = ${pid}`;
-    if (row?.wait_event_type === 'Lock') return;
+    if (row?.wait_event_type === 'Lock') {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   throw new Error(`Backend ${pid} never waited on a lock`);
@@ -119,14 +123,18 @@ async function withinDeadline<Result>(operation: Promise<Result>, label: string)
 }
 
 function postgresCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
   const candidate = error as { code?: unknown; cause?: unknown };
   return typeof candidate.code === 'string' ? candidate.code : postgresCode(candidate.cause);
 }
 
 function migrationStatements(): string[] {
   const migration = readdirSync(DRIZZLE_DIRECTORY).find((name) => name.endsWith('_partner_revocation_trigger.sql'));
-  if (!migration) throw new Error('The partner revocation migration is missing');
+  if (!migration) {
+    throw new Error('The partner revocation migration is missing');
+  }
   return readFileSync(new URL(migration, DRIZZLE_DIRECTORY), 'utf8')
     .split('--> statement-breakpoint')
     .map((statement) => statement.trim());

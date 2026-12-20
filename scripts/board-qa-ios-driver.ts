@@ -13,15 +13,18 @@ const RECEIPT = 'board-qa-driver.json';
 
 function deviceId(candidate: unknown): string {
   const device = string(candidate);
-  if (!/^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{16}|[0-9a-fA-F]{40})$/.test(device))
+  if (!/^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{16}|[0-9a-fA-F]{40})$/.test(device)) {
     throw new Error('Select an explicit physical iPhone UDID');
+  }
   return device;
 }
 
 /** Source staging only. Building and launching are separate, explicit local commands. */
 export function stageBoardQaIosDriver(source: string, stage: string, device: string, team: string) {
   deviceId(device);
-  if (!/^[A-Z0-9]{10}$/.test(team)) throw new Error('An explicit Apple development team ID is required');
+  if (!/^[A-Z0-9]{10}$/.test(team)) {
+    throw new Error('An explicit Apple development team ID is required');
+  }
   const directory = resolve(stage);
   const handoff = stageIosUiDriver(resolve(source), directory, device, team, BOARD_QA_RUNNER_ID);
   const receipt = {
@@ -85,18 +88,22 @@ export function prepareBoardQaIosLaunch(stage: string) {
     receipt.schemaVersion !== 1 ||
     receipt.runnerBundleId !== `${BOARD_QA_RUNNER_ID}.xctrunner` ||
     receipt.sourceCommit !== IOS_UI_SOURCE_COMMIT
-  )
+  ) {
     throw new Error('Not an owned pinned board-QA driver stage');
+  }
   const device = deviceId(receipt.device);
   const project = join(directory, 'WebDriverAgent/WebDriverAgent.xcodeproj/project.pbxproj');
   const status = join(directory, 'WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m');
-  if (sha256(Buffer.concat([readFileSync(project), readFileSync(status)])) !== receipt.sourcePatchSha256)
+  if (sha256(Buffer.concat([readFileSync(project), readFileSync(status)])) !== receipt.sourcePatchSha256) {
     throw new Error('Staged driver source changed after its receipt');
+  }
   const products = join(directory, 'derivedData/Build/Products');
   const candidates = readdirSync(products).filter(
     (name) => name.endsWith('.xctestrun') && name !== 'BoardseshBoardQa.xctestrun',
   );
-  if (candidates.length !== 1) throw new Error('Build the owned runner first; require exactly one original xctestrun');
+  if (candidates.length !== 1) {
+    throw new Error('Build the owned runner first; require exactly one original xctestrun');
+  }
   const original = join(products, candidates[0]);
   const launch = join(products, 'BoardseshBoardQa.xctestrun');
   // Keep the generated copy beside the original: __TESTROOT__ is relative to
@@ -150,10 +157,13 @@ export function main(argv: string[] = process.argv.slice(2)): void {
     console.log(JSON.stringify(stageBoardQaIosDriver(...(argumentsList as [string, string, string, string])), null, 2));
   } else if (action === 'prepare-launch' && argumentsList.length === 1) {
     console.log(JSON.stringify(prepareBoardQaIosLaunch(argumentsList[0]), null, 2));
-  } else
+  } else {
     throw new Error(
       'Usage: qa:boards:ios-driver stage <pinned-source> <fresh-stage> <physical-udid> <team-id> | prepare-launch <stage>',
     );
+  }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

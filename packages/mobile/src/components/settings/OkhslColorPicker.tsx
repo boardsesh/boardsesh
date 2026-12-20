@@ -25,8 +25,12 @@ const GRADIENT_UPDATE_INTERVAL_MS = 1000 / 30;
 const DEFAULT_OKHSL: Okhsl = { h: 0, s: 0, l: 0.5 };
 
 function sampleGradient(count: number, at: (t: number) => string): { offset: number; color: string }[] {
-  if (count <= 0) return [];
-  if (count === 1) return [{ offset: 0, color: at(0) }];
+  if (count <= 0) {
+    return [];
+  }
+  if (count === 1) {
+    return [{ offset: 0, color: at(0) }];
+  }
   const stops: { offset: number; color: string }[] = [];
   for (let i = 0; i < count; i += 1) {
     const t = i / (count - 1);
@@ -100,7 +104,9 @@ const ChannelSlider = memo(function ChannelSlider({
   stepRef.current = step;
 
   const applyPageX = useCallback((pageX: number, layout: { pageLeft: number; width: number }) => {
-    if (layout.width <= 0) return;
+    if (layout.width <= 0) {
+      return;
+    }
     onChangeRatioRef.current(Math.max(0, Math.min(1, (pageX - layout.pageLeft) / layout.width)));
   }, []);
 
@@ -143,14 +149,18 @@ const ChannelSlider = memo(function ChannelSlider({
   const measurePendingCoordinate = useCallback(() => {
     const coordinate = pendingCoordinateRef.current;
     const track = trackRef.current;
-    if (!mountedRef.current || !coordinate || !track || measurementInFlightRef.current) return;
+    if (!mountedRef.current || !coordinate || !track || measurementInFlightRef.current) {
+      return;
+    }
 
     const measuredGestureGeneration = coordinate.gestureGeneration;
     const measuredLayoutGeneration = layoutGenerationRef.current;
     measurementInFlightRef.current = true;
     track.measure((_x, _y, width, _height, pageLeft) => {
       measurementInFlightRef.current = false;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
 
       if (
         measuredGestureGeneration !== gestureGenerationRef.current ||
@@ -193,12 +203,18 @@ const ChannelSlider = memo(function ChannelSlider({
 
   const requestCoordinate = useCallback(
     (pageX: number, shouldEndGesture: boolean) => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
 
       const gestureGeneration = gestureGenerationRef.current;
       const pickerGestureEpoch = activePickerGestureEpochRef.current;
-      if (pickerGestureEpoch !== gestureEpochRef.current) return;
-      if (finishedGestureGenerationRef.current === gestureGeneration) return;
+      if (pickerGestureEpoch !== gestureEpochRef.current) {
+        return;
+      }
+      if (finishedGestureGenerationRef.current === gestureGeneration) {
+        return;
+      }
 
       const pendingCoordinate = pendingCoordinateRef.current;
       const coordinate = {
@@ -241,7 +257,9 @@ const ChannelSlider = memo(function ChannelSlider({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: (event: GestureResponderEvent) => {
-          if (!mountedRef.current) return;
+          if (!mountedRef.current) {
+            return;
+          }
           gestureGenerationRef.current += 1;
           pendingCoordinateRef.current = null;
           activePickerGestureEpochRef.current = onDragStartRef.current();
@@ -332,7 +350,9 @@ function useGradientSnapshot(initialOkhsl: Okhsl) {
   const pendingGradientUpdateRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelPendingGradientUpdate = useCallback(() => {
-    if (pendingGradientUpdateRef.current === null) return;
+    if (pendingGradientUpdateRef.current === null) {
+      return;
+    }
     clearTimeout(pendingGradientUpdateRef.current);
     pendingGradientUpdateRef.current = null;
   }, []);
@@ -360,7 +380,9 @@ function useGradientSnapshot(initialOkhsl: Okhsl) {
         return;
       }
 
-      if (pendingGradientUpdateRef.current !== null) return;
+      if (pendingGradientUpdateRef.current !== null) {
+        return;
+      }
       pendingGradientUpdateRef.current = setTimeout(() => {
         pendingGradientUpdateRef.current = null;
         lastGradientUpdateAtRef.current = Date.now();
@@ -381,7 +403,9 @@ function useGradientSnapshot(initialOkhsl: Okhsl) {
 
   const finishGradientDrag = useCallback(
     (gestureEpoch: number) => {
-      if (gestureEpoch !== gestureEpochRef.current) return;
+      if (gestureEpoch !== gestureEpochRef.current) {
+        return;
+      }
       dragActiveRef.current = false;
       applyGradientSnapshot(latestOkhslRef.current);
     },

@@ -102,7 +102,9 @@ function createFakeDb(queues: TableQueues) {
 
   function nextRows(table: Table): Rows {
     const next = pending[getTableName(table)]?.shift();
-    if (next instanceof Error) throw next;
+    if (next instanceof Error) {
+      throw next;
+    }
     return next ?? [];
   }
 

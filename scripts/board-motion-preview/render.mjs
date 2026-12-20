@@ -19,7 +19,9 @@ const SHADER = 'packages/mobile/modules/climb-overlay-gpu/ios/ClimbOverlayShader
 function option(name, fallback) {
   const index = process.argv.indexOf(name);
   const value = index >= 0 ? process.argv[index + 1] : fallback;
-  if (value === undefined) throw new Error(`Missing ${name}`);
+  if (value === undefined) {
+    throw new Error(`Missing ${name}`);
+  }
   return value;
 }
 const home = (path) => resolve(path.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
@@ -39,14 +41,18 @@ const baselineRef = option('--baseline', run('git', ['-C', repository, 'merge-ba
 // The shader before the look's ghost-halo ownership fix, for the cut check (any ref with the look).
 const beforeFixRef = option('--before-fix', baselineRef);
 
-if (existsSync(out)) throw new Error(`Output exists, pick a fresh directory: ${out}`);
+if (existsSync(out)) {
+  throw new Error(`Output exists, pick a fresh directory: ${out}`);
+}
 const build = join(out, 'build');
 mkdirSync(build, { recursive: true });
 
 /** The shader at `ref`, renamed so several compile into one executable. */
 function shaderAt(ref, name) {
   const source = run('git', ['-C', repository, 'show', `${ref}:${SHADER}`]);
-  if (source.split('enum ClimbOverlayShader {').length !== 2) throw new Error(`Shader envelope changed at ${ref}`);
+  if (source.split('enum ClimbOverlayShader {').length !== 2) {
+    throw new Error(`Shader envelope changed at ${ref}`);
+  }
   writeFileSync(join(build, `${name}.swift`), source.replace('enum ClimbOverlayShader {', `enum ${name} {`));
 }
 shaderAt(baselineRef, 'BaselineShader');
@@ -76,7 +82,9 @@ console.log(run(executable, ['render', work, rendered], { timeout: 3_600_000 }).
 const font = ['/System/Library/Fonts/Supplemental/Arial.ttf', '/System/Library/Fonts/Helvetica.ttc'].find((path) =>
   existsSync(path),
 );
-if (!font) throw new Error('No system font for the contact sheet labels');
+if (!font) {
+  throw new Error('No system font for the contact sheet labels');
+}
 const plan = JSON.parse(readFileSync(join(work, 'plan.json'), 'utf8'));
 const sheetDirectory = join(out, 'sheets');
 mkdirSync(sheetDirectory);

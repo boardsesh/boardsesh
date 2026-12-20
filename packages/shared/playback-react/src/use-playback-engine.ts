@@ -149,7 +149,9 @@ export function usePlaybackEngine({
   };
 
   const updatePeerFrameMismatch = useCallback((next: boolean) => {
-    if (peerFrameMismatchRef.current === next) return;
+    if (peerFrameMismatchRef.current === next) {
+      return;
+    }
     peerFrameMismatchRef.current = next;
     setPeerFrameMismatch(next);
   }, []);
@@ -180,7 +182,9 @@ export function usePlaybackEngine({
       // A frameless climb has nothing to play and nothing meaningful to
       // broadcast — `setSpeed` is the one control that isn't gated on
       // `isAnimatable`, so without this it would publish frameCount: 0.
-      if (frameStrings.length === 0) return;
+      if (frameStrings.length === 0) {
+        return;
+      }
       onLocalStateChangeRef.current?.({
         frameIndex: nextIndex,
         isPlaying: nextIsPlaying,
@@ -210,7 +214,9 @@ export function usePlaybackEngine({
     };
     const tick = () => {
       timerRef.current = null;
-      if (!isPlayingRef.current) return;
+      if (!isPlayingRef.current) {
+        return;
+      }
       const lastIndex = frameStrings.length - 1;
       // Stop at the end instead of looping. Broadcast the stop (unlike the
       // mid-sequence ticks below) so peers also halt on the last frame.
@@ -247,8 +253,12 @@ export function usePlaybackEngine({
       updatePeerFrameMismatch(false);
       return;
     }
-    if (externalState.clientId && externalState.clientId === clientId) return;
-    if (frameStrings.length === 0) return;
+    if (externalState.clientId && externalState.clientId === clientId) {
+      return;
+    }
+    if (frameStrings.length === 0) {
+      return;
+    }
     // Frame-count check first, before anything is clamped. A peer whose reader
     // produced a different number of frames is indexing a different sequence:
     // its index N is not our frame N, and clamping it into our range would
@@ -291,7 +301,9 @@ export function usePlaybackEngine({
   }, [externalState, clientId, frameStrings.length, updatePeerFrameMismatch]);
 
   const play = useCallback(() => {
-    if (!isAnimatable) return;
+    if (!isAnimatable) {
+      return;
+    }
     // Pressing play on the last frame replays from the start — without this
     // the engine would immediately stop again (no looping).
     let startIndex = frameIndexRef.current;
@@ -305,14 +317,18 @@ export function usePlaybackEngine({
   }, [isAnimatable, emitLocalState, frameStrings.length]);
 
   const pause = useCallback(() => {
-    if (!isAnimatable) return;
+    if (!isAnimatable) {
+      return;
+    }
     setIsPlaying(false);
     emitLocalState(frameIndexRef.current, false, speedRef.current);
   }, [isAnimatable, emitLocalState]);
 
   const seek = useCallback(
     (next: number) => {
-      if (frameStrings.length === 0) return;
+      if (frameStrings.length === 0) {
+        return;
+      }
       const clamped = Math.max(0, Math.min(frameStrings.length - 1, Math.floor(next)));
       setFrameIndex(clamped);
       emitLocalState(clamped, isPlayingRef.current, speedRef.current);

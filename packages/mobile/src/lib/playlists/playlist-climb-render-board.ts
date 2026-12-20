@@ -4,7 +4,12 @@ import {
   type BoardCompatibilityTarget,
   type ClimbCompatibilityInput,
 } from '@boardsesh/board-config';
-import { getProductSize, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
+import {
+  getProductSize,
+  getSetsForLayoutAndSize,
+  getSizesForLayoutId,
+  hasProductSizeEdges,
+} from '@boardsesh/board-constants/product-sizes';
 import { getBoardRenderData } from '../board-details';
 import { ensureSprayWallLoaded, sprayCacheToken } from '../spray/spray-wall-registry';
 import { getBoardConfigForClimb } from './board-details-for-playlist';
@@ -61,7 +66,9 @@ export function getPlaylistRenderBoardTarget(
   // being the active board. Ask for it here, where the row's own board is
   // resolved: a Map lookup per row, at most one fetch per wall, and the registry
   // wakes the rows that asked when it lands. No-op for a catalogue board.
-  if (loadMissingSpray && renderBoard.boardName === 'spray') ensureSprayWallLoaded(renderBoard.layoutId);
+  if (loadMissingSpray && renderBoard.boardName === 'spray') {
+    ensureSprayWallLoaded(renderBoard.layoutId);
+  }
 
   // The spray token (empty for every catalogue board) carries the wall version.
   // The cached target holds `holdsData`, which `canAddClimbToBoard` reads, so
@@ -71,12 +78,16 @@ export function getPlaylistRenderBoardTarget(
   const sprayToken = sprayCacheToken(renderBoard.boardName, renderBoard.layoutId);
   const cacheKey = `${renderBoard.boardName}-${renderBoard.layoutId}-${renderBoard.sizeId}-${renderBoard.setIds}${sprayToken}`;
   const cached = renderBoardTargetCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const target = buildPlaylistRenderBoardTarget(renderBoard);
   if (renderBoardTargetCache.size >= RENDER_BOARD_TARGET_CACHE_LIMIT) {
     const oldestKey = renderBoardTargetCache.keys().next().value;
-    if (oldestKey !== undefined) renderBoardTargetCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      renderBoardTargetCache.delete(oldestKey);
+    }
   }
   renderBoardTargetCache.set(cacheKey, target);
   return target;
@@ -123,9 +134,13 @@ function resolveGenericRenderBoard(
   fallbackBoardName?: BoardName,
 ): PlaylistClimbRenderBoardResult | null {
   const boardType = climb.boardType ?? fallbackBoardName;
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
   const resolved = getBoardConfigForClimb(boardType, climb.layoutId, climb.compatibleSizeIds);
-  if (!resolved) return null;
+  if (!resolved) {
+    return null;
+  }
   return {
     renderBoard: toRenderBoard(resolved.boardName, resolved.layoutId, resolved.sizeId, resolved.setIds, climb.angle),
     fit: 'exact',
@@ -142,7 +157,9 @@ function resolveIncompatibleRenderBoard(
     climb.layoutId,
     climb.compatibleSizeIds,
   );
-  if (!resolved) return null;
+  if (!resolved) {
+    return null;
+  }
   return {
     renderBoard: toRenderBoard(resolved.boardName, resolved.layoutId, resolved.sizeId, resolved.setIds, climb.angle),
     fit: 'incompatible',
@@ -156,12 +173,15 @@ function resolveUpsizedRenderBoard(
 ): PlaylistClimbRenderBoardResult | null {
   const boardName = activeBoard.boardName as BoardName;
   const activeSize = getProductSize(boardName, activeBoard.sizeId);
-  if (!activeSize) return null;
+  if (!activeSize || !hasProductSizeEdges(activeSize)) {
+    return null;
+  }
 
   const activeArea = (activeSize.edgeRight - activeSize.edgeLeft) * (activeSize.edgeTop - activeSize.edgeBottom);
   const activeSetIds = parseSetIds(activeBoard.setIds);
 
   const candidates = getSizesForLayoutId(boardName, activeBoard.layoutId)
+    .filter(hasProductSizeEdges)
     .filter((size) => size.id !== activeBoard.sizeId)
     .map((size) => ({
       size,
@@ -172,7 +192,9 @@ function resolveUpsizedRenderBoard(
 
   for (const { size } of candidates) {
     const availableSets = getSetsForLayoutAndSize(boardName, activeBoard.layoutId, size.id);
-    if (availableSets.length === 0) continue;
+    if (availableSets.length === 0) {
+      continue;
+    }
 
     const availableSetIds = new Set(availableSets.map((set) => set.id));
     const preferredSetIds = activeSetIds.filter((setId) => availableSetIds.has(setId));

@@ -1,1 +1,1 @@
-MoonBoard,Kilter,Tension,kilterboard,Klettern,Bouldern,Kletterboard,Woods,Spraywall,Spraywand,led
+MoonBoard,Kilter,Tension,kilterboard,Kletterboard,Woods,Spraywall,Spraywand,led,Training,Routenbuch

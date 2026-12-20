@@ -14,13 +14,12 @@ import {
 // two hosts (root and play drawer) owns its own open state — see
 // RestTimerPillHost.
 //
-// Reading order is the order a climber reaches for things: the clock they came
-// to look at, the rest length they change most, what happens when it runs out,
-// the cadence they set once, and the transport last — at the bottom, in the
-// thumb zone, because it is the only part you press without reading.
+// Keep the clock and manual controls together, above the pacing options.
 
 import { useCallback, useMemo } from 'react';
 
+import { SwitchRow } from '../SwitchRow';
+import { usePersonalRestTimer } from '../../hooks/use-personal-rest-timer';
 import { useQueueSessionId } from '../../providers/queue-provider';
 import { useSessionTimerDriver } from '../../hooks/use-session-timer-driver';
 import { useSetting } from '../../settings';
@@ -30,7 +29,7 @@ import { nowMs } from '../../lib/clock';
 import { hapticMedium } from '../../lib/haptics';
 import { type RestTimerMode } from '../../lib/rest-timer';
 import { changeRestTimerMode } from '../../lib/rest-timer-mode-change';
-import { disarmRestTimer, pauseRestTimer, resetRestTimer, resumeRestTimer } from '../../lib/rest-timer-store';
+import { disarmRestTimer, resetRestTimer, toggleRestTimer } from '../../lib/rest-timer-store';
 
 import { RestTimerHeroClock } from './RestTimerPill';
 
@@ -118,7 +117,9 @@ function useWorkoutPacingRowStage() {
  */
 export function RestTimerLengthControl({ inset = true }: { inset?: boolean } = {}) {
   const stagePacing = useWorkoutPacingRowStage();
-  if (stagePacing !== null) return <RestTimerWorkoutPacingRow stage={stagePacing} inset={inset} />;
+  if (stagePacing !== null) {
+    return <RestTimerWorkoutPacingRow stage={stagePacing} inset={inset} />;
+  }
   return <RestTimerLengthSetting inset={inset} />;
 }
 
@@ -150,7 +151,8 @@ function RestTimerLengthSetting({ inset }: { inset: boolean }) {
  * Hidden while a workout stage paces the timer: a stage always auto-advances.
  */
 export function RestTimerAutoAdvanceRow() {
-  return useWorkoutPacingRowStage() === null ? <RestTimerAutoAdvanceSetting /> : null;
+  const [personal] = useSetting('restTimerPersonal');
+  return useWorkoutPacingRowStage() === null && !personal ? <RestTimerAutoAdvanceSetting /> : null;
 }
 
 function RestTimerAutoAdvanceSetting() {
@@ -182,7 +184,9 @@ function RestTimerAutoAdvanceSetting() {
 export function RestTimerLockScreenRow() {
   const [showOnLockScreen, setShowOnLockScreen] = useSetting('restTimerShowOnLockScreen');
 
-  if (!sessionPresenceSupportsRestTimer) return null;
+  if (!sessionPresenceSupportsRestTimer) {
+    return null;
+  }
 
   return <RestTimerLockScreenRowView showOnLockScreen={showOnLockScreen} setShowOnLockScreen={setShowOnLockScreen} />;
 }
@@ -208,7 +212,8 @@ export function RestTimerLockScreenRow() {
  * Hidden while a workout stage paces the timer: the stage sets the cadence.
  */
 export function RestTimerCadenceSection({ inset = true }: { inset?: boolean } = {}) {
-  return useWorkoutPacingRowStage() === null ? <RestTimerCadenceSetting inset={inset} /> : null;
+  const [personal] = useSetting('restTimerPersonal');
+  return useWorkoutPacingRowStage() === null && !personal ? <RestTimerCadenceSetting inset={inset} /> : null;
 }
 
 function RestTimerCadenceSetting({ inset }: { inset: boolean }) {
@@ -222,7 +227,9 @@ function RestTimerCadenceSetting({ inset }: { inset: boolean }) {
     (nextMode: RestTimerMode) => {
       // The cadence on screen is the one to change from: the crew's while a crew
       // clock runs, which the settings only hold once it is copied over.
-      if (nextMode === mode) return;
+      if (nextMode === mode) {
+        return;
+      }
       editCrewRestPacing({ mode: nextMode });
       takeCrewPacing();
       changeRestTimerMode(nextMode, sessionId, armed);
@@ -241,19 +248,13 @@ type RestTimerSheetProps = {
 };
 
 export function RestTimerSheet({ visible, onClose }: RestTimerSheetProps) {
-  const { isRunning, anchorMs } = useRestTimerState();
+  const { isRunning, anchorMs, pausedElapsedSeconds } = useRestTimerState();
 
-  // `afterTick` before the first tick: armed and nominally running, but with no
-  // anchor there is nothing to pause and nothing to reset. The buttons stay
-  // MOUNTED and dimmed rather than disappearing, so the column under the
-  // climber's thumb doesn't jump the moment they log a climb.
-  const waitingForFirstTick = isRunning && anchorMs === null;
-
-  const handleTogglePause = useCallback(() => {
+  const personal = usePersonalRestTimer();
+  const handleToggle = useCallback(() => {
     hapticMedium();
-    if (isRunning) pauseRestTimer(nowMs());
-    else resumeRestTimer(nowMs());
-  }, [isRunning]);
+    toggleRestTimer(nowMs());
+  }, []);
 
   const handleReset = useCallback(() => {
     hapticMedium();
@@ -270,12 +271,13 @@ export function RestTimerSheet({ visible, onClose }: RestTimerSheetProps) {
       visible={visible}
       onClose={onClose}
       isRunning={isRunning}
-      waitingForFirstTick={waitingForFirstTick}
-      onTogglePause={handleTogglePause}
+      canStart={anchorMs === null && pausedElapsedSeconds === 0}
+      onToggle={handleToggle}
       onReset={handleReset}
       onTurnOff={handleTurnOff}
       clock={<RestTimerHeroClock />}
-      crewNote={<RestTimerCrewNote placement="sheet" />}
+      crewNote={personal.value ? null : <RestTimerCrewNote placement="sheet" />}
+      personal={<SwitchRow {...personal} />}
       length={<RestTimerLengthControl />}
       cadence={<RestTimerCadenceSection />}
       autoAdvance={<RestTimerAutoAdvanceRow />}

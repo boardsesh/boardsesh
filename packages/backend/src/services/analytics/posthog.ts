@@ -24,11 +24,6 @@ export type BackendAnalyticsEvent =
   | 'Active Users Snapshot'
   // Versioned historical action-proxy counts; never substitute for request MAU.
   | 'Historical Active Users Snapshot'
-  // Once-a-minute per-replica count of GraphQL operations per client app
-  // (services/client-usage.ts). One event per (client, version, transport).
-  | 'Client Usage Summary'
-  | 'Public API Usage Summary'
-  | 'Public API Feed Health'
   | 'App Workout Completed'
   // One personless weekly roll-up of the spray-wall fleet's health (issue
   // #6062). The distinct id is a fixed synthetic actor; count WEEKS, and read
@@ -69,7 +64,25 @@ export type BackendAnalyticsEvent =
   // Counts EVENTS, not distinct users, on purpose: a buyer re-downloading their
   // own pack is the signal (a pack that is fetched twenty times is a pack
   // someone is having trouble with, or sharing).
-  | 'Build Plans Pack Downloaded';
+  | 'Build Plans Pack Downloaded'
+  // Directory reports (docs/product/directory-reports.md). Counts of what
+  // happened to boards and gym listings, never who: no board, gym or account
+  // id travels. `Board Report Submitted` {targetKind, reason, status, routedTo};
+  // `Board Report Resolved` {targetKind, reason, outcome, resolvedBy, hoursOpen},
+  // whose share resolved without an admin is the launch metric;
+  // `Board Removed From Gym` {by} and `Board Deleted` {by}, where `by` is
+  // creator | gym_staff | moderator | admin.
+  // Suggested setups: `Board Setup Suggested` {outcome: APPLIED |
+  // SENT_FOR_REVIEW, reason: a BoardSetupReviewReason or null, boardType,
+  // gymState: UNCLAIMED | CLIMBER_LISTED | RUN_BY_GYM | NO_GYM} for every
+  // report that carried one, and `Board Setup Change Undone` {by: creator |
+  // gym_staff | admin}.
+  | 'Board Report Submitted'
+  | 'Board Report Resolved'
+  | 'Board Removed From Gym'
+  | 'Board Deleted'
+  | 'Board Setup Suggested'
+  | 'Board Setup Change Undone';
 
 /**
  * Backend events are operational telemetry sent under legitimate interest, not
@@ -144,7 +157,9 @@ const loggedDroppedProperties = new Set<string>();
 
 function readOptionalEnv(envName: string): string | null {
   const rawValue = process.env[envName];
-  if (!rawValue) return null;
+  if (!rawValue) {
+    return null;
+  }
 
   const trimmedValue = rawValue.trim();
   return trimmedValue.length > 0 ? trimmedValue : null;
@@ -155,10 +170,14 @@ function getProjectKeyConfig(): {
   envName: 'POSTHOG_PROJECT_KEY' | 'NEXT_PUBLIC_POSTHOG_KEY';
 } | null {
   const backendProjectKey = readOptionalEnv('POSTHOG_PROJECT_KEY');
-  if (backendProjectKey) return { projectKey: backendProjectKey, envName: 'POSTHOG_PROJECT_KEY' };
+  if (backendProjectKey) {
+    return { projectKey: backendProjectKey, envName: 'POSTHOG_PROJECT_KEY' };
+  }
 
   const publicProjectKey = readOptionalEnv('NEXT_PUBLIC_POSTHOG_KEY');
-  if (publicProjectKey) return { projectKey: publicProjectKey, envName: 'NEXT_PUBLIC_POSTHOG_KEY' };
+  if (publicProjectKey) {
+    return { projectKey: publicProjectKey, envName: 'NEXT_PUBLIC_POSTHOG_KEY' };
+  }
 
   return null;
 }
@@ -168,7 +187,9 @@ function sanitizeProperties(
   properties: AnalyticsProperties | undefined,
 ): SanitizedAnalyticsProperties {
   const sanitized: SanitizedAnalyticsProperties = {};
-  if (!properties) return sanitized;
+  if (!properties) {
+    return sanitized;
+  }
 
   for (const [propertyName, propertyValue] of Object.entries(properties)) {
     if (PERSONAL_PROPERTY_NAMES.has(propertyName.toLowerCase())) {
@@ -194,7 +215,9 @@ function eventScopedDistinctId(eventName: BackendAnalyticsEvent): string {
 }
 
 function getPosthogClient(): PostHog | null {
-  if (posthogClient) return posthogClient;
+  if (posthogClient) {
+    return posthogClient;
+  }
 
   const projectKeyConfig = getProjectKeyConfig();
   if (!projectKeyConfig) {
@@ -224,7 +247,9 @@ function getPosthogClient(): PostHog | null {
     }
     return null;
   }
-  if (initAttempted) return null;
+  if (initAttempted) {
+    return null;
+  }
   initAttempted = true;
 
   const host = readOptionalEnv('POSTHOG_HOST') ?? DEFAULT_POSTHOG_HOST;
@@ -280,9 +305,13 @@ export function getAnalyticsEnvironment(): string {
  * session's events. Rotating the salt breaks joins across the rotation.
  */
 export function hashSessionIdForAnalytics(sessionId: string | null | undefined): string | undefined {
-  if (!sessionId) return undefined;
+  if (!sessionId) {
+    return undefined;
+  }
   const salt = readOptionalEnv('POSTHOG_SESSION_HASH_SALT');
-  if (!salt) return undefined;
+  if (!salt) {
+    return undefined;
+  }
   return createHmac('sha256', salt).update(sessionId).digest('hex');
 }
 
@@ -291,7 +320,9 @@ export function captureBackendEvent(
   options: CaptureBackendEventOptions = {},
 ): boolean {
   const posthog = getPosthogClient();
-  if (!posthog) return false;
+  if (!posthog) {
+    return false;
+  }
 
   const properties = sanitizeProperties(eventName, options.properties);
   properties.service = 'boardsesh-backend';
@@ -325,7 +356,9 @@ export function captureBackendEvent(
  */
 export async function flushBackendEvents(): Promise<void> {
   const posthog = posthogClient;
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
   try {
     await posthog.flush();
   } catch (error) {
@@ -335,7 +368,9 @@ export async function flushBackendEvents(): Promise<void> {
 
 export async function shutdownPosthog(): Promise<void> {
   const posthog = posthogClient;
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
 
   posthogClient = null;
   initAttempted = false;

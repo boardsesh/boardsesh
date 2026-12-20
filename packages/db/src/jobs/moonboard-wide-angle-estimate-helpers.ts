@@ -112,14 +112,20 @@ export function planMoonboardWideAngleEstimates(
 
   for (const target of targets) {
     const anchors: MoonboardWideAngleAnchor[] = [];
-    if (target.grade25 !== null)
+    if (target.grade25 !== null) {
       anchors.push({ angle: MOONBOARD_SHALLOW_ANGLE, grade: target.grade25, isReal: target.grade25IsReal });
-    if (target.grade40 !== null)
+    }
+    if (target.grade40 !== null) {
       anchors.push({ angle: MOONBOARD_STEEP_ANGLE, grade: target.grade40, isReal: target.grade40IsReal });
-    if (anchors.length === 0) continue;
+    }
+    if (anchors.length === 0) {
+      continue;
+    }
 
     for (const targetAngle of wideAngles) {
-      if (targetAngle === MOONBOARD_SHALLOW_ANGLE || targetAngle === MOONBOARD_STEEP_ANGLE) continue;
+      if (targetAngle === MOONBOARD_SHALLOW_ANGLE || targetAngle === MOONBOARD_STEEP_ANGLE) {
+        continue;
+      }
       const anchor = pickWideAngleAnchor(anchors, targetAngle);
       if (!anchor) {
         skipped += 1;

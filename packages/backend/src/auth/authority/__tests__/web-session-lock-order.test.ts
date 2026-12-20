@@ -84,7 +84,9 @@ async function passwordLogin(database: typeof environment.database, email: strin
     credentialProofVersion: 1,
     payload: { email, password: ORIGINAL_PASSWORD },
   });
-  if (reply.outcome !== 'authenticated' || !reply.webSession) throw new Error('No web session issued');
+  if (reply.outcome !== 'authenticated' || !reply.webSession) {
+    throw new Error('No web session issued');
+  }
   return reply.webSession;
 }
 
@@ -100,7 +102,9 @@ async function login(database: typeof environment.database, userId: string, pres
 
 async function session(issued: IssuedWebSession): Promise<FirstPartySession> {
   const outcome = await readFirstPartySession(environment.database, { kind: 'canonical-token', token: issued.token });
-  if (outcome.status !== 'admitted') throw new Error('Synthetic session refused');
+  if (outcome.status !== 'admitted') {
+    throw new Error('Synthetic session refused');
+  }
   return outcome.session;
 }
 
@@ -116,7 +120,9 @@ async function resetCommand(email: string): Promise<ResetPasswordCommand> {
     issuedAt: Date.now(),
     payload: { email },
   });
-  if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Missing owned recovery fixture');
+  if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+    throw new Error('Missing owned recovery fixture');
+  }
   return {
     protocolVersion: AUTH_PROTOCOL_VERSION,
     operation: 'reset-password',
@@ -200,7 +206,7 @@ describe('a login and the writers that end its sessions share one lock order', (
     expect(await status(issued)).toBe('admitted');
   });
 
-  for (const first of ['login', 'sign-out'] as const)
+  for (const first of ['login', 'sign-out'] as const) {
     it(`${first} first: a sign-out of another device and a login on this one both finish`, async () => {
       const { userId } = await climber();
       const presented = await login(environment.database, userId);
@@ -233,6 +239,7 @@ describe('a login and the writers that end its sessions share one lock order', (
       expect(await status(otherDevice)).toBe('denied');
       expect(await status(issued)).toBe('admitted');
     });
+  }
 
   it('two logins that present each other’s sessions queue in id order and both finish', async () => {
     const [left, right] = [(await climber()).userId, (await climber()).userId];
@@ -256,13 +263,14 @@ describe('a login and the writers that end its sessions share one lock order', (
     const [asRight, asLeft] = await bounded(Promise.all([crossedRight, crossedLeft]));
     expect((await session(asRight)).userId).toBe(right);
     expect((await session(asLeft)).userId).toBe(left);
-    for (const presented of [leftSession, rightSession])
+    for (const presented of [leftSession, rightSession]) {
       expect(
         await environment.database
           .select()
           .from(schema.authSession)
           .where(eq(schema.authSession.id, presented.authSessionId)),
       ).toEqual([]);
+    }
   });
 
   it('two password logins presenting each other’s sessions queue in id order and both finish', async () => {
@@ -285,10 +293,11 @@ describe('a login and the writers that end its sessions share one lock order', (
     }
     const issued = await bounded(Promise.all([asRight, asLeft]));
     expect(await Promise.all(issued.map((session) => status(session)))).toEqual(['admitted', 'admitted']);
-    for (const token of [leftToken, rightToken])
+    for (const token of [leftToken, rightToken]) {
       expect((await readFirstPartySession(environment.database, { kind: 'canonical-token', token })).status).toBe(
         'denied',
       );
+    }
   });
 
   it('two password logins of one climber presenting the same session never upgrade a lock', async () => {

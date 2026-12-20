@@ -183,8 +183,12 @@ function separateStatusScene() {
 const temporaryDirectories: string[] = [];
 const runningBackends: ScreenshotBackendServer[] = [];
 afterEach(async () => {
-  for (const backend of runningBackends.splice(0)) await backend.close();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const backend of runningBackends.splice(0)) {
+    await backend.close();
+  }
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 async function startReplay(evidence: ReturnType<typeof sample>) {
@@ -254,7 +258,16 @@ describe('CPP local hardware confirmation replay', () => {
     const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/graphql`, 'graphql-transport-ws');
     const messages: Array<{ id?: string; type: string; payload?: unknown }> = [];
     socket.on('message', (frame) => {
-      const bytes = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+      const resolveBytes = () => {
+        if (Array.isArray(frame)) {
+          return Buffer.concat(frame);
+        }
+        if (Buffer.isBuffer(frame)) {
+          return frame;
+        }
+        return Buffer.from(frame);
+      };
+      const bytes = resolveBytes();
       messages.push(JSON.parse(bytes.toString('utf8')));
     });
     await new Promise<void>((resolve, reject) => {
@@ -315,7 +328,9 @@ const recognizes = (
   query = CONFIRM_CLIMB_ON_WALL,
 ) => isCppWallConfirmation(query, variables, evidence.manifest, evidence.fixtures);
 const rehash = (evidence: WallEvidence) => {
-  for (const fixture of evidence.fixtures) Object.assign(fixture, graphqlFixtureKey(fixture, sha256));
+  for (const fixture of evidence.fixtures) {
+    Object.assign(fixture, graphqlFixtureKey(fixture, sha256));
+  }
   evidence.reindex();
 };
 
@@ -342,19 +357,42 @@ describe('CPP wall-confirmation source bounds', () => {
   ])('rejects tampered %s on a distinct status/current scene', (change) => {
     const evidence = separateStatusScene();
     const coverage = evidence.manifest.capture!.cpp!;
-    if (change === 'status UUID') coverage.scenes.status.climbId = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
-    if (change === 'status title') coverage.scenes.status.readyText = 'Changed status';
-    if (change === 'island title') coverage.scenes.island.readyText = 'Changed island';
-    if (change === 'hero UUID') coverage.heroClimbs![evidence.primary.id].climbId = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
-    if (change === 'hero title') coverage.heroClimbs![evidence.primary.id].readyText = 'Changed hero';
-    if (change === 'hero source geometry') evidence.searchResponse.data.searchClimbs.climbs[0].angle = 35;
-    if (change === 'contradicting hero frames')
+    if (change === 'status UUID') {
+      coverage.scenes.status.climbId = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+    }
+    if (change === 'status title') {
+      coverage.scenes.status.readyText = 'Changed status';
+    }
+    if (change === 'island title') {
+      coverage.scenes.island.readyText = 'Changed island';
+    }
+    if (change === 'hero UUID') {
+      coverage.heroClimbs![evidence.primary.id].climbId = 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+    }
+    if (change === 'hero title') {
+      coverage.heroClimbs![evidence.primary.id].readyText = 'Changed hero';
+    }
+    if (change === 'hero source geometry') {
+      evidence.searchResponse.data.searchClimbs.climbs[0].angle = 35;
+    }
+    if (change === 'contradicting hero frames') {
       evidence.searchResponse.data.searchClimbs.climbs.push({ ...evidence.climb, frames: 'p9r42' });
-    if (change === 'current frames') evidence.queuedItem.climb.frames = 'p9r42';
-    if (change === 'current geometry') evidence.queuedItem.climb.angle = 35;
-    if (change === 'join leader') evidence.joinResponse.data.joinSession.isLeader = false;
-    if (change === 'participant leader') evidence.joinResponse.data.joinSession.users[0].isLeader = false;
-    if (change === 'source upstream') evidence.joined.upstream = 'https://foreign.example';
+    }
+    if (change === 'current frames') {
+      evidence.queuedItem.climb.frames = 'p9r42';
+    }
+    if (change === 'current geometry') {
+      evidence.queuedItem.climb.angle = 35;
+    }
+    if (change === 'join leader') {
+      evidence.joinResponse.data.joinSession.isLeader = false;
+    }
+    if (change === 'participant leader') {
+      evidence.joinResponse.data.joinSession.users[0].isLeader = false;
+    }
+    if (change === 'source upstream') {
+      evidence.joined.upstream = 'https://foreign.example';
+    }
     expect(recognizes(evidence, { climbUuid: evidence.queuedItem.climb.uuid })).toBe(false);
   });
   it.each(['kilter', 'tension'] as const)(

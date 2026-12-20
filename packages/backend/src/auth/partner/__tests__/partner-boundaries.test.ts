@@ -31,12 +31,14 @@ const PARTNER_MODULES = [
   '../connected-apps',
   '../connection',
   '../developer-access',
+  '../developer-ban',
   '../family-guard',
   '../fence',
   '../load-authority',
   '../locks',
   '../logbook-access',
   '../mode',
+  '../moderation',
   '../offline',
   '../registered-origins',
   '../registration',
@@ -101,7 +103,9 @@ describe('importing partner modules', () => {
     const imports = await Promise.allSettled(PARTNER_MODULES.map((modulePath) => import(modulePath)));
     // Never reset the module cache while a rejected import's siblings still run.
     for (const imported of imports) {
-      if (imported.status === 'rejected') throw imported.reason;
+      if (imported.status === 'rejected') {
+        throw imported.reason;
+      }
     }
     expect(callCounts.betterAuth).toBe(0);
     expect(callCounts.createDedicatedPool).toBe(0);
@@ -289,6 +293,7 @@ describe('the F12 entry point', () => {
     for (const context of [signedIn, anonymous]) {
       const calls = [
         oauthClientQueries.myOAuthClients(undefined, {}, context),
+        oauthClientMutations.acceptOAuthClientTerms(undefined, { clientId: 'x', acceptedTermsVersion: 'any' }, context),
         oauthClientMutations.rotateOAuthClientSecret(undefined, { clientId: 'x' }, context),
         oauthClientMutations.deleteOAuthClient(undefined, { clientId: 'x' }, context),
         oauthClientMutations.updateOAuthClient(undefined, { input: { clientId: 'x', name: 'Crimp Lab' } }, context),
@@ -308,7 +313,9 @@ describe('the F12 entry point', () => {
           context,
         ),
       ];
-      for (const call of calls) await expect(call).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
+      for (const call of calls) {
+        await expect(call).rejects.toMatchObject({ extensions: { code: 'NOT_FOUND' } });
+      }
     }
     expect(authorityLoaded).toBe(false);
     expect(callCounts.betterAuth).toBe(0);
@@ -388,8 +395,11 @@ describe('BETTER_AUTH_TELEMETRY', () => {
     // The library is the oracle: the flag beats `telemetry: { enabled: false }`.
     const libraryPublishes = (await eventsPublishedWith({ telemetry: { enabled: false } })).includes('probe');
     expect(libraryPublishes).toBe(publishes);
-    if (publishes) expect(() => assertPartnerTelemetryOff()).toThrow(/BETTER_AUTH_TELEMETRY/);
-    else expect(() => assertPartnerTelemetryOff()).not.toThrow();
+    if (publishes) {
+      expect(() => assertPartnerTelemetryOff()).toThrow(/BETTER_AUTH_TELEMETRY/);
+    } else {
+      expect(() => assertPartnerTelemetryOff()).not.toThrow();
+    }
   });
 
   it('refuses to build an authority when the flag is on, before Better Auth starts', async () => {
@@ -445,11 +455,22 @@ describe('PARTNER_OAUTH_SECRETS', () => {
     ]);
   });
 
+  it('preserves decimal versions with padding or surrounding whitespace', async () => {
+    const { parsePartnerSecrets } = await import('../configuration');
+    expect(parsePartnerSecrets(` 002 :${VALID_SECRET},0:${VALID_SECRET}-old`)).toEqual([
+      { version: 2, value: VALID_SECRET },
+      { version: 0, value: `${VALID_SECRET}-old` },
+    ]);
+  });
+
   it.each([
     [undefined, /required/],
     ['', /required/],
     ['no-version-separator', /version:value/],
     ['x:not-numeric', /version:value/],
+    [`2x:${VALID_SECRET}`, /version:value/],
+    [`1.5:${VALID_SECRET}`, /version:value/],
+    [`1e2:${VALID_SECRET}`, /version:value/],
     ['1:too-short', /shorter than 32/],
     // An epoch-seconds version: logbook cursors carry nine digits, so it is refused at startup.
     [`1794292936:${VALID_SECRET}`, /above 999999999/],

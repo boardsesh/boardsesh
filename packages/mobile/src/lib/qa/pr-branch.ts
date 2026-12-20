@@ -12,9 +12,13 @@ const PR_BRANCH_PATTERN = /^pr-([1-9]\d*)$/;
 
 /** The PR number in a `pr-<number>` branch name, or null for anything else. */
 export function parsePrBranch(name: string | null | undefined): number | null {
-  if (typeof name !== 'string') return null;
+  if (typeof name !== 'string') {
+    return null;
+  }
   const match = PR_BRANCH_PATTERN.exec(name);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const prNumber = Number.parseInt(match[1], 10);
   return Number.isSafeInteger(prNumber) ? prNumber : null;
 }
@@ -36,8 +40,12 @@ export const EARLY_UPDATES_OTA_BRANCH = 'pr-beta';
 export type OtaBranchKind = 'default' | 'preview' | 'staging' | 'early-updates';
 
 export function otaBranchKind(branch: string | null): OtaBranchKind {
-  if (branch === EARLY_UPDATES_OTA_BRANCH) return 'early-updates';
-  if (branch === STAGING_OTA_BRANCH) return 'staging';
+  if (branch === EARLY_UPDATES_OTA_BRANCH) {
+    return 'early-updates';
+  }
+  if (branch === STAGING_OTA_BRANCH) {
+    return 'staging';
+  }
   return parsePrBranch(branch) === null ? 'default' : 'preview';
 }
 
@@ -54,11 +62,15 @@ export function prBranchName(prNumber: number): string {
  */
 export function parsePrNumberList(raw: string | string[] | undefined): number[] {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof value !== 'string' || value.length === 0) return [];
+  if (typeof value !== 'string' || value.length === 0) {
+    return [];
+  }
   const prNumbers: number[] = [];
   for (const part of value.split(',')) {
     const parsed = Number.parseInt(part.trim(), 10);
-    if (Number.isSafeInteger(parsed) && parsed > 0 && !prNumbers.includes(parsed)) prNumbers.push(parsed);
+    if (Number.isSafeInteger(parsed) && parsed > 0 && !prNumbers.includes(parsed)) {
+      prNumbers.push(parsed);
+    }
   }
   return prNumbers;
 }

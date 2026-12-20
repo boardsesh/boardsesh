@@ -267,11 +267,19 @@ void WaveshareAmoledDisplay::showBlePreview(const char* boardType, int angle, bo
 
 void WaveshareAmoledDisplay::showGymPreview(const char* name, const char* boardType, int angle,
                                             const char* serialNumber, int boardIndex, int boardCount, bool payloadSeen,
-                                            int ledCount, const char* syncStatus) {
+                                            int ledCount, const char* syncStatus, const uint32_t* layerColors,
+                                            size_t layerCount) {
     _fixturePreview = true;
     _fixtureFooter =
         String(boardIndex + 1) + "/" + boardCount + "  #" + safeText(serialNumber) + "  " + safeText(syncStatus);
     _fixtureHint = payloadSeen ? String(ledCount) + " LEDs received" : String("Nothing sent yet");
+    _layerCount = std::min(layerCount, sizeof(_layerSwatches) / sizeof(_layerSwatches[0]));
+    for (size_t index = 0; index < _layerCount; ++index) {
+        const uint32_t rgb = layerColors[index];
+        _layerSwatches[index] = _gfx->color565(rgb >> 16, rgb >> 8, rgb);
+    }
+    if (strcmp(boardType, "quantum") == 0)
+        _fixtureHint = String(_layerCount) + "/4 players | " + ledCount + " LEDs";
     _fixtureHint += " | PWR prev | KEY next";
     _climbName = safeText(name, "Gym board");
     _grade = "";
@@ -570,6 +578,8 @@ void WaveshareAmoledDisplay::drawFooter() {
     _gfx->drawFastHLine(0, AMOLED_FOOTER_Y, SCREEN_WIDTH, 0x2945);
     if (_fixturePreview) {
         drawTruncatedText(_fixtureFooter.c_str(), 18, AMOLED_FOOTER_Y + 14, 1, COLOR_TEXT_DIM, 73);
+        for (size_t index = 0; index < _layerCount; ++index)
+            _gfx->fillCircle(365 + index * 24, AMOLED_FOOTER_Y + 45, 8, _layerSwatches[index]);
         drawTruncatedText(_fixtureHint.c_str(), 18, AMOLED_FOOTER_Y + 42, 1, COLOR_TEXT, 73);
         return;
     }

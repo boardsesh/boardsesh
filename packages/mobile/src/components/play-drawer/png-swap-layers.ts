@@ -41,8 +41,18 @@ const WHOLE_SLACK = 1e-6;
 
 function unit(value: number, fallback: number): number {
   'worklet';
-  if (!Number.isFinite(value)) return fallback;
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (!Number.isFinite(value)) {
+    return fallback;
+  }
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 /**
@@ -70,7 +80,19 @@ export function pngSwapLayers(frame: BoardSwapFrame, wholeWall: boolean, restPag
   const position = shipped[0];
   // `+ 0` turns the -0 that rounds -0.25 into a plain 0.
   const leavingPage = Number.isFinite(position) ? Math.round(position) + 0 : restPage;
-  const direction = !Number.isFinite(position) ? 0 : position > leavingPage ? 1 : position < leavingPage ? -1 : 0;
+  const resolveDirection = () => {
+    if (!Number.isFinite(position)) {
+      return 0 as const;
+    }
+    if (position > leavingPage) {
+      return 1 as const;
+    }
+    if (position < leavingPage) {
+      return -1;
+    }
+    return 0 as const;
+  };
+  const direction = resolveDirection();
   const arrivingPage = leavingPage + direction;
   const outgoing = unit(shipped[1], 1);
   const incoming = direction === 0 ? 0 : unit(shipped[2], 0);
@@ -105,8 +127,16 @@ export function pngSwapLayers(frame: BoardSwapFrame, wholeWall: boolean, restPag
   const topOpacity = topWeight >= 1 - WHOLE_SLACK ? 1 : topWeight;
   const uncovered = 1 - topOpacity;
   // Hidden under a whole top board; whole once it fills what the top one leaves.
-  const bottomOpacity =
-    topOpacity >= 1 || bottomWeight <= 0 ? 0 : bottomWeight >= uncovered - WHOLE_SLACK ? 1 : bottomWeight / uncovered;
+  const resolveBottomOpacity = () => {
+    if (topOpacity >= 1 || bottomWeight <= 0) {
+      return 0 as const;
+    }
+    if (bottomWeight >= uncovered - WHOLE_SLACK) {
+      return 1 as const;
+    }
+    return bottomWeight / uncovered;
+  };
+  const bottomOpacity = resolveBottomOpacity();
   return {
     leavingPage,
     leavingOpacity: direction > 0 ? bottomOpacity : topOpacity,
@@ -119,7 +149,9 @@ export function pngSwapLayers(frame: BoardSwapFrame, wholeWall: boolean, restPag
 /** One board's opacity in `layers`; 0 for a page that is not in the pair. */
 export function pngSwapPageOpacity(layers: PngSwapLayers, page: number): number {
   'worklet';
-  if (page === layers.leavingPage) return layers.leavingOpacity;
+  if (page === layers.leavingPage) {
+    return layers.leavingOpacity;
+  }
   return page === layers.arrivingPage ? layers.arrivingOpacity : 0;
 }
 
@@ -131,8 +163,12 @@ export function pngSwapPageOpacity(layers: PngSwapLayers, page: number): number 
  */
 export function pngBareWallUsable(ready: boolean, wasUsable: boolean, frame: BoardSwapFrame): boolean {
   'worklet';
-  if (!ready) return false;
-  if (wasUsable) return true;
+  if (!ready) {
+    return false;
+  }
+  if (wasUsable) {
+    return true;
+  }
   const position = frame[0];
   return position === Math.round(position) && frame[1] >= 1;
 }

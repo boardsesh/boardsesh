@@ -20,7 +20,11 @@ const runtime = vi.hoisted(() => {
   let tracking: Set<Shared> | null = null;
   const timingConfigs: unknown[] = [];
   function markDirty(shared: Shared) {
-    for (const reaction of reactions) if (reaction.reads.has(shared)) reaction.dirty = true;
+    for (const reaction of reactions) {
+      if (reaction.reads.has(shared)) {
+        reaction.dirty = true;
+      }
+    }
   }
   function makeShared<Value>(initial: Value): { value: Value } {
     let contents: unknown = initial;
@@ -31,13 +35,17 @@ const runtime = vi.hoisted(() => {
       },
       set value(next: unknown) {
         const index = clocks.findIndex((clock) => clock.shared === shared);
-        if (index >= 0) clocks.splice(index, 1);
+        if (index >= 0) {
+          clocks.splice(index, 1);
+        }
         if (next && typeof next === 'object' && 'timingTo' in next) {
           const timing = next as { timingTo: number; duration: number };
           clocks.push({ shared, from: contents as number, to: timing.timingTo, duration: timing.duration, elapsed: 0 });
           return;
         }
-        if (next === contents) return;
+        if (next === contents) {
+          return;
+        }
         contents = next;
         markDirty(shared);
       },
@@ -47,7 +55,9 @@ const runtime = vi.hoisted(() => {
   function frame() {
     for (let pass = 0; pass < 50; pass++) {
       const dirty = reactions.filter((reaction) => reaction.dirty);
-      if (dirty.length === 0) return;
+      if (dirty.length === 0) {
+        return;
+      }
       for (const reaction of dirty) {
         reaction.dirty = false;
         reaction.run();
@@ -61,7 +71,9 @@ const runtime = vi.hoisted(() => {
       clock.elapsed += ms;
       const done = clock.elapsed >= clock.duration;
       clock.shared.value = done ? clock.to : clock.from + ((clock.to - clock.from) * clock.elapsed) / clock.duration;
-      if (!done) clocks.push(clock);
+      if (!done) {
+        clocks.push(clock);
+      }
     }
     frame();
   }
@@ -87,7 +99,9 @@ const runtime = vi.hoisted(() => {
   /** A reaction whose dependencies changed: Reanimated drops the old one and starts the new. */
   function replaceReaction(old: Reaction) {
     const index = reactions.indexOf(old);
-    if (index >= 0) reactions.splice(index, 1);
+    if (index >= 0) {
+      reactions.splice(index, 1);
+    }
   }
   return {
     reactions,
@@ -134,8 +148,12 @@ vi.mock('react-native-reanimated', async () => {
           (current.dependencies === undefined ||
             dependencies.length !== current.dependencies.length ||
             dependencies.some((dependency, index) => !Object.is(dependency, current.dependencies?.[index]))));
-      if (!changed) return;
-      if (current !== null) runtime.replaceReaction(current.reaction as Parameters<typeof runtime.replaceReaction>[0]);
+      if (!changed) {
+        return;
+      }
+      if (current !== null) {
+        runtime.replaceReaction(current.reaction as Parameters<typeof runtime.replaceReaction>[0]);
+      }
       registered.current = { dependencies, reaction: runtime.useAnimatedReaction(prepare, react) };
     },
   };
@@ -208,9 +226,15 @@ describe('useWallSwap', () => {
     expect(seen[0][1]).toBeCloseTo(0.4, 10);
     expect(seen.slice(0, -1).every(([position]) => position === 0.25)).toBe(true);
     expect(seen.at(-1)).toEqual([1, 1, 0, 1]);
-    for (const [, outgoing, incoming] of seen) if (incoming > 0) expect(outgoing).toBeLessThanOrEqual(0.4);
+    for (const [, outgoing, incoming] of seen) {
+      if (incoming > 0) {
+        expect(outgoing).toBeLessThanOrEqual(0.4);
+      }
+    }
     // Shared holds hold 40% until the incoming ones pass it, then follow them back.
-    for (const [, outgoing, incoming, shared] of seen) expect(shared).toBe(Math.max(0.4, outgoing, incoming));
+    for (const [, outgoing, incoming, shared] of seen) {
+      expect(shared).toBe(Math.max(0.4, outgoing, incoming));
+    }
     expect(seen.some(([, , incoming, shared]) => incoming > 0.4 && incoming < 1 && shared === incoming)).toBe(true);
     expect(runtime.clocks).toHaveLength(0);
   });

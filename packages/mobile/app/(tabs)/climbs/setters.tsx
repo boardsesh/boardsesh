@@ -36,10 +36,14 @@ type Params = {
 // Defensive parse of the serialized selection param: a malformed value falls back
 // to an empty selection rather than crashing the route.
 function parseSelectedSetters(serialized: string | undefined): string[] {
-  if (!serialized) return [];
+  if (!serialized) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
     return parsed.filter((value): value is string => typeof value === 'string');
   } catch {
     return [];
@@ -49,14 +53,24 @@ function parseSelectedSetters(serialized: string | undefined): string[] {
 // Defensive parse of the count-input param. Anything missing the board fields a
 // search needs falls back to null, and the header shows the plain Apply label.
 function parseCountInput(serialized: string | undefined): ClimbSearchInput | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return null;
+    }
     const candidate = parsed as Record<string, unknown>;
-    if (typeof candidate.boardName !== 'string' || candidate.boardName.length === 0) return null;
-    if (typeof candidate.layoutId !== 'number' || typeof candidate.sizeId !== 'number') return null;
-    if (typeof candidate.setIds !== 'string' || typeof candidate.angle !== 'number') return null;
+    if (typeof candidate.boardName !== 'string' || candidate.boardName.length === 0) {
+      return null;
+    }
+    if (typeof candidate.layoutId !== 'number' || typeof candidate.sizeId !== 'number') {
+      return null;
+    }
+    if (typeof candidate.setIds !== 'string' || typeof candidate.angle !== 'number') {
+      return null;
+    }
     return candidate as unknown as ClimbSearchInput;
   } catch {
     return null;
@@ -109,7 +123,9 @@ export default function SettersFilterScreen() {
   // must not re-present the underlying filter sheet over that playlist.
   useEffect(() => {
     const unsubscribe = navigation.addListener('removed', () => {
-      if (appliedRef.current) return;
+      if (appliedRef.current) {
+        return;
+      }
       emitSetterFilterSelection({ handoffId, setters: selectedSettersRef.current });
     });
     // `removed` arrives after unmount. Its callback only publishes to the
@@ -197,7 +213,9 @@ export default function SettersFilterScreen() {
   // closes, then the pop lands on the results. A second tap during the pop is
   // ignored.
   const handleApply = useCallback(() => {
-    if (appliedRef.current) return;
+    if (appliedRef.current) {
+      return;
+    }
     appliedRef.current = true;
     emitSetterFilterSelection({ handoffId, setters: selectedSettersRef.current, apply: true });
     navigation.goBack();
@@ -219,7 +237,9 @@ export default function SettersFilterScreen() {
   );
   const followSetter = useCallback(
     (username: string, follow: boolean) => {
-      if (pendingSettersRef.current.has(username)) return;
+      if (pendingSettersRef.current.has(username)) {
+        return;
+      }
       pendingSettersRef.current.add(username);
       setPendingSetters(new Set(pendingSettersRef.current));
       setFollowError(false);
@@ -249,8 +269,12 @@ export default function SettersFilterScreen() {
     [followingOnly, t],
   );
   const retry = useCallback(() => {
-    if (follows.isError) void follows.refetch();
-    if (isError) void refetch();
+    if (follows.isError) {
+      void follows.refetch();
+    }
+    if (isError) {
+      void refetch();
+    }
   }, [follows, isError, refetch]);
 
   return (

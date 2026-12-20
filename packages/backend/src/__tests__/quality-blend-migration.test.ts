@@ -30,7 +30,9 @@ describe('quality-blend backfill (0168 + 0169) — real DB replay', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

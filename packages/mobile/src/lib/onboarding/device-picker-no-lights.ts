@@ -22,7 +22,9 @@ import { getFirstConnectSnapshot, markFirstConnectNoLightsBeforeFirstConnect } f
 export function recordDevicePickerNoLights(): void {
   markFirstConnectNoLightsBeforeFirstConnect(nowMs())
     .then((recorded) => {
-      if (!recorded || getFirstConnectSnapshot().enrolment === null) return;
+      if (!recorded || getFirstConnectSnapshot().enrolment === null) {
+        return;
+      }
       track(SHARED_EVENTS.BoardLightsDeclined, { surface: 'device_picker' });
     })
     .catch(reportError);

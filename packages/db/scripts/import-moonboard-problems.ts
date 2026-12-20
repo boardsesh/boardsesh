@@ -14,10 +14,11 @@ import {
   MOONBOARD_UUID_NAMESPACE,
   moonBoardGradeToDifficultyId,
   moonBoardGradeConflictFields,
+  moonBoardRatingToQuality,
   formatUnmappedMoonBoardGrades,
   recordUnmappedMoonBoardGrade,
   type MoonBoardMove,
-} from './moonboard-helpers.js';
+} from '../src/moonboard-catalog/moonboard-helpers.js';
 import { createScriptDb, getScriptDatabaseUrl, describeDatabaseHost } from './db-connection.js';
 import { assertMoonBoardImportAllowed } from './moonboard-import-guard.js';
 // Import the dependency-free `./characteristics` subpath (not the package root,
@@ -68,7 +69,7 @@ type MoonBoardProblem = {
   setbyId: string;
   setby: string;
   method: string;
-  userRating: number;
+  userRating: number | null; // 1-5 community stars; 0 = nobody has rated it yet
   repeats: number;
   holdsetup: {
     description: string;
@@ -245,11 +246,13 @@ async function importMoonBoardProblems() {
           difficultyAverage: difficultyId,
           // MoonBoard userRating is already on the 1-5 scale — mark normalized
           // so the 1-3→1-5 backfill (0116) and future runs leave it untouched.
-          qualityAverage: problem.userRating,
+          // An unrated problem (userRating 0) stores NULL, never 0 stars (#4617).
+          qualityAverage: moonBoardRatingToQuality(problem.userRating),
           // Seed upstream_quality_average with the same manufacturer average (the
           // blend's upstream term). On a fresh INSERT quality_average == this value
-          // because no Boardsesh votes exist yet; on conflict it re-blends.
-          upstreamQualityAverage: problem.userRating,
+          // because no Boardsesh votes exist yet; on conflict it re-blends, and the
+          // COALESCE below keeps a stored rating when this one maps to NULL.
+          upstreamQualityAverage: moonBoardRatingToQuality(problem.userRating),
           qualityNormalized: true,
           faUsername: null,
           faAt: null,
@@ -269,13 +272,17 @@ async function importMoonBoardProblems() {
         }
       }
 
-      if (skippedGrade > 0) console.info(`   Skipped ${skippedGrade} problems with unknown grade`);
+      if (skippedGrade > 0) {
+        console.info(`   Skipped ${skippedGrade} problems with unknown grade`);
+      }
       if (unmappedGrades.size > 0) {
         console.warn(
           `   ⚠️  Unmapped MoonBoard grades, problems skipped — add them to MOONBOARD_GRADE_TO_DIFFICULTY: ${formatUnmappedMoonBoardGrades(unmappedGrades)}`,
         );
       }
-      if (skippedLayout > 0) console.info(`   Skipped ${skippedLayout} problems with unknown holdsetup`);
+      if (skippedLayout > 0) {
+        console.info(`   Skipped ${skippedLayout} problems with unknown holdsetup`);
+      }
 
       // Batch insert climbs
       console.info(`   Inserting ${climbRecords.length} climbs...`);

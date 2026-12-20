@@ -91,7 +91,9 @@ export default function HoldFilterScreen() {
   // query settled left a permanently empty picker.
   const sprayToken = useSprayWallToken(boardName, layoutId);
   const boardHolds = useMemo(() => {
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     return getCreateBoardHolds({
       boardName,
       layoutId,
@@ -111,19 +113,28 @@ export default function HoldFilterScreen() {
   const [heatmapDraft] = useState(() => parseHeatmapSearch(params.heatmapSearch));
   const heatmap = useHoldFilterHeatmap({ boardName, layoutId, sizeId, setIds, angle, holds: boardHolds }, heatmapDraft);
   const { data: activeBoard } = useActiveBoard();
-  const heatmapNudgeBoard =
-    activeBoard &&
-    activeBoard.boardType === boardName &&
-    activeBoard.layoutId === layoutId &&
-    activeBoard.sizeId === sizeId
-      ? activeBoard
-      : null;
-  const heatmapModeLabel =
-    heatmap.mode === 'grade'
-      ? t('mobile.heatmap.modes.grade')
-      : heatmap.mode === 'startsFinishes'
-        ? t('mobile.heatmap.modes.startsFinishes')
-        : t('mobile.heatmap.modes.climbs');
+  const resolveHeatmapNudgeBoard = () => {
+    if (
+      activeBoard &&
+      activeBoard.boardType === boardName &&
+      activeBoard.layoutId === layoutId &&
+      activeBoard.sizeId === sizeId
+    ) {
+      return activeBoard;
+    }
+    return null;
+  };
+  const heatmapNudgeBoard = resolveHeatmapNudgeBoard();
+  const resolveHeatmapModeLabel = () => {
+    if (heatmap.mode === 'grade') {
+      return t('mobile.heatmap.modes.grade');
+    }
+    if (heatmap.mode === 'startsFinishes') {
+      return t('mobile.heatmap.modes.startsFinishes');
+    }
+    return t('mobile.heatmap.modes.climbs');
+  };
+  const heatmapModeLabel = resolveHeatmapModeLabel();
   const { toggle: toggleHeatmap } = heatmap;
   const handleToggleHeatmap = useCallback(() => {
     hapticMedium();
@@ -151,7 +162,9 @@ export default function HoldFilterScreen() {
   }, []);
   const chromeBudget = CHROME_BUDGET + heatmapPanelHeight;
   const boardRender = useMemo(() => {
-    if (!boardHolds) return { width: 0, height: 0 };
+    if (!boardHolds) {
+      return { width: 0, height: 0 };
+    }
     const boardAspect = boardHolds.boardWidth / boardHolds.boardHeight;
     const availWidth = windowWidth - spacing[4] * 2;
     // Clamp to a 200px floor so a short window (small device in landscape, or an

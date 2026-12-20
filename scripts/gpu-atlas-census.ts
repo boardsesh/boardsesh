@@ -4,23 +4,25 @@ import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { HOLD_STATE_MAP } from '../packages/board-constants/src/hold-states';
 import { loadBoardArtGeometry, getWallLightness } from '../packages/shared/board-art-geometry/src/loader';
-import { getBoardDetailsForBoard } from '../packages/shared/board-render/src/board-details';
+import { getArtGeometryDetails, listArtGeometryEntries } from './quantum-art-geometry-source';
 import { buildRenderConfig } from '../packages/shared/board-render/src/render-config';
-import {
-  listCatalogueEntries,
-  type CatalogueEntry,
-} from '../packages/shared/board-render/src/render-version-projection';
+import { type CatalogueEntry } from '../packages/shared/board-render/src/render-version-projection';
 
 /** Same catalogue, calibrated roles and full-resolution geometry as the app. */
 export function buildCatalogueGpuConfig(entry: CatalogueEntry) {
-  const boardDetails = getBoardDetailsForBoard({
-    board_name: entry.boardName,
-    layout_id: entry.layoutId,
-    size_id: entry.sizeId,
-    set_ids: entry.setIds,
-  });
+  const boardDetails = getArtGeometryDetails(
+    {
+      board_name: entry.boardName,
+      layout_id: entry.layoutId,
+      size_id: entry.sizeId,
+      set_ids: entry.setIds,
+    },
+    true,
+  );
   const geometry = loadBoardArtGeometry(entry);
-  if (!geometry) throw new Error(`Missing geometry: ${entry.boardName}/${entry.layoutId}-${entry.sizeId}`);
+  if (!geometry) {
+    throw new Error(`Missing geometry: ${entry.boardName}/${entry.layoutId}-${entry.sizeId}`);
+  }
   const { config } = buildRenderConfig({
     boardName: entry.boardName,
     boardDetails,
@@ -53,7 +55,7 @@ export function buildCatalogueGpuConfig(entry: CatalogueEntry) {
   };
 }
 
-const CATALOGUE_CONFIGURATION_COUNT = 51;
+const CATALOGUE_CONFIGURATION_COUNT = 55;
 const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_ASSEMBLED_GPU_BYTES = 128 * 1024 * 1024;
 
@@ -64,21 +66,29 @@ function validateAtlasReport(
   const failures: string[] = [];
   const integer = (candidate: unknown): candidate is number =>
     typeof candidate === 'number' && Number.isSafeInteger(candidate) && candidate > 0;
-  if (report.width !== expected.width || report.height !== expected.height) failures.push('Native resolution changed');
+  if (report.width !== expected.width || report.height !== expected.height) {
+    failures.push('Native resolution changed');
+  }
   if (!integer(report.width) || report.width > 1536 || !integer(report.height) || report.height > 2304) {
     failures.push('Dimensions exceed native bounds');
   }
-  if (report.holds !== expected.holds || expected.holds > 1024) failures.push('Catalogue holds were omitted');
-  if (!integer(report.manifestBytes) || report.manifestBytes > MAX_MANIFEST_BYTES)
+  if (report.holds !== expected.holds || expected.holds > 1024) {
+    failures.push('Catalogue holds were omitted');
+  }
+  if (!integer(report.manifestBytes) || report.manifestBytes > MAX_MANIFEST_BYTES) {
     failures.push('Manifest exceeds 4 MiB');
+  }
   if (
     !integer(report.atlasBytes) ||
     !integer(report.assembledGpuBytes) ||
     report.assembledGpuBytes !== report.atlasBytes + 257 * 4 ||
     report.assembledGpuBytes > MAX_ASSEMBLED_GPU_BYTES
-  )
+  ) {
     failures.push('Requested static GPU buffers exceed 128 MiB or do not reconcile');
-  if (report.descriptorBytesPerHold !== 224) failures.push('Unexpected dynamic descriptor stride');
+  }
+  if (report.descriptorBytesPerHold !== 224) {
+    failures.push('Unexpected dynamic descriptor stride');
+  }
   if (typeof report.hostPrepareMs !== 'number' || !Number.isFinite(report.hostPrepareMs) || report.hostPrepareMs < 0) {
     failures.push('Missing host preparation measurement');
   }
@@ -92,7 +102,7 @@ function main() {
   }
   const outputDirectory = resolve(outputArgument < 0 ? '/tmp/boardsesh-aura-census' : process.argv[outputArgument + 1]);
   mkdirSync(outputDirectory, { recursive: true });
-  const entries = listCatalogueEntries();
+  const entries = listArtGeometryEntries();
   const configsOnly = process.argv.includes('--configs-only');
   const baseline = process.argv.includes('--baseline');
   const rows = entries.map((entry) => {
@@ -101,7 +111,9 @@ function main() {
     try {
       const config = buildCatalogueGpuConfig(entry);
       writeFileSync(configPath, `${JSON.stringify(config)}\n`);
-      if (configsOnly) return { ...entry, configPath };
+      if (configsOnly) {
+        return { ...entry, configPath };
+      }
       const invocation = spawnSync(
         'vp',
         [
@@ -119,10 +131,13 @@ function main() {
         ],
         { encoding: 'utf8' },
       );
-      if (invocation.status !== 0)
+      if (invocation.status !== 0) {
         throw new Error(invocation.stderr.trim() || invocation.error?.message || 'Atlas preparation failed');
+      }
       const parsed: unknown = JSON.parse(invocation.stdout);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid atlas report');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid atlas report');
+      }
       const result = parsed as Record<string, unknown>;
       const failures = baseline
         ? []
@@ -142,11 +157,20 @@ function main() {
   });
   const failed = rows.filter((row) => 'error' in row).length;
   const complete = entries.length === CATALOGUE_CONFIGURATION_COUNT;
+  const resolveMode = () => {
+    if (configsOnly) {
+      return 'configs-only' as const;
+    }
+    if (baseline) {
+      return 'baseline' as const;
+    }
+    return 'candidate' as const;
+  };
   writeFileSync(
     resolve(outputDirectory, 'census.json'),
     `${JSON.stringify(
       {
-        mode: configsOnly ? 'configs-only' : baseline ? 'baseline' : 'candidate',
+        mode: resolveMode(),
         entries: rows.length,
         expectedEntries: CATALOGUE_CONFIGURATION_COUNT,
         failed,
@@ -159,7 +183,11 @@ function main() {
     )}\n`,
   );
   console.log(`Wrote ${entries.length} catalogue configurations to ${outputDirectory}`);
-  if (!complete || (!baseline && failed > 0)) process.exitCode = 1;
+  if (!complete || (!baseline && failed > 0)) {
+    process.exitCode = 1;
+  }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

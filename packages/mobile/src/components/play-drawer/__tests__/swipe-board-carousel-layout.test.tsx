@@ -74,7 +74,9 @@ const sharedThreads = vi.hoisted(() => ({
 
 vi.mock('react-native', () => {
   const flattenStyle = (style: unknown): Record<string, unknown> => {
-    if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+    if (Array.isArray(style)) {
+      return Object.assign({}, ...style.map(flattenStyle));
+    }
     return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
   };
   return {
@@ -92,7 +94,9 @@ vi.mock('react-native', () => {
       onAccessibilityAction,
       needsOffscreenAlphaCompositing,
     }: ViewProps) => {
-      if (testID === 'play-drawer-board-container') recorded.onLayout = onLayout;
+      if (testID === 'play-drawer-board-container') {
+        recorded.onLayout = onLayout;
+      }
       if (testID === 'play-drawer-board-accessibility') {
         recorded.accessibility = { accessibilityRole, accessibilityActions, accessibilityValue, onAccessibilityAction };
       }
@@ -151,7 +155,9 @@ vi.mock('react-native-reanimated', async () => {
               });
             } else {
               uiContents = nextContents;
-              if (!sharedThreads.asynchronous) jsCachedContents = nextContents;
+              if (!sharedThreads.asynchronous) {
+                jsCachedContents = nextContents;
+              }
             }
           },
         };
@@ -173,8 +179,11 @@ vi.mock('react-native-reanimated', async () => {
             sharedThreads.onUiThread = previousThread;
           }
         };
-        if (sharedThreads.asynchronous) sharedThreads.uiJobs.push(executeWorklet);
-        else executeWorklet();
+        if (sharedThreads.asynchronous) {
+          sharedThreads.uiJobs.push(executeWorklet);
+        } else {
+          executeWorklet();
+        }
       },
   };
 });
@@ -282,7 +291,9 @@ const baseProps = {
 
 function measure(width: number, height: number) {
   const onLayout = recorded.onLayout;
-  if (!onLayout) throw new Error('Carousel measurement container is missing');
+  if (!onLayout) {
+    throw new Error('Carousel measurement container is missing');
+  }
   act(() => onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } } as LayoutChangeEvent));
 }
 
@@ -303,8 +314,12 @@ function expectDimensions(element: HTMLElement, width: number, height: number) {
 /** One UI turn: JS setters wait for this turn, while worklets read live state. */
 function flushUiThread() {
   act(() => {
-    while (sharedThreads.uiJobs.length > 0) sharedThreads.uiJobs.shift()?.();
-    for (const synchronizeJsRead of sharedThreads.synchronizeJsReads) synchronizeJsRead();
+    while (sharedThreads.uiJobs.length > 0) {
+      sharedThreads.uiJobs.shift()?.();
+    }
+    for (const synchronizeJsRead of sharedThreads.synchronizeJsReads) {
+      synchronizeJsRead();
+    }
   });
 }
 
@@ -312,7 +327,9 @@ function readinessCallbackFor(frames: string): (readiness: BoardArtReadiness) =>
   const boardProps = recorded.boardProps.mock.calls.findLast(([boardProps]) => boardProps.frames === frames)?.[0] as
     | { onArtReadinessChange?: (readiness: BoardArtReadiness) => void }
     | undefined;
-  if (!boardProps?.onArtReadinessChange) throw new Error(`Missing artwork readiness callback for ${frames}`);
+  if (!boardProps?.onArtReadinessChange) {
+    throw new Error(`Missing artwork readiness callback for ${frames}`);
+  }
   return boardProps.onArtReadinessChange;
 }
 
@@ -394,7 +411,9 @@ type StationaryBoardProps = {
 
 function latestStationaryBoard(): StationaryBoardProps {
   const call = recorded.boardProps.mock.calls.findLast(([props]) => props.gpuTransition !== undefined);
-  if (!call) throw new Error('Stationary GPU board was not mounted');
+  if (!call) {
+    throw new Error('Stationary GPU board was not mounted');
+  }
   return call[0] as StationaryBoardProps;
 }
 
@@ -1224,6 +1243,43 @@ describe('SwipeBoardCarousel still wall (PNG board)', () => {
     expect(bareWallProps.suppressOverlayTransition).toBe(true);
     // Never a page: the swipe does not wait for it, and it is not the play surface.
     expect(bareWallProps.playSurface).toBeUndefined();
+  });
+
+  it('tracks Quantum page paint through the standard PNG readiness gate', async () => {
+    const pager = restingPager();
+    const quantumProps = {
+      ...props,
+      boardName: 'quantum' as const,
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+      pager,
+      containerSize: { width: 350, height: 500 },
+    };
+    const { getByTestId, rerender } = render(createElement(SwipeBoardCarousel, quantumProps));
+    await nextFrame();
+    await nextFrame();
+    const bareWall = getByTestId('bare-wall');
+    act(() => readinessCallbackFor('')('ready'));
+    const { pageArt } = recorded.swipeOptions.mock.calls.at(-1)![0] as {
+      pageArt: SharedValue<Record<number, BoardArtReadiness>>;
+    };
+    expect(pageArt.value[0]).toBeUndefined();
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+
+    act(() => readinessCallbackFor('b')('loading'));
+    // The mock recomputes animated styles on React renders. Refit the same
+    // canvas to sample a new frame without unmounting its artwork.
+    rerender(createElement(SwipeBoardCarousel, { ...quantumProps, containerSize: { width: 350, height: 480 } }));
+    expect(getByTestId('bare-wall')).toBe(bareWall);
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+    expect(pageArt.value[0]).toBe('loading');
+
+    act(() => readinessCallbackFor('b')('ready'));
+    rerender(createElement(SwipeBoardCarousel, { ...quantumProps, containerSize: { width: 350, height: 470 } }));
+    expect(getByTestId('bare-wall')).toBe(bareWall);
+    expect(slotOf(bareWall).dataset.opacity).toBe('0');
+    expect(pageArt.value[0]).toBe('ready');
   });
 
   it.each([

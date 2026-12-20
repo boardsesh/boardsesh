@@ -43,7 +43,9 @@ export async function requireAdmin(ctx: ConnectionContext, boardType?: string | 
  * Anonymous callers are never granted it and cost no query.
  */
 export async function hasCatalogQueryAccess(ctx: ConnectionContext, boardType?: string | null): Promise<boolean> {
-  if (!ctx.isAuthenticated || !ctx.userId) return false;
+  if (!ctx.isAuthenticated || !ctx.userId) {
+    return false;
+  }
   return hasAdmin(ctx.userId, boardType);
 }
 
@@ -82,11 +84,13 @@ type RoleExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 export async function getUserCommunityRoles(
   userId: string,
   executor: RoleExecutor = db,
+  options: { lock?: boolean } = {},
 ): Promise<CommunityRoleScope[]> {
-  return executor
+  const query = executor
     .select({ role: dbSchema.communityRoles.role, boardType: dbSchema.communityRoles.boardType })
     .from(dbSchema.communityRoles)
     .where(eq(dbSchema.communityRoles.userId, userId));
+  return options.lock ? query.orderBy(dbSchema.communityRoles.id).for('share') : query;
 }
 
 /**

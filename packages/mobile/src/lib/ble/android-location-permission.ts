@@ -27,7 +27,9 @@ export function androidApiLevel(): number {
  * telemetry or to decide which empty-state copy to show.
  */
 export async function getAndroidLocationPermissionState(): Promise<boolean | null> {
-  if (Platform.OS !== 'android') return null;
+  if (Platform.OS !== 'android') {
+    return null;
+  }
 
   try {
     const [fineLocationGranted, coarseLocationGranted] = await Promise.all([
@@ -62,7 +64,9 @@ export async function getAndroidLocationPermissionState(): Promise<boolean | nul
  * that decides whether to show it can never disagree.
  */
 export async function requestAndroidScanLocationPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+  if (Platform.OS !== 'android') {
+    return false;
+  }
 
   try {
     const results = await PermissionsAndroid.requestMultiple([

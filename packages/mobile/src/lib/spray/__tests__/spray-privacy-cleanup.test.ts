@@ -16,13 +16,17 @@ vi.mock('expo-file-system', () => {
           name: uri.slice(this.uri.length + 1),
           uri,
           delete() {
-            if (disk.failDelete.has(uri)) throw new Error('synthetic filesystem error');
+            if (disk.failDelete.has(uri)) {
+              throw new Error('synthetic filesystem error');
+            }
             disk.names.delete(uri);
           },
         }));
     }
     delete() {
-      for (const entry of this.list()) entry.delete();
+      for (const entry of this.list()) {
+        entry.delete();
+      }
     }
   }
   return { Directory, File: class {}, Paths: { cache: { uri: 'file:///cache' } } };
@@ -71,7 +75,9 @@ describe('spray privacy cache withdrawal', () => {
     seedWall(42);
     seedWall(43);
     // One legacy version-number name beside the version-id names in use now.
-    for (const name of ['42-1.jpg', '42-v2.jpg', '43-v1.jpg']) disk.names.add(`file:///cache/spray-walls/${name}`);
+    for (const name of ['42-1.jpg', '42-v2.jpg', '43-v1.jpg']) {
+      disk.names.add(`file:///cache/spray-walls/${name}`);
+    }
     for (const key of [overlay('spray', 42), overlay('spray', 43), overlay('kilter', 42)]) {
       const uri = `file:///cache/board-thumbnails/${key}.png`;
       disk.names.add(uri);
@@ -123,7 +129,9 @@ describe('spray privacy cache withdrawal', () => {
       const uri = `file:///cache/board-thumbnails/${key}.png`;
       disk.names.add(uri);
       cacheRenderedOverlay(key, uri);
-      if (layout === 42) disk.failDelete.add(uri);
+      if (layout === 42) {
+        disk.failDelete.add(uri);
+      }
     }
     expect(() => clearSprayWallPrivateCaches()).not.toThrow();
     expect(getRenderedOverlay(overlay('spray', 42))).toBeUndefined();

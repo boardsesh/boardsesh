@@ -39,7 +39,9 @@ vi.mock('@/app/lib/graphql/server-cached-client', () => ({
     // A real await point, so two concurrent callers genuinely overlap and the
     // single-flight promise is observable rather than an accident of timing.
     await Promise.resolve();
-    if (backend.gate) await backend.gate;
+    if (backend.gate) {
+      await backend.gate;
+    }
     return {
       popularBoardConfigs: {
         configs: backend.empty ? [] : [CONFIG],

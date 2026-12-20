@@ -4,8 +4,11 @@ import { playlistClimbs } from './playlist-climbs';
 import { playlistSetters } from './playlist-setters';
 import { discoverPlaylists, playlistCreators } from './discover';
 import { searchPlaylists } from './search';
+import { playlistScopeCounts } from './scope-counts';
 import { myPinnedPlaylists } from './pinned';
+import { userPublicPlaylists } from './user-public-playlists';
 import { smartPlaylist, mySmartPlaylistCounts } from './smart-playlists';
+import { newBenchmarksForMe } from './new-benchmarks';
 
 export const playlistQueries = {
   userPlaylists,
@@ -18,7 +21,10 @@ export const playlistQueries = {
   discoverPlaylists,
   playlistCreators,
   searchPlaylists,
+  playlistScopeCounts,
   myPinnedPlaylists,
+  userPublicPlaylists,
   smartPlaylist,
   mySmartPlaylistCounts,
+  newBenchmarksForMe,
 };

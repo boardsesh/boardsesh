@@ -32,17 +32,23 @@ export default class HarnessRetryReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult): void {
     // An expected outcome (a `test.fail` case that failed) is never run again.
-    if (result.status === test.expectedStatus) return;
+    if (result.status === test.expectedStatus) {
+      return;
+    }
     // An attempt that is followed by another: the test has retries left and did not pass.
-    if (result.status !== 'passed' && result.status !== 'skipped' && result.retry < test.retries)
+    if (result.status !== 'passed' && result.status !== 'skipped' && result.retry < test.retries) {
       this.retriedAttempts.push({ title: test.titlePath().join(' › '), result });
+    }
   }
 
   async onEnd(result: FullResult): Promise<{ status?: FullResult['status'] } | undefined> {
     const refused = unsanctionedRetries(this.retriedAttempts);
-    if (refused.length === 0) return undefined;
-    for (const title of refused)
+    if (refused.length === 0) {
+      return undefined;
+    }
+    for (const title of refused) {
       console.info(`[harness-retry] refused: ${title} failed for another reason than a lost WebKit context`);
+    }
     return { status: result.status === 'passed' ? 'failed' : result.status };
   }
 }

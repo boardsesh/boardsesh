@@ -78,13 +78,19 @@ const RESTORE_ALLOWLIST: Record<string, string> = {
 // YAML scalars arrive as strings, booleans or numbers; anything else is
 // compared by its JSON form.
 function asText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'boolean' || typeof value === 'number') return String(value);
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'boolean' || typeof value === 'number') {
+    return String(value);
+  }
   return JSON.stringify(value) ?? '';
 }
 
 function isTruthy(value: unknown): boolean {
-  if (value === undefined || value === null || value === false) return false;
+  if (value === undefined || value === null || value === false) {
+    return false;
+  }
   const text = asText(value).trim();
   return text !== '' && text !== 'false';
 }
@@ -128,13 +134,19 @@ const REVIEWED_CACHE_FREE_REFS = new Set(['phoenix-actions/test-reporting@f957cd
 type Inputs = Record<string, unknown> | null;
 
 function resolveInputs(value: unknown, inputs: Inputs): unknown {
-  if (inputs === null || typeof value !== 'string') return value;
+  if (inputs === null || typeof value !== 'string') {
+    return value;
+  }
   const plain = /^\$\{\{\s*inputs\.([\w-]+)\s*\}\}$/.exec(value.trim());
-  if (plain) return inputs[plain[1]];
+  if (plain) {
+    return inputs[plain[1]];
+  }
   const equals = /^\$\{\{\s*inputs\.([\w-]+)\s*==\s*'([^']*)'\s*\}\}$/.exec(value.trim());
   if (equals) {
     const actual = inputs[equals[1]];
-    if (typeof actual === 'string' && actual.includes('${{')) return value;
+    if (typeof actual === 'string' && actual.includes('${{')) {
+      return value;
+    }
     return asText(actual) === equals[2] ? 'true' : 'false';
   }
   return value;
@@ -143,7 +155,9 @@ function resolveInputs(value: unknown, inputs: Inputs): unknown {
 const isLiterallyFalse = (value: unknown): boolean => value === false || value === 'false';
 
 function stepMechanism(step: Step, inputs: Inputs): string | null {
-  if (!step.uses) return null;
+  if (!step.uses) {
+    return null;
+  }
   const action = step.uses.replace(/@.*$/, '');
   const option = (key: string): unknown => resolveInputs(step.with?.[key], inputs);
   switch (action) {
@@ -151,8 +165,12 @@ function stepMechanism(step: Step, inputs: Inputs): string | null {
     case 'actions/cache/restore':
       return isTruthy(option('lookup-only')) ? null : action;
     case 'voidzero-dev/setup-vp':
-      if (isTruthy(option('cache'))) return 'setup-vp cache';
-      if (isTruthy(option('sfw'))) return 'setup-vp sfw binary cache';
+      if (isTruthy(option('cache'))) {
+        return 'setup-vp cache';
+      }
+      if (isTruthy(option('sfw'))) {
+        return 'setup-vp sfw binary cache';
+      }
       return null;
     case 'actions/setup-node':
     case 'actions/setup-python':
@@ -180,13 +198,19 @@ function stepMechanism(step: Step, inputs: Inputs): string | null {
       return isLiterallyFalse(option('cache-image')) ? null : 'setup-qemu cache-image';
     default: {
       // Local composite actions are expanded and checked step by step instead.
-      if (action.startsWith('./')) return null;
+      if (action.startsWith('./')) {
+        return null;
+      }
       // Fail closed: any cache-looking input that isn't literally off.
       const cacheKeys = Object.keys(step.with ?? {}).filter(
         (key) => /cache/i.test(key) && !isLiterallyFalse(option(key)),
       );
-      if (cacheKeys.length > 0) return `${action} ${cacheKeys.join(', ')}`;
-      if (action.startsWith('docker://')) return null;
+      if (cacheKeys.length > 0) {
+        return `${action} ${cacheKeys.join(', ')}`;
+      }
+      if (action.startsWith('docker://')) {
+        return null;
+      }
       return REVIEWED_CACHE_FREE_ACTIONS.has(action) || REVIEWED_CACHE_FREE_REFS.has(step.uses)
         ? null
         : `unreviewed remote action ${action}`;
@@ -206,15 +230,21 @@ function restoringSteps(
 ): RestoringStep[] {
   const found: RestoringStep[] = [];
   for (const step of steps) {
-    if (skippedByInputs(step, inputs)) continue;
+    if (skippedByInputs(step, inputs)) {
+      continue;
+    }
     const label = `${prefix}${step.name ?? step.uses ?? '(run step)'}`;
     const mechanism = stepMechanism(step, inputs);
-    if (mechanism) found.push({ label, mechanism });
+    if (mechanism) {
+      found.push({ label, mechanism });
+    }
     if (step.uses?.startsWith('./')) {
       const action = loadAction(step.uses);
       if (action?.runs?.using === 'composite') {
         const callerInputs: Record<string, unknown> = {};
-        for (const [name, spec] of Object.entries(action.inputs ?? {})) callerInputs[name] = spec.default;
+        for (const [name, spec] of Object.entries(action.inputs ?? {})) {
+          callerInputs[name] = spec.default;
+        }
         for (const [name, value] of Object.entries(step.with ?? {})) {
           callerInputs[name] = resolveInputs(value, inputs);
         }
@@ -228,17 +258,23 @@ function restoringSteps(
 
 function sensitivityReasons(workflow: Workflow, job: Job): string[] {
   const reasons: string[] = [];
-  if (isTruthy(job.environment)) reasons.push('environment');
+  if (isTruthy(job.environment)) {
+    reasons.push('environment');
+  }
   const text = JSON.stringify(job) + JSON.stringify(workflow.env ?? {});
   const secrets = [...text.matchAll(/secrets\.([\w-]+)/g)]
     .map((match) => match[1])
     .filter((name) => name !== 'GITHUB_TOKEN');
-  if (secrets.length > 0 || /secrets\[/.test(text) || job.secrets === 'inherit') reasons.push('secrets');
+  if (secrets.length > 0 || /secrets\[/.test(text) || job.secrets === 'inherit') {
+    reasons.push('secrets');
+  }
   const permissions = job.permissions !== undefined ? job.permissions : workflow.permissions;
   const writes =
     permissions === 'write-all' ||
     (typeof permissions === 'object' && permissions !== null && Object.values(permissions).includes('write'));
-  if (writes) reasons.push('write permissions');
+  if (writes) {
+    reasons.push('write permissions');
+  }
   return reasons;
 }
 
@@ -270,7 +306,9 @@ function scanRepo(): Finding[] {
     const workflow = parse(readFileSync(join(WORKFLOW_DIR, file), 'utf8')) as Workflow;
     for (const [jobId, job] of Object.entries(workflow.jobs ?? {})) {
       const reasons = sensitivityReasons(workflow, job);
-      if (reasons.length === 0) continue;
+      if (reasons.length === 0) {
+        continue;
+      }
       // A local reusable workflow is scanned on its own; a remote one can't be
       // read here, so it fails closed like an unreviewed remote action.
       if (job.uses !== undefined) {
@@ -284,7 +322,9 @@ function scanRepo(): Finding[] {
         }
         continue;
       }
-      if (!job.steps) continue;
+      if (!job.steps) {
+        continue;
+      }
       for (const restoring of restoringSteps(job.steps, loadRepoAction)) {
         findings.push({ ...restoring, key: `${file}#${jobId}#${restoring.label}`, reasons });
       }
@@ -318,10 +358,14 @@ describe('cache restore detection', () => {
   it('recognizes the actual publisher parser only at its audited immutable revision', () => {
     const workflow = parse(readFileSync(join(WORKFLOW_DIR, 'publish-test-reports.yml'), 'utf8')) as Workflow;
     const job = workflow.jobs?.publish;
-    if (!job) throw new Error('Missing publisher job');
+    if (!job) {
+      throw new Error('Missing publisher job');
+    }
     expect(sensitivityReasons(workflow, job)).toContain('write permissions');
     const parser = job.steps?.find((step) => step.name === 'Parse CI test results');
-    if (!parser) throw new Error('Missing publisher parser');
+    if (!parser) {
+      throw new Error('Missing publisher parser');
+    }
     expect(parser.uses).toBe('phoenix-actions/test-reporting@f957cd93fc2d848d556fa0d03c57bc79127b6b5e');
     expect(restoringSteps([parser], () => null)).toEqual([]);
   });

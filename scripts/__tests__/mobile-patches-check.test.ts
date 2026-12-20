@@ -46,19 +46,58 @@ function makeEnv(opts: {
     patchedDependencies: opts.patchedDependencies ?? { [KEY]: `patches/${KEY}.patch` },
     readInstalledVersion(pkg) {
       const version = opts.versions?.[pkg];
-      if (!version) throw new Error(`Cannot find module '${pkg}/package.json'`);
+      if (!version) {
+        throw new Error(`Cannot find module '${pkg}/package.json'`);
+      }
       return version;
     },
     readInstalledFile(pkg, fileSubpath) {
       const hit = opts.files?.[`${pkg}::${fileSubpath}`];
-      if (hit === undefined) throw new Error(`ENOENT: ${pkg}/${fileSubpath}`);
+      if (hit === undefined) {
+        throw new Error(`ENOENT: ${pkg}/${fileSubpath}`);
+      }
       return hit;
     },
   };
 }
 
+describe('the shipped React Native text cache guard', () => {
+  const cacheRule = REAL_RULES.find((rule) => rule.file === 'ReactCommon/react/utils/SimpleThreadSafeCache.h')!;
+  const patchedSource = `
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (auto it = map_.find(key); it != map_.end()) {}
+    }
+// Boardsesh #8426:
+// mutex. Concurrent misses may generate twice; the first insertion wins.
+    auto generatedValue = generator();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto it = map_.find(key); it != map_.end()) {}
+    list_.emplace_front(key, std::move(generatedValue));
+// Copy while locked so a concurrent eviction cannot invalidate an iterator.
+`;
+  function checkCacheSource(source: string) {
+    return checkPatchesApplied(
+      [cacheRule],
+      makeEnv({
+        patchedDependencies: { [cacheRule.patchedKey]: `patches/${cacheRule.patchedKey}.patch` },
+        versions: { 'react-native': '0.88.2' },
+        files: { [`react-native::${cacheRule.file}`]: source },
+      }),
+    );
+  }
+  it('accepts generation before locking and rejects locking before generation', () => {
+    expect(checkCacheSource(patchedSource).errors).toEqual([]);
+    const lockedProducer = patchedSource.replace(
+      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);',
+      'std::lock_guard<std::mutex> lock(mutex_);\n    auto generatedValue = generator();',
+    );
+    expect(checkCacheSource(lockedProducer).errors).not.toEqual([]);
+  });
+});
+
 describe('the shipped expo-sqlite lifetime guards', () => {
-  const sqliteKey = 'expo-sqlite@58.0.18';
+  const sqliteKey = 'expo-sqlite@58.0.19';
   const sqliteRules = REAL_RULES.filter((rule) => rule.package === 'expo-sqlite');
   const helperSource = `
 beginAsyncOperation();
@@ -142,7 +181,7 @@ private func close(database: NativeDatabase) throws {
     },
   ];
 
-  function checkSqliteSources(overrides: Record<string, string> = {}, version = '58.0.18') {
+  function checkSqliteSources(overrides: Record<string, string> = {}, version = '58.0.19') {
     return checkPatchesApplied(
       sqliteRules,
       makeEnv({
@@ -232,7 +271,7 @@ private func postAppContextDestroysOnce() {
 }
 `;
 
-  function checkSource(installedSource: string, version = '58.1.0') {
+  function checkSource(installedSource: string, version = '58.2.3') {
     return checkPatchesApplied(
       [coreRule],
       makeEnv({
@@ -280,7 +319,7 @@ describe('the shipped Expo async-function Swift compiler guard', () => {
       [coreRule],
       makeEnv({
         patchedDependencies: { [coreRule.patchedKey]: `patches/${coreRule.patchedKey}.patch` },
-        versions: { 'expo-modules-core': '58.1.0' },
+        versions: { 'expo-modules-core': '58.2.3' },
         files: { [`expo-modules-core::${coreRule.file}`]: installedSource },
       }),
     );
@@ -427,11 +466,15 @@ type ExpoImageUrlShape = {
 // patch. These cases mirror Expo's relative xcasset URL representation and the
 // absolute/hosted filesystem URLs that must bypass UIImage(named:).
 function modelPatchedLocalAssetName({ scheme, host, relativePath }: ExpoImageUrlShape): string | null {
-  if (scheme !== null && scheme !== 'file') return null;
+  if (scheme !== null && scheme !== 'file') {
+    return null;
+  }
 
   const hasFileHost = scheme === 'file' && host !== null && host.length > 0;
   const hasAbsoluteFilePath = scheme === 'file' && relativePath.startsWith('/');
-  if (hasFileHost || hasAbsoluteFilePath) return null;
+  if (hasFileHost || hasAbsoluteFilePath) {
+    return null;
+  }
 
   const assetName = relativePath.startsWith('/') ? relativePath.slice(1) : relativePath;
   return assetName.length > 0 ? assetName : null;
@@ -547,7 +590,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red on the pre-#4108 patch that guarded only expand()/partialExpand()', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -562,7 +607,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red when a missing sheet ref can short-circuit the JS cleanup', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -577,7 +624,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red when only the hide rejection catch is removed', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -605,7 +654,9 @@ describe('the shipped @expo/ui iOS rule', () => {
   );
 
   function checkInstalledSource(source: string) {
-    if (!iosRule) throw new Error('no @expo/ui iOS rule registered');
+    if (!iosRule) {
+      throw new Error('no @expo/ui iOS rule registered');
+    }
     return checkPatchesApplied(
       [iosRule],
       makeEnv({
@@ -643,7 +694,9 @@ describe('the shipped @expo/ui shared native touch-handler leases', () => {
   );
 
   function checkSource(source: string) {
-    if (!helperRule) throw new Error('no @expo/ui native touch-handler rule registered');
+    if (!helperRule) {
+      throw new Error('no @expo/ui native touch-handler rule registered');
+    }
     return checkPatchesApplied(
       [helperRule],
       makeEnv({
@@ -657,7 +710,9 @@ describe('the shipped @expo/ui shared native touch-handler leases', () => {
   it('guards the installed native patch and ignores stale releases before changing leases', () => {
     expect(checkSource(installedSource).errors).toEqual([]);
     const releaseBody = extractObjCMethodBody(installedSource, 'detachTouchHandler');
-    if (releaseBody === null) throw new Error('native touch-handler release method missing');
+    if (releaseBody === null) {
+      throw new Error('native touch-handler release method missing');
+    }
     const viewGuard = releaseBody.indexOf('touchHandler.view != view');
     const readLease = releaseBody.indexOf('objc_getAssociatedObject');
     const decrementLease = releaseBody.indexOf('leaseCount.unsignedIntegerValue - 1');
@@ -733,7 +788,9 @@ describe('the shipped @expo/ui Android lazy-list bridge', () => {
 describe('the shipped @expo/ui opt-in sheet touch recovery and native cancellation rollback', () => {
   const nativeFile = 'android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt';
   const recoveryRule = REAL_RULES.find((rule) => rule.package === SCOPED_PKG && rule.file === nativeFile);
-  if (!recoveryRule) throw new Error('no @expo/ui settled sheet touch recovery rule registered');
+  if (!recoveryRule) {
+    throw new Error('no @expo/ui settled sheet touch recovery rule registered');
+  }
   const nativeSource = readFileSync(
     resolve(import.meta.dirname, '../../packages/mobile/node_modules/@expo/ui', nativeFile),
     'utf8',
@@ -1017,7 +1074,7 @@ describe('versionFromKey', () => {
 // ---------------------------------------------------------------------------
 
 const TABS_FILE = 'ios/tabs/host/RNSTabsHostComponentView.mm';
-const TABS_KEY = 'react-native-screens@4.30.1';
+const TABS_KEY = 'react-native-screens@4.31.0';
 const TABS_RULES: PatchRule[] = [
   {
     package: PKG,
@@ -1162,7 +1219,7 @@ const TABS_SELF_ARMING_SOURCE = TABS_FIXED_SOURCE.replace(
 const tabsEnv = (source: string) =>
   makeEnv({
     patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-    versions: { [PKG]: '4.30.1' },
+    versions: { [PKG]: '4.31.0' },
     files: { [`${PKG}::${TABS_FILE}`]: source },
   });
 
@@ -1346,7 +1403,7 @@ describe('the shipped react-native-screens tab-host rule', () => {
       [shippedRule as PatchRule],
       makeEnv({
         patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-        versions: { [PKG]: '4.30.1' },
+        versions: { [PKG]: '4.31.0' },
         files: { [`${PKG}::ios/tabs/host/RNSTabsHostComponentView.mm`]: TABS_ATTACH_ONLY_SOURCE },
       }),
     );
@@ -1383,7 +1440,7 @@ ${body}
       [shippedRule as PatchRule],
       makeEnv({
         patchedDependencies: { [TABS_KEY]: `patches/${TABS_KEY}.patch` },
-        versions: { [PKG]: '4.30.1' },
+        versions: { [PKG]: '4.31.0' },
         files: { [`${PKG}::${ACCESSORY_FILE}`]: source },
       }),
     );
@@ -1460,6 +1517,7 @@ describe('checkPatchInventory', () => {
   describe.each([
     ['postgres@3.4.9', 'packages/db/patches/postgres@3.4.9.patch'],
     ['@mui/material@7.3.11', 'packages/web/patches/@mui__material@7.3.11.patch'],
+    ['next@16.4.6', 'packages/web/patches/next@16.4.6.patch'],
   ])('non-native patch %s', (patchKey, patchPath) => {
     it('accepts the explicitly registered non-native patch outside native fingerprint inputs', () => {
       expect(
@@ -1660,7 +1718,9 @@ describe('the shipped RULES', () => {
 
   it('rejects the old post-normalization guard that leaks root-level file URLs', () => {
     const expoImageRule = REAL_RULES.find((rule) => rule.package === 'expo-image');
-    if (!expoImageRule) throw new Error('no expo-image rule registered');
+    if (!expoImageRule) {
+      throw new Error('no expo-image rule registered');
+    }
 
     const postNormalizationGuardSource = `
 // boardsesh/boardsesh#3928
@@ -1785,7 +1845,7 @@ describe('checkExpoUiAndroidPatchesBuildFromSource', () => {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/LazyRowView.kt',
     sentinels: [],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   };
   const published: AndroidModuleConfig = { android: { publication: { repository: 'local-maven-repo' } } };
 

@@ -24,7 +24,9 @@ type ProfileJsonLdProps = {
  * is the person, `url` is the profile's own canonical path.
  */
 export default function ProfileJsonLd({ userId, displayName, locale }: ProfileJsonLdProps) {
-  if (!displayName) return null;
+  if (!displayName) {
+    return null;
+  }
 
   // Locale-prefixed, the same call `createPageMetadata` makes: on `/es/profile/…`
   // the page canonicalises to the `/es` URL, and naming the en-US one here would

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 // Descriptor → Paper chip mapping for the web capsule row. Paper is stood in
 // with DOM nodes that record the props the row hands it.
 import { fireEvent, render } from '@testing-library/react';
@@ -9,7 +10,7 @@ import type { Capsule } from '../CapsuleRow.types';
 type ChildrenProps = { children?: ReactNode };
 type ChipProps = ChildrenProps & {
   selected?: boolean;
-  icon?: string | (() => ReactNode);
+  icon?: string | ((props: { size: number; color: string }) => ReactNode);
   onPress?: () => void;
   accessibilityLabel?: string;
   selectedColor?: string;
@@ -19,7 +20,9 @@ type ChipProps = ChildrenProps & {
 
 // Flattens a StyleProp (object or nested arrays) into one object.
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 
@@ -47,7 +50,7 @@ vi.mock('react-native-paper', () => {
         'aria-label': accessibilityLabel,
         onClick: onPress,
       },
-      typeof icon === 'function' ? icon() : null,
+      typeof icon === 'function' ? icon({ size: 18, color: '#111111' }) : null,
       children,
     );
   };
@@ -108,8 +111,9 @@ describe('CapsuleRow.web', () => {
       expect(chip.querySelector('[data-glyph]')?.getAttribute('data-glyph')).toBe('tune');
       expect(JSON.parse(chip.getAttribute('data-text-style') ?? '{}')).toMatchObject({ width: 0, marginLeft: 0 });
       const badge = chip.querySelector('[data-badge]');
-      if (count === 0) expect(badge).toBeNull();
-      else {
+      if (count === 0) {
+        expect(badge).toBeNull();
+      } else {
         expect(badge?.textContent).toBe(count > 99 ? '99+' : String(count));
         expect(JSON.parse(badge?.getAttribute('data-style') ?? '{}')).toMatchObject({
           backgroundColor: '#FFFFFF',
@@ -183,7 +187,9 @@ describe('CapsuleRow.web', () => {
         ],
       }),
     );
-    for (const chip of chips(container)) fireEvent.click(chip);
+    for (const chip of chips(container)) {
+      fireEvent.click(chip);
+    }
     expect(onPress).toHaveBeenCalledTimes(4);
     expect(container.textContent).not.toContain('Lock');
   });

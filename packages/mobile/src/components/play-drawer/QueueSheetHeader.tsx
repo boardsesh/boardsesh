@@ -68,7 +68,9 @@ export const QueueSheetHeader = memo(function QueueSheetHeader({
   );
   const handleSelectMenuRow = useCallback(
     (index: number) => {
-      if (menuRows[index]?.id === 'clearQueue') onClearAll('menu');
+      if (menuRows[index]?.id === 'clearQueue') {
+        onClearAll('menu');
+      }
     },
     [menuRows, onClearAll],
   );

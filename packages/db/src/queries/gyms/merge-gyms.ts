@@ -9,6 +9,7 @@ import {
   compareCanonicalGymCandidates,
   hasText,
   type CanonicalGymCandidate,
+  type GymMergeCandidate,
   type PhysicalGymCluster,
 } from './location-dedupe';
 
@@ -189,7 +190,7 @@ export function computeClusterSignature(gymIds: number[]): string {
 }
 
 function pickTextField(
-  candidates: CanonicalGymCandidate[],
+  candidates: GymMergeCandidate[],
   fieldName: 'address' | 'contactEmail' | 'contactPhone' | 'description' | 'imageUrl',
 ): string | null {
   for (const candidate of candidates) {
@@ -199,14 +200,6 @@ function pickTextField(
     }
   }
   return null;
-}
-
-function idsFromCandidates(candidates: CanonicalGymCandidate[]): number[] {
-  return candidates.map((candidate) => candidate.id);
-}
-
-function uuidsFromCandidates(candidates: CanonicalGymCandidate[]): string[] {
-  return candidates.map((candidate) => candidate.uuid);
 }
 
 function sqlNumberList(values: number[]): SQLWrapper {
@@ -489,8 +482,8 @@ async function repointKiosks(
  */
 export async function mergeGymsIntoCanonical(
   commandDb: MergeExecuteDb,
-  canonicalGym: CanonicalGymCandidate,
-  duplicateGyms: CanonicalGymCandidate[],
+  canonicalGym: GymMergeCandidate,
+  duplicateGyms: GymMergeCandidate[],
 ): Promise<MergeResult> {
   if (duplicateGyms.length === 0) {
     return { counts: emptyMergeCounts(), warnings: [], movedRows: emptyMergeMovedRows() };
@@ -500,8 +493,8 @@ export async function mergeGymsIntoCanonical(
   }
 
   const allCandidatesForMetadata = [canonicalGym, ...duplicateGyms].sort(compareCanonicalGymCandidates);
-  const duplicateGymIds = idsFromCandidates(duplicateGyms);
-  const duplicateGymUuids = uuidsFromCandidates(duplicateGyms);
+  const duplicateGymIds = duplicateGyms.map((gym) => gym.id);
+  const duplicateGymUuids = duplicateGyms.map((gym) => gym.uuid);
   const duplicateGymIdList = sqlNumberList(duplicateGymIds);
   const duplicateGymUuidList = sqlTextList(duplicateGymUuids);
   const allGymUuidList = sqlTextList([canonicalGym.uuid, ...duplicateGymUuids]);

@@ -9,6 +9,7 @@ import { useShareIntent, type ShareIntent } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
 import { isBetaVideoUrl } from '@boardsesh/shared-schema';
 import { useAuth } from './auth-provider';
+import { HighlightShareProvider } from './highlight-share-provider';
 import { useToast } from './toast-provider';
 
 // Stash for a beta link shared before sign-in. Mirrors DeepLinkProvider's
@@ -18,26 +19,33 @@ import { useToast } from './toast-provider';
 // stash is the durable path across the login redirect.
 const PENDING_SHARE_KEY = 'boardsesh_pending_share_link';
 
+// Strip caption punctuation and joined emoji, preserving slashes and query padding.
+function cleanCaptionLink(token: string): string {
+  return token.replace(/[\p{So}\p{Sk}\p{Cf}\uFE0F.,;:!?…。，、；：！？]+$/u, '');
+}
+
 /**
- * Pull the first http(s) URL out of a shared payload. The OS share sheet usually
- * hands us a clean `webUrl`, but some apps share a caption + link as plain text
- * ("nice send https://instagram.com/reel/..."), and isBetaVideoUrl is anchored
- * ^...$ so it rejects surrounding words. Prefer the structured webUrl, then the
- * first URL token inside the text. Exported for unit testing.
+ * Expo can skip a parenthesized link or truncate a query when it infers
+ * webUrl from Android's EXTRA_TEXT. Read captions in their original order.
  */
 export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'text'> | null): string | null {
-  if (!shareIntent) return null;
-  const webUrl = shareIntent.webUrl?.trim();
-  if (webUrl) return webUrl;
-  // Stop the URL before whitespace and closing wrappers ("(url)", "<url>",
-  // "url"), then strip trailing sentence punctuation / emoji glued to the URL
-  // ("...reel/abc🔥", "...reel/abc."). Without this, those trailing chars fail
-  // the anchored isBetaVideoUrl check and a valid link gets rejected. A trailing
-  // "/" (canonical IG/TikTok form) and query/fragment chars are preserved.
-  const match = shareIntent.text?.match(/https?:\/\/[^\s)\]}>"'«»]+/u);
-  if (!match) return null;
-  const trimmed = match[0].replace(/[\s\p{S}.,;:!?…]+$/u, '');
-  return trimmed.length > 0 ? trimmed : null;
+  const webUrl = shareIntent?.webUrl?.trim();
+  const text = shareIntent?.text?.trim() ?? '';
+  // iOS mirrors its structured URL into text. Keep query and fragment
+  // punctuation intact, and prefer a separate URL over unrelated text.
+  if (webUrl && (!text.includes(webUrl) || (text === webUrl && /[?#]/.test(webUrl))) && isBetaVideoUrl(webUrl)) {
+    return webUrl;
+  }
+
+  // Split only before another URL so query values like ?tags=a,b survive.
+  const caption = text.replace(/[.,;:!?](?=https?:\/\/)/giu, ' ');
+  for (const [token] of caption.matchAll(/https?:\/\/[^\s\p{Pe}\p{Pi}\p{Pf}>"'…。，、；：！？—–]+/giu)) {
+    const link = cleanCaptionLink(token);
+    if (isBetaVideoUrl(link)) {
+      return link;
+    }
+  }
+  return null;
 }
 
 /**
@@ -50,7 +58,7 @@ export function extractSharedLink(shareIntent: Pick<ShareIntent, 'webUrl' | 'tex
  * stashed in AsyncStorage and replayed once `useAuth().isAuthenticated` flips
  * true. Non-beta URLs are rejected with a toast and never routed.
  */
-export function ShareTargetProvider({ children }: { children: ReactNode }) {
+export function ShareTargetProvider({ children, recordedSession }: { children: ReactNode; recordedSession?: boolean }) {
   const consentSettled = useConsentSettled();
   const router = useRouter();
   const segments = useSegments();
@@ -74,7 +82,9 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
 
   const navigateToShare = useCallback(
     (link: string) => {
-      if (deferConsentDestination(`/share-beta?link=${encodeURIComponent(link)}`)) return;
+      if (deferConsentDestination(`/share-beta?link=${encodeURIComponent(link)}`)) {
+        return;
+      }
       // If the share modal is already open (rapid successive shares, or the
       // post-login replay landing on it), swap the link in place instead of
       // pushing a second modal. Each shared reel carries a different `link`, so
@@ -101,7 +111,9 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
       try {
         await AsyncStorage.setItem(PENDING_SHARE_KEY, link);
       } catch (error) {
-        if (__DEV__) console.warn('[share-target] failed to stash pending share', error);
+        if (__DEV__) {
+          console.warn('[share-target] failed to stash pending share', error);
+        }
         reportHandledError(error, { tags: { source: 'share-target', op: 'stash-pending-share' } });
       }
     },
@@ -112,11 +124,12 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
   // so the same share isn't re-processed; resetting also flips hasShareIntent
   // false, so this effect short-circuits on the next run rather than looping.
   useEffect(() => {
-    if (!hasShareIntent) return;
+    if (!hasShareIntent) {
+      return;
+    }
     const link = extractSharedLink(shareIntent);
     resetShareIntent();
-    if (!link) return;
-    if (!isBetaVideoUrl(link)) {
+    if (!link) {
       showToast(t('mobile.betaVideos.urlInvalid'), 'error');
       return;
     }
@@ -126,16 +139,24 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
   // Replay a pending share once authenticated (post-login, or a link received
   // while signed out). Clears the stash on consume so it fires exactly once.
   useEffect(() => {
-    if (!isAuthenticated || !consentSettled) return;
+    if (!isAuthenticated || !consentSettled) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
         const pendingLink = await AsyncStorage.getItem(PENDING_SHARE_KEY);
-        if (cancelled || !pendingLink) return;
+        if (cancelled || !pendingLink) {
+          return;
+        }
         await AsyncStorage.removeItem(PENDING_SHARE_KEY);
-        if (isBetaVideoUrl(pendingLink)) navigateToShare(pendingLink);
+        if (isBetaVideoUrl(pendingLink)) {
+          navigateToShare(pendingLink);
+        }
       } catch (error) {
-        if (__DEV__) console.warn('[share-target] failed to consume pending share', error);
+        if (__DEV__) {
+          console.warn('[share-target] failed to consume pending share', error);
+        }
         reportHandledError(error, { tags: { source: 'share-target', op: 'consume-pending-share' } });
       }
     })();
@@ -144,5 +165,5 @@ export function ShareTargetProvider({ children }: { children: ReactNode }) {
     };
   }, [isAuthenticated, navigateToShare, consentSettled]);
 
-  return <>{children}</>;
+  return recordedSession ? <>{children}</> : <HighlightShareProvider>{children}</HighlightShareProvider>;
 }

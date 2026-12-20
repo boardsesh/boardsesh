@@ -1,3 +1,4 @@
+import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config/capabilities';
 // FeatureFlagsProvider — mirrors `packages/web/app/components/providers/feature-flags-provider.tsx`.
 // Mobile reads live PostHog flags when the SDK is available, accepts an
 // optional `flags` prop as a local/dev/emergency override, and falls back to an
@@ -28,7 +29,9 @@ import { useFeatureFlagOverrides, type FeatureFlagOverrides } from '../lib/featu
 import { isDevBuild } from '../lib/is-dev-build';
 import { climbOverlayGpuApiVersion } from '../lib/board-render/gpu-native-capability';
 import { useSetting } from '../settings';
-import { isOfflineDownloadsEnabled } from './offline-downloads-enabled';
+import type { FeatureFlagDefinition } from './feature-flag-definition';
+import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
+export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 import {
   AURA_GPU_FLAG,
   DEFAULT_AURA_GPU_ROLLOUT,
@@ -40,40 +43,24 @@ import {
 export type FeatureFlags = Record<string, boolean | string | undefined>;
 
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
+export type { FeatureFlagDefinition } from './feature-flag-definition';
+export {
+  useOfflineDownloadsEnabled,
+  useSnapshotBootstrapEnabled,
+  useOfflineDownloadProgressEnabled,
+} from './offline-download-flags';
+
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
 // Add a flag once, here, and it shows up in both. Labels/descriptions are
 // tester-facing English only — this never reaches a non-tester surface.
-export type FeatureFlagDefinition = {
-  key: string;
-  label: string;
-  description: string;
-  /** Shipped boolean default, also displayed by the tester override screen. */
-  defaultEnabled?: boolean;
-  /**
-   * Declares this a multivariate flag: PostHog resolves it to one of these
-   * strings (or nothing, when unresolved) instead of a boolean. Omit for a
-   * plain on/off flag.
-   */
-  variants?: readonly string[];
-  /**
-   * This flag decides something whose LEGALITY depends on where the device is,
-   * not just whether a feature looks finished — so a tester must not be able to
-   * force it on in a production build.
-   *
-   * The on-device override normally wins over PostHog, which is the whole point
-   * of the tester screen. For a policy-controlled flag that is a hole: testers
-   * ship on the same store binaries as everyone else, so an override travels to
-   * a region where the behaviour it unlocks violates store policy, and PostHog
-   * — the layer that actually knows the region — is overruled. Marking the flag
-   * here makes the override apply in `__DEV__` builds only (QA still exercises
-   * the path in a dev client) and be ignored in production, where PostHog stays
-   * authoritative. See `donation-links-v2` and docs/operations/feature-flags.md.
-   */
-  policyControlled?: boolean;
-};
-
 export const FEATURE_FLAG_DEFINITIONS = [
+  {
+    key: QUANTUM_BOARD_FLAG,
+    label: 'Quantum Board',
+    description: 'Show Quantum Board in board discovery and setup. Off or unresolved keeps it hidden.',
+    defaultEnabled: false,
+  },
   {
     key: 'app-workouts',
     label: 'Partner workouts',
@@ -100,11 +87,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "Default for 'Use my grades' (More -> Display options): show the grade you gave a climb instead of the crowd's, and filter/sort by it. Only the default — an explicit choice in that setting always wins.",
   },
   {
-    key: 'strava-integration',
-    label: 'Strava integration',
-    description: 'Share sends to Strava and the Strava connect option in Integrations.',
-  },
-  {
     key: 'board-link-onboarding-step',
     label: 'Onboarding board-account link step',
     description:
@@ -119,6 +101,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'logbook-grouping-kill',
     label: 'Disable logbook grouping',
     description: 'Emergency kill switch: fall back to flat logbook entries if day-scoped repeat grouping misbehaves.',
+  },
+  {
+    key: 'logbook-sessions',
+    label: 'Logbook sessions',
+    description:
+      'Group the Logbook under the session each climb was logged in: a pinned header per session, a summary card, then its climbs. Off or unresolved keeps the day dividers.',
+    defaultEnabled: false,
   },
   {
     key: 'cross-angle-stats',
@@ -210,6 +199,41 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Donation links kill switch (browser app)',
     description:
       'Emergency kill switch for support asks in the Expo browser app at /app, which no store rule covers and so ignores donation-links-v2. On hides the Support Boardsesh row in Account and turns the Acknowledgements link back into unlinked text, without a deploy. Native builds never read it. Unresolved reads as enabled.',
+  },
+  {
+    key: 'directory-reports',
+    label: 'Report a problem on boards and gyms',
+    description:
+      'Report a problem on a board or gym listing, the report review sheet for creators and gym staff, "About this board" in the Climbs menu, and the explainers on the board and gym edit screens. The same PostHog flag gates the backend (docs/product/directory-reports.md): turn it on with a plain 100% release once this build is out. A POSITIVE rollout flag: unresolved or off shows none of it.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'directory-setup-suggestions',
+    label: 'Suggest the right setup on "Set up wrong"',
+    description:
+      'Layout, size, holds and angle menus on a "Set up wrong" report, the "Climb it now" step when the change applied, "Use this setup" on the report review sheet, and Undo on the climber-change notice. Sits on top of directory-reports. The same PostHog flag gates the backend (docs/product/directory-reports.md, "The directory-setup-suggestions flag"): turn it on with a plain 100% release once this build is out. A POSITIVE rollout flag: unresolved or off shows the plain note field.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'moonboard-logbook-import',
+    label: 'MoonBoard logbook import',
+    description:
+      'The once-only "Bring your MoonBoard logbook, favorites and lists over" invite for a signed-in climber whose active board is a MoonBoard, the connect-and-copy screen it opens, and the MoonBoard card\'s "Bring it all over" button in Connected apps, which replaces "Request your data" (the email to Moon Climbing). The same PostHog flag gates the backend (docs/backend/moonboard-migration.md): turn it on with a plain 100% release once the import runs. A POSITIVE rollout flag: unresolved or off keeps today\'s card and shows no invite.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'logbook-import-onboarding',
+    label: 'Bring your logbook',
+    description:
+      'The "Bring your logbook" onboarding: the once-only offer, the import list it opens, the Home card while an import copies and after it lands, the four-page replay of the logbook that arrived, and the "Sent on {Brand} before Boardsesh?" card on Progress and the one-scroll Profile. The same PostHog flag gates the backend. The grade dot strip under 12 sends ships without it. A POSITIVE rollout flag: unresolved or off is today\'s app.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'add-board-wizard',
+    label: 'Add a board wizard',
+    description:
+      "The + opens one \"Add a board\" wizard: Where's the board? (at a gym, at home, a spray wall), then the gym map and the gym's boards, or the board type tiles, then the restyled Set up screen. A gym page's Set up a board opens on the gym's boards, and first run's At home opens the board type tiles. Replaces create-board-gym-first. The builder sends the server's existing-wall check whatever this flag says. A POSITIVE rollout flag, rolled out by percentage: unresolved or off keeps the + menu (Set up a board, Add a Spraywall, Find a gym) and the old builder.",
+    defaultEnabled: false,
   },
   {
     key: 'climb-moderation-kill',
@@ -304,6 +328,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "Swipe the player's wall button left to drive the wall (#7113): connect, light the climb, and light every climb picked after it, in a crew too. With it on the button shows ‹‹ chevrons, the frost peeks in once (in up to 3 sessions), the screen-reader action \"Light every climb\" appears, and the board sheet gets a Light every climb row. It also gates Put on board's timed drive (2.7) and Always drive the wall's always-on drive: off, Put on board lights one climb, nothing drives the wall, and every pick is a preview. A POSITIVE rollout flag: unresolved or off is the button with no swipe. Dev builds read it as on unless it is set to off here.",
   },
   {
+    key: 'profile-summary',
+    label: 'One-scroll Profile',
+    description:
+      "Replaces the Profile tab's five sub-tabs with one scroll (#8682): a hero with this month's days and sends, top sends, grades, months, climbing days, and the latest logbook entries and sessions. One scope pop-up drives every number. Sections can be hidden and reordered. A Logbook button in the bar opens the full logbook, old sub-tab links open where that content lives now, and other climbers' profiles use the same page. Off or unresolved keeps the sub-tabs exactly as they are. A launch draws the Profile it drew last until this launch's flags answer.",
+    defaultEnabled: false,
+  },
+  {
     key: 'wall-frost-motion',
     label: 'Moving frost on the driving wall button',
     description:
@@ -311,7 +342,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
   },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
-// The literal key union (e.g. `'strava-integration'`), preserved via the
+// The literal key union (e.g. `'garmin-watch'`), preserved via the
 // `as const` above so a typo in a catalog key is a compile error instead of
 // silently widening to `string`.
 export type FeatureFlagKey = (typeof FEATURE_FLAG_DEFINITIONS)[number]['key'];
@@ -333,10 +364,14 @@ export const POLICY_CONTROLLED_FLAG_KEYS: ReadonlySet<string> = new Set(
 export function applyOverridePolicy(overrides: FeatureFlagOverrides): FeatureFlagOverrides {
   // A dev client is the one place a tester is supposed to be able to force these
   // on: the binary never reaches a store, so there is no policy to violate.
-  if (isDevBuild()) return overrides;
+  if (isDevBuild()) {
+    return overrides;
+  }
   let allowed: FeatureFlagOverrides | null = null;
   for (const key of Object.keys(overrides)) {
-    if (!POLICY_CONTROLLED_FLAG_KEYS.has(key)) continue;
+    if (!POLICY_CONTROLLED_FLAG_KEYS.has(key)) {
+      continue;
+    }
     allowed ??= { ...overrides };
     delete allowed[key];
   }
@@ -393,10 +428,10 @@ export function FeatureFlagsProvider({
   flags?: FeatureFlags;
   /**
    * Whether a supplied `flags` bag is the whole answer. True for a test, which
-   * hands over every value it cares about. False for the root layout's env
-   * override, which pins one or two keys while PostHog still answers for every
-   * other flag, kill switches included: reading that bag as final would let a
-   * gate act before a switch flipped in PostHog could reach it.
+   * hands over every value it cares about. False for a partial bag that pins one
+   * or two keys while PostHog still answers for every other flag, kill switches
+   * included: reading that bag as final would let a gate act before a switch
+   * flipped in PostHog could reach it.
    */
   staticFlagsAreFinal?: boolean;
   /** Explicit local/test policy; remote policy otherwise shares flag authority. */
@@ -417,7 +452,9 @@ export function FeatureFlagsProvider({
     const refreshFlags = () => {
       const nextSnapshot = readPosthogFeatureFlagSnapshot(FEATURE_FLAG_DEFINITIONS, [AURA_GPU_FLAG]);
       const nextFlags = nextSnapshot.flags;
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setPosthogFlags((previousFlags) => (featureFlagsEqual(previousFlags, nextFlags) ? previousFlags : nextFlags));
       const nextPolicy = parseAuraGpuRollout(nextSnapshot.payloads[AURA_GPU_FLAG]);
       setPosthogGpuRollout((previousPolicy) =>
@@ -434,11 +471,15 @@ export function FeatureFlagsProvider({
     const unsubscribe = subscribePosthogFeatureFlags(() => {
       refreshFlags();
       // PostHog has answered. Whatever it said, the bag is now the real one.
-      if (mounted) setResolved(true);
+      if (mounted) {
+        setResolved(true);
+      }
     });
     // And the backstop, for every fleet where it never answers at all.
     const timer = setTimeout(() => {
-      if (mounted) setResolved(true);
+      if (mounted) {
+        setResolved(true);
+      }
     }, FEATURE_FLAG_RESOLUTION_TIMEOUT_MS);
     return () => {
       mounted = false;
@@ -448,8 +489,8 @@ export function FeatureFlagsProvider({
   }, []);
 
   // A statically supplied bag that is the whole answer (every test) is already
-  // final: there is nothing on its way that could change it. A partial one (the
-  // env override) still waits for PostHog like an empty bag does.
+  // final: there is nothing on its way that could change it. A partial one
+  // still waits for PostHog like an empty bag does.
   const hasStaticFlags = flags !== DEFAULT_FEATURE_FLAGS && staticFlagsAreFinal;
 
   const value = useMemo<FeatureFlags>(() => {
@@ -461,17 +502,21 @@ export function FeatureFlagsProvider({
     if (posthogFlags === DEFAULT_FEATURE_FLAGS && flags === DEFAULT_FEATURE_FLAGS && !hasOverrides) {
       return DEFAULT_FEATURE_FLAGS;
     }
-    // Local tester overrides win over the static env override, which wins over
+    // Local tester overrides win over a statically supplied bag, which wins over
     // the live PostHog value.
     const mergedFlags = { ...posthogFlags, ...flags, ...honouredOverrides };
     // A tester may turn GPU rendering off locally, but cannot bypass a fleet
     // emergency disable with an old forced-on preference.
-    if (posthogFlags[AURA_GPU_FLAG] === false) mergedFlags[AURA_GPU_FLAG] = false;
+    if (posthogFlags[AURA_GPU_FLAG] === false) {
+      mergedFlags[AURA_GPU_FLAG] = false;
+    }
     return mergedFlags;
   }, [posthogFlags, flags, overrides]);
 
   const gpuRollout = useMemo(() => {
-    if (!payloads || !Object.prototype.hasOwnProperty.call(payloads, AURA_GPU_FLAG)) return posthogGpuRollout;
+    if (!payloads || !Object.prototype.hasOwnProperty.call(payloads, AURA_GPU_FLAG)) {
+      return posthogGpuRollout;
+    }
     const explicitPolicy = parseAuraGpuRollout(payloads[AURA_GPU_FLAG]);
     return {
       ...explicitPolicy,
@@ -514,32 +559,6 @@ export function useFeatureFlag<K extends keyof FeatureFlags>(key: K): FeatureFla
   return useFeatureFlags()[key];
 }
 /**
- * Mobile offline mode is a shipped capability, not a remotely gated rollout.
- * The platform split remains in `isOfflineDownloadsEnabled`: native is always
- * on, while the Expo web fork stays off because it lacks the native SQLite and
- * filesystem stack.
- */
-export function useOfflineDownloadsEnabled(): boolean {
-  return isOfflineDownloadsEnabled(undefined);
-}
-
-/**
- * Snapshot bootstrap is the permanent native download path. Keep this exported
- * hook while call sites migrate away from rollout terminology.
- */
-export function useSnapshotBootstrapEnabled(): boolean {
-  return true;
-}
-
-/**
- * Real byte/percent progress is part of the permanent snapshot path. Keep this
- * exported hook until callers no longer need the compatibility seam.
- */
-export function useOfflineDownloadProgressEnabled(): boolean {
-  return true;
-}
-
-/**
  * Kill switch for the signed-out read-only climb view on app.boardsesh.com.
  *
  * A KILL switch rather than a positive rollout flag, and the direction matters:
@@ -566,6 +585,45 @@ export function useAnonymousClimbViewEnabled(): boolean {
  */
 export function useClimbModerationEnabled(): boolean {
   return useFeatureFlag('climb-moderation-kill') !== true;
+}
+
+/**
+ * Report a problem on boards and gyms (#8043). Positive and fail-closed: off,
+ * missing or unresolved hides every entry point, because the backend refuses
+ * a report while its own copy of the same flag is off.
+ */
+export function useDirectoryReportsEnabled(): boolean {
+  return useFeatureFlag('directory-reports') === true;
+}
+
+/**
+ * Suggest the right setup on a "Set up wrong" report (docs/product/directory-reports.md,
+ * "Suggested setup"). Positive and fail-closed like `directory-reports`, which it
+ * sits on: off, missing or unresolved keeps the report's plain note field, hides
+ * "Use this setup" on the review sheet and Undo on the climber-change notice.
+ */
+export function useDirectorySetupSuggestionsEnabled(): boolean {
+  return useFeatureFlag('directory-setup-suggestions') === true;
+}
+
+/**
+ * Bring a MoonBoard logbook over (docs/backend/moonboard-migration.md, "The app").
+ * Positive and fail-closed: off, missing or unresolved shows no invite and keeps
+ * the MoonBoard card's "Request your data" email, because the backend refuses a
+ * link or an import request while its own copy of the same flag is off.
+ */
+export function useMoonBoardLogbookImportEnabled(): boolean {
+  return useFeatureFlag('moonboard-logbook-import') === true;
+}
+
+/**
+ * The add-a-board wizard (docs/product/existing-wall-check.md, "The app"): the
+ * + opens `/boards/add`, and the builder is restyled. Positive and fail-closed:
+ * off, missing or unresolved keeps the + menu and the old builder. Only the
+ * screens hang on it; the builder's existing-wall check is sent either way.
+ */
+export function useAddBoardWizardEnabled(): boolean {
+  return useFeatureFlag('add-board-wizard') === true;
 }
 
 /** Kill switch for the Android lock screen card (#7327). Missing or unresolved reads as enabled. */
@@ -605,9 +663,8 @@ export function useConnectivityBannerEnabled(): boolean {
 }
 
 /**
- * Kill switch for the Android phone nav bar's hide-on-scroll (and the overlay
- * bar it draws over tab roots). Unresolved reads as enabled; switched on, the
- * bar goes back to sitting in flow below every screen.
+ * Kill switch for the Android phone nav bar's hide-on-scroll (and its overlay bar over tab roots).
+ * Unresolved reads as enabled; switched on, the bar goes back to sitting in flow below every screen.
  */
 export function useTabBarHideOnScrollEnabled(): boolean {
   return useFeatureFlag('tab-bar-hide-on-scroll-kill') !== true;
@@ -823,35 +880,24 @@ export function useStaleCurrentHoldEnabled(): boolean {
   return useFeatureFlag('stale-current-hold-kill') !== true;
 }
 
-/**
- * The "Get updates early" switch (the `pr-beta` OTA branch).
- *
- * Three answers on purpose. A POSITIVE flag, because the feature ships hidden
- * and a `*-kill` switch reads unresolved as on. But "off" here does more than
- * hide a row: it moves a member back to the regular track. That must only
- * follow a flag bag that says off, never an empty one.
- *
- * What each answer actually is: `on` is exactly `true`. `off` is exactly
- * `false`, which PostHog gives for any key missing from a NON-EMPTY bag, fresh
- * or cached, so a flag that does not exist yet reads off. `unknown` is no value
- * at all: PostHog has never loaded flags on this install (first launch with no
- * network, analytics unavailable). A failed request does not produce it on an
- * install that has loaded flags before; that re-emits the cached bag.
- */
-export type EarlyUpdatesFlagState = 'on' | 'off' | 'unknown';
-
-export function earlyUpdatesFlagState(flagValue: boolean | string | undefined): EarlyUpdatesFlagState {
-  if (flagValue === true) return 'on';
-  return flagValue === false ? 'off' : 'unknown';
-}
-
+/** The "Get updates early" switch; the three-answer rule is in early-updates-flag-state.ts. */
 export function useEarlyUpdatesFlagState(): EarlyUpdatesFlagState {
   return earlyUpdatesFlagState(useFeatureFlag('early-updates'));
+}
+
+/**
+ * The one-scroll Profile tab (#8682). A POSITIVE rollout flag read `=== true`:
+ * unresolved or off keeps today's five sub-tabs exactly as they are.
+ */
+export function useProfileSummaryEnabled(): boolean {
+  return useFeatureFlag('profile-summary') === true;
 }
 
 function featureFlagsEqual(leftFlags: FeatureFlags, rightFlags: FeatureFlags): boolean {
   const leftKeys = Object.keys(leftFlags);
   const rightKeys = Object.keys(rightFlags);
-  if (leftKeys.length !== rightKeys.length) return false;
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
   return leftKeys.every((key) => leftFlags[key] === rightFlags[key]);
 }

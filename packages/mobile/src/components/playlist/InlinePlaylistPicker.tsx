@@ -39,6 +39,8 @@ import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { PLAYLIST_COLORS, normalizePlaylistColor } from './playlist-colors';
 import { NAME_MAX } from './playlist-form-values';
+import { usePlaylistCreateAudience } from './use-playlist-create-audience';
+import { PlaylistAudienceCaption } from './PlaylistAudienceCaption';
 
 // One-tap emoji shortcuts for the compact inline create form. The full emoji
 // picker (system keyboard + description field) lives on the playlist edit
@@ -255,7 +257,9 @@ export function InlinePlaylistPicker({
   // resolves, so cancel it first: a late response must not overwrite the checkmark.
   const handleToggle = useCallback(
     async (playlist: Playlist) => {
-      if (togglingRef.current.has(playlist.uuid)) return;
+      if (togglingRef.current.has(playlist.uuid)) {
+        return;
+      }
       togglingRef.current.add(playlist.uuid);
       const finishMembershipWrite = beginPlaylistMembershipWrite(queryClient, membershipKey);
       try {
@@ -324,6 +328,12 @@ export function InlinePlaylistPicker({
   const [icon, setIcon] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  // Who can see the new playlist: the account's default (Public for most), shown
+  // under the name with a Change. A fresh choice per opening of the form.
+  const createAudience = usePlaylistCreateAudience(`inline-playlist:${climb.uuid}`, active && createOpen);
+  const createPublication = createAudience.publication;
+  const createAudienceLoading = createAudience.loading;
+  const createBoard = useMemo(() => ({ boardType: boardName, layoutId }), [boardName, layoutId]);
 
   // Guards the async create flow against cancel/unmount: each submit takes a token;
   // cancelling the form or unmounting the picker bumps it, so an in-flight create's
@@ -370,6 +380,11 @@ export function InlinePlaylistPicker({
   }, [resetCreate]);
 
   const handleSubmitCreate = useCallback(async () => {
+    // The audience line is hidden until the account's settings arrive; creating
+    // before then would make a private playlist the line never named.
+    if (createAudienceLoading) {
+      return;
+    }
     const trimmed = name.trim();
     if (!trimmed) {
       setCreateError(t('actions.playlist.validation.nameRequired'));
@@ -386,7 +401,14 @@ export function InlinePlaylistPicker({
     // failed" and leave the name in the form, or a retry creates a duplicate.
     let created;
     try {
-      created = await createPlaylist(trimmed, undefined, color, icon, { boardType: boardName, layoutId });
+      created = await createPlaylist(
+        trimmed,
+        undefined,
+        color,
+        icon,
+        { boardType: boardName, layoutId },
+        createPublication,
+      );
     } catch (submitError) {
       // Inline, not a toast — the picker (and its host overlay/sheet) stays up.
       if (isCurrent()) {
@@ -407,14 +429,18 @@ export function InlinePlaylistPicker({
     }
     // If the user cancelled / dismissed while the playlist was being created, stop:
     // don't add the climb or touch UI they've left (the empty playlist may persist).
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     // Playlist exists now; close the form so a retry can't duplicate it. The new
     // (still-unchecked) playlist is already in the list to tap if the add fails.
     setCreateOpen(false);
     resetCreate();
     try {
       await addToPlaylist(created.uuid, climb.uuid, angle);
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       // Cancel any in-flight membership fetch (it was sent before this playlist
       // existed) so it can't overwrite the new checkmark, then optimistically add.
       await queryClient.cancelQueries({ queryKey: membershipKey });
@@ -441,13 +467,17 @@ export function InlinePlaylistPicker({
         });
       }
     } finally {
-      if (isCurrent()) setSubmitting(false);
+      if (isCurrent()) {
+        setSubmitting(false);
+      }
     }
   }, [
     name,
     color,
     icon,
     createPlaylist,
+    createPublication,
+    createAudienceLoading,
     boardName,
     layoutId,
     addToPlaylist,
@@ -499,41 +529,18 @@ export function InlinePlaylistPicker({
     [sortedPlaylists, members, handleToggle, brandColors, t],
   );
 
-  return (
-    <View style={[styles.container, layout === 'fill' && styles.fill, maxHeight != null ? { maxHeight } : null]}>
-      <View style={styles.header} onLayout={onHeaderLayout}>
-        {onBack ? (
-          <PressableSurface
-            onPress={onBack}
-            accessibilityRole="button"
-            accessibilityLabel={tc('actions.back')}
-            hitSlop={8}
-            style={styles.backButton}
-          >
-            <Icon name="chevron.left" size={20} color={systemColors.label} />
-          </PressableSurface>
-        ) : (
-          <Icon name="playlist" size={20} color={systemColors.accent} />
-        )}
-        <Text variant="headline" style={styles.headerTitle} numberOfLines={1}>
-          {t('actions.playlist.popover.title')}
-        </Text>
-        {isAuthenticated && !createOpen ? (
-          <PressableSurface
-            onPress={handleOpenCreate}
-            accessibilityRole="button"
-            accessibilityLabel={t('actions.playlist.popover.createNew')}
-            hitSlop={8}
-            style={[styles.createButton, { backgroundColor: systemColors.fill }]}
-          >
-            <Icon name="plus" size={18} color={systemColors.accent} />
-          </PressableSurface>
-        ) : null}
-      </View>
-
-      {createOpen ? (
+  const renderPlaylistPickerMode = () => {
+    if (createOpen) {
+      return (
         <ScrollView
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
+          style={[
+            layout === 'fill' && styles.fill,
+            scrollMaxHeight != null
+              ? {
+                  maxHeight: scrollMaxHeight,
+                }
+              : null,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
@@ -555,6 +562,7 @@ export function InlinePlaylistPicker({
                 void handleSubmitCreate();
               }}
             />
+            <PlaylistAudienceCaption audience={createAudience} board={createBoard} disabled={submitting} />
             <View style={styles.swatchRow}>
               {PLAYLIST_COLORS.map((swatch) => {
                 const selected = color === swatch;
@@ -563,10 +571,15 @@ export function InlinePlaylistPicker({
                     key={swatch}
                     onPress={() => setColor(selected ? undefined : swatch)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{
+                      selected,
+                    }}
                     style={[
                       styles.swatch,
-                      { backgroundColor: swatch, borderColor: systemColors.separator },
+                      {
+                        backgroundColor: swatch,
+                        borderColor: systemColors.separator,
+                      },
                       selected && styles.swatchSelected,
                     ]}
                   >
@@ -583,11 +596,20 @@ export function InlinePlaylistPicker({
                     key={preset}
                     onPress={() => setIcon(selected ? undefined : preset)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{
+                      selected,
+                    }}
                     style={[
                       styles.emojiChip,
-                      { backgroundColor: systemColors.fill },
-                      selected && [styles.emojiChipSelected, { borderColor: brandColors.primary }],
+                      {
+                        backgroundColor: systemColors.fill,
+                      },
+                      selected && [
+                        styles.emojiChipSelected,
+                        {
+                          borderColor: brandColors.primary,
+                        },
+                      ],
                     ]}
                   >
                     <Text style={styles.emoji} allowFontScaling={false}>
@@ -623,14 +645,24 @@ export function InlinePlaylistPicker({
                 }}
                 variant="filled"
                 loading={submitting}
-                disabled={submitting}
+                disabled={submitting || createAudienceLoading}
               />
             </View>
           </View>
         </ScrollView>
-      ) : !isAuthenticated ? (
+      );
+    }
+    if (!isAuthenticated) {
+      return (
         <ScrollView
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
+          style={[
+            layout === 'fill' && styles.fill,
+            scrollMaxHeight != null
+              ? {
+                  maxHeight: scrollMaxHeight,
+                }
+              : null,
+          ]}
           contentContainerStyle={styles.message}
           showsVerticalScrollIndicator={false}
           bounces={false}
@@ -639,39 +671,85 @@ export function InlinePlaylistPicker({
             {t('actions.playlist.popover.signInBlurb')}
           </Text>
         </ScrollView>
-      ) : isLoading && sortedPlaylists.length === 0 ? (
+      );
+    }
+    if (isLoading && sortedPlaylists.length === 0) {
+      return (
         // Spinner only before the user's playlists are cached at all; once they're
         // available we render immediately and checkmarks fill in.
         <View style={styles.message}>
           <ActivityIndicator />
         </View>
-      ) : (
-        // Virtualized (FlatList in the overlay, BottomSheetFlatList in a sheet) — a
-        // toggle-failure line rides in the header, the empty state in ListEmpty.
-        <ListComponent
-          data={sortedPlaylists}
-          keyExtractor={playlistKey}
-          renderItem={renderPlaylistRow}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
-          ListHeaderComponent={
-            error ? (
-              <Text variant="footnote" color={systemColors.error} style={styles.errorText}>
-                {error}
-              </Text>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            <View style={styles.message}>
-              <Text variant="subheadline" color={systemColors.secondaryLabel}>
-                {t('actions.playlist.popover.empty')}
-              </Text>
-            </View>
-          }
-        />
-      )}
+      );
+    }
+    return (
+      // Virtualized (FlatList in the overlay, BottomSheetFlatList in a sheet) — a
+      // toggle-failure line rides in the header, the empty state in ListEmpty.
+      <ListComponent
+        data={sortedPlaylists}
+        keyExtractor={playlistKey}
+        renderItem={renderPlaylistRow}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        style={[
+          layout === 'fill' && styles.fill,
+          scrollMaxHeight != null
+            ? {
+                maxHeight: scrollMaxHeight,
+              }
+            : null,
+        ]}
+        ListHeaderComponent={
+          error ? (
+            <Text variant="footnote" color={systemColors.error} style={styles.errorText}>
+              {error}
+            </Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <View style={styles.message}>
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {t('actions.playlist.popover.empty')}
+            </Text>
+          </View>
+        }
+      />
+    );
+  };
+  return (
+    <View style={[styles.container, layout === 'fill' && styles.fill, maxHeight != null ? { maxHeight } : null]}>
+      <View style={styles.header} onLayout={onHeaderLayout}>
+        {onBack ? (
+          <PressableSurface
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={tc('actions.back')}
+            hitSlop={8}
+            style={styles.backButton}
+          >
+            <Icon name="chevron.left" size={20} color={systemColors.label} />
+          </PressableSurface>
+        ) : (
+          <Icon name="playlist" size={20} color={systemColors.accent} />
+        )}
+        <Text variant="headline" style={styles.headerTitle} numberOfLines={1}>
+          {t('actions.playlist.popover.title')}
+        </Text>
+        {isAuthenticated && !createOpen ? (
+          <PressableSurface
+            onPress={handleOpenCreate}
+            accessibilityRole="button"
+            accessibilityLabel={t('actions.playlist.popover.createNew')}
+            hitSlop={8}
+            style={[styles.createButton, { backgroundColor: systemColors.fill }]}
+          >
+            <Icon name="plus" size={18} color={systemColors.accent} />
+          </PressableSurface>
+        ) : null}
+      </View>
+
+      {renderPlaylistPickerMode()}
     </View>
   );
 }

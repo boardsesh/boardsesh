@@ -29,7 +29,7 @@ import { BoardSheetView } from './BoardSheetView';
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
-import { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
+import { BottomSheetModal } from '../sheet-presentation';
 import { useManagedSheet, type DismissAndWaitResult } from '../../providers/sheet-presentation-provider';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useBoardPresenceCurrent, useBoardPresenceFeed } from '@boardsesh/board-presence-react';
@@ -66,6 +66,7 @@ type BoardSheetProps = {
    * interfering with `present()`, so the sheet never appeared.
    */
   boardConfig: BoardConfig | null;
+  getClimbMirror?: (climbUuid: string) => boolean | undefined;
   /** Request an animated close (header chevron) — the host calls `dismiss()`. */
   onClose: () => void;
   /** Optional: fired AFTER the dismiss animation has actually settled. */
@@ -103,6 +104,7 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
     viewerUserId,
     onSelectGymWall,
     onClimbPress,
+    getClimbMirror,
     onPlayNext,
     onOpenPlaylist,
     onOpenActions,
@@ -145,7 +147,9 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   // `BoardSheetBody`. Lives here (sheet-only) so the inline column never fires it.
   const historyViewedForPresentationRef = useRef(false);
   useEffect(() => {
-    if (!isPresented || historyViewedForPresentationRef.current || visibleHistory.length === 0) return;
+    if (!isPresented || historyViewedForPresentationRef.current || visibleHistory.length === 0) {
+      return;
+    }
     historyViewedForPresentationRef.current = true;
     track(SHARED_EVENTS.BoardHistoryViewed, {
       boardId: boardPresenceBoardIdRef.current ?? undefined,
@@ -238,6 +242,7 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
           viewerUserId={viewerUserId}
           onSelectGymWall={onSelectGymWall}
           onClimbPress={onClimbPress}
+          getClimbMirror={getClimbMirror}
           onPlayNext={onPlayNext}
           onOpenPlaylist={onOpenPlaylist}
           onOpenActions={onOpenActions}

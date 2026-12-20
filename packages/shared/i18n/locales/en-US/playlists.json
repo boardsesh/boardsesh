@@ -29,12 +29,90 @@
       "cta": "Sign In"
     },
     "sections": {
-      "pinned": "Pinned",
-      "forYou": "For You",
-      "community": "Community Playlists"
+      "madeByBoardsesh": "Made by Boardsesh",
+      "community": "Community Playlists",
+      "following": "From climbers you follow",
+      "popular": "Popular",
+      "popularOn": "Popular on {{board}}",
+      "popularEverywhere": "Popular on every board",
+      "new": "New",
+      "newOn": "New on {{board}}",
+      "newEverywhere": "New on every board",
+      "moreFromBoardsesh": "More from Boardsesh",
+      "moreFromBoardseshFor": "More from Boardsesh for {{board}}",
+      "moreFromBoardseshEverywhere": "More from Boardsesh for every board",
+      "newBenchmarks": "New benchmarks",
+      "newVerified": "New Verified climbs",
+      "newBenchmarksOn": "New benchmarks on {{board}}",
+      "newVerifiedOn": "New Verified climbs on {{board}}",
+      "newBenchmarksEverywhere": "New benchmarks on every board",
+      "setters": "Setters",
+      "settersOn": "Setters on {{board}}"
+    },
+    "scope": {
+      "allBoards": "All boards",
+      "allBrand": "All {{brand}}"
+    },
+    "search": {
+      "open": "Search playlists and climbers",
+      "title": "Search playlists",
+      "placeholder": "Playlists and climbers",
+      "recentTitle": "Recent",
+      "clearRecents": "Clear",
+      "clearRecentsA11y": "Clear recent searches",
+      "recentHint": "Searches again",
+      "playlistsTitle": "Playlists",
+      "climbersTitle": "Climbers",
+      "creatorPlaylists_one": "{{count, number}} playlist",
+      "creatorPlaylists_other": "{{count, number}} playlists",
+      "creatorHint": "Opens their profile",
+      "noPlaylistsTitle": "No playlists called “{{query}}” yet",
+      "noPlaylistsBody": "Check the spelling, or try one word from the name.",
+      "errorTitle": "Couldn't search playlists",
+      "browseTitle": "Browse",
+      "topResultTitle": "Top result",
+      "onLayoutTitle": "On {{layout}}",
+      "otherBoardsTitle": "Other boards",
+      "filterAll": "All",
+      "mixesTitle": "Boardsesh mixes",
+      "mixesCount_one": "{{count, number}} list",
+      "mixesCount_other": "{{count, number}} lists",
+      "playlistMeta": "Playlist · {{creatorName}}",
+      "climberMeta": "Climber",
+      "mixMeta": "Boardsesh mix · {{board}}",
+      "boardMeta_one": "Board · {{count, number}} layout",
+      "boardMeta_other": "Board · {{count, number}} layouts",
+      "otherBoardMeta": "{{board}} · {{creatorName}}",
+      "shortSessions": "Short sessions",
+      "removeRecentA11y": "Remove {{name}} from Recent"
+    },
+    "customizeDiscover": "Customize Discover",
+    "ladder": {
+      "noneHere": "No public playlists here yet.",
+      "countHere_one": "{{count, number}} public playlist here so far.",
+      "countHere_other": "{{count, number}} public playlists here so far.",
+      "privateTitle_one": "You have {{count, number}} private playlist here",
+      "privateTitle_other": "You have {{count, number}} private playlists here",
+      "privateBody": "Share one and it shows up for the crew.",
+      "makePublic": "Make public",
+      "widenTitle": "Widen the search",
+      "otherSetsTitle": "Other {{brand}} sets",
+      "otherLayoutsTitle": "Other {{brand}} layouts",
+      "otherLayouts": "On {{layouts}}",
+      "otherLayoutsMore_one": "On {{layouts}} and {{count, number}} more",
+      "otherLayoutsMore_other": "On {{layouts}} and {{count, number}} more",
+      "layoutPair": "{{first}} and {{second}}",
+      "layoutSeries": "{{first}}, {{second}}",
+      "otherLayoutsAny": "Playlists across {{brand}}",
+      "allBoardsTitle": "All boards",
+      "allBoardsSubtitle": "Public playlists from every board"
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Grades {{band}}",
+    "cover": {
+      "grade": "Grade {{grade}}",
+      "grades": "Grades {{low}} to {{high}}"
+    },
     "allPlaylists": {
       "title": "My Playlists",
       "seeAll": "See all",
@@ -110,8 +188,8 @@
         "description": "Climbs you keep coming back to."
       },
       "projects": {
-        "title": "Projects",
-        "description": "Climbs you've worked the most without sending."
+        "title": "Your Projects",
+        "description": "Climbs you've logged attempts on but haven't sent."
       },
       "likedClimbs": {
         "title": "Liked Climbs",
@@ -123,19 +201,19 @@
       },
       "crowdFavorites": {
         "title": "Crowd Favorites",
-        "description": "The most-sent classics for your board you haven't done yet."
+        "description": "Popular climbs for your board that you haven't logged yet."
       },
       "hiddenGems": {
         "title": "Hidden Gems",
-        "description": "Highly rated climbs for your board that haven't blown up yet."
+        "description": "Highly rated climbs with fewer repeats that you haven't logged yet."
       },
       "atYourLevel": {
         "title": "At Your Level",
-        "description": "Climbs around your grade, dialed in to your board."
+        "description": "Climbs around your grade that you haven't logged yet."
       },
       "fresh": {
         "title": "Fresh",
-        "description": "New climbs for your board from setters worth following."
+        "description": "New climbs for your board that you haven't logged yet."
       },
       "notFound": {
         "title": "Smart playlist not found",
@@ -144,10 +222,27 @@
       "empty": "No climbs in this smart playlist yet.",
       "createdClimbs": {
         "title": "My climbs",
-        "description": "Your published climbs, across all boards.",
+        "description": "Your climbs and drafts, across all boards.",
         "empty": {
           "title": "No published climbs yet",
-          "supporting": "Publish a climb to find it here. Your drafts stay in the editor."
+          "supporting": "Publish a climb to find it here. Your drafts wait under Drafts."
+        },
+        "segment": {
+          "label": "Published or drafts",
+          "published": "Published",
+          "drafts": "Drafts",
+          "publishedCount": "Published {{count}}",
+          "draftsCount": "Drafts {{count}}"
+        },
+        "draftCount_one": "{{count}} draft",
+        "draftCount_other": "{{count}} drafts",
+        "drafts": {
+          "empty": {
+            "title": "No drafts yet",
+            "supporting": "Save a climb as a draft and it waits here, from every board."
+          },
+          "holds_one": "{{count}} hold",
+          "holds_other": "{{count}} holds"
         }
       }
     },
@@ -163,6 +258,15 @@
       "loadTitle": "Unable to Load Library",
       "loadDescription": "There was an error loading your library. Please try again.",
       "tryAgain": "Try Again"
+    },
+    "hero": {
+      "playFailed": "Couldn't start this playlist. Try again."
+    },
+    "quickGrid": {
+      "seeAll": "All your playlists"
+    },
+    "moreFromBoardsesh": {
+      "forYou": "Picked for you"
     }
   },
   "detail": {
@@ -241,10 +345,22 @@
     },
     "climbCount_one": "{{count}} climb",
     "climbCount_other": "{{count}} climbs",
-    "openInApp": "Climb this in the app",
-    "followerCount_one": "{{count}} follower",
-    "followerCount_other": "{{count}} followers",
-    "followFailed": "Failed to update follow status",
+    "cta": {
+      "getAppHelper": "Light these climbs on your board, one after another.",
+      "openInBrowser": "Open in your browser",
+      "openInBrowserMobile": "Or open the playlist in your browser"
+    },
+    "qr": {
+      "title": "Scan to open this playlist on your phone",
+      "imageLabel": "QR code that opens {{name}} on your phone"
+    },
+    "subline": {
+      "boardPlaylist": "{{board}} playlist",
+      "sprayWallPlaylist": "Spraywall playlist",
+      "sprayWall": "Spraywall",
+      "multiBoardPlaylist": "{{boards}} playlist",
+      "gradeBand": "{{low}} to {{high}}"
+    },
     "errors": {
       "notFoundTitle": "Playlist Not Found",
       "notFoundDescription": "This playlist may have been deleted or you may not have permission to view it.",
@@ -307,6 +423,15 @@
       "description": "Description",
       "descriptionPlaceholder": "Optional description...",
       "color": "Color"
+    },
+    "audience": {
+      "public": "Public · climbers on {{board}} can find it.",
+      "publicThisBoard": "Public · climbers on this board can find it.",
+      "publicSpraywall": "Public · climbers on this Spraywall can find it.",
+      "followers": "Approved followers · only people you approve can see it.",
+      "onlyMe": "Only me · nobody else can see it.",
+      "change": "Change",
+      "changeA11y": "Change who can see this playlist"
     }
   },
   "bottomTabBar": {
@@ -331,6 +456,57 @@
     "empty": {
       "title": "No public playlists yet",
       "body": "Build one in the app and it shows up here."
+    }
+  },
+  "save": {
+    "save": "Save",
+    "saved": "Saved",
+    "saveAriaLabel": "Save playlist",
+    "unsaveAriaLabel": "Remove from saved",
+    "savedCount_one": "Saved by {{count}} climber",
+    "savedCount_other": "Saved by {{count}} climbers",
+    "saveFailed": "Couldn't save this playlist. Try again.",
+    "unsaveFailed": "Couldn't remove it from your saved playlists. Try again.",
+    "signInToSave": "Sign in to save playlists",
+    "byCreator": "by {{name}}",
+    "openCreator": "Open {{name}}'s profile",
+    "stampSavedMadeBy": "Saved by {{saves}}, made by {{name}}",
+    "stampSaved": "Saved by {{saves}}",
+    "stampMadeBy": "Made by {{name}}",
+    "moreBy": "More by {{name}}",
+    "cardMeta": "{{board}} · {{climbs}}",
+    "rowMeta": "{{climbs}} · {{board}}",
+    "rowMetaBy": "{{climbs}} · {{board}} · by {{name}}",
+    "library": {
+      "all": "All",
+      "owned": "Made by you",
+      "saved": "Saved",
+      "savedEmptyTitle": "Nothing saved yet",
+      "savedEmptyDescription": "Tap Save on any playlist and it shows up here, from every board."
+    },
+    "profile": {
+      "title": "Playlists",
+      "seeAll": "See all",
+      "empty": "No public playlists yet",
+      "loadFailed": "Couldn't load these playlists. Try again."
+    }
+  },
+  "share": {
+    "message": "{{name}}: {{climbs}}, {{grades}}, {{board}}",
+    "messageNoGrades": "{{name}}: {{climbs}}, {{board}}",
+    "makePublic": {
+      "title": "Make it public to share the link",
+      "confirm": "Make public and share",
+      "cancel": "Cancel",
+      "privateAccount": "Your account is private. This playlist and your name will be public, and it can show in Discover.",
+      "failed": "Couldn't make it public. Try again."
+    },
+    "nudge": {
+      "title": "Share {{name}} with climbers on your board?",
+      "body": "It shows in Discover. Turn it off any time.",
+      "makePublic": "Make public",
+      "notNow": "Not now",
+      "confirmTitle": "Make this playlist public?"
     }
   }
 }

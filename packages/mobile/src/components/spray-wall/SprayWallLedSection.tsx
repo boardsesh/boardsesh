@@ -4,7 +4,10 @@ import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import NetInfo from '@react-native-community/netinfo';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
+import { requiredLedCount as wiringLedCount } from '@boardsesh/spray-wall-geometry';
 import { sprayLedSetupHref } from '../../lib/spray/spray-routes';
+import { subscribeSprayLedConfiguration } from '../../lib/spray/spray-led-config-events';
+import { loadSprayWallTnutLayout } from '../../lib/spray/spray-wall-tnut-store';
 import {
   createWledDriver,
   DEFAULT_LED_BRIGHTNESS,
@@ -95,22 +98,35 @@ export function SprayWallLedSection({
   wallUuid,
   disabled = false,
   canInstall = false,
+  wallName,
 }: {
   wallUuid: string;
   disabled?: boolean;
   canInstall?: boolean;
+  /** Suggested name the controller advertises over Bluetooth. */
+  wallName?: string;
 }) {
-  return <SprayWallLedEditor key={wallUuid} wallUuid={wallUuid} disabled={disabled} canInstall={canInstall} />;
+  return (
+    <SprayWallLedEditor
+      key={wallUuid}
+      wallUuid={wallUuid}
+      disabled={disabled}
+      canInstall={canInstall}
+      wallName={wallName}
+    />
+  );
 }
 
 function SprayWallLedEditor({
   wallUuid,
   disabled,
   canInstall,
+  wallName,
 }: {
   wallUuid: string;
   disabled: boolean;
   canInstall: boolean;
+  wallName?: string;
 }) {
   const router = useRouter();
   const { t } = useTranslation('boards');
@@ -133,6 +149,8 @@ function SprayWallLedEditor({
   }, [stop]);
   const [scan, setScan] = useState<ScanState>({ kind: 'idle' });
   const scanRequest = useRef<AbortController | null>(null);
+  // From the owner's saved wiring on this phone; the installer offers to size the controller to it.
+  const requiredLedCount = useRequiredLedCount(wallUuid, canInstall);
   const cancelScan = useCallback(() => {
     scanRequest.current?.abort();
     scanRequest.current = null;
@@ -156,7 +174,9 @@ function SprayWallLedEditor({
   const locked = disabled || loading || saving || savingRef.current || !settings;
 
   async function persistUrl(confirmedUrl: string): Promise<boolean> {
-    if (!settings || savingRef.current) return false;
+    if (!settings || savingRef.current) {
+      return false;
+    }
     savingRef.current = true;
     try {
       return await save({ ...settings, controller: { ...settings.controller, url: confirmedUrl } });
@@ -166,7 +186,9 @@ function SprayWallLedEditor({
   }
 
   async function toggleEnabled(enabled: boolean) {
-    if (locked || savingRef.current || !settings) return;
+    if (locked || savingRef.current || !settings) {
+      return;
+    }
     cancelRequest();
     setResult(null);
     setLighting(null);
@@ -180,7 +202,9 @@ function SprayWallLedEditor({
 
   /** Brightness and auto-off save to the wall, so every phone lights it the same way. */
   async function saveLighting(update: { brightness?: number; autoOffMinutes?: number }) {
-    if (locked || !settings || savingRef.current) return;
+    if (locked || !settings || savingRef.current) {
+      return;
+    }
     savingRef.current = true;
     try {
       await save({ ...settings, ...update });
@@ -191,7 +215,9 @@ function SprayWallLedEditor({
 
   /** Probe every address on the phone's Wi-Fi (a private /24 only) and list the WLED controllers that answer. */
   async function findOnWifi() {
-    if (locked || scanRequest.current || settings?.controller.type !== 'wled') return;
+    if (locked || scanRequest.current || settings?.controller.type !== 'wled') {
+      return;
+    }
     // Claim the scan before reading the network: a second press, Stop, typing an
     // address, turning LEDs off or leaving the screen during the lookup all abort
     // this controller, and then no scan starts.
@@ -200,7 +226,9 @@ function SprayWallLedEditor({
     setScan({ kind: 'scanning', checked: 0, total: 0, found: [] });
     try {
       const network = await NetInfo.fetch().catch(() => null);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       const details = network?.type === 'wifi' ? network.details : null;
       const hosts = details?.ipAddress ? wledScanHosts(details.ipAddress, details.subnet) : [];
       if (!hosts.length) {
@@ -218,16 +246,22 @@ function SprayWallLedEditor({
             current.kind === 'scanning' ? { ...current, found: [...current.found, entry] } : current,
           ),
       });
-      if (scanRequest.current === controller && !controller.signal.aborted) setScan({ kind: 'done', found });
+      if (scanRequest.current === controller && !controller.signal.aborted) {
+        setScan({ kind: 'done', found });
+      }
     } catch {
       // Cancelled: the climber typed, left or turned LEDs off.
     } finally {
-      if (scanRequest.current === controller) scanRequest.current = null;
+      if (scanRequest.current === controller) {
+        scanRequest.current = null;
+      }
     }
   }
 
   async function confirmUrl(candidate = url) {
-    if (locked || !settings?.enabled || request.current || settings.controller.type !== 'wled') return;
+    if (locked || !settings?.enabled || request.current || settings.controller.type !== 'wled') {
+      return;
+    }
     let normalized: string;
     try {
       normalized = normalizeLocalControllerUrl(candidate);
@@ -244,17 +278,25 @@ function SprayWallLedEditor({
     setDraftUrl(normalized);
     try {
       const info = await getLedControllerDriver(settings.controller.type).probe(normalized, controller.signal);
-      if (request.current !== controller || controller.signal.aborted) return;
+      if (request.current !== controller || controller.signal.aborted) {
+        return;
+      }
       setResult({ kind: 'connected', url: normalized, name: info.name, ledCount: info.ledCount });
       await persistUrl(normalized);
     } catch (failure) {
-      if (request.current !== controller || controller.signal.aborted) return;
-      const kind =
-        failure instanceof LedControllerError && failure.code === 'timeout'
-          ? 'timeout'
-          : failure instanceof LedControllerError && failure.code === 'not-wled'
-            ? 'notWled'
-            : 'unavailable';
+      if (request.current !== controller || controller.signal.aborted) {
+        return;
+      }
+      const resolveKind = () => {
+        if (failure instanceof LedControllerError && failure.code === 'timeout') {
+          return 'timeout' as const;
+        }
+        if (failure instanceof LedControllerError && failure.code === 'not-wled') {
+          return 'notWled' as const;
+        }
+        return 'unavailable' as const;
+      };
+      const kind = resolveKind();
       setResult({ kind, url: normalized });
     } finally {
       if (request.current === controller) {
@@ -265,8 +307,12 @@ function SprayWallLedEditor({
   }
 
   async function sendLights(on: boolean) {
-    if (locked || !settings?.enabled || request.current || result?.kind !== 'connected') return;
-    if (url !== result.url || settings.controller.url !== result.url) return;
+    if (locked || !settings?.enabled || request.current || result?.kind !== 'connected') {
+      return;
+    }
+    if (url !== result.url || settings.controller.url !== result.url) {
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setPending('lights');
@@ -274,10 +320,21 @@ function SprayWallLedEditor({
     try {
       const completed = await (on ? lightAll() : clear());
       if (request.current === controller && !controller.signal.aborted) {
-        setLighting(completed ? (on ? 'lit' : 'off') : 'failed');
+        const resolveLightingResultStatus = () => {
+          if (completed) {
+            if (on) {
+              return 'lit' as const;
+            }
+            return 'off' as const;
+          }
+          return 'failed' as const;
+        };
+        setLighting(resolveLightingResultStatus());
       }
     } catch {
-      if (request.current === controller && !controller.signal.aborted) setLighting('failed');
+      if (request.current === controller && !controller.signal.aborted) {
+        setLighting('failed');
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -303,30 +360,56 @@ function SprayWallLedEditor({
     [foundDisabled, chooseFound],
   );
 
-  const message =
-    pending === 'probe'
-      ? t('sprayLed.checking')
-      : result?.kind === 'connected'
-        ? t('sprayLed.connected', { name: result.name, count: result.ledCount })
-        : result?.kind === 'invalidUrl'
-          ? t('sprayLed.invalidUrl')
-          : result?.kind === 'notLocal'
-            ? t('sprayLed.notLocal')
-            : result?.kind === 'notWled'
-              ? t('sprayLed.notWled')
-              : result?.kind === 'timeout'
-                ? t('sprayLed.timeout')
-                : result?.kind === 'unavailable'
-                  ? t('sprayLed.unavailable')
-                  : null;
+  const resolveMessage = () => {
+    if (pending === 'probe') {
+      return t('sprayLed.checking');
+    }
+    if (result?.kind === 'connected') {
+      return t('sprayLed.connected', {
+        name: result.name,
+        count: result.ledCount,
+      });
+    }
+    if (result?.kind === 'invalidUrl') {
+      return t('sprayLed.invalidUrl');
+    }
+    if (result?.kind === 'notLocal') {
+      return t('sprayLed.notLocal');
+    }
+    if (result?.kind === 'notWled') {
+      return t('sprayLed.notWled');
+    }
+    if (result?.kind === 'timeout') {
+      return t('sprayLed.timeout');
+    }
+    if (result?.kind === 'unavailable') {
+      return t('sprayLed.unavailable');
+    }
+    return null;
+  };
+  const message = resolveMessage();
   const canLight = result?.kind === 'connected' && settings?.controller.url === result.url && url === result.url;
   const canKeep = result?.url && result.kind !== 'connected' && settings?.controller.url !== result.url;
 
+  const resolveLightingStatusLabel = () => {
+    if (pending === 'lights') {
+      return t('sprayLed.sending');
+    }
+    if (lighting === 'lit') {
+      return t('sprayLed.lit');
+    }
+    if (lighting === 'off') {
+      return t('sprayLed.off');
+    }
+    return t('sprayLed.lightFailed');
+  };
   return (
     <View>
       <PressableSurface
         onPress={() => {
-          if (expanded) cancelRequest();
+          if (expanded) {
+            cancelRequest();
+          }
           setExpanded(!expanded);
         }}
         accessibilityRole="button"
@@ -467,7 +550,9 @@ function SprayWallLedEditor({
                       variant="text"
                       disabled={locked || pending !== null}
                       onPress={() => {
-                        if (result?.url) void persistUrl(result.url);
+                        if (result?.url) {
+                          void persistUrl(result.url);
+                        }
                       }}
                     />
                   ) : null}
@@ -497,17 +582,19 @@ function SprayWallLedEditor({
                   ) : null}
                   {pending === 'lights' || lighting ? (
                     <Text variant="footnote" accessibilityLiveRegion="polite">
-                      {pending === 'lights'
-                        ? t('sprayLed.sending')
-                        : lighting === 'lit'
-                          ? t('sprayLed.lit')
-                          : lighting === 'off'
-                            ? t('sprayLed.off')
-                            : t('sprayLed.lightFailed')}
+                      {resolveLightingStatusLabel()}
                     </Text>
                   ) : null}
-                  {canInstall && !disabled && settings.controller.url ? (
-                    <WledBluetoothInstaller url={settings.controller.url} disabled={locked || pending !== null} />
+                  {/* No saved address: the owner can still install over the controller's hotspot. */}
+                  {canInstall && !disabled ? (
+                    // Not `locked`: a settings reload or save must not tear down an install that
+                    // holds the controller's hotspot. The installer reads only the address.
+                    <WledBluetoothInstaller
+                      url={settings.controller.url}
+                      wallName={wallName}
+                      requiredLedCount={requiredLedCount}
+                      disabled={pending !== null}
+                    />
                   ) : null}
                 </>
               )}
@@ -566,3 +653,38 @@ function SprayWallLedEditor({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
 });
+
+/** LEDs the wall's saved wiring needs, refreshed whenever the LED setup is saved. */
+function useRequiredLedCount(wallUuid: string, enabled: boolean): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    let active = true;
+    const load = () => {
+      loadSprayWallTnutLayout(wallUuid)
+        .then((layout) => {
+          if (active) {
+            setCount(wiringLedCount(layout?.wiring));
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setCount(null);
+          }
+        });
+    };
+    load();
+    const unsubscribe = subscribeSprayLedConfiguration((changed) => {
+      if (changed === wallUuid) {
+        load();
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [wallUuid, enabled]);
+  return enabled ? count : null;
+}

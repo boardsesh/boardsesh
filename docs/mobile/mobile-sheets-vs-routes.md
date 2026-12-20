@@ -1,9 +1,12 @@
 # Mobile: sheets vs. routes — which surface to use
 
-Guidance for `packages/mobile`. Every secondary surface in the app is either a **bottom
-sheet** or an **expo-router route**. This doc is the decision tree for picking one, plus the
+Guidance for `packages/mobile`. Every secondary surface in the app belongs to either the **sheet
+family** or an **expo-router route**. Browser sheets can present as centered dialogs. This doc is
+the decision tree for picking the family, plus the
 hard rules that explain _why_ — most of them learned the expensive way (see the scars at the
 bottom). When you add a new drawer, picker, menu, or full-screen flow, start here.
+
+For native keyboard and detent resize safety, see [SwiftUI size reporting](swiftui-size-reporting.md).
 
 ## The one-line rule
 
@@ -14,10 +17,16 @@ Most things are sheets. Routes are the exception, and each route variant earns i
 
 ## The two families
 
-### Bottom sheets (`@expo/ui/community/bottom-sheet`)
+### Sheet surfaces (app-owned facade)
 
-Wrapped by two helpers so they don't drift (both supply the scrim, drag handle, and iOS 26 glass
-background natively, plus JS-side keyboard avoidance for the `header` / `footer` column):
+Use `src/components/sheet-presentation.tsx` (`.web.tsx` on the browser) for sheet hosts and
+scroll/input primitives. The facade forwards to `@expo/ui/community/bottom-sheet` on native and
+the browser adapter on web, with shared `surfaceSize`, `accessibilityLabel`, and `onRequestClose`
+props. Native forwards children directly, without an added width cap or layout wrapper. Keep platform and input decisions in the central
+policy rather than adding device flags to each screen. The presentation coordinator still owns
+opening, replacement, explicit child sheets, and terminal dismissal.
+
+Two wrappers supply common chrome and JS-side keyboard avoidance for the `header` / `footer` column:
 
 **Background rule.** On iOS with the Apple variant, leave the sheet's native
 `backgroundStyle` unset. The system
@@ -42,20 +51,39 @@ on content such as a form or list when needed for readability.
 Examples: `QueueSheet`, `BoardSheet`, `LogAscentSheet`, `AngleSelectorSheet`,
 `AddToPlaylistSheet`, `AddBetaVideoSheet` (sheet surfaces), `HoldRoleSheet` (a declarative `Sheet`).
 
-**Expo web implementation exception.** App and shared code still import
-`@expo/ui/community/bottom-sheet`, but Metro redirects that one module to
-`src/web-shims/bottom-sheet.tsx` on web. Expo SDK 57's Vaul implementation renders a sheet,
-but it is not compatible with the current interaction contract: gesture-lock props are no-ops,
-configured detents cannot be dragged between, snap-point content gains a second scroll owner
-around virtualized lists, keyboard behaviour props are no-ops, and there is no accurate
-post-animation dismissal signal. The isolated web shim uses Gorhom until Expo's implementation
-passes all of those gates. Keep Gorhom outside the native dependency graph because of the Android
-freeze fixed in #3167. The web modal adapter forwards a missing closed-index event before
-terminal dismissal, so the sheet coordinator can reopen a queue after a backdrop close;
-duplicate close events are ignored. Web QA must cover a long queue, row reorder without sheet movement,
-dragging between detents, note focus at a mobile viewport, and exactly-once dismissal. Soft-keyboard
-behaviour remains a real-device browser check even though the adapter preserves Gorhom's input and
-keyboard props.
+**Expo web implementation exception.** The facade reaches the isolated
+`src/web-shims/bottom-sheet.tsx` adapter on web. Expo's Vaul implementation does not meet the app's
+existing gesture-lock, virtualized-scroll, keyboard, and post-animation dismissal contracts, so the
+adapter retains Gorhom. Keep Gorhom outside the native dependency graph because of the Android
+freeze fixed in #3167. Only the facade and platform adapter should depend directly on the underlying
+sheet module; custom Queue, Board, Filters, and picker hosts use the same app-owned contract.
+
+**Browser presentation.** Below 700 CSS px at opening, use the compact bottom sheet. At 700px or
+wider, a mouse or keyboard opener gets a centered dialog; touch or pen gets a bottom sheet capped
+at 640px. Dialog forms cap at 560px, lists at 672px, with 24px viewport gutters.
+`src/lib/sheet-presentation-policy.ts` owns the rules, and `src/lib/opening-input.web.ts` tracks the
+opening input on hybrid devices. Presentation is latched for each opening. Dialogs follow the visible
+viewport's size and position; touch sheets update horizontal bounds while Gorhom retains ownership
+of their vertical detents and keyboard behavior. Do not remount content when bounds change. Native iPad and Android keep their system sheet sizing;
+these browser input rules do not apply to native. See
+[large-screen presentation](../design/mobile-large-screen-layout.md#secondary-surfaces-on-web-and-tablets)
+for the platform matrix and official guidance.
+
+A browser dialog uses a React Native Web `Modal` shell, with a non-modal Gorhom sheet inside it to
+retain the existing scrollable and input contexts. It has one fixed-height viewport, no detents or
+pan-to-resize requirement, a fixed header/actions, and one scroll owner. Height is
+`max(0, min(720, visibleViewportHeight - 48))`. The desktop tick form shows all fields without an
+expand gesture, reading `supportsDetents` from `src/components/sheet-presentation-context.tsx`
+rather than checking the platform or input. A local Paper `Portal.Host` keeps menus inside the dialog's modal surface, and
+confirmation prompts use their own React Native modal so they remain above it. Labels, keyboard
+focus containment, Escape, backdrop/close requests, and focus restoration belong to the adapter;
+close requests still pass through the current form's unsaved-edit guard.
+
+The adapter forwards a missing closed-index event before terminal dismissal, so the coordinator
+can reopen a queue after a backdrop close; duplicate close events are ignored. Web QA covers long
+queues, row reorder without sheet movement, touch detents, input focus, mouse/keyboard dialog
+navigation, hybrid input, resize without draft loss, and exactly-once dismissal. Soft-keyboard
+behaviour remains a real-device browser check.
 
 Prefer the controlled `visible` prop over an imperative ref + a local `isPresentedRef`: the
 coordinator reconciles present/dismiss from `visible`, and `onClose` fires only when the sheet is
@@ -347,8 +375,8 @@ work and native QA before claiming that contract works on Android.
 | `presentation`         | Looks like                                           | Use when                                                                                                                                 | Examples                                                                                                       |
 | ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | _(none — pushed)_      | Full-screen, slides in from the side, back-navigable | A deep destination, **or** a full-screen interactive board (pan/pinch) where a modal's pan would fight the gestures                      | session detail; `holds` / `zone` / `setters` filters                                                           |
-| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb** (`climbs/create`, swipe-down off — see the worked example) |
-| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player** and **`onboarding`** (each with an opaque backing to read as full-screen) |
+| **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb** on a regular-width iPad and on Android (see the worked example) |
+| **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`** and **New climb** on a phone (each with an opaque backing to read as full-screen) |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
 
 ### Play drawer section controls
@@ -358,10 +386,9 @@ switches, listed in the climber's order. View options opens the **View options**
 as a managed `ModalSheet` mounted inside the player, above `/play`. ⋯ is a native menu
 (SwiftUI `Menu` on iOS, Compose dropdown on Android, Paper menu on web) in the top row:
 `[⌄] ━━━ [rest timer][⋯]`, in the route and the tablet-shell pane alike. The top
-row sits outside the commit bar and the switch-board scrim, so ⋯ (and View options)
-stays in reach while browsing in commit mode and on another board's climb. On another
-board's climb every ⋯ row that writes is disabled; Share, View options and Open in
-Aurora app stay live. The sheet's bulk actions remain outside the list scroll. On iOS with the Apple variant, the header controls and
+row sits outside the commit bar, so ⋯ (and View options) stays in reach while browsing in
+commit mode. On another board's climb every ⋯ row is live (#8510): writes go to that
+climb's board, and Play next and Queue meet the queue's cross-board prompt. The sheet's bulk actions remain outside the list scroll. On iOS with the Apple variant, the header controls and
 list leave their backgrounds unset so the native sheet material stays visible around
 the inset switch group. Only the grouped rows use an opaque semantic content surface;
 Material, Reduce Transparency, Android and web keep their grouped content background.
@@ -495,7 +522,7 @@ Is it a secondary surface OVER the current screen, or its own full surface?
 └─ Its own full surface ──────────────────────► ROUTE
      ├─ Deep destination (back / URL)?            → pushed route
      ├─ Full-screen interactive board (pan/pinch)?→ pushed route  (NOT a modal — rule 3)
-     │    (a modal TASK with a board, like New climb → modal, gestureEnabled: false)
+     │    (a modal TASK with a board, like New climb → transparentModal + opaque backing, gestureEnabled: false)
      ├─ Self-contained card flow from a tab?      → modal (pageSheet)
      ├─ Drawer that shows the live screen behind? → transparentModal
      └─ Immersive cover hosting many sub-sheets?  → transparentModal + opaque backing
@@ -620,11 +647,35 @@ Is it a secondary surface OVER the current screen, or its own full surface?
 
 ## Where actions go
 
-Sheet and screen actions sit at the top, Apple HIG style: leading Cancel / close / back, a
-centred title, and a trailing confirm when the task needs one. A top bar never moves with the
-keyboard, the bottom inset or error text, so this removes the bottom-button yank (buttons jumping
-after a sheet opens, or when the keyboard opens or closes). `no-bottom-footers.test.ts` fails if a
-new sheet footer appears.
+The app supports two places for a sheet's or screen's actions, and only two.
+
+1. **The top bar: the default for every sheet, modal route and flow step.** The way out (Close,
+   Cancel, Not now, Back) goes in the leading slot, the one primary action (Done, Save, Connect,
+   Join, Try again) in the trailing slot, `prominent` when it commits. A sheet passes `SheetTopBar`
+   through its `header`; a `headerShown: false` modal route renders `SheetTopBar` at the top of its
+   body; a route with a native header calls `useHeaderActions`. Nothing that dismisses or commits
+   sits in the body, where a short text leaves it floating halfway down a tall sheet. Secondary and
+   destructive actions (Unlink, Leave preview) become rows in an `InsetGroupedList` at the end of
+   the content (`InsetGroupedActionRow`). Apple's [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)
+   page puts Cancel on the leading edge and Done on the trailing edge, and
+   [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) asks for one
+   primary action on the trailing side. A top bar never moves with the keyboard, the bottom inset or
+   error text, so this also removes the bottom-button yank (buttons jumping after a sheet opens, or
+   when the keyboard opens or closes).
+2. **A bottom action bar: `BottomActionBar`.** Large buttons pinned in thumb reach, for two kinds of
+   surface only. A **decision screen** is a full-screen question with two (at most three) answers
+   of equal standing and nothing to edit, like the analytics consent: equal weight, stacked,
+   `placement="screen"`, above the home indicator. A **quick repeated commit** that must stay under
+   the thumb, like logging an ascent: the last action emphasised, side by side, `placement="sheet"`
+   in the sheet's `footer`. The bar is safe-area aware, keyboard-aware as an option, and takes the
+   platform's button look (Liquid Glass on iOS 26, Material 3 on Android and in the browser app).
+
+Two guards hold this. `no-bottom-footers.test.ts` fails on a new sheet `footer=` and on any file
+outside its allowlist that uses `BottomActionBar`, so each new bottom bar is a reviewed choice.
+`sheet-actions-in-top-bar.test.ts` fails on a body `Button` labelled Done, Cancel, Close, Save,
+Continue, Connect, Not now, Got it or Try again in a file that renders a sheet or a modal route; its
+shrink-only allowlist names each exception (an inline retry under a load error, a card on a
+scrolling page) and why.
 
 **Climb filters apply live.** `ClimbFilterSheet` commits filter selections as controls change,
 including Reset and returned setter, hold and zone selections. Its pinned header is X / Filters /
@@ -640,6 +691,16 @@ expanded and lets Compose hand vertical scroll gestures to the sheet. Do not wra
 this form in the community sheet's React Native host: that separates the native
 scroll owners. The shared filter model and live-selection handlers remain in
 `ClimbFilterSheet`; iOS and browser presentation stay unchanged.
+
+The Android Filters sheet disables Material's automatic content insets (#8446).
+Its offset-dependent top padding can change a tall sheet's measured height and
+expanded anchor during a handle drag, causing repeated bouncing. Keep the safe-area
+padding inside the fixed-height Compose column instead, reserving the default
+48dp handle and the top safe area when bounding its height. Fixed top padding on the
+sheet also protects the handle when keyboard constraints shrink the native modal
+without changing React Native's window height. The sheet's `imePadding`
+modifier still clears the keyboard; explicit content insets alone disable Material's
+default keyboard padding. This uses existing native APIs and needs no new binary.
 
 The Expo UI lazy-list bridge patch supplies scroll snapshots, initial position
 restoration and native centering. Picker navigation snapshots the form's section
@@ -803,22 +864,53 @@ itself, `PlaylistDetailView` wraps it in `ownHeaderRight()`.
 - **Errors** go in a slot that is already there: `SheetTopBar`'s `error` with `reserveErrorSlot`,
   or a reserved line under the field. Showing an error never moves a control.
 - **What stays at the bottom.** Composers (`CommentSheet`'s input and Send, Messages style), bottom
-  tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. Buttons that
-  belong to a form's body and are not pinned (auth screens, Delete account) stay inline.
-- **The one form-footer exception** is `LogAscentSheet`. Its `TickActionBar` (Attempt / Save) stays at
-  the bottom for thumb reach while logging an ascent.
+  tool palettes (`SprayEditorBottomBar`) and FABs. They are tools, not form actions. The sign-in
+  screens keep their submit under the fields for now (to be decided separately). Delete account's
+  confirm is the header's trailing action, in red.
+- **The bottom action bar's users** are the analytics consent (a decision screen) and
+  `LogAscentSheet`, whose Attempt / Save stay at the bottom for thumb reach while logging an
+  ascent. In a sheet the bar's buttons are `BottomActionButton`: on iOS React Native owns the
+  touch, so the focused note field in the same sheet never takes the tap.
+
+## A map inside a sheet
+
+A wizard step inside the Boards sheet never draws its own draggable panel. A panel with a grabber, a
+rounded top and a shadow under a map, inside a pageSheet, is a sheet on a sheet: two grabbers, and a
+drag that fights the sheet's own swipe down. Put the map in a card at the top of the step's list
+instead (`MapCardList`, `src/components/gym-directory/`): the list is the one vertical gesture, the
+card's frame ends where the rows begin so Apple's Maps / Legal link stays visible, and the step's
+pinned controls start below a transparent bar. The card is not inside the scroll view: on Android
+a ScrollView takes every vertical pan and pinch that starts on a child, and Google Maps never asks it
+not to, so the list keeps an empty spacer and the card floats over it, moved by the scroll offset on
+the UI thread. "Which gym?" (`GymStep`) is the example, and so is the Boards copy of the gym map
+(`/boards/gyms`, `GymFinderCardScreen`). The full-bleed map with one draggable panel stays the shape
+for the root `/gyms` (`GymFinderMapScreen`), a full-screen route of its own. Both shells share one
+hook, `useGymFinder`, and the browse rows (`GymBrowseRow`); only the frame differs.
+
+A step whose map is the point of it, like Add your gym (`NewGymStep`, where the climber moves the
+map under a dot), passes `cardPinned`: the card sits above the list and never scrolls, so focusing
+a field can't take the map away. While a field whose content is in the rows is in use it passes
+`cardCompact` too: the card clips to the map's middle band, leaving the rows 120 pt above the
+keyboard, and folds only where an 88 pt band won't fit. It clips and moves the map by layout instead
+of resizing it, because a resized map reports a camera move nobody made.
+
+The same goes for a searchable list: the builders' gym row (Edit board, Set up, a spray wall's
+details) pushes `/boards/gym-picker`, the gym step in pick mode, and takes the answer back through
+an addressed handoff (`gym-pick-handoff.ts`). It used to be a list in a sheet on the Boards sheet.
 
 ## Pushing a route from INSIDE a modal route (the cross-navigator trap)
 
 The in-tree-opener rule above is about sheets. Routes have their own version of it, and it
 bites the other way round.
 
-`/play` is a `transparentModal` in the **root** stack. `/(tabs)/climbs/create` is a `modal`,
-but it lives in the **climbs-tab** stack — a different navigator, mounted _beneath_ the root
-modal. So a `router.push('/(tabs)/climbs/create')` fired from inside the player pushes create
-into a navigator that is already covered: create stacks **under** the still-live player. (When
-create was a bottom-sheet drawer, it also stranded a scrim over the search list once you
-navigated away.)
+`/play` is a `transparentModal` in the **root** stack. New climb used to be
+`/(tabs)/climbs/create`, a `modal` in the **climbs-tab** stack — a different navigator, mounted
+_beneath_ the root modal. A `router.push('/(tabs)/climbs/create')` fired from inside the player
+pushed create into a navigator that was already covered: create stacked **under** the still-live
+player. (When create was a bottom-sheet drawer, it also stranded a scrim over the search list
+once you navigated away.) New climb is a root route now (`/create-climb`, and the old path
+redirects to it), but two root modals still stack in push order, so the player must be gone
+before create is pushed.
 
 **The fix: finish each live surface in order, then push.** An edit/remix action claims a
 one-action guard synchronously, before closing its custom overlay. It then awaits the source
@@ -838,7 +930,7 @@ callback invoked _after_ the player already disappeared still returns `aborted` 
 the action guard is set before the first asynchronous boundary.
 
 `handleSwitchBoardFromDrawer` in `drawer-host-provider.tsx` does the same
-`router.dismiss()` → `router.push('/boards')` when the play drawer's board-mismatch overlay
+`router.dismiss()` → `router.push('/boards')` when the player's Switch to {board} (#8510)
 routes to the board picker — but copy the shape, not the code: it is **ungated**, so in a
 pane (the JS tablet shell or the iPhone Duo's split, where there is no `/play` route) it pops
 whatever is focused instead. The gated
@@ -864,6 +956,70 @@ Two things that are easy to get wrong:
 
 The rule of thumb: **before pushing a route, ask which navigator it lands in.** Same navigator
 is fine. A navigator _below_ the modal you're standing in needs the dismiss first.
+
+## Same-navigator modal inheritance (a root route pushed over a root modal)
+
+The opposite case also goes wrong, quietly. The board picker (`/boards`) is a root `modal`.
+Pushing a root route that has **no `presentation`** from inside it (`/gyms`, `/gyms/edit`,
+`/gyms/analytics`, `/auth/login`) does not push a card: expo-router presents it as **another
+modal**, because a modal sits under it. On iOS that is a second page sheet on the first, with
+its own rounded top; on `/gyms` it also carried the gym map's draggable panel, three rounded
+tops in a row.
+
+expo-router 58 (`build/react-navigation/native-stack/utils/getModalRoutesKeys.js`) decides it
+here, walking the root stack's routes in order:
+
+```js
+if (acc.length && !presentation || presentation === 'modal' || /* …every other modal kind */) {
+  acc.push(route.key);
+}
+```
+
+Once one route is a modal (`acc.length`), every later route with no `presentation` joins it.
+`NativeStackView` then renders it with `presentation = 'modal'`, and in development it warns:
+_"Route … has no presentation option, so it is shown as a modal because a modal screen is below
+it."_ Giving the root route `presentation: 'card'` is no fix either: on iOS a card above a modal
+is pushed behind the modal (the next warning in the same file).
+
+**The rule: a screen the picker opens is registered in the picker's own stack.** Add a one-line
+re-export under `app/boards/` and register it in `app/boards/_layout.tsx`:
+
+```tsx
+// app/boards/gyms/edit.tsx
+export { default } from '../../gyms/edit';
+```
+
+The gym screens all have one: `app/boards/gym/[gym].tsx`, `app/boards/gyms.tsx`,
+`app/boards/gyms/edit.tsx` and `app/boards/gyms/analytics.tsx`, and so does Edit board's Manage
+access (`app/boards/privacy-access.tsx`). The gym map's two files each name their own shell
+(`GymFinderMapScreen` at the root, `GymFinderCardScreen` in the picker) instead of re-exporting
+one screen. A screen registered in both stacks pushes into the one it stands in: the builders in
+`src/components/gym-page/gym-page-route.ts` (`gymPageHref`, `gymMapHref`, `gymEditHref`,
+`gymAnalyticsHref`) take a stack, and `useGymRouteStack()` reads it from
+`GymRouteStackContext`, which `app/boards/_layout.tsx` provides as `boards` around its `<Stack>`
+(the default is `root`).
+
+**Never read the stack from `useSegments()`.** Segments are the FOCUSED route, not the one a
+screen is mounted in: the root gym map under a Boards modal would read `boards`, swap its shell
+and remount its map, and the picker's copy would read `root` the moment anything above it has
+focus. The context is fixed by where the screen is registered.
+
+A screen that can only ever be inside the picker (`addBoardRoute('gym_map')`) names the `boards`
+copy directly.
+
+Sign-in has no copy: from inside the picker `openSignIn(router, stack)`
+(`src/lib/routing/open-sign-in.ts`) calls `router.dismissTo('/auth/login')`, which pops the picker
+and puts sign-in in its place (StackRouter's `POP_TO` with no `auth` below), so it opens as the
+full-screen card it is from the tabs. The root `auth` screen keeps no `presentation`:
+`transparentModal` there would change every sign-in in the app for a path no native climber
+reaches today (AuthProvider replaces the whole app with a redirect to sign-in while signed out).
+
+Inside the picker the iPad spray screens are plain pushes too. A `modal` presentation there was a
+card on the Boards card, not the full-screen cover the old comments promised.
+
+Left as they are, by design: short confirm sheets over the picker (ExistingWallsSheet,
+WallNotListedConfirmSheet, the duplicate and serial prompts, board details, share and report) and
+ClaimGymSheet on the gym page. Each is one decision, not a screen to move around in.
 
 ## A latency footgun (any route)
 
@@ -906,7 +1062,7 @@ targets. Its cleanup retires only the nonce it actually served, including that
 nonce's board override. The host retries an explicitly requested navigation once
 after unmount when a newer target is still pending. This retry preserves the
 nonce and checks the credential generation; it excludes pane opens,
-`navigate: false`, superseded targets, and targets another route already consumed.
+superseded targets, and targets another route already consumed.
 
 The tablet-shell and phone-split panes do not receive this route-owned animation. Keep the modal's
 live-behind presentation and accessory-host mount rules above when changing it.
@@ -949,39 +1105,70 @@ per sheet so an account change resets each draft.
   `/play` is itself a root `transparentModal`, so a tab-stack push landed *beneath* the player (the
   rule-1 trap above). The deep-link param is `proposalUuid`, plus `climbUuid` / `boardType` when the
   caller has them.
-- **New climb** (`/(tabs)/climbs/create`) — a focused modal task, like Mail's compose or a new
-  reminder (HIG "Modality"), so a **`modal`** route: on iPhone a pageSheet that covers the
-  screen with the climbs list scaled behind it, on Android an M3 full-screen dialog that slides
-  up (`animation: 'slide_from_bottom'`, Android only, so iOS keeps its own). iPad
-  also uses a native editing card. `CreateDrawer` measures its root's width and
-  height and fits the board to that card, with no status-bar inset inside it.
-  It used to be a
-  `transparentModal` hosting a two-detent `@expo/ui` bottom sheet (`CreateDrawer`) with a
-  collapse chevron, which read like a music player's mini-player; that sheet is gone, and
-  `CreateDrawer` is now just the editor body. Four decisions carry it:
+- **New climb** (`/create-climb`, root stack; `/(tabs)/climbs/create` redirects there) — a
+  focused modal task, like Mail's compose or a new reminder (HIG "Modality"). On an iPhone it
+  is a full-screen **`transparentModal`** with an opaque backing, the same shape as the player:
+  a `modal` pageSheet left the climbs list showing behind a card, and `fullScreenModal` is
+  banned over `NativeTabs` (rule 2). A regular-width iPad and the iPhone Duo's inner display
+  keep the native editing **`modal`** card, decided by size class when the route is pushed
+  (`create-climb-presentation.ts`). Android keeps its M3 full-screen dialog
+  (`animation: 'slide_from_bottom'`, a `modal` route). `CreateDrawer` measures its root's width
+  and height and fits the board to whatever it got; it pads for the status bar everywhere
+  except inside the iPad card. Five decisions carry it:
+  - **Two steps, one route.** Step 1 is the board and its tools under a top bar (X, the name with
+    the save status as its subtitle, ⋯ in its own glass circle, a brand Next capsule). Under the
+    brush chips sits the player's full-width **Put on board** button (`CreateWallButton`, the
+    model is `resolveCreateWallControl`): a tap connects if needed, saves a climb the account
+    hasn't seen yet, and puts it on the wall; Disconnect board once it is up, a hold for the
+    board sheet. It replaced the tool row's bulb and its unlabelled queue glyph. Next
+    opens Details (name, description, rules, one Save) laid over step 1, which stays mounted, so
+    Back finds the same board and zoom. Android's back on Details steps back to the board. Save
+    opens the content-sized **Save climb** sheet (`ModalSheet`, rows Public / Ask for feedback /
+    Draft); a row tap saves at once, and the save runs after the sheet has gone
+    (`onFullyDismissed`), never while it is still sliding.
   - **Swipe-down is off** (`gestureEnabled: false`). Painting and pinching the board are drags,
-    and a pageSheet's dismiss pan would fight them (rule 3). HIG allows switching interactive
+    and a modal's dismiss pan would fight them (rule 3). HIG allows switching interactive
     dismissal off when it conflicts with the content's own gestures.
   - **An X leads the top bar** (`SheetTopBarLeadingButton kind="close"`), not Cancel: leaving
-    loses nothing, because the autosave flushes the draft on unmount and the next open restores
-    it. Its accessibility hint says so. Android's back does the same close (a focus-gated
-    `BackHandler`), and both show the "draft kept" toast after the pop. Save is the trailing
-    confirm; the ⋯ menu sits before it. While the hold-role sheet is up, back closes that sheet
-    (it is a native dialog that takes back itself; the editor's handler also checks).
-  - **The top bar is pinned above the scroll**, so the X and Save never move. The keyboard is
-    handled by the scroll: `automaticallyAdjustKeyboardInsets` on iOS, and on Android padding by
-    `useKeyboardHeight()`. On Android a `modal` route is an ordinary fragment in the activity
-    window (react-native-screens `ScreenStack.adapt`), not a dialog, but the app is edge-to-edge
-    (`decorFitsSystemWindows(false)`), so `adjustResize` resizes nothing on any route and the
-    keyboard draws over the scroll. RN reports the IME inset minus the nav bar, and the scroll's
-    pad already carries the window inset, so the two add up to the keyboard's full height.
-  - **Loading a draft or starting a new climb calls `router.setParams`**, never
-    `router.replace`: a replace drops the modal and presents a new one, so the sheet would slide
-    away and back. The editor is keyed on those params, so it still remounts cleanly.
+    loses nothing. Signed in, the climb is autosaved to the account as a draft; otherwise the
+    phone keeps it. After the pop, a toast with an Open action says which ("Saved to your
+    drafts" opens My climbs on its Drafts side; "Kept on this phone" reopens the editor). The
+    toast fires after the pop because the toast overlay draws behind a native modal. Android's
+    back does the same close (a focus-gated `BackHandler`). While the hold-role sheet is up,
+    back closes that sheet (it is a native dialog that takes back itself; the editor's handler
+    also checks).
+  - **The top bar is pinned above the scroll**, so the X and Next never move. The keyboard is
+    handled by Details' own scroll: `automaticallyAdjustKeyboardInsets` on iOS, and on Android
+    padding by `useKeyboardHeight()`. On Android a `modal` route is an ordinary fragment in the
+    activity window (react-native-screens `ScreenStack.adapt`), not a dialog, but the app is
+    edge-to-edge (`decorFitsSystemWindows(false)`), so `adjustResize` resizes nothing on any
+    route and the keyboard draws over the scroll. RN reports the IME inset minus the nav bar,
+    and the scroll's pad already carries the window inset, so the two add up to the keyboard's
+    full height.
+  - **Opening a draft or starting a new climb calls `router.setParams`**, never
+    `router.replace`: a replace drops the modal and presents a new one, so the screen would
+    slide away and back. The editor is keyed on those params, so it still remounts cleanly.
 
-  `HoldRoleSheet` presents above the modal, like the player's sub-sheets, and the BLE device
-  picker is hosted inside the route (`DevicePickerSheetHost registerExternal`). Not
-  `fullScreenModal` (rule 2): the route is under `NativeTabs` on iPhone.
+  - **Drafts open from step 1 inline, not from a sheet.** A collapsed "My climbs" row sits under
+    the tools (its closed height is in the board's budget, so step 1 still fits without a scroll)
+    and expands in place into the five most recent drafts from every board plus "See all in My
+    climbs". The page scrolls only while it is open. A draft tap settles the climb on screen the
+    way the X does, then swaps the editor with `router.setParams`; "See all" leaves the editor
+    and opens My climbs on its Drafts side (or just goes back, when the creator was opened from
+    My climbs). Where the closed row would push the board onto its 200 pt floor (a route on an
+    iPhone SE), nothing is reserved for it and "My climbs · N" takes the action bar's status line
+    instead; a tap opens the shelf and scrolls to it. The route re-checks an archived spray wall
+    on every swap, so a draft on one is refused as a fresh open would be.
+
+  `HoldRoleSheet` and the Save sheet present above the route, like the player's sub-sheets, and
+  the BLE device picker is hosted inside the route (`DevicePickerSheetHost registerExternal`).
+- **Gym page** (`/gyms/[gym]`) — a destination (notifications and the claim approval open it)
+  that hosts its own sheets (claim, report) → pushed route. Registered twice: on the root stack,
+  and as a one-line re-export at `app/boards/gym/[gym].tsx` so the board picker pushes it inside
+  its own modal stack. `gymPageHref(gymUuid, stack)` picks the copy. The board detail sheet's
+  "At {gym}" row suspends, pushes the picker's copy and re-presents on return (rule 1). The gym
+  map, the gym editor and the gym's insights follow the same two-copy pattern
+  (`gymMapHref`, `gymEditHref`, `gymAnalyticsHref`; "Same-navigator modal inheritance").
 - **Player (now-playing)** — immersive full-screen, hosts 5–6 sub-sheets that must stack above
   it → `transparentModal` + opaque backing route. The exception that proves rule 1.
 - **Boards picker / share-beta / join** — self-contained flows from a tab → `modal` card.
@@ -997,6 +1184,11 @@ per sheet so an account change resets each draft.
   folder; `useScopedRouter` resolves the push into the stack the Logbook is in. Its picks come back
   through `logbook-setter-handoff.ts`, addressed by a per-Logbook `handoffId`, because two Logbooks
   can be mounted at once. "Show climbs" hands them back with `apply` and the suspended sheet closes.
+- **Logbook screen** (`/users/[userId]/logbook`, #8682) — a full list with its own search in the
+  bar, so an ordinary push, never a sheet or a `fullScreenModal` (rule 2). It sits beside the public profile in
+  the root stack and is mirrored into every tab's `users/[userId]` folder, so the tab bar stays and
+  back returns to the tab that pushed it. Its filter sheet and setter picker work as on the Profile
+  tab's Logbook.
 - **Onboarding** (the walkthrough, replayed from Settings) — an immersive cover presented
   over the live tabs, so `transparentModal` + an opaque backing, like the player (rule 2). It was a
   `fullScreenModal` until #5654. Like the player it counts as a tabs-chrome route
@@ -1008,7 +1200,10 @@ per sheet so an account change resets each draft.
   the tabs, so rule 2 is not in play.
 - **Board picker** (`/boards`) — the top (At {gym}, or what the Bluetooth scan heard), Your
   boards and Near you are sections of the one scrolling route, and the ways to add a board are a native menu off the + in
-  its top bar (`AddBoardMenu`), never a sheet. The Bluetooth quickstart sheet that the slot
+  its top bar (`AddBoardMenu`), never a sheet. With the `add-board-wizard` flag the + is one
+  button that pushes the add-a-board wizard (`/boards/add`, pushed routes in the boards stack, the
+  multi-step chrome above), and Set up's long Layout or Size lists are a pushed checklist
+  (`/boards/add/setup-option`), not a sheet over the form. The Bluetooth quickstart sheet that the slot
   replaced was the one sheet the picker presented besides the board details sheet.
 - **Crowdsourced-QA verdict sheet** (`QaVerdictSheet`) — opened from a user-drawer row, so it
   follows the same root-hosting rule as `FeedbackSheet`: mounted at the `UserDrawerProvider` root,
@@ -1036,10 +1231,11 @@ per sheet so an account change resets each draft.
   nested navigator costs you the back-swipe and the inherited header for nothing — the depth is
   already expressed by the route names. Reach for the same shape for any settings screen that grows
   sub-pages.
-- **Spray-wall flows on iPad** (`/boards/spray/new`, `/holds`) stay native modal
-  cards over the adaptive tab sidebar. The hold editor and scan step measure the
-  card area to choose their phone/tablet layout and fit the photo. iPad maintenance
-  screens retain an X through the leave guard and can hide the home indicator.
+- **Spray-wall flows on iPad** (`/boards/spray/new`, `/holds`) are plain pushes inside
+  the Boards sheet, as on a phone: a `modal` there was a card on the Boards card
+  ("Same-navigator modal inheritance"). The hold editor and scan step choose their
+  phone/tablet layout from the window and fit the photo to the sheet. The back chevron
+  leaves through the leave guard, and the home indicator fades.
   `fullScreenModal` would snapshot the native tab container (rule 2).
 - **Account** (`/account`) is the native iOS avatar sheet. Settings and Edit profile
   push inside its own stack; Back returns to the account menu. Android and the
@@ -1048,8 +1244,8 @@ per sheet so an account change resets each draft.
   avatar taps reuse one route before it mounts (#7124). User search, connections, profiles and Settings
   opened directly from a tab resolve into that tab's stack, preserving the tab bar.
   My playlists closes the menu first, then uses `router.navigate` to reach Discover's
-  playlist list. After the menu has popped, `dismissTo` from another tab targets the
-  tab navigator with an unsupported `POP_TO` action (#6508).
+  playlist list. Expo Router 58.1.1 also supports `dismissTo` across tabs. Its tab
+  navigator now handles the `POP_TO` action that failed in #6508.
   Support opens the in-app browser while the iOS Account sheet stays mounted.
   React unmount plus one frame does not mean native modal dismissal has finished;
   opening the browser during that dismissal can immediately close it again. A
@@ -1149,33 +1345,21 @@ A `react-native-screens` bump is a native-fingerprint change. It lands on `main`
 store builds, temporarily pausing OTA delivery to older binaries until users install the release
 (see `docs/operations/mobile-ota-updates.md`).
 
-## Player zoom from the tab accessory
+## Player open from the tab accessory
 
-On iPhone and iPad with the native tab accessory, tapping the current climb uses Router's native
-`Link.AppleZoom` source and `/play`'s `Link.AppleZoomTarget`. The tap stages the
-current queue head with `openPlayDrawer(climb, { navigate: false })` before Link
-navigates. This preserves the board override and existing play-target reset rules
-without a second navigation. Keep the source mounted in the tab accessory while
-the transparent player is open so closing it can zoom back to the same climb.
+The mini-player in the tab accessory opens `/play` with the same `openPlayDrawer` call and the same
+slide as a climb row. There is no zoom.
 
-Reduce Motion, floating toolbar hosts, Android and web use the existing opener. The iPad zooms
-from its accessory into the full-screen player like Music's MiniPlayer; it has no pane to open
-instead. The player's native interactive dismissal stays
-disabled; its existing vertical swipe owns dismissal, so two gestures cannot
-compete. Keep the lightbulb and tick controls outside the zoom source.
+It used to open with Router's `Link.AppleZoom` into a `Link.AppleZoomTarget` on `/play` (#7733).
+That zoom was removed in #8126 for two reasons:
 
-The zoom shrinks the tabs screen behind the transparent player to about 92%, and only UIKit's own
-animated dismiss grows it back (#7733). So a zoom-presented player closes through UIKit on every
-path: the chevron already did, and a committed swipe settles the card back to rest and calls the
-animated `router.dismiss()` at once. It never slides offscreen first and then dismisses with
-`animation: 'none'`, which showed the shrunken list during the slide and snapped it to full size
-after. The accessory's Link press records the zoom (`src/lib/player-zoom-presentation.ts`) and
-`usePlaySwipeDismiss` reads it once on mount. Players opened any other way keep the slide.
+- A tap or swipe while UIKit was still running the zoom's close could leave the player frozen
+  half-way, so the climber had to force-quit the app.
+- The zoom also had to bypass the player's own swipe close, and it hid the player from VoiceOver
+  (#7082).
 
-While VoiceOver runs, the accessory uses the existing opener too (#7082). After UIKit's zoom, the
-player's whole subtree and the zoom source itself are missing from the accessibility tree, while
-the row-style open keeps both. iOS tells React Native nothing about Voice Control, Switch Control or
-Full Keyboard Access, so those users still get the zoom and its missing tree.
+Don't bring the zoom back unless a device test shows UIKit can survive a re-open and a close during
+the zoom transition.
 
 ## See also
 
@@ -1193,8 +1377,9 @@ form or a different record. On Android, `DialogProvider` hosts the Paper dialog
 directly inside a transparent React Native `Modal`: a root Paper `Portal` renders
 below Expo’s separate native sheet window and makes the discard prompt unreachable.
 Do not put that Portal inside the modal; it still renders back at the app root.
-Android Back and the dialog scrim cancel only the current queued prompt. Web keeps
-the Portal and iOS keeps its native alerts/action sheets. Native Android API 36
+Android Back and the dialog scrim cancel only the current queued prompt. Browser confirmations
+also use a React Native modal above the active sheet or dialog; Paper menus stay in the local
+surface's Portal host. iOS keeps its native alerts/action sheets. Native Android API 36
 QA at 1080×1920 and 130% text shows the difference after Close:
 [unreachable prompt](images/feedback-discard-before.png),
 [visible warning](images/feedback-discard-after.png). Keep editing, Android Back,

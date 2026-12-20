@@ -38,7 +38,9 @@ export function useLostHoldRemix({ displayedClimb, renderBoardConfig, dismissPla
   }, [climbUuid, resetActionGuard]);
 
   const remix = useCallback(() => {
-    if (!displayedClimb) return;
+    if (!displayedClimb) {
+      return;
+    }
     openRemix(displayedClimb, renderBoardConfig, () =>
       trackSprayEvent(climbRemixedFromBroken({ lostHoldCount, source: 'play_drawer' })),
     );

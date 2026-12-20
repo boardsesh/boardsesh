@@ -43,7 +43,11 @@ beforeEach(async () => {
   filePath = join(directory, 'artifact.db');
   const artifact = new DatabaseSync(filePath);
   try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
+    for (const migration of MIGRATIONS) {
+      for (const statement of migration.statements) {
+        artifact.exec(statement);
+      }
+    }
     artifact.exec(`
       ALTER TABLE board_climbs ADD COLUMN future_column TEXT;
       INSERT INTO board_climbs (uuid, board_type, layout_id, compatible_size_ids, is_hidden, updated_at, sync_seq)

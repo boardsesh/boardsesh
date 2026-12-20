@@ -6,6 +6,44 @@
     "mustBeSignedIn": "You must be signed in"
   },
   "mobile": {
+    "highlightShare": {
+      "beta": "Beta",
+      "text": "Text",
+      "betaHint": "Choose Beta to show the board or Text to leave it out. Sharing directly to Stories hides the Boardsesh name.",
+      "copySticker": "Copy sticker",
+      "copiedSticker": "Sticker copied",
+      "copyStickerFailed": "Couldn’t copy the sticker. Try saving it to Photos.",
+      "title": "Share",
+      "personal": "My session",
+      "crew": "Crew recap",
+      "results": "Whose results to share",
+      "card": "Card",
+      "minimal": "Minimal",
+      "visual": "Visual",
+      "format": "Card or sticker style",
+      "loading": "Preparing preview",
+      "cardPreview": "Full-screen Story card",
+      "stickerPreview": "Transparent sticker",
+      "unavailable": "Can’t load this image. Check your connection or access.",
+      "retry": "Try again",
+      "story": "Instagram Story",
+      "reel": "Reel",
+      "reelHint": "Choose Minimal or Visual for a Reel sticker. Stories omit the Boardsesh name.",
+      "stickerHint": "Pick your own video for a Reel. Stories omit the Boardsesh name.",
+      "install": "Instagram is unavailable. Save the image to use it in another app.",
+      "save": "Save",
+      "saveCard": "Save card to Photos",
+      "saveSticker": "Save sticker to Photos",
+      "saved": "Saved to Photos",
+      "clip": "Choose a video between 3 and 60 seconds.",
+      "failed": "Couldn’t open Instagram. Try again or save the image.",
+      "saveFailed": "Couldn’t save. Check your connection and Photos access.",
+      "link": "Share link",
+      "more": "More sharing options",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn’t copy the link."
+    },
     "avatar": {
       "viewProfile": "View {{name}}'s profile",
       "thisClimber": "this climber"
@@ -28,6 +66,9 @@
         },
         "home": {
           "title": "Home"
+        },
+        "discover": {
+          "title": "Discover"
         },
         "earlyAccess": {
           "title": "Early access"
@@ -380,6 +421,15 @@
         "personalGrades": "Use my grades",
         "personalGradesDescription": "Show the grade you gave a climb instead of the crowd's, and sort and filter by it."
       },
+      "tabBarSearch": {
+        "sectionTitle": "Tab bar",
+        "title": "Search from the tab bar",
+        "footer": "Climbs gets its own button at the right of the tab bar, with a field for climb names. Off, it's a regular tab and you search names in Filters. Takes effect after you restart Boardsesh.",
+        "restartTitle": "Restart Boardsesh?",
+        "restartMessage": "The new tab bar shows after a restart.",
+        "restartNow": "Restart now",
+        "restartLater": "Later"
+      },
       "offline": {
         "title": "Offline",
         "offlineMode": "Offline mode",
@@ -496,24 +546,55 @@
           "board": "Your board",
           "session": "Session",
           "projects": "Your projects",
+          "newBenchmarks": "New benchmarks",
           "playlists": "At your level",
           "climbingNow": "Climbing now",
           "beta": "Fresh beta",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Your logbook import",
+          "yearRecap": "Your year recap"
         },
         "descriptions": {
           "week": "Sessions, sends and weeks running",
           "board": "Browse climbs or change board",
           "session": "Your last workout, or start a session",
-          "projects": "Climbs you tried and haven't sent",
-          "playlists": "At your level, Hidden gems and Fresh",
+          "projects": "Climbs you've logged attempts on but haven't sent",
+          "newBenchmarks": "Shows when your boards get new benchmarks.",
+          "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
-          "feed": "Sessions and new climbs from your crew. Always last."
+          "feed": "Sessions and new climbs from your crew. Always last.",
+          "logbookImport": "While a logbook copies, and once it lands",
+          "yearRecap": "In December and January, for a year with 10 sends or more"
         },
         "presets": {
           "default": "Default",
           "custom": "Custom"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "On Discover",
+        "footer": "Hidden shelves don't load at all. Changes apply right away, on this phone only.",
+        "restoreDefaults": "Restore default",
+        "sections": {
+          "yourPlaylists": "Your playlists",
+          "pick": "Boardsesh pick",
+          "moreFromBoardsesh": "More from Boardsesh",
+          "newBenchmarks": "New benchmarks",
+          "popular": "Popular",
+          "setters": "Setters",
+          "new": "New",
+          "following": "From climbers you follow"
+        },
+        "descriptions": {
+          "yourPlaylists": "Saved, made by you and your smart lists, as quick tiles",
+          "pick": "One Boardsesh list for your board, ready to play",
+          "moreFromBoardsesh": "Lists Boardsesh rebuilds every night, and ones picked for you",
+          "newBenchmarks": "Boardsesh lists of the newest benchmarks on your board",
+          "popular": "The most saved public playlists",
+          "setters": "Climbers who set on your board",
+          "new": "The newest public playlists",
+          "following": "New public playlists from your crew"
         }
       },
       "climbList": {
@@ -593,7 +674,9 @@
           "wallButton": "Wall button",
           "lightbulb": "Lightbulb",
           "footer": "Both controls connect, light the climb and show who holds the board. Hold while connected for board options. Read the wall button’s label: You are driving the wall means each climb you pick lights up; tap it to stop driving. Your phone stays connected unless Disconnect Bluetooth when driving ends is on. When a drive has a time limit, a clock beside the label and the shrinking frost show when it stops. The lightbulb sits at the top right."
-        }
+        },
+        "mirrorBadge": "Show mirror sends on the button",
+        "mirrorBadgeDescription": "A small mark on Mirror shows your best result on the mirror at this angle."
       },
       "climbView": {
         "title": "Climb view",
@@ -669,8 +752,7 @@
       "title_one": "1 send is on its way",
       "title_other": "{{count}} sends are on their way",
       "body_one": "You logged it, but it never reached us. We found it and put it back in the queue. It goes up as soon as you're online, so there's no need to log it again.",
-      "body_other": "You logged them, but they never reached us. We found them and put them back in the queue. They go up as soon as you're online, so there's no need to log them again.",
-      "dismiss": "Got it"
+      "body_other": "You logged them, but they never reached us. We found them and put them back in the queue. They go up as soon as you're online, so there's no need to log them again."
     },
     "about": {
       "title": "About",
@@ -804,6 +886,10 @@
       "intro": "Latest changes",
       "currentBuild": "Updated {{date}}",
       "currentBuildVersion": "Version {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "Sideloaded APK"
+      },
       "category": {
         "new": "New",
         "improved": "Improved",
@@ -938,13 +1024,63 @@
       "hideCard": "Hide this card",
       "settingTitle": "Show support asks",
       "settingFooter": "A Support Boardsesh row in Account, and a card on Home in the first week of each month."
-    }
+    },
+    "more": {
+      "accessibility": {
+        "mode": {},
+        "sliders": {},
+        "shapes": {},
+        "preview": {},
+        "cvd": {},
+        "compare": {},
+        "brush": {},
+        "size": {},
+        "roles": {}
+      },
+      "storage": {},
+      "appearance": {},
+      "gradeFormat": {},
+      "displayOptions": {},
+      "offline": {},
+      "language": {},
+      "diagnostics": {},
+      "integrations": {},
+      "syncIssues": {},
+      "signOut": {}
+    },
+    "previewChannels": {}
   },
   "lightControl": {
     "turnOffAll": "Turn off all lights",
     "lightAdjacentHolds": "Light the hold above",
     "lightAdjacentHoldsHelp": "Adds a dimmer LED above each lit start and hand hold. Needs a MoonBoard controller with the additional-LED feature.",
-    "disconnect": "Disconnect board"
+    "spraywallLightAdjacentHoldsHelp": "Lights the assigned LEDs above each lit hold in white at 25% brightness.",
+    "disconnect": "Disconnect board",
+    "quantum": {
+      "open": "Open Quantum layers",
+      "layerTitle": "{{color}} layer",
+      "layerAction": "{{color}} layer: {{action}}",
+      "colors": {
+        "green": "Green",
+        "cyan": "Cyan",
+        "magenta": "Magenta",
+        "yellow": "Yellow"
+      },
+      "foreign": "In use by another climber",
+      "boardFull": "All four wall slots are in use",
+      "noClimb": "Choose a climb to light",
+      "routeMissing": "This climb has no controller route",
+      "saveFirst": "Save this climb before lighting it",
+      "geometryMissing": "LED positions aren't ready for this climb",
+      "multiFrameUnsupported": "Multi-frame climbs can't be lit on Quantum yet",
+      "tooManyHolds": "This climb exceeds the 92-light limit in Boardsesh",
+      "actionFailed": "Couldn't update the board. Try again.",
+      "active": "On the wall",
+      "remove": "Turn off my lights",
+      "removeColor": "Turn off my {{color}} lights",
+      "invalidFrames": "This climb's holds couldn't be read",
+      "sessionDriver": "The phone that started this session controls the lights"
+    }
   },
   "bluetooth": {
     "boardNotFound": "Couldn't find your board. Make sure it's on and nearby — and if another phone is connected to it, disconnect there first.",
@@ -1005,7 +1141,7 @@
     "shareFailed": "Failed to share"
   },
   "myBoards": {
-    "title": "Manage boards"
+    "title": "Your boards"
   },
   "myGyms": {
     "roleOwner": "Owner",
@@ -1163,8 +1299,7 @@
       "delete": "Failed to delete comment",
       "reply": "Failed to post reply",
       "loadReplies": "Failed to load replies"
-    },
-    "signInToSuggestGrade": "Sign in to suggest a grade"
+    }
   },
   "vote": {
     "upvote": "Upvote",
@@ -1223,7 +1358,9 @@
     "empty": "No beta videos yet",
     "openClimb": "See {{climb}} and its beta",
     "openVideo": "Watch {{creator}}’s beta on {{platform}}",
-    "watchOn": "Watch beta on {{platform}}"
+    "watchOn": "Watch beta on {{platform}}",
+    "watch": "Watch the beta",
+    "showAll": "Show all {{total}} videos"
   },
   "ascents": {
     "deleteTitle": "Delete ascent",
@@ -1251,6 +1388,7 @@
     "tagline": "Your boards. One app. Free for your next session.",
     "navLabel": "Footer",
     "trademarkNote": "Works with {{boards}} boards. Boardsesh is independent and is not made or endorsed by any board maker, including Aurora Climbing. Trademarks belong to their owners.",
+    "storeTrademarks": "Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.",
     "links": {
       "about": "About",
       "support": "Support Boardsesh",
@@ -1276,7 +1414,8 @@
       "discord": "Discord",
       "developers": "Developers",
       "bluetooth": "Board won’t connect?",
-      "reportBug": "Report a bug"
+      "reportBug": "Report a bug",
+      "appGuides": "Board app comparisons"
     },
     "openBrowser": "Open it in your browser"
   },
@@ -1301,5 +1440,9 @@
     "continue": "Continue to Boardsesh",
     "formPending": "Our terminology form is not ready yet. You can still help through Help translate in Settings → General.",
     "formDescription": "Fill out our Google Form to help us choose natural Chinese climbing terms."
+  },
+  "moonboardImport": {},
+  "otaPreview": {
+    "metadata": {}
   }
 }

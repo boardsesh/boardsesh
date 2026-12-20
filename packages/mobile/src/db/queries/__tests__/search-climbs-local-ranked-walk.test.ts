@@ -135,7 +135,9 @@ async function readEveryPage(db: TestSqliteDb, overrides: Partial<ClimbSearchInp
     const result = await search(db, makeInput({ ...overrides, page }));
     uuids.push(...result.uuids);
     readersByPage.push(result.readers);
-    if (!result.hasMore) return { uuids, readersByPage };
+    if (!result.hasMore) {
+      return { uuids, readersByPage };
+    }
     expect(result.uuids).toHaveLength(PAGE_SIZE);
   }
   throw new Error('the list never ended');
@@ -220,7 +222,16 @@ async function insertGrade(
 
 const byRank = (left: SeedClimb, right: SeedClimb) => {
   const rank = (climb: SeedClimb) => (climb.ascents == null ? -1 : climb.ascents);
-  return rank(right) - rank(left) || (left.uuid < right.uuid ? 1 : left.uuid > right.uuid ? -1 : 0);
+  const resolveByRank = () => {
+    if (left.uuid < right.uuid) {
+      return 1 as const;
+    }
+    if (left.uuid > right.uuid) {
+      return -1;
+    }
+    return 0 as const;
+  };
+  return rank(right) - rank(left) || resolveByRank();
 };
 
 /** The order the full query defines: most ascents first, zero next, no count last, ties by uuid descending. */
@@ -263,15 +274,21 @@ function mixedBoard(): SeedClimb[] {
       framesCount: index % 9 === 0 ? 2 : 1,
     });
   }
-  for (let index = 0; index < 12; index++) climbs.push({ uuid: `null-count-${index}`, ascents: null });
-  for (let index = 0; index < 25; index++) climbs.push({ uuid: `no-stats-${String(index).padStart(2, '0')}` });
+  for (let index = 0; index < 12; index++) {
+    climbs.push({ uuid: `null-count-${index}`, ascents: null });
+  }
+  for (let index = 0; index < 25; index++) {
+    climbs.push({ uuid: `no-stats-${String(index).padStart(2, '0')}` });
+  }
   for (let index = 0; index < 10; index++) {
     climbs.push({ uuid: `unlisted-${index}`, ascents: 900 + index, listed: false });
     climbs.push({ uuid: `other-layout-${index}`, ascents: 800 + index, layoutId: 8 });
     climbs.push({ uuid: `other-size-${index}`, ascents: 700 + index, sizeIds: [7] });
     climbs.push({ uuid: `other-board-${index}`, ascents: 950 + index, boardType: 'tension' });
   }
-  for (let index = 0; index < 1600; index++) climbs.push({ uuid: `bulk-other-size-${index}`, sizeIds: [7] });
+  for (let index = 0; index < 1600; index++) {
+    climbs.push({ uuid: `bulk-other-size-${index}`, sizeIds: [7] });
+  }
   return climbs;
 }
 
@@ -322,8 +339,12 @@ describe('searchClimbsLocal: the ranked walk returns the full ordering', () => {
   it('hides sent and tried climbs, and carries the tick counts on its rows', async () => {
     const sent = new Set([counted(1), counted(2), counted(15), counted(149), 'no-stats-03']);
     const tried = new Set([counted(3), counted(15)]);
-    for (const climbUuid of sent) await insertTick(db, { climbUuid, status: 'send' });
-    for (const climbUuid of tried) await insertTick(db, { climbUuid, status: 'attempt' });
+    for (const climbUuid of sent) {
+      await insertTick(db, { climbUuid, status: 'send' });
+    }
+    for (const climbUuid of tried) {
+      await insertTick(db, { climbUuid, status: 'attempt' });
+    }
 
     const hideSent = await readEveryPage(db, { hideCompleted: true });
     expect(hideSent.uuids).toEqual(expectedOrder(climbs, (climb) => !sent.has(climb.uuid)));
@@ -447,12 +468,21 @@ describe('searchClimbsLocal: the ranked walk on boards with their own rules', ()
     const db = await openDatabase();
     const climbs: SeedClimb[] = [];
     for (let index = 0; index < 60; index++) {
+      const resolveSetIds = () => {
+        if (index % 4 === 0) {
+          return null;
+        }
+        if (index % 4 === 1) {
+          return [3];
+        }
+        return [1, 2];
+      };
       climbs.push({
         uuid: `moon-${String(index).padStart(2, '0')}`,
         boardType: 'moonboard',
         ascents: 100 + (index % 9),
         sizeIds: null,
-        setIds: index % 4 === 0 ? null : index % 4 === 1 ? [3] : [1, 2],
+        setIds: resolveSetIds(),
       });
     }
     for (let index = 0; index < 400; index++) {
@@ -691,9 +721,21 @@ describe('searchClimbsLocal: the ranked walk is bounded and index-served', () =>
     const first = await searchOn(recorder, makeInput({ page: 40 }));
     expect(first.captured.find(isEdgeProbe)?.binds).toEqual(['kilter', 40, 20_525]);
     expect(first.uuids[0]).toBe(rankUuid(800));
-    const sent = first.captured.map((query) =>
-      isEdgeProbe(query) ? 'edge' : isWalkRead(query) ? 'walk' : isLayoutCount(query) ? 'count' : 'other',
-    );
+    const sent = first.captured.map((query) => {
+      if (isEdgeProbe(query)) {
+        return 'edge';
+      } else {
+        if (isWalkRead(query)) {
+          return 'walk';
+        } else {
+          if (isLayoutCount(query)) {
+            return 'count';
+          } else {
+            return 'other';
+          }
+        }
+      }
+    });
     expect(sent.filter((kind) => kind !== 'other')).toEqual(['edge', 'walk', 'count']);
 
     // Once it has landed, the same page is held to an eighth of the layout.
@@ -762,7 +804,9 @@ describe('searchClimbsLocal: the ranked walk is bounded and index-served', () =>
     expect(result.readers).toEqual({ walk: 1, full: 0 });
 
     const explain = async (query: CapturedQuery | undefined): Promise<string[]> => {
-      if (!query) throw new Error('the statement was never sent');
+      if (!query) {
+        throw new Error('the statement was never sent');
+      }
       const rows = await db.getAllAsync<{ detail: string }>(`EXPLAIN QUERY PLAN ${query.sql}`, query.binds);
       return rows.map((row) => row.detail);
     };

@@ -242,24 +242,42 @@ const chapters: readonly TutorialChapter[] = [
   },
 ];
 
-const takes: readonly TutorialTake[] = chapters.map((chapter) => ({
-  id: chapter.id,
-  chapterId: chapter.id,
-  route: chapter.id === 'progress' ? 'profile' : 'boards',
-  flow: `packages/mobile/.maestro/tutorial/${chapter.id}.yaml`,
-  requiredMarks: chapter.beats.map((beat) => beat.fromMark),
-  // Capture requirements stay stable when an edit replaces an anchor with a measured crop.
-  requiredAnchors:
-    chapter.id === 'crew'
-      ? ['invite-qr', 'queue-row-avatar', 'play-next']
-      : chapter.id === 'spray'
-        ? ['board-surface']
-        : [],
-  minSeconds: 28,
-  ...(chapter.id === 'crew' ? { session: 'crew' as const } : {}),
-  ...(chapter.id === 'workouts' ? { session: 'workout' as const } : {}),
-  ...(chapter.id === 'search' ? { requiresDownload: true } : {}),
-}));
+const takes: readonly TutorialTake[] = chapters.map((chapter) => {
+  const resolveRequiredAnchors = () => {
+    if (chapter.id === 'crew') {
+      return ['invite-qr', 'queue-row-avatar', 'play-next'];
+    }
+    if (chapter.id === 'spray') {
+      return ['board-surface'];
+    }
+    return [];
+  };
+  return {
+    id: chapter.id,
+    chapterId: chapter.id,
+    route: chapter.id === 'progress' ? 'profile' : 'boards',
+    flow: `packages/mobile/.maestro/tutorial/${chapter.id}.yaml`,
+    requiredMarks: chapter.beats.map((beat) => beat.fromMark),
+    // Capture requirements stay stable when an edit replaces an anchor with a measured crop.
+    requiredAnchors: resolveRequiredAnchors(),
+    minSeconds: 28,
+    ...(chapter.id === 'crew'
+      ? {
+          session: 'crew' as const,
+        }
+      : {}),
+    ...(chapter.id === 'workouts'
+      ? {
+          session: 'workout' as const,
+        }
+      : {}),
+    ...(chapter.id === 'search'
+      ? {
+          requiresDownload: true,
+        }
+      : {}),
+  };
+});
 
 export const EVERGREEN_EPISODE: TutorialEpisode = {
   id: 'evergreen',
@@ -319,10 +337,11 @@ export const TUTORIAL_EPISODES: readonly TutorialEpisode[] = [EVERGREEN_EPISODE,
 
 export function tutorialEpisode(id: string): TutorialEpisode {
   const episode = TUTORIAL_EPISODES.find((candidate) => candidate.id === id);
-  if (!episode)
+  if (!episode) {
     throw new Error(
       `Unknown episode "${id}". Choose ${TUTORIAL_EPISODES.map((candidate) => candidate.id).join(', ')}.`,
     );
+  }
   validateTutorialEpisode(episode);
   return episode;
 }
@@ -335,22 +354,36 @@ export function validateTutorialEpisode(episode: TutorialEpisode): void {
     ...episode.chapters.map((chapter) => chapter.id),
     ...episode.chapters.flatMap((chapter) => chapter.beats.map((beat) => beat.id)),
   ]) {
-    if (!/^[a-z0-9][a-z0-9.-]*$/.test(identifier)) throw new Error(`Invalid tutorial identifier: ${identifier}`);
+    if (!/^[a-z0-9][a-z0-9.-]*$/.test(identifier)) {
+      throw new Error(`Invalid tutorial identifier: ${identifier}`);
+    }
   }
   for (const chapter of episode.chapters) {
-    if (identifiers.has(`chapter:${chapter.id}`)) throw new Error(`Duplicate chapter: ${chapter.id}`);
+    if (identifiers.has(`chapter:${chapter.id}`)) {
+      throw new Error(`Duplicate chapter: ${chapter.id}`);
+    }
     identifiers.add(`chapter:${chapter.id}`);
-    if (chapter.beats.length === 0) throw new Error(`Chapter ${chapter.id} has no teaching beats`);
+    if (chapter.beats.length === 0) {
+      throw new Error(`Chapter ${chapter.id} has no teaching beats`);
+    }
     for (const beat of chapter.beats) {
-      if (identifiers.has(`beat:${beat.id}`)) throw new Error(`Duplicate teaching beat: ${beat.id}`);
+      if (identifiers.has(`beat:${beat.id}`)) {
+        throw new Error(`Duplicate teaching beat: ${beat.id}`);
+      }
       identifiers.add(`beat:${beat.id}`);
-      if (!takeIds.has(beat.takeId)) throw new Error(`Beat ${beat.id} references missing take ${beat.takeId}`);
+      if (!takeIds.has(beat.takeId)) {
+        throw new Error(`Beat ${beat.id} references missing take ${beat.takeId}`);
+      }
       const take = episode.takes.find((candidate) => candidate.id === beat.takeId);
-      if (!take?.requiredMarks.includes(beat.fromMark))
+      if (!take?.requiredMarks.includes(beat.fromMark)) {
         throw new Error(`Beat ${beat.id} has an undeclared capture mark ${beat.fromMark}`);
-      if (!Number.isFinite(beat.seconds) || beat.seconds <= 0)
+      }
+      if (!Number.isFinite(beat.seconds) || beat.seconds <= 0) {
         throw new Error(`Beat ${beat.id} needs a positive duration`);
-      if (!beat.narration.trim() || !beat.label.trim()) throw new Error(`Beat ${beat.id} needs narration and a label`);
+      }
+      if (!beat.narration.trim() || !beat.label.trim()) {
+        throw new Error(`Beat ${beat.id} needs narration and a label`);
+      }
       if (
         beat.focus &&
         (Object.values(beat.focus).some(
@@ -365,5 +398,7 @@ export function validateTutorialEpisode(episode: TutorialEpisode): void {
       }
     }
   }
-  if (takeIds.size !== episode.takes.length) throw new Error(`Episode ${episode.id} has duplicate takes`);
+  if (takeIds.size !== episode.takes.length) {
+    throw new Error(`Episode ${episode.id} has duplicate takes`);
+  }
 }

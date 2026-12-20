@@ -60,18 +60,24 @@ export function ChunkLoadErrorScreen({ error }: { error: Error }) {
   useEffect(() => {
     // One recovery per error: the guard already caps reloads, this also keeps a
     // re-render from reporting the same failure twice.
-    if (recoveredErrorRef.current === error) return;
+    if (recoveredErrorRef.current === error) {
+      return;
+    }
     recoveredErrorRef.current = error;
     let cancelled = false;
     setState({ kind: 'recovering' });
     void recoverFromChunkLoadError(error)
       .then((outcome) => {
-        if (!cancelled) setState({ kind: 'settled', outcome });
+        if (!cancelled) {
+          setState({ kind: 'settled', outcome });
+        }
       })
       // Recovery catches its own failures today; if that ever changes, the
       // climber still gets the Reload button instead of a spinner-less dead end.
       .catch(() => {
-        if (!cancelled) setState({ kind: 'settled', outcome: 'exhausted' });
+        if (!cancelled) {
+          setState({ kind: 'settled', outcome: 'exhausted' });
+        }
       });
     return () => {
       cancelled = true;
@@ -82,20 +88,19 @@ export function ChunkLoadErrorScreen({ error }: { error: Error }) {
   const copy = COPY[stateKey];
   const showReloadButton = state.kind === 'settled' && state.outcome !== 'reloading';
 
+  const resolveName = () => {
+    if (stateKey === 'offline') {
+      return 'offline.unavailable' as const;
+    }
+    if (stateKey === 'unreachable') {
+      return 'server.unreachable' as const;
+    }
+    return 'refresh' as const;
+  };
   return (
     <View style={styles.container}>
       <View style={styles.iconContainer}>
-        <Icon
-          name={
-            stateKey === 'offline'
-              ? 'offline.unavailable'
-              : stateKey === 'unreachable'
-                ? 'server.unreachable'
-                : 'refresh'
-          }
-          size={48}
-          color={brandColorsDark.primary}
-        />
+        <Icon name={resolveName()} size={48} color={brandColorsDark.primary} />
       </View>
       <Text variant="title2" color={palette.label} style={styles.title}>
         {copy.title}

@@ -1,4 +1,5 @@
-import { eq, and, sql } from 'drizzle-orm';
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { randomUUID } from 'node:crypto';
 import * as Sentry from '@sentry/node';
@@ -72,8 +73,12 @@ const SYNCABLE_CREDENTIAL_STATUSES = ['pending', 'active', 'error'];
  * SQLSTATE, never a driver message or detail, which can quote the email.
  */
 function stagedDeletionFailureCode(error: unknown): string {
-  if (error instanceof CurrentStoreFoundationError || error instanceof FixedSystemOwnerOrderError) return error.code;
-  if (error instanceof GraphQLError && typeof error.extensions.code === 'string') return error.extensions.code;
+  if (error instanceof CurrentStoreFoundationError || error instanceof FixedSystemOwnerOrderError) {
+    return error.code;
+  }
+  if (error instanceof GraphQLError && typeof error.extensions.code === 'string') {
+    return error.extensions.code;
+  }
   const postgresCode = getPostgresErrorCode(error);
   return postgresCode && /^[0-9A-Z]{5}$/.test(postgresCode) ? postgresCode : 'unexpected';
 }
@@ -111,8 +116,12 @@ export const userMutations = {
         // to write, and an empty `set` would be invalid SQL — so skip the
         // write entirely in that case.
         const profileUpdates: { displayName?: string; avatarUrl?: string } = {};
-        if (input.displayName !== undefined) profileUpdates.displayName = input.displayName;
-        if (input.avatarUrl !== undefined) profileUpdates.avatarUrl = input.avatarUrl;
+        if (input.displayName !== undefined) {
+          profileUpdates.displayName = input.displayName;
+        }
+        if (input.avatarUrl !== undefined) {
+          profileUpdates.avatarUrl = input.avatarUrl;
+        }
 
         if (Object.keys(profileUpdates).length > 0) {
           // `updated_at` only has `defaultNow()`, so without stamping it here
@@ -173,7 +182,9 @@ export const userMutations = {
     } catch (error) {
       // A GraphQLError here is already client-safe and intentional (the
       // USER_NOT_FOUND above) — let it through untouched.
-      if (error instanceof GraphQLError) throw error;
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
 
       // drizzle masks the driver failure as "Failed query: <sql>" and keeps the
       // real PostgresError on `.cause`. Capture the true cause (with its pg
@@ -270,7 +281,9 @@ export const userMutations = {
       const { linkGeneration } = control;
 
       const waiting = await coalesceInteractiveRun(tx, key);
-      if (waiting) return { runId: waiting.runId, status: waiting.status, coalesced: true };
+      if (waiting) {
+        return { runId: waiting.runId, status: waiting.status, coalesced: true };
+      }
 
       const runId = await requestProviderSyncOn(tx, { ...key, linkGeneration, requestedBy: 'manual' });
       if (!runId) {
@@ -384,10 +397,22 @@ export const userMutations = {
             // Find this user's draft climbs first — the dependent-row cleanup below
             // needs the (boardType, uuid) pairs, and it must run before the drafts
             // themselves are deleted or the rows it targets would already be gone.
+            // A draft that was public once (hidden again since) is kept, and so is
+            // one another climber logged: boardsesh_ticks has no FK to the climb, so
+            // their ticks would be orphaned. Kept drafts survive with userId set to
+            // null by the users delete below.
+            const deletableDraft = and(
+              eq(dbSchema.boardClimbs.userId, userId),
+              eq(dbSchema.boardClimbs.isDraft, true),
+              isNull(dbSchema.boardClimbs.publishedAt),
+              // Correlated on the climb row being deleted; drizzle's notExists
+              // cannot reference the outer DELETE's table.
+              sql`NOT EXISTS (SELECT 1 FROM ${dbSchema.boardseshTicks} WHERE ${dbSchema.boardseshTicks.boardType} = ${dbSchema.boardClimbs.boardType} AND ${dbSchema.boardseshTicks.climbUuid} = ${dbSchema.boardClimbs.uuid} AND ${dbSchema.boardseshTicks.userId} <> ${userId})`,
+            );
             const draftClimbs = await tx
               .select({ uuid: dbSchema.boardClimbs.uuid, boardType: dbSchema.boardClimbs.boardType })
               .from(dbSchema.boardClimbs)
-              .where(and(eq(dbSchema.boardClimbs.userId, userId), eq(dbSchema.boardClimbs.isDraft, true)));
+              .where(deletableDraft);
 
             // board_climb_stats/_history/board_beta_links have no FK back to
             // board_climbs (stats can legitimately arrive before their climb during
@@ -400,10 +425,8 @@ export const userMutations = {
               await deleteClimbDependentRows(tx, draftBoardType, uuids);
             }
 
-            // Delete draft climbs created by this user
-            await tx
-              .delete(dbSchema.boardClimbs)
-              .where(and(eq(dbSchema.boardClimbs.userId, userId), eq(dbSchema.boardClimbs.isDraft, true)));
+            // Delete the draft climbs picked above, and only those.
+            await tx.delete(dbSchema.boardClimbs).where(deletableDraft);
 
             // Optionally remove setter name from published climbs
             if (input.removeSetterName) {
@@ -431,12 +454,15 @@ export const userMutations = {
             // will be cleaned up automatically by the database.
             // boardClimbs.userId has onDelete: 'set null', so published climbs
             // will have their userId set to null (preserved).
-            if (deletionExecution) await deleteIdentityAccount(tx, deletionExecution);
-            else {
+            if (deletionExecution) {
+              await deleteIdentityAccount(tx, deletionExecution);
+            } else {
               await tx.delete(dbSchema.users).where(eq(dbSchema.users.id, userId));
               // Between `auth-authority prepare` and `activate`: no plaintext
               // address of this account may stay in the projection.
-              if (legacyProjection === 'prepared') await releasePreparedAccountEmails(tx, userId);
+              if (legacyProjection === 'prepared') {
+                await releasePreparedAccountEmails(tx, userId);
+              }
             }
 
             // logbook_changes has no users FK, so the cascade leaves it alone, and
@@ -461,7 +487,9 @@ export const userMutations = {
         // redeploy, or an inconsistent prepared one) is operator state: log its code
         // and show the climber the same reply as a staged refusal. Every other legacy
         // failure keeps its existing contract.
-        if (!(error instanceof CurrentStoreFoundationError)) throw error;
+        if (!(error instanceof CurrentStoreFoundationError)) {
+          throw error;
+        }
         logger.error('[deleteAccount] Legacy account deletion refused', { failureCode: error.code });
         throw accountDeletionUnavailable();
       }
@@ -474,8 +502,7 @@ export const userMutations = {
       throw accountDeletionUnavailable();
     }
 
-    // Kiosks showing one of the account's boards keep their last snapshot until
-    // something wakes them: the boards are gone, so send each one a tombstone.
+    invalidateGymAndWallDirectories();
     for (const boardId of previewBoardIds) {
       try {
         await publishBoardQueuePreviewTombstoneForBoard(boardId);

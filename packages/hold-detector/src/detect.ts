@@ -80,7 +80,9 @@ export async function detect(
   const rotated = meta.orientation != null && meta.orientation >= 5;
   const photoWidth = (rotated ? meta.height : meta.width) ?? 0;
   const photoHeight = (rotated ? meta.width : meta.height) ?? 0;
-  if (!photoWidth || !photoHeight) throw new Error('could not read the photo dimensions');
+  if (!photoWidth || !photoHeight) {
+    throw new Error('could not read the photo dimensions');
+  }
 
   // The whole pipeline works on the long-side-resized photo; the caller's
   // coordinates are scaled back at the end.

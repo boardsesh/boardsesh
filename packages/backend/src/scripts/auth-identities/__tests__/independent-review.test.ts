@@ -59,7 +59,9 @@ it('rolls back a semantic failure after second-user writes and resumes actual pr
   const original = syncModule.syncIdentity;
   const spying = vi.spyOn(syncModule, 'syncIdentity').mockImplementation(async (...arguments_) => {
     await original(...arguments_);
-    if (arguments_[1] === ids[1]) throw new Error('SYNTHETIC_SEMANTIC_FAILURE_AFTER_WRITES');
+    if (arguments_[1] === ids[1]) {
+      throw new Error('SYNTHETIC_SEMANTIC_FAILURE_AFTER_WRITES');
+    }
   });
   const url = new URL(
     process.env.AUTH_PROTOTYPE_DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5433/postgres',
@@ -148,7 +150,9 @@ it('skips a user deleted between batch selection and its locked source read', as
   await environment.database.insert(userCredentials).values({ userId, passwordHash: 'synthetic-deleted-hash' });
   const original = syncModule.syncIdentity;
   const spying = vi.spyOn(syncModule, 'syncIdentity').mockImplementation(async (...arguments_) => {
-    if (arguments_[1] === userId) await environment.database.delete(users).where(eq(users.id, userId));
+    if (arguments_[1] === userId) {
+      await environment.database.delete(users).where(eq(users.id, userId));
+    }
     await original(...arguments_);
   });
   try {

@@ -60,6 +60,23 @@ export type DiscoveryBoardItem = {
    * worse than offering nothing).
    */
   isViewerOwner?: boolean;
+  /**
+   * The server's word on what the viewer may do with the board (see
+   * `BoardCardMenuItemState`). Set on the climber's own and followed boards;
+   * absent wherever the card offers no management.
+   */
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canRemoveFromGym?: boolean;
+  /**
+   * Waiting reports the viewer can act on (`UserBoard.openReportCount`): the
+   * creator's and gym staff's "Reported" pill and See reports row.
+   */
+  openReportCount?: number | null;
+  /** The viewer's own report on this board is waiting: the menu says Reported. */
+  viewerHasOpenReport?: boolean | null;
+  /** The gym the board is listed at, for "Remove from {gym}". */
+  gymName?: string | null;
   /** Whether the viewer pinned this board to the front of their list. */
   isPinned?: boolean;
   /**
@@ -69,6 +86,25 @@ export type DiscoveryBoardItem = {
   offlineState?: BoardDownloadState;
   sprayImport?: SprayWallImportProgress | null;
   importStatusStale?: boolean;
+  /**
+   * More lines under the subtitle, for a row that has to tell walls apart
+   * rather than just name them: a gym's wall list (#8151) shows every hold
+   * set, the climber and send counts and who added it. Rows only.
+   */
+  detailLines?: readonly string[];
+  /** A short neutral pill beside the title ("Your board", "Following"). Rows only. */
+  badge?: string | null;
+  /**
+   * A friend's board the viewer has to ask to climb on: a small lock beside
+   * the title, never on the art. Rows only.
+   */
+  accessLocked?: boolean;
+  /**
+   * A friend's private board heard over Bluetooth that the viewer can't open
+   * (in-range-request-card.ts): the In range hero offers Ask to climb, or
+   * Requested once they asked, instead of Climb here. Hero only.
+   */
+  askToClimb?: 'ask' | 'waiting';
 };
 
 /**
@@ -161,7 +197,7 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
   // own activation.
   const accessibilityActions = useMemo(() => {
     const nested: AccessibilityActionInfo[] = rows
-      .filter((row) => row.action !== 'climb_here')
+      .filter((row) => row.action !== 'climb_here' && !row.disabled)
       .map((row) => ({ name: row.action, label: row.label }));
     return nested.length > 0 ? rowAccessibilityActionsWith(...nested) : ACTIVATE_ACCESSIBILITY_ACTIONS;
   }, [rows]);
@@ -173,8 +209,10 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
         handlePress();
         return;
       }
-      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here');
-      if (index >= 0) runMenuRow(index, 'accessibility');
+      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
+      if (index >= 0) {
+        runMenuRow(index, 'accessibility');
+      }
     },
     [rows, handlePress, runMenuRow],
   );
@@ -262,7 +300,9 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
   );
 
   // No menu on this surface: a plain card, with no anchor to pay for.
-  if (menu === undefined) return <View style={styles.container}>{card}</View>;
+  if (menu === undefined) {
+    return <View style={styles.container}>{card}</View>;
+  }
 
   // The hold anchor stays mounted even when this board has no rows, so a
   // recycled cell moving between a board with a menu and one without keeps its

@@ -1,3 +1,10 @@
+import { CAPTION_LOCALES, type CaptionLocale } from './screenshot-locales';
+export {
+  CAPTION_LOCALES,
+  STORE_CAPTION_LOCALES,
+  captionLocaleForStore,
+  type CaptionLocale,
+} from './screenshot-locales';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -32,7 +39,9 @@ export const CAPTION_IDS = [
   'moreBoards',
   'crossBoardLogbook',
   'storeBoards',
-  'storeCrew',
+  'storePresence',
+  'storeProjects',
+  'storeWorkout',
   'storeSpray',
   'storeMoreBoards',
   'storeIsland',
@@ -48,11 +57,13 @@ export const CAPTION_IDS = [
   'cppMoonboardLogbook',
   'cppMoonboardSets',
   'cppOtherBoards',
+  'cppPlaylist',
+  'cppReel',
+  'cppLinkBeta',
   'cppQueue',
   'cppSearch',
   'cppSprayHolds',
   'cppSprayOtherBoards',
-  'cppSprayProjects',
   'cppSpraySetting',
   'cppSprayWalls',
   'cppSprayWorkout',
@@ -65,8 +76,6 @@ export const CAPTION_IDS = [
   'cppWorkout',
 ] as const;
 export type CaptionId = (typeof CAPTION_IDS)[number];
-export const CAPTION_LOCALES = ['en-US', 'es', 'fr', 'de', 'it', 'zh-CN'] as const;
-export type CaptionLocale = (typeof CAPTION_LOCALES)[number];
 export interface ScreenshotCaption {
   headline: string;
   description: string;
@@ -74,23 +83,6 @@ export interface ScreenshotCaption {
   emphasis?: string;
 }
 export type CaptionCatalog = Record<CaptionId, ScreenshotCaption>;
-
-export const STORE_CAPTION_LOCALES: Readonly<Record<string, CaptionLocale>> = {
-  'en-US': 'en-US',
-  'es-ES': 'es',
-  'es-MX': 'es',
-  'fr-FR': 'fr',
-  'de-DE': 'de',
-  it: 'it',
-  'zh-Hans': 'zh-CN',
-};
-
-export function captionLocaleForStore(platform: 'ios' | 'android', storeLocale: string): CaptionLocale {
-  if (platform === 'android') return 'en-US';
-  const locale = STORE_CAPTION_LOCALES[storeLocale];
-  if (!locale) throw new Error(`No screenshot captions for Apple store locale ${storeLocale}`);
-  return locale;
-}
 
 const PHONE_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '00-board-view.png': 'board',
@@ -123,7 +115,7 @@ const DUO_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '04-playlist-detail.png': 'playlist',
   '05-profile.png': 'profile',
   '06-session-detail.png': 'session',
-  '07-workout-generator.png': 'workout',
+  '07-workout-generator.png': 'storeWorkout',
 };
 const ANDROID_CAPTIONS: Readonly<Record<string, CaptionId>> = {
   '00-tension-board-view.png': 'board',
@@ -137,10 +129,18 @@ const ANDROID_CAPTIONS: Readonly<Record<string, CaptionId>> = {
 };
 
 export function screenshotCaptions(platform: 'ios' | 'android', device: string): Readonly<Record<string, CaptionId>> {
-  if (platform === 'android') return ANDROID_CAPTIONS;
-  if (device.startsWith('ipad-')) return IPAD_CAPTIONS;
-  if (device === 'iphone-duo') return DUO_CAPTIONS;
-  if (device.startsWith('iphone-')) return PHONE_CAPTIONS;
+  if (platform === 'android') {
+    return ANDROID_CAPTIONS;
+  }
+  if (device.startsWith('ipad-')) {
+    return IPAD_CAPTIONS;
+  }
+  if (device === 'iphone-duo') {
+    return DUO_CAPTIONS;
+  }
+  if (device.startsWith('iphone-')) {
+    return PHONE_CAPTIONS;
+  }
   throw new Error(`No screenshot presentation for device ${device}`);
 }
 
@@ -152,11 +152,13 @@ export type ScreenshotLayout =
   | 'wall-status'
   | 'wall-column'
   | 'cross-board-logbook'
+  | 'store-beta'
   | 'store-hero'
   | 'store-boards'
   | 'store-spray'
   | 'store-queue'
   | 'store-wall'
+  | 'store-presence'
   | 'store-island'
   | 'store-live-activity';
 export interface ScreenshotRecipe {
@@ -176,7 +178,9 @@ export function validateScreenshotBoardLabels(
   layout: ScreenshotLayout,
   sourceCount: number,
 ): readonly string[] | undefined {
-  if (candidate === undefined) return undefined;
+  if (candidate === undefined) {
+    return undefined;
+  }
   if (
     layout !== 'store-boards' ||
     sourceCount !== 3 ||
@@ -214,10 +218,16 @@ const IOS_CAMPAIGN_RECIPES: readonly ScreenshotRecipe[] = [
     layout: 'store-boards',
     sources: ['11-woods-board-view.png', '12-decoy-board-view.png', '13-grasshopper-board-view.png'],
   },
-  { output: '03-your-crew.png', caption: 'storeCrew', layout: 'store-queue', sources: ['15-crew-queue.png'] },
-  { output: '04-on-the-wall.png', caption: 'wallStatus', layout: 'store-wall', sources: ['16-wall-status.png'] },
-  { output: '05-one-logbook.png', caption: 'crossBoardLogbook', layout: 'screen', sources: ['08-logbook.png'] },
-  { output: '06-session-plan.png', caption: 'workout', layout: 'screen', sources: ['05-workout-generator.png'] },
+  // Fastlane and recovery validate these stable filenames, even when the featured screen changes.
+  {
+    output: '03-your-crew.png',
+    caption: 'storePresence',
+    layout: 'store-presence',
+    sources: ['03-climbs.png', '16-wall-status.png'],
+  },
+  { output: '04-on-the-wall.png', caption: 'storeProjects', layout: 'screen', sources: ['07-playlist-detail.png'] },
+  { output: '05-one-logbook.png', caption: 'profile', layout: 'screen', sources: ['09-profile.png'] },
+  { output: '06-session-plan.png', caption: 'storeWorkout', layout: 'screen', sources: ['05-workout-generator.png'] },
   {
     output: '07-live-activity.png',
     caption: 'storeLiveActivity',
@@ -251,12 +261,7 @@ export function resolveScreenshotRecipes(
   const actualNames = [...captureNames].sort();
   // Sorting copies ignores capture order while retaining duplicate-name rejection.
   const matches = (expected: readonly string[]) => [...expected].sort().join('\n') === actualNames.join('\n');
-  if (
-    platform === 'ios' &&
-    device !== 'iphone-duo' &&
-    device.startsWith('iphone-') &&
-    matches(IOS_CAMPAIGN_CAPTURE_NAMES)
-  ) {
+  if (mapping === PHONE_CAPTIONS && matches(IOS_CAMPAIGN_CAPTURE_NAMES)) {
     // These locales have no reviewed physical Live Activity capture yet. Show the
     // genuine localized session screen in that slot, keeping nine phone images.
     return locale === 'it' || locale === 'zh-CN'
@@ -272,14 +277,9 @@ export function resolveScreenshotRecipes(
         )
       : IOS_CAMPAIGN_RECIPES;
   }
-  // The iPad listing is its own campaign, not the phone set in landscape: the
-  // wall kiosk leads, followed by the complete browse screen. The current
-  // landscape UI has no trailing wall column to lift out of the capture.
-  // It runs on the same six captures the sidebar flow already takes, so it needs
-  // no board switching and no extra fixtures.
-  //
-  // Preserve the six-image iPad campaign. Board-family scenes are separate
-  // isolated stories; adding a campaign frame requires an explicit recipe.
+  // The six-image iPad campaign leads with the wall kiosk and the full browse
+  // screen. Keep the sidebar flow's six captures. Board-family scenes are
+  // separate stories and require an explicit recipe.
   if (platform === 'ios' && device.startsWith('ipad-') && matches(legacyNames)) {
     return [
       { output: '00-wall-kiosk.png', caption: 'storeBoards', layout: 'screen', sources: ['00-wall.png'] },
@@ -289,7 +289,7 @@ export function resolveScreenshotRecipes(
       { output: '03-discover.png', caption: 'discover', layout: 'screen', sources: ['04-discover.png'] },
       {
         output: '04-workout-generator.png',
-        caption: 'workout',
+        caption: 'storeWorkout',
         layout: 'screen',
         sources: ['03-workout-generator.png'],
       },
@@ -335,7 +335,9 @@ export function resolveScreenshotRecipes(
   const hasWallStatus = matches(wallNames) || matches([...wallNames, MOONBOARD_CAPTURE]);
   if (platform === 'android' && (hasWallStatus || matches(liveNames) || matches([...liveNames, MOONBOARD_CAPTURE]))) {
     const boardSources = ['00-tension-board-view.png', '01-kilter-board-view.png'];
-    if (captureNames.includes(MOONBOARD_CAPTURE)) boardSources.push(MOONBOARD_CAPTURE);
+    if (captureNames.includes(MOONBOARD_CAPTURE)) {
+      boardSources.push(MOONBOARD_CAPTURE);
+    }
     return [
       { output: '00-board-family.png', caption: 'boardFamily', layout: 'board-family', sources: boardSources },
       { output: '01-live-queue.png', caption: 'liveQueue', layout: 'screen', sources: ['09-live-queue.png'] },
@@ -368,7 +370,9 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 
 export function readCaptionCatalog(locale: CaptionLocale, root = PRESENTATION_ROOT): CaptionCatalog {
   const parsed: unknown = JSON.parse(readFileSync(join(root, `${locale}.json`), 'utf8'));
-  if (!isRecord(parsed)) throw new Error(`Invalid screenshot captions for ${locale}`);
+  if (!isRecord(parsed)) {
+    throw new Error(`Invalid screenshot captions for ${locale}`);
+  }
   const catalog = {} as CaptionCatalog;
   for (const captionId of CAPTION_IDS) {
     const caption = parsed[captionId];
@@ -505,7 +509,9 @@ export function readPresentationManifest(directory: string): PresentationManifes
       'store-boards',
       Object.keys(presented.sources ?? {}).length,
     );
-    if (boardLabels) presented.boardLabels = boardLabels;
+    if (boardLabels) {
+      presented.boardLabels = boardLabels;
+    }
     if (entry.liveActivity !== undefined) {
       const activity = entry.liveActivity;
       if (
@@ -519,15 +525,17 @@ export function readPresentationManifest(directory: string): PresentationManifes
         !Number.isSafeInteger(activity.outputCanvas.height) ||
         Number(activity.outputCanvas.width) <= 0 ||
         Number(activity.outputCanvas.height) <= 0
-      )
+      ) {
         throw new Error(`Invalid Live Activity presentation provenance: ${filename}: ${name}`);
+      }
       const fixture = validateLiveActivityFixture(
         activity.fixture,
         activity.fixture.boardFamily as LiveActivityBoardFamily,
         parsed.locale as CaptionLocale,
       );
-      if (fixture.sha256 !== presented.rawSha256 || presented.sources)
+      if (fixture.sha256 !== presented.rawSha256 || presented.sources) {
         throw new Error(`Live Activity presentation source does not match: ${filename}: ${name}`);
+      }
       presented.liveActivity = {
         fixture,
         manifestSha256: activity.manifestSha256,

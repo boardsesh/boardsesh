@@ -12,8 +12,12 @@
  * pathological cycles.
  */
 function isErrorLike(value: unknown): value is { name: string; cause?: unknown } {
-  if (value instanceof Error) return true;
-  if (typeof DOMException !== 'undefined' && value instanceof DOMException) return true;
+  if (value instanceof Error) {
+    return true;
+  }
+  if (typeof DOMException !== 'undefined' && value instanceof DOMException) {
+    return true;
+  }
   return false;
 }
 
@@ -21,10 +25,16 @@ export function isAbortError(error: unknown): boolean {
   const MAX_DEPTH = 5;
   let current: unknown = error;
   for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
-    if (!isErrorLike(current)) return false;
-    if (current.name === 'AbortError') return true;
+    if (!isErrorLike(current)) {
+      return false;
+    }
+    if (current.name === 'AbortError') {
+      return true;
+    }
     const next: unknown = current.cause;
-    if (next === current || next === undefined || next === null) return false;
+    if (next === current || next === undefined || next === null) {
+      return false;
+    }
     current = next;
   }
   return false;

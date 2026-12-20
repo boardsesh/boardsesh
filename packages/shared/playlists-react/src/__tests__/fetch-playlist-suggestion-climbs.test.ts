@@ -640,7 +640,9 @@ describe('fetchPlaylistSuggestionClimbs', () => {
     const fetchPage = vi.fn(async ({ page }: { page: number }) => {
       if (page === 1) {
         page1Attempts += 1;
-        if (page1Attempts === 1) throw makeTransportError();
+        if (page1Attempts === 1) {
+          throw makeTransportError();
+        }
       }
       return {
         climbs: page === 0 ? [makeClimb('activated'), ...makePage(0, 9)] : makePage(page, 10),
@@ -668,7 +670,9 @@ describe('fetchPlaylistSuggestionClimbs', () => {
   it('stops mid-drain when the signal aborts between pages', async () => {
     const controller = new AbortController();
     const fetchPage = vi.fn(async ({ page }: { page: number }) => {
-      if (page === 1) controller.abort();
+      if (page === 1) {
+        controller.abort();
+      }
       return { climbs: makePage(page, 10), hasMore: true };
     });
 
@@ -837,9 +841,13 @@ describe('fetchPlaylistTrackPage', () => {
  * no dependency on it; the mobile hook injects the real one.
  */
 function parseRetryAfterSecondsForTest(error: unknown): number | null {
-  if (typeof error !== 'object' || error === null) return null;
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
   const response = (error as { response?: { errors?: unknown } }).response;
-  if (!response || !Array.isArray(response.errors)) return null;
+  if (!response || !Array.isArray(response.errors)) {
+    return null;
+  }
   for (const entry of response.errors as Array<{ extensions?: { code?: unknown; retryAfterSeconds?: unknown } }>) {
     if (entry?.extensions?.code === 'RATE_LIMITED' && typeof entry.extensions.retryAfterSeconds === 'number') {
       return entry.extensions.retryAfterSeconds;

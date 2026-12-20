@@ -59,7 +59,9 @@ export function usePlaylistRenderBoard(
   const layoutId = playlistBoard?.layoutId ?? null;
 
   const activeRenderBoard = useMemo<PlaylistRenderBoard | null>(() => {
-    if (!activeBoard) return null;
+    if (!activeBoard) {
+      return null;
+    }
     return {
       boardName: activeBoard.boardType,
       layoutId: activeBoard.layoutId,
@@ -74,21 +76,29 @@ export function usePlaylistRenderBoard(
   // re-renders and never churns the FlashList rows that depend on it.
   const { renderBoard, mismatch } = useMemo<{ renderBoard: PlaylistRenderBoard | null; mismatch: boolean }>(() => {
     // Smart playlists (no board): always the active board, no mismatch concept.
-    if (boardType == null) return { renderBoard: activeRenderBoard, mismatch: false };
+    if (boardType == null) {
+      return { renderBoard: activeRenderBoard, mismatch: false };
+    }
 
     const matchesActive = boardLooselyMatches({ boardName: boardType, layoutId }, activeRenderBoard);
-    if (matchesActive) return { renderBoard: activeRenderBoard, mismatch: false };
+    if (matchesActive) {
+      return { renderBoard: activeRenderBoard, mismatch: false };
+    }
 
     // Mismatch with an active board: keep passing the active board into row
     // rendering so each row can decide whether it fits, or fall back to its own
     // board and mark itself incompatible.
-    if (activeRenderBoard) return { renderBoard: activeRenderBoard, mismatch: true };
+    if (activeRenderBoard) {
+      return { renderBoard: activeRenderBoard, mismatch: true };
+    }
 
     // No active board → render against the playlist's own board (largest size +
     // all sets). `null` when it can't resolve (e.g. MoonBoard), in which case
     // the banner shows alone rather than a half-broken list.
     const resolved = getBoardConfigForPlaylist(boardType, layoutId);
-    if (!resolved) return { renderBoard: null, mismatch: true };
+    if (!resolved) {
+      return { renderBoard: null, mismatch: true };
+    }
     return {
       renderBoard: {
         boardName: resolved.boardName,
@@ -106,7 +116,9 @@ export function usePlaylistRenderBoard(
   // Banner copy + navigation depend on `t`/`router`; kept in a separate memo so
   // their (possible) identity churn can't recreate `renderBoard`.
   const banner = useMemo<PlaylistBoardBanner | null>(() => {
-    if (!mismatch || boardType == null) return null;
+    if (!mismatch || boardType == null) {
+      return null;
+    }
     const boardLabel = formatBoardDisplayName(boardType);
     return {
       title: t('detail.boardMismatch.title', { board: boardLabel }),

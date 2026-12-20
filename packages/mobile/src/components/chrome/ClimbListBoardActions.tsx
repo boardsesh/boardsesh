@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provider';
+import { aboutBoardHref } from '../../lib/boards/about-board-href';
 import { useDeviceLayout } from '../../hooks/use-device-layout';
 import { useTabChrome } from '../../hooks/use-bottom-accessory';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
@@ -20,6 +22,7 @@ import { Badge } from '../Badge';
 import { iconMap } from '../icon-map';
 import { AngleToolbarAction } from './AngleToolbarAction';
 import { GlassToolbarAction, toolbarGlyphSize, useToolbarActionSize } from './GlassActionToolbar';
+import { useMyDraftsMenuRow } from './use-my-drafts-menu-row';
 
 type ClimbListBoardActionsProps = {
   onOpenHistory: () => void;
@@ -32,7 +35,9 @@ type ClimbListBoardActionsProps = {
   createRow?: { label: string; onPress: () => void };
 };
 
-type ListMenuRow = AppMenuAction & { id: 'create' | 'myClimbs' | 'viewOptions' | 'wallDisplay' | 'switchBoard' };
+type ListMenuRow = AppMenuAction & {
+  id: 'create' | 'myDrafts' | 'myClimbs' | 'viewOptions' | 'wallDisplay' | 'aboutBoard' | 'switchBoard';
+};
 
 type CountedBoard = NonNullable<Parameters<typeof formatActiveBoardLabel>[0]> & BoardAngleFields;
 
@@ -70,8 +75,12 @@ export function ClimbListBoardActions({
 }: ClimbListBoardActionsProps) {
   const { t } = useTranslation('climbs');
   const { t: tSession } = useTranslation('session');
+  const { t: tBoards } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const { data: activeBoard } = useActiveBoard();
+  // About this board: the active board's detail sheet, where Report a problem
+  // lives (never on the climb or the board art).
+  const aboutBoardUuid = useDirectoryReportsEnabled() ? (activeBoard?.uuid ?? null) : null;
   const router = useRouter();
   const actionSize = useToolbarActionSize();
   // Wall display is for a tablet mounted at the board. A tablet with the native
@@ -81,9 +90,13 @@ export function ClimbListBoardActions({
   const { nativeAccessory } = useTabChrome();
   const wallDisplayInMenu = isTablet && !nativeAccessory;
   const boardLabel = formatActiveBoardLabel(activeBoard);
+  // "My drafts (3)" under Create: opens My climbs › Drafts (every board).
+  const myDraftsRow = useMyDraftsMenuRow();
+  const myDraftsLabel = myDraftsRow?.label ?? null;
   const rows = useMemo<ListMenuRow[]>(
     () => [
       ...(createRow ? [{ id: 'create' as const, label: createRow.label, systemIcon: iconMap.plus.ios }] : []),
+      ...(myDraftsLabel ? [{ id: 'myDrafts' as const, label: myDraftsLabel, systemIcon: 'doc.text' }] : []),
       { id: 'myClimbs', label: t('mobile.listOptions.myClimbs'), systemIcon: 'person.crop.rectangle' },
       { id: 'viewOptions', label: t('mobile.listOptions.viewOptions'), systemIcon: iconMap['view.options'].ios },
       ...(wallDisplayInMenu
@@ -95,14 +108,24 @@ export function ClimbListBoardActions({
             },
           ]
         : []),
+      ...(aboutBoardUuid
+        ? [
+            {
+              id: 'aboutBoard' as const,
+              label: tBoards('mobile.boardDetail.about'),
+              systemIcon: 'info.circle',
+              dividerBefore: true,
+            },
+          ]
+        : []),
       {
         id: 'switchBoard',
         label: tSession('mobile.boardPresence.switchBoard'),
         systemIcon: 'arrow.left.arrow.right',
-        dividerBefore: true,
+        dividerBefore: !aboutBoardUuid,
       },
     ],
-    [createRow, t, tSession, wallDisplayInMenu],
+    [createRow, myDraftsLabel, t, tSession, tBoards, wallDisplayInMenu, aboutBoardUuid],
   );
   const rowSignature = rows.map((row) => `${row.id}:${row.label}`).join('|');
   const handleOpenHistory = useCallback(() => {
@@ -162,6 +185,9 @@ export function ClimbListBoardActions({
               case 'create':
                 createRow?.onPress();
                 break;
+              case 'myDrafts':
+                myDraftsRow?.onPress();
+                break;
               case 'myClimbs':
                 router.push(smartPlaylistHref('CREATED_CLIMBS', 'other'), { withAnchor: true });
                 break;
@@ -170,6 +196,11 @@ export function ClimbListBoardActions({
                 break;
               case 'wallDisplay':
                 router.push(WALL_DISPLAY_HREF);
+                break;
+              case 'aboutBoard':
+                if (aboutBoardUuid) {
+                  router.push(aboutBoardHref(aboutBoardUuid));
+                }
                 break;
               case 'switchBoard':
                 router.push('/boards');

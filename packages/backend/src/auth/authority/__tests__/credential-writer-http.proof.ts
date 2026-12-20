@@ -58,18 +58,25 @@ if (
   selectedHttpContract !== 'private-first-password-v1' &&
   selectedHttpContract !== 'private-native-handoff-v1' &&
   selectedHttpContract !== 'private-browser-renewal-v1'
-)
+) {
   throw new Error('OWNED_CREDENTIAL_HTTP_CONTRACT_REQUIRED');
-const httpContract =
-  selectedHttpContract === 'private-browser-renewal-v1'
-    ? 'private-browser-renewal-v1'
-    : selectedHttpContract === 'private-native-handoff-v1'
-      ? 'private-native-handoff-v1'
-      : selectedHttpContract === 'private-first-password-v1'
-        ? 'private-first-password-v1'
-        : selectedHttpContract === 'private-provider-v1'
-          ? 'private-provider-v1'
-          : 'private-web-v1';
+}
+const resolveHttpContract = () => {
+  if (selectedHttpContract === 'private-browser-renewal-v1') {
+    return 'private-browser-renewal-v1' as const;
+  }
+  if (selectedHttpContract === 'private-native-handoff-v1') {
+    return 'private-native-handoff-v1' as const;
+  }
+  if (selectedHttpContract === 'private-first-password-v1') {
+    return 'private-first-password-v1' as const;
+  }
+  if (selectedHttpContract === 'private-provider-v1') {
+    return 'private-provider-v1' as const;
+  }
+  return 'private-web-v1' as const;
+};
+const httpContract = resolveHttpContract();
 let projectionId: string = randomUUID();
 let environment: Awaited<ReturnType<typeof createCredentialWriterEnvironment>>;
 let server: Server;
@@ -79,7 +86,9 @@ let registrationFailure: string | undefined;
 function safeFixtureFailure(error: unknown): string {
   let current = error;
   for (let depth = 0; depth < 5; depth++) {
-    if (!current || typeof current !== 'object') break;
+    if (!current || typeof current !== 'object') {
+      break;
+    }
     if ('code' in current && typeof current.code === 'string') {
       return current.code === '42501' && 'message' in current && typeof current.message === 'string'
         ? `${current.code}: ${current.message}`
@@ -96,14 +105,17 @@ async function selectAuthority(to: IdentityAuthorityName) {
       .select()
       .from(authEmailProjection)
       .where(eq(authEmailProjection.isCurrent, true));
-    if (!manifest) throw new Error('Missing owned projection');
-    if (manifest.writerAuthority !== to)
+    if (!manifest) {
+      throw new Error('Missing owned projection');
+    }
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 
@@ -121,8 +133,9 @@ async function authCommand(operation: AuthCommand['operation'], payload: unknown
     }),
   });
   const reply: unknown = await response.json();
-  if (reply && typeof reply === 'object' && 'error' in reply && typeof reply.error === 'string')
+  if (reply && typeof reply === 'object' && 'error' in reply && typeof reply.error === 'string') {
     throw new Error(`OWNED_HTTP_${operation}_${response.status}_${reply.error}`);
+  }
   return { status: response.status, reply: authCommandReplySchema.parse(reply) };
 }
 
@@ -182,7 +195,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (existing) {
-        if (existing.phase !== 'enforced') throw new Error('Owned HTTP proof requires its enforced projection');
+        if (existing.phase !== 'enforced') {
+          throw new Error('Owned HTTP proof requires its enforced projection');
+        }
         projectionId = existing.projectionId;
       } else {
         await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
@@ -193,11 +208,16 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
       }
     });
     server = createServer((request, response) => {
-      const handler = request.url?.startsWith(WEB_OAUTH_COMMAND_PATHS.intent.replace('/intent', ''))
-        ? handleCurrentStoreWebOAuth
-        : request.url === AUTH_COMMAND_PATHS.signout
-          ? handleCurrentStoreWebSignOut
-          : handleCurrentStoreWebAuth;
+      const resolveHandler = () => {
+        if (request.url?.startsWith(WEB_OAUTH_COMMAND_PATHS.intent.replace('/intent', ''))) {
+          return handleCurrentStoreWebOAuth;
+        }
+        if (request.url === AUTH_COMMAND_PATHS.signout) {
+          return handleCurrentStoreWebSignOut;
+        }
+        return handleCurrentStoreWebAuth;
+      };
+      const handler = resolveHandler();
       void handler(request, response).catch(() => {
         response.writeHead(500);
         response.end();
@@ -205,7 +225,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned private server failed to bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned private server failed to bind');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -234,8 +256,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
   });
   afterAll(async () => {
     await closeCredentialDatabase();
-    if (server)
+    if (server) {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
     await environment?.close();
   });
 
@@ -250,8 +273,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         registration.reply.operation !== 'register' ||
         registration.reply.outcome !== 'created' ||
         !registration.reply.requiresVerification
-      )
+      ) {
         throw new Error('Owned registration did not produce its verification plan');
+      }
       const userId = registration.reply.userId;
       const principal = await executeFirstRow<{ role: string; sessionRole: string }>(
         await getCredentialDatabase(),
@@ -263,8 +287,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         resend.reply.operation !== 'resend-verification' ||
         resend.reply.outcome !== 'accepted' ||
         !resend.reply.mailPlan
-      )
+      ) {
         throw new Error('Owned resend command did not produce its private plan');
+      }
       expect(resend.reply.mailPlan.token).not.toBe(registration.reply.mailPlan.token);
       expect((await authCommand('verify-email', { token: registration.reply.mailPlan.token })).reply.outcome).toBe(
         'invalid_token',
@@ -278,12 +303,18 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         authenticated.reply.operation !== 'password' ||
         authenticated.reply.outcome !== 'authenticated' ||
         !authenticated.reply.credentialProof
-      )
+      ) {
         throw new Error('Owned password command did not return its proof');
+      }
       expect(authenticated.reply.user.id).toBe(userId);
       const forgot = await authCommand('forgot-password', { email });
-      if (forgot.reply.operation !== 'forgot-password' || forgot.reply.outcome !== 'accepted' || !forgot.reply.mailPlan)
+      if (
+        forgot.reply.operation !== 'forgot-password' ||
+        forgot.reply.outcome !== 'accepted' ||
+        !forgot.reply.mailPlan
+      ) {
         throw new Error('Owned recovery command did not produce a private plan');
+      }
       expect(
         (
           await authCommand('reset-password', {
@@ -301,8 +332,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         fresh.reply.operation !== 'password' ||
         fresh.reply.outcome !== 'authenticated' ||
         !fresh.reply.credentialProof
-      )
+      ) {
         throw new Error('Owned fresh password proof unavailable');
+      }
       const proof = fresh.reply.credentialProof;
       const credential = await encodeCredential(proof);
       expect((await authCommand('signout', { credential })).reply.outcome).toBe('signed_out');
@@ -337,8 +369,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         resolved.reply.operation !== 'resolve' ||
         resolved.reply.outcome !== 'resolved' ||
         !resolved.reply.credentialProof
-      )
+      ) {
         throw new Error('Owned provider command did not return its proof');
+      }
       const proof = resolved.reply.credentialProof;
       const set = await authCommand('set-password', {
         credential: await encodeCredential(proof),
@@ -348,8 +381,9 @@ describe('mounted private commands on the actual qualified credential LOGIN', ()
         confirmPassword: nextPassword,
       });
       expect(set.reply.outcome).toBe('set');
-      if (set.reply.operation !== 'set-password' || set.reply.outcome !== 'set')
+      if (set.reply.operation !== 'set-password' || set.reply.outcome !== 'set') {
         throw new Error('Owned first-password command did not return its continuation');
+      }
       expect(set.reply.credentialProof).toMatchObject({
         userId: proof.userId,
         authSessionId: proof.authSessionId,

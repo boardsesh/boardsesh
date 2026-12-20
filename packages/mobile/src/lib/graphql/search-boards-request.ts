@@ -13,7 +13,9 @@ let cooldownUntil = 0;
 
 function rateLimitDelay(error: unknown): number | null {
   const rateLimit = readGraphqlRateLimit(error);
-  if (!rateLimit) return null;
+  if (!rateLimit) {
+    return null;
+  }
   return (
     (rateLimit.retryAfterSeconds === null ? RATE_LIMIT_FALLBACK_MS : rateLimit.retryAfterSeconds * 1000) +
     RATE_LIMIT_BUFFER_MS
@@ -44,8 +46,12 @@ export async function requestSearchBoards(
   signal: AbortSignal,
 ): Promise<SearchBoardsQueryResponse> {
   // Re-read after each wait: another active search may have extended the deadline.
-  while (cooldownUntil > Date.now()) await wait(cooldownUntil - Date.now(), signal);
-  if (signal.aborted) throw createAbortError('Board search cancelled');
+  while (cooldownUntil > Date.now()) {
+    await wait(cooldownUntil - Date.now(), signal);
+  }
+  if (signal.aborted) {
+    throw createAbortError('Board search cancelled');
+  }
   try {
     return await getHttpClient().request<SearchBoardsQueryResponse>({
       document: SEARCH_BOARDS,
@@ -63,7 +69,9 @@ export async function requestSearchBoards(
 }
 
 export function shouldRetryBoardSearch(failureCount: number, error: unknown): boolean {
-  if (readGraphqlRateLimit(error)) return failureCount < 2;
+  if (readGraphqlRateLimit(error)) {
+    return failureCount < 2;
+  }
   return shouldRetryQuery(failureCount, error);
 }
 

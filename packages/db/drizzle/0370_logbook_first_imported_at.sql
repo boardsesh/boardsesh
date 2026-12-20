@@ -1,0 +1,1 @@
+ALTER TABLE "user_logbook_imports" ADD COLUMN "first_imported_at" timestamp with time zone;

@@ -1,43 +1,26 @@
-import { useState } from 'react';
+import { deriveSaveSheet } from '@boardsesh/create-climb-react';
 import { StorySurface, StoryVariant } from '../../dev/stories/StoryCanvas';
 import type { StoryModule } from '../../dev/stories/types';
-import { CreateDrawerFormView } from '../create-climb/CreateDrawerFormView';
+import { CreateSaveSheetView } from '../create-climb/CreateSaveSheet';
 
-/** The create-climb form below the board, its switches live, as a setter sees it. */
-function DraftForm({
-  boardName,
+const noop = () => {};
+
+/** The create-climb Save sheet's rows, as a setter sees them, with the draft line for this board. */
+function SaveRows({
+  sprayWall,
   sprayWallPublic = false,
   partnerAppsEnabled = true,
 }: {
-  boardName: string;
+  sprayWall: boolean;
   sprayWallPublic?: boolean;
   partnerAppsEnabled?: boolean;
 }) {
-  const [description, setDescription] = useState('');
-  const [noMatch, setNoMatch] = useState(false);
-  const [noKickboard, setNoKickboard] = useState(false);
-  const [campus, setCampus] = useState(false);
-  const [anyFeet, setAnyFeet] = useState(false);
-  const [isDraft, setIsDraft] = useState(true);
   return (
     <StorySurface>
-      <CreateDrawerFormView
-        partnerAppsEnabled={partnerAppsEnabled}
-        boardName={boardName}
-        description={description}
-        onChangeDescription={setDescription}
-        noMatch={noMatch}
-        onChangeNoMatch={setNoMatch}
-        noKickboard={noKickboard}
-        onChangeNoKickboard={setNoKickboard}
-        campus={campus}
-        onChangeCampus={setCampus}
-        anyFeet={anyFeet}
-        onChangeAnyFeet={setAnyFeet}
-        anyFeetAvailable
-        isDraft={isDraft}
-        onChangeIsDraft={setIsDraft}
-        sprayWallPublic={sprayWallPublic}
+      <CreateSaveSheetView
+        model={deriveSaveSheet({ saved: null, sprayWall })}
+        context={{ sprayWall, sprayWallPublic, partnerAppsEnabled }}
+        onPick={noop}
       />
     </StorySurface>
   );
@@ -47,26 +30,26 @@ const stories: StoryModule = {
   title: 'Connected apps / Notes for setters (#7387)',
   stories: {
     draftNote: {
-      name: 'Save as draft on a board, partner apps on',
+      name: 'Save sheet on a board, partner apps on',
       render: () => (
         <StoryVariant label="Kilter board">
-          <DraftForm boardName="kilter" />
+          <SaveRows sprayWall={false} />
         </StoryVariant>
       ),
     },
     wallDraftNote: {
-      name: 'Save as draft on a public Spraywall, partner apps on',
+      name: 'Save sheet on a public Spraywall, partner apps on',
       render: () => (
         <StoryVariant label="Public Spraywall">
-          <DraftForm boardName="spray" sprayWallPublic />
+          <SaveRows sprayWall sprayWallPublic />
         </StoryVariant>
       ),
     },
     draftNoteOff: {
-      name: 'Save as draft, partner apps off (unchanged)',
+      name: 'Save sheet on a board, partner apps off',
       render: () => (
         <StoryVariant label="Kilter board">
-          <DraftForm boardName="kilter" partnerAppsEnabled={false} />
+          <SaveRows sprayWall={false} partnerAppsEnabled={false} />
         </StoryVariant>
       ),
     },

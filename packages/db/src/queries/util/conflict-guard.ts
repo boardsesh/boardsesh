@@ -41,7 +41,9 @@ export function conflictSetEntries(table: PgTable, set: Record<string, SQL>): Co
   const columns: Record<string, PgColumn> = getTableColumns(table);
   return Object.entries(set).map(([key, value]) => {
     const column = columns[key];
-    if (!column) throw new Error(`conflictSetEntries: no column "${key}" on ${getTableName(table)}`);
+    if (!column) {
+      throw new Error(`conflictSetEntries: no column "${key}" on ${getTableName(table)}`);
+    }
     return { column, value };
   });
 }

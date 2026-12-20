@@ -51,7 +51,9 @@ type SessionFeedCardProps = {
 const HERO_MEDIA = { width: 84, height: 104 } as const;
 
 function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
@@ -62,8 +64,12 @@ function compactJoin(parts: Array<string | null | undefined>): string {
 }
 
 function detectPlatform(url: string): { icon: IconName } | null {
-  if (isInstagramUrl(url)) return { icon: 'instagram' };
-  if (isTikTokUrl(url)) return { icon: 'tiktok' };
+  if (isInstagramUrl(url)) {
+    return { icon: 'instagram' };
+  }
+  if (isTikTokUrl(url)) {
+    return { icon: 'tiktok' };
+  }
   return null;
 }
 
@@ -128,7 +134,9 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   }, [handleCardPress, hardestSend, onOpenClimb]);
 
   const heroMenuTarget = useMemo(() => {
-    if (!hardestSend) return null;
+    if (!hardestSend) {
+      return null;
+    }
     const climb = tickToClimb(hardestSend);
     const config = renderBoardToPlaylistConfig(hardestSend.boardType, hardestSend.layoutId, hardestSend.renderBoard);
     return climb && config
@@ -143,7 +151,9 @@ export const SessionFeedCard = memo(function SessionFeedCard({
   }, [hardestSend, getClimbActions]);
 
   const handleOpenBeta = useCallback(async () => {
-    if (!betaUrl) return;
+    if (!betaUrl) {
+      return;
+    }
     hapticLight();
     const opened = await openValidatedUrl(betaUrl, isBetaVideoUrl);
     if (!opened) {
@@ -155,6 +165,36 @@ export const SessionFeedCard = memo(function SessionFeedCard({
     ? t('sessionFeedCard.openHardestClimb', { climb: hardestSend.climbName ?? t('sessionFeedCard.unknownClimb') })
     : compactJoin([title, metaLine]);
 
+  const resolveHero = () => {
+    if (featuredBeta && betaLink) {
+      return (
+        <PressableSurface
+          onPress={handleOpenBeta}
+          feedback="opacity"
+          accessibilityRole="link"
+          accessibilityLabel={t('mobile.home.betaCardLabel')}
+          style={styles.heroPressable}
+        >
+          <BetaHero betaLink={betaLink} tick={featuredBeta.tick} uploaderName={betaUploaderName} />
+        </PressableSurface>
+      );
+    }
+    if (hardestSend) {
+      return (
+        <ClimbActionsPressable
+          target={heroMenuTarget}
+          onPress={handleHeroPress}
+          accessibilityRole="button"
+          accessibilityLabel={heroClimbLabel}
+          accessibilityHint={t('sessionFeedCard.openHint')}
+          style={styles.heroPressable}
+        >
+          <HeroSend tick={hardestSend} />
+        </ClimbActionsPressable>
+      );
+    }
+    return null;
+  };
   return (
     <SessionFeedCardView
       session={session}
@@ -170,30 +210,7 @@ export const SessionFeedCard = memo(function SessionFeedCard({
           boardName={getSoleBoardType(session.boardTypes)}
         />
       }
-      hero={
-        featuredBeta && betaLink ? (
-          <PressableSurface
-            onPress={handleOpenBeta}
-            feedback="opacity"
-            accessibilityRole="link"
-            accessibilityLabel={t('mobile.home.betaCardLabel')}
-            style={styles.heroPressable}
-          >
-            <BetaHero betaLink={betaLink} tick={featuredBeta.tick} uploaderName={betaUploaderName} />
-          </PressableSurface>
-        ) : hardestSend ? (
-          <ClimbActionsPressable
-            target={heroMenuTarget}
-            onPress={handleHeroPress}
-            accessibilityRole="button"
-            accessibilityLabel={heroClimbLabel}
-            accessibilityHint={t('sessionFeedCard.openHint')}
-            style={styles.heroPressable}
-          >
-            <HeroSend tick={hardestSend} />
-          </ClimbActionsPressable>
-        ) : null
-      }
+      hero={resolveHero()}
       social={
         <FeedSocialRow
           entityId={session.socialEntityId}

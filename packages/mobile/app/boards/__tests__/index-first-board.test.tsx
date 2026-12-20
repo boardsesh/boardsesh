@@ -52,6 +52,7 @@ type ChoiceProps = {
   onRetryNearby: () => void;
   nearbyBoardType?: string | null;
   onShowAllNearby?: () => void;
+  wizardCopy?: boolean;
 };
 type UnnamedRow = Extract<QuickstartRow, { kind: 'moonboard' | 'bare_name' | 'unknown_setup' }>;
 type InRangeProps = {
@@ -122,6 +123,8 @@ const state = vi.hoisted(() => ({
   /** Null reads it from the status: granted, refused for good after a denial, else askable. */
   locationPermission: null as LocationPermission | null,
   autoScanEnabled: true,
+  /** `add-board-wizard`. */
+  wizard: false,
   // False while a route pushed over the picker (the builder, the gym map) is on top.
   focused: true,
 }));
@@ -183,18 +186,38 @@ vi.mock('@boardsesh/offline-sync', () => ({
 }));
 
 function nearbyBoardsResult() {
+  const resolveFetchStatus = () => {
+    if (state.nearbyPaused) {
+      return 'paused' as const;
+    }
+    if (state.nearbyLoading) {
+      return 'fetching' as const;
+    }
+    return 'idle' as const;
+  };
   return {
     data: { boards: state.nearbyBoards },
     isLoading: state.nearbyLoading,
     isFetching: state.nearbyLoading,
     isPlaceholderData: state.nearbyPlaceholder,
-    fetchStatus: state.nearbyPaused ? 'paused' : state.nearbyLoading ? 'fetching' : 'idle',
+    fetchStatus: resolveFetchStatus(),
     isError: state.nearbyError,
     refetch: refetchNearbyMock,
   };
 }
 
+// Friends' boards: its sheet's graph is native, and its query is its own module.
+const friendsShelfState = vi.hoisted(() => ({ data: undefined as unknown }));
+const friendBoardPressMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/lib/boards/use-friend-board-action', () => ({
+  useFriendBoardAction: () => ({ onPress: friendBoardPressMock, sheet: null }),
+}));
+vi.mock('../../../src/lib/graphql/hooks/use-friends-boards', () => ({
+  useFriendsBoardsShelf: () => ({ data: friendsShelfState.data }),
+}));
+
 vi.mock('../../../src/lib/graphql/hooks', () => ({
+  useBoard: () => ({ data: undefined }),
   useGymBoards: () => ({ data: undefined }),
   useMyBoards: () => ({
     data: { boards: state.myBoards },
@@ -210,6 +233,8 @@ vi.mock('../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: { id: 'user-new' } }),
   useDeleteBoard: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUnfollowBoard: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useLinkBoardToGym: () => ({ mutateAsync: vi.fn() }),
+  useDetachBoardFromGym: () => ({ mutateAsync: vi.fn() }),
   usePinBoard: () => ({ mutate: vi.fn() }),
 }));
 
@@ -218,6 +243,7 @@ vi.mock('../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: null }),
   useSetActiveBoard: () => setActiveBoardMock,
   useClearActiveBoardIfCurrentGeneration: () => vi.fn(),
+  useSetActiveBoardIfCurrentGeneration: () => vi.fn(),
 }));
 vi.mock('../../../src/hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: undefined, isLoading: false }),
@@ -226,21 +252,37 @@ vi.mock('../../../src/lib/board-discovery/use-adopt-found-board', () => ({
   useAdoptFoundBoard: () => vi.fn().mockResolvedValue(undefined),
   useWillFollowFoundBoard: () => () => false,
 }));
-vi.mock('../../../src/lib/use-device-location', () => ({
-  useDeviceLocation: (options?: { retryAfterDenial?: boolean }) => {
-    locationOptions.last = options;
-    return {
-      status: state.locationStatus,
-      permission:
-        state.locationPermission ??
-        (state.locationStatus === 'granted' ? 'granted' : state.locationStatus === 'denied' ? 'blocked' : 'ask'),
-      coords: state.locationStatus === 'granted' ? { latitude: 1, longitude: 2 } : null,
-      request: requestLocationMock,
-      requestIfAllowed: requestLocationIfAllowedMock,
-      refresh: refreshLocationMock,
-    };
-  },
-}));
+vi.mock('../../../src/lib/use-device-location', () => {
+  return {
+    useDeviceLocation: (options?: { retryAfterDenial?: boolean }) => {
+      locationOptions.last = options;
+      const resolvePermission = () => {
+        if (state.locationStatus === 'granted') {
+          return 'granted' as const;
+        }
+        if (state.locationStatus === 'denied') {
+          return 'blocked' as const;
+        }
+        return 'ask' as const;
+      };
+      return {
+        status: state.locationStatus,
+        permission: state.locationPermission ?? resolvePermission(),
+        permissionChecked: state.locationPermission !== 'unknown',
+        coords:
+          state.locationStatus === 'granted'
+            ? {
+                latitude: 1,
+                longitude: 2,
+              }
+            : null,
+        request: requestLocationMock,
+        requestIfAllowed: requestLocationIfAllowedMock,
+        refresh: refreshLocationMock,
+      };
+    },
+  };
+});
 vi.mock('../../../src/providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, refreshAuthState: vi.fn() }),
 }));
@@ -285,8 +327,12 @@ vi.mock('../../../src/offline/use-confirm-board-download', () => ({
   useConfirmBoardDownload: () => ({ confirmAndDownload: vi.fn(async () => true) }),
 }));
 vi.mock('../../../src/providers/feature-flags-provider', () => ({
+  useDirectoryReportsEnabled: () => false,
+  useFeatureFlagsResolved: () => true,
+  useFeatureFlag: () => false,
   useOfflineDownloadsEnabled: () => true,
   usePickerAutoScanEnabled: () => state.autoScanEnabled,
+  useAddBoardWizardEnabled: () => state.wizard,
 }));
 vi.mock('../../../src/offline/use-downloaded-scope-keys', () => ({ useDownloadedScopeKeys: () => ({ data: [] }) }));
 vi.mock('../../../src/offline/use-offline-catalog-state', () => ({ useOfflineCatalogState: () => null }));
@@ -340,22 +386,25 @@ vi.mock('../../../src/components/board-discovery/NearbyReservedSlot', () => ({
   NearbyReservedSlot: ({ searching, children }: { searching: boolean; children?: ReactNode }) =>
     searching ? createElement('div', { 'data-testid': 'near-you-placeholder' }) : children,
 }));
-// The banner's own copy and buttons are its own suite's; here, which one shows and what it calls.
-vi.mock('../../../src/components/board-discovery/NearbyLocationBanner', () => ({
-  NearbyLocationBanner: ({
+// The card's own copy, buttons, snooze and Settings trip are its own suite's;
+// here, whether it shows, for which permission, and what it calls.
+vi.mock('../../../src/components/location/LocationAskCard', () => ({
+  LocationAskCard: ({
+    surface,
     permission,
-    onAllowLocation,
-    onOpenSettings,
+    onAllow,
+    onRecheck,
   }: {
+    surface: string;
     permission: string;
-    onAllowLocation: () => void;
-    onOpenSettings: () => void;
+    onAllow: () => void;
+    onRecheck: () => void;
   }) =>
     createElement(
       'div',
-      { 'data-testid': 'location-banner', 'data-permission': permission },
-      createElement('button', { type: 'button', onClick: onAllowLocation }, 'banner:allow'),
-      createElement('button', { type: 'button', onClick: onOpenSettings }, 'banner:settings'),
+      { 'data-testid': 'location-banner', 'data-permission': permission, 'data-surface': surface },
+      createElement('button', { type: 'button', onClick: onAllow }, 'banner:allow'),
+      createElement('button', { type: 'button', onClick: onRecheck }, 'banner:recheck'),
     ),
 }));
 vi.mock('../../../src/components/board-discovery/DiscoveryBoardArt', () => ({ DiscoveryBoardArt: () => null }));
@@ -378,11 +427,17 @@ vi.mock('../../../src/lib/boards/pending-board-recognition', () => ({
   },
   consumePendingBoardRecognition: async (board: { uuid: string; boardType: string }) => {
     const { held } = recognitionHold;
-    if (!held || held.boardType !== board.boardType) return;
+    if (!held || held.boardType !== board.boardType) {
+      return;
+    }
     recognitionHold.held = null;
     recognitionHold.remembered.push({ deviceId: held.deviceId, boardUuid: board.uuid });
   },
 }));
+vi.mock('../../../src/components/report-problem/use-report-problem', () => ({
+  useReportProblemHost: () => ({ openReport: vi.fn(), sheet: null }),
+}));
+vi.mock('../../../src/components/report-problem/ReportReviewSheet', () => ({ ReportReviewSheet: () => null }));
 vi.mock('../../../src/components/board-discovery/BoardDetailSheet', () => ({ BoardDetailSheet: () => null }));
 
 // The Velvet shelf pieces, as plain markup: a section, its title, and its action
@@ -433,7 +488,9 @@ vi.mock('../../../src/components/board-discovery/BoardCarousel', () => ({
   BoardCarousel: (props: CarouselProps) => {
     carouselProps.last = props;
     carouselProps.renderedKeys.push(props.items.map((item) => item.key));
-    if (props.items[0]) carouselProps.byFirstKey.set(props.items[0].key, props);
+    if (props.items[0]) {
+      carouselProps.byFirstKey.set(props.items[0].key, props);
+    }
     return createElement(
       'div',
       { 'data-testid': 'carousel' },
@@ -477,6 +534,7 @@ beforeEach(() => {
   state.locationStatus = 'idle';
   state.locationPermission = null;
   state.autoScanEnabled = true;
+  state.wizard = false;
   state.focused = true;
   recognitionHold.held = null;
   recognitionHold.remembered = [];
@@ -484,12 +542,16 @@ beforeEach(() => {
 });
 
 function choice(): ChoiceProps {
-  if (!choiceProps.last) throw new Error('FirstBoardChoice did not render');
+  if (!choiceProps.last) {
+    throw new Error('FirstBoardChoice did not render');
+  }
   return choiceProps.last;
 }
 
 function inRange(): InRangeProps {
-  if (!inRangeProps.last) throw new Error('the In range slot did not render');
+  if (!inRangeProps.last) {
+    throw new Error('the In range slot did not render');
+  }
   return inRangeProps.last;
 }
 
@@ -602,6 +664,37 @@ describe('the picker in first-board mode', () => {
     expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', { kind: 'board', surface: 'first_run' });
   });
 
+  // With the add-a-board wizard on, the three cards are its step 1 answered
+  // inline: At home goes on to Which board? as step 2, and the gym carousel
+  // stays right here.
+  it("opens the wizard's Which board? as step 2 of the home path with the wizard on", () => {
+    state.wizard = true;
+    render(createElement(BoardSelection));
+    expect(choice().wizardCopy).toBe(true);
+    choice().onOwn();
+
+    expect(routerMock.push).toHaveBeenCalledWith({
+      pathname: '/boards/add/board',
+      params: {
+        returnTo: '/(tabs)/climbs',
+        source: 'onboarding',
+        entry: 'first_run',
+        trail: 'where',
+        path: 'home',
+      },
+    });
+    expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', {
+      kind: 'board',
+      surface: 'first_run',
+      boardKind: 'home',
+    });
+    expect(trackMock).toHaveBeenCalledWith('Board Kind Chosen', {
+      kind: 'home',
+      surface: 'first_run',
+      preAnswered: true,
+    });
+  });
+
   // My Spraywall is always offered now: the wall wizard binds with the
   // onboarding source, so a first wall closes out first run like the builder.
   it('opens the wall wizard with the onboarding source', () => {
@@ -629,7 +722,7 @@ describe('the picker in first-board mode', () => {
 
     expect(chooseFirstBoardPathMock).toHaveBeenCalledWith('gym_map');
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', source: 'onboarding', from: 'picker' },
     });
   });
@@ -743,6 +836,50 @@ describe('the In range scan', () => {
     expect(clearPendingRecognitionMock).toHaveBeenCalledOnce();
   });
 
+  // A friend's private board heard over Bluetooth: tapping its card asks the
+  // owner. It never binds the board, ends the scan or connects to the box.
+  it('asks to climb from a request card, and binds nothing', async () => {
+    const card = {
+      requested: false,
+      ownerDisplayName: 'Sam',
+      ownerAvatarUrl: null,
+      preview: {
+        uuid: 'friend-wall',
+        name: 'kilter',
+        boardType: 'kilter',
+        layoutId: 8,
+        sizeId: 17,
+        setIds: '20,21',
+        angle: 40,
+      },
+    };
+    const stubBoard = {
+      ...gymWall,
+      uuid: '',
+      name: 'kilter',
+      isOwned: false,
+      requestCard: card,
+    } as unknown as UserBoard;
+    scanCtrl.phase = 'done';
+    scanCtrl.rows = [{ kind: 'board', key: 'board:stub', board: stubBoard, rssi: -50, recognizedBy: 'serial' }];
+    render(createElement(BoardSelection));
+    const hero = inRange().view.content as unknown as { kind: string; board: { key: string } };
+    expect(hero.kind).toBe('hero');
+
+    await act(async () => {
+      inRange().onPickBoard({ key: hero.board.key });
+    });
+
+    expect(friendBoardPressMock).toHaveBeenCalledWith(
+      expect.objectContaining({ viewerAccess: 'CAN_REQUEST', preview: card.preview, board: null }),
+      0,
+    );
+    expect(setActiveBoardMock).not.toHaveBeenCalled();
+    expect(scanCtrl.stop).not.toHaveBeenCalled();
+    expect(chooseFirstBoardPathMock).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalledWith('Board Picker Selection Completed', expect.anything());
+  });
+
   it('retries a lookup with no signal through the scan', () => {
     render(createElement(BoardSelection));
     act(() => {
@@ -753,13 +890,16 @@ describe('the In range scan', () => {
 });
 
 describe('the ordinary onboarding picker', () => {
-  it('shows the ordinary list and pre-resolves location', () => {
+  // Onboarding's handoff reads an earlier yes like every other opening, but
+  // never shows the system prompt on open.
+  it('shows the ordinary list and uses location only if already allowed', () => {
     state.params = { source: 'onboarding' };
     render(createElement(BoardSelection));
 
     expect(screen.queryByTestId('first-board-choice')).toBeNull();
     expect(screen.getByTestId('in-range')).toBeTruthy();
-    expect(requestLocationMock).toHaveBeenCalledTimes(1);
+    expect(requestLocationMock).not.toHaveBeenCalled();
+    expect(requestLocationIfAllowedMock).toHaveBeenCalledOnce();
     expect(trackingCtrl.entryArgs.every((entry) => entry === null)).toBe(true);
   });
 
@@ -780,7 +920,7 @@ describe('the ordinary onboarding picker', () => {
     fireEvent.click(screen.getByText('mobile.discovery.nearbyMap'));
 
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', source: 'onboarding', from: 'picker' },
     });
   });
@@ -793,7 +933,7 @@ describe('the ordinary onboarding picker', () => {
     fireEvent.click(screen.getByText('mobile.discovery.nearbyMap'));
 
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', from: 'picker' },
     });
   });
@@ -909,6 +1049,7 @@ describe("the ordinary picker's Near you", () => {
     expect(screen.queryByTestId('near-you-placeholder')).toBeNull();
     const banner = screen.getByTestId('location-banner');
     expect(banner.getAttribute('data-permission')).toBe('ask');
+    expect(banner.getAttribute('data-surface')).toBe('board_picker');
     const yourBoards = screen.getByText('mobile.discovery.yourBoardsTitle');
     expect(yourBoards.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByText('banner:allow'));
@@ -923,16 +1064,19 @@ describe("the ordinary picker's Near you", () => {
     expect(screen.getByTestId('location-banner').getAttribute('data-permission')).toBe('ask');
   });
 
-  // Refused for good: only Settings can turn it on.
-  it('sends the climber to Settings from the banner once location is refused for good', () => {
+  // Refused for good: only Settings can turn it on. The card opens Settings
+  // itself and, on the way back, reads the permission without asking.
+  it('hands the card the blocked state and a read without asking, once location is refused for good', () => {
     state.locationStatus = 'denied';
     render(createElement(BoardSelection));
 
     expect(screen.queryByText('mobile.discovery.nearbyTitle')).toBeNull();
     expect(screen.getByTestId('location-banner').getAttribute('data-permission')).toBe('blocked');
     expect(screen.queryByTestId('near-you-placeholder')).toBeNull();
-    fireEvent.click(screen.getByText('banner:settings'));
-    expect(openAppSettingsMock).toHaveBeenCalledTimes(1);
+    requestLocationIfAllowedMock.mockClear();
+    fireEvent.click(screen.getByText('banner:recheck'));
+    expect(requestLocationIfAllowedMock).toHaveBeenCalledOnce();
+    expect(requestLocationMock).not.toHaveBeenCalled();
   });
 
   // Before the permission is read there is nothing to say either way.
@@ -973,7 +1117,7 @@ describe("the ordinary picker's Near you", () => {
     expect(screen.queryByText('mobile.firstBoard.findGymOnMap')).toBeNull();
     fireEvent.click(screen.getByText('mobile.discovery.nearbyMap'));
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', from: 'picker' },
     });
   });
@@ -1271,7 +1415,7 @@ describe("the In range slot's ways forward for a board it can't name", () => {
     expect(scanCtrl.stop).toHaveBeenCalledOnce();
     expect(setPendingRecognitionMock).toHaveBeenCalledExactlyOnceWith({ deviceId: 'MOON-BOX', boardType: 'moonboard' });
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', source: 'onboarding', from: 'picker', boardType: 'moonboard' },
     });
   });

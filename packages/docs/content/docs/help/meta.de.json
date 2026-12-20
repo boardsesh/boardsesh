@@ -1,0 +1,22 @@
+{
+  "title": "Hilfe",
+  "description": "Anleitungen für Kletterer*innen, Board-Besitzer*innen, Hallen und Board-Bauer*innen",
+  "root": true,
+  "defaultOpen": true,
+  "pages": [
+    "index",
+    "---Kletterer*innen---",
+    "board-and-bluetooth",
+    "fix-boards-and-gyms",
+    "finding-climbs",
+    "logbook",
+    "sessions",
+    "workouts",
+    "account",
+    "privacy",
+    "../faq",
+    "---Besitzer*innen und Board-Bauer*innen---",
+    "(your-wall)",
+    "(gyms)"
+  ]
+}

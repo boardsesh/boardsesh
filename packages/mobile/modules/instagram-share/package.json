@@ -1,0 +1,7 @@
+{
+  "name": "@boardsesh/instagram-share-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pass local artwork to Instagram Stories and Reels, or save it to Photos",
+  "license": "MIT"
+}

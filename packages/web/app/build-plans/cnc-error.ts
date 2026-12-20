@@ -36,21 +36,33 @@ export type CncErrorKey = (typeof KNOWN_ERROR_CODES)[number] | 'generic';
  * error handler.
  */
 export function cncErrorKey(error: unknown): CncErrorKey {
-  if (typeof error !== 'object' || error === null) return 'generic';
+  if (typeof error !== 'object' || error === null) {
+    return 'generic';
+  }
 
   const response = (error as { response?: unknown }).response;
-  if (typeof response !== 'object' || response === null) return 'generic';
+  if (typeof response !== 'object' || response === null) {
+    return 'generic';
+  }
 
   const errors = (response as { errors?: unknown }).errors;
-  if (!Array.isArray(errors)) return 'generic';
+  if (!Array.isArray(errors)) {
+    return 'generic';
+  }
 
   for (const entry of errors) {
-    if (typeof entry !== 'object' || entry === null) continue;
+    if (typeof entry !== 'object' || entry === null) {
+      continue;
+    }
     const extensions = (entry as { extensions?: unknown }).extensions;
-    if (typeof extensions !== 'object' || extensions === null) continue;
+    if (typeof extensions !== 'object' || extensions === null) {
+      continue;
+    }
     const code = (extensions as { code?: unknown }).code;
     const match = KNOWN_ERROR_CODES.find((known) => known === code);
-    if (match) return match;
+    if (match) {
+      return match;
+    }
   }
 
   return 'generic';

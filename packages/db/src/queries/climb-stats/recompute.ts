@@ -470,10 +470,18 @@ function dedupeKeys(keys: ClimbStatsKey[]): ClimbStatsKey[] {
  * re-shipped. The single-key recomputeClimbStats path propagates the same way.
  * Do NOT stamp updated_at/sync_seq here manually — the trigger is the single
  * mechanism the whole system relies on.
+ *
+ * One exception, outside this function: the MoonBoard import
+ * (moonboard/logbook.ts) moves updated_at of the rows this call changed from
+ * its transaction's start to clock_timestamp() straight after the call, so a
+ * device whose cursor passed that start while the import ran still pulls them.
+ * sync_seq stays as the trigger set it.
  */
 export async function recomputeClimbStatsBulk(db: DrizzleDb, keys: ClimbStatsKey[]): Promise<void> {
   const distinct = dedupeKeys(keys);
-  if (distinct.length === 0) return;
+  if (distinct.length === 0) {
+    return;
+  }
 
   // Same non-owned quality blend as the single-key path; s.upstream_* are the
   // current stored values (this UPDATE never changes them).

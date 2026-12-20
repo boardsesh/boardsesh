@@ -68,8 +68,9 @@ export async function handleProviderSecurity(
     const reply = providerSecurityReplySchema.parse(
       await executeProviderSecurityCommand(commandDatabase, configuration.runtime, command),
     );
-    if (Buffer.byteLength(JSON.stringify(reply), 'utf8') > PROVIDER_SECURITY_RESPONSE_BYTES)
+    if (Buffer.byteLength(JSON.stringify(reply), 'utf8') > PROVIDER_SECURITY_RESPONSE_BYTES) {
       throw new Error('Provider reply exceeds its private transport budget');
+    }
     sendJson(response, providerSecurityReplyStatus(reply), reply);
   } catch (error) {
     // The SQLSTATE only: the error itself can quote a token or an identity.

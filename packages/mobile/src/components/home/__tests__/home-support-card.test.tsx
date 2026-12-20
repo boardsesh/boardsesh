@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 
 // The real gates (lib/support-asks.ts) over the real settings store, on an
 // in-memory MMKV. Only the inputs a phone supplies are stubbed: the store-rule
@@ -34,6 +34,7 @@ vi.mock('react-native', () => ({
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: unknown) => styles },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../Text', () => ({
@@ -77,11 +78,17 @@ vi.mock('../../../providers/queue-provider', () => ({ useQueueSessionId: () => (
 vi.mock('../../../theme/tokens', () => ({ spacing: [0, 4, 8, 12, 16, 20, 24] }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 
-import { HomeSupportCard } from '../HomeSupportCard';
+import { HomeSupportCard, useHomeSupportNotice } from '../HomeSupportCard';
 import { getSetting, resetAllSettings, setSetting } from '../../../settings/hooks';
 
+// What HomeNotices does when nothing above the support card shows: the decision, then the card.
+function SupportNotice() {
+  const decision = useHomeSupportNotice();
+  return decision.status === 'show' ? <HomeSupportCard {...decision.notice} /> : null;
+}
+
 function renderCard() {
-  return render(<HomeSupportCard />);
+  return render(<SupportNotice />);
 }
 
 beforeEach(() => {
@@ -219,11 +226,19 @@ describe('HomeSupportCard', () => {
     expect(screen.getByTestId('home-support-card')).toBeTruthy();
 
     state.boardConnected = true;
-    act(() => rerender(<HomeSupportCard />));
+    act(() => rerender(<SupportNotice />));
     expect(screen.queryByTestId('home-support-card')).toBeNull();
 
     state.boardConnected = false;
-    act(() => rerender(<HomeSupportCard />));
+    act(() => rerender(<SupportNotice />));
     expect(screen.getByTestId('home-support-card')).toBeTruthy();
+  });
+
+  it('decides without drawing: a card that loses the slot spends nothing', () => {
+    const { result } = renderHook(() => useHomeSupportNotice());
+
+    expect(result.current.status).toBe('show');
+    expect(getSetting('supportCardV1')).toBeNull();
+    expect(analytics.trackSupportLinkTapped).not.toHaveBeenCalled();
   });
 });

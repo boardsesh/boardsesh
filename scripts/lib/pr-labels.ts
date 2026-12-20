@@ -6,20 +6,36 @@
  * check-pr-test-plan so both gates read labels the same way.
  */
 export function parseLabels(raw: string | undefined): string[] {
-  if (!raw || !raw.trim()) return [];
+  if (!raw || !raw.trim()) {
+    return [];
+  }
   const trimmed = raw.trim();
   if (trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;
       if (Array.isArray(parsed)) {
         return parsed
-          .map((label) =>
-            typeof label === 'string'
-              ? label
-              : typeof (label as { name?: unknown }).name === 'string'
-                ? (label as { name: string }).name
-                : '',
-          )
+          .map((label) => {
+            if (typeof label === 'string') {
+              return label;
+            } else {
+              if (
+                typeof (
+                  label as {
+                    name?: unknown;
+                  }
+                ).name === 'string'
+              ) {
+                return (
+                  label as {
+                    name: string;
+                  }
+                ).name;
+              } else {
+                return '';
+              }
+            }
+          })
           .filter(Boolean);
       }
     } catch {

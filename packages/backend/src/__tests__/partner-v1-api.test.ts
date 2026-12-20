@@ -83,10 +83,14 @@ async function inOneLimitWindow(body: () => Promise<void>): Promise<void> {
     try {
       await body();
     } catch (error) {
-      if (currentLimitWindow() === startedIn) throw error;
+      if (currentLimitWindow() === startedIn) {
+        throw error;
+      }
       continue;
     }
-    if (currentLimitWindow() === startedIn) return;
+    if (currentLimitWindow() === startedIn) {
+      return;
+    }
   }
   throw new Error('The rate-limit window rolled over during both runs.');
 }
@@ -97,7 +101,9 @@ const allocatedClientAddresses = new Set<string>();
 function randomClientIp(): string {
   for (let attempt = 0; attempt < 64; attempt += 1) {
     const address = `198.51.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
-    if (allocatedClientAddresses.has(address)) continue;
+    if (allocatedClientAddresses.has(address)) {
+      continue;
+    }
     allocatedClientAddresses.add(address);
     return address;
   }
@@ -123,9 +129,13 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   const handler = createPublicApiHandler(options);
   const server = createServer((req, res) => {
     void (async () => {
-      if (await handler(req, res)) return;
+      if (await handler(req, res)) {
+        return;
+      }
       const pathname = new URL(req.url ?? '/', 'http://backend.internal').pathname;
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ reachedDispatcher: true }));
     })();
@@ -175,7 +185,9 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   return {
     send,
     async close() {
-      for (const socket of openSockets) socket.destroy();
+      for (const socket of openSockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -917,7 +929,9 @@ describe('the public /v1 API', () => {
       const afterFirst = await rowVersion(connection.id);
 
       // A busy app inside the hour: no write at all, not even a no-op one.
-      for (let call = 0; call < 3; call += 1) expect((await getMe(issued.access_token)).status).toBe(200);
+      for (let call = 0; call < 3; call += 1) {
+        expect((await getMe(issued.access_token)).status).toBe(200);
+      }
       expect(await rowVersion(connection.id)).toEqual(afterFirst);
 
       await backdateLastUse(connection.id, 59);
@@ -1262,9 +1276,13 @@ describe('the public /v1 API', () => {
         expect(tokenPermit).not.toBeNull();
         tokenPermit?.release();
       } finally {
-        for (const permit of running) permit?.release();
+        for (const permit of running) {
+          permit?.release();
+        }
       }
-      for (const permit of await Promise.all(queued)) permit?.release();
+      for (const permit of await Promise.all(queued)) {
+        permit?.release();
+      }
     });
 
     it('holds lookups for junk tokens to the two /v1 permits, leaving one for token work', async () => {
@@ -1322,7 +1340,9 @@ describe('the public /v1 API', () => {
       });
       const realAuthenticate = runtime.api.authenticate.bind(runtime.api);
       const authenticate = vi.spyOn(runtime.api, 'authenticate').mockImplementation(async (token) => {
-        if (holdToken(token)) await released;
+        if (holdToken(token)) {
+          await released;
+        }
         return realAuthenticate(token);
       });
       return {
@@ -1733,7 +1753,9 @@ describe('the public /v1 API', () => {
     ])('refuses %s with the API host 404', async (_label, method, path) => {
       const refused = await apiHost.send(method, path, { token: 'whatever' });
       expect(refused.status).toBe(404);
-      if (method !== 'HEAD') expect(JSON.parse(refused.body)).toEqual({ error: 'Not found' });
+      if (method !== 'HEAD') {
+        expect(JSON.parse(refused.body)).toEqual({ error: 'Not found' });
+      }
     });
 
     it('closes the connection after a request that sent a body, which no route reads', async () => {
@@ -1855,7 +1877,9 @@ describe('the deployed /v1 routes', () => {
       const server = await startServer();
       const { getPartnerAuthorityRuntime } = await import('../auth/partner/authority');
       try {
-        if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+        if (!server.httpServer.listening) {
+          await once(server.httpServer, 'listening');
+        }
         const { port } = server.httpServer.address() as AddressInfo;
         const send = (
           method: string,

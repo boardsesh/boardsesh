@@ -66,8 +66,11 @@ export function createPasswordCompareGate({
   const release = () => {
     const next = queue.shift();
     // Hand the slot straight to the next waiter; `active` stays put.
-    if (next) next();
-    else active -= 1;
+    if (next) {
+      next();
+    } else {
+      active -= 1;
+    }
   };
   const acquire = (signal: AbortSignal | undefined) =>
     new Promise<void>((resolve, reject) => {
@@ -78,7 +81,9 @@ export function createPasswordCompareGate({
       }
       function leave(error: Error) {
         const index = queue.indexOf(start);
-        if (index !== -1) queue.splice(index, 1);
+        if (index !== -1) {
+          queue.splice(index, 1);
+        }
         cleanup();
         reject(error);
       }
@@ -97,14 +102,22 @@ export function createPasswordCompareGate({
     isFull: () => active >= concurrency && queue.length >= maxWaiting,
     waiting: () => queue.length,
     async run(compares, signal) {
-      if (signal?.aborted) throw new PasswordCompareAbortedError();
+      if (signal?.aborted) {
+        throw new PasswordCompareAbortedError();
+      }
       // Synchronous up to the first await, so no other sign-in can take the slot in between.
-      if (active < concurrency) active += 1;
-      else if (queue.length >= maxWaiting) throw new PasswordComparesSaturatedError();
-      else await acquire(signal);
+      if (active < concurrency) {
+        active += 1;
+      } else if (queue.length >= maxWaiting) {
+        throw new PasswordComparesSaturatedError();
+      } else {
+        await acquire(signal);
+      }
       try {
         // An abort that landed while the slot was being handed over still skips the work.
-        if (signal?.aborted) throw new PasswordCompareAbortedError();
+        if (signal?.aborted) {
+          throw new PasswordCompareAbortedError();
+        }
         return await compares();
       } finally {
         release();

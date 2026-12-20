@@ -1,7 +1,6 @@
-import { ClimbActionsPressable } from '../../climb-actions/ClimbActionsPressable';
 import { useNativeRootHeader } from '../../../hooks/use-native-root-header';
 import { PartnerWorkoutEntry } from '../PartnerWorkoutEntry';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
@@ -12,22 +11,18 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { enqueueSessionWorkoutWrite } from '../../../offline/session-workout-outbox';
 import type { SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
-import { getGradeTextColor } from '@boardsesh/play-view';
 import { tickTimeMs } from '@boardsesh/profile-stats';
 import { countDistinctSessionUsers } from '@boardsesh/queue-runtime';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { Card } from '../../Card';
-import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { EndSessionSheet } from '../../EndSessionSheet';
 import { Icon } from '../../Icon';
 import { PressableSurface } from '../../PressableSurface';
 import { SectionHeader } from '../../SectionHeader';
 import { Text } from '../../Text';
 import { ScreenTitle } from '../../ScreenTitle';
-import { type IconName } from '../../icon-map';
 import { useTheme } from '../../../providers/theme-provider';
 import { useQueueSessionControls, useQueueActions, useQueueLiveStats } from '../../../providers/queue-provider';
-import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { useSessionDetail, useSessionPreview, useSessionSummary } from '../../../lib/graphql/hooks';
 import { runSessionEndExports } from '../../../lib/integrations';
 import { SESSION_STORE_REVIEW_CANDIDATE_PARAM, isSessionStoreReviewEligible } from '../../../lib/store-review';
@@ -37,19 +32,12 @@ import {
   type SessionTickSyncResult,
 } from '../../../offline/session-tick-drain';
 import { setDraftComment, clearDraftComment } from '../../../lib/session-comment-draft-store';
-import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
-import { isMultiFrameClimb } from '../../../lib/is-multi-frame-climb';
-import { tickToClimb } from '../../../lib/tick-to-climb';
-import { formatRelativeTime } from '../../../lib/format-relative-time';
 import { useTickListActivation } from '../../../lib/playlists/use-tick-list-activation';
-import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useBottomChromeMetrics } from '../../../hooks/use-bottom-chrome-metrics';
 import { useScrollEdgeBackdrop } from '../../../hooks/use-scroll-edge-backdrop';
 import { useHideOnScroll } from '../../../hooks/use-hide-on-scroll';
-import { withAlpha } from '../../../theme/colors';
 import { springs } from '../../../theme/animations';
 import { borderRadius, spacing } from '../../../theme/tokens';
-import { gradeBadgeColor } from '../../you/profile-chart-colors';
 import { hapticSelection } from '../../../lib/haptics';
 import { reportHandledError } from '../../../lib/error-reporting';
 import { track } from '../../../lib/analytics';
@@ -60,6 +48,8 @@ import { useSessionExitOptions } from '../use-session-exit-options';
 import { SessionAnalytics } from './SessionAnalytics';
 import { RestTimerArmRow } from '../RestTimerArmRow';
 import { WorkoutRunCard } from './WorkoutRunCard';
+import { SessionHistoryRow } from './SessionHistoryRow';
+import { isSessionHistoryStatus, type SessionHistoryStatus } from '../../session/SessionHistoryRowView';
 import { AddWorkoutBlockSheet } from './AddWorkoutBlockSheet';
 import { SessionLeaderboard } from './SessionLeaderboard';
 import { SessionPresenceRow } from './SessionPresenceRow';
@@ -92,181 +82,13 @@ type InSessionViewProps = {
 // pushes settles into one refetch of the (unbounded) tick list instead of N.
 const SESSION_DETAIL_REFETCH_DEBOUNCE_MS = 1500;
 
-type SessionHistoryStatus = 'attempt' | 'send' | 'flash';
-
-const SESSION_HISTORY_STATUSES = new Set<string>(['attempt', 'send', 'flash']);
-
-function isSessionHistoryStatus(status: string): status is SessionHistoryStatus {
-  return SESSION_HISTORY_STATUSES.has(status);
-}
-
 function isSessionHistoryTick(tick: SessionDetailTick): tick is SessionDetailTick & { status: SessionHistoryStatus } {
   return isSessionHistoryStatus(tick.status);
-}
-
-// Icon name per status — colour-free so the map can stay at module scope. The
-// matching tint is resolved in render from the scheme-aware theme brand colours
-// (see `statusTint`), since `flash`/`send` are brand foregrounds that must lift
-// in dark mode.
-function statusIcon(status: SessionHistoryStatus): IconName {
-  switch (status) {
-    case 'flash':
-      return 'flash';
-    case 'send':
-      return 'tick';
-    case 'attempt':
-      return 'circle';
-  }
-}
-
-// Resolve the status tint from the current theme. `flash`/`send` are brand
-// foregrounds (lifted in dark); `attempt` takes the theme's neutral secondary label.
-function statusTint(
-  status: SessionHistoryStatus,
-  brand: { warning: string; success: string },
-  neutral: string,
-): string {
-  switch (status) {
-    case 'flash':
-      return brand.warning;
-    case 'send':
-      return brand.success;
-    case 'attempt':
-      return neutral;
-  }
 }
 
 function historyKeyExtractor(tick: SessionDetailTick): string {
   return tick.uuid;
 }
-
-type SessionHistoryRowProps = {
-  tick: SessionDetailTick;
-  status: SessionHistoryStatus;
-  participant?: SessionFeedParticipant;
-  onPress: (tick: SessionDetailTick) => void;
-};
-
-const SessionHistoryRow = memo(function SessionHistoryRow({
-  tick,
-  status,
-  participant,
-  onPress,
-}: SessionHistoryRowProps) {
-  const { t } = useTranslation(['session', 'climbs']);
-  const { systemColors, brandColors, chartColors } = useTheme();
-  const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
-  const { getClimbActions } = useDrawerHost();
-  const statusIconName = statusIcon(status);
-  const statusColor = statusTint(status, brandColors, chartColors.secondaryLabel);
-  let statusLabel: string;
-  switch (status) {
-    case 'flash':
-      statusLabel = t('playView.tickBar.flashSaveLabel');
-      break;
-    case 'send':
-      statusLabel = t('playView.tickBar.sendSaveLabel');
-      break;
-    case 'attempt':
-      statusLabel = t('playView.tickBar.attemptLabel');
-      break;
-  }
-  // Memoized on the tick: the menu target feeds useClimbMenu, which rebuilds the
-  // native menu's rows whenever its identity changes.
-  const climb = useMemo(() => tickToClimb(tick), [tick]);
-  const boardConfig = useMemo(
-    () => (tick.layoutId ? renderBoardToPlaylistConfig(tick.boardType, tick.layoutId, tick.renderBoard) : null),
-    [tick],
-  );
-  const historyRowLabel = t('mobile.session.historyRowAria', {
-    name: tick.climbName ?? t('detail.unknownClimb'),
-    status: statusLabel,
-  });
-  const rowAccessibilityLabel = isMultiFrameClimb(climb?.framesCount)
-    ? `${historyRowLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: climb.framesCount })}`
-    : historyRowLabel;
-  const subtitleParts = [
-    participant?.displayName ?? null,
-    status === 'flash' ? null : t('detail.attemptCount', { count: tick.attemptCount }),
-    formatRelativeTime(tick.climbedAt),
-  ].filter((part): part is string => !!part);
-  const subtitle = subtitleParts.join(' · ');
-  const rawGradeLabel = tick.difficultyName ?? null;
-  const gradeLabel =
-    formatGradeByDifficultyId(tick.difficulty, tick.boardType) ??
-    formatGrade(rawGradeLabel, tick.boardType) ??
-    rawGradeLabel;
-  const gradeColor = gradeLabel ? gradeBadgeColor(rawGradeLabel ?? gradeLabel) : undefined;
-
-  const handlePress = () => {
-    hapticSelection();
-    onPress(tick);
-  };
-
-  const tickAngle = tick.angle;
-  const menuTarget = useMemo(
-    () =>
-      climb && boardConfig
-        ? getClimbActions(climb, {
-            boardName: boardConfig.boardName,
-            layoutId: boardConfig.layoutId,
-            sizeId: boardConfig.sizeId,
-            setIds: boardConfig.setIds.join(','),
-            angle: tickAngle,
-          })
-        : null,
-    [climb, boardConfig, tickAngle, getClimbActions],
-  );
-
-  return (
-    <View>
-      <ClimbActionsPressable
-        target={menuTarget}
-        onPress={handlePress}
-        accessibilityRole="button"
-        accessibilityLabel={rowAccessibilityLabel}
-        style={[styles.historyRow, { backgroundColor: systemColors.secondaryBackground }]}
-      >
-        <View style={styles.historyStatusSlot}>
-          <View style={[styles.historyStatusIcon, { backgroundColor: withAlpha(statusColor, 0.15) }]}>
-            <Icon name={statusIconName} size={14} color={statusColor} />
-          </View>
-        </View>
-
-        {climb && boardConfig ? (
-          <ClimbListItemContent
-            climb={climb}
-            boardName={boardConfig.boardName}
-            layoutId={boardConfig.layoutId}
-            sizeId={boardConfig.sizeId}
-            setIds={boardConfig.setIds.join(',')}
-            angle={tick.angle}
-            showAscentStatus={false}
-          />
-        ) : (
-          <>
-            <View style={styles.historyTextColumn}>
-              <Text emphasized variant="body" numberOfLines={1}>
-                {tick.climbName ?? t('detail.unknownClimb')}
-              </Text>
-              <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            </View>
-            {gradeLabel && gradeColor ? (
-              <View style={[styles.historyGradePill, { backgroundColor: gradeColor }]}>
-                <Text variant="caption1" color={getGradeTextColor(gradeColor)} style={styles.historyGradeText}>
-                  {gradeLabel}
-                </Text>
-              </View>
-            ) : null}
-          </>
-        )}
-      </ClimbActionsPressable>
-      <View style={[styles.historySeparator, { backgroundColor: systemColors.separator }]} />
-    </View>
-  );
-});
 
 export function InSessionView({
   showChrome = false,
@@ -347,8 +169,12 @@ export function InSessionView({
   const liveTickCount = live?.tickCount ?? null;
   const liveHardestGrade = live?.hardestGrade ?? null;
   useEffect(() => {
-    if (!sessionId) return undefined;
-    if (liveTickCount == null && !liveHardestGrade) return undefined;
+    if (!sessionId) {
+      return undefined;
+    }
+    if (liveTickCount == null && !liveHardestGrade) {
+      return undefined;
+    }
     const handle = setTimeout(() => {
       void queryClient.invalidateQueries({ queryKey: ['sessionDetail', sessionId] });
     }, SESSION_DETAIL_REFETCH_DEBOUNCE_MS);
@@ -371,7 +197,9 @@ export function InSessionView({
   const hardestSends = useMemo<HardestSend[]>(() => {
     const sendTicks = (detail?.ticks ?? []).filter((tick) => tick.status !== 'attempt');
     if (!isMultiUser) {
-      if (!hardestGrade) return [];
+      if (!hardestGrade) {
+        return [];
+      }
       let bestName: string | null = null;
       let bestDifficultyId: number | null = null;
       let bestBoardType: string | null = null;
@@ -482,7 +310,9 @@ export function InSessionView({
   // bare glass glyph can't carry a label. Drops once a friend joins.
   const soloInvite = countDistinctSessionUsers(sessionUsers) <= 1;
   const dismissGesture = useMemo(() => {
-    if (translateY === undefined || screenHeight === undefined) return null;
+    if (translateY === undefined || screenHeight === undefined) {
+      return null;
+    }
     return Gesture.Pan()
       .activeOffsetY(12)
       .onStart(() => {
@@ -494,7 +324,9 @@ export function InSessionView({
         }
       })
       .onEnd(() => {
-        if (!startedAtTop.value) return;
+        if (!startedAtTop.value) {
+          return;
+        }
         translateY.value = withSpring(0, springs.gentle);
       });
   }, [translateY, screenHeight, scrollOffset, startedAtTop]);
@@ -548,7 +380,9 @@ export function InSessionView({
       if (summary) {
         // The recap landed with the session — drop the local draft and clear the
         // field so a re-open starts empty.
-        if (endingSessionId) void clearDraftComment(endingSessionId);
+        if (endingSessionId) {
+          void clearDraftComment(endingSessionId);
+        }
         setEndNotes('');
         // Fire the device-local integration exports (Apple Health) before we
         // navigate. Fire-and-forget — the export is async + best-effort and must
@@ -560,7 +394,9 @@ export function InSessionView({
         // summary is short of them for now: refresh it when they land, and
         // hold back the store-review prompt.
         const ticksStillQueued = tickSync.result === 'timedOut' || tickSync.result === 'offline';
-        if (ticksStillQueued) refreshSessionWhenQueuedTicksLand(summary.sessionId, queryClient);
+        if (ticksStillQueued) {
+          refreshSessionWhenQueuedTicksLand(summary.sessionId, queryClient);
+        }
         const summaryParams =
           isSessionStoreReviewEligible(summary) && !ticksStillQueued
             ? { sessionId: summary.sessionId, reviewCandidate: SESSION_STORE_REVIEW_CANDIDATE_PARAM }
@@ -862,44 +698,6 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: borderRadius.lg,
     borderBottomRightRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    columnGap: spacing[3],
-    paddingVertical: spacing[2],
-    paddingHorizontal: spacing[3],
-  },
-  historyStatusSlot: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyStatusIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyTextColumn: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: 'center',
-    gap: 2,
-  },
-  historyGradePill: {
-    paddingHorizontal: spacing[2],
-    paddingVertical: 2,
-    borderRadius: borderRadius.sm,
-    flexShrink: 0,
-  },
-  historyGradeText: {
-    fontWeight: '700',
-  },
-  historySeparator: {
-    height: StyleSheet.hairlineWidth,
-    marginStart: spacing[3] + 28 + spacing[3],
   },
   inviteRow: {
     flexDirection: 'row',

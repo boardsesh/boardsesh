@@ -51,21 +51,21 @@ Reviewed by two Opus agents (1 dealbreaker, 4 serious risks):
 3. **Missing `updated_at` columns.** 8 of the syncable tables lack the `updated_at` column that sync pull queries depend on.
 4. **`toggleFavorite` is a toggle, not idempotent.** Incompatible with sync push (a retry would invert the state).
 
-### expo-sqlite + custom mutation queue — recommended
+### expo-sqlite + custom mutation queue — chosen
 
-The original plan from the mobile app plan's Phase 5 (doc since retired). After evaluating all alternatives, this is the best fit for Boardsesh's data model.
+The original plan from the mobile app plan's Phase 5 (doc since retired). After evaluating all alternatives, it was the best fit for Boardsesh's data model, and it is what shipped.
 
-**Why it wins:**
+**Why it won:**
 
 | Concern             | expo-sqlite + mutation queue                                                                                                                        |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Climb search        | Full SQL with JOINs, proper column indexes, < 100ms                                                                                                 |
 | Infrastructure cost | $0 — client-only, uses existing GraphQL API                                                                                                         |
 | Snapshot bootstrap  | Plain SQLite artifacts. No internal metadata, no LSN alignment, no RxDB format. Download, ATTACH, import scoped rows.                               |
-| Backend changes     | Sync pull queries (10 resolvers) + `sync_deletions` table + idempotent mutations                                                                    |
+| Backend changes     | Sync pull queries (listed in `sync-table-manifest.md`) + `sync_deletions` table + idempotent mutations                                              |
 | Delete handling     | `sync_deletions` table + triggers. Existing queries untouched.                                                                                      |
 | Maintenance risk    | `expo-sqlite` is a first-party Expo module. Guaranteed New Architecture support.                                                                    |
-| Custom code         | Mutation queue (~800-1200 lines including error handling, retry logic, cache invalidation), sync pull client (~200 lines). Well-understood pattern. |
+| Custom code         | Mutation queue and sync pull client in `@boardsesh/offline-sync`. Well-understood pattern.                                                          |
 
 ## Architecture
 
@@ -167,7 +167,7 @@ CREATE INDEX idx_stats_difficulty ON board_climb_stats (board_type, angle, displ
 
 ## Mutation queue — offline writes
 
-A FIFO queue for offline mutations. Estimated ~800-1200 lines of production-quality code including: queue infrastructure, per-entity handlers, error classification, retry limits, dead letter handling, TanStack Query cache invalidation, network/foreground listeners, and concurrent drain protection.
+A FIFO queue for offline mutations. It covers queue infrastructure, per-entity handlers, error classification, retry limits, dead letter handling, TanStack Query cache invalidation, network/foreground listeners, and concurrent drain protection.
 
 ### Why an outbox, not dirty flags on the data tables
 
@@ -179,6 +179,8 @@ The obvious-seeming alternative — write only to the data tables and sync "unsy
 4. **Retry/dead-letter bookkeeping** (`retry_count`, `last_error`, `status`, the dead-letter UI) lives on the outbox row instead of polluting every data table.
 5. **Cross-table FIFO + cancellation.** The queue preserves user-action order across tables and lets an offline add→remove pair net out to zero server calls (the queued add is cancelled in-transaction).
 6. **Queue-only entities.** `user_playlist_pins` has mutations but no local mirror table at all, and neither does `session_workouts` (#6903): the phone queues `recordSessionWorkout` with the whole workout at a new revision, after the session's ticks, and drops any lower-revision copy for the same session still waiting (docs/product/workout-stages.md, "The write path"). After an OTA rollback across that change, an older bundle throws `Unknown table` for such a row, which it classes as retryable: the row holds every write behind it, ticks included, for its 10 retries (about two drain cycles), then dead-letters into Sync issues; sign-out counts it as unsent until then.
+
+   Save (#8387) queues `user_playlist_pins` rows with `via: 'save'` in the payload. The drainer sends `savePlaylist` / `unsavePlaylist` for a marked row and `pinPlaylist` / `unpinPlaylist` for an unmarked one, so rows an older bundle queued keep their pin mutations. The marker lives in the outbox payload JSON, not a column, so no SQLite migration and no downgrade line is needed. After an OTA rollback, an older bundle drains a marked row as a plain pin write: a save still lands (Save writes the same pin), but an unsave leaves any follow an older app wrote, so the playlist stays saved until the climber unsaves it again on a current bundle.
 
 ### How it works
 
@@ -431,7 +433,9 @@ LIMIT 500
 
 This guarantees no rows are skipped regardless of timestamp collisions. For tables with composite PKs (like `board_climb_stats`), a sequential `sync_seq` column (bigserial) is added as the cursor's second component instead of `id`.
 
-### Pull queries (new GraphQL resolvers on the backend)
+### Pull queries
+
+The sketch below shows the cursor pattern. It is not the full list: [`sync-table-manifest.md`](sync-table-manifest.md) also has `syncClimbGrades` and `syncSprayWalls`, and the per-board `layoutId` / `sizeId` arguments.
 
 ```graphql
 type SyncCursor {
@@ -921,52 +925,26 @@ re-download. `pending_mutations` is never touched either: unsynced local writes 
 the server. Both numbers live in one place, `packages/shared/offline-sync/src/sync/retention.ts`, which
 the backend prune job imports. See `sync/deletions-coverage.ts` for the invariant.
 
-## Backend changes needed
+## Backend support
 
-### Prerequisites (database migrations)
+The backend half shipped in [`0144_offline_sync_backend.sql`](../../packages/db/drizzle/0144_offline_sync_backend.sql)
+and [`0146_offline_sync_followups.sql`](../../packages/db/drizzle/0146_offline_sync_followups.sql):
+`updated_at` columns with a `BEFORE UPDATE` trigger on every synced table (so raw-SQL writers such as
+`recomputeClimbStats` stamp it too), a `sync_seq` cursor column on `board_climb_stats`, the
+`sync_deletions` table with its per-table trigger functions, an optional client-supplied `uuid` on
+`saveTick` and `createPlaylist`, and the idempotent `addFavorite` / `removeFavorite` pair that replaces
+`toggleFavorite` in the sync path. On `boardsesh_ticks`, `updated_at` moves on a `session_id`-only change
+so a session regroup reaches the device; the server-only `edited_at` column (migration 0374) does not, and
+the Aurora/Kilter edit guards read it instead (see
+[Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor)). `edited_at` is not in
+the pull payload or the phone's schema. `board_climb_aliases` is still not synced, so a duplicate Kilter uuid
+that only resolves through an alias reads as empty with no signal.
 
-1. **`updated_at` columns on 8 tables.** Each needs a `TIMESTAMP DEFAULT NOW()` column, a `BEFORE UPDATE` trigger to auto-set it on every write, and a backfill of existing rows.
+### Sync resolvers
 
-   Tables and their writers:
-
-   | Table                | Writers                                                                             | Backfill from                         |
-   | -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
-   | `user_favorites`     | `toggleFavorite` mutation only                                                      | `created_at`                          |
-   | `user_follows`       | `followUser`/`unfollowUser` only                                                    | `created_at`                          |
-   | `setter_follows`     | `followSetter`/`unfollowSetter` only                                                | `created_at`                          |
-   | `playlist_follows`   | `followPlaylist`/`unfollowPlaylist` only                                            | `created_at`                          |
-   | `user_playlist_pins` | `pinPlaylist`/`unpinPlaylist` only                                                  | `created_at`                          |
-   | `playlist_climbs`    | `addClimbToPlaylist` + FK cascade                                                   | `added_at`                            |
-   | `board_climbs`       | Aurora sync, Kilter sync, climb mutations                                           | `created_at` (text → timestamp parse) |
-   | `board_climb_stats`  | Aurora sync, Kilter sync, `recomputeClimbStats` (3 concurrent writers with raw SQL) | `NOW()`                               |
-
-   The `BEFORE UPDATE` trigger ensures all writers (including raw SQL) set `updated_at` automatically:
-
-   ```sql
-   CREATE FUNCTION set_updated_at() RETURNS TRIGGER AS $$
-   BEGIN
-     NEW.updated_at = NOW();
-     RETURN NEW;
-   END; $$ LANGUAGE plpgsql;
-
-   CREATE TRIGGER trg_set_updated_at BEFORE UPDATE ON board_climb_stats
-     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-   -- Repeat for all 8 tables
-   ```
-
-2. **`sync_seq` bigserial on `board_climb_stats`.** This table has a composite PK `(board_type, climb_uuid, angle)` with no sequential column. The composite cursor needs a sequential component. Add `sync_seq BIGSERIAL` and index it alongside `updated_at`.
-
-3. **`sync_deletions` table** with per-table trigger functions (5 variants: uuid+user_id, id+user_id, id+follower_id, playlist_climb ownership lookup, composite PK for stats).
-
-4. **Idempotent mutations.** `saveTick` and `createPlaylist` accept an optional client-supplied `uuid` field. When provided, use it instead of server-generated UUID. Add `ON CONFLICT (uuid) DO NOTHING` to the insert. Existing web callers that don't send a UUID continue to work unchanged (server generates one).
-
-5. **New `addFavorite` / `removeFavorite` mutations.** Replace `toggleFavorite` in the sync path. `addFavorite` uses `INSERT ... ON CONFLICT DO NOTHING` (idempotent). `removeFavorite` uses `DELETE ... WHERE` (idempotent — deleting nonexistent row is a no-op). The web app can keep using `toggleFavorite` or migrate to the new pair.
-
-6. **`board_climb_aliases` sync.** Add `board_climb_aliases` to the synced tables so the mobile app can resolve duplicate Kilter UUIDs to canonical climb UUIDs.
-
-### New GraphQL resolvers (10)
-
-`syncTicks`, `syncPlaylists`, `syncPlaylistClimbs`, `syncFavorites`, `syncUserFollows`, `syncSetterFollows`, `syncPlaylistFollows`, `syncClimbs`, `syncClimbStats`, `syncDeletions` — each returns records using the composite cursor `(updated_at, id/sync_seq)`, scoped by user for user data, by `board_type` for reference data.
+[`sync-table-manifest.md`](sync-table-manifest.md) owns the resolver list and each table's cursor, scope,
+seq column and document shape. Every resolver pages with the composite cursor `(updated_at, id/sync_seq)`,
+scoped by user for user data and by board for reference data.
 
 ## React integration
 
@@ -1088,8 +1066,8 @@ whether offline storage comes up at all.
 | Writer                                                    | Connection                                                  | Lock window                                                                                                                                    |
 | --------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Startup DDL (`ensureMutationQueueTable`, `runMigrations`) | the app's main connection                                   | milliseconds on a warm install; the full migration set on an upgrade; none at all when the file belongs to a newer bundle (see "Older JS on a newer database") |
-| Snapshot import (`bootstrapScopeFromSnapshot`)            | its own native connection (`withExclusiveTransactionAsync`) | one `BEGIN EXCLUSIVE` covering `reconcileScope` + `importScope` ONLY — the artifact is already downloaded to disk before the transaction opens |
-| Paged crawl (`pull-client`)                               | its own native connection                                   | one short exclusive transaction per page, opened `BEGIN IMMEDIATE` with a 5s `busy_timeout`, so a contender can win in the gaps               |
+| Snapshot import (`bootstrapScopeFromSnapshot`)            | its own native connection (`withExclusiveTransactionAsync`) | separate `BEGIN EXCLUSIVE` transactions for reconciliation, row batches and final checkpoints |
+| Paged crawl (`pull-client`)                               | its own native connection                                   | one `BEGIN IMMEDIATE` per page with up to 5 seconds to acquire the writer |
 | `VACUUM` / teardown deletes                               | the main connection                                         | 5-20s on a 200-400MB file                                                                                                                      |
 
 `OfflineBoardDownloadCompleted.durationMs` is **not** a lock-hold measurement. It is
@@ -1098,6 +1076,54 @@ artifact download as well as the import — mostly network. Sizing a retry windo
 it overstates the real contention by an order of magnitude. The measurement that
 does describe the lock is `Offline SQLite Init Recovered`'s `elapsedMs`: how long a
 launch that lost the lock took to win it back.
+
+### How interactive writes get a turn
+
+The [write coordinator](../../packages/shared/offline-sync/src/db/write-coordinator.ts)
+orders individual transaction attempts on the same published database handle.
+When a page or snapshot batch finishes, a waiting tick, outbox-only tick fallback,
+favorite or follow can go ahead of the next batch. After three consecutive
+foreground admissions past waiting background work, a background writer gets a
+turn. Each priority runs in arrival order.
+
+Ticks keep their place in the queue until the tap's nine-second deadline.
+After admission, SQLite can wait up to 2.5 seconds on the first attempt,
+1.5 seconds on retry and one second per outbox-only attempt. The time left
+before the original deadline caps each wait. Other writers include queue time
+in each attempt's shorter budget. Expired waiters leave without opening a
+transaction. An admitted writer keeps its turn through commit or rollback.
+Never re-enter the coordinator from a transaction. Pass the transaction executor
+to nested helpers and keep network I/O and retry delays outside the turn.
+
+Mobile captures the account generation, account wipe epoch and nine-second
+deadline once for a tick and its outbox-only fallback. Both paths and the direct
+save use the same tick UUID. A sign-out or account wipe invalidates pending
+writes. Compacting storage interrupts sync while preserving these writes.
+Opposite taps on the same favorite, follow or playlist wait in tap order across
+retries. A favorite covers every angle of that climb on that board. Unfollowing
+a setter can also remove a linked user follow, so all follows wait in one queue.
+Each tap has nine seconds starting at the tap. If that time runs out before the
+retry loop starts, PostHog records `Offline Local Write Attempt Failed` with
+`attempts: 0`, `outcome: exhausted` and the elapsed time since the tap.
+The event's `outboxOnly` flag identifies the smaller tick fallback.
+Both this event and `Offline Tick Local Write Failed` use `lockSource` to
+distinguish an app deadline (`writer_timeout`, including connection setup)
+from a SQLite lock error (`sqlite`). Sentry uses the tag `lock_source`.
+
+The coordinator tracks one JavaScript runtime and handle. Other connections,
+board removal, maintenance, local climb writes, workout outbox writes and the
+mutation drainer can still contend at SQLite. The coordinated deletions are
+pages of remote changes applied during a pull.
+For waits of at least 250 ms and expired waits, the mobile adapter adds an
+`offline-sync.write-queue` breadcrumb to the error trail.
+The observed owner is the writer occupying the coordinator when the wait began.
+Its elapsed time includes connection setup and any native lock wait. Only
+measurements taken inside an acquired transaction establish a SQLite lock hold.
+
+When a waiter expires and the same writer still owns its turn after at least
+30 seconds, mobile sends one Sentry warning (`kind: slow-write-owner`) for that
+turn. Later timeouts still leave breadcrumbs. A long wait can include time
+the app spent suspended. The warning never releases the writer early.
 
 **What happens when the pull loses it anyway** (issue #5302)
 
@@ -1112,15 +1138,15 @@ refresh tail — goes through `runPullWrite`, which does two things the raw
   SQLite does not run the busy handler on an upgrade (#4332 measured it failing in
   ~1ms against a 5,000ms `busy_timeout`). `BEGIN IMMEDIATE` makes the wait real.
 - Wraps it in `runLocalWriteWithRetry` at background sizing
-  (`OFFLINE_BACKGROUND_WRITE_*`: 3 attempts, 250ms gap, 20s budget, the full 5s
-  `busy_timeout` on every attempt). Before this, a single lost lock threw out of
+  (`OFFLINE_BACKGROUND_WRITE_*`: 3 attempts, 250ms gap, 20s budget, up to 5s
+  for queue and lock acquisition per attempt). Before this, a single lost lock threw out of
   `upsertDocuments` → `syncTable` → `pullSync` and ended the CYCLE — every later
   table skipped, no checkpoint advanced, no `scope-complete:` marker — so the board
   stayed stale until the next 30s wake met the same contention.
 
-A recovered lock reports nothing to Sentry. One the ladder cannot win still surfaces
-as a failed cycle through `warnCycleError`, so a genuinely wedged database stays
-visible. Since #5851 every `runPullWrite` whose first attempt lost the lock also
+The retry loop itself stays silent in Sentry after recovery. An exhausted retry
+still surfaces as a failed cycle through `warnCycleError`. Since #5851 every
+`runPullWrite` whose first attempt lost the lock also
 reaches PostHog as `Offline Sync Write Retried` (`site`, `sizing`, `attempts`,
 `outcome`, `elapsedMs`), whatever its later attempts did: `committed`, `refused` by
 its teardown guard, `aborted` by its own sentinel, or `exhausted`. An exhausted one
@@ -1492,6 +1518,16 @@ that marker reports `completionSource: cached`; a previous attempt whose commit
 outlived its event reports `recovered`. Legacy enabled scopes have recovered origin
 and unknown request time; they never fabricate an original Requested event.
 
+An interrupted pull can return after the phone is already online and active.
+For example, a suspended transfer can reject after the app returns, or a cold
+launch can temporarily lose the viewer lookup. If a board from that pull is
+still enabled, the scheduler gives it one more cycle after 30 seconds. A normal
+foreground, reconnect or manual cycle replaces that wake. The retry checks the
+current selection, connectivity and account again, then follows the usual
+ownership, checkpoint and snapshot cooldown rules. A second interruption waits
+for a normal trigger. The interrupted cycle clears the spinner without advancing
+`lastSyncedAt` or declaring the board complete.
+
 Existing Started/Completed/Failed events retain their meanings and gain request
 and attempt IDs where captured. Lifecycle terminal records are pruned; byte and
 progress frames are not persisted. Events still pass through product analytics
@@ -1512,6 +1548,15 @@ can't". Until issue #4317 nothing in the telemetry could tell an offline-served
 read apart from an online one, so that claim was unfalsifiable. This section is
 the source of truth for the signals that fix it. They are mobile-only today (the
 engine is shared, so a future web offline consumer would emit the same things).
+
+### Durable write delivery evidence (#7988)
+
+[Offline write delivery evidence](offline-write-delivery.md) defines the durable
+queue-entry denominator, independent backend acceptance receipts and committed
+local reconciliation proofs. These private first-party records survive restart,
+use one opaque identity across retries, and publish aggregate age-censored results
+without raw mutation or account IDs. They do not infer write success from
+`Tick Logged`, an empty outbox or absent dead-letter events.
 
 ### The `connectivity` super property
 
@@ -1651,26 +1696,6 @@ Supporting tiles, in the order they answer questions about it:
    property also covers backend outages and Offline mode since #4862). The loosest
    possible read of "did anyone use the app with no network", and the sanity
    check on the three above.
-
-## Performance targets
-
-| Metric                   | Target                | Notes                                     |
-| ------------------------ | --------------------- | ----------------------------------------- |
-| Climb search (local SQL) | < 100ms p95           | Full SQL with JOINs, covering indexes     |
-| Tick write (offline)     | < 10ms                | SQLite INSERT + mutation queue entry      |
-| Incremental sync         | < 2s typical          | GraphQL pull, paginated, composite cursor |
-| App launch (downloaded board)  | < 1s to first content | Database already populated                |
-| Memory (idle)            | < 5MB for SQLite      | On disk, not in memory                    |
-
-## Risks
-
-| Risk                                                      | Likelihood | Impact | Mitigation                                                                                                 |
-| --------------------------------------------------------- | ---------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| Mutation queue complexity higher than estimated           | Certain    | Medium | Budget 800-1200 lines. Well-understood pattern, no architectural risk.                                     |
-| `updated_at` on multi-writer tables (`board_climb_stats`) | Certain    | Low    | Postgres `BEFORE UPDATE` trigger handles all writers transparently, including raw SQL.                     |
-| Schema migration drift (Postgres vs on-device SQLite)     | Medium     | Medium | On-device migration system runs on app startup. Snapshot export DDL must match the local schema.         |
-| Dead-letter mutations accumulate                          | Low        | Low    | UI indicator + user action (retry/discard). Telemetry to track frequency.                                  |
-| Sync pull misses data                                     | Low        | Low    | Composite cursor `(updated_at, sync_seq)` eliminates timestamp collision bugs.                             |
 
 ## Verification
 

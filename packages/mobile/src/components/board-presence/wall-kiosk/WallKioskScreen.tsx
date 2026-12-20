@@ -1,9 +1,7 @@
 import { WallKioskView } from './WallKioskView';
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { getBoardRenderData } from '../../../lib/board-details';
-import { useSprayWallToken } from '../../../lib/spray/use-spray-wall-token';
-import { parseSetIds } from '../../../lib/board-presence/parse-set-ids';
+import { useBoardRenderData } from '../../../lib/use-board-render-data';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
 import { WallEmptyState } from '../WallEmptyState';
 import { useWallPreview } from './useWallPreview';
@@ -20,24 +18,24 @@ import type { WallStateMode } from './WallStateStrip';
  * renders whichever climb's holds, undimmed.
  */
 function WallKioskScreenComponent({ boardConfig }: { boardConfig: BoardConfig }) {
-  // The kiosk is handed a board config and nothing else, so on a wall it would
-  // resolve `null` on its first render and show `WallEmptyState` for the whole
-  // session. `''` off spray, so no catalogue kiosk changes.
-  const sprayToken = useSprayWallToken(boardConfig.boardName, boardConfig.layoutId);
-  const renderData = useMemo(() => {
-    const setIds = parseSetIds(boardConfig.setIds);
-    if (setIds.length === 0) return null;
-    return getBoardRenderData({
-      boardName: boardConfig.boardName as BoardName,
-      layoutId: boardConfig.layoutId,
-      sizeId: boardConfig.sizeId,
-      setIds,
-    });
-    // `sprayToken` recomputes this when the wall lands or is reset.
-  }, [boardConfig, sprayToken]);
+  const renderData = useBoardRenderData({
+    boardName: boardConfig.boardName as BoardName,
+    layoutId: boardConfig.layoutId,
+    sizeId: boardConfig.sizeId,
+    setIds: boardConfig.setIds,
+  });
 
   const preview = useWallPreview();
-  const mode: WallStateMode = preview.isPreviewing ? 'history' : preview.liveClimb ? 'live' : 'idle';
+  const resolveMode = (): WallStateMode => {
+    if (preview.isPreviewing) {
+      return 'history' as const;
+    }
+    if (preview.liveClimb) {
+      return 'live' as const;
+    }
+    return 'idle' as const;
+  };
+  const mode: WallStateMode = resolveMode();
   return (
     <WallKioskView
       renderData={renderData}
@@ -46,6 +44,7 @@ function WallKioskScreenComponent({ boardConfig }: { boardConfig: BoardConfig })
         renderData ? (
           <WallHeroStage
             climb={preview.displayedClimb}
+            isPreviewing={preview.isPreviewing}
             boardConfig={boardConfig}
             boardWidth={renderData.boardWidth}
             boardHeight={renderData.boardHeight}
@@ -55,7 +54,13 @@ function WallKioskScreenComponent({ boardConfig }: { boardConfig: BoardConfig })
         ) : null
       }
       renderChrome={(layout) => (
-        <WallChromeRegion {...layout} mode={mode} preview={preview} boardName={boardConfig.boardName} />
+        <WallChromeRegion
+          {...layout}
+          mode={mode}
+          preview={preview}
+          boardName={boardConfig.boardName}
+          boardConfig={boardConfig}
+        />
       )}
     />
   );

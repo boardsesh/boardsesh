@@ -1,1 +1,1 @@
-Entraîne-toi en 4x4, retrouve tes projets et allume ton Spraywall avec WLED. Un carnet pour tes boards, une file partagée avec ton crew.
+Montre les prises ou affiche le nom du bloc, sa cotation et l’angle dans ton reel Instagram. Déplace le sticker pour laisser le passage clé bien visible.

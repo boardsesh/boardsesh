@@ -29,7 +29,9 @@ vi.mock('@/app/lib/db/db', () => {
       // A real await point, so concurrent callers would actually overlap here
       // and show up in maxInFlight.
       await Promise.resolve();
-      if (reads.gate) await reads.gate;
+      if (reads.gate) {
+        await reads.gate;
+      }
       return reads.rows;
     } finally {
       reads.inFlight -= 1;

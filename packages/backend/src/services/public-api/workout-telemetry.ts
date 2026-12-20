@@ -11,7 +11,9 @@ export async function reportCompletedAppWorkouts(
   workouts: readonly AppWorkoutRow[],
   completion: 'completed' | 'auto_closed',
 ): Promise<void> {
-  if (!workouts.length) return;
+  if (!workouts.length) {
+    return;
+  }
   try {
     const sessionIds = [...new Set(workouts.flatMap((workout) => (workout.sessionId ? [workout.sessionId] : [])))];
     const sessions = sessionIds.length
@@ -28,7 +30,9 @@ export async function reportCompletedAppWorkouts(
     );
     for (const workout of workouts) {
       const spec = CreateWorkoutSchema.safeParse(workout.spec);
-      if (!spec.success) continue;
+      if (!spec.success) {
+        continue;
+      }
       captureBackendEvent('App Workout Completed', {
         systemDistinctId: 'system:partner-workout-completion',
         properties: {

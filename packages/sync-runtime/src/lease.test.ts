@@ -24,7 +24,9 @@ const noonUtc = () => new Date('2026-01-01T12:00:00Z');
 function abortAfterSleeps(controller: AbortController, sleeps: number) {
   let seen = 0;
   return async (_ms: number) => {
-    if (++seen >= sleeps) controller.abort();
+    if (++seen >= sleeps) {
+      controller.abort();
+    }
   };
 }
 
@@ -237,7 +239,9 @@ describe('runDaemonLoop standby', () => {
         onLog: (message) => logged.push(message),
         sleep: async (ms) => {
           sleeps.push(ms);
-          if (sleeps.length >= 3) controller.abort();
+          if (sleeps.length >= 3) {
+            controller.abort();
+          }
         },
       },
     );
@@ -314,7 +318,9 @@ describe('runDaemonLoop standby', () => {
         onLog: (message) => logged.push(message),
         sleep: async () => {
           holdsLease = true;
-          if (logged.some((line) => line.includes('Took over'))) controller.abort();
+          if (logged.some((line) => line.includes('Took over'))) {
+            controller.abort();
+          }
         },
       },
     );

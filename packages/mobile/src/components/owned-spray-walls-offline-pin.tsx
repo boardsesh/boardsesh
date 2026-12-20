@@ -77,16 +77,22 @@ export function OwnedSprayWallsOfflinePin(): null {
   const wallToken = useSprayWallToken(active ? activeBoard?.boardType : null, activeBoard?.layoutId);
 
   useEffect(() => {
-    if (!active || !userId || activeBoard?.boardType !== 'spray' || isSigningOut()) return;
+    if (!active || !userId || activeBoard?.boardType !== 'spray' || isSigningOut()) {
+      return;
+    }
     const wall = getSprayWall(activeBoard.layoutId);
-    if (!wall || wall.wallUuid !== activeBoard.uuid || wall.version < 1) return;
+    if (!wall || wall.wallUuid !== activeBoard.uuid || wall.version < 1) {
+      return;
+    }
     if (recordOpenedSprayWall(userId, activeBoard)) {
       enableBoardsOffline(activeBoard, { trigger: 'auto-download-all', source: 'more' });
     }
   }, [active, userId, activeBoard, wallToken, enableBoardsOffline]);
 
   useEffect(() => {
-    if (!active || !userId || !boards || isSigningOut()) return;
+    if (!active || !userId || !boards || isSigningOut()) {
+      return;
+    }
     const plan = planOwnedSprayWallPins<UserBoard>({
       boards,
       viewerUserId: userId,
@@ -95,11 +101,17 @@ export function OwnedSprayWallsOfflinePin(): null {
     });
     // The ledger first: writing the setting re-runs this effect, and it must
     // then find nothing left to do.
-    if (plan.ledger) setOwnedSprayWallPins(plan.ledger);
-    if (plan.pin.length > 0) enableBoardsOffline(plan.pin, { trigger: 'owned-wall', source: 'owned_wall' });
+    if (plan.ledger) {
+      setOwnedSprayWallPins(plan.ledger);
+    }
+    if (plan.pin.length > 0) {
+      enableBoardsOffline(plan.pin, { trigger: 'owned-wall', source: 'owned_wall' });
+    }
     for (const board of plan.unpin) {
       const opened = getSetting('offlineOpenedSprayWallsV1');
-      if (opened?.userId === userId && Object.values(opened.walls).includes(board.uuid)) continue;
+      if (opened?.userId === userId && Object.values(opened.walls).includes(board.uuid)) {
+        continue;
+      }
       void removeOfflineBoard({ db, queryClient, scope: offlineBoardScopeForBoard(board) }).catch((error: unknown) =>
         reportHandledError(error, { tags: { source: 'offline-sync', op: 'owned-wall-unpin' } }),
       );

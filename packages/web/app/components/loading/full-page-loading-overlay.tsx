@@ -23,7 +23,9 @@ const FullPageLoadingOverlay: React.FC<FullPageLoadingOverlayProps> = ({ isVisib
   }, [loadingMessages]);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible) {
+      return;
+    }
 
     let messageIndex = 0;
     const interval = setInterval(() => {
@@ -34,7 +36,9 @@ const FullPageLoadingOverlay: React.FC<FullPageLoadingOverlayProps> = ({ isVisib
     return () => clearInterval(interval);
   }, [isVisible, loadingMessages]);
 
-  if (!isVisible) return null;
+  if (!isVisible) {
+    return null;
+  }
 
   return (
     <div

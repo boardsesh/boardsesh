@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { boardTypeLabel } from '@boardsesh/board-constants';
 import { LinkBoardAccountModal, errorMessageFor } from './LinkBoardAccountModal';
+import { MoonBoardLogbookImportEntry } from './MoonBoardLogbookImportEntry';
 import {
   AURORA_CREDENTIALS_QUERY_KEY,
   AURORA_UNSYNCED_QUERY_KEY,
@@ -14,6 +15,14 @@ import {
 import { invalidateOwnDataAfterImport } from '../../lib/integrations/board-import-completion';
 import { pendingSyncRefetchInterval } from '../../lib/integrations/use-board-account-credentials';
 import { getImportPickerTypes } from '../../lib/integrations/import-picker-types';
+import {
+  MAX_IMPORT_SIZE_BYTES,
+  buildKilterDataRequestMailto,
+  buildMoonBoardDataRequestMailto,
+  getAuroraFileErrorMessage,
+  isRecord,
+  totalImported,
+} from '../../lib/integrations/aurora-file-import';
 import { circuitPlaylistSyncWarningKind } from '@boardsesh/shared-schema/sync-error-codes';
 import {
   AURORA_BOARDS,
@@ -34,7 +43,10 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
+import { useFeatureFlag, useMoonBoardLogbookImportEnabled } from '../../providers/feature-flags-provider';
+import { useAuth } from '../../providers/auth-provider';
+import { useMoonBoardImportStatus } from '../../lib/moonboard-import/use-moonboard-import-status';
+import { moonBoardCardMode } from '../../lib/moonboard-import/moonboard-import-flow';
 import { getHttpClient } from '../../lib/graphql/client';
 import {
   REQUEST_PROVIDER_SYNC,
@@ -57,6 +69,13 @@ import {
 } from '../../lib/aurora-credentials';
 
 type ImportPhase = 'preview' | 'importing' | 'complete' | 'error';
+type AuroraImportPhase = ImportPhase | 'selecting' | 'preparing';
+type AuroraImportSession = {
+  boardType: AuroraBoardName;
+  pickerStarted: boolean;
+  importStarted: boolean;
+  canRetry: boolean;
+};
 type ImportStep = 'climbs' | 'resolving' | 'dedup' | 'ascents' | 'attempts' | 'circuits';
 type MoonBoardExportPreview = {
   username?: string;
@@ -97,11 +116,7 @@ type MoonBoardSharedSchemaModule = {
   parseMoonBoardExportCsv?: (csv: string) => unknown | Promise<unknown>;
 };
 
-const MAX_IMPORT_SIZE_BYTES = 200 * 1024 * 1024;
 const IMPORT_RESULT_LIMIT = 8;
-
-// MoonBoard isn't an Aurora board, so it has no credential/sync flow.
-const MOONBOARD_SUPPORT_EMAIL = 'moonboardsupport@moonclimbing.com';
 
 const LINK_SOURCE = 'integrations' as const;
 
@@ -113,14 +128,12 @@ function getUnsyncedCount(counts: UnsyncedCounts | undefined, boardType: AuroraB
   return counts?.[boardType] ?? { ascents: 0, climbs: 0 };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
   for (const key of keys) {
     const value = record[key];
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
   }
   return undefined;
 }
@@ -128,7 +141,9 @@ function readNumber(record: Record<string, unknown>, keys: string[]): number | u
 function readString(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
     const value = record[key];
-    if (typeof value === 'string' && value.trim().length > 0) return value;
+    if (typeof value === 'string' && value.trim().length > 0) {
+      return value;
+    }
   }
   return undefined;
 }
@@ -139,7 +154,9 @@ function readAngles(preview: Record<string, unknown>): number[] {
     const numericAngles = angles.filter(
       (angle): angle is number => typeof angle === 'number' && Number.isFinite(angle),
     );
-    if (numericAngles.length > 0) return numericAngles;
+    if (numericAngles.length > 0) {
+      return numericAngles;
+    }
   }
   return [readNumber(preview, ['angle', 'boardAngle']) ?? 40];
 }
@@ -179,35 +196,6 @@ async function parseMoonBoardCsvForImport(bytes: Uint8Array): Promise<ParsedMoon
   return normalizeMoonBoardParsedExport(await sharedSchema.parseMoonBoardExportCsv(csv));
 }
 
-// The i18n keys must stay literal in each builder (the linter hard-fails on
-// `t(variable)`), so only the mailto string assembly is shared here. The body is
-// optional: the MoonBoard GDPR letter is too long to survive URL-encoding into a
-// mailto: URI on many clients, so it rides the clipboard instead and only the
-// subject goes in the URI.
-function dataRequestMailto(recipient: string, subject: string, body?: string): string {
-  const query = body
-    ? `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-    : `subject=${encodeURIComponent(subject)}`;
-  return `mailto:${recipient}?${query}`;
-}
-
-function buildKilterDataRequestMailto(t: TFunction<'settings'>): string {
-  const name = t('aurora.kilterEmail.namePlaceholder');
-  const email = t('aurora.kilterEmail.emailPlaceholder');
-  const subject = t('aurora.kilterEmail.subject');
-  const body = t('aurora.kilterEmail.body', { name, email });
-  return dataRequestMailto('peter@auroraclimbing.com', subject, body);
-}
-
-function buildMoonBoardDataRequestMailto(t: TFunction<'settings'>): string {
-  const subject = t('aurora.moonboard.email.subject');
-  return dataRequestMailto(MOONBOARD_SUPPORT_EMAIL, subject);
-}
-
-function totalImported(result: ImportResult): number {
-  return result.climbs.imported + result.ascents.imported + result.attempts.imported + result.circuits.imported;
-}
-
 function totalMoonBoardImported(result: MoonBoardImportResult): number {
   return result.ascents.imported + result.attempts.imported;
 }
@@ -223,7 +211,9 @@ function moonBoardUnresolvedClimbs(result: MoonBoardImportResult): string[] {
 }
 
 function getMoonBoardProgressLabel(t: TFunction<'settings'>, progress: MoonBoardProgress | null): string {
-  if (!progress) return t('aurora.moonboard.csvImport.steps.resolving');
+  if (!progress) {
+    return t('aurora.moonboard.csvImport.steps.resolving');
+  }
   switch (progress.step) {
     case 'ascents':
       return t('aurora.moonboard.csvImport.steps.ascents');
@@ -252,7 +242,9 @@ function requestProviderSync(boardType: AuroraBoardName) {
 }
 
 function getSyncNowErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  if (isGraphqlRateLimitedError(error)) return t('aurora.mobile.syncNowRateLimited');
+  if (isGraphqlRateLimitedError(error)) {
+    return t('aurora.mobile.syncNowRateLimited');
+  }
   switch (extractGraphqlCode(error)) {
     case 'PROVIDER_SYNC_UNAVAILABLE':
       return t('aurora.mobile.syncNowUnavailable');
@@ -263,26 +255,29 @@ function getSyncNowErrorMessage(t: TFunction<'settings'>, error: unknown): strin
   }
 }
 
-// Android's picker shows every file, so these messages are what tells a
-// climber they picked the wrong one.
-function getAuroraFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  // JSON.parse throws a SyntaxError for anything that isn't JSON at all.
-  if (error instanceof SyntaxError) return t('aurora.mobile.importNotJson');
-  const errorCode = error instanceof Error ? error.message : '';
-  if (errorCode === 'missing_user' || errorCode === 'invalid_json') return t('aurora.mobile.importMissingUser');
-  return t('aurora.import.parseError');
-}
-
 function getMoonBoardFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {
   const errorCode = error instanceof Error ? error.message : '';
-  if (errorCode === 'moonboard_parser_unavailable') return t('aurora.moonboard.csvImport.parserUnavailable');
+  if (errorCode === 'moonboard_parser_unavailable') {
+    return t('aurora.moonboard.csvImport.parserUnavailable');
+  }
   // No row looked like a MoonBoard log header: not an export at all.
-  if (errorCode === 'missing_moonboard_log_header') return t('aurora.moonboard.csvImport.notMoonExport');
+  if (errorCode === 'missing_moonboard_log_header') {
+    return t('aurora.moonboard.csvImport.notMoonExport');
+  }
   return t('aurora.moonboard.csvImport.parseError');
 }
 
 function getMoonBoardImportErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  const errorCode = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const resolveErrorCode = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const errorCode = resolveErrorCode();
   if (errorCode === 'moonboard_import_interrupted') {
     return t('aurora.moonboard.csvImport.interrupted');
   }
@@ -314,9 +309,18 @@ export function BoardAccountsSection() {
   const [importBoard, setImportBoard] = useState<AuroraBoardName | null>(null);
   const [importPreview, setImportPreview] = useState<AuroraExportPreview | null>(null);
   const [importData, setImportData] = useState<StrippedAuroraExportData | null>(null);
-  const [importPhase, setImportPhase] = useState<ImportPhase | null>(null);
+  const [importPhase, setImportPhase] = useState<AuroraImportPhase | null>(null);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [importFileError, setImportFileError] = useState<string | null>(null);
+  const [importWarning, setImportWarning] = useState<string | null>(null);
+  const importSession = useRef<AuroraImportSession | null>(null);
+  useEffect(
+    () => () => {
+      importSession.current = null;
+    },
+    [],
+  );
 
   const deleteCredentialMutation = useMutation({
     mutationFn: deleteAuroraCredential,
@@ -363,7 +367,9 @@ export function BoardAccountsSection() {
   const { mutate: requestSync } = syncNowMutation;
   const handleSyncNow = useCallback(
     (boardType: AuroraBoardName) => {
-      if (syncRequestsInFlight.current.has(boardType)) return;
+      if (syncRequestsInFlight.current.has(boardType)) {
+        return;
+      }
       syncRequestsInFlight.current.add(boardType);
       setSyncRequests(new Set(syncRequestsInFlight.current));
       requestSync(boardType);
@@ -384,6 +390,9 @@ export function BoardAccountsSection() {
   );
 
   const resetImport = useCallback(() => {
+    importSession.current = null;
+    setImportFileError(null);
+    setImportWarning(null);
     setImportBoard(null);
     setImportPreview(null);
     setImportData(null);
@@ -413,68 +422,136 @@ export function BoardAccountsSection() {
         cancelLabel: tCommon('actions.cancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       deleteCredentialMutation.mutate(boardType);
     },
     [confirm, deleteCredentialMutation, t, tCommon],
   );
 
-  const handleImportPress = useCallback(
-    (boardType: AuroraBoardName) => {
-      setImportBoard(boardType);
+  const selectAuroraFile = useCallback(
+    (session: AuroraImportSession) => {
+      if (importSession.current !== session || session.pickerStarted) {
+        return;
+      }
+      session.pickerStarted = true;
       void (async () => {
+        let parsingFile = false;
         try {
           const DocumentPicker = await import('expo-document-picker');
+          if (importSession.current !== session) {
+            return;
+          }
           const document = await DocumentPicker.getDocumentAsync({
             type: getImportPickerTypes('auroraJson', Platform.OS),
             copyToCacheDirectory: true,
           });
+          if (importSession.current !== session) {
+            return;
+          }
           if (document.canceled) {
-            setImportBoard(null);
+            resetImport();
             return;
           }
 
           const asset = document.assets[0];
           if (!asset) {
-            setImportBoard(null);
-            return;
+            throw new Error('missing_file');
           }
           if (asset.size != null && asset.size > MAX_IMPORT_SIZE_BYTES) {
-            showToast(t('aurora.import.tooLarge'), 'error');
-            setImportBoard(null);
+            session.canRetry = true;
+            setImportFileError(t('aurora.import.tooLarge'));
+            setImportPhase('error');
             return;
           }
 
+          setImportPhase('preparing');
           const text = await new File(asset.uri).text();
-          const parsedJson = JSON.parse(text) as unknown;
-          if (!isRecord(parsedJson)) throw new Error('invalid_json');
-          const parsed = parseAuroraExportJson(parsedJson, boardType);
-
-          if (parsed.boardMismatchLayoutName) {
-            showToast(
-              t('aurora.mobile.importBoardWarning', {
-                layoutName: parsed.boardMismatchLayoutName,
-                boardName: boardTypeLabel(boardType),
-              }),
-              'warning',
-              5000,
-            );
+          if (importSession.current !== session) {
+            return;
           }
+          parsingFile = true;
+          const parsedJson = JSON.parse(text) as unknown;
+          if (!isRecord(parsedJson)) {
+            throw new Error('invalid_json');
+          }
+          const parsed = parseAuroraExportJson(parsedJson, session.boardType);
 
+          setImportWarning(
+            parsed.boardMismatchLayoutName
+              ? t('aurora.mobile.importBoardWarning', {
+                  layoutName: parsed.boardMismatchLayoutName,
+                  boardName: boardTypeLabel(session.boardType),
+                })
+              : null,
+          );
           setImportData(parsed.data);
           setImportPreview(parsed.preview);
           setImportPhase('preview');
         } catch (error) {
-          showToast(getAuroraFileErrorMessage(t, error), 'error');
-          setImportBoard(null);
+          if (importSession.current !== session) {
+            return;
+          }
+          session.canRetry = true;
+          setImportFileError(parsingFile ? getAuroraFileErrorMessage(t, error) : t('aurora.import.readError'));
+          setImportPhase('error');
         }
       })();
     },
-    [showToast, t],
+    [resetImport, t],
   );
 
+  const handleImportPress = useCallback(
+    (boardType: AuroraBoardName) => {
+      if (importSession.current) {
+        return;
+      }
+      const session = { boardType, pickerStarted: false, importStarted: false, canRetry: false };
+      importSession.current = session;
+      setImportBoard(boardType);
+      setImportPhase('selecting');
+      // Browsers require the file chooser to start from the user's tap. Native
+      // waits for onShow, so Files is presented above an already-visible host.
+      if (Platform.OS === 'web') {
+        selectAuroraFile(session);
+      }
+    },
+    [selectAuroraFile],
+  );
+
+  const handleImportShown = useCallback(() => {
+    if (importSession.current) {
+      selectAuroraFile(importSession.current);
+    }
+  }, [selectAuroraFile]);
+
+  const handleImportRetry = useCallback(() => {
+    const previousSession = importSession.current;
+    if (!previousSession?.canRetry) {
+      return;
+    }
+    previousSession.canRetry = false;
+    const session = {
+      boardType: previousSession.boardType,
+      pickerStarted: false,
+      importStarted: false,
+      canRetry: false,
+    };
+    importSession.current = session;
+    setImportFileError(null);
+    setImportWarning(null);
+    setImportPhase('selecting');
+    // The host is already presented when retry is tapped.
+    selectAuroraFile(session);
+  }, [selectAuroraFile]);
+
   const handleImportConfirm = useCallback(() => {
-    if (!importBoard || !importData) return;
+    const session = importSession.current;
+    if (!session || session.importStarted || !importBoard || !importData) {
+      return;
+    }
+    session.importStarted = true;
 
     setImportPhase('importing');
     setImportPreview(null);
@@ -484,6 +561,9 @@ export function BoardAccountsSection() {
     void (async () => {
       try {
         await streamAuroraImport(importBoard, importData, (event: ImportProgressEvent) => {
+          if (importSession.current !== session) {
+            return;
+          }
           if (event.type === 'progress') {
             setImportProgress({
               step: event.step,
@@ -511,10 +591,13 @@ export function BoardAccountsSection() {
           showToast(t('aurora.mobile.importFailed'), 'error');
         });
       } catch {
-        setImportPhase('error');
-        showToast(t('aurora.mobile.importFailed'), 'error');
+        if (importSession.current === session) {
+          setImportPhase('error');
+        }
       } finally {
-        setImportData(null);
+        if (importSession.current === session) {
+          setImportData(null);
+        }
       }
     })();
   }, [importBoard, importData, queryClient, showToast, t]);
@@ -547,29 +630,33 @@ export function BoardAccountsSection() {
     boardType: AuroraBoardName;
     variant: BoardAccountCardVariant;
   }>((boardType) => {
-    if (boardType !== 'kilter') return [{ key: boardType, boardType, variant: 'aurora' }];
+    if (boardType !== 'kilter') {
+      return [{ key: boardType, boardType, variant: 'aurora' }];
+    }
     const kilterCards: { key: string; boardType: AuroraBoardName; variant: BoardAccountCardVariant }[] = [
       { key: 'kilter-aurora', boardType: 'kilter', variant: 'kilterAurora' },
     ];
-    if (showKilterNew) kilterCards.push({ key: 'kilter-new', boardType: 'kilter', variant: 'kilterNew' });
+    if (showKilterNew) {
+      kilterCards.push({ key: 'kilter-new', boardType: 'kilter', variant: 'kilterNew' });
+    }
     return kilterCards;
   });
 
-  return (
-    <View style={styles.section}>
-      <SectionHeader title={t('aurora.title')} />
-      <MoonBoardAccountCard />
-      {showOfflinePlacard && offlineQuery.reason ? (
-        <OfflineState reason={offlineQuery.reason} />
-      ) : isLoading ? (
-        AURORA_BOARDS.map((boardType, boardIndex) => (
-          <BoardAccountSkeletonCard
-            key={boardType}
-            isLast={boardIndex === AURORA_BOARDS.length - 1}
-            systemColors={systemColors}
-          />
-        ))
-      ) : hasLoadError ? (
+  const renderAuroraAccountStates = () => {
+    if (showOfflinePlacard && offlineQuery.reason) {
+      return <OfflineState reason={offlineQuery.reason} />;
+    }
+    if (isLoading) {
+      return AURORA_BOARDS.map((boardType, boardIndex) => (
+        <BoardAccountSkeletonCard
+          key={boardType}
+          isLast={boardIndex === AURORA_BOARDS.length - 1}
+          systemColors={systemColors}
+        />
+      ));
+    }
+    if (hasLoadError) {
+      return (
         <BoardAccountsLoadError
           systemColors={systemColors}
           brandColors={brandColors}
@@ -578,42 +665,50 @@ export function BoardAccountsSection() {
             void credentialsQuery.refetch();
           }}
         />
-      ) : (
-        cardConfigs.map((cardConfig, cardIndex) => {
-          // The legacy "Kilter (Aurora)" card never owns the linked-account state —
-          // that belongs to the new card.
-          const credential =
-            cardConfig.variant === 'kilterAurora' ? null : getCredential(credentials ?? [], cardConfig.boardType);
-          const unsynced = getUnsyncedCount(unsyncedQuery.data, cardConfig.boardType);
-          return (
-            <BoardAccountCard
-              key={cardConfig.key}
-              boardType={cardConfig.boardType}
-              variant={cardConfig.variant}
-              credential={credential}
-              unsyncedCounts={unsynced}
-              isLast={cardIndex === cardConfigs.length - 1}
-              isRemoving={
-                deleteCredentialMutation.isPending && deleteCredentialMutation.variables === cardConfig.boardType
-              }
-              isSyncing={Boolean(credential?.pendingRunId) || syncRequests.has(cardConfig.boardType)}
-              onSyncNow={() => handleSyncNow(cardConfig.boardType)}
-              systemColors={systemColors}
-              brandColors={brandColors}
-              onImport={() => handleImportPress(cardConfig.boardType)}
-              onLink={() => handleOpenLink(cardConfig.boardType)}
-              onRequestData={handleRequestData}
-              onUnlink={() => handleUnlink(cardConfig.boardType)}
-            />
-          );
-        })
-      )}
+      );
+    }
+    return cardConfigs.map((cardConfig, cardIndex) => {
+      // The legacy "Kilter (Aurora)" card never owns the linked-account state —
+      // that belongs to the new card.
+      const credential =
+        cardConfig.variant === 'kilterAurora' ? null : getCredential(credentials ?? [], cardConfig.boardType);
+      const unsynced = getUnsyncedCount(unsyncedQuery.data, cardConfig.boardType);
+      return (
+        <BoardAccountCard
+          key={cardConfig.key}
+          boardType={cardConfig.boardType}
+          variant={cardConfig.variant}
+          credential={credential}
+          unsyncedCounts={unsynced}
+          isLast={cardIndex === cardConfigs.length - 1}
+          isRemoving={deleteCredentialMutation.isPending && deleteCredentialMutation.variables === cardConfig.boardType}
+          isSyncing={Boolean(credential?.pendingRunId) || syncRequests.has(cardConfig.boardType)}
+          onSyncNow={() => handleSyncNow(cardConfig.boardType)}
+          systemColors={systemColors}
+          brandColors={brandColors}
+          onImport={() => handleImportPress(cardConfig.boardType)}
+          onLink={() => handleOpenLink(cardConfig.boardType)}
+          onRequestData={handleRequestData}
+          onUnlink={() => handleUnlink(cardConfig.boardType)}
+        />
+      );
+    });
+  };
+  return (
+    <View style={styles.section}>
+      <SectionHeader title={t('aurora.title')} />
+      <MoonBoardAccountCard />
+      {renderAuroraAccountStates()}
 
       <LinkBoardAccountModal boardType={linkBoard} source={LINK_SOURCE} onClose={() => setLinkBoard(null)} />
 
       <ImportDialog
         visible={importPhase !== null}
         phase={importPhase}
+        fileError={importFileError}
+        warning={importWarning}
+        onShow={handleImportShown}
+        onRetry={handleImportRetry}
         boardName={importBoard ? boardTypeLabel(importBoard) : ''}
         preview={importPreview}
         progress={importProgress}
@@ -632,6 +727,19 @@ export function BoardAccountsSection() {
 const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
+  // On, and once the backend says the import is open, the card offers "Bring it
+  // all over" in place of "Request your data" (the email to Moon Climbing).
+  // Until then it stays as it was, so climbers keep a working way to get their
+  // data. A climber who already linked can always reach their link.
+  const logbookImportFlagOn = useMoonBoardLogbookImportEnabled();
+  const { isAuthenticated } = useAuth();
+  const { data: logbookImportStatus } = useMoonBoardImportStatus({
+    enabled: logbookImportFlagOn && isAuthenticated,
+  });
+  const { showEntry: showLogbookImportEntry, replaceEmail: logbookImportReplacesEmail } = moonBoardCardMode(
+    logbookImportFlagOn,
+    logbookImportStatus,
+  );
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -643,7 +751,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const [importError, setImportError] = useState<string | null>(null);
 
   const resetImport = useCallback(() => {
-    if (importPhase === 'importing') return;
+    if (importPhase === 'importing') {
+      return;
+    }
     setImportPreview(null);
     setImportData(null);
     setImportPhase(null);
@@ -690,10 +800,14 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           type: getImportPickerTypes('moonBoardCsv', Platform.OS),
           copyToCacheDirectory: true,
         });
-        if (document.canceled) return;
+        if (document.canceled) {
+          return;
+        }
 
         const asset = document.assets[0];
-        if (!asset) return;
+        if (!asset) {
+          return;
+        }
         if (asset.size != null && asset.size > MAX_IMPORT_SIZE_BYTES) {
           showToast(t('aurora.import.tooLarge'), 'error');
           return;
@@ -716,7 +830,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   }, [showToast, t]);
 
   const handleImportConfirm = useCallback(() => {
-    if (!importData) return;
+    if (!importData) {
+      return;
+    }
 
     setImportPhase('importing');
     setImportProgress(null);
@@ -781,8 +897,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
         </View>
       </View>
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-        {t('aurora.moonboard.copy')}
+        {logbookImportReplacesEmail ? t('aurora.moonboard.logbookImport.card.copy') : t('aurora.moonboard.copy')}
       </Text>
+      {showLogbookImportEntry ? <MoonBoardLogbookImportEntry /> : null}
       <View style={styles.actionRow}>
         <Button
           title={t('aurora.moonboard.import')}
@@ -793,13 +910,15 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           disabled={importPhase === 'importing'}
           onPress={handleImportPress}
         />
-        <Button
-          title={t('aurora.moonboard.requestData')}
-          icon="open.external"
-          variant="text"
-          size="small"
-          onPress={handleRequestData}
-        />
+        {logbookImportReplacesEmail ? null : (
+          <Button
+            title={t('aurora.moonboard.requestData')}
+            icon="open.external"
+            variant="text"
+            size="small"
+            onPress={handleRequestData}
+          />
+        )}
       </View>
 
       <MoonBoardImportDialog
@@ -1061,12 +1180,16 @@ function BoardAccountCard({
 }: BoardAccountCardProps) {
   const { t } = useTranslation('settings');
   const boardName = boardTypeLabel(boardType);
-  const cardTitle =
-    variant === 'kilterAurora'
-      ? t('aurora.card.kilterAuroraTitle')
-      : variant === 'kilterNew'
-        ? t('aurora.card.kilterNewTitle')
-        : boardName;
+  const resolveCardTitle = () => {
+    if (variant === 'kilterAurora') {
+      return t('aurora.card.kilterAuroraTitle');
+    }
+    if (variant === 'kilterNew') {
+      return t('aurora.card.kilterNewTitle');
+    }
+    return boardName;
+  };
+  const cardTitle = resolveCardTitle();
   const totalUnsynced = unsyncedCounts.ascents + unsyncedCounts.climbs;
   const isExpired = credential?.syncStatus === 'expired';
   // Only a stored credential can sync: a bare mapping ('linked') or an expired
@@ -1082,14 +1205,19 @@ function BoardAccountCard({
     credential?.syncError ?? null,
     credential?.syncErrorReason,
   );
-  const circuitPlaylistWarningCopy =
-    circuitPlaylistWarning === 'foreign'
-      ? t('aurora.status.foreignAccountCircuits')
-      : circuitPlaylistWarning === 'ambiguous'
-        ? t('aurora.status.ambiguousAccountCircuits')
-        : circuitPlaylistWarning === 'legacy'
-          ? t('aurora.status.duplicateAccountCircuits')
-          : null;
+  const resolveCircuitPlaylistWarningCopy = () => {
+    if (circuitPlaylistWarning === 'foreign') {
+      return t('aurora.status.foreignAccountCircuits');
+    }
+    if (circuitPlaylistWarning === 'ambiguous') {
+      return t('aurora.status.ambiguousAccountCircuits');
+    }
+    if (circuitPlaylistWarning === 'legacy') {
+      return t('aurora.status.duplicateAccountCircuits');
+    }
+    return null;
+  };
+  const circuitPlaylistWarningCopy = resolveCircuitPlaylistWarningCopy();
   // A warning, not a failure: the credential is active and syncing, only the
   // playlist mirror is paused. Red text here would tell a healthy account it is
   // broken, with nothing to act on.
@@ -1101,51 +1229,48 @@ function BoardAccountCard({
   // connect — so it drops the connection subtitle + status pill.
   const showStatus = variant !== 'kilterAurora';
 
-  return (
-    <View
-      style={[
-        styles.card,
-        styles.accountCard,
-        !isLast && styles.accountCardSpacing,
-        { backgroundColor: systemColors.secondaryGroupedBackground },
-      ]}
-    >
-      <View style={styles.accountHeader}>
-        <View>
-          <Text variant="headline">{cardTitle}</Text>
-          {showStatus ? (
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {credential ? connectedLabel : t('aurora.mobile.notConnected')}
-            </Text>
-          ) : null}
-        </View>
-        {showStatus ? (
-          <StatusPill
-            tone={credential ? 'positive' : 'neutral'}
-            label={
-              !credential
-                ? t('aurora.mobile.notConnected')
-                : isSyncing && !isExpired
-                  ? t('aurora.status.syncing')
-                  : t('aurora.status.connected')
-            }
-          />
-        ) : null}
-      </View>
-
-      {credential ? (
-        <>
-          {isExpired ? (
+  const resolveLabel = () => {
+    if (!credential) {
+      return t('aurora.mobile.notConnected');
+    }
+    if (isSyncing && !isExpired) {
+      return t('aurora.status.syncing');
+    }
+    return t('aurora.status.connected');
+  };
+  const renderAccountConnectionState = () => {
+    if (credential) {
+      const renderCredentialFailureNotice = () => {
+        if (isExpired) {
+          return (
             <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
               {t('aurora.status.expired')}
             </Text>
-          ) : hasSyncFailure ? (
-            <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
-              {t('aurora.status.error')}
-            </Text>
-          ) : null}
+          );
+        } else {
+          if (hasSyncFailure) {
+            return (
+              <Text variant="footnote" color={brandColors.error} style={styles.accountCopy}>
+                {t('aurora.status.error')}
+              </Text>
+            );
+          } else {
+            return null;
+          }
+        }
+      };
+      return (
+        <>
+          {renderCredentialFailureNotice()}
           {!isExpired && circuitPlaylistWarningCopy ? (
-            <View style={[styles.warningBlock, { backgroundColor: systemColors.tertiaryGroupedBackground }]}>
+            <View
+              style={[
+                styles.warningBlock,
+                {
+                  backgroundColor: systemColors.tertiaryGroupedBackground,
+                },
+              ]}
+            >
               <Icon name="warning" size={18} color={brandColors.warning} />
               <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.warningText}>
                 {circuitPlaylistWarningCopy}
@@ -1161,10 +1286,19 @@ function BoardAccountCard({
             </View>
           ) : null}
           {totalUnsynced > 0 ? (
-            <View style={[styles.warningBlock, { backgroundColor: systemColors.tertiaryGroupedBackground }]}>
+            <View
+              style={[
+                styles.warningBlock,
+                {
+                  backgroundColor: systemColors.tertiaryGroupedBackground,
+                },
+              ]}
+            >
               <Icon name="warning" size={18} color={brandColors.warning} />
               <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.warningText}>
-                {t('aurora.unsynced.title', { count: totalUnsynced })}
+                {t('aurora.unsynced.title', {
+                  count: totalUnsynced,
+                })}
               </Text>
             </View>
           ) : null}
@@ -1193,7 +1327,10 @@ function BoardAccountCard({
             />
           </View>
         </>
-      ) : variant === 'kilterNew' ? (
+      );
+    }
+    if (variant === 'kilterNew') {
+      return (
         <>
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
             {t('aurora.card.kilterNewCopy')}
@@ -1203,7 +1340,10 @@ function BoardAccountCard({
             <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
           </View>
         </>
-      ) : variant === 'kilterAurora' ? (
+      );
+    }
+    if (variant === 'kilterAurora') {
+      return (
         <>
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
             {t('aurora.card.kilterAuroraCopy')}
@@ -1219,24 +1359,55 @@ function BoardAccountCard({
             />
           </View>
         </>
-      ) : (
-        <>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
-            {t('aurora.card.notConnected', { boardName })}
-          </Text>
-          <View style={styles.actionRow}>
-            <Button title={t('aurora.card.link')} icon="link" size="small" onPress={onLink} />
-            <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
-          </View>
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.accountCopy}>
+          {t('aurora.card.notConnected', {
+            boardName,
+          })}
+        </Text>
+        <View style={styles.actionRow}>
+          <Button title={t('aurora.card.link')} icon="link" size="small" onPress={onLink} />
+          <Button title={t('aurora.card.import')} icon="upload" variant="outlined" size="small" onPress={onImport} />
+        </View>
+      </>
+    );
+  };
+  return (
+    <View
+      style={[
+        styles.card,
+        styles.accountCard,
+        !isLast && styles.accountCardSpacing,
+        { backgroundColor: systemColors.secondaryGroupedBackground },
+      ]}
+    >
+      <View style={styles.accountHeader}>
+        <View>
+          <Text variant="headline">{cardTitle}</Text>
+          {showStatus ? (
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {credential ? connectedLabel : t('aurora.mobile.notConnected')}
+            </Text>
+          ) : null}
+        </View>
+        {showStatus ? <StatusPill tone={credential ? 'positive' : 'neutral'} label={resolveLabel()} /> : null}
+      </View>
+
+      {renderAccountConnectionState()}
     </View>
   );
 }
 
 type ImportDialogProps = {
+  fileError: string | null;
+  warning: string | null;
+  onShow: () => void;
+  onRetry: () => void;
   visible: boolean;
-  phase: ImportPhase | null;
+  phase: AuroraImportPhase | null;
   boardName: string;
   preview: AuroraExportPreview | null;
   progress: ImportProgress | null;
@@ -1248,6 +1419,10 @@ type ImportDialogProps = {
 };
 
 function ImportDialog({
+  fileError,
+  warning,
+  onShow,
+  onRetry,
   visible,
   phase,
   boardName,
@@ -1262,7 +1437,9 @@ function ImportDialog({
   const { t } = useTranslation('settings');
   const { t: tCommon } = useTranslation('common');
   let title = t('aurora.import.dialog.errorTitle');
-  if (phase === 'preview') {
+  if (phase === 'selecting' || phase === 'preparing') {
+    title = t('aurora.mobile.importPreparingTitle');
+  } else if (phase === 'preview') {
     title = t('aurora.import.dialog.previewTitle');
   } else if (phase === 'importing') {
     title = t('aurora.import.dialog.importingTitle');
@@ -1275,7 +1452,8 @@ function ImportDialog({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={phase === 'importing' ? undefined : onCancel}
+      onShow={onShow}
+      onRequestClose={phase === 'importing' || phase === 'selecting' ? undefined : onCancel}
     >
       <View style={styles.modalBackdrop}>
         <View style={[styles.modalCard, styles.importModalCard, { backgroundColor: systemColors.secondaryBackground }]}>
@@ -1283,11 +1461,22 @@ function ImportDialog({
             {title}
           </Text>
 
+          {phase === 'selecting' || phase === 'preparing' ? (
+            <View style={styles.importProgressBlock}>
+              <ActivityIndicator />
+              <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                {phase === 'selecting' ? t('aurora.mobile.importSelecting') : t('aurora.mobile.importPreparing')}
+              </Text>
+              <Button title={tCommon('actions.cancel')} variant="text" role="cancel" onPress={onCancel} />
+            </View>
+          ) : null}
+
           {phase === 'preview' && preview ? (
             <>
               <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.modalCopy}>
                 {t('aurora.mobile.importPreviewIntro', { username: preview.username, boardName })}
               </Text>
+              {warning ? <Text variant="subheadline">{warning}</Text> : null}
               <View style={[styles.summaryBox, { backgroundColor: systemColors.tertiaryBackground }]}>
                 <SummaryLine label={t('aurora.import.dialog.draftClimbs', { count: preview.climbs })} />
                 <SummaryLine label={t('aurora.import.dialog.ascents', { count: preview.ascents })} />
@@ -1328,10 +1517,11 @@ function ImportDialog({
           {phase === 'error' ? (
             <>
               <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.modalCopy}>
-                {t('aurora.mobile.importInterrupted')}
+                {fileError ?? t('aurora.mobile.importInterrupted')}
               </Text>
               <View style={styles.modalActions}>
                 <Button title={tCommon('actions.close')} onPress={onCancel} />
+                {fileError ? <Button title={t('aurora.mobile.importChooseAnother')} onPress={onRetry} /> : null}
               </View>
             </>
           ) : null}
@@ -1411,7 +1601,9 @@ function ResultLine({ title, summary }: { title: string; summary: string }) {
 function UnresolvedList({ title, names }: { title: string; names: string[] }) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
-  if (names.length === 0) return null;
+  if (names.length === 0) {
+    return null;
+  }
 
   const shown = names.slice(0, IMPORT_RESULT_LIMIT);
   const remaining = names.length - shown.length;

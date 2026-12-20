@@ -7,7 +7,7 @@ import type { SessionSummary } from '@boardsesh/shared-schema';
 // registry's autoExportOnSessionEnd fully controllable (no native bridge /
 // analytics / graphql).
 const { platformOS, autoSaveMock } = vi.hoisted(() => ({
-  platformOS: { value: 'ios' as 'ios' | 'android' },
+  platformOS: { value: 'ios' as 'ios' | 'android' | 'web' },
   autoSaveMock: vi.fn(),
 }));
 
@@ -59,6 +59,11 @@ describe('integration registry', () => {
     const ids = getSupportedIntegrations().map((integration) => integration.id);
     expect(ids).toContain('apple-health');
     expect(ids).toContain('strava');
+  });
+
+  it('does not offer native OAuth on the browser target', () => {
+    platformOS.value = 'web';
+    expect(getSupportedIntegrations().map((integration) => integration.id)).not.toContain('strava');
   });
 
   it('keeps strava as a platform integration with no on-device auto-export', () => {

@@ -1,8 +1,8 @@
-import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { DiscoveredDevice } from './types';
 import type { ResolvedBoardEntry } from './resolve-serials';
-import { configFromResolvedEntry, type BleBoardConfig } from './board-config-match';
+import { advertisedPickerBoardType, configFromResolvedEntry, type BleBoardConfig } from './board-config-match';
 import { groupPickerDevices, type PickerBoardTarget } from './picker-device-target';
 
 /**
@@ -26,7 +26,7 @@ export function effectiveBoardType(
   // no resolved entry OR the entry carries no usable board type (e.g. a
   // corrupted saved board) — otherwise a known board would count as unknown.
   const resolvedType = resolvedEntry ? configFromResolvedEntry(resolvedEntry)?.boardName : undefined;
-  return resolvedType ?? parseBoardTypeFromDeviceName(device.name);
+  return resolvedType ?? advertisedPickerBoardType(device.name);
 }
 
 /**
@@ -41,7 +41,9 @@ export function noListedBoardMatchesSelectedType(
   currentBoardConfig: BleBoardConfig | undefined,
 ): boolean {
   const selectedType = currentBoardConfig?.boardName;
-  if (selectedType == null || devices.length === 0) return false;
+  if (selectedType == null || devices.length === 0) {
+    return false;
+  }
   return !devices.some((device) => effectiveBoardType(device, resolvedBoards) === selectedType);
 }
 
@@ -128,7 +130,9 @@ export function summarizePickerResolution(
 
   for (const device of devices) {
     const serial = parseSerialNumber(device.name);
-    if (serial) stats.devicesWithSerial += 1;
+    if (serial) {
+      stats.devicesWithSerial += 1;
+    }
 
     const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
 
@@ -153,10 +157,11 @@ export function summarizePickerResolution(
       continue;
     }
 
-    if (serial) stats.unresolvedWithSerial += 1;
-    const inferredBoardType = parseBoardTypeFromDeviceName(device.name);
+    if (serial) {
+      stats.unresolvedWithSerial += 1;
+    }
     const showsFallbackPreview =
-      currentBoardConfig !== undefined && (!inferredBoardType || inferredBoardType === currentBoardConfig.boardName);
+      currentBoardConfig !== undefined && (!deviceType || deviceType === currentBoardConfig.boardName);
     if (showsFallbackPreview) {
       stats.fallbackPreview += 1;
     } else {

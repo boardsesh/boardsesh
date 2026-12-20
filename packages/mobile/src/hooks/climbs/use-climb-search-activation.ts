@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { randomUUID } from 'expo-crypto';
+import type { OccupiedPlacementIndex } from '@boardsesh/board-layers';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import {
   mergeBoardFilters,
@@ -26,6 +27,7 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 type ClimbSearchActivationOptions = BoardSearchConfig & {
   filters: ClimbFilters;
   boardFilters: ClimbBoardFilterState;
+  occupiedPlacements?: OccupiedPlacementIndex;
   name: string;
   boardseshGradesActive: boolean;
   visibleClimbs: Climb[];
@@ -36,6 +38,7 @@ type ClimbSearchActivationOptions = BoardSearchConfig & {
 export function useClimbSearchActivation({
   filters,
   boardFilters,
+  occupiedPlacements,
   name,
   boardName,
   layoutId,
@@ -74,11 +77,12 @@ export function useClimbSearchActivation({
             { name: basisName },
           ),
           basisBoardFilters,
+          occupiedPlacements,
         ),
         boardseshGradesActive,
       );
     },
-    [boardName, layoutId, sizeId, setIds, angle, boardseshGradesActive],
+    [boardName, layoutId, sizeId, setIds, angle, boardseshGradesActive, occupiedPlacements],
   );
   const fetchSearchPageFor = useCallback(
     async (basis: ReturnType<typeof searchBasis.read>, page: number, pageSize: number) => {
@@ -135,7 +139,9 @@ export function useClimbSearchActivation({
 
   const handleClimbPress = useCallback(
     (climb: Climb, readyBoardArt?: import('../../lib/board-render/ready-board-art').ReadyBoardArtSnapshot) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       // First, before the navigation work below: the play drawer needs ~110ms to
       // mount and measure, and this render fits inside that.
       requestPlayBoardPrewarm({ boardName: boardName as BoardName, layoutId, sizeId, setIds }, climb.frames);
@@ -154,7 +160,9 @@ export function useClimbSearchActivation({
   // still reaches what they swiped (#6772).
   const handlePlayNext = useCallback(
     (climb: Climb) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       void playNext({ item: { uuid: randomUUID(), climb } });
     },
     [playNext],
@@ -166,7 +174,9 @@ export function useClimbSearchActivation({
   const handleOpenClimbActions = useCallback(
     (climb: Climb) => {
       const target = getClimbActions(climb);
-      if (!target) return target;
+      if (!target) {
+        return target;
+      }
       return { ...target, resolveClimb: async () => (isPlaceholderDataRef.current ? null : climb) };
     },
     [getClimbActions],
@@ -174,7 +184,9 @@ export function useClimbSearchActivation({
 
   const handleOpenAddToPlaylist = useCallback(
     (climb: Climb, anchorPoint?: WindowAnchorPoint) => {
-      if (isPlaceholderDataRef.current) return;
+      if (isPlaceholderDataRef.current) {
+        return;
+      }
       openAddToPlaylist(climb, undefined, anchorPoint);
     },
     [openAddToPlaylist],

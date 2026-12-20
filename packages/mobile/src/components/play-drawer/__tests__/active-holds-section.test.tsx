@@ -53,7 +53,9 @@ vi.mock('react-native', () => ({
     accessibilityLabel?: string;
     onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
   }) => {
-    if (testID && onLayout) harness.layouts.set(testID, onLayout);
+    if (testID && onLayout) {
+      harness.layouts.set(testID, onLayout);
+    }
     return createElement(
       'div',
       { 'data-testid': testID, 'data-style': JSON.stringify(style), 'aria-label': accessibilityLabel },
@@ -136,7 +138,9 @@ function rowText(view: ReturnType<typeof renderSection>, role: string): string |
 }
 function markerOf(view: ReturnType<typeof renderSection>, role: string): Element {
   const marker = view.getByTestId(`active-holds-row-${role}`).querySelector('[data-color]');
-  if (!marker) throw new Error(`no marker for ${role}`);
+  if (!marker) {
+    throw new Error(`no marker for ${role}`);
+  }
   return marker;
 }
 
@@ -276,7 +280,9 @@ describe('ActiveHoldsSection', () => {
     it('draws a dot for every role in Aura, which ignores marker shapes', () => {
       harness.shapes = SHAPES;
       const view = renderSection('moonboard', MOON_ALL_ROLES);
-      for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) expect(markerOf(view, role).textContent).toBe('●');
+      for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) {
+        expect(markerOf(view, role).textContent).toBe('●');
+      }
     });
 
     it("draws Aura's role glyphs when the climber turned them on", () => {
@@ -297,7 +303,9 @@ describe('ActiveHoldsSection', () => {
       expect(markerOf(view, 'STARTING').textContent).toBe('▲');
       // The renderer refuses the climber's marker signature after the line drew.
       act(() => markRenderSignatureUnsupported('stored-markers'));
-      for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) expect(markerOf(view, role).textContent).toBe('●');
+      for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) {
+        expect(markerOf(view, role).textContent).toBe('●');
+      }
       expect(markerOf(view, 'FINISH').getAttribute('data-color')).toBe('#123456');
     });
 
@@ -311,7 +319,9 @@ describe('ActiveHoldsSection', () => {
   describe('marker chips', () => {
     it('gives every MoonBoard role colour at least 3:1 on its chip, classic and Aura alike', () => {
       for (const [code, stateInfo] of Object.entries(HOLD_STATE_MAP.moonboard)) {
-        if (!['STARTING', 'HAND', 'FINISH', 'FOOT'].includes(stateInfo.name)) continue;
+        if (!['STARTING', 'HAND', 'FINISH', 'FOOT'].includes(stateInfo.name)) {
+          continue;
+        }
         for (const mode of ['classic', 'aura'] as const) {
           const color = getHoldDisplayColor(stateInfo, mode);
           const ratio = contrastRatio(color, markerChipColor(color));

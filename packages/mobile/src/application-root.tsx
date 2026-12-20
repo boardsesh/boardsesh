@@ -1,23 +1,23 @@
-// Import first so Sentry.init() runs (and installs its global handler) before
-// any other module side-effect — notably posthog-client's analytics init and the
-// worklet-serialization global-error-capture install, which must wrap Sentry's
-// handler, not the other way round.
+// Install Sentry before PostHog and worklet error handlers wrap it.
 import { wrapWithSentry } from './lib/sentry';
-// Import second: calls Observe.configure() at module scope. It MUST have run
-// before the first screen mounts — expo-observe's router integration reads
-// isInitialized() when a screen mounts and throws if it changes afterwards — so
-// this cannot become a hook or an effect. See observe-bootstrap.ts.
+// Configure Observe before the router reads isInitialized() on first mount.
 import './lib/observe-bootstrap';
+// Stamp the runtime launch before application operations begin.
+import './lib/mobile-diagnostics-bootstrap';
 import { loadIntegrationSmoke } from './dev/integration/load';
 import { NavigationScopePublisher } from './components/navigation/NavigationScopePublisher';
 import { LogbookDeleteProvider } from './providers/logbook-delete-provider';
 import { markStartup } from './lib/profiling/startup-profile';
 import { initializeUserDataExportDownloads } from './lib/user-data-export-download';
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
+import {
+  createClimbRouteAnimation,
+  createClimbUsesModalCard,
+} from './components/create-climb/create-climb-presentation';
 // Navigation theme comes from expo-router's vendored React Navigation. Expo
 // SDK 57's expo-router is not compatible with a separately-installed
 // @react-navigation/* package, so import these from `expo-router` directly.
@@ -45,22 +45,20 @@ import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
 import { TabBarHeightProvider } from './providers/tab-bar-height-provider';
 import { BottomChromeMetricsProvider } from './hooks/use-bottom-chrome-metrics';
-import { FeatureFlagsProvider, type FeatureFlags } from './providers/feature-flags-provider';
+import { FeatureFlagsProvider } from './providers/feature-flags-provider';
 import { ConsentProvider } from './providers/consent-provider';
 import { ConsentGate } from './components/onboarding/ConsentGate';
-import { useObserveRuntimeConfig } from './hooks/use-observe-runtime-config';
+import { ObserveRuntimeConfigSync } from './hooks/use-observe-runtime-config';
 import { MobileBoardPresenceProvider } from './providers/board-presence-provider';
 import { SheetPresentationProvider } from './providers/sheet-presentation-provider';
 import { PartyProfileProvider } from './providers/party-profile-provider';
 import { DatabaseProvider } from './providers/database-provider';
 import { LaunchReadyProvider } from './providers/launch-ready-context';
 import { ConnectionSettingsProvider } from './providers/connection-settings-provider';
-import { FavoritesProvider } from './providers/favorites-provider';
-import { PlaylistsProvider } from './providers/playlists-provider';
+import { ClimbActionsDataWrapper } from './providers/climb-actions-data-provider';
 import { BoardAdapterWrapper } from './providers/board-adapter';
 import { PlaylistsAdapterWrapper } from './providers/playlists-adapter';
-import { BoardProvider } from '@boardsesh/board-react';
-import { toBoardName } from '@boardsesh/board-config';
+import { ActiveBoardProvider } from './providers/active-board-provider';
 import { PersistentQueueBar } from './components/queue-control/persistent-queue-bar';
 import { TabBarVisibilityController } from './components/navigation/TabBarVisibilityController';
 import { UserDrawerProvider } from './components/user-drawer/UserDrawerProvider';
@@ -68,10 +66,6 @@ import { OfflineSyncBridge, OfflineEngineFlagSync } from './components/offline-s
 import { OfflineDownloadKeepAwake } from './components/offline-download-keep-awake';
 import { OwnedSprayWallsOfflinePin } from './components/owned-spray-walls-offline-pin';
 import { ConnectivityBridge } from './components/connectivity-bridge';
-import { useMobileClimbActionsData } from './lib/graphql/hooks';
-import { useActiveBoard } from './lib/graphql/use-active-board';
-import { useActiveBoardSelfHeal } from './lib/boards/use-active-board-self-heal';
-import { useActiveBoardFollowHeal } from './lib/boards/use-active-board-follow-heal';
 import { ensurePlayDrawerSectionsLoaded } from './lib/play-drawer-sections-preference';
 import { ensureClimbRowLegacySynced } from './lib/climb-row-display-preference';
 import { reportError, reportHandledError } from './lib/error-reporting';
@@ -101,6 +95,7 @@ import { OnboardingGate } from './components/onboarding/OnboardingGate';
 import { FirstConnectHost } from './components/onboarding/FirstConnectHost';
 import { AccessoryOnboardingTip } from './components/onboarding/AccessoryOnboardingTip';
 import { RestTimerRuntime } from './components/queue-control/RestTimerRuntime';
+import { IntegrationSessionSync } from './components/integrations/IntegrationSessionSync';
 import { WorkoutRunSessionSync } from './components/queue-control/WorkoutRunSessionSync';
 import { CrewHolderSuspicionSync } from './providers/crew-holder-suspicion';
 import { DriveModeWatcher } from './components/play-drawer/DriveModeWatcher';
@@ -112,6 +107,8 @@ import { ConnectivityBanner } from './components/connectivity/ConnectivityBanner
 import { QaTesterGate } from './components/qa/QaTesterGate';
 import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
+import { ImportInviteGates } from './components/integrations/ImportInviteGates';
+import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
 import { WindowInsetPublisher } from './hooks/use-window-bottom-inset';
@@ -120,8 +117,8 @@ import { LiveActivityIntentDiagnostics } from './components/LiveActivityIntentDi
 import { LaunchUpdateGatePlaceholder } from './components/launch-update/LaunchUpdatePlaceholder';
 import { useLaunchUpdateGate } from './components/launch-update/use-launch-update-gate';
 import { notifyLaunchUpdateAuthReady } from './lib/launch-update-gate-store';
-import { isSurfingBuildForThisLaunch, runChannelOverrideCleanupOnce } from './lib/ota-channel-override-cleanup-run';
-import { setOtaBranchSurfingState } from './lib/ota-branch-surfing-state';
+import { runChannelOverrideCleanupOnce } from './lib/ota-channel-override-cleanup-run';
+import { OtaBranchSurfingInitializer } from './lib/ota-branch-surfing-initializer';
 // Side-effect import: instantiates the Android-only MemoryTrim native module
 // (expo-modules-core creates modules lazily on first JS access), whose Kotlin
 // OnCreate registers the Glide trim-on-UI_HIDDEN callback. No-op on iOS.
@@ -157,62 +154,9 @@ const layoutStyles = StyleSheet.create({
   root: { flex: 1 },
 });
 
-function buildStaticFeatureFlags(): FeatureFlags | undefined {
-  const flags: FeatureFlags = {};
-
-  if (process.env.EXPO_PUBLIC_STRAVA_INTEGRATION === 'true') {
-    flags['strava-integration'] = true;
-  }
-
-  return Object.keys(flags).length > 0 ? flags : undefined;
-}
-
-const STATIC_FEATURE_FLAGS = buildStaticFeatureFlags();
 const integrationSmoke = loadIntegrationSmoke();
 const IntegrationSmokeBoundary = integrationSmoke?.IntegrationSmokeBoundary ?? Fragment;
-const IntegrationBoardSetup = integrationSmoke?.IntegrationBoardSetup;
 const RuntimeConsentProvider = integrationSmoke?.IntegrationConsentBoundary ?? ConsentProvider;
-
-function OtaBranchSurfingInitializer() {
-  // Fingerprint-bound required headers distinguish Branch Surfing-capable
-  // binaries from EAS previews. Updates.channel cannot do that: a legacy
-  // persisted override changes the value exposed for this launch.
-  const branchSurfingBuild = useMemo(() => isSurfingBuildForThisLaunch(), []);
-  const [cleanupSettled, setCleanupSettled] = useState(!branchSurfingBuild);
-
-  useEffect(() => {
-    if (!branchSurfingBuild) return;
-
-    let cancelled = false;
-    // Shared with the launch update gate, which needs the same answer to know
-    // whether the launch-time manifest request went out under a stale override.
-    void runChannelOverrideCleanupOnce()
-      .then((cleanupRun) => {
-        // The cleanup no longer reloads (#6006). When it cleared an override
-        // that really was in effect, Updates.channel still names the retired
-        // channel for this JS runtime and xprem reads it when resolving a
-        // preview action. Stay not-ready for this runtime: the gate's reload,
-        // or the next launch, starts one whose channel is the baked one.
-        if (!cancelled && !cleanupRun.staleOverrideActive) setCleanupSettled(true);
-      })
-      .catch((error: unknown) => {
-        reportHandledError(error, { tags: { source: 'ota', op: 'clear-legacy-channel-override' } });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [branchSurfingBuild]);
-
-  // Publish what we resolved so surfaces outside this subtree (the QA launch
-  // gate, the user drawer) can read it without redoing the work. Written in an
-  // effect, not during render, so a subscriber is never notified mid-render.
-  useEffect(() => {
-    setOtaBranchSurfingState({ surfingBuild: branchSurfingBuild, ready: cleanupSettled });
-  }, [branchSurfingBuild, cleanupSettled]);
-
-  return null;
-}
 
 // Router 58 anchors external modal links over index so Back has a home route.
 export const unstable_settings = { anchor: 'index' };
@@ -221,7 +165,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   // A route chunk that failed to load (web only; the native predicate is
   // constant false) gets its own screen: this one's "Try again" and "Go home"
   // cannot recover it, a page load can (#5611).
-  if (isChunkLoadError(error)) return <ChunkLoadErrorScreen error={error} />;
+  if (isChunkLoadError(error)) {
+    return <ChunkLoadErrorScreen error={error} />;
+  }
   const SmokeError = integrationSmoke?.IntegrationSmokeError;
   return (
     <>
@@ -229,52 +175,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <CrashScreen error={error} retry={retry} />
     </>
   );
-}
-
-// Wires real React Query data into FavoritesProvider and PlaylistsProvider.
-// Has to live below AuthProvider (uses auth state) and QueryProvider (uses
-// useQuery), and above the two providers it feeds.
-function ClimbActionsDataWrapper({ children }: { children: ReactNode }) {
-  const { favoritesProviderProps, playlistsProviderProps } = useMobileClimbActionsData();
-  return (
-    <FavoritesProvider {...favoritesProviderProps}>
-      <PlaylistsProvider {...playlistsProviderProps}>{children}</PlaylistsProvider>
-    </FavoritesProvider>
-  );
-}
-
-// Supplies the active board name to the shared BoardProvider. The API types
-// `boardType` as a loose string, so it's validated to a `BoardName | null`.
-// A null board keeps logbook fetches idle and makes mutations throw rather
-// than send an empty `boardType`.
-function BoardProviderWrapper({ children }: { children: ReactNode }) {
-  const { data: activeBoard } = useActiveBoard();
-  // Reconcile a stored active board that a server-side merge collapsed away
-  // after hydration and whenever the app returns to the foreground.
-  useActiveBoardSelfHeal();
-  // Follow the board the app launched on, once, if it isn't in Your boards: the
-  // repair for picks made before picks followed boards (#5654).
-  useActiveBoardFollowHeal();
-  return (
-    <BoardProvider
-      boardName={toBoardName(activeBoard?.boardType)}
-      boardUuid={activeBoard?.uuid}
-      layoutId={activeBoard?.layoutId}
-    >
-      {IntegrationBoardSetup ? <IntegrationBoardSetup /> : null}
-      {children}
-    </BoardProvider>
-  );
-}
-
-/**
- * Applies runtime Observe settings and flushes persisted telemetry whenever the
- * app enters the foreground. Split out as a null-render child so lifecycle and
- * flag changes do not re-render the whole root, matching OfflineEngineFlagSync.
- */
-function ObserveRuntimeConfigSync(): null {
-  useObserveRuntimeConfig();
-  return null;
 }
 
 function RootLayout() {
@@ -321,10 +221,12 @@ function RootLayout() {
     markStartup('fonts.start');
     let cancelled = false;
     let fontOutcome: 'ready' | 'error' = 'ready';
-    void loadRequiredFonts()
+    void loadRequiredFonts((error, fontFamily) => {
+      reportError(error, { tags: { source: 'icon-font', fontFamily, phase: 'mount' } });
+    })
       .catch((error: unknown) => {
         fontOutcome = 'error';
-        reportError(error);
+        reportError(error, { tags: { source: 'icon-font', phase: 'preload' } });
       })
       .finally(() => {
         if (!cancelled) {
@@ -366,7 +268,9 @@ function RootLayout() {
     }
     // Once only: splashCanHide can hold across the placeholder hand-over and
     // then again once the app has settled.
-    if (!splashCanHide || splashHideRequestedRef.current) return;
+    if (!splashCanHide || splashHideRequestedRef.current) {
+      return;
+    }
     splashHideRequestedRef.current = true;
     markStartup('splash.hide.request');
     void SplashScreen.hideAsync().then(
@@ -409,7 +313,7 @@ function RootLayout() {
                       <DialogProvider>
                         {/* The env bag pins a key or two; PostHog still answers for
                         the rest, kill switches included, so it is not final. */}
-                        <FeatureFlagsProvider flags={STATIC_FEATURE_FLAGS} staticFlagsAreFinal={false}>
+                        <FeatureFlagsProvider>
                           {/* First child on purpose: publishes the offline-engine flag to the
                           non-React store before any later sibling's query effects run. */}
                           <OfflineEngineFlagSync />
@@ -435,7 +339,7 @@ function RootLayout() {
                                       <QueueProvider>
                                         <BoardAdapterWrapper>
                                           <PlaylistsAdapterWrapper>
-                                            <BoardProviderWrapper>
+                                            <ActiveBoardProvider>
                                               {/* BottomSheetModalProvider sits inside the board
                                     providers (gorhom's BottomSheetModal portals
                                     PlayDrawer → QuickTickBar here, so the host
@@ -486,10 +390,10 @@ function RootLayout() {
                                                           white-screened every install that took the OTA. #2565. */}
                                                           <BottomChromeMetricsProvider>
                                                             <LogbookDeleteProvider>
-                                                              <DrawerHostProvider>
-                                                                <IntegrationSmokeBoundary>
-                                                                  <DeepLinkProvider>
-                                                                    <ShareTargetProvider>
+                                                              <ShareTargetProvider recordedSession={!!integrationSmoke}>
+                                                                <DrawerHostProvider>
+                                                                  <IntegrationSmokeBoundary>
+                                                                    <DeepLinkProvider>
                                                                       <TabBarHeightProvider>
                                                                         <UserDrawerProvider>
                                                                           <NavigationScopePublisher />
@@ -526,6 +430,9 @@ function RootLayout() {
                                                                               {/* A climber's full beta-video grid — the "See all" target of
                                                           the profile beta shelf. Sets its own solid header. */}
                                                                               <Stack.Screen name="users/[userId]/beta" />
+                                                                              {/* A climber's public playlists from every board — the "See all" target of
+                                                                                  the profile Playlists shelf (#8387). Sets its own solid header. */}
+                                                                              <Stack.Screen name="users/[userId]/playlists" />
                                                                               {/* The Logbook's setter picker, pushed from a profile's
                                                           Logbook filters. Mirrored into every tab's stack like
                                                           the profile itself. Sets its own solid header. */}
@@ -568,24 +475,17 @@ function RootLayout() {
                                                       no-board CTA — board switching is rare, so it doesn't
                                                       earn a tab. Its own _layout owns the headers.
 
-                                                      On iPad a spray flow opened straight from the live
-                                                      board sheet is this stack's FIRST screen, which
-                                                      ignores its own presentation, so the full-screen
-                                                      cover is decided here from the entry screen. iPad
-                                                      never mounts NativeTabs, so rule 2 of
-                                                      docs/mobile/mobile-sheets-vs-routes.md is not in play. */}
+                                                      Every screen inside it, the iPad spray flow
+                                                      included, is a plain push in its own stack: a
+                                                      root route with no `presentation` pushed from
+                                                      inside it is presented as a second sheet
+                                                      (docs/mobile/mobile-sheets-vs-routes.md). */}
                                                                               <Stack.Screen
                                                                                 name="spray-led-fullscreen"
                                                                                 options={{
                                                                                   presentation: 'transparentModal',
                                                                                   headerShown: false,
                                                                                   gestureEnabled: false,
-                                                                                  orientation: 'all',
-                                                                                  // iOS hides it from inside the route: the plist keeps
-                                                                                  // view-controller status bars off, and this option then only logs an error.
-                                                                                  statusBarHidden:
-                                                                                    Platform.OS === 'android',
-                                                                                  navigationBarHidden: true,
                                                                                   autoHideHomeIndicator: true,
                                                                                 }}
                                                                               />
@@ -687,6 +587,33 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                 }}
                                                                               />
+                                                                              {/* "Bring your logbook": one list of boards to copy a logbook over from. */}
+                                                                              <Stack.Screen
+                                                                                name="import-logbook"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
+                                                                              {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
+                                                                              invite and the MoonBoard card in Connected apps both
+                                                                              open it. A plain modal with its own top bar. */}
+                                                                              <Stack.Screen
+                                                                                name="moonboard-import"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
+                                                                              {/* The one-time replay of a logbook that just arrived, opened from its push
+                                                      and the Home card. A plain modal with its own top bar. */}
+                                                                              <Stack.Screen
+                                                                                name="logbook-arrival"
+                                                                                options={{
+                                                                                  presentation: 'modal',
+                                                                                  headerShown: false,
+                                                                                }}
+                                                                              />
                                                                               <Stack.Screen
                                                                                 name="account"
                                                                                 options={{
@@ -701,6 +628,19 @@ function RootLayout() {
                                                                                   headerShown: false,
                                                                                   gestureEnabled: false,
                                                                                   animation: 'none',
+                                                                                }}
+                                                                              />
+                                                                              {/* The monthly recap story (#8682): a full-screen cover over the
+                                                      live tabs. transparentModal with the opaque backing
+                                                      app/profile-recap.tsx paints, NOT fullScreenModal (hard rule 2).
+                                                      Gesture off: the story takes taps, a hold and its own pull-down. */}
+                                                                              <Stack.Screen
+                                                                                name="profile-recap"
+                                                                                options={{
+                                                                                  presentation: 'transparentModal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
+                                                                                  animation: 'fade',
                                                                                 }}
                                                                               />
                                                                               {/* The Wall display, the full-screen kiosk for an iPad
@@ -720,6 +660,26 @@ function RootLayout() {
                                                                                   gestureEnabled: false,
                                                                                   animation: 'fade',
                                                                                 }}
+                                                                              />
+                                                                              {/* New climb: a focused two-step task (set the holds, then
+                                                      the details). Full screen on iPhone: transparentModal with the
+                                                      opaque backing the editor paints, NOT fullScreenModal, which
+                                                      snapshots the iOS 26 NativeTabs (hard rule 2). iPad at regular
+                                                      width and the Duo's inner display keep the native editing card;
+                                                      Android keeps its M3 full-screen dialog. Decided when the route
+                                                      is pushed (create-climb-presentation.ts). Swipe-down is off:
+                                                      painting and pinching the board are drags (rule 3). */}
+                                                                              <Stack.Screen
+                                                                                name="create-climb"
+                                                                                options={() => ({
+                                                                                  presentation:
+                                                                                    createClimbUsesModalCard()
+                                                                                      ? 'modal'
+                                                                                      : 'transparentModal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
+                                                                                  ...createClimbRouteAnimation(),
+                                                                                })}
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="play"
@@ -756,6 +716,7 @@ function RootLayout() {
                                                                           {/* Workout stages (#5379): renders nothing; follows the session
                                                                             and drops the stage map when that session ends. */}
                                                                           <WorkoutRunSessionSync />
+                                                                          <IntegrationSessionSync />
                                                                           {/* A crewmate's hold presence hasn't confirmed yet (#7017): renders
                                                                             nothing; asks the feed to confirm it, and lets it go in 10 s. */}
                                                                           <CrewHolderSuspicionSync />
@@ -824,6 +785,14 @@ function RootLayout() {
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
                                                                           <SendRecoveryGate />
+                                                                          {/* The once-only MoonBoard invite and "bring your logbook"
+                                                                          page, each behind its flag. They stand down on the QA
+                                                                          and recovery prompts' routes, and those on theirs. */}
+                                                                          <ImportInviteGates />
+                                                                          {/* Polls a MoonBoard import that is under way with its
+                                                                          screen closed, so the logbook refreshes when it finishes.
+                                                                          Idle (nothing under way in the cache), it asks nothing. */}
+                                                                          <MoonBoardImportStatusPoller />
                                                                           {/* Tester-only diagnostic for the Android-16 edge-to-edge
                                                             touch-dead bug; a root sibling (stays tappable while the
                                                             <Stack> hit-region is frozen). No-op unless built with
@@ -849,10 +818,10 @@ function RootLayout() {
                                                                       <InstallReferrerTracker />
                                                                       <AppleAdsAttributionTracker />
                                                                       <KeychainNamespaceMigration />
-                                                                    </ShareTargetProvider>
-                                                                  </DeepLinkProvider>
-                                                                </IntegrationSmokeBoundary>
-                                                              </DrawerHostProvider>
+                                                                    </DeepLinkProvider>
+                                                                  </IntegrationSmokeBoundary>
+                                                                </DrawerHostProvider>
+                                                              </ShareTargetProvider>
                                                             </LogbookDeleteProvider>
                                                             {/* Carries the toast offset up to ToastProvider, whose
                                                             overlay stays above BottomSheetModalProvider (so gorhom's
@@ -866,7 +835,7 @@ function RootLayout() {
                                                   </BottomSheetModalProvider>
                                                 </SheetPresentationProvider>
                                               </MobileBoardPresenceProvider>
-                                            </BoardProviderWrapper>
+                                            </ActiveBoardProvider>
                                           </PlaylistsAdapterWrapper>
                                         </BoardAdapterWrapper>
                                       </QueueProvider>

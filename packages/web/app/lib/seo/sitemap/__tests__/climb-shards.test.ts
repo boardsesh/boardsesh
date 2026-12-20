@@ -77,9 +77,13 @@ const climbs = vi.hoisted(() => ({
 vi.mock('../climb-store', () => ({
   fetchClimbShardSummary: async () => {
     climbs.summaryCalls += 1;
-    if (climbs.summaryThrows) throw new Error('climbs summary unavailable');
+    if (climbs.summaryThrows) {
+      throw new Error('climbs summary unavailable');
+    }
     // A summary that never settles: the failure a try/catch cannot see.
-    if (climbs.summaryHangs) return new Promise<never>(() => {});
+    if (climbs.summaryHangs) {
+      return new Promise<never>(() => {});
+    }
     return {
       itemCount: climbs.itemCount,
       lastModified: new Date('2026-05-04T11:22:33.000Z'),
@@ -88,8 +92,12 @@ vi.mock('../climb-store', () => ({
   },
   buildClimbShardPage: async (page: number) => {
     climbs.buildCalls += 1;
-    if (climbs.buildThrows) throw new Error('climbs builder exploded');
-    if (climbs.buildsEmpty) return { items: [], totalItems: 0, source: climbs.pageSource };
+    if (climbs.buildThrows) {
+      throw new Error('climbs builder exploded');
+    }
+    if (climbs.buildsEmpty) {
+      return { items: [], totalItems: 0, source: climbs.pageSource };
+    }
     // Padding lives in the PATH, so the byte guard is driven by a real rendered
     // body rather than by mutating the constant it is supposed to enforce.
     const padding = climbs.pathLength > 0 ? 'x'.repeat(climbs.pathLength) : '';
@@ -101,7 +109,9 @@ vi.mock('../climb-store', () => ({
     return { items: built.slice(start, start + 10_000), totalItems: built.length, source: climbs.pageSource };
   },
   fetchStoredClimbPageLastmods: async () => {
-    if (climbs.pageLastmodsThrow) throw new Error('lastmod aggregate unavailable');
+    if (climbs.pageLastmodsThrow) {
+      throw new Error('lastmod aggregate unavailable');
+    }
     return climbs.pageLastmods;
   },
 }));

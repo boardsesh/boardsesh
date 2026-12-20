@@ -159,6 +159,17 @@ describe('partner workout route', () => {
     expect(replace).toHaveBeenCalledWith('/(tabs)/record');
   });
 
+  it('shows a workout that no longer exists as finished, without a Retry that cannot succeed', () => {
+    state.error = {
+      response: { errors: [{ message: 'Workout unavailable', extensions: { code: 'NOT_FOUND' } }] },
+    };
+    const view = render(createElement(AppWorkoutRoute));
+    expect(view.getByText('partnerWorkouts.finished')).toBeTruthy();
+    expect(view.queryByText('partnerWorkouts.retry')).toBeNull();
+    expect(view.queryByText('Workout unavailable')).toBeNull();
+    expect(getPendingWorkout()).toBeNull();
+  });
+
   it('shows no target identity on mismatch and preserves the link while switching account', async () => {
     state.error = {
       response: {

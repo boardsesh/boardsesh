@@ -12,6 +12,8 @@ export async function revokeWebPrivacySnapshots(queryClient: QueryClient): Promi
   for (const query of queryClient.getQueryCache().findAll(filters)) {
     query.setState({ data: undefined, dataUpdatedAt: 0, error: null, status: 'pending' });
   }
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PRIVACY_REVOKED_EVENT));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PRIVACY_REVOKED_EVENT));
+  }
   await queryClient.invalidateQueries(filters);
 }

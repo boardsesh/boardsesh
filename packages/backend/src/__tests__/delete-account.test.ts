@@ -17,6 +17,7 @@ import {
   authEmailProjection,
   authEmailReservationMembers,
   authEmailReservations,
+  boardClimbs,
   logbookChanges,
   users,
 } from '@boardsesh/db/schema';
@@ -339,6 +340,20 @@ describe('deleteAccount mutation', () => {
     ]);
     const deleteCalls = txCalls.filter((call) => call.method === 'delete');
     expect(deleteCalls).toHaveLength(6);
+  });
+
+  it('keeps a draft that was public once, or that another climber logged', async () => {
+    await userMutations.deleteAccount({}, { input: { removeSetterName: false } }, makeAuthCtx('user-1'));
+
+    const draftsDelete = txCalls.find(
+      (call) => call.method === 'delete' && (call as unknown as { table: unknown }).table === boardClimbs,
+    );
+    const { sql: text, params } = new PgDialect().sqlToQuery(draftsDelete?.args[0] as SQL);
+    // Never published...
+    expect(text).toContain('"board_climbs"."published_at" is null');
+    // ...and no tick by anybody else (their ticks have no FK and would be orphaned).
+    expect(text).toMatch(/NOT EXISTS \(SELECT 1 FROM "boardsesh_ticks".*"boardsesh_ticks"\."user_id" <> \$\d+\)/);
+    expect(params).toContain('user-1');
   });
 
   it('groups dependent-row cleanup by board type when drafts span multiple boards', async () => {

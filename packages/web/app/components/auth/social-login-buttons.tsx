@@ -17,6 +17,25 @@ import { setOAuthPending } from '@/app/lib/oauth-pending-db';
 // Note: OAuth provider icons and button colors use brand-specific colors
 // per Google/Apple brand guidelines, not design system tokens
 
+/**
+ * The Apple button: a light fill with dark ink, per Apple's guidelines. It is an
+ * outlined Button, so the theme's hover rule for every non-contained button
+ * (`&:not(:disabled):not(.MuiButton-contained):hover`, the 8% state layer) would
+ * replace the light fill with a near-transparent wash and leave the dark label on
+ * the dark page, unreadable. The same selector here keeps a light ground on hover:
+ * one step down the label ramp, which the dark ink still reads on.
+ */
+export const APPLE_BUTTON_SX = {
+  backgroundColor: 'var(--neutral-900)',
+  color: 'var(--semantic-surface)',
+  borderColor: 'var(--neutral-900)',
+  '&:not(:disabled):not(.MuiButton-contained):hover': {
+    backgroundColor: 'var(--neutral-500)',
+    color: 'var(--semantic-surface)',
+    borderColor: 'var(--neutral-500)',
+  },
+} as const;
+
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16">
     <path
@@ -96,7 +115,9 @@ export default function SocialLoginButtons({
   }, []);
 
   const handleSocialSignIn = async (provider: 'apple' | 'google') => {
-    if (activeAttempt.current || disabled) return;
+    if (activeAttempt.current || disabled) {
+      return;
+    }
     const attempt = Symbol(provider);
     activeAttempt.current = attempt;
     setPending(true);
@@ -116,7 +137,9 @@ export default function SocialLoginButtons({
 
       if (isCapacitorApp) {
         const browser = window.Capacitor?.Plugins?.Browser;
-        if (!browser) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+        if (!browser) {
+          throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+        }
 
         const url = buildNativeOAuthSignInUrl({
           origin: window.location.origin,
@@ -129,13 +152,19 @@ export default function SocialLoginButtons({
       }
 
       const response = await signIn(provider, { callbackUrl });
-      if (response?.error) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      if (response?.error) {
+        throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      }
     } catch {
-      if (mounted.current) setFailed(true);
+      if (mounted.current) {
+        setFailed(true);
+      }
     } finally {
       if (activeAttempt.current === attempt) {
         activeAttempt.current = null;
-        if (mounted.current) setPending(false);
+        if (mounted.current) {
+          setPending(false);
+        }
       }
     }
   };
@@ -152,13 +181,6 @@ export default function SocialLoginButtons({
   if (!hasAnyProvider) {
     return null;
   }
-
-  // Apple button needs custom colors per brand guidelines
-  const appleButtonStyles = {
-    backgroundColor: 'var(--neutral-900)',
-    color: 'var(--semantic-surface)',
-    borderColor: 'var(--neutral-900)',
-  };
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -185,7 +207,7 @@ export default function SocialLoginButtons({
           startIcon={<AppleIcon />}
           onClick={() => handleSocialSignIn('apple')}
           disabled={disabled || pending}
-          sx={appleButtonStyles}
+          sx={APPLE_BUTTON_SX}
         >
           {t('login.providers.apple')}
         </Button>

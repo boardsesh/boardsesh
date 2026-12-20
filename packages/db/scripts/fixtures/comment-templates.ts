@@ -1580,9 +1580,13 @@ export function pickTickComment(status: TickStatus): string {
 
 export function pickSocialComment(status: TickStatus): string {
   let pool: string[];
-  if (status === 'flash') pool = FLASH_SOCIAL_COMMENTS;
-  else if (status === 'send') pool = SEND_SOCIAL_COMMENTS;
-  else pool = SALTY_SOCIAL_COMMENTS;
+  if (status === 'flash') {
+    pool = FLASH_SOCIAL_COMMENTS;
+  } else if (status === 'send') {
+    pool = SEND_SOCIAL_COMMENTS;
+  } else {
+    pool = SALTY_SOCIAL_COMMENTS;
+  }
 
   // 50% status-specific, 50% general
   const useGeneral = Math.random() < 0.5;
@@ -1596,9 +1600,13 @@ export function pickSocialComment(status: TickStatus): string {
 
 export function pickThread(status: TickStatus): ThreadTemplate {
   let pool: ThreadTemplate[];
-  if (status === 'flash') pool = FLASH_THREADS;
-  else if (status === 'send') pool = SEND_THREADS;
-  else pool = SALTY_THREADS;
+  if (status === 'flash') {
+    pool = FLASH_THREADS;
+  } else if (status === 'send') {
+    pool = SEND_THREADS;
+  } else {
+    pool = SALTY_THREADS;
+  }
 
   // 40% status-specific, 60% general (threads tend toward general discussion)
   const useGeneral = Math.random() < 0.6;

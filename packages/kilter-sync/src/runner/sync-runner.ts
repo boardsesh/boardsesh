@@ -188,7 +188,9 @@ export class SyncRunner {
   constructor(config: SyncRunnerConfig = {}) {
     this.config = config;
     this.ownsPool = !config.db;
-    if (config.db) this.db = config.db;
+    if (config.db) {
+      this.db = config.db;
+    }
   }
 
   private getCatalogSyncCooldownMs(): number {
@@ -198,7 +200,9 @@ export class SyncRunner {
   /** The runner's database, and its own postgres-js client when it owns the pool. */
   private getClient(): { client: RunnerClient | null; db: RunnerDb } {
     if (!this.ownsPool) {
-      if (!this.db) throw new Error('Injected database is missing');
+      if (!this.db) {
+        throw new Error('Injected database is missing');
+      }
       return { client: null, db: this.db };
     }
     if (!this.client || !this.db) {
@@ -313,7 +317,9 @@ export class SyncRunner {
     cred: KilterCredentialRecord,
     options: RunCycleOptions = {},
   ): Promise<SyncOutcome> {
-    if (this.syncing) throw new Error('KilterSyncRunner is already syncing a credential');
+    if (this.syncing) {
+      throw new Error('KilterSyncRunner is already syncing a credential');
+    }
     this.syncing = true;
     try {
       return await this.runGuardedCycle(db, cred, options);
@@ -336,7 +342,9 @@ export class SyncRunner {
       await this.syncCredentialCycle(db, cred, resolved);
       return { status: 'active' };
     } catch (error) {
-      if (resolved.signal?.aborted || isSyncFenceError(error)) throw error;
+      if (resolved.signal?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       const err = error instanceof Error ? error : new Error(String(error));
       const recorded = resolved.transaction
         ? await resolved.transaction((transaction) => recordKilterFailure(transaction, cred, err))
@@ -449,8 +457,11 @@ export class SyncRunner {
         })
         .where(and(eq(auroraCredentials.userId, cred.userId), eq(auroraCredentials.boardType, KILTER_BOARD_TYPE)));
     };
-    if (options.transaction) await options.transaction(markActive);
-    else await markActive(db);
+    if (options.transaction) {
+      await options.transaction(markActive);
+    } else {
+      await markActive(db);
+    }
 
     // Greppable success line. The daemon had NONE until now: only failures and
     // the duplicate-circuit case ever logged, so `grep 'Successfully synced'`
@@ -464,7 +475,9 @@ export class SyncRunner {
     // Piggyback: after the user-half succeeds and is stamped active, refresh
     // the shared catalog if its cooldown has elapsed. Reuses this user's token.
     // A background job skips it: the catalog sync runs on its own schedule there.
-    if (options.skipCatalogSync) return;
+    if (options.skipCatalogSync) {
+      return;
+    }
     await this.maybeRunCatalogSync(db, cred, accessToken, options.signal ?? this.daemonController?.signal);
   }
 
@@ -550,7 +563,9 @@ export class SyncRunner {
       await this.maybeSnapshotHistory(db, { signal });
     } catch (error) {
       // A shutdown is not a catalog failure: the daemon is stopping.
-      if (!signal?.aborted) this.handleError(error instanceof Error ? error : new Error(String(error)), { board });
+      if (!signal?.aborted) {
+        this.handleError(error instanceof Error ? error : new Error(String(error)), { board });
+      }
     } finally {
       // Re-stamp so the cooldown runs from the END of the work, success or not.
       // Error-swallowing by design: this runs after the user-half has committed
@@ -654,7 +669,9 @@ export class SyncRunner {
     const claimToken = await write((tx) =>
       claimSharedSyncSlot(tx, { ...cursor, cooldownMs, ownerRunId: options.runId }),
     );
-    if (claimToken === null) return { status: 'cooldown', lastRunAt: await readSharedSyncCursor(db, cursor) };
+    if (claimToken === null) {
+      return { status: 'cooldown', lastRunAt: await readSharedSyncCursor(db, cursor) };
+    }
 
     // Measure the cooldown from the claim, not the end of the run: see
     // aurora-sync's runSharedSyncJob.
@@ -703,7 +720,9 @@ export class SyncRunner {
           Math.min(error.retryAfterMs, SHARED_SYNC_PROVIDER_HOLD_CAP_MS),
         );
         this.log(`[kilter-catalog] PROVIDER_THROTTLED: holding the catalog for ${providerHoldMs} ms`);
-        if (donor) await this.holdDonorSafely(donor, providerHoldMs, transaction, db);
+        if (donor) {
+          await this.holdDonorSafely(donor, providerHoldMs, transaction, db);
+        }
       }
       throw error;
     } finally {
@@ -745,8 +764,11 @@ export class SyncRunner {
           delayMs: holdMs,
           ...(onlyLink ? { onlyLink } : {}),
         });
-      if (transaction) await transaction(hold);
-      else await hold(db);
+      if (transaction) {
+        await transaction(hold);
+      } else {
+        await hold(db);
+      }
     } catch (holdError) {
       this.log(`[kilter-catalog] could not hold the donor credential: ${String(holdError)}`);
     }
@@ -791,7 +813,9 @@ export class SyncRunner {
     } catch (error) {
       // A lost attempt fence or an abort stops the job; anything else is the
       // repair's own failure and must not fail the catalog run.
-      if (options.signal?.aborted || isSyncFenceError(error)) throw error;
+      if (options.signal?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       this.handleError(error instanceof Error ? error : new Error(String(error)), { board: KILTER_BOARD_TYPE });
     }
   }
@@ -804,10 +828,15 @@ export class SyncRunner {
     try {
       const snapshot = (database: RunnerDb) =>
         snapshotClimbStatsHistoryIfDue(database, KILTER_BOARD_TYPE, (message) => this.log(message));
-      if (options.transaction) await options.transaction(snapshot);
-      else await snapshot(db);
+      if (options.transaction) {
+        await options.transaction(snapshot);
+      } else {
+        await snapshot(db);
+      }
     } catch (error) {
-      if (options.signal?.aborted || isSyncFenceError(error)) throw error;
+      if (options.signal?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       this.handleError(error instanceof Error ? error : new Error(String(error)), { board: KILTER_BOARD_TYPE });
     }
   }
@@ -872,7 +901,9 @@ export class SyncRunner {
   }
 
   private async refreshTokenFor(cred: KilterCredentialRecord, db: RunnerDb): Promise<string> {
-    if (!cred.encryptedRefreshToken) throw new KilterApiError('invalid_grant', 'Kilter account must reconnect');
+    if (!cred.encryptedRefreshToken) {
+      throw new KilterApiError('invalid_grant', 'Kilter account must reconnect');
+    }
     return getStoredKilterAccessToken(db, cred.userId, this.getKeycloakClient());
   }
 

@@ -23,21 +23,25 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
     const client = createPasswordCommandClient();
     const reply = await client.register(await request.json());
     if (reply.outcome === 'error') {
-      if (reply.code === 'validation_error') return NextResponse.json({ error: reply.message }, { status: 400 });
-      if (reply.code === 'exists')
+      if (reply.code === 'validation_error') {
+        return NextResponse.json({ error: reply.message }, { status: 400 });
+      }
+      if (reply.code === 'exists') {
         return NextResponse.json(
           {
             error: 'An account with this email already exists. Please sign in with your existing account.',
           },
           { status: 409 },
         );
-      if (reply.code === 'rate_limited')
+      }
+      if (reply.code === 'rate_limited') {
         return NextResponse.json(
           {
             error: 'Too many requests. Please try again later.',
           },
           { status: 429, headers: { 'Retry-After': String(reply.retryAfterSeconds) } },
         );
+      }
       return passwordCommandUnavailableResponse();
     }
     if (!reply.requiresVerification) {

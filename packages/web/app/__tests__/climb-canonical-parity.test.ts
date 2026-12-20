@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderToString } from 'react-dom/server';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/app/lib/i18n/config';
+import type { ClimbConfigCompatibility } from '@/app/lib/canonical-climb-config';
 
 /**
  * Reposition invariant — A1 (canonical consolidation), LANDED in W-15 (#4369).
@@ -46,8 +48,10 @@ import { renderToString } from 'react-dom/server';
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ notFound: vi.fn(), permanentRedirect: vi.fn() }));
 
+let servedLocale: Locale = DEFAULT_LOCALE;
+
 vi.mock('@/app/lib/i18n/server', () => ({
-  getServerTranslation: vi.fn(async () => ({ t: (key: string) => key, locale: 'en-US' })),
+  getServerTranslation: vi.fn(async () => ({ t: (key: string) => key, locale: servedLocale })),
 }));
 
 const CLIMB_UUID = 'abcdef1234567890abcdef1234567890';
@@ -57,6 +61,7 @@ const CLIMB_UUID = 'abcdef1234567890abcdef1234567890';
  * shadowed size (27) and watch both trees follow it.
  */
 const boardConfig = { layoutId: 1, sizeId: 10, setIds: [1, 20] as number[], angle: 40 };
+let storedCompatibility: ClimbConfigCompatibility;
 
 vi.mock('@/app/lib/data/queries', () => ({
   getClimb: vi.fn(async () => ({
@@ -67,13 +72,16 @@ vi.mock('@/app/lib/data/queries', () => ({
     quality_average: 4,
     ascensionist_count: 12,
     frames: 'p1r12',
+    ...storedCompatibility,
   })),
   getClimbStatsForAllAngles: vi.fn(async () => []),
 }));
 
 vi.mock('@/app/lib/data/front-door-data.server', () => ({
-  getFrontDoorSimilarClimbs: vi.fn(async () => ({ status: 'loaded', items: [] })),
-  getFrontDoorBetaLinks: vi.fn(async () => ({ status: 'loaded', items: [] })),
+  getFrontDoorRelatedContent: vi.fn(async () => ({
+    similarClimbs: { status: 'loaded', items: [] },
+    betaLinks: { status: 'loaded', items: [] },
+  })),
 }));
 
 vi.mock('@/app/lib/data/list-page-data.server', () => ({
@@ -161,7 +169,6 @@ vi.mock('@/app/components/board-renderer/util', () => ({
   ),
   buildOverlayUrl: vi.fn(() => '/api/internal/board-render'),
 }));
-vi.mock('@/app/lib/warm-overlay-cache', () => ({ scheduleOgImageWarming: vi.fn() }));
 // Recorded rather than discarded: the `noindex` prop is what stops the
 // CreativeWork JSON-LD from naming the indexable twin on a hidden `/b` page, and
 // the prop is the only place that decision is made.
@@ -181,14 +188,16 @@ const { climbRowsToItems } = await import('@/app/lib/seo/sitemap/climb-entries')
 const { expandDefaultLocaleOnly } = await import('@/app/lib/seo/sitemap/entries');
 
 const legacyViewPage =
-  await import('@/app/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page');
-const slugViewPage = await import('@/app/b/[board_slug]/[angle]/view/[climb_uuid]/page');
-const legacyListPage = await import('@/app/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page');
-const slugListPage = await import('@/app/b/[board_slug]/[angle]/list/page');
+  await import('@/app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page');
+const slugViewPage = await import('@/app/(public-entity)/b/[board_slug]/[angle]/view/[climb_uuid]/page');
+const legacyListPage = await import('@/app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page');
+const slugListPage = await import('@/app/(site)/b/[board_slug]/[angle]/list/page');
 const { getClimbStatsForAllAngles } = await import('@/app/lib/data/queries');
 
 function canonicalPath(canonical: string | URL | { url: string | URL } | null | undefined): string {
-  if (!canonical) throw new Error('expected generateMetadata to set alternates.canonical');
+  if (!canonical) {
+    throw new Error('expected generateMetadata to set alternates.canonical');
+  }
   const url = typeof canonical === 'object' && 'url' in canonical ? canonical.url : canonical;
   const parsed = new URL(url.toString(), 'https://www.boardsesh.com');
   return `${parsed.pathname}${parsed.search}`;
@@ -253,8 +262,11 @@ function slugListMetadata(searchParams: Record<string, string> = {}) {
 }
 
 beforeEach(() => {
+  servedLocale = DEFAULT_LOCALE;
   boardConfig.sizeId = 10;
+  boardConfig.setIds = [1, 20];
   boardConfig.angle = 40;
+  storedCompatibility = {};
   vi.mocked(getClimbStatsForAllAngles).mockReset();
   vi.mocked(getClimbStatsForAllAngles).mockResolvedValue([]);
 });
@@ -267,9 +279,9 @@ describe('climb-view canonical parity (A1 landed in W-15)', () => {
     const slugCanonical = canonicalPath(slug.alternates?.canonical);
 
     expect(slugCanonical).toBe(legacyCanonical);
-    // The physical alias stays readable/indexable, but its links must not
-    // multiply the shared catalog into another crawl graph for each gym wall.
-    expect(slug.robots).toEqual({ index: true, follow: false });
+    // The physical alias stays readable while search results belong to the
+    // catalogue. Crawlers can still follow links from the alias.
+    expect(slug.robots).toEqual({ index: false, follow: true });
     expect(legacy.robots).toBeUndefined();
     // Non-vacuous: the shared string is the config-tuple tree, not `/b`.
     expect(slugCanonical.startsWith('/b/')).toBe(false);
@@ -277,6 +289,23 @@ describe('climb-view canonical parity (A1 landed in W-15)', () => {
     // The uuid survives into the canonical either way (embedded in the name slug).
     expect(slugCanonical).toContain(CLIMB_UUID);
   });
+
+  it.each(SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE))(
+    '%s climb views noindex both trees while preserving the English canonical and cards',
+    async (locale) => {
+      const english = await legacyViewMetadata();
+      servedLocale = locale;
+      const [legacy, slug] = await Promise.all([legacyViewMetadata(), slugViewMetadata()]);
+
+      for (const metadata of [legacy, slug]) {
+        expect(metadata.robots).toEqual({ index: false, follow: true });
+        expect(metadata.alternates).toEqual({ canonical: english.alternates?.canonical });
+        expect(metadata.openGraph?.url).toBe(english.alternates?.canonical);
+        expect(metadata.openGraph?.images).toEqual(english.openGraph?.images);
+        expect(metadata.twitter?.images).toEqual(english.twitter?.images);
+      }
+    },
+  );
 
   it('the config-tuple tree still canonicalizes onto itself', async () => {
     const path = canonicalPath((await legacyViewMetadata()).alternates?.canonical);
@@ -388,7 +417,15 @@ describe('sitemap ↔ canonical parity (W-23)', () => {
    */
   const sitemapPath = (sizeId: number) =>
     climbRowsToItems(
-      [{ uuid: CLIMB_UUID, name: 'My Test Climb', angle: boardConfig.angle, updatedAt: new Date('2026-05-04') }],
+      [
+        {
+          uuid: CLIMB_UUID,
+          name: 'My Test Climb',
+          angle: boardConfig.angle,
+          updatedAt: new Date('2026-05-04'),
+          ...storedCompatibility,
+        },
+      ],
       { boardType: 'kilter', layoutId: boardConfig.layoutId, sizeId, setIds: boardConfig.setIds },
     ).items[0].path;
 
@@ -397,6 +434,23 @@ describe('sitemap ↔ canonical parity (W-23)', () => {
 
     expect(sitemapPath(boardConfig.sizeId)).toBe(canonicalPath(legacy.alternates?.canonical));
     expect(sitemapPath(boardConfig.sizeId)).toBe(canonicalPath(slug.alternates?.canonical));
+  });
+
+  it('shares a canonical across compatible 12x14 and 16x12 Original configurations', async () => {
+    storedCompatibility = { compatibleSizeIds: [28, 7], requiredSetIds: [1] };
+    boardConfig.sizeId = 7;
+    const commercial = await legacyViewMetadata();
+
+    boardConfig.sizeId = 28;
+    boardConfig.setIds = [1];
+    const [superWide, slug] = await Promise.all([legacyViewMetadata(), slugViewMetadata()]);
+    const expected = `/kilter/original/12x14-commercial/screw_bolt/40/view/my-test-climb-${CLIMB_UUID}`;
+
+    expect(canonicalPath(commercial.alternates?.canonical)).toBe(expected);
+    expect(canonicalPath(superWide.alternates?.canonical)).toBe(expected);
+    expect(canonicalPath(slug.alternates?.canonical)).toBe(expected);
+    expect(sitemapPath(28)).toBe(expected);
+    expect(superWide.openGraph?.url).toBe(superWide.alternates?.canonical);
   });
 
   it('the emitted <loc> is the absolute form of that same canonical', () => {
@@ -423,7 +477,7 @@ describe('/list canonical parity (A1 landed in W-15)', () => {
     const slugCanonical = canonicalPath(slug.alternates?.canonical);
 
     expect(slugCanonical).toBe(legacyCanonical);
-    expect(slug.robots).toEqual({ index: true, follow: false });
+    expect(slug.robots).toEqual({ index: false, follow: true });
     expect(legacy.robots).toBeUndefined();
     expect(slugCanonical.startsWith('/b/')).toBe(false);
     expect(slugCanonical).toMatch(/^\/kilter\/.*\/40\/list$/);
@@ -467,4 +521,97 @@ describe('/list canonical parity (A1 landed in W-15)', () => {
     expect(metadata.robots).toEqual({ index: false, follow: true });
     expect(metadata.alternates).toBeUndefined();
   });
+});
+
+// This assertion observes the route promise itself. Eagerly resolving the whole
+// React tree would hide a page-level Promise.all that still waits for related content.
+describe('climb-page critical reads', () => {
+  async function preparePage(tree: 'config-tuple' | 'slug') {
+    if (tree === 'slug') {
+      return slugViewPage.default({
+        params: Promise.resolve({
+          board_slug: resolvedBoard.slug,
+          angle: '40',
+          climb_uuid: `my-test-climb-${CLIMB_UUID}`,
+        }),
+        searchParams: Promise.resolve({}),
+      });
+    }
+    const { parseRouteParams } = await import('@/app/lib/url-utils.server');
+    vi.mocked(parseRouteParams).mockResolvedValueOnce({
+      parsedParams: {
+        board_name: 'kilter',
+        layout_id: 1,
+        size_id: 10,
+        set_ids: [1, 20],
+        angle: 40,
+        climb_uuid: CLIMB_UUID,
+      },
+      isNumericFormat: false,
+    } as Awaited<ReturnType<typeof parseRouteParams>>);
+    return legacyViewPage.default({
+      params: Promise.resolve({
+        board_name: 'kilter',
+        layout_id: 'original',
+        size_id: '12x12-square',
+        set_ids: 'screw_bolt',
+        angle: '40',
+        climb_uuid: `my-test-climb-${CLIMB_UUID}`,
+      }),
+    });
+  }
+
+  it.each(['config-tuple', 'slug'] as const)(
+    '%s returns main content before supplementary reads resolve',
+    async (tree) => {
+      const { getFrontDoorRelatedContent } = await import('@/app/lib/data/front-door-data.server');
+      let releaseRelated!: (content: Awaited<ReturnType<typeof getFrontDoorRelatedContent>>) => void;
+      const pendingRelated = new Promise<Awaited<ReturnType<typeof getFrontDoorRelatedContent>>>((resolve) => {
+        releaseRelated = resolve;
+      });
+      vi.mocked(getFrontDoorRelatedContent).mockReturnValueOnce(pendingRelated);
+      let prepared = false;
+      const preparation = preparePage(tree).then((element) => {
+        prepared = true;
+        return element;
+      });
+      try {
+        await vi.waitFor(() => expect(prepared).toBe(true), { timeout: 500 });
+        expect(await preparation).toBeTruthy();
+      } finally {
+        releaseRelated({ similarClimbs: { status: 'loaded', items: [] }, betaLinks: { status: 'loaded', items: [] } });
+        await preparation;
+      }
+    },
+  );
+
+  it.each(['config-tuple', 'slug'] as const)('%s keeps authoritative angle stats before main content', async (tree) => {
+    let releaseStats!: (stats: Awaited<ReturnType<typeof getClimbStatsForAllAngles>>) => void;
+    const pendingStats = new Promise<Awaited<ReturnType<typeof getClimbStatsForAllAngles>>>((resolve) => {
+      releaseStats = resolve;
+    });
+    vi.mocked(getClimbStatsForAllAngles).mockReturnValueOnce(pendingStats);
+    let prepared = false;
+    const preparation = preparePage(tree).then((element) => {
+      prepared = true;
+      return element;
+    });
+    await vi.waitFor(() => expect(getClimbStatsForAllAngles).toHaveBeenCalled());
+    expect(prepared).toBe(false);
+    releaseStats([]);
+    expect(await preparation).toBeTruthy();
+  });
+
+  it.each(['config-tuple', 'slug'] as const)(
+    '%s propagates angle-read failure instead of preparing a successful page',
+    async (tree) => {
+      vi.mocked(getClimbStatsForAllAngles).mockRejectedValueOnce(new Error('angle database unavailable'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        await expect(preparePage(tree)).rejects.toThrow('angle database unavailable');
+      } finally {
+        consoleError.mockRestore();
+      }
+    },
+  );
 });

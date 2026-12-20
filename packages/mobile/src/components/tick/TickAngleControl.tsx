@@ -75,7 +75,9 @@ export const TickAngleControl = React.memo(function TickAngleControl({
   );
   const handleSegmentSelect = useCallback((key: string) => onChange(Number(key)), [onChange]);
 
-  if (stops.length < 2) return null;
+  if (stops.length < 2) {
+    return null;
+  }
   const segmented = stops.length === 2;
 
   return (

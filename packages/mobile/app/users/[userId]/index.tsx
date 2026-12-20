@@ -17,13 +17,29 @@ import { ProgressTab } from '../../../src/components/you/ProgressTab';
 import { SessionsTab } from '../../../src/components/you/SessionsTab';
 import { LogbookTab } from '../../../src/components/you/LogbookTab';
 import { ProfileClimbsTab } from '../../../src/components/you/ProfileClimbsTab';
+import { trackProfileTabSwitch } from '../../../src/components/you/track-profile-tab-switch';
+import { PublicProfileSummaryScreen } from '../../../src/components/profile/PublicProfileSummaryScreen';
 import { useProfile, usePublicProfile, useYouProfileData } from '../../../src/lib/graphql/hooks';
+import { useProfileSummaryChoice } from '../../../src/lib/profile-summary/use-profile-summary-choice';
 import { useTheme } from '../../../src/providers/theme-provider';
 import { spacing } from '../../../src/theme/tokens';
 
 type ProfileSection = 'progress' | 'sessions' | 'logbook' | 'climbs';
 
-export default function PublicProfileScreen() {
+/**
+ * A climber's profile: the one-scroll Profile behind the `profile-summary` flag (#8682), else the
+ * sub-tabs. Like the Profile tab, a launch draws the one it drew last until the flags answer.
+ */
+export default function PublicProfileRoute() {
+  const { userId } = useLocalSearchParams<{ userId: string | string[] }>();
+  const profileSummary = useProfileSummaryChoice();
+  if (profileSummary) {
+    return <PublicProfileSummaryScreen userId={typeof userId === 'string' ? userId : undefined} />;
+  }
+  return <PublicProfileScreen />;
+}
+
+function PublicProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
@@ -81,6 +97,14 @@ export default function PublicProfileScreen() {
       { key: 'climbs' as const, label: t('tabs.climbs') },
     ],
     [t],
+  );
+
+  const handleSelectSection = useCallback(
+    (next: ProfileSection) => {
+      trackProfileTabSwitch(activeSection, next, isSelf);
+      setActiveSection(next);
+    },
+    [activeSection, isSelf],
   );
 
   const handleRetry = useCallback(() => {
@@ -159,7 +183,7 @@ export default function PublicProfileScreen() {
         <SegmentedControl
           options={sectionOptions}
           selectedKey={activeSection}
-          onSelect={setActiveSection}
+          onSelect={handleSelectSection}
           trackColor={systemColors.fill}
           accessibilityLabel={displayName}
         />

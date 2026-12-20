@@ -1,0 +1,92 @@
+{
+  "boards-nearby": {
+    "width": 1600,
+    "height": 294,
+    "bytes": 15928
+  },
+  "boards-tab": {
+    "width": 1600,
+    "height": 1135,
+    "bytes": 63768
+  },
+  "branding-tab": {
+    "width": 1600,
+    "height": 1516,
+    "bytes": 64852
+  },
+  "claim-form": {
+    "width": 1600,
+    "height": 1000,
+    "bytes": 46064
+  },
+  "comments-tab": {
+    "width": 1600,
+    "height": 937,
+    "bytes": 29626
+  },
+  "embed-code": {
+    "width": 1200,
+    "height": 572,
+    "bytes": 29300
+  },
+  "gym-page-claim": {
+    "width": 1600,
+    "height": 1000,
+    "bytes": 40824
+  },
+  "insights-tab": {
+    "width": 1600,
+    "height": 1600,
+    "bytes": 117858
+  },
+  "kiosk-create": {
+    "width": 888,
+    "height": 520,
+    "bytes": 13838
+  },
+  "kiosk-editor-boards": {
+    "width": 690,
+    "height": 410,
+    "bytes": 13384
+  },
+  "kiosk-editor-leaderboard": {
+    "width": 690,
+    "height": 520,
+    "bytes": 18242
+  },
+  "kiosk-preview": {
+    "width": 966,
+    "height": 706,
+    "bytes": 60242
+  },
+  "kiosk-tv": {
+    "width": 1600,
+    "height": 900,
+    "bytes": 98268
+  },
+  "kiosk-tv-qr": {
+    "width": 888,
+    "height": 984,
+    "bytes": 30228
+  },
+  "kiosks-tab": {
+    "width": 1600,
+    "height": 803,
+    "bytes": 35546
+  },
+  "manage-overview": {
+    "width": 1600,
+    "height": 1600,
+    "bytes": 62752
+  },
+  "members-tab": {
+    "width": 1600,
+    "height": 807,
+    "bytes": 35128
+  },
+  "profile-tab": {
+    "width": 1600,
+    "height": 1600,
+    "bytes": 66526
+  }
+}

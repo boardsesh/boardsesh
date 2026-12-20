@@ -67,7 +67,9 @@ export function waitForWallConfirm(timeoutMs: number, matches: (climbUuid: strin
     };
     const timer = setTimeout(done, timeoutMs);
     unsubscribe = subscribeToWallConfirm((climbUuid) => {
-      if (matches(climbUuid)) done();
+      if (matches(climbUuid)) {
+        done();
+      }
     });
   });
 }
@@ -79,7 +81,9 @@ type QueueSnapshotRead = {
 
 /** The climb a queue item holds, read when it is needed: a crewmate's move can arrive before its item does. */
 export function climbUuidOfQueueItem(snapshot: QueueSnapshotRead, queueItemUuid: string): string | null {
-  if (snapshot.currentClimbQueueItem?.uuid === queueItemUuid) return snapshot.currentClimbQueueItem.climb.uuid;
+  if (snapshot.currentClimbQueueItem?.uuid === queueItemUuid) {
+    return snapshot.currentClimbQueueItem.climb.uuid;
+  }
   return snapshot.queue.find((item) => item.uuid === queueItemUuid)?.climb.uuid ?? null;
 }
 
@@ -109,27 +113,37 @@ export function useDriveCrewPutUp(drivePhase: DriveModePhase | null, beforeCrewM
           });
           return;
         }
-        if (drive?.phase === 'live') pendingRef.current = queueItemUuid;
+        if (drive?.phase === 'live') {
+          pendingRef.current = queueItemUuid;
+        }
       }),
     [],
   );
 
   const live = drivePhase === 'live';
   useEffect(() => {
-    if (live) return;
+    if (live) {
+      return;
+    }
     pendingRef.current = null;
     clearCrewPutUp();
   }, [live]);
 
   useEffect(() => {
     const pending = pendingRef.current;
-    if (pending === null) return;
+    if (pending === null) {
+      return;
+    }
     // Settled either way: it landed, or another change of climb overtook it.
     pendingRef.current = null;
     const current = getQueueSnapshot().currentClimbQueueItem;
-    if (current?.uuid !== pending || getDriveMode()?.phase !== 'live') return;
+    if (current?.uuid !== pending || getDriveMode()?.phase !== 'live') {
+      return;
+    }
     const notice = resolveCrewPutUp(current);
-    if (!notice) return;
+    if (!notice) {
+      return;
+    }
     showCrewPutUp(notice);
     hapticLight();
     announceQueued(formatCrewPutUp(notice, t));
@@ -164,15 +178,21 @@ export function useDriveWallConfirms(linked: boolean): void {
   useEffect(
     () =>
       subscribeToWallConfirm((climbUuid, origin) => {
-        if (origin !== 'self') return;
+        if (origin !== 'self') {
+          return;
+        }
         const drive = getDriveMode();
-        if (!drive || !linkedRef.current) return;
+        if (!drive || !linkedRef.current) {
+          return;
+        }
         if (drive.phase === 'arming') {
           markDriveLive();
           hapticSuccess();
         }
         const last = lastCountedRef.current;
-        if (last && last.startedAt === drive.startedAt && last.climbUuid === climbUuid) return;
+        if (last && last.startedAt === drive.startedAt && last.climbUuid === climbUuid) {
+          return;
+        }
         lastCountedRef.current = { startedAt: drive.startedAt, climbUuid };
         noteDriveClimbLit();
       }),

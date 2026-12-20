@@ -32,13 +32,15 @@ export const LogbookAngleHeader = memo(function LogbookAngleHeader({
   const { systemColors } = useTheme();
 
   const parts: string[] = [];
-  if (isBoardAngle) parts.push(t('mobile.logbook.angleBoardIsHere'));
+  if (isBoardAngle) {
+    parts.push(t('mobile.logbook.angleBoardIsHere'));
+  }
   if (showStory) {
     // Segments pluralize individually; the TEMPLATES own word order and joining
     // so a locale can rearrange the clauses.
     const recap = t('mobile.logbook.lifetimeRecap', {
       tries: t('mobile.logbook.lifetimeTries', { count: section.totalTries }),
-      sessions: t('mobile.logbook.lifetimeSessions', { count: section.sessionCount }),
+      sessions: t('mobile.logbook.lifetimeSessions', { count: section.dayCount }),
     });
     parts.push(t('mobile.logbook.angleLine', { result: formatAngleResult(t, section), recap }));
   }

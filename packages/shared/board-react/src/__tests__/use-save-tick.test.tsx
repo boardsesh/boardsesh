@@ -557,6 +557,9 @@ describe('useSaveTick (shared)', () => {
     );
     // Matches the edit/delete path: a freshly logged tick must refresh the
     // Logbook tab feed and the Sessions feed/detail, not just the stats charts.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'PROJECTS'] });
+    expect(roots).toContain('mySmartPlaylistCounts');
     expect(roots).toContain('userAscentsFeed');
     expect(roots).toContain('sessionGroupedFeed');
     expect(roots).toContain('sessionDetail');

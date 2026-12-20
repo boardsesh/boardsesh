@@ -15,9 +15,13 @@ const MS_PER_HOUR = 60 * 60 * 1000;
  * come, so the age never goes below zero.
  */
 export function accountAgeMs(createdAt: string | null | undefined, atMs: number): number | null {
-  if (!createdAt) return null;
+  if (!createdAt) {
+    return null;
+  }
   const createdAtMs = Date.parse(createdAt);
-  if (!Number.isFinite(createdAtMs)) return null;
+  if (!Number.isFinite(createdAtMs)) {
+    return null;
+  }
   return Math.max(0, atMs - createdAtMs);
 }
 

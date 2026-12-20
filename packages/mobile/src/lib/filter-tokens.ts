@@ -23,10 +23,12 @@ import {
   getClimbTypeFilter,
   isClimbTypeFilterActive,
   DEFAULT_CLIMB_FILTER_STATE,
+  selectedClimbRules,
+  climbRuleTogglePatch,
   type ClimbFilterState,
   type ClimbBoardFilterState,
 } from '@boardsesh/climb-filters';
-import { buildFilterLabels, buildSortLabel, formatSettersLabel } from './filter-labels';
+import { buildFilterLabels, buildSortLabel, climbRuleFilterLabel, formatSettersLabel } from './filter-labels';
 import { gradeBoundLabels, type NamedGradeStop } from './grade-stops';
 import type { GradeBound } from '../providers/climb-search-provider';
 import { benchmarkFilterLabel } from './benchmark-term';
@@ -70,7 +72,9 @@ type GetActiveFilterTokensArgs = {
 /** The climb-name search as a token, or null with no name. Leads the token row. */
 export function buildNameFilterToken(name: string, t: TFunction<'climbs'>, clear: () => void): FilterToken | null {
   const trimmedName = name.trim();
-  if (trimmedName.length === 0) return null;
+  if (trimmedName.length === 0) {
+    return null;
+  }
   return { key: 'name', label: t('mobile.filter.nameToken', { name: trimmedName }), clear };
 }
 
@@ -95,12 +99,13 @@ export function getActiveFilterTokens({
   const labels = buildFilterLabels(t);
   const sortLabel = buildSortLabel(t);
   const tokens: FilterToken[] = [];
-  if (filters.onlyFollowedAuthors)
+  if (filters.onlyFollowedAuthors) {
     tokens.push({
       key: 'onlyFollowedAuthors',
       label: t('authors.followingClimbs'),
       clear: () => patchFilters({ onlyFollowedAuthors: undefined }),
     });
+  }
 
   // Grade — only when grades data has loaded, so the label is a real grade name
   // rather than the "#42" id fallback.
@@ -211,6 +216,15 @@ export function getActiveFilterTokens({
     });
   }
 
+  // One token per selected climb rule, so one can go without the others.
+  for (const rule of selectedClimbRules(filters)) {
+    tokens.push({
+      key: `rule:${rule}`,
+      label: climbRuleFilterLabel(rule, t),
+      clear: () => patchFilters(climbRuleTogglePatch(filters, rule, false)),
+    });
+  }
+
   if (filters.includeOtherAngles) {
     tokens.push({
       key: 'otherAngles',
@@ -255,12 +269,16 @@ export function getActiveFilterTokens({
   // that default.
   if (isClimbTypeFilterActive(filters, defaults)) {
     const climbType = getClimbTypeFilter(filters, defaults);
-    const label =
-      climbType === 'routes'
-        ? t('search.summary.routesOnly')
-        : climbType === 'boulders'
-          ? t('search.summary.bouldersOnly')
-          : t('search.summary.bouldersAndRoutes');
+    const resolveLabel = () => {
+      if (climbType === 'routes') {
+        return t('search.summary.routesOnly');
+      }
+      if (climbType === 'boulders') {
+        return t('search.summary.bouldersOnly');
+      }
+      return t('search.summary.bouldersAndRoutes');
+    };
+    const label = resolveLabel();
     tokens.push({
       key: 'climbType',
       label,
@@ -293,6 +311,17 @@ export function getActiveFilterTokens({
       key: 'zone',
       label: t('mobile.zoneFilter.title'),
       clear: () => patchBoardFilters({ zoneBox: null, zoneMode: undefined }),
+    });
+  }
+
+  if (boardFilters.quantumOverlap != null && boardFilters.quantumOverlap !== 'off') {
+    tokens.push({
+      key: 'layerOverlap',
+      label:
+        boardFilters.quantumOverlap === 'none'
+          ? t('mobile.filter.layerOverlap.noneToken')
+          : t('mobile.filter.layerOverlap.atMostOneToken'),
+      clear: () => patchBoardFilters({ quantumOverlap: undefined }),
     });
   }
 

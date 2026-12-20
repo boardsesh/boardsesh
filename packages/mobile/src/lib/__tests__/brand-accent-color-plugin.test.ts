@@ -48,8 +48,11 @@ function buildConfig(): ExpoConfig {
   try {
     return createExpoConfig({ config: { name: 'Boardsesh', slug: 'boardsesh' } } as ConfigContext);
   } finally {
-    if (previousTailscaleHosts === undefined) delete process.env.TAILSCALE_HOSTS;
-    else process.env.TAILSCALE_HOSTS = previousTailscaleHosts;
+    if (previousTailscaleHosts === undefined) {
+      delete process.env.TAILSCALE_HOSTS;
+    } else {
+      process.env.TAILSCALE_HOSTS = previousTailscaleHosts;
+    }
   }
 }
 

@@ -45,7 +45,9 @@ const source = readFileSync(
 const workflow = parse(source) as Workflow;
 const step = (job: string, name: string): Step => {
   const found = workflow.jobs[job].steps?.find((entry) => entry.name === name);
-  if (!found) throw new Error(`Missing ${job} step ${name}`);
+  if (!found) {
+    throw new Error(`Missing ${job} step ${name}`);
+  }
   return found;
 };
 
@@ -67,7 +69,9 @@ function executeStep(script: string, environment: Record<string, string>) {
         ...environment,
       },
     });
-    if (execution.error) throw execution.error;
+    if (execution.error) {
+      throw execution.error;
+    }
     return {
       status: execution.status,
       output: readFileSync(outputPath, 'utf8'),
@@ -120,11 +124,17 @@ describe('daily stable workflow boundaries', () => {
       expect(checkout?.with?.ref).toBe('${{ github.sha }}');
       const commands = job.steps?.map((entry) => entry.run ?? '').join('\n');
       expect(commands).not.toMatch(/\b(?:vp|npm|pnpm|yarn)\s+(?:install|exec|ci|dlx)\b/);
-      for (const entry of job.steps ?? []) if (entry.uses) expect(entry.uses).toMatch(/@[a-f0-9]{40}$/);
+      for (const entry of job.steps ?? []) {
+        if (entry.uses) {
+          expect(entry.uses).toMatch(/@[a-f0-9]{40}$/);
+        }
+      }
     }
   });
   it('QA takes no production lock and receives the same frozen SHA, branch and receipt', () => {
-    for (const jobName of ['smokes', 'boot']) expect(workflow.jobs[jobName].concurrency).toBeUndefined();
+    for (const jobName of ['smokes', 'boot']) {
+      expect(workflow.jobs[jobName].concurrency).toBeUndefined();
+    }
     expect(workflow.jobs.smokes.with?.ref).toBe('${{ needs.prepare.outputs.sha }}');
     expect(workflow.jobs.boot.with).toEqual({
       ref: '${{ needs.prepare.outputs.sha }}',
@@ -165,8 +175,9 @@ describe('daily stable workflow boundaries', () => {
     // Candidate discovery requires a successful prepare run. Discord cannot
     // turn passed blocking QA into an unrecoverable failed preparation.
     expect(notify['continue-on-error']).toBe(true);
-    for (const jobName of ['prepare', 'qualify', 'tick'])
+    for (const jobName of ['prepare', 'qualify', 'tick']) {
       expect(workflow.jobs[jobName]['continue-on-error']).toBeUndefined();
+    }
     expect(notify.environment).toBe('Production');
     expect(notify.if).toContain("command != 'plan'");
     expect(notify.steps?.find((entry) => entry.uses?.startsWith('actions/checkout@'))?.with?.ref).toBe(
@@ -180,8 +191,9 @@ describe('daily stable workflow boundaries', () => {
       if: 'failure()',
       run: expect.stringContaining('::warning::'),
     });
-    for (const job of ['prepare', 'tick', 'qualify'])
+    for (const job of ['prepare', 'tick', 'qualify']) {
       expect(workflow.jobs[job].steps?.some((entry) => entry.env?.DISCORD_DEPLOY_WEBHOOK)).toBe(false);
+    }
   });
   it('keeps Discord failures visible without changing the successful unlock handshake', () => {
     const unlock = parse(
@@ -321,7 +333,9 @@ describe('daily stable workflow boundaries', () => {
       ]);
       expect(execution.arguments.includes('--apply')).toBe(command !== 'plan');
       expect(execution.arguments.includes('--expected-sha')).toBe(pinned);
-      if (pinned) expect(execution.arguments.slice(4, 6)).toEqual(['--expected-sha', candidateSha]);
+      if (pinned) {
+        expect(execution.arguments.slice(4, 6)).toEqual(['--expected-sha', candidateSha]);
+      }
     }
   });
   it('disabled tick is named plan and records no fake write checkpoint', () => {
@@ -353,7 +367,9 @@ describe('daily stable workflow boundaries', () => {
       .flatMap((job) => job.steps ?? [])
       .filter((entry) => entry.uses?.startsWith('actions/upload-artifact@'));
     expect(artifacts).toHaveLength(5);
-    for (const artifact of artifacts) expect(artifact.with?.['retention-days']).toBe(30);
+    for (const artifact of artifacts) {
+      expect(artifact.with?.['retention-days']).toBe(30);
+    }
     expect(step('qualify', 'Retain final checkpoint even when QA fails').if).toBe('always()');
   });
   it('feeds early updates before cutover while guarding legacy production publication', () => {
@@ -416,7 +432,9 @@ describe('critical production release credentials', () => {
     const execution = executeStep(preflight!.run!, { ...credentials, [missingCredential]: '' });
     expect(execution.status).toBe(1);
     expect(execution.logs).toContain(`::error::Missing ${missingCredential}`);
-    for (const secret of Object.values(credentials)) expect(execution.logs + execution.error).not.toContain(secret);
+    for (const secret of Object.values(credentials)) {
+      expect(execution.logs + execution.error).not.toContain(secret);
+    }
   });
 
   it('passes when every release credential is available', () => {

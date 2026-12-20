@@ -47,6 +47,8 @@ export type PlayCoreSheetHostsProps = {
   playlistTarget: ComposerTarget;
   reportTarget: ComposerTarget;
   tickTarget: (NonNullable<ComposerTarget> & { isMirror: boolean }) | null;
+  /** The tick's board when it isn't the climber's own (#8510): the sheet's subtitle names it. */
+  tickBoardLabel: string | null;
   isMirrored: boolean;
   boardseshActive: boolean;
   sessionId: string | null;
@@ -99,6 +101,7 @@ export function PlayCoreSheetHosts({
   playlistTarget,
   reportTarget,
   tickTarget,
+  tickBoardLabel,
   isMirrored,
   boardseshActive,
   sessionId,
@@ -152,6 +155,8 @@ export function PlayCoreSheetHosts({
           climb={betaVideoTarget?.climb ?? displayedClimb ?? null}
           boardName={(betaVideoTarget?.boardConfig.boardName ?? boardName) as BoardName}
           layoutId={betaVideoTarget?.boardConfig.layoutId ?? layoutId}
+          sizeId={betaVideoTarget?.boardConfig.sizeId ?? sizeId}
+          setIds={betaVideoTarget?.boardConfig.setIds ?? setIds}
           angle={betaVideoTarget?.boardConfig.angle ?? angle}
           onClose={handleCloseAddBetaVideo}
         />
@@ -257,6 +262,7 @@ export function PlayCoreSheetHosts({
           sizeId={tickTarget?.boardConfig.sizeId ?? sizeId}
           setIds={tickTarget?.boardConfig.setIds ?? setIds}
           sessionId={sessionId}
+          boardLabel={tickBoardLabel}
           // The tick picker opens on the Boardsesh grade (when the toggle is on and
           // a trusted one exists) instead of the Aurora consensus, so a logged grade
           // defaults to what the app now shows. Only the DEFAULT changes — the saved
@@ -274,6 +280,7 @@ export function PlayCoreSheetHosts({
       {mountBleControl && (
         <BleControlSheetHost
           visible={bleControlVisible}
+          controlClimbTarget={displayedClimb}
           onClose={handleCloseBleControl}
           // The player's sheet is the board's actions; the lighting switches
           // live in Settings › Board (#7000).

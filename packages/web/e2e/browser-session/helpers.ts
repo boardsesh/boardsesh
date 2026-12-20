@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { prepareAppPage } from './app-page-preparation';
 import {
   APP_ORIGIN,
   APPLE_STAND_IN_ORIGIN,
@@ -38,16 +39,7 @@ export async function signInOnWww(page: Page, account: SeededAccount): Promise<v
 
 /** Opens the app and declines the one-time analytics question a fresh account may be asked. */
 export async function openApp(page: Page): Promise<void> {
-  const consentPrompt = page.getByRole('button', { name: 'No thanks', exact: true });
-  await page.addLocatorHandler(consentPrompt, async () => {
-    await consentPrompt.click();
-  });
-  // WebKit has left the app tab blank (nothing rendered for two minutes) in a few runs; its own
-  // errors go to the run log so the next one says why.
-  page.on('pageerror', (error) => console.info(`[app-tab] page error: ${error.name}: ${error.message}`));
-  page.on('console', (message) => {
-    if (message.type() === 'error') console.info(`[app-tab] console error: ${message.text().slice(0, 300)}`);
-  });
+  await prepareAppPage(page);
   await page.goto(`${APP_ORIGIN}/`);
 }
 
@@ -142,8 +134,9 @@ export async function expectSessionReadNames(page: Page, account: SeededAccount)
       // viewer marker, or focus); that read is lost with its document, so ask again.
       async () =>
         readSession(page).catch((error: unknown) => {
-          if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message))
+          if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message)) {
             return { status: 0, userId: null, authSessionId: null };
+          }
           throw error;
         }),
       { timeout: 20_000, message: 'www session read (GET /api/auth/session)' },
@@ -175,13 +168,22 @@ export async function postCredentialsLogin(page: Page, account: SeededAccount): 
 }
 
 /**
+ * A plain www page to start a request from. Not /help: since the help pages
+ * moved to Docs (ae900bdc81), www answers /help with a redirect to
+ * docs.boardsesh.com, which the harness's proxy does not serve.
+ */
+const WWW_HOME_PAGE = '/about';
+
+/**
  * Logs `account` in on www from a tab that may already be signed in as
  * someone else, then loads /settings. The login page sends a signed-in
  * browser on to its callback, so a second login in one browser comes from a
  * login form left open in another tab; this sends that form's request.
  */
 export async function signInOverExistingSession(page: Page, account: SeededAccount): Promise<void> {
-  if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}/help`);
+  if (!page.url().startsWith(WWW_ORIGIN)) {
+    await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+  }
   expect(await postCredentialsLogin(page, account)).toBe(200);
   // The tab's own guard may already be reloading it for the new account, which aborts a navigation
   // started at the same moment; that reload is the design, so go to /settings once it is done.
@@ -190,7 +192,9 @@ export async function signInOverExistingSession(page: Page, account: SeededAccou
       await page.goto(`${WWW_ORIGIN}/settings`);
       return;
     } catch (error) {
-      if (attempt >= 2 || !(error instanceof Error) || !error.message.includes('ERR_ABORTED')) throw error;
+      if (attempt >= 2 || !(error instanceof Error) || !error.message.includes('ERR_ABORTED')) {
+        throw error;
+      }
       await page.waitForLoadState('load');
     }
   }
@@ -241,7 +245,9 @@ async function openProviderSignIn(page: Page, provider: 'apple' | 'google', call
       .getByRole('button', { name: provider === 'apple' ? 'Continue with Apple' : 'Continue with Google' })
       .click();
   } else {
-    if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}/help`);
+    if (!page.url().startsWith(WWW_ORIGIN)) {
+      await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+    }
     const authorizationUrl = await page.evaluate(
       async ({ provider, callbackUrl }) => {
         const include = { credentials: 'include' as const, cache: 'no-store' as const };

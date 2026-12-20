@@ -69,7 +69,9 @@ async function readForm(request: IncomingMessage) {
   try {
     for await (const chunk of request as AsyncIterable<Buffer>) {
       size += chunk.length;
-      if (size > 16384) throw new Error('Owned provider body limit');
+      if (size > 16384) {
+        throw new Error('Owned provider body limit');
+      }
       chunks.push(chunk);
     }
     return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
@@ -183,7 +185,9 @@ export async function startConfiguredProviderTransport() {
           (endpoint) => endpoint === `${address.origin}${address.pathname}`,
         ),
       );
-      if (!provider || !allowedDestinations.has(`${address.origin}${address.pathname}`)) return json(response, 404, {});
+      if (!provider || !allowedDestinations.has(`${address.origin}${address.pathname}`)) {
+        return json(response, 404, {});
+      }
       const specification = specifications[provider];
       if ('discovery' in specification && address.href === specification.discovery) {
         observations.push({ provider, operation: 'discovery' });
@@ -218,7 +222,9 @@ export async function startConfiguredProviderTransport() {
         const bearer =
           request.headers.authorization?.replace(/^Bearer /, '') ?? address.searchParams.get('access_token') ?? '';
         const identity = access.get(bearer);
-        if (!identity) return json(response, 401, {});
+        if (!identity) {
+          return json(response, 401, {});
+        }
         return json(response, 200, {
           id: identity.subject,
           name: identity.name,
@@ -226,8 +232,9 @@ export async function startConfiguredProviderTransport() {
           picture: { data: { url: 'https://images.example.test/owned-avatar.png' } },
         });
       }
-      if (address.pathname !== new URL(specification.token).pathname || request.method !== 'POST')
+      if (address.pathname !== new URL(specification.token).pathname || request.method !== 'POST') {
         return json(response, 404, {});
+      }
       const form = await readForm(request);
       const basic = request.headers.authorization?.startsWith('Basic ')
         ? Buffer.from(request.headers.authorization.slice(6), 'base64').toString('utf8').split(':')
@@ -237,12 +244,14 @@ export async function startConfiguredProviderTransport() {
         operation: 'token',
         authentication: basic ? 'client_secret_basic' : 'client_secret_post',
       });
-      if (provider === 'apple' && request.headers.authorization !== undefined)
+      if (provider === 'apple' && request.headers.authorization !== undefined) {
         return json(response, 401, { error: 'invalid_client' });
+      }
       const id = basic ? decodeURIComponent(basic[0]) : single(form, 'client_id');
       const secret = basic ? decodeURIComponent(basic[1] ?? '') : single(form, 'client_secret');
-      if (!id || !secret || !same(id, clients[provider].id) || !same(secret, clients[provider].secret))
+      if (!id || !secret || !same(id, clients[provider].id) || !same(secret, clients[provider].secret)) {
         return json(response, 401, { error: 'invalid_client' });
+      }
       const rawCode = single(form, 'code') ?? '';
       const code = codes.get(rawCode);
       if (
@@ -251,17 +260,24 @@ export async function startConfiguredProviderTransport() {
         code.expires <= Date.now() ||
         single(form, 'grant_type') !== 'authorization_code' ||
         single(form, 'redirect_uri') !== code.redirect
-      )
+      ) {
         return json(response, 400, { error: 'invalid_grant' });
+      }
       codes.delete(rawCode);
       const verifier = single(form, 'code_verifier');
-      if (code.challenge && (!verifier || createHash('sha256').update(verifier).digest('base64url') !== code.challenge))
+      if (
+        code.challenge &&
+        (!verifier || createHash('sha256').update(verifier).digest('base64url') !== code.challenge)
+      ) {
         return json(response, 400, { error: 'invalid_grant' });
-      if (code.faults.rejectToken) return json(response, 400, { error: 'invalid_grant' });
+      }
+      if (code.faults.rejectToken) {
+        return json(response, 400, { error: 'invalid_grant' });
+      }
       const accessToken = randomBytes(32).toString('base64url');
       access.set(accessToken, code.identity);
       const result: Record<string, unknown> = { access_token: accessToken, token_type: 'Bearer', expires_in: 3600 };
-      if (provider !== 'facebook')
+      if (provider !== 'facebook') {
         result.id_token = await new SignJWT({
           sub: code.identity.subject,
           email: code.identity.email,
@@ -277,10 +293,14 @@ export async function startConfiguredProviderTransport() {
           .setIssuedAt()
           .setExpirationTime(code.faults.expired ? '1h ago' : '10m')
           .sign(code.faults.wrongSignature ? wrongPair.privateKey : pairs[provider].privateKey);
+      }
       json(response, 200, result);
     })().catch(() => {
-      if (!response.headersSent) json(response, 500, { error: 'owned_provider_failure' });
-      else response.destroy();
+      if (!response.headersSent) {
+        json(response, 500, { error: 'owned_provider_failure' });
+      } else {
+        response.destroy();
+      }
     });
     active.add(pending);
     void pending.finally(() => active.delete(pending));
@@ -296,7 +316,9 @@ export async function startConfiguredProviderTransport() {
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned provider bind failed');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned provider bind failed');
+  }
   port = address.port;
   class OwnedProviderAgent extends Agent {
     override createConnection(
@@ -313,8 +335,9 @@ export async function startConfiguredProviderTransport() {
           'appleid.apple.com',
           'graph.facebook.com',
         ]).has(hostname)
-      )
+      ) {
         throw new Error('Unowned provider connection refused');
+      }
       return connect({ host: '127.0.0.1', port, rejectUnauthorized: false }, callback ? () => {} : undefined);
     }
   }
@@ -327,12 +350,14 @@ export async function startConfiguredProviderTransport() {
     allowedDestinations,
     origin: `https://127.0.0.1:${port}`,
     registerRedirect(origin: string) {
-      for (const provider of ['google', 'apple', 'facebook'])
+      for (const provider of ['google', 'apple', 'facebook']) {
         registeredRedirects.add(`${origin}/api/auth/callback/${provider}`);
+      }
     },
     browserPage(callback: { url: string; form: string }) {
-      if (browserPages.size > 128 || !registeredRedirects.has(callback.url))
+      if (browserPages.size > 128 || !registeredRedirects.has(callback.url)) {
         throw new Error('Invalid owned browser callback');
+      }
       const path = `/owned-authorization/${randomUUID()}`;
       browserPages.set(path, { ...callback });
       return `https://127.0.0.1:${port}${path}`;
@@ -346,24 +371,29 @@ export async function startConfiguredProviderTransport() {
         !provider ||
         single(authorization.searchParams, 'client_id') !== clients[provider].id ||
         single(authorization.searchParams, 'response_type') !== 'code'
-      )
+      ) {
         throw new Error('Invalid owned authorization');
+      }
       const redirect = single(authorization.searchParams, 'redirect_uri');
       const state = single(authorization.searchParams, 'state');
-      if (!redirect || !registeredRedirects.has(redirect) || !state)
+      if (!redirect || !registeredRedirects.has(redirect) || !state) {
         throw new Error('Unregistered owned redirect/state');
+      }
       const challenge = single(authorization.searchParams, 'code_challenge');
       if (
         provider !== 'facebook' &&
         (!challenge || single(authorization.searchParams, 'code_challenge_method') !== 'S256')
-      )
+      ) {
         throw new Error('Owned provider requires configured S256');
+      }
       const callback = new URL(redirect);
       const form = new URLSearchParams({ state });
-      if (provider === 'google' && !faults.missingResponseIssuer)
+      if (provider === 'google' && !faults.missingResponseIssuer) {
         form.set('iss', faults.wrongResponseIssuer ? 'https://issuer.example.test' : specifications.google.issuer);
-      if (faults.cancel) form.set('error', 'access_denied');
-      else {
+      }
+      if (faults.cancel) {
+        form.set('error', 'access_denied');
+      } else {
         const code = randomBytes(32).toString('base64url');
         codes.set(code, {
           provider,
@@ -376,16 +406,21 @@ export async function startConfiguredProviderTransport() {
         });
         form.set('code', code);
       }
-      if (provider === 'apple' && authorization.searchParams.get('response_mode') !== 'form_post')
+      if (provider === 'apple' && authorization.searchParams.get('response_mode') !== 'form_post') {
         throw new Error('Apple configured form_post was changed');
-      if (provider !== 'apple') callback.search = form.toString();
+      }
+      if (provider !== 'apple') {
+        callback.search = form.toString();
+      }
       return { provider, method: provider === 'apple' ? 'POST' : 'GET', url: callback.href, form: form.toString() };
     },
     async close() {
       accepting = false;
       agent.destroy();
       server.closeAllConnections();
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await Promise.allSettled(active);
       await rm(directory, { recursive: true, force: true });

@@ -40,14 +40,19 @@ function applyLayout(node: YogaNode, style: Record<string, unknown>) {
     const edge = /^(padding|margin)(Top|Bottom|Horizontal|Vertical|Start|End)$/.exec(key);
     if (edge?.[1] && edge[2]) {
       const target = EDGES[edge[2]] as Edge;
-      if (edge[1] === 'padding') node.setPadding(target, Number(value));
-      else node.setMargin(target, Number(value));
+      if (edge[1] === 'padding') {
+        node.setPadding(target, Number(value));
+      } else {
+        node.setMargin(target, Number(value));
+      }
     } else if (key === 'flexDirection') {
       node.setFlexDirection(value === 'row' ? FlexDirection.Row : FlexDirection.Column);
     } else if (key === 'flexWrap') {
       node.setFlexWrap(value === 'wrap' ? Wrap.Wrap : Wrap.NoWrap);
     } else if (key === 'alignItems') {
       node.setAlignItems(ALIGN[String(value)] as Align);
+    } else if (key === 'alignSelf') {
+      node.setAlignSelf(ALIGN[String(value)] as Align);
     } else if (key === 'justifyContent') {
       node.setJustifyContent(JUSTIFY[String(value)] as Justify);
     } else if (key === 'gap') {
@@ -78,13 +83,24 @@ function applyLayout(node: YogaNode, style: Record<string, unknown>) {
   }
 }
 
-export type RenderedBox = { top: number; left: number; bottom: number; height: number };
+export type RenderedBox = {
+  top: number;
+  left: number;
+  bottom: number;
+  height: number;
+  right: number;
+  width: number;
+};
 
-/** Lays `root` out at `width`. Answers each element's box on the page, and a `free` to call after. */
+/**
+ * Lays `root` out at `width`, left to right unless `direction` says `rtl`.
+ * Answers each element's box on the page, and a `free` to call after.
+ */
 export function layOutRendered(
   root: Element,
   width: number,
   leafSize: (element: Element) => { width: number; height: number } | null,
+  direction: 'ltr' | 'rtl' = 'ltr',
 ): { boxOf: (element: Element) => RenderedBox; free: () => void } {
   const nodes = new Map<Element, YogaNode>();
   const build = (element: Element): YogaNode => {
@@ -102,7 +118,7 @@ export function layOutRendered(
   };
   const rootNode = build(root);
   rootNode.setWidth(width);
-  rootNode.calculateLayout(undefined, undefined, Direction.LTR);
+  rootNode.calculateLayout(undefined, undefined, direction === 'rtl' ? Direction.RTL : Direction.LTR);
   const boxOf = (element: Element): RenderedBox => {
     let top = 0;
     let left = 0;
@@ -118,8 +134,17 @@ export function layOutRendered(
       }
     }
     const node = nodes.get(element);
-    if (!node) throw new Error('That element is not in the laid-out tree');
-    return { top, left, bottom: top + node.getComputedHeight(), height: node.getComputedHeight() };
+    if (!node) {
+      throw new Error('That element is not in the laid-out tree');
+    }
+    return {
+      top,
+      left,
+      bottom: top + node.getComputedHeight(),
+      height: node.getComputedHeight(),
+      right: left + node.getComputedWidth(),
+      width: node.getComputedWidth(),
+    };
   };
   return { boxOf, free: () => rootNode.freeRecursive() };
 }

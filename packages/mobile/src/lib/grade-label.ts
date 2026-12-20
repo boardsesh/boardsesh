@@ -24,7 +24,9 @@ const GRADE_MAP_BY_TABLE = new Map(
  * (and a missing board) as "6a/V3".
  */
 export function getGradeLabel(difficultyId: number | null | undefined, boardName?: string | null): string {
-  if (difficultyId === null || difficultyId === undefined) return '';
+  if (difficultyId === null || difficultyId === undefined) {
+    return '';
+  }
   return GRADE_MAP_BY_TABLE.get(getBoulderGradesForBoard(boardName))?.get(difficultyId) ?? '';
 }
 
@@ -48,7 +50,9 @@ const ID_BY_GRADE_NAME: Record<string, number> = Object.fromEntries(
  * carries would re-grade it.
  */
 export function getDifficultyIdForGradeName(gradeName: string | null | undefined): number | null {
-  if (!gradeName) return null;
+  if (!gradeName) {
+    return null;
+  }
   return ID_BY_GRADE_NAME[gradeName.trim().toLowerCase()] ?? null;
 }
 
@@ -57,7 +61,9 @@ const MAX_CLIMB_STARS = 5;
 /** Quality average (canonical 1-5) → integer 0-5 star count. Unrated → 0. */
 export function getClimbStars(qualityAverage: number | string | null | undefined): number {
   const quality = Number(qualityAverage);
-  if (!Number.isFinite(quality) || quality <= 0) return 0;
+  if (!Number.isFinite(quality) || quality <= 0) {
+    return 0;
+  }
   return Math.min(MAX_CLIMB_STARS, Math.round(quality));
 }
 

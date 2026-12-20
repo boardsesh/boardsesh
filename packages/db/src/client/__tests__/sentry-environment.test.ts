@@ -13,8 +13,11 @@ const original = new Map<string, string | undefined>(TOUCHED.map((key) => [key, 
 function setEnv(overrides: Partial<Record<(typeof TOUCHED)[number], string | undefined>>): void {
   for (const key of TOUCHED) {
     const value = key in overrides ? overrides[key] : undefined;
-    if (value === undefined) delete env[key];
-    else env[key] = value;
+    if (value === undefined) {
+      delete env[key];
+    } else {
+      env[key] = value;
+    }
   }
 }
 
@@ -22,8 +25,11 @@ void describe('resolveSentryEnvironment', () => {
   afterEach(() => {
     for (const key of TOUCHED) {
       const value = original.get(key);
-      if (value === undefined) delete env[key];
-      else env[key] = value;
+      if (value === undefined) {
+        delete env[key];
+      } else {
+        env[key] = value;
+      }
     }
   });
 

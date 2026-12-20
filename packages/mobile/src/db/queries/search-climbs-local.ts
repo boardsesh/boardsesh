@@ -1,13 +1,16 @@
 import { getLocalUserId, type OfflineDatabase } from '@boardsesh/offline-sync';
-import type { BoardName, Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
+import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
 import { resolveClimbNoMatch } from '@boardsesh/shared-schema';
-import { getBoardCapabilities, isSizeScopedBoard } from '@boardsesh/board-config';
-import { getTallWideScope } from '@boardsesh/board-constants';
+import { getBoardCapabilities, isSizeScopedBoard, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
+import { MAX_OCCUPIED_PLACEMENTS } from '@boardsesh/board-layers';
 import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
 import { getGradeLabel, getClimbStars } from '../../lib/grade-label';
 import { followedAuthorsLocalCondition } from './followed-authors-local';
 import { tickOnCurrentHoldsLocalSql } from './climb-revisions-local';
+import { gradeValueSql, moonboardEstimateSortSql } from './grade-sql-local';
+import { pushSizeGridFiltersLocal } from './size-grid-filter-local';
+import { pushClimbRuleFilterLocal } from './climb-rule-filter-local';
 
 /**
  * On-device climb search over local SQLite (board_climbs ⋈ board_climb_stats),
@@ -47,7 +50,9 @@ export function localSprayGradeJoin(
   sql: string;
   binds: (string | number | null)[];
 } {
-  if (boardName !== 'spray') return { sql: '', binds: [] };
+  if (boardName !== 'spray') {
+    return { sql: '', binds: [] };
+  }
   return {
     sql: `LEFT JOIN boardsesh_ticks local_first_ascent ON local_first_ascent.uuid = (
       SELECT first_tick.uuid FROM boardsesh_ticks first_tick
@@ -115,12 +120,16 @@ export const RANDOM_ORDER_EXPR = `(
 ) % 2147483647`;
 
 function normalizeSortBy(sortBy: string | null | undefined): string {
-  if (!sortBy) return 'ascents';
+  if (!sortBy) {
+    return 'ascents';
+  }
   return SORT_ALIASES[sortBy] ?? 'creation';
 }
 
 export function parseSetIds(setIds: string | null | undefined): number[] {
-  if (!setIds) return [];
+  if (!setIds) {
+    return [];
+  }
   return setIds
     .split(',')
     .map((part) => Number(part.trim()))
@@ -141,12 +150,19 @@ function parseHoldsFilter(holdsFilter: unknown): HoldFilters {
       // filter the online one drops.
       const holdKey = String(keyRaw).replace('hold_', '');
       const holdId = Number(holdKey);
-      if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') continue;
+      if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') {
+        continue;
+      }
       for (const [type, mode] of Object.entries(entry as Record<string, unknown>)) {
-        if (mode !== 'include' && mode !== 'exclude') continue;
+        if (mode !== 'include' && mode !== 'exclude') {
+          continue;
+        }
         if (type === 'ANY') {
-          if (mode === 'include') anyHolds.push(holdId);
-          else notHolds.push(holdId);
+          if (mode === 'include') {
+            anyHolds.push(holdId);
+          } else {
+            notHolds.push(holdId);
+          }
         } else if (type === 'STARTING' || type === 'HAND' || type === 'FOOT' || type === 'FINISH') {
           // Needs board_climb_holds — not synced locally.
           hasHoldState = true;
@@ -168,15 +184,21 @@ export function isOfflineSearchSupported(input: ClimbSearchInput): boolean {
   // see buildJoinAndWhere), and personal progress/rating filters are all
   // supported (synced ticks carry quality + climbed_at).
   // These need tables we don't sync (or the drafts owner path), so fall back:
-  if (input.onlyDrafts && input.boardName !== 'spray') return false;
+  if (input.onlyDrafts && input.boardName !== 'spray') {
+    return false;
+  }
   // Personal grades (#4828) are NOT listed here: buildJoinAndWhere and
   // sortColumnSql implement the same latest-graded-tick rule the server does,
   // against the synced ticks (which carry both `difficulty` and `uuid`). This
   // function returns TRUE by default, so anything it cannot actually answer must
   // be added above — a downloaded board reads locally even while online, so a
   // silently-ignored filter here is wrong results with no network fallback.
-  if (input.onlyWithBetaVideos) return false;
-  if (input.zoneBox) return false;
+  if (input.onlyWithBetaVideos) {
+    return false;
+  }
+  if (input.zoneBox) {
+    return false;
+  }
   // A spray wall's retired-by-reset rule IS expressible: migration v12 mirrors
   // `board_climbs.retired_by_reset` on the device, and `buildJoinAndWhere`
   // applies it. No fall-back clause here on purpose.
@@ -185,7 +207,9 @@ export function isOfflineSearchSupported(input: ClimbSearchInput): boolean {
   // user-scoped, so `canServeSearchLocal` (offline-request.ts) also requires the
   // local user data to be complete and this climber's before it serves locally.
   const { hasHoldState } = parseHoldsFilter(input.holdsFilter);
-  if (hasHoldState) return false;
+  if (hasHoldState) {
+    return false;
+  }
   return true;
 }
 
@@ -247,7 +271,9 @@ function hasNameQuery(input: Pick<ClimbSearchInput, 'name'>): boolean {
  * everywhere (issue #5642).
  */
 export function isCrossAngleStats(input: Pick<ClimbSearchInput, 'boardName' | 'crossAngleStats' | 'name'>): boolean {
-  if (input.crossAngleStats === true) return true;
+  if (input.crossAngleStats === true) {
+    return true;
+  }
   return getBoardCapabilities(input.boardName).angleBoundClimbs && hasNameQuery(input);
 }
 
@@ -284,33 +310,10 @@ export function isDetailCrossAngleStats(boardName: ClimbSearchInput['boardName']
  * multi-column expression always describes one real row.
  */
 export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean): string {
-  if (!crossAngle) return `s.${column}`;
+  if (!crossAngle) {
+    return `s.${column}`;
+  }
   return `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`;
-}
-
-/**
- * The rounded grade id a climb is filtered on (and, under the Boardsesh source,
- * sorted on). Mirrors `gradeValueSql` in
- * packages/db/src/queries/climbs/create-climb-filters.ts (issues #5643, #5752,
- * #5753): UPSTREAM (and an omitted source) reads display_difficulty first and falls
- * back to the Boardsesh grade; BOARDSESH reads the Boardsesh grade first — the
- * value a row is labelled with when Boardsesh grades are on — and falls back to
- * display_difficulty.
- *
- * `displayDifficulty` is the effective-stats reader, so this composes with
- * cross-angle; `g` is the grades join, which follows whichever stats row won.
- */
-export function gradeValueSql(displayDifficulty: string, gradeSource: ClimbSearchInput['gradeSource']): string {
-  const boardseshGrade = 'COALESCE(g.universal_grade, g.local_grade)';
-  // A `setter_only` grade is never shown on a row (`resolveBoardseshDifficulty`
-  // falls back to the upstream grade), so the Boardsesh source skips it too. The
-  // upstream branch keeps its fallback exactly as it was.
-  const shownBoardseshGrade = `CASE WHEN g.confidence = 'setter_only' THEN NULL ELSE ${boardseshGrade} END`;
-  const coalesced =
-    gradeSource === 'BOARDSESH'
-      ? `COALESCE(${shownBoardseshGrade}, ${displayDifficulty})`
-      : `COALESCE(${displayDifficulty}, ${boardseshGrade})`;
-  return `CAST(ROUND(${coalesced}) AS INTEGER)`;
 }
 
 // Catalogue progress/ratings read the current holds (#6023). Playlist filters
@@ -445,8 +448,11 @@ export function buildJoinAndWhere(
     whereBinds.push(...binds);
   };
 
-  // Base: board / layout / listed / non-draft.
-  if (followedCondition) push(followedCondition.sql, ...followedCondition.binds);
+  // Base: board / layout / listed / non-draft. A withdrawal tombstone is
+  // unlisted and ownerless, so it fails both the listed and the own-draft arm.
+  if (followedCondition) {
+    push(followedCondition.sql, ...followedCondition.binds);
+  }
   // Playlists own their membership, visibility and geometry. Their filters
   // reuse the expressions below against stats joined at each row's display angle.
   if (context === 'catalogue') {
@@ -470,7 +476,9 @@ export function buildJoinAndWhere(
     // schema at migration v5 and rows pulled before the server started sending it
     // are NULL — an unknown flag reads as visible, which is the safe direction for
     // a column the sync will refresh.
-    if (!hasNameQuery(input)) push('COALESCE(c.is_hidden, 0) = 0');
+    if (!hasNameQuery(input)) {
+      push('COALESCE(c.is_hidden, 0) = 0');
+    }
 
     // The browsed-angle restriction, mirroring `browsedAngleRestrictionSql` in
     // packages/db/src/queries/climbs/effective-stats.ts arm for arm (issue #5642):
@@ -618,54 +626,53 @@ export function buildJoinAndWhere(
     push(`c.frames NOT LIKE ? ESCAPE '\\'`, `%p${holdId}r%`);
   }
 
-  // Tall / Wide (size-grid) filters over the synced compatible_size_ids —
-  // mirrors the server (create-climb-filters.ts) so an online and offline search
-  // return the same rows. getTallWideScope fails closed (empty sets) when the
-  // active size is the shortest/narrowest in its axis or the board has no grid,
-  // so the filter then matches nothing (`0 = 1`), exactly like the server's
-  // `false`. The `IS NOT NULL` guard matches the server's `NOT (NULL && …)` NULL
-  // handling (a null array is not tall/wide) — json_each(NULL) would otherwise
-  // yield an empty set that a bare NOT EXISTS reads as a match.
-  if (input.onlyTallClimbs || input.onlyWideClimbs) {
-    const { narrowerSizeIds, shorterSizeIds, hasNarrower, hasShorter } = getTallWideScope(
-      boardType as BoardName,
-      input.layoutId,
-      input.sizeId,
+  // Layered-board coexistence. The offline snapshot does not carry board_climb_holds,
+  // so count exact `p<placement>r` tokens in the synced frames string. Apply it
+  // in the same WHERE clause as online search — before pagination, count and
+  // seeded random order. Omission means geometry is unknown and disables it.
+  if (
+    supportsLayerOverlapFiltering(boardType) &&
+    input.maxOccupiedOverlap !== undefined &&
+    input.occupiedPlacementIds &&
+    input.occupiedPlacementIds.length > 0
+  ) {
+    const occupiedPlacementIds = [...new Set(input.occupiedPlacementIds)].slice(0, MAX_OCCUPIED_PLACEMENTS);
+    const overlapTerms = occupiedPlacementIds.map(() => "CASE WHEN c.frames LIKE ? ESCAPE '\\' THEN 1 ELSE 0 END");
+    push(
+      `(${overlapTerms.join(' + ')}) <= ?`,
+      ...occupiedPlacementIds.map((placementId) => `%p${placementId}r%`),
+      input.maxOccupiedOverlap,
     );
-    const pushSizeGridFilter = (enabled: boolean | null | undefined, hasSmaller: boolean, smallerSizeIds: number[]) => {
-      if (!enabled) return;
-      if (!hasSmaller) {
-        push('0 = 1');
-        return;
-      }
-      const placeholders = smallerSizeIds.map(() => '?').join(', ');
-      push(
-        `c.compatible_size_ids IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(c.compatible_size_ids) WHERE value IN (${placeholders}))`,
-        ...smallerSizeIds,
-      );
-    };
-    pushSizeGridFilter(input.onlyTallClimbs, hasShorter, shorterSizeIds);
-    pushSizeGridFilter(input.onlyWideClimbs, hasNarrower, narrowerSizeIds);
   }
+
+  // Tall / Wide over the synced compatible_size_ids, then the climb rules over the
+  // synced characteristics; each mirrors the server (see the two modules).
+  pushSizeGridFiltersLocal(input, boardType, push);
+  pushClimbRuleFilterLocal(input, boardType, push);
 
   // Personal progress against local ticks (device is single-user).
   const currentHoldsOnly = context === 'catalogue';
-  if (input.hideAttempted)
+  if (input.hideAttempted) {
     push(ticksExists(true, "t.status = 'attempt'", currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.hideCompleted)
+  }
+  if (input.hideCompleted) {
     push(ticksExists(true, `t.status IN ${COMPLETED_STATUSES}`, currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.showOnlyAttempted)
+  }
+  if (input.showOnlyAttempted) {
     push(ticksExists(false, "t.status = 'attempt'", currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.showOnlyCompleted)
+  }
+  if (input.showOnlyCompleted) {
     push(ticksExists(false, `t.status IN ${COMPLETED_STATUSES}`, currentHoldsOnly), boardType, angle, ownerUserId);
+  }
 
   // Personal rating, mirroring create-climb-filters.ts case for case so an
   // offline search returns the same rows as an online one. The local ticks
   // table has no bigserial id, so the latest-rating tie-break falls back to
   // updated_at where the server uses id — only reachable when two ratings of
   // one climb share a climbed_at.
-  if (input.onlyRatedByMe)
+  if (input.onlyRatedByMe) {
     push(ticksExists(false, 't.quality IS NOT NULL', currentHoldsOnly), boardType, angle, ownerUserId);
+  }
   if (input.minUserRating) {
     push(
       `NOT EXISTS (SELECT 1 FROM boardsesh_ticks rating_below
@@ -728,14 +735,15 @@ export function sortColumnSql(
       return eff('ascensionist_count');
     case 'difficulty':
       // Spray sorts by its canonical grade or local first ascent. Catalogue
-      // boards retain their upstream sort without a grade-estimate fallback.
+      // boards keep their upstream sort; only a MoonBoard climb with no grade at
+      // this angle falls back to the estimate its row shows.
       const displayDifficulty = boardName
         ? effectiveDisplayDifficultySql(boardName, crossAngle)
         : eff('display_difficulty');
       const crowdSort =
         gradeSource === 'BOARDSESH' || boardName === 'spray'
           ? gradeValueSql(displayDifficulty, gradeSource)
-          : `CAST(ROUND(${eff('display_difficulty')}) AS INTEGER)`;
+          : `CAST(ROUND(COALESCE(${eff('display_difficulty')}, ${moonboardEstimateSortSql()})) AS INTEGER)`;
       // With personal grades on, a climb the climber re-graded to V10 sorts among
       // the V10s rather than staying with the V0s (#4828).
       //
@@ -772,6 +780,7 @@ export type LocalClimbRow = {
   user_id: string | null;
   name: string | null;
   frames: string | null;
+  controller_route_uuid: string | null;
   is_draft: number | null;
   /** SQLite integer mirror of `board_climbs.is_hidden`; NULL on rows pulled
    *  before the column existed (migration v5), read as visible. */
@@ -819,7 +828,9 @@ export type LocalClimbRow = {
 };
 
 export function parseCharacteristics(raw: string | null): string[] | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as string[]) : null;
@@ -835,10 +846,14 @@ export function parseCharacteristics(raw: string | null): string[] | null {
  * empty list would otherwise be read as "fits nothing" by a stricter consumer.
  */
 export function parseCompatibleSizeIds(raw: string | null): number[] | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
     const sizeIds = parsed.filter((sizeId): sizeId is number => typeof sizeId === 'number' && Number.isFinite(sizeId));
     return sizeIds.length > 0 ? sizeIds : null;
   } catch {
@@ -872,6 +887,7 @@ export function mapRowToClimb(
     frames: row.frames ?? '',
     // The browsed angle, matching the server mapper. Ticks, the queue and the BLE
     // spill guard key on it; `statsAngle` says where the numbers came from.
+    controllerRouteUuid: row.controller_route_uuid,
     angle,
     statsAngle: row.stats_angle ?? null,
     ascensionist_count: Number(row.ascensionist_count ?? 0),
@@ -1007,8 +1023,12 @@ function refreshLayoutClimbCount(
   boardType: string,
   layoutId: number,
 ): void {
-  if (count.reading) return;
-  if (count.total !== null && Date.now() - count.readAtMs < LAYOUT_CLIMB_COUNT_TTL_MS) return;
+  if (count.reading) {
+    return;
+  }
+  if (count.total !== null && Date.now() - count.readAtMs < LAYOUT_CLIMB_COUNT_TTL_MS) {
+    return;
+  }
   count.reading = true;
   void db
     .getFirstAsync<{ total: number }>(
@@ -1059,7 +1079,9 @@ function rememberWalkMiss(db: OfflineDatabase, key: string, page: number): void 
   misses.set(key, { page, atMs: Date.now() });
   if (misses.size > WALK_MISS_MEMORY_SIZE) {
     const oldest = misses.keys().next();
-    if (!oldest.done) misses.delete(oldest.value);
+    if (!oldest.done) {
+      misses.delete(oldest.value);
+    }
   }
 }
 
@@ -1077,13 +1099,21 @@ function canWalkAscentsRanking(
   sortOrder: 'ASC' | 'DESC',
   crossAngle: boolean,
 ): boolean {
-  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) return false;
-  if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) return false;
+  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) {
+    return false;
+  }
+  if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) {
+    return false;
+  }
   // Projects are the climbs nobody has sent, which the index leaves out;
   // benchmarks are a few hundred climbs per board.
-  if (input.projectsOnly || input.onlyBenchmarks) return false;
+  if (input.projectsOnly || input.onlyBenchmarks) {
+    return false;
+  }
   // Only the climber's own ticks.
-  if (input.showOnlyAttempted || input.showOnlyCompleted || input.onlyRatedByMe) return false;
+  if (input.showOnlyAttempted || input.showOnlyCompleted || input.onlyRatedByMe) {
+    return false;
+  }
   const { anyHolds, notHolds } = parseHoldsFilter(input.holdsFilter);
   return anyHolds.length === 0 && notHolds.length === 0;
 }
@@ -1206,12 +1236,16 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
       ? `, (SELECT COALESCE(SUM(ps.ascensionist_count), 0) FROM board_climb_stats ps
           WHERE ps.climb_uuid = c.uuid AND ps.board_type = ?) AS popular_total`
       : '';
-  if (sortBy === 'popular') selectBinds.push(boardType);
+  if (sortBy === 'popular') {
+    selectBinds.push(boardType);
+  }
 
   // Project the climber's own grade so the row carries the number it was
   // filtered and ordered by, exactly like the server's join projection.
   const myGradeSelect = useMyGrades ? `, ${MY_GRADE_SUBQUERY} AS my_difficulty` : '';
-  if (useMyGrades) selectBinds.push(...myGradeBinds(boardType, angle, ownerUserId));
+  if (useMyGrades) {
+    selectBinds.push(...myGradeBinds(boardType, angle, ownerUserId));
+  }
 
   const userAscentsSelect = `(SELECT COUNT(*) FROM boardsesh_ticks t
     WHERE t.climb_uuid = c.uuid AND t.board_type = ? AND t.angle = ? AND ${ownedTicks('t')}
@@ -1226,7 +1260,7 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
       EXISTS (SELECT 1 FROM pending_mutations mutation WHERE mutation.table_name = 'board_climbs'
         AND mutation.entity_key = 'climb:' || c.board_type || ':' || c.uuid) AS local_write_pending,
       c.missing_hold_count, c.holds_revision_number, c.characteristics,
-      c.created_at, c.published_at, c.frames_count, c.frames_pace, c.compatible_size_ids,
+      c.controller_route_uuid, c.created_at, c.published_at, c.frames_count, c.frames_pace, c.compatible_size_ids,
       ${eff('ascensionist_count')} AS ascensionist_count,
       ${effectiveDisplayDifficultySql(boardType, crossAngle)} AS display_difficulty,
       ${eff('difficulty_average')} AS difficulty_average,
@@ -1260,7 +1294,9 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
         pageSize,
         offset: page * pageSize,
       });
-      if (rankedRows) return toResult(rankedRows);
+      if (rankedRows) {
+        return toResult(rankedRows);
+      }
       rememberWalkMiss(db, missKey, page);
     }
   }

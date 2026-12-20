@@ -56,7 +56,9 @@ const RATE_BUCKET_TTL_MS = 5 * 60 * 1000;
 let pruneIntervalHandle: ReturnType<typeof setInterval> | null = null;
 
 export function ensureWidgetRateLimitPruner(): void {
-  if (pruneIntervalHandle !== null) return;
+  if (pruneIntervalHandle !== null) {
+    return;
+  }
   pruneIntervalHandle = setInterval(() => {
     const cutoff = Date.now() - RATE_BUCKET_TTL_MS;
     for (const [sessionId, bucket] of rateBuckets) {
@@ -66,7 +68,9 @@ export function ensureWidgetRateLimitPruner(): void {
     }
   }, RATE_BUCKET_PRUNE_INTERVAL_MS);
   // Don't keep the process alive solely for this timer.
-  if (typeof pruneIntervalHandle.unref === 'function') pruneIntervalHandle.unref();
+  if (typeof pruneIntervalHandle.unref === 'function') {
+    pruneIntervalHandle.unref();
+  }
 }
 
 /**

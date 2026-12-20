@@ -104,10 +104,18 @@ export function applyDrag(
     return clampZoneBox(next, edges);
   }
   const next: ZoneBoxInput = { ...startBox };
-  if (mode === 'nw' || mode === 'sw') next.edgeLeft = startBox.edgeLeft + dx;
-  if (mode === 'ne' || mode === 'se') next.edgeRight = startBox.edgeRight + dx;
-  if (mode === 'nw' || mode === 'ne') next.edgeTop = startBox.edgeTop + dy;
-  if (mode === 'sw' || mode === 'se') next.edgeBottom = startBox.edgeBottom + dy;
+  if (mode === 'nw' || mode === 'sw') {
+    next.edgeLeft = startBox.edgeLeft + dx;
+  }
+  if (mode === 'ne' || mode === 'se') {
+    next.edgeRight = startBox.edgeRight + dx;
+  }
+  if (mode === 'nw' || mode === 'ne') {
+    next.edgeTop = startBox.edgeTop + dy;
+  }
+  if (mode === 'sw' || mode === 'se') {
+    next.edgeBottom = startBox.edgeBottom + dy;
+  }
   return clampZoneBox(next, edges);
 }
 
@@ -174,7 +182,9 @@ export function isHoldInsideZone(
   zone: ZoneBoxInput | null | undefined,
   dims: BoardDimensions,
 ): boolean {
-  if (!zone) return true;
+  if (!zone) {
+    return true;
+  }
   const gridPoint = svgToGrid(hold.cx, hold.cy, dims);
   return (
     gridPoint.x >= zone.edgeLeft &&
@@ -204,7 +214,9 @@ export function pruneHoldsToZone(
   holdsById: HoldPositionLookup,
   dims: BoardDimensions,
 ): HoldsFilter {
-  if (!zone) return holdsFilter;
+  if (!zone) {
+    return holdsFilter;
+  }
   const pruned: HoldsFilter = {};
   for (const [holdIdRaw, entry] of Object.entries(holdsFilter)) {
     const hold = holdsById.get(Number(holdIdRaw));

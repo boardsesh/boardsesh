@@ -63,27 +63,41 @@ export function planOwnedSprayWallPins<Board extends OwnedSprayWallPinBoard>(inp
   let changed = ledger === null && input.ledger !== null;
 
   for (const board of boards) {
-    if (board.boardType !== 'spray' || !board.uuid) continue;
+    if (board.boardType !== 'spray' || !board.uuid) {
+      continue;
+    }
     const ownerId = typeof board.ownerId === 'string' && board.ownerId.length > 0 ? board.ownerId : null;
-    if (ownerId === null) continue;
+    if (ownerId === null) {
+      continue;
+    }
 
     if (ownerId !== viewerUserId) {
-      if (!pinned.has(board.uuid)) continue;
+      if (!pinned.has(board.uuid)) {
+        continue;
+      }
       pinned.delete(board.uuid);
       nextWallUuids.splice(nextWallUuids.indexOf(board.uuid), 1);
-      if (enabledScopeKeys.has(offlineBoardKeyForBoard(board))) unpin.push(board);
+      if (enabledScopeKeys.has(offlineBoardKeyForBoard(board))) {
+        unpin.push(board);
+      }
       changed = true;
       continue;
     }
 
-    if (pinned.has(board.uuid)) continue;
+    if (pinned.has(board.uuid)) {
+      continue;
+    }
     pinned.add(board.uuid);
     nextWallUuids.push(board.uuid);
     changed = true;
-    if (!enabledScopeKeys.has(offlineBoardKeyForBoard(board))) pin.push(board);
+    if (!enabledScopeKeys.has(offlineBoardKeyForBoard(board))) {
+      pin.push(board);
+    }
   }
 
-  if (!changed) return { pin, unpin, ledger: null };
+  if (!changed) {
+    return { pin, unpin, ledger: null };
+  }
   return { pin, unpin, ledger: { userId: viewerUserId, wallUuids: trimToCap(nextWallUuids, boards) } };
 }
 
@@ -95,18 +109,28 @@ export function planOwnedSprayWallPins<Board extends OwnedSprayWallPinBoard>(inp
  */
 function trimToCap(wallUuids: string[], boards: readonly OwnedSprayWallPinBoard[]): string[] {
   let excess = wallUuids.length - MAX_OWNED_SPRAY_WALL_PINS;
-  if (excess <= 0) return wallUuids;
+  if (excess <= 0) {
+    return wallUuids;
+  }
   const inRoster = new Set(boards.map((board) => board.uuid));
   const evicted = new Set<string>();
   for (const wallUuid of wallUuids) {
-    if (excess === 0) break;
-    if (inRoster.has(wallUuid)) continue;
+    if (excess === 0) {
+      break;
+    }
+    if (inRoster.has(wallUuid)) {
+      continue;
+    }
     evicted.add(wallUuid);
     excess -= 1;
   }
   for (const wallUuid of wallUuids) {
-    if (excess === 0) break;
-    if (evicted.has(wallUuid)) continue;
+    if (excess === 0) {
+      break;
+    }
+    if (evicted.has(wallUuid)) {
+      continue;
+    }
     evicted.add(wallUuid);
     excess -= 1;
   }

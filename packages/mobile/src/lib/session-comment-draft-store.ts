@@ -46,7 +46,9 @@ export function setDraftComment(sessionId: string, comment: string, _owner?: Use
  */
 export async function getDraftComment(sessionId: string, _owner?: UserStorageOwner | null): Promise<string | null> {
   const draft = await getPreference<SessionCommentDraft>(SESSION_COMMENT_DRAFT_KEY);
-  if (!draft || draft.sessionId !== sessionId) return null;
+  if (!draft || draft.sessionId !== sessionId) {
+    return null;
+  }
   return draft.comment;
 }
 

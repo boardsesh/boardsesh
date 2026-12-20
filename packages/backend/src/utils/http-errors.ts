@@ -14,10 +14,14 @@ function isDestroyedConnection(context: ClientAbortContext | undefined): boolean
 }
 
 export function isClientAbortError(error: unknown, context?: ClientAbortContext, depth = 0): boolean {
-  if (depth > 3) return false;
+  if (depth > 3) {
+    return false;
+  }
 
   const errorRecord = asErrorLikeRecord(error);
-  if (!errorRecord) return false;
+  if (!errorRecord) {
+    return false;
+  }
 
   if (typeof errorRecord.code === 'string' && CLIENT_ABORT_ERROR_CODES.has(errorRecord.code)) {
     return true;
@@ -25,7 +29,9 @@ export function isClientAbortError(error: unknown, context?: ClientAbortContext,
 
   if (typeof errorRecord.message === 'string') {
     const normalizedMessage = errorRecord.message.trim().toLowerCase();
-    if (CLIENT_ABORT_ERROR_MESSAGES.has(normalizedMessage)) return true;
+    if (CLIENT_ABORT_ERROR_MESSAGES.has(normalizedMessage)) {
+      return true;
+    }
   }
 
   if (typeof errorRecord.name === 'string' && errorRecord.name === 'AbortError') {

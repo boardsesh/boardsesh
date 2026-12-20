@@ -35,12 +35,16 @@ type LogAscentSheetProps = {
   setIds?: string;
   sessionId?: string | null;
   consensusGradeName?: string;
+  /** The climb's board when it isn't the climber's own (#8510), for the subtitle. */
+  boardLabel?: string | null;
 };
 
 export function LogAscentSheet(props: LogAscentSheetProps) {
   const snapshot = useRef(props);
   const wasVisible = useRef(false);
-  if (props.visible && !wasVisible.current) snapshot.current = props;
+  if (props.visible && !wasVisible.current) {
+    snapshot.current = props;
+  }
   wasVisible.current = props.visible;
   return (
     <LogAscentSheetContent
@@ -75,6 +79,7 @@ function LogAscentSheetContent({
   setIds,
   sessionId,
   consensusGradeName,
+  boardLabel,
 }: LogAscentSheetProps) {
   // Tracks whether the open tick got saved, so handleClose below can tell a
   // completed save (TickLogged already covers it) apart from a genuine
@@ -142,6 +147,7 @@ function LogAscentSheetContent({
       angle={angle}
       consensusGradeName={consensusGradeName}
       baseAscensionistCount={baseAscensionistCount}
+      boardLabel={boardLabel}
       form={form}
       renderFields={renderFields}
     />

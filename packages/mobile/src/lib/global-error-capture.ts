@@ -46,8 +46,12 @@ function isWorkletSerializationError(text: string): boolean {
 }
 
 function toError(value: unknown): Error {
-  if (value instanceof Error) return value;
-  if (typeof value === 'string') return new Error(value);
+  if (value instanceof Error) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    return new Error(value);
+  }
   try {
     return new Error(JSON.stringify(value));
   } catch {
@@ -62,9 +66,13 @@ let installed = false;
  * `ErrorUtils` is unavailable (e.g. under the test runner) — it no-ops.
  */
 export function installGlobalErrorCapture(deps: GlobalErrorCaptureDeps): void {
-  if (installed) return;
+  if (installed) {
+    return;
+  }
   const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
-  if (!errorUtils) return;
+  if (!errorUtils) {
+    return;
+  }
   installed = true;
 
   const previousHandler = errorUtils.getGlobalHandler();

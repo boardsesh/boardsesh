@@ -1,4 +1,18 @@
 // @vitest-environment jsdom
+// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
+vi.mock('../../../../offline/offline-write-context', () => ({
+  readOfflineWriteRelease: () => ({
+    platform: 'ios',
+    appVersion: null,
+    runtimeVersion: null,
+    updateId: null,
+    isEmbedded: null,
+    branch: null,
+  }),
+  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
+    (await import('@boardsesh/offline-sync')).enqueue(...args),
+}));
+
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -144,8 +158,12 @@ describe('people readers in screenshot mode', () => {
   it('pages followers, following and search past the first page', async () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
     requestMock.mockImplementation((query: unknown, variables: { input: { offset: number } }) => {
-      if (query === GET_FOLLOWERS) return Promise.resolve({ followers: makeFollowConnection(variables.input.offset) });
-      if (query === GET_FOLLOWING) return Promise.resolve({ following: makeFollowConnection(variables.input.offset) });
+      if (query === GET_FOLLOWERS) {
+        return Promise.resolve({ followers: makeFollowConnection(variables.input.offset) });
+      }
+      if (query === GET_FOLLOWING) {
+        return Promise.resolve({ following: makeFollowConnection(variables.input.offset) });
+      }
       return Promise.resolve({ searchUsers: makeSearchConnection(variables.input.offset) });
     });
     const { Wrapper } = makeWrapper();
@@ -160,14 +178,18 @@ describe('people readers in screenshot mode', () => {
     );
 
     await waitFor(() => {
-      for (const reader of Object.values(result.current)) expect(reader.hasNextPage).toBe(true);
+      for (const reader of Object.values(result.current)) {
+        expect(reader.hasNextPage).toBe(true);
+      }
     });
     await act(async () => {
       await Promise.all(Object.values(result.current).map((reader) => reader.fetchNextPage()));
     });
 
     await waitFor(() => {
-      for (const reader of Object.values(result.current)) expect(reader.data?.pages).toHaveLength(2);
+      for (const reader of Object.values(result.current)) {
+        expect(reader.data?.pages).toHaveLength(2);
+      }
     });
     for (const document of [GET_FOLLOWERS, GET_FOLLOWING, SEARCH_USERS]) {
       const offsets = (requestMock.mock.calls as [unknown, { input: { offset: number } }][])
@@ -230,6 +252,24 @@ describe('useToggleUserFollow', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['following'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['searchUsers'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['activityFeed'] });
+    // Both the picker shelf and "A friend's board" sit under this root.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['friendsBoards'] });
+  });
+
+  it("refreshes friends' boards after an unfollow, shelf and list alike", async () => {
+    requestMock.mockResolvedValue({ unfollowUser: true });
+    const { queryClient, Wrapper } = makeWrapper();
+    queryClient.setQueryData(['friendsBoards', 'me', 'shelf'], { items: [], hasMore: false });
+    queryClient.setQueryData(['friendsBoards', 'me', 'list', ''], { pages: [], pageParams: [] });
+
+    const { result } = renderHook(() => useToggleUserFollow('me'), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ userId: 'target-user', isFollowedByMe: true });
+    });
+
+    expect(queryClient.getQueryState(['friendsBoards', 'me', 'shelf'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['friendsBoards', 'me', 'list', ''])?.isInvalidated).toBe(true);
   });
 
   it('unfollows users with the unfollow mutation', async () => {

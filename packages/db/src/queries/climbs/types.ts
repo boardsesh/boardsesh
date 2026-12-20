@@ -1,5 +1,6 @@
 import type { BoardName, ZoneMatchMode } from '@boardsesh/shared-schema';
 import type { ConfidenceTier } from '../grade-model/constants';
+import { normalizeCharacteristicsAny } from './climb-rule-filter';
 
 /**
  * Route parameters identifying a specific board configuration.
@@ -52,6 +53,9 @@ export type ClimbSearchParams = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  // Climb rules (#5533): climbs carrying ANY of these characteristic tokens.
+  // Deduped and sorted by the mapper, so it is part of a stable cache key.
+  characteristicsAny?: string[];
   // Hold filters: per-hold partial map of {STATE: 'include' | 'exclude'} entries.
   // Walked at SQL build time by `createClimbFilters`. Shape is intentionally
   // loose (Record<string, unknown>) here so this package doesn't depend on
@@ -123,6 +127,8 @@ export type ClimbSearchParams = {
   // Zone filter — restrict climbs using a user-drawn bounding box.
   zoneBox?: ZoneBox | null;
   zoneMode?: ZoneMatchMode | null;
+  occupiedPlacementIds?: number[];
+  maxOccupiedOverlap?: 0 | 1;
   // Allow dynamic hold keys (e.g., hold_123)
   [key: `hold_${number}`]: unknown;
 };
@@ -154,6 +160,7 @@ export type ClimbSearchInputLike = {
   onlyTallClimbs?: boolean | null;
   onlyWideClimbs?: boolean | null;
   onlyWithBetaVideos?: boolean | null;
+  characteristicsAny?: string[] | null;
   holdsFilter?: Record<string, unknown> | null;
   hideAttempted?: boolean | null;
   hideCompleted?: boolean | null;
@@ -173,6 +180,8 @@ export type ClimbSearchInputLike = {
   routes?: boolean | null;
   zoneBox?: ZoneBox | null;
   zoneMode?: ZoneMatchMode | null;
+  occupiedPlacementIds?: number[] | null;
+  maxOccupiedOverlap?: 0 | 1 | null;
 };
 
 const SEARCH_SORT_ALIASES: Record<string, NonNullable<ClimbSearchParams['sortBy']>> = {
@@ -213,11 +222,15 @@ export function hasNameQuery(searchParams: Pick<ClimbSearchParams, 'name'>): boo
  * not blank the page.
  */
 export function normalizeHoldIntegrity(raw: string | null | undefined): ClimbSearchParams['holdIntegrity'] {
-  if (!raw) return undefined;
+  if (!raw) {
+    return undefined;
+  }
   const value = raw.toLowerCase();
   // 'any' survives rather than collapsing to undefined: on a spray wall an
   // omitted value hides retired climbs and an explicit 'any' shows them (#6024).
-  if (value === 'intact' || value === 'broken' || value === 'any') return value;
+  if (value === 'intact' || value === 'broken' || value === 'any') {
+    return value;
+  }
   return undefined;
 }
 
@@ -229,12 +242,16 @@ export function normalizeHoldIntegrity(raw: string | null | undefined): ClimbSea
  * `normalizeHoldIntegrity` gives.
  */
 export function normalizeGradeSource(raw: string | null | undefined): ClimbSearchParams['gradeSource'] {
-  if (!raw) return undefined;
+  if (!raw) {
+    return undefined;
+  }
   return raw.toLowerCase() === 'boardsesh' ? 'boardsesh' : undefined;
 }
 
 export function normalizeSearchSortBy(sortBy: string | null | undefined): NonNullable<ClimbSearchParams['sortBy']> {
-  if (!sortBy) return 'ascents';
+  if (!sortBy) {
+    return 'ascents';
+  }
   return SEARCH_SORT_ALIASES[sortBy] ?? 'creation';
 }
 
@@ -258,12 +275,16 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
   // whatever the climber's grade preference is.
   const gradeSourceMatters = !!input.minGrade || !!input.maxGrade || sortBy === 'difficulty';
   const gradeAccuracyRaw = input.gradeAccuracy;
-  const gradeAccuracy =
-    typeof gradeAccuracyRaw === 'string'
-      ? gradeAccuracyRaw
-        ? parseFloat(gradeAccuracyRaw)
-        : undefined
-      : (gradeAccuracyRaw ?? undefined) || undefined;
+  const resolveGradeAccuracy = () => {
+    if (typeof gradeAccuracyRaw === 'string') {
+      if (gradeAccuracyRaw) {
+        return parseFloat(gradeAccuracyRaw);
+      }
+      return undefined;
+    }
+    return (gradeAccuracyRaw ?? undefined) || undefined;
+  };
+  const gradeAccuracy = resolveGradeAccuracy();
 
   return {
     page: input.page ?? 0,
@@ -283,6 +304,7 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
     onlyTallClimbs: input.onlyTallClimbs ?? undefined,
     onlyWideClimbs: input.onlyWideClimbs ?? undefined,
     onlyWithBetaVideos: input.onlyWithBetaVideos ?? undefined,
+    characteristicsAny: normalizeCharacteristicsAny(input.characteristicsAny),
     holdsFilter: input.holdsFilter && Object.keys(input.holdsFilter).length > 0 ? input.holdsFilter : undefined,
     hideAttempted: input.hideAttempted ?? undefined,
     hideCompleted: input.hideCompleted ?? undefined,
@@ -308,6 +330,11 @@ export function mapSearchInputToParams(input: ClimbSearchInputLike): ClimbSearch
     routes: input.routes ?? undefined,
     zoneBox: input.zoneBox || undefined,
     zoneMode: input.zoneBox ? (input.zoneMode ?? undefined) : undefined,
+    occupiedPlacementIds:
+      input.occupiedPlacementIds && input.occupiedPlacementIds.length > 0
+        ? [...new Set(input.occupiedPlacementIds)]
+        : undefined,
+    maxOccupiedOverlap: input.maxOccupiedOverlap ?? undefined,
   };
 }
 
@@ -330,6 +357,8 @@ export type ClimbRow = {
   name: string;
   description: string;
   frames: string;
+  /** External route identity understood by the physical board controller. */
+  controllerRouteUuid: string | null;
   /** Board the climb belongs to (the searched board). Carried so the queue's BLE
    *  spill guard can skip a climb set for a different board/layout. */
   boardType: string;

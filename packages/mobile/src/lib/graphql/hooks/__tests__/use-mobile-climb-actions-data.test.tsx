@@ -1,4 +1,18 @@
 // @vitest-environment jsdom
+// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
+vi.mock('../../../../offline/offline-write-context', () => ({
+  readOfflineWriteRelease: () => ({
+    platform: 'ios',
+    appVersion: null,
+    runtimeVersion: null,
+    updateId: null,
+    isEmbedded: null,
+    branch: null,
+  }),
+  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
+    (await import('@boardsesh/offline-sync')).enqueue(...args),
+}));
+
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -569,8 +583,12 @@ describe('useMobileClimbActionsData', () => {
     it('cancels an in-flight playlist fetch before optimistically prepending the created playlist', async () => {
       const created = mkPlaylist('p-new', 'Project');
       requestMock.mockImplementation((document) => {
-        if (document === GET_ALL_USER_PLAYLISTS) return new Promise(() => undefined);
-        if (document === CREATE_PLAYLIST) return Promise.resolve({ createPlaylist: created });
+        if (document === GET_ALL_USER_PLAYLISTS) {
+          return new Promise(() => undefined);
+        }
+        if (document === CREATE_PLAYLIST) {
+          return Promise.resolve({ createPlaylist: created });
+        }
         return Promise.reject(new Error('Unexpected request'));
       });
 
@@ -589,8 +607,12 @@ describe('useMobileClimbActionsData', () => {
 
     it('does not cancel the playlist fetch when playlist creation fails', async () => {
       requestMock.mockImplementation((document) => {
-        if (document === GET_ALL_USER_PLAYLISTS) return new Promise(() => undefined);
-        if (document === CREATE_PLAYLIST) return Promise.reject(new Error('create failed'));
+        if (document === GET_ALL_USER_PLAYLISTS) {
+          return new Promise(() => undefined);
+        }
+        if (document === CREATE_PLAYLIST) {
+          return Promise.reject(new Error('create failed'));
+        }
         return Promise.reject(new Error('Unexpected request'));
       });
 

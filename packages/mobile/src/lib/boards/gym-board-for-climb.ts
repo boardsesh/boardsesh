@@ -24,7 +24,9 @@ export function findGymBoardForClimb(
   activeBoardUuid: string | null | undefined,
   gymBoards: ReadonlyArray<UserBoard> | null | undefined,
 ): UserBoard | null {
-  if (!gymBoards) return null;
+  if (!gymBoards) {
+    return null;
+  }
   return (
     gymBoards.find(
       (board) =>
@@ -40,7 +42,7 @@ export function findGymBoardForClimb(
  *
  * Only a different board MODEL moves the connect: a MoonBoard climb while a
  * Kilter is active. A climb of the same model on a bigger wall stays on the
- * active board, which is what the player's Switch board gate does too. A climb
+ * active board, where the player draws it too (no Switch to {board}). A climb
  * with no board name says nothing, so it stays on the active board as well.
  */
 export function findGymBoardToConnectForClimb(
@@ -48,7 +50,9 @@ export function findGymBoardToConnectForClimb(
   activeBoard: Pick<UserBoard, 'uuid' | 'boardType' | 'layoutId'> | null | undefined,
   gymBoards: ReadonlyArray<UserBoard> | null | undefined,
 ): UserBoard | null {
-  if (!climb?.boardType || !activeBoard) return null;
+  if (!climb?.boardType || !activeBoard) {
+    return null;
+  }
   const climbBoard = { boardName: climb.boardType, layoutId: climb.layoutId };
   if (boardLooselyMatches({ boardName: activeBoard.boardType, layoutId: activeBoard.layoutId }, climbBoard)) {
     return null;
@@ -60,10 +64,22 @@ export function findGymBoardToConnectForClimb(
  * What Put on {board} calls a gym board (#7076): the brand ("Kilter",
  * "MoonBoard"), which is how climbers name the boards in a room. A gym with two
  * of that brand gets the board's own name, or the button couldn't say which.
+ * `sprayKindLabel` names a spray wall in the climber's language ("Spraywall");
+ * without it, `formatBoardDisplayName`'s English.
  */
-export function gymBoardButtonName(board: UserBoard, gymBoards: ReadonlyArray<UserBoard> | null | undefined): string {
+export function gymBoardButtonName(
+  board: UserBoard,
+  gymBoards: ReadonlyArray<UserBoard> | null | undefined,
+  sprayKindLabel?: string,
+): string {
   const sameBrand = gymBoards?.filter((gymBoard) => gymBoard.boardType === board.boardType).length ?? 0;
-  return sameBrand > 1 ? board.name : formatBoardDisplayName(board.boardType);
+  if (sameBrand > 1) {
+    return board.name;
+  }
+  if (sprayKindLabel && board.boardType === 'spray') {
+    return sprayKindLabel;
+  }
+  return formatBoardDisplayName(board.boardType);
 }
 
 /**
@@ -75,9 +91,13 @@ export function sessionBoardPathNamesBoard(
   boardPath: string,
   board: Pick<UserBoard, 'slug' | 'boardType' | 'layoutId' | 'sizeId' | 'setIds'>,
 ): boolean {
-  if (!boardPath) return false;
+  if (!boardPath) {
+    return false;
+  }
   const named = parseNamedBoardPath(boardPath);
-  if (named) return board.slug === named.slug;
+  if (named) {
+    return board.slug === named.slug;
+  }
   const parsed = parseBoardPath(boardPath);
   return (
     parsed !== null &&

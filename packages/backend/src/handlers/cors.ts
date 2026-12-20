@@ -65,7 +65,9 @@ let devTailscaleOriginRegex: RegExp | null = null;
 
 function normalizeHostname(hostname: string): string | null {
   const trimmed = hostname.trim().replace(/\.$/, '');
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
   // Hostnames only; disallow URLs, paths, and port suffixes.
   if (trimmed.includes('://') || trimmed.includes('/') || trimmed.includes(':')) {
@@ -153,7 +155,9 @@ export function initCors(boardseshUrl: string): void {
     if (devAllowedOrigins) {
       devAllowedOrigins.split(',').forEach((origin) => {
         const trimmed = origin.trim();
-        if (!trimmed) return;
+        if (!trimmed) {
+          return;
+        }
         // Only accept a well-formed http/https origin, so a typo can't push a
         // malformed entry that would never match (or worse, a non-http scheme).
         try {
@@ -199,13 +203,25 @@ export function initCors(boardseshUrl: string): void {
  * Check if an origin is allowed (includes Vercel preview deployments)
  */
 export function isOriginAllowed(origin: string): boolean {
-  if (allowedOrigins.includes(origin)) return true;
-  if (vercelPreviewRegex.test(origin)) return true;
-  if (PREVIEW_ORIGIN_REGEX.test(origin)) return true;
-  if (APP_PREVIEW_ORIGIN_REGEX.test(origin)) return true;
+  if (allowedOrigins.includes(origin)) {
+    return true;
+  }
+  if (vercelPreviewRegex.test(origin)) {
+    return true;
+  }
+  if (PREVIEW_ORIGIN_REGEX.test(origin)) {
+    return true;
+  }
+  if (APP_PREVIEW_ORIGIN_REGEX.test(origin)) {
+    return true;
+  }
   if (process.env.NODE_ENV !== 'production') {
-    if (DEV_PRIVATE_LAN_ORIGIN_REGEX.test(origin)) return true;
-    if (devTailscaleOriginRegex?.test(origin)) return true;
+    if (DEV_PRIVATE_LAN_ORIGIN_REGEX.test(origin)) {
+      return true;
+    }
+    if (devTailscaleOriginRegex?.test(origin)) {
+      return true;
+    }
   }
   return false;
 }
@@ -224,7 +240,9 @@ function normalizeHostForCompare(value: string): string {
     return closing === -1 ? '' : host.slice(1, closing);
   }
   const colon = host.indexOf(':');
-  if (colon !== -1) host = host.slice(0, colon);
+  if (colon !== -1) {
+    host = host.slice(0, colon);
+  }
   return host;
 }
 
@@ -249,7 +267,9 @@ function normalizeHostForCompare(value: string): string {
  * comparison. Fails closed on a missing Host header or an unparseable Origin.
  */
 export function isSameOriginUpgrade(origin: string, host: string | undefined): boolean {
-  if (!origin || !host) return false;
+  if (!origin || !host) {
+    return false;
+  }
   let originHostname: string;
   try {
     originHostname = new URL(origin).hostname;

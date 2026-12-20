@@ -69,10 +69,14 @@ async function main() {
   try {
     const versionCode = parseExpectedVersionCode(process.env['ANDROID_VERSION_CODE'] ?? '');
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const decision = await checkProductionDraft({ accessToken: await createAuditAccessToken(secret), versionCode });
     console.log(decision.reason);
-    if (process.env['GITHUB_OUTPUT']) appendFileSync(process.env['GITHUB_OUTPUT'], `skip=${decision.skip}\n`);
+    if (process.env['GITHUB_OUTPUT']) {
+      appendFileSync(process.env['GITHUB_OUTPUT'], `skip=${decision.skip}\n`);
+    }
     return 0;
   } catch (error) {
     console.error(`[mobile-store-android-draft-guard] ${error instanceof Error ? error.message : 'Operation failed'}`);

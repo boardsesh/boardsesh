@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import { renderWithQueryClient as render } from './test-query-client';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 
@@ -22,6 +22,10 @@ const cfg = vi.hoisted(() => ({
   sessionId: null as string | null,
   activeSegment: null as string | null,
 }));
+vi.mock('../../../providers/drawer-host-provider', () => ({
+  useDrawerHost: () => ({ boardConfig: null }),
+}));
+
 vi.mock('../../../lib/workout-run-store', () => ({ useWorkoutRunPendingStart: () => false }));
 
 // useAccessoryClimbTap builds a preview queue item via climbToQueueItem, which
@@ -144,7 +148,8 @@ vi.mock('../ClimbCapsule', () => ({
     ),
 }));
 vi.mock('../../navigation/FloatingMiniPlayerCard', () => ({
-  FloatingMiniPlayerCard: () => createElement('div', { 'data-mini-player-card': 'true' }),
+  FloatingMiniPlayerCard: ({ host, children }: { host?: string; children?: ReactNode }) =>
+    createElement('div', { 'data-mini-player-card': host ?? 'materialCard' }, children),
 }));
 vi.mock('../LogAscentFab', () => ({
   LogAscentFab: ({ climb }: { climb: { uuid: string } }) =>
@@ -330,6 +335,20 @@ describe('PersistentQueueBar', () => {
     const { container } = renderBar();
     expect(container.querySelector('[data-capsule]')).not.toBeNull();
     expect(container.querySelector('[data-tick]')).not.toBeNull();
+  });
+
+  it.each(['home', 'record'])('fills the classic iPhone bar with one regular player on %s', (tab) => {
+    cfg.nativeTabBar = true;
+    cfg.activeSegment = tab;
+    cfg.sessionId = 'session-1';
+    const { container } = renderBar();
+    const card = container.querySelector('[data-mini-player-card="classicAccessory"]');
+    expect(card).not.toBeNull();
+    expect(card?.querySelector('[data-return-to-session]') != null).toBe(tab !== 'record');
+    expect(container.querySelector('[data-capsule], [data-tick]')).toBeNull();
+    const shell = container.querySelector('[data-animated]')?.parentElement?.getAttribute('data-style');
+    expect(shell).toContain('"left":16');
+    expect(shell).toContain('"right":16');
   });
 
   it('floats the MiniPlayer card 8dp in from each edge on Material, with no glass capsule or tick', () => {

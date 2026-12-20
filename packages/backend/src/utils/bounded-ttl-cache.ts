@@ -12,7 +12,9 @@ export class BoundedTtlCache<Payload> {
 
   get(key: string): Payload | undefined {
     const entry = this.entries.get(key);
-    if (!entry) return undefined;
+    if (!entry) {
+      return undefined;
+    }
     if (entry.expiresAt <= Date.now()) {
       this.delete(key);
       return undefined;
@@ -34,14 +36,20 @@ export class BoundedTtlCache<Payload> {
       // A cache miss is preferable to failing the caller for an uncacheable value.
       return;
     }
-    if (serialized === undefined) return;
+    if (serialized === undefined) {
+      return;
+    }
     const bytes = Buffer.byteLength(key) + Buffer.byteLength(serialized);
-    if (bytes > this.limits.maxBytes || ttlMs <= 0) return;
+    if (bytes > this.limits.maxBytes || ttlMs <= 0) {
+      return;
+    }
     this.entries.set(key, { payload, bytes, expiresAt: Date.now() + ttlMs });
     this.bytes += bytes;
     while (this.entries.size > this.limits.maxEntries || this.bytes > this.limits.maxBytes) {
       const oldest = this.entries.keys().next();
-      if (oldest.done) break;
+      if (oldest.done) {
+        break;
+      }
       this.delete(oldest.value);
     }
   }
@@ -49,7 +57,9 @@ export class BoundedTtlCache<Payload> {
   evictExpired(): void {
     const now = Date.now();
     for (const [key, entry] of this.entries) {
-      if (entry.expiresAt <= now) this.delete(key);
+      if (entry.expiresAt <= now) {
+        this.delete(key);
+      }
     }
   }
 
@@ -64,7 +74,9 @@ export class BoundedTtlCache<Payload> {
 
   private delete(key: string): void {
     const entry = this.entries.get(key);
-    if (entry) this.bytes -= entry.bytes;
+    if (entry) {
+      this.bytes -= entry.bytes;
+    }
     this.entries.delete(key);
   }
 }

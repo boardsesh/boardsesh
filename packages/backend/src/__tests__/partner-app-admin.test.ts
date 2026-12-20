@@ -4,15 +4,29 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { executeFirstRow } from '@boardsesh/db/client';
-import { oauthAppPolicy, oauthClient } from '@boardsesh/db/schema/auth';
+import { communityRoles } from '@boardsesh/db/schema';
+import {
+  oauthAppPolicy,
+  oauthClient,
+  partnerAppSuspensionAudit,
+  partnerDeveloperEmails,
+  partnerDeveloperEmailVouches,
+  users,
+} from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
+import { hasVerifiedPartnerDeveloperEmail } from '../auth/partner/developer-email';
+import {
+  PartnerModerationError,
+  suspendPartnerApp as suspendApp,
+  unsuspendPartnerApp as unsuspendApp,
+  verifyPartnerDeveloperEmail,
+} from '../auth/partner/moderation';
+import type { PartnerDatabase } from '../auth/partner/tables';
 import {
   parsePartnerAdminArguments,
   PartnerAdminUsageError,
   revokePartnerUser,
   setPartnerAppPublisher,
-  suspendPartnerApp,
-  unsuspendPartnerApp,
   type PartnerAdminDatabase,
 } from '../scripts/partner-app-admin';
 import { createPartnerTestEnvironment, type PartnerTestEnvironment } from '../auth/partner/__tests__/partner-fixture';
@@ -27,17 +41,82 @@ import {
 } from '../auth/partner/__tests__/revocation-fixtures';
 import { getWorkerDatabaseUrl } from './worker-db';
 
+/** An admin account to act as: every moderation command records who ran it. */
+let adminId: string;
+
+beforeAll(async () => {
+  adminId = await createUser('admin');
+  // Moderation acts only for an account with the global admin role.
+  await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+});
+
+type ModerationInput = { clientId: string; reason: string; apply: boolean };
+
+/** The moderation service as an admin, the way the command line and the admin operations call it. */
+function suspendPartnerApp(database: PartnerAdminDatabase, input: ModerationInput) {
+  return suspendApp(database, { ...input, actorUserId: adminId });
+}
+
+function unsuspendPartnerApp(database: PartnerAdminDatabase, input: Omit<ModerationInput, 'reason'>) {
+  return unsuspendApp(database, { ...input, actorUserId: adminId, reason: 'Report withdrawn' });
+}
+
 describe('partner-app-admin arguments', () => {
   it.each([
     [
-      ['suspend', '--client-id', 'abc', '--reason', 'Phishing reports'],
-      { command: 'suspend', clientId: 'abc', reason: 'Phishing reports', apply: false },
+      ['suspend', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Phishing reports'],
+      { command: 'suspend', clientId: 'abc', actorUserId: 'admin-1', reason: 'Phishing reports', apply: false },
     ],
     [
-      ['suspend', '--reason', 'Spam', '--client-id', 'abc', '--apply'],
-      { command: 'suspend', clientId: 'abc', reason: 'Spam', apply: true },
+      ['suspend', '--reason', 'Spam', '--actor', 'admin-1', '--client-id', 'abc', '--apply'],
+      { command: 'suspend', clientId: 'abc', actorUserId: 'admin-1', reason: 'Spam', apply: true },
     ],
-    [['unsuspend', '--client-id', 'abc'], { command: 'unsuspend', clientId: 'abc', apply: false }],
+    [
+      ['unsuspend', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Appeal upheld'],
+      { command: 'unsuspend', clientId: 'abc', actorUserId: 'admin-1', reason: 'Appeal upheld', apply: false },
+    ],
+    [
+      ['ban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', ' Phishing apps ', '--apply'],
+      { command: 'ban', userId: 'user-1', actorUserId: 'admin-1', reason: 'Phishing apps', apply: true },
+    ],
+    [
+      ['unban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Appeal upheld'],
+      { command: 'unban', userId: 'user-1', actorUserId: 'admin-1', reason: 'Appeal upheld', apply: false },
+    ],
+    [
+      ['verify-email', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', ' Onboarded in person '],
+      {
+        command: 'verify-email',
+        userId: 'user-1',
+        email: null,
+        actorUserId: 'admin-1',
+        reason: 'Onboarded in person',
+        apply: false,
+      },
+    ],
+    [
+      [
+        'verify-email',
+        '--user-id',
+        'user-1',
+        '--actor',
+        'admin-1',
+        '--reason',
+        'Known',
+        '--email',
+        'Dev@Example.com',
+        '--apply',
+      ],
+      {
+        command: 'verify-email',
+        userId: 'user-1',
+        // Exactly as given: the server compares it with the account's address as is.
+        email: 'Dev@Example.com',
+        actorUserId: 'admin-1',
+        reason: 'Known',
+        apply: true,
+      },
+    ],
     [['revoke-user', '--user-id', 'user-1', '--apply'], { command: 'revoke-user', userId: 'user-1', apply: true }],
     [
       ['set-publisher', '--client-id', 'abc', '--publisher', '  Crimp   Labs '],
@@ -50,9 +129,21 @@ describe('partner-app-admin arguments', () => {
   it.each([
     [[], /Unknown command/],
     [['delete-app', '--client-id', 'abc'], /Unknown command/],
-    [['suspend', '--client-id', 'abc'], /needs --reason/],
-    [['suspend', '--reason', 'Spam'], /needs --client-id/],
-    [['suspend', '--client-id', 'abc', '--reason', '   '], /--reason must be/],
+    [['suspend', '--client-id', 'abc', '--actor', 'admin-1'], /needs --reason/],
+    [['suspend', '--reason', 'Spam', '--actor', 'admin-1'], /needs --client-id/],
+    [['suspend', '--client-id', 'abc', '--reason', 'Spam'], /needs --actor/],
+    [['suspend', '--client-id', 'abc', '--actor', 'admin-1', '--reason', '   '], /--reason must be/],
+    [['unsuspend', '--client-id', 'abc', '--actor', 'admin-1'], /needs --reason/],
+    [['ban', '--user-id', 'user-1', '--reason', 'Spam'], /needs --actor/],
+    [['ban', '--user-id', 'a,b', '--actor', 'admin-1', '--reason', 'Spam'], /exactly one id/],
+    [['ban', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Spam'], /does not take --client-id/],
+    [['unban', '--user-id', 'user-1', '--actor', 'admin 1', '--reason', 'Appeal'], /exactly one id/],
+    [['unban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'x'.repeat(501)], /--reason must be/],
+    [['verify-email', '--user-id', 'user-1', '--actor', 'admin-1'], /needs --reason/],
+    [['verify-email', '--user-id', 'a,b', '--actor', 'admin-1', '--reason', 'Known'], /exactly one id/],
+    [['verify-email', '--client-id', 'abc', '--actor', 'admin-1', '--reason', 'Known'], /does not take --client-id/],
+    [['verify-email', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Known', '--apply'], /needs --email/],
+    [['ban', '--user-id', 'user-1', '--actor', 'admin-1', '--reason', 'Spam', '--email', 'a@b.c'], /does not take/],
     [['revoke-user'], /needs --user-id/],
     [['revoke-user', '--user-id'], /needs a value/],
     [['revoke-user', '--user-id', '--apply'], /needs a value/],
@@ -63,11 +154,20 @@ describe('partner-app-admin arguments', () => {
     [['revoke-user', '--user-id', 'a', '--user-id', 'b'], /given twice/],
     [['revoke-user', '--user-id', 'a', '--apply', '--apply'], /given twice/],
     [['revoke-user', '--client-id', 'abc'], /does not take --client-id/],
-    [['unsuspend', '--client-id', 'abc', '--reason', 'x'], /does not take --reason/],
+    [['unsuspend', '--client-id', 'abc', '--publisher', 'x'], /does not take --publisher/],
     [['set-publisher', '--client-id', 'abc'], /needs --publisher/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'Boardsesh Team'], /--publisher: .*imitate "Boardsesh"/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'K1lter Labs'], /--publisher: .*imitate "Kilter"/],
-    [['set-publisher', '--client-id', 'abc', '--publisher', 'Moon Climbing'], /imitate "Moon Climbing"/],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'Boardsesh Team'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'K1lter Labs'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
+    [
+      ['set-publisher', '--client-id', 'abc', '--publisher', 'Moon Climbing'],
+      /--publisher: .*too close to a name Boardsesh protects/,
+    ],
     [['set-publisher', '--client-id', 'abc', '--publisher', 'ab'], /--publisher: .*3 to 50/],
   ])('refuses %j', (argv, message) => {
     expect(() => parsePartnerAdminArguments(argv)).toThrow(PartnerAdminUsageError);
@@ -151,10 +251,40 @@ describe('suspend and unsuspend', () => {
     expect((await environment.refresh(client, issued.refresh_token!)).response.status).toBe(200);
   });
 
+  it('records who suspended and unsuspended the app, and why, and refuses an actor with no account', async () => {
+    const owner = await createUser('developer');
+    const clientId = await createApp(owner);
+    await suspendPartnerApp(db, { clientId, reason: 'Phishing reports', apply: true });
+    await unsuspendPartnerApp(db, { clientId, apply: true });
+    const audit = await db
+      .select()
+      .from(partnerAppSuspensionAudit)
+      .where(eq(partnerAppSuspensionAudit.clientId, clientId))
+      .orderBy(partnerAppSuspensionAudit.id);
+    expect(audit).toMatchObject([
+      { action: 'suspend', actorUserId: adminId, ownerUserId: owner, reason: 'Phishing reports' },
+      { action: 'unsuspend', actorUserId: adminId, ownerUserId: owner, reason: 'Report withdrawn' },
+    ]);
+    // A dry run writes no audit row.
+    await suspendPartnerApp(db, { clientId, reason: 'Spam', apply: false });
+    expect(await db.$count(partnerAppSuspensionAudit, eq(partnerAppSuspensionAudit.clientId, clientId))).toBe(2);
+    await expect(
+      suspendApp(db, { clientId, actorUserId: `missing-${randomUUID()}`, reason: 'Spam', apply: true }),
+    ).rejects.toMatchObject({ reason: 'account_not_found' });
+    await expect(suspendApp(db, { clientId, actorUserId: adminId, reason: '  ', apply: true })).rejects.toMatchObject({
+      reason: 'invalid_input',
+    });
+    // An account without the global admin role, the app's own owner included, cannot moderate.
+    await expect(suspendApp(db, { clientId, actorUserId: owner, reason: 'Spam', apply: true })).rejects.toMatchObject({
+      reason: 'actor_not_admin',
+    });
+    expect((await appState(clientId)).disabled).toBe(false);
+  });
+
   it('acts only on an app that exists, and reports when there is nothing to change', async () => {
     await expect(
       suspendPartnerApp(db, { clientId: `missing-${randomUUID()}`, reason: 'Spam', apply: true }),
-    ).rejects.toThrow(PartnerAdminUsageError);
+    ).rejects.toThrow(PartnerModerationError);
     const clientId = await createApp(await createUser('developer'));
     expect(await unsuspendPartnerApp(db, { clientId, apply: true })).toMatchObject({ changes: false, applied: false });
     expect(await suspendPartnerApp(db, { clientId, reason: 'Spam', apply: true })).toMatchObject({ applied: true });
@@ -202,13 +332,110 @@ describe('set-publisher', () => {
   it('refuses a missing app, and an app with no policy row rather than creating one', async () => {
     await expect(
       setPartnerAppPublisher(db, { clientId: `missing-${randomUUID()}`, publisherName: 'Crimp Labs', apply: true }),
-    ).rejects.toThrow(PartnerAdminUsageError);
+    ).rejects.toThrow(PartnerModerationError);
     const clientId = await createApp(await createUser('developer'));
     await db.delete(oauthAppPolicy).where(eq(oauthAppPolicy.clientId, clientId));
     await expect(setPartnerAppPublisher(db, { clientId, publisherName: 'Crimp Labs', apply: true })).rejects.toThrow(
       /no policy row/,
     );
     expect(await publisherOf(clientId)).toBeUndefined();
+  });
+});
+
+describe('verify-email', () => {
+  const keyring = [{ version: 1, value: 'partner-admin-test-keyring-never-deployed-0123456789' }];
+
+  /** The command as typed, run with the test keyring (PARTNER_OAUTH_SECRETS where the backend runs). */
+  function runVerifyEmail(developer: string, extra: string[] = []) {
+    const command = parsePartnerAdminArguments([
+      'verify-email',
+      '--user-id',
+      developer,
+      '--actor',
+      adminId,
+      '--reason',
+      'Onboarded in person',
+      ...extra,
+    ]);
+    if (command.command !== 'verify-email') {
+      throw new Error('Expected verify-email.');
+    }
+    return verifyPartnerDeveloperEmail(db, {
+      ...command,
+      developerUserId: command.userId,
+      email: command.email ?? undefined,
+      keyring,
+    });
+  }
+
+  it('names the address in a dry run that writes nothing, then writes the proof and the audit with --apply', async () => {
+    const developer = await createUser('developer');
+    const email = `${developer}@${developer}.example.com`;
+    await db.update(users).set({ email }).where(eq(users.id, developer));
+    const run = (apply: boolean) => runVerifyEmail(developer, apply ? ['--email', email, '--apply'] : []);
+
+    expect(await run(false)).toEqual({
+      command: 'verify-email',
+      applied: false,
+      developerUserId: developer,
+      actorUserId: adminId,
+      email,
+      alreadyVerified: false,
+      previousProof: 'none',
+      voidsLiveLink: false,
+      changes: true,
+    });
+    expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, developer))).toBe(0);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(0);
+
+    expect(await run(true)).toMatchObject({ applied: true, changes: true, email });
+    expect(await hasVerifiedPartnerDeveloperEmail(db as unknown as PartnerDatabase, developer)).toBe(true);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(1);
+    expect(await run(true)).toMatchObject({ applied: false, changes: false, alreadyVerified: true });
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(1);
+  });
+
+  it('refuses --apply when the address changed after the dry run, writing nothing', async () => {
+    const developer = await createUser('developer');
+    const email = `${developer}@${developer}.example.com`;
+    await db.update(users).set({ email }).where(eq(users.id, developer));
+    expect(await runVerifyEmail(developer)).toMatchObject({ applied: false, email });
+
+    const moved = `moved-${developer}@${developer}.example.com`;
+    await db.update(users).set({ email: moved }).where(eq(users.id, developer));
+    await expect(runVerifyEmail(developer, ['--email', email, '--apply'])).rejects.toMatchObject({
+      reason: 'email_changed',
+    });
+    // A dry run with the old address says so too, before anyone adds --apply.
+    await expect(runVerifyEmail(developer, ['--email', email])).rejects.toMatchObject({ reason: 'email_changed' });
+    expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, developer))).toBe(0);
+    expect(await db.$count(partnerDeveloperEmailVouches, eq(partnerDeveloperEmailVouches.userId, developer))).toBe(0);
+
+    // The service itself will not write without the checked address.
+    await expect(
+      verifyPartnerDeveloperEmail(db, {
+        developerUserId: developer,
+        actorUserId: adminId,
+        reason: 'Onboarded in person',
+        apply: true,
+        keyring,
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
+    expect(await runVerifyEmail(developer, ['--email', moved, '--apply'])).toMatchObject({ applied: true });
+  });
+
+  it('refuses without the keyring, before it reads anything', async () => {
+    const developer = await createUser('developer');
+    await expect(
+      verifyPartnerDeveloperEmail(db, {
+        developerUserId: developer,
+        actorUserId: adminId,
+        reason: 'Onboarded in person',
+        apply: true,
+        email: `${developer}@example.com`,
+        keyring: [],
+      }),
+    ).rejects.toMatchObject({ reason: 'keyring_unavailable' });
   });
 });
 

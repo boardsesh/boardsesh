@@ -14,7 +14,9 @@ import { isPrivatePeerAddress, isPublicAddress, resolveEdgeVisitorIp } from './f
 export function getPublicClientIp(req: IncomingMessage): string {
   const cloudflareClientIp = req.headers['cf-connecting-ip'];
   const cloudflareIp = Array.isArray(cloudflareClientIp) ? cloudflareClientIp[0] : cloudflareClientIp;
-  if (cloudflareIp?.trim()) return cloudflareIp.trim();
+  if (cloudflareIp?.trim()) {
+    return cloudflareIp.trim();
+  }
 
   const forwarded = req.headers['x-forwarded-for'];
   const forwardedChain = Array.isArray(forwarded) ? forwarded.join(',') : forwarded;
@@ -45,10 +47,14 @@ function ipv6Groups(address: string): number[] {
  * is that IPv4 address, in either spelling.
  */
 function limitIdentity(address: string): string {
-  if (isIP(address) !== 6) return address;
+  if (isIP(address) !== 6) {
+    return address;
+  }
   const groups = ipv6Groups(address);
   const isIpv4Mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
-  if (isIpv4Mapped) return `${groups[6] >> 8}.${groups[6] & 255}.${groups[7] >> 8}.${groups[7] & 255}`;
+  if (isIpv4Mapped) {
+    return `${groups[6] >> 8}.${groups[6] & 255}.${groups[7] >> 8}.${groups[7] & 255}`;
+  }
   return ipv6PrefixKey(groups, 4);
 }
 
@@ -72,9 +78,13 @@ const IPV6_LIMIT_SUFFIX = '::/64';
  * group's places in the shared lane.
  */
 export function apiLaneGroup(limitKey: string): string {
-  if (!limitKey.endsWith(IPV6_LIMIT_SUFFIX)) return limitKey;
+  if (!limitKey.endsWith(IPV6_LIMIT_SUFFIX)) {
+    return limitKey;
+  }
   const network = `${limitKey.slice(0, -IPV6_LIMIT_SUFFIX.length)}::`;
-  if (isIP(network) !== 6) return limitKey;
+  if (isIP(network) !== 6) {
+    return limitKey;
+  }
   return ipv6PrefixKey(ipv6Groups(network), 3);
 }
 
@@ -89,7 +99,9 @@ export function apiLaneGroup(limitKey: string): string {
  */
 export function getTrustedClientIp(req: IncomingMessage): string {
   const edgeVisitor = resolveEdgeVisitorIp(req);
-  if (edgeVisitor) return limitIdentity(edgeVisitor);
+  if (edgeVisitor) {
+    return limitIdentity(edgeVisitor);
+  }
   return trustedNonEdgeIdentity(req);
 }
 
@@ -109,7 +121,9 @@ function trustedNonEdgeIdentity(req: IncomingMessage): string {
   const forwardedFor = req.headers['x-forwarded-for'];
   if (socketPeer && isPrivatePeerAddress(socketPeer) && typeof forwardedFor === 'string') {
     const appendedHop = normalizeIpAddress(forwardedFor.split(',').at(-1));
-    if (appendedHop) return limitIdentity(appendedHop);
+    if (appendedHop) {
+      return limitIdentity(appendedHop);
+    }
   }
   return socketPeer ? limitIdentity(socketPeer) : 'unknown';
 }
@@ -124,7 +138,9 @@ const workerEgressGroups = ipv6Groups(CLOUDFLARE_WORKER_EGRESS_ADDRESS);
 
 /** The whole address, in any spelling. The rest of its /64 is ordinary Cloudflare space, not the Worker address. */
 function isWorkerEgressAddress(address: string): boolean {
-  if (isIP(address) !== 6) return false;
+  if (isIP(address) !== 6) {
+    return false;
+  }
   const groups = ipv6Groups(address);
   return groups.every((group, index) => group === workerEgressGroups[index]);
 }
@@ -138,11 +154,17 @@ const MAX_ZONE_LENGTH = 253;
  * joined with a comma and is refused like any other malformed value.
  */
 function workerZone(header: string | string[] | undefined): string | undefined {
-  if (typeof header !== 'string') return undefined;
+  if (typeof header !== 'string') {
+    return undefined;
+  }
   const zone = header.trim().toLowerCase();
-  if (zone.length === 0 || zone.length > MAX_ZONE_LENGTH) return undefined;
+  if (zone.length === 0 || zone.length > MAX_ZONE_LENGTH) {
+    return undefined;
+  }
   const labels = zone.split('.');
-  if (labels.length < 2 || !labels.every((label) => ZONE_LABEL.test(label))) return undefined;
+  if (labels.length < 2 || !labels.every((label) => ZONE_LABEL.test(label))) {
+    return undefined;
+  }
   return zone;
 }
 
@@ -168,9 +190,13 @@ export interface PartnerLimitIdentity {
  */
 export function getPartnerLimitIdentity(req: IncomingMessage): PartnerLimitIdentity {
   const edgeVisitor = resolveEdgeVisitorIp(req);
-  if (!edgeVisitor) return { key: trustedNonEdgeIdentity(req) };
+  if (!edgeVisitor) {
+    return { key: trustedNonEdgeIdentity(req) };
+  }
   const addressIdentity = limitIdentity(edgeVisitor);
-  if (!isWorkerEgressAddress(edgeVisitor)) return { key: addressIdentity };
+  if (!isWorkerEgressAddress(edgeVisitor)) {
+    return { key: addressIdentity };
+  }
   const zone = workerZone(req.headers['cf-worker']);
   return zone ? { key: `cf-worker:${zone}`, sharedEgress: addressIdentity } : { key: addressIdentity };
 }

@@ -1,22 +1,6 @@
-# Uploads native store screenshots to App Store Connect / Google Play.
-#
-# Screenshots only — no binary, no text metadata, no review submission. The
-# screenshots are captured fresh by `vp run mobile:screenshots` (see
-# scripts/mobile-screenshots.ts) into the canonical trees:
-#
-#   app-stores/apple/screenshots/<app-store-locale>/<device>/NN-name.png
-#   app-stores/google/screenshots/<device>/NN-name.png
-#
-# App Store Connect wants <screenshots_path>/<locale>/NN-name.png, so we stage
-# each locale into a flat temp path and prefix each file with its device slug to
-# avoid cross-device filename collisions. deliver routes each image to its display
-# slot by pixel dimensions; the NN- filename prefixes still set display order
-# inside each slot.
-#
-# Google Play wants metadata_path/android/<locale>/images/phoneScreenshots/*.png,
-# so we stage the captured phone screenshots into that fastlane supply layout. The
-# Play listing lanes then commit through fastlane/lib/play_listing.rb, not supply,
-# so a listing push can never cancel a release that is in review.
+# Store listing, review, screenshot and Apple Ads lanes. See fastlane/README.md.
+# Screenshot lanes stage each device tree under its store locale. Play listing
+# updates use lib/play_listing.rb to preserve releases in review.
 
 require "fileutils"
 require "tmpdir"
@@ -32,21 +16,21 @@ SUPPLY_LOCALE = "en-US"
 
 APP_IDENTIFIER = "com.boardsesh.app"
 
-# Committed store listing text. deliver reads <metadata_path>/<locale>/*.txt;
-# supply reads the same under an android/ root. These trees are the source of
-# truth for the listing copy — see app-stores/apple|google/*.md for the pointers
-# and the operational material (review notes, privacy labels) that can't be
-# uploaded.
-#
-# Anchor to REPO_ROOT (an absolute path), NOT __dir__. fastlane evaluates the
-# Fastfile through instance_eval, where __dir__ resolves to "." rather than this
-# file's directory — so File.join(__dir__, ...) yields a *relative* path like
-# "./metadata/android". deliver runs from fastlane/ so "./metadata" happens to
-# resolve, but supply runs from the repo root, where "./metadata/android" does
-# not exist ("Could not find folder ./metadata/android"). REPO_ROOT is already
-# absolutised via File.expand_path, so these paths resolve from any CWD.
+# Fastlane actions use different working directories. Anchor both listing
+# trees to the repository root so Deliver and Play always see the same files.
 APPLE_METADATA_DIR = File.join(REPO_ROOT, "fastlane", "metadata")
 ANDROID_METADATA_DIR = File.join(REPO_ROOT, "fastlane", "metadata", "android")
+
+def verify_apple_name
+  require File.join(REPO_ROOT, "fastlane", "lib", "app_store_name")
+  require "spaceship"
+  app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+  note = BoardseshStoreName.verify_apple!(client: Spaceship::ConnectAPI, app_id: app&.id, metadata_path: APPLE_METADATA_DIR)
+  UI.message(note)
+  emit_step_summary(note)
+rescue BoardseshStoreName::Error => error
+  UI.user_error!(error.message)
+end
 
 # Marketing version, read from the Expo app config. Anchored to a top-level
 # `version:` line whose value starts with a digit (semver), so a nested plugin
@@ -69,6 +53,15 @@ def asc_api_key
     key_filepath: ENV.fetch("ASC_KEY_PATH"),
     is_key_content_base64: false,
     in_house: false
+  )
+end
+
+# Long App Store readbacks can outlive Apple's acceptance of a locally valid JWT.
+def store_readback_client(client_class)
+  token = Spaceship::ConnectAPI.token
+  client_class.new(
+    token: -> { token.refresh! if token.expired?; token.text },
+    refresh_token: -> { token.refresh! }
   )
 end
 
@@ -363,7 +356,7 @@ platform :ios do
     asc_api_key
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for review submission") unless app
-    client = BoardseshStoreReview::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshStoreReview::Client)
     audit = -> do
       BoardseshStoreAudit::Apple.new(
         client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
@@ -371,8 +364,8 @@ platform :ios do
         locales: EXPECTED_DELIVER_LOCALES, cpp_locales: manifest.fetch("locales").values.flatten, display_types: manifest.fetch("devices").values.uniq
       ).run
     end
-    # MANUAL unless asked: only the automatic merge-back submission
-    # (mobile-store-submit.yml) passes release_type:AFTER_APPROVAL.
+    # MANUAL unless explicitly selected. Review checks the existing policy;
+    # only the combined submission workflow changes release timing separately.
     result = BoardseshStoreReview::Runner.new(
       client: client, audit: audit, manifest: manifest, metadata_root: APPLE_METADATA_DIR, selected: selected,
       cpp_review_context_version_id: ENV["CPP_REVIEW_CONTEXT_VERSION_ID"], release_type: (options[:release_type] || "MANUAL").to_s
@@ -396,7 +389,7 @@ platform :ios do
     require "spaceship"
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for store audit") unless app
-    client = BoardseshASC::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshASC::Client)
     report = BoardseshStoreAudit::Apple.new(
       client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
       build_number: ENV.fetch("IOS_BUILD_NUMBER"), cpp_targets: cpp_targets,
@@ -446,6 +439,20 @@ platform :ios do
     UI.user_error!(error.message)
   end
 
+  desc "Audit, plan, or reconcile code-managed Apple Ads campaigns"
+  lane :ads do |options|
+    action = (options[:action] || "plan").to_s
+    UI.user_error!("Ads action must be audit, plan, or apply") unless %w[audit plan apply].include?(action)
+    offline = options[:offline] == true || options[:offline].to_s == "true"
+    UI.user_error!("Offline mode only supports plan") if offline && action != "plan"
+    config_path = File.expand_path((options[:config] || "app-stores/apple/ads.json").to_s, REPO_ROOT)
+    arguments = ["vp", "exec", "node", "--import", "tsx", File.join(REPO_ROOT, "scripts", "apple-ads.ts"), "--action", action, "--config", config_path]
+    output = options[:output] || ENV["APPLE_ADS_OUTPUT"]
+    arguments.concat(["--output", File.expand_path(output.to_s, REPO_ROOT)]) if output && !output.to_s.empty?
+    arguments << "--offline" if offline
+    Dir.chdir(REPO_ROOT) { sh(*arguments) }
+  end
+
   desc "Plan, create empty drafts, stage assets, upload, or submit board-specific custom product pages"
   lane :cpp do |options|
     require File.join(REPO_ROOT, "fastlane", "lib", "custom_product_pages")
@@ -469,12 +476,12 @@ platform :ios do
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App #{APP_IDENTIFIER} not found on App Store Connect") unless app
     keyword_mapping_json = ENV.fetch("ASC_CPP_KEYWORD_IDS_JSON", "{}").strip
-    keyword_ids = %w[create stage-assets].include?(action) ? {} : JSON.parse(keyword_mapping_json.empty? ? "{}" : keyword_mapping_json)
+    keyword_ids = %w[create stage-assets].include?(action) && ENV["ASC_CPP_APPROVED_VERSIONS_JSON"].to_s.empty? ? {} : JSON.parse(keyword_mapping_json.empty? ? "{}" : keyword_mapping_json)
     client = BoardseshCPP::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
     results = BoardseshCPP::Runner.new(
       client: client, repo_root: REPO_ROOT, manifest: manifest, manifest_sha256: Digest::SHA256.hexdigest(manifest_bytes), app_id: app.id,
       keyword_ids: keyword_ids, retained_source: retained_source, log: ->(message) { UI.message(message) }
-    ).run(target: target, action: action)
+    ).run(target: target, action: action, approved_versions_json: ENV.fetch("ASC_CPP_APPROVED_VERSIONS_JSON", ""))
     results.each do |result|
       line = "CPP #{result.fetch('target')}: #{result.fetch('action')} | #{result['state'] || 'new page'} | #{result['url'] || 'URL available after creation'}"
       UI.message(line)
@@ -563,6 +570,12 @@ platform :ios do
     end
   end
 
+  desc "Check every current App Store name using GET only"
+  lane :verify_name do
+    asc_api_key
+    verify_apple_name
+  end
+
   desc "Upload App Store listing text + What's New to the editable version (no binary, no screenshots, no review)"
   lane :metadata do |options|
     if ENV.key?("DELIVER_RESET_RATINGS")
@@ -600,24 +613,16 @@ platform :ios do
       end
     end
 
-    # deliver (skip_app_version_update: true) can only write listing text onto the
-    # *editable* App Store version — the one in "Prepare for Submission" (or a
-    # rejected state). Between releases there is often nothing editable: the live
-    # version is Ready for Distribution and no new version has been created. In that
-    # state deliver retries "Cannot find edit app store version" through a ~20-minute
-    # backoff ladder and then fails — which used to burn the whole metadata job's
-    # time budget. Skip cleanly when there's nothing to edit; the text lands on the
-    # next run once a version is editable (and it's pushed again at release time).
+    # Skip between releases to avoid Deliver's 20-minute editable-version retry.
     if edit_version.nil? || edit_version == :unknown
       UI.important("No editable App Store version in 'Prepare for Submission' — nothing for deliver to edit. Skipping the listing-text upload; it will be pushed once a version is editable.")
       emit_step_summary("**Skipped:** no editable App Store version — no iOS listing text uploaded.")
       next
     end
 
-    # Keep the version's phased release as App Store Connect has it. Left out,
-    # the option defaults to false and deliver deletes what the owner turned on.
-    # It is read before the upload, so one turned on in App Store
-    # Connect while the push runs is still deleted; the release docs say so.
+    verify_apple_name
+    BoardseshStoreName.lock_deliver!
+    # Preserve phased release at read time. Deliver defaults to deleting it.
     keep_settings = DELIVER_VERSION_SETTINGS.to_h do |setting|
       on = app_store_version_setting_on?(edit_version, setting)
       note =

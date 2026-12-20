@@ -87,7 +87,9 @@ function findTargetIndex(queue: ClimbQueue, historyEnd: number, target: PlayNext
 
   const matchesClimb = (queueItem: ClimbQueueItem) => queueItem.climb.uuid === target.climbUuid;
   const afterCurrentIndex = queue.findIndex((queueItem, index) => index > historyEnd && matchesClimb(queueItem));
-  if (afterCurrentIndex !== -1) return afterCurrentIndex;
+  if (afterCurrentIndex !== -1) {
+    return afterCurrentIndex;
+  }
 
   return queue.findIndex(matchesClimb);
 }
@@ -187,8 +189,16 @@ export function planPlayNext(
   // arm needs the post-removal correction the helper (which places a NEW item)
   // must not apply. Change one and change the other; the orphan-current move
   // test pins them together.
-  const newIndex =
-    currentIndex === -1 ? firstUpNextIndex : existingIndex > currentIndex ? currentIndex + 1 : currentIndex;
+  const resolveNewIndex = () => {
+    if (currentIndex === -1) {
+      return firstUpNextIndex;
+    }
+    if (existingIndex > currentIndex) {
+      return currentIndex + 1;
+    }
+    return currentIndex;
+  };
+  const newIndex = resolveNewIndex();
   const { uuid, suggested } = queue[existingIndex];
 
   if (newIndex === existingIndex) {
@@ -205,7 +215,9 @@ export function planPlayNext(
  * themselves. The same object when it carries no flag.
  */
 export function withoutListWalkFlag(item: ClimbQueueItem): ClimbQueueItem {
-  if (item.suggested !== true) return item;
+  if (item.suggested !== true) {
+    return item;
+  }
   const { suggested: _listWalkFlag, ...queued } = item;
   return queued;
 }

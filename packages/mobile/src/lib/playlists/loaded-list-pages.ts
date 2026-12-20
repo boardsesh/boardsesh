@@ -84,17 +84,23 @@ export function createLoadedListTrackLoader(
   isSameList: () => boolean = () => true,
 ): LoadedListTrackLoader {
   return async ({ offset, count, signal }) => {
-    if (!isSameList()) return { climbs: [], nextOffset: null };
+    if (!isSameList()) {
+      return { climbs: [], nextOffset: null };
+    }
     let list = source.read();
     const end = offset + count;
     let loads = 0;
     let loadsWithoutRows = 0;
     while (list.climbs.length < end && list.hasMore && loads < MAX_LIST_LOADS_PER_TRACK_REQUEST) {
-      if (signal.aborted) throw abortError();
+      if (signal.aborted) {
+        throw abortError();
+      }
       const loadedRows = list.loadedRows;
       list = await source.loadMore();
       loads += 1;
-      if (!isSameList()) return { climbs: [], nextOffset: null };
+      if (!isSameList()) {
+        return { climbs: [], nextOffset: null };
+      }
       if (list.loadedRows > loadedRows) {
         loadsWithoutRows = 0;
         continue;
@@ -105,11 +111,15 @@ export function createLoadedListTrackLoader(
       // only a second one in a row means the list is stuck, and the track ends.
       loadsWithoutRows += 1;
       if (loadsWithoutRows >= 2) {
-        if (signal.aborted) throw abortError();
+        if (signal.aborted) {
+          throw abortError();
+        }
         return { climbs: list.climbs.slice(offset, end), nextOffset: null };
       }
     }
-    if (signal.aborted) throw abortError();
+    if (signal.aborted) {
+      throw abortError();
+    }
     const climbs = list.climbs.slice(offset, end);
     const served = offset + climbs.length;
     return { climbs, nextOffset: list.climbs.length > served || list.hasMore ? served : null };
@@ -124,7 +134,9 @@ export function createLoadedListTrackLoader(
  */
 export function createLoadedListFetchPage(source: LoadedListSource, isSameList: () => boolean = () => true): FetchPage {
   return async ({ page, pageSize, signal }) => {
-    if (!isSameList()) return { climbs: [], hasMore: false };
+    if (!isSameList()) {
+      return { climbs: [], hasMore: false };
+    }
     let list = source.read();
     const end = (page + 1) * pageSize;
     // No cap on the loads: the next page starts at the next page boundary, so
@@ -134,10 +146,14 @@ export function createLoadedListFetchPage(source: LoadedListSource, isSameList: 
     // on two loads in a row that added no rows, on another list, or on an abort.
     let loadsWithoutRows = 0;
     while (list.climbs.length < end && list.hasMore) {
-      if (signal.aborted) throw abortError();
+      if (signal.aborted) {
+        throw abortError();
+      }
       const loadedRows = list.loadedRows;
       list = await source.loadMore();
-      if (!isSameList()) return { climbs: [], hasMore: false };
+      if (!isSameList()) {
+        return { climbs: [], hasMore: false };
+      }
       if (list.loadedRows > loadedRows) {
         loadsWithoutRows = 0;
         continue;
@@ -148,11 +164,15 @@ export function createLoadedListFetchPage(source: LoadedListSource, isSameList: 
         // Give up by ending the track here. A short page that still said
         // `hasMore` would send the next page to the next boundary and skip
         // every climb in between.
-        if (signal.aborted) throw abortError();
+        if (signal.aborted) {
+          throw abortError();
+        }
         return { climbs: list.climbs.slice(page * pageSize, end), hasMore: false };
       }
     }
-    if (signal.aborted) throw abortError();
+    if (signal.aborted) {
+      throw abortError();
+    }
     return {
       climbs: list.climbs.slice(page * pageSize, end),
       hasMore: list.climbs.length > end || list.hasMore,

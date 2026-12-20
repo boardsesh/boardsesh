@@ -1,7 +1,7 @@
+import { HighlightShareHost } from '../src/components/highlight-share/HighlightShareHost';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Link } from 'expo-router';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { ScreenBackground } from '../src/components/ScreenBackground';
 import { PlayDrawer } from '../src/components/play-drawer';
@@ -55,9 +55,9 @@ function PlayScreen() {
     activeBoardConfig,
     isAngleAdjustable,
     boardMismatch,
-    mismatchBoardLabel,
     reachableBoardKeys,
     onAngleChange,
+    resolveSwitchBoard,
     onSwitchBoard,
     onPlayDrawerClosed,
     onPlayDrawerTargetConsumed,
@@ -93,22 +93,28 @@ function PlayScreen() {
   const handleQueueDismissed = useCallback(() => setQueueSheetUp(false), []);
   const presentQueue = useCallback(() => {
     setQueueSheetUp(true);
-    if (queueSheetRef.current) queueSheetRef.current.present();
-    else {
+    if (queueSheetRef.current) {
+      queueSheetRef.current.present();
+    } else {
       pendingQueuePresentation.current = true;
       setMountQueue(true);
     }
   }, []);
   useEffect(() => {
-    if (!mountQueue || !queueSheetRef.current || !pendingQueuePresentation.current) return;
+    if (!mountQueue || !queueSheetRef.current || !pendingQueuePresentation.current) {
+      return;
+    }
     pendingQueuePresentation.current = false;
     queueSheetRef.current.present();
   }, [mountQueue]);
   // With Up next already beside the board, the queue button picks that segment
   // instead of stacking a second copy of the queue over the player.
   const openQueue = useCallback(() => {
-    if (sideBySide) sidePanelRef.current?.showUpNext();
-    else presentQueue();
+    if (sideBySide) {
+      sidePanelRef.current?.showUpNext();
+    } else {
+      presentQueue();
+    }
   }, [sideBySide, presentQueue]);
   const requestCloseQueue = useCallback(() => queueSheetRef.current?.dismiss(), []);
   // Rotating into landscape with the queue sheet up would show the queue twice,
@@ -163,8 +169,9 @@ function PlayScreen() {
       playTargetNonce == null ||
       playTargetNonce === consumedTargetNonceRef.current ||
       !canConsumeTarget(playTargetNonce)
-    )
+    ) {
       return;
+    }
     consumedTargetNonceRef.current = playTargetNonce;
     onTargetConsumedRef.current(playTargetNonce);
   }, [playTargetNonce, canConsumeTarget]);
@@ -172,7 +179,9 @@ function PlayScreen() {
   // The queue renders climbs against the stored active board (thumbnails + tick),
   // same as the host's instance.
   const queueBoard = useMemo<QueueItemRowBoard | null>(() => {
-    if (!storedBoardConfig) return null;
+    if (!storedBoardConfig) {
+      return null;
+    }
     return {
       boardName: storedBoardConfig.boardName as BoardName,
       layoutId: storedBoardConfig.layoutId,
@@ -223,57 +232,56 @@ function PlayScreen() {
   );
 
   return (
-    <Link.AppleZoomTarget>
-      <Animated.View style={[styles.root, animatedStyle]} onLayout={onLayout}>
-        {/* Opaque background. The player is a transparentModal, so the live tabs
-          screen sits behind it and must not show through. On Liquid Glass it is
-          plain secondarySystemBackground: HIG Materials keeps glass on the
-          controls layer, not under the player's content. Material and Reduce
-          Transparency keep their opaque tonal surface — see ScreenBackground,
-          which also owns why that fill stays `level0` and untouchable (#4209).
-          Rendered on the first frame so the present animates over it. */}
-        <ScreenBackground {...backgroundProps} />
-        {activeBoardConfig ? (
-          <>
-            <PlayDrawer
-              fieldColorOverride={fieldColor}
-              swipeDismiss={swipeDismiss}
-              onClose={close}
-              boardConfig={activeBoardConfig}
-              onAngleChange={onAngleChange}
-              isAngleAdjustable={isAngleAdjustable}
-              onOpenQueue={openQueue}
-              boardMismatch={boardMismatch}
-              reachableBoardKeys={reachableBoardKeys}
-              mismatchBoardLabel={mismatchBoardLabel}
-              onSwitchBoard={onSwitchBoard}
-              dismissPlayerAndWait={dismissPlayerAndWait}
-              openTarget={playTarget}
-              fitBoardToHeight={sideBySide}
-              renderSidePanel={sideBySide ? renderSidePanel : undefined}
+    <Animated.View style={[styles.root, animatedStyle]} onLayout={onLayout}>
+      {/* Opaque background. The player is a transparentModal, so the live tabs
+        screen sits behind it and must not show through. On Liquid Glass it is
+        plain secondarySystemBackground: HIG Materials keeps glass on the
+        controls layer, not under the player's content. Material and Reduce
+        Transparency keep their opaque tonal surface — see ScreenBackground,
+        which also owns why that fill stays `level0` and untouchable (#4209).
+        Rendered on the first frame so the present animates over it. */}
+      <ScreenBackground {...backgroundProps} />
+      {activeBoardConfig ? (
+        <>
+          <PlayDrawer
+            fieldColorOverride={fieldColor}
+            swipeDismiss={swipeDismiss}
+            onClose={close}
+            boardConfig={activeBoardConfig}
+            onAngleChange={onAngleChange}
+            isAngleAdjustable={isAngleAdjustable}
+            onOpenQueue={openQueue}
+            boardMismatch={boardMismatch}
+            reachableBoardKeys={reachableBoardKeys}
+            resolveSwitchBoard={resolveSwitchBoard}
+            onSwitchBoard={onSwitchBoard}
+            dismissPlayerAndWait={dismissPlayerAndWait}
+            openTarget={playTarget}
+            fitBoardToHeight={sideBySide}
+            renderSidePanel={sideBySide ? renderSidePanel : undefined}
+          />
+          {mountQueue && queueBoard ? (
+            <QueueSheet
+              ref={queueSheetRef}
+              board={queueBoard}
+              onClose={requestCloseQueue}
+              onDismissed={handleQueueDismissed}
+              onClimbPress={handleClimbPress}
+              onOpenActions={handleOpenActions}
+              onSuggestionPress={handleSuggestionPress}
+              onTickHistory={handleTickHistory}
             />
-            {mountQueue && queueBoard ? (
-              <QueueSheet
-                ref={queueSheetRef}
-                board={queueBoard}
-                onClose={requestCloseQueue}
-                onDismissed={handleQueueDismissed}
-                onClimbPress={handleClimbPress}
-                onOpenActions={handleOpenActions}
-                onSuggestionPress={handleSuggestionPress}
-                onTickHistory={handleTickHistory}
-              />
-            ) : null}
-          </>
-        ) : null}
-        {logAscentSheet}
-        {/* Host the BLE device picker from inside this route so a connect from the
-          player's lightbulb (when disconnected) presents OVER the player. Claims
-          the picker, suppressing the app-root instance while mounted. */}
-        <DevicePickerSheetHost registerExternal />
-        <RouteSheetsBusyReporter queueSheetUp={queueSheetUp} />
-      </Animated.View>
-    </Link.AppleZoomTarget>
+          ) : null}
+        </>
+      ) : null}
+      {logAscentSheet}
+      {/* Host the BLE device picker from inside this route so a connect from the
+        player's lightbulb (when disconnected) presents OVER the player. Claims
+        the picker, suppressing the app-root instance while mounted. */}
+      <DevicePickerSheetHost registerExternal />
+      <HighlightShareHost />
+      <RouteSheetsBusyReporter queueSheetUp={queueSheetUp} />
+    </Animated.View>
   );
 }
 

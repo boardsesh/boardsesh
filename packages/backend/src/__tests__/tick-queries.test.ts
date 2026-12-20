@@ -1330,6 +1330,53 @@ describe('tickQueries — behavior fixes', () => {
       expect(aliased?.layoutId).toBe(8);
     });
 
+    it('userTicks keeps a climb its setter hid again in the logbook of the climber who logged it', async () => {
+      const hidden = CLIMB_PREFIX + 'hidden-after-publish';
+      await insertClimb(hidden, 'Hidden Again', { layoutId: 8, isDraft: true, authorId: OTHER_USER_ID });
+      // Public once: it carries its first publish time.
+      await db.execute(sql`UPDATE board_climbs SET published_at = '2026-07-01T10:00:00.000Z' WHERE uuid = ${hidden}`);
+      await insertTick({
+        uuid: 'tick-hidden-again',
+        climbUuid: hidden,
+        climbedAt: '2026-07-01 12:00:00',
+        status: 'send',
+      });
+
+      const read = async (viewerId: string | null) =>
+        (
+          (await tickQueries.userTicks(
+            undefined,
+            { userId: TEST_USER_ID, boardType: 'kilter' },
+            viewerContext(viewerId),
+          )) as Array<{ uuid: string; layoutId: number | null }>
+        ).find((tick) => tick.uuid === 'tick-hidden-again');
+
+      // The climber's own read resolves the climb.
+      expect((await read(TEST_USER_ID))?.layoutId).toBe(8);
+      // Nobody else sees the hidden climb through that logbook (the tick on it
+      // may be left out altogether, which hides it too).
+      expect((await read(null))?.layoutId ?? null).toBeNull();
+      expect((await read(OTHER_USER_ID + '-stranger'))?.layoutId ?? null).toBeNull();
+    });
+
+    it('userTicks still keeps a never-published draft to its setter', async () => {
+      const draft = CLIMB_PREFIX + 'never-published-draft';
+      await insertClimb(draft, 'Never Public', { layoutId: 8, isDraft: true, authorId: OTHER_USER_ID });
+      await insertTick({
+        uuid: 'tick-never-public',
+        climbUuid: draft,
+        climbedAt: '2026-07-01 12:00:00',
+        status: 'send',
+      });
+
+      const ticks = (await tickQueries.userTicks(
+        undefined,
+        { userId: TEST_USER_ID, boardType: 'kilter' },
+        viewerContext(TEST_USER_ID),
+      )) as Array<{ uuid: string; layoutId: number | null }>;
+      expect(ticks.find((tick) => tick.uuid === 'tick-never-public')?.layoutId).toBeNull();
+    });
+
     it('userGroupedAscentsFeed names the group from the canonical for an aliased tick', async () => {
       const canonicalUuid = CLIMB_PREFIX + 'alias-canonical-grouped';
       const aliasUuid = CLIMB_PREFIX + 'alias-merged-grouped';
@@ -2044,7 +2091,9 @@ describe('tickQueries — behavior fixes', () => {
       const climbs = ['own5', 'own2', 'rated4', 'rated3', 'detached', 'unrated'].map(
         (key) => `${CLIMB_PREFIX}stars-${key}`,
       );
-      for (const climbUuid of climbs) await insertClimb(climbUuid, `Stars ${climbUuid}`);
+      for (const climbUuid of climbs) {
+        await insertClimb(climbUuid, `Stars ${climbUuid}`);
+      }
       const [own5, own2, rated4, rated3, detached, unrated] = climbs;
       // Each on its own day, so every tick is its own group in the grouped feed.
       await insertTick({
@@ -2184,7 +2233,9 @@ describe('tickQueries — behavior fixes', () => {
           label,
         ).toEqual(expected);
         expect(flat.totalCount, label).toBe(expected.length);
-        for (const row of flatRows(flat)) expect(setterUsernames, label).toContain(row.setterUsername);
+        for (const row of flatRows(flat)) {
+          expect(setterUsernames, label).toContain(row.setterUsername);
+        }
         expect(groupedTickUuids(grouped), label).toEqual(expected);
         expect(grouped.totalCount, label).toBe(expected.length);
       }

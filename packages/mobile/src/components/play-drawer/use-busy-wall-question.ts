@@ -70,7 +70,9 @@ export function useBusyWallQuestion({
     setReady(false);
     // Said once, when it appears: the caption is the question; the segments are the answers.
     const current = latest.current.model;
-    if (current) AccessibilityInfo.announceForAccessibility(formatBusyWallCaption(current, t));
+    if (current) {
+      AccessibilityInfo.announceForAccessibility(formatBusyWallCaption(current, t));
+    }
     const timer = setTimeout(() => setReady(true), BUSY_WALL_TAP_DEBOUNCE_MS);
     return () => clearTimeout(timer);
     // Keyed on `armed` alone: a name that resolves later must not restart the
@@ -85,10 +87,14 @@ export function useBusyWallQuestion({
     return armedAt === null || Date.now() - armedAt >= BUSY_WALL_TAP_DEBOUNCE_MS;
   }, []);
   const keep = useCallback(() => {
-    if (accepts()) latest.current.onKeep();
+    if (accepts()) {
+      latest.current.onKeep();
+    }
   }, [accepts]);
   const put = useCallback(() => {
-    if (accepts()) latest.current.onPut();
+    if (accepts()) {
+      latest.current.onPut();
+    }
   }, [accepts]);
 
   return { model, keep, put };

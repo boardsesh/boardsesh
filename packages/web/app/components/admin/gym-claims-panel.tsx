@@ -39,12 +39,16 @@ type GraphqlErrorLike = { extensions?: { code?: unknown } | null };
  * fix is to deny it or run a deliberate handover — not to retry.
  */
 function failureCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
   const graphqlErrors = Array.isArray(response?.errors) ? response.errors : [];
   for (const graphqlError of graphqlErrors) {
     const code = graphqlError.extensions?.code;
-    if (typeof code === 'string') return code;
+    if (typeof code === 'string') {
+      return code;
+    }
   }
   return null;
 }
@@ -62,7 +66,9 @@ export default function GymClaimsPanel() {
 
   const fetchClaims = useCallback(
     async (offset = 0) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -93,7 +99,9 @@ export default function GymClaimsPanel() {
 
   const review = useCallback(
     async (claimId: string, decision: 'approve' | 'deny') => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       setPendingId(claimId);
       try {
         const client = createGraphQLHttpClient(token);
@@ -157,7 +165,18 @@ export default function GymClaimsPanel() {
                     <Avatar src={claim.claimantAvatarUrl || undefined} sx={{ width: 28, height: 28, fontSize: 12 }}>
                       {claim.claimantDisplayName?.[0]?.toUpperCase()}
                     </Avatar>
-                    <Typography variant="body2">{claim.claimantDisplayName || claim.claimantUserId}</Typography>
+                    <Box>
+                      <Typography variant="body2">{claim.claimantDisplayName || claim.claimantUserId}</Typography>
+                      {claim.claimantAccountAgeDays != null && (
+                        <Typography variant="caption" color="text.secondary">
+                          {t('gymClaims.claimantHistory', {
+                            days: claim.claimantAccountAgeDays,
+                            ticks: claim.claimantTickCount ?? 0,
+                            gyms: claim.claimantGymsHeld ?? 0,
+                          })}
+                        </Typography>
+                      )}
+                    </Box>
                   </Box>
                 </TableCell>
                 <TableCell>{claim.gymName}</TableCell>

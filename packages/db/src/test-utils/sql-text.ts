@@ -11,9 +11,15 @@
  * from production code.
  */
 export function sqlText(query: unknown): string {
-  if (query === null || typeof query !== 'object') return '';
+  if (query === null || typeof query !== 'object') {
+    return '';
+  }
   const chunk = query as { value?: string[]; queryChunks?: unknown[] };
-  if (Array.isArray(chunk.value)) return chunk.value.join('');
-  if (Array.isArray(chunk.queryChunks)) return chunk.queryChunks.map(sqlText).join('');
+  if (Array.isArray(chunk.value)) {
+    return chunk.value.join('');
+  }
+  if (Array.isArray(chunk.queryChunks)) {
+    return chunk.queryChunks.map(sqlText).join('');
+  }
   return '';
 }

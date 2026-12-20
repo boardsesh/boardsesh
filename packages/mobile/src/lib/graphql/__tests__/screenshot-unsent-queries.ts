@@ -27,19 +27,33 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'BoardClimbRecentSenders',
   'BoardHistory',
   'BoardHistoryPage',
+  // Pinned wall feeds contain no Aurora imports; the grade hook stays disabled.
+  // screenshot-fixture-drift.test.ts guards that evidence before allowing this exemption.
+  'BoardPresenceClimbGrades',
   // The owner's invite link: only the Share sheet of a Followers or Invite-only board asks.
   'BoardShareLink',
-  'BoardShareLinkPreview', // Only incoming invite links; screenshot flows do not open one.
+  'BoardShareLinkEligibility', // Signed-in invite eligibility; no screenshot flow opens one.
   'BoardseshGrade',
   'BoardseshGradesForAngles',
   'BrowseProposals',
   'ClimbStatsHistory',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
+  // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
+  // reads wait for its first focus. No capture flow focuses Discover: store shots are view
+  // stories (the Discover shot draws fixture covers), and the smoke flow never opens Discover.
+  'DiscoverMixesWithCovers',
+  'DiscoverPlaylistsWithCover',
+  // The add-a-board wizard's gym steps (#8151): behind add-board-wizard, which capture flows don't open.
+  'ExistingWallCandidates',
+  // The add-a-board wizard's Add your gym step (/boards/add/new-gym): no capture flow adds a gym.
+  'FindSimilarGyms',
   'GetActivityFeed',
   'GetAngles',
   'GetBetaLinks',
   'GetBoardBySlug',
+  // Report a problem: only the report review sheet asks, behind a report notification or a menu row.
+  'GetBoardReports',
   'GetBoardsBySerialNumbers',
   'GetClimbLogs',
   'GetClimbLostHolds',
@@ -50,9 +64,29 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetDeleteAccountInfo',
   'GetFollowers',
   'GetFollowing',
+  // Friends' boards and Whose board?: only the board picker and the add-a-board wizard ask.
+  'GetFriendsBoards',
   'GetGroupedNotifications',
   'GetGym',
+  // The gym page: only a pasted gym link asks by slug, and no capture flow opens the page.
+  'GetGymBySlug',
+  'GetGymDeleteState', // Only the gym-edit screen asks, and no capture flow opens it.
   'GetGymMembers',
+  'GetGymPendingClaim',
+  'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
+  // The library list with chips (#8387): only /discover/all sends it, reached from Discover or the
+  // My playlists "See all"; no capture flow opens either (store shots are view stories, the
+  // smoke flow never opens Discover).
+  'GetLibraryPlaylists',
+  // Discover's quick grid, saved and own lists with their cover climbs (#8476): only the Discover
+  // hub sends them, after its first focus, and no capture flow focuses Discover (see above).
+  'GetLibraryPlaylistsWithCover',
+  // "Bring your logbook": the Home card and the replay ask only with the
+  // logbook-import-onboarding flag on, and it is off in every capture.
+  'GetLogbookArrival',
+  'GetLogbookImportOffer',
+  'GetLogbookImportOfferBeforeFirstBoard',
+  'GetLogbookImports',
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',
@@ -61,37 +95,60 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetMyRoles',
   'GetMySprayWallLifecycle',
   'GetMySprayWalls',
-  'GetNearbySessions',
   'GetNotificationActors',
   'GetNotifications',
   // Only a real BLE scan sends observed identities; capture flows do not scan.
   'GetObservedBoardSerialMatches',
+  // The picker's In range slot; a capture's scan goes through the screenshot transport and hears nothing.
+  'GetObservedBoardSerialMatchesWithRequestCards',
+  'GetOwnPlaylistsWithCover', // Discover's quick grid; see GetLibraryPlaylistsWithCover.
   'GetPlaylist',
   'GetPlaylistClimbs',
   // A playlist's or smart list's setter picker (#6651): only a tap inside its filter sheet asks.
+  // Discover's empty-state ladder (#8387). Discover's reads wait for its first focus, and no
+  // capture flow focuses it: store shots are view stories, the smoke flow never opens Discover.
+  'GetPlaylistScopeCounts',
   'GetPlaylistSetters',
   'GetPlaylistsForClimb',
   'GetPlaylistsForClimbs',
   'GetPopularBoardConfigs',
+  // The one-scroll Profile (#8682), behind profile-summary, off by default; captures shoot the tabs.
+  // Its Benchmarks card and detail screen ask for benchmark completion on the same page.
+  'GetProfileBenchmarks',
+  'GetProfileSummary',
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
+  // Strava session actions are gated off in native screenshot captures.
+  // Recorded sessions retain GetSessionDetail and have no native share host.
+  'GetSessionDetailWithArtwork',
   'GetSessionHealthExport',
+  'GetSessionIntegrationExport',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
+  // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow
+  // focuses Discover (see DiscoverPlaylistsWithCover).
+  'GetSetterAvatars',
   // Spray-only detail; the recorded capture flows use catalogue boards.
   'GetSprayClimb',
   'GetSprayWallDraftRenderData',
   'GetSprayWallForLink',
-  'GetSprayWallHoldUsage',
+  // Only saving hold removals asks; capture flows never save changes to a live wall.
+  'GetSprayWallHoldUsageSummary',
   'GetSprayWallLedSetup',
   'GetSprayWallReports',
+  // Recorded picker/summary boards are catalogue boards. Feed spray thumbnails use the climb renderer.
+  'GetSprayWallThumbnail',
   'GetSprayWallTrainingConsent',
   'GetSprayWallWithVersions',
+  // The session summary's Strava offer asks only while it is about to show, and screenshot mode never offers it.
+  'GetStravaSlots',
   'GetUserAscentCaptionMatches',
-  'GetUserAscentsFeed',
+  // The Logbook's session grouping sends these only with the logbook-sessions flag on; captures run with it off.
+  'GetUserAscentsFeedWithSessions',
   'GetUserClimbs',
   'GetUserDataExport',
   'GetUserDataExportDownload',
+  'GetUserGroupedAscentsFeedWithSessions',
   // The Logbook setter picker; no capture flow opens it.
   'GetUserLoggedSetters',
   // Scoped offline registration only; mobile library/picker use GetAllUserPlaylists.
@@ -106,6 +163,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.
   'QaPreviews',
+  // Only a follow/board request push opens the inbox with request=UUID; captures never tap pushes.
+  'RequestNotification',
   // Only explicit partner history links open this route; captures never visit it.
   'ResolvePartnerSessionHistory',
   'ResourceAccessRequests',
@@ -114,7 +173,11 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'SearchBoards',
   'SearchClimbsCount',
   'SearchGyms',
-  'SearchPlaces', // Browser-only city suggestions; native Maestro captures keep the native geocoder.
+  // Town suggestions under a gym search field (/gyms, the add-a-board gym step): only sent
+  // once 3+ characters are typed there, and no capture flow types into a gym search.
+  'SearchPlaces',
+  // Discover's playlist search (#8387): only the header's search glyph opens it.
+  'SearchPlaylists',
   'SearchUsers',
   'SimilarClimbs',
   'SprayDetection',

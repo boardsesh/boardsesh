@@ -31,13 +31,17 @@ vi.mock('../../graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: mocks.activeBoard }),
   getActiveBoardWriteGeneration: () => mocks.writeGeneration,
   useSetActiveBoardIfCurrentGeneration: () => async (expectedGeneration: number, boardToSet: UserBoard) => {
-    if (expectedGeneration !== mocks.writeGeneration) return false;
+    if (expectedGeneration !== mocks.writeGeneration) {
+      return false;
+    }
     mocks.writeGeneration += 1;
     await mocks.setActiveBoard(boardToSet);
     return true;
   },
   useClearActiveBoardIfCurrentGeneration: () => async (expectedGeneration: number) => {
-    if (expectedGeneration !== mocks.writeGeneration) return false;
+    if (expectedGeneration !== mocks.writeGeneration) {
+      return false;
+    }
     mocks.writeGeneration += 1;
     await mocks.clearActiveBoard();
     return true;

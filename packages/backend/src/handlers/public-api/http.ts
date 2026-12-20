@@ -19,6 +19,7 @@ export type PublicApiRouteKind =
   | 'logbook-changes'
   | 'logbook-tick'
   | 'logbook-session'
+  | 'logbook-images'
   | 'openapi'
   | 'workouts-create'
   | 'workouts-list'
@@ -45,6 +46,7 @@ export const PUBLIC_API_ROUTES: readonly PublicApiRoute[] = [
   { method: 'GET', pathname: '/v1/me', kind: 'me' },
   { method: 'DELETE', pathname: '/v1/connection', kind: 'connection' },
   { method: 'GET', pathname: '/v1/logbook/changes', kind: 'logbook-changes' },
+  { method: 'GET', pathname: '/v1/logbook/images', kind: 'logbook-images' },
   { method: 'GET', pathname: '/v1/openapi.json', kind: 'openapi' },
   { method: 'POST', pathname: '/v1/workouts', kind: 'workouts-create' },
   { method: 'GET', pathname: '/v1/workouts', kind: 'workouts-list' },
@@ -56,13 +58,17 @@ const TICK_ROUTE: PublicApiRoute = { method: 'GET', pathname: `${TICK_PATH_PREFI
 
 /** The path exactly as sent: a trailing slash, different case or encoded byte is another path. */
 function requestTargetPath(requestTarget: string | undefined): string {
-  if (!requestTarget) return '';
+  if (!requestTarget) {
+    return '';
+  }
   const queryStart = requestTarget.indexOf('?');
   return queryStart === -1 ? requestTarget : requestTarget.slice(0, queryStart);
 }
 
 function tickIdSegment(pathname: string): string | undefined {
-  if (!pathname.startsWith(TICK_PATH_PREFIX)) return undefined;
+  if (!pathname.startsWith(TICK_PATH_PREFIX)) {
+    return undefined;
+  }
   const segment = pathname.slice(TICK_PATH_PREFIX.length);
   return segment.length > 0 && !segment.includes('/') ? segment : undefined;
 }
@@ -73,15 +79,54 @@ export function matchPublicApiRoute(
 ): PublicApiRequestRoute | undefined {
   const pathname = requestTargetPath(requestTarget);
   const fixed = PUBLIC_API_ROUTES.find((route) => route.method === method && route.pathname === pathname);
-  if (fixed) return fixed;
+  if (fixed) {
+    return fixed;
+  }
   const workoutMatch = /^\/v1\/workouts\/(wk_[A-Za-z0-9_-]{1,100})$/.exec(pathname);
-  if (workoutMatch && (method === 'GET' || method === 'DELETE'))
+  if (workoutMatch && (method === 'GET' || method === 'DELETE')) {
     return { method, pathname, kind: method === 'GET' ? 'workout-get' : 'workout-cancel', workoutId: workoutMatch[1] };
+  }
   const tickId = method === TICK_ROUTE.method ? tickIdSegment(pathname) : undefined;
   const sessionMatch = /^\/v1\/logbook\/sessions\/([^/]+)$/.exec(pathname);
-  if (sessionMatch && method === 'GET')
+  if (sessionMatch && method === 'GET') {
     return { method, pathname, kind: 'logbook-session', sessionId: sessionMatch[1] };
+  }
   return tickId === undefined ? undefined : { ...TICK_ROUTE, tickId };
+}
+
+/** `/v1/images/{token}.{ext}`: one path segment, split at its last dot (the token holds dots of its own). */
+const CLIMB_IMAGE_PATH = /^\/v1\/images\/([^/]+)$/;
+
+/** A request for an image URL minted by `GET /v1/logbook/images`. Served with no bearer token. */
+export interface ClimbImageRequest {
+  method: 'GET' | 'HEAD' | 'OPTIONS';
+  /** Everything before the last dot. Opened and checked by the route. */
+  token: string;
+  /** Everything after the last dot; empty when there is none. */
+  ext: string;
+  /** Whether the request target carries a query string, which no minted URL has. */
+  hasQuery: boolean;
+}
+
+export function matchClimbImageRequest(
+  method: string | undefined,
+  requestTarget: string | undefined,
+): ClimbImageRequest | undefined {
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    return undefined;
+  }
+  const pathname = requestTargetPath(requestTarget);
+  const segment = CLIMB_IMAGE_PATH.exec(pathname)?.[1];
+  if (segment === undefined) {
+    return undefined;
+  }
+  const lastDot = segment.lastIndexOf('.');
+  return {
+    method,
+    token: lastDot === -1 ? segment : segment.slice(0, lastDot),
+    ext: lastDot === -1 ? '' : segment.slice(lastDot + 1),
+    hasQuery: requestTarget !== pathname,
+  };
 }
 
 /**
@@ -92,13 +137,20 @@ export function matchPublicApiPreflight(
   method: string | undefined,
   requestTarget: string | undefined,
 ): PublicApiRoute | undefined {
-  if (method !== 'OPTIONS') return undefined;
+  if (method !== 'OPTIONS') {
+    return undefined;
+  }
   const pathname = requestTargetPath(requestTarget);
   const fixed = PUBLIC_API_ROUTES.find((route) => route.kind !== 'openapi' && route.pathname === pathname);
-  if (fixed) return fixed;
-  if (/^\/v1\/workouts\/wk_[A-Za-z0-9_-]{1,100}$/.test(pathname))
+  if (fixed) {
+    return fixed;
+  }
+  if (/^\/v1\/workouts\/wk_[A-Za-z0-9_-]{1,100}$/.test(pathname)) {
     return { method: 'GET', pathname, kind: 'workout-get' };
-  if (/^\/v1\/logbook\/sessions\/[^/]+$/.test(pathname)) return { method: 'GET', pathname, kind: 'logbook-session' };
+  }
+  if (/^\/v1\/logbook\/sessions\/[^/]+$/.test(pathname)) {
+    return { method: 'GET', pathname, kind: 'logbook-session' };
+  }
   return tickIdSegment(pathname) === undefined ? undefined : TICK_ROUTE;
 }
 
@@ -115,9 +167,13 @@ export type ParsedBearer =
   | { token?: undefined; problem: 'missing' | 'malformed' };
 
 export function parseBearerAuthorization(header: string | undefined): ParsedBearer {
-  if (header === undefined || header === '') return { problem: 'missing' };
+  if (header === undefined || header === '') {
+    return { problem: 'missing' };
+  }
   const token = BEARER_AUTHORIZATION.exec(header)?.[1];
-  if (!token || token.length > MAX_BEARER_LENGTH) return { problem: 'malformed' };
+  if (!token || token.length > MAX_BEARER_LENGTH) {
+    return { problem: 'malformed' };
+  }
   return { token };
 }
 
@@ -139,11 +195,17 @@ const SIGN_IN_PROVIDER_IMAGE_HOSTS: ReadonlyArray<(hostname: string) => boolean>
  * pointed at an internal host or its own cloud metadata service.
  */
 function isServableAvatarUrl(candidate: string, mediaBaseUrl: string | null): boolean {
-  if (!URL.canParse(candidate)) return false;
+  if (!URL.canParse(candidate)) {
+    return false;
+  }
   const url = new URL(candidate);
-  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) {
+    return false;
+  }
   const mediaOrigin = mediaBaseUrl && URL.canParse(mediaBaseUrl) ? new URL(mediaBaseUrl).origin : null;
-  if (url.origin === mediaOrigin) return true;
+  if (url.origin === mediaOrigin) {
+    return true;
+  }
   return SIGN_IN_PROVIDER_IMAGE_HOSTS.some((isProviderHost) => isProviderHost(url.hostname));
 }
 
@@ -157,14 +219,20 @@ function isServableAvatarUrl(candidate: string, mediaBaseUrl: string | null): bo
  */
 export function publicAvatarUrl(stored: string | null, mediaBaseUrl: string | null): string | null {
   const trimmed = stored?.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   let candidate: string | null = trimmed;
   if (trimmed.startsWith('/static/')) {
-    if (!mediaBaseUrl) return null;
+    if (!mediaBaseUrl) {
+      return null;
+    }
     const relative = new URL(trimmed, 'https://backend.invalid');
     candidate = staticPathToMediaRedirect(relative.pathname, relative.searchParams, mediaBaseUrl);
   }
-  if (!candidate || !isServableAvatarUrl(candidate, mediaBaseUrl)) return null;
+  if (!candidate || !isServableAvatarUrl(candidate, mediaBaseUrl)) {
+    return null;
+  }
   // Send the URL as this parser understood it, never the raw string. Parsers
   // disagree on oddities such as `https://good.host\@other.host/`: WHATWG reads
   // good.host, curl and Python read other.host. The serialized form

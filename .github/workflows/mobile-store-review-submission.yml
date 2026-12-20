@@ -23,6 +23,12 @@ on:
         type: string
         required: true
         default: '18'
+      release_type:
+        description: 'Expected existing app release policy; checked without changing it'
+        type: choice
+        options: [MANUAL, AFTER_APPROVAL]
+        default: MANUAL
+        required: true
       cpp_review_context_version_id:
         description: 'Required for CPP-only: exact approved app-version ID Apple uses for review information; omit when submitting an app version'
         type: string
@@ -87,6 +93,7 @@ jobs:
         env:
           REVIEW_ACTION: ${{ inputs.action }}
           REVIEW_SURFACES: ${{ inputs.surfaces }}
+          REVIEW_RELEASE_TYPE: ${{ inputs.release_type }}
           REVIEW_SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
           CPP_REVIEW_CONTEXT_VERSION_ID: ${{ inputs.cpp_review_context_version_id }}
           RELEASE_VERSION: ${{ inputs.version }}
@@ -105,7 +112,7 @@ jobs:
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           chmod 600 "$ASC_KEY_PATH"
           printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 --decode > "$ASC_KEY_PATH"
-          bundle exec fastlane ios review_submission "action:$REVIEW_ACTION" "surfaces:$REVIEW_SURFACES"
+          bundle exec fastlane ios review_submission "action:$REVIEW_ACTION" "surfaces:$REVIEW_SURFACES" "release_type:$REVIEW_RELEASE_TYPE"
       - name: Retain reviewed snapshot and submission receipt
         if: always()
         uses: actions/upload-artifact@v4

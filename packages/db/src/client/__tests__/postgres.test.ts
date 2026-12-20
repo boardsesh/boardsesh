@@ -110,8 +110,11 @@ void describe('postgres client', () => {
       } finally {
         await dedicated.end();
         await closePool();
-        if (previousUrl === undefined) delete process.env.DATABASE_URL;
-        else process.env.DATABASE_URL = previousUrl;
+        if (previousUrl === undefined) {
+          delete process.env.DATABASE_URL;
+        } else {
+          process.env.DATABASE_URL = previousUrl;
+        }
       }
     });
 
@@ -133,7 +136,9 @@ void describe('postgres client', () => {
         assert.equal(process.env.DATABASE_URL, undefined);
       } finally {
         await pool.end();
-        if (previousUrl !== undefined) process.env.DATABASE_URL = previousUrl;
+        if (previousUrl !== undefined) {
+          process.env.DATABASE_URL = previousUrl;
+        }
       }
     });
   });
@@ -147,8 +152,11 @@ void describe('postgres client', () => {
       const previous: Record<string, string | undefined> = {};
       for (const [name, value] of Object.entries(env)) {
         previous[name] = process.env[name];
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
       }
       await closePool();
       try {
@@ -156,8 +164,11 @@ void describe('postgres client', () => {
       } finally {
         await closePool();
         for (const [name, value] of Object.entries(previous)) {
-          if (value === undefined) delete process.env[name];
-          else process.env[name] = value;
+          if (value === undefined) {
+            delete process.env[name];
+          } else {
+            process.env[name] = value;
+          }
         }
       }
     }
@@ -223,8 +234,11 @@ void describe('postgres client', () => {
         process.env.DB_POOL_MAX = 'abc';
         assert.equal(resolvePoolMax(7), 7);
       } finally {
-        if (previous === undefined) delete process.env.DB_POOL_MAX;
-        else process.env.DB_POOL_MAX = previous;
+        if (previous === undefined) {
+          delete process.env.DB_POOL_MAX;
+        } else {
+          process.env.DB_POOL_MAX = previous;
+        }
       }
     });
 
@@ -245,8 +259,11 @@ void describe('postgres client', () => {
         process.env.DB_POOL_MAX = '1000000';
         assert.equal(resolvePoolMax(), 100);
       } finally {
-        if (previous === undefined) delete process.env.DB_POOL_MAX;
-        else process.env.DB_POOL_MAX = previous;
+        if (previous === undefined) {
+          delete process.env.DB_POOL_MAX;
+        } else {
+          process.env.DB_POOL_MAX = previous;
+        }
       }
     });
 
@@ -336,8 +353,11 @@ void describe('postgres client', () => {
   void describe('applyRequestPoolDefaults', () => {
     async function withIdleTimeoutVariable(value: string | undefined, run: () => Promise<void>) {
       const previous = process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS;
-      if (value === undefined) delete process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS;
-      else process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = value;
+      if (value === undefined) {
+        delete process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS;
+      } else {
+        process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = value;
+      }
       const { closePool, closeReadPool } = await import('../postgres');
       await closePool();
       await closeReadPool();
@@ -346,8 +366,11 @@ void describe('postgres client', () => {
       } finally {
         await closePool();
         await closeReadPool();
-        if (previous === undefined) delete process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS;
-        else process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = previous;
+        if (previous === undefined) {
+          delete process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS;
+        } else {
+          process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS = previous;
+        }
       }
     }
 
@@ -418,7 +441,9 @@ void describe('postgres client', () => {
         await closeReadPool();
         await closePool();
       } finally {
-        if (previous !== undefined) process.env.READ_REPLICA_URL = previous;
+        if (previous !== undefined) {
+          process.env.READ_REPLICA_URL = previous;
+        }
       }
     });
 
@@ -435,8 +460,11 @@ void describe('postgres client', () => {
         await closeReadPool();
         await closePool();
       } finally {
-        if (previous === undefined) delete process.env.READ_REPLICA_URL;
-        else process.env.READ_REPLICA_URL = previous;
+        if (previous === undefined) {
+          delete process.env.READ_REPLICA_URL;
+        } else {
+          process.env.READ_REPLICA_URL = previous;
+        }
       }
     });
 

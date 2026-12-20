@@ -31,6 +31,7 @@ function makeInput(
   return {
     t: echo,
     rest: {
+      personal: { label: 'Only my climbs', description: 'Personal rest', enabled: false, onChange: vi.fn() },
       targetSeconds: 180,
       mode: 'afterTick',
       autoAdvance: false,
@@ -56,7 +57,9 @@ function rowsOf(input: TimersModelInput) {
 }
 function find<T>(input: TimersModelInput, key: string, kind: string): T {
   const row = rowsOf(input).find((candidate) => candidate.key === key);
-  if (row?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (row?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row as T;
 }
 
@@ -65,6 +68,7 @@ describe('buildTimersModel', () => {
     expect(buildTimersModel(makeInput()).sections.map((section) => section.key)).toEqual(['rest', 'cues']);
     expect(rowsOf(makeInput()).map((row) => row.key)).toEqual([
       'restLength',
+      'restTimerPersonal',
       'restMode',
       'autoAdvance',
       'countdownCues',
@@ -305,6 +309,7 @@ describe('the gym timer section', () => {
     });
     expect(rowsOf(input).map((row) => row.key)).toEqual([
       'restLength',
+      'restTimerPersonal',
       'restMode',
       'autoAdvance',
       'countdownCues',

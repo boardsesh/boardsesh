@@ -59,18 +59,27 @@ function issuedSession(response: Response, name: string): string | null {
     const [pair] = header.split(';');
     const separator = pair.indexOf('=');
     const cookieName = pair.slice(0, separator);
-    if (separator < 0 || (cookieName !== name && !cookieName.startsWith(`${name}.`))) continue;
+    if (separator < 0 || (cookieName !== name && !cookieName.startsWith(`${name}.`))) {
+      continue;
+    }
     const content = pair.slice(separator + 1);
-    if (!content || /;\s*Max-Age=0(?:;|$)/i.test(header)) continue;
+    if (!content || /;\s*Max-Age=0(?:;|$)/i.test(header)) {
+      continue;
+    }
     entries.push({ name: cookieName, content });
   }
-  if (entries.length === 0 || new Set(entries.map((entry) => entry.name)).size !== entries.length) return null;
-  if (entries.some((entry) => entry.name === name))
+  if (entries.length === 0 || new Set(entries.map((entry) => entry.name)).size !== entries.length) {
+    return null;
+  }
+  if (entries.some((entry) => entry.name === name)) {
     return entries.length === 1 ? decodeURIComponent(entries[0].content) : null;
+  }
   entries.sort(
     (first, second) => Number(first.name.slice(name.length + 1)) - Number(second.name.slice(name.length + 1)),
   );
-  if (entries.some((entry, index) => entry.name !== `${name}.${index}`)) return null;
+  if (entries.some((entry, index) => entry.name !== `${name}.${index}`)) {
+    return null;
+  }
   return decodeURIComponent(entries.map((entry) => entry.content).join(''));
 }
 
@@ -81,7 +90,9 @@ export function createWebOAuthIdentityAuthRequest(
   clientFactory: () => WebOAuthCommandClient = createWebOAuthCommandClient,
 ) {
   const { provider, flow, actorCookie, webSession } = binding;
-  if (webSession && actorCookie !== null) throw new AuthBackendUnavailableError();
+  if (webSession && actorCookie !== null) {
+    throw new AuthBackendUnavailableError();
+  }
   let outcome: ResolvedIdentity | undefined;
   let unavailable = false;
   let encoded: string | undefined;
@@ -89,19 +100,29 @@ export function createWebOAuthIdentityAuthRequest(
     unavailable = true;
     throw new AuthBackendUnavailableError();
   };
-  if (!base.adapter || base.session?.strategy !== 'jwt') return rejectUnavailable();
+  if (!base.adapter || base.session?.strategy !== 'jwt') {
+    return rejectUnavailable();
+  }
   const denyMutation = (): never => rejectUnavailable();
   const adapter: Adapter = {
     ...base.adapter,
     async getUserByAccount(account) {
-      if (account.provider !== provider) return rejectUnavailable();
+      if (account.provider !== provider) {
+        return rejectUnavailable();
+      }
       // Prevent stock email/account heuristics before the compound command.
-      if (!outcome) return null;
-      if (account.providerAccountId !== outcome.account.providerAccountId) return rejectUnavailable();
+      if (!outcome) {
+        return null;
+      }
+      if (account.providerAccountId !== outcome.account.providerAccountId) {
+        return rejectUnavailable();
+      }
       return adapterUser(outcome);
     },
     async getUser(userId) {
-      if (!outcome || userId !== outcome.user.id) return rejectUnavailable();
+      if (!outcome || userId !== outcome.user.id) {
+        return rejectUnavailable();
+      }
       return adapterUser(outcome);
     },
     async getUserByEmail() {
@@ -145,7 +166,9 @@ export function createWebOAuthIdentityAuthRequest(
     ...base,
     adapter,
     providers: base.providers.map((configured) => {
-      if (configured.type !== 'oauth' || (configured.options?.id ?? configured.id) !== provider) return configured;
+      if (configured.type !== 'oauth' || (configured.options?.id ?? configured.id) !== provider) {
+        return configured;
+      }
       return {
         ...configured,
         allowDangerousEmailAccountLinking: false,
@@ -154,14 +177,17 @@ export function createWebOAuthIdentityAuthRequest(
     }),
     debug: false,
     logger: createWebOAuthLogger(() => {
-      if (outcome) unavailable = true;
+      if (outcome) {
+        unavailable = true;
+      }
     }),
     callbacks: {
       ...base.callbacks,
       async signIn(parameters) {
         const account = parameters.account;
-        if (!account || account.type !== 'oauth' || account.provider !== provider || !account.providerAccountId)
+        if (!account || account.type !== 'oauth' || account.provider !== provider || !account.providerAccountId) {
           return rejectUnavailable();
+        }
         try {
           const idToken = typeof account.id_token === 'string' && account.id_token ? account.id_token : undefined;
           const sessionRequest: WebOAuthSessionRequest | undefined = webSession && {
@@ -182,7 +208,9 @@ export function createWebOAuthIdentityAuthRequest(
             },
             sessionRequest,
           );
-          if (reply.outcome === 'denied') return ACTIONABLE_DENIAL_REDIRECTS[reply.code] ?? false;
+          if (reply.outcome === 'denied') {
+            return ACTIONABLE_DENIAL_REDIRECTS[reply.code] ?? false;
+          }
           outcome = reply;
           return true;
         } catch {
@@ -191,7 +219,9 @@ export function createWebOAuthIdentityAuthRequest(
       },
       async jwt(parameters) {
         try {
-          if (!outcome || parameters.user?.id !== outcome.user.id) return rejectUnavailable();
+          if (!outcome || parameters.user?.id !== outcome.user.id) {
+            return rejectUnavailable();
+          }
           const proofParameters = {
             ...parameters,
             user: {
@@ -200,8 +230,9 @@ export function createWebOAuthIdentityAuthRequest(
             },
           };
           const token = base.callbacks?.jwt ? await base.callbacks.jwt(proofParameters) : parameters.token;
-          if (token.sub !== outcome.user.id || typeof token.authSessionId !== 'string' || !token.authSessionId)
+          if (token.sub !== outcome.user.id || typeof token.authSessionId !== 'string' || !token.authSessionId) {
             return rejectUnavailable();
+          }
           // Stock sees the compound-created account as an existing row. Keep
           // the installed client's creation receipt accurate without changing SID.
           if (provider === 'apple' || provider === 'google') {
@@ -239,7 +270,9 @@ export function createWebOAuthIdentityAuthRequest(
       },
       async signIn(parameters) {
         try {
-          if (!outcome || parameters.user.id !== outcome.user.id) return rejectUnavailable();
+          if (!outcome || parameters.user.id !== outcome.user.id) {
+            return rejectUnavailable();
+          }
           await base.events?.signIn?.({ ...parameters, isNewUser: outcome.createdUser });
         } catch {
           return rejectUnavailable();
@@ -255,17 +288,22 @@ export function createWebOAuthIdentityAuthRequest(
       ...(webSession ? { decode: async () => null } : {}),
       async encode(parameters) {
         try {
-          if (!outcome) return rejectUnavailable();
+          if (!outcome) {
+            return rejectUnavailable();
+          }
           const result = await (base.jwt?.encode ?? encode)(parameters);
           const claims = await (base.jwt?.decode ?? decode)({
             token: result,
             secret: parameters.secret,
             salt: parameters.salt,
           });
-          if (claims?.sub !== outcome.user.id || typeof claims.authSessionId !== 'string' || !claims.authSessionId)
+          if (claims?.sub !== outcome.user.id || typeof claims.authSessionId !== 'string' || !claims.authSessionId) {
             return rejectUnavailable();
+          }
           // The legacy twin must name the session this sign-in issued, or nothing is published.
-          if (webSession && claims.authSessionId !== outcome.webSession?.sessionId) return rejectUnavailable();
+          if (webSession && claims.authSessionId !== outcome.webSession?.sessionId) {
+            return rejectUnavailable();
+          }
           encoded = result;
           return result;
         } catch {
@@ -282,9 +320,13 @@ export function createWebOAuthIdentityAuthRequest(
     issuedWebSession: (): IssuedWebSessionReply | undefined => (unavailable ? undefined : outcome?.webSession),
     publicationMatches(response: Response): boolean {
       try {
-        if (!outcome || unavailable || !encoded || response.status >= 400) return false;
+        if (!outcome || unavailable || !encoded || response.status >= 400) {
+          return false;
+        }
         const location = response.headers.get('Location');
-        if (location && new URL(location, 'https://auth.invalid').searchParams.has('error')) return false;
+        if (location && new URL(location, 'https://auth.invalid').searchParams.has('error')) {
+          return false;
+        }
         const cookieName = options.cookies?.sessionToken?.name;
         return !!cookieName && issuedSession(response, cookieName) === encoded;
       } catch {

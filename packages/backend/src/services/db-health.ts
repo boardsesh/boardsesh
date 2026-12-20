@@ -62,9 +62,13 @@ export const PROBE_SQL = "select 1 as ok, current_setting('max_parallel_workers_
  * be the thing that throws.
  */
 function readMaxParallelWorkersPerGather(rows: unknown): string | null {
-  if (!Array.isArray(rows) || rows.length === 0) return null;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return null;
+  }
   const first = rows[0];
-  if (!first || typeof first !== 'object') return null;
+  if (!first || typeof first !== 'object') {
+    return null;
+  }
   const { mpwpg } = first as { mpwpg?: unknown };
   return typeof mpwpg === 'string' ? mpwpg : null;
 }
@@ -199,7 +203,9 @@ async function runProbe(options: ProbeOptions): Promise<DatabaseHealth> {
       maxParallelWorkersPerGather: readMaxParallelWorkersPerGather(outcome.rows),
     };
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -219,8 +225,12 @@ function cancelQuietly(query: ReturnType<PoolInstance['unsafe']>): void {
 function describeError(error: unknown): string {
   if (error && typeof error === 'object') {
     const { code, message } = error as { code?: unknown; message?: unknown };
-    if (typeof code === 'string' && code.length > 0) return code;
-    if (typeof message === 'string' && message.length > 0) return message.slice(0, 200);
+    if (typeof code === 'string' && code.length > 0) {
+      return code;
+    }
+    if (typeof message === 'string' && message.length > 0) {
+      return message.slice(0, 200);
+    }
   }
   return 'unknown error';
 }

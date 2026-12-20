@@ -78,7 +78,9 @@ function meanAbsoluteError(values: number[]): number {
 }
 
 function bootstrapImprovementLowerBound(improvements: number[]): number {
-  if (improvements.length === 0) return 0;
+  if (improvements.length === 0) {
+    return 0;
+  }
   let seed = 3543;
   const samples: number[] = [];
   for (let sampleIndex = 0; sampleIndex < 200; sampleIndex++) {
@@ -165,8 +167,12 @@ export function evaluateTensionBenchmarkHoldout(predictions: TensionBenchmarkPre
 }
 
 function trafficBucket(ascensionistCount: number): string {
-  if (ascensionistCount >= 100) return 'traffic_100_plus';
-  if (ascensionistCount >= 20) return 'traffic_20_99';
+  if (ascensionistCount >= 100) {
+    return 'traffic_100_plus';
+  }
+  if (ascensionistCount >= 20) {
+    return 'traffic_20_99';
+  }
   return 'traffic_under_20';
 }
 
@@ -197,7 +203,9 @@ function evaluateBenchmarkSegments(scored: TensionBenchmarkPrediction[]): GateRe
   let worstRegression = 0;
   let worstSegment = '';
   for (const [segmentKey, segmentRows] of segments) {
-    if (segmentRows.length < GATE_BENCHMARK_SEGMENT_MIN_ROWS) continue;
+    if (segmentRows.length < GATE_BENCHMARK_SEGMENT_MIN_ROWS) {
+      continue;
+    }
     checkedSegments += 1;
     const stage1Mae = meanAbsoluteError(
       segmentRows.map((prediction) => (prediction.stage1Grade as number) - prediction.benchmarkDifficulty),
@@ -210,7 +218,9 @@ function evaluateBenchmarkSegments(scored: TensionBenchmarkPrediction[]): GateRe
       worstRegression = regression;
       worstSegment = segmentKey;
     }
-    if (regression > GATE_BENCHMARK_SEGMENT_TOLERANCE) violations += 1;
+    if (regression > GATE_BENCHMARK_SEGMENT_TOLERANCE) {
+      violations += 1;
+    }
   }
 
   return {
@@ -371,7 +381,9 @@ export function combineDeherdedSignals(signals: readonly DeherdedGradeSignal[]):
   let signalCount = 0;
 
   for (const signal of signals) {
-    if (!finiteNumber(signal.grade)) continue;
+    if (!finiteNumber(signal.grade)) {
+      continue;
+    }
     let signalWeight: number;
     if (signal.weight !== undefined && signal.weight !== null && Number.isFinite(signal.weight) && signal.weight > 0) {
       signalWeight = signal.weight;
@@ -385,7 +397,9 @@ export function combineDeherdedSignals(signals: readonly DeherdedGradeSignal[]):
     signalCount += 1;
   }
 
-  if (totalWeight <= 0) return null;
+  if (totalWeight <= 0) {
+    return null;
+  }
   return { grade: weightedGradeSum / totalWeight, totalWeight, signalCount };
 }
 
@@ -400,7 +414,9 @@ export function evaluateDeherdedBenchmark(rows: readonly DeherdedBenchmarkRow[])
       continue;
     }
     const rowWeight = row.weight === undefined || row.weight === null ? 1 : row.weight;
-    if (!Number.isFinite(rowWeight) || rowWeight <= 0) continue;
+    if (!Number.isFinite(rowWeight) || rowWeight <= 0) {
+      continue;
+    }
     rawAbsError += Math.abs(row.rawGrade - row.benchmarkGrade) * rowWeight;
     deherdedAbsError += Math.abs(row.deherdedGrade - row.benchmarkGrade) * rowWeight;
     totalWeight += rowWeight;

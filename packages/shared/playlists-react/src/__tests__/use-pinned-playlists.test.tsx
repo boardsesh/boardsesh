@@ -104,13 +104,21 @@ describe('usePinnedPlaylists request ownership', () => {
       await waitFor(() => expect(result.current.pinned[0]?.uuid).toBe('old-pin'));
 
       const changedOptions: Partial<UsePinnedPlaylistsOptions> = {};
-      if (changedInput === 'account') changedOptions.token = 'account-b';
-      if (changedInput === 'board') changedOptions.boardType = 'tension';
-      if (changedInput === 'layout') changedOptions.layoutId = 2;
+      if (changedInput === 'account') {
+        changedOptions.token = 'account-b';
+      }
+      if (changedInput === 'board') {
+        changedOptions.boardType = 'tension';
+      }
+      if (changedInput === 'layout') {
+        changedOptions.layoutId = 2;
+      }
       if (changedInput === 'transport') {
         changedOptions.executeGraphQL = vi.fn().mockReturnValue(nextRequest.promise) as ExecutePlaylistsGraphQL;
       }
-      if (changedInput === 'recents') changedOptions.recents = { getRecentPlaylists: async () => [] };
+      if (changedInput === 'recents') {
+        changedOptions.recents = { getRecentPlaylists: async () => [] };
+      }
       rerender(options(changedOptions));
 
       expect(result.current.pinned).toEqual([]);
@@ -158,8 +166,11 @@ describe('usePinnedPlaylists request ownership', () => {
       // The superseded first request has not settled, but it no longer owns loading.
       expect(result.current.isLoading).toBe(false);
       await act(async () => {
-        if (oldOutcome === 'resolve') oldRequest.resolve(pinnedResponse('stale-pin'));
-        else oldRequest.reject(new Error('stale pin failure'));
+        if (oldOutcome === 'resolve') {
+          oldRequest.resolve(pinnedResponse('stale-pin'));
+        } else {
+          oldRequest.reject(new Error('stale pin failure'));
+        }
       });
       expect(result.current.pinned[0]?.uuid).toBe('refreshed-pin');
       expect(result.current.isLoading).toBe(false);
@@ -192,8 +203,11 @@ describe('usePinnedPlaylists request ownership', () => {
       expect(result.current.isLoading).toBe(false);
       expect(result.current.source).toBe('recent');
       await act(async () => {
-        if (oldOutcome === 'resolve') oldRead.resolve([recentEntry('old-recent')]);
-        else oldRead.reject(new Error('stale storage failure'));
+        if (oldOutcome === 'resolve') {
+          oldRead.resolve([recentEntry('old-recent')]);
+        } else {
+          oldRead.reject(new Error('stale storage failure'));
+        }
       });
       expect(result.current.pinned[0]?.uuid).toBe('new-recent');
       expect(result.current.isLoading).toBe(false);

@@ -78,7 +78,9 @@ type RestTimerPacerCaptionProps = {
 export const RestTimerPacerCaption = memo(function RestTimerPacerCaption(props: RestTimerPacerCaptionProps) {
   const crewConfig = useCrewRestConfig();
   // Only a crew clock that moves the wall has a pacer worth naming.
-  if (crewConfig === null || !crewConfig.autoAdvance || crewConfig.targetSeconds === null) return null;
+  if (crewConfig === null || !crewConfig.autoAdvance || crewConfig.targetSeconds === null) {
+    return null;
+  }
   return <CrewPacerLine {...props} />;
 });
 
@@ -94,7 +96,9 @@ export function RestTimerPacerCaptionView({
   const { systemColors } = useTheme();
 
   const caption = restTimerPacerCaption(role, pacerDisplayName, t);
-  if (caption === null) return null;
+  if (caption === null) {
+    return null;
+  }
   return (
     <Text
       variant={variant}

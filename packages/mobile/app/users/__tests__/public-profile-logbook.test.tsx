@@ -75,6 +75,14 @@ vi.mock('../../../src/components/you/LogbookTab', () => ({
   },
 }));
 
+// The tabbed profile, the flag off (the one-scroll one has its own test).
+vi.mock('../../../src/lib/profile-summary/use-profile-summary-choice', () => ({
+  useProfileSummaryChoice: () => false,
+}));
+vi.mock('../../../src/components/profile/PublicProfileSummaryScreen', () => ({
+  PublicProfileSummaryScreen: () => null,
+}));
+
 import PublicProfileScreen from '../[userId]/index';
 
 beforeEach(() => {

@@ -1,69 +1,47 @@
 /// <reference types="node" />
 
 /**
- * Guards against a silently-dropped patch on a native module.
+ * Guards against silently dropped native/runtime patches.
  *
- * `patchedDependencies` in pnpm-workspace.yaml keys each patch by an EXACT
- * version string (e.g. "react-native-screens@4.25.2"). The moment the resolved
- * version drifts off that key — an Expo SDK bump, `pnpm update`, or a transitive
- * floor raise from expo-router — the dependency installs UNPATCHED and only
- * emits a warning. The app still installs, typechecks, and bundles; the only
- * symptom is a missing NATIVE behavior at runtime that no JS check can see.
+ * `patchedDependencies` in pnpm-workspace.yaml pins each patch to an exact
+ * version. An upgrade can drop a patch with only a warning while typechecking
+ * and bundling still pass.
  *
- * For react-native-screens specifically, the patch adds a
- * `-[UIViewController contentScrollViewForEdge:]` fallback (the
- * `rnscreens_contentScrollViewForEdge` swizzle +
- * `findContentScrollViewInManagedSubtreeFrom` bounded search) so the iOS 26
- * tab-bar minimize tracks the climbs FlashList. Drop the patch and the tab bar
- * just stops minimizing — invisible to typecheck, the Metro bundle, and every
- * existing test, all the way into TestFlight.
+ * react-native-screens adds the iOS 26 contentScrollViewForEdge fallback:
+ * rnscreens_contentScrollViewForEdge plus the bounded
+ * findContentScrollViewInManagedSubtreeFrom search let the tab bar minimize
+ * against the climbs FlashList. Losing it is invisible to JS checks.
  *
- * For @expo/ui, the patch adds the Android `expand()`/`partialExpand()`
- * rejection guard (#3478), the same guard on the `hide()` dismiss path (#4108),
- * and the iOS `onFullyDismissed` post-animation callback. All of it is plain TS
- * that a dropped patch loses just as silently: the Android guards are pure runtime (a
- * dropped patch turns a harmless re-snap into an unhandled rejection on older
- * store binaries, and leaves a dismissed sheet stuck open in JS state) and the
- * iOS wiring is what makes `onFullyDismissed` ever fire. None of it shows up in
- * a bundle.
+ * @expo/ui guards Android expand/partialExpand (#3478) and hide (#4108)
+ * rejections, and wires iOS onFullyDismissed after its animation. Without these
+ * runtime-only changes, older binaries can reject a re-snap or retain a closed
+ * sheet in JS state; the iOS callback never fires. Bundling still succeeds.
  *
- * For @expo/fingerprint, the patch makes isolated-linker package roots
- * hashable and gives their files stable logical ids. Without it, Expo mistakes
- * every autolinked native module for a nested node_modules directory and hashes
- * the source as null; peer-resolution store suffixes also leak into hash ids.
+ * @expo/fingerprint makes isolated-linker package roots hashable with stable
+ * logical ids. Without it, Expo hashes autolinked sources as null after treating
+ * them as nested node_modules, and peer-store suffixes leak into hash ids.
  *
- * For expo-image, the patch keeps filesystem-backed board art out of
- * `UIImage(named:)`, avoiding a synchronous bundle-directory scan on every
- * reload before SDWebImage handles the file URL.
+ * expo-image keeps filesystem board art out of UIImage(named:), avoiding a
+ * synchronous bundle-directory scan before SDWebImage handles the file URL.
  *
- * For expo-sqlite, async operations keep their connection alive through
- * statement finalization. Native statements are marked finalized even when
- * sqlite3_finalize returns an error; otherwise cleanup can reuse a freed pointer.
+ * expo-sqlite keeps connections alive through async statement finalization and
+ * marks statements finalized even when sqlite3_finalize reports an error;
+ * otherwise cleanup can reuse a freed pointer.
  *
- * For expo-updates, the patch makes a binary's embedded `commitTime` HEAD's
- * committer date instead of the moment the build bundled, so update ordering
- * follows commit order (#5021). A dropped patch is invisible everywhere: the
- * manifest still has a plausible timestamp, the bundle is byte-identical, and
- * the only symptom is an OTA published mid-build silently losing to the binary
- * forever — months later, on devices, with a green publish in the log.
+ * expo-updates uses HEAD's committer date as commitTime (#5021) so a newer OTA
+ * published mid-build can supersede the binary.
  *
- * This check resolves the COPY packages/mobile actually uses (the same one
- * CocoaPods compiles) and asserts the patch's sentinel symbols are present in
- * the installed source. It fails the PR on a cheap Linux runner the instant a
- * patch stops applying — no Xcode required.
+ * Resolve the packages/mobile copies CocoaPods actually compiles and require
+ * sentinels in installed source. Cheap Linux PR checks catch dropped patches.
+ * Installed patched source is not sufficient: Expo can instead link a prebuilt
+ * xcframework, as #5296's Exception.swift patch first demonstrated.
  *
- * A patched node_modules is not a patched binary, though. Expo's precompiled
- * modules (on by default) link a prebuilt xcframework in place of a pod's
- * source, so an `ios/` patch on a precompiled pod applies cleanly here and
- * never reaches the app — exactly how the #5296 Exception.swift patch first
- * went green while ExpoModulesCore shipped as a prebuild. So every rule that
- * edits an `ios/` file must also name a package that builds from source: listed
- * in `expo.autolinking.buildFromSource`, or depending (through its installed
- * spm.config.json `externalDependencies`) on one that is, which is the cascade
- * precompiled_modules.rb applies as `dependency_unavailable`. See
- * {@link checkIosPatchesBuildFromSource}. SDK 58 also ships prebuilt Android AARs;
- * {@link checkExpoUiAndroidPatchesBuildFromSource} checks their Gradle project names
- * for the Filters Expo UI patch separately, because `@expo/ui` does not match `expo-ui`.
+ * Every ios/ rule must build from source, either listed in
+ * expo.autolinking.buildFromSource or via spm.config.json externalDependencies
+ * cascading as dependency_unavailable in precompiled_modules.rb. See
+ * {@link checkIosPatchesBuildFromSource}. SDK 58 also prebuilds Android AARs;
+ * {@link checkExpoUiAndroidPatchesBuildFromSource} checks Gradle project names
+ * separately because @expo/ui does not match expo-ui.
  *
  * Usage: vp run check:mobile-patches
  */
@@ -73,6 +51,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { expoFileSystemPatchRule } from './lib/expo-file-system-patch-rule';
+import { expoUiIosPatchRules } from './lib/expo-ui-ios-patch-rules';
 
 /**
  * A substring that must NOT appear inside one specific Objective-C method body.
@@ -121,6 +101,17 @@ export interface PatchRule {
  */
 export const RULES: readonly PatchRule[] = [
   {
+    package: 'react-native-gesture-handler',
+    file: 'android/src/main/java/com/swmansion/gesturehandler/core/GestureHandler.kt',
+    sentinels: ['Boardsesh #8427'],
+    orderedSentinels: [
+      'cancelPointers()\n\n      // Boardsesh #8427',
+      'if (state == STATE_END || state == STATE_CANCELLED || state == STATE_FAILED) {\n        return\n      }',
+      'val oldState = state',
+    ],
+    patchedKey: 'react-native-gesture-handler@3.3.0',
+  },
+  {
     package: 'expo-modules-core',
     file: 'ios/Core/AppContext.swift',
     sentinels: [
@@ -134,7 +125,7 @@ export const RULES: readonly PatchRule[] = [
       'hasPostedAppContextDestroys = true',
       'moduleRegistry.post(event: .appContextDestroys)',
     ],
-    patchedKey: 'expo-modules-core@58.1.0',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   {
     package: 'expo-modules-core',
@@ -148,7 +139,7 @@ export const RULES: readonly PatchRule[] = [
       'case .failure(let error):\n          promise.reject(error)',
     ],
     forbiddenSubstrings: ['case .failure(let error as any Error):'],
-    patchedKey: 'expo-modules-core@58.1.0',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   // #7737: Expo's Android view managers drop Fabric view commands. The Aura
   // overlay receives each wall-swap frame as a command from a UI-thread worklet.
@@ -159,7 +150,7 @@ export const RULES: readonly PatchRule[] = [
       'interface ExpoViewCommandReceiver {',
       'fun receiveViewCommand(commandId: String, args: List<Any?>): Boolean',
     ],
-    patchedKey: 'expo-modules-core@58.1.0',
+    patchedKey: 'expo-modules-core@58.2.3',
   },
   ...(
     [
@@ -174,7 +165,7 @@ export const RULES: readonly PatchRule[] = [
       'receiver.receiveViewCommand(commandId, args?.toArrayList() ?: emptyList())',
       'super.receiveCommand(view, commandId, args)',
     ],
-    patchedKey: 'expo-modules-core@58.1.0',
+    patchedKey: 'expo-modules-core@58.2.3',
   })),
   // Pin the callable source and both distributed JS entrypoints: exporting a
   // type alone cannot stop recording in a compiled native replay SDK.
@@ -282,6 +273,7 @@ export const RULES: readonly PatchRule[] = [
     ],
     patchedKey: 'posthog-react-native-session-replay@1.6.0',
   },
+  expoFileSystemPatchRule,
   ...(['src/SQLiteDatabase.ts', 'build/SQLiteDatabase.js'] as const).map((file) => ({
     package: 'expo-sqlite',
     file,
@@ -291,7 +283,7 @@ export const RULES: readonly PatchRule[] = [
       'closePromise',
       'finalizeStatementWithErrorPreservation',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   })),
   // SDK 58 moved statements into their own native classes and fixes finalization
   // upstream. Keep asserting finalized-before-throw so an upgrade cannot lose it.
@@ -315,7 +307,7 @@ export const RULES: readonly PatchRule[] = [
         if (error != null) {
           throw SQLiteErrorException(error)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -330,7 +322,7 @@ export const RULES: readonly PatchRule[] = [
       if let message = result.message {
         throw SQLiteErrorException(message)`,
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -345,7 +337,7 @@ export const RULES: readonly PatchRule[] = [
       'UInt(bitPattern: ObjectIdentifier($0)) < UInt(bitPattern: ObjectIdentifier($1))',
       'databases.reversed().forEach { $0.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -355,7 +347,7 @@ export const RULES: readonly PatchRule[] = [
       'statementLifecycleLock.lock()',
       'defer { statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'expo-sqlite',
@@ -365,13 +357,13 @@ export const RULES: readonly PatchRule[] = [
       'private func close(database: NativeDatabase) throws {\n    database.statementLifecycleLock.lock()',
       'defer { database.statementLifecycleLock.unlock() }',
     ],
-    patchedKey: 'expo-sqlite@58.0.18',
+    patchedKey: 'expo-sqlite@58.0.19',
   },
   {
     package: 'react-native',
     file: 'ReactCommon/react/renderer/scheduler/Scheduler.h',
     sentinels: ['std::shared_ptr<std::atomic<bool>> delegateInvalidated_;'],
-    patchedKey: 'react-native@0.88.1',
+    patchedKey: 'react-native@0.88.2',
   },
   {
     package: 'react-native',
@@ -384,7 +376,19 @@ export const RULES: readonly PatchRule[] = [
       'if (*invalidated) {\n              return;',
       'if (*invalidated) {\n            return;',
     ],
-    patchedKey: 'react-native@0.88.1',
+    patchedKey: 'react-native@0.88.2',
+  },
+  {
+    package: 'react-native',
+    file: 'ReactCommon/react/utils/SimpleThreadSafeCache.h',
+    sentinels: [
+      '// Boardsesh #8426:',
+      '// mutex. Concurrent misses may generate twice; the first insertion wins.',
+      '// Copy while locked so a concurrent eviction cannot invalidate an iterator.',
+      'auto generatedValue = generator();\n    std::lock_guard<std::mutex> lock(mutex_);\n    if (auto it = map_.find(key); it != map_.end())',
+      'list_.emplace_front(key, std::move(generatedValue));',
+    ],
+    patchedKey: 'react-native@0.88.2',
   },
   {
     package: 'react-native-ble-plx',
@@ -413,13 +417,13 @@ export const RULES: readonly PatchRule[] = [
     package: '@expo/fingerprint',
     file: 'build/utils/Path.js',
     sentinels: ['normalizeIsolatedStoreModulePath', 'ISOLATED_STORE_MODULE_ROOT_REGEX'],
-    patchedKey: '@expo/fingerprint@0.21.10',
+    patchedKey: '@expo/fingerprint@0.22.0',
   },
   {
     package: '@expo/fingerprint',
     file: 'build/hash/Hash.js',
     sentinels: ['normalizeIsolatedStoreModulePath'],
-    patchedKey: '@expo/fingerprint@0.21.10',
+    patchedKey: '@expo/fingerprint@0.22.0',
   },
   {
     package: 'react-native-screens',
@@ -430,7 +434,7 @@ export const RULES: readonly PatchRule[] = [
       'findContentScrollViewInManagedSubtreeFrom',
       'RNSManagedContentScrollViewSearchMaxDepth',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
   },
   // `scrollEdgeEffects` on a native-stack screen reaches a FlashList only through
   // this fallback: upstream walks first children, which stops at any leading
@@ -444,7 +448,7 @@ export const RULES: readonly PatchRule[] = [
       'scrollView = rnscreens_findOwnEdgeEffectScrollView(self, self, RNSEdgeEffectScrollViewSearchMaxDepth);',
       'if (view != screen && [view isKindOfClass:RNSScreenView.class]) {',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
   },
   // The bottom-accessory relayout nudge. No single sentinel is enough, because
   // this hunk has TWO regressions to guard, in opposite directions.
@@ -483,7 +487,7 @@ export const RULES: readonly PatchRule[] = [
       '[_controller setBottomAccessory:nil animated:YES];',
       '[self rnscreens_scheduleBottomAccessoryRelayoutAfterVisibilityChange];',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
     forbiddenInMethod: [
       {
         method: 'applyBottomAccessoryVisibility',
@@ -526,7 +530,7 @@ export const RULES: readonly PatchRule[] = [
       'static const CGFloat RNSTabsBottomAccessoryMaxWidth = 689.0;',
       'return CGSizeMake(MIN(size.width, RNSTabsBottomAccessoryMaxWidth), size.height);',
     ],
-    patchedKey: 'react-native-screens@4.30.1',
+    patchedKey: 'react-native-screens@4.31.0',
     forbiddenInMethod: [
       {
         method: 'sizeThatFits',
@@ -570,7 +574,7 @@ export const RULES: readonly PatchRule[] = [
       'hideSwallowingMissingNativeHandler();',
       'const close = hideSwallowingMissingNativeHandler;',
     ],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // Native Android filters keep the sheet and both scroll axes in one Compose
   // tree. Without these hooks an upgrade silently loses picker restoration,
@@ -597,7 +601,7 @@ export const RULES: readonly PatchRule[] = [
       'retainedState?.let { return it }',
       'controller.obtainState(initialPosition, density)',
     ],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   ...['LazyColumn', 'LazyRow'].map((kind): PatchRule => ({
     package: '@expo/ui',
@@ -607,7 +611,7 @@ export const RULES: readonly PatchRule[] = [
       'state = listState',
       '.then(scrollController.cancelScrollOnTouch())',
     ],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   })),
   {
     package: '@expo/ui',
@@ -620,19 +624,19 @@ export const RULES: readonly PatchRule[] = [
       'OnViewDestroys { view: LazyRowView ->',
       'OnViewDestroys { view: LazyColumnView ->',
     ],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/ModifierRegistry.kt',
     sentinels: ['val isSelected = params.selected', 'isSelected?.let { selected = it }'],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   {
     package: '@expo/ui',
     file: 'android/src/main/java/expo/modules/ui/SemanticsModifier.kt',
     sentinels: ['@Field val selected: Boolean? = null'],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   // Opt in only the Filters sheet: Foundation 1.12.1 can retain its animation
   // flag after a settled drag, which makes the parent consume every touch down.
@@ -745,7 +749,7 @@ export const RULES: readonly PatchRule[] = [
       'getDeclaredField(',
       'sheetGesturesEnabled = false',
     ],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   },
   ...(
     ['src/jetpack-compose/ModalBottomSheet/index.tsx', 'build/jetpack-compose/ModalBottomSheet/index.js'] as const
@@ -753,43 +757,9 @@ export const RULES: readonly PatchRule[] = [
     package: '@expo/ui',
     file,
     sentinels: ['recoverSettledTouches: props.recoverSettledTouches ?? false'],
-    patchedKey: '@expo/ui@58.0.29',
+    patchedKey: '@expo/ui@58.2.0',
   })),
-  // The iOS half wires the native post-animation dismiss signal through to the
-  // `onFullyDismissed` prop. Drop it and the prop still TYPE-checks (the types
-  // hunk lives in the same patch) but silently never fires — LogAscentSheet,
-  // ClimbFilterSheet, AddToPlaylistSheet and AddBetaVideoSheet all rely on it.
-  {
-    package: '@expo/ui',
-    file: 'src/community/bottom-sheet/BottomSheet.ios.tsx',
-    sentinels: ['onFullyDismissedRef', 'onDismiss={fireCloseCallbacks}', 'coordinator must observe index -1'],
-    orderedSentinels: ['onChangeRef.current?.(-1);', 'onFullyDismissedRef.current?.();'],
-    patchedKey: '@expo/ui@58.0.29',
-  },
-  // SwiftUI RNHostView owners can overlap for the same hosted React view.
-  // The shared native handler must survive until every owner releases its lease;
-  // JS typechecks and bundles cannot detect a missing native touch recognizer.
-  {
-    package: '@expo/ui',
-    file: 'ios/ExpoUITouchHandlerHelper.mm',
-    sentinels: [
-      'static char ExpoUITouchHandlerLeaseCountKey;',
-      'if (leaseCount == nil) {\n        return nil;\n      }',
-      '@(leaseCount.unsignedIntegerValue + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n      return recognizer;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-      'if (![touchHandler isKindOfClass:[RCTSurfaceTouchHandler class]] || touchHandler.view != view)',
-      'if (leaseCount == nil) {\n    return;\n  }',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '@(leaseCount.unsignedIntegerValue - 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);\n    return;',
-      'objc_setAssociatedObject(touchHandler, &ExpoUITouchHandlerLeaseCountKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);',
-    ],
-    orderedSentinels: [
-      'touchHandler.view != view',
-      'if (leaseCount.unsignedIntegerValue > 1)',
-      '[(RCTSurfaceTouchHandler *)touchHandler detachFromView:view];',
-    ],
-    patchedKey: '@expo/ui@58.0.29',
-  },
+  ...expoUiIosPatchRules,
   // ExpoModulesCore uses relative file URLs for xcasset names, so
   // `localAssetName` must keep those while rejecting absolute/hosted file URLs
   // before the leading slash is stripped and `UIImage(named:)` synchronously
@@ -806,7 +776,7 @@ export const RULES: readonly PatchRule[] = [
       'if hasFileHost || hasAbsoluteFilePath',
       'Images/MyIcon',
     ],
-    patchedKey: 'expo-image@58.0.18',
+    patchedKey: 'expo-image@58.0.19',
   },
   // The embedded bundle's commitTime. `expo-updates` launches whichever update
   // has the newest one, and upstream stamps BUILD time — so a long native build
@@ -829,18 +799,15 @@ export const RULES: readonly PatchRule[] = [
       'Math.min(committerTime, now)',
       'commitTime: resolveEmbeddedCommitTime(projectRoot),',
     ],
-    patchedKey: 'expo-updates@58.0.22',
+    patchedKey: 'expo-updates@58.0.24',
   },
 ];
 
 /**
- * `patchedDependencies` keys that deliberately have NO rule in {@link RULES},
- * each with the reason. {@link checkPatchInventory} fails on any patched
- * package that is in neither list, so adding a patch forces a decision instead
- * of quietly landing unguarded.
+ * Patch exceptions with reasons; inventory rejects packages absent from RULES and this map.
  */
 export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
-  'expo-dev-launcher@58.0.21':
+  'expo-dev-launcher@58.1.1':
     'raises the iOS dev-launcher request timeout from 10s to 120s. Under an isolated linker the package is ' +
     'only reachable through expo-dev-client, so createNodeEnv cannot resolve it from packages/mobile — pnpm does ' +
     "put it in node_modules/.pnpm/node_modules, but that directory is not on packages/mobile's resolution path. " +
@@ -851,11 +818,13 @@ export const UNGUARDED_PATCHES: Readonly<Record<string, string>> = {
  * Server and web patches stay outside patches/, which is a native fingerprint input.
  * Postgres is guarded by the backend's ESM/CJS disconnect regression tests;
  * MUI is checked below and by the mixed-React compiler regression fixture.
+ * Next is guarded by the installed response and proxy close-lifecycle tests.
  * Only these exact keys and paths may bypass the native patch directory.
  */
 export const NON_NATIVE_PATCHES: Readonly<Record<string, string>> = {
   'postgres@3.4.9': 'packages/db/patches/postgres@3.4.9.patch',
   '@mui/material@7.3.11': 'packages/web/patches/@mui__material@7.3.11.patch',
+  'next@16.4.6': 'packages/web/patches/next@16.4.6.patch',
 };
 
 /** Resolve these files from web, whose React declarations the patch must use. */
@@ -922,10 +891,13 @@ export function extractObjCMethodBody(source: string, methodName: string): strin
       let depth = 0;
       for (let index = openBrace; index < stripped.length; index += 1) {
         const character = stripped[index];
-        if (character === '{') depth += 1;
-        else if (character === '}') {
+        if (character === '{') {
+          depth += 1;
+        } else if (character === '}') {
           depth -= 1;
-          if (depth === 0) return stripped.slice(openBrace + 1, index);
+          if (depth === 0) {
+            return stripped.slice(openBrace + 1, index);
+          }
         }
       }
       return null;
@@ -1021,7 +993,9 @@ export interface BuildFromSourceInput {
  */
 export function packageFromExternalDependency(dependency: string): string | null {
   const parts = dependency.split('/');
-  if (parts[0].startsWith('@')) return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : null;
+  if (parts[0].startsWith('@')) {
+    return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : null;
+  }
   return parts.length >= 2 ? parts[0] : null;
 }
 
@@ -1048,17 +1022,27 @@ export function sourceBuildChain(
       return pattern === pkg;
     }
   });
-  if (listed) return `${pkg} (buildFromSource)`;
-  if (visiting.has(pkg)) return null;
+  if (listed) {
+    return `${pkg} (buildFromSource)`;
+  }
+  if (visiting.has(pkg)) {
+    return null;
+  }
 
   const nextVisiting = new Set(visiting).add(pkg);
   for (const product of input.readSpmConfig(pkg)?.products ?? []) {
     for (const dependency of product.externalDependencies ?? []) {
-      if (typeof dependency !== 'string') continue;
+      if (typeof dependency !== 'string') {
+        continue;
+      }
       const dependencyPackage = packageFromExternalDependency(dependency);
-      if (!dependencyPackage || dependencyPackage === pkg) continue;
+      if (!dependencyPackage || dependencyPackage === pkg) {
+        continue;
+      }
       const chain = sourceBuildChain(dependencyPackage, input, nextVisiting);
-      if (chain) return `${pkg} → ${chain}`;
+      if (chain) {
+        return `${pkg} → ${chain}`;
+      }
     }
   }
   return null;
@@ -1073,9 +1057,13 @@ export function checkIosPatchesBuildFromSource(input: BuildFromSourceInput): str
   const errors: string[] = [];
   const seen = new Set<string>();
   for (const rule of input.rules) {
-    if (!rule.file.startsWith('ios/') || seen.has(rule.package)) continue;
+    if (!rule.file.startsWith('ios/') || seen.has(rule.package)) {
+      continue;
+    }
     seen.add(rule.package);
-    if (sourceBuildChain(rule.package, input)) continue;
+    if (sourceBuildChain(rule.package, input)) {
+      continue;
+    }
     errors.push(
       `${rule.package}: patch edits ${rule.file}, but nothing builds ${rule.package} from source. Expo's ` +
         `precompiled modules link its prebuilt xcframework instead, so the patch applies to node_modules and never ` +
@@ -1116,11 +1104,15 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
   const errors: string[] = [];
   const checkedProjects = new Set<string>();
   for (const rule of input.rules) {
-    if (rule.package !== '@expo/ui' || !rule.file.startsWith('android/')) continue;
+    if (rule.package !== '@expo/ui' || !rule.file.startsWith('android/')) {
+      continue;
+    }
     const androidConfig = input.readAndroidModuleConfig(rule.package)?.android;
     // Ordinary native libraries and Expo projects without publications already
     // compile from source; no additional source-list entry is needed.
-    if (!androidConfig) continue;
+    if (!androidConfig) {
+      continue;
+    }
     const defaultProjectName = rule.package.replace(/^@/g, '').replace(/\W+/g, '-');
     const projects = [
       {
@@ -1131,9 +1123,13 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
       ...(androidConfig.projects ?? []),
     ];
     for (const project of projects) {
-      if (!project.publication || !rule.file.startsWith(`${project.path}/`)) continue;
+      if (!project.publication || !rule.file.startsWith(`${project.path}/`)) {
+        continue;
+      }
       const projectKey = `${rule.package}:${project.name}`;
-      if (checkedProjects.has(projectKey)) continue;
+      if (checkedProjects.has(projectKey)) {
+        continue;
+      }
       checkedProjects.add(projectKey);
       const buildsFromSource = input.buildFromSource.some((pattern) => {
         try {
@@ -1142,7 +1138,9 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
           return false;
         }
       });
-      if (buildsFromSource) continue;
+      if (buildsFromSource) {
+        continue;
+      }
       errors.push(
         `${rule.package}: patch edits ${rule.file}, but Android project "${project.name}" can link a prebuilt AAR. ` +
           `Add "${project.name}" to expo.autolinking.buildFromSource in packages/mobile/package.json; ` +
@@ -1308,7 +1306,9 @@ export function createNodeEnv(
   const packageManifests = new Map<string, string>();
   const resolvePackageJson = (pkg: string): string => {
     const cached = packageManifests.get(pkg);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     let manifest: string;
     try {
       manifest = requireFromWorkspace.resolve(`${pkg}/package.json`);
@@ -1327,7 +1327,9 @@ export function createNodeEnv(
           }
         }
         const parent = dirname(directory);
-        if (parent === directory) throw new Error(`Cannot locate package.json for resolved package '${pkg}'`);
+        if (parent === directory) {
+          throw new Error(`Cannot locate package.json for resolved package '${pkg}'`);
+        }
         directory = parent;
       }
     }
@@ -1339,7 +1341,9 @@ export function createNodeEnv(
     workspace,
     readInstalledVersion(pkg) {
       const { version } = JSON.parse(readFileSync(resolvePackageJson(pkg), 'utf8')) as { version?: string };
-      if (!version) throw new Error(`no "version" field in ${pkg}/package.json`);
+      if (!version) {
+        throw new Error(`no "version" field in ${pkg}/package.json`);
+      }
       return version;
     },
     readInstalledFile(pkg, fileSubpath) {
@@ -1444,7 +1448,9 @@ export function main(): number {
 
   if (allErrors.length > 0) {
     console.error('[mobile-patches] FAILED — patch(es) not applied:');
-    for (const error of allErrors) console.error(`  ✗ ${error}`);
+    for (const error of allErrors) {
+      console.error(`  ✗ ${error}`);
+    }
     return 1;
   }
 

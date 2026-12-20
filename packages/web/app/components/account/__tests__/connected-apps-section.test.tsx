@@ -38,7 +38,9 @@ vi.mock('@/app/lib/graphql/client', () => ({
   createGraphQLHttpClient: () => ({
     request: async (document: unknown, variables?: { connectionId: string }) => {
       const source = typeof document === 'string' ? document : String((document as { document: unknown }).document);
-      if (source.includes('disconnectApp')) return mocks.disconnect(variables!);
+      if (source.includes('disconnectApp')) {
+        return mocks.disconnect(variables!);
+      }
       return { myConnectedApps: mocks.data };
     },
   }),

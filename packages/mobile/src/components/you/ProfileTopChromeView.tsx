@@ -18,12 +18,15 @@ export type ProfileTabKey = 'progress' | 'sessions' | 'logbook' | 'climbs' | 'so
 export type ProfileTopChromeViewProps = {
   displayName?: string | null;
   accountAction?: ReactNode;
-  shareAction?: ReactNode;
+  /** The trailing actions: Share, and the Logbook button on the one-scroll Profile before it. */
+  trailingActions?: ReactNode;
   leftItems?: ComponentProps<typeof CollapsingLargeTitleHeader>['leftItems'];
   rightItems?: ComponentProps<typeof CollapsingLargeTitleHeader>['rightItems'];
   /** Selected sub-tab; drives the segmented control's pill / the active tab. */
   activeTab: ProfileTabKey;
   onSelectTab: (key: ProfileTabKey) => void;
+  /** Leave out the sub-tab control: the one-scroll Profile summary. */
+  hideTabs?: boolean;
   /** Report the measured chrome height so each sub-tab can inset its top padding. */
   onHeightChange: (height: number) => void;
   /** Controls below the tabs, included in the same measured header. */
@@ -61,12 +64,13 @@ function useSegmentOptions() {
 function ProfileTopChromeMaterial({
   activeTab,
   onSelectTab,
+  hideTabs,
   onHeightChange,
   children,
   scrollEdge,
   displayName,
   accountAction,
-  shareAction,
+  trailingActions,
 }: ProfileTopChromeViewProps) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
@@ -75,6 +79,16 @@ function ProfileTopChromeMaterial({
   const tabOptions = useSegmentOptions();
   const { fontScale } = useWindowDimensions();
   const Tabs = fontScale > 1.3 ? ScrollableTabs : MaterialTabs;
+
+  if (hideTabs) {
+    return (
+      <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge} below={children}>
+        {accountAction}
+        <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
+        {trailingActions}
+      </MaterialTopAppBar>
+    );
+  }
 
   return (
     <MaterialTopAppBar
@@ -100,7 +114,7 @@ function ProfileTopChromeMaterial({
       {/* The page is the climber's own profile, so it carries their name; the tabs
           below switch views inside it. Falls back to "Profile" until it loads. */}
       <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
-      {shareAction}
+      {trailingActions}
     </MaterialTopAppBar>
   );
 }
@@ -108,6 +122,7 @@ function ProfileTopChromeMaterial({
 function ProfileTopChromeGlass({
   activeTab,
   onSelectTab,
+  hideTabs,
   onHeightChange,
   children,
   opaqueControls,
@@ -115,7 +130,7 @@ function ProfileTopChromeGlass({
   accountAction,
   leftItems,
   rightItems,
-  shareAction,
+  trailingActions,
 }: ProfileTopChromeViewProps) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
@@ -124,13 +139,29 @@ function ProfileTopChromeGlass({
   const segmentOptions = useSegmentOptions();
   const { fontScale } = useWindowDimensions();
 
+  if (hideTabs) {
+    return (
+      <CollapsingLargeTitleHeader
+        onHeightChange={onHeightChange}
+        leftActions={accountAction}
+        leftItems={leftItems}
+        rightItems={rightItems}
+        rightActions={trailingActions}
+        opaqueControls={opaqueControls}
+        scrollEdge={scrollEdge}
+      >
+        {children}
+      </CollapsingLargeTitleHeader>
+    );
+  }
+
   return (
     <CollapsingLargeTitleHeader
       onHeightChange={onHeightChange}
       leftActions={accountAction}
       leftItems={leftItems}
       rightItems={rightItems}
-      rightActions={shareAction}
+      rightActions={trailingActions}
       opaqueControls={opaqueControls}
       scrollEdge={scrollEdge}
     >

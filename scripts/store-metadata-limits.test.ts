@@ -1,9 +1,10 @@
 /// <reference types="node" />
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { EXPECTED_APP_STORE_LOCALES } from './assert-screenshot-dimensions';
 
 // The listing copy in fastlane/metadata/ has hard per-field caps that nothing
@@ -22,7 +23,6 @@ const PLAY_METADATA = resolve(APPLE_METADATA, 'android');
 
 /** Apple: field -> cap. Files not listed here (the URLs) have no length limit. */
 const APPLE_LIMITS: Record<string, number> = {
-  'name.txt': 30,
   'subtitle.txt': 30,
   'promotional_text.txt': 170,
   'keywords.txt': 100,
@@ -71,6 +71,40 @@ function fileSet(root: string, locale: string): string[] {
 }
 
 describe('App Store listing copy', () => {
+  it('keeps the read-only name audit separate from both store uploads', () => {
+    const workflow = parse(readFileSync(join(REPO_ROOT, '.github/workflows/mobile-store-metadata.yml'), 'utf8'));
+    expect(workflow.on.workflow_dispatch.inputs.platform.options).toContain('ios-name-check');
+    expect(workflow.jobs.ios.if).toContain("github.event.inputs.platform == 'ios-name-check'");
+    expect(workflow.jobs.android.if).toBe(
+      "${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform == 'android' || github.event.inputs.platform == 'all' }}",
+    );
+    const steps: Array<{ run?: string; if?: string }> = workflow.jobs.ios.steps;
+    expect(steps.filter((step) => step.run?.includes('bundle exec fastlane'))).toEqual([
+      expect.objectContaining({
+        if: "${{ inputs.platform == 'ios-name-check' }}",
+        run: 'bundle exec fastlane ios verify_name',
+      }),
+      expect.objectContaining({
+        if: "${{ inputs.platform != 'ios-name-check' }}",
+        run: expect.stringContaining('bundle exec fastlane ios metadata'),
+      }),
+    ]);
+  });
+
+  it('keeps the Boardsesh name out of deliver, including default locale overrides', () => {
+    for (const entry of readdirSync(APPLE_METADATA, { withFileTypes: true })) {
+      if (entry.name === 'android') {
+        continue;
+      }
+      expect(entry.isSymbolicLink(), entry.name).toBe(false);
+      const files = entry.isDirectory() ? readdirSync(join(APPLE_METADATA, entry.name)) : [entry.name];
+      expect(
+        files.map((file) => file.toLowerCase()),
+        entry.name,
+      ).not.toContain('name.txt');
+    }
+  });
+
   it('has listing text for every default screenshot locale and Simplified Chinese', () => {
     // Chinese listing text ships independently of the default screenshot matrix.
     // Keep its capture-only screenshots out of the complete upload contract.
@@ -91,7 +125,9 @@ describe('App Store listing copy', () => {
   it.each(appleLocales())('keeps every %s field inside its App Store limit', (locale) => {
     for (const [fileName, limit] of Object.entries(APPLE_LIMITS)) {
       const path = join(APPLE_METADATA, locale, fileName);
-      if (!existsSync(path)) continue;
+      if (!existsSync(path)) {
+        continue;
+      }
       const length = contentLength(path);
       // Assert on an object so a failure names the file and both numbers rather
       // than just "expected 172 to be less than 171".
@@ -105,7 +141,9 @@ describe('App Store listing copy', () => {
 
   it.each(appleLocales())('keeps %s keywords comma-separated with no padding', (locale) => {
     const path = join(APPLE_METADATA, locale, 'keywords.txt');
-    if (!existsSync(path)) return;
+    if (!existsSync(path)) {
+      return;
+    }
     const keywords = readFileSync(path, 'utf8').replace(/\n$/, '');
     // Apple counts the whole string including separators, so a space after each
     // comma silently costs one keyword's worth of budget.
@@ -211,6 +249,12 @@ describe('Spanish listing copy', () => {
 });
 
 describe('Play listing copy', () => {
+  it.each(playLocales())('keeps the %s title exactly Boardsesh', (locale) => {
+    const path = join(PLAY_METADATA, locale, 'title.txt');
+    expect(lstatSync(path).isFile()).toBe(true);
+    expect(readFileSync(path, 'utf8').replace(/\r?\n$/, '')).toBe('Boardsesh');
+  });
+
   it('has listing text for every app language', () => {
     expect(playLocales()).toEqual(['de-DE', 'en-US', 'es-ES', 'fr-FR', 'it-IT', 'zh-CN']);
   });
@@ -228,7 +272,9 @@ describe('Play listing copy', () => {
   it.each(playLocales())('keeps every %s field inside its Play limit', (locale) => {
     for (const [fileName, limit] of Object.entries(PLAY_LIMITS)) {
       const path = join(PLAY_METADATA, locale, fileName);
-      if (!existsSync(path)) continue;
+      if (!existsSync(path)) {
+        continue;
+      }
       const length = contentLength(path);
       expect({ file: `android/${locale}/${fileName}`, length, within: length <= limit }).toEqual({
         file: `android/${locale}/${fileName}`,
@@ -240,7 +286,9 @@ describe('Play listing copy', () => {
 
   it.each(playLocales())('keeps every %s changelog inside the 500-character cap', (locale) => {
     const changelogDir = join(PLAY_METADATA, locale, 'changelogs');
-    if (!existsSync(changelogDir)) return;
+    if (!existsSync(changelogDir)) {
+      return;
+    }
     for (const fileName of readdirSync(changelogDir).filter((name) => name.endsWith('.txt'))) {
       const length = contentLength(join(changelogDir, fileName));
       const file = `android/${locale}/changelogs/${fileName}`;

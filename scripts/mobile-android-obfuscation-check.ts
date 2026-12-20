@@ -35,7 +35,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), '../..');
@@ -66,6 +66,10 @@ export const NAME_INVARIANTS: { className: string; why: string }[] = [
     className: 'com.swmansion.rnscreens.ScreenStackFragment',
     why: '@sentry/react-native compares this name as a string; a rename silently stops time-to-initial-display instrumentation',
   },
+  {
+    className: 'com.boardsesh.diagnostics.MobileDiagnosticsModule',
+    why: 'libboardsesh_diagnostics.so exports Java_com_boardsesh_diagnostics_MobileDiagnosticsModule_nativeAbort; renaming the class breaks the native crash tester with UnsatisfiedLinkError',
+  },
 ];
 
 /** A mapping.txt class line: `<original> -> <obfuscated>:` at column 0. */
@@ -83,6 +87,8 @@ export interface MappingStats {
   fraction: number;
   /** Original -> obfuscated, for the invariant lookups. */
   renames: Map<string, string>;
+  /** Original class + method -> obfuscated method, for the tester JNI contract. */
+  memberRenames: Map<string, string>;
   /** Kept-heaviest packages first — names the culprit when the fraction drops. */
   byPackage: PackageStat[];
 }
@@ -93,25 +99,41 @@ export interface MappingStats {
  */
 export function parseMapping(contents: string): MappingStats {
   const renames = new Map<string, string>();
+  const memberRenames = new Map<string, string>();
+  let currentClass: string | undefined;
   const packages = new Map<string, PackageStat>();
   let total = 0;
   let renamed = 0;
 
   for (const line of contents.split('\n')) {
-    if (line.length === 0 || line.startsWith('#') || line.startsWith(' ') || line.startsWith('\t')) {
+    if (line.length === 0 || line.startsWith('#')) {
+      continue;
+    }
+    if (line.startsWith(' ') || line.startsWith('\t')) {
+      const member = /^\s+(?:\d+:\d+:)?\S+\s+([\w$]+)\([^)]*\)(?::\d+(?::\d+)?)?\s+->\s+([\w$]+)$/.exec(line.trimEnd());
+      if (currentClass && member) {
+        memberRenames.set(`${currentClass}.${member[1]}`, member[2]);
+      }
       continue;
     }
     const match = CLASS_LINE.exec(line.trimEnd());
-    if (match === null) continue;
+    if (match === null) {
+      continue;
+    }
 
     const [, original, obfuscated] = match;
-    if (original === undefined || obfuscated === undefined) continue;
+    if (original === undefined || obfuscated === undefined) {
+      continue;
+    }
 
     total += 1;
+    currentClass = original;
     renames.set(original, obfuscated);
 
     const wasRenamed = original !== obfuscated;
-    if (wasRenamed) renamed += 1;
+    if (wasRenamed) {
+      renamed += 1;
+    }
 
     // Two segments is the useful granularity: `com.boardsesh`, `expo.modules`,
     // `com.facebook` — enough to name the owner of a regression without
@@ -119,14 +141,16 @@ export function parseMapping(contents: string): MappingStats {
     const prefix = original.split('.').slice(0, 2).join('.');
     const stat = packages.get(prefix) ?? { prefix, total: 0, renamed: 0 };
     stat.total += 1;
-    if (wasRenamed) stat.renamed += 1;
+    if (wasRenamed) {
+      stat.renamed += 1;
+    }
     packages.set(prefix, stat);
   }
 
   const keptCount = (stat: PackageStat) => stat.total - stat.renamed;
   const byPackage = [...packages.values()].sort((a, b) => keptCount(b) - keptCount(a));
 
-  return { total, renamed, fraction: total === 0 ? 0 : renamed / total, renames, byPackage };
+  return { total, renamed, fraction: total === 0 ? 0 : renamed / total, renames, memberRenames, byPackage };
 }
 
 export interface ObfuscationVerdict {
@@ -138,9 +162,14 @@ export interface VerifyOptions {
   minFraction: number;
   /** A mapping this small is truncated or empty; it cannot pass at 100%. */
   minClasses: number;
+  /** AGP's sibling seeds.txt records kept native members omitted from mapping.txt. */
+  seedsContents?: string;
 }
 
-export function verifyObfuscation(stats: MappingStats, { minFraction, minClasses }: VerifyOptions): ObfuscationVerdict {
+export function verifyObfuscation(
+  stats: MappingStats,
+  { minFraction, minClasses, seedsContents }: VerifyOptions,
+): ObfuscationVerdict {
   if (stats.total < minClasses) {
     return {
       ok: false,
@@ -158,11 +187,34 @@ export function verifyObfuscation(stats: MappingStats, { minFraction, minClasses
   // exists to close.
   const broken = NAME_INVARIANTS.map(({ className, why }) => {
     const obfuscated = stats.renames.get(className);
-    if (obfuscated === undefined) return { className, why, became: 'absent from the mapping (shrunk away)' };
-    if (obfuscated !== className) return { className, why, became: `renamed to ${obfuscated}` };
+    if (obfuscated === undefined) {
+      return { className, why, became: 'absent from the mapping (shrunk away)' };
+    }
+    if (obfuscated !== className) {
+      return { className, why, became: `renamed to ${obfuscated}` };
+    }
     return null;
   }).filter((entry) => entry !== null);
 
+  const testerMethod = 'com.boardsesh.diagnostics.MobileDiagnosticsModule.nativeAbort';
+  const abortMethodName = stats.memberRenames.get(testerMethod);
+  // R8 can omit unchanged native methods from its line mapping. Its seeds output
+  // still lists the exact kept signature; do not infer shrinking from absence.
+  // An explicit rename always fails, even if a seeds file claims it was kept.
+  const abortKept =
+    seedsContents
+      ?.split(/\r?\n/)
+      .some((line) => line === 'com.boardsesh.diagnostics.MobileDiagnosticsModule: void nativeAbort()') ?? false;
+  if (abortMethodName !== 'nativeAbort' && !(abortMethodName === undefined && abortKept)) {
+    broken.push({
+      className: testerMethod,
+      why: 'The tester JNI export resolves nativeAbort by its exact method name; keeping only its class cannot prevent UnsatisfiedLinkError.',
+      became:
+        abortMethodName === undefined
+          ? 'absent from the mapping and exact keep evidence in seeds.txt'
+          : `renamed to ${abortMethodName}`,
+    });
+  }
   if (broken.length > 0) {
     const detail = broken.map(({ className, why, became }) => `  - ${className}: ${became}\n      ${why}`).join('\n');
     return {
@@ -199,7 +251,9 @@ export function resolveAabPath(target: string): string {
   if (!existsSync(target)) {
     throw new Error(`No such AAB path: ${target}`);
   }
-  if (!statSync(target).isDirectory()) return target;
+  if (!statSync(target).isDirectory()) {
+    return target;
+  }
 
   const bundles = readdirSync(target).filter((name) => name.endsWith('.aab'));
   if (bundles.length !== 1) {
@@ -281,7 +335,9 @@ export function main(argv: string[] = process.argv.slice(2)): number {
 
   const mappingContents = readFileSync(mappingPath, 'utf-8');
   const stats = parseMapping(mappingContents);
-  const verdict = verifyObfuscation(stats, { minFraction, minClasses: 2000 });
+  const seedsPath = join(dirname(mappingPath), 'seeds.txt');
+  const seedsContents = existsSync(seedsPath) ? readFileSync(seedsPath, 'utf-8') : undefined;
+  const verdict = verifyObfuscation(stats, { minFraction, minClasses: 2000, seedsContents });
 
   console[verdict.ok ? 'log' : 'error'](`[mobile-android-obfuscation] ${verdict.message}`);
 

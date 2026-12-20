@@ -19,6 +19,7 @@ import { signInWithSessionIntent as signIn } from '@/app/lib/auth/web-session-ev
 import { isAuthBackendUnavailable } from '@boardsesh/auth-protocol/client-errors';
 import { useSearchParams } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
+import { DEFAULT_LOCALE, isSupportedLocale } from '@/app/lib/i18n/config';
 import { useLocaleRouter, usePathnameWithoutLocale } from '@/app/lib/i18n/use-locale-router';
 import Logo from '@/app/components/brand/logo';
 import StoreInstallButtons from '@/app/components/marketing/store-install-buttons';
@@ -43,7 +44,7 @@ import { safeCallbackUrl } from '../signout/safe-callback-url';
 
 export default function AuthPageContent() {
   const { t } = useTranslation('auth');
-  const { t: tMarketing } = useTranslation('marketing');
+  const { t: tMarketing, i18n: marketingI18n } = useTranslation('marketing');
   const { status } = useSession();
   const router = useLocaleRouter();
   const pathnameWithoutLocale = usePathnameWithoutLocale();
@@ -68,8 +69,12 @@ export default function AuthPageContent() {
 
   const updateLoginField = (field: keyof LoginValues, value: string) => {
     setLoginValues((prev) => ({ ...prev, [field]: value }));
-    if (loginErrors[field]) setLoginErrors((prev) => ({ ...prev, [field]: undefined }));
-    if (loginServerError) setLoginServerError(null);
+    if (loginErrors[field]) {
+      setLoginErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+    if (loginServerError) {
+      setLoginServerError(null);
+    }
   };
 
   // The page's only client-side navigation to `callbackUrl`. The social buttons
@@ -110,7 +115,9 @@ export default function AuthPageContent() {
   // account does (a sign-in here), so the link is greeted once.
   const greetedVerifiedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (greetedVerifiedRef.current === verified) return;
+    if (greetedVerifiedRef.current === verified) {
+      return;
+    }
     greetedVerifiedRef.current = verified;
     if (verified === 'true') {
       showMessage(t('login.toasts.verified'), 'success');
@@ -248,8 +255,11 @@ export default function AuthPageContent() {
       } else {
         setActiveTab('login');
         setLoginValues((prev) => ({ ...prev, email: registerValues.email }));
-        if (isAuthBackendUnavailable(loginResult?.error)) setLoginServerError(t('login.toasts.authFailed'));
-        else showMessage(t('login.toasts.loginAfterCreate'), 'info');
+        if (isAuthBackendUnavailable(loginResult?.error)) {
+          setLoginServerError(t('login.toasts.authFailed'));
+        } else {
+          showMessage(t('login.toasts.loginAfterCreate'), 'info');
+        }
       }
     } catch (error) {
       console.error('Registration error:', error);
@@ -363,8 +373,12 @@ export default function AuthPageContent() {
                         value={registerValues.name}
                         onChange={(e) => {
                           setRegisterValues((prev) => ({ ...prev, name: e.target.value }));
-                          if (registerErrors.name) setRegisterErrors((prev) => ({ ...prev, name: undefined }));
-                          if (registerServerError) setRegisterServerError(null);
+                          if (registerErrors.name) {
+                            setRegisterErrors((prev) => ({ ...prev, name: undefined }));
+                          }
+                          if (registerServerError) {
+                            setRegisterServerError(null);
+                          }
                         }}
                         error={Boolean(field.error)}
                         slotProps={{
@@ -392,8 +406,12 @@ export default function AuthPageContent() {
                         value={registerValues.email}
                         onChange={(e) => {
                           setRegisterValues((prev) => ({ ...prev, email: e.target.value }));
-                          if (registerErrors.email) setRegisterErrors((prev) => ({ ...prev, email: undefined }));
-                          if (registerServerError) setRegisterServerError(null);
+                          if (registerErrors.email) {
+                            setRegisterErrors((prev) => ({ ...prev, email: undefined }));
+                          }
+                          if (registerServerError) {
+                            setRegisterServerError(null);
+                          }
                         }}
                         error={Boolean(field.error)}
                         slotProps={{
@@ -421,8 +439,12 @@ export default function AuthPageContent() {
                         value={registerValues.password}
                         onChange={(e) => {
                           setRegisterValues((prev) => ({ ...prev, password: e.target.value }));
-                          if (registerErrors.password) setRegisterErrors((prev) => ({ ...prev, password: undefined }));
-                          if (registerServerError) setRegisterServerError(null);
+                          if (registerErrors.password) {
+                            setRegisterErrors((prev) => ({ ...prev, password: undefined }));
+                          }
+                          if (registerServerError) {
+                            setRegisterServerError(null);
+                          }
                         }}
                         error={Boolean(field.error)}
                         slotProps={{
@@ -450,9 +472,12 @@ export default function AuthPageContent() {
                         value={registerValues.confirmPassword}
                         onChange={(e) => {
                           setRegisterValues((prev) => ({ ...prev, confirmPassword: e.target.value }));
-                          if (registerErrors.confirmPassword)
+                          if (registerErrors.confirmPassword) {
                             setRegisterErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                          if (registerServerError) setRegisterServerError(null);
+                          }
+                          if (registerServerError) {
+                            setRegisterServerError(null);
+                          }
                         }}
                         error={Boolean(field.error)}
                         slotProps={{
@@ -487,6 +512,7 @@ export default function AuthPageContent() {
               ios: tMarketing('home.hero.ctaInstallIos'),
               android: tMarketing('home.hero.ctaInstallAndroid'),
               update: tMarketing('home.hero.ctaUpdate'),
+              locale: isSupportedLocale(marketingI18n.language) ? marketingI18n.language : DEFAULT_LOCALE,
             }}
           />
         </Box>

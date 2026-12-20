@@ -139,7 +139,9 @@ function createHashOptions(extraIgnorePaths: string[] = []): Record<string, unkn
 }
 
 afterEach(() => {
-  for (const projectRoot of temporaryRoots.splice(0)) rmSync(projectRoot, { recursive: true, force: true });
+  for (const projectRoot of temporaryRoots.splice(0)) {
+    rmSync(projectRoot, { recursive: true, force: true });
+  }
 });
 
 describe('mobile fingerprint config', () => {
@@ -537,11 +539,11 @@ describe('@expo/fingerprint resolver parity', () => {
     const requireFromExpo = createRequire(expoPackageJsonPath);
     const expoFingerprintPath = requireFromExpo.resolve('@expo/fingerprint/package.json');
 
-    expect(mobilePackage.devDependencies?.['@expo/fingerprint']).toBe('0.21.10');
-    expect(workspaceManifest.patchedDependencies?.['@expo/fingerprint@0.21.10']).toBe(
-      'patches/@expo__fingerprint@0.21.10.patch',
+    expect(mobilePackage.devDependencies?.['@expo/fingerprint']).toBe('0.22.0');
+    expect(workspaceManifest.patchedDependencies?.['@expo/fingerprint@0.22.0']).toBe(
+      'patches/@expo__fingerprint@0.22.0.patch',
     );
-    expect(installedPackage.version).toBe('0.21.10');
+    expect(installedPackage.version).toBe('0.22.0');
     expect(realpathSync(expoFingerprintPath)).toBe(realpathSync(fingerprintPackageJsonPath));
     expect(readFileSync(resolve(dirname(expoPackageJsonPath), 'fingerprint.js'), 'utf8').trim()).toBe(
       "module.exports = require('@expo/fingerprint');",

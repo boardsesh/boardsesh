@@ -38,7 +38,7 @@ vi.mock('@/app/lib/gym-funnel-analytics', () => ({
   viewerStateFromSessionStatus: (status: string) => (status === 'authenticated' ? 'signed-in' : 'signed-out'),
 }));
 
-const GymFollowButton = (await import('../gym-follow-button')).default;
+const GymFollowButton = (await import('../gym-follow-runtime')).default;
 
 beforeEach(() => {
   mockRequest.mockReset();

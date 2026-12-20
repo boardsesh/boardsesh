@@ -20,7 +20,7 @@ import { Icon } from '../Icon';
 import { Card } from '../Card';
 import { StatusPill } from '../StatusPill';
 import { Avatar } from '../Avatar';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { PressableSurface } from '../PressableSurface';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { ProposalReasonsList } from './ProposalReasonsList';
@@ -128,27 +128,36 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
       // The buttons are only rendered for moderators; keep the action itself
       // gated too so a stale closure can never send a resolve the server would
       // reject anyway.
-      if (!canModerate) return;
+      if (!canModerate) {
+        return;
+      }
       const isApprove = status === 'approved';
       // A `hide` proposal cuts both ways: `proposedValue: 'false'` puts the climb
       // BACK. Approving that adds a climb to everyone's lists, so it is neither
       // the hide warning nor a red button.
       const unhidesTheClimb = isApprove && isUnhideProposal(proposal);
       const hidesTheClimb = isApprove && proposal.type === 'hide' && !unhidesTheClimb;
+      const resolveMessage = () => {
+        if (hidesTheClimb) {
+          return t('mobile.moderation.confirm.approve.hideMessage');
+        }
+        if (unhidesTheClimb) {
+          return t('mobile.moderation.confirm.approve.unhideMessage');
+        }
+        return t(isApprove ? 'mobile.moderation.confirm.approve.message' : 'mobile.moderation.confirm.reject.message');
+      };
       const confirmed = await confirm({
         title: t(isApprove ? 'mobile.moderation.confirm.approve.title' : 'mobile.moderation.confirm.reject.title'),
-        message: hidesTheClimb
-          ? t('mobile.moderation.confirm.approve.hideMessage')
-          : unhidesTheClimb
-            ? t('mobile.moderation.confirm.approve.unhideMessage')
-            : t(isApprove ? 'mobile.moderation.confirm.approve.message' : 'mobile.moderation.confirm.reject.message'),
+        message: resolveMessage(),
         confirmLabel: t('mobile.moderation.confirm.confirm'),
         cancelLabel: tCommon('actions.cancel'),
         // Approving a hide takes a climb off everyone's lists, and a rejection
         // closes someone's report — both are worth a red button.
         destructive: hidesTheClimb || status === 'rejected',
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       // Errors toast and refetch from inside the hook, so there is nothing to
       // pass here — and nothing to lose if this card unmounts mid-request.
       resolveProposal({ proposalUuid: proposal.uuid, status });
@@ -298,23 +307,24 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
         ) : null}
 
         {isOpen && canModerate ? (
-          <View style={styles.moderatorRow}>
-            <Button
-              title={tFeed('proposalCard.approve')}
-              variant="outlined"
-              size="small"
-              onPress={handleApprove}
-              disabled={resolveIsPending || voteIsPending}
-            />
-            <Button
-              title={tFeed('proposalCard.reject')}
-              variant="outlined"
-              size="small"
-              role="destructive"
-              onPress={handleReject}
-              disabled={resolveIsPending || voteIsPending}
-            />
-          </View>
+          <CardActionRow
+            primary={{
+              title: tFeed('proposalCard.approve'),
+              variant: 'outlined',
+              size: 'small',
+              onPress: handleApprove,
+              disabled: resolveIsPending || voteIsPending,
+            }}
+            secondary={{
+              title: tFeed('proposalCard.reject'),
+              variant: 'outlined',
+              size: 'small',
+              role: 'destructive',
+              onPress: handleReject,
+              disabled: resolveIsPending || voteIsPending,
+            }}
+            style={styles.moderatorRow}
+          />
         ) : null}
       </Card>
     </View>
@@ -399,6 +409,6 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
   },
   voteButtonDisabled: { opacity: opacity.disabled },
-  moderatorRow: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
+  moderatorRow: { marginTop: spacing[2] },
   flex: { flex: 1 },
 });

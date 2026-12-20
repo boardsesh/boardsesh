@@ -207,7 +207,9 @@ export default function BoardForm({
   }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
-    if (!requireChanges || (!isDirty && !isBusy)) return;
+    if (!requireChanges || (!isDirty && !isBusy)) {
+      return;
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -217,21 +219,30 @@ export default function BoardForm({
   }, [requireChanges, isDirty, isBusy]);
 
   const handleCancel = () => {
-    if (submittingRef.current || saving) return;
-    if (requireChanges && isDirty) setDiscardDialogOpen(true);
-    else onCancel?.();
+    if (submittingRef.current || saving) {
+      return;
+    }
+    if (requireChanges && isDirty) {
+      setDiscardDialogOpen(true);
+    } else {
+      onCancel?.();
+    }
   };
 
   // Report the submit affordance to a header-hosted action bar. Fires only when
   // the label / saving / enabled state actually changes.
   useEffect(() => {
-    if (!onSubmitStateChange) return;
+    if (!onSubmitStateChange) {
+      return;
+    }
     onSubmitStateChange({ submitLabel, submitting: isBusy, canSubmit });
   }, [onSubmitStateChange, submitLabel, isBusy, canSubmit]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submittingRef.current || saving || !canSubmit) return;
+    if (submittingRef.current || saving || !canSubmit) {
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -266,6 +277,38 @@ export default function BoardForm({
     }
   };
 
+  const renderCredentialFields = () => {
+    if (permissions?.credentials === false) {
+      if (permissions.setup !== false) {
+        return (
+          <MuiTypography variant="body2" color="text.secondary">
+            {t('boardForm.helperText.ownerOnlyCredentials')}
+          </MuiTypography>
+        );
+      }
+      return null;
+    }
+    return (
+      <FormField label={t('boardForm.fields.serialNumber')}>
+        {(field) => (
+          <TextField
+            id={field.id}
+            value={serialNumber}
+            onChange={(event) => setSerialNumber(event.target.value)}
+            fullWidth
+            size="small"
+            placeholder={t('boardForm.placeholders.serialNumber')}
+            slotProps={{
+              htmlInput: {
+                maxLength: SERIAL_MAX_LENGTH,
+                'aria-describedby': field.describedBy,
+              },
+            }}
+          />
+        )}
+      </FormField>
+    );
+  };
   return (
     <>
       <FormShell id={formId} onSubmit={handleSubmit} maxWidth={640}>
@@ -494,27 +537,7 @@ export default function BoardForm({
               />
             ) : null}
 
-            {permissions?.credentials === false ? (
-              permissions.setup !== false ? (
-                <MuiTypography variant="body2" color="text.secondary">
-                  {t('boardForm.helperText.ownerOnlyCredentials')}
-                </MuiTypography>
-              ) : null
-            ) : (
-              <FormField label={t('boardForm.fields.serialNumber')}>
-                {(field) => (
-                  <TextField
-                    id={field.id}
-                    value={serialNumber}
-                    onChange={(event) => setSerialNumber(event.target.value)}
-                    fullWidth
-                    size="small"
-                    placeholder={t('boardForm.placeholders.serialNumber')}
-                    slotProps={{ htmlInput: { maxLength: SERIAL_MAX_LENGTH, 'aria-describedby': field.describedBy } }}
-                  />
-                )}
-              </FormField>
-            )}
+            {renderCredentialFields()}
 
             {availableAngles && availableAngles.length > 0 && (
               <FormField label={t('boardForm.fields.defaultAngle')}>

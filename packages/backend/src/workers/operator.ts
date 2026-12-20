@@ -5,7 +5,9 @@ async function main() {
   // This is a trusted-host CLI authenticated by OS access and the DB login.
   // No public enqueue endpoint or arbitrary queue/SQL argument exists; payloads
   // pass the family's own schema.
-  if (process.env.WORKER_OPERATOR_ENABLED !== 'true') throw new Error('OPERATOR_DISABLED');
+  if (process.env.WORKER_OPERATOR_ENABLED !== 'true') {
+    throw new Error('OPERATOR_DISABLED');
+  }
   const config = workerConfig();
   configureWorkerPools();
   const { parseOperatorArgs } = await import('./operator-args');
@@ -24,7 +26,9 @@ async function main() {
     await assertWorkerPrivileges(boss.getDb());
     if (command.action === 'status' || command.action === 'replay') {
       const [run] = await database.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, command.runId));
-      if (!run || run.role !== config.role) throw new Error('RUN_NOT_FOUND');
+      if (!run || run.role !== config.role) {
+        throw new Error('RUN_NOT_FOUND');
+      }
       if (command.action === 'status') {
         logger.info('[worker] run', {
           runId: run.id,
@@ -35,7 +39,9 @@ async function main() {
         });
         return;
       }
-      if (!['failed', 'cancelled'].includes(run.status)) throw new Error('RUN_NOT_REPLAYABLE');
+      if (!['failed', 'cancelled'].includes(run.status)) {
+        throw new Error('RUN_NOT_REPLAYABLE');
+      }
       // Replay re-validates the stored payload against today's schema. A key
       // that only defaulted to the old run ID is left to default again.
       const accepted = await enqueueBackgroundJob(database, boss, {

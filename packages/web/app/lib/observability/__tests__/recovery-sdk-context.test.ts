@@ -16,7 +16,7 @@ const browser = sdkRequire('@sentry/react') as {
   }) => unknown;
   httpContextIntegration(): {
     preprocessEvent(event: Record<string, unknown>, hint: object, client: unknown): void;
-    processSegmentSpan(span: { attributes: Record<string, unknown> }): void;
+    processSpan(span: { is_segment: boolean; attributes: Record<string, unknown> }): void;
   };
 };
 
@@ -30,7 +30,9 @@ describe('installed browser Sentry context on recovery links', () => {
       const url = `https://www.boardsesh.com/auth/reset-password${marker}token=${token}&email=Climber%40example.test&src=mail`;
       Object.defineProperty(window, 'location', { value: new URL(url), configurable: true });
       let nestedReferrer = url;
-      for (let depth = 0; depth < 12; depth += 1) nestedReferrer = encodeURIComponent(nestedReferrer);
+      for (let depth = 0; depth < 12; depth += 1) {
+        nestedReferrer = encodeURIComponent(nestedReferrer);
+      }
       Object.defineProperty(document, 'referrer', {
         value: `https://www.boardsesh.com/auth/login?callbackUrl=${nestedReferrer}`,
         configurable: true,
@@ -52,17 +54,22 @@ describe('installed browser Sentry context on recovery links', () => {
         expect(scrubbed).not.toContain(token);
         expect(scrubbed).not.toContain('Climber');
         expect(scrubbed).not.toContain('src=mail');
-        const span = { attributes: { 'sentry.op': 'navigation' } as Record<string, unknown> };
-        expect(typeof integration.processSegmentSpan).toBe('function');
-        integration.processSegmentSpan(span);
+        // HttpContext now processes every span, but only a segment receives
+        // the page URL and referrer. Exercise that path with the installed SDK.
+        const span = { is_segment: true, attributes: { 'sentry.op': 'navigation' } as Record<string, unknown> };
+        integration.processSpan(span);
         expect(JSON.stringify(span)).toContain(token);
+        expect(JSON.stringify(span)).toContain('callbackUrl=');
         const scrubbedSpan = JSON.stringify(scrubPasswordRecoveryEvent(span));
         expect(scrubbedSpan).not.toContain(token);
         expect(scrubbedSpan).not.toContain('Climber');
       } finally {
         Object.defineProperty(window, 'location', { value: originalLocation, configurable: true });
-        if (originalReferrer) Object.defineProperty(document, 'referrer', originalReferrer);
-        else Reflect.deleteProperty(document, 'referrer');
+        if (originalReferrer) {
+          Object.defineProperty(document, 'referrer', originalReferrer);
+        } else {
+          Reflect.deleteProperty(document, 'referrer');
+        }
       }
     },
   );

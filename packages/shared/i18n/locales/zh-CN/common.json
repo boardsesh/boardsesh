@@ -6,6 +6,44 @@
     "mustBeSignedIn": "请先登录"
   },
   "mobile": {
+    "highlightShare": {
+      "beta": "Beta",
+      "text": "文字",
+      "betaHint": "选择「Beta」可显示训练板，选择「文字」则只显示文字。直接分享到快拍时会隐藏 Boardsesh 名称。",
+      "copySticker": "复制贴纸",
+      "copiedSticker": "已复制贴纸",
+      "copyStickerFailed": "无法复制贴纸，请尝试保存到相册。",
+      "title": "分享",
+      "personal": "我的攀爬活动",
+      "crew": "岩友回顾",
+      "results": "分享谁的成绩",
+      "card": "卡片",
+      "minimal": "简约贴纸",
+      "visual": "图文贴纸",
+      "format": "卡片或贴纸样式",
+      "loading": "正在生成预览",
+      "cardPreview": "全屏快拍卡片",
+      "stickerPreview": "透明贴纸",
+      "unavailable": "无法加载图片，请检查网络连接或访问权限。",
+      "retry": "重试",
+      "story": "Instagram 快拍",
+      "reel": "Reel",
+      "reelHint": "选择简约或图文贴纸即可制作 Reel。直接分享到快拍时会隐藏 Boardsesh 名称。",
+      "stickerHint": "为 Reel 选择自己的视频。直接分享到快拍时会隐藏 Boardsesh 名称。",
+      "install": "Instagram 不可用。你可以保存图片，在其他应用中使用。",
+      "save": "保存",
+      "saveCard": "将卡片保存到相册",
+      "saveSticker": "将贴纸保存到相册",
+      "saved": "已保存到相册",
+      "clip": "请选择 3 到 60 秒的视频。",
+      "failed": "无法打开 Instagram，请重试或保存图片。",
+      "saveFailed": "无法保存，请检查网络连接和相册权限。",
+      "link": "分享链接",
+      "more": "更多分享方式",
+      "copy": "复制链接",
+      "copied": "已复制链接",
+      "copyFailed": "无法复制链接。"
+    },
     "avatar": {
       "viewProfile": "查看 {{name}} 的个人主页",
       "thisClimber": "这位攀爬者"
@@ -28,6 +66,9 @@
         },
         "home": {
           "title": "首页"
+        },
+        "discover": {
+          "title": "发现"
         },
         "earlyAccess": {
           "title": "抢先体验"
@@ -216,9 +257,9 @@
           "dismissAccessibility": "忽略此建议"
         },
         "sprayWalls": {
-          "title": "喷点墙",
-          "useOwnLook": "在喷点墙上使用我的外观",
-          "footer": "喷点墙默认使用创建者为照片选择的外观。开启后，将改用你的外观。"
+          "title": "Spraywall",
+          "useOwnLook": "在 Spraywall 上使用我的外观",
+          "footer": "Spraywall 默认使用创建者为照片选择的外观。开启后，将改用你的外观。"
         },
         "moonboard": {
           "title": "MoonBoard",
@@ -334,13 +375,13 @@
         "removeAria": "从手机移除 {{name}}",
         "cancel": "取消",
         "removeTitle": "移除 {{name}}？",
-        "removeMessage": "释放约 {{size}}，并停止离线保留此训练板。完攀记录和线路集仍会保留，随时可以重新下载。",
+        "removeMessage": "释放约 {{size}}，并停止离线保留此训练板。完攀记录和线路清单仍会保留，随时可以重新下载。",
         "removeConfirm": "移除",
         "removeError": "无法移除此训练板，请重试。",
         "compactFailed": "已移除线路，但无法缩小文件。请释放一些空间后重试。",
         "removeAll": "移除所有下载",
         "removeAllTitle": "移除所有下载内容？",
-        "removeAllMessage": "释放约 {{size}}，并关闭所有训练板的下载。完攀记录和线路集保存在你的账户中，不会被移除。",
+        "removeAllMessage": "释放约 {{size}}，并关闭所有训练板的下载。完攀记录和线路清单保存在你的账户中，不会被移除。",
         "removeAllConfirm": "全部移除",
         "emptyTitle": "还没有下载内容",
         "emptySubtitle": "将训练板设为离线可用后，就会显示在这里。",
@@ -355,7 +396,7 @@
         "cachedImagesNote": "浏览时会重新绘制训练板图，联网后照片也会恢复。清理只会让加载稍慢，不会丢失数据。手机空间不足时，也可能自动清理缓存。",
         "clearCachedImages": "清理图片缓存",
         "clearCachedImagesTitle": "清理图片缓存？",
-        "clearCachedImagesMessage": "释放约 {{size}}。浏览时会重新绘制训练板图，联网后照片会恢复。完攀记录、线路集和已下载训练板都会保留。",
+        "clearCachedImagesMessage": "释放约 {{size}}。浏览时会重新绘制训练板图，联网后照片会恢复。完攀记录、线路清单和已下载训练板都会保留。",
         "clearCachedImagesConfirm": "清除",
         "clearCachedImagesDone": "已清理图片缓存。",
         "clearCachedImagesPartial": "已清理训练板图，但未清理照片。请打开应用后重试。",
@@ -379,6 +420,15 @@
         "boardseshGradesDescription": "根据各训练板的真实完攀记录计算难度。记录足够前，仍显示定线员给出的难度。",
         "personalGrades": "使用我的难度",
         "personalGradesDescription": "显示你给线路评定的难度，并据此排序和筛选。"
+      },
+      "tabBarSearch": {
+        "sectionTitle": "标签栏",
+        "title": "在标签栏中搜索",
+        "footer": "线路会在标签栏右侧单独显示，并带有输入线路名称的搜索框。关闭后它是普通标签，在筛选中搜索名称。重启 Boardsesh 后生效。",
+        "restartTitle": "重启 Boardsesh？",
+        "restartMessage": "重启后会显示新的标签栏。",
+        "restartNow": "立即重启",
+        "restartLater": "稍后"
       },
       "offline": {
         "title": "离线",
@@ -463,7 +513,7 @@
           "logbook": "攀爬记录",
           "climberLogs": "攀爬者记录",
           "setterNotes": "定线员备注",
-          "betaVideos": "攀爬方法视频",
+          "betaVideos": "Beta 视频",
           "boardseshGrade": "Boardsesh 难度",
           "community": "社区",
           "similarClimbs": "相似线路"
@@ -485,7 +535,7 @@
       "homeSections": {
         "groupTitle": "首页内容",
         "customize": "自定义首页",
-        "description": "选择首页内容及顺序。精简模式显示训练板、攀爬活动和线路集。",
+        "description": "选择首页内容及顺序。精简模式显示训练板、攀爬活动和线路清单。",
         "settingsFooter": "选择首页内容及顺序。在首页点按自定义首页，也会修改同一份列表。",
         "footer": "更改立即生效，仅适用于此手机。不会改变谁能查看你的攀爬内容。",
         "showAll": "全部显示",
@@ -495,25 +545,56 @@
           "week": "本周",
           "board": "你的训练板",
           "session": "攀爬活动",
-          "projects": "你的攻克目标",
+          "projects": "你正在磕的线",
+          "newBenchmarks": "新的 Benchmark",
           "playlists": "适合你的难度",
           "climbingNow": "正在攀爬",
-          "beta": "最新攀爬方法",
-          "feed": "动态"
+          "beta": "最新 Beta",
+          "feed": "动态",
+          "logbookImport": "你的攀爬记录导入",
+          "yearRecap": "你的年度回顾"
         },
         "descriptions": {
           "week": "攀爬活动、完攀与连续周数",
           "board": "浏览线路或更换训练板",
           "session": "上次训练，或开始攀爬活动",
-          "projects": "尝试过但尚未完攀的线路",
-          "playlists": "适合你的难度、宝藏线路与新线路",
+          "projects": "你已记录尝试但尚未完攀的线路",
+          "newBenchmarks": "你的训练板有新的 Benchmark 时显示。",
+          "playlists": "寻找你尚未记录攀爬的线路",
           "climbingNow": "可以加入的进行中活动",
-          "beta": "你的训练板上的最新攀爬方法视频",
-          "feed": "伙伴的攀爬活动和新线路，始终排在最后。"
+          "beta": "你的训练板上的最新 Beta 视频",
+          "feed": "岩友的攀爬活动和新线路，始终排在最后。",
+          "logbookImport": "攀爬记录复制期间及导入完成后显示",
+          "yearRecap": "当年完攀 10 次及以上时，在 12 月和 1 月显示"
         },
         "presets": {
           "default": "默认",
           "custom": "自定义"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "在发现页",
+        "footer": "隐藏的栏目不会加载。更改立即生效，仅限这台手机。",
+        "restoreDefaults": "恢复默认",
+        "sections": {
+          "yourPlaylists": "你的线路清单",
+          "pick": "Boardsesh 精选",
+          "moreFromBoardsesh": "更多 Boardsesh 出品",
+          "newBenchmarks": "新的 Benchmark",
+          "popular": "热门",
+          "setters": "定线员",
+          "new": "最新",
+          "following": "来自你关注的岩友"
+        },
+        "descriptions": {
+          "yourPlaylists": "已保存的、你创建的和你的智能列表，一目了然",
+          "pick": "一份为你的训练板挑选的 Boardsesh 线路清单，随时开练",
+          "moreFromBoardsesh": "Boardsesh 每晚重新生成的线路清单，以及为你挑选的",
+          "newBenchmarks": "Boardsesh 为你的训练板整理的最新 Benchmark",
+          "popular": "保存最多的公开线路清单",
+          "setters": "在你的训练板上定线的岩友",
+          "new": "最新的公开线路清单",
+          "following": "岩友们新的公开线路清单"
         }
       },
       "climbList": {
@@ -531,7 +612,7 @@
         "gradesTitle": "难度",
         "previewFooter": "示例。有完攀、收藏和标签的线路会显示这些信息。",
         "gradeFooter": "在设置 → 线路与难度中，选择放大显示的难度。",
-        "personalFooter": "个人标记和线路集需要登录，联网时加载。",
+        "personalFooter": "个人标记和线路清单需要登录，联网时加载。",
         "presetsLabel": "快速设置",
         "presets": {
           "namesOnly": "仅名称",
@@ -547,16 +628,16 @@
           "rating": "评分",
           "setter": "定线员",
           "sentMark": "完攀标记",
-          "playlistTags": "显示线路集标签",
+          "playlistTags": "显示线路清单标签",
           "quickActions": "显示快捷操作按钮",
           "progress": "我的进展"
         },
-        "sampleName": "晚间攻克目标",
-        "sampleSetter": "伙伴定线员",
-        "samplePlaylistOne": "攻克目标",
+        "sampleName": "晚间磕线",
+        "sampleSetter": "岩友定线员",
+        "samplePlaylistOne": "磕线",
         "samplePlaylistTwo": "热身",
-        "playlistTagsDescription": "直接在列表中查看每条线路所属的线路集。",
-        "quickActionsDescription": "为每条线路添加 ⋮ 按钮，打开队列、攀爬记录、线路集等操作。也可以长按线路。"
+        "playlistTagsDescription": "直接在列表中查看每条线路所属的线路清单。",
+        "quickActionsDescription": "为每条线路添加 ⋮ 按钮，打开队列、攀爬记录、线路清单等操作。也可以长按线路。"
       },
       "playerButtons": {
         "title": "按钮",
@@ -593,7 +674,9 @@
           "wallButton": "墙面按钮",
           "lightbulb": "灯泡",
           "footer": "两种控件都能连接、点亮线路并显示谁在控制训练板。连接后长按可打开训练板选项。墙面按钮显示“你正在控制岩壁”时，选中的每条线路都会亮起；点按即可停止控制。除非开启了“停止控制后断开蓝牙”，否则手机仍保持连接。控制有时间限制时，标签旁的时钟和逐渐缩小的磨砂区域会提示剩余时间。灯泡位于右上角。"
-        }
+        },
+        "mirrorBadge": "在按钮上显示镜像完攀",
+        "mirrorBadgeDescription": "镜像按钮上的小标记显示你在此角度镜像的最佳成绩。"
       },
       "climbView": {
         "title": "线路视图",
@@ -606,8 +689,8 @@
         "valueCustom": "自定义",
         "climbsTitle": "线路",
         "climbsFooter": "按此顺序显示在线路列表上方。新开启的筛选项会排在最后。",
-        "playlistsTitle": "线路集",
-        "playlistsFooter": "按此顺序显示在每个线路集、智能线路集和定线员页面上方。",
+        "playlistsTitle": "线路清单",
+        "playlistsFooter": "按此顺序显示在每个线路清单、智能线路清单和定线员页面上方。",
         "restoreDefaults": "恢复默认值",
         "footer": "更改立即生效，仅适用于此手机。所有筛选项始终可在筛选中找到。"
       },
@@ -669,8 +752,7 @@
       "title_one": "1 条完攀记录正在上传",
       "title_other": "{{count}} 条完攀记录正在上传",
       "body_one": "你已记录这次完攀，但我们未收到。我们找到了它并重新加入同步队列。联网后会自动上传，无需再次记录。",
-      "body_other": "你已记录这些完攀，但我们未收到。我们找到了它们并重新加入同步队列。联网后会自动上传，无需再次记录。",
-      "dismiss": "知道了"
+      "body_other": "你已记录这些完攀，但我们未收到。我们找到了它们并重新加入同步队列。联网后会自动上传，无需再次记录。"
     },
     "about": {
       "title": "关于",
@@ -693,9 +775,9 @@
       "acknowledgementsLinkBody": "Boardsesh 背后的人们",
       "shareApp": {
         "link": "分享 Boardsesh",
-        "linkBody": "供伙伴手机扫描的二维码",
+        "linkBody": "供岩友手机扫描的二维码",
         "title": "分享 Boardsesh",
-        "body": "让伙伴用手机相机扫描，即可下载应用。",
+        "body": "让岩友用手机相机扫描，即可下载应用。",
         "appStore": "App Store",
         "googlePlay": "Google Play",
         "storeToggleLabel": "应用商店",
@@ -727,8 +809,8 @@
       "xpremBody": "Mercure Technologies 向 Boardsesh 提供了 xprem 企业许可，支持我们的应用内更新。修复因此可以无需等待应用商店审核就到达你的手机，你也能在更新动态中试用预览版本。",
       "personalTitle": "特别感谢",
       "discordTitle": "Discord 社区的每个人",
-      "discordBody": "感谢你们分享攀爬方法、热情和问题反馈。点按即可加入。",
-      "friendsTitle": "伙伴们",
+      "discordBody": "感谢你们分享 Beta、热情和问题反馈。点按即可加入。",
+      "friendsTitle": "岩友们",
       "friendsBody": "{{names}}，谢谢你们即使被我拉着测试、没法好好攀爬，还愿意和我一起玩。你们在真实场景中的反馈帮助 Boardsesh 找准了方向。",
       "alexBody": "感谢你退休后仍从地球另一端提供设计反馈。希望有一天还能一起攀爬。",
       "dogBody": "感谢 Scout 一直给予情感支持，她才是 Boardsesh 的最大功臣。虽然她并不攀爬，只想做一只海滩上的狗。",
@@ -748,7 +830,7 @@
       "prompt": {
         "title": "实时查看训练板正在点亮什么",
         "body": "关注岩馆的训练板，即可查看当前点亮的线路、定线员和最近完攀。",
-        "footnote": "选好训练板后，即可体验伙伴活动、训练和完攀追踪。",
+        "footnote": "选好训练板后，即可体验岩友活动、训练和完攀追踪。",
         "continue": "选择我的训练板"
       },
       "board": {
@@ -760,7 +842,7 @@
         "offlineSkip": "暂时跳过"
       },
       "boardRevealTip": "点按时钟，看看这里点亮过哪些线路。",
-      "quickActionsTip": "长按线路可加入队列、记录攀爬或添加到线路集。",
+      "quickActionsTip": "长按线路可加入队列、记录攀爬或添加到线路清单。",
       "tips": {
         "workout": "创建训练：选择风格和难度，然后开始攀爬。",
         "crew": "和朋友一起攀爬？开始攀爬活动，共享一个队列。",
@@ -804,6 +886,10 @@
       "intro": "最新更改",
       "currentBuild": "更新于 {{date}}",
       "currentBuildVersion": "版本 {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "侧载 APK"
+      },
       "category": {
         "new": "新增",
         "improved": "改进",
@@ -944,7 +1030,33 @@
     "turnOffAll": "关闭所有灯光",
     "lightAdjacentHolds": "点亮上方岩点",
     "lightAdjacentHoldsHelp": "在每个已点亮的起步点和手点上方添加较暗的 LED。需要支持额外 LED 功能的 MoonBoard 控制器。",
-    "disconnect": "断开训练板连接"
+    "spraywallLightAdjacentHoldsHelp": "将每个已点亮岩点上方关联的 LED 以 25% 亮度点亮为白色。",
+    "disconnect": "断开训练板连接",
+    "quantum": {
+      "open": "打开 Quantum 图层",
+      "layerTitle": "{{color}}图层",
+      "layerAction": "{{color}}图层：{{action}}",
+      "colors": {
+        "green": "绿色",
+        "cyan": "青色",
+        "magenta": "品红色",
+        "yellow": "黄色"
+      },
+      "foreign": "其他攀岩者正在使用",
+      "boardFull": "墙上的四个图层均已占用",
+      "noClimb": "选择要点亮的线路",
+      "routeMissing": "此线路没有控制器线路标识",
+      "saveFirst": "请先保存此线路，再点亮岩点",
+      "geometryMissing": "此线路的 LED 位置尚未就绪",
+      "tooManyHolds": "此线路超过了 Boardsesh 的 92 盏灯限制",
+      "actionFailed": "无法更新训练板，请重试。",
+      "multiFrameUnsupported": "Quantum 暂不支持点亮多帧线路",
+      "active": "已在岩壁上点亮",
+      "remove": "关闭我的灯光",
+      "removeColor": "关闭我的{{color}}灯光",
+      "invalidFrames": "无法读取这条线路的岩点",
+      "sessionDriver": "发起本次活动的手机负责控制灯光"
+    }
   },
   "bluetooth": {
     "boardNotFound": "找不到你的训练板。请确认已开启并在附近；如另一部手机已连接，请先在那部手机上断开。",
@@ -989,10 +1101,10 @@
     "signIn": "登录",
     "nav": {
       "gyms": "岩馆",
-      "playlists": "线路集",
+      "playlists": "线路清单",
       "help": "帮助",
       "boards": "训练板",
-      "spray": "喷点墙"
+      "spray": "Spraywall"
     },
     "navLabel": "主导航",
     "getApp": "下载应用"
@@ -1005,7 +1117,7 @@
     "shareFailed": "分享失败"
   },
   "myBoards": {
-    "title": "管理训练板"
+    "title": "你的训练板"
   },
   "myGyms": {
     "roleOwner": "所有者",
@@ -1016,7 +1128,7 @@
   "userDrawer": {
     "signIn": "登录",
     "changeBoard": "更换训练板",
-    "myPlaylists": "我的线路集",
+    "myPlaylists": "我的线路清单",
     "about": "关于",
     "whatsNew": "更新动态",
     "newBadge": "新增",
@@ -1163,8 +1275,7 @@
       "delete": "删除评论失败",
       "reply": "发表回复失败",
       "loadReplies": "加载回复失败"
-    },
-    "signInToSuggestGrade": "登录后即可建议难度"
+    }
   },
   "vote": {
     "upvote": "赞成",
@@ -1183,7 +1294,7 @@
     "types": {
       "grade": "难度",
       "classic": "经典",
-      "benchmark": "基准线路",
+      "benchmark": "Benchmark",
       "hide": "隐藏线路"
     },
     "fields": {
@@ -1197,7 +1308,7 @@
     },
     "hints": {
       "classic": "经典线路提议适用于所有角度。",
-      "benchmark": "基准线路提议按角度分别处理。",
+      "benchmark": "Benchmark 提议按角度分别处理。",
       "hide": "隐藏线路提议适用于所有角度。"
     },
     "outlierWarning": "此角度的难度似乎与相邻角度差异过大。如果提议与相邻数据一致，可能会自动通过。",
@@ -1220,19 +1331,21 @@
     "unfollow": "取消关注"
   },
   "betaVideos": {
-    "empty": "还没有攀爬方法视频",
-    "openClimb": "查看 {{climb}} 及其攀爬方法",
-    "openVideo": "在 {{platform}} 观看 {{creator}} 的攀爬方法",
-    "watchOn": "在 {{platform}} 观看攀爬方法"
+    "empty": "还没有 Beta 视频",
+    "openClimb": "查看 {{climb}} 及其 Beta",
+    "openVideo": "在 {{platform}} 观看 {{creator}} 的 Beta",
+    "watchOn": "在 {{platform}} 观看 Beta",
+    "watch": "观看 Beta",
+    "showAll": "查看全部 {{total}} 个视频"
   },
   "ascents": {
     "deleteTitle": "删除完攀记录",
     "deleteDescription": "确定吗？此操作无法撤销。",
-    "statusFlash": "一次完攀",
+    "statusFlash": "Flash",
     "statusSend": "完攀",
     "statusAttempt": "尝试",
-    "flashed_one": "已一次完攀",
-    "flashed_other": "一次完攀 {{count}} 次",
+    "flashed_one": "已 Flash",
+    "flashed_other": "Flash {{count}} 次",
     "sent_one": "已完攀",
     "sent_other": "{{count}} 次完攀",
     "attempts_one": "1 次尝试",
@@ -1243,7 +1356,7 @@
   },
   "capacitorRetirement": {
     "title": "Boardsesh 推出了新应用",
-    "description": "此版本已停用。下载全新 Boardsesh，你的攀爬记录、活动和伙伴都会保留。",
+    "description": "此版本已停用。下载全新 Boardsesh，你的攀爬记录、活动和岩友都会保留。",
     "cta": "下载新应用",
     "fallbackCta": "改为打开应用商店页面"
   },
@@ -1251,11 +1364,12 @@
     "tagline": "一个应用，兼容多种训练板。下次攀爬，免费使用。",
     "navLabel": "页脚",
     "trademarkNote": "兼容 {{boards}} 等训练板。Boardsesh 独立运营，并非由 Aurora Climbing 或其他训练板制造商开发，也未获其背书。各商标归其所有者所有。",
+    "storeTrademarks": "Apple 和 Apple 标志是 Apple Inc. 在美国及其他国家和地区注册的商标。App Store 是 Apple Inc. 的服务商标。Google Play 和 Google Play 标志是 Google LLC 的商标。",
     "links": {
       "about": "关于",
       "support": "支持 Boardsesh",
       "help": "帮助",
-      "playlists": "线路集",
+      "playlists": "线路清单",
       "auroraMigration": "导入攀爬记录",
       "legal": "法律声明",
       "privacy": "隐私",
@@ -1268,7 +1382,7 @@
       "project": "关于项目",
       "help": "帮助",
       "supportedBoards": "支持的训练板",
-      "setupSpray": "设置你的喷点墙",
+      "setupSpray": "设置你的 Spraywall",
       "claimGym": "认领你的岩馆",
       "partners": "合作伙伴与岩点制造商",
       "source": "源代码",
@@ -1276,7 +1390,8 @@
       "discord": "Discord",
       "developers": "开发者",
       "bluetooth": "训练板连不上？",
-      "reportBug": "报告问题"
+      "reportBug": "报告问题",
+      "appGuides": "攀岩板应用指南（英语）"
     },
     "openBrowser": "在浏览器中打开"
   },
@@ -1295,7 +1410,7 @@
   "chineseTranslation": {
     "title": "帮我们用攀岩人的话说中文",
     "body": "欢迎使用 Boardsesh 简体中文版！我们借助 AI 翻译了应用，有些攀岩术语可能还不够地道。",
-    "terms": "完攀、一次完攀、攀爬方法、喷点墙……你和岩友平时怎么说？帮我们选出大家真正会用的词。",
+    "terms": "完攀、Flash、Beta、Spraywall……你和岩友平时怎么说？帮我们选出大家真正会用的词。",
     "invitation": "欢迎填写 Google 问卷，分享你更自然的说法。填写完全自愿，也可以稍后在「设置 → 通用 → 帮助翻译」中找到问卷。",
     "openForm": "帮忙改进攀岩术语",
     "continue": "继续使用 Boardsesh",

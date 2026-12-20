@@ -34,7 +34,7 @@ on:
         default: 'all'
       expect_fingerprint:
         description: >-
-          Only publish if the current fingerprint still matches this one. Set by the
+          Only publish if the current fingerprint matches this full 40-character hash. Set by the
           native build workflows when they republish after a store upload; leave
           empty for a normal manual publish.
         required: false
@@ -105,6 +105,7 @@ jobs:
     timeout-minutes: 15
     environment: Production
     outputs:
+      changelog: ${{ steps.changelog.outputs.artifact-id }}
       ios_runtime: ${{ steps.runtimes.outputs.ios_runtime }}
       android_runtime: ${{ steps.runtimes.outputs.android_runtime }}
     steps:
@@ -114,6 +115,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0 # generate:changelog reads fingerprint tags and commit ancestry
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@v1
         with:
@@ -155,6 +157,21 @@ jobs:
             fi
             echo "${platform}_runtime=$runtime" >> "$GITHUB_OUTPUT"
           done
+
+      # Generate once: both platform bundles must carry identical entries and generatedAt.
+      - name: Prepare the shared staging changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp run generate:changelog
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: changelog
+        with:
+          name: ota-changelog-${{ github.run_attempt }}
+          path: |
+            CHANGELOG.md
+            packages/mobile/src/data/changelog.generated.json
+          if-no-files-found: error
+          retention-days: 7
 
   # Trusted main only. No install, lifecycle hooks or publish token can see the
   # admin login. Production remains strict; beta may be empty only when the
@@ -211,46 +228,29 @@ jobs:
       always() && !cancelled()
       && github.ref == 'refs/heads/main'
       && (!inputs.stage_for_production_deploy || (needs.resolve-staging-runtimes.result == 'success' && needs.capture-staging-baselines.result == 'success'))
+    name: ${{ inputs.stage_for_production_deploy && format('stage {0}', matrix.platform) || 'publish' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.stage_for_production_deploy && '["ios","android"]' || '["direct"]') }}
     outputs:
-      ios_outcome: ${{ steps.publish_ios.outcome }}
-      android_outcome: ${{ steps.publish_android.outcome }}
+      ios_digest: ${{ steps.pack.outputs.ios_digest }}
+      android_digest: ${{ steps.pack.outputs.android_digest }}
+      ios_archive: ${{ steps.archive.outputs.ios }}
+      android_archive: ${{ steps.archive.outputs.android }}
     # Only this publisher needs dispatch permission. No admin login is exposed.
     permissions:
       contents: read
       actions: write
     runs-on: ubuntu-latest
-    # Direct production publishes share one lane with native republishes,
-    # backports, staged promotions and the stable tick. Staging has its own lane
-    # so it can overlap production publishes and the web/backend builds;
-    # promotion later takes the production lane.
-    #
-    # The lane sits on THIS job, not the workflow. A group held at workflow level
-    # is held by every job in the run, and on 2026-10-24 run 40105607795 published
-    # in ten minutes, then its notify job never got a runner and held the lane for
-    # 27 hours: queued publishes, native republishes and the hourly stable tick
-    # queued behind a job that was only going to post to Discord. Job timeouts
-    # never fire on a job that never starts. production-deploy-watchdog.yml's
-    # mobile-ota-production lane breaks a run parked at a gate.
-    #
-    # The staging-only jobs above (resolve-staging-runtimes,
-    # capture-staging-baselines) run outside the staging lane. That is safe:
-    # staging runs only come from production-deploy.yml's workflow_call, and
-    # that workflow is serialised by its own `production-deploy` group, so two
-    # staging runs never overlap. Both jobs only read.
-    #
-    # QUEUE, never supersede. cancel-in-progress governs only the RUNNING job —
-    # by default GitHub still cancels an existing *pending* one when a new one
-    # queues. That used to be harmless (the winner republished the latest state
-    # anyway), but the native workflows now dispatch a per-PLATFORM republish to
-    # un-strand a binary they just uploaded, and those don't cover for each other:
-    # an iOS republish running + an Android republish pending + any push to main
-    # would drop the Android one, leaving Android installs frozen on their embedded
-    # bundle until the next Android native build. Manual republishes keep their
-    # places in a long queue instead of coalescing.
-    # Never silently dropping a republish is the whole point. Must stay in
-    # lockstep with mobile-ota-backport.yml, which shares this group.
+    # Only this job holds a publish lane. A stalled notification once held
+    # the production lane for 27 hours. Direct publishes share it with native
+    # republishes, backports and stable promotion. Keep queue: max in sync
+    # with mobile-ota-backport.yml so a new push cannot evict a pending
+    # platform republish. The parent serializes staging runs, so its two
+    # platforms can stage independently while production remains available.
     concurrency:
-      group: ${{ inputs.stage_for_production_deploy && 'mobile-ota-staging' || 'mobile-ota-production' }}
+      group: ${{ inputs.stage_for_production_deploy && format('mobile-ota-staging-{0}', matrix.platform) || 'mobile-ota-production' }}
       cancel-in-progress: false
       queue: max
     # Six attempts per platform can spend 34 minutes in backoff alone, and iOS
@@ -276,7 +276,7 @@ jobs:
     # the two publish steps below. INPUT_* stay here — they're plain inputs
     # referenced in the publish steps' `if:` expressions.
     env:
-      INPUT_PLATFORM: ${{ github.event.inputs.platform || 'all' }}
+      INPUT_PLATFORM: ${{ inputs.stage_for_production_deploy && matrix.platform || github.event.inputs.platform || 'all' }}
       INPUT_MESSAGE: ${{ github.event.inputs.message }}
       OTA_BRANCH: ${{ inputs.stage_for_production_deploy && 'pr-staging' || 'production' }}
 
@@ -289,7 +289,7 @@ jobs:
       # rejected; the app is. Skips cleanly when the app isn't configured.
       - name: Mint push token
         id: push_token
-        if: vars.OTA_PUSH_APP_ID != ''
+        if: ${{ !inputs.stage_for_production_deploy && vars.OTA_PUSH_APP_ID != '' }}
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.OTA_PUSH_APP_ID }}
@@ -298,16 +298,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # Full history so the changelog push-back can rebase onto the latest main.
-          fetch-depth: 0
-          # The changelog generator reads the `fingerprint-<platform>-<hash>` tags
-          # (pushed by the native build workflows) to weave native-release markers
-          # into the changelog. fetch-depth: 0 already pulls tags, but be explicit
-          # so a future shallow tweak can't silently drop them.
+          fetch-depth: 0 # The OTA server rollout gate needs the full push diff.
           fetch-tags: true
-          # Persist the app token (when configured) so the push-back authenticates
-          # as the app and bypasses the branch's PR rule. Falls back to the default
-          # token (read-only checkout) when the app isn't set up.
+          persist-credentials: ${{ !inputs.stage_for_production_deploy }}
           token: ${{ steps.push_token.outputs.token || github.token }}
 
       - name: Require live backend schema before direct main publish
@@ -394,7 +387,7 @@ jobs:
           # Mirrors the per-platform split on the publish steps below.
           GOOGLE_MAPS_API_KEY: ${{ github.event.inputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
           # A republish is always for ONE platform: the fingerprints differ per
           # platform, so a single expect_fingerprint can't validate both.
           if [ "$PLATFORM" != "ios" ] && [ "$PLATFORM" != "android" ]; then
@@ -403,8 +396,8 @@ jobs:
           fi
           # Keep stderr visible: a resolve that fails for a reason other than drift
           # (missing dep, config error) should surface its own cause.
-          raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform "$PLATFORM" || true)"
-          fp="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty' 2>/dev/null || true)"
+          raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform "$PLATFORM")"
+          fp="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty')"
           verdict="$(node --experimental-strip-types scripts/mobile-fingerprint-match.ts \
             --resolved "$fp" --expected "$EXPECT_FINGERPRINT")"
           echo "$verdict" >> "$GITHUB_OUTPUT"
@@ -413,7 +406,8 @@ jobs:
           # `…48.000Z` / `…48Z` pair doesn't order correctly.
           echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_OUTPUT"
           if [ "$verdict" = "mismatch=true" ]; then
-            echo "::warning::main now resolves $PLATFORM fingerprint \"${fp:-<unresolved>}\", not $EXPECT_FINGERPRINT. Skipping the republish: the binary that asked for it can only ever run its embedded bundle now, and a new native build is already on the way. Use mobile-ota-backport.yml if that cohort needs a JS fix."
+            echo "::warning::Skipping $PLATFORM republish for $EXPECT_FINGERPRINT because main now resolves $fp."
+            echo "Skipped $PLATFORM republish. The native runtime changed from $EXPECT_FINGERPRINT to $fp." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::notice::$PLATFORM fingerprint still matches $EXPECT_FINGERPRINT — republishing so the new binary has an update newer than its embedded bundle."
           fi
@@ -456,38 +450,23 @@ jobs:
           ANDROID_RUNTIME_VERSION: ${{ steps.unlock_runtimes.outputs.android_runtime_version }}
         run: node scripts/mobile-ota-unlock-wait.mjs
 
-      # This workflow is the SOLE OWNER of packages/mobile/src/data/changelog.generated.json.
-      # It regenerates the "What's New" changelog from merged-PR Release Notes and
-      # pushes it back to main so the committed copy is the single source of truth
-      # (native builds bundle it; the next OTA diffs against it). Nothing else writes
-      # this file: a CI guard blocks PRs from editing it, and the native-build /
-      # refresh workflows only read it.
-      #
-      # It is deliberately NOT committed here. It used to be, purely because `eoas
-      # publish` aborts on a dirty tree — but that made HEAD a throwaway
-      # `chore(changelog)` commit at publish time, and eoas records BOTH the update
-      # message and its commitHash from HEAD (`git rev-parse HEAD` / `git log -1`).
-      # Every row on the OTA server was therefore stamped with a sha that the push
-      # step below never even pushed (it resets to origin/main and commits afresh),
-      # which made the dashboard's Message and Commit columns useless for finding an
-      # update. Publishing from an uncommitted tree instead keeps HEAD on the real
-      # triggering commit; scripts/mobile-publish.ts passes --disableRepositoryCheck
-      # (CI only) to allow it, and the step after this one asserts the tree is dirty
-      # in exactly these two files — the integrity check eoas' guard was incidentally
-      # providing.
-      #
-      # `expo export` reads the working tree, so the regenerated file still ships in
-      # the bundle. The push step below commits it to main after every platform
-      # succeeds, carrying [skip ci] so it can't re-trigger this workflow.
-      # Rebase-and-retry guards a non-OTA push landing on main since checkout (OTA
-      # runs are serialized on main, so two of these never race). Degrades
-      # gracefully: a gh/network failure leaves the file unchanged (no diff → no
-      # push) and exits 0. The default GITHUB_TOKEN reads public PRs. The file is
-      # JS-only, so it never affects the fingerprint. `changed` tells the push step
-      # whether there's anything to push.
+      # Keep HEAD on the real commit: eoas uses it as the OTA release identity.
+      - name: Require the shared changelog ID
+        if: inputs.stage_for_production_deploy && !needs.resolve-staging-runtimes.outputs.changelog
+        run: exit 1
+      - name: Fetch pinned changelog for both staging platforms
+        if: inputs.stage_for_production_deploy
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.resolve-staging-runtimes.outputs.changelog }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ota-changelog
+
       - name: Generate changelog
         id: generate
-        if: steps.gate.outputs.configured == 'true'
+        # The publish summary requires successful generation. A superseded build
+        # should produce neither a publish failure nor a success announcement.
+        if: steps.gate.outputs.configured == 'true' && steps.expect.outputs.mismatch != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -499,7 +478,12 @@ jobs:
           git show HEAD:packages/mobile/src/data/changelog.generated.json \
             > "$RUNNER_TEMP/changelog.prev.json" 2>/dev/null \
             || echo '{"entries":[]}' > "$RUNNER_TEMP/changelog.prev.json"
-          vp run generate:changelog
+          if [ "$OTA_BRANCH" = pr-staging ]; then
+            cp "$RUNNER_TEMP/ota-changelog/packages/mobile/src/data/changelog.generated.json" packages/mobile/src/data/
+            cp "$RUNNER_TEMP/ota-changelog/CHANGELOG.md" .
+          else
+            vp run generate:changelog
+          fi
           # Render the "What's new" block (newly-added entries, grouped by category)
           # for Discord. Written to a file the notify step reads; empty when nothing
           # is new, so that step falls back to the triggering commit subject.
@@ -573,53 +557,17 @@ jobs:
         run: |
           vp exec node --import tsx --input-type=module --eval 'import * as sourceMapTools from "./scripts/mobile-upload-sourcemaps.ts"; console.log((sourceMapTools.default ?? sourceMapTools).resolveInstalledSentryUploader("packages/mobile"));'
 
-      # Metro's transform cache for the two exports below (docs/operations/mobile-ota-updates.md,
-      # "Metro transform cache"). Without it every publish transforms all ~6,500
-      # modules from scratch: 142 s of a ~3 min 15 s publish step, per platform.
-      # eoas 3.2.6 runs `expo export` without --clear, so a restored store is
-      # reused. @expo/metro-config hard-codes the store to os.tmpdir()/metro-cache,
-      # so the publish steps set TMPDIR (on the step only: a workflow-level var
-      # would break the env parity with the native builds) to a dir under
-      # runner.temp. It must stay outside the workspace, because metro.config.js
-      # watches the whole monorepo.
-      #
-      # The key carries a hash of every EXPO_PUBLIC_* value. babel-preset-expo
-      # writes those values into the transformed code (inline-env-vars), and
-      # Metro's own cache key never sees them, so a transform cached under an old
-      # backend URL, Sentry DSN or PostHog key would be reused and shipped to
-      # every user. The written .env is hashed too, as a second guard: eoas
-      # exports with EXPO_NO_DOTENV=1, so today only process.env is inlined.
-      # GOOGLE_MAPS_API_KEY (Android step only) is left out on purpose: it is not
-      # EXPO_PUBLIC_, and the one plugin that inlines the app config
-      # (expo-inline-manifest) runs for web bundles only.
-      #
-      # The store travels as a workflow ARTIFACT, never through actions/cache.
-      # actions/cache is writable by any main-scope run, including ones that
-      # run PR code (an /ota-preview comment on a fork PR, the migration
-      # renumber bot), and its restore extracts with `tar -P`, which can
-      # overwrite any file the runner user can reach. And the exports never
-      # consume a store produced alongside them in this run: jobs in one run
-      # share an artifact namespace.
-      #
-      # So only this job, on main, uploads a sealed
-      # `metro-ota-store-<key hash>` artifact after it published. The next run
-      # takes the newest one whose producing run passes
-      # scripts/ci/metro-cache-select.ts (right workflow file, branch, event,
-      # repository, success, size), downloads it into a fresh dir, checks every
-      # tar member, and verifies the HMAC seal (scripts/ci/metro-cache-seal.sh,
-      # keyed by METRO_CACHE_HMAC_KEY, a Production secret). The seal stays
-      # mandatory: even an artifact from a trusted run needs the key. A store
-      # that fails is deleted. The publish steps only point TMPDIR at the store
-      # when the check said so. No key: nothing downloaded, nothing uploaded.
-      #
-      # A cache failure must never block a publish: each cache step may fail
-      # without failing the job, and the publish steps don't depend on them.
+      # Isolate each staging runner's sealed transform store. The signed key
+      # binds the lockfile, compiler config and all inlined EXPO_PUBLIC_* values.
+      # Only trusted successful main runs can supply it. Never use actions/cache
+      # here: other jobs can write main-scoped cache entries. A failed restore
+      # falls back to cold exports. See "Metro transform cache" in the OTA runbook.
       - name: Key the Metro transform cache on the inlined build env
         id: metro_cache
         if: steps.gate.outputs.configured == 'true' && steps.sentry_uploader.outcome == 'success'
         continue-on-error: true
         env:
-          METRO_INPUTS_HASH: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'packages/mobile/metro.config.js', 'packages/mobile/metro-web-runtime-resolution.cjs', 'packages/mobile/expo-web-response-headers.cjs', 'packages/mobile/babel.config.js', 'packages/mobile/app.config.ts', 'patches/**') }}
+          METRO_INPUTS_HASH: ${{ matrix.platform }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'packages/mobile/metro.config.js', 'packages/mobile/metro-web-runtime-resolution.cjs', 'packages/mobile/expo-web-response-headers.cjs', 'packages/mobile/babel.config.js', 'packages/mobile/app.config.ts', 'patches/**') }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/metro-ota/metro-cache"
@@ -763,6 +711,7 @@ jobs:
           # app-scoped EOO_TOKEN. The production channel→branch mapping is a one-time
           # dashboard step, so no admin creds are needed here.
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           # Metro's store lives at $TMPDIR/metro-cache: the verified store, or a
           # fresh one under runner.temp that is never saved. See the cache-key step.
           TMPDIR: ${{ steps.metro_verify.outputs.store_ready == 'true' && format('{0}/metro-ota', runner.temp) || runner.temp }}
@@ -776,25 +725,13 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then args+=(--message "$INPUT_MESSAGE"); fi
           vp run mobile:publish -- "${args[@]}"
 
-      # eoas leaves this platform's export in packages/mobile/dist. Upload it
-      # before the Android publish, which cleans/replaces dist. Keep this
-      # non-blocking here so Android, changelog, publish notification, and health
-      # reporting still complete; the explicit terminal gate below turns the run
-      # red after those operational steps.
-      - name: Upload iOS OTA source maps to Sentry
-        id: upload_sourcemaps_ios
+      # Publication already waited for Sentry. Verify the accepted export
+      # offline before Android replaces dist, then enforce the terminal gate.
+      - name: Verify iOS OTA source map receipt
+        id: verify_sourcemaps_ios
         if: steps.publish_ios.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: vp run mobile:upload-sourcemaps -- --platform ios
-
-      - name: Archive staged iOS export
-        if: inputs.stage_for_production_deploy && steps.publish_ios.outcome == 'success'
-        run: |
-          mkdir -p ota-stage
-          cp -a packages/mobile/dist ota-stage/ios
+        run: vp exec node --import tsx scripts/mobile-upload-sourcemaps.ts --verify-receipt "$OTA_BRANCH" --platform ios
 
       - name: Publish Android OTA
         id: publish_android
@@ -802,6 +739,7 @@ jobs:
         continue-on-error: true
         env:
           EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           # Must match the Android native prebuild (android-apk-rn.yml) so the
           # resolved android.config.googleMaps block — and the freshly-resolved
           # fingerprint — agree with the binary. (No fingerprint override: see the
@@ -815,18 +753,46 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then args+=(--message "$INPUT_MESSAGE"); fi
           vp run mobile:publish -- "${args[@]}"
 
-      - name: Upload Android OTA source maps to Sentry
-        id: upload_sourcemaps_android
+      - name: Retain OTA diagnostic exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-diagnostics-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          retention-days: 30
+          path: packages/mobile/diagnostic-artifacts/
+
+      - name: Verify Android OTA source map receipt
+        id: verify_sourcemaps_android
         if: steps.publish_android.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: vp run mobile:upload-sourcemaps -- --platform android
+        run: vp exec node --import tsx scripts/mobile-upload-sourcemaps.ts --verify-receipt "$OTA_BRANCH" --platform android
 
-      - name: Archive staged Android export
-        if: inputs.stage_for_production_deploy && steps.publish_android.outcome == 'success'
-        run: cp -a packages/mobile/dist ota-stage/android
+      - name: Save the platform export and its frozen inputs
+        id: pack
+        if: >-
+          inputs.stage_for_production_deploy &&
+          ((matrix.platform == 'ios' && steps.verify_sourcemaps_ios.outcome == 'success') ||
+           (matrix.platform == 'android' && steps.verify_sourcemaps_android.outcome == 'success'))
+        run: |
+          set -euo pipefail
+          cp -a packages/mobile/dist "ota-stage/$INPUT_PLATFORM"
+          cp "packages/mobile/diagnostic-artifacts/$INPUT_PLATFORM/receipt.json" "ota-stage/$INPUT_PLATFORM-receipt.json"
+          cp packages/mobile/src/data/changelog.generated.json CHANGELOG.md ota-stage/
+          if [ -f "$RUNNER_TEMP/discord-changelog.md" ]; then cp "$RUNNER_TEMP/discord-changelog.md" ota-stage/; else : > ota-stage/discord-changelog.md; fi
+          tar -cf "$RUNNER_TEMP/export.tar" -C ota-stage .
+          digest=$(sha256sum "$RUNNER_TEMP/export.tar" | cut -d' ' -f1)
+          echo "${INPUT_PLATFORM}_digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: staged
+        if: inputs.stage_for_production_deploy && steps.pack.outcome == 'success'
+        with:
+          name: ota-export-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/export.tar
+          retention-days: 7
+          if-no-files-found: error
+      - id: archive
+        if: inputs.stage_for_production_deploy && steps.staged.outcome == 'success'
+        run: echo "$INPUT_PLATFORM=${{ steps.staged.outputs.artifact-id }}" >> "$GITHUB_OUTPUT"
 
       # Only main publishes a store. Every event that reaches it is trusted:
       # main's staging call
@@ -871,45 +837,6 @@ jobs:
         with:
           name: ${{ steps.metro_cache.outputs.store_artifact }}
           path: ${{ runner.temp }}/metro-ota-upload/metro-cache.tar
-          retention-days: 7
-          if-no-files-found: error
-
-      - name: Record staged export fingerprints and hashes
-        if: inputs.stage_for_production_deploy && steps.publish_ios.outcome == 'success' && steps.publish_android.outcome == 'success'
-        run: |
-          set -euo pipefail
-          ios_runtime="$(cat ota-stage/ios-runtime)"
-          android_runtime="$(cat ota-stage/android-runtime)"
-          test -n "$ios_runtime" && test -n "$android_runtime"
-          ios_bundle="$(jq -r '.fileMetadata.ios.bundle' ota-stage/ios/metadata.json)"
-          android_bundle="$(jq -r '.fileMetadata.android.bundle' ota-stage/android/metadata.json)"
-          ios_hash="$(sha256sum "ota-stage/ios/$ios_bundle" | cut -d' ' -f1)"
-          android_hash="$(sha256sum "ota-stage/android/$android_bundle" | cut -d' ' -f1)"
-          update_message="$INPUT_MESSAGE"
-          if [ -z "$update_message" ]; then update_message="$(git log -1 --format=%s "$GITHUB_SHA")"; fi
-          jq -n --slurpfile baseline ota-stage/baseline.json --slurpfile early_baseline ota-stage/early-baseline.json --arg sha "$GITHUB_SHA" --arg message "$update_message" \
-            --arg ios_runtime "$ios_runtime" --arg android_runtime "$android_runtime" \
-            --arg ios_hash "$ios_hash" --arg android_hash "$android_hash" \
-            '{commitHash:$sha,message:$message,baselineProductionUpdateIds:$baseline[0],baselineEarlyUpdateIds:$early_baseline[0],platforms:{ios:{runtimeVersion:$ios_runtime,bundleSha256:$ios_hash},android:{runtimeVersion:$android_runtime,bundleSha256:$android_hash}}}' \
-            > ota-stage/receipt.json
-          cp packages/mobile/src/data/changelog.generated.json ota-stage/changelog.generated.json
-          cp CHANGELOG.md ota-stage/CHANGELOG.md
-          if [ -f "$RUNNER_TEMP/discord-changelog.md" ]; then
-            cp "$RUNNER_TEMP/discord-changelog.md" ota-stage/discord-changelog.md
-          else
-            : > ota-stage/discord-changelog.md
-          fi
-
-      - name: Verify both staged updates appear in the picker
-        if: inputs.stage_for_production_deploy && steps.publish_ios.outcome == 'success' && steps.publish_android.outcome == 'success'
-        run: vp exec tsx scripts/mobile-ota-stage-verify.ts ota-stage/receipt.json
-
-      - name: Upload staged OTA export
-        if: inputs.stage_for_production_deploy && steps.publish_ios.outcome == 'success' && steps.publish_android.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: mobile-ota-stage
-          path: ota-stage/
           retention-days: 7
           if-no-files-found: error
 
@@ -1172,28 +1099,25 @@ jobs:
             | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
               echo "::warning::Failed to post Discord notification (see status above)"
 
-      # Source-map upload is deliberately non-atomic with OTA publish: by the time
-      # Sentry accepts the Debug ID, the update is already live. Surface that exact
-      # degraded state in the Actions log before the terminal gate turns the run
-      # red. The one Discord failure notification below includes both publish and
-      # source-map outcomes, avoiding a second alert for this same failure.
-      - name: Warn that published OTA source maps are missing
-        if: always() && ((steps.publish_ios.outcome == 'success' && steps.upload_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.upload_sourcemaps_android.outcome != 'success'))
+      # Publication succeeded even when the retained receipt cannot be
+      # verified. Report that distinction in one failure notification.
+      - name: Warn about invalid OTA source map receipts
+        if: always() && ((steps.publish_ios.outcome == 'success' && steps.verify_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.verify_sourcemaps_android.outcome != 'success'))
         env:
           IOS_PUBLISH_OUTCOME: ${{ steps.publish_ios.outcome }}
           ANDROID_PUBLISH_OUTCOME: ${{ steps.publish_android.outcome }}
-          IOS_MAP_OUTCOME: ${{ steps.upload_sourcemaps_ios.outcome }}
-          ANDROID_MAP_OUTCOME: ${{ steps.upload_sourcemaps_android.outcome }}
+          IOS_MAP_OUTCOME: ${{ steps.verify_sourcemaps_ios.outcome }}
+          ANDROID_MAP_OUTCOME: ${{ steps.verify_sourcemaps_android.outcome }}
         run: |
           platforms=""
           [ "$IOS_PUBLISH_OUTCOME" = "success" ] && [ "$IOS_MAP_OUTCOME" != "success" ] && platforms="iOS"
           [ "$ANDROID_PUBLISH_OUTCOME" = "success" ] && [ "$ANDROID_MAP_OUTCOME" != "success" ] && platforms="${platforms:+$platforms, }Android"
-          echo "::warning::The $platforms OTA is live, but its Sentry source-map upload did not succeed. Recreate the exact platform export before another eoas publish replaces dist."
+          echo "::warning::The $platforms OTA is live, but its retained source map receipt could not be verified. Inspect the OTA diagnostics artifact."
 
-      - name: Require every published OTA source-map upload
-        if: always() && ((steps.publish_ios.outcome == 'success' && steps.upload_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.upload_sourcemaps_android.outcome != 'success'))
+      - name: Require valid OTA source map receipts
+        if: always() && ((steps.publish_ios.outcome == 'success' && steps.verify_sourcemaps_ios.outcome != 'success') || (steps.publish_android.outcome == 'success' && steps.verify_sourcemaps_android.outcome != 'success'))
         run: |
-          echo "::error::At least one published OTA has no accepted Sentry source maps."
+          echo "::error::At least one published OTA has an invalid source map receipt."
           exit 1
 
       - name: Notify deployments channel of failure
@@ -1204,15 +1128,111 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
           IOS_OUTCOME: ${{ steps.publish_ios.outcome }}
           ANDROID_OUTCOME: ${{ steps.publish_android.outcome }}
-          IOS_MAP_OUTCOME: ${{ steps.upload_sourcemaps_ios.outcome }}
-          ANDROID_MAP_OUTCOME: ${{ steps.upload_sourcemaps_android.outcome }}
+          IOS_MAP_OUTCOME: ${{ steps.verify_sourcemaps_ios.outcome }}
+          ANDROID_MAP_OUTCOME: ${{ steps.verify_sourcemaps_android.outcome }}
         run: |
           if [ -z "$DISCORD_DEPLOY_WEBHOOK" ]; then
             echo "DISCORD_DEPLOY_WEBHOOK not set — skipping notification"
             exit 0
           fi
-          CONTENT=$(printf '🚨 **Production OTA workflow failed** on `%s`\n• iOS publish: %s · source maps: %s\n• Android publish: %s · source maps: %s\n• Any successful platform remains published; no automatic rollback was attempted.\n<%s>' \
+          CONTENT=$(printf '🚨 **Production OTA workflow failed** on `%s`\n• iOS publish: %s · map receipt: %s\n• Android publish: %s · map receipt: %s\n• Any successful platform remains published; no automatic rollback was attempted.\n<%s>' \
             "${COMMIT_SHA:0:7}" "$IOS_OUTCOME" "$IOS_MAP_OUTCOME" "$ANDROID_OUTCOME" "$ANDROID_MAP_OUTCOME" "$RUN_URL")
           jq -n --arg content "$CONTENT" '{content: $content, allowed_mentions: {parse: []}}' \
             | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
               echo "::warning::Failed to post Discord notification (see status above)"
+
+  assemble-stage:
+    needs: publish
+    if: inputs.stage_for_production_deploy
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.x'
+      - name: Require both platform archive IDs
+        env:
+          IOS_ID: ${{ needs.publish.outputs.ios_archive }}
+          ANDROID_ID: ${{ needs.publish.outputs.android_archive }}
+        run: '[[ "$IOS_ID" =~ ^[0-9]+$ && "$ANDROID_ID" =~ ^[0-9]+$ && "$IOS_ID" != "$ANDROID_ID" ]]'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.publish.outputs.ios_archive }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/ios
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.publish.outputs.android_archive }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/android
+      - name: Verify platform archives before extracting
+        env:
+          IOS_DIGEST: ${{ needs.publish.outputs.ios_digest }}
+          ANDROID_DIGEST: ${{ needs.publish.outputs.android_digest }}
+        run: |
+          set -euo pipefail
+          verify_archive() {
+            [[ "$1" =~ ^[a-f0-9]{64}$ ]] || exit 1
+            local actual
+            actual=$(sha256sum "$RUNNER_TEMP/$2/export.tar" | cut -d' ' -f1)
+            [[ "$actual" == "$1" ]]
+          }
+          verify_archive "$IOS_DIGEST" ios
+          verify_archive "$ANDROID_DIGEST" android
+          mkdir ota-stage ota-android
+          tar -xf "$RUNNER_TEMP/ios/export.tar" -C ota-stage
+          tar -xf "$RUNNER_TEMP/android/export.tar" -C ota-android
+      - name: Require the same frozen inputs on both runners
+        run: |
+          set -euo pipefail
+          for file in ios-runtime android-runtime baseline.json early-baseline.json changelog.generated.json CHANGELOG.md; do
+            cmp --silent "ota-stage/$file" "ota-android/$file" || { echo "::error::Staging inputs differ for $file"; exit 1; }
+          done
+          mv ota-android/android ota-stage/android
+          mv ota-android/android-receipt.json ota-stage/android-receipt.json
+      - name: Record staged export fingerprints and hashes
+        run: |
+          set -euo pipefail
+          ios_runtime="$(cat ota-stage/ios-runtime)"
+          android_runtime="$(cat ota-stage/android-runtime)"
+          test -n "$ios_runtime" && test -n "$android_runtime"
+          ios_bundle="$(jq -r '.fileMetadata.ios.bundle' ota-stage/ios/metadata.json)"
+          android_bundle="$(jq -r '.fileMetadata.android.bundle' ota-stage/android/metadata.json)"
+          ios_hash="$(sha256sum "ota-stage/ios/$ios_bundle" | cut -d' ' -f1)"
+          android_hash="$(sha256sum "ota-stage/android/$android_bundle" | cut -d' ' -f1)"
+          update_message="$(git log -1 --format=%s "$GITHUB_SHA")"
+          jq -ne --slurpfile baseline ota-stage/baseline.json --slurpfile early_baseline ota-stage/early-baseline.json \
+            --slurpfile ios_receipt ota-stage/ios-receipt.json --slurpfile android_receipt ota-stage/android-receipt.json \
+            --arg sha "$GITHUB_SHA" --arg message "$update_message" \
+            --arg ios_runtime "$ios_runtime" --arg android_runtime "$android_runtime" \
+            --arg ios_bundle "$ios_bundle" --arg android_bundle "$android_bundle" \
+            --arg ios_hash "$ios_hash" --arg android_hash "$android_hash" '
+              def verified($receipts; $platform; $runtime; $bundle; $hash):
+                $receipts[0] as $r |
+                if ($receipts | length) == 1 and $r.mapsAccepted == true and $r.branch == "pr-staging"
+                  and $r.platform == $platform and $r.commitHash == $sha and $r.runtimeVersion == $runtime
+                  and $r.bundleSha256 == $hash and $r.fileHashes[$bundle] == $hash
+                then {runtimeVersion:$runtime, bundleSha256:$hash, fileHashes:$r.fileHashes}
+                else error("Invalid staging receipt for " + $platform) end;
+              {commitHash:$sha, message:$message,
+               baselineProductionUpdateIds:$baseline[0], baselineEarlyUpdateIds:$early_baseline[0],
+               platforms:{
+                 ios:verified($ios_receipt; "ios"; $ios_runtime; $ios_bundle; $ios_hash),
+                 android:verified($android_receipt; "android"; $android_runtime; $android_bundle; $android_hash)
+               }}' \
+            > ota-stage/receipt.json
+      - name: Verify both staged updates appear in the picker
+        run: node --experimental-strip-types scripts/mobile-ota-stage-verify.ts ota-stage/receipt.json
+
+      - name: Upload staged OTA export
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-ota-stage
+          path: ota-stage/
+          retention-days: 7
+          if-no-files-found: error

@@ -9,9 +9,15 @@ export function cornerQualityNote(
   quad: Quad | null,
   frame: ReferenceSize | null | undefined,
 ): 'good' | 'soft' | 'fail' | 'small' | null {
-  if (!quad || !frame) return null;
+  if (!quad || !frame) {
+    return null;
+  }
   const quality = photoQuality(quad, frame);
-  if (quality.verdict === 'good') return 'good';
-  if (quality.verdict === 'soft') return 'soft';
+  if (quality.verdict === 'good') {
+    return 'good';
+  }
+  if (quality.verdict === 'soft') {
+    return 'soft';
+  }
   return quality.reason === 'small-frame' ? 'small' : 'fail';
 }

@@ -1,10 +1,13 @@
 'use client';
 
+import { docsNavHref } from '@/app/lib/docs-nav-href';
+import { useDocumentLocale } from '@/app/lib/i18n/document-locale-context';
 import { navLinkClicked, webAppOpened, type WebsiteNavTarget } from '@boardsesh/analytics';
 import { trackWebsiteJourneyEvent, trackWebsiteJourneyLinkClick } from '@/app/lib/website-journey-analytics';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState, type RefObject } from 'react';
 import { useInstallPlatform } from '@/app/hooks/use-install-platform';
 import { useInboundCampaign } from '@/app/hooks/use-inbound-campaign';
+import { useStoreBadgeOnScreen } from '@/app/hooks/use-store-badge-on-screen';
 import { resolveHeroInstall } from '@/app/lib/hero-install';
 import { buildStoreUrl } from '@/app/lib/store-links';
 import { trackAppInstallClick } from '@/app/lib/track-app-install-click';
@@ -35,10 +38,12 @@ import { themeTokens } from '@/app/theme/theme-config';
 import { brandCtaOutlinedSx } from '@/app/components/ui/brand-cta';
 import { APP_URL } from '@/app/lib/app-origin';
 import BrandLockup from './brand-lockup';
+import { getProfileHeaderConfig } from './profile-header-config';
 import styles from './marketing-header.module.css';
 
-// Compact brand-fill capsule for the persistent "Start climbing" CTA that hands
-// off to the Expo-web app. Matches the hero CTA's fill without the amber glow.
+// The grey outlined pill for the persistent "Start climbing" hand-off to the
+// Expo-web app (and the phone's store button): a secondary action, so it leaves
+// the page's violet to the page.
 const HEADER_START_CLIMBING_SX = brandCtaOutlinedSx({ size: 'small' });
 
 const BRAND_SX = {
@@ -52,6 +57,8 @@ const BRAND_SX = {
   '&:hover': { backgroundColor: 'transparent' },
 } as const;
 
+// Nav links are grey (#B0B0B0), lifting to the label ink with an underline on
+// hover. The current page adds a 2px violet underline in the module CSS.
 const NAV_LINK_SX = {
   color: 'var(--bs-text-brand-muted)',
   fontWeight: themeTokens.typography.fontWeight.medium,
@@ -60,9 +67,15 @@ const NAV_LINK_SX = {
   '&:hover': { color: 'var(--bs-text-brand-primary)', textDecoration: 'underline' },
 } as const;
 
+const SIGN_IN_SX = { textTransform: 'none', flexShrink: 0, color: 'var(--neutral-900)' } as const;
+
 /** Route prefixes that render a simple title header instead of the default marketing header */
 
 function isNavigationActive(pathname: string, destination: string) {
+  // A destination that moved to Docs is never the www page being viewed.
+  if (docsNavHref(destination, 'en-US') !== null) {
+    return false;
+  }
   return (
     pathname === destination ||
     pathname.startsWith(`${destination}/`) ||
@@ -74,13 +87,6 @@ type CenteredHeaderProps = {
   left?: React.ReactNode;
   title: string;
   right?: React.ReactNode;
-};
-
-type ProfileHeaderConfig = {
-  userId: string;
-  title: string;
-  backUrl: string;
-  isRoot: boolean;
 };
 
 function CenteredHeader({ left, title, right }: CenteredHeaderProps) {
@@ -138,37 +144,56 @@ function CenteredHeader({ left, title, right }: CenteredHeaderProps) {
   );
 }
 
-function getProfileHeaderConfig(pathname: string, t: (key: string) => string): ProfileHeaderConfig | null {
-  const segments = pathname.split('/').filter(Boolean);
-
-  if (segments[0] !== 'profile' || !segments[1]) {
-    return null;
+/**
+ * The phone's "Get the app" link in the header (shown below 600px only).
+ *
+ * It steps aside while one of the page's own store badges is on screen: most
+ * www pages show a badge right below the header, and the same link twice is one
+ * too many (a badge can't go up here instead: Apple allows one App Store badge
+ * per layout). It comes back once the badge has scrolled up under the header,
+ * and a page with no badge keeps it all along.
+ *
+ * `data-store-badge-on-screen` carries the answer (`yes`/`no`). Until the hook
+ * has one (the server HTML, hydration, the first observer report) the attribute
+ * is absent and the module CSS guesses with `:has()`: a badge anywhere in
+ * `<main>` hides the link. So the home page never shows the link and then takes
+ * it away; a page whose only badge is far down gets it a moment late, with a
+ * fade. Hidden is `visibility: hidden`, so the slot keeps its width and the link
+ * leaves the tab order and the accessibility tree.
+ */
+function HeaderPhoneInstall({ headerRef }: { headerRef: RefObject<HTMLElement | null> }) {
+  const { t } = useTranslation('common');
+  const { platform, nativeStore } = useInstallPlatform();
+  const inboundCampaign = useInboundCampaign();
+  const badgeOnScreen = useStoreBadgeOnScreen(headerRef);
+  const headerInstall = resolveHeroInstall(platform, nativeStore);
+  const headerStore = headerInstall.stores[0];
+  let badgeOnScreenAttribute: 'yes' | 'no' | undefined;
+  if (badgeOnScreen !== null) {
+    badgeOnScreenAttribute = badgeOnScreen ? 'yes' : 'no';
   }
 
-  const userId = segments[1];
-  const childPage = segments[2];
-
-  if (!childPage) {
-    return {
-      userId,
-      title: t('header.profile'),
-      backUrl: '/',
-      isRoot: true,
-    };
-  }
-
-  const childPageTitles: Record<string, string> = {
-    statistics: t('header.statistics'),
-    sessions: t('header.sessions'),
-    climbs: t('header.createdClimbs'),
-  };
-
-  return {
-    userId,
-    title: childPageTitles[childPage] ?? t('header.profile'),
-    backUrl: `/profile/${userId}`,
-    isRoot: false,
-  };
+  return (
+    <Button
+      className={styles.phoneInstall}
+      data-store-badge-on-screen={badgeOnScreenAttribute}
+      href={buildStoreUrl(headerStore, { placement: 'header', inbound: inboundCampaign })}
+      target="_blank"
+      rel="noopener noreferrer"
+      variant="outlined"
+      sx={HEADER_START_CLIMBING_SX}
+      onClick={() =>
+        trackAppInstallClick({
+          platform: headerStore,
+          source: headerStore === 'ios' ? 'app-store' : 'google-play',
+          placement: 'header',
+          mode: headerInstall.mode,
+        })
+      }
+    >
+      {t('header.getApp')}
+    </Button>
+  );
 }
 
 /**
@@ -183,10 +208,8 @@ function getProfileHeaderConfig(pathname: string, t: (key: string) => string): P
  */
 export default function MarketingHeader() {
   const { t } = useTranslation('common');
-  const { platform, nativeStore } = useInstallPlatform();
-  const inboundCampaign = useInboundCampaign();
-  const headerInstall = resolveHeroInstall(platform, nativeStore);
-  const headerStore = headerInstall.stores[0];
+  const locale = useDocumentLocale();
+  const headerRef = useRef<HTMLElement>(null);
   const { data: session } = useSession();
   const { showMessage } = useSnackbar();
   const [navMenuAnchor, setNavMenuAnchor] = useState<HTMLElement | null>(null);
@@ -197,7 +220,9 @@ export default function MarketingHeader() {
   const profileHeaderConfig = getProfileHeaderConfig(pathname, t);
 
   const handleShareViewedProfile = useCallback(async () => {
-    if (!profileHeaderConfig?.isRoot || !profileHeaderShare.isActive) return;
+    if (!profileHeaderConfig?.isRoot || !profileHeaderShare.isActive) {
+      return;
+    }
 
     const displayName = profileHeaderShare.displayName || t('share.viewedFallbackName');
     const shareUrl = `${window.location.origin}/profile/${profileHeaderConfig.userId}`;
@@ -216,32 +241,13 @@ export default function MarketingHeader() {
     });
   }, [profileHeaderConfig, profileHeaderShare.displayName, profileHeaderShare.isActive, showMessage, t]);
 
-  const phoneInstallAction = (
-    <Button
-      className={styles.phoneInstall}
-      href={buildStoreUrl(headerStore, { placement: 'header', inbound: inboundCampaign })}
-      target="_blank"
-      rel="noopener noreferrer"
-      variant="outlined"
-      sx={HEADER_START_CLIMBING_SX}
-      onClick={() =>
-        trackAppInstallClick({
-          platform: headerStore,
-          source: headerStore === 'ios' ? 'app-store' : 'google-play',
-          placement: 'header',
-          mode: headerInstall.mode,
-        })
-      }
-    >
-      {t('header.getApp')}
-    </Button>
-  );
+  const phoneInstallAction = <HeaderPhoneInstall headerRef={headerRef} />;
 
   const brandLink = (
     <Button
       component={LocaleLink}
       href="/"
-      onClick={() => trackWebsiteJourneyEvent(navLinkClicked('header', '/'))}
+      onClick={(click) => trackWebsiteJourneyLinkClick(click, navLinkClicked('header', '/'))}
       aria-label={t('ariaLabels.home')}
       sx={BRAND_SX}
       disableRipple
@@ -265,7 +271,7 @@ export default function MarketingHeader() {
           <MuiLink
             key={href}
             component={LocaleLink}
-            href={href}
+            href={docsNavHref(href, locale) ?? href}
             onClick={() => trackWebsiteJourneyEvent(navLinkClicked('header', href))}
             variant="body2"
             aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
@@ -318,7 +324,7 @@ export default function MarketingHeader() {
             <MenuItem
               key={href}
               component={LocaleLink}
-              href={href}
+              href={docsNavHref(href, locale) ?? href}
               selected={isNavigationActive(pathname, href)}
               aria-current={isNavigationActive(pathname, href) ? 'page' : undefined}
               onClick={() => {
@@ -377,8 +383,11 @@ export default function MarketingHeader() {
       onClick={() => trackWebsiteJourneyEvent(navLinkClicked('header', '/auth/login'))}
       aria-label={t('header.signIn')}
       size="small"
+      // `inherit`, not primary: "Sign in" is account chrome in the label ink, not
+      // a violet text action, and a primary text button lifts to violet on hover.
+      color="inherit"
       className={styles.signIn}
-      sx={{ textTransform: 'none', flexShrink: 0 }}
+      sx={SIGN_IN_SX}
     >
       <PersonOutlined className={styles.signInIcon} />
       <Box component="span" className={styles.signInLabel}>
@@ -434,7 +443,7 @@ export default function MarketingHeader() {
   // On /settings pages, brand link only — no settings cog, you're already here.
   if (pathname.startsWith('/settings')) {
     return (
-      <header className={styles.header} data-testid="marketing-header">
+      <header ref={headerRef} className={styles.header} data-testid="marketing-header">
         {brandLink}
         <Box sx={{ flex: 1 }} />
         {phoneInstallAction}
@@ -443,7 +452,7 @@ export default function MarketingHeader() {
   }
 
   return (
-    <header className={styles.header} data-testid="marketing-header">
+    <header ref={headerRef} className={styles.header} data-testid="marketing-header">
       {brandLink}
       {primaryNav}
       <Box sx={{ flex: 1 }} />

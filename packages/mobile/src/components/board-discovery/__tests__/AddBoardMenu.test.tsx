@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 //
-// The + in the picker's and Manage boards' top bar. AppMenu hands back an index,
+// The + in the picker's and Manage boards' top bar with the add-board-wizard
+// flag off (on, the + is AddBoardButton). AppMenu hands back an index,
 // so the rows it draws and ADD_BOARD_MENU_KINDS must stay in the same order, or a
 // tap on "Add a Spraywall" would open the builder.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +42,9 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ variant
 const { ADD_BOARD_MENU_KINDS, AddBoardMenu } = await import('../AddBoardMenu');
 
 function renderedMenu(): MenuProps {
-  if (!menu.last) throw new Error('AddBoardMenu drew no AppMenu');
+  if (!menu.last) {
+    throw new Error('AddBoardMenu drew no AppMenu');
+  }
   return menu.last;
 }
 
@@ -57,7 +60,7 @@ describe('AddBoardMenu', () => {
 
     expect(iconName).toBe('plus');
     expect(accessibilityLabel).toBe('Add a board');
-    expect(actions.map((action) => action.label)).toEqual(['Set up a board', 'Add a Spraywall', 'Find a gym board']);
+    expect(actions.map((action) => action.label)).toEqual(['Set up a board', 'Add a Spraywall', 'Find a gym']);
     expect(actions.map((action) => action.dividerBefore === true)).toEqual([false, false, true]);
   });
 

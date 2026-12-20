@@ -72,19 +72,29 @@ function RevealedDetails({ children }: { children: ReactNode }) {
   const keyboardCameUpRef = useRef(false);
 
   const handleLayout = useCallback(() => {
-    if (keyboardCameUpRef.current) return;
-    if (pendingFrameRef.current != null) cancelAnimationFrame(pendingFrameRef.current);
+    if (keyboardCameUpRef.current) {
+      return;
+    }
+    if (pendingFrameRef.current != null) {
+      cancelAnimationFrame(pendingFrameRef.current);
+    }
     pendingFrameRef.current = requestAnimationFrame(() => {
       pendingFrameRef.current = null;
-      if (rowsRef.current) scrollIntoView?.follow(rowsRef.current);
+      if (rowsRef.current) {
+        scrollIntoView?.follow(rowsRef.current);
+      }
     });
   }, [scrollIntoView]);
 
   useEffect(() => {
     const rows = rowsRef.current;
     const stopTracking = () => {
-      if (pendingFrameRef.current != null) cancelAnimationFrame(pendingFrameRef.current);
-      if (rows) scrollIntoView?.release(rows);
+      if (pendingFrameRef.current != null) {
+        cancelAnimationFrame(pendingFrameRef.current);
+      }
+      if (rows) {
+        scrollIntoView?.release(rows);
+      }
     };
     const keyboardSubscription = Keyboard.addListener('keyboardDidShow', () => {
       keyboardCameUpRef.current = true;
@@ -210,6 +220,24 @@ export const QuickTickBarView = React.memo(function QuickTickBarView({
     </>
   );
 
+  const resolveQuickTickBarView = () => {
+    if (detailsDisclosure && !detailsDisclosure.open) {
+      return (
+        <TickDetailsRow
+          angle={boardHasAngleRow ? angle : null}
+          openingAngle={openingAngle}
+          climbedAt={climbedAt}
+          now={maximumClimbedAtDate}
+          dateEdited={climbedAtEdited}
+          onPress={detailsDisclosure.onOpen}
+        />
+      );
+    }
+    if (detailsOpened) {
+      return <RevealedDetails>{angleAndDateRows}</RevealedDetails>;
+    }
+    return angleAndDateRows;
+  };
   return (
     <>
       {/* Put the common controls first so the opening sheet never scrolls past
@@ -281,20 +309,7 @@ export const QuickTickBarView = React.memo(function QuickTickBarView({
         </Text>
       )}
 
-      {detailsDisclosure && !detailsDisclosure.open ? (
-        <TickDetailsRow
-          angle={boardHasAngleRow ? angle : null}
-          openingAngle={openingAngle}
-          climbedAt={climbedAt}
-          now={maximumClimbedAtDate}
-          dateEdited={climbedAtEdited}
-          onPress={detailsDisclosure.onOpen}
-        />
-      ) : detailsOpened ? (
-        <RevealedDetails>{angleAndDateRows}</RevealedDetails>
-      ) : (
-        angleAndDateRows
-      )}
+      {resolveQuickTickBarView()}
 
       {/* `alignTop`: the note is the one control that grows well past the 56pt
           row beat, and a centred label floats ~31pt below the first line of

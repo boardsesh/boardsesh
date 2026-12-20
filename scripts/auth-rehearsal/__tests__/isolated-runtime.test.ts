@@ -18,12 +18,17 @@ const fixtureState = vi.hoisted(() => ({
 vi.mock('node:fs', () => ({
   existsSync: () => fixtureState.container,
   readlinkSync: () => fixtureState.namespace,
-  readFileSync: (path: string) =>
-    path === '/proc/net/route'
-      ? fixtureState.routes
-      : path === '/proc/net/ipv6_route'
-        ? fixtureState.ipv6
-        : fixtureState.resolver,
+  readFileSync: (path: string) => {
+    if (path === '/proc/net/route') {
+      return fixtureState.routes;
+    } else {
+      if (path === '/proc/net/ipv6_route') {
+        return fixtureState.ipv6;
+      } else {
+        return fixtureState.resolver;
+      }
+    }
+  },
 }));
 vi.mock('postgres', () => ({ default: vi.fn() }));
 vi.mock('node:net', () => ({
@@ -31,8 +36,11 @@ vi.mock('node:net', () => ({
     const socket = new EventEmitter();
     Object.assign(socket, { destroy: vi.fn(), setTimeout: vi.fn() });
     queueMicrotask(() => {
-      if (fixtureState.egress === 'connect' || fixtureState.egress === 'timeout') socket.emit(fixtureState.egress);
-      else socket.emit('error', Object.assign(new Error('synthetic'), { code: fixtureState.egress }));
+      if (fixtureState.egress === 'connect' || fixtureState.egress === 'timeout') {
+        socket.emit(fixtureState.egress);
+      } else {
+        socket.emit('error', Object.assign(new Error('synthetic'), { code: fixtureState.egress }));
+      }
     });
     return socket;
   }),
@@ -73,12 +81,21 @@ it('constructs fixed namespace-local SQL only from original runtime capability',
 it.each(['host', 'namespace', 'ipv4', 'ipv6', 'dns'] as const)(
   'refuses unsafe runtime %s before SQL construction',
   async (kind) => {
-    if (kind === 'host') fixtureState.container = false;
-    if (kind === 'namespace') fixtureState.namespace = 'net:[999]';
-    if (kind === 'ipv4') fixtureState.routes += '\neth0 00000000 010010AC 0003';
-    if (kind === 'ipv6')
+    if (kind === 'host') {
+      fixtureState.container = false;
+    }
+    if (kind === 'namespace') {
+      fixtureState.namespace = 'net:[999]';
+    }
+    if (kind === 'ipv4') {
+      fixtureState.routes += '\neth0 00000000 010010AC 0003';
+    }
+    if (kind === 'ipv6') {
       fixtureState.ipv6 = `${'0'.repeat(32)} 00 ${'0'.repeat(32)} 00 ${'0'.repeat(32)} 00000001 00000000 00000000 00000001 eth0`;
-    if (kind === 'dns') fixtureState.resolver = 'nameserver 192.0.2.1\n';
+    }
+    if (kind === 'dns') {
+      fixtureState.resolver = 'nameserver 192.0.2.1\n';
+    }
     let refused = false;
     try {
       await enterIsolatedRuntime(receipt);

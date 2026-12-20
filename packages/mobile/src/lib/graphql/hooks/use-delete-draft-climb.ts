@@ -14,6 +14,7 @@ import {
   INFINITE_SEARCH_CLIMBS_QUERY_KEY,
   SEARCH_CLIMBS_COUNT_QUERY_KEY,
 } from '../query-keys';
+import { invalidateMyDraftQueries } from '../invalidate-my-draft-queries';
 
 /** Delete a server draft and reconcile its downloaded copy before the final refetch. */
 export function useDeleteDraftClimb() {
@@ -22,7 +23,9 @@ export function useDeleteDraftClimb() {
     mutationFn: async (variables: DeleteDraftClimbMutationVariables) => {
       const authGeneration = captureAuthCredentialGeneration();
       await assertClimbDeleteReady(variables);
-      if (!isAuthCredentialGenerationCurrent(authGeneration)) throw new Error('Account changed before deleting climb');
+      if (!isAuthCredentialGenerationCurrent(authGeneration)) {
+        throw new Error('Account changed before deleting climb');
+      }
       const response = await getHttpClient().request<DeleteDraftClimbMutationResponse>(
         DELETE_DRAFT_CLIMB_MUTATION,
         variables,
@@ -35,6 +38,7 @@ export function useDeleteDraftClimb() {
         void queryClient.invalidateQueries({ queryKey: INFINITE_SEARCH_CLIMBS_QUERY_KEY });
         void queryClient.invalidateQueries({ queryKey: SEARCH_CLIMBS_COUNT_QUERY_KEY });
         void queryClient.invalidateQueries({ queryKey: CLIMB_QUERY_KEY });
+        invalidateMyDraftQueries(queryClient);
       };
       invalidateClimbLists();
       void removeDeletedClimbFromDevice(variables, authGeneration).then(invalidateClimbLists);

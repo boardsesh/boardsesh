@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
-import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
+import type { BoardName, Climb, UpdateClimbInput } from '@boardsesh/shared-schema';
 import {
   isNoMatchClimb,
   usesAuroraNoMatchDescription,
@@ -22,6 +23,14 @@ import {
   computeCanUpdate,
   computeEditLocked,
   buildInitialFrames,
+  createClimbCloseOutcome,
+  deriveSaveSheet,
+  draftAgeHours,
+  isAutoDraftName,
+  nextAutoDraftNumber,
+  shouldAutosaveToServer,
+  visibilityOfSnapshot,
+  type CreateClimbCloseOutcome,
   type SavedClimbSnapshot,
 } from '@boardsesh/create-climb-react';
 import { useBoardActions, isDuplicateClimbError } from '@boardsesh/board-react';
@@ -30,16 +39,21 @@ import { GraphQLOperationError } from '@boardsesh/graphql-client';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
-import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { useAuth } from '../../providers/auth-provider';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { useProfile, useClimb } from '../../lib/graphql/hooks';
 import { resolveProvisionalSetter } from './provisional-setter';
 import { climbEditRefusal, climbEditRefusalMessage } from './climb-edit-refusal';
 import { useQueueActions } from '../../providers/queue-provider';
-import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
 import { useToast } from '../../providers/toast-provider';
 import { climbToQueueItem } from '../../lib/climb-to-queue-item';
-import { getSprayWall, refreshSprayWall, SPRAY_BOARD_NAME } from '../../lib/spray/spray-wall-registry';
+import {
+  authoringAngle,
+  getSprayWall,
+  refreshSprayWall,
+  SPRAY_BOARD_NAME,
+  sprayWallUuidFor,
+} from '../../lib/spray/spray-wall-registry';
 import { sprayWallLifecycleRefusal, sprayWallRefusalMeansStaleWall } from '../../lib/graphql/extract-error-message';
 import { sprayWallLifecycleMessage } from '../../lib/spray/spray-lifecycle-copy';
 import {
@@ -53,22 +67,42 @@ import {
   type CreateClimbDraft,
 } from '../../lib/create-climb-draft-store';
 import { computeRoleCapacity, getNextBrushRole, getPaintRoles, type BrushRole } from './brush-roles';
-import {
-  authoringAngle,
-  defaultAnyFeet,
-  defaultIsDraft,
-  hasFootHolds,
-  nextAnyFeetForFeetChange,
-  sprayWallUuidFor,
-} from './spray-climb-rules';
+import { defaultAnyFeet, hasFootHolds, nextAnyFeetForFeetChange } from './spray-climb-rules';
 import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
-import { useBleFrameWriter } from '../../lib/ble/use-ble-frame-writer';
+import { useAuthoringWallControl } from './use-authoring-wall-control';
+import { resolveCreateWallTap } from './create-wall-control';
+import type { WallControlAction } from '../play-drawer/wall-control';
 import { useCreateClimbPlayback } from './use-create-climb-playback';
+import { invalidateMyDraftQueries } from '../../lib/graphql/invalidate-my-draft-queries';
 
 // The save button's visual state, derived from auth + the saved-climb snapshot +
 // in-flight state. Lives here (the controller computes it) so the UI imports it.
 export type SaveButtonState = 'ready' | 'saving' | 'justSaved' | 'editLocked' | 'login';
+
+/** The visibility a Save writes: what the climber picked in the Save sheet. */
+export type SaveTarget = 'published' | 'draft';
+
+/** What a close did with the climb, and which line the screen shows after it. */
+export type CreateClimbCloseSummary = {
+  outcome: CreateClimbCloseOutcome;
+  holdCount: number;
+  /** The account row, when there is one. */
+  climbUuid: string | null;
+  /** `drafts`: "Saved to your drafts"; `phone`: "Kept on this phone"; null: nothing to say. */
+  notice: 'drafts' | 'phone' | null;
+};
+
+/** Quiet time after the last change before a draft is written to the account. */
+export const SERVER_AUTOSAVE_DEBOUNCE_MS = 5000;
+/**
+ * How long Put on board waits for its connect to start before it stops
+ * meaning to put the climb up once the link holds.
+ */
+export const PUT_AFTER_CONNECT_START_MS = 3000;
+
+const subscribeToOnline = (onChange: () => void) => onlineManager.subscribe(onChange);
+const readOnline = () => onlineManager.isOnline();
 
 export type CreateClimbBoard = {
   boardName: BoardName;
@@ -95,6 +129,14 @@ type UseCreateClimbScreenArgs = {
   /** Called after a successful publish (non-draft save) so the screen can
    *  dismiss the drawer and let the success toast show over the list. */
   onPublished?: () => void;
+  /** Called after the Save sheet's Draft row saved, so the screen can close the
+   *  editor and say where the draft went. */
+  onSavedDraft?: (saved: SavedClimbSnapshot) => void;
+  /** The climber's own drafts on this board (null while unknown). Numbers the
+   *  automatic "Draft N" name. */
+  ownDraftCount?: number | null;
+  /** Deletes the account draft "Discard and start over" threw away. */
+  onDiscardServerDraft?: (uuid: string) => void;
   /** Replaces edit/fork route identity with a plain creator after Start new. */
   onStartedNewClimb?: () => void;
   /**
@@ -109,7 +151,6 @@ type UseCreateClimbScreenArgs = {
   sprayWallToken?: string;
 };
 
-const BLE_PREVIEW_DEBOUNCE_MS = 250;
 const JUST_SAVED_MS = 3000;
 
 /** Field separator for the payload signature — cannot occur in JSON or user text. */
@@ -150,7 +191,19 @@ function createPayloadSignature(fields: PayloadSignatureFields): string {
   // Only the pace is signed, not `routeMode`: the pace changes what Save writes,
   // whereas toggling route mode at one frame changes no field of the payload at
   // all (a single-frame climb always publishes `frames_pace: 0`).
-  if (fields.framesPaceMs !== DEFAULT_PACE_MS) parts.push(`pace:${fields.framesPaceMs}`);
+  if (fields.framesPaceMs !== DEFAULT_PACE_MS) {
+    parts.push(`pace:${fields.framesPaceMs}`);
+  }
+  return parts.join(SIGNATURE_SEPARATOR);
+}
+
+/** The same payload signature at another visibility (the `isDraft` part, ninth). */
+export function withDraftFlag(signature: string, isDraft: boolean): string {
+  const parts = signature.split(SIGNATURE_SEPARATOR);
+  if (parts.length < 9) {
+    return signature;
+  }
+  parts[8] = isDraft ? '1' : '0';
   return parts.join(SIGNATURE_SEPARATOR);
 }
 
@@ -161,7 +214,9 @@ function createPayloadSignature(fields: PayloadSignatureFields): string {
  * Dropping the part keeps such a draft unedited.
  */
 export function withoutStoredGrade(signature: string | undefined): string | undefined {
-  if (signature === undefined) return undefined;
+  if (signature === undefined) {
+    return undefined;
+  }
   return signature.replace(new RegExp(`${SIGNATURE_SEPARATOR}grade:\\d+$`), '');
 }
 
@@ -176,10 +231,14 @@ export function withoutStoredGrade(signature: string | undefined): string | unde
  * a hand-edited deep link is not (#3804 is the same lesson one route over).
  */
 export function parseForkCharacteristics(serialized: string | undefined): string[] | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
-    if (!Array.isArray(parsed)) return null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
     return parsed.filter((token): token is string => typeof token === 'string');
   } catch {
     return null;
@@ -187,12 +246,17 @@ export function parseForkCharacteristics(serialized: string | undefined): string
 }
 
 function parseSavedClimbSnapshot(serialized: string | undefined): SavedClimbSnapshot | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(serialized) as Partial<SavedClimbSnapshot>;
-    if (typeof parsed?.uuid !== 'string' || typeof parsed?.boardType !== 'string') return null;
+    if (typeof parsed?.uuid !== 'string' || typeof parsed?.boardType !== 'string') {
+      return null;
+    }
     return {
       uuid: parsed.uuid,
+      controllerRouteUuid: typeof parsed.controllerRouteUuid === 'string' ? parsed.controllerRouteUuid : null,
       boardType: parsed.boardType,
       createdAt: parsed.createdAt ?? null,
       publishedAt: parsed.publishedAt ?? null,
@@ -261,7 +325,9 @@ function buildProvisionalCharacteristics(
   let characteristics = buildToggleableCharacteristics(noKickboard, campus) ?? [];
   characteristics = withCharacteristic(characteristics, CLIMB_CHARACTERISTICS.NO_MATCH, noMatch);
   characteristics = withCharacteristic(characteristics, CLIMB_CHARACTERISTICS.ANY_FEET, anyFeet);
-  if (characteristics.length > 0) return characteristics;
+  if (characteristics.length > 0) {
+    return characteristics;
+  }
   return rulesAlwaysKnown ? [] : null;
 }
 
@@ -279,6 +345,9 @@ export function useCreateClimbScreen({
   forkCharacteristics,
   editClimbUuid,
   onPublished,
+  onSavedDraft,
+  ownDraftCount = null,
+  onDiscardServerDraft,
   onStartedNewClimb,
   sprayWallToken = '',
 }: UseCreateClimbScreenArgs) {
@@ -289,9 +358,11 @@ export function useCreateClimbScreen({
   const auth = useAuth();
   const { data: profile } = useProfile();
   const { setCurrentClimb, refreshAuthoredClimb } = useQueueActions();
-  const bluetooth = useOptionalBluetoothContext();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
 
   const isForking = !!forkFrames;
   const isEditing = !!editClimbUuid;
@@ -327,7 +398,9 @@ export function useCreateClimbScreen({
   // Maintenance publishes new hold targets without replacing this authoring
   // session. Missing painted ids are retained until the setter acknowledges them.
   const availableHoldIds = useMemo(() => {
-    if (board.boardName !== SPRAY_BOARD_NAME) return undefined;
+    if (board.boardName !== SPRAY_BOARD_NAME) {
+      return undefined;
+    }
     const wall = getSprayWall(board.layoutId);
     return wall ? new Set(wall.holds.map((hold) => hold.id)) : undefined;
   }, [board.boardName, board.layoutId, sprayWallToken]);
@@ -362,13 +435,13 @@ export function useCreateClimbScreen({
 
   const [selectedBrush, setSelectedBrush] = useState<BrushRole>('HAND');
   const [name, setName] = useState(isForking && forkName ? `${forkName} remix` : '');
-  const [description, setDescription] = useState(
-    isForking && forkDescription
-      ? usesNoMatchDescription
-        ? withNoMatch(forkDescription, false)
-        : forkDescription
-      : '',
-  );
+  const initialDescription = () => {
+    if (!isForking || !forkDescription) {
+      return '';
+    }
+    return usesNoMatchDescription ? withNoMatch(forkDescription, false) : forkDescription;
+  };
+  const [description, setDescription] = useState(initialDescription());
   // The "no match" climb rule is a separate boolean in the editor. It rides the
   // save payload as an explicit field AND (for older servers, and for Aurora
   // round-tripping) as a leading "No match" line in the description, encoded only
@@ -381,8 +454,12 @@ export function useCreateClimbScreen({
   // characteristics array at all, where the description is the only signal there
   // is.
   const [noMatch, setNoMatch] = useState(() => {
-    if (!isForking) return false;
-    if (seededForkCharacteristics) return isNoMatch(seededForkCharacteristics);
+    if (!isForking) {
+      return false;
+    }
+    if (seededForkCharacteristics) {
+      return isNoMatch(seededForkCharacteristics);
+    }
     return usesNoMatchDescription && forkDescription ? isNoMatchClimb(forkDescription) : false;
   });
   // A remix now carries every supported rule across (#4832). An absent
@@ -408,14 +485,20 @@ export function useCreateClimbScreen({
   // the paint it was seeded with. A catalogue board keeps its closed default,
   // exactly as before.
   const [anyFeet, setAnyFeetState] = useState(() => {
-    if (seededForkCharacteristics) return isAnyFeet(seededForkCharacteristics);
-    if (isForking) return defaultAnyFeet(board.boardName) && !hasFootHolds(initialFrames?.[0] ?? {});
+    if (seededForkCharacteristics) {
+      return isAnyFeet(seededForkCharacteristics);
+    }
+    if (isForking) {
+      return defaultAnyFeet(board.boardName) && !hasFootHolds(initialFrames?.[0] ?? {});
+    }
     return defaultAnyFeet(board.boardName);
   });
   // Where "Save as draft" starts. Off on a spray wall, where Save publishes
   // (#5954); on everywhere else. A restored autosave slot and an edit session
   // both overwrite this with the value they carry.
-  const [isDraft, setIsDraft] = useState(() => defaultIsDraft(board.boardName));
+  // What the account holds: a draft until the climber picks Public in the Save
+  // sheet. Every new climb starts as one, a spray wall's included.
+  const [isDraft, setIsDraft] = useState(true);
 
   // ---- Route mode. ----
   // Whether this climb is being authored as a route. Route-ness is inferred from
@@ -457,7 +540,9 @@ export function useCreateClimbScreen({
   // both.
   const setCampus = useCallback((next: boolean) => {
     setCampusState(next);
-    if (next) setAnyFeetState(false);
+    if (next) {
+      setAnyFeetState(false);
+    }
   }, []);
   // Guarded, not just hidden: the row's MoonBoard method is authoritative and
   // this editor cannot change it, so "any feet" must be unreachable while the
@@ -465,9 +550,13 @@ export function useCreateClimbScreen({
   // through the switch.
   const setAnyFeet = useCallback(
     (next: boolean) => {
-      if (next && footlessMethod) return;
+      if (next && footlessMethod) {
+        return;
+      }
       setAnyFeetState(next);
-      if (next) setCampusState(false);
+      if (next) {
+        setCampusState(false);
+      }
     },
     [footlessMethod],
   );
@@ -475,7 +564,9 @@ export function useCreateClimbScreen({
   // A footless method arriving after the toggle was already on (the edit fetch
   // resolves asynchronously) has to win for the same reason.
   useEffect(() => {
-    if (footlessMethod) setAnyFeetState(false);
+    if (footlessMethod) {
+      setAnyFeetState(false);
+    }
   }, [footlessMethod]);
 
   // Marking a foot hold and turning "any feet" on answer the same question, so on
@@ -491,7 +582,9 @@ export function useCreateClimbScreen({
   const campusRef = useRef(campus);
   campusRef.current = campus;
   useEffect(() => {
-    if (!feetFollowPaint) return;
+    if (!feetFollowPaint) {
+      return;
+    }
     const hasFeet = hasFootHolds(litUpHoldsMap);
     const previousHasFeet = previousHasFeetRef.current;
     previousHasFeetRef.current = hasFeet;
@@ -500,8 +593,18 @@ export function useCreateClimbScreen({
 
   const [savedClimb, setSavedClimb] = useState<SavedClimbSnapshot | null>(null);
   const savedClimbUuid = savedClimb?.uuid;
+  // The latest server link, readable after an await. An explicit Save can wait on
+  // a server autosave still in flight; reading `savedClimb` from the render that
+  // started it would see no row yet and create the climb a second time.
+  const savedClimbRef = useRef(savedClimb);
+  savedClimbRef.current = savedClimb;
+  // The uuid of a climb a silent autosave created and nobody has counted yet.
+  // `Climb Created` waits for the climber's own Save of that climb.
+  const createdByAutosaveRef = useRef<string | null>(null);
   useEffect(() => {
-    if (board.boardName !== 'spray' || !savedClimbUuid) return;
+    if (board.boardName !== 'spray' || !savedClimbUuid) {
+      return;
+    }
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     void Promise.all([
@@ -512,7 +615,9 @@ export function useCreateClimbScreen({
       .then(([database, engine, delivery]) => {
         const refresh = async () => {
           const db = database.getDatabaseHandle();
-          if (!db || cancelled) return;
+          if (!db || cancelled) {
+            return;
+          }
           const pending = await engine.getLatestClimbMutationKey(db, 'spray', savedClimbUuid);
           const canonical = await db.getFirstAsync<{
             created_at: string | null;
@@ -521,7 +626,9 @@ export function useCreateClimbScreen({
           }>("SELECT created_at, published_at, is_draft FROM board_climbs WHERE uuid = ? AND board_type = 'spray'", [
             savedClimbUuid,
           ]);
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           setSavedClimb((previous) =>
             previous?.uuid !== savedClimbUuid
               ? previous
@@ -538,9 +645,13 @@ export function useCreateClimbScreen({
                 },
           );
         };
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         unsubscribe = delivery.subscribeMutationDelivery((event) => {
-          if (event.tableName === 'board_climbs') void refresh().catch(() => undefined);
+          if (event.tableName === 'board_climbs') {
+            void refresh().catch(() => undefined);
+          }
         });
         return refresh();
       })
@@ -571,11 +682,23 @@ export function useCreateClimbScreen({
   // State updates do not become visible until React renders again. These refs
   // close the same-tick race between Save and Start new (or two quick taps).
   const saveInFlightRef = useRef(false);
+  // The receipt of an edit whose reply may have been lost (#8591). A retry of the
+  // same wire input on the same account reuses its id, so the server
+  // acknowledges the committed edit instead of applying it twice. A create has
+  // its own key: `pendingClimbUuid`, replayed by the server.
+  const pendingUpdateRef = useRef<{
+    payload: string;
+    authGeneration: number;
+    clientMutationId: string;
+    startedOnline: boolean;
+  } | null>(null);
   const startNewInFlightRef = useRef(false);
 
   useEffect(() => {
     setSelectedBrush((currentBrush) => {
-      if (currentBrush === 'OFF') return currentBrush;
+      if (currentBrush === 'OFF') {
+        return currentBrush;
+      }
       const supportedRoles = getPaintRoles(board.boardName);
       return supportedRoles.includes(currentBrush) ? currentBrush : (supportedRoles[0] ?? 'HAND');
     });
@@ -597,8 +720,12 @@ export function useCreateClimbScreen({
   //   edit → `edit:<boardType>:<uuid>`   (reopening that climb finds it)
   //   fork → `fork:<boardKey>`           (a plain-new mount falls back to it)
   const autosaveSlotKey = useMemo(() => {
-    if (isEditing && editClimbUuid) return createClimbEditDraftKey(board.boardName, editClimbUuid);
-    if (isForking) return createClimbForkDraftKey(draftKey);
+    if (isEditing && editClimbUuid) {
+      return createClimbEditDraftKey(board.boardName, editClimbUuid);
+    }
+    if (isForking) {
+      return createClimbForkDraftKey(draftKey);
+    }
     return draftKey;
   }, [isEditing, editClimbUuid, isForking, board.boardName, draftKey]);
 
@@ -611,48 +738,47 @@ export function useCreateClimbScreen({
   // Stable provisional queue-item uuid for an unsaved WIP, so re-tapping "Set as
   // active" updates the same queue slot instead of appending a new item each tap.
   const previewUuidRef = useRef<string | null>(null);
-  if (!previewUuidRef.current) previewUuidRef.current = randomUUID();
+  if (!previewUuidRef.current) {
+    previewUuidRef.current = randomUUID();
+  }
   // Tracked so the just-saved confirmation timer is cleared on unmount.
   const justSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const markRestored = useCallback(() => {
     restoredRef.current = true;
-    if (mountedRef.current) setRestoreEpoch((epoch) => epoch + 1);
+    if (mountedRef.current) {
+      setRestoreEpoch((epoch) => epoch + 1);
+    }
   }, []);
   useEffect(
     () => () => {
       mountedRef.current = false;
-      if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
+      if (justSavedTimerRef.current) {
+        clearTimeout(justSavedTimerRef.current);
+      }
     },
     [],
   );
 
-  // ---- Detach the saved-climb row + queue identity when the working angle
-  // changes. ----
+  // ---- Keep the saved-climb row when the working angle changes. ----
   // The screen key (createClimbScreenKey) deliberately excludes `angle`, so a
-  // working-angle change keeps this hook mounted (and its in-progress paint —
-  // hold geometry is angle-independent). But `savedClimb` was saved *at* the
-  // old angle, and `handleSetActive` / `handleSave` stamp the live `board.angle`
-  // — so leaving the old row attached would pair the old climb's uuid with the
-  // new angle (Set Active shows the wrong angle; a re-Save would updateClimb the
-  // old row to the new angle). Web has no such bug: its angle is a URL segment,
-  // so an angle change remounts the form and resets `savedClimb` to null. This
-  // mirrors that reset without wiping the paint. Skipped in edit mode, whose
-  // identity is `editClimbUuid` (you're editing one row across any angle).
+  // working-angle change (the climber's own, or a session sync) keeps this hook
+  // mounted with its paint. The climb is still the same climb: it stays linked to
+  // the row it was saved as, and the saved copy is marked stale so the next save
+  // (the background autosave for a draft) moves that row to the new angle with
+  // updateClimb. Dropping the link instead made the next autosave create a second
+  // draft of the same climb.
   const lastAngleRef = useRef(board.angle);
   useEffect(() => {
-    if (lastAngleRef.current === board.angle) return;
+    if (lastAngleRef.current === board.angle) {
+      return;
+    }
     lastAngleRef.current = board.angle;
-    if (isEditing) return;
-    // Fresh authoring context at the new angle: drop the saved-row link so the
-    // next Save creates a new climb, clear any stale duplicate banner, and mint
-    // a new preview uuid so Set Active pushes an independent queue item.
-    setSavedClimb(null);
-    setSavedSignature(null);
-    setSavedSignatureUnknown(false);
     setPublishDuplicateError(null);
-    previewUuidRef.current = randomUUID();
-  }, [board.angle, isEditing]);
+    if (savedClimbRef.current) {
+      setSavedSignatureUnknown(true);
+    }
+  }, [board.angle]);
 
   // ---- Edit mode: fetch the climb and seed the editor once. ----
   const editVariables = useMemo(
@@ -753,7 +879,9 @@ export function useCreateClimbScreen({
           setEditFailureRestoreState('empty');
           return;
         }
-        if (payloadSignatureRef.current === signatureBeforeRestore) applyStoredDraft(storedDraft);
+        if (payloadSignatureRef.current === signatureBeforeRestore) {
+          applyStoredDraft(storedDraft);
+        }
         const restoredSavedClimb = parseSavedClimbSnapshot(storedDraft.savedClimbJson) ?? {
           uuid: editClimbUuid,
           boardType: board.boardName,
@@ -778,7 +906,9 @@ export function useCreateClimbScreen({
   }, [isEditing, editClimbUuid, editClimbFailed, board.boardName, applyStoredDraft, markRestored]);
 
   useEffect(() => {
-    if (!editClimb || editSizeMismatch || editSeededRef.current || editFailureRestoreState === 'loading') return;
+    if (!editClimb || editSizeMismatch || editSeededRef.current || editFailureRestoreState === 'loading') {
+      return;
+    }
     editSeededRef.current = true;
     const serverFrames = buildInitialFrames(editClimb.frames, board.boardName);
     const serverDescription = usesNoMatchDescription
@@ -814,6 +944,7 @@ export function useCreateClimbScreen({
     });
     const serverSnapshot: SavedClimbSnapshot = {
       uuid: editClimb.uuid,
+      controllerRouteUuid: editClimb.controllerRouteUuid ?? null,
       boardType: board.boardName,
       createdAt: editClimb.created_at ?? null,
       publishedAt: editClimb.published_at ?? null,
@@ -890,7 +1021,9 @@ export function useCreateClimbScreen({
   useEffect(() => {
     // Edit mode restores inside the seed effect above; forks seed from source.
     if (isEditing || skipRestoreRef.current) {
-      if (!isEditing) markRestored();
+      if (!isEditing) {
+        markRestored();
+      }
       return;
     }
     let cancelled = false;
@@ -915,7 +1048,9 @@ export function useCreateClimbScreen({
             }
           }
         }
-        if (cancelled || !draft) return;
+        if (cancelled || !draft) {
+          return;
+        }
         applyStoredDraft(draft);
         // Re-attach the server row this working copy belongs to, so the next Save
         // UPDATES that climb instead of creating a duplicate in Open drafts.
@@ -929,7 +1064,9 @@ export function useCreateClimbScreen({
         // Storage failure leaves the editor empty but must not disable autosave
         // for the rest of the session.
       } finally {
-        if (!cancelled) markRestored();
+        if (!cancelled) {
+          markRestored();
+        }
       }
     })();
     return () => {
@@ -996,9 +1133,18 @@ export function useCreateClimbScreen({
     savedClimb != null && (savedSignatureUnknown || (savedSignature !== null && savedSignature !== payloadSignature));
 
   const savedClimbJson = useMemo(() => (savedClimb ? JSON.stringify(savedClimb) : undefined), [savedClimb]);
-  const pendingClimbUuid =
-    board.boardName === 'spray' ? previewUuidRef.current?.replace(/-/g, '').toUpperCase() : undefined;
+  // The create's idempotency key, on every board: it rides the phone slot, so a
+  // create whose answer was lost is retried with the same uuid and the server
+  // replays it instead of making a second climb.
+  const pendingClimbUuid = previewUuidRef.current?.replace(/-/g, '').toUpperCase();
 
+  const draftOrigin = (): CreateClimbDraft['origin'] => {
+    if (isEditing) {
+      return 'edit';
+    }
+    return isForking ? 'fork' : 'new';
+  };
+  const origin = draftOrigin();
   const autosaveDraft = useMemo<CreateClimbDraft>(
     () => ({
       pendingClimbUuid,
@@ -1019,7 +1165,7 @@ export function useCreateClimbScreen({
       framesPaceMs,
       savedClimbJson,
       savedPayloadSignature: savedSignature ?? undefined,
-      origin: isEditing ? 'edit' : isForking ? 'fork' : 'new',
+      origin,
       updatedAtMs: Date.now(),
     }),
     [
@@ -1037,8 +1183,7 @@ export function useCreateClimbScreen({
       isDraft,
       savedClimbJson,
       savedSignature,
-      isEditing,
-      isForking,
+      origin,
     ],
   );
   const autosaveDraftRef = useRef(autosaveDraft);
@@ -1071,49 +1216,18 @@ export function useCreateClimbScreen({
   // fully-lit wall is worse than no counter at all. Any edit or transport press
   // takes the wall back.
   const [handedOff, setHandedOff] = useState(false);
-  const reclaimWall = useCallback(() => setHandedOff(false), []);
-
-  // Preview through the active wall transport while this phone drives it.
-  const sendFramesRef = useRef(bluetooth?.sendFramesToBoard);
-  sendFramesRef.current = bluetooth?.sendFramesToBoard;
-  const wallMatchesEditor =
-    (board.boardName !== 'woods' && board.boardName !== 'spray') ||
-    (bluetooth?.boardName === board.boardName &&
-      bluetooth.layoutId === board.layoutId &&
-      bluetooth.sizeId === board.sizeId);
-  const bleConnected =
-    Boolean(bluetooth?.isConnected || (bluetooth?.boardName === 'spray' && bluetooth.canDriveWall)) &&
-    wallMatchesEditor;
-  const invalidateWallState = bluetooth?.invalidateWallState;
-  const invalidateWallStateRef = useRef(invalidateWallState);
-  invalidateWallStateRef.current = invalidateWallState;
-  const isPlaying = playback.isPlaying;
-  useEffect(() => {
-    // While playing, the frame writer below owns the wall — at MIN_PACE_MS this
-    // debounce would swallow every frame and send nothing until playback stops.
-    if (!bleConnected || editSizeMismatch || isPlaying || handedOff) return;
-    const handle = setTimeout(() => {
-      // The active frame only — the wall mirrors whatever you're painting
-      // right now, not multi-frame route syntax the BLE packet builder can't
-      // parse.
-      invalidateWallStateRef.current?.();
-      void sendFramesRef.current?.(currentFrameBleString());
-    }, BLE_PREVIEW_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [holdsJson, bleConnected, editSizeMismatch, isPlaying, handedOff, currentFrameBleString]);
-
-  // Latest-wins writer for playback frames — the same drain the play drawer uses.
-  useBleFrameWriter({
-    frame: isPlaying && bleConnected && !handedOff && !editSizeMismatch ? playback.currentFrameString : null,
-    send: bluetooth?.sendFramesToBoard,
-    mirrored: false,
-    resetKey: draftKey,
-    // The creator writes straight past the auto-sender, so its record of what
-    // the wall physically shows has to be dropped — otherwise re-selecting the
-    // previously-lit queue item hits the dedup skip and confirms a climb over a
-    // wall showing the creator's frame 3.
-    onWrite: invalidateWallState,
-  });
+  // A Put on board still waiting (on the first save, or on a connect) is the
+  // older ask: an edit or a transport press after it takes the wall back, so
+  // the put is dropped and the live preview keeps the wall. The save itself
+  // still runs (`putOnWall`). `requiresLink`: the put was made to light this
+  // phone's link, so losing the link drops it too.
+  const [putOnWallQueued, setPutOnWallQueued] = useState<{ quiet: boolean; requiresLink: boolean } | null>(null);
+  const [putAfterConnect, setPutAfterConnect] = useState(false);
+  const reclaimWall = useCallback(() => {
+    setHandedOff(false);
+    setPutOnWallQueued(null);
+    setPutAfterConnect(false);
+  }, []);
 
   // ---- Painting + role assignment. ----
   // A tap sets the tapped hold straight to the selected brush — cycling only
@@ -1183,7 +1297,9 @@ export function useCreateClimbScreen({
     // Mirrors the reducer's own `length <= 1` refusal. The button is disabled
     // there, but a counter that ticks for a delete that did not happen would
     // announce a phantom one.
-    if (frameCount <= 1) return;
+    if (frameCount <= 1) {
+      return;
+    }
     // Stop the clock first. Delete used to be two taps deep in a menu; it is one
     // tap beside the strip now, and while playback runs the active index moves
     // on its own — so the frame that went would be whichever the clock had
@@ -1247,7 +1363,7 @@ export function useCreateClimbScreen({
     lastPaintRef.current = null;
   }, [resetHolds, reclaimWall]);
 
-  const resetToBlankClimb = useCallback(async () => {
+  const resetToBlankClimb = useCallback(async (): Promise<boolean> => {
     reclaimWall();
     // Drop the working copy THIS session owns — in fork/edit mode that is the
     // `fork:`/`edit:` slot, not the shared new-climb one. Clearing only
@@ -1257,7 +1373,9 @@ export function useCreateClimbScreen({
     // so an edit session still leaves its row in Open drafts.
     try {
       await discardAutosaveSlot();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return false;
+      }
       setPendingNewClimb(false);
       resetHolds();
       lastPaintRef.current = null;
@@ -1277,7 +1395,8 @@ export function useCreateClimbScreen({
       // route — the boulder-pays-nothing invariant, broken one climb later.
       setRouteMode(false);
       setFramesPaceMs(DEFAULT_PACE_MS);
-      setIsDraft(defaultIsDraft(board.boardName));
+      setIsDraft(true);
+      pendingUpdateRef.current = null;
       setSavedClimb(null);
       setPublishDuplicateError(null);
       setSavedSignature(null);
@@ -1289,22 +1408,39 @@ export function useCreateClimbScreen({
       // and the confirmation intact, so no new climb started and nothing keyed
       // on this should move.
       setBlankClimbEpoch((epoch) => epoch + 1);
-      if (isEditing || isForking) onStartedNewClimb?.();
+      savedClimbRef.current = null;
+      createdByAutosaveRef.current = null;
+      if (isEditing || isForking) {
+        onStartedNewClimb?.();
+      }
+      return true;
     } catch {
       // Keep the editor and confirmation intact when storage cannot retire the
       // slot. Resetting anyway would let that supposedly abandoned work restore
       // as a ghost draft on the next mount; clearing the in-flight ref below
       // leaves the action retryable.
+      return false;
     } finally {
       startNewInFlightRef.current = false;
     }
   }, [resetHolds, discardAutosaveSlot, isEditing, isForking, onStartedNewClimb, reclaimWall, board.boardName]);
 
   const confirmNewClimb = useCallback(() => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
+    if (saveInFlightRef.current || startNewInFlightRef.current || !boardVisibilityRef.current(board)) {
+      return;
+    }
     startNewInFlightRef.current = true;
-    void resetToBlankClimb();
-  }, [resetToBlankClimb]);
+    // Discard means the draft too: a climb the account only holds as a draft
+    // goes with it. A climb that was ever public is never deleted from here,
+    // even hidden again: other climbers may have logged it. It just stays.
+    const discarded = savedClimbRef.current;
+    void resetToBlankClimb().then((started) => {
+      if (!started || !discarded?.isDraft || discarded.publishedAt != null || discarded.delivery === 'queued') {
+        return;
+      }
+      onDiscardServerDraft?.(discarded.uuid);
+    });
+  }, [resetToBlankClimb, onDiscardServerDraft, board]);
 
   /**
    * Park this climb and start a blank one. A saved climb keeps its row in Open
@@ -1315,14 +1451,16 @@ export function useCreateClimbScreen({
    * button doing nothing at all. See InlineConfirmBanner.
    */
   const handleNewClimb = useCallback(() => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
-    if (hasContent && (savedClimb == null || hasUnsavedEdits)) {
+    if (saveInFlightRef.current || startNewInFlightRef.current) {
+      return;
+    }
+    if (hasContent) {
       setPendingNewClimb(true);
       return;
     }
     startNewInFlightRef.current = true;
     void resetToBlankClimb();
-  }, [savedClimb, hasContent, hasUnsavedEdits, resetToBlankClimb]);
+  }, [hasContent, resetToBlankClimb]);
 
   const cancelNewClimb = useCallback(() => setPendingNewClimb(false), []);
 
@@ -1348,8 +1486,15 @@ export function useCreateClimbScreen({
   // called, so the state this closure sees is still the row from BEFORE the save
   // (null on a first save) and a first publish would queue as a draft.
   const buildProvisionalClimb = useCallback(
-    (uuid: string, frames: string, saved: SavedClimbSnapshot | null = savedClimb): Climb => ({
+    (uuid: string, frames: string, saved: SavedClimbSnapshot | null = savedClimb, acceptedSave = false): Climb => ({
       uuid,
+      // Quantum controller routes are server-owned and stable. An unsaved WIP
+      // must not substitute its provisional climb UUID: the save mutation would
+      // return a different route and strand the physical layer on the old ID.
+      controllerRouteUuid:
+        acceptedSave || (savedSignature === payloadSignature && !saveInFlightRef.current)
+          ? (saved?.controllerRouteUuid ?? null)
+          : null,
       boardType: board.boardName,
       layoutId: board.layoutId,
       ...(board.boardName === 'woods' ? { compatibleSizeIds: [board.sizeId] } : {}),
@@ -1409,6 +1554,8 @@ export function useCreateClimbScreen({
       isEditing,
       editClimb,
       savedClimb,
+      savedSignature,
+      payloadSignature,
       board.angle,
       board.boardName,
       board.layoutId,
@@ -1433,7 +1580,7 @@ export function useCreateClimbScreen({
       setHandedOff(true);
       // The snapshot is passed in rather than read off state — see
       // `buildProvisionalClimb`.
-      const climb = buildProvisionalClimb(saved.uuid, framesString, saved);
+      const climb = buildProvisionalClimb(saved.uuid, framesString, saved, true);
       // Marked as a save, not a choice: `Set Active Climb` is otherwise the one
       // deliberate "this climb, now" act, and a save must not count as it.
       setCurrentClimb(climbToQueueItem(climb, { uuid: saved.uuid }), { trigger: 'climb_saved' });
@@ -1460,64 +1607,78 @@ export function useCreateClimbScreen({
     [buildProvisionalClimb, setCurrentClimb, refreshAuthoredClimb],
   );
 
-  // ---- Set Active: build a minimal Climb and push to the queue. ----
-  const handleSetActive = useCallback(() => {
-    if (board.boardName === 'spray' && !savedClimb) {
-      showToast(t('mobile.create.save.beforeLogging'), 'info');
-      return;
-    }
+  const prepareControlClimb = useCallback(() => {
     const framesString = generateFramesString();
-    if (!framesString) return;
-    // Stop the transport first: a running clock would race the auto-sender's
-    // write, and the wall is about to show the whole route rather than a frame.
-    playbackPause();
-    setHandedOff(true);
+    if (!framesString) {
+      return null;
+    }
     const uuid = savedClimb?.uuid ?? previewUuidRef.current ?? randomUUID();
-    setCurrentClimb(climbToQueueItem(buildProvisionalClimb(uuid, framesString), { uuid }));
-  }, [
-    generateFramesString,
+    return buildProvisionalClimb(uuid, framesString);
+  }, [generateFramesString, savedClimb, buildProvisionalClimb]);
+  const commitControlClimb = useCallback(
+    (climb: Climb) => {
+      // The queue owns the complete route after hand-off; authoring previews stop.
+      playbackPause();
+      setHandedOff(true);
+      setCurrentClimb(climbToQueueItem(climb, { uuid: climb.uuid }));
+      // A second Put on board after an edit carries the SAME uuid, which the
+      // queue reducer leaves untouched (its same-uuid short-circuit). Without
+      // this this phone's queue, its wall's auto-sender (it dedups on the old
+      // frames), relights, the player and the Live Activity would all keep the
+      // holds from the first press. Same patch as the save sync's.
+      //
+      // Solo only, like the save sync: the refresh is local. In a crew the
+      // server keeps its stored entry for a uuid that is already current, so
+      // crewmates (and a crewmate's phone holding the board) still get the
+      // first press's holds until a queue-item update mutation exists.
+      refreshAuthoredClimb(climb.uuid, {
+        name: climb.name,
+        frames: climb.frames,
+        description: climb.description,
+        is_draft: climb.is_draft,
+        localWritePending: climb.localWritePending === true,
+        published_at: climb.published_at,
+        is_no_match: climb.is_no_match,
+        characteristics: climb.characteristics,
+        framesCount: climb.framesCount,
+        framesPace: climb.framesPace,
+      });
+    },
+    [playbackPause, setCurrentClimb, refreshAuthoredClimb],
+  );
+  const wallControl = useAuthoringWallControl({
+    board,
     savedClimb,
-    buildProvisionalClimb,
-    setCurrentClimb,
-    playbackPause,
-    board.boardName,
-    showToast,
-    t,
-  ]);
-
-  // ---- BLE toggle (drives the header lightbulb): connect lights the wall with
-  // the current holds; tapping again disconnects. ----
-  const handleToggleBle = useCallback(() => {
-    if (!bluetooth) return;
-    if (!wallMatchesEditor || editSizeMismatch) {
-      showToast(t('mobile.create.wallSizeMismatch'), 'info');
-      return;
-    }
-    // Ignore taps while a connect is already running — a second concurrent
-    // connect tears down the first attempt's scan and strands the picker.
-    if (bluetooth.loading) return;
-    if (bluetooth.isConnected) {
-      void bluetooth.disconnect();
-      return;
-    }
-    if (board.boardName === 'spray') {
-      if (bluetooth.virtualWallHeld) bluetooth.releaseVirtualWall();
-      else bluetooth.takeVirtualWall();
-      return;
-    }
-    trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
-    void bluetooth.connect(currentFrameBleString());
-  }, [bluetooth, board.boardName, currentFrameBleString, wallMatchesEditor, editSizeMismatch, showToast, t]);
+    savedTargetCurrent: savedSignature === payloadSignature,
+    saveInFlightRef,
+    isValid,
+    prepareClimb: prepareControlClimb,
+    commitClimb: commitControlClimb,
+    editSizeMismatch,
+    handedOff,
+    holdsJson,
+    currentFrameBleString,
+    playback,
+    draftKey,
+  });
 
   // ---- Save state machine. ----
   const editLocked = computeEditLocked(savedClimb);
   const canUpdate = computeCanUpdate(savedClimb, board.boardName);
 
   const saveState: SaveButtonState = useMemo(() => {
-    if (!isAuthenticated) return 'login';
-    if (isSaving) return 'saving';
-    if (justSaved) return 'justSaved';
-    if (editLocked) return 'editLocked';
+    if (!isAuthenticated) {
+      return 'login';
+    }
+    if (isSaving) {
+      return 'saving';
+    }
+    if (justSaved) {
+      return 'justSaved';
+    }
+    if (editLocked) {
+      return 'editLocked';
+    }
     return 'ready';
   }, [isAuthenticated, isSaving, justSaved, editLocked]);
 
@@ -1531,7 +1692,9 @@ export function useCreateClimbScreen({
   // start and finish, `noHolds` asks for a first hold.
   // A separate, actionable notice explains removed selections.
   const hasMissingHolds = missingHoldCount > 0;
-  const publishBlocked = !hasMissingHolds && !isDraft && hasContent && !canPublish;
+  // Next needs a start and a finish whatever the climb is now, so the line that
+  // names them shows as soon as there is a hold to build on.
+  const publishBlocked = !hasMissingHolds && canSave && !canPublish;
   const noHolds = !hasMissingHolds && !canSave;
   const localPersistenceAvailable = isDraftStorageAvailable();
   const saveFailed = failedSignature !== null && failedSignature === payloadSignature;
@@ -1584,272 +1747,634 @@ export function useCreateClimbScreen({
   // Same test as the Save gate: whitespace alone does not answer the hint.
   const nameFilled = name.trim() !== '';
   useEffect(() => {
-    if (nameFilled) setNameMissingTick(0);
+    if (nameFilled) {
+      setNameMissingTick(0);
+    }
   }, [name, nameFilled]);
 
-  const handleSave = useCallback(async () => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
-    if (!isAuthenticated) {
-      router.push('/auth/login');
-      return;
-    }
-    if (editLocked) return;
-    // Drafts stay cheap; publishing needs a start and a finish. No grade: on a
-    // spray wall the first ascent grades the climb (#5971).
-    if (isDraft ? !canSave : !canPublish) return;
-    if (name.trim() === '') {
-      requestFocusName();
-      return;
-    }
+  const autosaveInFlightRef = useRef<Promise<boolean> | null>(null);
+  // "Draft N", numbered once per editing session so every autosave sends the
+  // same name. Only ever sent: the editor's own name field stays empty, so the
+  // climber still names the climb before it goes public.
+  const ownDraftCountRef = useRef(ownDraftCount);
+  ownDraftCountRef.current = ownDraftCount;
+  const autoDraftNumberRef = useRef<number | null>(null);
+  const formatAutoDraftName = useCallback(
+    (draftNumber: number) => t('mobile.create.wizard.autoName', { number: draftNumber }),
+    [t],
+  );
 
-    saveInFlightRef.current = true;
-    // Stop the transport before the save pushes the climb into the queue — a
-    // running clock would race the auto-sender for the wall.
-    playbackPause();
-    setIsSaving(true);
-    setPublishDuplicateError(null);
-    // Captured BEFORE the mutation fires. Anything typed during the round trip
-    // moves the live signature, and both the slot clear and the "saved" status
-    // below check that before acting on a stale result.
-    const signatureAtSave = payloadSignatureRef.current;
-    const frames = generateFramesString();
-    // Encode the no-match marker into the description only at save time, and only
-    // on the boards whose wire format uses it. `noMatch` also rides the payload as
-    // its own field, which is what the code-driven boards go on.
-    const fullDescription = usesNoMatchDescription ? withNoMatch(description, noMatch) : description;
-    // The reducer removes OFF-state holds from the map, so key count equals
-    // web's `totalHolds` (non-OFF hold count, used in Climb Created events).
-    const holdCount = Object.keys(litUpHoldsMap).length;
-    // Web sends the human-readable layout name (`boardDetails.layout_name || ''`)
-    // for `boardLayout`; mobile only carries the numeric layout id, so resolve it
-    // to the same name via the shared board-constants table. PostHog groups by
-    // exact value, so the string must match web for these create-climb events.
-    const boardLayout = getLayoutName(board.boardName, board.layoutId);
-    const characteristics = buildToggleableCharacteristics(noKickboard, campus);
-    // A spray wall does not adjust, so the climb is set at the WALL's angle, not
-    // at whatever the route params carried — `assertSprayAngleMatchesWall` rejects
-    // any other outright. A no-op on every catalogue board.
-    const savedAngle = authoringAngle(board.boardName, board.layoutId, board.angle);
-    // The share-link capability for an unlisted wall; ignored by the server when
-    // the caller is the owner or a gym member, `undefined` off a spray wall.
-    const sprayWallUuid = sprayWallUuidFor(board.boardName, board.layoutId);
-    let nextSavedClimb: SavedClimbSnapshot | null = null;
-    try {
-      if (pendingClimbUuid && !savedClimb) {
-        await persistAutosaveSlot({ ...autosaveDraftRef.current, pendingClimbUuid });
+  /**
+   * Save the working copy to the account.
+   *
+   * `target` is the visibility the climber picked in the Save sheet: `published`
+   * goes public, `draft` keeps it to the climber (on a published climb inside its
+   * 24 hours, that hides it again). Omitted, it keeps whatever the climb is now.
+   *
+   * `silent` is the background autosave: no toast, no queue update, no sign-in
+   * redirect and no busy Save button. Drafts only.
+   *
+   * Resolves true when the account took the write.
+   */
+  const handleSave = useCallback(
+    async (target?: SaveTarget, { silent = false }: { silent?: boolean } = {}): Promise<boolean> => {
+      if (startNewInFlightRef.current) {
+        return false;
       }
-      if (canUpdate && savedClimb) {
-        const result = await updateClimb({
-          uuid: savedClimb.uuid,
-          boardType: board.boardName,
-          name: name.trim(),
-          description: fullDescription,
-          frames,
-          angle: savedAngle,
-          // The size the editor painted on. Immutable server-side for a board
-          // whose hold ids are size-relative (Woods); sent on every update so the
-          // server can reject a mismatch outright instead of rewriting a climb
-          // against the wrong wall.
-          sizeId: board.sizeId,
-          framesCount: frameCount,
-          framesPace: publishedFramesPace ?? 0,
-          isDraft,
-          characteristics,
-          // Explicit booleans, never null: an omitted flag PRESERVES whatever the
-          // row has, and the editor's switches are the whole desired state. Sending
-          // `false` is how a rule gets turned back off.
-          noMatch,
-          anyFeet,
-          sprayWallUuid,
-        });
-        nextSavedClimb = {
-          uuid: result.uuid,
-          boardType: board.boardName,
-          createdAt: result.createdAt ?? savedClimb.createdAt,
-          publishedAt: result.publishedAt ?? savedClimb.publishedAt,
-          isDraft: result.isDraft,
-          delivery: result.delivery,
-        };
-        setSavedClimb(nextSavedClimb);
-        // Match web's schema exactly (create-climb-form.tsx) so PostHog funnels
-        // that group by these props line up across platforms. `boardLayout` is the
-        // resolved layout NAME (same value web sends), not the numeric id.
-        track(SHARED_EVENTS.ClimbUpdated, {
+      if (!silent && autosaveInFlightRef.current) {
+        // A background save is mid-flight: let it land, then update the row it
+        // made instead of racing it to create a second one.
+        await autosaveInFlightRef.current.catch(() => false);
+      }
+      if (saveInFlightRef.current || startNewInFlightRef.current) {
+        return false;
+      }
+      if (!isAuthenticated) {
+        if (!silent) {
+          router.push('/auth/login');
+        }
+        return false;
+      }
+      const currentSaved = savedClimbRef.current;
+      if (computeEditLocked(currentSaved)) {
+        return false;
+      }
+      const targetIsDraft = target === undefined ? isDraft : target === 'draft';
+      if (silent && !targetIsDraft) {
+        return false;
+      }
+      // Drafts stay cheap; publishing needs a start and a finish. No grade: on a
+      // spray wall the first ascent grades the climb (#5971).
+      if (targetIsDraft ? !canSave : !canPublish) {
+        return false;
+      }
+      const trimmedName = name.trim();
+      // Public needs a name the climber chose. An automatic "Draft 3" is not one.
+      if (!targetIsDraft && (trimmedName === '' || isAutoDraftName(trimmedName, formatAutoDraftName))) {
+        if (!silent) {
+          requestFocusName();
+        }
+        return false;
+      }
+      if (trimmedName === '' && autoDraftNumberRef.current === null) {
+        autoDraftNumberRef.current = nextAutoDraftNumber(ownDraftCountRef.current);
+      }
+      const savedName =
+        trimmedName !== '' ? trimmedName : formatAutoDraftName(autoDraftNumberRef.current ?? nextAutoDraftNumber(0));
+
+      saveInFlightRef.current = true;
+      if (!silent) {
+        // Stop the transport before the save pushes the climb into the queue — a
+        // running clock would race the auto-sender for the wall.
+        playbackPause();
+        setIsSaving(true);
+        setPublishDuplicateError(null);
+      }
+      // Captured BEFORE the mutation fires. Anything typed during the round trip
+      // moves the live signature, and both the slot clear and the "saved" status
+      // below check that before acting on a stale result. The stored baseline is
+      // the same payload at the visibility being written, so picking Public in
+      // the sheet does not read as an unsaved edit afterwards.
+      const liveSignatureAtSave = payloadSignatureRef.current;
+      const authGeneration = captureAuthCredentialGeneration();
+      const signatureAtSave = withDraftFlag(liveSignatureAtSave, targetIsDraft);
+      const frames = generateFramesString();
+      // Encode the no-match marker into the description only at save time, and only
+      // on the boards whose wire format uses it. `noMatch` also rides the payload as
+      // its own field, which is what the code-driven boards go on.
+      const fullDescription = usesNoMatchDescription ? withNoMatch(description, noMatch) : description;
+      // The reducer removes OFF-state holds from the map, so key count equals
+      // web's `totalHolds` (non-OFF hold count, used in Climb Created events).
+      const holdCount = Object.keys(litUpHoldsMap).length;
+      // Web sends the human-readable layout name (`boardDetails.layout_name || ''`)
+      // for `boardLayout`; mobile only carries the numeric layout id, so resolve it
+      // to the same name via the shared board-constants table. PostHog groups by
+      // exact value, so the string must match web for these create-climb events.
+      const boardLayout = getLayoutName(board.boardName, board.layoutId);
+      const characteristics = buildToggleableCharacteristics(noKickboard, campus);
+      // A spray wall does not adjust, so the climb is set at the WALL's angle, not
+      // at whatever the route params carried — `assertSprayAngleMatchesWall` rejects
+      // any other outright. A no-op on every catalogue board.
+      const savedAngle = authoringAngle(board.boardName, board.layoutId, board.angle);
+      // The share-link capability for an unlisted wall; ignored by the server when
+      // the caller is the owner or a gym member, `undefined` off a spray wall.
+      const sprayWallUuid = sprayWallUuidFor(board.boardName, board.layoutId);
+      const canUpdateSaved = computeCanUpdate(currentSaved, board.boardName);
+      let nextSavedClimb: SavedClimbSnapshot | null = null;
+      try {
+        if (board.boardName === 'quantum' && !onlineManager.isOnline()) {
+          await persistAutosaveSlot(autosaveDraftRef.current);
+          if (!silent) {
+            showToast(t('mobile.create.autosave.keptToast'), 'info');
+          }
+          return false;
+        }
+        if ((pendingClimbUuid && !currentSaved) || board.boardName === 'quantum') {
+          await persistAutosaveSlot({ ...autosaveDraftRef.current, pendingClimbUuid });
+        }
+        if (!boardVisibilityRef.current(board)) {
+          return false;
+        }
+        if (canUpdateSaved && currentSaved) {
+          if (!isAuthCredentialGenerationCurrent(authGeneration)) {
+            return false;
+          }
+          const input: UpdateClimbInput = {
+            uuid: currentSaved.uuid,
+            boardType: board.boardName,
+            name: savedName,
+            description: fullDescription,
+            frames,
+            angle: savedAngle,
+            // The size the editor painted on. Immutable server-side for a board
+            // whose hold ids are size-relative (Woods); sent on every update so the
+            // server can reject a mismatch outright instead of rewriting a climb
+            // against the wrong wall.
+            sizeId: board.sizeId,
+            framesCount: frameCount,
+            framesPace: publishedFramesPace ?? 0,
+            isDraft: targetIsDraft,
+            characteristics,
+            // Explicit booleans, never null: an omitted flag PRESERVES whatever the
+            // row has, and the editor's switches are the whole desired state. Sending
+            // `false` is how a rule gets turned back off.
+            noMatch,
+            anyFeet,
+            sprayWallUuid,
+          };
+          // A lost reply can follow a committed edit. Reuse its receipt id only
+          // for the same wire input and account, so a retry acknowledges that
+          // edit without overwriting changes or announcing a second publish.
+          const payload = JSON.stringify(input);
+          const previous = pendingUpdateRef.current;
+          const pending =
+            previous?.payload === payload && previous.authGeneration === authGeneration
+              ? previous
+              : { payload, authGeneration, clientMutationId: randomUUID(), startedOnline: false };
+          pendingUpdateRef.current = pending;
+          const result = await updateClimb({
+            ...input,
+            clientMutationId: pending.clientMutationId,
+            onlineAttempt: {
+              retry: pending.startedOnline,
+              onStart: () => {
+                pending.startedOnline = true;
+              },
+            },
+            ...(board.boardName === 'quantum' ? { editorBoard: board } : {}),
+          });
+          if (!isAuthCredentialGenerationCurrent(authGeneration)) {
+            return false;
+          }
+          nextSavedClimb = {
+            uuid: result.uuid,
+            controllerRouteUuid: currentSaved.controllerRouteUuid ?? null,
+            boardType: board.boardName,
+            createdAt: result.createdAt ?? currentSaved.createdAt,
+            publishedAt: result.publishedAt ?? currentSaved.publishedAt,
+            isDraft: result.isDraft ?? targetIsDraft,
+            delivery: result.delivery,
+          };
+          savedClimbRef.current = nextSavedClimb;
+          setSavedClimb(nextSavedClimb);
+          // An autosave of a draft is not an edit anybody chose to make, so it
+          // stays out of the event; only the climber's own Save counts.
+          if (!silent) {
+            if (createdByAutosaveRef.current === currentSaved.uuid) {
+              // The first Save the climber chose for a climb autosave created:
+              // this is when it counts as created.
+              createdByAutosaveRef.current = null;
+              track(SHARED_EVENTS.ClimbCreated, {
+                boardLayout,
+                ...boardTypeProperty(board.boardName),
+                isDraft: nextSavedClimb.isDraft,
+                holdCount,
+              });
+            } else {
+              const publishedFromDraft = currentSaved.isDraft && !nextSavedClimb.isDraft;
+              // Match web's schema (create-climb-form.tsx) so PostHog funnels that
+              // group by these props line up across platforms, plus how a draft
+              // went public. `boardLayout` is the resolved layout NAME.
+              track(SHARED_EVENTS.ClimbUpdated, {
+                boardLayout,
+                isDraft: nextSavedClimb.isDraft,
+                holdCount,
+                publishedFromDraft,
+                draftAgeHours: publishedFromDraft ? draftAgeHours(currentSaved.createdAt) : null,
+              });
+            }
+            syncSavedToQueue(nextSavedClimb, frames);
+          }
+        } else {
+          const result = await saveClimb({
+            ...(pendingClimbUuid ? { uuid: pendingClimbUuid } : {}),
+            ...(board.boardName === 'quantum'
+              ? { editorBoard: board }
+              : { layout_id: board.layoutId, size_id: board.sizeId }),
+            name: savedName,
+            description: fullDescription,
+            is_draft: targetIsDraft,
+            frames,
+            frames_count: frameCount,
+            frames_pace: publishedFramesPace ?? 0,
+            angle: savedAngle,
+            characteristics,
+            no_match: noMatch,
+            any_feet: anyFeet,
+            spray_wall_uuid: sprayWallUuid,
+          });
+          nextSavedClimb = {
+            uuid: result.uuid,
+            controllerRouteUuid: result.controllerRouteUuid ?? null,
+            boardType: board.boardName,
+            createdAt: result.createdAt ?? null,
+            publishedAt: result.publishedAt ?? null,
+            isDraft: result.isDraft ?? targetIsDraft,
+            delivery: result.delivery,
+          };
+          savedClimbRef.current = nextSavedClimb;
+          setSavedClimb(nextSavedClimb);
+          // Web's schema (create-climb-form.tsx, see ClimbUpdated above) plus
+          // `boardType`: `boardLayout` is the empty string for a spray wall, whose
+          // layout is not in the static table, so it cannot say which board.
+          // A silent autosave is not a climb anybody chose to create yet: the
+          // event waits for the climber's own Save (Draft or Public).
+          if (silent) {
+            createdByAutosaveRef.current = nextSavedClimb.uuid;
+          } else {
+            track(SHARED_EVENTS.ClimbCreated, {
+              boardLayout,
+              ...boardTypeProperty(board.boardName),
+              isDraft: targetIsDraft,
+              holdCount,
+            });
+            syncSavedToQueue(nextSavedClimb, frames);
+          }
+        }
+        setIsDraft(nextSavedClimb.isDraft);
+        // ---- What happens to the on-device working copy. ----
+        // The slot IS the working copy, and only a PUBLISH retires it — under a
+        // compare-and-clear, so anything typed during the round trip survives.
+        const payloadChangedDuringSave = payloadSignatureRef.current !== liveSignatureAtSave;
+        const updatedSavedRow = canUpdateSaved && currentSaved != null;
+        const serverAcknowledgedEdit = updatedSavedRow && nextSavedClimb.delivery !== 'queued';
+        let localDraftUpdateFailed = false;
+        try {
+          if (targetIsDraft || payloadChangedDuringSave) {
+            // The explicit linked write is authoritative. Retire any older debounce
+            // first so it cannot finish later and overwrite the server-row link or
+            // the payload baseline this save just established.
+            await persistAutosaveSlot(
+              {
+                ...autosaveDraftRef.current,
+                isDraft: nextSavedClimb.isDraft,
+                savedClimbJson: JSON.stringify(nextSavedClimb),
+                savedPayloadSignature: signatureAtSave,
+              },
+              { retryOnFlush: serverAcknowledgedEdit && payloadChangedDuringSave },
+            );
+          } else {
+            await discardAutosaveSlot();
+          }
+        } catch (error) {
+          if (!serverAcknowledgedEdit) {
+            throw error;
+          }
+          // The account copy is already committed. Keep its receipt while the
+          // editor still has local work to finish.
+          localDraftUpdateFailed = true;
+        }
+        if (updatedSavedRow && !isAuthCredentialGenerationCurrent(authGeneration)) {
+          return false;
+        }
+        if (!localDraftUpdateFailed) {
+          pendingUpdateRef.current = null;
+        }
+        setPendingNewClimb(false);
+        setFailedSignature(null);
+        setSavedSignature(signatureAtSave);
+        setSavedSignatureUnknown(false);
+        // Refresh the drafts list AND the Climbs tab's infinite list so the
+        // just-saved climb appears / updates (mirrors useDeleteDraftClimb's key
+        // set in lib/graphql/hooks/index.ts — create, edit, and publish-draft all
+        // fall through to this same success path).
+        void queryClient.invalidateQueries({ queryKey: ['searchClimbs'] });
+        void queryClient.invalidateQueries({ queryKey: ['infiniteSearchClimbs'] });
+        void queryClient.invalidateQueries({ queryKey: ['searchClimbsCount'] });
+        // The You tab has its own authored-climbs feed, separate from board
+        // search. Refresh it after creating, editing, or publishing a draft so a
+        // recently viewed empty list cannot hide the climb for five minutes.
+        // The drafts list and counts in My climbs (and the created-climbs list).
+        invalidateMyDraftQueries(queryClient, { background: silent });
+        void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
+        if (silent) {
+          return true;
+        }
+        // An admin's live heatmap counts the new climb at once; a downloaded board
+        // catches up when the climb syncs down and the index rebuilds.
+        void queryClient.invalidateQueries({ queryKey: ['holdHeatmap'] });
+        setJustSaved(true);
+        if (justSavedTimerRef.current) {
+          clearTimeout(justSavedTimerRef.current);
+        }
+        justSavedTimerRef.current = setTimeout(() => setJustSaved(false), JUST_SAVED_MS);
+        if (localDraftUpdateFailed) {
+          showToast(t('createClimbForm.alerts.localDraftUpdateFailed'), 'warning');
+          // A failed local checkpoint leaves newer edits on screen so the setter
+          // can keep working; with nothing newer, a publish still closes.
+          if (!nextSavedClimb.isDraft && payloadSignatureRef.current === liveSignatureAtSave) {
+            onPublished?.();
+          }
+        } else if (!nextSavedClimb.isDraft) {
+          showToast(
+            nextSavedClimb.delivery === 'queued'
+              ? t('mobile.create.autosave.waitingToSync')
+              : t('mobile.create.save.publishedToast'),
+            'success',
+          );
+          // A publish is commit-and-done: the editor closes so the toast shows
+          // over the list behind it.
+          onPublished?.();
+        } else if (target === 'draft') {
+          // The Save sheet's Draft row is done too. The screen closes the editor
+          // and says where the draft went.
+          onSavedDraft?.(nextSavedClimb);
+        } else {
+          showToast(
+            nextSavedClimb.delivery === 'queued'
+              ? t('mobile.create.autosave.waitingToSync')
+              : t('mobile.create.save.draftToast'),
+            'success',
+          );
+        }
+        return true;
+      } catch (err) {
+        if (canUpdateSaved && currentSaved && !isAuthCredentialGenerationCurrent(authGeneration)) {
+          return false;
+        }
+        // Web emits only `{ boardLayout }` for this event (create-climb-form.tsx);
+        // match that (resolved layout NAME), plus a mobile-only `error_reason` that
+        // doesn't affect any grouping web relies on.
+        track(SHARED_EVENTS.ClimbCreateFailed, {
           boardLayout,
-          isDraft: result.isDraft,
-          holdCount,
+          error_reason: isDuplicateClimbError(err) ? 'duplicate' : 'exception',
         });
-        syncSavedToQueue(nextSavedClimb, frames);
-      } else {
-        const result = await saveClimb({
-          ...(pendingClimbUuid ? { uuid: pendingClimbUuid } : {}),
-          layout_id: board.layoutId,
-          size_id: board.sizeId,
-          name: name.trim(),
-          description: fullDescription,
-          is_draft: isDraft,
-          frames,
-          frames_count: frameCount,
-          frames_pace: publishedFramesPace ?? 0,
-          angle: savedAngle,
-          characteristics,
-          no_match: noMatch,
-          any_feet: anyFeet,
-          spray_wall_uuid: sprayWallUuid,
-        });
-        nextSavedClimb = {
-          uuid: result.uuid,
-          boardType: board.boardName,
-          createdAt: result.createdAt ?? null,
-          publishedAt: result.publishedAt ?? null,
-          isDraft: result.isDraft ?? isDraft,
-          delivery: result.delivery,
-        };
-        setSavedClimb(nextSavedClimb);
-        // Web's schema (create-climb-form.tsx, see ClimbUpdated above) plus
-        // `boardType`: `boardLayout` is the empty string for a spray wall, whose
-        // layout is not in the static table, so it cannot say which board.
-        track(SHARED_EVENTS.ClimbCreated, {
-          boardLayout,
-          ...boardTypeProperty(board.boardName),
-          isDraft,
-          holdCount,
-        });
-        syncSavedToQueue(nextSavedClimb, frames);
-      }
-      // ---- What happens to the on-device working copy. ----
-      // A draft-Save used to delete it unconditionally, which is what made "Save,
-      // then kill the app" lose everything: autosave was off once a row existed,
-      // so nothing ever wrote it back. Now the slot IS the working copy, and only
-      // a PUBLISH retires it — under a compare-and-clear, so anything typed during
-      // the round trip survives.
-      const payloadChangedDuringSave = payloadSignatureRef.current !== signatureAtSave;
-      if (isDraft || payloadChangedDuringSave) {
-        // The explicit linked write is authoritative. Retire any older debounce
-        // first so it cannot finish later and overwrite the server-row link or
-        // the payload baseline this save just established.
-        await persistAutosaveSlot({
-          ...autosaveDraftRef.current,
-          savedClimbJson: nextSavedClimb ? JSON.stringify(nextSavedClimb) : undefined,
-          savedPayloadSignature: signatureAtSave,
-        });
-      } else {
-        await discardAutosaveSlot();
-      }
-      setPendingNewClimb(false);
-      setFailedSignature(null);
-      setSavedSignature(signatureAtSave);
-      setSavedSignatureUnknown(false);
-      // Refresh the inline Open Drafts table AND the Climbs tab's infinite list
-      // so the just-saved climb appears / updates (mirrors useDeleteDraftClimb's
-      // key set in lib/graphql/hooks/index.ts — create, edit, and publish-draft
-      // all fall through to this same success path).
-      void queryClient.invalidateQueries({ queryKey: ['searchClimbs'] });
-      void queryClient.invalidateQueries({ queryKey: ['infiniteSearchClimbs'] });
-      void queryClient.invalidateQueries({ queryKey: ['searchClimbsCount'] });
-      // The You tab has its own authored-climbs feed, separate from board
-      // search. Refresh it after creating, editing, or publishing a draft so a
-      // recently viewed empty list cannot hide the climb for five minutes.
-      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CREATED_CLIMBS'] })).catch(
-        () => {},
-      );
-      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['mySmartPlaylistCounts'] })).catch(() => {});
-      void Promise.resolve(queryClient.invalidateQueries({ queryKey: ['userClimbs'] })).catch(() => {});
-      // An admin's live heatmap counts the new climb at once; a downloaded board
-      // catches up when the climb syncs down and the index rebuilds.
-      void queryClient.invalidateQueries({ queryKey: ['holdHeatmap'] });
-      setJustSaved(true);
-      showToast(
-        nextSavedClimb?.delivery === 'queued'
-          ? t('mobile.create.autosave.waitingToSync')
-          : isDraft
-            ? t('mobile.create.save.draftToast')
-            : t('mobile.create.save.publishedToast'),
-        'success',
-      );
-      // A publish is commit-and-done — dismiss the drawer so the toast shows
-      // over the climbs list (drafts stay open so you can keep editing).
-      if (!isDraft) onPublished?.();
-      if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
-      justSavedTimerRef.current = setTimeout(() => setJustSaved(false), JUST_SAVED_MS);
-    } catch (err) {
-      // Web emits only `{ boardLayout }` for this event (create-climb-form.tsx);
-      // match that (resolved layout NAME), plus a mobile-only `error_reason` that
-      // doesn't affect any grouping web relies on.
-      track(SHARED_EVENTS.ClimbCreateFailed, {
-        boardLayout,
-        error_reason: isDuplicateClimbError(err) ? 'duplicate' : 'exception',
-      });
-      if (isDuplicateClimbError(err)) {
-        // The inline DuplicateBanner already explains this one and offers the
-        // match — the status line would just repeat it.
-        setPublishDuplicateError(readDuplicateExtensions(err));
-      } else {
-        // The toast is gone in 3s. Without a persistent line the editor would go
-        // on reading "Saved on this phone" — true, and silent about the account
-        // copy never happening. Sticky until the next successful save or an edit.
-        setFailedSignature(signatureAtSave);
-        // A refusal the server gave a code for is said in the climber's own
-        // language: somebody else saved this climb while it was open here, the
-        // viewer's access to the wall has changed since Edit was offered, or the
-        // 24 hours are up. The server's prose is never shown. Nothing is retried
-        // for them and nothing is thrown away: the working copy stays on screen
-        // and in the autosave slot, and Save can be tapped again (after a
-        // conflict the server re-reads the climb, so a second Save can succeed).
-        const refusal = climbEditRefusal(err);
-        // The wall was archived since this device last read it: say so, and re-read the wall so the editor's entry
-        // points and the board sheet catch up.
-        const wallRefusal = board.boardName === SPRAY_BOARD_NAME ? sprayWallLifecycleRefusal(err) : null;
-        if (sprayWallRefusalMeansStaleWall(wallRefusal)) refreshSprayWall(board.layoutId);
-        showToast(
-          refusal
-            ? climbEditRefusalMessage(refusal, t)
-            : wallRefusal
+        if (isDuplicateClimbError(err)) {
+          // The inline DuplicateBanner already explains this one and offers the
+          // match — the status line would just repeat it.
+          if (!silent) {
+            setPublishDuplicateError(readDuplicateExtensions(err));
+          } else {
+            setFailedSignature(liveSignatureAtSave);
+          }
+        } else {
+          // Without a persistent line the editor would go on reading "Saved on
+          // this phone" — true, and silent about the account copy never
+          // happening. Sticky until the next successful save or an edit, which
+          // also stops the background autosave retrying the same payload.
+          setFailedSignature(liveSignatureAtSave);
+          if (silent) {
+            return false;
+          }
+          // A refusal the server gave a code for is said in the climber's own
+          // language: somebody else saved this climb while it was open here, the
+          // viewer's access to the wall has changed since Edit was offered, or the
+          // 24 hours are up. The server's prose is never shown. Nothing is retried
+          // for them and nothing is thrown away: the working copy stays on screen
+          // and in the autosave slot, and Save can be tapped again (after a
+          // conflict the server re-reads the climb, so a second Save can succeed).
+          const refusal = climbEditRefusal(err);
+          // The wall was archived since this device last read it: say so, and re-read the wall so the editor's entry
+          // points and the board sheet catch up.
+          const wallRefusal = board.boardName === SPRAY_BOARD_NAME ? sprayWallLifecycleRefusal(err) : null;
+          if (sprayWallRefusalMeansStaleWall(wallRefusal)) {
+            refreshSprayWall(board.layoutId);
+          }
+          const refusalMessage = () => {
+            if (refusal) {
+              return climbEditRefusalMessage(refusal, t);
+            }
+            return wallRefusal
               ? sprayWallLifecycleMessage(wallRefusal, tBoards)
-              : t('createClimbForm.alerts.saveFailedFallback'),
-          'error',
-        );
+              : t('createClimbForm.alerts.saveFailedFallback');
+          };
+          showToast(refusalMessage(), 'error');
+        }
+        return false;
+      } finally {
+        saveInFlightRef.current = false;
+        if (!silent) {
+          setIsSaving(false);
+        }
       }
-    } finally {
-      saveInFlightRef.current = false;
-      setIsSaving(false);
+    },
+    [
+      isAuthenticated,
+      pendingClimbUuid,
+      router,
+      canSave,
+      canPublish,
+      name,
+      litUpHoldsMap,
+      generateFramesString,
+      frameCount,
+      publishedFramesPace,
+      updateClimb,
+      saveClimb,
+      board,
+      description,
+      noMatch,
+      usesNoMatchDescription,
+      noKickboard,
+      campus,
+      anyFeet,
+      isDraft,
+      discardAutosaveSlot,
+      persistAutosaveSlot,
+      requestFocusName,
+      formatAutoDraftName,
+      syncSavedToQueue,
+      showToast,
+      t,
+      tBoards,
+      queryClient,
+      onPublished,
+      onSavedDraft,
+      playbackPause,
+    ],
+  );
+
+  // ---- Background autosave to the account. ----
+  // Every climb with a hold is a draft in the account as soon as it can be: a
+  // few seconds after the last change, signed in and online, the working copy is
+  // written as a draft. Offline (or signed out) the phone slot keeps it, and the
+  // next change once back online uploads it. A published climb is never touched
+  // here: changing one is the climber's own Save.
+  const serverAutosaveDirty = savedClimb == null ? canSave : hasUnsavedEdits;
+  const isOnline = useSyncExternalStore(subscribeToOnline, readOnline, readOnline);
+  const serverAutosaveArmed = shouldAutosaveToServer({
+    authenticated: isAuthenticated,
+    online: isOnline,
+    visibility: visibilityOfSnapshot(savedClimb),
+    hasHolds: canSave,
+    blocked:
+      board.boardName === 'quantum' ||
+      editLocked ||
+      hasMissingHolds ||
+      pendingNewClimb ||
+      publishDuplicateError != null ||
+      failedSignature === payloadSignature ||
+      savedClimb?.delivery === 'queued',
+    dirty: serverAutosaveDirty,
+    saveInFlight: isSaving,
+  });
+  const handleSaveRef = useRef(handleSave);
+  handleSaveRef.current = handleSave;
+  /**
+   * Run one background save now. When another autosave is still on the wire,
+   * this one queues behind it rather than being dropped, so edits made during
+   * that round trip are sent as soon as it returns (it reads the newest state
+   * through `handleSaveRef` when its turn comes). The climber's own Save in
+   * flight needs no queueing: it disarms the timer and re-arms it when it settles.
+   */
+  // Bumped when a background save settles, so a Put on board waiting on it runs.
+  const [autosaveSettled, setAutosaveSettled] = useState(0);
+  const runServerAutosave = useCallback(() => {
+    const previous = autosaveInFlightRef.current;
+    if (saveInFlightRef.current && !previous) {
+      return;
     }
-  }, [
-    isAuthenticated,
-    pendingClimbUuid,
-    router,
-    editLocked,
-    canSave,
-    canPublish,
-    name,
-    canUpdate,
-    savedClimb,
-    litUpHoldsMap,
-    generateFramesString,
-    frameCount,
-    publishedFramesPace,
-    updateClimb,
-    saveClimb,
-    board,
-    description,
-    noMatch,
-    usesNoMatchDescription,
-    noKickboard,
-    campus,
-    anyFeet,
-    isDraft,
-    autosaveSlotKey,
-    discardAutosaveSlot,
-    persistAutosaveSlot,
-    requestFocusName,
-    syncSavedToQueue,
-    showToast,
-    t,
-    tBoards,
-    queryClient,
-    onPublished,
-    playbackPause,
-  ]);
+    const run: Promise<boolean> = previous
+      ? previous.catch(() => false).then(() => handleSaveRef.current('draft', { silent: true }))
+      : handleSaveRef.current('draft', { silent: true });
+    autosaveInFlightRef.current = run;
+    void run
+      .catch(() => false)
+      .finally(() => {
+        if (autosaveInFlightRef.current === run) {
+          autosaveInFlightRef.current = null;
+        }
+        setAutosaveSettled((count) => count + 1);
+      });
+  }, []);
+  useEffect(() => {
+    if (!serverAutosaveArmed || !restoredRef.current) {
+      return undefined;
+    }
+    const timer = setTimeout(() => runServerAutosave(), SERVER_AUTOSAVE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [serverAutosaveArmed, payloadSignature, restoreEpoch, runServerAutosave]);
+
+  // ---- Put on board (the wall button under the brushes). ----
+  // A tap puts the climb on the climber's wall: the queue's current climb, lit
+  // on a linked board. It also makes sure the draft is saved. A climb the
+  // account has never seen is saved FIRST, so the queue, the wall and any tick
+  // logged on it carry the real climb rather than a stand-in uuid the account
+  // never gets (and so a spray wall, which needs a saved climb, can go up at
+  // all). A climb already saved keeps its uuid, so it goes up at once and the
+  // newer edits upload behind it.
+  const setActiveOnWall = wallControl.setActive;
+  const wallConnected = wallControl.connected;
+  const putOnWall = useCallback(
+    ({ quiet = false }: { quiet?: boolean } = {}) => {
+      if (!serverAutosaveArmed) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      runServerAutosave();
+      if (savedClimbRef.current) {
+        setActiveOnWall({ quiet });
+        return;
+      }
+      setPutOnWallQueued({ quiet, requiresLink: wallConnected });
+    },
+    [serverAutosaveArmed, runServerAutosave, setActiveOnWall, wallConnected],
+  );
+  useEffect(() => {
+    if (!putOnWallQueued) {
+      return;
+    }
+    // The link it was going to light dropped during the save: putting the
+    // climb up now would leave it current with nothing lit.
+    if (putOnWallQueued.requiresLink && !wallConnected) {
+      setPutOnWallQueued(null);
+      return;
+    }
+    // Waits for the save to settle, saved or not: a failed save still puts the
+    // climb up where it can (`ensureCanSetActive` says why a spray wall can't).
+    if (saveInFlightRef.current || autosaveInFlightRef.current) {
+      return;
+    }
+    setPutOnWallQueued(null);
+    setActiveOnWall({ quiet: putOnWallQueued.quiet });
+  }, [putOnWallQueued, autosaveSettled, isSaving, savedClimb, setActiveOnWall, wallConnected]);
+  const connectWall = wallControl.onPress;
+  // A connect from Put on board puts the climb up too, but only once THIS
+  // phone holds the link. Putting it up at the tap would also set a crewmate's
+  // current climb while their phone still holds the board, and a connect that
+  // fails would leave the climb up with nothing lit.
+  const connectSeenPendingRef = useRef(false);
+  const wallConnectPending = wallControl.pending;
+  // Read through a ref: `putOnWall` changes with every paint (the autosave
+  // arms), which would otherwise restart the connect-start timer below.
+  const putOnWallRef = useRef(putOnWall);
+  putOnWallRef.current = putOnWall;
+  useEffect(() => {
+    if (!putAfterConnect) {
+      return undefined;
+    }
+    if (wallConnected) {
+      setPutAfterConnect(false);
+      putOnWallRef.current({ quiet: true });
+      return undefined;
+    }
+    if (wallConnectPending) {
+      connectSeenPendingRef.current = true;
+      return undefined;
+    }
+    // The connect ended without a link: failed, cancelled, or a busy board.
+    if (connectSeenPendingRef.current) {
+      setPutAfterConnect(false);
+      return undefined;
+    }
+    // A connect that never got going: give up, so a later link made somewhere
+    // else doesn't put this climb up out of nowhere.
+    const timer = setTimeout(() => setPutAfterConnect(false), PUT_AFTER_CONNECT_START_MS);
+    return () => clearTimeout(timer);
+  }, [putAfterConnect, wallConnected, wallConnectPending]);
+  /** The wall button's tap, by what the model says it does (`resolveCreateWallTap`). */
+  const handleWallTap = useCallback(
+    (action: WallControlAction) => {
+      setPutAfterConnect(false);
+      switch (resolveCreateWallTap(action)) {
+        case 'connect':
+          // The connect lights the climb; putting it up once it links makes
+          // one tap do what Put on board says. Quietly: a connect needs no
+          // "save first" toast.
+          if (connectWall() && canSave) {
+            connectSeenPendingRef.current = false;
+            setPutAfterConnect(true);
+          }
+          return;
+        case 'put_on_wall':
+          // A layered controller's tap sets it active and opens its own controls.
+          if (wallControl.explicitSlots) {
+            connectWall();
+          }
+          // Already waiting on the first save: that put goes up when it lands.
+          else if (putOnWallQueued === null) {
+            putOnWall();
+          }
+          return;
+        case 'toggle':
+          connectWall();
+          return;
+        case null:
+          return;
+      }
+    },
+    [connectWall, canSave, putOnWall, putOnWallQueued, wallControl.explicitSlots],
+  );
 
   const dismissDuplicateError = useCallback(() => setPublishDuplicateError(null), []);
 
@@ -1860,7 +2385,9 @@ export function useCreateClimbScreen({
   // comma, which `getWoodsBluetoothPacket` rejects outright.
   const supportsMultiFrame = boardCapabilities.multiFrameClimbs;
   const guardedDuplicateFrame = useCallback(() => {
-    if (!supportsMultiFrame) return;
+    if (!supportsMultiFrame) {
+      return;
+    }
     handleDuplicateFrame();
   }, [supportsMultiFrame, handleDuplicateFrame]);
 
@@ -1870,7 +2397,9 @@ export function useCreateClimbScreen({
   // switch that silently mutates the climb is a surprise, and the tool it
   // reveals is one tap away.
   const enterRouteMode = useCallback(() => {
-    if (!supportsMultiFrame) return;
+    if (!supportsMultiFrame) {
+      return;
+    }
     setRouteMode(true);
   }, [supportsMultiFrame]);
 
@@ -1881,7 +2410,9 @@ export function useCreateClimbScreen({
   // path, so the menu row stays visible and disabled rather than doing either.
   const canLeaveRouteMode = frameCount === 1;
   const leaveRouteMode = useCallback(() => {
-    if (frameCount > 1) return;
+    if (frameCount > 1) {
+      return;
+    }
     setRouteMode(false);
   }, [frameCount]);
 
@@ -1894,22 +2425,56 @@ export function useCreateClimbScreen({
     setFramesPaceMs(clampAuthoredPaceMs(paceMs));
   }, []);
 
-  const canSetActive = isValid;
-
-  // ---- Dismissing the sheet. ----
-  // No confirm on any of the four dismiss paths (chevron, pan-down, backdrop,
-  // hardware back): pan-down is the most-used gesture on this surface and a modal
-  // on it is hostile. The autosave flush on unmount already keeps the work, so the
-  // only thing missing was saying so — once, and only when the climber could
-  // reasonably think it is gone: content exists and there is no row in Open
-  // drafts to find it in.
-  const dismissNoticeRef = useRef({ hasContent, hasSavedClimb: savedClimb != null, localPersistenceAvailable });
-  dismissNoticeRef.current = { hasContent, hasSavedClimb: savedClimb != null, localPersistenceAvailable };
-  const notifyDraftKeptOnDismiss = useCallback(() => {
-    const notice = dismissNoticeRef.current;
-    if (!notice.hasContent || notice.hasSavedClimb || !notice.localPersistenceAvailable) return;
-    showToast(t('mobile.create.autosave.keptToast'), 'info');
-  }, [showToast, t]);
+  // ---- Leaving the editor. ----
+  // No confirm on any way out (the X, Android back): the phone slot already
+  // keeps the work. The screen says where it went, once, after the editor has
+  // gone (a toast fired under the editor would draw behind it).
+  const closeStateRef = useRef({
+    holdCount: 0,
+    savedClimb,
+    hasUnsavedEdits,
+    localPersistenceAvailable,
+    serverAutosaveArmed,
+  });
+  closeStateRef.current = {
+    holdCount: Object.keys(litUpHoldsMap).length,
+    savedClimb,
+    hasUnsavedEdits,
+    localPersistenceAvailable,
+    serverAutosaveArmed,
+  };
+  /**
+   * Settle the working copy for a close and say where it went. A draft whose
+   * account copy is current gives up its phone slot, so the next New climb opens
+   * blank (the draft is in My climbs and on the creator's My climbs shelf). Newer edits
+   * still waiting for the background save are sent now, and the phone slot stays
+   * as the fallback until the next open.
+   */
+  const prepareClose = useCallback((): CreateClimbCloseSummary => {
+    const state = closeStateRef.current;
+    const outcome = createClimbCloseOutcome({ holdCount: state.holdCount, saved: state.savedClimb });
+    let notice: CreateClimbCloseSummary['notice'] = null;
+    if (outcome === 'draft' && !state.hasUnsavedEdits) {
+      void discardAutosaveSlot().catch(() => undefined);
+      notice = 'drafts';
+    } else if ((outcome === 'draft' || outcome === 'local_only') && state.serverAutosaveArmed) {
+      // Signed in and online with a save still waiting on its timer, or a climb
+      // not uploaded yet: send it now rather than leaving the account behind.
+      // Queued behind an autosave already on the wire; the phone slot stays as
+      // the fallback until the next open.
+      runServerAutosave();
+      notice = 'drafts';
+    } else if (outcome === 'draft' || outcome === 'local_only') {
+      // Offline, signed out, or the last upload failed: the newest copy is the phone's.
+      notice = state.localPersistenceAvailable ? 'phone' : null;
+    }
+    return {
+      outcome,
+      holdCount: state.holdCount,
+      climbUuid: state.savedClimb?.uuid ?? null,
+      notice,
+    };
+  }, [discardAutosaveSlot, runServerAutosave]);
 
   const persistWorkingDraft = useCallback(async () => {
     if (saveInFlightRef.current || startNewInFlightRef.current) {
@@ -1928,6 +2493,12 @@ export function useCreateClimbScreen({
       }
     } while (snapshot !== autosaveDraftRef.current);
   }, [persistAutosaveSlot, playbackPause]);
+
+  const visibility = visibilityOfSnapshot(savedClimb);
+  const saveSheet = useMemo(
+    () => deriveSaveSheet({ saved: savedClimb, sprayWall: board.boardName === SPRAY_BOARD_NAME }),
+    [savedClimb, board.boardName],
+  );
 
   return {
     // editor state
@@ -2011,8 +2582,11 @@ export function useCreateClimbScreen({
     saveState,
     handleSave,
     publishBlocked,
-    canSetActive,
-    handleSetActive,
+    /** Set Active with no save first: the climb as the editor holds it. */
+    handleSetActive: wallControl.setActive,
+    /** The wall button: a model input (`resolveCreateWallControl`) and its tap. */
+    putOnWallPending: putOnWallQueued !== null,
+    handleWallTap,
     publishDuplicateError,
     dismissDuplicateError,
     focusNameSignal,
@@ -2020,15 +2594,18 @@ export function useCreateClimbScreen({
     nameMissingHint,
     /** Bumped on every blank Save tap; the hint re-announces on a change. */
     nameMissingTick,
+    /** What the account holds: draft, feedback (not offered yet) or published. */
+    visibility,
+    /** The Save sheet's rows for this climb. */
+    saveSheet,
+    /** The saved row, once there is one. */
+    savedClimb,
     // persistence
     draftStatus,
     persistWorkingDraft,
-    notifyDraftKeptOnDismiss,
-    // ble
-    bleAvailable: !!bluetooth,
-    bleConnected,
-    bleConnecting: bluetooth?.loading ?? false,
-    handleToggleBle,
+    prepareClose,
+    // wall control
+    wallControl,
     // auth (re-export so the screen can render a login affordance if needed)
     isAuthenticated,
     refreshAuthState: auth.refreshAuthState,

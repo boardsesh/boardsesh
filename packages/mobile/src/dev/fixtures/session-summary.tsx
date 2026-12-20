@@ -14,13 +14,15 @@ const formatStoryGrade = (grade: string | null | undefined, board?: string | nul
   formatGrade(grade, 'v-grade', board);
 type SummaryStoryProps = Pick<
   ComponentProps<typeof SessionSummaryView>,
-  'summary' | 'workout' | 'pendingTicks' | 'offline' | 'initiallyExpandedStageId'
+  'summary' | 'workout' | 'pendingTicks' | 'offline' | 'initiallyExpandedStageId' | 'offlineNudge'
 > &
   Partial<StoryRenderControls>;
 export function SessionSummaryStory({ summary, onReady, onError = ignoreError, ...props }: SummaryStoryProps) {
   const readiness = useRef({ animation: false, art: !summary.hardestClimb });
   const report = useCallback(() => {
-    if (readiness.current.animation && readiness.current.art) onReady?.();
+    if (readiness.current.animation && readiness.current.art) {
+      onReady?.();
+    }
   }, [onReady]);
   const onPresented = useCallback(() => {
     readiness.current.animation = true;

@@ -14,11 +14,10 @@ import { PressableSurface } from '../../PressableSurface';
 import { SectionDisclosureChevron } from '../../SectionDisclosureChevron';
 import { Text } from '../../Text';
 import { hapticSelection } from '../../../lib/haptics';
-import { workoutStageName } from '../../../lib/workout-run-readout';
 import { formatRestLength } from '../../queue-control/rest-length.logic';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
-import { WorkoutBlockFieldsView, warmUpLengthLabel } from './WorkoutBlockFields';
+import { WorkoutBlockFieldsView, blockTypeName, warmUpLengthLabel } from './WorkoutBlockFields';
 import {
   DEFAULT_WORKOUT_FILTERS,
   blockType,
@@ -55,7 +54,9 @@ export function blockSummary(
   filtered = false,
 ): string {
   const parts = blockSettingsSummary(block, formatGrade, warmUpRamp, t);
-  if (filtered) parts.push(t('mobile.session.preGeneratorBlockSummaryFiltered'));
+  if (filtered) {
+    parts.push(t('mobile.session.preGeneratorBlockSummaryFiltered'));
+  }
   return parts.join(' · ');
 }
 
@@ -64,7 +65,9 @@ function warmUpRampSummary(
   formatGrade: (difficultyId: number) => string,
   t: Translate,
 ): string {
-  if (!warmUpRamp) return t('mobile.session.preGeneratorWarmUpSummaryNoTarget');
+  if (!warmUpRamp) {
+    return t('mobile.session.preGeneratorWarmUpSummaryNoTarget');
+  }
   const grade = formatGrade(warmUpRamp.grade);
   return warmUpRamp.direction === 'up'
     ? t('mobile.session.preGeneratorWarmUpSummaryRamps', { grade })
@@ -79,6 +82,9 @@ function blockSettingsSummary(
 ): string[] {
   if (block.kind === 'warmUp') {
     return [warmUpLengthLabel(block.warmUpType, t), warmUpRampSummary(warmUpRamp, formatGrade, t)];
+  }
+  if (block.kind === 'setAngle') {
+    return [t('mobile.session.preGeneratorSetAngleSummary', { angle: block.angle })];
   }
   const { options } = block;
   const parts = [formatGrade(options.targetGrade)];
@@ -153,8 +159,10 @@ export type WorkoutBlockCardProps = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   expanded: boolean;
-  /** For a warm-up: the grade of the workout block it ramps to, null when none follows. */
+  /** For a warm-up: the grade it ramps to (its picked grade, else `warmUpAutomaticGrade`), null when no workout block follows. */
   warmUpTargetGrade: number | null;
+  /** For a warm-up: the grade the workout block it ramps to starts on, its Automatic choice. */
+  warmUpAutomaticGrade: number | null;
   /** For a warm-up: that block's 1-based number. */
   warmUpTargetBlockNumber: number | null;
   /** For a warm-up after the last workout block: the grade of the block before it, which it eases off from. */
@@ -163,6 +171,8 @@ export type WorkoutBlockCardProps = {
   coolDownFromBlockNumber: number | null;
   boardName: BoardName | null;
   railGrades: readonly Grade[];
+  /** The type chips, in order (`WorkoutBlockFieldsProps.blockTypes`). Keep its identity stable: the card is memoised. */
+  blockTypes?: readonly WorkoutBlockType[];
   /** Which size filters the board offers. Keep its identity stable: the card is memoised. */
   sizeFilters: SizeFilterAvailability;
   onToggle: (blockId: string) => void;
@@ -187,11 +197,13 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   canMoveDown,
   expanded,
   warmUpTargetGrade,
+  warmUpAutomaticGrade,
   warmUpTargetBlockNumber,
   coolDownFromGrade,
   coolDownFromBlockNumber,
   boardName,
   railGrades,
+  blockTypes,
   sizeFilters,
   onToggle,
   onTypeChange,
@@ -207,15 +219,25 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const cardRef = useRef<ViewInstance>(null);
   const blockId = block.id;
   const title = t('mobile.session.preGeneratorBlockTitle', { position });
-  const typeName = workoutStageName(blockType(block), t);
+  const typeName = blockTypeName(blockType(block), t);
 
   const summary = useMemo(() => {
-    const warmUpRamp: WarmUpRamp | null =
-      warmUpTargetGrade != null
-        ? { direction: 'up', grade: warmUpTargetGrade }
-        : coolDownFromGrade != null
-          ? { direction: 'down', grade: coolDownFromGrade }
-          : null;
+    const resolveWarmUpRamp = (): WarmUpRamp | null => {
+      if (warmUpTargetGrade != null) {
+        return {
+          direction: 'up',
+          grade: warmUpTargetGrade,
+        };
+      }
+      if (coolDownFromGrade != null) {
+        return {
+          direction: 'down',
+          grade: coolDownFromGrade,
+        };
+      }
+      return null;
+    };
+    const warmUpRamp: WarmUpRamp | null = resolveWarmUpRamp();
     return blockSummary(
       block,
       (difficultyId) => formatGradeByDifficultyId(difficultyId, boardName) ?? String(difficultyId),
@@ -243,14 +265,20 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
     [onFiltersChange, blockId],
   );
   const handleLayout = useCallback(() => {
-    if (cardRef.current) onCardLayout(blockId, cardRef.current);
+    if (cardRef.current) {
+      onCardLayout(blockId, cardRef.current);
+    }
   }, [onCardLayout, blockId]);
 
   // Moves that can't happen are left out of the menu rather than greyed.
   const availableActions = useMemo(() => {
     const actions: BlockAction[] = [];
-    if (canMoveUp) actions.push('moveUp');
-    if (canMoveDown) actions.push('moveDown');
+    if (canMoveUp) {
+      actions.push('moveUp');
+    }
+    if (canMoveDown) {
+      actions.push('moveDown');
+    }
     actions.push('remove');
     return actions;
   }, [canMoveUp, canMoveDown]);
@@ -258,8 +286,11 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const runAction = useCallback(
     (action: BlockAction) => {
       hapticSelection();
-      if (action === 'remove') onRemove(blockId);
-      else onMove(blockId, action === 'moveUp' ? 'up' : 'down');
+      if (action === 'remove') {
+        onRemove(blockId);
+      } else {
+        onMove(blockId, action === 'moveUp' ? 'up' : 'down');
+      }
     },
     [onMove, onRemove, blockId],
   );
@@ -281,7 +312,9 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const handleMenuSelect = useCallback(
     (index: number) => {
       const action = availableActions[index];
-      if (action) runAction(action);
+      if (action) {
+        runAction(action);
+      }
     },
     [availableActions, runAction],
   );
@@ -307,7 +340,9 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
       const action = availableActions.find((available) => available === event.nativeEvent.actionName);
-      if (action) runAction(action);
+      if (action) {
+        runAction(action);
+      }
     },
     [availableActions, runAction],
   );
@@ -373,8 +408,10 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
               block={block}
               boardName={boardName}
               railGrades={railGrades}
+              blockTypes={blockTypes}
               groupLabel={title}
               warmUpTargetGrade={warmUpTargetGrade}
+              warmUpAutomaticGrade={warmUpAutomaticGrade}
               warmUpTargetBlockNumber={warmUpTargetBlockNumber}
               coolDownFromGrade={coolDownFromGrade}
               coolDownFromBlockNumber={coolDownFromBlockNumber}

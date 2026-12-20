@@ -116,8 +116,9 @@ export async function reauthenticateProviderWithPassword(
   const before = await withReceipt(database, runtime, async (transaction, authority) => {
     const bound = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
     const password = await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId);
-    if (!isUsableProviderPassword(password, bound.session.userId, bound.session.generation))
+    if (!isUsableProviderPassword(password, bound.session.userId, bound.session.generation)) {
       throw new ProviderSecurityRefusal('reauthentication_unavailable', 'invalid_proof');
+    }
     return { authority, intent: bound.intent, password: password!, now: bound.now };
   });
   const evidence = await verifyProviderPasswordReauthentication({
@@ -126,13 +127,16 @@ export async function reauthenticateProviderWithPassword(
     databaseStartedAt: before.now,
     submittedPassword,
   });
-  if (!evidence) throw new ProviderSecurityRefusal('reauthentication_required', 'invalid_proof');
+  if (!evidence) {
+    throw new ProviderSecurityRefusal('reauthentication_required', 'invalid_proof');
+  }
   return withReceipt(database, runtime, async (transaction, authority) => {
     await revalidateIdentityAuthority(transaction, before.authority);
     const bound = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
     const password = await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId, 'update');
-    if (!samePassword(password, before.password))
+    if (!samePassword(password, before.password)) {
       throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+    }
     return persistVerifiedReceipt(transaction, bound.intent, evidence);
   });
 }
@@ -146,15 +150,17 @@ export async function reauthenticateProviderWithGoogle(
   const runtime = captureRuntime(runtimeInput);
   const command = captureProviderBoundCommand(input, runtime.legacySecret);
   const { flowHash, nonce, idToken } = input;
-  if (!runtime.methods.googleReauthenticationEnabled)
+  if (!runtime.methods.googleReauthenticationEnabled) {
     throw new ProviderSecurityRefusal('reauthentication_unavailable', 'provider_unavailable');
+  }
   const before = await withReceipt(database, runtime, async (transaction, authority) => {
     const bound = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
     if (
       bound.intent.reauthenticationFlowHash !== flowHash ||
       bound.intent.reauthenticationNonceHash !== providerTokenHash(nonce)
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+    }
     return { authority, intent: bound.intent, now: bound.now };
   });
   const evidence = await verifyProviderGoogleReauthentication({
@@ -164,14 +170,18 @@ export async function reauthenticateProviderWithGoogle(
     nonce,
     idToken,
   });
-  if (!evidence) throw new ProviderSecurityRefusal('reauthentication_required', 'invalid_proof');
+  if (!evidence) {
+    throw new ProviderSecurityRefusal('reauthentication_required', 'invalid_proof');
+  }
   // Extract only verified, unforgeable evidence before selecting the subject lock.
   const verified = requireProviderReauthenticationEvidence(
     evidence,
     providerReauthenticationBinding(before.intent),
     before.now,
   );
-  if (!verified.providerSubject) throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+  if (!verified.providerSubject) {
+    throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+  }
   const subject = verified.providerSubject;
   return withReceipt(database, runtime, async (transaction, authority) => {
     await revalidateIdentityAuthority(transaction, before.authority);
@@ -182,8 +192,9 @@ export async function reauthenticateProviderWithGoogle(
     if (
       bound.intent.reauthenticationFlowHash !== flowHash ||
       bound.intent.reauthenticationNonceHash !== providerTokenHash(nonce)
-    )
+    ) {
       throw new ProviderSecurityRefusal('denied', 'invalid_proof');
+    }
     const owner = await identity.findProvider('google', subject, 'update');
     if (
       !observed ||
@@ -192,8 +203,9 @@ export async function reauthenticateProviderWithGoogle(
       observed.generation !== owner.generation ||
       owner.userId !== bound.session.userId ||
       owner.generation !== bound.session.generation
-    )
+    ) {
       throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
+    }
     return persistVerifiedReceipt(transaction, bound.intent, evidence);
   });
 }

@@ -48,7 +48,9 @@ function isBot(deployment) {
 
 function payloadOf(deployment) {
   const payload = deployment.payload;
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    return payload;
+  }
   return {};
 }
 
@@ -75,13 +77,17 @@ async function changedPaths(github, context, number) {
     per_page: 100,
   });
   // GitHub caps this endpoint at 3000 files. Refuse a false negative.
-  if (files.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit. Split the PR.');
+  if (files.length >= 3000) {
+    throw new Error('PR exceeds the complete changed-file listing limit. Split the PR.');
+  }
   return files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
 }
 
 async function getPullRequest(github, context, number) {
   const { data: pullRequest } = await github.rest.pulls.get({ ...context.repo, pull_number: prNumber(number) });
-  if (pullRequest.base.repo.full_name !== repositoryName(context)) throw new Error('PR belongs to another repository.');
+  if (pullRequest.base.repo.full_name !== repositoryName(context)) {
+    throw new Error('PR belongs to another repository.');
+  }
   return pullRequest;
 }
 
@@ -117,8 +123,9 @@ async function comment(github, context, number, message) {
     (entry) => entry.user?.login === 'github-actions[bot]' && entry.body?.startsWith(COMMENT_MARKER),
   );
   if (previous) {
-    if (previous.body !== body)
+    if (previous.body !== body) {
       await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+    }
   } else {
     await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
   }
@@ -136,7 +143,9 @@ async function deployments(github, context, number, task = PREVIEW_TASK) {
 async function retireRequests(github, context, number, exceptHead) {
   let hadRequests = false;
   for (const request of await deployments(github, context, number, REQUEST_TASK)) {
-    if (!validRequest(request, number) || (exceptHead && request.sha === exceptHead)) continue;
+    if (!validRequest(request, number) || (exceptHead && request.sha === exceptHead)) {
+      continue;
+    }
     hadRequests = true;
     const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
       ...context.repo,
@@ -166,7 +175,9 @@ async function latestPreview(github, context, number) {
       deployment_id: deployment.id,
       per_page: 1,
     });
-    if (statuses[0]?.state === 'success') return deployment;
+    if (statuses[0]?.state === 'success') {
+      return deployment;
+    }
   }
   return null;
 }
@@ -184,8 +195,12 @@ async function updateDeployment(github, context, deploymentId, state, descriptio
 }
 
 async function appInputsUnchanged(github, context, deployedSha, headSha) {
-  if (deployedSha === headSha) return true;
-  if (!SHA_PATTERN.test(deployedSha)) return false;
+  if (deployedSha === headSha) {
+    return true;
+  }
+  if (!SHA_PATTERN.test(deployedSha)) {
+    return false;
+  }
   try {
     const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
       ...context.repo,
@@ -197,14 +212,17 @@ async function appInputsUnchanged(github, context, deployedSha, headSha) {
       !['ahead', 'identical'].includes(comparison.status) ||
       !Array.isArray(comparison.files) ||
       comparison.files.length >= 300
-    )
+    ) {
       return false;
+    }
     const { hasAppAffectingChanges } = await appInputs();
     return !hasAppAffectingChanges(
       comparison.files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)),
     );
   } catch (error) {
-    if (error.status === 404 || error.status === 422) return false;
+    if (error.status === 404 || error.status === 422) {
+      return false;
+    }
     throw error;
   }
 }
@@ -216,7 +234,9 @@ async function previewServesRevision(number, sha, fetchPreview = globalThis.fetc
       redirect: 'error',
       signal: AbortSignal.timeout(10000),
     });
-    if (response.status !== 200 || !/application\/json/i.test(response.headers.get('content-type') || '')) return false;
+    if (response.status !== 200 || !/application\/json/i.test(response.headers.get('content-type') || '')) {
+      return false;
+    }
     const metadata = await response.json();
     return metadata?.prNumber === number && metadata?.sha === sha;
   } catch {
@@ -229,8 +249,9 @@ async function requireMaintainer(github, context, login) {
     ...context.repo,
     username: login,
   });
-  if (!['write', 'maintain', 'admin'].includes(permission.permission))
+  if (!['write', 'maintain', 'admin'].includes(permission.permission)) {
     throw new Error('Publishing fork code requires repository write permission.');
+  }
 }
 
 async function createBuildRequest({
@@ -244,8 +265,9 @@ async function createBuildRequest({
   handoff = handOffToSandbox,
 }) {
   const number = prNumber(pullRequest.number);
-  if (!SHA_PATTERN.test(trustedSha) || !SHA_PATTERN.test(pullRequest.head.sha))
+  if (!SHA_PATTERN.test(trustedSha) || !SHA_PATTERN.test(pullRequest.head.sha)) {
     throw new Error('Full immutable source SHAs are required.');
+  }
   const sandboxRef = `ci-sandbox/web-preview/pr-${number}/${context.runId}`;
   const { data: request } = await github.rest.repos.createDeployment({
     ...context.repo,
@@ -307,8 +329,9 @@ async function cleanupPreview({ github, context, core, number, cloudflare, force
   const hadPreview = previous.some((deployment) => isBot(deployment) && deployment.task === PREVIEW_TASK);
   if (force || hadPreview) {
     await (cloudflare || (await cloudflareClient())).removePreview(number);
-    for (const deployment of previous.filter(isBot))
+    for (const deployment of previous.filter(isBot)) {
       await updateDeployment(github, context, deployment.id, 'inactive', 'Preview removed');
+    }
   }
   if (force || hadPreview || hadRequests) {
     await comment(
@@ -332,10 +355,13 @@ async function reconcilePullRequest(options) {
     await cleanupPreview({ github, context, core, number, cloudflare, force: options.refresh });
     return 'cleanup';
   }
-  if (!pullRequest.head.repo) throw new Error('PR source repository no longer exists.');
+  if (!pullRequest.head.repo) {
+    throw new Error('PR source repository no longer exists.');
+  }
   const isFork = pullRequest.head.repo.full_name !== repositoryName(context);
-  if (isFork && commentId && options.approvedSha !== pullRequest.head.sha)
+  if (isFork && commentId && options.approvedSha !== pullRequest.head.sha) {
     throw new Error('PR advanced after the fork approval was checked. Request the new full SHA.');
+  }
   await retireRequests(github, context, number, pullRequest.head.sha);
   const previous = await latestPreview(github, context, number);
   // A scheduled refresh may repeat an already approved SHA, never authorize a new one.
@@ -375,10 +401,13 @@ async function reconcilePullRequest(options) {
 
 async function runLifecycle(options) {
   const { github, context, trustedSha, cloudflare } = options;
-  if (!SHA_PATTERN.test(trustedSha)) throw new Error('Trusted workflow SHA is required.');
+  if (!SHA_PATTERN.test(trustedSha)) {
+    throw new Error('Trusted workflow SHA is required.');
+  }
   const defaultBranch = context.payload.repository.default_branch;
-  if (context.eventName === 'workflow_dispatch' && context.ref !== `refs/heads/${defaultBranch}`)
+  if (context.eventName === 'workflow_dispatch' && context.ref !== `refs/heads/${defaultBranch}`) {
     throw new Error('Run preview requests on the default branch.');
+  }
   if (context.eventName === 'schedule') {
     const client = cloudflare || (await cloudflareClient());
     for (const preview of await client.listPreviews()) {
@@ -412,7 +441,9 @@ async function runLifecycle(options) {
   let approvedSha;
   if (context.eventName === 'issue_comment') {
     const command = /^\/web-preview(?:\s+([0-9a-f]{40}))?$/.exec(context.payload.comment.body.trim());
-    if (!context.payload.issue.pull_request || !command) return;
+    if (!context.payload.issue.pull_request || !command) {
+      return;
+    }
     await requireMaintainer(github, context, context.payload.comment.user.login);
     number = prNumber(context.payload.issue.number);
     commentId = context.payload.comment.id;
@@ -429,7 +460,9 @@ async function runLifecycle(options) {
     // A dispatch is maintainer-only, but does not replace a fork's SHA-bound comment.
   } else if (context.eventName === 'pull_request_target') {
     number = prNumber(context.payload.pull_request.number);
-  } else throw new Error('Unsupported preview lifecycle event.');
+  } else {
+    throw new Error('Unsupported preview lifecycle event.');
+  }
   const refresh = context.payload.inputs?.refresh === 'true';
   await reconcilePullRequest({
     ...options,
@@ -471,11 +504,15 @@ async function inspectBuild({ github, context, core }) {
     !SANDBOX_PATTERN.test(payload.sandboxRef) ||
     context.sha !== payload.trustedSha ||
     context.payload.inputs.sha !== payload.headSha
-  )
+  ) {
     throw new Error('Build is not bound to a trusted sandbox request.');
-  if (!(await currentHead(github, context, number, payload.headSha, payload.headRepository))) return;
-  if (payload.headRepository !== repositoryName(context))
+  }
+  if (!(await currentHead(github, context, number, payload.headSha, payload.headRepository))) {
+    return;
+  }
+  if (payload.headRepository !== repositoryName(context)) {
     await validateForkApproval(github, context, number, payload.commentId, payload.headSha);
+  }
   core.setOutput('head_sha', payload.headSha);
   core.setOutput('head_repository', payload.headRepository);
   core.setOutput('artifact', `expo-web-preview-${number}-${payload.headSha}`);
@@ -483,28 +520,36 @@ async function inspectBuild({ github, context, core }) {
 }
 
 async function validateForkApproval(github, context, number, commentId, sha) {
-  if (!Number.isSafeInteger(commentId) || commentId <= 0) throw new Error('Fork preview has no maintainer approval.');
+  if (!Number.isSafeInteger(commentId) || commentId <= 0) {
+    throw new Error('Fork preview has no maintainer approval.');
+  }
   const { data: approval } = await github.rest.issues.getComment({ ...context.repo, comment_id: commentId });
   if (
     approval.issue_url !== `https://api.github.com/repos/${repositoryName(context)}/issues/${number}` ||
     approval.body.trim() !== `/web-preview ${sha}`
-  )
+  ) {
     throw new Error('Fork approval does not name this PR revision.');
+  }
   await requireMaintainer(github, context, approval.user.login);
 }
 
 async function loadSourceRun(github, context) {
   if (context.eventName === 'workflow_dispatch') {
-    if (context.ref !== `refs/heads/${context.payload.repository.default_branch}`)
+    if (context.ref !== `refs/heads/${context.payload.repository.default_branch}`) {
       throw new Error('Run preview publication on the default branch.');
+    }
     const runId = prNumber(context.payload.inputs.source_run_id);
     // The notifier runs before its own workflow completes. Wait for GitHub's
     // authoritative conclusion; the caller never supplies a build verdict.
     for (let attempt = 0; attempt < 25; attempt += 1) {
       const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: runId });
       context.payload.workflow_run = run;
-      if (run.status === 'completed') return run;
-      if (attempt < 24) await new Promise((resolve) => setTimeout(resolve, 5000));
+      if (run.status === 'completed') {
+        return run;
+      }
+      if (attempt < 24) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+      }
     }
     throw new Error('Source build did not finish within the publication wait budget. Retry the publisher dispatch.');
   }
@@ -522,8 +567,9 @@ async function sourceRequest(github, context) {
     workflowPath !== `.github/workflows/${BUILD_WORKFLOW}` ||
     !sandbox ||
     run.head_repository.full_name !== repositoryName(context)
-  )
+  ) {
     return null;
+  }
   const number = prNumber(sandbox[1]);
   const requests = await deployments(github, context, number, REQUEST_TASK);
   const request = requests.find(
@@ -532,18 +578,25 @@ async function sourceRequest(github, context) {
       payloadOf(candidate).sandboxRef === run.head_branch &&
       payloadOf(candidate).trustedSha === run.head_sha,
   );
-  if (!request) throw new Error('Build has no matching trusted preview request.');
+  if (!request) {
+    throw new Error('Build has no matching trusted preview request.');
+  }
   const payload = payloadOf(request);
-  if (!(await currentHead(github, context, number, payload.headSha, payload.headRepository))) return null;
-  if (payload.headRepository !== repositoryName(context))
+  if (!(await currentHead(github, context, number, payload.headSha, payload.headRepository))) {
+    return null;
+  }
+  if (payload.headRepository !== repositoryName(context)) {
     await validateForkApproval(github, context, number, payload.commentId, payload.headSha);
+  }
   return { request, number, payload };
 }
 
 async function inspectPublish({ github, context, core, inspectOnly = false }) {
   core.setOutput('publish', 'false');
   const source = await sourceRequest(github, context);
-  if (!source) return;
+  if (!source) {
+    return;
+  }
   const { request, number, payload } = source;
   core.setOutput('pr_number', String(number));
   const run = context.payload.workflow_run;
@@ -565,8 +618,9 @@ async function inspectPublish({ github, context, core, inspectOnly = false }) {
     run_id: run.id,
     per_page: 100,
   });
-  if (!artifacts.some((entry) => entry.name === artifact && !entry.expired))
+  if (!artifacts.some((entry) => entry.name === artifact && !entry.expired)) {
     throw new Error('Build completed without its expected browser artifact.');
+  }
   for (const [key, contents] of Object.entries({
     publish: 'true',
     pr_number: String(number),
@@ -574,14 +628,17 @@ async function inspectPublish({ github, context, core, inspectOnly = false }) {
     artifact,
     request_id: String(request.id),
     head_repository: payload.headRepository,
-  }))
+  })) {
     core.setOutput(key, contents);
+  }
 }
 
 async function reportPublishFailure({ github, context, core }) {
   try {
     const source = await sourceRequest(github, context);
-    if (!source) return;
+    if (!source) {
+      return;
+    }
     await updateDeployment(github, context, source.request.id, 'failure', 'Browser preview publication failed');
     await comment(
       github,
@@ -595,14 +652,19 @@ async function reportPublishFailure({ github, context, core }) {
 }
 
 function prepareArtifact(directory, trustedDirectory, number, sha, hostDirectory) {
-  if (!SHA_PATTERN.test(sha)) throw new Error('Full preview source SHA is required.');
+  if (!SHA_PATTERN.test(sha)) {
+    throw new Error('Full preview source SHA is required.');
+  }
   const walk = (current) => {
     for (const filename of readdirSync(current)) {
       const path = join(current, filename);
       const stat = lstatSync(path);
-      if (stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory()))
+      if (stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory())) {
         throw new Error('Preview artifacts must contain only regular files and directories.');
-      if (stat.isDirectory()) walk(path);
+      }
+      if (stat.isDirectory()) {
+        walk(path);
+      }
     }
   };
   walk(directory);
@@ -610,8 +672,9 @@ function prepareArtifact(directory, trustedDirectory, number, sha, hostDirectory
     !existsSync(join(directory, 'index.html')) ||
     !existsSync(join(directory, '_expo')) ||
     !existsSync(join(directory, 'wasm', 'board_renderer_wasm_bg.wasm'))
-  )
+  ) {
     throw new Error('Browser export is incomplete.');
+  }
   // These special files can execute server code or override trusted hosting policy.
   for (const filename of [
     '_worker.js',
@@ -627,8 +690,9 @@ function prepareArtifact(directory, trustedDirectory, number, sha, hostDirectory
     rmSync(join(directory, filename), { recursive: true, force: true });
   }
   const hostingSource = join(trustedDirectory, 'deploy', 'app-subdomain');
-  for (const filename of ['_headers', '_redirects', '_routes.json', 'robots.txt'])
+  for (const filename of ['_headers', '_redirects', '_routes.json', 'robots.txt']) {
     cpSync(join(hostingSource, filename), join(directory, filename));
+  }
   mkdirSync(hostDirectory, { recursive: true });
   cpSync(join(hostingSource, 'functions'), join(hostDirectory, 'functions'), { recursive: true });
   writeFileSync(join(directory, 'preview-meta.json'), `${JSON.stringify({ prNumber: prNumber(number), sha })}\n`);
@@ -636,7 +700,9 @@ function prepareArtifact(directory, trustedDirectory, number, sha, hostDirectory
 
 async function uploadPagesArtifact({ directory, hostDirectory, number, sha, commitMessage = 'Expo web PR preview' }) {
   const numberToUpload = prNumber(number);
-  if (!SHA_PATTERN.test(sha)) throw new Error('Full preview source SHA is required.');
+  if (!SHA_PATTERN.test(sha)) {
+    throw new Error('Full preview source SHA is required.');
+  }
   execFileSync(
     'vp',
     [
@@ -699,7 +765,9 @@ async function retirePreview(
 async function publish(options) {
   const { github, context, core, directory, trustedDirectory, cloudflare, upload } = options;
   const source = await sourceRequest(github, context);
-  if (!source || context.payload.workflow_run.conclusion !== 'success') return;
+  if (!source || context.payload.workflow_run.conclusion !== 'success') {
+    return;
+  }
   const { request, number, payload } = source;
   const client = cloudflare || (await cloudflareClient());
   let deployment;
@@ -728,17 +796,25 @@ async function publish(options) {
     await updateDeployment(github, context, deployment.id, 'in_progress', 'Publishing browser preview');
     const stillCurrent = () => currentHead(github, context, number, payload.headSha, payload.headRepository);
     const superseded = async () => {
-      if (await stillCurrent()) return false;
+      if (await stillCurrent()) {
+        return false;
+      }
       await updateDeployment(github, context, deployment.id, 'inactive', 'Preview publication superseded');
       await updateDeployment(github, context, request.id, 'inactive', 'Preview request superseded');
       return true;
     };
-    if (await superseded()) return;
+    if (await superseded()) {
+      return;
+    }
     await (upload || uploadPagesArtifact)({ directory, hostDirectory, number, sha: payload.headSha });
-    if (await superseded()) return;
+    if (await superseded()) {
+      return;
+    }
     await client.ensurePreviewDomain(number);
     const url = await client.smokePreview(number, payload.headSha);
-    if (await superseded()) return;
+    if (await superseded()) {
+      return;
+    }
     await updateDeployment(github, context, deployment.id, 'success', 'Browser preview is ready', url);
     await updateDeployment(github, context, request.id, 'success', 'Browser preview is ready', url);
     await comment(
@@ -749,8 +825,9 @@ async function publish(options) {
     );
     core.info(`Browser preview ready: ${url}`);
   } catch (error) {
-    if (deployment)
+    if (deployment) {
       await updateDeployment(github, context, deployment.id, 'failure', 'Browser preview publication failed');
+    }
     await updateDeployment(github, context, request.id, 'failure', 'Browser preview publication failed');
     if (await currentHead(github, context, number, payload.headSha, payload.headRepository)) {
       await comment(

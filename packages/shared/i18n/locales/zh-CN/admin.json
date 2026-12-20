@@ -26,10 +26,11 @@
     "feedback": "问题报告",
     "gymDuplicates": "重复岩馆",
     "locationSync": "位置同步冻结",
-    "sprayWalls": "喷点墙训练数据",
+    "sprayWalls": "Spraywall 训练数据",
     "boards": "已注册训练板",
     "buildPlans": "建造图纸包订单",
-    "partnerApps": "合作应用"
+    "partnerApps": "合作应用",
+    "boardReports": "训练板报告"
   },
   "buildPlans": {
     "title": "建造图纸包订单",
@@ -169,12 +170,23 @@
       "reporter": "报告提交者的账户 ID",
       "needsReply": "需要回复",
       "clearReporter": "显示所有报告提交者"
+    },
+    "diagnostics": {
+      "title": "私密诊断信息",
+      "context": "遥测上下文",
+      "copy": "复制诊断信息",
+      "copied": "诊断信息已复制",
+      "sentryQuery": "Sentry 启动查询",
+      "previousSentryQuery": "上次 Sentry 启动查询",
+      "posthogQuery": "PostHog 身份筛选",
+      "observeQuery": "Observe 设备筛选",
+      "openSentry": "在 Sentry 中查找此次启动"
     }
   },
   "retention": {
     "heading": "用户留存率",
     "subheading": "在第 W 周注册的用户中，有多少在第 N 天活跃，即经典的 Dn 留存率。分别统计攀爬记录和任意应用内活动。",
-    "definitions": "群组按注册周划分（UTC）。Dn 表示用户在注册 N 天后开始的 24 小时内有活动（因此 D7 指恰好第 7 天活跃，而非前 7 天内任意时间活跃）。攀爬记录指在 Boardsesh 至少记录一条线路（不计从 Aurora 导入的记录）。任意活动包括攀爬记录、发起或加入共同攀爬活动、收藏、创建或置顶线路集、关注用户/定线员/线路集、订阅新线路、评论、投票、提案投票或提交反馈。尚未达到统计窗口的群组显示 —。",
+    "definitions": "群组按注册周划分（UTC）。Dn 表示用户在注册 N 天后开始的 24 小时内有活动（因此 D7 指恰好第 7 天活跃，而非前 7 天内任意时间活跃）。攀爬记录指在 Boardsesh 至少记录一条线路（不计从 Aurora 导入的记录）。任意活动包括攀爬记录、发起或加入共同攀爬活动、收藏、创建或置顶线路清单、关注用户/定线员/线路清单、订阅新线路、评论、投票、提案投票或提交反馈。尚未达到统计窗口的群组显示 —。",
     "back": "返回管理面板",
     "table": {
       "cohortWeek": "注册周",
@@ -304,6 +316,13 @@
       "disabled": "已关闭自动批准。",
       "saveFailed": "无法保存，请重试。",
       "loadFailed": "无法加载岩馆设置。"
+    },
+    "dailyCap": {
+      "label": "每日上限",
+      "description": "24 小时内所有账号合计最多可以自动批准多少条认领。超过上限的认领会等待审核。设为 0 则全部进入审核。",
+      "save": "保存上限",
+      "invalid": "请输入 0 到 1000 之间的整数。",
+      "saved": "每日上限已保存。"
     }
   },
   "gymClaims": {
@@ -315,6 +334,7 @@
     "retry": "重试",
     "approve": "批准",
     "deny": "拒绝",
+    "claimantHistory": "账号：{{days}} 天 · 日志：{{ticks}} · 管理的场馆：{{gyms}}",
     "method": {
       "domain": "域名",
       "admin": "人工审核"
@@ -333,7 +353,36 @@
       "date": "日期",
       "actions": "操作"
     },
-    "loadMore": "加载更多"
+    "loadMore": "加载更多",
+    "autoApproved": {
+      "heading": "自动批准的认领",
+      "intro": "每一条都未经审核就接管了一家未认领的岩馆。撤销会把岩馆交还给公开训练板数据。",
+      "empty": "还没有自动批准的认领。",
+      "error": "无法加载这些认领，请重试。",
+      "approvedOn": "批准于 {{date}}",
+      "reverted": "已撤销",
+      "revert": "撤销",
+      "revertAria": "撤销 {{claimant}} 对 {{gym}} 的认领"
+    },
+    "revert": {
+      "title": "撤销 {{claimant}} 对 {{gym}} 的认领？",
+      "body": "{{gym}} 将恢复为未认领。{{claimant}} 以及认领后被添加为成员或编辑的人都会失去权限，位置同步会重新维护这条资料，我们也会发邮件告诉 {{claimant}}。",
+      "notUndone": "训练板的改动、展示屏以及岩馆的简介、营业时间和照片都会保持原样，需要手动修正。",
+      "reasonLabel": "原因（可选）",
+      "confirm": "撤销认领",
+      "cancel": "取消",
+      "done": "{{gym}} 已恢复为未认领。",
+      "missing": "认领 {{claimId}} 不是自动批准的，或已不存在。要交还岩馆，请使用下方的转移岩馆所有权。",
+      "alreadyReverted": "认领 {{claimId}} 已被撤销。",
+      "errors": {
+        "notFound": "该认领或其岩馆已不存在。",
+        "notApproved": "该认领已不再是已批准状态，没有可撤销的内容。",
+        "notTransferred": "该认领从未转移过岩馆，没有可撤销的内容。请使用下方的转移岩馆所有权。",
+        "ownerChanged": "该认领之后岩馆已更换所有者。请使用下方的转移岩馆所有权。",
+        "priorOwner": "该认领是从某个人手中接管的岩馆，而不是从公开训练板数据。请使用下方的转移岩馆所有权把它交还。",
+        "failed": "无法撤销认领，请重试。"
+      }
+    }
   },
   "gymOwnerReassign": {
     "title": "转移岩馆所有权",
@@ -466,20 +515,20 @@
       "pending": "认领待处理",
       "approved": "认领已批准"
     },
-    "counts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 个展示终端 · {{claims}} 次认领",
-    "orphanCounts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 个展示终端",
+    "counts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 块公共屏幕 · {{claims}} 次认领",
+    "orphanCounts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 块公共屏幕",
     "distance": "距离保留项 {{meters}} 米",
     "merge": "合并",
     "dismiss": "不是重复项",
     "confirm": {
       "title": "合并这些岩馆？",
-      "body": "将 {{count}} 家重复岩馆并入 {{canonical}}，并转移 {{boards}} 块训练板、{{follows}} 次关注、{{members}} 位成员、{{kiosks}} 个展示终端和 {{claims}} 次认领。此操作无法撤销。",
+      "body": "将 {{count}} 家重复岩馆并入 {{canonical}}，并转移 {{boards}} 块训练板、{{follows}} 次关注、{{members}} 位成员、{{kiosks}} 块公共屏幕和 {{claims}} 次认领。此操作无法撤销。",
       "cancel": "取消",
       "confirm": "合并",
       "overrideWarning": "请注意：你选择保留系统生成的岩馆记录。一家已有所有者或已被认领的岩馆将并入该记录。请确认应当保留的是系统记录，再继续操作。",
       "confirmOverride": "仍然合并"
     },
-    "kioskWarning": "展示终端“{{name}}”已从 /{{previous}} 移至 /{{next}}",
+    "kioskWarning": "公共屏幕“{{name}}”已从 /{{previous}} 移至 /{{next}}",
     "snackbar": {
       "merged": "岩馆已合并",
       "mergeFailed": "无法合并岩馆",
@@ -502,7 +551,7 @@
     }
   },
   "sprayTraining": {
-    "title": "喷点墙训练数据",
+    "title": "Spraywall 训练数据",
     "statusLabel": "审核状态",
     "status": {
       "unreviewed": "未审核（{{total}}）",
@@ -514,7 +563,7 @@
     "retry": "重试",
     "loadMore": "加载更多",
     "card": {
-      "open": "审核喷点墙版本 {{version}}",
+      "open": "审核 Spraywall 版本 {{version}}",
       "holds": "岩点：{{total}}",
       "edited": "已编辑：{{percent}}%",
       "accepted": "未经检查直接接受：{{percent}}%",
@@ -544,15 +593,15 @@
       "PUBLIC": "可见性：公开"
     },
     "review": {
-      "title": "喷点墙版本 {{version}}",
+      "title": "Spraywall 版本 {{version}}",
       "close": "关闭",
-      "previous": "上一面喷点墙",
-      "next": "下一面喷点墙",
+      "previous": "上一面 Spraywall",
+      "next": "下一面 Spraywall",
       "position": "第 {{current}} 项，共 {{total}} 项",
-      "photoAlt": "已标注岩点的喷点墙照片",
+      "photoAlt": "已标注岩点的 Spraywall 照片",
       "noPhoto": "此照片已不可用。",
       "photoLoading": "正在加载照片",
-      "loadingNext": "正在加载更多喷点墙",
+      "loadingNext": "正在加载更多 Spraywall",
       "unmappable": "无法在照片上定位的岩点：{{total}}",
       "model": "检测器：{{version}}",
       "showMarks": "显示标注（H）",
@@ -569,10 +618,10 @@
       "rejected": "已拒绝",
       "reset": "已放回未审核队列",
       "failed": "无法保存审核结果",
-      "notEligible": "未保存。此喷点墙已不能用于训练数据。"
+      "notEligible": "未保存。此 Spraywall 已不能用于训练数据。"
     },
     "backToAdmin": "返回管理面板",
-    "noAccess": "你的管理权限不包括喷点墙。此页面需要喷点墙或全站管理权限。"
+    "noAccess": "你的管理权限不包括 Spraywall。此页面需要 Spraywall 或全站管理权限。"
   },
   "boards": {
     "title": "已注册训练板",
@@ -630,6 +679,195 @@
     "previous": "上一页",
     "next": "下一页",
     "active": "有效",
-    "suspended": "已停用"
+    "boardseshApp": "Boardsesh 应用",
+    "suspended": "已停用",
+    "banned": "开发者已被封禁",
+    "emailVerified": "邮箱已验证",
+    "emailNotVerified": "邮箱未验证",
+    "reason": "原因：{{reason}}",
+    "suspendedBy": "由 {{name}} 于 {{date}} 停用",
+    "bannedBy": "由 {{name}} 于 {{date}} 封禁",
+    "bannedByAddress": "针对使用此邮箱的旧账号作出。你可以在这里解除封禁。",
+    "unknownAdmin": "一位管理员",
+    "suspendAction": "停用应用",
+    "unsuspendAction": "恢复应用",
+    "banAction": "封禁开发者",
+    "unbanAction": "解除封禁",
+    "verifyEmailAction": "标记邮箱为已验证",
+    "unsuspendNeedsUnban": "请先解除对开发者的封禁，再恢复此应用。",
+    "signInAgainBody": "停用应用、封禁开发者或验证开发者邮箱需要在最近 {{minutes}} 分钟内登录过。这样，即使别人拿到了你的会话也无法操作。",
+    "moderation": {
+      "suspend": {
+        "title": "停用 {{name}}？",
+        "body": "应用会立即无法获取令牌，API 会拒绝它现有的令牌，攀岩者也无法再连接它。它的连接会保留，恢复后即可继续使用。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "开发者会在应用卡片上看到这段原因，它也会记入审计日志。",
+        "confirm": "停用应用",
+        "done": "{{name}} 已停用。"
+      },
+      "unsuspend": {
+        "title": "恢复 {{name}}？",
+        "body": "应用可以重新获取令牌，之前连接过它的攀岩者会恢复连接。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "只记入审计日志。",
+        "confirm": "恢复应用",
+        "done": "{{name}} 已恢复。"
+      },
+      "ban": {
+        "title": "封禁 {{name}}？",
+        "body": "此账号将无法使用开发者管理台，它的所有应用都会被停用。此人的 Boardsesh 账号其他功能不受影响。如果开发者的邮箱已验证，会收到一封邮件。",
+        "reasonHelp": "会随封禁记录保存，并作为每个被停用应用的原因显示。",
+        "confirm": "封禁开发者",
+        "done": "{{name}} 已被封禁，其应用均已停用。"
+      },
+      "unban": {
+        "title": "解除对 {{name}} 的封禁？",
+        "body": "此账号可以重新使用开发者管理台。它的应用仍保持停用，需要你逐个恢复。不会发送邮件。",
+        "reasonHelp": "只随封禁记录保存。",
+        "confirm": "解除封禁",
+        "done": "{{name}} 可以重新使用开发者管理台，其应用仍处于停用状态。"
+      },
+      "verifyEmail": {
+        "title": "将 {{name}} 的邮箱标记为已验证？",
+        "body": "{{email}} 将在开发者管理台中视为已验证，效果等同于对方打开了确认链接。只对你认识的开发者这样做。如果对方之后更换邮箱，需要重新验证新邮箱。不会发送邮件。",
+        "reasonHelp": "只记入审计日志。请写明你是如何认识这位开发者的。",
+        "confirm": "标记为已验证",
+        "done": "{{name}} 的邮箱已验证，现在可以使用开发者管理台。",
+        "unchanged": "{{name}} 的邮箱已经验证过，没有变化。"
+      },
+      "reason": "原因",
+      "confirmName": "输入 {{name}} 以确认",
+      "confirmNameHelp": "这是 Boardsesh 自己的应用。停用后，所有使用它的攀岩者都会受影响。",
+      "message": "给开发者的留言（可选）",
+      "messageHelp": "会加到邮件里。原因不会通过邮件发送。",
+      "cancel": "取消",
+      "unchanged": "没有变化：已经是这个状态。",
+      "errors": {
+        "notFound": "该应用或账号已不存在，请刷新页面。",
+        "invalid": "请检查原因：1 到 500 个字符。留言最多 1000 个字符。",
+        "generic": "无法保存，请重试。",
+        "developerBanned": "该开发者已被封禁。请先解除封禁，再恢复应用。",
+        "verifyEmailBanned": "该开发者已被封禁。请先解除封禁，再验证邮箱。",
+        "emailUndeliverable": "此账号的邮箱无法接收邮件，因此无法验证。",
+        "emailChanged": "页面加载后，该开发者的邮箱已更改。请刷新页面，核对新邮箱后再验证。",
+        "rateLimited": "操作过于频繁，请等一分钟后重试。",
+        "targetIsAdmin": "无法封禁管理员。请先移除管理员角色。"
+      }
+    },
+    "history": {
+      "title": "管理记录",
+      "titleFor": "{{name}} 的管理记录",
+      "loading": "正在加载记录",
+      "loadError": "无法加载记录。",
+      "empty": "暂无停用、封禁或上限修改记录。",
+      "suspended": "由 {{actor}} 停用",
+      "unsuspended": "由 {{actor}} 恢复",
+      "developerBanned": "开发者由 {{actor}} 封禁",
+      "developerUnbanned": "由 {{actor}} 解除封禁",
+      "developerEmailVerified": "由 {{actor}} 验证开发者邮箱",
+      "limitsChanged": "由 {{actor}} 修改上限：活跃 {{previousActive}} → {{active}}，每 24 小时新增 {{previousDaily}} → {{daily}}",
+      "whenWithReason": "{{date}} · {{reason}}"
+    }
+  },
+  "boardReports": {
+    "title": "训练板和岩馆报告",
+    "backToAdmin": "返回管理面板",
+    "description": "其他人无法处理的报告，以及开启超过 14 天的报告。直接发给我们的排在前面，然后按时间从早到晚排列。",
+    "filters": {
+      "status": "状态",
+      "kind": "显示",
+      "kindAll": "训练板和岩馆",
+      "kindBoard": "训练板",
+      "kindGym": "岩馆"
+    },
+    "status": {
+      "escalated": "由我们的团队处理",
+      "open": "由添加者或岩馆工作人员处理",
+      "fixed": "已修正",
+      "removed": "已移除",
+      "deleted": "已删除",
+      "kept": "保持原样",
+      "merged": "已合并"
+    },
+    "kind": {
+      "board": "训练板",
+      "gym": "岩馆"
+    },
+    "chips": {
+      "sentToTeam": "直接发给我们",
+      "waited": "已开启 14 天"
+    },
+    "meta_one": "{{count}} 位攀岩者 · {{age}}开启",
+    "meta_other": "{{count}} 位攀岩者 · {{age}}开启",
+    "ageToday": "今天",
+    "ageDays_one": "{{count}} 天前",
+    "ageDays_other": "{{count}} 天前",
+    "routedToLine": "发送给：{{recipients}}",
+    "routedTo": {
+      "creator": "添加者",
+      "gymStaff": "岩馆工作人员",
+      "admin": "我们的团队"
+    },
+    "duplicateOf": "与 {{name}} 相同",
+    "note": "{{name}}：{{note}}",
+    "reporterUnknown": "已删除的账户",
+    "closedOn": "{{date}} 关闭：{{outcome}}",
+    "actions": {
+      "deleteBoard": "删除训练板",
+      "removeFromGym": "从岩馆移除",
+      "hideGym": "在搜索中隐藏岩馆",
+      "keep": "保持原样",
+      "mergeGyms": "在重复岩馆中合并",
+      "openGym": "打开岩馆管理",
+      "deleteGym": "移除条目"
+    },
+    "confirm": {
+      "deleteTitle": "要为所有人删除 {{board}} 吗？",
+      "deleteBody": "它会从所有保存过它的攀岩者那里消失。已记录的完攀会保留在各自的攀爬记录中。报告将以“已删除”关闭。",
+      "removeTitle": "要把 {{board}} 从 {{gym}} 移除吗？",
+      "removeBody": "它会从岩馆的页面、公共屏幕和地图上消失，添加者仍会保留它。报告将以“已移除”关闭。",
+      "hideTitle": "要在搜索中隐藏 {{gym}} 吗？",
+      "hideBody": "它将不再出现在岩馆目录和搜索中，持有链接的人仍可打开它的页面。报告将以“已移除”关闭。",
+      "keepTitle": "保持原样？",
+      "keepBody": "报告将关闭，提交报告的人会收到保持原样的通知。",
+      "keepNoteLabel": "给他们的说明（选填）",
+      "cancel": "取消",
+      "deleteGymTitle": "要移除 {{gym}} 吗？",
+      "deleteGymBody": "所有人都将无法在地图、搜索和它的页面上看到它。那里的训练板仍归添加者所有，只是不再属于任何岩馆。该岩馆未处理的报告将以“已删除”关闭。"
+    },
+    "snackbar": {
+      "deleted": "训练板已删除，报告已关闭。",
+      "removed": "已从岩馆移除，报告已关闭。",
+      "hidden": "岩馆已在搜索中隐藏，报告已关闭。",
+      "hiddenStillOpen": "岩馆已在搜索中隐藏，但报告仍未关闭，请重试。",
+      "kept": "报告已关闭。",
+      "failed": "操作未成功，请重试。",
+      "gymDeleted": "岩馆已移除，相关报告已关闭。"
+    },
+    "empty": "这里没有内容。",
+    "error": "无法加载报告，请重试。",
+    "retry": "重试",
+    "loadMore": "加载更多",
+    "tabs": {
+      "reports": "报告",
+      "setupChanges": "攀岩者更改的设置"
+    },
+    "setupChanges": {
+      "description": "攀岩者的建议改过的每一个训练板设置，最新的排在前面。这只会发生在无人经营的岩馆。只要训练板仍是攀岩者改后的设置，撤销就会恢复原来的设置。",
+      "before": "更改前",
+      "after": "更改后",
+      "byLine": "由 {{name}} 更改，{{when}}",
+      "state": {
+        "live": "生效中",
+        "undone": "已撤销",
+        "changedSince": "之后已更改"
+      },
+      "undo": "撤销",
+      "confirmTitle": "要撤销对 {{board}} 的更改吗？",
+      "confirmBody": "所有人看到的设置会恢复为 {{setup}}。接下来 {{days}} 天里，针对这块训练板的建议都会先经过审核。",
+      "undone": "已恢复原来的设置。",
+      "changedSinceError": "之后已更改：训练板现在是另一个设置，所以无法撤销。",
+      "alreadyUndone": "已经有人恢复了原来的设置。",
+      "empty": "还没有攀岩者更改过训练板。",
+      "error": "无法加载设置更改，请重试。"
+    }
   }
 }

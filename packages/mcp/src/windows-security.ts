@@ -66,10 +66,13 @@ async function runPrivateAcl(
       windowsHide: true,
     });
   } catch (error) {
-    const stderr =
-      typeof error === 'object' && error !== null && 'stderr' in error && typeof error.stderr === 'string'
-        ? error.stderr
-        : '';
+    const resolveStderr = () => {
+      if (typeof error === 'object' && error !== null && 'stderr' in error && typeof error.stderr === 'string') {
+        return error.stderr;
+      }
+      return '' as const;
+    };
+    const stderr = resolveStderr();
     const reason = /mcp-acl:([a-z-]+)/.exec(stderr)?.[1] ?? 'powershell-failed';
     const failure = new McpError(
       'unsafe_permissions',
@@ -87,14 +90,20 @@ async function runPrivateAcl(
 }
 
 export async function secureWindowsDirectory(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'secure-directory');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'secure-directory');
+  }
 }
 
 export async function assertPrivateWindowsFile(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'check-file');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'check-file');
+  }
 }
 
 /** Exclusive empty-file creation with an explicit current-user owner and DACL. */
 export async function createPrivateWindowsFile(path: string): Promise<void> {
-  if (process.platform === 'win32') await runPrivateAcl(path, 'create-file');
+  if (process.platform === 'win32') {
+    await runPrivateAcl(path, 'create-file');
+  }
 }

@@ -1,7 +1,5 @@
-Novità di 2.8.0:
-Ora in cinese semplificato.
-- 4x4, Al limite e Al minuto. Home: settimana e progetti.
-- Spraywall con WLED; spegnimento automatico via Wi-Fi. Installazione Bluetooth in beta facoltativa per controller compatibili.
-- Interfaccia Android più semplice, navigazione compatta e comandi rinnovati sulla schermata di blocco.
-- GPU più fluida dove supportata.
-- Apri allenamenti da app compatibili e autorizza la lettura del diario: https://www.boardsesh.com/developers/
+Novità della versione 2.9.0
+
+- Aggiungi un adesivo al video della beta su Instagram Reels. Scegli «Pannello» per mostrare le prese o «Testo» per vedere il nome del blocco, il grado e l’inclinazione. Sposta l’adesivo dove preferisci.
+- Condividi blocchi, playlist pubbliche e profili pubblici nelle storie e nei reel di Instagram.
+- A fine session, condividi i tuoi risultati o quelli della crew. Puoi condividere anche i riepiloghi mensili e annuali.

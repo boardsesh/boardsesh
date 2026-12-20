@@ -16,6 +16,12 @@ import {
   jobQueueTransactionAdapter,
   type BackgroundWorkerRole,
 } from './background-jobs';
+import {
+  PROVIDER_SYNC_GRANTS,
+  RECOMPUTE_VOTE_GRADE_GRANTS,
+  ROUTINE_PROVIDER_EXTRA_GRANTS,
+} from './provider-sync-grants';
+import { LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
 
 /**
  * The backend's daily popular-board-configs refresh (and the refresh a reader's
@@ -151,7 +157,29 @@ const PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS = {
   retryDelay: 300,
 } as const;
 
-type TablePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
+/**
+ * The backend's hourly directory-report sweep (docs/product/directory-reports.md):
+ * the seven-day reminder, the fourteen-day hand-off to the admin queue, and the
+ * admin's daily digest email. Lives here because the migrator creates the queue.
+ */
+export const DIRECTORY_REPORT_SWEEP_QUEUE = 'directory-report-sweep';
+
+/**
+ * `exclusive`: one run queued or running across every replica. A run touches a
+ * few rows and sends at most one email, well under this expiry. A failed run is
+ * retried once; the next hour's run covers anything it left, because every step
+ * reads what is due rather than what changed since the last run.
+ */
+const DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS = {
+  policy: 'exclusive',
+  expireInSeconds: 600,
+  retryLimit: 1,
+  retryDelay: 300,
+} as const;
+
+export { LOGBOOK_ARRIVAL_SWEEP_QUEUE, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
+
+export type TablePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
 /** One GRANT on a `public` table, optionally limited to some columns. */
 export type WorkerTableGrant = {
@@ -159,139 +187,6 @@ export type WorkerTableGrant = {
   privileges: readonly TablePrivilege[];
   columns?: readonly string[];
 };
-
-/**
- * What syncing one climber's Aurora or Kilter account reads and writes: the
- * credential bookkeeping and fences, then everything the two user-sync
- * appliers touch (`apply-user-logbook.ts`, aurora `user-sync.ts`, kilter
- * `user-sync.ts`, and the stats recompute they both call).
- */
-/**
- * What the stats recompute reads for the spray climbers'-vote grade (#5971,
- * `climb-stats/climber-vote-grade.ts`): the approved community grade at the
- * key and the board's grade scale it is matched against. Every role that runs
- * the recompute needs it. The recompute only names these tables when a key is
- * a spray key, so a Kilter or Aurora recompute keeps working on a worker that
- * starts before the migrator has granted them.
- */
-const RECOMPUTE_VOTE_GRADE_GRANTS: readonly WorkerTableGrant[] = [
-  {
-    table: 'climb_community_status',
-    privileges: ['SELECT'],
-    columns: ['board_type', 'climb_uuid', 'angle', 'community_grade'],
-  },
-  { table: 'board_difficulty_grades', privileges: ['SELECT'], columns: ['board_type', 'difficulty', 'boulder_name'] },
-];
-
-const PROVIDER_SYNC_WRITE: readonly TablePrivilege[] = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
-const PROVIDER_SYNC_GRANTS: readonly WorkerTableGrant[] = [
-  // Status, token and failure bookkeeping on the credential; the link
-  // generation, lease and pending run on the control row. Rows are never
-  // created or deleted by a worker: linking and unlinking are the backend's.
-  { table: 'aurora_credentials', privileges: ['SELECT', 'UPDATE'] },
-  { table: 'provider_sync_controls', privileges: ['SELECT', 'UPDATE'] },
-  // Read only: the name the stats recompute crowns a climb's first
-  // ascensionist with (COALESCE(display_name, name)), and nothing else of the
-  // user: no email, no image. Then the board mapping, and the climb aliases
-  // both appliers resolve canonical climbs through.
-  { table: 'users', privileges: ['SELECT'], columns: ['id', 'name'] },
-  { table: 'user_profiles', privileges: ['SELECT'], columns: ['user_id', 'display_name'] },
-  { table: 'user_board_mappings', privileges: ['SELECT'] },
-  { table: 'board_climb_aliases', privileges: ['SELECT'] },
-  // The logbook and its skip log.
-  { table: 'boardsesh_ticks', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'logbook_sync_skips', privileges: PROVIDER_SYNC_WRITE },
-  // Aurora's per-user tables and the incremental sync cursor.
-  { table: 'board_users', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_walls', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_climbs', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_tags', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_circuits', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_user_syncs', privileges: PROVIDER_SYNC_WRITE },
-  // The stats recompute after a logbook write, and Kilter's ratings.
-  { table: 'board_climb_stats', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'board_climb_ratings', privileges: PROVIDER_SYNC_WRITE },
-  // Circuits mirrored as playlists.
-  { table: 'playlists', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'playlist_climbs', privileges: PROVIDER_SYNC_WRITE },
-  { table: 'playlist_ownership', privileges: PROVIDER_SYNC_WRITE },
-  // The circuits the climber deleted in Boardsesh, which both circuit writers
-  // skip (#7240). Read only: the backend records them on delete and clears
-  // them on unlink.
-  { table: 'user_deleted_upstream_playlists', privileges: ['SELECT'] },
-  // Written by the boardsesh_ticks and playlist* delete triggers (offline sync tombstones).
-  { table: 'sync_deletions', privileges: ['INSERT'] },
-  // The stats keys a page or flush still owes a recompute: marked (upsert) in
-  // the page transaction, locked, recomputed and deleted in the batch after it.
-  { table: 'climb_stats_recompute_pending', privileges: PROVIDER_SYNC_WRITE },
-  ...RECOMPUTE_VOTE_GRADE_GRANTS,
-];
-
-const CATALOG_WRITE: readonly TablePrivilege[] = ['SELECT', 'INSERT', 'UPDATE'];
-
-/**
- * What the routine-provider role's board-wide families write on top of a user
- * sync: the Aurora shared sync (aurora-sync `shared-sync.ts`, via
- * `db/table-select.ts`), the Kilter catalog sync with its deletions, stats
- * repair and history snapshot (kilter-sync `catalog-*.ts`, `deletions.ts`,
- * `stats-repair.ts`), and the public location syncs for Aurora, Kilter and
- * MoonBoard (`@boardsesh/location-sync`'s `upsert.ts`, the gym-wall crawl).
- */
-const ROUTINE_PROVIDER_EXTRA_GRANTS: readonly WorkerTableGrant[] = [
-  // The routine cycle creates the control row of a credential linked before
-  // control rows existed (ON CONFLICT DO NOTHING, no new generation), so it can
-  // fence that account's batches like any other.
-  { table: 'provider_sync_controls', privileges: ['INSERT'] },
-  // Aurora's shared catalog tables.
-  { table: 'board_products', privileges: CATALOG_WRITE },
-  { table: 'board_sets', privileges: CATALOG_WRITE },
-  { table: 'board_product_sizes', privileges: CATALOG_WRITE },
-  { table: 'board_holes', privileges: CATALOG_WRITE },
-  { table: 'board_layouts', privileges: CATALOG_WRITE },
-  { table: 'board_placement_roles', privileges: CATALOG_WRITE },
-  { table: 'board_leds', privileges: CATALOG_WRITE },
-  { table: 'board_placements', privileges: CATALOG_WRITE },
-  { table: 'board_product_sizes_layouts_sets', privileges: CATALOG_WRITE },
-  { table: 'board_beta_links', privileges: CATALOG_WRITE },
-  { table: 'board_attempts', privileges: CATALOG_WRITE },
-  { table: 'board_kits', privileges: CATALOG_WRITE },
-  { table: 'board_climb_holds', privileges: CATALOG_WRITE },
-  // Aurora's per-table cursors, the shared-sync and catalog cooldown slots and
-  // the weekly repair and snapshot watermarks.
-  { table: 'board_shared_syncs', privileges: CATALOG_WRITE },
-  { table: 'board_climb_stats_history', privileges: ['SELECT', 'INSERT'] },
-  // Kilter's catalog: folded aliases (and the deletions that drop them), the
-  // layout map, and the backlog of climbs it could not ingest.
-  { table: 'board_climb_aliases', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
-  { table: 'board_layout_aliases', privileges: CATALOG_WRITE },
-  { table: 'board_climb_ingest_skips', privileges: CATALOG_WRITE },
-  // "New climbs from a setter you follow": who follows whom, and the notification.
-  { table: 'setter_follows', privileges: ['SELECT'] },
-  { table: 'user_follows', privileges: ['SELECT'] },
-  { table: 'notifications', privileges: ['SELECT', 'INSERT'] },
-  // Public gym and board locations.
-  { table: 'gyms', privileges: CATALOG_WRITE },
-  { table: 'user_boards', privileges: CATALOG_WRITE },
-  { table: 'location_sync_gym_sources', privileges: CATALOG_WRITE },
-  { table: 'kilter_wall_sources', privileges: CATALOG_WRITE },
-  // Read only: Kilter's Verified pass refuses to run until the frozen Aurora
-  // grades exist. Nothing writes to this table after its migration.
-  { table: 'kilter_aurora_benchmarks', privileges: ['SELECT'] },
-  // Read only: the physical gym match weighs a candidate by its claims,
-  // members, followers and comments before adopting it.
-  { table: 'gym_claims', privileges: ['SELECT'] },
-  { table: 'gym_members', privileges: ['SELECT'] },
-  { table: 'gym_follows', privileges: ['SELECT'] },
-  { table: 'comments', privileges: ['SELECT'], columns: ['entity_id', 'entity_type', 'deleted_at'] },
-  // The system user that owns public catalog boards, created on first use
-  // (ON CONFLICT DO NOTHING). Drizzle names every column of the table in the
-  // INSERT, defaults included, so each needs the column grant; none is readable.
-  {
-    table: 'users',
-    privileges: ['INSERT'],
-    columns: ['id', 'name', 'email', 'emailVerified', 'image', 'created_at', 'updated_at'],
-  },
-];
 
 /**
  * What `climb-stats-self-heal` reads and writes: the stale-key scan and the
@@ -340,9 +235,24 @@ const CLIMB_STATS_SELF_HEAL_GRANTS: readonly WorkerTableGrant[] = [
   ...RECOMPUTE_VOTE_GRADE_GRANTS,
 ];
 
-/** Personal archives: selected climbing fields only, with no credentials or catalogue writes. */
+/** Personal archives: selected climbing and delivery fields, with no credentials or catalogue writes. */
 const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'users', privileges: ['SELECT'], columns: ['id', 'name', 'email', 'created_at'] },
+  {
+    table: 'offline_write_deliveries',
+    privileges: ['SELECT'],
+    columns: [
+      'user_id',
+      'delivery_id',
+      'table_name',
+      'operation',
+      'queued_at',
+      'client_state',
+      'server_accepted_at',
+      'server_rejected_at',
+      'reconciled_reported_at',
+    ],
+  },
   // The shared spray visibility predicate reads only access-control fields.
   { table: 'spray_walls', privileges: ['SELECT'], columns: ['board_uuid', 'layout_id', 'deleted_at', 'hidden_at'] },
   {
@@ -434,6 +344,77 @@ const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
     privileges: ['SELECT'],
     columns: ['id', 'playlist_id', 'climb_uuid', 'angle', 'position', 'added_at', 'updated_at'],
   },
+];
+
+/**
+ * Accepted integration snapshots and the current connection are read by
+ * integration-export and strava-revocation. Only delivery/token bookkeeping
+ * is writable: linking, snapshot creation and row deletion stay with the
+ * backend. Revocation clears consent and exported data, then rotates the
+ * connection fence.
+ */
+const INTEGRATION_DELIVERY_GRANTS: readonly WorkerTableGrant[] = [
+  { table: 'integration_credentials', privileges: ['SELECT'] },
+  {
+    table: 'integration_credentials',
+    privileges: ['UPDATE'],
+    columns: [
+      'encrypted_access_token',
+      'encrypted_refresh_token',
+      'token_expires_at',
+      'status',
+      'last_error',
+      'last_sync_at',
+      'updated_at',
+      'external_account_id',
+      'external_account_name',
+      'scopes',
+      'connection_generation',
+      'auto_sync_enabled',
+      'auto_sync_enabled_at',
+    ],
+  },
+  { table: 'integration_exports', privileges: ['SELECT'] },
+  {
+    table: 'integration_exports',
+    privileges: ['UPDATE'],
+    columns: [
+      'status',
+      'error',
+      'updated_at',
+      'dispatched_at',
+      'attempt_count',
+      'job_run_id',
+      'external_activity_id',
+      'external_account_id',
+      'snapshot',
+      'synced_at',
+    ],
+  },
+  // Reauthorize access and automatic sharing against current state. No
+  // session names, notes, coordinates or other participants' summaries.
+  {
+    table: 'board_sessions',
+    privileges: ['SELECT'],
+    columns: ['id', 'created_by_user_id', 'origin', 'status', 'timezone', 'is_public', 'ended_at'],
+  },
+  { table: 'boardsesh_ticks', privileges: ['SELECT'], columns: ['uuid', 'user_id', 'session_id'] },
+  {
+    table: 'resource_privacy',
+    privileges: ['SELECT'],
+    columns: [
+      'kind',
+      'resource_id',
+      'audience',
+      'location_audience',
+      'inherit_followers',
+      'listed_to_followers',
+      'revision',
+    ],
+  },
+  { table: 'resource_grants', privileges: ['SELECT'], columns: ['kind', 'resource_id', 'user_id', 'status'] },
+  { table: 'board_session_participants', privileges: ['SELECT'], columns: ['session_id', 'user_id'] },
+  { table: 'user_follows', privileges: ['SELECT'], columns: ['id', 'follower_id', 'following_id'] },
 ];
 
 /**
@@ -589,13 +570,14 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
   // aurora-user-sync, kilter-user-sync.
   'interactive-import': PROVIDER_SYNC_GRANTS,
   // provider-routine-cycle (a user sync), aurora-shared-sync,
-  // kilter-catalog-sync, moonboard-locations-sync.
+  // kilter-catalog-sync, quantum-catalog-sync, moonboard-locations-sync.
   'routine-provider': [...PROVIDER_SYNC_GRANTS, ...ROUTINE_PROVIDER_EXTRA_GRANTS],
   // climb-stats-self-heal, user-data-export, spray-wall-art, reclaim-logbook-snapshots,
-  // prune-logbook-changes.
+  // prune-logbook-changes, integration-export, strava-revocation.
   'maintenance-delivery': [
     ...CLIMB_STATS_SELF_HEAL_GRANTS,
     ...USER_DATA_EXPORT_GRANTS,
+    ...INTEGRATION_DELIVERY_GRANTS,
     ...SPRAY_WALL_ART_GRANTS,
     ...LOGBOOK_SNAPSHOT_RECLAIM_GRANTS,
     ...LOGBOOK_CHANGE_PRUNE_GRANTS,
@@ -615,6 +597,8 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     // Catalog and history the jobs scan.
     { table: 'board_climbs', privileges: ['SELECT'] },
     { table: 'board_climb_stats', privileges: ['SELECT'] },
+    // Plays refresh owns only this server-side count; never grades or sync cursors.
+    { table: 'board_climb_stats', privileges: ['UPDATE'], columns: ['play_count'] },
     { table: 'board_climb_holds', privileges: ['SELECT'] },
     { table: 'board_placements', privileges: ['SELECT'] },
     { table: 'board_holes', privileges: ['SELECT'] },
@@ -648,7 +632,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     {
       table: 'user_boards',
       privileges: ['SELECT'],
-      columns: ['id', 'gym_id', 'uuid', 'owner_id', 'board_type', 'is_public', 'created_at', 'deleted_at'],
+      columns: ['id', 'gym_id', 'uuid', 'owner_id', 'board_type', 'is_public', 'created_at', 'deleted_at', 'slug'],
     },
     // The spray-wall fleet the health roll-up counts: the wall roster (join
     // key, layout for climbs, hold stock, deletion/hide state), the reset
@@ -666,7 +650,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     {
       table: 'board_climb_events',
       privileges: ['SELECT'],
-      columns: ['board_id', 'board_type', 'climb_uuid', 'user_id', 'confirmed_at'],
+      columns: ['board_id', 'board_type', 'climb_uuid', 'user_id', 'confirmed_at', 'angle', 'seq', 'source'],
     },
     // The recommendations job's writes.
     { table: 'board_setter_stats', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
@@ -679,9 +663,17 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     // the table's own migration, so a worker image that ships the recompute
     // can't start ahead of the grant (docs/backend/background-workers.md).
     { table: 'playlist_grade_summaries', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
+    // Written in the same transaction as the grade band: the layout most of a
+    // playlist's climbs are on (#8387).
+    { table: 'playlist_layout_summaries', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
     // Written by the playlist_climbs delete trigger (offline sync tombstones).
     { table: 'sync_deletions', privileges: ['INSERT'] },
     { table: 'board_climb_stats_history', privileges: ['SELECT', 'INSERT'] },
+    // The new-benchmarks ledger the job diffs into: new marks are inserted,
+    // cleared and relisted marks updated, never deleted
+    // (docs/data/new-benchmarks.md). Granted with the table's own migration,
+    // ahead of the job code that writes it.
+    { table: 'board_benchmark_marks', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     // The weekly history-snapshot watermark.
     { table: 'board_shared_syncs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     // The two reserved system users. ON CONFLICT (id) reads the id; no other
@@ -760,13 +752,19 @@ export type WorkerLogin = { login: string; role?: BackgroundWorkerRole };
 export function parseWorkerLogin(entry: string): WorkerLogin {
   const separator = entry.indexOf('=');
   if (separator < 0) {
-    if (!IDENTIFIER.test(entry)) throw new Error('Invalid job queue role');
+    if (!IDENTIFIER.test(entry)) {
+      throw new Error('Invalid job queue role');
+    }
     return { login: entry };
   }
   const role = entry.slice(0, separator);
   const login = entry.slice(separator + 1);
-  if (!(BACKGROUND_WORKER_ROLES as readonly string[]).includes(role)) throw new Error('Invalid worker role');
-  if (!IDENTIFIER.test(login)) throw new Error('Invalid job queue role');
+  if (!(BACKGROUND_WORKER_ROLES as readonly string[]).includes(role)) {
+    throw new Error('Invalid worker role');
+  }
+  if (!IDENTIFIER.test(login)) {
+    throw new Error('Invalid job queue role');
+  }
   return { login, role: role as BackgroundWorkerRole };
 }
 
@@ -775,7 +773,9 @@ export function parseWorkerLogin(entry: string): WorkerLogin {
  * already matched IDENTIFIER; this is the second guard, not the only one.
  */
 function sqlLiteral(value: string): string {
-  if (!IDENTIFIER.test(value)) throw new Error('Invalid grant identifier');
+  if (!IDENTIFIER.test(value)) {
+    throw new Error('Invalid grant identifier');
+  }
   return `'${value.replaceAll("'", "''")}'`;
 }
 
@@ -865,7 +865,9 @@ export async function initializeJobQueueSchema(
 ): Promise<void> {
   const workerLogins = workerRoles.map(parseWorkerLogin);
   for (const role of [runtimeRole, detectorRole]) {
-    if (role && !IDENTIFIER.test(role)) throw new Error('Invalid job queue role');
+    if (role && !IDENTIFIER.test(role)) {
+      throw new Error('Invalid job queue role');
+    }
   }
   // A worker login's grants are revoked and rebuilt below; pointed at the
   // runtime or detector login, that would strip the backend's own CRUD.
@@ -957,18 +959,17 @@ export async function initializeJobQueueSchema(
       ...POSTHOG_PERSON_DELETION_QUEUE_OPTIONS,
     });
     await boss.updateQueue(POSTHOG_PERSON_DELETION_QUEUE, POSTHOG_PERSON_DELETION_QUEUE_OPTIONS);
-    await boss.createQueue(PARTNER_OAUTH_SWEEP_QUEUE, {
-      partition: false,
-      ...PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS,
-    });
-    const { policy: _partnerSweepPolicy, ...mutablePartnerSweepOptions } = PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS;
-    await boss.updateQueue(PARTNER_OAUTH_SWEEP_QUEUE, mutablePartnerSweepOptions);
-    await boss.createQueue(PARTNER_CONNECTION_NOTICES_QUEUE, {
-      partition: false,
-      ...PARTNER_CONNECTION_NOTICES_OPTIONS,
-    });
-    const { policy: _connectionNoticePolicy, ...mutableNoticeOptions } = PARTNER_CONNECTION_NOTICES_OPTIONS;
-    await boss.updateQueue(PARTNER_CONNECTION_NOTICES_QUEUE, mutableNoticeOptions);
+    for (const [queue, options] of [
+      [PARTNER_OAUTH_SWEEP_QUEUE, PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS],
+      [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
+      [LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
+      [YEAR_RECAP_PUSH_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
+      [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
+    ] as const) {
+      await boss.createQueue(queue, { partition: false, ...options });
+      const { policy: _policy, ...mutableOptions } = options;
+      await boss.updateQueue(queue, mutableOptions);
+    }
     for (const queue of [APP_WORKOUT_EXPIRY_QUEUE, SESSION_INACTIVITY_QUEUE, PARTNER_WEBHOOK_MAINTENANCE_QUEUE]) {
       await boss.createQueue(queue, {
         partition: false,
@@ -1010,7 +1011,9 @@ export async function initializeJobQueueSchema(
     const { policy: _reconcilePolicy, ...mutableReconcileOptions } = reconcileOptions;
     await boss.updateQueue(BACKGROUND_JOB_RECONCILE_QUEUE, mutableReconcileOptions);
     for (const role of [runtimeRole, detectorRole, ...workerLogins.map(({ login }) => login)]) {
-      if (!role) continue;
+      if (!role) {
+        continue;
+      }
       // Identifiers were validated above. No database/schema CREATE or ownership.
       await adapter.executeSql(`GRANT USAGE ON SCHEMA pgboss TO "${role}"`);
       await adapter.executeSql(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO "${role}"`);

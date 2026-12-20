@@ -71,7 +71,9 @@ vi.mock('react-native', () => ({
     onLayout?: typeof ctrl.materialMeasure;
     style?: unknown;
   }) => {
-    if (onLayout) ctrl.materialMeasure = onLayout;
+    if (onLayout) {
+      ctrl.materialMeasure = onLayout;
+    }
     return createElement(
       'div',
       {
@@ -291,7 +293,9 @@ describe('ProfileTopChrome', () => {
       expect(queryByRole('button', { name: 'page.shareAriaLabel' })).toBeNull();
       const item = ctrl.rightItems?.().at(0);
       expect(item).toMatchObject({ type: 'button', icon: { type: 'sfSymbol', name: 'square.and.arrow.up' } });
-      if (item?.type !== 'button') throw new Error('Expected native Share button');
+      if (item?.type !== 'button') {
+        throw new Error('Expected native Share button');
+      }
       item.onPress?.();
       expect(ctrl.shareIntent).toHaveBeenCalledWith(
         expect.objectContaining({ url: expect.stringContaining('/profile/climber-1') }),
@@ -438,8 +442,11 @@ for (const variant of ['liquidGlass', 'material'] as const) {
     expect(controls).not.toBeNull();
     expect(tabElement!.compareDocumentPosition(controls!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
-    if (variant === 'liquidGlass') ctrl.glassMeasure?.(180);
-    else ctrl.materialMeasure?.({ nativeEvent: { layout: { height: 280 } } });
+    if (variant === 'liquidGlass') {
+      ctrl.glassMeasure?.(180);
+    } else {
+      ctrl.materialMeasure?.({ nativeEvent: { layout: { height: 280 } } });
+    }
     expect(onHeightChange).toHaveBeenLastCalledWith(variant === 'liquidGlass' ? 180 : 280);
 
     rerender(<ProfileTopChrome {...props} activeTab="sessions" />);

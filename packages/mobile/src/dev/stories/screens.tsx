@@ -16,10 +16,10 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function logReady(id: string): void {
+function logReady(id: string, shot: string): void {
   // The shots script waits for this line in the Metro log before capturing.
   // eslint-disable-next-line no-console
-  console.log(`[stories] ready ${id}`);
+  console.log(`[stories] ready ${id}${shot ? ` shot=${encodeURIComponent(shot)}` : ''}`);
 }
 
 /**
@@ -54,16 +54,21 @@ export function StoryScreen({
   useStoryAppearance(firstParam(params.theme), firstParam(params.variant));
 
   const entry = loadStory(id);
-  if (inTab && entry?.story.tab && entry.story.tab !== tab) return null;
-  if (!entry) return <MissingStory id={id} shot={shot} />;
+  if (inTab && entry?.story.tab && entry.story.tab !== tab) {
+    return null;
+  }
+  if (!entry) {
+    return <MissingStory id={id} shot={shot} />;
+  }
   const captureOrientation = firstParam(params.captureOrientation);
   // Navigation confirms the iOS system prompt in portrait. Do not mount content
   // or collect its asset/layout readiness until the requested capture dimensions.
   if (
     captureOrientation &&
     !((captureOrientation === 'portrait' && height > width) || (captureOrientation === 'landscape' && width > height))
-  )
+  ) {
     return <View style={styles.fill} />;
+  }
   if (entry.story.tab && !inTab) {
     return (
       <Redirect
@@ -99,8 +104,10 @@ function ComponentStoryCanvas({
   const [laidOut, setLaidOut] = useState(false);
   const [contentReady, setContentReady] = useState(story.readiness !== 'explicit');
   const [failed, setFailed] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const controls = useMemo<StoryRenderControls>(
     () => ({
+      videoPlaying,
       onReady: () => setContentReady(true),
       onError: (error: unknown) => {
         setFailed(true);
@@ -108,21 +115,58 @@ function ComponentStoryCanvas({
         console.error(`[stories] error ${entry.id} ${error instanceof Error ? error.message : String(error)}`);
       },
     }),
-    [entry.id],
+    [entry.id, videoPlaying],
   );
   const onLayout = useCallback(() => setLaidOut(true), []);
 
+  // Hold the entry animation until the host has seen the ready marker and
+  // started recording. A fresh shot nonce prevents a stale request from playing.
+  const ready = focused && laidOut && contentReady && rendererReady && !failed;
   useEffect(() => {
-    if (!focused || !laidOut || !contentReady || !rendererReady || failed) return;
+    const port = process.env.EXPO_PUBLIC_STORY_VIDEO_PORT;
+    if (!ready || !shot || !port || videoPlaying) {
+      return;
+    }
+    const request = new AbortController();
+    void fetch(`http://127.0.0.1:${port}/play/${encodeURIComponent(shot)}`, { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Story recording cue rejected');
+        }
+        if (!request.signal.aborted) {
+          setVideoPlaying(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) {
+          controls.onError(error);
+        }
+      });
+    return () => request.abort();
+  }, [controls, ready, shot, videoPlaying]);
+
+  useEffect(() => {
+    if (videoPlaying) {
+      // eslint-disable-next-line no-console
+      console.log(`[stories] playing ${shot}`);
+    }
+  }, [shot, videoPlaying]);
+
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
     let finalFrame: number | undefined;
     const frame = requestAnimationFrame(() => {
-      finalFrame = requestAnimationFrame(() => logReady(entry.id));
+      finalFrame = requestAnimationFrame(() => logReady(entry.id, shot));
     });
     return () => {
       cancelAnimationFrame(frame);
-      if (finalFrame !== undefined) cancelAnimationFrame(finalFrame);
+      if (finalFrame !== undefined) {
+        cancelAnimationFrame(finalFrame);
+      }
     };
-  }, [entry.id, shot, focused, laidOut, contentReady, rendererReady, failed]);
+  }, [entry.id, shot, ready]);
 
   if (story.layout === 'fullscreen') {
     return (

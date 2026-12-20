@@ -89,7 +89,9 @@ export const EditToolbar = React.memo(function EditToolbar({
   const revertLabel = editKind === 'LED_INNER' ? 'Remove ring annotation' : 'Revert to traced';
 
   const revertNote = useMemo(() => {
-    if (!hasOverride) return null;
+    if (!hasOverride) {
+      return null;
+    }
     return editKind === 'LED_INNER'
       ? // i18n-ignore-next-line — admin-only screen
         'Removing the annotation deletes the row immediately. Nothing else renders it yet.'

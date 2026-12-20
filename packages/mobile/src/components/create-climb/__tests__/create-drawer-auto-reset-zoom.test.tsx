@@ -23,6 +23,8 @@ vi.mock('../CreateAddHoldsRow', () => ({
       failed ? createElement('span', null, 'mobile.create.holds.openFailed') : null,
     ),
 }));
+vi.mock('../../ble/BleControlSheetHost', () => ({ BleControlSheetHost: () => null }));
+vi.mock('../CreateWallButton', () => ({ CreateWallButton: () => null }));
 vi.mock('../AccessibleHoldList', () => ({ AccessibleHoldList: () => null }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
@@ -38,7 +40,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode, type RefObject } from 'react';
 import type { CreateBoardControls } from '../InteractiveCreateBoard';
 
@@ -104,7 +106,9 @@ vi.mock('../../board/HeatmapDownloadLine', () => ({ HeatmapDownloadLine: () => n
 vi.mock('../InteractiveCreateBoard', () => ({
   InteractiveCreateBoard: ({ controlRef }: { controlRef?: RefObject<CreateBoardControls | null> }) => {
     useEffect(() => {
-      if (controlRef) controlRef.current = { resetZoom: resetZoomSpy };
+      if (controlRef) {
+        controlRef.current = { resetZoom: resetZoomSpy };
+      }
     }, [controlRef]);
     return createElement('div', { 'data-node': 'board' });
   },
@@ -120,11 +124,6 @@ vi.mock('../CreateDrawerActionBar', () => ({
 }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
-vi.mock('../CreateDrawerForm', () => ({ CreateDrawerForm: () => createElement('div') }));
-vi.mock('../OpenDraftsSection', () => ({
-  OpenDraftsSection: ({ onLoadDraft }: { onLoadDraft?: (climb: unknown) => void }) =>
-    createElement('button', { 'data-load-draft': 'true', onClick: () => onLoadDraft?.({ uuid: 'draft-1' }) }),
-}));
 vi.mock('../InlineConfirmBanner', () => ({
   InlineConfirmBanner: ({ onConfirm }: { onConfirm?: () => void }) =>
     createElement('button', { 'data-confirm-new': 'true', onClick: onConfirm }),
@@ -140,7 +139,47 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
     createElement('button', { 'data-seek': 'true', onClick: () => playback?.seek(1) }),
 }));
 
+const wizard = vi.hoisted(() => ({
+  details: null as null | Record<string, unknown>,
+  saveSheet: null as null | Record<string, unknown>,
+  myClimbsShelf: null as null | { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void },
+}));
+vi.mock('../CreateDetailsStep', () => ({
+  CreateDetailsStep: (props: Record<string, unknown>) => {
+    wizard.details = props;
+    return createElement('div', { 'data-node': 'details' });
+  },
+}));
+vi.mock('../CreateSaveSheet', () => ({
+  CreateSaveSheet: (props: Record<string, unknown>) => {
+    wizard.saveSheet = props;
+    return null;
+  },
+}));
+vi.mock('../CreateMyClimbsShelf', () => ({
+  CreateMyClimbsShelf: (props: { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void }) => {
+    wizard.myClimbsShelf = props;
+    return createElement('button', {
+      'data-node': 'my-climbs',
+      'data-load-draft': 'true',
+      onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
+    });
+  },
+  CreateMyClimbsStatusLine: ({ draftCount, onPress }: { draftCount: number | null; onPress: () => void }) =>
+    createElement('button', { 'data-node': 'my-climbs-status-line', onClick: onPress }, `my climbs ${draftCount}`),
+}));
+vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
+
 import { CreateDrawer } from '../CreateDrawer';
+
+const myClimbs = {
+  visible: true,
+  draftCount: 2,
+  entries: [],
+  body: { kind: 'empty' as const },
+  expanded: false,
+  toggle: vi.fn(),
+};
 
 const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const boardHolds = { holdTargets: [], boardWidth: 650, boardHeight: 1000 };
@@ -154,9 +193,15 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
     startingCount: 0,
     finishCount: 0,
     focusNameSignal: 0,
-    bleConnected: false,
-    bleConnecting: false,
-    handleToggleBle: vi.fn(),
+    wallControl: {
+      available: false,
+      connected: false,
+      pending: false,
+      onPress: vi.fn(),
+      controlsVisible: false,
+      closeControls: vi.fn(),
+      controlClimbTarget: null,
+    },
     litUpHoldsMap: {},
     handlePaint: vi.fn(),
     selectedBrush: 'HAND',
@@ -182,7 +227,8 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
       seek: seekSpy,
       setSpeed: vi.fn(),
     },
-    canSetActive: false,
+    putOnWallPending: false,
+    handleWallTap: vi.fn(),
     handleSetActive: vi.fn(),
     saveState: 'ready',
     handleSave: vi.fn(),
@@ -205,14 +251,19 @@ function makeController(overrides: Record<string, unknown> = {}): Controller {
   } as unknown as Controller;
 }
 
-const onLoadDraft = vi.fn();
+const onOpenDraft = vi.fn();
 const drawer = (controllerOverrides: Record<string, unknown> = {}) =>
   createElement(CreateDrawer, {
     board,
     controller: makeController(controllerOverrides),
     boardHolds,
     onLongPressHold: vi.fn(),
-    onLoadDraft,
+    presentation: 'fullScreen' as const,
+    step: 'board' as const,
+    onChangeStep: vi.fn(),
+    myClimbs,
+    onOpenDraft,
+    onSeeAllDrafts: vi.fn(),
     onClose: vi.fn(),
     onViewDuplicate: vi.fn(),
   });
@@ -227,7 +278,7 @@ describe('CreateDrawer auto-reset zoom', () => {
   beforeEach(() => {
     resetZoomSpy.mockClear();
     seekSpy.mockClear();
-    onLoadDraft.mockClear();
+    onOpenDraft.mockClear();
   });
 
   it('drops the zoom when the frame changes', () => {
@@ -295,12 +346,13 @@ describe('CreateDrawer auto-reset zoom', () => {
     expect(resetZoomSpy).not.toHaveBeenCalled();
   });
 
-  it('drops the zoom when a draft is loaded', () => {
-    const { container } = render(drawer());
+  it('drops the zoom when a draft is picked on the My climbs shelf', () => {
+    render(drawer());
     resetZoomSpy.mockClear();
 
-    (container.querySelector('[data-load-draft="true"]') as HTMLButtonElement).click();
+    const entry = { kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } };
+    act(() => wizard.myClimbsShelf?.onOpenDraft(entry));
     expect(resetZoomSpy).toHaveBeenCalledTimes(1);
-    expect(onLoadDraft).toHaveBeenCalledTimes(1);
+    expect(onOpenDraft).toHaveBeenCalledWith(entry);
   });
 });

@@ -33,7 +33,9 @@ export function SegmentedControl<K extends string = string>({
           <Pressable
             key={option.key}
             onPress={() => {
-              if (disabled) return;
+              if (disabled) {
+                return;
+              }
               onSelect(option.key);
             }}
             disabled={disabled}

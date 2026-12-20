@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -12,7 +12,7 @@ import {
 } from './check-homepage-budget';
 import type { SmokeResponse } from './production-smoke';
 
-const fixture = createHomepageFixture('known-budget-fixture');
+const fixture = createHomepageFixture();
 const title = 'A fixture homepage';
 const completeHtml = `<main><h1>${title}</h1>${fixture.visibleMarkers.map((marker) => `<p>${marker}</p>`).join('')}</main>`;
 function response(body = completeHtml): SmokeResponse {
@@ -33,13 +33,6 @@ describe('rendered homepage budget assertion', () => {
     expect(createHomepageFixture()).toEqual(createHomepageFixture());
   });
 
-  it('does not confuse the first beta row with the tenth row', () => {
-    const missingFirst = `<main><h1>${title}</h1><p>${fixture.recentBetaLinks[9].betaLink.foreignUsername} ${fixture.visibleMarkers.slice(1).join(' ')}</p></main>`;
-    expect(() => assertHomepageBudget(response(missingFirst), title, fixture.visibleMarkers)).toThrow(
-      'visible SSR fixture content',
-    );
-  });
-
   it('rejects a shell that only carries markers in scripts or attributes', () => {
     const shell = `<main><h1>${title}</h1><p title="${fixture.visibleMarkers.join(' ')}"></p><script>${fixture.visibleMarkers.join(' ')}</script></main>`;
     expect(() => assertHomepageBudget(response(shell), title, fixture.visibleMarkers)).toThrow(
@@ -47,9 +40,18 @@ describe('rendered homepage budget assertion', () => {
     );
   });
 
-  it('requires populated usage proof as well as beta cards', () => {
-    const withoutStats = `<main><h1>${title}</h1>${fixture.visibleMarkers.slice(0, 2).join(' ')}</main>`;
+  it('requires both populated usage proof counts', () => {
+    const withoutStats = `<main><h1>${title}</h1>${fixture.visibleMarkers[1]}</main>`;
     expect(() => assertHomepageBudget(response(withoutStats), title, fixture.visibleMarkers)).toThrow('123,400');
+  });
+
+  it.each([
+    '<link rel="preload" href="/font.woff2" as="font" />',
+    "<link as='font' href='/font.woff' rel='preload' />",
+  ])('rejects a font preload shared from another route root: %s', (preload) => {
+    expect(() => assertHomepageBudget(response(preload + completeHtml), title, fixture.visibleMarkers)).toThrow(
+      'system fonts without a custom font preload',
+    );
   });
 
   it('rejects poorly compressible HTML exceeding the shared 60,000-byte budget', () => {
@@ -77,7 +79,7 @@ describe('rendered homepage budget assertion', () => {
   });
 });
 
-async function createArtifact(serverSource: string) {
+async function createArtifact(serverSource: string, prerender?: { html: string; revalidate: number | false }) {
   const directory = await mkdtemp(join(tmpdir(), 'homepage-budget-test-'));
   const webDirectory = join(directory, 'packages/web');
   const standaloneWeb = join(webDirectory, '.next/standalone/packages/web');
@@ -87,6 +89,18 @@ async function createArtifact(serverSource: string) {
   await writeFile(join(standaloneWeb, '.next/cache/must-not-copy'), 'old cache');
   await writeFile(join(standaloneWeb, '.env.local'), 'PRIVATE_FIXTURE_SECRET=must-not-copy');
   await writeFile(join(standaloneWeb, 'server.js'), serverSource);
+  if (prerender) {
+    await mkdir(join(standaloneWeb, '.next/server/app'), { recursive: true });
+    await writeFile(join(standaloneWeb, '.next/server/app/index.html'), prerender.html);
+    await writeFile(
+      join(standaloneWeb, '.next/prerender-manifest.json'),
+      JSON.stringify({
+        routes: {
+          '/': { initialRevalidateSeconds: prerender.revalidate },
+        },
+      }),
+    );
+  }
   await mkdir(join(directory, 'packages/shared/i18n/locales/en-US'), { recursive: true });
   await writeFile(
     join(directory, 'packages/shared/i18n/locales/en-US/marketing.json'),
@@ -100,13 +114,74 @@ const fs = require('node:fs');
 if (fs.existsSync('.env.local') || fs.existsSync('.next/cache/must-not-copy') || process.env.PRIVATE_FIXTURE_SECRET) throw new Error('isolation failed');
 http.createServer(async (_request, response) => {
   const query = async name => (await (await fetch(process.env.BACKEND_INTERNAL_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query:'query '+name+' { fixture }'})})).json()).data;
-  const recent = await query('GetRecentBetaLinks');
   const stats = await query('GetCommunityStats');
   response.setHeader('Content-Type', 'text/html');
-  response.end('<main><h1>A fixture homepage</h1>'+recent.recentBetaLinks.map(row=>'<p>'+row.betaLink.foreignUsername+'</p>').join('')+'<p>'+stats.communityStats.climbersLast30Days.toLocaleString('en-US')+' '+stats.communityStats.litLast30Days.toLocaleString('en-US')+'</p></main>');
+  response.end('<main><h1>A fixture homepage</h1>'+'<p>'+stats.communityStats.climbersLast30Days.toLocaleString('en-US')+' '+stats.communityStats.litLast30Days.toLocaleString('en-US')+'</p></main>');
+}).listen(Number(process.env.PORT),process.env.HOSTNAME);`;
+
+const isrServer = `const http = require('node:http');
+const fs = require('node:fs');
+const homepage = '.next/server/app/index.html';
+if (fs.existsSync('.next/cache/must-not-copy')) throw new Error('data cache was copied');
+let regenerating;
+http.createServer((_request,response) => {
+  const html = fs.readFileSync(homepage,'utf8');
+  if (Date.now() - fs.statSync(homepage).mtimeMs > 900000 && !regenerating) {
+    regenerating = (async () => {
+      const result = await fetch(process.env.BACKEND_INTERNAL_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:'query GetCommunityStats { fixture }'})});
+      const stats = (await result.json()).data.communityStats;
+      fs.writeFileSync(homepage,'<main><h1>A fixture homepage</h1><p>'+stats.climbersLast30Days.toLocaleString('en-US')+' '+stats.litLast30Days.toLocaleString('en-US')+'</p></main>');
+    })();
+  }
+  response.setHeader('Content-Type','text/html');
+  response.end(html);
 }).listen(Number(process.env.PORT),process.env.HOSTNAME);`;
 
 describe('isolated artifact runner', () => {
+  it('checks build fallback HTML and populated ISR recovery without changing the original artifact', async () => {
+    const fallbackHtml = `<main><h1>${title}</h1><p>Climb with your crew</p></main>`;
+    const artifact = await createArtifact(isrServer, { html: fallbackHtml, revalidate: 900 });
+    const originalPath = join(artifact.webDirectory, '.next/standalone/packages/web/.next/server/app/index.html');
+    const originalStat = await stat(originalPath);
+    try {
+      const result = await checkHomepageBudget(artifact.webDirectory);
+      expect(result.renderMode).toBe('isr-recovered');
+      expect(result.prerenderGzipBytes).toBe(assertHomepageBudget(response(fallbackHtml), title, []));
+      const populatedHtml = `<main><h1>${title}</h1><p>${fixture.visibleMarkers.join(' ')}</p></main>`;
+      expect(result.gzipBytes).toBe(assertHomepageBudget(response(populatedHtml), title, fixture.visibleMarkers));
+      expect(await readFile(originalPath, 'utf8')).toBe(fallbackHtml);
+      expect((await stat(originalPath)).mtimeMs).toBe(originalStat.mtimeMs);
+    } finally {
+      await rm(artifact.directory, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects an oversized prerender even when regeneration could produce a smaller page', async () => {
+    const payload = Array.from({ length: 6000 }, (_, index) =>
+      createHash('sha256').update(String(index)).digest('hex'),
+    ).join('');
+    const artifact = await createArtifact(successfulServer, {
+      html: `${completeHtml}<script>${payload}</script>`,
+      revalidate: 900,
+    });
+    try {
+      await expect(checkHomepageBudget(artifact.webDirectory)).rejects.toThrow(
+        'homepage gzip HTML exceeds 60000 bytes',
+      );
+    } finally {
+      await rm(artifact.directory, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed when a prerendered homepage cannot regenerate', async () => {
+    const artifact = await createArtifact(successfulServer, { html: completeHtml, revalidate: false });
+    try {
+      await expect(checkHomepageBudget(artifact.webDirectory)).rejects.toThrow('finite positive ISR interval');
+    } finally {
+      await rm(artifact.directory, { recursive: true, force: true });
+    }
+  });
+
   it('renders populated fixtures, excludes credentials/cache, and cleans its child', async () => {
     const artifact = await createArtifact(successfulServer);
     vi.stubEnv('PRIVATE_FIXTURE_SECRET', 'must-not-inherit');
@@ -114,13 +189,29 @@ describe('isolated artifact runner', () => {
       const result = await checkHomepageBudget(artifact.webDirectory);
       expect(result).toMatchObject({
         buildId: 'fixture-build',
-        betaRows: 20,
+        deferredBeta: true,
         expectedHeading: title,
         budgetBytes: 60_000,
       });
       expect(result.gzipBytes).toBeLessThan(60_000);
       expect(await readFile(join(artifact.webDirectory, '.next/standalone/packages/web/.env.local'), 'utf8')).toContain(
         'must-not-copy',
+      );
+    } finally {
+      await rm(artifact.directory, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects server rendering that fetches privacy-sensitive beta rows', async () => {
+    const artifact = await createArtifact(
+      successfulServer.replace(
+        "const stats = await query('GetCommunityStats');",
+        "await query('GetRecentBetaLinks'); const stats = await query('GetCommunityStats');",
+      ),
+    );
+    try {
+      await expect(checkHomepageBudget(artifact.webDirectory)).rejects.toThrow(
+        'Recent beta must load in the browser, never in cacheable homepage HTML',
       );
     } finally {
       await rm(artifact.directory, { recursive: true, force: true });

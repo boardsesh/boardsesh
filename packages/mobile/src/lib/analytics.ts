@@ -1,5 +1,6 @@
+import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import type { PostHog } from 'posthog-react-native';
-import { createAnalytics, type GlowFalloffSource } from '@boardsesh/analytics';
+import { createAnalytics, createSessionEventSampler, type GlowFalloffSource } from '@boardsesh/analytics';
 import { resetScreenSessionGate, shouldEmitScreenForSession } from './analytics-screen-session-gate';
 import { getPostHogClient, registerAppSuperProperties } from './posthog-client';
 import { registerConnectivitySuperProperty } from './analytics-connectivity';
@@ -20,6 +21,7 @@ import {
   getPosthogFlagAuthority,
   isPosthogFlagAuthorityCurrent,
 } from './posthog-flag-authority';
+import { getDiagnosticAnalyticsProperties } from './mobile-diagnostics';
 
 // `sendEvent: false` suppresses the SDK's `$feature_flag_called` capture. Verified
 // in @posthog/core 1.46.1 (shared by posthog-react-native and posthog-js-lite):
@@ -51,7 +53,9 @@ function getClient(): PostHog | null {
 // the client is built — getClient() constructs it on demand.
 export function setSessionRecordingEnabled(enabled: boolean): void {
   const client = getClient();
-  if (!client) return;
+  if (!client) {
+    return;
+  }
   void applySessionReplayConsent(client, enabled).catch(() => {});
 }
 
@@ -69,10 +73,14 @@ export function getAnalyticsClient(): PostHog | null {
 // the SDK's own lazy behaviour and it would happen on the next capture anyway.
 export function getAnalyticsIdentity(): { distinctId: string; anonymousId: string } | null {
   const client = getClient();
-  if (!client) return null;
+  if (!client) {
+    return null;
+  }
   const distinctId = client.getDistinctId();
   const anonymousId = client.getAnonymousId();
-  if (!distinctId || !anonymousId) return null;
+  if (!distinctId || !anonymousId) {
+    return null;
+  }
   return { distinctId, anonymousId };
 }
 
@@ -102,7 +110,9 @@ export function isAnalyticsPinnedToAPerson(): boolean {
 // has it, so an SDK bump that drops the method fails a test, not a launch.
 export function onAnalyticsReady(callback: () => void): () => void {
   const client = getClient();
-  if (!client) return () => {};
+  if (!client) {
+    return () => {};
+  }
   if (getAnalyticsIdentity() !== null) {
     callback();
     return () => {};
@@ -111,10 +121,14 @@ export function onAnalyticsReady(callback: () => void): () => void {
   void client
     .ready()
     .then(() => {
-      if (!cancelled) callback();
+      if (!cancelled) {
+        callback();
+      }
     })
     .catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] SDK did not become ready', error);
+      if (__DEV__) {
+        console.warn('[analytics] SDK did not become ready', error);
+      }
     });
   return () => {
     cancelled = true;
@@ -129,7 +143,9 @@ export function onAnalyticsReady(callback: () => void): () => void {
 // lacks register().
 export function registerSuperProperties(properties: Record<string, string | number | boolean | null>): void {
   const client = getClient();
-  if (!client) return;
+  if (!client) {
+    return;
+  }
   // PostHog.register is part of the typed API, so this is compile-time safe — no
   // duck-typing. Fire-and-forget (it returns a Promise) to match track()'s
   // ergonomics; no-op when analytics is disabled (getClient() returned null).
@@ -154,11 +170,17 @@ function coerceFeatureFlagValue(value: unknown, variants?: readonly string[]): b
     return typeof value === 'string' && variants.includes(value) ? value : undefined;
   }
 
-  if (typeof value === 'boolean') return value;
+  if (typeof value === 'boolean') {
+    return value;
+  }
   // The SDK sometimes hands back the string form; normalise it rather than
   // dropping a flag that IS resolved.
-  if (value === 'true') return true;
-  if (value === 'false') return false;
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
   // Anything else — including a stale variant string from when a flag was
   // multivariate — reads as unresolved.
   return undefined;
@@ -169,7 +191,9 @@ function asFeatureFlagClient(posthog: PostHog): PosthogFeatureFlagClient {
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const thenValue = (value as { then?: unknown }).then;
   return typeof thenValue === 'function';
 }
@@ -195,8 +219,12 @@ export function readPosthogFeatureFlags(
   definitions: readonly FeatureFlagDefinitionLike[],
 ): Record<string, boolean | string> {
   const posthog = getClient();
-  if (!posthog) return {};
-  if (readPosthogFeatureFlagsRequestId() === undefined && !isPosthogFlagBagCurrent(posthog)) return {};
+  if (!posthog) {
+    return {};
+  }
+  if (readPosthogFeatureFlagsRequestId() === undefined && !isPosthogFlagBagCurrent(posthog)) {
+    return {};
+  }
   const featureFlagClient = asFeatureFlagClient(posthog);
   const flags: Record<string, boolean | string> = {};
 
@@ -204,10 +232,19 @@ export function readPosthogFeatureFlags(
     let rawFlagValue: unknown;
     if (typeof featureFlagClient.getFeatureFlag === 'function') {
       rawFlagValue = featureFlagClient.getFeatureFlag(definition.key, READ_WITHOUT_EXPOSURE_EVENT);
-    } else if (typeof featureFlagClient.isFeatureEnabled === 'function') {
+    } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(definition.key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(definition.key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = coerceFeatureFlagValue(rawFlagValue, definition.variants);
+    const resolveFlagValue = () => {
+      if (isBoardLaunchFlag(definition.key)) {
+        if (typeof rawFlagValue === 'boolean') {
+          return rawFlagValue;
+        }
+        return undefined;
+      }
+      return coerceFeatureFlagValue(rawFlagValue, definition.variants);
+    };
+    const flagValue = resolveFlagValue();
     if (flagValue !== undefined) {
       flags[definition.key] = flagValue;
     }
@@ -224,9 +261,13 @@ export function readPosthogFeatureFlagSnapshot(
   const empty = { flags: {}, payloads: {} };
   const authority = getPosthogFlagAuthority();
   const posthog = getClient();
-  if (!posthog) return empty;
+  if (!posthog) {
+    return empty;
+  }
   const requestId = readPosthogFeatureFlagsRequestId();
-  if (requestId === undefined && !isPosthogFlagBagCurrent(posthog)) return empty;
+  if (requestId === undefined && !isPosthogFlagBagCurrent(posthog)) {
+    return empty;
+  }
   const flags = readPosthogFeatureFlags(definitions);
   const featureFlagClient = asFeatureFlagClient(posthog);
   const payloads: Record<string, unknown> = {};
@@ -242,8 +283,9 @@ export function readPosthogFeatureFlagSnapshot(
     !isPosthogFlagAuthorityCurrent(authority) ||
     readPosthogFeatureFlagsRequestId() !== requestId ||
     (requestId === undefined && !isPosthogFlagBagCurrent(posthog))
-  )
+  ) {
     return empty;
+  }
   return { flags, payloads };
 }
 
@@ -264,9 +306,13 @@ export function readPosthogFeatureFlagSnapshot(
  */
 export function readPosthogFeatureFlagsRequestId(): string | undefined {
   const posthog = getClient();
-  if (!posthog) return undefined;
+  if (!posthog) {
+    return undefined;
+  }
   const featureFlagClient = asFeatureFlagClient(posthog);
-  if (typeof featureFlagClient.getFeatureFlagDetails !== 'function') return undefined;
+  if (typeof featureFlagClient.getFeatureFlagDetails !== 'function') {
+    return undefined;
+  }
   const requestId = featureFlagClient.getFeatureFlagDetails()?.requestId;
   return typeof requestId === 'string' && isPosthogFlagResponseCurrent(requestId) ? requestId : undefined;
 }
@@ -313,12 +359,17 @@ export function subscribePosthogFeatureFlags(onChange: () => void): () => void {
 
 const analytics = createAnalytics(() => (isProductAnalyticsGranted() ? getClient() : null), {
   onDebug: __DEV__ ? (name, properties) => console.info('[analytics]', name, properties ?? {}) : undefined,
+  eventSampler: createSessionEventSampler(() => getClient()?.getSessionId()),
 });
 
-export const { track, capture, setPersonProperties } = analytics;
+export const { capture, setPersonProperties } = analytics;
+export const track: typeof analytics.track = (name, properties, options) =>
+  analytics.track(name, { ...properties, ...getDiagnosticAnalyticsProperties() }, options);
 export const identify: typeof analytics.identify = (distinctId, properties) => {
   const forwarded = analytics.identify(distinctId, properties);
-  if (forwarded) notifyAnalyticsIdentityChanged();
+  if (forwarded) {
+    notifyAnalyticsIdentityChanged();
+  }
   return forwarded;
 };
 
@@ -429,11 +480,19 @@ export function reset(): boolean {
 // the drift would worsen the longer a session ran. It is redundant on the
 // emitting path and load-bearing on the suppressed one; keep it unconditional.
 export function trackScreen(path: string): void {
-  if (!isProductAnalyticsGranted()) return;
-  if (__DEV__) console.info('[analytics] $screen', path);
+  if (!isProductAnalyticsGranted()) {
+    return;
+  }
+  if (__DEV__) {
+    console.info('[analytics] $screen', path);
+  }
   const client = getClient();
-  if (!client) return;
+  if (!client) {
+    return;
+  }
   client.registerForSession({ $screen_name: path });
-  if (!shouldEmitScreenForSession(path)) return;
+  if (!shouldEmitScreenForSession(path)) {
+    return;
+  }
   void client.screen(path);
 }

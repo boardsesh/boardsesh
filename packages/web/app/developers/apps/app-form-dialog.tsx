@@ -73,7 +73,9 @@ function ChoiceGroup<Value extends string>({
         value={value}
         onChange={(event) => {
           const next = choices.find((choice) => choice.value === event.target.value);
-          if (next) onChange(next.value);
+          if (next) {
+            onChange(next.value);
+          }
         }}
       >
         {choices.map((choice) => (
@@ -119,7 +121,9 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
 
   const update = <Key extends keyof AppFormState>(key: Key, value: AppFormState[Key]) => {
     setState((current) => ({ ...current, [key]: value }));
-    if (missing.size > 0) setMissing(new Set());
+    if (missing.size > 0) {
+      setMissing(new Set());
+    }
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -133,7 +137,9 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
     setRefusal(null);
     const refused = await onSubmit(state);
     setSaving(false);
-    if (refused) setRefusal(refused);
+    if (refused) {
+      setRefusal(refused);
+    }
   };
 
   const fieldProps = (field: AppFormField, help: string) => ({
@@ -142,6 +148,18 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
     helperText: missing.has(field) ? t('form.required') : help,
   });
 
+  const resolveSaveActionLabel = () => {
+    if (saving) {
+      if (editing) {
+        return t('form.saving');
+      }
+      return t('form.creating');
+    }
+    if (editing) {
+      return t('form.save');
+    }
+    return t('form.create');
+  };
   return (
     <Dialog
       open
@@ -303,7 +321,7 @@ export default function AppFormDialog({ app, onClose, onSubmit }: AppFormDialogP
             disabled={saving}
             startIcon={saving ? <CircularProgress size={18} color="inherit" aria-hidden /> : undefined}
           >
-            {saving ? (editing ? t('form.saving') : t('form.creating')) : editing ? t('form.save') : t('form.create')}
+            {resolveSaveActionLabel()}
           </Button>
         </DialogActions>
       </Box>

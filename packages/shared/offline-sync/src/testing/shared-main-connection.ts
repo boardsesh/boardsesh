@@ -108,7 +108,9 @@ export function openSharedMainConnection(filePath: string, transactions: TestSql
 
   const runPendingTeardown = async (): Promise<boolean> => {
     const teardown = pendingTeardown;
-    if (!teardown) return false;
+    if (!teardown) {
+      return false;
+    }
     pendingTeardown = null;
     await teardown();
     return true;
@@ -117,7 +119,9 @@ export function openSharedMainConnection(filePath: string, transactions: TestSql
   const writeOnMain = async <T>(sql: string, write: () => T): Promise<T> => {
     mainWrites.push(sql);
     await runPendingTeardown();
-    if (!readsInFlight) return write();
+    if (!readsInFlight) {
+      return write();
+    }
     const inFlight = main.prepare('SELECT id FROM test_concurrent_writes').iterate();
     inFlight.next();
     side.exec("INSERT INTO test_concurrent_writes (at) VALUES ('concurrent commit')");
@@ -145,7 +149,9 @@ export function openSharedMainConnection(filePath: string, transactions: TestSql
 
   const db = {
     execAsync: async (sql: string) => {
-      if (isWrite(sql)) return writeOnMain(sql, () => main.exec(sql));
+      if (isWrite(sql)) {
+        return writeOnMain(sql, () => main.exec(sql));
+      }
       main.exec(sql);
     },
     runAsync: async (sql: string, ...params: Params): Promise<SqlRunResult> => {

@@ -147,7 +147,9 @@ describe('createLoadedListFetchPage', () => {
     let rows = 0;
     const loadMore = vi.fn(async () => {
       rows += 1;
-      if (rows === 3) controller.abort();
+      if (rows === 3) {
+        controller.abort();
+      }
       return loaded([], true, rows);
     });
     const fetchPage = createLoadedListFetchPage({ read: () => loaded([], true, rows), loadMore });
@@ -191,7 +193,9 @@ async function walk(loader: LoadedListTrackLoader, loadMore: { mock: { calls: un
     loadsPerRequest.push(loadMore.mock.calls.length - loadsBefore);
     served.push(...load.climbs);
     nextOffset = load.nextOffset;
-    if (loadsPerRequest.length > 100) throw new Error('the walk never ended');
+    if (loadsPerRequest.length > 100) {
+      throw new Error('the walk never ended');
+    }
   }
   return { served, loadsPerRequest };
 }

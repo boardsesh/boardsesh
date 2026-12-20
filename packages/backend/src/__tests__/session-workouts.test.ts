@@ -295,6 +295,7 @@ async function readRoundResults(sessionId: string) {
     startedAt: null,
     completedAt: endedAt,
     expiresAt: endedAt,
+    scrubbedAt: null,
   };
   return buildWorkoutResults(db as unknown as PartnerDatabase, workout);
 }
@@ -700,7 +701,9 @@ describe('sessionWorkouts', () => {
     const [forStranger] = await sessionWorkoutQueries.sessionWorkouts(null, { sessionId }, viewer(STRANGER));
     const shown = JSON.stringify(forStranger);
     // Climb A goes whole, so its visible reps' uuids go with it.
-    for (const absent of [ticks.a1, ticks.a2, ticks.a3, ticks.a4, ticks.off]) expect(shown).not.toContain(absent);
+    for (const absent of [ticks.a1, ticks.a2, ticks.a3, ticks.a4, ticks.off]) {
+      expect(shown).not.toContain(absent);
+    }
     expect(forStranger.offPlan).toBe(0);
     expect(forStranger.offPlanTickUuids).toEqual([]);
     expect(forStranger.stages[1].climbs[0].tickUuids).toEqual([ticks.b1]);
@@ -803,7 +806,9 @@ describe('sessionWorkoutHeadlines', () => {
     const open = await hostSession();
     const closed = await hostSession();
     const plain = await hostSession();
-    for (const sessionId of [open, closed, plain]) await logTick(sessionId, CLIMB_A, 'send', 1);
+    for (const sessionId of [open, closed, plain]) {
+      await logTick(sessionId, CLIMB_A, 'send', 1);
+    }
     await record(workoutInput(open, 1));
     await record(workoutInput(closed, 1));
     await db.insert(dbSchema.resourcePrivacy).values({

@@ -79,6 +79,11 @@
       "types": "./src/woods-dimensions.ts",
       "import": "./src/woods-dimensions.ts",
       "default": "./src/woods-dimensions.ts"
+    },
+    "./quantum": {
+      "types": "./src/quantum.ts",
+      "import": "./src/quantum.ts",
+      "default": "./src/quantum.ts"
     }
   },
   "scripts": {
@@ -89,7 +94,9 @@
     "generate": "node --import tsx scripts/generate-board-constants.ts"
   },
   "dependencies": {
-    "@boardsesh/shared-schema": "workspace:*"
+    "@boardsesh/moonboard-ble-protocol": "workspace:*",
+    "@boardsesh/shared-schema": "workspace:*",
+    "@boardsesh/woods-ble-protocol": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^25.9.5",

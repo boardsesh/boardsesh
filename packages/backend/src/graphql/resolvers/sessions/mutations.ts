@@ -1,5 +1,12 @@
 import { projectSessionBoardPath } from '../../../services/board-session-privacy';
-import { resolveSessionBoardId } from '../../../services/session-board-binding';
+import {
+  resolveLockedSessionBoardId,
+  resolveSessionBoardId,
+  SESSION_BOARD_LOCK_TIMEOUT_MS,
+  lockSessionCreatorBeforeBoards,
+} from '../../../services/session-board-binding';
+import { lockActiveBoardForWrite } from '../../../services/board-reference-lock';
+import type { DbTransaction } from '../../../db/after-commit';
 import { canAccessResourceWithoutLink } from '../../../services/privacy';
 import { getPrivacySettings, legacyResourceAudience } from '../../../services/privacy';
 import { resourcePrivacy } from '@boardsesh/db/schema';
@@ -9,6 +16,7 @@ import * as Sentry from '@sentry/node';
 import type { ConnectionContext, SessionEvent, ClimbQueueItem } from '@boardsesh/shared-schema';
 import { roomManager } from '../../../services/room-manager';
 import { ensureSessionRecordExists } from '../../../services/room-manager/client-lifecycle';
+import type { SessionLeaveResult } from '../../../services/room-manager/types';
 import { pubsub } from '../../../pubsub/index';
 import { updateContext } from '../../context';
 import {
@@ -49,8 +57,8 @@ import {
 import { logger } from '../../../utils/logger';
 import { markErrorReported } from '../../../utils/sentry-dedupe';
 import type { CreateSessionInput } from '../shared/types';
-import { db } from '../../../db/client';
-import { esp32Controllers, userBoards } from '@boardsesh/db/schema/app';
+import { db, runWithDatabaseTransaction } from '../../../db/client';
+import { esp32Controllers } from '@boardsesh/db/schema/app';
 import { sessionBoards, sessions } from '../../../db/schema';
 import {
   AppWorkoutError,
@@ -61,9 +69,8 @@ import { appWorkoutGraphError } from '../app-workouts/errors';
 import { parseAppWorkoutSeed, persistInitialAppWorkoutSeed } from '../../../services/public-api/workout-seed';
 import type { PartnerDatabase } from '../../../auth/partner/tables';
 import { readPartnerOAuthMode } from '../../../auth/partner/mode';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { generateSessionSummary } from './session-summary';
-import { autoSyncSessionToIntegrations } from '../../../integrations/export-service';
 import { normalizeIanaTimezone } from '../../../utils/timezone';
 import { endLiveActivity } from '../../../services/apns';
 import { buildSessionPayload } from './helpers';
@@ -107,6 +114,23 @@ async function authorizeUserControllersForSession(userId: string, sessionId: str
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
 
+function publishSessionDeparture(result: SessionLeaveResult, fallbackParticipantId: string) {
+  // A participant's other connections still represent them to the crew.
+  if (result.participantFullyLeft) {
+    pubsub.publishSessionEvent(result.sessionId, {
+      __typename: 'UserLeft',
+      userId: result.participantId || fallbackParticipantId,
+    });
+  }
+  if (result.newLeaderId) {
+    pubsub.publishSessionEvent(result.sessionId, {
+      __typename: 'LeaderChanged',
+      leaderId: result.newLeaderParticipantId || result.newLeaderId,
+      leaderConnectionId: result.newLeaderId,
+    });
+  }
+}
+
 export const sessionMutations = {
   /**
    * Join an existing session or create a new one
@@ -127,6 +151,7 @@ export const sessionMutations = {
       initialCurrentClimb,
       sessionName,
       initialHistoryCount,
+      expectedBoardPath,
     }: {
       sessionId: string;
       boardPath: string;
@@ -137,23 +162,36 @@ export const sessionMutations = {
       initialCurrentClimb?: ClimbQueueItem;
       sessionName?: string;
       initialHistoryCount?: number | null;
+      expectedBoardPath?: string | null;
     },
     ctx: ConnectionContext,
   ) => {
-    if (DEBUG)
+    if (DEBUG) {
       logger.info(
         `[joinSession] START - connectionId: ${ctx.connectionId}, sessionId: ${sessionId}, username: ${username}, sessionName: ${sessionName}, initialQueueLength: ${initialQueue?.length || 0}`,
       );
+    }
 
     await applyRateLimit(ctx, RATE_LIMIT_JOIN_SESSION, RATE_LIMIT_JOIN_SESSION_OP);
 
     // Validate inputs
     validateInput(SessionIdSchema, sessionId, 'sessionId');
     validateInput(BoardPathSchema, boardPath, 'boardPath');
-    if (username) validateInput(UsernameSchema, username, 'username');
-    if (avatarUrl) validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
-    if (participantId) validateInput(ParticipantIdSchema, participantId, 'participantId');
-    if (sessionName) validateInput(SessionNameSchema, sessionName, 'sessionName');
+    if (expectedBoardPath != null) {
+      validateInput(BoardPathSchema, expectedBoardPath, 'expectedBoardPath');
+    }
+    if (username) {
+      validateInput(UsernameSchema, username, 'username');
+    }
+    if (avatarUrl) {
+      validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    }
+    if (participantId) {
+      validateInput(ParticipantIdSchema, participantId, 'participantId');
+    }
+    if (sessionName) {
+      validateInput(SessionNameSchema, sessionName, 'sessionName');
+    }
     // F3: the seed's line goes through `QueueIndexSchema`, then
     // `composeQueuePayload` clamps it. The caps apply when the seed carries a
     // line, and to every seed inside `QUEUE_NOW_SLOT_PERCENT`.
@@ -244,11 +282,13 @@ export const sessionMutations = {
       participantId || undefined,
       undefined, // isPublic: only createSession sets it
       seedHistoryCount,
+      expectedBoardPath ?? undefined,
     );
-    if (DEBUG)
+    if (DEBUG) {
       logger.info(
         `[joinSession] roomManager.joinSession completed - clientId: ${result.clientId}, isLeader: ${result.isLeader}`,
       );
+    }
 
     // Update context with session info. Do NOT touch userId here — auth
     // middleware set it to the real authenticated user UUID when the WS
@@ -257,9 +297,16 @@ export const sessionMutations = {
     // `clientId: connectionId`), and writing it to `ctx.userId` would
     // clobber the real UUID for every downstream resolver on this connection
     // (ESP32 auto-authorize, tick inserts, climb ownership, etc.).
-    if (DEBUG) logger.info(`[joinSession] Before updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    if (DEBUG) {
+      logger.info(`[joinSession] Before updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    }
     updateContext(ctx.connectionId, { sessionId, participantId: result.participantId });
-    if (DEBUG) logger.info(`[joinSession] After updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    if (DEBUG) {
+      logger.info(`[joinSession] After updateContext - ctx.sessionId: ${ctx.sessionId}`);
+    }
+    if (result.previousMembership) {
+      publishSessionDeparture(result.previousMembership, ctx.connectionId);
+    }
 
     // Auto-authorize user's ESP32 controllers for this session (if authenticated)
     if (ctx.isAuthenticated && ctx.userId) {
@@ -307,8 +354,9 @@ export const sessionMutations = {
    */
   createSession: async (_: unknown, { input }: { input: CreateSessionInput }, ctx: ConnectionContext) => {
     try {
-      if (DEBUG)
+      if (DEBUG) {
         logger.info(`[createSession] START - connectionId: ${ctx.connectionId}, boardPath: ${input.boardPath}`);
+      }
 
       await applyRateLimit(ctx, RATE_LIMIT_CREATE_SESSION, RATE_LIMIT_CREATE_SESSION_OP);
 
@@ -317,18 +365,24 @@ export const sessionMutations = {
       if (input.appWorkoutId) {
         requireAuthenticated(ctx);
         const mode = readPartnerOAuthMode();
-        if (mode === 'off' || mode === 'hold')
+        if (mode === 'off' || mode === 'hold') {
           throw new GraphQLError('Partner workouts are unavailable.', { extensions: { code: 'SERVICE_UNAVAILABLE' } });
-        if (input.isPermanent)
+        }
+        if (input.isPermanent) {
           throw new GraphQLError('Start a personal session to use this workout.', {
             extensions: { code: 'CONFLICT', reason: 'APP_WORKOUT_PERMANENT_SESSION' },
           });
+        }
       }
-      if (input.discoverable) requireAuthenticated(ctx);
+      if (input.discoverable) {
+        requireAuthenticated(ctx);
+      }
 
       // Generate a unique session ID
       const sessionId = uuidv4();
-      if (DEBUG) logger.info(`[createSession] Generated sessionId: ${sessionId}`);
+      if (DEBUG) {
+        logger.info(`[createSession] Generated sessionId: ${sessionId}`);
+      }
 
       // Legacy callers keep the public default until an account selects a
       // restrictive audience. An old isPublic:true is not new public consent,
@@ -340,45 +394,68 @@ export const sessionMutations = {
         input.audience ??
         (input.isPublic === false ? legacyResourceAudience(defaultAudience, 'unlisted', 'session') : defaultAudience);
       const isPublic = audience === 'public';
-      if (!isPublic) requireAuthenticated(ctx);
-      const boardId = await resolveSessionBoardId(input.boardPath, ctx.userId);
-      const attachedIds = [...new Set(input.boardIds ?? [])];
-      if (attachedIds.length) {
-        const boards = await db
-          .select({ id: userBoards.id, uuid: userBoards.uuid, gymId: userBoards.gymId })
-          .from(userBoards)
-          .where(inArray(userBoards.id, attachedIds));
-        // A numeric board id is a sequential bigserial anyone can count, so it is
-        // never a board's link: each attached board takes the no-link reading.
-        // The one exception is the board the session path itself named, which
-        // `resolveSessionBoardId` already admitted through its link.
-        if (
-          boards.length !== attachedIds.length ||
-          (
-            await Promise.all(
-              boards.map(
-                async (board) =>
-                  Number(board.id) === boardId || canAccessResourceWithoutLink('board', board.uuid, ctx.userId),
-              ),
-            )
-          ).some((allowed) => !allowed)
-        ) {
-          throw new Error('One or more board IDs do not exist');
-        }
-        if (new Set(boards.map((board) => board.gymId).filter(Boolean)).size > 1)
-          throw new Error('All boards must belong to the same gym for multi-board sessions');
+      if (!isPublic) {
+        requireAuthenticated(ctx);
       }
       // Persist the audience before exposing the ID or publishing a live roster.
-      const replayedSession = await db.transaction(async (tx) => {
+      const replayedSession = await runWithDatabaseTransaction(async (executor) => {
+        const tx = executor as unknown as DbTransaction;
+        const attachedIds = [...new Set(input.boardIds ?? [])];
+        const boardId = attachedIds.length
+          ? await resolveSessionBoardId(input.boardPath, ctx.userId)
+          : await resolveLockedSessionBoardId(tx, input.boardPath, ctx.userId);
+        if (attachedIds.length) {
+          await lockSessionCreatorBeforeBoards(tx, ctx.userId);
+          const boards = [];
+          const lockedIds = [...new Set([...attachedIds, ...(boardId === null ? [] : [boardId])])];
+          for (const attachedId of lockedIds.sort((first, second) => first - second)) {
+            const board = await lockActiveBoardForWrite(
+              tx,
+              { id: attachedId },
+              { lockTimeoutMs: SESSION_BOARD_LOCK_TIMEOUT_MS },
+            );
+            if (!board) {
+              throw new Error('One or more board IDs do not exist');
+            }
+            if (attachedIds.includes(attachedId)) {
+              boards.push(board);
+            }
+          }
+          if ((await resolveSessionBoardId(input.boardPath, ctx.userId)) !== boardId) {
+            throw new Error('One or more board IDs do not exist');
+          }
+          // A numeric board id is a sequential bigserial anyone can count, so it is
+          // never a board's link: each attached board takes the no-link reading.
+          // The one exception is the board the session path itself named, which
+          // `resolveSessionBoardId` already admitted through its link.
+          if (
+            boards.length !== attachedIds.length ||
+            (
+              await Promise.all(
+                boards.map(
+                  async (board) =>
+                    Number(board.id) === boardId || canAccessResourceWithoutLink('board', board.uuid, ctx.userId),
+                ),
+              )
+            ).some((allowed) => !allowed)
+          ) {
+            throw new Error('One or more board IDs do not exist');
+          }
+          if (new Set(boards.map((board) => board.gymId).filter(Boolean)).size > 1) {
+            throw new Error('All boards must belong to the same gym for multi-board sessions');
+          }
+        }
+
         const partnerTransaction = tx as unknown as PartnerDatabase;
         const preparedWorkout = input.appWorkoutId
           ? await prepareAppWorkoutSessionStart(partnerTransaction, ctx.userId!, input.appWorkoutId, sessionId)
           : null;
         if (preparedWorkout?.existingSession) {
-          if (preparedWorkout.existingSession.boardPath !== input.boardPath)
+          if (preparedWorkout.existingSession.boardPath !== input.boardPath) {
             throw new GraphQLError('This workout is already running on another board. Open its session to resume.', {
               extensions: { code: 'CONFLICT' },
             });
+          }
           return preparedWorkout.existingSession;
         }
         const appWorkout = preparedWorkout?.workout ?? null;
@@ -391,30 +468,36 @@ export const sessionMutations = {
           isPublic,
           startedAt: new Date(),
         });
-        if (attachedIds.length)
+        if (attachedIds.length) {
           await tx.insert(sessionBoards).values(attachedIds.map((boardId) => ({ sessionId, boardId })));
+        }
         // Omitted modern controls leave legacy visibility switches reversible.
         // Account-selected restrictions remain protected even on an old client.
-        if (ctx.userId && (input.audience != null || defaultAudience !== 'public'))
+        if (ctx.userId && (input.audience != null || defaultAudience !== 'public')) {
           await tx
             .insert(resourcePrivacy)
             .values({ kind: 'session', resourceId: sessionId, ownerId: ctx.userId, audience });
-        if (appWorkout) await attachLockedAppWorkout(partnerTransaction, appWorkout, sessionId);
-        if (appWorkout && input.appWorkoutSeed != null)
+        }
+        if (appWorkout) {
+          await attachLockedAppWorkout(partnerTransaction, appWorkout, sessionId);
+        }
+        if (appWorkout && input.appWorkoutSeed != null) {
           await persistInitialAppWorkoutSeed(
             partnerTransaction,
             appWorkout,
             sessionId,
             parseAppWorkoutSeed(input.appWorkoutSeed),
           );
+        }
         return null;
       });
-      if (replayedSession)
+      if (replayedSession) {
         return buildSessionPayload(replayedSession.id, ctx, {
           sessionData: replayedSession,
           isLeader: false,
           clientId: '',
         });
+      }
 
       if (input.discoverable) {
         // Discoverable sessions require authentication (they write to DB with userId)
@@ -455,8 +538,9 @@ export const sessionMutations = {
           undefined, // participantId: always resolved server-side
           isPublic,
         );
-        if (DEBUG)
+        if (DEBUG) {
           logger.info(`[createSession] Joined session - clientId: ${result.clientId}, isLeader: ${result.isLeader}`);
+        }
 
         updateContext(ctx.connectionId, { sessionId, participantId: result.participantId });
 
@@ -493,7 +577,9 @@ export const sessionMutations = {
       }
 
       // HTTP path: session membership is handled by joinSession when the client connects via WebSocket.
-      if (DEBUG) logger.info(`[createSession] HTTP request - returning session metadata without joining`);
+      if (DEBUG) {
+        logger.info(`[createSession] HTTP request - returning session metadata without joining`);
+      }
 
       // A private session must be private from its FIRST insert. On this path
       // the row is otherwise written by the creator's later WebSocket join
@@ -512,8 +598,9 @@ export const sessionMutations = {
         await ensureSessionRecordExists(sessionId, input.boardPath, ctx.userId ?? null, input.name, false);
       }
 
-      if (input.appWorkoutId && input.appWorkoutSeed != null)
+      if (input.appWorkoutId && input.appWorkoutSeed != null) {
         return buildSessionPayload(sessionId, ctx, { isLeader: false, clientId: '' });
+      }
       return {
         id: sessionId,
         name: input.name || null,
@@ -538,11 +625,17 @@ export const sessionMutations = {
         createdByUserId: ctx.userId ?? null,
       };
     } catch (err) {
-      if (err instanceof AppWorkoutError) throw appWorkoutGraphError(err);
-      if (err instanceof GraphQLError) throw err;
+      if (err instanceof AppWorkoutError) {
+        throw appWorkoutGraphError(err);
+      }
+      if (err instanceof GraphQLError) {
+        throw err;
+      }
       // Rate-limit hits are expected abuse-protection noise, not a session-start
       // bug — let them flow through without a Sentry event.
-      if (err instanceof Error && err.message.startsWith('Rate limit exceeded')) throw err;
+      if (err instanceof Error && err.message.startsWith('Rate limit exceeded')) {
+        throw err;
+      }
       // Production masks GraphQL errors to "Unexpected error" (yoga.ts), and the
       // mobile client discards the rest — so capture the true cause here, before
       // masking, with enough context to triage a failed Start session.
@@ -571,37 +664,14 @@ export const sessionMutations = {
    * Cleans up connection context and notifies other session members
    */
   leaveSession: async (_: unknown, __: unknown, ctx: ConnectionContext) => {
-    if (!ctx.sessionId) return false;
+    if (!ctx.sessionId) {
+      return false;
+    }
 
-    const sessionId = ctx.sessionId;
-    const participantId = ctx.participantId;
     const result = await roomManager.leaveSession(ctx.connectionId);
 
     if (result) {
-      // Notify session about the stable participant leaving. The schema field
-      // is named `userId` for historical reasons, but current clients compare
-      // it with `SessionUser.id`, which is the stable participant ID.
-      //
-      // Only fire UserLeft when the participant's last connection just left.
-      // If the user has another tab open in the same session (authenticated
-      // users share one participantId across tabs), suppress the broadcast —
-      // peers should keep seeing the participant.
-      if (result.participantFullyLeft) {
-        pubsub.publishSessionEvent(sessionId, {
-          __typename: 'UserLeft',
-          userId: result.participantId || participantId || ctx.connectionId,
-        });
-      }
-
-      // Notify about new leader if changed
-      if (result.newLeaderId) {
-        pubsub.publishSessionEvent(sessionId, {
-          __typename: 'LeaderChanged',
-          leaderId: result.newLeaderParticipantId || result.newLeaderId,
-          leaderConnectionId: result.newLeaderId,
-        });
-      }
-
+      publishSessionDeparture(result, ctx.participantId || ctx.connectionId);
       // Only clear session/participant state. Auth set userId to the real
       // UUID at connection time and downstream resolvers on this same
       // WebSocket still need it.
@@ -921,7 +991,9 @@ export const sessionMutations = {
     await applyRateLimit(ctx, RATE_LIMIT_END_SESSION, RATE_LIMIT_END_SESSION_OP);
     validateInput(SessionIdSchema, sessionId, 'sessionId');
     // Fail fast on an over-long recap before doing any session teardown work.
-    if (notes != null) validateInput(SessionNotesSchema, notes, 'notes');
+    if (notes != null) {
+      validateInput(SessionNotesSchema, notes, 'notes');
+    }
     // Ending a session is destructive (terminates every subscriber, generates
     // a summary row, marks the session ended in Postgres). The pre-#2128 code
     // required authentication unconditionally; the reland accidentally
@@ -1019,15 +1091,9 @@ export const sessionMutations = {
     // of a garage session is usually on the garage wall.
     const summary = await generateSessionSummary(sessionId, ctx.userId ?? null);
 
-    // Fire-and-forget: upload the finished session to every participant's
-    // connected external integration (Strava) that has auto-sync on. Never
-    // blocks or fails the endSession response — failures are logged inside the
-    // service and here as a backstop.
-    // Each recipient gets their own authorized summary. Neither the ender's
-    // permissions nor anonymous visibility determine another climber's opt-in.
-    autoSyncSessionToIntegrations(sessionId, sessionData.boardPath, normalizedTimezone).catch((error: unknown) => {
-      logger.error(`[Integrations] auto-sync dispatch failed for session ${sessionId}:`, error);
-    });
+    // Integration exports are finalized per participant by the phone after its
+    // tick/workout outbox settles. Ending the crew's session cannot establish
+    // that another participant has finished uploading their offline records.
 
     return summary;
   },
@@ -1043,7 +1109,9 @@ export const sessionMutations = {
   ) => {
     // Validate inputs
     validateInput(UsernameSchema, username, 'username');
-    if (avatarUrl) validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    if (avatarUrl) {
+      validateInput(AvatarUrlSchema, avatarUrl, 'avatarUrl');
+    }
 
     await roomManager.updateUsername(ctx.connectionId, username, avatarUrl);
 

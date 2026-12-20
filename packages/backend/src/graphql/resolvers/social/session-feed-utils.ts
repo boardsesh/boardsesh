@@ -48,9 +48,13 @@ export function buildGradeDistributionFromTicks(
   for (const row of tickRows) {
     const effectiveDifficulty =
       row.tick.difficulty ?? (row.consensusDifficulty != null ? Math.round(row.consensusDifficulty) : null);
-    if (effectiveDifficulty == null) continue;
+    if (effectiveDifficulty == null) {
+      continue;
+    }
     const effectiveGradeName = row.difficultyName || getGradeLabel(effectiveDifficulty, row.tick.boardType) || null;
-    if (!effectiveGradeName) continue;
+    if (!effectiveGradeName) {
+      continue;
+    }
     const key = `${effectiveGradeName}:${effectiveDifficulty}`;
     const existing = gradeMap.get(key) ?? {
       grade: effectiveGradeName,
@@ -60,11 +64,14 @@ export function buildGradeDistributionFromTicks(
       attempt: 0,
     };
 
-    if (row.tick.status === 'flash') existing.flash++;
-    else if (row.tick.status === 'send') {
+    if (row.tick.status === 'flash') {
+      existing.flash++;
+    } else if (row.tick.status === 'send') {
       existing.send++;
       existing.attempt += Math.max(row.tick.attemptCount - 1, 0);
-    } else if (row.tick.status === 'attempt') existing.attempt += row.tick.attemptCount;
+    } else if (row.tick.status === 'attempt') {
+      existing.attempt += row.tick.attemptCount;
+    }
 
     gradeMap.set(key, existing);
   }

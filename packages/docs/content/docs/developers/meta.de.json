@@ -1,0 +1,17 @@
+{
+  "title": "Entwickler*innen",
+  "description": "Verbinde eine App mit dem Routenbuch einer Kletterer*in, dazu die API-Referenz",
+  "root": true,
+  "pages": [
+    "index",
+    "auth",
+    "sync",
+    "webhooks",
+    "workouts",
+    "errors",
+    "reference",
+    "changelog",
+    "---API-Referenz---",
+    "...../api"
+  ]
+}

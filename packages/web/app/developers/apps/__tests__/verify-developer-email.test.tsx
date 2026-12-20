@@ -50,6 +50,17 @@ describe('developer email explicit confirmation', () => {
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login');
     expect(mocks.request).not.toHaveBeenCalled();
   });
+  it('says the account is banned instead of calling the link bad', async () => {
+    mocks.request.mockRejectedValue(
+      Object.assign(new Error('Refused'), {
+        response: { errors: [{ message: 'Refused', extensions: { code: 'FORBIDDEN', reason: 'DEVELOPER_BANNED' } }] },
+      }),
+    );
+    render(<VerifyDeveloperEmail />);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm developer email' }));
+    expect(await screen.findByText(/banned this account from the developer console/)).toBeTruthy();
+    expect(screen.queryByText(/This link expired/)).toBeNull();
+  });
   it('offers recovery when an expired, replayed or wrong-account link is refused', async () => {
     mocks.request.mockResolvedValue({ confirmPartnerDeveloperEmail: false });
     render(<VerifyDeveloperEmail />);

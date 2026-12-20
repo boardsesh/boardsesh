@@ -14,7 +14,9 @@ export interface WledDriverOptions {
 export function createWledDriver(options: WledDriverOptions = {}): LedControllerDriver {
   const fetchController = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const timeoutMs = options.timeoutMs ?? 3000;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new RangeError('Invalid WLED timeout');
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError('Invalid WLED timeout');
+  }
 
   async function request(
     url: string,
@@ -23,7 +25,9 @@ export function createWledDriver(options: WledDriverOptions = {}): LedController
     command?: Record<string, unknown>,
   ): Promise<unknown> {
     const baseUrl = normalizeLocalControllerUrl(url);
-    if (signal?.aborted) throw new LedControllerError('cancelled');
+    if (signal?.aborted) {
+      throw new LedControllerError('cancelled');
+    }
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let onCancel: (() => void) | undefined;
@@ -50,14 +54,18 @@ export function createWledDriver(options: WledDriverOptions = {}): LedController
             : { Accept: 'application/json' },
           ...(command ? { body: JSON.stringify(command) } : {}),
         });
-        if (!response.ok) throw new LedControllerError(command ? 'command-failed' : 'unavailable');
+        if (!response.ok) {
+          throw new LedControllerError(command ? 'command-failed' : 'unavailable');
+        }
         try {
           return await response.json();
         } catch {
           throw new LedControllerError(command ? 'command-failed' : 'not-wled');
         }
       } catch (error) {
-        if (error instanceof LedControllerError) throw error;
+        if (error instanceof LedControllerError) {
+          throw error;
+        }
         throw new LedControllerError('unavailable');
       }
     };
@@ -65,7 +73,9 @@ export function createWledDriver(options: WledDriverOptions = {}): LedController
       return await Promise.race([exchange(), interrupted]);
     } finally {
       clearTimeout(timeout);
-      if (onCancel) signal?.removeEventListener('abort', onCancel);
+      if (onCancel) {
+        signal?.removeEventListener('abort', onCancel);
+      }
     }
   }
 

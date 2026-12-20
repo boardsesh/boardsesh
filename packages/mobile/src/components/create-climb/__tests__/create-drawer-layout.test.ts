@@ -4,7 +4,11 @@ import {
   CREATE_ACTION_BAR_HEIGHT,
   MIN_BOARD_HEIGHT,
   PLAYBACK_TRANSPORT_RESERVE,
+  MY_CLIMBS_ROW_HEIGHT,
+  MY_CLIMBS_SHELF_PADDING,
   computeBoardMaxHeight,
+  myClimbsRowFits,
+  myClimbsShelfReserve,
 } from '../create-drawer-layout';
 
 // The board is the surface: every dp reserved by the drawer's chrome is a dp of
@@ -16,18 +20,15 @@ import {
 /** iPhone SE 3 — the smallest phone we support, and the one that binds. */
 const SE = { windowHeight: 667, insetTop: 20, insetBottom: 0 };
 
-/** The board budget as it stood before #4761 added a permanent route strip. */
-const BOULDER_BUDGET_BEFORE_ROUTE_STRIP = 323;
-
 describe('create drawer board budget', () => {
-  it('gives a boulder more board than it had before the route strip landed', () => {
-    // The issue's own acceptance gate. #4761 charged every boulder 52dp for a
-    // strip advertising routes, taking the SE from 323 to 271 — a sixth of the
-    // board, permanently, for a feature most setters never use.
+  it('charges a boulder no route strip, only Put on board', () => {
+    // #4761 charged every boulder 52dp for a strip advertising routes, taking
+    // the SE from 323 to 271. #5189 gave that back (357). Put on board, the
+    // creator's one wall control, now costs its 52dp row less the 12dp form
+    // hint the Details step took away: 667 - 20 - 330.
     const boulder = computeBoardMaxHeight({ ...SE, showRouteTransport: false });
 
-    expect(boulder).toBe(357);
-    expect(boulder).toBeGreaterThanOrEqual(BOULDER_BUDGET_BEFORE_ROUTE_STRIP);
+    expect(boulder).toBe(317);
   });
 
   it('charges a route exactly one transport card and nothing else', () => {
@@ -38,8 +39,8 @@ describe('create drawer board budget', () => {
     // Pinned as a number too, not only as the difference: the difference is
     // computed FROM the reserve, so on its own it stays green no matter what the
     // reserve becomes. This is the assertion that notices the card changing
-    // height. 667 - 20 - 290 - 116.
-    expect(route).toBe(241);
+    // height. 667 - 20 - 330 - 116.
+    expect(route).toBe(201);
   });
 
   it('keeps the smallest phone off the board-height floor in both states', () => {
@@ -81,5 +82,44 @@ describe('primary editor controls', () => {
     const budget = { windowHeight: 900, insetTop: 24, insetBottom: 34, showRouteTransport: false };
     expect(computeBoardMaxHeight({ ...budget, missingHoldsHeight: 92 })).toBe(computeBoardMaxHeight(budget) - 92);
     expect(computeBoardMaxHeight({ ...budget, missingHoldsHeight: 180 })).toBe(computeBoardMaxHeight(budget) - 180);
+  });
+});
+
+describe('the closed My climbs row', () => {
+  it('reserves the row and its padding while it shows, and nothing signed out', () => {
+    expect(myClimbsShelfReserve(true, undefined)).toBe(MY_CLIMBS_ROW_HEIGHT + MY_CLIMBS_SHELF_PADDING);
+    expect(myClimbsShelfReserve(true, 60)).toBe(60 + MY_CLIMBS_SHELF_PADDING);
+    expect(myClimbsShelfReserve(false, 60)).toBe(0);
+  });
+
+  it('keeps step 1 whole on an iPhone 17 Pro: the board gives up exactly the closed row', () => {
+    const budget = { windowHeight: 874, insetTop: 62, insetBottom: 34, showRouteTransport: false };
+    const withRow = computeBoardMaxHeight({ ...budget, myClimbsHeight: myClimbsShelfReserve(true, undefined) });
+    // 874 - 62 - 34 - 330 - 52.
+    expect(withRow).toBe(396);
+    expect(computeBoardMaxHeight(budget) - withRow).toBe(52);
+  });
+
+  it('keeps a boulder on the smallest phone off the floor with the row closed', () => {
+    // 667 - 20 - 330 - 52.
+    expect(computeBoardMaxHeight({ ...SE, showRouteTransport: false, myClimbsHeight: 52 })).toBe(265);
+  });
+
+  it('fits under the tools on a boulder on the smallest phone and on a Pro phone', () => {
+    expect(myClimbsRowFits({ ...SE, showRouteTransport: false }, 52)).toBe(true);
+    expect(myClimbsRowFits({ windowHeight: 874, insetTop: 62, insetBottom: 34, showRouteTransport: false }, 52)).toBe(
+      true,
+    );
+  });
+
+  it('moves to the status line on a route on the smallest phone, so the board stays off its floor', () => {
+    // 667 - 20 - 330 - 116 - 52 = 149: the row would push the board onto the floor.
+    expect(myClimbsRowFits({ ...SE, showRouteTransport: true }, 52)).toBe(false);
+    // Without the row the board keeps 201.
+    expect(computeBoardMaxHeight({ ...SE, showRouteTransport: true, myClimbsHeight: 0 })).toBe(201);
+  });
+
+  it('never asks the status line for a row that is not there', () => {
+    expect(myClimbsRowFits({ ...SE, showRouteTransport: true }, 0)).toBe(true);
   });
 });

@@ -1,3 +1,5 @@
+import { offlineWriteFetch } from './offline-write-transport';
+import { enqueueMeasuredMutation as enqueue } from './offline-write-context';
 // Sends the phone's workout to the server (#6903) through the offline outbox:
 // at Start, at "Add a block", and once more just before END_SESSION with the
 // tick map from the run's tick log. docs/product/workout-stages.md, "Workouts on the
@@ -18,7 +20,6 @@ import {
   OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS,
   OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
   beginImmediateWrite,
-  enqueue,
   processMutation,
   getLocalUserId,
   isMutationPending,
@@ -28,7 +29,6 @@ import {
   type PendingMutation,
 } from '@boardsesh/offline-sync';
 import { getDatabaseHandle } from '../db';
-import { getOfflineSyncHttpClient } from '../lib/graphql/client';
 import { addErrorBreadcrumb, reportHandledError } from '../lib/error-reporting';
 import { nowMs } from '../lib/clock';
 import {
@@ -87,7 +87,7 @@ function noteSkippedWrite(reason: 'no-plan' | 'no-owner', path: 'live' | 'ended'
   });
 }
 
-const offlineSyncFetch: GraphQLFetch = (query, variables) => getOfflineSyncHttpClient().request(query, variables);
+const offlineSyncFetch: GraphQLFetch = offlineWriteFetch;
 
 /**
  * Screenshot captures replay recorded responses, and a write nobody recorded
@@ -135,7 +135,9 @@ async function queueWrite(
     return 'skipped';
   }
   const db = getDatabaseHandle();
-  if (!db) return sendDirectly(input);
+  if (!db) {
+    return sendDirectly(input);
+  }
   const { sessionId, revision } = input;
   let queued = false;
   let ownerMismatch = false;
@@ -157,7 +159,9 @@ async function queueWrite(
           // row at this revision and queues nothing more. A write that lost a
           // race to a newer one leaves that one alone and queues nothing.
           const { newerPending } = await supersedePendingSessionWorkouts(txn, sessionId, revision);
-          if (newerPending) return;
+          if (newerPending) {
+            return;
+          }
           await enqueue(
             txn,
             SESSION_WORKOUTS_OUTBOX_TABLE,
@@ -174,11 +178,17 @@ async function queueWrite(
     reportHandledError(error, { tags: { source: 'session-workout', kind: 'enqueue' } });
     return 'failed';
   }
-  if (ownerMismatch) noteSkippedWrite('no-owner', path);
-  if (!queued) return 'skipped';
+  if (ownerMismatch) {
+    noteSkippedWrite('no-owner', path);
+  }
+  if (!queued) {
+    return 'skipped';
+  }
   notifyOutboxChanged();
   drainMutationQueue(db, queryClient, offlineSyncFetch).catch((error: unknown) => {
-    if (__DEV__) console.warn('[session-workout] drain failed after queuing the workout:', error);
+    if (__DEV__) {
+      console.warn('[session-workout] drain failed after queuing the workout:', error);
+    }
   });
   return 'queued';
 }
@@ -195,9 +205,13 @@ async function lastCopyCovers(
   record: Pick<WorkoutRunRecord, 'sessionId' | 'revision' | 'sentDigest'>,
   digest: string,
 ): Promise<boolean> {
-  if (record.sentDigest !== digest || record.revision === undefined) return false;
+  if (record.sentDigest !== digest || record.revision === undefined) {
+    return false;
+  }
   const db = getDatabaseHandle();
-  if (!db) return true;
+  if (!db) {
+    return true;
+  }
   try {
     return await isMutationPending(db, sessionWorkoutIdempotencyKey(record.sessionId, record.revision));
   } catch {
@@ -210,7 +224,9 @@ function currentContent(
   sessionId: string,
 ): { record: WorkoutRunRecord; content: SessionWorkoutContent; digest: string } | null {
   const record = getWorkoutRunState();
-  if (record?.sessionId !== sessionId) return null;
+  if (record?.sessionId !== sessionId) {
+    return null;
+  }
   const content = buildSessionWorkoutContent(record);
   return content ? { record, content, digest: sessionWorkoutDigest(content) } : null;
 }
@@ -228,9 +244,13 @@ export async function enqueueSessionWorkoutWrite(
   sessionId: string | null | undefined,
   { queryClient, queueItems }: SessionWorkoutWriteOptions,
 ): Promise<SessionWorkoutWriteOutcome> {
-  if (!isServerSessionId(sessionId)) return 'skipped';
+  if (!isServerSessionId(sessionId)) {
+    return 'skipped';
+  }
   const record = getWorkoutRunState();
-  if (record?.sessionId !== sessionId) return 'skipped';
+  if (record?.sessionId !== sessionId) {
+    return 'skipped';
+  }
   if (queueItems && queueItems.length > 0) {
     const runItems = new Set(record.run.stages.flatMap((stage) => stage.itemUuids));
     addWorkoutRunClimbs(
@@ -247,17 +267,25 @@ export async function enqueueSessionWorkoutWrite(
   if (await lastCopyCovers(before.record, before.digest)) {
     // Covered, unless the run moved on while the outbox was read.
     const after = currentContent(sessionId);
-    if (!after || after.digest === before.digest) return 'skipped';
+    if (!after || after.digest === before.digest) {
+      return 'skipped';
+    }
   }
   // Built and numbered with no await between them, so of two overlapping
   // writes the one numbered higher always holds the newer run.
   const latest = currentContent(sessionId);
-  if (!latest) return 'skipped';
+  if (!latest) {
+    return 'skipped';
+  }
   const { content, digest } = latest;
   const revision = nextWorkoutRunRevision(sessionId, nowMs());
-  if (revision === null) return 'skipped';
+  if (revision === null) {
+    return 'skipped';
+  }
   const outcome = await queueWrite({ ...content, revision }, queryClient, ownerUserId, 'live');
-  if (outcome === 'queued' || outcome === 'sent') noteWorkoutRunSent(sessionId, revision, digest);
+  if (outcome === 'queued' || outcome === 'sent') {
+    noteWorkoutRunSent(sessionId, revision, digest);
+  }
   return outcome;
 }
 
@@ -277,13 +305,17 @@ export async function enqueueEndedSessionWorkout(
   record: WorkoutRunRecord,
   { queryClient, ownerUserId }: Pick<SessionWorkoutWriteOptions, 'queryClient'> & { ownerUserId: string | null },
 ): Promise<SessionWorkoutWriteOutcome> {
-  if (!isServerSessionId(record.sessionId)) return 'skipped';
+  if (!isServerSessionId(record.sessionId)) {
+    return 'skipped';
+  }
   const content = buildSessionWorkoutContent(record);
   if (!content) {
     noteSkippedWrite('no-plan', 'ended');
     return 'skipped';
   }
-  if (await lastCopyCovers(record, sessionWorkoutDigest(content))) return 'skipped';
+  if (await lastCopyCovers(record, sessionWorkoutDigest(content))) {
+    return 'skipped';
+  }
   return queueWrite(
     { ...content, revision: revisionAfter(record.revision, nowMs()) },
     queryClient,

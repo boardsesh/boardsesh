@@ -115,7 +115,9 @@ describe('play drawer section preferences', () => {
       },
     ],
   ])('keeps Active holds hidden after %s', async (_case, record) => {
-    if (record) storage.set('playDrawerSections', JSON.stringify(record));
+    if (record) {
+      storage.set('playDrawerSections', JSON.stringify(record));
+    }
     const module = await import('../play-drawer-sections-preference');
     const { visiblePlayDrawerSections } = await import('../../components/play-drawer/play-drawer-sections');
     const { result } = renderHook(module.usePlayDrawerSectionsPreference);
@@ -287,7 +289,9 @@ describe('play drawer section preferences', () => {
     act(() => drawer.result.current.hideAll());
     expect(settings.result.current.controls.every((control) => !control.visible)).toBe(true);
     const logbookToggle = settings.result.current.settingsSection.rows.find((row) => row.key === 'logbook');
-    if (logbookToggle?.kind !== 'toggle') throw new Error('Expected logbook toggle');
+    if (logbookToggle?.kind !== 'toggle') {
+      throw new Error('Expected logbook toggle');
+    }
     act(() => logbookToggle.onValueChange(true));
     expect(drawer.result.current.controls.find((control) => control.id === 'logbook')).toMatchObject({
       visible: true,
@@ -352,10 +356,11 @@ describe('play drawer section preferences', () => {
       const { result } = renderHook(module.usePlayDrawerSectionsPreference);
       await waitFor(() => expect(result.current.ready).toBe(true));
       act(() => result.current.setSection('similarClimbs', false));
-      for (let step = 0; step < 6; step += 1)
+      for (let step = 0; step < 6; step += 1) {
         act(() => {
           result.current.move('similarClimbs', -1);
         });
+      }
       expect(result.current.order).toEqual(MOVED_ORDER);
       expect(result.current.sections.similarClimbs).toBe(false);
       await waitFor(() => expect(storedRecord().order).toEqual(MOVED_ORDER));
@@ -529,7 +534,9 @@ describe('play drawer section preferences', () => {
       // Active holds is a section like the rest: it moves too.
       expect(result.current.controls.every((control) => control.movable)).toBe(true);
       const restore = rows.find((row) => row.key === 'restoreDefaults');
-      if (restore?.kind !== 'button') throw new Error('Expected a Restore defaults button');
+      if (restore?.kind !== 'button') {
+        throw new Error('Expected a Restore defaults button');
+      }
       expect(restore.disabled).toBe(false);
       act(() => restore.onPress());
       expect(result.current.controls.map((control) => control.id)).toEqual([

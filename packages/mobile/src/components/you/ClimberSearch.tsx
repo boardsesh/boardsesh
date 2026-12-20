@@ -1,5 +1,4 @@
 import { PressableSurface } from '../PressableSurface';
-import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PublicUserProfile, UserSearchResult } from '@boardsesh/shared-schema';
@@ -11,32 +10,14 @@ import { Button } from '../Button';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
+import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 
 export type SocialPerson = PublicUserProfile & {
   recentAscentCount?: number;
 };
 
-const SEARCH_DEBOUNCE_MS = 300;
-
-export function useDebouncedClimberSearch(searchQuery: string) {
-  const trimmedSearchQuery = searchQuery.trim();
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-
-  useEffect(() => {
-    if (trimmedSearchQuery.length < 2) {
-      setDebouncedSearchQuery('');
-      return;
-    }
-
-    const handle = setTimeout(() => setDebouncedSearchQuery(trimmedSearchQuery), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(handle);
-  }, [trimmedSearchQuery]);
-
-  const searchIsDebouncing = trimmedSearchQuery.length >= 2 && debouncedSearchQuery !== trimmedSearchQuery;
-  const canUseSearchQuery = trimmedSearchQuery.length >= 2 && debouncedSearchQuery === trimmedSearchQuery;
-
-  return { trimmedSearchQuery, debouncedSearchQuery, searchIsDebouncing, canUseSearchQuery };
-}
+/** Climber search waits for a pause in typing and two letters. */
+export const useDebouncedClimberSearch = (searchQuery: string) => useDebouncedSearchQuery(searchQuery);
 
 export function mapSearchResults(results: UserSearchResult[]): SocialPerson[] {
   return results.map((result) => ({

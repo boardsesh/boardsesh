@@ -64,7 +64,9 @@ const sqlState = (error: unknown): string | undefined => {
  * error only means the check did not complete.
  */
 export function writerQualificationRefusal(error: unknown): IdentityCopyPreconditionError {
-  if (error instanceof IdentityCopyPreconditionError) return error;
+  if (error instanceof IdentityCopyPreconditionError) {
+    return error;
+  }
   const verdict =
     (error instanceof Error && error.name === 'CredentialWriterQualificationError') ||
     (error instanceof Error &&
@@ -144,8 +146,9 @@ export async function assertIdentityCopyTables(client: postgres.Sql): Promise<vo
     !COPIED_COLUMNS.every((name) => present.has(name)) ||
     !present.has('manifest:writer_authority') ||
     !uniqueIndexes.some((index) => index.columns === SUBJECT_KEY)
-  )
+  ) {
     throw new IdentityCopyPreconditionError('MIRROR_TABLES_MISSING');
+  }
 }
 
 /**
@@ -188,9 +191,12 @@ export async function readIdentityCopySnapshot(client: postgres.Sql): Promise<Id
   } catch {
     throw new IdentityCopyPreconditionError('PRECONDITION_CHECK_UNAVAILABLE');
   }
-  if (!manifest || manifest.phase !== 'enforced' || manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION)
+  if (!manifest || manifest.phase !== 'enforced' || manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION) {
     throw new IdentityCopyPreconditionError('AUTHORITY_NOT_ENFORCED');
-  if (!fence.verified) throw fenceRefusal(fence.error);
+  }
+  if (!fence.verified) {
+    throw fenceRefusal(fence.error);
+  }
   return Object.freeze({
     projectionId: manifest.projectionId,
     epoch: manifest.writerEpoch,
@@ -228,7 +234,9 @@ export async function qualifyIdentityImport(
     throw writerQualificationRefusal(error);
   }
   const snapshot = await readIdentityCopySnapshot(client);
-  if (snapshot.authority !== 'current-store') throw new IdentityCopyPreconditionError('AUTHORITY_NOT_CURRENT_STORE');
+  if (snapshot.authority !== 'current-store') {
+    throw new IdentityCopyPreconditionError('AUTHORITY_NOT_CURRENT_STORE');
+  }
   assertIdentityCopyGates();
   return Object.freeze({ projectionId: snapshot.projectionId, epoch: snapshot.epoch });
 }

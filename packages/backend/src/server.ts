@@ -26,6 +26,7 @@ import {
 } from './handlers/request-guard';
 import { createPartnerAuthHandler } from './handlers/partner-auth';
 import { createPublicApiHandler } from './handlers/public-api/router';
+import { createGymMcpHandler } from './mcp/gyms/transport';
 import { handleDatabaseHealthCheck, handleHealthCheck } from './handlers/health';
 import { recordDbConnectRetry } from './services/db-health';
 import { handleSessionJoin } from './handlers/join';
@@ -45,13 +46,7 @@ import { staticPathToMediaRedirect } from './lib/media-url';
 import { getMediaPublicBaseUrl } from './storage/s3';
 import { handleRobotsTxt } from './handlers/robots';
 import { handleOgClimb } from './handlers/og-climb';
-import {
-  handleOgPlace,
-  handleOgPlaylist,
-  handleOgProfile,
-  handleOgSession,
-  handleOgSetter,
-} from './handlers/og-family';
+import { ogFamilyRouteFor } from './handlers/og-family';
 import { handleBoardRender, isBoardRenderPath } from './handlers/board-render';
 import { handleBoardGeometry, isBoardGeometryPath } from './handlers/board-geometry';
 import { initBoardRenderer } from './services/board-render';
@@ -68,6 +63,7 @@ import { pruneSyncDeletions } from './services/sync-deletions-prune';
 import { handleAuroraCredentials, handleAuroraCredentialsUnsynced } from './handlers/aurora-credentials';
 import { handleAuroraImport } from './handlers/aurora-import';
 import { handleMoonBoardImport } from './handlers/moonboard-import';
+import { handleGatedMoonBoardMigration } from './handlers/moonboard-migration-gate';
 import {
   handleKilterCredentialsCallback,
   handleKilterCredentialsFinalize,
@@ -95,12 +91,15 @@ import {
 } from './handlers/native-auth';
 import { handleApnsStats } from './handlers/apns-stats';
 import { handleCurrentStoreWebAuth } from './handlers/current-store-web-auth';
+import { handleCurrentStorePasswordLogin } from './handlers/current-store-password-login';
+import { handleCurrentStoreRegistration } from './handlers/current-store-registration';
 import { handleGuessLimitCommand } from './handlers/guess-limit-commands';
 import { GUESS_LIMIT_PREFIX } from '@boardsesh/auth-protocol';
 import { handleCurrentStoreWebOAuth } from './handlers/current-store-web-oauth';
 import { handleCurrentStoreBatchSystemUsers } from './handlers/current-store-batch-system-users';
 import { handleCurrentStoreLocationSync } from './handlers/current-store-location-sync';
 import { handleIntegrationOAuthStart, handleIntegrationOAuthCallback } from './handlers/integrations-oauth';
+import { handleStravaWebhook } from './handlers/strava-webhook';
 import { createYogaInstance } from './graphql/yoga';
 import { setupWebSocketServer } from './websocket/setup';
 import { warmRecentBetaLinksCache } from './graphql/resolvers/beta-videos/queries';
@@ -116,6 +115,7 @@ import { startApnsStaleTokenCleanup, stopApnsStaleTokenCleanup } from './service
 import { buildContentStateFromQueueState } from './services/apns/content-state';
 import { allocateBoardPresenceSeq, resolveBoardHolder } from './graphql/resolvers/board-presence/shared';
 import { kilterLiveSync } from './services/kilter-live-sync';
+import { auroraLiveSync } from './services/aurora-live-sync';
 import { registerBoardQueuePreviewHook } from './services/board-queue-preview';
 import { logger, setInstanceIdProvider } from './utils/logger';
 import { startBackendMemoryMonitoring } from './services/memory-monitor';
@@ -126,7 +126,6 @@ import { isClientAbortError } from './utils/http-errors';
 import { setDbConnectObserver } from '@boardsesh/db/client';
 import { captureFixedSystemOwnerOrderMode } from '@boardsesh/db/fixed-system-owner-order';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
-import { warnIfCheckoutBypassEnabled } from './services/cnc/checkout-bypass';
 import type { QueueEvent } from '@boardsesh/shared-schema';
 
 /**
@@ -152,7 +151,9 @@ export type ServerResources = {
 async function dispatchLiveActivityForSession(sessionId: string): Promise<void> {
   const queueState = await roomManager.getQueueState(sessionId);
   const contentState = buildContentStateFromQueueState(queueState);
-  if (!contentState) return;
+  if (!contentState) {
+    return;
+  }
   sendLiveActivityUpdate(sessionId, contentState);
 }
 
@@ -233,11 +234,15 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   // in which case boardConnection is omitted and the device keeps its own state.
   setSessionHolderResolver(async (sessionId: string) => {
     const boardId = await pubsub.getSessionBoard(sessionId);
-    if (boardId === null) return null;
+    if (boardId === null) {
+      return null;
+    }
     const holder = await resolveBoardHolder(Number(boardId));
     // No holder, or an anonymous (`conn:`) holder (null userId): we can't tell
     // whether it's this device or a peer, so omit boardConnection.
-    if (!holder || holder.userId == null) return null;
+    if (!holder || holder.userId == null) {
+      return null;
+    }
     return { holderUserId: holder.userId, holderDisplayName: holder.displayName ?? null };
   });
 
@@ -284,7 +289,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     const APNS_INSTANCE_REFRESH_MS = 30 * 1000;
 
     async function refreshApnsInstanceConfigMarker(): Promise<void> {
-      if (!redisClientManager.isRedisConnected()) return;
+      if (!redisClientManager.isRedisConnected()) {
+        return;
+      }
       try {
         const { publisher } = redisClientManager.getClients();
         const now = Date.now();
@@ -296,15 +303,20 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         let unconfiguredPeers = 0;
         const stalePeers: string[] = [];
         for (const [peerId, raw] of Object.entries(all)) {
-          if (peerId === instanceId) continue;
+          if (peerId === instanceId) {
+            continue;
+          }
           try {
             const parsed = JSON.parse(raw) as { configured: boolean; ts: number };
             if (now - parsed.ts > APNS_INSTANCE_STALE_MS) {
               stalePeers.push(peerId);
               continue;
             }
-            if (parsed.configured) configuredPeers++;
-            else unconfiguredPeers++;
+            if (parsed.configured) {
+              configuredPeers++;
+            } else {
+              unconfiguredPeers++;
+            }
           } catch {
             stalePeers.push(peerId);
           }
@@ -334,14 +346,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         logger.warn('[APNs] Initial config marker refresh failed:', err);
       });
     }, 5_000);
-    if (typeof initialApnsConfigDelay.unref === 'function') initialApnsConfigDelay.unref();
+    if (typeof initialApnsConfigDelay.unref === 'function') {
+      initialApnsConfigDelay.unref();
+    }
 
     apnsInstanceConfigInterval = setInterval(() => {
       refreshApnsInstanceConfigMarker().catch((err) => {
         logger.warn('[APNs] Config marker refresh failed:', err);
       });
     }, APNS_INSTANCE_REFRESH_MS);
-    if (typeof apnsInstanceConfigInterval.unref === 'function') apnsInstanceConfigInterval.unref();
+    if (typeof apnsInstanceConfigInterval.unref === 'function') {
+      apnsInstanceConfigInterval.unref();
+    }
   }
 
   // Wire PubSub queue events to APNs Live Activity updates.
@@ -357,12 +373,16 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   ]);
 
   pubsub.addQueueEventHook((sessionId: string, event: QueueEvent) => {
-    if (!APNS_RELEVANT_EVENTS.has(event.__typename)) return;
+    if (!APNS_RELEVANT_EVENTS.has(event.__typename)) {
+      return;
+    }
     // Skip the queue-state read entirely when APNs is disabled —
     // sendLiveActivityUpdate would be a no-op, so the getQueueState round-trip
     // (Postgres read on miss, Redis on hit) is pure waste on every queue
     // mutation when env vars aren't configured.
-    if (!isApnsConfigured()) return;
+    if (!isApnsConfigured()) {
+      return;
+    }
 
     // Errors are intentionally swallowed: a failed Live Activity dispatch must
     // not crash the queue-event consumer or surface to the originating GraphQL
@@ -398,6 +418,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   // Both read PARTNER_OAUTH_MODE once. A request can never change it.
   const handlePartnerAuth = createPartnerAuthHandler();
   const handlePublicApi = createPublicApiHandler();
+  const handleGymMcp = createGymMcpHandler();
 
   /**
    * Custom request handler that routes requests to appropriate handlers
@@ -415,12 +436,21 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       // Partner OAuth's exact routes and the public /v1 API on
       // api.boardsesh.com. With the mode off, the default, both answer false
       // for everything.
-      if (await handlePartnerAuth(req, res)) return;
-      if (await handlePublicApi(req, res)) return;
+      if (await handlePartnerAuth(req, res)) {
+        return;
+      }
+      if (await handlePublicApi(req, res)) {
+        return;
+      }
+      if (await handleGymMcp(req, res)) {
+        return;
+      }
 
       // api.boardsesh.com answers only its own route list, so this stays ahead
       // of every route below.
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
 
       // Health check endpoint
       if (pathname === '/health' && req.method === 'GET') {
@@ -449,30 +479,12 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
-      // Share-card family: playlist, session, profile and setter cards, rendered through the same
-      // pipeline as the climb card but answered from the database on every request.
-      if (pathname === '/og/playlist' && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
-        await handleOgPlaylist(req, res, url);
-        return;
-      }
-
-      if (pathname === '/og/session' && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
-        await handleOgSession(req, res, url);
-        return;
-      }
-
-      if (pathname === '/og/profile' && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
-        await handleOgProfile(req, res, url);
-        return;
-      }
-
-      if (pathname === '/og/setter' && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
-        await handleOgSetter(req, res, url);
-        return;
-      }
-
-      if (pathname === '/og/place' && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
-        await handleOgPlace(req, res, url);
+      // Share-card family: playlist, session, profile, profile recap, setter and place cards,
+      // rendered through the same pipeline as the climb card but answered from the database on
+      // every request.
+      const ogFamilyRoute = ogFamilyRouteFor(pathname);
+      if (ogFamilyRoute && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
+        await ogFamilyRoute(req, res, url);
         return;
       }
 
@@ -654,6 +666,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
+      if (
+        [
+          '/api/moonboard-migration/account',
+          '/api/moonboard-migration/request',
+          '/api/moonboard-migration/status',
+          '/api/moonboard-migration/cancel',
+        ].includes(pathname)
+      ) {
+        await handleGatedMoonBoardMigration(req, res);
+        return;
+      }
+
       if (pathname === '/api/moonboard-import' && (req.method === 'POST' || req.method === 'OPTIONS')) {
         await handleMoonBoardImport(req, res);
         return;
@@ -712,7 +736,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           // A path this does not recognise falls through to the proxy below,
           // which applies the same validation — so a null here is never a hole.
           if (target) {
-            if (!applyCorsHeaders(req, res)) return;
+            if (!applyCorsHeaders(req, res)) {
+              return;
+            }
             res.writeHead(302, { Location: target, 'Cache-Control': 'public, max-age=3600' });
             res.end();
             return;
@@ -827,6 +853,14 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         await handleCurrentStoreBatchSystemUsers(req, res);
         return;
       }
+      if (pathname.startsWith('/api/internal/auth/current-store/password/v1/')) {
+        await handleCurrentStorePasswordLogin(req, res);
+        return;
+      }
+      if (pathname.startsWith('/api/internal/auth/current-store/registration/v1/')) {
+        await handleCurrentStoreRegistration(req, res);
+        return;
+      }
       if (pathname === '/api/internal/auth/current-store/signout') {
         await handleCurrentStoreWebSignOut(req, res);
         return;
@@ -835,7 +869,10 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         await handleCurrentStoreWebSession(req, res);
         return;
       }
-      if (pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/')) {
+      if (
+        pathname.startsWith('/api/internal/auth/current-store/web-oauth/v1/') ||
+        pathname.startsWith('/api/internal/auth/current-store/pre-enforcement-web-oauth/v1/')
+      ) {
         await handleCurrentStoreWebOAuth(req, res);
         return;
       }
@@ -895,6 +932,11 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
+      if (pathname === '/integrations/strava/webhook') {
+        await handleStravaWebhook(req, res, url);
+        return;
+      }
+
       // External-platform integration OAuth (browser navigations from the
       // mobile in-app browser). Path: /integrations/<provider>/{start,callback}.
       if (pathname.startsWith('/integrations/') && req.method === 'GET') {
@@ -914,14 +956,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       // GraphQL endpoint - delegate to Yoga
       if (pathname === '/graphql') {
         // Apply CORS for GraphQL requests
-        if (!applyCorsHeaders(req, res)) return;
+        if (!applyCorsHeaders(req, res)) {
+          return;
+        }
 
         // Yoga builds its URL as `http://<Host><target>`, which an absolute-form
         // target turns into an invalid URL and a 500 carrying a stack trace. It
         // reads `originalUrl` first, so `req.url` stays as sent: the region trust
         // check in utils/flag-country.ts compares it to the path Cloudflare clears
         // that header on, and a rewrite would make other forms pass as that path.
-        if (!req.url?.startsWith('/')) Object.assign(req, { originalUrl: url.pathname + url.search });
+        if (!req.url?.startsWith('/')) {
+          Object.assign(req, { originalUrl: url.pathname + url.search });
+        }
 
         // Yoga handles the request and writes directly to the response
         await yoga.handle(req, res);
@@ -939,7 +985,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           socketDestroyed: res.socket?.destroyed,
         })
       ) {
-        logger.info('Request aborted by client', { method: req.method, url: req.url });
+        logger.info('Request aborted by client', { method: req.method, url: req.url?.split('?')[0] });
         // An upstream reset carries the same codes, with the client still waiting.
         dropUnfinishedResponse(res);
         return;
@@ -977,7 +1023,6 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   logger.info(`Boardsesh Backend starting on port ${PORT}...`);
   // Dev-only Stripe bypass. Loud, once, at boot: a stack that hands out
   // licensed packs without a payment must never be a surprise.
-  warnIfCheckoutBypassEnabled();
   // Whether this process reports to the production Sentry/PostHog projects is
   // inferred, not configured (see @boardsesh/db/client/config), so say the answer
   // out loud at boot: a developer chasing a missing event shouldn't have to guess
@@ -1037,7 +1082,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
     // Once-a-minute per-client operation summary (services/client-usage.ts).
     startClientUsageReporter();
-    if (readPartnerOAuthMode() !== 'off') startPublicApiUsageReporter();
+    if (readPartnerOAuthMode() !== 'off') {
+      startPublicApiUsageReporter();
+    }
 
     // Popular board configs have no boot step: a pg-boss job refreshes them
     // (services/popular-board-configs.ts), so a deploy costs the database
@@ -1071,6 +1118,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   async function shutdownServices(): Promise<void> {
     eventBroker.shutdown();
     await kilterLiveSync.shutdown().catch((error: unknown) => logger.warn('[KilterLive] Shutdown failed', { error }));
+    await auroraLiveSync.shutdown().catch((error: unknown) => logger.warn('[AuroraLive] Shutdown failed', { error }));
 
     // Detach the board-queue-preview producer first: it clears any pending
     // debounce timers, so no preview publish can race the Redis/DB teardown
@@ -1159,13 +1207,17 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   const runSyncDeletionsPrune = async () => {
     try {
       const prunedCount = await pruneSyncDeletions();
-      if (prunedCount > 0) logger.info(`[Sync] Pruned ${prunedCount} expired sync_deletions tombstones`);
+      if (prunedCount > 0) {
+        logger.info(`[Sync] Pruned ${prunedCount} expired sync_deletions tombstones`);
+      }
     } catch (error) {
       logger.error('[Sync] sync_deletions prune failed:', error);
     }
   };
   const initialPruneDelay = setTimeout(() => void runSyncDeletionsPrune(), 5 * 60 * 1000);
-  if (typeof initialPruneDelay.unref === 'function') initialPruneDelay.unref();
+  if (typeof initialPruneDelay.unref === 'function') {
+    initialPruneDelay.unref();
+  }
   // Node Timeouts clear with clearInterval too, so the one-shot delay joins the
   // same cleanup list — a shutdown inside the 5-minute window must not fire the
   // prune against a closing DB pool.

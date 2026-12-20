@@ -29,7 +29,9 @@ export function useSnapshotManifest(): SnapshotManifest | null {
       // `enabled` below already gates this, but an early return keeps the type
       // honest rather than relying on an optional chain to feed `undefined` into
       // the parser.
-      if (!snapshotSource) return null;
+      if (!snapshotSource) {
+        return null;
+      }
       return parseSnapshotManifest(await snapshotSource.fetchManifest());
     },
     enabled: !!snapshotSource,

@@ -37,12 +37,15 @@ export function bootIosCaptureDevice({
     console.log(
       `[ios-boot] ${operation} completed in ${durationMs}ms with status ${result.status}; evidence: ${evidencePath}`,
     );
-    if (result.status !== 0)
+    if (result.status !== 0) {
       throw new Error(
         `Simulator ${operation} failed: ${result.stderr || result.stdout || result.status}; evidence: ${evidenceDir}`,
       );
+    }
   };
-  if (device.state !== 'Booted') checked('boot', ['simctl', 'boot', device.udid], 120_000);
+  if (device.state !== 'Booted') {
+    checked('boot', ['simctl', 'boot', device.udid], 120_000);
+  }
   // Fresh capture simulators perform first-boot setup; the release smoke's 180s
   // budget timed out on both iPad and iPhone CI hosts before app installation.
   checked('bootstatus', ['simctl', 'bootstatus', device.udid, '-b'], 600_000);

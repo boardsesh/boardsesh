@@ -34,8 +34,12 @@ function render(template: string, values: Record<string, number>): string {
 function translate(key: string, values: Record<string, number>): string {
   const path = key.split('.');
   let node: unknown = catalog;
-  for (const segment of path) node = (node as Record<string, unknown>)[segment];
-  if (typeof node !== 'string') throw new Error(`no en-US boards string at ${key}`);
+  for (const segment of path) {
+    node = (node as Record<string, unknown>)[segment];
+  }
+  if (typeof node !== 'string') {
+    throw new Error(`no en-US boards string at ${key}`);
+  }
   return render(node, values);
 }
 
@@ -74,6 +78,8 @@ describe('spray cap copy', () => {
 
     // And no placeholder survived: a sentence that still reads "{{max}}" is a
     // call site that forgot the values object, which the checks above would miss.
-    for (const [key, value] of Object.entries(rendered)) expect(value, key).not.toContain('{{');
+    for (const [key, value] of Object.entries(rendered)) {
+      expect(value, key).not.toContain('{{');
+    }
   });
 });

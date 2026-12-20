@@ -35,6 +35,15 @@ attempted build has passed, and only then do the deploy jobs run —
 runs at all is controlled by the `WEB_DEPLOY_TARGETS` Production-environment
 variable — see [Web deploy targets](#web-deploy-targets) below.
 
+When a server image is also changing, `prepare-app-web` exports the browser
+app in parallel. Only the verified archive from this run is eligible for release.
+See [Expo browser deployment](expo-web-deployment.md) for the optional PR
+comparison. PR results never gate a merge or supply production bytes.
+
+`deploy-app-web` publishes the browser app after any required database migration
+and backend deployment succeed. Releases that only change the app can publish
+when both of those jobs skip.
+
 `stage-mobile-ota` calls the mobile publisher to upload the exact iOS and Android
 exports to the tester-only `pr-staging` branch during those builds. It archives
 both exports and their runtime fingerprints. `promote-mobile-ota` waits for the
@@ -226,6 +235,199 @@ Production-environment config this needs:
 | `WEB_DEPLOY_TARGETS`     | var  | The switch above. Absent is fine — it means `railway`.                      |
 | `RAILWAY_WEB_SERVICE_ID` | var  | The Railway `web` service. Required before targeting railway.               |
 | `RAILWAY_WEB_ORIGIN`     | var  | Direct `https://*.up.railway.app` smoke origin; custom domains are rejected. |
+
+### Web response retention and out-of-memory recovery
+
+Public catalogue requests pass through a small Node HTTP preload before Next's
+standalone handler. It limits active renders across IPs and user agents, including
+HTML and RSC requests in every locale. The default is 16 concurrent renders with
+no waiting queue. `WEB_PUBLIC_RENDER_MAX_CONCURRENCY` accepts 1–256; invalid values
+use 16. `WEB_PUBLIC_RENDER_TIMEOUT_MS` accepts 1–60000 and defaults to 10000 ms.
+Climb views/lists, setter/profile pages, playlists and gym pages share that budget.
+Health, authentication, APIs, app traffic and static assets are exempt.
+
+A full budget answers `503`, `Retry-After: 5` and `no-store`, without entering
+Next or setting cookies. A render deadline does the same before headers; after
+streaming starts it closes the response, which reaches Next's cancellation hook.
+A slot is released only after both the response terminates and the original
+handler settles. A hung backend cannot return a slot by merely closing a socket.
+The normal Next standalone bootstrap and its SIGTERM draining remain in charge.
+
+On 2026-11-25 UTC, Railway MCP read-back verified
+`boardsesh-web` / `production` has `deploy.drainingSeconds: 10`; it was previously
+absent. This configuration applies on the next deployment. No redeployment was
+triggered for that setting change, so the read-back is not evidence that the
+currently running deployment has activated the new drain window.
+
+The guard also stops admission at 70% of V8's actual heap limit and resumes at
+60%, independent of the larger container memory ceiling. Every 30 seconds of
+activity it emits one `[PublicPageLoadGuard]` aggregate with counters, active and
+peak renders, heap usage/limit, pressure duration and event-loop p99. It never
+records request paths or identities. Pressure that does not recover remains
+visible in `pressureMs`; there is no automatic restart concealing retained
+objects. Refusing renders can leave V8 idle with collectible objects. The Railway
+web image and soak enable `--expose-gc`. After 30 seconds of pressure the reporter
+requests an asynchronous major collection at most once a minute, with no overlap.
+Check `collectionRequests` and `collectionErrors` alongside `pressureMs`. If heap
+stays above 60% after collection, investigate retained objects. Admission stays
+closed until measured heap recovers. Without the flag, natural GC still applies.
+
+After five continuous minutes of pressure, the next 30-second report sends
+one Sentry error per process and episode with `component=public-page-load-guard`.
+The recovery log records the first measurement at or below 60%. Rejection and
+collection counts are process totals. Compare their changes on the same replica.
+
+On 17 December 2026 UTC, one web replica rejected catalogue traffic for over
+18 hours while health checks still passed. Check the affected replica's
+`pressureMs`, `active` and `admitted` alongside Railway HTTP status counts for
+`/view/`. If admission stays closed after repeated collections, retain the
+aggregate logs and deployment ID. Use the normal production replacement
+procedure for the last known good image. Confirm real climb HTML returns 200,
+the missing-climb probe returns 404 with CDN no-store, and admissions increase
+on the replacement. Watch pressure and 503 counts for 24 hours.
+
+The isolated production soak uses an already-built standalone artifact and the
+seeded local database/backend. Build the artifact with the CI Docker web context;
+do not run `vp run build` against a developer's active Next cache. Export at least
+10,000 distinct real public climb paths to a JSON array, then run:
+
+```sh
+vp exec node packages/web/scripts/public-page-soak.mjs \
+  --standalone-dir <standalone/packages/web> --paths-file <climb-paths.json> \
+  --minutes 60 --requests-per-minute 800 --output <soak-report.json>
+```
+
+`DATABASE_URL` and `BACKEND_INTERNAL_URL` must point to loopback fixtures; the
+harness refuses configured production database/backend hosts and non-loopback
+HTTP fetches. `BACKEND_INTERNAL_URL` includes the full `/graphql` endpoint path.
+An isolated Docker run may opt into the Docker host alias with
+`--allow-docker-host`. The test-only sampler records natural heap usage every
+minute and requests full GC only at minutes 30 and 60, to measure retained growth
+without a forced collection masking pressure recovery each minute. Both the
+pre-GC and post-GC values are recorded. Passing requires 60 minutes, no heap exhaustion or
+transport/500/502 failures, at least half of requests successfully rendering real
+climb bodies, no more than 16 active renders, and less than 64 MiB retained-heap growth
+over the final 30 minutes. The two retention samples are taken after in-flight
+requests drain, and the driver must achieve at least 90% of its requested rate.
+The report records source hashes, optional beta/related-section failures and
+Next's final shutdown code/duration. At least half of successful bodies must
+include available related content; heap-pressure rejections or a forced shutdown
+make the run fail. Stop the producer before judging Next's drain behavior.
+A shorter diagnostic run intentionally cannot pass. For local diagnosis add
+`--minutes 2 --snapshot-dir <private-ignored-directory>` to capture a drained
+post-GC heap each minute. Use a separate standalone directory away from the
+typecheck build. Include matching public board-slug URLs for burst testing.
+Snapshots may contain secrets. Keep them local, exclude them from artifacts
+and delete them after inspecting the retaining paths.
+The ordinary HTTP tests separately exercise overload, deadlines and cancellation;
+a synthetic HTTP handler alone does not prove production Next retention.
+
+Climb documents default to private/no-store on the browser and shared caches.
+A production web process with working purge credentials can give Cloudflare
+30 days for eligible anonymous catalogue HTML. Follow the [activation and
+rollback procedure](cloudflare.md#public-catalogue-climb-html) before enabling
+or scaling this feature. The backend recommendation cache retains candidate
+IDs and checks visibility on each origin render.
+
+The `Public page sustained load` Actions workflow runs this check on a fresh
+Linux runner with current production web/backend images, the digest-pinned
+seeded development database and Redis. It has a 120-minute job limit, including
+the 60-minute measurement. Internal PRs that change
+`.github/workflows/public-page-soak.yml` trigger it; after the workflow reaches
+the default branch, use Actions → Public page sustained load → Run workflow
+and select the ref to validate. Ordinary app PRs and schedules do not start it.
+Download `public-page-soak-<run-id>-<attempt>` for the canonical corpus,
+report, runtime/fixture logs and host/container resource samples, including on
+failure. A failed or missing report leaves the sustained-load gate unmet.
+
+The web-local [Next 16.4.6 patch](../../packages/web/patches/next@16.4.6.patch)
+releases request state from closed responses. Next's response adapter registers
+close callbacks with `once`, including its CJS, ESM and bundled production
+implementations. The generated App Router page and API-route templates also
+register their raw response hooks once: those hooks bypass the response adapter
+and feed `AfterContext` directly. Keep both CJS and ESM templates covered when
+upgrading Next. Every raw response hook invokes callbacks immediately when the
+response is already closed, preserving the original response as their receiver.
+Aborted route loading and stale-cache background rendering can reach this case;
+registering another event listener would wait for a close event that already ran.
+New work units first registered with `after()` after closure retain Next's
+existing render/action phase. This patch preserves that upstream behavior and
+does not modify `AfterContext` internals.
+Previously, callbacks remained attached after close and could
+keep `AfterContext`, work-unit stores and render/fetch state alive whenever
+another owner retained the response. A controlled test holding 100 closed
+responses retained all 100 request graphs before the change and none afterwards;
+callback order, `after()` tasks and fetch-metric cleanup were preserved.
+
+In the production Turbopack App Router renderer, the patch also replaces the
+lazy stack of the successful render's cache abort reason with a fixed string.
+The signal still aborts with the original Error type and message. Failure stacks
+are unchanged. V8's unformatted stack held the Node Immediate receiver, whose
+queue links reached other requests' async stores. A long-lived socket retaining
+one render could therefore keep many completed responses alive. In a two-minute
+local board-slug burst at 2,400 attempts/minute, the second drained snapshot
+showed 898 responses on that chain before the change and zero after it. This
+reproduces a retention mechanism locally. No production heap was captured.
+On Next upgrades run the installed-renderer retention fixture and repeat the
+soak before removing the patch or changing the runtime variant.
+
+The same patch removes a duplicate upstream-response abort listener from the
+HTTP proxy. Its common cleanup already destroys that response on downstream
+close. The pre-response abort hook remains and is one-shot. This removes the
+extra listener on the `/monitoring` tunnel without increasing EventEmitter
+limits. Regression coverage exercises normal delivery, gzip, client disconnects
+and upstream errors. When upgrading Next, verify these lifecycle contracts
+against the installed package before retiring the patch. Keep web-only patches
+under `packages/web/patches`; the mobile fingerprint hashes the root `patches`
+directory.
+
+Next 16.4.6 includes [the Flight client-abort fix](https://github.com/vercel/next.js/pull/96715)
+upstream, so the local patch no longer modifies Flight stream helpers.
+It registers a one-shot close callback before React pipes into the destination,
+and aborts an unfinished render with the `ResponseAborted` cancellation reason.
+Next's existing error handler recognizes that reason and leaves genuine render
+errors reportable. Both module formats and every bundled App Router runtime
+carry the upstream fix. The installed-package regression test uses real React
+Flight rendering and loopback HTTP disconnects,
+and verifies that pending components stop rendering after cancellation.
+
+During the 2026-11-23 incident, Railway retained
+five `FATAL ERROR: ... JavaScript heap out of memory` messages. Node 22's unset
+heap setting resolved to approximately 1,956 MiB, and the pre-crash GC output
+reported about 1,830 MiB still used. The container's peak RSS was about 2.55 GB,
+below its 4,000,000,000-byte limit. The temporary service variable
+`NODE_OPTIONS=--max-old-space-size=2560` added headroom during investigation;
+it is not the retention fix. Restore the prior unset value after verifying
+the repaired build. Old-space limits are in MiB and do not include all process
+memory. Leave room for young-generation memory, native allocations and buffers;
+see [Node's memory-limit guidance](https://nodejs.org/download/release/latest-v22.x/docs/api/cli.html#--max-old-space-sizesize-in-mib).
+
+For a repeat incident:
+
+1. Read the failed deployment's fatal line and GC output. Separate a V8 heap
+   failure from a container memory-limit kill and database-read timeouts.
+2. Check `NODE_OPTIONS`, the actual runtime heap limit, container memory usage
+   and HTTP error rate before changing a limit. A green `/api/health` alone
+   does not establish that database-backed pages work.
+3. After a variable change, follow its exact deployment ID to `SUCCESS` and
+   verify the live health response's deployment and release identities.
+4. Verify closed responses no longer retain render-close callbacks, then
+   observe memory and 5xx responses under real traffic across the prior failure
+   interval. The observed restarts were roughly 18–20 minutes apart. Continued
+   growth needs retention investigation, rather than repeated limit increases.
+   Verify the deployment after restoring the prior `NODE_OPTIONS` value too.
+
+The same incident emitted `MaxListenersExceededWarning` for 11 `close` listeners
+on individual responses. A bounded runtime capture located the warning in
+Next's `httpxy.handleResponse → Readable.pipe → ServerResponse.once` proxy path.
+That stack identified the threshold crossing; it did not prove an accumulating
+proxy leak. A local proxy/compression/Sentry experiment reproduced warnings
+without accumulating responses, while the separate render-state experiment
+established the retained callback edge. Do not globally increase listener
+limits or describe warning suppression as an OOM fix. Prefer a bounded warning
+stack and allocation sample; close any diagnostic inspector and remove temporary
+hooks afterwards. Heap-object queries can trigger full GC. A near-limit full
+heap snapshot needs additional memory and can interrupt the service.
 
 ## Railway deploy identity and automatic recovery
 
@@ -478,6 +680,14 @@ No completed historical measurement substitutes for those checks on a new move.
 
 ## Rollback runbook (web on Railway)
 
+After same-origin Next assets ship, choose only a rollback image with production
+retained-asset support. A pre-compatibility image cannot serve missing chunks for
+cached HTML or open tabs. Keep that floor even when restoring a CDN asset prefix;
+see [the retained asset contract](static-assets.md#retained-nextjs-build-assets).
+The automated path proves its exact rollback deployment before ready image aliases
+move and again before redeploy. A held build still runs the alias proof using the
+actual Production service ID and origin variables.
+
 > **Order matters, and nothing enforces it.** Set the hold **before** you roll
 > back in the Railway dashboard. `check-rollback` used to read Vercel's Instant
 > Rollback state and refuse to promote over a mitigation; Railway exposes no
@@ -509,6 +719,33 @@ served as the warm rollback during the cut-over window is gone. Steps 2 and 3
 above — the dashboard rollback and the immutable `:sha-<short>` retag — are the
 web rollback levers.
 
+## Measure deployment time
+
+Run `vp exec tsx scripts/deploy-timings.ts 30` with a GitHub login that can read
+Actions. It returns JSON for the latest 30 successful main pushes that shipped
+a service and the 30 before those. The median target is below 300 seconds.
+Compare equivalent service lists and check the slowest 10% as well. The report
+lists failed, cancelled and no-deploy runs separately.
+
+The clock starts when GitHub creates the workflow run (the closest available
+proxy for push time). It stops when the last deployment or mobile verification
+job completes. Job timings include queue time, duration, completion offset and
+individual steps in seconds. Use the last completion offset rather than adding
+parallel jobs. The final job time includes follow-up work like notifications.
+Partial retries count from the original run creation time.
+
+The December 18 baseline through [run 50193737388](https://github.com/boardsesh/boardsesh/actions/runs/50193737388)
+was 1,055.5 seconds at the median and 1,716 seconds at p90. One of 30 shipped
+in under five minutes. Measure another 30 after rollout before claiming a win.
+
+The web context keeps all workspace manifests for the frozen install and copies
+only the web dependency tree into the source layer. GitHub-hosted runners discard
+the VM after the job, so they skip Buildx removal. Persistent runners still
+remove the local builder reference. The migration job installs the database
+workspace and its dependency tree. It runs the connection and migration checks
+on every eligible release. Railway summaries show observed state transitions
+and the final confirmation time, including time waiting for the platform.
+
 ## Benchmark Next asset publication
 
 `benchmark-next-static-assets.yml` is a manual, main-only benchmark on a
@@ -533,7 +770,15 @@ If an object is deleted after preflight, the conditional upload can recreate the
 same immutable bytes; the benchmark stops when it detects a created object,
 unexpected request errors or retries. The measurements cover an already-published
 asset set, not first-upload propagation. The workflow does not promote an image,
-deploy an application, or change the normal publisher's five-request limit.
+deploy an application, or change the production rate.
+
+The Production variable `NEXT_STATIC_REQUESTS_PER_SECOND` accepts `10` or `20`.
+Unset it to restore the default of five. Other values also use five. Before
+raising the limit, check the retained benchmark and test first uploads on an
+isolated store and CDN. Verify hashes, metadata and headers on both CDN requests.
+During publication the first retry lowers the shared rate to five for the rest
+of the job. Reset the variable on throttling or verification errors. Integrity
+failures still block image promotion.
 
 ## Where the images are built
 
@@ -728,13 +973,14 @@ They never go in the repo, the i18n catalogs, an issue or an analytics event.
 
 `/` (and only `/`) shows a closable banner asking visitors to go monthly on
 days 1 to 7 of every month, in UTC: from 00:00 on the 1st up to but not
-including 00:00 on the 8th. UTC keeps the server and the browser in agreement
-without knowing where the visitor is; in Sydney it runs from 10 or 11 am on the
-1st. It also waits for a monthly Payment Link: with neither
-`SUPPORT_MONTHLY_LINKS_AUD` nor `SUPPORT_MONTHLY_LINKS_USD` set, the server
-renders nothing for it. Outside the window the server renders nothing and the
-browser checks its own clock again. It is a strip fixed to the bottom of the
-viewport, so it never moves the hero.
+including 00:00 on the 8th. UTC gives every visitor the same window; in Sydney
+it runs from 10 or 11 am on the 1st. The static homepage HTML never includes the
+banner. After hydration, the browser reads monthly-link availability from the
+uncached public health response, checks the UTC date and remembered preferences,
+then loads the banner. With neither `SUPPORT_MONTHLY_LINKS_AUD` nor
+`SUPPORT_MONTHLY_LINKS_USD` configured, it stays hidden. Browser back navigation
+and returning to the tab refresh those checks. It is a strip fixed to the
+bottom of the viewport, so it never moves the hero.
 
 It shows on every visit in the window until closed. A close hides it for the
 rest of that month (`supportBanner:closedMonth` in IndexedDB,

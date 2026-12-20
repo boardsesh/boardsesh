@@ -27,7 +27,9 @@ const MAX_HTML_BYTES = 1024 * 1024;
 const INSTAGRAM_USERNAME_REGEX = /^[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/i;
 
 function sanitizeInstagramUsername(candidate: string | null | undefined): string | null {
-  if (!candidate) return null;
+  if (!candidate) {
+    return null;
+  }
   return INSTAGRAM_USERNAME_REGEX.test(candidate) ? candidate : null;
 }
 
@@ -65,7 +67,9 @@ async function readBodyWithCap(res: Response, maxBytes: number): Promise<string>
   let html = '';
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      break;
+    }
     total += value.length;
     if (total > maxBytes) {
       try {
@@ -141,9 +145,13 @@ function decodeJsonString(s: string): string {
  */
 function extractDivContentByClass(html: string, className: string): string | null {
   const classMatch = new RegExp(`class=["']${className}["']`, 'i').exec(html);
-  if (!classMatch) return null;
+  if (!classMatch) {
+    return null;
+  }
   const openTagEnd = html.indexOf('>', classMatch.index);
-  if (openTagEnd === -1) return null;
+  if (openTagEnd === -1) {
+    return null;
+  }
   const contentStart = openTagEnd + 1;
   const divTag = /<(\/?)div\b[^>]*>/gi;
   divTag.lastIndex = contentStart;
@@ -151,7 +159,9 @@ function extractDivContentByClass(html: string, className: string): string | nul
   let match: RegExpExecArray | null;
   while ((match = divTag.exec(html)) !== null) {
     depth += match[1] ? -1 : 1;
-    if (depth === 0) return html.slice(contentStart, match.index);
+    if (depth === 0) {
+      return html.slice(contentStart, match.index);
+    }
   }
   return null;
 }
@@ -174,14 +184,18 @@ export function extractInstagramCaption(html: string, username: string | null): 
   );
   if (fromEdge) {
     const text = cap(decodeJsonString(fromEdge[1]));
-    if (text) return text;
+    if (text) {
+      return text;
+    }
   }
 
   // Require a `{`/`,` before the key so we don't latch onto "accessibility_caption".
   const fromCaptionField = html.match(/[,{]\s*"caption"\s*:\s*"((?:\\.|[^"\\])*)"/);
   if (fromCaptionField) {
     const text = cap(decodeJsonString(fromCaptionField[1]));
-    if (text) return text;
+    if (text) {
+      return text;
+    }
   }
 
   const captionDiv = extractDivContentByClass(html, 'Caption');
@@ -206,7 +220,9 @@ export function extractInstagramCaption(html: string, username: string | null): 
       text = text.slice(username.length).trim();
     }
     const capped = cap(text);
-    if (capped) return capped;
+    if (capped) {
+      return capped;
+    }
   }
 
   const ogDescription = html.match(/property=["']og:description["']\s+content=["']([^"']*)["']/i)?.[1];
@@ -218,7 +234,9 @@ export function extractInstagramCaption(html: string, username: string | null): 
       .replace(/^["“]([\s\S]*)["”]$/, '$1')
       .trim();
     const text = cap(stripped || decoded);
-    if (text) return text;
+    if (text) {
+      return text;
+    }
   }
 
   return null;
@@ -265,7 +283,9 @@ export function maintainInstagramMetaCache() {
 
 async function fetchInstagramMetaUncached(url: string): Promise<UncachedResult> {
   const mediaId = getInstagramMediaId(url);
-  if (!mediaId) return { status: 'gone' };
+  if (!mediaId) {
+    return { status: 'gone' };
+  }
   const embedUrl = `https://www.instagram.com/p/${mediaId}/embed/captioned/`;
 
   let html: string;
@@ -278,7 +298,9 @@ async function fetchInstagramMetaUncached(url: string): Promise<UncachedResult> 
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       cache: 'no-store',
     });
-    if (!res.ok) return { status: 'transient_error', tripBreaker: true };
+    if (!res.ok) {
+      return { status: 'transient_error', tripBreaker: true };
+    }
     html = await readBodyWithCap(res, MAX_HTML_BYTES);
   } catch (err) {
     // Body-cap rejections are a self-defense, not an IG-availability signal.
@@ -353,7 +375,9 @@ async function fetchInstagramMetaUncached(url: string): Promise<UncachedResult> 
 
 export async function fetchInstagramMeta(url: string): Promise<InstagramMetaResult> {
   const cached = metaCache.get(url);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   // Circuit open: short-circuit to transient_error without making a network
   // call. The resolver layer keeps serving cached thumbnails during this
@@ -364,7 +388,9 @@ export async function fetchInstagramMeta(url: string): Promise<InstagramMetaResu
   }
 
   const existing = inflight.get(url);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   const promise = fetchInstagramMetaUncached(url)
     .then((internal): InstagramMetaResult => {

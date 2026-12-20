@@ -56,9 +56,13 @@ export function testSessionBridge(database: PartnerDatabase): BetterAuthPlugin {
           handler: createAuthMiddleware(async (context) => {
             const token =
               context.headers?.get(TEST_SESSION_HEADER) ?? sessionTokenFromCookie(context.headers?.get('cookie'));
-            if (!token) return;
+            if (!token) {
+              return;
+            }
             const [session] = await database.select().from(oauthSession).where(eq(oauthSession.token, token));
-            if (!session) return;
+            if (!session) {
+              return;
+            }
             const [user] = await database.select().from(users).where(eq(users.id, session.userId));
             context.context.session = {
               session,
@@ -120,7 +124,9 @@ export const READ_ONLY_PROOF_APPLICATION_NAME = 'partner-oauth-read-only-proof';
 
 function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL must point at the worker database.');
+  if (!url) {
+    throw new Error('DATABASE_URL must point at the worker database.');
+  }
   return url;
 }
 
@@ -288,7 +294,9 @@ export async function createPartnerTestEnvironment(): Promise<PartnerTestEnviron
           skip_consent: options.skipConsent ?? true,
         },
       });
-      if (!registered?.client_id) throw new Error('Fixture client registration did not return an id');
+      if (!registered?.client_id) {
+        throw new Error('Fixture client registration did not return an id');
+      }
       // Registration (F12) writes this row; an app without one cannot gain connections.
       if (options.policy !== false) {
         await db.insert(oauthAppPolicy).values({
@@ -350,9 +358,13 @@ export async function createPartnerTestEnvironment(): Promise<PartnerTestEnviron
     },
 
     async exchange(client, authorization, target = instance, overrides = {}) {
-      if (!authorization.location) throw new Error('Authorization did not return a redirect');
+      if (!authorization.location) {
+        throw new Error('Authorization did not return a redirect');
+      }
       const code = new URL(authorization.location).searchParams.get('code');
-      if (!code) throw new Error(`Authorization did not return a code: ${authorization.location}`);
+      if (!code) {
+        throw new Error(`Authorization did not return a code: ${authorization.location}`);
+      }
       return postForm(target, '/oauth2/token', {
         grant_type: 'authorization_code',
         code,

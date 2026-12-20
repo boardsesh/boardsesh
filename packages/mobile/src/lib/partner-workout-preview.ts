@@ -70,7 +70,11 @@ function partnerRunFor(
       };
     }
     if (block && 'restSeconds' in block && block.restSeconds !== undefined) {
-      stage.pacing = { mode: 'afterTick', restSeconds: block.restSeconds, advanceOn: 'tick' };
+      stage.pacing = {
+        mode: 'afterTick',
+        restSeconds: block.restSeconds,
+        advanceOn: ('advanceOn' in block ? block.advanceOn : undefined) ?? 'tick',
+      };
     }
   }
   return run;
@@ -112,7 +116,9 @@ export async function buildPartnerWorkoutPreview({
   getAvoidedClimbUuids?: () => ReadonlySet<string>;
 }): Promise<PartnerWorkoutPreview> {
   const slots = partnerPlan.slots;
-  if (slots.length > MAX_SESSION_WORKOUT_ITEMS) throw new Error('Partner workout exceeds queue capacity');
+  if (slots.length > MAX_SESSION_WORKOUT_ITEMS) {
+    throw new Error('Partner workout exceeds queue capacity');
+  }
   const built = await buildPreview(slots, ctx, fetchPool, grades, { getAvoidedClimbUuids });
   return toPartnerPreview(slots, built, spec, partnerPlan.plan);
 }

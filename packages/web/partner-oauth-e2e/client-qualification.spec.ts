@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page, type Route } from '@playwright/t
 import * as oauth from 'oauth4webapi';
 import { CREATE_OAUTH_CLIENT, DELETE_OAUTH_CLIENT } from '@boardsesh/graphql/operations';
 import { edgeFetch } from './edge';
+import { captureNativeSilentHttp } from './native-silent-http';
 import {
   firstPartyToken,
   graphqlFromWww,
@@ -37,6 +38,7 @@ interface ClientFixture {
   stack: PartnerOAuthStack;
   developer: Page;
   climber: Page;
+  climberUserAgent: string;
   registered: RegisteredClient;
   server: oauth.AuthorizationServer;
   client: oauth.Client;
@@ -49,15 +51,18 @@ function tokenPair(body: { access_token?: unknown; refresh_token?: unknown } | n
   const refreshToken = body?.refresh_token;
   expect(typeof accessToken).toBe('string');
   expect(typeof refreshToken).toBe('string');
-  if (typeof accessToken !== 'string' || !accessToken || typeof refreshToken !== 'string' || !refreshToken)
+  if (typeof accessToken !== 'string' || !accessToken || typeof refreshToken !== 'string' || !refreshToken) {
     throw new Error('The token endpoint returned no usable token pair.');
+  }
   return { accessToken, refreshToken };
 }
 
 /** Preserve every part of the registered redirect except its OAuth response parameters. */
 function callbackTarget(callback: URL) {
   const target = new URL(callback);
-  for (const parameter of ['code', 'state', 'iss', 'error', 'error_description']) target.searchParams.delete(parameter);
+  for (const parameter of ['code', 'state', 'iss', 'error', 'error_description']) {
+    target.searchParams.delete(parameter);
+  }
   return target.toString();
 }
 
@@ -95,15 +100,21 @@ async function withClient(
   const climber = await newVisitor(browser, stack);
   let registered: RegisteredClient | undefined;
   try {
+    const climberUserAgent = await climber.page.evaluate(() => navigator.userAgent);
     await signInOnLoginPage(developer.page, stack.developer);
     const registration = await createClient(developer.page, applicationType, authentication, redirectUri);
     expect(registration.status).toBe(200);
     expect(registration.body.errors).toBeUndefined();
     registered = registration.body.data?.createOAuthClient as RegisteredClient | undefined;
-    if (!registered) throw new Error('The owned app registration returned no client.');
+    if (!registered) {
+      throw new Error('The owned app registration returned no client.');
+    }
     expect(registered.client.redirectUris).toEqual([redirectUri]);
-    if (authentication === 'NONE') expect(registered.clientSecret).toBeNull();
-    else expect(registered.clientSecret).toBeTruthy();
+    if (authentication === 'NONE') {
+      expect(registered.clientSecret).toBeNull();
+    } else {
+      expect(registered.clientSecret).toBeTruthy();
+    }
     const appFetch = edgeFetch(stack.appEdgePort, stack.certificatePem, [API_HOST, WS_HOST, WWW_HOST]);
     const server = await oauth.processDiscoveryResponse(
       new URL(ISSUER),
@@ -113,6 +124,7 @@ async function withClient(
       stack,
       developer: developer.page,
       climber: climber.page,
+      climberUserAgent,
       registered,
       server,
       client: { client_id: registered.client.clientId },
@@ -285,13 +297,17 @@ test('early click and Enter preserve the signed request until sign-in hydrates',
         expect(await password.evaluate((input) => input instanceof HTMLInputElement && input.form === null)).toBe(true);
         let formNavigations = 0;
         page.on('request', (outgoing) => {
-          if (outgoing.isNavigationRequest() && outgoing.frame() === page.mainFrame()) formNavigations += 1;
+          if (outgoing.isNavigationRequest() && outgoing.frame() === page.mainFrame()) {
+            formNavigations += 1;
+          }
         });
         // Physical input bypasses Playwright's disabled-control waiting. The
         // browser itself must ignore both click and implicit Enter submission.
         for (const control of [submit, email, password]) {
           const box = await control.boundingBox();
-          if (!box) throw new Error('The server-rendered sign-in control has no bounds.');
+          if (!box) {
+            throw new Error('The server-rendered sign-in control has no bounds.');
+          }
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
           await page.keyboard.type('early');
           await page.keyboard.press('Enter');
@@ -300,7 +316,9 @@ test('early click and Enter preserve the signed request until sign-in hydrates',
         // owner for it to submit, even though native form.submit ignores disabled.
         expect(
           await email.evaluate((input) => {
-            if (!(input instanceof HTMLInputElement)) throw new Error('No native email input.');
+            if (!(input instanceof HTMLInputElement)) {
+              throw new Error('No native email input.');
+            }
             input.form?.requestSubmit();
             return input.form === null;
           }),
@@ -439,8 +457,11 @@ test('a confidential web app needs its secret as well as PKCE, refreshes and dis
       );
       expect(refused.status, refusal.label).toBe(refusal.status);
       await expect(refused.clone().json(), refusal.label).resolves.toMatchObject({ error: 'invalid_client' });
-      if (refusal.status === 401) expect(refused.headers.get('www-authenticate')).toMatch(/^Basic\b/i);
-      else expect(refused.headers.get('www-authenticate')).toBeNull();
+      if (refusal.status === 401) {
+        expect(refused.headers.get('www-authenticate')).toMatch(/^Basic\b/i);
+      } else {
+        expect(refused.headers.get('www-authenticate')).toBeNull();
+      }
     }
     const authentication = oauth.ClientSecretBasic(fixture.registered.clientSecret!);
     const tokens = await oauth.processAuthorizationCodeResponse(
@@ -516,10 +537,21 @@ test('a native private scheme gets the exact browser consent handoff and HTTP si
     // proxy, but stops at the HTTP redirect. Unsupported private schemes are
     // not consistently exposed as navigation responses by WebKit automation.
     const silent = await authorization(fixture, redirectUri, { prompt: 'none' });
-    const refused = await fixture.climber.context().request.get(silent.url.toString(), { maxRedirects: 0 });
-    expect(refused.url()).toBe(silent.url.toString());
-    expect(refused.status()).toBe(302);
-    const location = new URL(refused.headers().location ?? '');
+    const refused = await captureNativeSilentHttp({
+      context: fixture.climber.context(),
+      userAgent: fixture.climberUserAgent,
+      targetURL: silent.url.toString(),
+      proxyServer: fixture.stack.proxyServer,
+      certificatePem: fixture.stack.certificatePem,
+    });
+    expect(refused.requestURL).toBe(silent.url.toString());
+    expect(refused.status).toBe(302);
+    const locationHeader = refused.headers.location;
+    expect(typeof locationHeader).toBe('string');
+    if (typeof locationHeader !== 'string') {
+      throw new Error('The native silent response returned no single Location.');
+    }
+    const location = new URL(locationHeader);
     expect(callbackTarget(location)).toBe(redirectUri);
     expect(location.searchParams.get('iss')).toBe(ISSUER);
     expect(location.searchParams.get('error')).toBe('consent_required');
@@ -579,7 +611,11 @@ test('registered browser JavaScript reads real 401 and 429 replies; an unregiste
     expect(unauthorized.status).toBe(401);
     expect(unauthorized.body).toMatchObject({ error: 'invalid_token' });
     expect(unauthorized.authenticate).toContain('invalid_token');
-    // The only 60/minute bucket we fill belongs to this run's newly registered client.
+    // The only bucket we fill belongs to this run's newly registered client.
+    // Redis uses fixed minute buckets. WebKit can cross a minute boundary while
+    // sending the burst, so allow enough requests to fill either of two buckets.
+    const requestsPerMinute = 60;
+    const maximumAttempts = requestsPerMinute * 2 + 1;
     const fields = {
       grant_type: 'authorization_code',
       client_id: fixture.client.client_id,
@@ -589,7 +625,7 @@ test('registered browser JavaScript reads real 401 and 429 replies; an unregiste
       resource: RESOURCE,
     };
     let limited: Awaited<ReturnType<typeof browserToken>> | undefined;
-    for (let attempt = 0; attempt < 61; attempt += 1) {
+    for (let attempt = 0; attempt < maximumAttempts; attempt += 1) {
       const reply = await browserToken(fixture.climber, fixture.server, fields);
       if (reply.status === 429) {
         limited = reply;
@@ -601,7 +637,7 @@ test('registered browser JavaScript reads real 401 and 429 replies; an unregiste
     expect(limited?.status).toBe(429);
     expect(limited?.body).toMatchObject({ error: 'rate_limited' });
     expect(Number(limited?.retryAfter)).toBeGreaterThan(0);
-    expect(limited?.limit).toBeTruthy();
+    expect(limited?.limit).toBe(String(requestsPerMinute));
     expect(limited?.remaining).toBe('0');
     const preflight = await fixture.appFetch(`${RESOURCE}/me`, {
       method: 'OPTIONS',

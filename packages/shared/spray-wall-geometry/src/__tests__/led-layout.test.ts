@@ -7,6 +7,7 @@ import {
   generateLedPositions,
   readLedPositions,
   readTnutWiring,
+  requiredLedCount,
   setWiringSkip,
   traceLedPath,
   type CableDirection,
@@ -41,11 +42,12 @@ function layout(overrides: Partial<TnutLayout> = {}): TnutLayout {
     ledPlacement: 'center',
     ...overrides,
   };
-  if (!overrides.holes)
+  if (!overrides.holes) {
     configured.holes = generateTnutGrid({
       ...configured,
       pattern: configured.pattern === 'offset' ? 'offset' : 'grid',
     });
+  }
   return configured;
 }
 
@@ -335,8 +337,9 @@ describe('cable order and edits', () => {
   it('refuses a gap edit that would exceed the persisted total instead of producing an unsavable draft', () => {
     const manyLeds = Array.from({ length: 102 }, (_, index) => ({ id: `point-${index}`, x: index / 101, y: 0.5 }));
     let wiring = createWiring(manyLeds, 'horizontal', 'tl');
-    for (let index = 0; index < 100; index++)
+    for (let index = 0; index < 100; index++) {
       wiring = setWiringSkip(wiring, `point-${index}`, `point-${index + 1}`, 10000);
+    }
     expect(readTnutWiring(wiring, manyLeds)).not.toBeNull();
     expect(setWiringSkip(wiring, 'point-100', 'point-101', 1)).toBe(wiring);
   });
@@ -393,5 +396,26 @@ describe('persisted LED setup validation', () => {
     expect(readLedPositions([leds[0], leds[0]])).toBeNull();
     expect(readLedPositions([{ ...leds[0], x: Number.NaN }])).toBeNull();
     expect(readLedPositions([{ ...leds[0], y: 1.01 }])).toBeNull();
+  });
+});
+
+describe('requiredLedCount', () => {
+  const wiring: TnutWiring = {
+    direction: 'custom',
+    startCorner: 'tl',
+    paths: [
+      ['a', 'b'],
+      ['c', 'd'],
+    ],
+    skips: [],
+  };
+  it('is one past the highest physical index, skipped and leading LEDs included', () => {
+    expect(requiredLedCount(wiring)).toBe(4);
+    expect(requiredLedCount(setWiringSkip(wiring, 'c', 'd', 5))).toBe(9);
+    expect(requiredLedCount({ ...wiring, initialSkip: 10 })).toBe(14);
+  });
+  it('is null with nothing wired', () => {
+    expect(requiredLedCount(undefined)).toBeNull();
+    expect(requiredLedCount({ ...wiring, paths: [] })).toBeNull();
   });
 });

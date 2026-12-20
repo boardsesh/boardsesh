@@ -84,7 +84,9 @@ async function reviveLockedDeadLetters(db: SqlExecutor): Promise<number> {
   for (const row of deadLetters) {
     // `last_error` is the raw driver message markDeadLetter stored; the
     // predicate takes a string as readily as an Error.
-    if (!isDatabaseLockedError(row.last_error)) continue;
+    if (!isDatabaseLockedError(row.last_error)) {
+      continue;
+    }
     try {
       await retryDeadLetter(db, row.id);
       revived += 1;
@@ -93,7 +95,9 @@ async function reviveLockedDeadLetters(db: SqlExecutor): Promise<number> {
       // held write lock, and the sweep runs once per runtime — letting one
       // contended UPDATE abort the loop would strand every row behind it until
       // the next launch.
-      if (__DEV__) console.warn('[OutboxTelemetry] could not revive dead letter', row.id, error);
+      if (__DEV__) {
+        console.warn('[OutboxTelemetry] could not revive dead letter', row.id, error);
+      }
     }
   }
   return revived;
@@ -111,15 +115,21 @@ async function reviveLockedDeadLetters(db: SqlExecutor): Promise<number> {
  * trigger that drains anything else queued at launch.
  */
 export async function recoverAndReportOutboxOnce(db: SqlExecutor): Promise<void> {
-  if (hasReportedOutboxBacklog) return;
+  if (hasReportedOutboxBacklog) {
+    return;
+  }
   hasReportedOutboxBacklog = true;
   try {
     const summary = await getOutboxSummary(db);
-    if (summary.pendingCount === 0 && summary.deadLetterCount === 0) return;
+    if (summary.pendingCount === 0 && summary.deadLetterCount === 0) {
+      return;
+    }
     const deadLettersRevived = summary.deadLetterCount === 0 ? 0 : await reviveLockedDeadLetters(db);
     track(SHARED_EVENTS.OfflineOutboxBacklogDetected, { ...toGaugeProps(summary), deadLettersRevived });
   } catch (error) {
-    if (__DEV__) console.warn('[OutboxTelemetry] backlog gauge failed:', error);
+    if (__DEV__) {
+      console.warn('[OutboxTelemetry] backlog gauge failed:', error);
+    }
   }
 }
 
@@ -132,10 +142,14 @@ export async function recoverAndReportOutboxOnce(db: SqlExecutor): Promise<void>
 export async function reportOutboxDiscardedOnSignOut(db: SqlExecutor): Promise<void> {
   try {
     const summary = await getOutboxSummary(db);
-    if (summary.pendingCount === 0 && summary.deadLetterCount === 0) return;
+    if (summary.pendingCount === 0 && summary.deadLetterCount === 0) {
+      return;
+    }
     track(SHARED_EVENTS.OfflineOutboxDiscardedOnSignOut, toGaugeProps(summary));
   } catch (error) {
-    if (__DEV__) console.warn('[OutboxTelemetry] sign-out discard gauge failed:', error);
+    if (__DEV__) {
+      console.warn('[OutboxTelemetry] sign-out discard gauge failed:', error);
+    }
   }
 }
 
@@ -148,7 +162,9 @@ export function reportEnqueueRevived(tableName: string, operation: 'create' | 'd
   try {
     track(SHARED_EVENTS.OfflineMutationRevived, { tableName, operation });
   } catch (error) {
-    if (__DEV__) console.warn('[OutboxTelemetry] revived-enqueue report failed:', error);
+    if (__DEV__) {
+      console.warn('[OutboxTelemetry] revived-enqueue report failed:', error);
+    }
   }
 }
 
@@ -170,7 +186,9 @@ export function reportEnqueueSuppressed(
   operation: 'create' | 'delete',
   existingStatus: string | null,
 ): void {
-  if (existingStatus !== 'dead_letter') return;
+  if (existingStatus !== 'dead_letter') {
+    return;
+  }
   try {
     reportHandledError(new Error(`Offline ${tableName} ${operation} suppressed by a dead-lettered queue row`), {
       tags: { source: 'offline-sync', kind: 'mutation-enqueue-suppressed' },
@@ -178,7 +196,9 @@ export function reportEnqueueSuppressed(
     });
     track(SHARED_EVENTS.OfflineMutationEnqueueSuppressed, { tableName, operation, existingStatus });
   } catch (error) {
-    if (__DEV__) console.warn('[OutboxTelemetry] suppressed-enqueue report failed:', error);
+    if (__DEV__) {
+      console.warn('[OutboxTelemetry] suppressed-enqueue report failed:', error);
+    }
   }
 }
 

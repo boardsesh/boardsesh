@@ -162,6 +162,23 @@ const ID_KEYED_READS: ReadonlyArray<
     (boardId, boardUuid, ctx) => boardPresenceQueries.boardHistory(undefined, { boardId, boardUuid, limit: 5 }, ctx),
   ],
   [
+    'boardHistoryPage with expired cursor',
+    (boardId, boardUuid, ctx) =>
+      boardPresenceQueries.boardHistoryPage(
+        undefined,
+        {
+          boardId,
+          boardUuid,
+          before: Buffer.from(JSON.stringify([boardId, '2000-01-01 00:00:00', 1])).toString('base64url'),
+        },
+        ctx,
+      ),
+  ],
+  [
+    'boardHistory with exhausted cursor',
+    (boardId, boardUuid, ctx) => boardPresenceQueries.boardHistory(undefined, { boardId, boardUuid, before: '1' }, ctx),
+  ],
+  [
     'boardClimbRecentSenders',
     (boardId, boardUuid, ctx) =>
       boardPresenceQueries.boardClimbRecentSenders(
@@ -218,7 +235,9 @@ async function openSubscription(
     gateFailed,
     vi.waitFor(() => expect(channel).toHaveBeenCalled(), { timeout: 2_000 }).then(() => 'subscribed' as const),
   ]);
-  if (outcome !== 'subscribed') throw outcome;
+  if (outcome !== 'subscribed') {
+    throw outcome;
+  }
   await iterator.return(undefined);
   await pending;
   return 'subscribed';
@@ -589,7 +608,9 @@ describe('walking board ids', () => {
     const opened = new Set<number>();
     const responses: string[] = [];
     for (let boardId = Math.min(...ids) - 1; boardId <= Math.max(...ids) + 1; boardId++) {
-      if (boardId <= 0) continue;
+      if (boardId <= 0) {
+        continue;
+      }
       for (const ctx of [anonCtx(), authCtx(STRANGER)]) {
         for (const [, read] of ID_KEYED_READS) {
           try {
@@ -786,8 +807,9 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
         boardPresenceQueries.boardHistory(undefined, args, ctx),
         boardPresenceQueries.boardHistoryPage(undefined, args, ctx).then((page) => page.entries),
       ]);
-      for (const returned of responses)
+      for (const returned of responses) {
         expect(returned[0]).toMatchObject({ name: display.name, frames: display.frames });
+      }
     }
   });
 
@@ -828,7 +850,9 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
       expect(visible).toMatchObject({ name: publicClimb.name, frames: publicClimb.frames, sentByDisplayName: null });
       expect(sharedDraft).toMatchObject({ name: draft.name, frames: draft.frames, sentByDisplayName: null });
       expect(concealed).toHaveLength(2);
-      for (const returned of concealed) expect(returned).toMatchObject({ name: null, frames: null });
+      for (const returned of concealed) {
+        expect(returned).toMatchObject({ name: null, frames: null });
+      }
     }
   });
 
@@ -856,12 +880,16 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
             : { __typename: kind, climbs: [display], seq: display.seq },
         );
         const event = (await pending).value?.boardNowPlaying;
-        const returned =
-          event?.__typename === 'BoardClimbSet'
-            ? event.climb
-            : event?.__typename === 'BoardHistoryUpdated'
-              ? event.climbs[0]
-              : null;
+        const resolveReturned = () => {
+          if (event?.__typename === 'BoardClimbSet') {
+            return event.climb;
+          }
+          if (event?.__typename === 'BoardHistoryUpdated') {
+            return event.climbs[0];
+          }
+          return null;
+        };
+        const returned = resolveReturned();
         expect(returned).toMatchObject({ name: display.name, frames: display.frames });
       } finally {
         await iterator.return(undefined);
@@ -1003,7 +1031,9 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
         await vi.waitFor(() => expect(emit).toBeDefined());
         emit?.({ __typename: 'BoardStatsUpdated', stats: cached, seq: 2 });
         const event = (await pending).value?.boardNowPlaying;
-        if (event?.__typename === 'BoardStatsUpdated') projected = event.stats;
+        if (event?.__typename === 'BoardStatsUpdated') {
+          projected = event.stats;
+        }
       } finally {
         await iterator.return(undefined);
       }
@@ -1112,12 +1142,15 @@ describe.each(UNLISTED_SHAPES)('an Unlisted spray wall (%s)', (_shape, makeUnlis
           queueLength: 0,
           updatedAt: new Date().toISOString(),
         };
-        if (kind === 'now-playing')
+        if (kind === 'now-playing') {
           emitPresence?.({ __typename: 'BoardClimbCleared', clearedAt: new Date().toISOString(), seq: 1 });
-        else emitPreview?.(emptyPreview);
+        } else {
+          emitPreview?.(emptyPreview);
+        }
         const result = await pending;
-        if (kind === 'now-playing') expect(result.done).toBe(true);
-        else {
+        if (kind === 'now-playing') {
+          expect(result.done).toBe(true);
+        } else {
           expect(result.value).toMatchObject({
             boardQueuePreview: { boardId: board.id, current: null, upNext: [], queueLength: 0 },
           });
@@ -1371,7 +1404,9 @@ describe('a wall device key', () => {
     const listed = await controllerBoardQueries.controllerBoards(undefined, undefined, await deviceCtx(OWNER));
     const listedIds = listed.map((board) => board.boardId);
     expect(listedIds).toEqual(expect.arrayContaining([privateWall.id, homeBoard.id]));
-    for (const hidden of [deletedBoard, archivedWall, strangersBoard]) expect(listedIds).not.toContain(hidden.id);
+    for (const hidden of [deletedBoard, archivedWall, strangersBoard]) {
+      expect(listedIds).not.toContain(hidden.id);
+    }
     expect(listed.find((board) => board.boardId === privateWall.id)).toMatchObject({
       uuid: privateWall.uuid,
       name: 'Device List Private Wall',

@@ -33,7 +33,9 @@ export const projectKey = (boardType: string, climbUuid: string) => `${boardType
 /** The board an ascent was climbed on, as the logbook row draws it. */
 function feedBoardConfig(item: AscentFeedItem): PlaylistBoardConfig | null {
   const boardName = toBoardName(item.boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   if (item.renderBoard) {
     const { layoutId, sizeId, setIds } = item.renderBoard;
     return { boardName, layoutId, sizeId, setIds };
@@ -96,7 +98,9 @@ export function useProjectClimbs(projects: readonly Project[]): ReadonlyMap<stri
     for (const item of recentAttempts ?? []) {
       const key = projectKey(item.boardType, item.climbUuid);
       // The feed is newest first: the first ascent of a climb is its latest board.
-      if (!serverByKey.has(key)) serverByKey.set(key, item);
+      if (!serverByKey.has(key)) {
+        serverByKey.set(key, item);
+      }
     }
     const views = new Map<string, ProjectClimbView>();
     for (const { latest } of projects) {

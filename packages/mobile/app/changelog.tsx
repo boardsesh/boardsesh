@@ -1,12 +1,12 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import * as Updates from 'expo-updates';
-import * as Application from 'expo-application';
 import { Button } from '../src/components/Button';
 import { AppUpdatesCard } from '../src/components/AppUpdatesCard';
+import { CurrentBuildDetails } from '../src/components/CurrentBuildDetails';
 import { Icon } from '../src/components/Icon';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { changelogCategoryTone } from '../src/lib/changelog-category-tone';
@@ -54,33 +54,6 @@ const CATEGORY_ICONS: Record<ChangelogCategory, IconName> = {
   fixed: 'success',
 };
 
-// Quiet detail showing which build the user is running. On an OTA-updated build,
-// `Updates.createdAt` is the publish time of the JS bundle; on an embedded launch
-// (no OTA applied yet) fall back to the native app version. Kept tiny + memoized
-// so it never re-renders with the list.
-const CurrentBuildDetails = memo(function CurrentBuildDetails() {
-  const { t } = useTranslation('common');
-  const { systemColors } = useTheme();
-
-  const buildLabel = useMemo(() => {
-    if (!Updates.isEmbeddedLaunch && Updates.createdAt) {
-      return t('mobile.changelog.currentBuild', { date: formatRelativeTime(Updates.createdAt.toISOString()) });
-    }
-    // No OTA applied (embedded launch / dev): there's no publish date to show, so
-    // fall back to the native app version with its own grammatical string.
-    const nativeVersion = Application.nativeApplicationVersion;
-    if (nativeVersion) return t('mobile.changelog.currentBuildVersion', { version: nativeVersion });
-    return null;
-  }, [t]);
-
-  if (!buildLabel) return null;
-  return (
-    <Text variant="footnote" color={systemColors.secondaryLabel}>
-      {buildLabel}
-    </Text>
-  );
-});
-
 const CategoryChip = memo(function CategoryChip({ category }: { category: ChangelogCategory }) {
   const { t } = useTranslation('common');
   const tone = changelogCategoryTone(category);
@@ -116,7 +89,9 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
     </View>
   );
 
-  if (!pressable) return body;
+  if (!pressable) {
+    return body;
+  }
   return (
     <PressableSurface
       onPress={handlePress}
@@ -182,7 +157,9 @@ const CheckForUpdatesButton = memo(function CheckForUpdatesButton({
   const inFlight = useRef(false);
 
   const handlePress = useCallback(async () => {
-    if (disabled || inFlight.current) return;
+    if (disabled || inFlight.current) {
+      return;
+    }
     inFlight.current = true;
     onBusyChange(true);
     setStatus('checking');
@@ -212,21 +189,29 @@ const CheckForUpdatesButton = memo(function CheckForUpdatesButton({
       Alert.alert(t('mobile.changelog.upToDate.title'), t('mobile.changelog.upToDate.message'));
     } else if (result === 'failed' || result === 'stale') {
       hapticError();
-      if (error) reportError(error);
+      if (error) {
+        reportError(error);
+      }
       // Reuse translated retry guidance when another operation replaced the
       // receipt while the restart confirmation was open.
       Alert.alert(t('mobile.changelog.checkError.title'), t('mobile.changelog.checkError.message'));
     }
   }, [confirm, disabled, onBusyChange, t]);
 
-  if (!Updates.isEnabled) return null;
+  if (!Updates.isEnabled) {
+    return null;
+  }
 
-  const title =
-    status === 'checking'
-      ? t('mobile.changelog.checking')
-      : status === 'downloading'
-        ? t('mobile.changelog.downloading')
-        : t('mobile.changelog.checkForUpdates');
+  const resolveTitle = () => {
+    if (status === 'checking') {
+      return t('mobile.changelog.checking');
+    }
+    if (status === 'downloading') {
+      return t('mobile.changelog.downloading');
+    }
+    return t('mobile.changelog.checkForUpdates');
+  };
+  const title = resolveTitle();
 
   return (
     <Button
@@ -259,7 +244,9 @@ export default function ChangelogScreen() {
   }, []);
 
   const handleOpenPr = useCallback((entry: ChangelogEntry) => {
-    if (entry.prUrl) void openExternalUrl(entry.prUrl, 'changelog-pr');
+    if (entry.prUrl) {
+      void openExternalUrl(entry.prUrl, 'changelog-pr');
+    }
   }, []);
 
   const renderItem = useCallback(

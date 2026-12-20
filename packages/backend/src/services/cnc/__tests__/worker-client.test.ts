@@ -27,14 +27,18 @@ const WORKER_SECRET = 'test-worker-secret';
 /** The 10x12 wall — the only catalogue size with kicker sets, so it exercises both branches. */
 function entry10x12(): CncCatalogEntry {
   const found = findCatalogEntry({ boardName: 'kilter', layoutId: 8, sizeId: 25 });
-  if (!found) throw new Error('the 10x12 catalogue entry vanished');
+  if (!found) {
+    throw new Error('the 10x12 catalogue entry vanished');
+  }
   return found;
 }
 
 /** Catalogue defaults, normalised the same way a resolver would normalise them. */
 function defaultOptions(entry: CncCatalogEntry) {
   const result = validateCatalogOptions(entry, {});
-  if (!result.ok) throw new Error(`catalogue defaults are not valid: ${JSON.stringify(result.errors)}`);
+  if (!result.ok) {
+    throw new Error(`catalogue defaults are not valid: ${JSON.stringify(result.errors)}`);
+  }
   return result.options;
 }
 
@@ -78,10 +82,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.clearAllMocks();
-  if (originalUrl === undefined) delete process.env.CNC_WORKER_URL;
-  else process.env.CNC_WORKER_URL = originalUrl;
-  if (originalSecret === undefined) delete process.env.CNC_WORKER_SECRET;
-  else process.env.CNC_WORKER_SECRET = originalSecret;
+  if (originalUrl === undefined) {
+    delete process.env.CNC_WORKER_URL;
+  } else {
+    process.env.CNC_WORKER_URL = originalUrl;
+  }
+  if (originalSecret === undefined) {
+    delete process.env.CNC_WORKER_SECRET;
+  } else {
+    process.env.CNC_WORKER_SECRET = originalSecret;
+  }
 });
 
 describe('isWorkerConfigured', () => {
@@ -108,7 +118,9 @@ function toLayoutRequestForDefaults(): CncWorkerLayoutRequest {
 describe('toLayoutRequest', () => {
   it.each([14, 8, 10, 28])('maps explicit OG kicker inclusion independently of its sets for size %i', (sizeId) => {
     const entry = findCatalogEntry({ boardName: 'kilter', layoutId: 1, sizeId });
-    if (!entry) throw new Error('Original entry missing');
+    if (!entry) {
+      throw new Error('Original entry missing');
+    }
     const options = defaultOptions(entry);
     const request = toLayoutRequest({ entry, options, setIds: [1, 20] });
     expect(request.board).toEqual({ board_name: 'kilter', layout_id: 1, size_id: sizeId, set_ids: [1, 20] });
@@ -142,7 +154,9 @@ describe('toLayoutRequest', () => {
   it('sends support_strips false when the buyer turned the seam strips off', () => {
     const entry = entry10x12();
     const options = validateCatalogOptions(entry, { supportStrips: false });
-    if (!options.ok) throw new Error('expected valid options');
+    if (!options.ok) {
+      throw new Error('expected valid options');
+    }
 
     const request = toLayoutRequest({ entry, options: options.options, setIds: [26, 27] });
     expect(request.manufacturing.support_strips).toBe(false);
@@ -170,7 +184,9 @@ describe('toLayoutRequest', () => {
     // key, and validation must tolerate it rather than reject the order.
     const entry = entry10x12();
     const options = validateCatalogOptions(entry, { sheetStock: '3600x1220', panelThicknessMm: 21 });
-    if (!options.ok) throw new Error('expected valid options');
+    if (!options.ok) {
+      throw new Error('expected valid options');
+    }
 
     const request = toLayoutRequest({ entry, options: options.options, setIds: [26, 27] });
     expect(request.manufacturing.sheet).toEqual({ length_mm: 3600, width_mm: 1220 });
@@ -179,7 +195,9 @@ describe('toLayoutRequest', () => {
   it('resolves an LED-kit size alias onto the canonical size', () => {
     // 26 is the 10x12 Mainline kit; it must buy the same layout as 25.
     const aliased = findCatalogEntry({ boardName: 'kilter', layoutId: 8, sizeId: 26 });
-    if (!aliased) throw new Error('alias 26 did not resolve');
+    if (!aliased) {
+      throw new Error('alias 26 did not resolve');
+    }
 
     const request = toLayoutRequest({ entry: aliased, options: defaultOptions(aliased), setIds: [26, 27] });
     expect(request.board.size_id).toBe(25);
@@ -415,7 +433,9 @@ describe('TB2 manufacturing contract', () => {
       for (const sizeId of [9, 8, 7, 6, 10]) {
         const entry = findCatalogEntry({ boardName: 'tension', layoutId, sizeId })!;
         const options = validateCatalogOptions(entry, { tb2DimensionStandard: standard });
-        if (!options.ok) throw new Error('invalid TB2 options');
+        if (!options.ok) {
+          throw new Error('invalid TB2 options');
+        }
         const setIds = entry.setIds.split(',').map(Number);
         expect(toLayoutRequest({ entry, options: options.options, setIds })).toEqual({
           board: { board_name: 'tension', layout_id: layoutId, size_id: sizeId, set_ids: setIds },

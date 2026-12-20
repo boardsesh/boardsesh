@@ -96,7 +96,9 @@ vi.mock('../../AppMenu', () => ({
   AppMenu: (props: CapturedMenu & { children?: ReactNode }) => {
     if (props.trigger === 'longPress') {
       menus.hold = props;
-      if (props.menuRef) props.menuRef.current = { open: menus.open };
+      if (props.menuRef) {
+        props.menuRef.current = { open: menus.open };
+      }
       return createElement('div', { 'data-testid': 'hold-menu' }, props.children);
     }
     menus.button = props;
@@ -154,6 +156,7 @@ vi.mock('../../Icon', () => ({
 vi.mock('../../../lib/board-details', () => ({
   getBoardRenderData: () => ({ boardWidth: 1461, boardHeight: 1144 }),
 }));
+vi.mock('../../../lib/spray/use-spray-wall-thumbnail', () => ({ useSprayWallThumbnail: () => null }));
 
 vi.mock('../../BoardImageNative', () => ({
   BoardImageNative: (props: Record<string, unknown>) => {
@@ -182,20 +185,27 @@ const LABELS: BoardCardMenuLabels = {
   details: 'Details',
   edit: 'Edit board',
   editWall: 'Edit Spraywall',
-  unfollow: 'Unfollow',
+  removeFromGym: 'Remove from gym',
+  removeFromNamedGym: (gymName) => `Remove from ${gymName}`,
+  unfollow: 'Remove from your boards',
   delete: 'Delete',
+  reviewReports: 'See reports',
+  report: 'Report a problem',
+  reported: 'Reported',
 };
 const EVERYTHING: BoardCardMenuCapabilities = {
   canPin: true,
   canDownload: true,
   canOpenDetails: true,
   canManage: true,
+  canReport: false,
 };
 const NEARBY: BoardCardMenuCapabilities = {
   canPin: false,
   canDownload: false,
   canOpenDetails: true,
   canManage: false,
+  canReport: false,
 };
 
 function menuWith(capabilities: BoardCardMenuCapabilities = EVERYTHING): BoardCardMenu {
@@ -204,7 +214,9 @@ function menuWith(capabilities: BoardCardMenuCapabilities = EVERYTHING): BoardCa
 
 function styleOf(element: Element | null): Record<string, unknown> {
   const raw = element?.getAttribute('data-style');
-  if (raw === null || raw === undefined) return {};
+  if (raw === null || raw === undefined) {
+    return {};
+  }
   const parsed: unknown = JSON.parse(raw);
   return (Array.isArray(parsed) ? Object.assign({}, ...parsed.filter((entry) => entry !== null)) : parsed) as Record<
     string,
@@ -215,7 +227,9 @@ function styleOf(element: Element | null): Record<string, unknown> {
 /** The subtitle line's glyphs and text, in the order they render. */
 function subtitleSequence(container: HTMLElement): string[] {
   const line = container.querySelector('[data-testid="board-card-subtitle"]');
-  if (!line) return [];
+  if (!line) {
+    return [];
+  }
   return [...line.children].map((child) => child.getAttribute('data-icon') ?? child.textContent ?? '');
 }
 
@@ -438,7 +452,7 @@ describe('BoardDiscoveryCard menu', () => {
       createElement(BoardDiscoveryCard, {
         item: { ...item, offlineState: 'downloaded' },
         onPress: vi.fn(),
-        menu: menuWith({ canPin: false, canDownload: true, canOpenDetails: false, canManage: false }),
+        menu: menuWith({ canPin: false, canDownload: true, canOpenDetails: false, canManage: false, canReport: false }),
       }),
     );
     expect(queryByTestId('menu-button')).toBeNull();
@@ -460,7 +474,7 @@ describe('BoardDiscoveryCard menu', () => {
     const pinnedItem = { ...item, isViewerOwner: false, isPinned: true, offlineState: 'downloaded' as const };
     render(createElement(BoardDiscoveryCard, { item: pinnedItem, onPress, menu }));
     const labels = menus.button?.actions.map((action) => action.label) ?? [];
-    expect(labels).toEqual(['Climb here', 'Unpin', 'Details', 'Unfollow']);
+    expect(labels).toEqual(['Climb here', 'Unpin', 'Details', 'Remove from your boards']);
 
     menus.button?.onSelectIndex(1);
     expect(menu.onAction).toHaveBeenCalledWith(pinnedItem, 'unpin', 'menu_button');
@@ -503,7 +517,13 @@ describe('BoardDiscoveryCard menu', () => {
       createElement(BoardDiscoveryCard, {
         item,
         onPress: vi.fn(),
-        menu: menuWith({ canPin: false, canDownload: false, canOpenDetails: false, canManage: false }),
+        menu: menuWith({
+          canPin: false,
+          canDownload: false,
+          canOpenDetails: false,
+          canManage: false,
+          canReport: false,
+        }),
       }),
     );
     expect(cardRootProps.last?.onLongPress).toBeUndefined();

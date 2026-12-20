@@ -72,7 +72,11 @@ import { toSchemaClimb } from '../climb-types';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 import type { LoadedListTrackLoader } from './loaded-list-pages';
 import { getSetting } from '../../settings/hooks';
-import { isDrivingWall } from '../../components/play-drawer/use-climb-change-lights';
+import {
+  captureDrivingWallPickWindow,
+  drivingWallAtPick,
+  isDrivingWall,
+} from '../../components/play-drawer/use-climb-change-lights';
 import { getPlaylistRenderBoardTarget } from './playlist-climb-render-board';
 import { registerPendingTrackLoader, registerTrackPageLoader, type TrackPageLoader } from './track-pager';
 import { sourceIdForReports } from './playlist-view';
@@ -135,7 +139,9 @@ function countClimbsThisBoardCanRender(climbs: Climb[], board: PlaylistRenderBoa
   const target = getPlaylistRenderBoardTarget(board);
   let count = 0;
   for (const climb of climbs) {
-    if (canAddClimbToBoard(climb, target).ok) count += 1;
+    if (canAddClimbToBoard(climb, target).ok) {
+      count += 1;
+    }
   }
   return count;
 }
@@ -330,17 +336,23 @@ function buildPlaylistQueue(
   const seen = new Set<string>();
 
   for (const climb of climbs) {
-    if (seen.has(climb.uuid)) continue;
+    if (seen.has(climb.uuid)) {
+      continue;
+    }
     seen.add(climb.uuid);
     const item =
       reusableCurrentItem && climb.uuid === activatedClimb.uuid
         ? reusableCurrentItem
         : climbToQueueItem(toSchemaClimb(climb));
     queue.push(item);
-    if (climb.uuid === activatedClimb.uuid) currentItem = item;
+    if (climb.uuid === activatedClimb.uuid) {
+      currentItem = item;
+    }
   }
 
-  if (currentItem) return { queue, currentItem };
+  if (currentItem) {
+    return { queue, currentItem };
+  }
 
   // The activated climb wasn't in the loaded list (or the list was empty) —
   // append it so the queue always contains and centres on the tapped climb.
@@ -395,7 +407,9 @@ export function usePlaylistActivation({
   const loadedClimbsByUuid = useMemo(() => {
     const climbsByUuid = new Map<string, Climb>();
     for (const climb of allClimbs) {
-      if (!climbsByUuid.has(climb.uuid)) climbsByUuid.set(climb.uuid, climb);
+      if (!climbsByUuid.has(climb.uuid)) {
+        climbsByUuid.set(climb.uuid, climb);
+      }
     }
     return climbsByUuid;
   }, [allClimbs]);
@@ -440,7 +454,9 @@ export function usePlaylistActivation({
   const queueApi = useMemo(
     () => ({
       setCurrentClimb: async (climb: Climb, options: Parameters<typeof setCurrentClimb>[1]) => {
-        if (credentialGeneration !== getCredentialGeneration()) return null;
+        if (credentialGeneration !== getCredentialGeneration()) {
+          return null;
+        }
         const pendingItem = pendingQueueItemRef.current;
         pendingQueueItemRef.current = null;
         // The tapped climb is already the active climb (re-tapped from a list
@@ -471,7 +487,9 @@ export function usePlaylistActivation({
         return item;
       },
       refreshPlaylistSuggestionSource: (source: Parameters<typeof refreshPlaylistSuggestionSource>[0]) => {
-        if (credentialGeneration !== getCredentialGeneration()) return false;
+        if (credentialGeneration !== getCredentialGeneration()) {
+          return false;
+        }
         return refreshPlaylistSuggestionSource(source);
       },
     }),
@@ -502,7 +520,9 @@ export function usePlaylistActivation({
   );
 
   const activationTarget = useMemo(() => {
-    if (!activeBoard || !activeBoardTarget) return null;
+    if (!activeBoard || !activeBoardTarget) {
+      return null;
+    }
     return {
       boardKey: getQueueBoardKey({
         board_name: activeBoard.boardType,
@@ -539,12 +559,16 @@ export function usePlaylistActivation({
   // the track: without it the player names the list and leaves the count off.
   const fetchTotalSafely = useCallback(
     async (board: ActivationFetchBoard, signal: AbortSignal): Promise<number | undefined> => {
-      if (!fetchTotal) return undefined;
+      if (!fetchTotal) {
+        return undefined;
+      }
       try {
         const total = await fetchTotal({ board, signal });
         return Number.isInteger(total) && total >= 0 ? total : undefined;
       } catch (error) {
-        if (!signal.aborted && !isAbortError(error)) console.warn('Counting the swipe track failed:', error);
+        if (!signal.aborted && !isAbortError(error)) {
+          console.warn('Counting the swipe track failed:', error);
+        }
         return undefined;
       }
     },
@@ -617,7 +641,9 @@ export function usePlaylistActivation({
       signal: AbortSignal;
       target: { isClimbable: (climb: Climb) => boolean };
     }): Promise<ActivationTrackLoad> => {
-      if (!activeBoard) return { climbs: [] };
+      if (!activeBoard) {
+        return { climbs: [] };
+      }
       const board = {
         boardName: activeBoard.boardType,
         layoutId: activeBoard.layoutId,
@@ -670,7 +696,9 @@ export function usePlaylistActivation({
 
   const fetchAllClimbsForBoard = useCallback(
     async ({ signal, limit }: { signal: AbortSignal; limit?: number }): Promise<PlaylistDrainResult> => {
-      if (!activeBoard) return { climbs: [], stopReason: 'complete', pagesFetched: 0 };
+      if (!activeBoard) {
+        return { climbs: [], stopReason: 'complete', pagesFetched: 0 };
+      }
       const board = {
         boardName: activeBoard.boardType,
         layoutId: activeBoard.layoutId,
@@ -711,9 +739,13 @@ export function usePlaylistActivation({
    */
   const reportEmptyBoardFetchOnce = useCallback(
     (op: EmptyBoardFetchOp) => {
-      if (!activeBoard) return;
+      if (!activeBoard) {
+        return;
+      }
       const reportKey = `${op}|${reportSourceId}`;
-      if (reportedEmptyBoardFetches.has(reportKey)) return;
+      if (reportedEmptyBoardFetches.has(reportKey)) {
+        return;
+      }
       const renderableCount = countClimbsThisBoardCanRender(loadedClimbsRef.current, {
         boardName: activeBoard.boardType,
         layoutId: activeBoard.layoutId,
@@ -721,7 +753,9 @@ export function usePlaylistActivation({
         setIds: activeBoard.setIds,
         angle: activeBoard.angle,
       });
-      if (renderableCount === 0) return;
+      if (renderableCount === 0) {
+        return;
+      }
       reportedEmptyBoardFetches.add(reportKey);
       reportHandledError(new Error('Playlist board-scoped fetch returned no climbs'), {
         tags: { source: 'playlist', op },
@@ -780,7 +814,9 @@ export function usePlaylistActivation({
    */
   const promptQueueFork = useCallback(
     async (futureQueueCount: number): Promise<QueueForkDecision> => {
-      if (credentialGeneration !== getCredentialGeneration()) return 'cancel';
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return 'cancel';
+      }
       let warnedCount = futureQueueCount;
       for (;;) {
         const picked = await choose<QueueForkDecision>({
@@ -795,11 +831,17 @@ export function usePlaylistActivation({
           ],
           cancelValue: 'cancel',
         });
-        if (credentialGeneration !== getCredentialGeneration()) return 'cancel';
-        if (picked !== 'replace') return picked;
+        if (credentialGeneration !== getCredentialGeneration()) {
+          return 'cancel';
+        }
+        if (picked !== 'replace') {
+          return picked;
+        }
         const { queue, currentClimbQueueItem } = getQueueSnapshot();
         const latestFutureQueueCount = countFutureQueueItems(queue, currentClimbQueueItem);
-        if (latestFutureQueueCount <= warnedCount) return 'replace';
+        if (latestFutureQueueCount <= warnedCount) {
+          return 'replace';
+        }
         warnedCount = latestFutureQueueCount;
       }
     },
@@ -837,14 +879,18 @@ export function usePlaylistActivation({
        */
       excludeClimbUuid?: string;
     }) => {
-      if (!activeBoard || credentialGeneration !== getCredentialGeneration()) return;
+      if (!activeBoard || credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       if (isAppendingRef.current) {
         // The row swallows its own press while appending (and shows a spinner),
         // so reaching this from `listHeader` means a double tap inside one frame
         // — nothing to say. From the prompt it is a deliberate pick that would
         // otherwise do nothing at all, so say what is already happening: the
         // in-flight append is landing this same playlist.
-        if (entryPoint === 'replacePrompt') showToast(t('detail.addToQueue.alreadyAdding'), 'info');
+        if (entryPoint === 'replacePrompt') {
+          showToast(t('detail.addToQueue.alreadyAdding'), 'info');
+        }
         return;
       }
       isAppendingRef.current = true;
@@ -898,7 +944,9 @@ export function usePlaylistActivation({
             });
           }
         }
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) return;
+        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
 
         if (fetchedClimbs.length === 0 && (drainStopReason === null || drainStopReason === 'complete')) {
           reportEmptyBoardFetchOnce('append-queue-empty');
@@ -927,9 +975,13 @@ export function usePlaylistActivation({
         const seenClimbUuids = new Set<string>();
         const queueItems: ClimbQueueItem[] = [];
         for (const climb of fetchedClimbs) {
-          if (seenClimbUuids.has(climb.uuid)) continue;
+          if (seenClimbUuids.has(climb.uuid)) {
+            continue;
+          }
           seenClimbUuids.add(climb.uuid);
-          if (climb.uuid === skippedClimbUuid) continue;
+          if (climb.uuid === skippedClimbUuid) {
+            continue;
+          }
           queueItems.push(climbToQueueItem(toSchemaClimb(climb)));
         }
 
@@ -938,12 +990,18 @@ export function usePlaylistActivation({
         // and the fetch). Otherwise a full batch would read as `queueFull`.
         const excludedCount = skippedClimbUuid ? 1 : 0;
         // The append keeps the bare call: `'end'` is the provider's default.
-        const batchAppendedCount =
-          queueItems.length === 0
-            ? 0
-            : placement === 'next'
-              ? appendQueueItems(queueItems, { placement: 'next' })
-              : appendQueueItems(queueItems);
+        const resolveBatchAppendedCount = () => {
+          if (queueItems.length === 0) {
+            return 0 as const;
+          }
+          if (placement === 'next') {
+            return appendQueueItems(queueItems, {
+              placement: 'next',
+            });
+          }
+          return appendQueueItems(queueItems);
+        };
+        const batchAppendedCount = resolveBatchAppendedCount();
         // Walking this list's track, swipes would keep peeking the list from the
         // wall climb on, and the copies just placed at the head of Up next would
         // only play after the end card. Drop the track so swipes walk the queue,
@@ -958,11 +1016,16 @@ export function usePlaylistActivation({
         }
         const listCount = queueItems.length + excludedCount;
         const appendedCount = batchAppendedCount + excludedCount;
-        trackQueued(
-          appendedCount === 0 ? 'queueFull' : appendedCount < listCount ? 'addedPartial' : 'added',
-          listCount,
-          appendedCount,
-        );
+        const resolveQueuePlaylistClimbs = () => {
+          if (appendedCount === 0) {
+            return 'queueFull' as const;
+          }
+          if (appendedCount < listCount) {
+            return 'addedPartial' as const;
+          }
+          return 'added' as const;
+        };
+        trackQueued(resolveQueuePlaylistClimbs(), listCount, appendedCount);
 
         // Nothing fit: the queue was already at the wire cap. That is an error
         // outcome with nothing to open, so it takes the toast, not the snackbar.
@@ -981,8 +1044,13 @@ export function usePlaylistActivation({
         // where it landed: "Playing next" or "Playing last".
         showQueueAddedSnackbar({ kind: placement === 'next' ? 'playNext' : 'added', count: appendedCount });
       } catch (error) {
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration() || isAbortError(error))
+        if (
+          abortController.signal.aborted ||
+          credentialGeneration !== getCredentialGeneration() ||
+          isAbortError(error)
+        ) {
           return;
+        }
         console.error('Playlist queue append failed:', error);
         reportHandledError(error, { tags: { source: 'playlist', op: 'append-queue' } });
         trackQueued('failed', 0, 0);
@@ -1017,6 +1085,8 @@ export function usePlaylistActivation({
       options: {
         allowClearingManualFuture?: boolean;
         previewQueueItem?: ClimbQueueItem | null;
+        /** An unseeded tap must still belong to its manual drive at the first current-climb commit. */
+        isFirstCommitCurrent?: () => boolean;
         /**
          * Told how it ended, once: true when the loaded playlist's track is in
          * place, false for every other ending (failed, cancelled, skipped).
@@ -1063,7 +1133,9 @@ export function usePlaylistActivation({
           drainResult.droppedDuplicates || abortController.signal.aborted
             ? undefined
             : (drainResult.totalCount ?? (await settledWithin(countedTotal, TRACK_COUNT_GRACE_MS)));
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) return;
+        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
         if (drainStopReason === 'page-cap' || drainStopReason === 'no-progress') {
           reportHandledError(new Error(`Playlist drain stopped early: ${drainStopReason}`), {
             tags: { source: 'playlist', op: `replace-queue-${drainStopReason}` },
@@ -1084,8 +1156,12 @@ export function usePlaylistActivation({
           // The prompt is modal, so nothing in the UI can abort underneath it —
           // but an unmount can, and the old sheet flow could not reach this at
           // all. Don't replace a queue on behalf of a screen that is gone.
-          if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) return;
-          if (decision === 'cancel') return;
+          if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) {
+            return;
+          }
+          if (decision === 'cancel') {
+            return;
+          }
           if (decision === 'append') {
             // The board-scoped list is already in hand — no second round trip.
             // A seeded tap already put the tapped climb in the queue, so while
@@ -1100,7 +1176,9 @@ export function usePlaylistActivation({
             // would queue a second copy of each list climb, so they walk the
             // queue instead, as after the first prompt's Play last. Only this
             // list's track: a climber who moved to another list keeps theirs.
-            if (trackAtAnswer?.playlistUuid === sourceId) setPlaylistSuggestionSource(null);
+            if (trackAtAnswer?.playlistUuid === sourceId) {
+              setPlaylistSuggestionSource(null);
+            }
             await queuePlaylistClimbs({
               loadedClimbs: climbs,
               drainStopReason,
@@ -1126,7 +1204,9 @@ export function usePlaylistActivation({
         if ((liveCurrent?.uuid ?? null) !== currentAtStartUuid) {
           const liveClimbUuid = liveCurrent?.climb.uuid;
           const liveClimbInList = liveClimbUuid ? climbs.find(({ uuid }) => uuid === liveClimbUuid) : undefined;
-          if (!liveCurrent || !liveClimbInList || (liveTrack && liveTrack.playlistUuid !== sourceId)) return;
+          if (!liveCurrent || !liveClimbInList || (liveTrack && liveTrack.playlistUuid !== sourceId)) {
+            return;
+          }
           landingClimb = liveClimbInList;
           landingItem = liveCurrent;
         }
@@ -1147,6 +1227,9 @@ export function usePlaylistActivation({
         // on and the climbs after it, filling from before it near the list's end.
         const { queue: playlistQueue, currentItem } = buildPlaylistQueue(boardClimbs, landingClimb, landingItem);
         const queue = clampQueueWindow(playlistQueue, playlistQueue.indexOf(currentItem));
+        if (options.isFirstCommitCurrent?.() === false) {
+          return;
+        }
         setQueue(queue, currentItem);
         // Cut short by the window: say what fit. A count of the whole list only
         // when it is known.
@@ -1200,8 +1283,13 @@ export function usePlaylistActivation({
         // Ask the signal, not the error's `name` — see the drain's own catch.
         // A runtime whose abort does not carry `name: 'AbortError'` would
         // otherwise toast the climber for a cancellation they requested.
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration() || isAbortError(error))
+        if (
+          abortController.signal.aborted ||
+          credentialGeneration !== getCredentialGeneration() ||
+          isAbortError(error)
+        ) {
           return;
+        }
         console.error('Playlist queue replacement failed:', error);
         reportHandledError(error, {
           tags: { source: 'playlist', op: 'replace-queue' },
@@ -1250,7 +1338,9 @@ export function usePlaylistActivation({
    */
   const loadPlaylistIntoUpNext = useCallback(
     async (climb: Climb, seedItem: ClimbQueueItem | null) => {
-      if (credentialGeneration !== getCredentialGeneration()) return;
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return;
+      }
       replacementAbortRef.current?.abort();
       const abortController = new AbortController();
       replacementAbortRef.current = abortController;
@@ -1264,7 +1354,9 @@ export function usePlaylistActivation({
         const climbs = drainResult.climbs;
         drainStopReason = drainResult.stopReason;
         drainPagesFetched = drainResult.pagesFetched;
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) return;
+        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
         if (drainStopReason === 'page-cap' || drainStopReason === 'no-progress') {
           reportHandledError(new Error(`Playlist drain stopped early: ${drainStopReason}`), {
             tags: { source: 'playlist', op: `replace-queue-${drainStopReason}` },
@@ -1279,8 +1371,12 @@ export function usePlaylistActivation({
         const landedMeanwhile = upNextOf(getQueueSnapshot()).filter(({ uuid }) => uuid !== tappedSlotUuid).length;
         if (landedMeanwhile > 0) {
           const decision = await promptQueueFork(landedMeanwhile);
-          if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) return;
-          if (decision === 'cancel') return;
+          if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration()) {
+            return;
+          }
+          if (decision === 'cancel') {
+            return;
+          }
           if (decision === 'append') {
             const {
               queue: queueAtAnswer,
@@ -1318,7 +1414,9 @@ export function usePlaylistActivation({
         // Put on board took the seed up, or the tapped climb was up at the tap
         // and still is.
         const tappedIsUp = tappedSlotUuid !== null && liveWallUuid === tappedSlotUuid;
-        if (liveWallUuid !== wallAtStartUuid && !tappedIsUp) return;
+        if (liveWallUuid !== wallAtStartUuid && !tappedIsUp) {
+          return;
+        }
         // Only climbs this board can draw, as Start playlist queues them (#6664).
         const isClimbableHere = activationTarget?.isClimbable;
         const boardClimbs = isClimbableHere
@@ -1369,8 +1467,13 @@ export function usePlaylistActivation({
           );
         }
       } catch (error) {
-        if (abortController.signal.aborted || credentialGeneration !== getCredentialGeneration() || isAbortError(error))
+        if (
+          abortController.signal.aborted ||
+          credentialGeneration !== getCredentialGeneration() ||
+          isAbortError(error)
+        ) {
           return;
+        }
         console.error('Playlist load into Up next failed:', error);
         reportHandledError(error, {
           tags: { source: 'playlist', op: 'replace-queue' },
@@ -1413,7 +1516,9 @@ export function usePlaylistActivation({
   const previewContinuation = useCallback(
     (board: ActivationFetchBoard) => {
       // A list whose rows are the whole of it has nothing more to load.
-      if (loadedRowsAreTheList && !hasMoreRowsRef.current) return undefined;
+      if (loadedRowsAreTheList && !hasMoreRowsRef.current) {
+        return undefined;
+      }
       return {
         loaderId: registerPageLoader(board, acceptEveryClimb),
         nextPage:
@@ -1431,7 +1536,13 @@ export function usePlaylistActivation({
   // preview.
   const activatePlaylistClimb = useCallback(
     (requestedClimb: Climb, tappedBoardArt?: ReadyBoardArtSnapshot) => {
-      if (credentialGeneration !== getCredentialGeneration()) return Promise.resolve();
+      if (credentialGeneration !== getCredentialGeneration()) {
+        return Promise.resolve();
+      }
+      const pickWindow = captureDrivingWallPickWindow();
+      // Legacy taps retain their existing policy. A deferred Quantum tap can
+      // commit only inside the exact manual color intent that accepted it.
+      const isFirstCommitCurrent = () => pickWindow === null || drivingWallAtPick(true, pickWindow);
       // Row adapters may clone a climb. Prefer the loaded projection over
       // details retained by a menu or native gesture callback. Not when it is
       // the same climb at another angle or the other way round (mirrored): a
@@ -1588,18 +1699,25 @@ export function usePlaylistActivation({
           }
           const slot = climbToQueueItem(schemaClimb);
           const queued = appendQueueItems([slot], { placement: 'next' }) > 0;
-          if (queued) previewQueuedSlot(slot, null);
-          else openListPreview();
+          if (queued) {
+            previewQueuedSlot(slot, null);
+          } else {
+            openListPreview();
+          }
           return queuePlaylistClimbs({
             entryPoint: 'replacePrompt',
             excludeClimbUuid: queued ? climb.uuid : undefined,
           });
         };
         const upNextCount = upNextOf(getQueueSnapshot()).length;
-        if (upNextCount === 0) return startLoad();
+        if (upNextCount === 0) {
+          return startLoad();
+        }
         replacementAbortRef.current?.abort();
         return promptQueueFork(upNextCount).then((decision) => {
-          if (credentialGeneration !== getCredentialGeneration()) return;
+          if (credentialGeneration !== getCredentialGeneration()) {
+            return;
+          }
           if (decision === 'cancel') {
             openListPreview();
             return;
@@ -1619,6 +1737,9 @@ export function usePlaylistActivation({
       // Done here, not through `activate`, which commits with a track and loads
       // a fuller one the player would never use.
       const playFromQueue = (): Promise<void> => {
+        if (!isFirstCommitCurrent()) {
+          return Promise.resolve();
+        }
         if (getQueueSnapshot().currentClimbQueueItem?.climb.uuid !== climb.uuid) {
           pendingQueueItemRef.current = climbToQueueItem(schemaClimb);
         }
@@ -1712,7 +1833,9 @@ export function usePlaylistActivation({
       if (!isDrivingWall()) {
         // The playlist switch still loads the list, keeping the wall. Never in
         // a crew: the crew's queue is theirs.
-        if (tapLoadsQueue && !previewOnlyRef.current && resolveTarget(climb)) return loadIntoUpNextKeepingWall();
+        if (tapLoadsQueue && !previewOnlyRef.current && resolveTarget(climb)) {
+          return loadIntoUpNextKeepingWall();
+        }
         openListPreview();
         return Promise.resolve();
       }
@@ -1734,11 +1857,16 @@ export function usePlaylistActivation({
             return promptQueueFork(futureQueueCount).then((decision) => {
               // The prompt answers `cancel` for an account change too: nothing
               // opens for an account that has gone.
-              if (credentialGeneration !== getCredentialGeneration()) return;
+              if (credentialGeneration !== getCredentialGeneration()) {
+                return;
+              }
               // Backing out still shows the climb they tapped, as a preview that
               // walks the list. The queue stays as it was.
               if (decision === 'cancel') {
                 openListPreview();
+                return;
+              }
+              if (!isFirstCommitCurrent()) {
                 return;
               }
               // The list goes in behind what is queued (#4731), and the tapped
@@ -1751,7 +1879,7 @@ export function usePlaylistActivation({
                   queuePlaylistClimbs({ entryPoint: 'replacePrompt', excludeClimbUuid: climb.uuid }),
                 ]).then(() => undefined);
               }
-              return replaceQueueWithPlaylist(climb, { allowClearingManualFuture: true });
+              return replaceQueueWithPlaylist(climb, { allowClearingManualFuture: true, isFirstCommitCurrent });
             });
           }
           const item = climbToQueueItem(schemaClimb);

@@ -12,6 +12,7 @@ import { Badge, Chip, Icon, Menu } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { capsuleBadgeLabel } from './CapsuleRow.logic';
+import { MaterialDesignIcon } from '../MaterialDesignIcon';
 
 type CapsuleChipProps = {
   label: string;
@@ -67,11 +68,23 @@ export function CapsuleChip({
                 ) : null}
               </View>
             )
-          : icon
+          : (icon ??
+            (selected && !iconOnly
+              ? ({ size }) => (
+                  <MaterialDesignIcon
+                    name="check"
+                    size={size}
+                    color={brandColors.onPrimary}
+                    aria-hidden
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                )
+              : undefined))
       }
       onPress={onPress}
       accessibilityLabel={iconOnly ? (accessibilityLabel ?? label) : accessibilityLabel}
-      showSelectedCheck={iconOnly ? false : undefined}
+      showSelectedCheck={false}
       textStyle={iconOnly ? styles.hiddenLabel : undefined}
       // Paper uses `selectedColor` for the label whenever it is set, selected or
       // not, so it is only passed while the chip is active.

@@ -17,6 +17,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { dualUploadMinutes } from './__tests__/helpers/ota-sourcemap-workflow';
+import { isNativeAppAffecting } from './lib/app-build-inputs.mjs';
 
 import {
   minimumPublishJobTimeoutMinutes,
@@ -113,12 +115,11 @@ describe('production OTA workflow reliability', () => {
   });
 
   it('serializes runs without cancelling an active publish and has enough retry time', () => {
-    expect(production).toContain("'mobile-ota-staging' || 'mobile-ota-production'");
     expect(production).toContain('cancel-in-progress: false');
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
-    // iOS then Android in one job, so the job must outlast two full backoff
-    // budgets. Killed mid-backoff, the run dies by timeout and never reports
-    // `s3-slowdown` or fires the failure notification.
+    // Direct publishes still run iOS then Android in one job. A timeout
+    // during either backoff kills the run before it can report
+    // `s3-slowdown` or fire the failure notification.
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true));
   });
 
@@ -147,7 +148,8 @@ describe('production OTA workflow reliability', () => {
     expect(waitMinutes).toBeGreaterThan(0);
     for (const name of ['promote-mobile-ota', 'promote-early-mobile-ota']) {
       const promotionTimeout = Number(jobBlock(pipeline, name).match(/timeout-minutes: (\d+)/)?.[1]);
-      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes);
+      const uploader = name === 'promote-mobile-ota' ? 10 + dualUploadMinutes : 0;
+      expect(promotionTimeout).toBeGreaterThanOrEqual(45 + waitMinutes + uploader);
     }
     const timeout = Number(jobBlock(production, 'publish').match(/timeout-minutes: (\d+)/)?.[1]);
     expect(timeout).toBeGreaterThanOrEqual(minimumPublishJobTimeoutMinutes(2, false, true) + waitMinutes);
@@ -283,28 +285,22 @@ describe('production OTA workflow reliability', () => {
   });
 
   it('keeps the job-overhead allowance above the steps it is meant to cover', () => {
-    // SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES is an estimate, and the source-map
-    // uploads are the bulk of it. They carry their own `timeout-minutes`, so
-    // raising those silently erodes the headroom every publish job's timeout is
-    // derived from. Re-read them here instead of trusting the constant's comment.
-    // Select by indentation rather than by position: a job-level key sits at 4
-    // spaces and a step-level one at 8, so this stays correct no matter what
-    // order the keys appear in.
+    // Source maps now upload inside each platform publish. Include both
+    // bounded retry ladders as well as explicit workflow step timeouts.
     const publishJob = jobBlock(production, 'publish');
     const stepTimeouts = [...publishJob.matchAll(/^ {8}timeout-minutes: (\d+)$/gm)].map(([, minutes]) =>
       Number(minutes),
     );
     const stepTimeoutTotal = stepTimeouts.reduce((total, minutes) => total + minutes, 0);
 
-    // Guard the selector itself: the job-level timeout must not be in this set,
-    // otherwise the comparison below would be measuring the wrong thing.
+    // The job timeout is separate from step timeouts (four vs eight spaces).
     const jobTimeout = Number(publishJob.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
     expect(jobTimeout).toBeGreaterThan(0);
     expect(stepTimeouts).not.toContain(jobTimeout);
 
-    expect(stepTimeouts.length).toBeGreaterThanOrEqual(2);
+    expect(stepTimeouts).toContain(PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES);
     expect(SELF_HOSTED_PUBLISH_JOB_OVERHEAD_MINUTES + PRODUCTION_OTA_UNLOCK_BUDGET_MINUTES).toBeGreaterThan(
-      stepTimeoutTotal,
+      stepTimeoutTotal + dualUploadMinutes,
     );
   });
 
@@ -337,6 +333,7 @@ describe('production OTA workflow reliability', () => {
     expect(android).toContain('if: always()');
     expect(android).toContain("steps.generate.outcome == 'success'");
     expect(android).toContain('continue-on-error: true');
+    expect(summary).toContain("steps.generate.outcome == 'success'");
     expect(summary).toContain('all_success');
     expect(summary).toContain('any_success');
     expect(summary).toContain('no automatic rollback was attempted');
@@ -452,13 +449,12 @@ describe('production OTA workflow reliability', () => {
     const verify = stepBlock(production, 'Verify the fingerprint still matches the build that asked for this');
     expect(verify).toContain('runtimeversion:resolve --platform "$PLATFORM"');
     expect(verify).toContain('scripts/mobile-fingerprint-match.ts');
-    // A mismatch is a SKIP, not a failure: the binary is simply unreachable now
-    // and a new native build is already on the way.
+    // Resolver errors fail the job. Only a verified mismatch skips publication.
+    expect(verify).toContain('set -euo pipefail');
     expect(verify).toContain('::warning::');
 
-    // The assertion that stops this being decorative. A resolve step whose output
-    // nothing consumes would leave the guard inert while every check above passed.
-    for (const stepName of ['Publish iOS OTA', 'Publish Android OTA']) {
+    // Skipping generation also skips the aggregate failure check (even with always()).
+    for (const stepName of ['Generate changelog', 'Publish iOS OTA', 'Publish Android OTA']) {
       expect(stepBlock(production, stepName), `${stepName} must honour the fingerprint verdict`).toContain(
         "steps.expect.outputs.mismatch != 'true'",
       );
@@ -499,11 +495,10 @@ describe('production OTA workflow reliability', () => {
       ['mobile-ota-production.yml', productionWorkflow.jobs.publish.concurrency ?? {}],
       ['mobile-ota-backport.yml', (parse(backport) as { concurrency: Concurrency }).concurrency],
     ] as const) {
-      // Read the PARSED concurrency block, not the workflow text: both files
-      // explain `queue: max` in a comment right above the setting, so a
-      // `toContain('queue: max')` stays green when the setting itself is deleted.
       if (name === 'mobile-ota-production.yml') {
-        expect(concurrency.group).toContain("'mobile-ota-staging' || 'mobile-ota-production'");
+        expect(concurrency.group).toContain(
+          "format('mobile-ota-staging-{0}', matrix.platform) || 'mobile-ota-production'",
+        );
       } else {
         expect(concurrency.group, `${name} must share the production lane`).toBe('mobile-ota-production');
       }
@@ -529,7 +524,7 @@ describe('production OTA workflow reliability', () => {
       expect(parse(production).on.push).toBeUndefined();
       // Preview intentionally has no trigger paths filter: every synchronize
       // must run so removing the final mobile change tears down the old branch.
-      expect(preview).toContain(`path === '${implementationPath}'`);
+      expect(isNativeAppAffecting(implementationPath), implementationPath).toBe(true);
     }
   });
 
@@ -618,7 +613,9 @@ describe('publisher helper preview routing', () => {
         job.steps.flatMap((step) => (step.uses ? [step.uses] : [])),
       );
       expect(actions.length).toBeGreaterThan(0);
-      for (const action of actions) expect(action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      for (const action of actions) {
+        expect(action).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
+      }
     },
   );
 
@@ -637,15 +634,11 @@ describe('publisher helper preview routing', () => {
       const boot = parse(readFileSync(resolve(WORKFLOW_DIR, 'mobile-ota-boot-check.yml'), 'utf8')) as {
         on: { pull_request: { paths: string[] } };
       };
-      const declaration = /const affectsMobilePreview = \(path\) =>[\s\S]*?;\n/.exec(workflow);
-      if (!declaration) throw new Error(`${filename} has no preview predicate`);
-      // Execute the actual workflow classifier so a source-only PR cannot wait
-      // for boot proof while the publication workflow silently skips its path.
-      // oxlint-disable-next-line no-implied-eval
-      const affectsPreview = new Function('path', `${declaration[0]} return affectsMobilePreview(path);`) as (
-        path: string,
-      ) => boolean;
-      for (const path of boot.on.pull_request.paths) expect(affectsPreview(path), `${filename}: ${path}`).toBe(true);
+      expect(workflow).toContain('nativeAppAffectingPaths');
+      expect(workflow).toContain('scripts/lib/app-build-inputs.mjs');
+      for (const path of boot.on.pull_request.paths) {
+        expect(isNativeAppAffecting(path), `${filename}: ${path}`).toBe(true);
+      }
     },
   );
 
@@ -653,15 +646,9 @@ describe('publisher helper preview routing', () => {
     '%s treats a probe-only diff as a mobile preview change',
     (filename) => {
       const workflow = readFileSync(resolve(WORKFLOW_DIR, filename), 'utf8');
-      const declaration = /const affectsMobilePreview = \(path\) =>[\s\S]*?;\n/.exec(workflow);
-      if (!declaration) throw new Error(`${filename} has no preview predicate`);
-      // Execute the workflow's own predicate so this cannot pass against a copied test implementation.
-      // oxlint-disable-next-line no-implied-eval
-      const affectsPreview = new Function('path', `${declaration[0]} return affectsMobilePreview(path);`) as (
-        path: string,
-      ) => boolean;
-      expect(affectsPreview('scripts/lib/ota-branch-probe.ts')).toBe(true);
-      expect(affectsPreview('docs/unrelated.md')).toBe(false);
+      expect(workflow).toContain('scripts/lib/app-build-inputs.mjs');
+      expect(isNativeAppAffecting('scripts/lib/ota-branch-probe.ts')).toBe(true);
+      expect(isNativeAppAffecting('docs/unrelated.md')).toBe(false);
     },
   );
 });
@@ -698,7 +685,9 @@ describe('production OTA Metro transform cache', () => {
   const publishSteps = parsedProduction.jobs.publish.steps ?? [];
   const stepIn = (steps: WorkflowStep[], name: string): WorkflowStep => {
     const step = steps.find((candidate) => candidate.name === name);
-    if (!step) throw new Error(`no step named ${name}`);
+    if (!step) {
+      throw new Error(`no step named ${name}`);
+    }
     return step;
   };
   const stepNamed = (name: string) => stepIn(publishSteps, name);
@@ -777,7 +766,9 @@ describe('production OTA Metro transform cache', () => {
 
   function prefixFrom(steps: WorkflowStep[], env: Record<string, string>): string {
     const prefix = keyOutputs(steps, env).prefix;
-    if (!prefix) throw new Error('key step wrote no prefix output');
+    if (!prefix) {
+      throw new Error('key step wrote no prefix output');
+    }
     return prefix;
   }
 
@@ -910,7 +901,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     // Jobs in one run share an artifact namespace, so no other job may touch the store.
     expect(Object.keys(parsedProduction.jobs)).not.toContain('metro-cache-fetch');
     for (const [jobName, job] of Object.entries(parsedProduction.jobs)) {
-      if (jobName === 'publish') continue;
+      if (jobName === 'publish') {
+        continue;
+      }
       expect(JSON.stringify(job), jobName).not.toMatch(/metro/i);
     }
     expect(findStep.run).toBe('vp exec tsx scripts/ci/metro-cache-select.ts');
@@ -1157,7 +1150,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     const secretReference = /secrets\.METRO_CACHE_HMAC_KEY/;
     expect(parsedProduction.jobs.publish.environment).toBe('Production');
     for (const [jobName, job] of Object.entries(parsedProduction.jobs)) {
-      if (jobName === 'publish') continue;
+      if (jobName === 'publish') {
+        continue;
+      }
       expect(JSON.stringify(job), jobName).not.toMatch(secretReference);
     }
     expect(JSON.stringify(parsedProduction.env)).not.toMatch(secretReference);
@@ -1168,7 +1163,9 @@ with tarfile.open(sys.argv[1], "w", format=tarfile.GNU_FORMAT) as archive:
     // The seal-key check only learns whether the key exists.
     expect(sealKeyStep.env?.HAS_HMAC_KEY).toBe("${{ secrets.METRO_CACHE_HMAC_KEY != '' }}");
     for (const filename of readdirSync(WORKFLOW_DIR)) {
-      if (filename === 'mobile-ota-production.yml') continue;
+      if (filename === 'mobile-ota-production.yml') {
+        continue;
+      }
       expect(readFileSync(resolve(WORKFLOW_DIR, filename), 'utf8'), filename).not.toContain('METRO_CACHE_HMAC_KEY');
     }
   });

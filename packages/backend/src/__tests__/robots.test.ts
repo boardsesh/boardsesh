@@ -22,7 +22,9 @@ function makeResponse(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
       this.ended = true;

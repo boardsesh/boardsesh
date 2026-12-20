@@ -2,7 +2,7 @@ import { readFlashListViewport } from '../../../dev/stories/use-visible-art-read
 import { useVariantValue } from '../../../theme/variants';
 import type { FlashListRef, FlashListProps } from '@shopify/flash-list';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { HorizontalSafeAreaApplied, useHorizontalSafeArea } from '../../../hooks/use-horizontal-safe-area';
 import { useTranslation } from 'react-i18next';
 import { useStorySessionFooterBottom } from '../../../dev/stories/use-story-bottom-inset';
@@ -40,7 +40,12 @@ const presentation: WorkoutPresentation = {
   formatGradeByDifficultyId: (grade, board) => formatGradeByDifficultyId(grade, 'v-grade', board),
 };
 const rowAssetId = (row: PreviewListRow) => (row.kind === 'climb' ? (row.preview.item.climb?.uuid ?? null) : null);
-function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
+// Keep the workout choices above Start while retaining the block title on each phone.
+function WorkoutGeneratorStory({
+  onReady,
+  onError,
+  optionsOffset = 0,
+}: StoryRenderControls & { optionsOffset?: number }) {
   const fixture = useStoryBoardFixture();
   const { left, right } = useHorizontalSafeArea();
   const STORY_BOARD = fixture.board;
@@ -105,11 +110,19 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
   const [footerHeight, setFooterHeight] = useState(SESSION_START_FAB_HEIGHT);
   const listRef = useRef<FlashListRef<PreviewListRow>>(null);
   const boardReady = useRef(false);
+  const positioned = useRef(optionsOffset === 0);
+  const listLoaded = useRef(false);
   const expected = useRef<Set<string> | null>(null);
   const displayed = useRef(new Set<string>());
   const reportReady = useCallback(() => {
-    if (boardReady.current && expected.current && [...expected.current].every((id) => displayed.current.has(id)))
+    if (
+      positioned.current &&
+      boardReady.current &&
+      expected.current &&
+      [...expected.current].every((id) => displayed.current.has(id))
+    ) {
       onReady();
+    }
   }, [onReady]);
   const onDisplayed = useCallback(
     (id: string) => {
@@ -118,15 +131,24 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
     },
     [reportReady],
   );
+  // Wait for the board thumbnail before scrolling it out of the initial viewport.
+  const positionOptions = useCallback(() => {
+    if (listLoaded.current && boardReady.current && !positioned.current) {
+      listRef.current?.scrollToOffset({ offset: optionsOffset, animated: false });
+    }
+  }, [optionsOffset]);
   const markBoardReady = useCallback(() => {
     boardReady.current = true;
+    positionOptions();
     reportReady();
-  }, [reportReady]);
+  }, [positionOptions, reportReady]);
   // onLoad follows the list's first committed item measurements. Read geometry
   // so a header-only viewport does not wait for unmounted preview thumbnails.
-  const onLoad = useCallback(() => {
+  const readViewport = useCallback(() => {
     const list = listRef.current;
-    if (!list) return;
+    if (!list) {
+      return;
+    }
     expected.current = new Set(
       readFlashListViewport(list, rows).flatMap((row) => {
         const id = rowAssetId(row);
@@ -135,6 +157,26 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
     );
     reportReady();
   }, [reportReady, rows]);
+  const onLoad = useCallback(() => {
+    listLoaded.current = true;
+    if (optionsOffset) {
+      positionOptions();
+      return;
+    }
+    readViewport();
+  }, [optionsOffset, positionOptions, readViewport]);
+  const onScroll = useCallback<NonNullable<FlashListProps<PreviewListRow>['onScroll']>>(
+    ({ nativeEvent }) => {
+      // iOS can coalesce the nonanimated scroll with a 52pt large-title collapse.
+      // Only accept the requested position through that header adjustment.
+      const overshoot = nativeEvent.contentOffset.y - optionsOffset;
+      if (!positioned.current && overshoot > -1 && overshoot < 53) {
+        positioned.current = true;
+        readViewport();
+      }
+    },
+    [optionsOffset, readViewport],
+  );
   const onViewableItemsChanged = useCallback<NonNullable<FlashListProps<PreviewListRow>['onViewableItemsChanged']>>(
     ({ viewableItems }) => {
       expected.current = new Set(
@@ -228,6 +270,7 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
             header={header}
             listProps={{
               onLoad,
+              onScroll: optionsOffset ? onScroll : undefined,
               onViewableItemsChanged,
               viewabilityConfig: VIEWABILITY,
             }}
@@ -267,6 +310,22 @@ function WorkoutGeneratorStory({ onReady, onError }: StoryRenderControls) {
 export default {
   title: 'Screens / Workout generator',
   stories: {
+    options: {
+      name: 'Workout options',
+      layout: 'fullscreen',
+      tab: 'record',
+      readiness: 'explicit',
+      render: (controls) => (
+        <WorkoutGeneratorStory {...controls} optionsOffset={Platform.OS === 'android' ? 380 : 300} />
+      ),
+    },
+    compact: {
+      name: 'Compact phone workout',
+      layout: 'fullscreen',
+      tab: 'record',
+      readiness: 'explicit',
+      render: (controls) => <WorkoutGeneratorStory {...controls} optionsOffset={150} />,
+    },
     volume: {
       name: 'Volume workout',
       layout: 'fullscreen',

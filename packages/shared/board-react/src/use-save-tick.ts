@@ -6,6 +6,7 @@ import {
   type SaveTickMutationResponse,
 } from '@boardsesh/graphql/operations';
 import type { BoardName } from '@boardsesh/shared-schema';
+import { invalidateTickPlaylists } from './invalidate-tick-playlists';
 import { useBoardAdapter } from './adapter';
 import {
   accumulatedLogbookQueryKey,
@@ -105,6 +106,7 @@ export function useSaveTick(boardName: BoardName | null) {
           isBenchmark: options.isBenchmark,
           comment: options.comment,
           climbedAt: options.climbedAt,
+          reportingTime: options.reportingTime,
           sessionId: options.sessionId,
           layoutId: options.layoutId,
           sizeId: options.sizeId,
@@ -161,15 +163,20 @@ export function useSaveTick(boardName: BoardName | null) {
         options.baseAscensionistCount != null && Number.isFinite(options.baseAscensionistCount)
           ? options.baseAscensionistCount
           : null;
-      const statsToken =
-        adapter.supportsClimbStatsOptimism === true &&
-        statsKey &&
-        isAscent &&
-        baseAscensionistCount != null &&
-        fetchedClimbUuids?.has(options.climbUuid) &&
-        !hasKnownPriorAscent
-          ? `${authEpoch}:${tempUuid}`
-          : null;
+      const resolveOnMutate = () => {
+        if (
+          adapter.supportsClimbStatsOptimism === true &&
+          statsKey &&
+          isAscent &&
+          baseAscensionistCount != null &&
+          fetchedClimbUuids?.has(options.climbUuid) &&
+          !hasKnownPriorAscent
+        ) {
+          return `${authEpoch}:${tempUuid}`;
+        }
+        return null;
+      };
+      const statsToken = resolveOnMutate();
       if (statsKey && statsToken && baseAscensionistCount != null) {
         beginOptimisticAscent(statsKey, statsToken, authEpoch, baseAscensionistCount);
       }
@@ -208,6 +215,10 @@ export function useSaveTick(boardName: BoardName | null) {
         }
       }
 
+      // Queued saves refresh server-backed lists when the outbox confirms the write.
+      if (delivery !== 'queued') {
+        invalidateTickPlaylists(queryClient);
+      }
       onTickSaved?.(options.climbUuid, options.angle);
 
       // Bust the stats caches so the next visit reflects the new tick.

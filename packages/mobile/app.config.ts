@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { cameraPlugins } from './plugins/camera-plugins.js';
 
 /**
  * Languages the binary ships, as iOS language codes. Single source for two things
@@ -28,9 +29,9 @@ export function localeStringsPath(language: string): string {
 //
 // Hardcoded rather than imported from SUPPORTED_BOARDS: this file is evaluated
 // by Expo's config loader, EAS and the fingerprint tooling, which do not all
-// resolve TypeScript-source workspace packages, and today it imports nothing
-// outside node builtins. scripts/mobile-ci-env-parity.test.ts fails when the two
-// lists differ, so a tenth board cannot ship without its prefix.
+// resolve TypeScript-source workspace packages. Runtime imports use Node builtins
+// and local JavaScript. scripts/mobile-ci-env-parity.test.ts fails when the
+// two lists differ, so a tenth board cannot ship without its prefix.
 export const ANDROID_BOARD_LINK_PREFIXES = [
   '/kilter/',
   '/tension/',
@@ -56,6 +57,18 @@ export const ANDROID_LOCALISED_BOARD_LINK_PREFIXES: readonly string[] = ANDROID_
   ANDROID_BOARD_LINK_PREFIXES.map((boardPrefix) => `/${locale}${boardPrefix}`),
 );
 
+// Shared playlist links, https://www.boardsesh.com/playlists/{uuid}, and the same
+// under each locale. Detail pages only: the app has no screen for the bare
+// /playlists directory, so the trailing slash keeps it in the browser. The
+// locale forms reach app/playlists/[playlist_uuid].tsx through the same
+// +not-found locale strip as board links. That retry drops the query string, so
+// the laptop QR's ?src=qr&medium=desktop is lost; the app never reads it, and
+// the playlist still opens (iOS already behaves this way).
+export const ANDROID_PLAYLIST_LINK_PREFIXES: readonly string[] = [
+  '/playlists/',
+  ...ANDROID_LINK_LOCALE_SEGMENTS.map((locale) => `/${locale}/playlists/`),
+];
+
 type WebPlatformResolution = {
   platforms: NonNullable<ExpoConfig['platforms']>;
   web?: NonNullable<ExpoConfig['web']>;
@@ -66,7 +79,9 @@ type WebPlatformResolution = {
 
 /** Keep web opt-in without adding any native fingerprint source files. */
 export function resolveWebPlatforms(envValue: string | undefined): WebPlatformResolution {
-  if (envValue !== '1') return { platforms: ['ios', 'android'] };
+  if (envValue !== '1') {
+    return { platforms: ['ios', 'android'] };
+  }
 
   // Serve the SPA under /app by default (the Next dev proxy + the legacy
   // prod-static path). Set BOARDSESH_WEB_BASE_URL=/ to build the standalone
@@ -107,7 +122,9 @@ export function resolveWebHeadOrigin(
   webFlag: string | undefined,
   publicWebUrl: string | undefined,
 ): string | undefined {
-  if (webFlag !== '1' || !publicWebUrl) return undefined;
+  if (webFlag !== '1' || !publicWebUrl) {
+    return undefined;
+  }
 
   const parsedUrl = new URL(publicWebUrl);
   if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
@@ -293,9 +310,13 @@ function isDevBuildProfile(): boolean {
 // stays valid without Google credentials — the real EAS build supplies them.
 function resolveGoogleIosUrlScheme(): string | null {
   const explicit = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
-  if (explicit && explicit.length > 0) return explicit;
+  if (explicit && explicit.length > 0) {
+    return explicit;
+  }
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-  if (!iosClientId) return null;
+  if (!iosClientId) {
+    return null;
+  }
   // 1234-abc.apps.googleusercontent.com → com.googleusercontent.apps.1234-abc
   const match = iosClientId.match(/^(.+)\.apps\.googleusercontent\.com$/);
   return match ? `com.googleusercontent.apps.${match[1]}` : null;
@@ -312,6 +333,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
   const isScreenshotBuild = process.env.BOARDSESH_SCREENSHOT_BUILD === '1';
   const webPlatform = resolveWebPlatforms(process.env.BOARDSESH_WEB);
   const webHeadOrigin = resolveWebHeadOrigin(process.env.BOARDSESH_WEB, process.env.EXPO_PUBLIC_WEB_URL);
+  const instagramAppId = process.env.EXPO_PUBLIC_INSTAGRAM_APP_ID?.trim() || '1454694906649541';
 
   // The "Boardsesh Dev" variant (set by .github/workflows/android-apk-dev-client.yml
   // and `expo prebuild` runs that pass BOARDSESH_APP_VARIANT=dev). It ships under a
@@ -347,7 +369,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     name: appName,
     slug: 'boardsesh',
     owner: 'boardsesh',
-    version: '2.8.0',
+    version: '2.9.0',
     scheme: 'com.boardsesh.app',
     orientation: 'portrait',
     icon: iconPath,
@@ -461,10 +483,18 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         'com.apple.security.application-groups': ['group.com.boardsesh.app'],
         'keychain-access-groups': ['$(AppIdentifierPrefix)group.com.boardsesh.app'],
         'aps-environment': 'production',
+        // Joining a WLED controller's own hotspot to install Bluetooth support
+        // (modules/wifi-join, #7553). The Hotspot Configuration capability must
+        // also be enabled on the com.boardsesh.app App ID in the Apple Developer
+        // portal (manual, one-time), or signing fails.
+        'com.apple.developer.networking.HotspotConfiguration': true,
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleLocalizations: [...APP_LOCALIZATIONS],
+        FacebookAppID: instagramAppId,
+        LSApplicationQueriesSchemes: ['instagram-stories', 'instagram-reels'],
+        NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
         // Ordinary iPhone screens stay portrait through the navigation stack;
         // fullscreen T-nut calibration can rotate. iPad remains freely rotatable.
         UISupportedInterfaceOrientations: [
@@ -487,8 +517,6 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         NSLocalNetworkUsageDescription:
           'Boardsesh connects to the LED controller on your network to light up the holds on your Spraywall.',
         NSLocationWhenInUseUsageDescription:
-          'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
-        NSLocationAlwaysAndWhenInUseUsageDescription:
           'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
         NSSupportsLiveActivities: true,
         // bluetooth-central: continuous BLE reconnect + write-during-background.
@@ -527,6 +555,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // /join page is the no-app fallback. Changing this requires a native
       // rebuild (it's baked into AndroidManifest.xml).
       intentFilters: [
+        // The Android Sharesheet delivers links in ACTION_SEND / EXTRA_TEXT.
+        // Keep this separate from verified App Links. expo-share-intent reads
+        // text/plain on launch and onNewIntent, treating other types as files.
+        {
+          action: 'SEND',
+          category: ['DEFAULT'],
+          data: { mimeType: 'text/plain' },
+        },
         {
           action: 'VIEW',
           autoVerify: true,
@@ -535,6 +571,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/w/' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/preview' },
             { scheme: 'https', host: 'www.boardsesh.com', pathPrefix: '/b/' },
+            ...ANDROID_PLAYLIST_LINK_PREFIXES.map((pathPrefix) => ({
+              scheme: 'https',
+              host: 'www.boardsesh.com',
+              pathPrefix,
+            })),
             ...[...ANDROID_BOARD_LINK_PREFIXES, ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES].map((pathPrefix) => ({
               scheme: 'https',
               host: 'www.boardsesh.com',
@@ -570,6 +611,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       permissions: [
         'BLUETOOTH_SCAN',
         'BLUETOOTH_CONNECT',
+        'ACCESS_COARSE_LOCATION',
         'ACCESS_FINE_LOCATION',
         // Background BLE session: a connectedDevice foreground service keeps the
         // board connection alive while backgrounded; POST_NOTIFICATIONS (Android
@@ -579,11 +621,21 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         'FOREGROUND_SERVICE_CONNECTED_DEVICE',
         'POST_NOTIFICATIONS',
         // Photographing a spray wall (epic #5346, SW-09). expo-image-picker's
-        // plugin already adds CAMERA when `cameraPermission` is set below, but
+        // plugin already adds CAMERA when `cameraPermission` is set, but
         // that string is also what turns the iOS prompt on, so the Android name
         // is listed here too: the two knobs are independent and a future edit to
         // one should not silently drop the other.
         'CAMERA',
+        // Installing WLED Bluetooth over the controller's own hotspot (#7553):
+        // modules/wifi-join asks for WLED-AP with a WifiNetworkSpecifier, which
+        // needs this normal (install-time, no prompt) permission. Android 10+
+        // only. ACCESS_NETWORK_STATE and ACCESS_WIFI_STATE already merge in from
+        // @react-native-community/netinfo's manifest.
+        'CHANGE_NETWORK_STATE',
+        // The same join needs a runtime permission: precise location on Android
+        // 10–12, Nearby Wi-Fi devices on 13+. The installer asks for it right
+        // before joining (src/lib/wled-installer/hotspot-permission.ts).
+        'NEARBY_WIFI_DEVICES',
       ],
       // BLUETOOTH_SCAN needs `android:usesPermissionFlags="neverForLocation"` on
       // Android 12+ or the OS silently drops every scan result for a caller
@@ -602,7 +654,11 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       //   <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
       //       android:usesPermissionFlags="neverForLocation" tools:targetApi="31"/>
       // Keep fine location uncapped on purpose.
-      blockedPermissions: ['android.permission.BLUETOOTH_ADVERTISE'],
+      blockedPermissions: [
+        'android.permission.BLUETOOTH_ADVERTISE',
+        'android.permission.ACCESS_BACKGROUND_LOCATION',
+        'android.permission.FOREGROUND_SERVICE_LOCATION',
+      ],
       // expo-maps on Android renders Google Maps, which needs an API key. iOS
       // uses Apple Maps and needs none. Supplied via env so iOS works out of the
       // box; the Android map stays blank until GOOGLE_MAPS_API_KEY is set + a
@@ -625,6 +681,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
       'expo-secure-store',
+      // Register core glyphs in the binary so they are ready on offline cold
+      // starts. Expo fingerprints this font's bytes as a native config input.
+      // Keep the icon pack excluded from autolinking: expo-font owns the copy.
+      [
+        'expo-font',
+        {
+          fonts: ['./node_modules/@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf'],
+        },
+      ],
       // Native Sign in with Apple (adds the entitlement alongside usesAppleSignIn).
       'expo-apple-authentication',
       // Native Google Sign-In — only when an iosUrlScheme is resolvable (see above).
@@ -635,6 +700,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         {
           locationWhenInUsePermission:
             'Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.',
+          // Nearby discovery accepts approximate locations and only takes a
+          // one-shot fix while the app is open. Do not add Always or precise
+          // location prompts through the plugin's defaults.
+          locationAlwaysPermission: false,
+          locationAlwaysAndWhenInUsePermission: false,
+          locationFullAccuracyPermission: false,
+          isIosBackgroundLocationEnabled: false,
+          isAndroidBackgroundLocationEnabled: false,
+          isAndroidForegroundServiceEnabled: false,
         },
       ],
       // Board search map. Location permissions are already handled by
@@ -673,28 +747,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       ],
       'expo-updates',
       'expo-web-browser',
-      // Photo-library access for picking a profile avatar (Edit Profile screen),
-      // a spray wall photo and a feedback screenshot, plus camera access for
-      // photographing a spray wall (epic #5346, SW-09).
-      // Adds NSPhotoLibraryUsageDescription + NSCameraUsageDescription on iOS. On
-      // Android (expo-image-picker 57.0.14) the config plugin adds only RECORD_AUDIO;
-      // CAMERA and READ/WRITE_EXTERNAL_STORAGE (maxSdkVersion 32) come from the
-      // library's own AndroidManifest.xml through manifest merge, and there is no
-      // READ_MEDIA_IMAGES. Native change, ships on the next build (not OTA).
-      // The camera permission landed ahead of the UI that opens it, so that JS slice
-      // could ship by OTA into a fleet whose binary already declares it.
-      //
-      // These are the base/en strings. The localized prompts come from
-      // locales/<lang>.json (the `locales` map above), kept in step by
-      // scripts/mobile-locales-parity.test.ts.
-      [
-        'expo-image-picker',
-        {
-          photosPermission:
-            'Boardsesh uses your photo library so you can pick a profile picture, a photo of your wall, or a screenshot to send with feedback.',
-          cameraPermission: 'Boardsesh uses your camera so you can photograph a wall and set climbs on it.',
-        },
-      ],
+      ...cameraPlugins(),
       'react-native-ble-plx',
       // Brand tint #8C4A52 matches brandColors.tint — kept as a literal here
       // because app.config.ts runs at build time, before any theme provider.
@@ -722,30 +775,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           enableBackgroundRecording: false,
         },
       ],
-      // Makes Boardsesh a share target so a beta video link shared from
-      // Instagram/TikTok (the OS share sheet) opens the app. iOS gets a no-UI
-      // Share Extension that redirects into the host app; Android gets an
-      // ACTION_SEND text intent filter. Restricted to links/text only (no
-      // image/movie/file activation rules) so it never appears for raw media.
-      // iosAppGroupIdentifier reuses the existing group.com.boardsesh.app (also
-      // the plugin default of group.<bundleId>) shared with the widget target;
-      // ./plugins/with-share-intent-app-group-dedup collapses the duplicate the
-      // plugin otherwise leaves in the main app's entitlements. Registered
-      // before @bacons/apple-targets — the share extension and the widget are
-      // independent Xcode targets, but EAS managed credentials must extend
-      // provisioning profiles for both com.boardsesh.app.share-extension and
-      // com.boardsesh.app.widgets on the next native build (NOT deliverable via
-      // OTA). androidIntentFilters only accepts text/* | image/* | video/* | */*.
+      // The iOS extension sends links and text into the same beta picker.
+      // Reuse the widget App Group (deduplicated by the first plugin above).
+      // Register before @bacons/apple-targets. EAS needs separate profiles for
+      // com.boardsesh.app.share-extension and com.boardsesh.app.widgets.
       //
-      // iosShareExtensionName MUST NOT sanitize to the main app target name
-      // 'Boardsesh' (Expo names the main target after `name`, project is
-      // Boardsesh.xcodeproj). expo-share-intent derives the extension's Xcode
-      // target name from this value via .replace(/[^a-zA-Z0-9]/g,''), then bails
-      // ("already exists … Skipping") if a target with that name exists — so
-      // 'Boardsesh' collided with the main app and the extension was silently
-      // never created (the share option never appeared in any iOS build). The
-      // raw value is also the extension's CFBundleDisplayName, i.e. the label in
-      // the share sheet's top app-icon row, so keep it short to avoid truncation.
+      // Keep the share sheet label short and distinct from 'Boardsesh'.
+      // expo-share-intent strips non-alphanumerics to name the Xcode target
+      // and silently skips the extension if that name matches the app target.
       [
         'expo-share-intent',
         {
@@ -755,7 +792,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
           },
           iosShareExtensionName: 'Boardsesh Beta',
           iosAppGroupIdentifier: 'group.com.boardsesh.app',
-          androidIntentFilters: ['text/*'],
+          // Skip the plugin's broad text/* manifest filter. The native
+          // module remains autolinked and handles the SEND filter above.
+          disableAndroid: true,
         },
       ],
       // Signs the Android `release` build type with our keystore when the
@@ -852,10 +891,10 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // libraries and pod install fails. The plugin patches the generated
       // Podfile to add :modular_headers => true for both pods.
       './plugins/with-podfile-app-check-fix',
-      // org/project make `expo prebuild` write a valid ios/sentry.properties so
-      // the build-phase source-map + dSYM upload can find the Sentry project.
-      // The auth token is supplied via the SENTRY_AUTH_TOKEN env var in CI
-      // (never committed); url defaults to https://sentry.io/ (US region).
+      // Prebuild writes Sentry project settings for CI uploads. CI supplies
+      // SENTRY_AUTH_TOKEN separately. The default endpoint is sentry.io.
+      // Source mods run in reverse: diagnostics decorates our privacy initializer.
+      ...(process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ? ['./plugins/with-sentry-native-diagnostics'] : []),
       ['@sentry/react-native/expo', { organization: 'boardsesh', project: 'boardsesh' }],
       // Configure public native callbacks in our generated app startup code.
       // JS leaves native initialization alone so it cannot replace them.
@@ -872,6 +911,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
     ],
     extra: {
       ...config.extra,
+      instagramAppId,
       // One `router` key, two independent contributors: `headOrigin` needs
       // EXPO_PUBLIC_WEB_URL, `asyncRoutes` only needs BOARDSESH_WEB. Spread
       // together so setting one cannot drop the other — and omitted entirely

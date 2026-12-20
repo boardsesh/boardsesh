@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { SUPPORTED_BOARDS as PICKER_BOARDS } from '@boardsesh/board-config';
-import { BOARD_FILTER_TYPES, BOARD_TYPES, LAYOUT_ORDER, getLayoutDisplayName, sortLayoutKeys } from '../layouts';
+import {
+  BOARD_FILTER_TYPES,
+  BOARD_TYPES,
+  LAYOUT_ORDER,
+  getLayoutDisplayName,
+  mainBoardTypeOf,
+  sortLayoutKeys,
+} from '../layouts';
 
 describe('BOARD_TYPES', () => {
   it('covers every board the schema knows, including spray', () => {
@@ -34,6 +41,14 @@ describe('BOARD_FILTER_TYPES', () => {
     expect(BOARD_FILTER_TYPES).not.toContain('spray');
   });
 
+  it('offers Quantum', () => {
+    expect(BOARD_FILTER_TYPES).toContain('quantum');
+  });
+
+  it('lists each board once', () => {
+    expect(new Set(BOARD_FILTER_TYPES).size).toBe(BOARD_FILTER_TYPES.length);
+  });
+
   it('is a subset of what the profile fetches', () => {
     // A filter row for a board we never fetch would select an always-empty view.
     for (const boardName of BOARD_FILTER_TYPES) {
@@ -58,6 +73,11 @@ describe('getLayoutDisplayName', () => {
     expect(getLayoutDisplayName('kilter', 1)).toBe('Kilter Original');
     expect(getLayoutDisplayName('moonboard', 2)).toBe('MoonBoard 2016');
   });
+
+  it('names every code-driven Quantum Board model', () => {
+    expect(getLayoutDisplayName('quantum', 9101)).toBe('Quantum Board XL');
+    expect(getLayoutDisplayName('quantum', 9105)).toBe('Quantum Board Belay Board');
+  });
 });
 
 describe('LAYOUT_ORDER', () => {
@@ -69,5 +89,41 @@ describe('LAYOUT_ORDER', () => {
 
   it('sorts an unordered key after every ordered one', () => {
     expect(sortLayoutKeys(['decoy-2', 'woods-1'])).toEqual(['woods-1', 'decoy-2']);
+  });
+
+  it('includes Quantum Board after other code-driven board layouts', () => {
+    expect(BOARD_TYPES).toContain('quantum');
+    expect(LAYOUT_ORDER.indexOf('quantum-9101')).toBeGreaterThan(LAYOUT_ORDER.indexOf('woods-1'));
+    expect(sortLayoutKeys(['quantum-9105', 'woods-1', 'quantum-9101'])).toEqual([
+      'woods-1',
+      'quantum-9101',
+      'quantum-9105',
+    ]);
+  });
+});
+
+describe('mainBoardTypeOf', () => {
+  it('sums every layout of a board before comparing boards', () => {
+    expect(
+      mainBoardTypeOf([
+        { boardType: 'tension', count: 5 },
+        { boardType: 'kilter', count: 3 },
+        { boardType: 'kilter', count: 4 },
+      ]),
+    ).toBe('kilter');
+  });
+
+  it('keeps the board listed first on a tie', () => {
+    expect(
+      mainBoardTypeOf([
+        { boardType: 'moonboard', count: 2 },
+        { boardType: 'kilter', count: 2 },
+      ]),
+    ).toBe('moonboard');
+  });
+
+  it('is null when nothing has a climb', () => {
+    expect(mainBoardTypeOf([])).toBeNull();
+    expect(mainBoardTypeOf([{ boardType: 'kilter', count: 0 }])).toBeNull();
   });
 });

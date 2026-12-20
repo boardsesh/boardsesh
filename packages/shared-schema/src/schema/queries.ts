@@ -75,6 +75,12 @@ export const queriesTypeDefs = /* GraphQL */ `
     """
     sessionStatus(sessionId: ID!): SessionStatus
 
+    """
+    Geometry of an accessible session's current board, including when its live
+    roster is empty. Returns null when the target cannot be disclosed or resolved.
+    """
+    sessionRestoreBoardPath(sessionId: ID!): String
+
     # ============================================
     # Board Configuration Queries
     # ============================================
@@ -120,6 +126,7 @@ export const queriesTypeDefs = /* GraphQL */ `
     (no climbUuid) is admin-only. See docs/data/similar-climbs.md.
     """
     similarClimbs(input: SimilarClimbsInput!): [SimilarClimb!]!
+    publicClimbRelatedContent(input: PublicClimbRelatedContentInput!): PublicClimbRelatedContent!
 
     """
     Per-hold usage over the climbs a search matches (the hold heatmap). Admin
@@ -320,6 +327,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     """
     Get all current user's playlists across boards/layouts, paginated.
     Optional boardType/layoutId filter. Requires authentication.
+    source picks owned (default), saved, or both; saved ones come from every
+    board unless a filter is given, and otherBoardsCount says how many the
+    filter left out.
     """
     allUserPlaylists(input: GetAllUserPlaylistsInput!): AllUserPlaylistsResult!
 
@@ -369,7 +379,25 @@ export const queriesTypeDefs = /* GraphQL */ `
     discoverPlaylists(input: DiscoverPlaylistsInput!): DiscoverPlaylistsResult!
 
     """
-    Search public playlists globally by name.
+    A climber's public playlists from every board, for their profile and
+    "More by". The same playlists Discover would show under creatorIds: only
+    public ones with at least one climb, and none from a private account the
+    viewer may not see.
+    """
+    userPublicPlaylists(input: UserPublicPlaylistsInput!): DiscoverPlaylistsResult!
+
+    """
+    How many community playlists Discover has for this layout, this board type,
+    every board, and each other layout of the board type. No auth required.
+    """
+    playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
+
+    """
+    Search public playlists globally by name. Filter with boardType/layoutId and
+    generatedRecommendation. Order: how well the name matches (the whole name,
+    then its start, then the start of a word, then anywhere), then playlists
+    climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+    preferBoardType, then most saved. creators lists matching climbers.
     """
     searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 
@@ -449,6 +477,24 @@ export const queriesTypeDefs = /* GraphQL */ `
     setterProfile(input: SetterProfileInput!): SetterProfile
 
     """
+    Photos for setter names on one board, for the Discover setter row. Ask the
+    network, not the device: setterStats answers from the device once a board
+    is downloaded, and has no photos.
+
+    Each name resolves to its Boardsesh account the way setterProfile names it,
+    on this board only: the account that set the name's published climbs, else
+    a linked board login the caller may see. A private account linked by its
+    login alone stays hidden from callers who may not see its activity.
+
+    Only names whose account has a photo get an entry, in request order; every
+    other name, unknown ones included, is left out, so a missing name means
+    "draw the monogram". Names match exactly as setterStats returns them (case
+    matters) and repeats are answered once. At most 24 names: a longer list is
+    rejected, not truncated. Rate-limited per caller.
+    """
+    setterAvatars(boardType: String!, usernames: [String!]!): [SetterAvatar!]!
+
+    """
     Get climbs created by a setter.
     """
     setterClimbs(input: SetterClimbsInput!): SetterClimbsConnection!
@@ -464,6 +510,12 @@ export const queriesTypeDefs = /* GraphQL */ `
     Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
     """
     userClimbs(input: UserClimbsInput!): PlaylistClimbsResult!
+
+    """
+    The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+    Requires authentication.
+    """
+    myDraftClimbCount: Int!
 
     """
     Get activity feed of ascents from followed users.
@@ -528,7 +580,7 @@ export const queriesTypeDefs = /* GraphQL */ `
 
     """
     Backfill the recent "now on the wall" history for a board (last ~50, 1
-    week window (BOARD_HISTORY_TTL)) from the Redis FIFO. Used by late joiners
+    week window, checked against server time) from the Redis FIFO. Used by late joiners
     before the live \`boardNowPlaying\` subscription takes over.
     """
     boardRecentClimbs(
@@ -536,30 +588,35 @@ export const queriesTypeDefs = /* GraphQL */ `
       "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
       boardUuid: ID
     ): [BoardPresenceClimb!]!
-    "Merged native and imported recent displays, used to infer the current climb by display time."
+    "Merged native and imported displays from the last seven days, used to infer the current climb by display time."
     boardRecentHistory(
       boardId: Int!
       "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
       boardUuid: ID
+      "Opt in to Aurora history; older clients only understand native and Kilter displays."
+      includeAurora: Boolean = false
     ): [BoardPresenceClimb!]!
-    "Chronological durable history with an opaque, board-scoped pagination cursor."
+    "Public catalog grades for up to 50 climbs on this wall, at the viewer's selected angle."
+    boardPresenceClimbGrades(boardId: Int!, boardUuid: ID, angle: Int!, climbUuids: [ID!]!): [BoardPresenceClimbGrade!]!
+    "Last seven days of chronological display history with an opaque, board-scoped cursor. Expired cursors return an empty final page."
     boardHistoryPage(
       boardId: Int!
       "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
       boardUuid: ID
       limit: Int
       before: String
+      "Opt in to Aurora history; older clients only understand native and Kilter displays."
+      includeAurora: Boolean = false
     ): BoardHistoryPage!
 
     """
-    Durable history of what was pushed to a board (survives past the 1 week
-    Redis window (BOARD_HISTORY_TTL)), newest-first by \`seq\`. For keyset
+    Last seven days of native displays pushed to a board, newest-first by \`seq\`. For keyset
     paging pass the \`seq\` of the last item from the previous page as
     \`before\` (not \`sentAt\`) — \`seq\` is unique and monotonic per board, so
     paging never repeats or skips even when several sends share a \`sentAt\`
     second. A non-integer \`before\` is rejected with BAD_USER_INPUT. \`limit\`
-    is capped at 100. This is the lasting "what was on the wall" record;
-    \`boardRecentClimbs\` is the hot 1 week cache. Access follows the board's
+    is capped at 100. The rolling server-time window applies before pagination;
+    older rows remain stored but cannot be paged through here. Access follows the board's
     policy: the board id alone is the no-link reading, \`boardUuid\` adds the
     link. A board the caller may not read is masked as NOT_FOUND.
     """
@@ -609,6 +666,12 @@ export const queriesTypeDefs = /* GraphQL */ `
       "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
       boardUuid: ID
     ): BoardConnectionHolder
+
+    """
+    Latest confirmed QuantumBoard layer roster. Returns null until a compatible
+    controller reports readback. Controller identities are never exposed.
+    """
+    boardLayers(boardId: Int!, boardUuid: ID): BoardLayersSnapshot
 
     """
     Redacted "Up next" snapshot of the party-session queue bound to a shared
@@ -693,9 +756,31 @@ export const queriesTypeDefs = /* GraphQL */ `
     myBoards(input: MyBoardsInput): UserBoardConnection!
 
     """
+    Home boards owned by the viewer's friends, for "A friend's board": friends
+    are people who follow each other, and a one-way follow lists nothing.
+    Public and Followers boards are listed and open; Unlisted boards when their
+    owner turned on "Show to friends" (listedToFollowers) or the viewer already
+    holds them; Invite-only boards when the owner turned the switch on (CAN_CLIMB
+    with an approved grant, otherwise CAN_REQUEST or REQUESTED). With privacy
+    controls off only boards the viewer can open are listed. Only-me boards, gym
+    boards, spray walls, the viewer's own boards and boards already in their
+    Your boards are left out. Boards the viewer has logged on come first, most
+    recent first, then by the owner's latest log, then by owner name.
+    Requires authentication. 30 requests per minute.
+    """
+    friendsBoards(input: FriendsBoardsInput): FriendBoardConnection!
+
+    """
     Search public boards.
     """
     searchBoards(input: SearchBoardsInput!): UserBoardConnection!
+
+    """
+    Find published, listed public spray walls using anonymous visibility, including for signed-in callers.
+    Supports text, exact angles, proximity and pagination; catalogue selectors are ignored.
+    Limited to 50 results per request and 300 requests per minute per caller.
+    """
+    publicSprayWalls(input: SearchBoardsInput!): UserBoardConnection!
 
     "Search all active registered boards, including private boards. Global admins only."
     adminBoards(input: AdminBoardsInput!): AdminBoardConnection!
@@ -752,8 +837,12 @@ export const queriesTypeDefs = /* GraphQL */ `
     Search public gyms.
     """
     searchGyms(input: SearchGymsInput!): GymConnection!
+    "Canonical public venues for sitemap publication. Fails rather than truncating when the sitemap budget is exceeded."
+    publicGymSitemap: [GymSitemapEntry!]!
     "City/town suggestions; query must contain 3–80 characters. At most five results."
     searchPlaces(query: String!): [PlaceSuggestion!]!
+    "Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete."
+    lookupGymAddressCoordinates(address: String!): GymAddressCoordinates
 
     """
     Live gyms that resemble one the user is about to create, so they can view or
@@ -783,6 +872,16 @@ export const queriesTypeDefs = /* GraphQL */ `
     gymBoards(gymUuid: ID!): [UserBoard!]!
 
     """
+    Walls that may already be the one a climber is about to add at a gym (#8151):
+    boards of the given type on the gym, on listings merged into it, and on
+    public, listed gyms within 150 m (at most 10). Only walls the caller can see
+    are returned or counted: their own, and public listed boards. A private gym
+    the caller can't edit throws NOT_FOUND. Auth-optional and rate-limited. A
+    failed lookup throws; it never answers with an empty list.
+    """
+    existingWallCandidates(input: ExistingWallCandidatesInput!): ExistingWallCandidates!
+
+    """
     Boards that probably belong to a gym but aren't linked to it yet, for the
     gym's Boards tab. Requires edit access to the gym. Returns two kinds of
     candidate: boards on a listing whose merged_into chain resolves to this gym
@@ -796,6 +895,12 @@ export const queriesTypeDefs = /* GraphQL */ `
     List pending gym ownership claims for the admin review queue (admin only).
     """
     pendingGymClaims(input: PendingGymClaimsInput): GymClaimConnection!
+
+    """
+    Claims that approved themselves (admin only), newest first: approved ones
+    an admin can revert with revertGymClaim, and ones already reverted.
+    """
+    autoApprovedGymClaims(input: AutoApprovedGymClaimsInput): GymClaimConnection!
 
     """
     List submitted app feedback (bug reports + ratings) for the admin feedback
@@ -833,6 +938,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     bounded to the gym's linked boards and the time window.
     """
     gymStats(input: GymStatsInput!): GymStats!
+    "Compare current inventory and attributable sends. Requires live gym staff access."
+    gymGradeComparison(input: GymStatsInput!): GymGradeComparison!
+    gymGradeCollectionOptions(input: GymGradeCollectionOptionsInput!): GymGradeCollectionPage!
 
     """
     Candidate duplicate-gym clusters for the /admin/gym-duplicates review queue
@@ -922,6 +1030,13 @@ export const queriesTypeDefs = /* GraphQL */ `
     """
     sprayWallHoldUsage(wallUuid: ID!, holdIds: [Int!]!): [SprayWallHoldUsage!]!
 
+    """
+    Distinct published and draft climbs that use any of the given holds. A climb
+    using several requested holds counts once. Same editing and archive gates
+    as sprayWallHoldUsage. Accepts up to the wall's 1500 holds in one call.
+    """
+    sprayWallHoldUsageSummary(wallUuid: ID!, holdIds: [Int!]!): SprayWallHoldUsageSummary!
+
     "Every wall the caller owns, newest first. Includes walls with no published version."
     mySprayWalls: [SprayWall!]!
 
@@ -1004,6 +1119,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     Get notifications for the current user.
     """
     notifications(unreadOnly: Boolean, limit: Int, offset: Int): NotificationConnection!
+
+    "One pending request in your inbox, including its Approve/Decline actor."
+    requestNotification(notificationUuid: ID!): GroupedNotification
 
     """
     Get grouped notifications for the current user.
@@ -1149,6 +1267,10 @@ export const queriesTypeDefs = /* GraphQL */ `
     Requires authentication.
     """
     integrations: [IntegrationStatus!]!
+    "The caller's durable export result for a session; null before export."
+    sessionIntegrationExport(provider: IntegrationProvider!, sessionId: ID!): IntegrationExportResult
+    "A personal summary card for a finished recorded session. Requires session participation."
+    integrationSessionPreview(sessionId: ID!, format: SessionCardFormat = SQUARE): IntegrationSessionPreview!
 
     # ============================================
     # Offline Sync Pull Queries (Phase 2, require auth)

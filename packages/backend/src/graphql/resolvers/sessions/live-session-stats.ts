@@ -7,7 +7,9 @@ export async function buildSessionStatsUpdatedEvent(
   ctx?: ConnectionContext,
 ): Promise<(SessionStatsUpdated & { __typename: 'SessionStatsUpdated' }) | null> {
   const sessionDetail = await sessionFeedQueries.sessionDetail(null, { sessionId, aggregateOnly: !ctx }, ctx);
-  if (!sessionDetail || sessionDetail.sessionType !== 'party') return null;
+  if (!sessionDetail || sessionDetail.sessionType !== 'party') {
+    return null;
+  }
 
   return {
     __typename: 'SessionStatsUpdated',

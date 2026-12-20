@@ -4,7 +4,7 @@ Status: locally implemented and independently reviewed, 2026-11-05. This is a te
 
 ## Scope and decisions
 
-This BA-03 slice is a test-only capability proof. It invokes the application's actual App Router `GET` and `POST` exports and imports its actual configured Google, Apple and Facebook provider factories. Production auth options, routes, adapter, issuers, provider registrations and environment modes are unchanged. The existing public Pages-handler proof is useful prior evidence, not evidence that this wrapper or these provider configurations have passed.
+This BA-03 slice is a test-only capability proof. It invokes the application's actual App Router `GET` and `POST` exports and imports its actual configured Google, Apple and Facebook provider factories. Production auth options, routes, adapter, issuers, provider registrations and environment modes are unchanged. The [public Pages-handler proof](#pages-handler-predecessor) is useful prior evidence, not evidence that this wrapper or these provider configurations have passed.
 
 Two execution modes will be labelled explicitly in the fixture: stock characterization with guarded test database I/O, and a fixture-only compound delegate with a mutation-denying adapter. Replacing callbacks and adapters inside the isolated request's test options does not wire production delegation. The compound remains one backend-owned PostgreSQL transaction, with exact provider-subject ownership, normalized reservation admission and durable flow consumption. It never chooses an owner for ambiguous identities or implicitly links by email. Existing linked owners retain their stored email and verification state. New-user verification policy is not decided by this proof.
 
@@ -106,3 +106,46 @@ BOARDSESH_AUTH_PROOF_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:15478
 ```
 
 Use the separately owned PG15 cluster on port 15475 for the second database run. The config uses the owned test Redis listener on port 15476. These addresses are test-fixture contracts, not production connection settings.
+
+## Pages-handler predecessor
+
+Before this App Router proof, an unmounted BA-03 fixture called NextAuth's public Pages API handler overload through a real loopback HTTP listener. It lives in `packages/backend/src/auth/current-store/__tests__/` (`nextauth-public-handler.test.ts`, `fixtures/nextauth-public-handler.ts` and `fixtures/local-oidc.ts`) and loads only the public `next-auth` and `next-auth/jwt` exports from the web package's pinned NextAuth **4.24.15**. It does not import private NextAuth core. Production writers, cookies, routes, provider registrations and authority are unchanged.
+
+### Callback ordering
+
+The installed package's `core/routes/callback.js` verifies the provider callback, reads `getUserByAccount`, then calls public `callbacks.signIn`. After that hook succeeds, `core/lib/callback-handler.js` decodes the incoming cookie, looks up its actor and reads the provider owner again. The `signIn` hook can therefore call one backend command that creates the user, profile, email reservation and provider link in one PostgreSQL transaction, and NextAuth's second lookup then follows its existing linked-account path with mutation-denying adapter methods. One RPC per adapter method would not be enough: NextAuth's create-user, profile and link calls are separate, so they are not one transaction. The private source files are evidence about ordering, not imported execution APIs.
+
+The first lookup's `user.id` is never actor evidence. The fixture captures the incoming cookie in a per-request closure, and the backend verifies that cookie's lineage and owner before writing. A previously linked subject with no actor or the same actor signs in. A different actor, or an unlinked subject with any current actor, fails before identity writes. There is no implicit email takeover or link intent. For an existing linked subject, changed or missing provider email leaves the stored owner, email and verification time intact. New fixture OAuth users keep `emailVerified: null`, matching stock NextAuth's new OAuth-user initialization.
+
+### Creation outcome
+
+Because the backend precreates the link, NextAuth reports `isNewUser: false` even for a newly created user. The backend's `createdUser` flag and immutable creation time come back on the authenticated compound response and are carried by the request-local JWT callback, so the issued cookie reports the right outcome. Concurrent existing-user and new-user callbacks show that neither identity nor outcome crosses requests. The App Router proof's fixture-only receipt projection fills the same seam.
+
+### Receipt tables
+
+The compound command consumes a hash of provider plus verified callback state, reserves email for a server-generated user ID, creates user, profile and provider rows and writes both receipts atomically. Two valid provider codes for the same state can reach two callbacks, but only one flow is admitted; a random command ID alone would not give that property. Only existing tables are used, from migration `0016`; there is no new schema:
+
+| Existing table | Fixture namespace and contents | Lifetime |
+| --- | --- | --- |
+| `sessions` | `ba03-lineage:` plus SHA-256 of a signed backend source proof; immutable owner and exact proof expiry | Cascades on user deletion; exact-source abort deletes it |
+| `verificationTokens` | `ba03-flow:` plus hashed verified flow; token is SHA-256 of the proof | No users FK; kept after abort or deletion, for at least the whole signed-state and source replay window |
+
+Neither table stores a raw provider code, state, cookie, signing key or token. Account rows store the provider subject needed for linking but omit access, refresh and ID tokens. Flow rows outlive abort and deletion so a second valid code cannot reopen the consumed attempt. The proof has no cleanup or production retention policy.
+
+A deterministic barrier that resets or deletes the owner after backend commit and before NextAuth encodes its cookie still yields a cookie that decrypts. The fixture's protected endpoint rejects it because the backend generation changed or the user or receipt is gone. A new cookie `iat` or random web SID alone cannot establish authority after that race.
+
+### `events.signIn` is not a rollback hook
+
+Stock NextAuth wraps `events.signIn` with `eventsErrorHandler`, which logs the error and swallows it. A throwing event still ends in a successful redirect with a usable cookie, so an event exception is not a rollback or publication policy.
+
+The guarded fixture instead records its own request-local late failure, buffers the public handler response and calls an authenticated exact-proof backend abort before publishing. It strips the newly issued session cookie, keeps the identity and the consumed-flow evidence, and cannot revoke another SID. Before-commit faults roll back identity, profile, provider link, reservation and both receipts together. A lost committed reply publishes no cookie and does not delete the committed account; a fresh verified flow can use it.
+
+### Running it
+
+The tests run in the ordinary backend project:
+
+```sh
+vp test run --project backend nextauth-public-handler local-oidc --reporter=agent
+```
+
+Production adoption still needs configured Google and Apple behavior, an explicit linking policy, all existing creation and transfer receipts, trusted production transport, mail and password registration with verification delegation, source renewal and validator adoption, a deletion and provider-subject policy, deploy and role fencing, production collision decisions and operational recovery.

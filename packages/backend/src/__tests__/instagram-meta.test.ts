@@ -261,7 +261,9 @@ describe('fetchInstagramMeta', () => {
     const chunk = new Uint8Array(64 * 1024).fill(0x61); // 64 KB of 'a'
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        for (let i = 0; i < 32; i++) controller.enqueue(chunk); // 2 MB total
+        for (let i = 0; i < 32; i++) {
+          controller.enqueue(chunk);
+        } // 2 MB total
         controller.close();
       },
     });
@@ -288,7 +290,9 @@ describe('fetchInstagramMeta', () => {
     const buildStream = () =>
       new ReadableStream<Uint8Array>({
         start(controller) {
-          for (let i = 0; i < 32; i++) controller.enqueue(chunk); // 2 MB total
+          for (let i = 0; i < 32; i++) {
+            controller.enqueue(chunk);
+          } // 2 MB total
           controller.close();
         },
       });

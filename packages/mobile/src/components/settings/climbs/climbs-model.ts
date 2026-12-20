@@ -49,7 +49,9 @@ export function buildClimbsModel(input: ClimbsModelInput): MoreFormModel {
       selectedKey: input.gradeFormat,
       onSelect: (key) => {
         const next = formats.find((option) => option.key === key);
-        if (next) input.onGradeFormatChange(next.key);
+        if (next) {
+          input.onGradeFormatChange(next.key);
+        }
       },
     },
     {

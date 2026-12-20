@@ -20,7 +20,9 @@ export function useQaBranches() {
 
   const surfingOff = query.data?.kind === 'surfing-off';
   useEffect(() => {
-    if (surfingOff) void noteBranchSurfingOff();
+    if (surfingOff) {
+      void noteBranchSurfingOff();
+    }
   }, [surfingOff]);
 
   return query;

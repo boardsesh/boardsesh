@@ -86,8 +86,9 @@ describe('transaction-bound primary identity implementations', () => {
       // Implementations perform real primary operations; reverse copy is caller-owned.
       expect(legacy).toHaveLength(authority === 'current-store' ? 1 : 0);
       expect(canonical).toHaveLength(authority === 'better-auth' ? 2 : 0);
-      if (authority === 'better-auth')
+      if (authority === 'better-auth') {
         expect(canonical.find((account) => account.providerId === 'credential')?.password).toBe(originalHash);
+      }
     });
     it(`${authority}: CAS refuses a stale password/generation and injected failure rolls primary writes back`, async () => {
       const userId = randomUUID();
@@ -249,7 +250,9 @@ describe('transaction-bound primary identity implementations', () => {
         new Proxy(factory(options), {
           get(target, property, receiver) {
             const member: unknown = Reflect.get(target, property, receiver);
-            if (typeof member !== 'function') return member;
+            if (typeof member !== 'function') {
+              return member;
+            }
             return (...arguments_: unknown[]) => {
               const key = String(property);
               calls.set(key, (calls.get(key) ?? 0) + 1);
@@ -272,8 +275,9 @@ describe('transaction-bound primary identity implementations', () => {
         expect(await storage.removeProvider({ userId, provider: 'facebook', subject: userId }, 0)).toBe(true);
         expect(await storage.deleteUser(userId)).toBe(true);
       });
-      for (const operation of ['create', 'findMany', 'update', 'findOne', 'deleteMany', 'delete'])
+      for (const operation of ['create', 'findMany', 'update', 'findOne', 'deleteMany', 'delete']) {
         expect(calls.get(operation)).toBeGreaterThan(0);
+      }
     } finally {
       observer.mockRestore();
     }
@@ -300,7 +304,9 @@ describe('transaction-bound primary identity implementations', () => {
         new Proxy(factory(options), {
           get(target, property, receiver) {
             const member: unknown = Reflect.get(target, property, receiver);
-            if (property !== 'findMany' || typeof member !== 'function') return member;
+            if (property !== 'findMany' || typeof member !== 'function') {
+              return member;
+            }
             return async (...arguments_: unknown[]) => {
               const snapshot: unknown = await Reflect.apply(member, target, arguments_);
               selected();

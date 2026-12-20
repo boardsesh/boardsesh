@@ -147,6 +147,18 @@ export type RegisteredSprayWall = {
    * rather than a guessed one.
    */
   share?: { slug: string; isPublic: boolean; isUnlisted: boolean } | null;
+  /**
+   * Where the wall is, from its `user_boards` row as the server showed it to
+   * this account: its gym (`null` is no gym, or a place its owner hid from this
+   * account) and its owner. A tick reads it to tell a wall at the session's gym
+   * from one in another building (#8510, `resolveTickBoardContext`).
+   *
+   * Optional because only the loader knows it. A draft, a stored offline copy or
+   * a payload whose `board` came back empty does not, which reads as "not
+   * known". The answer belongs to the account it was fetched for, so it goes
+   * when the account changes, like `viewerCanEdit`.
+   */
+  whereabouts?: { gymUuid?: string | null; ownerId?: string | null };
   /** `SprayWallVersion.number`: 1-based and dense per wall. */
   version: number;
   /** Immutable database row id; discarded version numbers may be reused. */
@@ -309,7 +321,9 @@ function notifyWithdrawal(layoutId?: number): void {
 }
 
 function notify(): void {
-  for (const subscriber of subscribers) subscriber();
+  for (const subscriber of subscribers) {
+    subscriber();
+  }
 }
 
 /**
@@ -340,7 +354,9 @@ export function sprayGeometryKey(layoutId: number): string {
 function buildWallGeometry(holds: readonly SprayPhotoHold[]): BoardArtGeometry {
   const outlines: Record<number, number[]> = {};
   for (const hold of holds) {
-    if (hold.outline) outlines[hold.id] = hold.outline;
+    if (hold.outline) {
+      outlines[hold.id] = hold.outline;
+    }
   }
   return { outlines, silhouetteLightness: {}, ledBright: {} };
 }
@@ -355,10 +371,14 @@ function buildWallGeometry(holds: readonly SprayPhotoHold[]): BoardArtGeometry {
  */
 export function activeSprayArt(wall: RegisteredSprayWall | null | undefined): RegisteredSprayArt | null {
   const art = wall?.art;
-  if (!wall || !art) return null;
+  if (!wall || !art) {
+    return null;
+  }
   const sameVersion =
     art.versionId === wall.versionId || (typeof wall.versionId === 'string' && art.version === wall.version);
-  if (!sameVersion) return null;
+  if (!sameVersion) {
+    return null;
+  }
   return artVariantForBackground(wall.background) === art.variant ? art : null;
 }
 
@@ -373,16 +393,24 @@ export function drawnSprayHolds(wall: RegisteredSprayWall): readonly SprayPhotoH
  */
 export function missingSprayArtVariant(layoutId: number): SprayArtVariant | null {
   const wall = walls.get(layoutId);
-  if (!wall || typeof wall.versionId !== 'number') return null;
+  if (!wall || typeof wall.versionId !== 'number') {
+    return null;
+  }
   const wanted = artVariantForBackground(wall.background);
-  if (!wanted || activeSprayArt(wall)) return null;
+  if (!wanted || activeSprayArt(wall)) {
+    return null;
+  }
   return wanted;
 }
 
 /** Whether two stored looks draw the same. Both are sanitised, so key order is fixed. */
 function sameLook(left: SprayWallRenderSettingsValue | null, right: SprayWallRenderSettingsValue | null): boolean {
-  if (left === right) return true;
-  if (!left || !right) return false;
+  if (left === right) {
+    return true;
+  }
+  if (!left || !right) {
+    return false;
+  }
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
@@ -410,6 +438,8 @@ export function registerSprayWall(
   // a revalidation keeps what the same wall already had, and a wall nobody has
   // answered for yet reads as live with free holds.
   // `background` left out keeps the same wall's previous one, like the look.
+  // `whereabouts` left out keeps the same wall's previous one too: a stored
+  // offline copy or a draft does not know it, and the wall has not moved.
   // `art` left out keeps the previous art only while it is for this exact
   // version; anything else starts on the photo.
   wall: Omit<RegisteredSprayWall, 'layoutId' | 'registeredAtMs' | 'renderSettings' | 'viewerCanEdit' | 'archive'> & {
@@ -428,20 +458,27 @@ export function registerSprayWall(
   const renderSettings = sameLook(previousLook, nextLook) ? previousLook : nextLook;
   const sameWall = previous?.wallUuid === wall.wallUuid;
   const background = wall.background ?? (sameWall ? previous?.background : undefined);
-  const art =
-    wall.art !== undefined
-      ? wall.art
-      : sameWall && previous?.art && previous.art.versionId === wall.versionId
-        ? previous.art
-        : null;
+  const resolveArt = () => {
+    if (wall.art !== undefined) {
+      return wall.art;
+    }
+    if (sameWall && previous?.art && previous.art.versionId === wall.versionId) {
+      return previous.art;
+    }
+    return null;
+  };
+  const art = resolveArt();
   const { viewerAccess, archive: incomingArchive, ...registration } = wall;
   // A payload fetched under an account that has since changed. The wall itself
   // is still the wall (photo and holds do not depend on who is looking), so it
   // registers and draws. But its `viewerCanEdit` is somebody else's answer, so
   // it is dropped, and the registration is stamped stale so the next ask goes
   // back to the server for this account instead of waiting out the window. Its
-  // archive answer is not carried either, for the same reason.
+  // archive answer and whereabouts are not carried either, for the same reason.
   const fetchedForAnotherViewer = viewerAccess !== undefined && viewerAccess.generation !== viewerGeneration;
+  const whereabouts = fetchedForAnotherViewer
+    ? undefined
+    : (wall.whereabouts ?? (sameWall ? previous?.whereabouts : undefined));
   const previousArchive = previous?.wallUuid === wall.wallUuid ? previous.archive : null;
   const nextArchive =
     (fetchedForAnotherViewer ? undefined : incomingArchive) ?? previousArchive ?? LIVE_SPRAY_WALL_ARCHIVE_STATE;
@@ -450,6 +487,7 @@ export function registerSprayWall(
     ...registration,
     renderSettings,
     background,
+    whereabouts,
     art,
     viewerCanEdit: viewerAccess?.canEdit === true && !fetchedForAnotherViewer,
     archive,
@@ -476,9 +514,12 @@ function sameDraftGeometry(previous: RegisteredSprayWall, next: RegisteredSprayW
     previous.photoWidth !== next.photoWidth ||
     previous.photoHeight !== next.photoHeight ||
     previous.holds.length !== next.holds.length
-  )
+  ) {
     return false;
-  if (previous.holds === next.holds) return true;
+  }
+  if (previous.holds === next.holds) {
+    return true;
+  }
   return previous.holds.every((hold, index) => {
     const candidate = next.holds[index];
     if (hold.id !== candidate.id || hold.cx !== candidate.cx || hold.cy !== candidate.cy || hold.r !== candidate.r) {
@@ -509,11 +550,15 @@ export function setSprayWallLook(
   background?: SprayWallBackground,
 ): void {
   const wall = walls.get(layoutId);
-  if (!wall || wall.wallUuid !== wallUuid) return;
+  if (!wall || wall.wallUuid !== wallUuid) {
+    return;
+  }
   const nextBackground = background ?? wall.background;
   const lookChanged = !sameLook(wall.renderSettings, look);
   const backgroundChanged = (nextBackground ?? 'photo') !== (wall.background ?? 'photo');
-  if (!lookChanged && !backgroundChanged) return;
+  if (!lookChanged && !backgroundChanged) {
+    return;
+  }
   const updated: RegisteredSprayWall = {
     ...wall,
     renderSettings: lookChanged ? look : wall.renderSettings,
@@ -543,7 +588,9 @@ export function getSprayWall(layoutId: number): RegisteredSprayWall | null {
  * registration actually lands.
  */
 export function sprayBoardRenderDefault(boardName: string, layoutId: number): SprayWallRenderSettingsValue | null {
-  if (boardName !== SPRAY_BOARD_NAME) return null;
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return null;
+  }
   return walls.get(layoutId)?.renderSettings ?? null;
 }
 
@@ -554,8 +601,59 @@ export function sprayBoardRenderDefault(boardName: string, layoutId: number): Sp
  * A boolean, so it is safe as a `useSyncExternalStore` snapshot as it stands.
  */
 export function sprayWallViewerCanEdit(boardName: string, layoutId: number): boolean {
-  if (boardName !== SPRAY_BOARD_NAME) return false;
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return false;
+  }
   return walls.get(layoutId)?.viewerCanEdit === true;
+}
+
+/**
+ * The angle a climb on a wall carries: the wall's own, whenever the wall is
+ * registered, because a wall does not tilt.
+ *
+ * `assertSprayAngleMatchesWall` rejects any other angle on a climb write (rather
+ * than coercing it), so the climb editor sends this and never its route param,
+ * which a stale deep link can carry. The player draws a climb that does not say
+ * its own angle at this one too, and the tick sheet, which hides its angle row on
+ * a wall, logs it. An unregistered wall, a wall whose payload carried no angle and
+ * every catalogue board take the caller's angle.
+ */
+export function authoringAngle(boardName: string, layoutId: number, fallbackAngle: number): number {
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return fallbackAngle;
+  }
+  return walls.get(layoutId)?.angle ?? fallbackAngle;
+}
+
+/**
+ * The wall uuid to present on every spray write (a climb, a tick), or `undefined`
+ * for a catalogue board and a wall not registered yet.
+ *
+ * It is the capability an UNLISTED wall's share link hands out
+ * (`SaveClimbInput.sprayWallUuid`, `SaveTickInput.boardUuid`): a layout id comes
+ * out of a sequence and authorizes nothing, so without it the crew somebody shared
+ * their wall with cannot set or tick climbs on it. Ignored by the server when the
+ * caller is the owner, a gym member or the wall is public, so it is sent
+ * unconditionally rather than only when it is needed — the client cannot tell
+ * which it is.
+ */
+export function sprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return undefined;
+  }
+  return walls.get(layoutId)?.wallUuid;
+}
+
+/**
+ * Where the wall a board config points at is (`RegisteredSprayWall.whereabouts`),
+ * or `undefined` for a catalogue board, a wall not registered yet and a
+ * registration that did not say.
+ */
+export function sprayWallWhereabouts(boardName: string, layoutId: number): RegisteredSprayWall['whereabouts'] {
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return undefined;
+  }
+  return walls.get(layoutId)?.whereabouts;
 }
 
 /**
@@ -566,7 +664,9 @@ export function sprayWallViewerCanEdit(boardName: string, layoutId: number): boo
  * as a `useSyncExternalStore` snapshot.
  */
 export function sprayWallArchiveState(boardName: string, layoutId: number): SprayWallArchiveState | null {
-  if (boardName !== SPRAY_BOARD_NAME) return null;
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return null;
+  }
   return walls.get(layoutId)?.archive ?? null;
 }
 
@@ -582,7 +682,9 @@ export function markSprayWallArchived(
   { archivedAt, replacedByWallUuid }: { archivedAt: string; replacedByWallUuid: string | null },
 ): void {
   const wall = walls.get(layoutId);
-  if (!wall || wall.wallUuid !== wallUuid || wall.archive.archivedAt != null) return;
+  if (!wall || wall.wallUuid !== wallUuid || wall.archive.archivedAt != null) {
+    return;
+  }
   walls.set(layoutId, {
     ...wall,
     archive: { ...wall.archive, archivedAt, replacedByWallUuid },
@@ -599,7 +701,9 @@ export function markSprayWallArchived(
  */
 export function setSprayWallArchiveState(layoutId: number, wallUuid: string, archive: SprayWallArchiveState): void {
   const wall = walls.get(layoutId);
-  if (!wall || wall.wallUuid !== wallUuid || sameArchiveState(wall.archive, archive)) return;
+  if (!wall || wall.wallUuid !== wallUuid || sameArchiveState(wall.archive, archive)) {
+    return;
+  }
   walls.set(layoutId, { ...wall, archive });
   notify();
 }
@@ -610,14 +714,18 @@ export function setSprayWallArchiveState(layoutId: number, wallUuid: string, arc
  * a `useSyncExternalStore` snapshot as it stands.
  */
 export function sprayWallHiddenAt(boardName: string, layoutId: number): string | null {
-  if (boardName !== SPRAY_BOARD_NAME) return null;
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return null;
+  }
   return walls.get(layoutId)?.hiddenAt ?? null;
 }
 
 /** The registered wall with this uuid, or `null`. Linear in the walls this session holds. */
 export function findRegisteredSprayWallByUuid(wallUuid: string): RegisteredSprayWall | null {
   for (const wall of walls.values()) {
-    if (wall.wallUuid === wallUuid) return wall;
+    if (wall.wallUuid === wallUuid) {
+      return wall;
+    }
   }
   return null;
 }
@@ -682,10 +790,12 @@ export function resetSprayWallViewerAccess({ markStale = true }: { markStale?: b
     // that a request sent now would carry a token (`dropSprayWallViewerAccess`).
     // Who replaced an archived wall is only shown to a viewer who may see the
     // replacement: it goes with the account, and the re-read says it again.
-    // When it was archived is a fact about the wall, and stays.
+    // When it was archived is a fact about the wall, and stays. Its whereabouts
+    // are the account's view of its place, so they go too.
     walls.set(layoutId, {
       ...wall,
       viewerCanEdit: false,
+      whereabouts: undefined,
       archive: wall.archive.replacedByWallUuid == null ? wall.archive : { ...wall.archive, replacedByWallUuid: null },
       registeredAtMs: markStale ? 0 : wall.registeredAtMs,
     });
@@ -772,7 +882,9 @@ export function sprayWallLoaderGeneration(): number {
 }
 
 export function unsetSprayWallLoader(expected: SprayWallLoader): void {
-  if (sprayWallLoader === expected) setSprayWallLoader(null);
+  if (sprayWallLoader === expected) {
+    setSprayWallLoader(null);
+  }
 }
 
 function now(): number {
@@ -791,14 +903,24 @@ function now(): number {
 function markUnavailable(layoutId: number): void {
   const previous = loadStates.get(layoutId);
   loadStates.set(layoutId, { state: 'unavailable', settledAtMs: now() });
-  if (previous?.state === 'unavailable') return;
+  if (previous?.state === 'unavailable') {
+    return;
+  }
   notify();
 }
 
 /** A cold by-layout miss is discovery failure; an existing wall losing access is withdrawal. */
 export function settleSprayWallDiscoveryMiss(layoutId: number): void {
-  if (walls.has(layoutId)) unregisterSprayWall(layoutId);
-  else markUnavailable(layoutId);
+  if (walls.has(layoutId)) {
+    unregisterSprayWall(layoutId);
+  } else {
+    markUnavailable(layoutId);
+  }
+}
+
+/** The add-a-wall flow may have registered its own editable, unpublished wall. */
+export function isEditableSprayWallDraft(held: RegisteredSprayWall | null | undefined, wallUuid: string) {
+  return held?.draft === true && held.wallUuid === wallUuid && held.viewerCanEdit;
 }
 
 /**
@@ -820,15 +942,18 @@ export function settleSprayWallDiscoveryMiss(layoutId: number): void {
  */
 export function settleSprayWallRenderMiss(layoutId: number, wallUuid: string): void {
   const held = walls.get(layoutId);
-  if (held?.draft && held.wallUuid === wallUuid && held.viewerCanEdit) {
+  if (held && isEditableSprayWallDraft(held, wallUuid)) {
     // Revalidated: fresh for another window, so `ensureSprayWallLoaded` stops
     // re-running a load that can only answer null again. No notify, nothing a
     // surface draws has changed.
     walls.set(layoutId, { ...held, registeredAtMs: now() });
     return;
   }
-  if (held) unregisterSprayWall(layoutId);
-  else markUnavailable(layoutId);
+  if (held) {
+    unregisterSprayWall(layoutId);
+  } else {
+    markUnavailable(layoutId);
+  }
 }
 
 /**
@@ -843,10 +968,14 @@ export function settleSprayWallRenderMiss(layoutId: number, wallUuid: string): v
  */
 export function setSprayWallLoader(loader: SprayWallLoader | null): void {
   loaderGeneration += 1;
-  for (const layoutId of inFlightLoads) deferredRequests.add(layoutId);
+  for (const layoutId of inFlightLoads) {
+    deferredRequests.add(layoutId);
+  }
   inFlightLoads.clear();
   sprayWallLoader = loader;
-  if (!loader) return;
+  if (!loader) {
+    return;
+  }
 
   // Everything that asked before the loader existed. This gap is real and not
   // rare: the loader is installed from a provider's `useEffect`, and React runs
@@ -856,7 +985,9 @@ export function setSprayWallLoader(loader: SprayWallLoader | null): void {
   // thumbnail that is already settled — kept its placeholder for the session.
   const deferred = [...deferredRequests];
   deferredRequests.clear();
-  for (const layoutId of deferred) ensureSprayWallLoaded(layoutId);
+  for (const layoutId of deferred) {
+    ensureSprayWallLoaded(layoutId);
+  }
 
   // And wake anything that asked from a RENDER rather than an effect (the
   // per-row resolvers), so it re-renders and asks again.
@@ -865,7 +996,9 @@ export function setSprayWallLoader(loader: SprayWallLoader | null): void {
 
 /** What this session knows about a wall right now. O(1). */
 export function getSprayWallLoadState(layoutId: number): SprayWallLoadState {
-  if (walls.has(layoutId)) return 'ready';
+  if (walls.has(layoutId)) {
+    return 'ready';
+  }
   return loadStates.get(layoutId)?.state ?? 'idle';
 }
 
@@ -880,9 +1013,13 @@ export function getSprayWallLoadState(layoutId: number): SprayWallLoadState {
  * from, is never.
  */
 export function refreshSprayWall(layoutId: number): void {
-  if (!sprayWallLoader || inFlightLoads.has(layoutId)) return;
+  if (!sprayWallLoader || inFlightLoads.has(layoutId)) {
+    return;
+  }
 
-  if (!walls.has(layoutId)) loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
+  if (!walls.has(layoutId)) {
+    loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
+  }
   inFlightLoads.add(layoutId);
   const generation = sprayPrivacyGeneration(layoutId);
   const loaderEpoch = loaderGeneration;
@@ -891,9 +1028,13 @@ export function refreshSprayWall(layoutId: number): void {
       // Same as `ensureSprayWallLoaded`: every failure looks alike from here.
     })
     .finally(() => {
-      if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) return;
+      if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) {
+        return;
+      }
       inFlightLoads.delete(layoutId);
-      if (walls.has(layoutId)) return;
+      if (walls.has(layoutId)) {
+        return;
+      }
       markUnavailable(layoutId);
     });
 }
@@ -923,21 +1064,29 @@ export function ensureSprayWallLoaded(layoutId: number): void {
   // device — or a presigned photo URL that has since expired — is picked up
   // instead of surviving until the app restarts.
   const registered = walls.get(layoutId);
-  if (registered && now() - registered.registeredAtMs < REGISTERED_WALL_REVALIDATE_MS) return;
+  if (registered && now() - registered.registeredAtMs < REGISTERED_WALL_REVALIDATE_MS) {
+    return;
+  }
 
   if (!sprayWallLoader) {
     deferredRequests.add(layoutId);
     return;
   }
 
-  if (inFlightLoads.has(layoutId)) return;
+  if (inFlightLoads.has(layoutId)) {
+    return;
+  }
   const record = loadStates.get(layoutId);
-  if (record?.state === 'unavailable' && now() - record.settledAtMs < LOAD_RETRY_COOLDOWN_MS) return;
+  if (record?.state === 'unavailable' && now() - record.settledAtMs < LOAD_RETRY_COOLDOWN_MS) {
+    return;
+  }
 
   // A revalidation of a wall we already hold must not advertise itself as
   // `loading`: the board is on screen and drawable, and a surface reading the
   // state would flash its placeholder for a refresh nobody asked to see.
-  if (!registered) loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
+  if (!registered) {
+    loadStates.set(layoutId, { state: 'loading', settledAtMs: 0 });
+  }
   inFlightLoads.add(layoutId);
   const generation = sprayPrivacyGeneration(layoutId);
   const loaderEpoch = loaderGeneration;
@@ -946,12 +1095,16 @@ export function ensureSprayWallLoaded(layoutId: number): void {
       // The loader registers on success; every failure looks the same here.
     })
     .finally(() => {
-      if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) return;
+      if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== loaderGeneration) {
+        return;
+      }
       inFlightLoads.delete(layoutId);
       // `registerSprayWall` may already have moved this to `ready`; only a wall
       // that did NOT arrive is marked unavailable. A revalidation that failed
       // keeps the copy it has rather than blanking a board that still draws.
-      if (walls.has(layoutId)) return;
+      if (walls.has(layoutId)) {
+        return;
+      }
       markUnavailable(layoutId);
     });
 }
@@ -996,7 +1149,9 @@ export function subscribeToSprayWalls(listener: () => void): () => void {
  * while the wall was unknown.
  */
 export function sprayCacheToken(boardName: string, layoutId: number): string {
-  if (boardName !== SPRAY_BOARD_NAME) return '';
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return '';
+  }
   // `-bg<variant>` only while a generated look is drawn: the photo's token is
   // byte-identical to what it was before art existed, so no overlay on disk moves.
   const art = activeSprayArt(walls.get(layoutId));
@@ -1013,7 +1168,9 @@ export function sprayCacheToken(boardName: string, layoutId: number): string {
  * tokens below instead. `''` for every catalogue board.
  */
 export function sprayIdentityToken(boardName: string, layoutId: number): string {
-  if (boardName !== SPRAY_BOARD_NAME) return '';
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return '';
+  }
   return `${sprayVersionToken(boardName, layoutId)}-pr${sprayMemoryGeneration(layoutId)}`;
 }
 
@@ -1031,13 +1188,17 @@ export function sprayVersionToken(boardName: string, layoutId: number): string {
  * never the climb the setter is working on. No session generation is persisted.
  */
 export function sprayAuthoringToken(boardName: string, layoutId: number): string {
-  if (boardName !== SPRAY_BOARD_NAME) return '';
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return '';
+  }
   return `-sw${encodeURIComponent(walls.get(layoutId)?.wallUuid ?? '0')}`;
 }
 
 /** Mounted editors still reset immediately when access to their wall is withdrawn. */
 export function sprayAuthoringIdentityToken(boardName: string, layoutId: number): string {
-  if (boardName !== SPRAY_BOARD_NAME) return '';
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return '';
+  }
   return `${sprayAuthoringToken(boardName, layoutId)}-pr${sprayMemoryGeneration(layoutId)}`;
 }
 
@@ -1048,7 +1209,9 @@ export function withdrawAllSprayWalls(): void {
   revokeSprayPrivacy();
   notifyWithdrawal();
   privacyCleanup?.();
-  for (const layoutId of walls.keys()) unregisterRuntimeGeometry(sprayGeometryKey(layoutId));
+  for (const layoutId of walls.keys()) {
+    unregisterRuntimeGeometry(sprayGeometryKey(layoutId));
+  }
   walls.clear();
   draftRenderRevisions.clear();
   loadStates.clear();

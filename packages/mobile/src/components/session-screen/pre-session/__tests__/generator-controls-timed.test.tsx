@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('../../../MaterialDesignIcon', () => ({ MaterialDesignIcon: () => null }));
 // The timed blocks' fields: their counts with the bounds the player and the
 // partner API need, and their rests on the rest timer's own picker, where a
 // stage rest can be Off (no rest) and an interval cannot.
@@ -60,7 +61,9 @@ type RowElement = ReactElement<Record<string, unknown>>;
 
 function rowsFor(options: GeneratorOptions, onOptionsChange: (options: GeneratorOptions) => void = vi.fn()) {
   return workoutStepperRows(options, t, onOptionsChange).map((row) => {
-    if (!isValidElement(row.node)) throw new Error(`row ${row.key} is not an element`);
+    if (!isValidElement(row.node)) {
+      throw new Error(`row ${row.key} is not an element`);
+    }
     return { key: row.key, element: row.node as RowElement };
   });
 }
@@ -70,7 +73,9 @@ function pickerFor(element: RowElement): PickerProps {
   pickers.rendered = [];
   render(element);
   const props = pickers.rendered.at(-1);
-  if (!props) throw new Error('no picker rendered');
+  if (!props) {
+    throw new Error('no picker rendered');
+  }
   return props;
 }
 

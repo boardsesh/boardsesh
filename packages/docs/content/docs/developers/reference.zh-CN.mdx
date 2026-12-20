@@ -1,0 +1,35 @@
+---
+title: "Boardsesh 合作应用 API 参考"
+description: "探索带权限范围的 REST API，并下载 OpenAPI 3.1 契约。"
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
+
+[以 Markdown 阅读](/developers/reference.md)
+
+## 使用已发布的契约 [#contract]
+
+API 主机为 https://api.boardsesh.com。/v1 下的调用使用面向 https://api.boardsesh.com/v1 资源的不透明 Bearer 令牌。OAuth 端点及其元数据独立于此 REST 契约。通过下方链接打开完整的合作应用 API 参考。
+
+可从文档生成客户端，或运行下方 Prism 模拟服务。所有响应示例仅供说明。模拟服务无法为应用授权、刷新令牌、维持快照或执行所有权校验。这些流程请用自己的账号测试。
+
+<CodeSample id="mock" title={"使用已发布的契约"} />
+
+[Boardsesh 合作应用 API 参考](/zh-CN/api/partner)
+
+## 继续阅读 [#related]
+
+<a href={OPENAPI_URL}>下载 OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>下载日志同步示例</a>
+
+- [通过 OAuth 连接攀岩者](/zh-CN/developers/auth)
+- [同步完整攀爬日志](/zh-CN/developers/sync)
+- [处理 API 故障与限制](/zh-CN/developers/errors)
+- [Boardsesh API 更新日志](/zh-CN/developers/changelog)
+- [开发者概览](/zh-CN/developers)

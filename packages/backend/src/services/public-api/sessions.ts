@@ -4,6 +4,8 @@ import {
   BoardTypeSchema,
   CreateWorkoutSchema,
   PartnerSessionSchema,
+  SESSION_WORKOUT_TICKS_PER_READ,
+  WORKOUT_RESULT_MAX_TICKS,
   WorkoutPlanSchema,
   type PartnerSession,
   type SessionWorkout,
@@ -58,14 +60,17 @@ export function eligiblePartnerSessionCondition(userId: string): SQL {
 
 /** Missing and reversed legacy bounds are unknown; tick spans are never substituted. */
 export function recordedSessionDuration(startedAt: Date | null, endedAt: Date | null): number | null {
-  if (!startedAt || !endedAt) return null;
+  if (!startedAt || !endedAt) {
+    return null;
+  }
   const elapsed = endedAt.getTime() - startedAt.getTime();
   return Number.isFinite(elapsed) && elapsed >= 0 ? Math.floor(elapsed / 1000) : null;
 }
 
-const MAX_WORKOUT_TICKS_PER_READ = 100_000;
-export const PARTNER_SESSION_TOO_LARGE_MESSAGE =
-  'This page contains more than 100000 workout ticks. Retry with a smaller limit. A single session supports at most 100000 workout ticks; contact Boardsesh support if limit=1 still fails.';
+const MAX_WORKOUT_TICKS_PER_READ = SESSION_WORKOUT_TICKS_PER_READ;
+const MAX_WORKOUT_TICKS_PER_SESSION = WORKOUT_RESULT_MAX_TICKS;
+const formatCount = (value: number) => value.toLocaleString('en-US');
+export const PARTNER_SESSION_TOO_LARGE_MESSAGE = `This page contains more than ${formatCount(MAX_WORKOUT_TICKS_PER_READ)} workout ticks, or a session with more than ${formatCount(MAX_WORKOUT_TICKS_PER_SESSION)}. Retry with a smaller limit. A single session supports at most ${formatCount(MAX_WORKOUT_TICKS_PER_SESSION)} workout ticks; contact Boardsesh support if limit=1 still fails.`;
 
 /** A finite source bound; never silently omit workout reps or their attribution. */
 export class PartnerSessionReadTooLarge extends Error {
@@ -80,32 +85,44 @@ function sessionBoardContext(boardPath: string | null, boardType: string | null,
   const namedPath = parseNamedBoardPath(boardPath ?? '');
   const tuplePath = namedPath ? null : parseBoardPath(boardPath ?? '');
   const pathAngle = namedPath?.angle ?? tuplePath?.angle;
-  return {
-    type: BoardTypeSchema.safeParse(tuplePath?.boardName).data ?? BoardTypeSchema.safeParse(boardType).data ?? null,
-    angle:
+  const resolveAngle = () => {
+    if (
       pathAngle !== null &&
       pathAngle !== undefined &&
       Number.isInteger(pathAngle) &&
       pathAngle >= -90 &&
       pathAngle <= 90
-        ? pathAngle
-        : boardAngle,
+    ) {
+      return pathAngle;
+    }
+    return boardAngle;
+  };
+  return {
+    type: BoardTypeSchema.safeParse(tuplePath?.boardName).data ?? BoardTypeSchema.safeParse(boardType).data ?? null,
+    angle: resolveAngle(),
   };
 }
 
 function blockPacing(block: WorkoutBlock): SessionWorkoutPacing | undefined {
-  if (block.type === 'onTheMinute') return { mode: 'onTheMinute', restSeconds: block.intervalSeconds };
-  if ('restSeconds' in block && block.restSeconds !== undefined)
+  if (block.type === 'onTheMinute') {
+    return { mode: 'onTheMinute', restSeconds: block.intervalSeconds };
+  }
+  if ('restSeconds' in block && block.restSeconds !== undefined) {
     return { mode: 'afterTick', restSeconds: block.restSeconds };
+  }
   return undefined;
 }
 
 /** A lost native-plan write can still leave the partner's queued-climb snapshot. */
 function fallbackPlan(workout: typeof appWorkouts.$inferSelect | undefined, angle: number): SessionWorkoutPlan | null {
-  if (!workout) return null;
+  if (!workout) {
+    return null;
+  }
   const spec = CreateWorkoutSchema.safeParse(workout.spec).data;
   const snapshot = WorkoutPlanSchema.safeParse(workout.planSnapshot).data;
-  if (!spec || !snapshot) return null;
+  if (!spec || !snapshot) {
+    return null;
+  }
   return {
     version: 1,
     stages: spec.blocks.map((block, index) => ({
@@ -130,7 +147,9 @@ function publicWorkout(
   metadata: LogbookClimbMetadata,
 ): SessionWorkout | null {
   const partnerSpec = partnerWorkout ? CreateWorkoutSchema.safeParse(partnerWorkout.spec).data : undefined;
-  if (!plan && !partnerSpec) return null;
+  if (!plan && !partnerSpec) {
+    return null;
+  }
   const usablePlan = plan ?? { version: 1 as const, stages: [] };
   const derived = deriveWorkoutStages(
     usablePlan,
@@ -210,7 +229,9 @@ export async function readPartnerSessions(
   exportIds: readonly string[],
 ): Promise<Map<string, PartnerSession>> {
   const presented = new Map<string, PartnerSession>();
-  if (exportIds.length === 0) return presented;
+  if (exportIds.length === 0) {
+    return presented;
+  }
   const sessions = await transaction
     .select({
       session: boardSessions,
@@ -232,7 +253,9 @@ export async function readPartnerSessions(
       and(eq(boardProductSizes.boardType, userBoards.boardType), eq(boardProductSizes.id, userBoards.sizeId)),
     )
     .where(and(inArray(boardSessions.exportId, [...exportIds]), eligiblePartnerSessionCondition(userId)));
-  if (sessions.length === 0) return presented;
+  if (sessions.length === 0) {
+    return presented;
+  }
   const sessionIds = sessions.map(({ session }) => session.id);
   const storedWorkouts = await transaction
     .select()
@@ -264,12 +287,20 @@ export async function readPartnerSessions(
           .where(and(logbookVisibleTicksFilter(userId), inArray(boardseshTicks.sessionId, workoutSessionIds)))
           .orderBy(asc(boardseshTicks.sessionId), asc(boardseshTicks.climbedAt), asc(boardseshTicks.uuid))
           .limit(MAX_WORKOUT_TICKS_PER_READ + 1);
-  if (ticks.length > MAX_WORKOUT_TICKS_PER_READ) throw new PartnerSessionReadTooLarge();
+  if (ticks.length > MAX_WORKOUT_TICKS_PER_READ) {
+    throw new PartnerSessionReadTooLarge();
+  }
   const ticksBySession = new Map<string, LogbookFeedTick[]>();
   for (const tick of ticks) {
-    if (!tick.sessionId) continue;
+    if (!tick.sessionId) {
+      continue;
+    }
     const ownTicks = ticksBySession.get(tick.sessionId) ?? [];
     ownTicks.push(tick);
+    // Checked before deriving stages, which runs on the event loop.
+    if (ownTicks.length > MAX_WORKOUT_TICKS_PER_SESSION) {
+      throw new PartnerSessionReadTooLarge();
+    }
     ticksBySession.set(tick.sessionId, ownTicks);
   }
   const plannedClimbIds = [
@@ -320,10 +351,14 @@ export async function readPartnerSessions(
     );
     // Native plans have no board type per item. If the original catalog row
     // disappeared and several board-specific aliases conflict, do not guess.
-    if (candidates.length === 1) canonicalByStoredId.set(climbId, candidates[0].canonicalUuid);
+    if (candidates.length === 1) {
+      canonicalByStoredId.set(climbId, candidates[0].canonicalUuid);
+    }
   }
   for (const [sessionId, plan] of plans) {
-    if (!plan) continue;
+    if (!plan) {
+      continue;
+    }
     plans.set(sessionId, {
       ...plan,
       stages: plan.stages.map((stage) => ({

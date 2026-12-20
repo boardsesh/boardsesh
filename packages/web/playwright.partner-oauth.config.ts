@@ -6,6 +6,9 @@ import { defineConfig } from '@playwright/test';
  * servers against the dev database and puts an edge in front of them, so the
  * browser sees https://www.boardsesh.com and https://api.boardsesh.com.
  *
+ * This run is `PARTNER_OAUTH_MODE=allowlist`, production's mode today.
+ * `playwright.partner-oauth-open.config.ts` is the `open` run; one task runs both.
+ *
  *   vp run db:up                       (once)
  *   vp run test:e2e:partner-oauth
  *
@@ -13,7 +16,10 @@ import { defineConfig } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './partner-oauth-e2e',
+  // The open run's spec needs a server started in `open`.
+  testIgnore: 'open-registration.spec.ts',
   globalSetup: require.resolve('./partner-oauth-e2e/global-setup'),
+  metadata: { partnerOAuthMode: 'allowlist' },
   // The servers are shared and the journeys are serial.
   workers: 1,
   fullyParallel: false,

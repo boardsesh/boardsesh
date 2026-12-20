@@ -47,32 +47,48 @@ function isToken(candidate: string | undefined): candidate is string {
 
 export function formatClientIdentity(identity: ClientIdentity): string {
   const base = `${identity.name}/${identity.version}`;
-  if (!identity.platform) return base;
+  if (!identity.platform) {
+    return base;
+  }
   const details = identity.build ? `${identity.platform}; build ${identity.build}` : identity.platform;
   return `${base} (${details})`;
 }
 
 export function parseClientIdentity(raw: string | null | undefined): ClientIdentity | undefined {
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
   const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.length > CLIENT_IDENTITY_MAX_LENGTH) return undefined;
+  if (trimmed.length === 0 || trimmed.length > CLIENT_IDENTITY_MAX_LENGTH) {
+    return undefined;
+  }
 
   const match = CLIENT_IDENTITY_PATTERN.exec(trimmed);
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
   const [, name, version, details] = match;
-  if (!CLIENT_NAME_PATTERN.test(name) || !isToken(version)) return undefined;
+  if (!CLIENT_NAME_PATTERN.test(name) || !isToken(version)) {
+    return undefined;
+  }
 
   const identity: ClientIdentity = { name, version };
-  if (details === undefined) return identity;
+  if (details === undefined) {
+    return identity;
+  }
 
   const segments = details.split(';').map((segment) => segment.trim());
   const [platform, buildSegment, ...rest] = segments;
-  if (rest.length > 0 || !isToken(platform)) return undefined;
+  if (rest.length > 0 || !isToken(platform)) {
+    return undefined;
+  }
   identity.platform = platform;
 
   if (buildSegment !== undefined) {
     const buildMatch = BUILD_SEGMENT_PATTERN.exec(buildSegment);
-    if (!buildMatch || !isToken(buildMatch[1])) return undefined;
+    if (!buildMatch || !isToken(buildMatch[1])) {
+      return undefined;
+    }
     identity.build = buildMatch[1];
   }
   return identity;

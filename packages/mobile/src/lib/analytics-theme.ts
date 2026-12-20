@@ -20,13 +20,19 @@ let lastRegistered: ThemeSuperProperties | undefined;
 
 function register(properties: ThemeSuperProperties, client?: Pick<PostHog, 'register'> | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
     void Promise.resolve(target.register({ ...properties })).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register theme properties', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register theme properties', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register theme properties', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register theme properties', error);
+    }
   }
 }
 
@@ -46,7 +52,9 @@ export function registerThemeProperties(properties: ThemeSuperProperties): void 
 
 /** Puts the remembered values back after `analytics.reset()` wiped them. */
 export function reregisterThemeProperties(client?: Pick<PostHog, 'register'> | null): void {
-  if (lastRegistered === undefined) return;
+  if (lastRegistered === undefined) {
+    return;
+  }
   register(lastRegistered, client);
 }
 

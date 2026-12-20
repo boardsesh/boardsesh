@@ -16,6 +16,7 @@ export {
   getComparisonWindows,
   buildPeriodComparison,
 } from './chart-builders';
+export { buildCountAxisScale, DEFAULT_MAX_COUNT_AXIS_SECTIONS, type CountAxisScale } from './count-axis';
 export { difficultyMapping, getDifficultyMapping, sortGrades } from './grade-mapping';
 export {
   BOARD_TYPES,
@@ -25,7 +26,15 @@ export {
   getLayoutDisplayName,
   parseLayoutKey,
   sortLayoutKeys,
+  mainBoardTypeOf,
 } from './layouts';
+export {
+  buildGradeDotStrip,
+  gradeDotStripOf,
+  GRADE_DOT_STRIP_SEND_LIMIT,
+  type RawGradeDotColumn,
+  type RawGradeDotStrip,
+} from './grade-dot-strip';
 export {
   parseTickTime,
   tickTimeMs,
@@ -41,11 +50,16 @@ export {
 } from './angle-lifetime';
 export {
   deriveClimbLedger,
+  deriveDirectionStatuses,
+  type ClimbDirection,
   type ClimbLedger,
   type ClimbVerdict,
+  type DirectionResult,
+  type DirectionStatuses,
+  type LedgerDirections,
   type DeriveClimbLedgerOptions,
   type LedgerAngleSection,
-  type LedgerSession,
+  type LedgerDay,
   type LedgerStatus,
   type LedgerTotals,
 } from './climb-ledger';
@@ -60,3 +74,4 @@ export {
   type WeekSummary,
 } from './week-summary';
 export { deriveProjects, type ClimbProject, type ProjectTickEntry } from './projects';
+export * from './summary';

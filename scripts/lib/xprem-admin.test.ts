@@ -202,7 +202,9 @@ describe('admin client requests', () => {
       { method: 'PUT', path: ROLLOUT, body: { percentage: 25, expectedUpdateId: 17911745123242 } },
       { method: 'POST', path: `${ROLLOUT}/revert`, body: { expectedUpdateId: '17911745123242' } },
     ]);
-    for (const request of server.requests) expect(request.headers['content-type']).toBe('application/json');
+    for (const request of server.requests) {
+      expect(request.headers['content-type']).toBe('application/json');
+    }
   });
 
   it('reads runtime versions, a rollout and update details', async () => {

@@ -4,14 +4,19 @@ import { BackHandler, View, StyleSheet, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import type { BoardName } from '@boardsesh/shared-schema';
+import { useBoardActions } from '@boardsesh/board-react';
+import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
+import type { SavedClimbSnapshot } from '@boardsesh/create-climb-react';
+import { track } from '../../lib/analytics';
+import { useToast } from '../../providers/toast-provider';
 import { Text } from '../Text';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { useTheme } from '../../providers/theme-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
-import { getCreateBoardHolds } from '../../lib/create-board-holds';
+import { useCreateBoardHolds } from '../../lib/use-board-render-data';
 import { useSprayWall } from '../../lib/spray/use-spray-wall';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { subscribeToSprayWalls } from '../../lib/spray/spray-wall-registry';
@@ -21,8 +26,13 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { spacing } from '../../theme/tokens';
 import { HoldRoleSheet } from './HoldRoleSheet';
 import { useLostHoldGhosts } from './use-lost-hold-ghosts';
-import { CreateDrawer } from './CreateDrawer';
-import { useCreateClimbScreen, type CreateClimbBoard } from './use-create-climb-screen';
+import { CreateDrawer, type CreateClimbStep } from './CreateDrawer';
+import { useCreateClimbScreen, type CreateClimbBoard, type CreateClimbCloseSummary } from './use-create-climb-screen';
+import { useCreateClimbDrafts } from './use-create-climb-drafts';
+import { useCreatorMyClimbs } from './use-creator-my-climbs';
+import { editorParams, useCreatorDraftSwitch } from './use-creator-draft-switch';
+import { createClimbDraftKey } from '../../lib/create-climb-draft-store';
+import type { CreateClimbPresentation } from './create-climb-presentation';
 import { useHoldHeatmap } from '../../lib/graphql/hooks/use-hold-heatmap';
 import { useCatalogQuerySourceState } from '../../lib/offline/use-catalog-query-source';
 import { heatmapSearchInput } from '../search/heatmap/heatmap-search-input';
@@ -39,14 +49,25 @@ type CreateClimbScreenProps = {
   /** The remixed climb's uuid, so the editor can draw the holds it lost. */
   forkParentUuid?: string;
   editClimbUuid?: string;
+  /** Where the editor was opened from, for `Create Climb Opened`. */
+  source?: string;
+  presentation?: CreateClimbPresentation;
 };
 
+const OPEN_SOURCES = ['climbs_menu', 'remix', 'edit', 'draft', 'deep_link'] as const;
+type CreateClimbOpenSource = (typeof OPEN_SOURCES)[number];
+
+/** A route param we did not write (a shared link, an old caller) reads as a deep link. */
+function parseOpenSource(source: string | undefined): CreateClimbOpenSource {
+  return OPEN_SOURCES.find((known) => known === source) ?? 'deep_link';
+}
+
 /**
- * The New climb screen: a full-height modal task (see the route options in
- * app/(tabs)/climbs/_layout.tsx) whose body, CreateDrawer, carries the top bar,
- * the board, the brush + action rows, the metadata form and the Open Drafts
- * table. The long-press role picker presents above it. A successful publish
- * dismisses the screen so the success toast lands over the climbs list.
+ * The New climb screen: a full-screen task on a phone, a card on a regular-width
+ * iPad (see the `create-climb` route in application-root.tsx). Its body,
+ * CreateDrawer, holds step 1 (the board and its tools) and step 2 (Details). The
+ * long-press role picker presents above it. A save from the Save sheet closes
+ * the screen so the toast lands over whatever was behind it.
  */
 export function CreateClimbScreen({
   board,
@@ -56,12 +77,20 @@ export function CreateClimbScreen({
   forkCharacteristics,
   forkParentUuid,
   editClimbUuid,
+  source,
+  presentation = 'fullScreen',
 }: CreateClimbScreenProps) {
   const { t } = useTranslation('climbs');
   const { t: tCommon } = useTranslation('common');
   const { systemColors } = useTheme();
   const router = useRouter();
   const { openPlayDrawer } = useDrawerHost();
+  const { showToast } = useToast();
+  const { isAuthenticated } = useBoardActions();
+  const drafts = useCreateClimbDrafts(board, isAuthenticated);
+  const [step, setStep] = useState<CreateClimbStep>('board');
+  const stepRef = useRef(step);
+  stepRef.current = step;
 
   // Swapping the climb under the editor changes the route's params in place
   // rather than replacing the route: a replace would drop this modal and
@@ -84,6 +113,95 @@ export function CreateClimbScreen({
   const sprayLayoutId = isSprayBoard(board.boardName) ? board.layoutId : null;
   const { isLoading: sprayWallLoading } = useSprayWall(sprayLayoutId);
 
+  // ---- Leaving, and saying where the climb went. ----
+  // The toast fires AFTER the pop: the toast overlay is a root-level JS View
+  // that renders behind a native modal (see toast-provider), so a toast fired
+  // while the editor is still up shows nothing.
+  const leaveEditor = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/climbs');
+    }
+  }, [router]);
+  const trackClosed = useCallback(
+    (summary: Pick<CreateClimbCloseSummary, 'outcome' | 'holdCount'>) => {
+      track(SHARED_EVENTS.CreateClimbClosed, {
+        outcome: summary.outcome,
+        ...boardTypeProperty(board.boardName),
+        holdCount: summary.holdCount,
+      });
+    },
+    [board.boardName],
+  );
+  // My climbs, on its Drafts side, optionally with one climb picked out: the
+  // close toast's Open and the shelf's "See all in My climbs".
+  const openMyDrafts = useCallback(
+    (highlight?: string) =>
+      router.push({
+        pathname: '/(tabs)/discover/smart/[type]',
+        params: { type: 'CREATED_CLIMBS', source: 'other', segment: 'drafts', ...(highlight ? { highlight } : {}) },
+      }),
+    [router],
+  );
+  const showCloseNotice = useCallback(
+    (notice: CreateClimbCloseSummary['notice'], climbUuid: string | null) => {
+      if (notice === 'drafts' && climbUuid) {
+        showToast(t('mobile.create.wizard.toasts.savedToDrafts'), 'success', undefined, {
+          label: t('mobile.create.wizard.toasts.open'),
+          onPress: () => openMyDrafts(climbUuid),
+        });
+      } else if (notice === 'phone') {
+        showToast(t('mobile.create.wizard.toasts.keptOnPhone'), 'info', undefined, {
+          label: t('mobile.create.wizard.toasts.open'),
+          // The same session params reopen the same phone slot: an edit's, a
+          // remix's, or the board's new-climb slot.
+          onPress: () =>
+            router.push({
+              pathname: '/create-climb',
+              params: {
+                ...editorParams(board, editClimbUuid),
+                forkFrames,
+                forkName,
+                forkDescription,
+                forkCharacteristics,
+                forkParentUuid,
+                source: 'draft',
+              },
+            }),
+        });
+      }
+    },
+    [
+      showToast,
+      t,
+      router,
+      openMyDrafts,
+      board,
+      editClimbUuid,
+      forkFrames,
+      forkName,
+      forkDescription,
+      forkCharacteristics,
+      forkParentUuid,
+    ],
+  );
+
+  const holdCountRef = useRef(0);
+  const handlePublished = useCallback(() => {
+    trackClosed({ outcome: 'published', holdCount: holdCountRef.current });
+    leaveEditor();
+  }, [trackClosed, leaveEditor]);
+  const handleSavedDraft = useCallback(
+    (saved: SavedClimbSnapshot) => {
+      const queued = saved.delivery === 'queued';
+      trackClosed({ outcome: queued ? 'local_only' : 'draft', holdCount: holdCountRef.current });
+      leaveEditor();
+      showCloseNotice(queued ? 'phone' : 'drafts', saved.uuid);
+    },
+    [trackClosed, leaveEditor, showCloseNotice],
+  );
+
   const controller = useCreateClimbScreen({
     board,
     forkFrames,
@@ -92,9 +210,44 @@ export function CreateClimbScreen({
     forkCharacteristics,
     sprayWallToken,
     editClimbUuid,
-    onPublished: () => router.back(),
+    ownDraftCount: drafts.ownDraftCount,
+    onDiscardServerDraft: drafts.deleteServerDraftByUuid,
+    onPublished: handlePublished,
+    onSavedDraft: handleSavedDraft,
     onStartedNewClimb: handleStartedNewClimb,
   });
+  holdCountRef.current = Object.keys(controller.litUpHoldsMap).length;
+
+  // "My climbs" under the tools. The climb open here is never offered back to
+  // itself: neither the row it edits or autosaved to, nor the phone slot it writes.
+  const currentSlotKey = useMemo(
+    () => (editClimbUuid || forkFrames ? null : createClimbDraftKey(board)),
+    // The spray token changes the slot key when a wall's generation moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editClimbUuid, forkFrames, board, sprayWallToken],
+  );
+  const myClimbs = useCreatorMyClimbs({
+    signedIn: isAuthenticated,
+    phoneDrafts: drafts.phoneDrafts,
+    refreshPhoneDrafts: drafts.refreshPhoneDrafts,
+    currentClimbUuids: [editClimbUuid, controller.savedClimb?.uuid],
+    currentSlotKey,
+  });
+
+  // `Create Climb Opened`, once, when the draft count is known (or will not be:
+  // signed out or offline it is null).
+  const openedTrackedRef = useRef(false);
+  useEffect(() => {
+    if (openedTrackedRef.current || !drafts.settled) {
+      return;
+    }
+    openedTrackedRef.current = true;
+    track(SHARED_EVENTS.CreateClimbOpened, {
+      source: parseOpenSource(source),
+      ...boardTypeProperty(board.boardName),
+      ownDraftCount: drafts.ownDraftCount,
+    });
+  }, [drafts.settled, drafts.ownDraftCount, source, board.boardName]);
 
   const [longPressHoldId, setLongPressHoldId] = useState<number | null>(null);
   const [holdPopoverPoint, setHoldPopoverPoint] = useState<WindowAnchorPoint | null>(null);
@@ -155,29 +308,41 @@ export function CreateClimbScreen({
   // Counts only: no brush colours by grade, so the grade column is never read.
   const heatmapQuery = useHoldHeatmap(heatmapInput, heatmapSource, heatmapActive && !heatmapSourceResolving);
   const { data: activeBoard } = useActiveBoard();
-  const heatmapDownloadBoard =
-    activeBoard &&
-    activeBoard.boardType === board.boardName &&
-    activeBoard.layoutId === board.layoutId &&
-    activeBoard.sizeId === board.sizeId
-      ? activeBoard
-      : null;
+  const resolveHeatmapDownloadBoard = () => {
+    if (
+      activeBoard &&
+      activeBoard.boardType === board.boardName &&
+      activeBoard.layoutId === board.layoutId &&
+      activeBoard.sizeId === board.sizeId
+    ) {
+      return activeBoard;
+    }
+    return null;
+  };
+  const heatmapDownloadBoard = resolveHeatmapDownloadBoard();
   const { selectedBrush, setSelectedBrush } = controller;
   const toggleHeatmap = useCallback(() => {
     // Switching heat on with the eraser in hand would show nothing at all: pick
     // up the Hand brush, whose heat is the most useful default.
-    if (!heatmapActive && selectedBrush === 'OFF') setSelectedBrush('HAND');
+    if (!heatmapActive && selectedBrush === 'OFF') {
+      setSelectedBrush('HAND');
+    }
     // Functional, so two taps before a re-render still land as on → off.
     setHeatmapActive((active) => !active);
   }, [heatmapActive, selectedBrush, setSelectedBrush]);
-  const heatmapStatus: CreateHeatmap['status'] =
-    heatmapSource === 'download' && !heatmapSourceResolving
-      ? 'download'
-      : heatmapQuery.isError
-        ? 'error'
-        : heatmapQuery.isUnavailable
-          ? 'unavailable'
-          : 'ready';
+  const resolveHeatmapStatus = (): CreateHeatmap['status'] => {
+    if (heatmapSource === 'download' && !heatmapSourceResolving) {
+      return 'download' as const;
+    }
+    if (heatmapQuery.isError) {
+      return 'error' as const;
+    }
+    if (heatmapQuery.isUnavailable) {
+      return 'unavailable' as const;
+    }
+    return 'ready' as const;
+  };
+  const heatmapStatus: CreateHeatmap['status'] = resolveHeatmapStatus();
   const heatmap = useMemo<CreateHeatmap>(
     () => ({
       active: heatmapActive,
@@ -201,32 +366,23 @@ export function CreateClimbScreen({
       toggleHeatmap,
     ],
   );
-
-  const boardHolds = useMemo(
-    () =>
-      getCreateBoardHolds({
-        boardName: board.boardName,
-        layoutId: board.layoutId,
-        sizeId: board.sizeId,
-        setIds: board.setIds.split(',').map(Number),
-      }),
-    [board.boardName, board.layoutId, board.sizeId, board.setIds, sprayWallToken],
-  );
+  const boardHolds = useCreateBoardHolds({
+    boardName: board.boardName,
+    layoutId: board.layoutId,
+    sizeId: board.sizeId,
+    setIds: board.setIds,
+  });
 
   // Both ways out — the X and Android's back — land here. (The iOS swipe-down
-  // is off: see the route options.) No confirm: the autosave flush on unmount
-  // already keeps the work. Just say it once, and only when the climber could
-  // reasonably think it's gone — the controller decides that.
-  //
-  // Toast AFTER the pop, not before: the toast overlay is a root-level JS View
-  // that renders behind a native modal (see toast-provider), so firing it while
-  // the editor is still up shows nothing.
-  const { notifyDraftKeptOnDismiss } = controller;
+  // is off: see the route options.) No confirm: the work is a draft already, in
+  // the account or on this phone. The controller settles it and says which.
+  const { prepareClose } = controller;
   const handleClose = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/climbs');
-    notifyDraftKeptOnDismiss();
-  }, [router, notifyDraftKeptOnDismiss]);
+    const summary = prepareClose();
+    trackClosed(summary);
+    leaveEditor();
+    showCloseNotice(summary.notice, summary.climbUuid);
+  }, [prepareClose, trackClosed, leaveEditor, showCloseNotice]);
 
   // Android's back leaves the way the X does, so it also says the draft was
   // kept. Focus-gated: BackHandler runs the newest listener first, so an
@@ -256,21 +412,30 @@ export function CreateClimbScreen({
       openingHoldEditorRef.current ||
       controller.saveState === 'saving' ||
       controller.pendingNewClimb
-    )
+    ) {
       return;
+    }
     openingHoldEditorRef.current = true;
     setOpeningHoldEditor(true);
     setHoldEditorOpenFailed(false);
     try {
       await persistWorkingDraft();
-      if (!editorMountedRef.current || !focusedRef.current) return;
-      if (editableSprayWallUuidFor(board.boardName, board.layoutId) !== editableWallUuid) return;
+      if (!editorMountedRef.current || !focusedRef.current) {
+        return;
+      }
+      if (editableSprayWallUuidFor(board.boardName, board.layoutId) !== editableWallUuid) {
+        return;
+      }
       router.push(sprayHoldEditorHref(editableWallUuid, 'climb-editor'));
     } catch {
-      if (editorMountedRef.current) setHoldEditorOpenFailed(true);
+      if (editorMountedRef.current) {
+        setHoldEditorOpenFailed(true);
+      }
     } finally {
       openingHoldEditorRef.current = false;
-      if (editorMountedRef.current) setOpeningHoldEditor(false);
+      if (editorMountedRef.current) {
+        setOpeningHoldEditor(false);
+      }
     }
   }, [
     editableWallUuid,
@@ -282,13 +447,20 @@ export function CreateClimbScreen({
     router,
   ]);
   useEffect(() => {
-    if (!isFocused) return undefined;
+    if (!isFocused) {
+      return undefined;
+    }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       // The hold-role sheet is a native dialog that takes back itself, so this
       // should never run while it is up. If it does, back closes the sheet,
       // never the editor under it.
       if (holdRoleOpenRef.current) {
         setLongPressHoldId(null);
+        return true;
+      }
+      // On Details, back is ‹: the board, everything kept.
+      if (stepRef.current === 'details') {
+        setStep('board');
         return true;
       }
       handleClose();
@@ -301,7 +473,9 @@ export function CreateClimbScreen({
     const revision = ++holdAnchorRevision.current;
     if (anchor && editorRootRef.current) {
       editorRootRef.current.measureInWindow((rootX, rootY) => {
-        if (revision !== holdAnchorRevision.current) return;
+        if (revision !== holdAnchorRevision.current) {
+          return;
+        }
         setHoldPopoverPoint({ x: anchor.x - rootX, y: anchor.y - rootY });
         setLongPressHoldId(holdId);
       });
@@ -316,15 +490,17 @@ export function CreateClimbScreen({
     setHoldPopoverPoint(null);
   }, []);
 
-  const handleLoadDraft = useCallback(
-    (climb: Climb) => {
-      // Re-enter the editor in edit mode for the picked draft so the controller
-      // re-seeds holds/name/description cleanly. The route's key (editClimbUuid)
-      // forces a remount, giving a fresh editing session + undo history.
-      router.setParams(editorParams(board, climb.uuid));
-    },
-    [router, board],
-  );
+  const goToBoardStep = useCallback(() => setStep('board'), []);
+  const { handleOpenDraft, handleSeeAllDrafts } = useCreatorDraftSwitch({
+    board,
+    activeBoard,
+    prepareClose,
+    trackClosed,
+    leaveEditor,
+    openMyDrafts,
+    showCloseNotice,
+    onStepToBoard: goToBoardStep,
+  });
 
   const handleViewDuplicate = useCallback(
     (uuid: string) => {
@@ -390,8 +566,13 @@ export function CreateClimbScreen({
         controller={controller}
         boardHolds={boardHolds}
         onLongPressHold={handleLongPress}
-        onLoadDraft={handleLoadDraft}
         onClose={handleClose}
+        presentation={presentation}
+        step={step}
+        onChangeStep={setStep}
+        myClimbs={myClimbs}
+        onOpenDraft={handleOpenDraft}
+        onSeeAllDrafts={handleSeeAllDrafts}
         onViewDuplicate={handleViewDuplicate}
         heatmap={heatmap}
         lostHolds={lostHolds}
@@ -413,27 +594,6 @@ export function CreateClimbScreen({
       />
     </View>
   );
-}
-
-/**
- * The route params for the editor on `board`: an edit of `editClimbUuid`, or a
- * blank climb. Every remix param is cleared, so a remix can't leak into the
- * next climb.
- */
-function editorParams(board: CreateClimbBoard, editClimbUuid: string | undefined) {
-  return {
-    boardName: board.boardName,
-    layoutId: String(board.layoutId),
-    sizeId: String(board.sizeId),
-    setIds: board.setIds,
-    angle: String(board.angle),
-    editClimbUuid,
-    forkFrames: undefined,
-    forkName: undefined,
-    forkDescription: undefined,
-    forkCharacteristics: undefined,
-    forkParentUuid: undefined,
-  };
 }
 
 const styles = StyleSheet.create({

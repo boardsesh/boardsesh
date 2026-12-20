@@ -179,7 +179,9 @@ describe('VoteButton', () => {
         resolveFetch = resolve;
       });
       mockRequest.mockImplementation((query: string) => {
-        if (query === 'GET_VOTE_SUMMARY') return fetchPromise;
+        if (query === 'GET_VOTE_SUMMARY') {
+          return fetchPromise;
+        }
         // Vote mutation resolves immediately
         return Promise.resolve({
           vote: {

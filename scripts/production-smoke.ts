@@ -159,7 +159,9 @@ const OPEN_H1_TAG = /<h1[\s>]/i;
 function expectJsonBody(response: SmokeResponse): { payload: Record<string, unknown> } | string {
   try {
     const parsed: unknown = JSON.parse(response.body);
-    if (typeof parsed !== 'object' || parsed === null) return `payload is not a JSON object: ${typeof parsed}`;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return `payload is not a JSON object: ${typeof parsed}`;
+    }
     return { payload: parsed as Record<string, unknown> };
   } catch {
     return `payload is not valid JSON: ${response.body.slice(0, 120)}`;
@@ -233,7 +235,9 @@ function expectClimbShardCacheControl(response: SmokeResponse): string | null {
   const names = cacheControlDirectives(header);
 
   const missing = REQUIRED_CLIMB_CACHE_DIRECTIVES.filter((directive) => !names.includes(directive));
-  if (missing.length > 0) return `expected cache-control to carry ${missing.join(' and ')}, got "${header}"`;
+  if (missing.length > 0) {
+    return `expected cache-control to carry ${missing.join(' and ')}, got "${header}"`;
+  }
 
   const unexpected = names.filter((name) => !(REQUIRED_CLIMB_CACHE_DIRECTIVES as readonly string[]).includes(name));
   return unexpected.length === 0
@@ -325,6 +329,56 @@ function missingRequiredShards(response: SmokeResponse): RequiredSitemapShard[] 
   return REQUIRED_SITEMAP_SHARDS.filter((shard) => !response.body.includes(`<loc>${shard.loc}`));
 }
 
+/**
+ * A climb-view URL for a climb that does not exist, on a real board config. The
+ * middleware stamps the climb view's day-long `CDN-Cache-Control` on it before
+ * the page renders, then the page 404s: the same shape as the list page 404
+ * Cloudflare kept serving on 2026-11-22.
+ *
+ * The smoke GET skips custom challenges through CRAWLER_ALLOW_TOKENS.
+ * It checks the origin response and cache headers, not browser clearance.
+ */
+export const MISSING_CLIMB_VIEW_PATH =
+  '/kilter/original/12x12-square/screw_bolt/40/view/not-a-real-climb-00000000000000000000000000000000';
+
+/**
+ * A query key that is new on every run. Cloudflare's default cache key carries
+ * the query string, so the edge has never stored this URL and must ask the
+ * origin. Without it, a 404 cached before this deploy (or by an older one still
+ * serving during a deploy) would answer with the old header and fail every run
+ * for up to eight days. The middleware still stamps the TTL with this key
+ * present: it is not one of the user-specific params that turn the stamp off.
+ */
+const EDGE_CACHE_MISS_QUERY = `smoke-run=${Date.now().toString(36)}`;
+
+/**
+ * An error response must leave with no shared-cache TTL. The origin guard
+ * (`packages/web/app/lib/error-response-cdn-cache.server.ts`) rewrites the
+ * middleware's `CDN-Cache-Control` to `no-store` on any 4xx or 5xx.
+ *
+ * The header is observable on both targets this smoke runs against: the
+ * Railway origin after a deploy, and www every 30 minutes. Cloudflare proxies
+ * `CDN-Cache-Control` downstream (only `Cloudflare-CDN-Cache-Control` is
+ * consumed at the edge), so through www it still reads `no-store`. An absent
+ * header fails too: on this URL the middleware always stamps one, so "absent"
+ * means something stripped it and this check can no longer see the guard.
+ */
+function expectUncacheableError(response: SmokeResponse): string | null {
+  const edgeStatus = response.headers['cf-cache-status'];
+  const edgeNote = edgeStatus ? ` (cf-cache-status: ${edgeStatus})` : '';
+  const cdnCacheControl = response.headers['cdn-cache-control'];
+  if (cdnCacheControl === undefined) {
+    return `expected cdn-cache-control: no-store, got no cdn-cache-control header${edgeNote}`;
+  }
+  const cdnDirectives = cacheControlDirectives(cdnCacheControl);
+  if (cdnDirectives.length !== 1 || cdnDirectives[0] !== 'no-store') {
+    return `expected cdn-cache-control: no-store on a 404, got "${cdnCacheControl}"${edgeNote} — an edge would cache this error page`;
+  }
+  const cacheControl = response.headers['cache-control'] ?? '';
+  const sharedTtl = cacheControlDirectives(cacheControl).find((directive) => directive.startsWith('s-maxage'));
+  return sharedTtl ? `cache-control carries ${sharedTtl} on a 404, got "${cacheControl}"${edgeNote}` : null;
+}
+
 function renderedHtmlPage(response: SmokeResponse): string | null {
   return firstFailure(
     expectStatus(response, 200),
@@ -346,9 +400,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     stopSuiteOnFailure: true,
     assert: (response, env) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
 
       const expectedDeploymentId = env?.SMOKE_EXPECTED_DEPLOYMENT_ID?.trim();
       if (!expectedDeploymentId) {
@@ -428,7 +486,9 @@ export const WWW_CHECKS: SmokeCheck[] = [
         expectContentType(response, 'xml'),
         expectBodyContains(response, '<sitemapindex', '<sitemapindex> root element'),
       );
-      if (structural) return structural;
+      if (structural) {
+        return structural;
+      }
 
       const declared = declaredDegradedShards(response);
       // A climbs entry with no source header is the half-enabled shape: the
@@ -441,7 +501,9 @@ export const WWW_CHECKS: SmokeCheck[] = [
         climbsPublished && !declared.includes('climbs') && !response.headers[SITEMAP_CLIMBS_SOURCE_HEADER]
           ? `index published ${CLIMB_SITEMAP_PATH_PREFIX} entries without a ${SITEMAP_CLIMBS_SOURCE_HEADER} header`
           : null;
-      if (sourceFailure) return sourceFailure;
+      if (sourceFailure) {
+        return sourceFailure;
+      }
 
       const unexcused = missingRequiredShards(response).filter(
         (shard) => !shard.degradable || !declared.includes(shard.id),
@@ -540,6 +602,20 @@ export const WWW_CHECKS: SmokeCheck[] = [
       ),
   },
   {
+    // The only proof that the error-response guard works inside Next rather than
+    // only on a bare node:http server: unit tests cannot boot instrumentation.ts,
+    // run the middleware and render a page 404 in one process. A rollback to a
+    // build from before the guard fails this check, by design.
+    name: 'a missing climb view 404s without a CDN cache TTL',
+    path: `${MISSING_CLIMB_VIEW_PATH}?${EDGE_CACHE_MISS_QUERY}`,
+    assert: (response) =>
+      firstFailure(
+        expectStatus(response, 404),
+        expectContentType(response, 'text/html'),
+        expectUncacheableError(response),
+      ),
+  },
+  {
     name: 'auth session endpoint answers anonymously',
     path: '/api/auth/session',
     // Body shape matters as much as status: this is the SPA's identity
@@ -548,9 +624,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     // waves through.
     assert: (response) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
       return 'error' in parsed.payload ? `session endpoint returned an error: ${String(parsed.payload.error)}` : null;
     },
   },
@@ -562,9 +642,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     // watching a kiosk to report it.
     assert: (response) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
       return 'authenticated' in parsed.payload ? null : 'payload has no `authenticated` field';
     },
   },
@@ -590,9 +674,13 @@ export const FIXTURE_PATHS: Record<string, (value: string) => string> = {
 };
 
 function resolvePath(check: SmokeCheck, env: NodeJS.ProcessEnv): string | null {
-  if (!check.fixtureEnvVar) return check.path;
+  if (!check.fixtureEnvVar) {
+    return check.path;
+  }
   const fixtureValue = env[check.fixtureEnvVar];
-  if (!fixtureValue) return null;
+  if (!fixtureValue) {
+    return null;
+  }
   const buildPath = FIXTURE_PATHS[check.fixtureEnvVar];
   return buildPath ? buildPath(fixtureValue) : null;
 }
@@ -689,7 +777,9 @@ async function runCheck(check: SmokeCheck, baseUrl: string, env: NodeJS.ProcessE
         });
       if (failure === null) {
         const degradation = check.degradation?.(response) ?? null;
-        if (degradation === null) return { name: check.name, state: 'pass', detail: path };
+        if (degradation === null) {
+          return { name: check.name, state: 'pass', detail: path };
+        }
         lastDegradation = degradation;
         attempts.push('degraded');
         detail = degradation;
@@ -717,9 +807,13 @@ async function runCheck(check: SmokeCheck, baseUrl: string, env: NodeJS.ProcessE
 /** `--base` is the only override — one documented way to point this elsewhere. */
 export function parseBaseUrl(argv: string[]): string {
   const flagIndex = argv.indexOf('--base');
-  if (flagIndex === -1) return DEFAULT_BASE_URL;
+  if (flagIndex === -1) {
+    return DEFAULT_BASE_URL;
+  }
   const value = argv[flagIndex + 1];
-  if (!value) throw new Error('--base needs a URL');
+  if (!value) {
+    throw new Error('--base needs a URL');
+  }
   // Validate here rather than letting a typo surface three retries deep as a
   // fetch error that reads like the site is down.
   try {
@@ -766,7 +860,9 @@ async function main(): Promise<void> {
   for (const failure of failures) {
     console.log(`::error::production smoke failed: ${failure.name} — ${failure.detail}`);
   }
-  if (failures.length > 0) process.exit(1);
+  if (failures.length > 0) {
+    process.exit(1);
+  }
 }
 
 // Only run when invoked directly, so the test can import the check table.

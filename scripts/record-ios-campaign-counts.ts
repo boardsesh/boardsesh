@@ -68,8 +68,9 @@ function countResponse(response: unknown): number {
     Object.keys(response.data.searchClimbs).join() !== 'totalCount' ||
     !Number.isSafeInteger(response.data.searchClimbs.totalCount) ||
     (response.data.searchClimbs.totalCount as number) < 0
-  )
+  ) {
     throw new Error('Expected one genuine nonnegative integer count without errors or extra fields');
+  }
   return response.data.searchClimbs.totalCount as number;
 }
 
@@ -79,11 +80,15 @@ const fixtureKey = (fixture: { operationName: string; query: string; variables: 
 /** Validate every indexed fixture before considering its response as evidence. */
 function readSource(files: Map<string, Buffer>) {
   const validation = validateScreenshotFixtureManifest(JSON.parse(files.get('manifest.json')!.toString()));
-  if (!validation.ok) throw new Error('Invalid source manifest');
+  if (!validation.ok) {
+    throw new Error('Invalid source manifest');
+  }
   const manifest = validation.manifest;
   const fixtures = manifest.graphql.map((entry) => {
     const bytes = files.get(entry.file);
-    if (!bytes) throw new Error('Missing source fixture');
+    if (!bytes) {
+      throw new Error('Missing source fixture');
+    }
     const fixture = JSON.parse(bytes.toString()) as GraphqlFixtureFile;
     const key = fixtureKey(fixture);
     if (
@@ -94,13 +99,19 @@ function readSource(files: Map<string, Buffer>) {
       fixture.variablesHash !== entry.variablesHash ||
       key.documentHash !== entry.documentHash ||
       key.variablesHash !== entry.variablesHash
-    )
+    ) {
       throw new Error('Invalid source fixture identity');
+    }
     return { entry, fixture, bytes };
   });
-  if (files.size !== 1 + manifest.graphql.length + manifest.static.length) throw new Error('Unexpected source files');
-  for (const entry of manifest.static)
-    if (files.get(entry.file)?.length !== entry.bytes) throw new Error('Invalid source static asset');
+  if (files.size !== 1 + manifest.graphql.length + manifest.static.length) {
+    throw new Error('Unexpected source files');
+  }
+  for (const entry of manifest.static) {
+    if (files.get(entry.file)?.length !== entry.bytes) {
+      throw new Error('Invalid source static asset');
+    }
+  }
   return { manifest, fixtures };
 }
 
@@ -111,38 +122,53 @@ function recordedCountFloor(
 ): number {
   let floor = 0;
   for (const { fixture } of fixtures) {
-    if (fixture.operationName !== 'SearchClimbs' || !isRecord(fixture.variables)) continue;
+    if (fixture.operationName !== 'SearchClimbs' || !isRecord(fixture.variables)) {
+      continue;
+    }
     const input = fixture.variables.input;
-    if (!isRecord(input)) continue;
+    if (!isRecord(input)) {
+      continue;
+    }
     const { page, pageSize, ...filters } = input;
-    if (canonicalJson(filters) !== canonicalJson(countInput(scope))) continue;
+    if (canonicalJson(filters) !== canonicalJson(countInput(scope))) {
+      continue;
+    }
     if (
       !Number.isSafeInteger(page) ||
       (page as number) < 0 ||
       !Number.isSafeInteger(pageSize) ||
       (pageSize as number) < 1
-    )
+    ) {
       throw new Error('Recorded search pagination cannot prove a count floor');
-    if (!isRecord(fixture.response) || fixture.response.errors !== undefined || !isRecord(fixture.response.data))
+    }
+    if (!isRecord(fixture.response) || fixture.response.errors !== undefined || !isRecord(fixture.response.data)) {
       throw new Error('Recorded search cannot prove a count floor');
+    }
     const search = fixture.response.data.searchClimbs;
     if (
       !isRecord(search) ||
       !Array.isArray(search.climbs) ||
       typeof search.hasMore !== 'boolean' ||
       search.climbs.length > (pageSize as number)
-    )
+    ) {
       throw new Error('Recorded search rows cannot prove a count floor');
+    }
     // An empty out-of-range page does not prove its offset exists in the list.
     if (search.climbs.length === 0) {
-      if (search.hasMore) throw new Error('Empty recorded page cannot have more results');
+      if (search.hasMore) {
+        throw new Error('Empty recorded page cannot have more results');
+      }
       continue;
     }
     const minimum = (page as number) * (pageSize as number) + search.climbs.length + (search.hasMore ? 1 : 0);
-    if (!Number.isSafeInteger(minimum)) throw new Error('Recorded count floor exceeds the integer range');
+    if (!Number.isSafeInteger(minimum)) {
+      throw new Error('Recorded count floor exceeds the integer range');
+    }
     floor = Math.max(floor, minimum);
   }
-  if (floor < 1) throw new Error('Public scope has no positive recorded count floor');
+  if (floor < 1) {
+    throw new Error('Public scope has no positive recorded count floor');
+  }
   return floor;
 }
 
@@ -163,7 +189,9 @@ export async function recordIosCampaignCounts(
   options: CampaignCountOptions,
   backendFactory: typeof createScreenshotBackend = createScreenshotBackend,
 ) {
-  if (existsSync(options.outputDirectory)) throw new Error('Candidate output already exists');
+  if (existsSync(options.outputDirectory)) {
+    throw new Error('Candidate output already exists');
+  }
   const pinBytes = PIN_FILES.map((filename) => readFileSync(filename));
   const baseReference = readFixtureSnapshotReference(COUNT_BASE_REFERENCE);
   const sprayReference = readFixtureSnapshotReference(SPRAY_REFERENCE);
@@ -186,8 +214,9 @@ export async function recordIosCampaignCounts(
     spray.manifest.accountEmail !== base.manifest.accountEmail ||
     base.manifest.graphql.some((entry) => entry.operationName === OPERATION) ||
     process.env.BOARDSESH_SCREENSHOT_CAPTURE_SCENARIO
-  )
+  ) {
     throw new Error('Campaign identity, coverage, or existing count recordings differ');
+  }
 
   const seeds = [...PUBLIC_SCOPES, SPRAY_SCOPE].map((scope) => {
     const variables = { input: { ...countInput(scope), page: 0, pageSize: 6 } };
@@ -195,7 +224,9 @@ export async function recordIosCampaignCounts(
       ({ fixture }) =>
         fixture.operationName === 'SearchClimbs' && canonicalJson(fixture.variables) === canonicalJson(variables),
     );
-    if (matches.length !== 1) throw new Error('Missing exact campaign board seed');
+    if (matches.length !== 1) {
+      throw new Error('Missing exact campaign board seed');
+    }
     return matches[0];
   });
   const sprayVariables = { input: { ...countInput(SPRAY_SCOPE), page: 0, pageSize: 1 } };
@@ -207,7 +238,9 @@ export async function recordIosCampaignCounts(
       entry.documentHash === sprayKey.documentHash &&
       fixture.upstream === UPSTREAM,
   );
-  if (sprayCounts.length !== 1) throw new Error('Missing exact original owner count');
+  if (sprayCounts.length !== 1) {
+    throw new Error('Missing exact original owner count');
+  }
   const ownerCount = sprayCounts[0];
   const publicCountFloors = PUBLIC_SCOPES.map((scope) => recordedCountFloor(base.fixtures, scope));
   const seedResponse = seeds.at(-1)!.fixture.response as {
@@ -219,8 +252,9 @@ export async function recordIosCampaignCounts(
     !Array.isArray(privateSeed.climbs) ||
     privateSeed.climbs.length === 0 ||
     countResponse(ownerCount.fixture.response) !== privateSeed.climbs.length
-  )
+  ) {
     throw new Error('Owner count does not match the recorded complete private Spraywall seed');
+  }
 
   mkdirSync(options.outputDirectory, { recursive: true });
   const recordedDirectory = join(options.outputDirectory, 'recorded-extension');
@@ -247,14 +281,18 @@ export async function recordIosCampaignCounts(
         }),
         signal: AbortSignal.timeout(30_000),
       });
-      if (!response.ok) throw new Error('Public count request failed');
+      if (!response.ok) {
+        throw new Error('Public count request failed');
+      }
       const actual: unknown = await response.json();
-      if (countResponse(actual) < publicCountFloors[index])
+      if (countResponse(actual) < publicCountFloors[index]) {
         throw new Error('Public count contradicts recorded search coverage');
+      }
       publicResponses.push(actual);
     }
-    if (recorder.stats().recorded !== 6 || recorder.stats().redacted !== 0)
+    if (recorder.stats().recorded !== 6 || recorder.stats().redacted !== 0) {
       throw new Error('Expected exactly six ordinary public recordings');
+    }
   } finally {
     await recorder.close();
   }
@@ -267,8 +305,9 @@ export async function recordIosCampaignCounts(
     extension.upstream !== UPSTREAM ||
     extension.accountUserId ||
     extension.accountEmail
-  )
+  ) {
     throw new Error('Unexpected anonymous recording coverage');
+  }
   const additions: Array<{ entry: GraphqlManifestEntry; fixture: GraphqlFixtureFile; bytes: Buffer }> =
     PUBLIC_SCOPES.map((scope, index) => {
       const variables = { input: countInput(scope) };
@@ -276,7 +315,9 @@ export async function recordIosCampaignCounts(
       const entries = extension.graphql.filter(
         (entry) => entry.operationName === OPERATION && entry.variablesHash === key.variablesHash,
       );
-      if (entries.length !== 1) throw new Error('Missing exact public count recording');
+      if (entries.length !== 1) {
+        throw new Error('Missing exact public count recording');
+      }
       const entry = entries[0];
       const bytes = readFileSync(join(recordedDirectory, entry.file));
       const fixture = JSON.parse(bytes.toString()) as GraphqlFixtureFile;
@@ -289,20 +330,25 @@ export async function recordIosCampaignCounts(
         fixture.upstream !== UPSTREAM ||
         !Number.isFinite(Date.parse(fixture.recordedAt)) ||
         canonicalJson(fixture.response) !== canonicalJson(publicResponses[index])
-      )
+      ) {
         throw new Error('Public recording changed its genuine request or response');
+      }
       return { entry, fixture, bytes };
     });
   additions.push(ownerCount);
   const candidateDirectory = join(options.outputDirectory, 'merged');
   mkdirSync(candidateDirectory);
   for (const [file, bytes] of baseFiles) {
-    if (file === 'manifest.json') continue;
+    if (file === 'manifest.json') {
+      continue;
+    }
     mkdirSync(dirname(join(candidateDirectory, file)), { recursive: true });
     writeFileSync(join(candidateDirectory, file), bytes, { flag: 'wx' });
   }
   for (const { entry, bytes } of additions) {
-    if (baseFiles.has(entry.file)) throw new Error('Count addition would overwrite an original file');
+    if (baseFiles.has(entry.file)) {
+      throw new Error('Count addition would overwrite an original file');
+    }
     mkdirSync(dirname(join(candidateDirectory, entry.file)), { recursive: true });
     writeFileSync(join(candidateDirectory, entry.file), bytes, { flag: 'wx' });
   }
@@ -332,24 +378,35 @@ export async function recordIosCampaignCounts(
       });
       const actual: unknown = await response.json();
       const expected = index < 6 ? publicResponses[index] : ownerCount.fixture.response;
-      if (!response.ok || canonicalJson(actual) !== canonicalJson(expected))
+      if (!response.ok || canonicalJson(actual) !== canonicalJson(expected)) {
         throw new Error('Count failed genuine response replay');
+      }
       countResponse(actual);
     }
-    if (replay.stats().hits !== 7 || replay.stats().misses !== 0) throw new Error('Count replay was incomplete');
+    if (replay.stats().hits !== 7 || replay.stats().misses !== 0) {
+      throw new Error('Count replay was incomplete');
+    }
   } finally {
     await replay.close();
   }
-  if (canonicalJson(readScreenshotFixtureManifest(candidateDirectory)) !== canonicalJson(candidate))
+  if (canonicalJson(readScreenshotFixtureManifest(candidateDirectory)) !== canonicalJson(candidate)) {
     throw new Error('Candidate changed its manifest or provenance');
-  for (const [file, bytes] of baseFiles)
-    if (file !== 'manifest.json' && !readFileSync(join(candidateDirectory, file)).equals(bytes))
+  }
+  for (const [file, bytes] of baseFiles) {
+    if (file !== 'manifest.json' && !readFileSync(join(candidateDirectory, file)).equals(bytes)) {
       throw new Error('Candidate changed an original file');
-  for (const { entry, bytes } of additions)
-    if (!readFileSync(join(candidateDirectory, entry.file)).equals(bytes))
+    }
+  }
+  for (const { entry, bytes } of additions) {
+    if (!readFileSync(join(candidateDirectory, entry.file)).equals(bytes)) {
       throw new Error('Candidate changed a count recording');
-  for (const [index, filename] of PIN_FILES.entries())
-    if (!readFileSync(filename).equals(pinBytes[index])) throw new Error('Committed fixture pin changed');
+    }
+  }
+  for (const [index, filename] of PIN_FILES.entries()) {
+    if (!readFileSync(filename).equals(pinBytes[index])) {
+      throw new Error('Committed fixture pin changed');
+    }
+  }
 
   const archive = createFixtureSnapshotArchive(candidateDirectory);
   const archiveName = `ios-campaign-${archive.reference.sha256}.json.gz`;
@@ -389,8 +446,9 @@ export async function recordIosCampaignCounts(
 }
 
 export async function main(args = process.argv.slice(2)): Promise<void> {
-  if (args.length !== 1)
+  if (args.length !== 1) {
     throw new Error('Usage: vp exec tsx scripts/record-ios-campaign-counts.ts <new-output-directory>');
+  }
   const references = [COUNT_BASE_REFERENCE, SPRAY_REFERENCE].map((filename) => readFixtureSnapshotReference(filename));
   const directories = await Promise.all(references.map((reference) => ensureScreenshotFixtures(reference)));
   const archives = directories.map((directory, index) =>
@@ -404,8 +462,9 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
   console.log(JSON.stringify(result.proof));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : 'Campaign count recording failed');
     process.exitCode = 1;
   });
+}

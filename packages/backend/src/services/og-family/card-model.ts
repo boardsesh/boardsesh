@@ -15,10 +15,11 @@ import {
 import { BOARD_TYPE_LABELS, toFlatFrames, type BoardName } from '@boardsesh/board-constants';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import {
-  getDefaultRenderBoard,
   parseBoardPath,
   parseNamedBoardPath,
+  resolveCatalogRenderBoard,
   resolveRenderBoard,
+  supportsStaticBoardRender,
   type RenderBoardConfig,
 } from '@boardsesh/board-config';
 import { isValidFramesString } from '@boardsesh/board-render';
@@ -57,7 +58,9 @@ export type BoardConfig = {
  * must drop the art rather than 500.
  */
 export function isRenderableConfig(config: BoardConfig): boolean {
-  if (config.boardName === 'spray') return false;
+  if (!supportsStaticBoardRender(config.boardName)) {
+    return false;
+  }
   try {
     getBoardDetailsForBoard({
       board_name: config.boardName,
@@ -75,40 +78,45 @@ export function isRenderableConfig(config: BoardConfig): boolean {
 
 export const PLAYLIST_ART_PAGE_SIZE = 20;
 
-export type PlaylistArtClimb = { layoutId: number | null; frames: string | null };
+export type PlaylistArtClimb = {
+  boardType: string | null;
+  layoutId: number | null;
+  compatibleSizeIds: number[] | null;
+  requiredSetIds: number[] | null;
+  frames: string | null;
+};
 
 /**
  * The art for a playlist: one climb, the first in the list's own order on the
  * most-used layout of its first page, in that climb's real LED colours.
  */
 export function buildPlaylistArt(boardName: BoardName, climbs: readonly PlaylistArtClimb[]): OgFamilyArtSpec | null {
-  const withLayout = climbs.flatMap((climb) => {
-    // A multi-frame climb is the union of its frames, not frame 0.
-    const frames = toFlatFrames(climb.frames, boardName);
-    return climb.layoutId !== null && frames ? [{ layoutId: climb.layoutId, frames }] : [];
-  });
-  const [firstClimb] = withLayout;
-  if (!firstClimb) return null;
-
-  const countByLayout = new Map<number, number>();
-  for (const climb of withLayout) {
-    countByLayout.set(climb.layoutId, (countByLayout.get(climb.layoutId) ?? 0) + 1);
+  // Legacy playlists can mix boards. Layout and hold IDs are board-local.
+  const groups = new Map<number, PlaylistArtClimb[]>();
+  for (const climb of climbs) {
+    if (climb.boardType !== boardName || climb.layoutId === null || !climb.frames) {
+      continue;
+    }
+    const group = groups.get(climb.layoutId) ?? [];
+    group.push(climb);
+    groups.set(climb.layoutId, group);
   }
-  // Ties go to the layout that appears first, which is the one the owner put first.
-  const dominantLayoutId = [...countByLayout].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
-
-  const defaultBoard = getDefaultRenderBoard(boardName, dominantLayoutId);
-  if (!defaultBoard) return null;
-  const config: BoardConfig = {
-    boardName,
-    layoutId: defaultBoard.layoutId,
-    sizeId: defaultBoard.sizeId,
-    setIds: defaultBoard.setIds.join(','),
-  };
-  if (!isRenderableConfig(config)) return null;
-
-  const litClimb = withLayout.find((climb) => climb.layoutId === dominantLayoutId) ?? firstClimb;
-  return { ...config, frames: litClimb.frames };
+  // Stable sort preserves playlist order on ties. A Woods board in particular
+  // can reuse hold IDs for different positions on different sizes.
+  const ranked = [...groups.values()].sort((left, right) => right.length - left.length);
+  for (const { layoutId, compatibleSizeIds, requiredSetIds, frames } of ranked.flat()) {
+    const board = resolveCatalogRenderBoard({
+      boardType: boardName,
+      climbLayoutId: layoutId,
+      compatibleSizeIds,
+      requiredSetIds,
+    });
+    const art = buildClimbArt(boardName, frames, board);
+    if (art?.frames) {
+      return art;
+    }
+  }
+  return null;
 }
 
 export type PlaylistSummaryForCard = { p10Difficulty: number; p90Difficulty: number } | null | undefined;
@@ -120,11 +128,15 @@ type GradeBand = { heroRuns: OgFamilyRow['runs']; fontRuns: OgFamilyRow['runs'] 
  * which puts the count in the hero slot instead.
  */
 export function buildGradeBand(boardName: string, summary: PlaylistSummaryForCard): GradeBand | null {
-  if (!summary) return null;
+  if (!summary) {
+    return null;
+  }
   const grades = getBoulderGradesForBoard(boardName);
   const low = grades.find((grade) => grade.difficulty_id === summary.p10Difficulty);
   const high = grades.find((grade) => grade.difficulty_id === summary.p90Difficulty);
-  if (!low || !high) return null;
+  if (!low || !high) {
+    return null;
+  }
 
   const lowColor = ogFamilyGradeColor(low.font_grade);
   const highColor = ogFamilyGradeColor(high.font_grade);
@@ -231,7 +243,9 @@ export function pickInviteName(users: readonly SessionUserForCard[]): string | n
   const named = users.filter((user) => user.userId && user.username.trim());
   const leader = named.find((user) => user.isLeader);
   const picked = leader ?? named[0];
-  if (!picked) return null;
+  if (!picked) {
+    return null;
+  }
   const normalised = normalizeOgCardText(picked.username, MAX_DRAWN_NAME_CODEPOINTS);
   return normalised || null;
 }
@@ -262,7 +276,9 @@ export function resolveSessionBoard(
 ): SessionBoardForCard | null {
   const named = parseNamedBoardPath(boardPath);
   if (named) {
-    if (!namedBoard) return null;
+    if (!namedBoard) {
+      return null;
+    }
     return {
       config: {
         boardName: namedBoard.boardType as BoardName,
@@ -274,7 +290,9 @@ export function resolveSessionBoard(
     };
   }
   const parsed = parseBoardPath(boardPath);
-  if (!parsed) return null;
+  if (!parsed) {
+    return null;
+  }
   return {
     config: {
       boardName: parsed.boardName as BoardName,
@@ -300,9 +318,8 @@ export function buildJoinCardContent(params: {
   fontFamily: string;
 }): OgFamilyCardContent {
   const { name, board, art, fontFamily } = params;
-  // The name is the hero, so the art gives up width: the narrow slice leaves it
-  // the whole crop to grow into.
-  const slot: OgFamilySlot = art ? 'narrow' : 'none';
+  // The whole board, like every other card: a slice of it cut the climb in half.
+  const slot: OgFamilySlot = art ? 'full' : 'none';
 
   const rows: OgFamilyRow[] = [];
   if (board) {
@@ -341,9 +358,13 @@ export function resolveCardGrade(
   boardName: string,
   difficulty: number | null,
 ): { label: string; color: string } | null {
-  if (difficulty === null) return null;
+  if (difficulty === null) {
+    return null;
+  }
   const grade = getBoulderGradesForBoard(boardName).find((candidate) => candidate.difficulty_id === difficulty);
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   return { label: `${grade.font_grade}/${grade.v_grade}`, color: ogFamilyGradeColor(grade.font_grade) };
 }
 
@@ -357,9 +378,13 @@ export function buildClimbArt(
   frames: string | null | undefined,
   renderBoard: RenderBoardConfig | null | undefined,
 ): OgFamilyArtSpec | null {
-  if (!renderBoard) return null;
+  if (!renderBoard) {
+    return null;
+  }
   const flatFrames = toFlatFrames(frames, boardName as BoardName);
-  if (!isValidFramesString(flatFrames)) return null;
+  if (!isValidFramesString(flatFrames)) {
+    return null;
+  }
   const config: BoardConfig = {
     boardName: boardName as BoardName,
     layoutId: renderBoard.layoutId,
@@ -372,9 +397,15 @@ export function buildClimbArt(
 /** `Kilter`, `Kilter and Tension`, `3 boards`. */
 export function describeBoards(boardTypes: readonly string[]): string {
   const labels = [...new Set(boardTypes)].map((boardType) => BOARD_TYPE_LABELS[boardType] ?? boardType);
-  if (labels.length === 0) return 'Boardsesh';
-  if (labels.length === 1) return labels[0];
-  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+  if (labels.length === 0) {
+    return 'Boardsesh';
+  }
+  if (labels.length === 1) {
+    return labels[0];
+  }
+  if (labels.length === 2) {
+    return `${labels[0]} and ${labels[1]}`;
+  }
   return `${labels.length} boards`;
 }
 
@@ -396,8 +427,12 @@ export function cardAvatarFor(name: string, avatar: CardAvatar | null, accentCol
 /** `1,136,595` -> `1.1M`; `227,004` -> `227K`; below 100k the exact number fits and means more. */
 export function compactCount(count: number): string {
   // 999,500 and up round to a thousand thousands, so they read as millions.
-  if (count >= 999_500) return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
-  if (count >= 100_000) return `${Math.round(count / 1000)}K`;
+  if (count >= 999_500) {
+    return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+  }
+  if (count >= 100_000) {
+    return `${Math.round(count / 1000)}K`;
+  }
   return count.toLocaleString('en-US');
 }
 
@@ -439,7 +474,9 @@ const IDENTITY_PT = 34;
 
 /** The logged grade, falling back to consensus only when nothing was logged. */
 export function effectiveHardestDifficulty(send: Pick<HardestSendForCard, 'difficulty' | 'consensusDifficulty'>) {
-  if (send.difficulty !== null) return send.difficulty;
+  if (send.difficulty !== null) {
+    return send.difficulty;
+  }
   return send.consensusDifficulty !== null ? Math.round(send.consensusDifficulty) : null;
 }
 
@@ -452,10 +489,14 @@ export function buildGradeBars(stats: ProfileStatsForCard): OgFamilyBar[] {
   for (const layout of stats.layoutStats) {
     for (const { grade, count } of layout.gradeCounts) {
       const difficulty = Number(grade);
-      if (Number.isInteger(difficulty)) totals.set(difficulty, (totals.get(difficulty) ?? 0) + count);
+      if (Number.isInteger(difficulty)) {
+        totals.set(difficulty, (totals.get(difficulty) ?? 0) + count);
+      }
     }
   }
-  if (totals.size === 0) return [];
+  if (totals.size === 0) {
+    return [];
+  }
   const present = [...totals.keys()];
   const bars: OgFamilyBar[] = [];
   for (let difficulty = Math.min(...present); difficulty <= Math.max(...present); difficulty++) {
@@ -583,7 +624,9 @@ export const SETTER_SENDS_HERO_MINIMUM = 10;
 
 /** The most-sent climb, on a board it fits, in its own LED colours. */
 export function buildSetterArt(climb: SetterTopClimbForCard | null): OgFamilyArtSpec | null {
-  if (!climb?.boardType) return null;
+  if (!climb?.boardType) {
+    return null;
+  }
   const renderBoard = resolveRenderBoard({
     boardType: climb.boardType,
     climbLayoutId: climb.layoutId,
@@ -703,7 +746,7 @@ export function buildSetterCardContent(params: {
 
 // --- session recap ---------------------------------------------------------
 
-/** One line is enough at the 593px hero width; this bounds the list, not what is shown. */
+/** More than one line of dots ever shows; this bounds the list, not what is shown. */
 const RECAP_MAX_DOTS_KEPT = 60;
 /** Rings are for a handful of tries, not every one of a long project. */
 const RECAP_MAX_RINGS = 24;
@@ -712,11 +755,19 @@ const RECAP_HERO_MAX_PT = 170;
 /** The plain sentence under the grade. */
 export function recapLine(recap: Pick<SessionRecapRead, 'sends' | 'flashes' | 'capped'>): string {
   const { sends, flashes, capped } = recap;
-  if (sends === 0) return 'Still projecting';
-  if (capped) return `${sends.toLocaleString('en-US')}+ sends logged`;
-  if (sends === 1) return flashes === 1 ? 'Flashed it' : '1 send';
+  if (sends === 0) {
+    return 'Still projecting';
+  }
+  if (capped) {
+    return `${sends.toLocaleString('en-US')}+ sends logged`;
+  }
+  if (sends === 1) {
+    return flashes === 1 ? 'Flashed it' : '1 send';
+  }
   const plural = `${sends.toLocaleString('en-US')} sends`;
-  if (flashes === sends) return `${plural}, all flashed`;
+  if (flashes === sends) {
+    return `${plural}, all flashed`;
+  }
   return flashes > 0 ? `${plural}, ${flashes.toLocaleString('en-US')} flashed` : plural;
 }
 
@@ -729,15 +780,21 @@ export function recapNameLine(participants: SessionRecapRead['participants']): s
     const name = participant.name ? normalizeOgCardText(participant.name, MAX_DRAWN_NAME_CODEPOINTS) : '';
     return name ? [name] : [];
   });
-  if (participants.length <= 1) return named[0] ?? RECAP_FALLBACK_NAME;
-  if (named.length === 0) return `${participants.length.toLocaleString('en-US')} climbers`;
+  if (participants.length <= 1) {
+    return named[0] ?? RECAP_FALLBACK_NAME;
+  }
+  if (named.length === 0) {
+    return `${participants.length.toLocaleString('en-US')} climbers`;
+  }
   const others = participants.length - 1;
   return `${named[0]} + ${others.toLocaleString('en-US')} ${others === 1 ? 'other' : 'others'}`;
 }
 
 function recapDots(recap: SessionRecapRead, featuredColor: string): OgFamilyDots | undefined {
   if (recap.sends === 0) {
-    if (recap.attempts === 0) return undefined;
+    if (recap.attempts === 0) {
+      return undefined;
+    }
     return {
       dots: Array.from({ length: Math.min(recap.attempts, RECAP_MAX_RINGS) }, () => ({
         color: featuredColor,
@@ -770,10 +827,23 @@ function recapDots(recap: SessionRecapRead, featuredColor: string): OgFamilyDots
 
 function recapAside(recap: SessionRecapRead): OgFamilyCardContent['aside'] {
   const { featured, participants, durationMinutes, sends } = recap;
-  if (!featured) return undefined;
+  if (!featured) {
+    return undefined;
+  }
   const title = normalizeOgCardText(featured.climbName ?? '', MAX_DRAWN_NAME_CODEPOINTS);
-  if (!title) return undefined;
-  const statusWord = featured.status === 'flash' ? 'Flashed' : featured.status === 'send' ? 'Sent' : null;
+  if (!title) {
+    return undefined;
+  }
+  const resolveStatusWord = () => {
+    if (featured.status === 'flash') {
+      return 'Flashed' as const;
+    }
+    if (featured.status === 'send') {
+      return 'Sent' as const;
+    }
+    return null;
+  };
+  const statusWord = resolveStatusWord();
   // On a solo card "by Name" would only repeat the headline.
   const credit =
     participants.length > 1 && featured.climberName
@@ -794,7 +864,9 @@ export function buildRecapCardContent(params: {
   fontFamily: string;
 }): OgFamilyCardContent {
   const { recap, art, fontFamily } = params;
-  const slot: OgFamilySlot = art ? 'narrow' : 'none';
+  // The whole board, like every other card: a slice of it cut the climb in half.
+  // The hardest send goes under the stack, which lifts the grade above centre.
+  const slot: OgFamilySlot = art ? 'full' : 'none';
   const grade = recap.featured ? resolveCardGrade(recap.featured.boardType, recap.featured.difficulty) : null;
   const accent = grade?.color ?? OG_FAMILY_WHITE;
   const line = recapLine(recap);

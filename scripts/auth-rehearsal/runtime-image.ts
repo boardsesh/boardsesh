@@ -26,7 +26,9 @@ export async function buildRuntimeImage(docker: DockerCommand = executeDocker): 
       { env: { PATH: process.env.PATH, HOME: homedir() }, timeout: 1200000, maxBuffer: 1024 * 1024 },
     );
     const imageId = stdout.trim();
-    if (!/^sha256:[a-f0-9]{64}$/.test(imageId)) throw new RehearsalSafetyError('OWNED_RUNTIME_IMAGE_REQUIRED');
+    if (!/^sha256:[a-f0-9]{64}$/.test(imageId)) {
+      throw new RehearsalSafetyError('OWNED_RUNTIME_IMAGE_REQUIRED');
+    }
     const receipt = Object.freeze({ imageId, identity });
     builtImages.add(receipt);
     return receipt;
@@ -38,5 +40,7 @@ export async function buildRuntimeImage(docker: DockerCommand = executeDocker): 
   }
 }
 export function requireBuiltRuntimeImage(image: RuntimeImage): void {
-  if (!builtImages.has(image)) throw new RehearsalSafetyError('OWNED_RUNTIME_BUILD_RECEIPT_REQUIRED');
+  if (!builtImages.has(image)) {
+    throw new RehearsalSafetyError('OWNED_RUNTIME_BUILD_RECEIPT_REQUIRED');
+  }
 }

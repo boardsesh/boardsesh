@@ -161,19 +161,27 @@ export async function fillClimbRevisionNumbersLocal<TClimb extends ClimbWithRevi
   climbs: readonly TClimb[],
 ): Promise<readonly TClimb[]> {
   const missing = climbs.filter((climb) => climb.holdsRevisionNumber == null);
-  if (missing.length === 0) return climbs;
+  if (missing.length === 0) {
+    return climbs;
+  }
   const numbersByClimb = await readClimbRevisionNumbersLocal(
     db,
     boardType,
     missing.map((climb) => climb.uuid),
   );
-  if (numbersByClimb.size === 0) return climbs;
+  if (numbersByClimb.size === 0) {
+    return climbs;
+  }
   let changed = false;
   const filled = climbs.map((climb) => {
     const local = numbersByClimb.get(climb.uuid);
-    if (!local) return climb;
+    if (!local) {
+      return climb;
+    }
     const holdsRevisionNumber = climb.holdsRevisionNumber ?? local.holdsRevisionNumber;
-    if (holdsRevisionNumber === (climb.holdsRevisionNumber ?? null)) return climb;
+    if (holdsRevisionNumber === (climb.holdsRevisionNumber ?? null)) {
+      return climb;
+    }
     changed = true;
     return { ...climb, holdsRevisionNumber };
   });

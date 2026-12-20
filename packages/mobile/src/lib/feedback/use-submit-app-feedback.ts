@@ -8,7 +8,14 @@ import {
   type SubmitAppFeedbackMutationResponse,
   type SubmitAppFeedbackMutationVariables,
 } from '@boardsesh/graphql/operations';
-import type { SubmitAppFeedbackInput } from '@boardsesh/shared-schema';
+import type { FeedbackDiagnosticsInput, SubmitAppFeedbackInput } from '@boardsesh/shared-schema';
+import {
+  beginDiagnosticOperation,
+  feedbackDiagnosticsForDispatch,
+  getFeedbackDiagnostics,
+} from '../mobile-diagnostics';
+import { track } from '../analytics';
+import { addErrorBreadcrumb } from '../error-reporting';
 import { getHttpClient } from '../graphql/client';
 import { buildMobileFeedbackEnrichment } from './feedback-enrichment';
 import { readMobileReleaseContext } from '../release-context';
@@ -18,7 +25,7 @@ import { bugReportQueryKeys } from './bug-report-query-keys';
 export type MobileSubmitAppFeedbackPayload = Omit<
   SubmitAppFeedbackInput,
   'platform' | 'appVersion' | 'boardName' | 'layoutId' | 'sizeId' | 'setIds' | 'angle' | 'context' | 'releaseContext'
->;
+> & { diagnostics?: FeedbackDiagnosticsInput | null };
 
 /**
  * The platform string every backend report/verdict payload carries. Exported so
@@ -26,22 +33,46 @@ export type MobileSubmitAppFeedbackPayload = Omit<
  * so `web` can't creep in on one path and not the other.
  */
 export function getMobilePlatform(): SubmitAppFeedbackInput['platform'] {
-  return Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
+  if (Platform.OS === 'android') {
+    return 'android';
+  } else {
+    if (Platform.OS === 'ios') {
+      return 'ios';
+    } else {
+      return 'web';
+    }
+  }
 }
 
 /** `1.2.3 (45)` — the marketing version plus the build, as the backend shows it. */
 export function getNativeAppVersion(): string | null {
   const nativeVersion = Application.nativeApplicationVersion;
   const nativeBuild = Application.nativeBuildVersion;
-  if (nativeVersion && nativeBuild) return `${nativeVersion} (${nativeBuild})`;
+  if (nativeVersion && nativeBuild) {
+    return `${nativeVersion} (${nativeBuild})`;
+  }
   return nativeVersion ?? nativeBuild ?? null;
 }
 
-async function submitMobileAppFeedback(payload: SubmitAppFeedbackInput): Promise<boolean> {
-  const variables: SubmitAppFeedbackMutationVariables = { input: payload };
+async function submitMobileAppFeedback(
+  payload: SubmitAppFeedbackInput,
+  diagnostics: FeedbackDiagnosticsInput | null,
+): Promise<boolean> {
+  const variables: SubmitAppFeedbackMutationVariables = {
+    input: diagnostics ? { ...payload, context: { ...payload.context, diagnostics } } : payload,
+  };
   const response = await requestReport(
-    (requestVariables: SubmitAppFeedbackMutationVariables) =>
-      getHttpClient().request<SubmitAppFeedbackMutationResponse>(SUBMIT_APP_FEEDBACK, requestVariables),
+    (requestVariables: SubmitAppFeedbackMutationVariables) => {
+      const { context } = requestVariables.input;
+      const input =
+        context?.diagnostics && diagnostics
+          ? {
+              ...requestVariables.input,
+              context: { ...context, diagnostics: feedbackDiagnosticsForDispatch(diagnostics) },
+            }
+          : requestVariables.input;
+      return getHttpClient().request<SubmitAppFeedbackMutationResponse>(SUBMIT_APP_FEEDBACK, { input });
+    },
     variables,
     'SubmitAppFeedbackInput',
   );
@@ -53,17 +84,53 @@ export function useSubmitMobileAppFeedback(readerRef: RefObject<FeedbackMetadata
   return useMutation({
     mutationFn: (payload: MobileSubmitAppFeedbackPayload): Promise<boolean> => {
       const readMetadata = readerRef.current;
-      if (!readMetadata) return Promise.reject(new Error('Feedback metadata is not ready'));
+      if (!readMetadata) {
+        return Promise.reject(new Error('Feedback metadata is not ready'));
+      }
       // Read at mutation time, after screenshot upload. The bridge stays mounted
       // throughout submission, even if the reporter dismisses the native sheet.
       const enrichment = buildMobileFeedbackEnrichment(readMetadata());
-      return submitMobileAppFeedback({
-        ...payload,
-        ...enrichment,
-        platform: getMobilePlatform(),
-        appVersion: getNativeAppVersion(),
-        releaseContext: readMobileReleaseContext(),
-      });
+      let diagnostics: FeedbackDiagnosticsInput | null = payload.diagnostics ?? null;
+      try {
+        // The sheet freezes a complete snapshot per attempt. A retry must not
+        // add late-arriving identity/crash fields from the current runtime.
+        if (payload.diagnostics === undefined) {
+          diagnostics = getFeedbackDiagnostics();
+        }
+      } catch {
+        // Telemetry must never discard an otherwise valid report.
+      }
+      const { diagnostics: _diagnostics, ...reportPayload } = payload;
+      const operation = beginDiagnosticOperation('data', 'feedback.submit', { attributes: { source: payload.source } });
+      return submitMobileAppFeedback(
+        {
+          ...reportPayload,
+          ...enrichment,
+          context: enrichment.context,
+          platform: getMobilePlatform(),
+          appVersion: getNativeAppVersion(),
+          releaseContext: readMobileReleaseContext(),
+        },
+        diagnostics,
+      ).then(
+        (submitted) => {
+          operation.finish(submitted ? 'success' : 'failure');
+          if (submitted) {
+            try {
+              const correlation = { report_id: diagnostics?.reportId, launch_id: diagnostics?.launchId };
+              track('Feedback Submitted', correlation);
+              addErrorBreadcrumb({ category: 'feedback', message: 'submitted', data: correlation });
+            } catch {
+              // A successfully filed report stays successful if telemetry fails.
+            }
+          }
+          return submitted;
+        },
+        (error: unknown) => {
+          operation.finish('failure');
+          throw error;
+        },
+      );
     },
     onSuccess: (_, payload) => {
       if (payload.source === 'shake-bug' || payload.source === 'drawer-bug') {

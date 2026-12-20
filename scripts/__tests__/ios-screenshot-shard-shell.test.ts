@@ -18,7 +18,9 @@ const action = parse(readFileSync('.github/actions/ios-screenshot-shard/action.y
 const identityStep = action.runs.steps.find((step) => step.name === 'Verify prebuilt simulator app identity');
 
 function runIdentityStep(minimumSdk: string, helperExit: number) {
-  if (!identityStep?.run) throw new Error('Missing simulator app identity step');
+  if (!identityStep?.run) {
+    throw new Error('Missing simulator app identity step');
+  }
   const directory = mkdtempSync(join(tmpdir(), 'boardsesh-cache-preflight-'));
   const executableDirectory = join(directory, 'mock bin');
   const argumentsFile = join(directory, 'node-arguments');

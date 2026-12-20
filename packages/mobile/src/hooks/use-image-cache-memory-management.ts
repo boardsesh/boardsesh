@@ -75,7 +75,9 @@ export function useImageCacheMemoryManagement(): void {
   // device-RAM-derived policy plus the native `modules/memory-trim` full-clear
   // (docs/mobile/react-native-performance.md §7); web has no native cache to configure.
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios') {
+      return;
+    }
     Image.configureCache({
       maxMemoryCost: IMAGE_MEMORY_CACHE_MAX_BYTES,
       maxDiskSize: IMAGE_DISK_CACHE_MAX_BYTES,
@@ -83,7 +85,9 @@ export function useImageCacheMemoryManagement(): void {
   }, []);
 
   useEffect(() => {
-    if (!isBackgrounded) return;
+    if (!isBackgrounded) {
+      return;
+    }
     forgetBoardArtInMemory();
     void Image.clearMemoryCache();
   }, [isBackgrounded]);
@@ -133,9 +137,13 @@ export function useIpadTabSwitchImageCacheSweep(): void {
       lastTab.current = activeTab;
       return;
     }
-    if (activeTab === lastTab.current) return;
+    if (activeTab === lastTab.current) {
+      return;
+    }
     lastTab.current = activeTab;
-    if (!isPad) return;
+    if (!isPad) {
+      return;
+    }
     forgetBoardArtInMemory();
     void Image.clearMemoryCache();
   }, [activeTab, isPad]);

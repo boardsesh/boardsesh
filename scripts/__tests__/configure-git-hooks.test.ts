@@ -76,6 +76,10 @@ async function createFixture(): Promise<Fixture> {
   await cp(join(repositoryRoot, '.vite-hooks/post-checkout'), join(primaryWorktree, '.vite-hooks/post-checkout'));
   await cp(join(repositoryRoot, '.vite-hooks/commit-msg'), join(primaryWorktree, '.vite-hooks/commit-msg'));
   await cp(join(repositoryRoot, '.githooks/commit-msg'), join(primaryWorktree, '.githooks/commit-msg'));
+  await cp(
+    join(repositoryRoot, 'scripts/check-file-length.mjs'),
+    join(primaryWorktree, 'scripts/check-file-length.mjs'),
+  );
   await cp(repairScript, join(primaryWorktree, 'scripts/configure-git-hooks.sh'));
   await Promise.all([
     chmod(join(primaryWorktree, '.vite-hooks/pre-commit'), 0o755),
@@ -176,6 +180,14 @@ describe('configure-git-hooks', () => {
     expect(subsequentWorktreeResult.status, subsequentWorktreeResult.stderr).toBe(0);
     expect(await readFile(fixture.vpLogPath, 'utf8')).toContain(`install:${subsequentWorktree}`);
     expect(runGit(['config', '--local', '--get', 'core.hooksPath'], subsequentWorktree)).toBe('.vite-hooks');
+
+    await writeFile(join(linkedWorktree, 'oversized.ts'), '// line\n'.repeat(501));
+    runGit(['add', 'oversized.ts'], linkedWorktree);
+    const oversized = run('git', ['commit', '-m', 'test: oversized file'], linkedWorktree, hookEnvironment);
+    expect(oversized.status).not.toBe(0);
+    expect(oversized.stderr).toContain('oversized.ts');
+    expect(oversized.stderr).toContain('501');
+    runGit(['restore', '--staged', 'oversized.ts'], linkedWorktree);
 
     const invalidCommitResult = run(
       'git',

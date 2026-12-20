@@ -91,15 +91,21 @@ export function createDownloadGrant(
  * signature of the wrong length is not a near miss anyway.
  */
 export function verifyDownloadGrant(token: string, now: Date): CncDownloadGrantClaims | null {
-  if (!isDownloadGrantConfigured()) return null;
+  if (!isDownloadGrantConfigured()) {
+    return null;
+  }
 
   const separator = token.indexOf('.');
-  if (separator <= 0 || separator === token.length - 1) return null;
+  if (separator <= 0 || separator === token.length - 1) {
+    return null;
+  }
 
   const payload = token.slice(0, separator);
   const signature = Buffer.from(token.slice(separator + 1));
   const expected = Buffer.from(sign(payload));
-  if (signature.length !== expected.length || !timingSafeEqual(signature, expected)) return null;
+  if (signature.length !== expected.length || !timingSafeEqual(signature, expected)) {
+    return null;
+  }
 
   // Only decoded AFTER the MAC checks out, so a forged payload is never parsed.
   const decoded = Buffer.from(payload, 'base64url').toString('utf8');
@@ -107,14 +113,22 @@ export function verifyDownloadGrant(token: string, now: Date): CncDownloadGrantC
   // expiry never can.
   const lastColon = decoded.lastIndexOf(':');
   const firstColon = decoded.indexOf(':');
-  if (firstColon <= 0 || lastColon <= firstColon) return null;
+  if (firstColon <= 0 || lastColon <= firstColon) {
+    return null;
+  }
 
   const orderId = Number(decoded.slice(0, firstColon));
   const userId = decoded.slice(firstColon + 1, lastColon);
   const expiresAt = Number(decoded.slice(lastColon + 1));
-  if (!Number.isSafeInteger(orderId) || orderId <= 0) return null;
-  if (!userId) return null;
-  if (!Number.isSafeInteger(expiresAt) || expiresAt <= now.getTime()) return null;
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+    return null;
+  }
+  if (!userId) {
+    return null;
+  }
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= now.getTime()) {
+    return null;
+  }
 
   return { orderId, userId, expiresAt };
 }

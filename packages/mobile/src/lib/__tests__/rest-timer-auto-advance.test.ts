@@ -310,13 +310,18 @@ describe('the after-tick rest floor', () => {
           const nowMs = B + nowOffsetMs;
           const deadlineMs = getAutoAdvanceDeadlineMs(afterTick(B + anchorOffsetMs, nowMs, targetSeconds));
           const ownDeadlineMs = B + anchorOffsetMs + targetSeconds * 1000;
-          if (deadlineMs === null) throw new Error('an anchored rest always has a deadline');
+          if (deadlineMs === null) {
+            throw new Error('an anchored rest always has a deadline');
+          }
           if (deadlineMs > nowMs) {
             expect(deadlineMs).toBeGreaterThanOrEqual(B + targetSeconds * 1000 - AUTO_ADVANCE_REST_FLOOR_SLACK_MS);
           }
           // It only ever delays: a deadline the anchor alone puts in the past stays there.
-          if (ownDeadlineMs <= nowMs) expect(deadlineMs).toBe(ownDeadlineMs);
-          else expect(deadlineMs).toBeGreaterThanOrEqual(ownDeadlineMs);
+          if (ownDeadlineMs <= nowMs) {
+            expect(deadlineMs).toBe(ownDeadlineMs);
+          } else {
+            expect(deadlineMs).toBeGreaterThanOrEqual(ownDeadlineMs);
+          }
         }
       }
     }

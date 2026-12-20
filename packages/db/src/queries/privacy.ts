@@ -1,5 +1,6 @@
 import { playlists } from '../schema/app/playlists';
 import { Column, getTableName, is, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { unavailableCatalogClimbCondition } from './climbs/withdrawn-catalog-climbs';
 type ViewerId = string | null | undefined;
 type PrivacyResourceKind = 'board' | 'session';
 
@@ -11,7 +12,9 @@ export function boardGymListedCondition(gymIdColumn: SQLWrapper): SQL {
 }
 
 export function approvedFollowerCondition(userIdColumn: SQLWrapper, viewerId: ViewerId): SQL {
-  if (!viewerId) return sql`false`;
+  if (!viewerId) {
+    return sql`false`;
+  }
   return sql`EXISTS (SELECT 1 FROM user_follows privacy_follow WHERE privacy_follow.follower_id = ${viewerId} AND privacy_follow.following_id = ${userIdColumn})`;
 }
 export function userActivityVisibilityCondition(userIdColumn: SQLWrapper, viewerId: ViewerId): SQL {
@@ -153,7 +156,9 @@ export function entityOwnerCondition(
   entityIdColumn: SQLWrapper,
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   // The type names are this module's own constants, so they go in as literals:
   // the CASE reads exactly as it did when it was written out by hand.
   const ownerCases = OWNED_ENTITY_TYPES.map((ownedType) => {
@@ -174,7 +179,9 @@ export function entityOwnerCondition(
  * people the privacy rule treats as the item's owner.
  */
 export function entityOwnerIdsQuery(entityType: string, entityId: string): SQL | null {
-  if (!isOwnedEntityType(entityType)) return null;
+  if (!isOwnedEntityType(entityType)) {
+    return null;
+  }
   const source = ENTITY_OWNER_SOURCES[entityType];
   return sql`SELECT DISTINCT ${source.owner} AS owner_id FROM ${source.from}
     WHERE ${source.item(sql`${entityId}`)} AND ${source.owner} IS NOT NULL`;
@@ -201,13 +208,17 @@ export function resourceAccessCondition(
       FROM user_boards privacy_board WHERE privacy_board.deleted_at IS NULL`
       : sql`SELECT privacy_session.id AS id, privacy_session.created_by_user_id AS owner_id,
       CASE WHEN privacy_session.is_public THEN 'public' ELSE 'unlisted' END AS audience FROM board_sessions privacy_session`;
-  const audienceIsPublic =
-    options.allowUnlistedLink === false
-      ? options.unlistedWhen
-        ? sql`(COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'
-          OR (COALESCE(privacy_override.audience, privacy_resource.audience) = 'unlisted' AND ${options.unlistedWhen}))`
-        : sql`COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'`
-      : sql`COALESCE(privacy_override.audience, privacy_resource.audience) IN ('public', 'unlisted')`;
+  const resolveAudienceIsPublic = () => {
+    if (options.allowUnlistedLink === false) {
+      if (options.unlistedWhen) {
+        return sql`(COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'
+          OR (COALESCE(privacy_override.audience, privacy_resource.audience) = 'unlisted' AND ${options.unlistedWhen}))`;
+      }
+      return sql`COALESCE(privacy_override.audience, privacy_resource.audience) = 'public'`;
+    }
+    return sql`COALESCE(privacy_override.audience, privacy_resource.audience) IN ('public', 'unlisted')`;
+  };
+  const audienceIsPublic = resolveAudienceIsPublic();
   const resourceCondition = sql`EXISTS (SELECT 1 FROM (${source}) privacy_resource
     LEFT JOIN resource_privacy privacy_override ON privacy_override.kind = ${kind} AND privacy_override.resource_id = privacy_resource.id
     LEFT JOIN resource_grants privacy_grant ON privacy_grant.kind = ${kind} AND privacy_grant.resource_id = privacy_resource.id AND privacy_grant.user_id = ${viewerId ?? null}
@@ -226,6 +237,66 @@ export function resourceAccessCondition(
       )
     ))`;
   return resourceCondition;
+}
+
+/**
+ * Whether a board is listed in the viewer's Friends' boards. Friends are people
+ * who follow each other: the board's owner follows the viewer AND the viewer
+ * follows the owner (`user_follows` holds approved follows only, so a pending
+ * request to a private account counts for neither side). A one-way follow, in
+ * either direction, lists nothing: a stranger who follows a public account
+ * cannot push their boards onto its shelf, and following someone does not list
+ * their boards to you until they follow you back. Each direction is one
+ * `unique_user_follow` (follower_id, following_id) probe per owner.
+ *
+ * The viewer-follows-owner half is `approvedFollowerCondition`, the same rule
+ * `canViewActivityIdentity` names a private owner on, so every listed card may
+ * show its owner, and `FriendBoard.owner` agrees with `UserBoard.owner*`.
+ *
+ * Then the audience:
+ * - Public and Followers boards are listed and open (the viewer follows the
+ *   owner).
+ * - Unlisted boards are listed, and open, when the owner turned on "Show to
+ *   friends" (`listed_to_followers`) or the viewer already holds the board
+ *   (approved grant, follower inheritance).
+ * - Invite-only boards are listed when the owner turned the switch on. Without
+ *   an approved grant they are a request card (`resourceAccessCondition` says no).
+ * - Only me is never listed, and a revoked grant hides the board from that viewer.
+ *
+ * Listing opens nothing. `honourListedToFollowers: false` (privacy controls
+ * off, so the owner cannot reach the switch or answer a request) reads every
+ * switch as off and lists only boards the viewer can already open.
+ */
+export function mutualFollowListingCondition(
+  boardUuidColumn: SQLWrapper,
+  ownerIdColumn: SQLWrapper,
+  viewerId: ViewerId,
+  options: { honourListedToFollowers: boolean },
+): SQL {
+  if (!viewerId) {
+    return sql`false`;
+  }
+  const friends = sql`EXISTS (SELECT 1 FROM user_follows owner_follow
+      WHERE owner_follow.follower_id = ${ownerIdColumn} AND owner_follow.following_id = ${viewerId})
+    AND ${approvedFollowerCondition(ownerIdColumn, viewerId)}`;
+  const readable = resourceAccessCondition('board', boardUuidColumn, viewerId, {
+    allowUnlistedLink: false,
+    unlistedWhen: options.honourListedToFollowers ? sql`privacy_override.listed_to_followers` : undefined,
+  });
+  // With the controls off nobody can answer a request, so only boards the
+  // viewer can open are listed: no dead Ask button.
+  if (!options.honourListedToFollowers) {
+    return sql`(${friends} AND ${readable})`;
+  }
+  // The viewer follows the owner, so a Followers board is always readable and
+  // only an opted-in Invite-only board can be listed without being readable.
+  // Invite-only exists only as an override row, never as a legacy board flag.
+  return sql`(${friends} AND (${readable} OR EXISTS (SELECT 1 FROM resource_privacy listed_policy
+    WHERE listed_policy.kind = 'board' AND listed_policy.resource_id = ${boardUuidColumn}
+      AND listed_policy.audience = 'invite_only' AND listed_policy.listed_to_followers
+      AND NOT EXISTS (SELECT 1 FROM resource_grants listed_revoked
+        WHERE listed_revoked.kind = 'board' AND listed_revoked.resource_id = ${boardUuidColumn}
+          AND listed_revoked.user_id = ${viewerId} AND listed_revoked.status = 'revoked'))))`;
 }
 
 /**
@@ -328,7 +399,9 @@ export function restrictedBoardMemberIdentityCondition(
   viewerId: ViewerId,
   sessionIdColumn?: SQLWrapper,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   return sql<boolean>`EXISTS (SELECT 1 FROM user_boards identity_member_board
     LEFT JOIN resource_privacy identity_member_policy ON identity_member_policy.kind = 'board'
       AND identity_member_policy.resource_id = identity_member_board.uuid
@@ -422,7 +495,9 @@ export function sessionCoMemberCondition(
   sessionIdColumn: SQLWrapper,
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   return sql<boolean>`(EXISTS (SELECT 1 FROM board_sessions co_member_session
       WHERE co_member_session.id = ${sessionIdColumn} AND NOT co_member_session.is_permanent)
     AND ${sessionMemberCondition(sql`${viewerId}::text`, sessionIdColumn, 'co_viewer')}
@@ -463,7 +538,9 @@ export function sessionCoMemberTickCondition(
   ticks: { uuid: SQLWrapper; userId: SQLWrapper; sessionId: SQLWrapper; climbedAt: SQLWrapper; boardId: SQLWrapper },
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   // Timestamps are stored without a zone, written as UTC; LOCALTIMESTAMP is the
   // same reading `defaultNow()` gives `joined_at`.
   return sql<boolean>`(${ticks.sessionId} IS NOT NULL
@@ -588,6 +665,7 @@ export function climbReferenceReadableCondition(
 ): SQL {
   return sql`EXISTS (SELECT 1 FROM board_climbs privacy_reference_climb
     WHERE privacy_reference_climb.board_type = ${reference.boardType} AND privacy_reference_climb.uuid = ${reference.climbUuid}
+    AND NOT ${unavailableCatalogClimbCondition(sql`privacy_reference_climb.`)}
     AND ${climbDraftVisibilityCondition({ userId: sql`privacy_reference_climb.user_id`, isDraft: sql`privacy_reference_climb.is_draft`, boardType: sql`privacy_reference_climb.board_type` }, viewerId)})`;
 }
 

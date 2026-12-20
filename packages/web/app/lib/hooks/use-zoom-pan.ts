@@ -31,7 +31,9 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
 
   const clampTranslate = useCallback((x: number, y: number, scale: number) => {
     const el = containerElRef.current;
-    if (!el || scale <= 1) return { x: 0, y: 0 };
+    if (!el || scale <= 1) {
+      return { x: 0, y: 0 };
+    }
 
     const rect = el.getBoundingClientRect();
     const maxX = (rect.width * (scale - 1)) / 2;
@@ -45,7 +47,9 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
 
   const applyTransform = useCallback((scale: number, x: number, y: number, animate = false) => {
     const el = contentRef.current;
-    if (!el) return;
+    if (!el) {
+      return;
+    }
 
     const newTransform = scale === 1 ? '' : `scale(${scale}) translate(${x / scale}px, ${y / scale}px)`;
 
@@ -89,7 +93,9 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
   const bind = useGesture(
     {
       onPinch: ({ origin: [ox, oy], first, offset: [s], memo }) => {
-        if (!enabled || isTransitioningRef.current) return memo;
+        if (!enabled || isTransitioningRef.current) {
+          return memo;
+        }
 
         if (first) {
           const rect = containerElRef.current?.getBoundingClientRect();
@@ -127,7 +133,9 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
         return memo;
       },
       onPinchEnd: () => {
-        if (!enabled) return;
+        if (!enabled) {
+          return;
+        }
         const scale = scaleRef.current;
 
         // Snap back to 1 if barely zoomed
@@ -141,14 +149,20 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
         }
       },
       onDrag: ({ delta: [dx, dy], pinching, first, tap }) => {
-        if (!enabled || pinching || tap || isTransitioningRef.current) return;
+        if (!enabled || pinching || tap || isTransitioningRef.current) {
+          return;
+        }
         // Only allow drag-to-pan when zoomed
-        if (scaleRef.current <= 1) return;
+        if (scaleRef.current <= 1) {
+          return;
+        }
 
         if (first) {
           // Prevent text selection during drag
           const el = contentRef.current;
-          if (el) el.style.userSelect = 'none';
+          if (el) {
+            el.style.userSelect = 'none';
+          }
         }
 
         const newX = translateRef.current.x + dx;
@@ -160,12 +174,18 @@ export function useZoomPan({ enabled = true }: UseZoomPanOptions = {}): UseZoomP
       },
       onDragEnd: () => {
         const el = contentRef.current;
-        if (el) el.style.userSelect = '';
+        if (el) {
+          el.style.userSelect = '';
+        }
       },
       onWheel: ({ event, delta: [, dy], ctrlKey, pinching }) => {
-        if (!enabled || pinching || isTransitioningRef.current) return;
+        if (!enabled || pinching || isTransitioningRef.current) {
+          return;
+        }
         // Only handle ctrl+wheel (trackpad pinch or ctrl+scroll)
-        if (!ctrlKey) return;
+        if (!ctrlKey) {
+          return;
+        }
 
         event.preventDefault();
 

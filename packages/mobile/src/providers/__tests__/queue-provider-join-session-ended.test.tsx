@@ -26,7 +26,9 @@ const ws = vi.hoisted(() => {
   };
   return {
     emit: (eventName: WsEventName) => {
-      for (const listener of listeners[eventName]) listener();
+      for (const listener of listeners[eventName]) {
+        listener();
+      }
     },
     client: {
       on: vi.fn((eventName: WsEventName, listener: () => void) => {
@@ -43,6 +45,11 @@ const ws = vi.hoisted(() => {
     },
   };
 });
+
+const integrationCapture = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: integrationCapture,
+}));
 
 const graph = vi.hoisted(() => ({
   execute: vi.fn(),
@@ -134,7 +141,9 @@ const appState = vi.hoisted(() => {
     },
     emitChange: (next: string) => {
       currentState = next;
-      for (const handler of changeHandlers) handler(next);
+      for (const handler of changeHandlers) {
+        handler(next);
+      }
     },
     addEventListener: vi.fn((_event: string, handler: (state: string) => void) => {
       changeHandlers.add(handler);
@@ -259,6 +268,7 @@ function renderProvider() {
 
 describe('QueueProvider JOIN_SESSION SESSION_ENDED guard (#3087)', () => {
   beforeEach(() => {
+    integrationCapture.mockClear();
     ws.reset();
     ws.client.on.mockClear();
     ws.client.subscribe.mockClear();
@@ -281,8 +291,12 @@ describe('QueueProvider JOIN_SESSION SESSION_ENDED guard (#3087)', () => {
     graph.execute.mockReset();
     http.request.mockReset();
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus')) return { sessionStatus: 'active' };
-      if (operation.includes('GetSessionQueueState')) return { session: { queueState: null } };
+      if (operation.includes('SessionStatus')) {
+        return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
+      }
+      if (operation.includes('GetSessionQueueState')) {
+        return { session: { queueState: null } };
+      }
       return { endSession: { sessionId: 'session-1' } };
     });
     appState.reset();
@@ -311,6 +325,7 @@ describe('QueueProvider JOIN_SESSION SESSION_ENDED guard (#3087)', () => {
     });
 
     expect(sessionStore.clearStoredSessionId).toHaveBeenCalled();
+    expect(integrationCapture).toHaveBeenCalledExactlyOnceWith('session-1');
     expect(errorReporter.reportHandledError).not.toHaveBeenCalled();
     // Only the sessionEnded toast fired — never the generic sync-error one.
     expect(toast.showToast).not.toHaveBeenCalledWith('mobile.queue.syncError', 'error');

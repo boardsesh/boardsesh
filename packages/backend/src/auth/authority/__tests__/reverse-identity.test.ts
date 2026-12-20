@@ -42,14 +42,18 @@ async function fixture(mirror = true) {
     await primary.createUser({ id: userId, email: `reverse-${userId}@example.test`, name: null, emailVerified: null });
     await primary.insertPassword(userId, originalHash, 0);
     await primary.insertProvider({ userId, provider: 'facebook', subject }, 0);
-    if (mirror) await syncIdentity(transaction, userId, 'authority-to-current-store');
+    if (mirror) {
+      await syncIdentity(transaction, userId, 'authority-to-current-store');
+    }
   });
   return { userId, subject };
 }
 async function reset(transaction: AuthorityTransaction, userId: string) {
   const primary = await store(transaction);
   const snapshot = await primary.readPassword(userId);
-  if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) throw new Error('Expected primary reset');
+  if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) {
+    throw new Error('Expected primary reset');
+  }
   const mutation = await recordSecurityMutation(transaction, {
     ...authority,
     userId,
@@ -281,10 +285,14 @@ describe('same-transaction canonical primary and legacy rollback mirror', () => 
         new Proxy(factory(options), {
           get(target, property, receiver) {
             const member: unknown = Reflect.get(target, property, receiver);
-            if (property !== 'updateMany' || typeof member !== 'function') return member;
+            if (property !== 'updateMany' || typeof member !== 'function') {
+              return member;
+            }
             return async (...arguments_: unknown[]) => {
               const changed: unknown = await Reflect.apply(member, target, arguments_);
-              if (typeof changed !== 'number') throw new Error('Unexpected adapter count');
+              if (typeof changed !== 'number') {
+                throw new Error('Unexpected adapter count');
+              }
               advanced = true;
               return changed - 1;
             };
@@ -344,7 +352,9 @@ describe('same-transaction canonical primary and legacy rollback mirror', () => 
     await environment.database.transaction(async (transaction) => {
       const primary = await store(transaction);
       const snapshot = await primary.readPassword(owner.userId);
-      if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) throw new Error('Expected primary CAS');
+      if (!snapshot || !(await primary.replacePassword(snapshot, nextHash))) {
+        throw new Error('Expected primary CAS');
+      }
       const mutation = await recordSecurityMutation(transaction, {
         ...authority,
         userId: owner.userId,

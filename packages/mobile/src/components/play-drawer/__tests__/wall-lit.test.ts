@@ -85,7 +85,7 @@ describe('resolveWallLit', () => {
     ],
     ['anonymous reader', { isAnonymous: true }, null],
     ['a wall with no lights', { boardHasLights: false }, null],
-    ['the switch-board overlay covers the board', { boardMismatch: true }, null],
+    ['the climb is on a board elsewhere: Switch to {board} says so', { boardMismatch: true }, null],
     // The wall refuses another board's holds, whatever presence or the link says.
     [
       'the current climb is for another board the climber can reach',

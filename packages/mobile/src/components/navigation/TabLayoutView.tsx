@@ -1,29 +1,24 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { MaterialDesignIcon } from '../MaterialDesignIcon';
 import { Tabs } from 'expo-router';
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
 import { TAB_BADGE_CONNECTED, TAB_BADGE_LIVE } from '../../components/navigation/tab-badge';
 import { useTheme } from '../../providers/theme-provider';
-import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { WALL_COLUMN_WIDTH } from '../../theme/size-class';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 
 type TabIconProps = { focused: boolean; color: ColorValue; size: number };
-type MaterialIconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type MaterialIconName = ComponentProps<typeof MaterialDesignIcon>['name'];
 
-// Material (MaterialCommunityIcons) glyphs for the JS tab bar, mirroring the
+// Material (MaterialDesignIcons) glyphs for the JS tab bar, mirroring the
 // SF Symbols / md hints used by the native tab bar. Rendered on all platforms in
 // the Material variant so it reads as Material even on iOS.
 const materialTabIcon =
   (active: MaterialIconName, inactive: MaterialIconName) =>
   ({ focused, color, size }: TabIconProps) => (
-    <MaterialCommunityIcons
-      name={focused ? active : inactive}
-      color={color as React.ComponentProps<typeof MaterialCommunityIcons>['color']}
-      size={size}
-    />
+    <MaterialDesignIcon name={focused ? active : inactive} color={color} size={size} />
   );
 
 // HIG Tab bars: a selected tab shows the filled variant of its SF Symbol, an
@@ -57,10 +52,14 @@ export type TabLayoutViewProps = {
   tabBarMinimizeBehavior: ComponentProps<typeof NativeTabs>['minimizeBehavior'];
   accessoryNativeProps: ComponentProps<typeof NativeTabs>['unstable_nativeProps'];
   prominentClimbsTab: boolean;
+  /** Climbs is the bar's search tab, with the name search in the bar (`useClimbsTabBarSearch`). */
+  climbsSearchTab: boolean;
   showDetailPane: boolean;
   showWallColumn: boolean;
   wallDisplayOpen: boolean;
   playPaneWidth: number;
+  /** Space reserved below the desktop panes for the app's queue controls. */
+  paneBottomClearance: number;
   renderTabBar: (props: import('expo-router/tabs').BottomTabBarProps) => React.ReactNode;
   sidebar?: React.ReactNode;
   detailPane?: React.ReactNode;
@@ -75,10 +74,12 @@ export function TabLayoutView({
   tabBarMinimizeBehavior,
   accessoryNativeProps,
   prominentClimbsTab,
+  climbsSearchTab,
   showDetailPane,
   showWallColumn,
   wallDisplayOpen,
   playPaneWidth,
+  paneBottomClearance,
   renderTabBar,
   sidebar,
   detailPane,
@@ -89,8 +90,6 @@ export function TabLayoutView({
   const { t: tPlaylists } = useTranslation('playlists');
   const { t: tSession } = useTranslation('session');
   const { systemColors, variant, m3, brandColors } = useTheme();
-  const { jsQueueReserve } = useBottomChromeMetrics();
-  const paneBottomClearance = Platform.OS === 'web' ? jsQueueReserve : 0;
   const shellDividerColor = selectByVariant(variant, {
     liquidGlass: systemColors.separator,
     material: m3.outlineVariant,
@@ -103,6 +102,15 @@ export function TabLayoutView({
   // for `Tabs.Screen`, and a Fragment wrapper makes it ignore their `options`
   // (titles/icons/badge/lazy). The NativeTabs path uses its own Trigger API below
   // and does not consume this.
+  const resolveTabBarBadge = () => {
+    if (showRecordBadge) {
+      if (hasLiveSession) {
+        return TAB_BADGE_LIVE;
+      }
+      return TAB_BADGE_CONNECTED;
+    }
+    return undefined;
+  };
   const tabScreens = [
     <Tabs.Screen
       key="home"
@@ -118,7 +126,7 @@ export function TabLayoutView({
         // State marker, not display text — MaterialTabBar's badge is a color dot
         // with no text and branches its dot color on this value. Both ends of that
         // contract go through src/components/navigation/tab-badge.
-        tabBarBadge: showRecordBadge ? (hasLiveSession ? TAB_BADGE_LIVE : TAB_BADGE_CONNECTED) : undefined,
+        tabBarBadge: resolveTabBarBadge(),
         // Android can stall the first lazy mount of this nested stack,
         // leaving the Record tab blank until another tab forces a remount.
         lazy: eagerMountRecord ? false : undefined,
@@ -225,12 +233,15 @@ export function TabLayoutView({
   return (
     // `minimizeBehavior="onScrollDown"` relies on UIKit finding the climbs
     // FlashList's nested scroll view, which it can't by default — that fallback
-    // lives in patches/react-native-screens@4.30.1.patch, alongside the
+    // lives in patches/react-native-screens@4.31.0.patch, alongside the
     // bottom-accessory relayout fix. `vp run check:mobile-patches` (CI) fails the
     // build if either hunk ever stops applying after a dep bump. Minimizing is an
     // iOS 26 UIKit feature (react-native-screens logs a warning for any other
     // value below 26), so the iOS 18 bar keeps the system default.
     <NativeTabs
+      // Keep UIKit's backdrop behind the labels when Home scrolls under the
+      // classic bar. iOS 26+ draws its own background and ignores this prop.
+      disableTransparentOnScrollEdge
       sidebarAdaptable={deviceLayout.isPad}
       minimizeBehavior={tabBarMinimizeBehavior}
       unstable_nativeProps={accessoryNativeProps}
@@ -293,13 +304,24 @@ export function TabLayoutView({
       </NativeTabs.Trigger>
 
       {/* Last, so it is the rightmost tab, like Apple Music's Search tab (HIG Tab
-          bars: the search tab sits "at the trailing end"). An ordinary labelled tab,
-          not `role="search"`: since SDK 58 that role makes a UISearchTab, which iOS 26
-          sets apart from the other tabs and which brings a search field into the bar.
-          Climbs has no search field; a second tap on the tab opens Filters instead
-          (`useTabReselect` in climbs/index.tsx). `prominent` keeps it on screen at the
-          right when the bar collapses on scroll, as Music's Search does. */}
-      <NativeTabs.Trigger name="climbs" prominent={prominentClimbsTab}>
+          bars: the search tab sits "at the trailing end"). By default it is the bar's
+          search tab (`role="search"`, a UISearchTab on iOS 26.1+), with the screen's
+          climb-name search field in the bar (`headerSearchBarOptions` in
+          climbs/index.tsx). Selecting it shows the list and leaves the field alone
+          (`disableAutomaticSearchActivation`); tapping the field, or the tab a second
+          time, focuses it. Changing the role remounts the tab. With the setting off it
+          is an ordinary labelled tab with no search field and a second tap opens
+          Filters (`useTabReselect`).
+
+          iOS 26.x sets a search tab apart at the right of the bar on its own. iOS 27
+          only does that while activation is on, so there `prominent` keeps Climbs
+          apart and on screen when the bar collapses on scroll, either way. */}
+      <NativeTabs.Trigger
+        name="climbs"
+        role={climbsSearchTab ? 'search' : undefined}
+        disableAutomaticSearchActivation={climbsSearchTab ? true : undefined}
+        prominent={prominentClimbsTab}
+      >
         <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.climbs} md="search" />
         <NativeTabs.Trigger.Label>{t('mobile.nav.climbs')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

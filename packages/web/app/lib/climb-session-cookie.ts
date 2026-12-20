@@ -15,20 +15,26 @@ export const CLIMB_SESSION_COOKIE = 'boardsesh-climb-session-id';
 const ONE_DAY_SECONDS = 86400;
 
 export function getClimbSessionCookie(): string | null {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') {
+    return null;
+  }
 
   const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${CLIMB_SESSION_COOKIE}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
 }
 
 export function setClimbSessionCookie(sessionId: string): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') {
+    return;
+  }
 
   document.cookie = `${CLIMB_SESSION_COOKIE}=${encodeURIComponent(sessionId)}; path=/; SameSite=Lax; max-age=${ONE_DAY_SECONDS}`;
 }
 
 export function clearClimbSessionCookie(): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') {
+    return;
+  }
 
   document.cookie = `${CLIMB_SESSION_COOKIE}=; path=/; SameSite=Lax; max-age=0`;
 }

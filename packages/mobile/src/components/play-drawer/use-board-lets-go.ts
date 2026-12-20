@@ -133,26 +133,33 @@ export function useBoardLetsGo({
       linkStartRef.current = { ...previous, linked: false };
       return;
     }
-    linkStartRef.current = {
-      linked,
-      boardId,
-      sessionId,
-      viewerUserId,
-      signedIn,
-      seq:
+    const resolveSeq = () => {
+      if (
         linked &&
         (!previous.linked ||
           previous.boardId !== boardId ||
           previous.sessionId !== sessionId ||
           previous.viewerUserId !== viewerUserId ||
           previous.signedIn !== signedIn)
-          ? connectionProgressSeq
-          : previous.seq,
+      ) {
+        return connectionProgressSeq;
+      }
+      return previous.seq;
+    };
+    linkStartRef.current = {
+      linked,
+      boardId,
+      sessionId,
+      viewerUserId,
+      signedIn,
+      seq: resolveSeq(),
     };
   }, [linked, boardId, sessionId, viewerUserId, signedIn, connectionProgressSeq]);
   const driveStartedAt = drive?.startedAt ?? null;
   useEffect(() => {
-    if (driveStartedAt === null || startSeqRef.current?.startedAt === driveStartedAt) return;
+    if (driveStartedAt === null || startSeqRef.current?.startedAt === driveStartedAt) {
+      return;
+    }
     startSeqRef.current = { startedAt: driveStartedAt, seq: latestRef.current.connectionProgressSeq };
   }, [driveStartedAt]);
 
@@ -161,12 +168,20 @@ export function useBoardLetsGo({
 
   const finish = useCallback((notice: LetsGoNotice | null) => {
     const lost = lostRef.current;
-    if (!lost) return;
+    if (!lost) {
+      return;
+    }
     lostRef.current = null;
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = null;
-    if (lost.endedDrive) sendHeldDriveEndedReport({ takenBy: takenByOf(notice) });
-    if (!notice || Date.now() - lost.droppedAt > LETS_GO_STALE_MS) return;
+    if (lost.endedDrive) {
+      sendHeldDriveEndedReport({ takenBy: takenByOf(notice) });
+    }
+    if (!notice || Date.now() - lost.droppedAt > LETS_GO_STALE_MS) {
+      return;
+    }
     const { t: translate } = latestRef.current;
     showLetsGo(notice, lost.boardId);
     hapticWarning();
@@ -179,7 +194,9 @@ export function useBoardLetsGo({
   const settle = useCallback(
     ({ waitOver = false }: { waitOver?: boolean } = {}) => {
       const lost = lostRef.current;
-      if (!lost) return;
+      if (!lost) {
+        return;
+      }
       const now = latestRef.current;
       // Back, on its way back, driving again, or on another board: nothing to say.
       if (
@@ -202,9 +219,11 @@ export function useBoardLetsGo({
         viewerUserId: now.viewerUserId,
         signedIn: now.signedIn,
       });
-      if (taker) finish(taker);
-      else if (lost.takenByPeer) finish({ kind: 'taken' });
-      else if (waitOver || Date.now() - lost.droppedAt >= LETS_GO_TAKER_WAIT_MS) {
+      if (taker) {
+        finish(taker);
+      } else if (lost.takenByPeer) {
+        finish({ kind: 'taken' });
+      } else if (waitOver || Date.now() - lost.droppedAt >= LETS_GO_TAKER_WAIT_MS) {
         finish(lost.endedDrive ? { kind: 'dropped' } : null);
       }
     },
@@ -230,6 +249,15 @@ export function useBoardLetsGo({
     const ended = exitDriveMode('link_dropped', { holdReport: true });
     const { connectionProgressSeq: dropSeq, boardId: droppedOn } = latestRef.current;
     const start = startSeqRef.current;
+    const resolveDriveStartSeq = () => {
+      if (ended) {
+        if (start?.startedAt === ended.startedAt) {
+          return start.seq;
+        }
+        return dropSeq;
+      }
+      return linkStartRef.current.seq;
+    };
     lostRef.current = {
       droppedAt: Date.now(),
       boardId: droppedOn,
@@ -237,12 +265,14 @@ export function useBoardLetsGo({
       viewerUserId: latestRef.current.viewerUserId,
       signedIn: latestRef.current.signedIn,
       // An unseen drive only trusts post-drop changes; idle links use their own start.
-      driveStartSeq: ended ? (start?.startedAt === ended.startedAt ? start.seq : dropSeq) : linkStartRef.current.seq,
+      driveStartSeq: resolveDriveStartSeq(),
       dropSeq,
       takenByPeer: end.takenByPeer,
       endedDrive: ended !== null,
     };
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+    }
     timerRef.current = setTimeout(() => settle({ waitOver: true }), LETS_GO_TAKER_WAIT_MS);
     settle();
   }, [settle]);
@@ -256,7 +286,9 @@ export function useBoardLetsGo({
   // when a retry starts, the link returns, a drive starts, or the board changes.
   const driving = drive !== null;
   useEffect(() => {
-    if (linked || pending || driving) clearLetsGo();
+    if (linked || pending || driving) {
+      clearLetsGo();
+    }
   }, [linked, pending, driving]);
   const identityRef = useRef({ boardId, sessionId, viewerUserId, signedIn });
   useEffect(() => {
@@ -266,8 +298,9 @@ export function useBoardLetsGo({
       previous.sessionId === sessionId &&
       previous.viewerUserId === viewerUserId &&
       previous.signedIn === signedIn
-    )
+    ) {
       return;
+    }
     identityRef.current = { boardId, sessionId, viewerUserId, signedIn };
     clearLetsGo();
   }, [boardId, sessionId, viewerUserId, signedIn]);
@@ -275,13 +308,19 @@ export function useBoardLetsGo({
   // Unmounting sends a held Drive Mode Ended as it stands, and says nothing.
   useEffect(
     () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+      }
       timerRef.current = null;
       clearLetsGo();
-      if (!lostRef.current) return;
+      if (!lostRef.current) {
+        return;
+      }
       const endedDrive = lostRef.current.endedDrive;
       lostRef.current = null;
-      if (endedDrive) sendHeldDriveEndedReport({ takenBy: null });
+      if (endedDrive) {
+        sendHeldDriveEndedReport({ takenBy: null });
+      }
     },
     [],
   );

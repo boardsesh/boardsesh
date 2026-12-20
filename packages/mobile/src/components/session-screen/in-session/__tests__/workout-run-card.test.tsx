@@ -76,7 +76,9 @@ const armRestTimerForWorkout = vi.hoisted(() => vi.fn());
 vi.mock('../../../../lib/rest-timer-effective', () => ({ armRestTimerForWorkout }));
 function setQueue(uuids: string[]): void {
   queueState.queue = queued(uuids);
-  for (const listener of queueListeners) listener();
+  for (const listener of queueListeners) {
+    listener();
+  }
 }
 
 const storage = vi.hoisted(() => ({
@@ -375,6 +377,38 @@ describe('WorkoutRunCard', () => {
 
       act(() => logTick('a', 'send', repRestRun));
       expect(screen.getByTestId('workout-runner-rest').textContent).toBe('restLabelclockthenRep');
+    });
+
+    it('labels a restored partner round rest without relabelling it as a set rest', () => {
+      const roundRun: WorkoutRun = {
+        stages: [
+          {
+            id: 'rounds',
+            kind: 'fourByFour',
+            itemUuids: ['a', 'b'],
+            pacing: {
+              mode: 'afterTick',
+              restSeconds: 0,
+              advanceOn: 'round',
+              rounds: {
+                climbCount: 4,
+                roundCount: 4,
+                restBetweenRoundsSeconds: 180,
+                positionByItemUuid: { a: 7, b: 8 },
+              },
+            },
+          },
+        ],
+      };
+      setWorkoutRun('session-1', roundRun);
+      armRestTimer('afterTick', 1000, 'session-1');
+      onTheWall('a', roundRun);
+      render(createElement(WorkoutRunCard));
+
+      act(() => logTick('a', 'attempt', roundRun));
+      const restLine = screen.getByTestId('workout-runner-rest');
+      expect(restLine.textContent).toBe('roundRestLabelclockthenNext');
+      expect(restLine.getAttribute('aria-label')).toBe('roundRestLabel. overrunAria:-12. thenNext');
     });
 
     it('rests a limit climb after a fall and says the next try comes back to it', () => {

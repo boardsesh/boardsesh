@@ -31,7 +31,9 @@ import {
 import { batchVoteSummaryEntityIds, type SocialEntityType } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../client';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
+import { MY_DRAFT_CLIMBS_QUERY_KEY } from '../../my-climbs/my-climbs-drafts';
 import { useToggleAuthorFollow } from './use-followed-authors';
+import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { updateUserFollowCaches } from './user-follow-cache';
 
 const SOCIAL_PAGE_SIZE = 30;
@@ -41,7 +43,9 @@ export function usePublicProfile(userId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: ['publicProfile', userId],
     queryFn: async () => {
-      if (!userId) throw new Error('Cannot load a public profile without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load a public profile without a user id.');
+      }
       const variables: GetPublicProfileQueryVariables = { userId };
       const response = await getHttpClient().request<GetPublicProfileQueryResponse, GetPublicProfileQueryVariables>(
         GET_PUBLIC_PROFILE,
@@ -59,7 +63,9 @@ export function useFollowers(userId: string | undefined, enabled = true) {
     queryKey: ['followers', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load followers without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load followers without a user id.');
+      }
       const variables: GetFollowersQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -81,7 +87,9 @@ export function useFollowing(userId: string | undefined, enabled = true) {
     queryKey: ['following', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load following without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load following without a user id.');
+      }
       const variables: GetFollowingQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -105,7 +113,9 @@ export function useSearchUsers(query: string, enabled = true) {
     queryKey: ['searchUsers', trimmedQuery],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (trimmedQuery.length < 2) throw new Error('Cannot search users with fewer than 2 characters.');
+      if (trimmedQuery.length < 2) {
+        throw new Error('Cannot search users with fewer than 2 characters.');
+      }
       const variables: SearchUsersQueryVariables = {
         input: { query: trimmedQuery, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -142,18 +152,28 @@ export function useToggleUserFollow(currentUserId: string | undefined) {
     },
     onSuccess: async ({ queued, viewerId, approved }, variables) => {
       const { readLocalUserId } = await import('../../local-user-id');
-      if (!viewerId || (await readLocalUserId()) !== viewerId) return;
+      if (!viewerId || (await readLocalUserId()) !== viewerId) {
+        return;
+      }
       updateUserFollowCaches(queryClient, variables.userId, approved, viewerId);
       void queryClient.invalidateQueries({ queryKey: ['privacyRelationship'] });
-      if (queued) return;
+      if (queued) {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['publicProfile', variables.userId] });
-      if (currentUserId) void queryClient.invalidateQueries({ queryKey: ['publicProfile', currentUserId] });
+      if (currentUserId) {
+        void queryClient.invalidateQueries({ queryKey: ['publicProfile', currentUserId] });
+      }
       void queryClient.invalidateQueries({ queryKey: ['followers'] });
       void queryClient.invalidateQueries({ queryKey: ['following'] });
       void queryClient.invalidateQueries({ queryKey: ['searchUsers'] });
       void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
       // The follow-back list behind a "new followers" notification.
       void queryClient.invalidateQueries({ queryKey: [NOTIFICATION_ACTORS_QUERY_KEY] });
+      // Friends' boards list the boards of people the viewer and the owner
+      // follow both ways, so a follow can add some and an unfollow drops them:
+      // the picker shelf and "A friend's board" both sit under this root.
+      void queryClient.invalidateQueries({ queryKey: [FRIENDS_BOARDS_QUERY_KEY] });
     },
   });
 }
@@ -164,7 +184,9 @@ export function useUserClimbs(userId: string | undefined, enabled = true) {
     queryKey: ['userClimbs', userId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load user climbs without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load user climbs without a user id.');
+      }
       const variables: GetUserClimbsQueryVariables = {
         input: { userId, limit: SOCIAL_PAGE_SIZE, offset: Number(pageParam) },
       };
@@ -177,6 +199,46 @@ export function useUserClimbs(userId: string | undefined, enabled = true) {
     getNextPageParam: (lastPage, allPages) =>
       lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
     enabled: enabled && !!userId,
+  });
+}
+
+/** One page of the owner's drafts, offset-paginated. Exported for the drafts list's player. */
+export async function fetchMyDraftClimbsPage(
+  userId: string,
+  offset: number,
+  limit = SOCIAL_PAGE_SIZE,
+  signal?: AbortSignal,
+): Promise<GetUserClimbsQueryResponse['userClimbs']> {
+  const variables: GetUserClimbsQueryVariables = { input: { userId, visibility: 'DRAFT', limit, offset } };
+  const response = await getHttpClient().request<GetUserClimbsQueryResponse, GetUserClimbsQueryVariables>({
+    document: GET_USER_CLIMBS,
+    variables,
+    signal,
+  });
+  return response.userClimbs;
+}
+
+/**
+ * The signed-in climber's own drafts from every board, last edited first (My
+ * climbs › Drafts). The server answers drafts to their owner only, so `userId`
+ * must be the caller's own id.
+ */
+export function useMyDraftClimbs(userId: string | undefined, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...MY_DRAFT_CLIMBS_QUERY_KEY, userId],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      if (!userId) {
+        throw new Error('Cannot load drafts without a user id.');
+      }
+      return fetchMyDraftClimbsPage(userId, Number(pageParam), SOCIAL_PAGE_SIZE, signal);
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.hasMore ? allPages.reduce((sum, page) => sum + page.climbs.length, 0) : undefined,
+    enabled: enabled && !!userId,
+    // Opening My climbs always asks again. Saving or publishing in the creator
+    // does not refresh this key, so a cached page could miss the draft just saved.
+    refetchOnMount: 'always',
   });
 }
 

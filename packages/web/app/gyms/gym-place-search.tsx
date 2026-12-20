@@ -17,18 +17,35 @@ import type { Locale } from '@/app/lib/i18n/config';
 import { localeHref } from '@/app/lib/i18n/locale-href';
 import { buildDirectoryHref, FACET_BASE_PATHS, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
 
+/** Serializable route and copy overrides for another public directory. */
+export type DirectorySearchAdapter = {
+  basePath: string;
+  /** Carries the directory's active filters when a suggested town is selected. */
+  selectedPlaceBaseHref: string;
+  searchLabel: string;
+  searchPlaceholder: string;
+  searchSubmit: string;
+  placeHint?: string;
+  placeEmpty?: string;
+  placeError?: string;
+  inputId?: string;
+  placeRadiusKm?: number;
+};
+
 export default function GymPlaceSearch({
-  facet,
+  facet = 'all',
   query,
   locale,
   children,
   actions,
   focusSearch = false,
+  directory,
 }: {
-  facet: DirectoryFacet;
+  facet?: DirectoryFacet;
   query: DirectoryQuery;
   locale: Locale;
   focusSearch?: boolean;
+  directory?: DirectorySearchAdapter;
   /** Secondary controls in the submit row; they must use type="button". */
   actions?: React.ReactNode;
   /**
@@ -46,7 +63,9 @@ export default function GymPlaceSearch({
   const router = useRouter();
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focusSearch) searchInput.current?.focus();
+    if (focusSearch) {
+      searchInput.current?.focus();
+    }
   }, [focusSearch]);
   const [input, setInput] = useState(query.place ?? query.query);
   const [edited, setEdited] = useState(false);
@@ -59,7 +78,9 @@ export default function GymPlaceSearch({
 
   useEffect(() => {
     const trimmed = input.trim();
-    if (!edited || !isPlaceSearchQuery(trimmed)) return;
+    if (!edited || !isPlaceSearchQuery(trimmed)) {
+      return;
+    }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -73,7 +94,9 @@ export default function GymPlaceSearch({
           setStatus('ready');
         }
       } catch {
-        if (!controller.signal.aborted) setStatus('error');
+        if (!controller.signal.aborted) {
+          setStatus('error');
+        }
       }
     }, PLACE_SEARCH_DEBOUNCE_MS);
     return () => {
@@ -83,6 +106,17 @@ export default function GymPlaceSearch({
   }, [input, edited]);
 
   const selectPlace = (place: PlaceSuggestion) => {
+    if (directory) {
+      const href = new URL(directory.selectedPlaceBaseHref, 'https://www.boardsesh.com');
+      href.searchParams.delete('q');
+      href.searchParams.delete('page');
+      href.searchParams.set('place', placeSuggestionLabel(place));
+      href.searchParams.set('lat', String(place.latitude));
+      href.searchParams.set('lng', String(place.longitude));
+      href.searchParams.set('radius', String(directory.placeRadiusKm ?? 50));
+      router.push(localeHref(`${href.pathname}?${href.searchParams.toString()}`, locale));
+      return;
+    }
     router.push(
       localeHref(
         buildDirectoryHref(
@@ -103,17 +137,29 @@ export default function GymPlaceSearch({
     );
   };
 
+  const resolvePlaceSearchHint = () => {
+    if (status === 'loading') {
+      return t('places.loading');
+    }
+    if (status === 'error') {
+      return directory?.placeError ?? t('places.error');
+    }
+    if (status === 'ready' && suggestions.length === 0) {
+      return directory?.placeEmpty ?? t('places.empty');
+    }
+    return directory?.placeHint ?? t('places.hint');
+  };
   return (
     <Box
       component="form"
       method="get"
-      action={localeHref(FACET_BASE_PATHS[facet], locale)}
+      action={localeHref(directory?.basePath ?? FACET_BASE_PATHS[facet], locale)}
       role="search"
       sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'flex-start', mb: 3 }}
     >
       <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
         <Autocomplete<PlaceSuggestion, false, false, true>
-          id="gym-directory-query"
+          id={directory?.inputId ?? 'gym-directory-query'}
           freeSolo
           options={suggestions}
           filterOptions={(options) => options}
@@ -127,14 +173,18 @@ export default function GymPlaceSearch({
           openText={t('places.open')}
           closeText={t('places.close')}
           onInputChange={(_event, next, reason) => {
-            if (reason !== 'input' && reason !== 'clear') return;
+            if (reason !== 'input' && reason !== 'clear') {
+              return;
+            }
             setEdited(true);
             setInput(next);
             setSuggestions([]);
             setStatus(isPlaceSearchQuery(next) ? 'loading' : 'idle');
           }}
           onChange={(_event, next) => {
-            if (next && typeof next !== 'string') selectPlace(next);
+            if (next && typeof next !== 'string') {
+              selectPlace(next);
+            }
           }}
           renderInput={(params) => (
             <TextField
@@ -144,20 +194,14 @@ export default function GymPlaceSearch({
               name={selectedPlace ? undefined : 'q'}
               type="search"
               size="small"
-              label={t('search.label')}
-              placeholder={t('search.placeholder')}
+              label={directory?.searchLabel ?? t('search.label')}
+              placeholder={directory?.searchPlaceholder ?? t('search.placeholder')}
               sx={{ '& .MuiInputBase-root': { minHeight: 44, fontSize: 16 } }}
             />
           )}
         />
         <Typography variant="caption" color="text.secondary" aria-live="polite" sx={{ display: 'block', mt: 0.5 }}>
-          {status === 'loading'
-            ? t('places.loading')
-            : status === 'error'
-              ? t('places.error')
-              : status === 'ready' && suggestions.length === 0
-                ? t('places.empty')
-                : t('places.hint')}
+          {resolvePlaceSearchHint()}
         </Typography>
         <MuiLink href="https://www.geonames.org/" target="_blank" rel="noreferrer" variant="caption">
           {t('places.attribution')}
@@ -171,8 +215,11 @@ export default function GymPlaceSearch({
           panel renders them as real checkboxes inside this same form, so a
           hidden twin would submit alongside an UNCHECKED box and make the filter
           impossible to remove. Facet routes carry their board type in the path. */}
-      {facet === 'all' &&
+      {!directory &&
+        facet === 'all' &&
         query.boardTypes.map((boardType) => <input key={boardType} type="hidden" name="boardType" value={boardType} />)}
+      {/* Claim mode survives a search: the results keep their Claim buttons. */}
+      {!directory && query.claimMode && <input type="hidden" name="claim" value="1" />}
       {keepOrigin && (
         <>
           <input type="hidden" name="lat" value={String(query.latitude)} />
@@ -183,7 +230,7 @@ export default function GymPlaceSearch({
       )}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         <Button type="submit" variant="contained" sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}>
-          {t('search.submit')}
+          {directory?.searchSubmit ?? t('search.submit')}
         </Button>
         {actions}
       </Box>

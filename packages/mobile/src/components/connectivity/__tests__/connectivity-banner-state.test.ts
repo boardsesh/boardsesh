@@ -35,12 +35,16 @@ function run(events: BannerEvent[], from: BannerState = hidden): BannerState {
 }
 
 function expectActive(state: BannerState) {
-  if (state.kind !== 'active') throw new Error(`expected active, got ${state.kind}`);
+  if (state.kind !== 'active') {
+    throw new Error(`expected active, got ${state.kind}`);
+  }
   return state;
 }
 
 function expectRecovering(state: BannerState) {
-  if (state.kind !== 'recovering') throw new Error(`expected recovering, got ${state.kind}`);
+  if (state.kind !== 'recovering') {
+    throw new Error(`expected recovering, got ${state.kind}`);
+  }
   return state;
 }
 

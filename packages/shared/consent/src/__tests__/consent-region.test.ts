@@ -34,7 +34,9 @@ const EU_27 = [
 describe('consentPromptRequired', () => {
   it('lists every EU member state exactly once', () => {
     expect(EU_27).toHaveLength(27);
-    for (const country of EU_27) expect(CONSENT_PROMPT_COUNTRIES).toContain(country);
+    for (const country of EU_27) {
+      expect(CONSENT_PROMPT_COUNTRIES).toContain(country);
+    }
     expect(new Set(CONSENT_PROMPT_COUNTRIES).size).toBe(CONSENT_PROMPT_COUNTRIES.length);
   });
 

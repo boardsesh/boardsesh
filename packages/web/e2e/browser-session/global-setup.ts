@@ -18,6 +18,8 @@ import { betterAuthEnvironments, type BetterAuthDatabase } from './better-auth-e
 import { createCertificate } from './certificate';
 import { harnessRetryBudgetError } from './harness-retries';
 import { ResponseHolds, SetCookieLog, startControlServer } from './control-server';
+import { OwnedControllerHolds } from './owned-response-holds';
+import { OwnedProfileHolds } from './owned-profile-holds';
 import { startMailSink, type MailSink } from './mail-sink';
 import { freePort, readEnvironmentFile } from './processes';
 import { startProbeServer } from './probe-server';
@@ -112,15 +114,21 @@ function runDatabaseStep(
 /** The JSON a harness script printed after SEED_OUTPUT_PREFIX. */
 function printedResult<T>(output: string): T {
   const line = output.split('\n').find((candidate) => candidate.startsWith(SEED_OUTPUT_PREFIX));
-  if (!line) throw new Error('The database step printed no result.');
+  if (!line) {
+    throw new Error('The database step printed no result.');
+  }
   return JSON.parse(line.slice(SEED_OUTPUT_PREFIX.length)) as T;
 }
 
 /** `legacy` (unset) unless the caller asks for `better-auth`; anything else stops the run. */
 function readBrowserSessionMode(): 'legacy' | 'better-auth' {
   const requested = process.env.AUTH_BROWSER_SESSION_MODE ?? '';
-  if (requested === '' || requested === 'legacy') return 'legacy';
-  if (requested === 'better-auth') return requested;
+  if (requested === '' || requested === 'legacy') {
+    return 'legacy';
+  }
+  if (requested === 'better-auth') {
+    return requested;
+  }
   throw new Error('AUTH_BROWSER_SESSION_MODE must be legacy or better-auth for this run.');
 }
 
@@ -131,7 +139,9 @@ function readBrowserSessionMode(): 'legacy' | 'better-auth' {
  */
 function sweepStaleRunDirectories(runsDirectory: string): void {
   for (const entry of readdirSync(runsDirectory, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !entry.name.startsWith('run-')) continue;
+    if (!entry.isDirectory() || !entry.name.startsWith('run-')) {
+      continue;
+    }
     const directory = join(runsDirectory, entry.name);
     if (Date.now() - statSync(directory).mtimeMs > STALE_RUN_DIRECTORY_MS) {
       rmSync(directory, { recursive: true, force: true });
@@ -181,7 +191,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const browserSessionMode = readBrowserSessionMode();
 
   mkdirSync(LOG_DIRECTORY, { recursive: true });
-  for (const name of ['backend.log', 'web.log']) rmSync(join(LOG_DIRECTORY, name), { force: true });
+  for (const name of ['backend.log', 'web.log']) {
+    rmSync(join(LOG_DIRECTORY, name), { force: true });
+  }
   const runsDirectory = resolve(REPO_ROOT, '.boardsesh/browser-session');
   mkdirSync(runsDirectory, { recursive: true });
   sweepStaleRunDirectories(runsDirectory);
@@ -194,11 +206,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   let edge: Edge | undefined;
   let accountBSeeded = false;
   let mailSink: MailSink | undefined;
-  let releaseHolds: () => void = () => undefined;
+  let releaseHolds: () => Promise<void> = async () => undefined;
   let apple: Awaited<ReturnType<typeof startAppleOidcFixture>> | undefined;
   let google: Awaited<ReturnType<typeof startGoogleOidcFixture>> | undefined;
   const teardown = async () => {
-    releaseHolds();
+    await releaseHolds();
     await apple?.close();
     await google?.close();
     await serverSet?.shutdown();
@@ -214,10 +226,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
           }),
       ),
     );
-    if (accountBSeeded) runDatabaseStep(databaseUrl, ['cleanup', `${runAccountPrefix}%`]);
+    if (accountBSeeded) {
+      runDatabaseStep(databaseUrl, ['cleanup', `${runAccountPrefix}%`]);
+    }
     rmSync(workDirectory, { recursive: true, force: true });
     const overBudget = harnessRetryBudgetError();
-    if (overBudget) throw overBudget;
+    if (overBudget) {
+      throw overBudget;
+    }
   };
 
   try {
@@ -318,8 +334,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         backendRelayOrigin: backendRelay.origin,
         certificatePath: certificate.certificatePath,
       });
-      Object.assign(backendEnvironment.environment, betterAuth.backend);
-      Object.assign(webEnvironment.environment, betterAuth.web);
+      Object.assign(backendEnvironment.environment, betterAuth.backend, {
+        BACKEND_PUBLIC_URL: BACKEND_ORIGIN,
+        BOARDSESH_URL: WWW_ORIGIN,
+        APP_ORIGIN,
+        BOARDSESH_E2E_BROWSER_SESSION_CUTOVER: 'allow',
+      });
+      Object.assign(webEnvironment.environment, betterAuth.web, { BOARDSESH_E2E_BROWSER_SESSION_CUTOVER: 'allow' });
       // www's shared mailer sends the first-password link here, over TLS with the run's certificate.
       mailSink = await startMailSink(certificate, {
         user: 'browser-session-e2e',
@@ -335,7 +356,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       assertLocalOnly('web server', webEnvironment);
     }
 
-    if (wwwMode === 'production') buildWww(webEnvironment.environment);
+    if (wwwMode === 'production') {
+      buildWww(webEnvironment.environment);
+    }
 
     const specs: ServerSpec[] = [
       {
@@ -368,7 +391,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     const setCookieLog = new SetCookieLog();
     const responseHolds = new ResponseHolds();
-    releaseHolds = () => responseHolds.releaseAll();
+    const ownedControllerHolds = new OwnedControllerHolds();
+    const ownedProfileHolds = new OwnedProfileHolds();
+    releaseHolds = async () => {
+      responseHolds.releaseAll();
+      ownedControllerHolds.cancelAll();
+      await ownedProfileHolds.cancelAll();
+    };
     edge = await startEdge({
       key: certificate.key,
       cert: certificate.cert,
@@ -385,14 +414,24 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       refusedPathPrefixes: { [WWW_HOST]: ['/monitoring'], [WS_HOST]: ['/api/posthog'] },
       onResponse: (observation) => setCookieLog.observe(observation),
       holdResponse: (request) => responseHolds.take(request),
+      reserveOwnedRequest: (request, tag) => ownedControllerHolds.reserve(request, tag),
+      reserveOwnedProfileRequest: (request) => ownedProfileHolds.reserve(request),
     });
-    const control = await startControlServer(setCookieLog, serverSet, mailSink?.messages ?? [], responseHolds);
+    const control = await startControlServer(
+      setCookieLog,
+      serverSet,
+      mailSink?.messages ?? [],
+      responseHolds,
+      ownedControllerHolds,
+      ownedProfileHolds,
+    );
     servers.push(control.server);
 
     await serverSet.start();
 
     const stack: BrowserSessionStack = {
       proxyServer: edge.proxyServer,
+      backendPort,
       accounts,
       nextAuthSecret,
       wwwMode,

@@ -172,6 +172,14 @@ void describe('normalizeSearchSortBy', () => {
     assert.equal(mapSearchInputToParams({ sortBy: 'random', sortSeed: '' }).sortSeed, undefined);
     assert.equal(mapSearchInputToParams({ sortBy: 'random' }).sortSeed, undefined);
   });
+
+  void it('deduplicates and threads sanitized occupied placement ids', () => {
+    assert.deepEqual(mapSearchInputToParams({ occupiedPlacementIds: [0, 7, 7], maxOccupiedOverlap: 0 }), {
+      ...mapSearchInputToParams({}),
+      occupiedPlacementIds: [0, 7],
+      maxOccupiedOverlap: 0,
+    });
+  });
 });
 
 const dialect = new PgDialect();
@@ -252,7 +260,9 @@ function createFakeSearchDb(scriptedRows: Record<string, unknown>[][] = []) {
     // row, #5405) is distinguishable from the unaliased one it aliases.
     for (const method of ['innerJoin', 'leftJoin']) {
       builder[method] = (source: unknown) => {
-        if (is(source, Table)) recorded.joins.push(getTableName(source));
+        if (is(source, Table)) {
+          recorded.joins.push(getTableName(source));
+        }
         return builder;
       };
     }
@@ -287,8 +297,12 @@ function createFakeSearchDb(scriptedRows: Record<string, unknown>[][] = []) {
         {},
         {
           get: (_target, key) => {
-            if (key === FAKE_SUBQUERY) return recorded;
-            if (typeof key !== 'string' || key === 'then' || key === 'constructor') return undefined;
+            if (key === FAKE_SUBQUERY) {
+              return recorded;
+            }
+            if (typeof key !== 'string' || key === 'then' || key === 'constructor') {
+              return undefined;
+            }
             return sql.raw(`"${alias}"."${key}"`);
           },
         },
@@ -578,7 +592,7 @@ void describe('personal grades: the difficulty sort keys on the joined alias (#4
     maxGrade: 28,
   };
 
-  void it('orders by COALESCE("my_grade"."difficulty", the crowd grade), table-qualified', async () => {
+  void it('orders by COALESCE("my_grade"."difficulty", the board grade then the MoonBoard estimate), table-qualified', async () => {
     const { fakeDb, queries } = createFakeSearchDb();
 
     await searchClimbs(fakeDb as unknown as DbInstance, SEARCH_PARAMS, personalSearch, 'grade-rule-user');
@@ -587,7 +601,7 @@ void describe('personal grades: the difficulty sort keys on the joined alias (#4
     const orderBy = queries[0].orderBy.join(' | ');
     assert.match(
       orderBy,
-      /coalesce\("my_grade"\."difficulty", round\("board_climb_stats"\."display_difficulty"::numeric, 0\)\)/i,
+      /coalesce\("my_grade"\."difficulty", coalesce\(round\("board_climb_stats"\."display_difficulty"::numeric, 0\), case when "board_climb_grades"\."board_type" = 'moonboard'/i,
       `the difficulty sort must name the personal-grade alias; saw: ${orderBy}`,
     );
     assert.doesNotMatch(
@@ -675,7 +689,9 @@ void describe('cross-angle stats (issue #5405)', () => {
       'an Aurora search without the opt-in must emit no set-angle join',
     );
     // Aurora climbs are not angle-bound, so there is no angle for one to belong to.
-    for (const where of whereClauses) assert.doesNotMatch(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.doesNotMatch(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
   });
 
   void it('takes the opt-in on an Aurora board', async () => {
@@ -737,7 +753,9 @@ void describe('browsed-angle restriction on an angle-bound board (issue #5642)',
       'the restriction reads the browsed angle only; there is no set-angle row to join',
     );
     assert.equal(whereClauses.length, 2);
-    for (const where of whereClauses) assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
     // The fallback is still the prefix-compatible continuation of the stats-driven
     // pages: every stats-having climb passes the restriction's stats arm, so the
     // stats-having prefix is the same set in the same order.
@@ -799,7 +817,9 @@ void describe('browsed-angle restriction on an angle-bound board (issue #5642)',
 
     await searchClimbs(fakeDb as unknown as DbInstance, WOODS_PARAMS, { ...ascentsPage, onlyDrafts: true });
 
-    for (const where of whereClauses) assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    for (const where of whereClauses) {
+      assert.match(where, BROWSED_ANGLE_RESTRICTION_PATTERN);
+    }
   });
 });
 
@@ -928,7 +948,9 @@ void describe('popular sort: board_climb_popularity walk', () => {
     // The readiness probe is a plain select on the top-level db, outside any
     // transaction: answer it with one row when the board is built.
     const readinessBuilder: Record<string, unknown> = {};
-    for (const method of ['from', 'where', 'limit']) readinessBuilder[method] = () => readinessBuilder;
+    for (const method of ['from', 'where', 'limit']) {
+      readinessBuilder[method] = () => readinessBuilder;
+    }
     readinessBuilder.then = (onFulfilled?: (value: unknown) => unknown) =>
       Promise.resolve(ready ? [{ boardType: 'kilter' }] : []).then(onFulfilled);
     return { ...fake, db: { ...fake.fakeDb, select: () => readinessBuilder } as unknown as DbInstance };
@@ -944,7 +966,7 @@ void describe('popular sort: board_climb_popularity walk', () => {
       assert.equal(result.hasMore, true);
       assert.equal(queries.length, 1, 'a full walk page needs no fallback');
       assert.equal(queries[0].table, 'board_climb_popularity');
-      // Bare DESC on both keys: the index's own order, so no Sort node.
+      assert.ok(queries[0].selectKeys.includes('controller_route_uuid'), 'ranked rows keep the Quantum lighting ID');
       assert.deepEqual(queries[0].subquery?.orderBy, [
         '"board_climb_popularity"."total_ascensionist_count" desc',
         '"board_climb_popularity"."climb_uuid" desc',

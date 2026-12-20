@@ -14,7 +14,9 @@ function format(elapsedMs: number): string {
   const seconds = totalSeconds % 60;
   const mm = minutes.toString().padStart(2, '0');
   const ss = seconds.toString().padStart(2, '0');
-  if (hours > 0) return `${hours}:${mm}:${ss}`;
+  if (hours > 0) {
+    return `${hours}:${mm}:${ss}`;
+  }
   return `${mm}:${ss}`;
 }
 
@@ -27,14 +29,20 @@ export function SessionTimer({ startedAt, color }: SessionTimerProps) {
   const [now, setNow] = useState<number>(() => nowMs());
 
   useEffect(() => {
-    if (!startedAt) return;
+    if (!startedAt) {
+      return;
+    }
     const id = setInterval(() => setNow(nowMs()), 1000);
     return () => clearInterval(id);
   }, [startedAt]);
 
-  if (!startedAt) return null;
+  if (!startedAt) {
+    return null;
+  }
   const start = Date.parse(startedAt);
-  if (!Number.isFinite(start)) return null;
+  if (!Number.isFinite(start)) {
+    return null;
+  }
 
   return (
     <Text variant="title2" color={color} style={{ fontVariant: ['tabular-nums'], fontWeight: '700' }}>

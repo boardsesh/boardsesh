@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, useState } from 'react';
 import {
   AccessibilityInfo,
   StyleSheet,
@@ -19,7 +19,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from 'expo-router';
@@ -56,6 +55,15 @@ import { useSprayWallDraft } from '../../lib/spray/use-spray-wall-draft';
 import { useSaveSprayHolds } from '../../lib/spray/use-spray-hold-writes';
 import { SegmentedControl } from '../SegmentedControl';
 import { DrawStrokeOverlay } from './DrawStrokeOverlay';
+import { createSprayEditorStore } from './spray-editor-store';
+import { waitForDrawCallbacks } from './draw-input-admission';
+import {
+  clearOwnedStroke,
+  strokeSessionIsCurrent,
+  type DrawStrokeBinding,
+  type DrawStrokeContext,
+  type DrawStrokeSession,
+} from './draw-stroke-session';
 import { PolygonTapOverlay } from './PolygonTapOverlay';
 import { SprayHoldSvgLayer } from './SprayHoldSvgLayer';
 import { SprayHoldsOnlyPreview } from './SprayHoldsOnlyPreview';
@@ -141,7 +149,6 @@ import {
   editorIsDirty,
   holdRole,
   holdsInIdOrder,
-  initialSprayEditorState,
   sprayEditorReducer,
   type SprayEditorAction,
   type SprayEditorHold,
@@ -183,26 +190,12 @@ const CELEBRATION_REDUCED_MS = 450;
 const NO_POINTS: number[] = [];
 const NO_HOLD_TARGETS: BoardHoldTarget[] = [];
 const NO_SELECTION: number[] = [];
-const NO_EDITOR_HOLDS: SprayEditorHold[] = [];
 const NO_READING_ORDER: number[] = [];
 /** A read-only viewer: the scope is still the root, with nothing to answer. */
 const NO_SHORTCUT_COMMANDS: NativeShortcutCommand[] = [];
 
 /** A cancelled Refine stroke needs nothing: the overlay clears its own points. */
 const IGNORE_STROKE_CANCEL = () => {};
-
-/**
- * Clear Refine's stroke preview, but only if it is still the stroke JS just
- * handled. Run on the UI thread, where the draw overlay writes the same value,
- * so the check and the clear cannot be split by the next stroke's touch-down:
- * a quick second dab that has already started keeps its points (a different
- * first sample), and its own end reads them intact.
- */
-function clearStrokeIfStill(pointsSV: SharedValue<number[]>, firstX: number, firstY: number) {
-  'worklet';
-  const points = pointsSV.value;
-  if (points.length >= 2 && points[0] === firstX && points[1] === firstY) pointsSV.value = [];
-}
 
 /** The screen-reader actions the wall always has. See `SprayWallAccessibility`. */
 const WALL_A11Y_ACTIONS: readonly AccessibilityActionInfo[] = [
@@ -467,8 +460,12 @@ function SprayHoldEditorSession({
     // At most once a minute, so a photo that fails for another reason with a
     // clock that keeps saying "expired" cannot spin on refetches.
     const nowMs = Date.now();
-    if (!photoExpiresAt || !photoSignatureLapsed(photoExpiresAt, nowMs)) return;
-    if (nowMs - lastPhotoRefreshAtRef.current < 60 * 1000) return;
+    if (!photoExpiresAt || !photoSignatureLapsed(photoExpiresAt, nowMs)) {
+      return;
+    }
+    if (nowMs - lastPhotoRefreshAtRef.current < 60 * 1000) {
+      return;
+    }
     lastPhotoRefreshAtRef.current = nowMs;
     refreshPhotoUrls();
   }, [photoExpiresAt, refreshPhotoUrls]);
@@ -479,7 +476,9 @@ function SprayHoldEditorSession({
     return editorTargetCapabilities(target);
   }, [wallUuid, layoutId, versionId, viewerCanEdit]);
 
-  const [tool, setTool] = useState<SprayEditorTool>(initialMode === 'add' ? 'add' : 'edit');
+  const [tool, setToolState] = useState<SprayEditorTool>(initialMode === 'add' ? 'add' : 'edit');
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
   /** "Joined 2 holds · Undo" after a heavy action, until it times out or the next edit. */
   const [undoToast, setUndoToast] = useState<SprayUndoToastContent | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -492,7 +491,9 @@ function SprayHoldEditorSession({
    * there the selection has to stay put.
    */
   const [joinCursorId, setJoinCursorId] = useState<number | null>(null);
-  const [state, dispatch] = useReducer(sprayEditorReducer, undefined, () => initialSprayEditorState());
+  const [editorStore] = useState(createSprayEditorStore);
+  const state = useSyncExternalStore(editorStore.subscribe, editorStore.getSnapshot, editorStore.getSnapshot);
+  const dispatch = editorStore.dispatch;
   /** The first seed has run, so "no holds" now means no holds rather than not loaded yet. */
   const [seeded, setSeeded] = useState(false);
   const [revealDone, setRevealDone] = useState(!revealOnMount);
@@ -508,7 +509,8 @@ function SprayHoldEditorSession({
    * until the next add or the next touch on the wall, so a hold that went in
    * the wrong size is fixed without leaving add mode.
    */
-  const [lastAddedId, setLastAddedId] = useState<number | null>(null);
+  const lastAddedId = state.lastAddedId ?? null;
+  const clearAddFocus = useCallback(() => dispatch({ type: 'CLEAR_ADD_FOCUS' }), [dispatch]);
 
   /**
    * Refine's brush: Add or Erase for the visit, and its size in screen points,
@@ -558,6 +560,56 @@ function SprayHoldEditorSession({
   }, [refineBrushPt, refineBrushPtSV]);
 
   const draftPointsSV = useSharedValue<number[]>(NO_POINTS);
+  const strokeSequenceSV = useSharedValue(0);
+  const draftStrokeIdSV = useSharedValue(0);
+  const refineStrokeIdSV = useSharedValue(0);
+  const drawingIdSV = useSharedValue(0);
+  const strokeEpochRef = useRef(0);
+  const primaryAdmissionRef = useRef(false);
+  const [inputGateRevision, setInputGateRevision] = useState(0);
+  const strokeEpochKeyRef = useRef('');
+  const strokeContextSV = useSharedValue<DrawStrokeContext>({
+    epoch: 0,
+    generation: 0,
+    enabled: false,
+    tool: 'edit',
+    targetId: null,
+    brushPt: 2,
+    brushMode: 'add',
+  });
+  const draftStrokeBinding = useMemo<DrawStrokeBinding>(
+    () => ({
+      contextSV: strokeContextSV,
+      sequenceSV: strokeSequenceSV,
+      previewIdSV: draftStrokeIdSV,
+      activeIdSV: drawingIdSV,
+    }),
+    [strokeContextSV, strokeSequenceSV, draftStrokeIdSV, drawingIdSV],
+  );
+  const refineStrokeBinding = useMemo<DrawStrokeBinding>(
+    () => ({
+      contextSV: strokeContextSV,
+      sequenceSV: strokeSequenceSV,
+      previewIdSV: refineStrokeIdSV,
+      activeIdSV: drawingIdSV,
+    }),
+    [strokeContextSV, strokeSequenceSV, refineStrokeIdSV, drawingIdSV],
+  );
+  const invalidateStrokeEpoch = useCallback(() => {
+    strokeEpochRef.current += 1;
+    strokeContextSV.value = { ...strokeContextSV.get(), epoch: strokeEpochRef.current, enabled: false };
+  }, [strokeContextSV]);
+  const setTool = useCallback(
+    (nextTool: SprayEditorTool) => {
+      if (toolRef.current !== nextTool) {
+        invalidateStrokeEpoch();
+        toolRef.current = nextTool;
+      }
+      setToolState(nextTool);
+    },
+    [invalidateStrokeEpoch],
+  );
+
   /** Refine's live brush stroke, in board px. Its own value, so it is drawn as a brush and not as Trace's line. */
   const refinePointsSV = useSharedValue<number[]>(NO_POINTS);
   const cornersSV = useSharedValue<number[]>(NO_POINTS);
@@ -577,7 +629,9 @@ function SprayHoldEditorSession({
   useAnimatedReaction(
     () => Math.floor(cornersSV.value.length / 2),
     (count, previous) => {
-      if (count !== previous) runOnJS(setCornerCount)(count);
+      if (count !== previous) {
+        runOnJS(setCornerCount)(count);
+      }
     },
     [cornersSV],
   );
@@ -618,15 +672,29 @@ function SprayHoldEditorSession({
   reduceMotionRef.current = reduceMotion;
 
   /** Sets `committingRef` and tells the host, once per change. */
-  const setHandingOver = useCallback((handingOver: boolean) => {
-    if (committingRef.current === handingOver) return;
-    committingRef.current = handingOver;
-    onHandoverChangeRef.current?.(handingOver);
-  }, []);
+  const setHandingOver = useCallback(
+    (handingOver: boolean) => {
+      if (committingRef.current === handingOver) {
+        return;
+      }
+      committingRef.current = handingOver;
+      if (handingOver) {
+        canEditRef.current = false;
+        invalidateStrokeEpoch();
+      } else {
+        // An immediate failure may batch busy=true/false back to the same UI state.
+        setInputGateRevision((revision) => revision + 1);
+      }
+      onHandoverChangeRef.current?.(handingOver);
+    },
+    [invalidateStrokeEpoch],
+  );
 
   useEffect(
     () => () => {
-      if (handoverTimerRef.current != null) clearTimeout(handoverTimerRef.current);
+      if (handoverTimerRef.current != null) {
+        clearTimeout(handoverTimerRef.current);
+      }
       // A host that removed the screen anyway must not keep believing it is busy.
       if (committingRef.current) {
         committingRef.current = false;
@@ -666,11 +734,12 @@ function SprayHoldEditorSession({
 
   // Read by callbacks without being their dependencies, so the gesture handlers
   // and the board's render props keep one identity across edits.
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const stateRef = editorStore;
 
   useEffect(() => {
-    if (!wall) return;
+    if (!wall) {
+      return;
+    }
     const reason = seedReason({
       seedKey,
       seededKey: seededKeyRef.current,
@@ -680,10 +749,16 @@ function SprayHoldEditorSession({
       awaitingSavedPayload: awaitingSavedPayloadRef.current,
       saveStartedAtMs: saveStartedAtMsRef.current,
     });
-    if (!reason) return;
+    if (!reason) {
+      return;
+    }
     // A refetched detector list must not reset recovered removals or decisions.
-    if (reason === 'new-candidates' && localRestoredRef.current) return;
-    if (reason === 'new-version') localRestoredRef.current = false;
+    if (reason === 'new-candidates' && localRestoredRef.current) {
+      return;
+    }
+    if (reason === 'new-version') {
+      localRestoredRef.current = false;
+    }
 
     seededKeyRef.current = seedKey;
     seededWallRef.current = wall;
@@ -785,8 +860,12 @@ function SprayHoldEditorSession({
   useEffect(() => {
     const previous = fittedSizeRef.current;
     fittedSizeRef.current = { width: boardRender.width, height: boardRender.height };
-    if (!isIpadSprayFlow() || previous.width === 0) return;
-    if (previous.width === boardRender.width && previous.height === boardRender.height) return;
+    if (!isIpadSprayFlow() || previous.width === 0) {
+      return;
+    }
+    if (previous.width === boardRender.width && previous.height === boardRender.height) {
+      return;
+    }
     boardControlRef.current?.resetZoom();
     draftPointsSV.value = NO_POINTS;
     refinePointsSV.value = NO_POINTS;
@@ -835,19 +914,16 @@ function SprayHoldEditorSession({
     () => (showMaybes ? allEditorHolds : allEditorHolds.filter((hold) => holdRole(hold) !== 'maybe')),
     [allEditorHolds, showMaybes],
   );
-  const visibleHoldsRef = useRef(visibleHolds);
-  visibleHoldsRef.current = visibleHolds;
-  /** The maybes a tap cannot see while they are hidden — see `handleTap`. */
-  const hiddenMaybes = useMemo(
-    () => (showMaybes ? NO_EDITOR_HOLDS : allEditorHolds.filter((hold) => holdRole(hold) === 'maybe')),
-    [allEditorHolds, showMaybes],
-  );
-  const hiddenMaybesRef = useRef(hiddenMaybes);
-  hiddenMaybesRef.current = hiddenMaybes;
 
   const counts = useMemo(() => countEditorHolds(state.holds, state.removedIds.length), [state.holds, state.removedIds]);
-  const countsRef = useRef(counts);
-  countsRef.current = counts;
+  const countsRef = useMemo(
+    () => ({
+      get current() {
+        return editorStore.counts;
+      },
+    }),
+    [editorStore],
+  );
 
   // An open Refine with strokes in it is unsaved work too: they reach the
   // reducer only on Done.
@@ -856,33 +932,50 @@ function SprayHoldEditorSession({
     () => (storageUserId && viewerCanEdit ? { userId: storageUserId, wallUuid, versionId } : null),
     [storageUserId, viewerCanEdit, wallUuid, versionId],
   );
-  const recoveryPresent = useMemo(() => {
-    const present: SprayEditorPresent = {
-      holds: state.holds,
-      removedIds: state.removedIds,
-      selectedId: state.selectedId,
-      nextLocalId: state.nextLocalId,
+  const recoverySnapshotRef = useRef<{
+    state: typeof state;
+    view: typeof refineView;
+    present: SprayEditorPresent;
+    dirty: boolean;
+  } | null>(null);
+  const readRecoverySnapshot = useCallback(() => {
+    const current = editorStore.current;
+    const view = refineRef.current.getSnapshot();
+    const cached = recoverySnapshotRef.current;
+    if (cached?.state === current && cached.view === view) {
+      return cached;
+    }
+    let present: SprayEditorPresent = {
+      holds: current.holds,
+      removedIds: current.removedIds,
+      selectedId: current.selectedId,
+      nextLocalId: current.nextLocalId,
     };
-    // Refine's completed strokes reach the normal reducer on Done. Recovery
-    // records that same geometry without closing the live brush session.
-    if (!refineView?.changed) return present;
-    const refined = refineRef.current.result();
-    if (!refined?.ok) return present;
-    const refinedState = sprayEditorReducer(
-      { ...present, past: [], future: [] },
-      {
-        type: 'SET_OUTLINE',
-        id: refineView.holdId,
-        geometry: refined.hold,
-      },
-    );
-    return {
-      holds: refinedState.holds,
-      removedIds: refinedState.removedIds,
-      selectedId: refinedState.selectedId,
-      nextLocalId: refinedState.nextLocalId,
+    if (view?.changed) {
+      const refined = refineRef.current.result();
+      if (refined?.ok) {
+        const refinedState = sprayEditorReducer(
+          { ...present, past: [], future: [] },
+          { type: 'SET_OUTLINE', id: view.holdId, geometry: refined.hold },
+        );
+        present = {
+          holds: refinedState.holds,
+          removedIds: refinedState.removedIds,
+          selectedId: refinedState.selectedId,
+          nextLocalId: refinedState.nextLocalId,
+        };
+      }
+    }
+    const snapshot = {
+      state: current,
+      view,
+      present,
+      dirty: editorIsDirty(current, editorStore.counts) || (view?.changed ?? false),
     };
-  }, [state.holds, state.removedIds, state.selectedId, state.nextLocalId, refineView]);
+    recoverySnapshotRef.current = snapshot;
+    return snapshot;
+  }, [editorStore]);
+  const recoverySnapshot = useMemo(readRecoverySnapshot, [state, refineView, readRecoverySnapshot]);
   const restoreLocalDraft = useCallback((present: SprayEditorPresent) => {
     localRestoredRef.current = true;
     dispatch({ type: 'RESTORE', present });
@@ -890,7 +983,8 @@ function SprayHoldEditorSession({
   const holdAutosave = useSprayHoldAutosave({
     identity: draftIdentity,
     baseline: seeded ? seedBaseline : null,
-    present: recoveryPresent,
+    present: recoverySnapshot.present,
+    readLatestPresent: readRecoverySnapshot,
     dirty,
     paused: saveHolds.isPending || celebrating,
     onRestore: restoreLocalDraft,
@@ -950,7 +1044,16 @@ function SprayHoldEditorSession({
    * The ring drawn full strength over its ghost, and the one the resize handle
    * sits on: the selection, or in add mode the hold just added.
    */
-  const focusedHold = tool === 'add' ? lastAddedHold : tool === 'refine' ? null : selectedHold;
+  const resolveFocusedHold = () => {
+    if (tool === 'add') {
+      return lastAddedHold;
+    }
+    if (tool === 'refine') {
+      return null;
+    }
+    return selectedHold;
+  };
+  const focusedHold = resolveFocusedHold();
   /**
    * Drawn as a faint ghost in the ring layer: the focused hold (its overlay
    * draws the real ring), or while refining the hold's ORIGINAL outline, under
@@ -993,8 +1096,14 @@ function SprayHoldEditorSession({
     !holdsOnlyPreview;
   const canEditRef = useRef(canEdit);
   canEditRef.current = canEdit;
-  const toolRef = useRef(tool);
-  toolRef.current = tool;
+  useEffect(
+    () => () => {
+      canEditRef.current = false;
+      invalidateStrokeEpoch();
+    },
+    [invalidateStrokeEpoch],
+  );
+
   /** A Refine session is open on a hold: Undo and Redo are about its strokes, and Publish waits. */
   const refineOpen = refineView != null;
   /**
@@ -1005,6 +1114,41 @@ function SprayHoldEditorSession({
   const modePicking = tool === 'refine' ? !refineOpen : (tool === 'trace' || tool === 'join') && selectedHold == null;
   const modePickingRef = useRef(modePicking);
   modePickingRef.current = modePicking;
+  useLayoutEffect(() => {
+    const key = `${tool}:${addShape}:${modePicking}:${tool === 'edit' || tool === 'add' ? null : state.selectedId}:${refineHoldId}:${gestureEpoch}:${layout}:${canEdit}:${storageUserId}:${wallUuid}:${versionId}:${editorStore.generation}`;
+    if (strokeEpochKeyRef.current !== key) {
+      strokeEpochKeyRef.current = key;
+      strokeEpochRef.current += 1;
+    }
+    strokeContextSV.value = {
+      epoch: strokeEpochRef.current,
+      generation: editorStore.generation,
+      enabled: canEdit && !modePicking && !primaryAdmissionRef.current,
+      tool,
+      targetId: tool === 'refine' ? (refineHoldId ?? null) : state.selectedId,
+      brushPt: refineBrushPt,
+      brushMode: refineMode,
+    };
+  }, [
+    inputGateRevision,
+    tool,
+    addShape,
+    modePicking,
+    state.selectedId,
+    refineHoldId,
+    refineView,
+    gestureEpoch,
+    layout,
+    canEdit,
+    refineBrushPt,
+    refineMode,
+    storageUserId,
+    wallUuid,
+    versionId,
+    editorStore,
+    editorStore.generation,
+    strokeContextSV,
+  ]);
 
   // A hover left over from before a tool change must not flash up on the way back.
   useEffect(() => {
@@ -1031,7 +1175,9 @@ function SprayHoldEditorSession({
   // seed and a laid-out board, so it plays over rings that are really there.
   const holdCount = allEditorHolds.length;
   useEffect(() => {
-    if (!revealOnMount || revealStartedRef.current || !seeded || boardRender.height <= 0) return;
+    if (!revealOnMount || revealStartedRef.current || !seeded || boardRender.height <= 0) {
+      return;
+    }
     revealStartedRef.current = true;
     if (holdCount === 0) {
       revealSV.value = 1;
@@ -1062,14 +1208,18 @@ function SprayHoldEditorSession({
       return;
     }
     revealSV.value = withTiming(1, { ...timingFor(motion.emphasized), duration: REVEAL_MS }, (finished) => {
-      if (finished) maybeRevealSV.value = withTiming(1, { duration: MAYBE_FADE_MS });
+      if (finished) {
+        maybeRevealSV.value = withTiming(1, { duration: MAYBE_FADE_MS });
+      }
       runOnJS(finish)(finished === true);
     });
   }, [revealOnMount, seeded, boardRender.height, holdCount, reduceMotion, motion.emphasized, revealSV, maybeRevealSV]);
 
   const renderHeight = boardRender.height;
   const revealClipStyle = useAnimatedStyle(() => {
-    if (reduceMotion) return { height: renderHeight, opacity: revealSV.value };
+    if (reduceMotion) {
+      return { height: renderHeight, opacity: revealSV.value };
+    }
     return { height: revealSV.value * renderHeight, opacity: 1 };
   }, [reduceMotion, renderHeight]);
   // The scan band rides the reveal's leading edge, so the scan step's sweep
@@ -1093,20 +1243,26 @@ function SprayHoldEditorSession({
   // of the mode: the climber chose it, so the next ON ring tapped carries on.
   // A Refine session open on the vanished hold is dropped with its strokes.
   useEffect(() => {
-    if (tool !== 'refine' || !refineView || selectedHold?.id === refineView.holdId) return;
+    if (tool !== 'refine' || !refineView || selectedHold?.id === refineView.holdId) {
+      return;
+    }
     refineRef.current.cancel();
     refinePointsSV.value = NO_POINTS;
     setRefineNotice(null);
   }, [tool, refineView, selectedHold, refinePointsSV]);
   // A stroke in flight when the pick step began is gone with its overlay.
   useEffect(() => {
-    if (modePicking) draftPointsSV.value = NO_POINTS;
+    if (modePicking) {
+      draftPointsSV.value = NO_POINTS;
+    }
   }, [modePicking, draftPointsSV]);
 
   // Refine ends with its tool, whichever way the tool ended — Start over, a
   // switch to another mode. Done and Cancel have ended it already.
   useEffect(() => {
-    if (tool === 'refine' || !refineRef.current.view) return;
+    if (tool === 'refine' || !refineRef.current.view) {
+      return;
+    }
     refineRef.current.cancel();
     refinePointsSV.value = NO_POINTS;
   }, [tool, refinePointsSV]);
@@ -1124,7 +1280,9 @@ function SprayHoldEditorSession({
    */
   const editWouldPassCap = useCallback(
     (hold: SprayEditorHold) => {
-      if (holdRole(hold) === 'on' || countsRef.current.on < MAX_HOLDS_PER_WALL) return false;
+      if (holdRole(hold) === 'on' || countsRef.current.on < MAX_HOLDS_PER_WALL) {
+        return false;
+      }
       refuseOverCap();
       return true;
     },
@@ -1139,13 +1297,18 @@ function SprayHoldEditorSession({
   const switchHold = useCallback(
     (hold: SprayEditorHold, turnOn: boolean) => {
       const role = holdRole(hold);
-      if (turnOn ? role === 'on' : role === 'off') return true;
+      if (turnOn ? role === 'on' : role === 'off') {
+        return true;
+      }
       if (turnOn && countsRef.current.on >= MAX_HOLDS_PER_WALL) {
         refuseOverCap();
         return false;
       }
-      if (turnOn) hapticLight();
-      else hapticSelection();
+      if (turnOn) {
+        hapticLight();
+      } else {
+        hapticSelection();
+      }
       dispatch(turnOn ? { type: 'TOGGLE_HOLD', id: hold.id } : { type: 'SWITCH_OFF', id: hold.id });
       pulseSpotlight(turnOn ? 'toggleOn' : 'toggleOff', hold);
       recordHint(role === 'maybe' ? 'maybe' : 'toggle');
@@ -1171,7 +1334,9 @@ function SprayHoldEditorSession({
    * refused join must not leave an Undo that would take back the edit before it.
    */
   const dispatchWithUndoToast = useCallback((action: SprayEditorAction, message: string) => {
-    if (!actionChangesWall(stateRef.current, action)) return false;
+    if (!actionChangesWall(stateRef.current, action)) {
+      return false;
+    }
     dispatch(action);
     toastNonceRef.current += 1;
     toastPastRef.current = null;
@@ -1184,12 +1349,16 @@ function SprayHoldEditorSession({
   // action it names. Selecting a ring leaves the undo stack, and the toast,
   // alone.
   useEffect(() => {
-    if (!undoToast) return;
+    if (!undoToast) {
+      return;
+    }
     if (toastPastRef.current == null) {
       toastPastRef.current = state.past;
       return;
     }
-    if (toastPastRef.current !== state.past) setUndoToast(null);
+    if (toastPastRef.current !== state.past) {
+      setUndoToast(null);
+    }
   }, [state.past, undoToast]);
 
   const dismissUndoToast = useCallback(() => setUndoToast(null), []);
@@ -1217,14 +1386,13 @@ function SprayHoldEditorSession({
   /** One hand-added hold, with the cap check every add shares. False when the cap refused it. */
   const addHold = useCallback(
     (geometry: HoldGeometry) => {
-      if (countsRef.current.on >= MAX_HOLDS_PER_WALL) {
+      const before = stateRef.current;
+      const committed = dispatch({ type: 'ADD_HOLD', geometry });
+      if (committed === before) {
         refuseOverCap();
         return false;
       }
       hapticMedium();
-      // The id ADD_HOLD is about to take: add mode keeps a resize handle on it.
-      setLastAddedId(stateRef.current.nextLocalId);
-      dispatch({ type: 'ADD_HOLD', geometry });
       pulseSpotlight('add', geometry);
       recordHint('add');
       return true;
@@ -1239,6 +1407,7 @@ function SprayHoldEditorSession({
    */
   const openRefineSession = useCallback(
     (hold: SprayEditorHold) => {
+      invalidateStrokeEpoch();
       setErrorText(null);
       setRefineNotice(null);
       setUndoToast(null);
@@ -1259,7 +1428,9 @@ function SprayHoldEditorSession({
       hapticSelection();
       setJoinCursorId(null);
       dispatch({ type: 'SELECT', id: hold.id });
-      if (toolRef.current === 'refine') openRefineSession(hold);
+      if (toolRef.current === 'refine') {
+        openRefineSession(hold);
+      }
     },
     [openRefineSession],
   );
@@ -1270,11 +1441,16 @@ function SprayHoldEditorSession({
     setErrorText(t('sprayEditor.errors.needsOnHold'));
   }, [t]);
 
+  const showMaybesRef = useRef(showMaybes);
+  showMaybesRef.current = showMaybes;
   const handleTap = useCallback(
     (boardX: number, boardY: number, zoom: number, isStylus = false) => {
-      if (!canEditRef.current) return;
+      if (!canEditRef.current) {
+        return;
+      }
       setErrorText(null);
       const current = stateRef.current;
+      const hitHolds = stateRef.getHitHolds(showMaybesRef.current);
       const fallbackRadius = fallbackRadiusAt(boardScale, zoom);
       // Past the photo's edge (the dark band round a zoomed wall) nothing is
       // picked, switched or added: the tap only puts the picked hold down.
@@ -1283,12 +1459,10 @@ function SprayHoldEditorSession({
       // the maybe rather than finding nothing. Not in a mode's pick step,
       // which only takes ON holds: there a ring the climber can't see is bare
       // wall, not a "switch it on first" warning.
-      const visibleHit = onPhoto ? holdAtPoint(visibleHoldsRef.current, boardX, boardY, fallbackRadius) : null;
+      const visibleHit = onPhoto ? holdAtPoint(hitHolds.visible, boardX, boardY, fallbackRadius) : null;
       const hit =
         visibleHit ??
-        (onPhoto && !modePickingRef.current
-          ? holdAtPoint(hiddenMaybesRef.current, boardX, boardY, fallbackRadius)
-          : null);
+        (onPhoto && !modePickingRef.current ? holdAtPoint(hitHolds.hidden, boardX, boardY, fallbackRadius) : null);
 
       // The Pencil's own rule applies on the iPad layout only.
       const input = tabletRef.current && isStylus ? 'pencil' : 'finger';
@@ -1304,13 +1478,17 @@ function SprayHoldEditorSession({
       });
       switch (answer) {
         case 'pickTarget':
-          if (hit) pickHoldForMode(hit);
+          if (hit) {
+            pickHoldForMode(hit);
+          }
           return;
         case 'pickNeedsOn':
           refuseHoldNotOn();
           return;
         case 'select':
-          if (!hit) return;
+          if (!hit) {
+            return;
+          }
           hapticSelection();
           dispatch({ type: 'SELECT', id: hit.id });
           // A finger picking a ring is the half of the Pencil lesson nobody
@@ -1318,14 +1496,18 @@ function SprayHoldEditorSession({
           recordHint(input === 'finger' && pencilSeenRef.current ? 'fingerPick' : 'select');
           return;
         case 'toggle':
-          if (hit) toggleHold(hit);
+          if (hit) {
+            toggleHold(hit);
+          }
           return;
         case 'deselect':
           // The first tap away from a hold is "I'm done with it", nothing more.
           dispatch({ type: 'SELECT', id: null });
           return;
         case 'merge':
-          if (hit && current.selectedId != null) joinHolds(current.selectedId, hit.id);
+          if (hit && current.selectedId != null) {
+            joinHolds(current.selectedId, hit.id);
+          }
           return;
         case 'bareWallHint':
           // A tap here used to add a hold. It no longer does, so it is answered
@@ -1358,7 +1540,9 @@ function SprayHoldEditorSession({
 
   const handlePickUp = useCallback(
     (holdId: number) => {
-      if (!canEditRef.current || toolRef.current !== 'edit') return;
+      if (!canEditRef.current || toolRef.current !== 'edit') {
+        return;
+      }
       setErrorText(null);
       hapticSelection();
       dispatch({ type: 'SELECT', id: holdId });
@@ -1390,7 +1574,9 @@ function SprayHoldEditorSession({
   /** The selected hold to a new radius: one `RESIZE_HOLD`, one undo step. */
   const resizeSelectedTo = useCallback(
     (radius: number | null) => {
-      if (!canEdit || !selectedHold || radius == null || editWouldPassCap(selectedHold)) return;
+      if (!canEdit || !selectedHold || radius == null || editWouldPassCap(selectedHold)) {
+        return;
+      }
       hapticSelection();
       dispatch({ type: 'RESIZE_HOLD', id: selectedHold.id, r: radius });
       recordHint('edit');
@@ -1402,7 +1588,9 @@ function SprayHoldEditorSession({
   /** The screen reader's bigger / smaller: a few grid steps per swipe, still one undo step. */
   const handleAccessibilityResize = useCallback(
     (direction: 1 | -1) => {
-      if (!selectedHold) return;
+      if (!selectedHold) {
+        return;
+      }
       resizeSelectedTo(stepHoldRadiusBy(selectedHold.r, medianRadius, direction, radiusBounds, A11Y_RESIZE_STEPS));
     },
     [selectedHold, medianRadius, radiusBounds, resizeSelectedTo],
@@ -1432,7 +1620,9 @@ function SprayHoldEditorSession({
   /** Set by a placement; the layout effect below clears the preview in the commit that draws the hold. */
   const clearPlacementOnRenderRef = useRef(false);
   useLayoutEffect(() => {
-    if (!clearPlacementOnRenderRef.current) return;
+    if (!clearPlacementOnRenderRef.current) {
+      return;
+    }
     clearPlacementOnRenderRef.current = false;
     placeHoldSV.value = NO_POINTS;
   }, [state.holds, placeHoldSV]);
@@ -1458,13 +1648,11 @@ function SprayHoldEditorSession({
         refuseOverCap();
         return;
       }
-      const newId = stateRef.current.nextLocalId;
       // The finger can slide past the board's edge before it lifts.
       const centre = clampPointToPhoto(boardX, boardY, photoWidth, photoHeight);
       const geometry = holdFromTap(centre.x, centre.y, medianRadiusRef.current);
       clearPlacementOnRenderRef.current = true;
-      dispatch({ type: 'ADD_HOLD', geometry });
-      dispatch({ type: 'SELECT', id: newId });
+      dispatch({ type: 'ADD_HOLD', geometry, select: true });
       pulseSpotlight('add', geometry);
       recordHint('add');
     },
@@ -1491,8 +1679,9 @@ function SprayHoldEditorSession({
         overCap: hold != null && holdRole(hold) !== 'on' && countsRef.current.on >= MAX_HOLDS_PER_WALL,
       });
       if (plan.kind === 'stay') {
-        if (plan.reason === 'cap') refuseOverCap();
-        else if (plan.reason === 'refused') {
+        if (plan.reason === 'cap') {
+          refuseOverCap();
+        } else if (plan.reason === 'refused') {
           hapticWarning();
           setErrorText(refineRejectionMessage(plan.rejection, t));
         }
@@ -1545,19 +1734,30 @@ function SprayHoldEditorSession({
     fadeRefineSizeRing();
   }, [refineBrushPt, refineBrushPtSV, fadeRefineSizeRing]);
 
-  const handleRefineStrokeStart = useCallback(() => {
-    setErrorText(null);
-    setRefineNotice(null);
-  }, []);
+  const handleRefineStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'refine', stateRef.generation) ||
+        !canEditRef.current
+      ) {
+        return;
+      }
+      setErrorText(null);
+      setRefineNotice(null);
+    },
+    [stateRef],
+  );
 
-  /** A kept stroke's first sample; the layout effect below clears its preview in the commit that draws the new area. */
-  const pendingRefineClearRef = useRef<readonly [number, number] | null>(null);
+  /** The kept stroke's id; the commit clears only its own preview. */
+  const pendingRefineClearRef = useRef<number | null>(null);
   useLayoutEffect(() => {
     const pending = pendingRefineClearRef.current;
-    if (!pending) return;
+    if (pending === null) {
+      return;
+    }
     pendingRefineClearRef.current = null;
-    runOnUI(clearStrokeIfStill)(refinePointsSV, pending[0], pending[1]);
-  }, [refineView, refinePointsSV]);
+    runOnUI(clearOwnedStroke)(refinePointsSV, refineStrokeIdSV, pending);
+  }, [refineView, refinePointsSV, refineStrokeIdSV]);
 
   /**
    * One Refine stroke lifted: paint it into the area with the brush size in
@@ -1567,26 +1767,25 @@ function SprayHoldEditorSession({
    * the area is untouched.
    */
   const handleRefineStrokeEnd = useCallback(
-    (strokeBoardPoints: number[]) => {
-      if (strokeBoardPoints.length < 2) return;
-      const firstX = strokeBoardPoints[0];
-      const firstY = strokeBoardPoints[1];
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke || strokeBoardPoints.length < 2) {
+        return;
+      }
+      const clearPreview = () => runOnUI(clearOwnedStroke)(refinePointsSV, refineStrokeIdSV, stroke.id);
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'refine', stateRef.generation)) {
+        clearPreview();
+        return;
+      }
       const session = refineRef.current;
       const view = session.view;
-      if (!canEditRef.current || !view) {
-        runOnUI(clearStrokeIfStill)(refinePointsSV, firstX, firstY);
+      if (!canEditRef.current || !view || view.holdId !== stroke.targetId) {
+        clearPreview();
         return;
       }
       const { floorBoardPx, capBoardPx } = refineBrushLimits(view.holdRadiusBoardPx, view.frame);
-      const radius = refineBrushRadiusAtZoom(
-        refineBrushPtSV.get(),
-        boardScale,
-        refineStrokeZoomSV.get(),
-        floorBoardPx,
-        capBoardPx,
-      );
+      const radius = refineBrushRadiusAtZoom(stroke.brushPt, boardScale, stroke.zoom, floorBoardPx, capBoardPx);
       const liftStartedAt = __DEV__ ? performance.now() : 0;
-      const outcome = session.applyStroke(strokeBoardPoints, radius, refineModeRef.current);
+      const outcome = session.applyStroke(strokeBoardPoints, radius, stroke.brushMode);
       // Device QA reads the real per-lift cost here; Node's numbers are in spray-refine.ts.
       if (__DEV__) {
         console.info(
@@ -1600,7 +1799,7 @@ function SprayHoldEditorSession({
         // The preview stays until the commit that draws the new area, so the
         // stroke does not blink out while JS works (at most a frame between the
         // clear and the new path mounting on Fabric).
-        pendingRefineClearRef.current = [firstX, firstY];
+        pendingRefineClearRef.current = stroke.id;
         if (limitLine) {
           hapticWarning();
           setRefineNotice(limitLine);
@@ -1612,7 +1811,7 @@ function SprayHoldEditorSession({
         }
         return;
       }
-      runOnUI(clearStrokeIfStill)(refinePointsSV, firstX, firstY);
+      clearPreview();
       // A stroke that painted nothing (erasing bare wall, adding inside) is not
       // an error — unless it painted nothing because it was all past the limit.
       if (outcome.reason === 'no-change') {
@@ -1625,7 +1824,7 @@ function SprayHoldEditorSession({
       hapticWarning();
       setErrorText(refineRejectionMessage(outcome.reason, t));
     },
-    [refinePointsSV, refineBrushPtSV, refineStrokeZoomSV, boardScale, t],
+    [refinePointsSV, refineStrokeIdSV, boardScale, t],
   );
 
   const handleCancelTool = useCallback(() => {
@@ -1653,7 +1852,9 @@ function SprayHoldEditorSession({
       // Only onto an empty board: a corner tapped while JS was deciding starts
       // the climber's next attempt, and wins over the refused one.
       const restore = () => {
-        if (cornersSV.value.length === 0) cornersSV.value = cornerBoardPoints;
+        if (cornersSV.value.length === 0) {
+          cornersSV.value = cornerBoardPoints;
+        }
       };
       if (!canEditRef.current) {
         restore();
@@ -1667,7 +1868,9 @@ function SprayHoldEditorSession({
         return false;
       }
       setErrorText(null);
-      if (addHold(outlined.hold)) return true;
+      if (addHold(outlined.hold)) {
+        return true;
+      }
       restore();
       return false;
     },
@@ -1683,7 +1886,7 @@ function SprayHoldEditorSession({
 
   const handleCornerAdded = useCallback(() => {
     setErrorText(null);
-    setLastAddedId(null);
+    clearAddFocus();
     hapticSelection();
   }, []);
 
@@ -1696,10 +1899,12 @@ function SprayHoldEditorSession({
     // Done means done: an outline with enough corners is kept rather than
     // thrown away. One that cannot close stays on screen with its error, in
     // add mode, so the climber can fix it or undo it.
-    if (cornersSV.value.length / 2 >= MIN_CORNERS && !takeAndCloseCorners()) return false;
+    if (cornersSV.value.length / 2 >= MIN_CORNERS && !takeAndCloseCorners()) {
+      return false;
+    }
     clearCorners();
     draftPointsSV.value = NO_POINTS;
-    setLastAddedId(null);
+    clearAddFocus();
     setTool('edit');
     return true;
   }, [takeAndCloseCorners, clearCorners, cornersSV, draftPointsSV]);
@@ -1710,7 +1915,7 @@ function SprayHoldEditorSession({
     clearCorners();
     // Nothing is picked up while adding, so nothing stays picked up either.
     dispatch({ type: 'SELECT', id: null });
-    setLastAddedId(null);
+    clearAddFocus();
     setTool('add');
   }, [clearCorners, draftPointsSV]);
 
@@ -1722,9 +1927,15 @@ function SprayHoldEditorSession({
    */
   const exitCurrentMode = useCallback(() => {
     const current = toolRef.current;
-    if (current === 'add') return leaveAddMode();
-    if (current === 'refine') return leaveRefine(true);
-    if (current !== 'edit') handleCancelTool();
+    if (current === 'add') {
+      return leaveAddMode();
+    }
+    if (current === 'refine') {
+      return leaveRefine(true);
+    }
+    if (current !== 'edit') {
+      handleCancelTool();
+    }
     return true;
   }, [leaveAddMode, leaveRefine, handleCancelTool]);
 
@@ -1742,14 +1953,18 @@ function SprayHoldEditorSession({
         selectedHoldRole: selected ? holdRole(selected) : null,
         locked: !canEditRef.current,
       });
-      if (plan === 'refuse') return false;
+      if (plan === 'refuse') {
+        return false;
+      }
       if (!exitCurrentMode()) {
         hapticWarning();
         return false;
       }
       hapticSelection();
       setErrorText(null);
-      if (plan === 'exit') return true;
+      if (plan === 'exit') {
+        return true;
+      }
       if (to === 'add') {
         enterAddMode();
         return true;
@@ -1791,19 +2006,33 @@ function SprayHoldEditorSession({
 
   const handleAddShapeChange = useCallback(
     (shape: SprayAddShape) => {
+      if (shape === addShape) {
+        return;
+      }
+      invalidateStrokeEpoch();
       setErrorText(null);
       clearCorners();
       draftPointsSV.value = NO_POINTS;
       pickAddShape(shape);
     },
-    [clearCorners, draftPointsSV, pickAddShape],
+    [addShape, clearCorners, draftPointsSV, pickAddShape, invalidateStrokeEpoch],
   );
 
   /** A Draw stroke in add mode: a new hold round it, or a circle when it was really a tap. */
   const handleAddStrokeEnd = useCallback(
-    (strokeBoardPoints: number[], zoom: number) => {
-      draftPointsSV.value = NO_POINTS;
-      if (!canEditRef.current || strokeBoardPoints.length < 2) return;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) {
+        return;
+      }
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'add', stateRef.generation) ||
+        !canEditRef.current ||
+        strokeBoardPoints.length < 2
+      ) {
+        return;
+      }
+      const zoom = stroke.zoom;
       const tapSlop = (ADD_TAP_SLOP_PT * boardScale) / Math.max(1, zoom);
       if (strokeExtent(strokeBoardPoints) <= tapSlop) {
         setErrorText(null);
@@ -1819,46 +2048,86 @@ function SprayHoldEditorSession({
       setErrorText(null);
       addHold(drawn.hold);
     },
-    [draftPointsSV, boardScale, addHold, t],
+    [draftPointsSV, draftStrokeIdSV, boardScale, addHold, t],
   );
 
   /** Delete the picked hold — only ever a ghost, so a removal is always two deliberate steps. */
   const handleDelete = useCallback(() => {
-    if (!canEdit || !selectedHold || holdRole(selectedHold) !== 'off') return;
-    if (!dispatchWithUndoToast({ type: 'DELETE', id: selectedHold.id }, t('sprayEditor.toast.deleted'))) return;
+    if (!canEdit || !selectedHold || holdRole(selectedHold) !== 'off') {
+      return;
+    }
+    if (!dispatchWithUndoToast({ type: 'DELETE', id: selectedHold.id }, t('sprayEditor.toast.deleted'))) {
+      return;
+    }
     hapticMedium();
     recordHint('edit');
   }, [canEdit, selectedHold, dispatchWithUndoToast, recordHint, t]);
 
   const handleSwitchSelectedOff = useCallback(() => {
-    if (!canEdit || !selectedHold) return;
+    if (!canEdit || !selectedHold) {
+      return;
+    }
     setErrorText(null);
     switchHold(selectedHold, false);
   }, [canEdit, selectedHold, switchHold]);
 
   const handleSwitchSelectedOn = useCallback(() => {
-    if (!canEdit || !selectedHold) return;
+    if (!canEdit || !selectedHold) {
+      return;
+    }
     setErrorText(null);
     switchHold(selectedHold, true);
   }, [canEdit, selectedHold, switchHold]);
 
-  const handleStrokeStart = useCallback(() => setErrorText(null), []);
+  const handleStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, toolRef.current, stateRef.generation) ||
+        !canEditRef.current
+      ) {
+        return;
+      }
+      setErrorText(null);
+    },
+    [stateRef],
+  );
   /** A touch on the wall in add mode: the last hold added is done with, so its handle goes. */
-  const handleAddStrokeStart = useCallback(() => {
-    setErrorText(null);
-    setLastAddedId(null);
-  }, []);
-  const handleStrokeCancel = useCallback(() => {
-    draftPointsSV.value = NO_POINTS;
-  }, [draftPointsSV]);
+  const handleAddStrokeStart = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'add', stateRef.generation) || !canEditRef.current) {
+        return;
+      }
+      setErrorText(null);
+      clearAddFocus();
+    },
+    [stateRef, clearAddFocus],
+  );
+  const handleStrokeCancel = useCallback(
+    (stroke?: DrawStrokeSession) => {
+      if (stroke) {
+        runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      }
+    },
+    [draftPointsSV, draftStrokeIdSV],
+  );
 
   const handleStrokeEnd = useCallback(
-    (strokeBoardPoints: number[]) => {
-      draftPointsSV.value = NO_POINTS;
-      const targetId = stateRef.current.selectedId;
-      if (!canEditRef.current || targetId == null) return;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) {
+        return;
+      }
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (!strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'trace', stateRef.generation)) {
+        return;
+      }
+      const targetId = stroke.targetId;
+      if (!canEditRef.current || targetId == null) {
+        return;
+      }
       const target = stateRef.current.holds[targetId];
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       if (editWouldPassCap(target)) {
         setTool('edit');
         return;
@@ -1876,7 +2145,7 @@ function SprayHoldEditorSession({
       recordHint('edit');
       setTool('edit');
     },
-    [draftPointsSV, editWouldPassCap, t, recordHint],
+    [draftPointsSV, draftStrokeIdSV, editWouldPassCap, t, recordHint],
   );
 
   /**
@@ -1895,8 +2164,12 @@ function SprayHoldEditorSession({
     // A snapshot from before add mode carries its selection; nothing is picked
     // up while adding, nor while a mode waits for its hold (a restored
     // selection would quietly become that hold).
-    if (toolRef.current === 'add' || modePickingRef.current) dispatch({ type: 'SELECT', id: null });
-    if (reverted) pulseSpotlight('undo', reverted);
+    if (toolRef.current === 'add' || modePickingRef.current) {
+      dispatch({ type: 'SELECT', id: null });
+    }
+    if (reverted) {
+      pulseSpotlight('undo', reverted);
+    }
   }, [pulseSpotlight]);
 
   /** The bar's Undo: a Corners outline in progress gives back its last corner before any hold. */
@@ -1921,27 +2194,39 @@ function SprayHoldEditorSession({
   }, [cornersSV, undoWallEdit]);
 
   const handleRedo = useCallback(() => {
-    if (refineRef.current.view) return;
+    if (refineRef.current.view) {
+      return;
+    }
     const current = stateRef.current;
     const next = current.future[current.future.length - 1];
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     setErrorText(null);
     hapticSelection();
     // The same halo Undo gives, on the hold the redo changes.
     const changed = revertedHold(current.holds, next.holds);
     dispatch({ type: 'REDO' });
-    if (toolRef.current === 'add' || modePickingRef.current) dispatch({ type: 'SELECT', id: null });
-    if (changed) pulseSpotlight('undo', changed);
+    if (toolRef.current === 'add' || modePickingRef.current) {
+      dispatch({ type: 'SELECT', id: null });
+    }
+    if (changed) {
+      pulseSpotlight('undo', changed);
+    }
   }, [pulseSpotlight]);
 
   const handleKeepMaybes = useCallback(() => {
-    if (!canEditRef.current) return;
+    if (!canEditRef.current) {
+      return;
+    }
     const maybes = countsRef.current.maybes;
     if (countsRef.current.on + maybes > MAX_HOLDS_PER_WALL) {
       refuseOverCap();
       return;
     }
-    if (!dispatchWithUndoToast({ type: 'KEEP_MAYBES' }, t('sprayEditor.toast.keptMaybes', { count: maybes }))) return;
+    if (!dispatchWithUndoToast({ type: 'KEEP_MAYBES' }, t('sprayEditor.toast.keptMaybes', { count: maybes }))) {
+      return;
+    }
     hapticLight();
     // Keeping them all is the lesson the maybe hint teaches, done in bulk, so it
     // counts as using it: otherwise the hint comes back on the next wall.
@@ -1951,12 +2236,16 @@ function SprayHoldEditorSession({
   const handleToggleMaybes = useCallback(() => {
     const selected = stateRef.current.selectedId != null ? stateRef.current.holds[stateRef.current.selectedId] : null;
     // A hidden ring cannot stay under the chip bar.
-    if (showMaybes && selected && holdRole(selected) === 'maybe') dispatch({ type: 'SELECT', id: null });
+    if (showMaybes && selected && holdRole(selected) === 'maybe') {
+      dispatch({ type: 'SELECT', id: null });
+    }
     setShowMaybes((shown) => !shown);
   }, [showMaybes]);
 
   const handleStartOver = useCallback(() => {
-    if (!canEditRef.current) return;
+    if (!canEditRef.current) {
+      return;
+    }
     setErrorText(null);
     clearCorners();
     setTool('edit');
@@ -1967,7 +2256,9 @@ function SprayHoldEditorSession({
   /** The first Pencil touch or hover: "Pencil only" turns itself on, and the Pencil hint asks to be shown. */
   const notePencil = pencil.notePencil;
   const handlePencilSeen = useCallback(() => {
-    if (notePencil()) recordHint('pencil');
+    if (notePencil()) {
+      recordHint('pencil');
+    }
   }, [notePencil, recordHint]);
   // `notePencil` answers true once per app process, but the hints' "asked"
   // flag restarts with each mount: a Pencil met on an earlier wizard step still
@@ -1975,7 +2266,9 @@ function SprayHoldEditorSession({
   // `viewerCanEdit` is a dep because the hints ignore events until it is true.
   const pencilSeen = pencil.pencilSeen;
   useEffect(() => {
-    if (pencilSeen && viewerCanEdit) recordHint('pencil');
+    if (pencilSeen && viewerCanEdit) {
+      recordHint('pencil');
+    }
   }, [pencilSeen, viewerCanEdit, recordHint]);
 
   /**
@@ -1986,9 +2279,20 @@ function SprayHoldEditorSession({
    * the loop is centred inside it.
    */
   const handlePencilStroke = useCallback(
-    (strokeBoardPoints: number[], zoom: number) => {
-      draftPointsSV.value = NO_POINTS;
-      if (!canEditRef.current || toolRef.current !== 'edit' || strokeBoardPoints.length < 2) return;
+    (strokeBoardPoints: number[], stroke?: DrawStrokeSession) => {
+      if (!stroke) {
+        return;
+      }
+      runOnUI(clearOwnedStroke)(draftPointsSV, draftStrokeIdSV, stroke.id);
+      if (
+        !strokeSessionIsCurrent(stroke, strokeEpochRef.current, 'edit', stateRef.generation) ||
+        !canEditRef.current ||
+        toolRef.current !== 'edit' ||
+        strokeBoardPoints.length < 2
+      ) {
+        return;
+      }
+      const zoom = stroke.zoom;
       const tapSlop = (ADD_TAP_SLOP_PT * boardScale) / Math.max(1, zoom);
       if (strokeExtent(strokeBoardPoints) <= tapSlop) {
         handleTap(strokeBoardPoints[0], strokeBoardPoints[1], zoom, true);
@@ -2002,23 +2306,27 @@ function SprayHoldEditorSession({
       }
       setErrorText(null);
       const current = stateRef.current;
-      const selected = current.selectedId != null ? (current.holds[current.selectedId] ?? null) : null;
+      const selected = stroke.targetId != null ? (current.holds[stroke.targetId] ?? null) : null;
       const target = pencilStrokeTarget(drawn.hold, selected);
       if (target.kind === 'add' || !selected) {
         addHold(drawn.hold);
         return;
       }
-      if (editWouldPassCap(selected)) return;
+      if (editWouldPassCap(selected)) {
+        return;
+      }
       hapticMedium();
       dispatch({ type: 'SET_OUTLINE', id: target.id, geometry: drawn.hold });
       recordHint('edit');
     },
-    [draftPointsSV, boardScale, handleTap, addHold, editWouldPassCap, recordHint, t],
+    [draftPointsSV, draftStrokeIdSV, boardScale, handleTap, addHold, editWouldPassCap, recordHint, t],
   );
 
   /** iPad: a quick two-finger tap takes back the last wall edit. */
   const handleTwoFingerUndo = useCallback(() => {
-    if (!canEditRef.current || stateRef.current.past.length === 0) return;
+    if (!canEditRef.current || stateRef.current.past.length === 0) {
+      return;
+    }
     undoWallEdit();
   }, [undoWallEdit]);
 
@@ -2032,7 +2340,9 @@ function SprayHoldEditorSession({
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const openHoldsOnlyPreview = useCallback(() => {
-    if (!canEditRef.current || committingRef.current) return;
+    if (!canEditRef.current || committingRef.current) {
+      return;
+    }
     // Close the edit gate synchronously, including any late gesture callback
     // from an overlay that unmounts in the preview's next render.
     holdsOnlyPreviewRef.current = true;
@@ -2053,7 +2363,9 @@ function SprayHoldEditorSession({
    */
   const stepSelection = useCallback(
     (delta: 1 | -1) => {
-      if (!canEditRef.current || toolRef.current !== 'edit') return;
+      if (!canEditRef.current || toolRef.current !== 'edit') {
+        return;
+      }
       const nextId = stepReadingCursor(
         readingOrderRef.current,
         readingIndexRef.current,
@@ -2061,7 +2373,9 @@ function SprayHoldEditorSession({
         delta,
       );
       const hold = nextId != null ? stateRef.current.holds[nextId] : null;
-      if (nextId == null || !hold) return;
+      if (nextId == null || !hold) {
+        return;
+      }
       setErrorText(null);
       hapticSelection();
       dispatch({ type: 'SELECT', id: nextId });
@@ -2127,10 +2441,14 @@ function SprayHoldEditorSession({
    * about too.
    */
   const planPrimary = useCallback(() => {
-    if (homography == null) return null;
+    if (homography == null) {
+      return null;
+    }
     const { state: prepared, plan } = prepareCommit(stateRef.current, homography);
     const holdCount = countEditorHolds(prepared.holds, 0).on;
-    if (holdCount === 0) return null;
+    if (holdCount === 0) {
+      return null;
+    }
     if (plan.overCap) {
       refuseOverCap();
       return null;
@@ -2154,9 +2472,33 @@ function SprayHoldEditorSession({
       holdsOnlyPreviewRef.current ||
       homography == null ||
       committingRef.current ||
-      refineRef.current.view
-    )
+      primaryAdmissionRef.current ||
+      refineRef.current.getSnapshot()
+    ) {
       return;
+    }
+    primaryAdmissionRef.current = true;
+    strokeContextSV.value = { ...strokeContextSV.get(), enabled: false };
+    try {
+      await waitForDrawCallbacks();
+    } finally {
+      primaryAdmissionRef.current = false;
+    }
+    // Anything still being drawn at the barrier belongs to a retired input epoch.
+    invalidateStrokeEpoch();
+    if (
+      unmountedRef.current ||
+      !viewerCanEdit ||
+      hostPaused ||
+      !canEditRef.current ||
+      committingRef.current ||
+      refineRef.current.getSnapshot()
+    ) {
+      if (!unmountedRef.current) {
+        strokeContextSV.value = { ...strokeContextSV.get(), enabled: canEditRef.current && !modePickingRef.current };
+      }
+      return;
+    }
     // Ask before taking stored holds off a live wall that climbs may use. The
     // press owns the screen while the host asks (`committingRef`), so a second
     // press waits, and a declined check leaves every edit where it was.
@@ -2170,7 +2512,10 @@ function SprayHoldEditorSession({
           stillHere: () => !unmountedRef.current,
         })
       : planPrimary();
-    if (!planned) return;
+    if (!planned) {
+      strokeContextSV.value = { ...strokeContextSV.get(), enabled: canEditRef.current && !modePickingRef.current };
+      return;
+    }
     const { plan, holdCount } = planned;
     // Keep the last on-screen edit before a network save can be interrupted.
     setHandingOver(true);
@@ -2182,7 +2527,9 @@ function SprayHoldEditorSession({
       setAskingRemoval(false);
       return;
     }
-    if (unmountedRef.current) return;
+    if (unmountedRef.current) {
+      return;
+    }
     setAskingRemoval(false);
 
     setErrorText(null);
@@ -2204,7 +2551,9 @@ function SprayHoldEditorSession({
     saveStartedAtMsRef.current = Date.now();
     try {
       await holdAutosave.runCommit(async () => {
-        if (unmountedRef.current) throw new Error('Hold editing session ended');
+        if (unmountedRef.current) {
+          throw new Error('Hold editing session ended');
+        }
         const result = await saveHolds.mutateAsync({
           wallUuid,
           versionNumber,
@@ -2220,22 +2569,30 @@ function SprayHoldEditorSession({
             seedHoldsRef.current = seedHoldsRef.current.filter((hold) => !removed.has(hold.id));
             dispatch({ type: 'MARK_REMOVED' });
             await holdAutosave.checkpointRemoved(plan.removeIds);
-            if (unmountedRef.current) throw new Error('Hold editing session ended');
+            if (unmountedRef.current) {
+              throw new Error('Hold editing session ended');
+            }
           },
         });
         // mutateAsync still settles after unmount; per-observer callbacks do not.
         await holdAutosave.acknowledge();
-        if (unmountedRef.current) return;
+        if (unmountedRef.current) {
+          return;
+        }
         dispatch({ type: 'MARK_SAVED', writtenIds: plan.writtenIds });
         awaitingSavedPayloadRef.current = true;
         celebrateThenHandOver({ ...result, holdCount });
       });
     } catch (error: unknown) {
-      if (unmountedRef.current) return;
+      if (unmountedRef.current) {
+        return;
+      }
       setHandingOver(false);
       hapticWarning();
       const refusal = sprayWallLifecycleRefusal(error);
-      if (sprayWallRefusalMeansStaleWall(refusal)) refreshSprayWall(layoutId);
+      if (sprayWallRefusalMeansStaleWall(refusal)) {
+        refreshSprayWall(layoutId);
+      }
       setErrorText(
         refusal
           ? sprayWallLifecycleMessage(refusal, t)
@@ -2310,7 +2667,9 @@ function SprayHoldEditorSession({
   const shortcutRef = useRef<(id: SprayShortcutId) => void>(() => {});
   shortcutRef.current = (id) => {
     if (holdsOnlyPreviewRef.current) {
-      if (id === 'escape') closeHoldsOnlyPreview();
+      if (id === 'escape') {
+        closeHoldsOnlyPreview();
+      }
       return;
     }
     const action = resolveSprayShortcut(id, {
@@ -2388,7 +2747,9 @@ function SprayHoldEditorSession({
 
   const pencilGestureRef = useRef<(gesture: NativePencilGesture) => void>(() => {});
   pencilGestureRef.current = (gesture) => {
-    if (holdsOnlyPreviewRef.current) return;
+    if (holdsOnlyPreviewRef.current) {
+      return;
+    }
     switch (resolvePencilGesture(gesture.preferredAction, { tablet, canEdit, tool })) {
       case 'add':
         setPencilPalette(null);
@@ -2417,7 +2778,9 @@ function SprayHoldEditorSession({
   // The palette's Draw and Corners go straight into Add with that outline shape.
   const addWithShape = useCallback(
     (shape: SprayAddShape) => {
-      if (toolRef.current !== 'add') handleToggleAddMode();
+      if (toolRef.current !== 'add') {
+        handleToggleAddMode();
+      }
       handleAddShapeChange(shape);
     },
     [handleToggleAddMode, handleAddShapeChange],
@@ -2426,7 +2789,9 @@ function SprayHoldEditorSession({
   const handlePaletteCorners = useCallback(() => addWithShape('corners'), [addWithShape]);
   // Gone when the wall locks (a save, the hand-over) or the window drops to the phone layout.
   useEffect(() => {
-    if (!tablet || !canEdit) setPencilPalette(null);
+    if (!tablet || !canEdit) {
+      setPencilPalette(null);
+    }
   }, [tablet, canEdit]);
 
   /**
@@ -2437,7 +2802,9 @@ function SprayHoldEditorSession({
    */
   const stepWallCursor = useCallback((delta: 1 | -1) => {
     announceNextRef.current = false;
-    if (!canEditRef.current) return;
+    if (!canEditRef.current) {
+      return;
+    }
     const order = readingOrderRef.current;
     const indexById = readingIndexRef.current;
     if (toolRef.current === 'join' || modePickingRef.current) {
@@ -2449,9 +2816,13 @@ function SprayHoldEditorSession({
       setJoinCursorId(next);
       return;
     }
-    if (toolRef.current !== 'edit') return;
+    if (toolRef.current !== 'edit') {
+      return;
+    }
     const next = stepReadingCursor(order, indexById, stateRef.current.selectedId, delta);
-    if (next == null) return;
+    if (next == null) {
+      return;
+    }
     setErrorText(null);
     dispatch({ type: 'SELECT', id: next });
   }, []);
@@ -2461,29 +2832,42 @@ function SprayHoldEditorSession({
    * does nothing with no cursor — never on whatever sits under the view's centre.
    */
   const activateWallCursor = useCallback(() => {
-    if (!canEditRef.current) return;
+    if (!canEditRef.current) {
+      return;
+    }
     const current = stateRef.current;
     const onWalk = (id: number | null): id is number => id != null && readingIndexRef.current.has(id);
     if (modePickingRef.current) {
       // The pick step: the cursor's ring becomes the mode's hold, if it is on.
       const targetId = joinCursorIdRef.current;
       const hold = onWalk(targetId) ? current.holds[targetId] : undefined;
-      if (!hold) return;
+      if (!hold) {
+        return;
+      }
       announceNextRef.current = true;
-      if (holdRole(hold) === 'on') pickHoldForMode(hold);
-      else refuseHoldNotOn();
+      if (holdRole(hold) === 'on') {
+        pickHoldForMode(hold);
+      } else {
+        refuseHoldNotOn();
+      }
       return;
     }
     if (toolRef.current === 'join') {
       const targetId = joinCursorIdRef.current;
-      if (!onWalk(targetId) || current.selectedId == null || targetId === current.selectedId) return;
+      if (!onWalk(targetId) || current.selectedId == null || targetId === current.selectedId) {
+        return;
+      }
       announceNextRef.current = true;
       joinHolds(current.selectedId, targetId);
       return;
     }
-    if (toolRef.current !== 'edit' || !onWalk(current.selectedId)) return;
+    if (toolRef.current !== 'edit' || !onWalk(current.selectedId)) {
+      return;
+    }
     const hold = current.holds[current.selectedId];
-    if (!hold) return;
+    if (!hold) {
+      return;
+    }
     setErrorText(null);
     announceNextRef.current = true;
     toggleHold(hold);
@@ -2497,15 +2881,20 @@ function SprayHoldEditorSession({
    */
   const addHoldAtViewCentre = useCallback(
     (viewCentreX: number, viewCentreY: number) => {
-      if (!canEditRef.current || toolRef.current !== 'edit') return;
+      if (!canEditRef.current || toolRef.current !== 'edit') {
+        return;
+      }
       setErrorText(null);
       // A zoomed photo can sit off the middle of the screen: the hold goes on
       // the nearest point of the wall, never in the dark band beside it.
       const { x: boardX, y: boardY } = clampPointToPhoto(viewCentreX, viewCentreY, photoWidth, photoHeight);
       announceNextRef.current = true;
-      const visibleHit = holdAtPoint(visibleHoldsRef.current, boardX, boardY);
-      const hiddenHit = visibleHit ? null : holdAtPoint(hiddenMaybesRef.current, boardX, boardY);
-      if (hiddenHit && !toggleHold(hiddenHit)) return;
+      const hitHolds = stateRef.getHitHolds(showMaybesRef.current);
+      const visibleHit = holdAtPoint(hitHolds.visible, boardX, boardY);
+      const hiddenHit = visibleHit ? null : holdAtPoint(hitHolds.hidden, boardX, boardY);
+      if (hiddenHit && !toggleHold(hiddenHit)) {
+        return;
+      }
       const hit = visibleHit ?? hiddenHit;
       if (hit) {
         hapticSelection();
@@ -2517,12 +2906,9 @@ function SprayHoldEditorSession({
         return;
       }
       hapticMedium();
-      // ADD_HOLD takes the next local id; selecting it straight after puts the
-      // new ring under the chip bar and the cursor.
-      const newId = stateRef.current.nextLocalId;
+      // Placement and selection share one reducer transaction.
       const geometry = holdFromTap(boardX, boardY, medianRadiusRef.current);
-      dispatch({ type: 'ADD_HOLD', geometry });
-      dispatch({ type: 'SELECT', id: newId });
+      dispatch({ type: 'ADD_HOLD', geometry, select: true });
       pulseSpotlight('add', geometry);
       recordHint('add');
     },
@@ -2533,7 +2919,9 @@ function SprayHoldEditorSession({
     (actionName: string, viewCentreX: number, viewCentreY: number) => {
       // The same lock a finger meets: nothing during the reveal, a save, or the
       // hand-over that follows it.
-      if (!canEditRef.current || committingRef.current) return;
+      if (!canEditRef.current || committingRef.current) {
+        return;
+      }
       switch (actionName) {
         case 'increment':
           stepWallCursor(1);
@@ -2575,11 +2963,16 @@ function SprayHoldEditorSession({
           role: roleLabel(holdRole(cursorHold), t),
         })
       : t('sprayEditor.a11y.noHold');
-  const wallHint = modePicking
-    ? t('sprayEditor.a11y.pickHint')
-    : tool === 'join'
-      ? t('sprayEditor.a11y.joinHint')
-      : t('sprayEditor.a11y.hint');
+  const resolveWallHint = () => {
+    if (modePicking) {
+      return t('sprayEditor.a11y.pickHint');
+    }
+    if (tool === 'join') {
+      return t('sprayEditor.a11y.joinHint');
+    }
+    return t('sprayEditor.a11y.hint');
+  };
+  const wallHint = resolveWallHint();
   const holdToolsOpen = tool === 'edit' && canEdit;
   const selectedRole = selectedHold ? holdRole(selectedHold) : null;
   const canShrinkSelected = shrinkTo != null;
@@ -2588,11 +2981,17 @@ function SprayHoldEditorSession({
   // The named actions mirror the chip bar for the picked ring's role. Switching
   // on and off is the double tap (`activate`), so it needs no action of its own.
   const wallActions = useMemo<readonly AccessibilityActionInfo[]>(() => {
-    if (!holdToolsOpen) return WALL_A11Y_ACTIONS;
+    if (!holdToolsOpen) {
+      return WALL_A11Y_ACTIONS;
+    }
     const actions: AccessibilityActionInfo[] = [...WALL_A11Y_ACTIONS];
     if (selectedRole === 'on') {
-      if (canShrinkSelected) actions.push({ name: WALL_ACTION.shrink, label: t('sprayEditor.a11y.actions.smaller') });
-      if (canGrowSelected) actions.push({ name: WALL_ACTION.grow, label: t('sprayEditor.a11y.actions.bigger') });
+      if (canShrinkSelected) {
+        actions.push({ name: WALL_ACTION.shrink, label: t('sprayEditor.a11y.actions.smaller') });
+      }
+      if (canGrowSelected) {
+        actions.push({ name: WALL_ACTION.grow, label: t('sprayEditor.a11y.actions.bigger') });
+      }
     } else if (selectedRole === 'off') {
       actions.push({ name: WALL_ACTION.delete, label: t('sprayEditor.a11y.actions.delete') });
     }
@@ -2615,7 +3014,9 @@ function SprayHoldEditorSession({
   // tap or a named action is not, so its outcome — or the error that refused
   // it — is announced once it has rendered.
   useEffect(() => {
-    if (!announceNextRef.current) return;
+    if (!announceNextRef.current) {
+      return;
+    }
     announceNextRef.current = false;
     AccessibilityInfo.announceForAccessibility(errorText ?? wallValue);
   }, [wallValue, errorText]);
@@ -2645,14 +3046,18 @@ function SprayHoldEditorSession({
       avoidTopSV.value = tabletClusterTop;
       return;
     }
-    if (dockTopRef.current != null) avoidTopSV.value = dockTopRef.current;
+    if (dockTopRef.current != null) {
+      avoidTopSV.value = dockTopRef.current;
+    }
   }, [avoidTopSV, tablet, tabletClusterTop]);
   // What a hovering Pencil would do, on the resting iPad editor only.
   const hoverShown = tablet && tool === 'edit' && canEdit;
 
   const renderInTransform = useCallback(
     (context: FilterBoardTransformContext) => {
-      if (!wall) return null;
+      if (!wall) {
+        return null;
+      }
       if (holdsOnlyPreview) {
         return (
           <SprayHoldsOnlyPreview
@@ -2940,37 +3345,44 @@ function SprayHoldEditorSession({
   const renderAboveBoard = useCallback(
     (context: FilterBoardTransformContext) => {
       // Read-only: zoom and pan, and nothing that could change the wall.
-      if (!viewerCanEdit || holdsOnlyPreview) return null;
+      if (!viewerCanEdit || holdsOnlyPreview) {
+        return null;
+      }
       // On top of whichever surface the tool uses, so its own touch-down beats
       // both that surface and the zoomed board's pan.
-      const resizeHandle =
-        focusedHold && canEdit && (tool === 'edit' || tool === 'add') ? (
-          <SprayResizeHandle
-            key={gestureEpoch}
-            scaleSV={context.scaleSV}
-            translateXSV={context.translateXSV}
-            translateYSV={context.translateYSV}
-            containerWidthSV={context.containerWidthSV}
-            containerHeightSV={context.containerHeightSV}
-            viewportWidthSV={context.viewportWidthSV}
-            viewportHeightSV={context.viewportHeightSV}
-            isPinchingSV={context.isPinchingSV}
-            pinchRef={context.pinchRef}
-            boardScale={boardScale}
-            holdId={focusedHold.id}
-            reachRatio={focusedReachRatio}
-            selectedHoldSV={selectedHoldSV}
-            dragOffsetXSV={dragOffsetXSV}
-            dragOffsetYSV={dragOffsetYSV}
-            dragHoldIdSV={dragHoldIdSV}
-            resizeScaleSV={resizeScaleSV}
-            resizeHoldIdSV={resizeHoldIdSV}
-            medianRadius={medianRadius}
-            bounds={radiusBounds}
-            avoidTopSV={avoidTopSV}
-            onResizeEnd={handleResizeEnd}
-          />
-        ) : null;
+      const resolveResizeHandle = () => {
+        if (focusedHold && canEdit && (tool === 'edit' || tool === 'add')) {
+          return (
+            <SprayResizeHandle
+              key={`resize-${gestureEpoch}`}
+              scaleSV={context.scaleSV}
+              translateXSV={context.translateXSV}
+              translateYSV={context.translateYSV}
+              containerWidthSV={context.containerWidthSV}
+              containerHeightSV={context.containerHeightSV}
+              viewportWidthSV={context.viewportWidthSV}
+              viewportHeightSV={context.viewportHeightSV}
+              isPinchingSV={context.isPinchingSV}
+              pinchRef={context.pinchRef}
+              boardScale={boardScale}
+              holdId={focusedHold.id}
+              reachRatio={focusedReachRatio}
+              selectedHoldSV={selectedHoldSV}
+              dragOffsetXSV={dragOffsetXSV}
+              dragOffsetYSV={dragOffsetYSV}
+              dragHoldIdSV={dragHoldIdSV}
+              resizeScaleSV={resizeScaleSV}
+              resizeHoldIdSV={resizeHoldIdSV}
+              medianRadius={medianRadius}
+              bounds={radiusBounds}
+              avoidTopSV={avoidTopSV}
+              onResizeEnd={handleResizeEnd}
+            />
+          );
+        }
+        return null;
+      };
+      const resizeHandle = resolveResizeHandle();
       if (tool === 'add' && addShape === 'corners') {
         return (
           <>
@@ -3002,6 +3414,7 @@ function SprayHoldEditorSession({
             <DrawStrokeOverlay
               key={gestureEpoch}
               pointsSV={draftPointsSV}
+              strokeBinding={draftStrokeBinding}
               acceptStationaryTaps
               fingerDrawSV={addDrawSV}
               scaleSV={scaleSV}
@@ -3013,7 +3426,7 @@ function SprayHoldEditorSession({
               pinchRef={context.pinchRef}
               startsOnPhotoOnly
               onStrokeStart={handleAddStrokeStart}
-              onStrokeEnd={(strokeBoardPoints) => handleAddStrokeEnd(strokeBoardPoints, scaleSV.value)}
+              onStrokeEnd={handleAddStrokeEnd}
               onStrokeCancel={handleStrokeCancel}
               loupe={loupeFeed}
               onStylusSeen={tablet ? handlePencilSeen : undefined}
@@ -3032,6 +3445,7 @@ function SprayHoldEditorSession({
           <DrawStrokeOverlay
             key={gestureEpoch}
             pointsSV={refinePointsSV}
+            strokeBinding={refineStrokeBinding}
             acceptStationaryTaps
             closeOnReturn={false}
             fingerDrawSV={fingerDrawSV}
@@ -3057,6 +3471,8 @@ function SprayHoldEditorSession({
           <DrawStrokeOverlay
             key={gestureEpoch}
             pointsSV={draftPointsSV}
+            strokeBinding={draftStrokeBinding}
+            ownedPointerInput
             fingerDrawSV={fingerDrawSV}
             scaleSV={context.scaleSV}
             translateXSV={context.translateXSV}
@@ -3111,12 +3527,15 @@ function SprayHoldEditorSession({
             hoverRadiusSV={tablet ? medianRadiusSV : undefined}
             onStylusSeen={tablet ? handlePencilSeen : undefined}
             onTwoFingerTap={tablet ? handleTwoFingerUndo : undefined}
+            drawingIdSV={drawingIdSV}
+            strokeSequenceSV={strokeSequenceSV}
             stylusAddsElsewhere={pencilSurfaceShown}
             viewCentre={viewCentre}
           >
             {pencilSurfaceShown ? (
               <SprayPencilSurface
                 pointsSV={draftPointsSV}
+                strokeBinding={draftStrokeBinding}
                 selectedHoldSV={selectedHoldSV}
                 hitHoldsSV={hitHoldsSV}
                 scaleSV={context.scaleSV}
@@ -3127,7 +3546,7 @@ function SprayHoldEditorSession({
                 boardScale={boardScale}
                 pinchRef={context.pinchRef}
                 onStrokeStart={handleStrokeStart}
-                onStrokeEnd={(strokeBoardPoints) => handlePencilStroke(strokeBoardPoints, context.scaleSV.value)}
+                onStrokeEnd={handlePencilStroke}
                 onStrokeCancel={handleStrokeCancel}
                 onStylusSeen={handlePencilSeen}
               />
@@ -3231,31 +3650,51 @@ function SprayHoldEditorSession({
     ],
     [t],
   );
-  const bannerAccessory = holdsOnlyPreview ? null : tool === 'add' ? (
-    <SegmentedControl
-      options={addShapeOptions}
-      selectedKey={addShape}
-      onSelect={handleAddShapeChange}
-      accessibilityLabel={t('sprayEditor.addShape.label')}
-    />
-  ) : tool === 'refine' && !modePicking ? (
-    <SegmentedControl
-      options={refineModeOptions}
-      selectedKey={refineMode}
-      onSelect={handleRefineModeChange}
-      accessibilityLabel={t('sprayEditor.refine.mode')}
-    />
-  ) : null;
+  const resolveBannerAccessory = () => {
+    if (holdsOnlyPreview) {
+      return null;
+    }
+    if (tool === 'add') {
+      return (
+        <SegmentedControl
+          options={addShapeOptions}
+          selectedKey={addShape}
+          onSelect={handleAddShapeChange}
+          accessibilityLabel={t('sprayEditor.addShape.label')}
+        />
+      );
+    }
+    if (tool === 'refine' && !modePicking) {
+      return (
+        <SegmentedControl
+          options={refineModeOptions}
+          selectedKey={refineMode}
+          onSelect={handleRefineModeChange}
+          accessibilityLabel={t('sprayEditor.refine.mode')}
+        />
+      );
+    }
+    return null;
+  };
+  const bannerAccessory = resolveBannerAccessory();
   const boardShowing = !isLoading && wall != null && !isUnavailable && homography != null;
   // A hint only when nothing more urgent is on the line, the rings have finished
   // arriving, and the climber is free to act on it.
-  const hint = boardShowing && hints.hint && revealDone && !banner && tool === 'edit' && canEdit ? hints.hint : null;
+  const resolveHint = () => {
+    if (boardShowing && hints.hint && revealDone && !banner && tool === 'edit' && canEdit) {
+      return hints.hint;
+    }
+    return null;
+  };
+  const hint = resolveHint();
   const hintLine = hint ? hintText(hint, t) : null;
 
   // A tip slides in without taking focus, so a screen reader would never hear
   // it. Said once each time a different one appears.
   useEffect(() => {
-    if (hintLine) AccessibilityInfo.announceForAccessibility(hintLine);
+    if (hintLine) {
+      AccessibilityInfo.announceForAccessibility(hintLine);
+    }
   }, [hintLine]);
 
   // On a phone the primary button and "?" sit in the route's header, set from
@@ -3335,20 +3774,37 @@ function SprayHoldEditorSession({
       },
     );
   }, [holdAutosave.discardRecovery, t]);
-  const draftStatusMessage =
-    draftIdentity === null
-      ? t('sprayEditor.draft.loading')
-      : holdAutosave.status === 'changed'
-        ? t('sprayEditor.draft.changed')
-        : holdAutosave.status === 'failed'
-          ? t('sprayEditor.draft.failed')
-          : holdAutosave.status === 'loading'
-            ? t('sprayEditor.draft.loading')
-            : holdAutosave.status === 'saving'
-              ? t('sprayEditor.draft.saving')
-              : holdAutosave.status === 'saved'
-                ? t('sprayEditor.draft.saved')
-                : null;
+  const resolveDraftStatusMessage = () => {
+    if (draftIdentity === null) {
+      return t('sprayEditor.draft.loading');
+    }
+    if (holdAutosave.status === 'changed') {
+      return t('sprayEditor.draft.changed');
+    }
+    if (holdAutosave.status === 'failed') {
+      return t('sprayEditor.draft.failed');
+    }
+    if (holdAutosave.status === 'loading') {
+      return t('sprayEditor.draft.loading');
+    }
+    if (holdAutosave.status === 'saving') {
+      return t('sprayEditor.draft.saving');
+    }
+    if (holdAutosave.status === 'saved') {
+      return t('sprayEditor.draft.saved');
+    }
+    return null;
+  };
+  const draftStatusMessage = resolveDraftStatusMessage();
+  const resolveDraftStatusNode = () => {
+    if (holdAutosave.status === 'failed') {
+      return <Button title={t('sprayEditor.draft.retry')} variant="text" size="small" onPress={holdAutosave.retry} />;
+    }
+    if (holdAutosave.status === 'changed') {
+      return <Button title={t('sprayEditor.draft.useSaved')} variant="text" size="small" onPress={discardRecovery} />;
+    }
+    return null;
+  };
   const draftStatusNode =
     viewerCanEdit && (draftStatusMessage || showAddLaterHint) ? (
       <View style={styles.draftStatus}>
@@ -3358,11 +3814,7 @@ function SprayHoldEditorSession({
             {draftStatusMessage}
           </Text>
         ) : null}
-        {holdAutosave.status === 'failed' ? (
-          <Button title={t('sprayEditor.draft.retry')} variant="text" size="small" onPress={holdAutosave.retry} />
-        ) : holdAutosave.status === 'changed' ? (
-          <Button title={t('sprayEditor.draft.useSaved')} variant="text" size="small" onPress={discardRecovery} />
-        ) : null}
+        {resolveDraftStatusNode()}
       </View>
     ) : null;
   const undoToastNode =
@@ -3374,10 +3826,13 @@ function SprayHoldEditorSession({
         onDismiss={dismissUndoToast}
       />
     ) : null;
-  const cornersFinishNode =
-    tool === 'add' && addShape === 'corners' && cornerCount >= MIN_CORNERS && canEdit ? (
-      <SprayCornersChipBar onFinish={takeAndCloseCorners} />
-    ) : null;
+  const resolveCornersFinishNode = () => {
+    if (tool === 'add' && addShape === 'corners' && cornerCount >= MIN_CORNERS && canEdit) {
+      return <SprayCornersChipBar onFinish={takeAndCloseCorners} />;
+    }
+    return null;
+  };
+  const cornersFinishNode = resolveCornersFinishNode();
   // The reset-zoom control: top-right on a phone, across from the count
   // capsule; on iPad the top corner away from the rail. The banner and hints
   // keep a readable column in the middle there.
@@ -3416,6 +3871,49 @@ function SprayHoldEditorSession({
   // The editor's root is the keyboard and Pencil scope itself: the native view
   // has to be an ancestor of every view a touch lands on (see
   // `SprayEditorKeyScope`). Read-only, it registers no shortcut.
+  const resolveInspector = () => {
+    if (selectedHold && selectedRole && tool === 'edit' && canEdit) {
+      return (
+        <SprayHoldInspector
+          role={selectedRole}
+          source={selectedHold.source}
+          confidence={selectedHold.confidence}
+          canShrink={shrinkTo != null}
+          canGrow={growTo != null}
+          onShrink={handleShrink}
+          onGrow={handleGrow}
+          onTrace={handleStartTrace}
+          onRefine={handleStartRefine}
+          onJoin={handleStartJoin}
+          onSwitchOff={handleSwitchSelectedOff}
+          onSwitchOn={handleSwitchSelectedOn}
+          onDelete={handleDelete}
+          canStep={readingOrder.length > 1}
+          onPrevious={handleSelectPrevious}
+          onNext={handleSelectNext}
+          onClose={handlePutDown}
+        />
+      );
+    }
+    return null;
+  };
+  const resolveDock = () => {
+    if (selectedHold && selectedRole && tool === 'edit' && canEdit) {
+      return (
+        <SprayHoldChipBar
+          role={selectedRole}
+          canShrink={shrinkTo != null}
+          canGrow={growTo != null}
+          onShrink={handleShrink}
+          onGrow={handleGrow}
+          onSwitchOff={handleSwitchSelectedOff}
+          onSwitchOn={handleSwitchSelectedOn}
+          onDelete={handleDelete}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <SprayEditorView
       headerInset={headerInset}
@@ -3517,29 +4015,7 @@ function SprayHoldEditorSession({
                 />
               ) : null
             }
-            inspector={
-              selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-                <SprayHoldInspector
-                  role={selectedRole}
-                  source={selectedHold.source}
-                  confidence={selectedHold.confidence}
-                  canShrink={shrinkTo != null}
-                  canGrow={growTo != null}
-                  onShrink={handleShrink}
-                  onGrow={handleGrow}
-                  onTrace={handleStartTrace}
-                  onRefine={handleStartRefine}
-                  onJoin={handleStartJoin}
-                  onSwitchOff={handleSwitchSelectedOff}
-                  onSwitchOn={handleSwitchSelectedOn}
-                  onDelete={handleDelete}
-                  canStep={readingOrder.length > 1}
-                  onPrevious={handleSelectPrevious}
-                  onNext={handleSelectNext}
-                  onClose={handlePutDown}
-                />
-              ) : null
-            }
+            inspector={resolveInspector()}
             dock={
               <>
                 {draftStatusNode}
@@ -3566,18 +4042,7 @@ function SprayHoldEditorSession({
                 {draftStatusNode}
                 {undoToastNode}
 
-                {selectedHold && selectedRole && tool === 'edit' && canEdit ? (
-                  <SprayHoldChipBar
-                    role={selectedRole}
-                    canShrink={shrinkTo != null}
-                    canGrow={growTo != null}
-                    onShrink={handleShrink}
-                    onGrow={handleGrow}
-                    onSwitchOff={handleSwitchSelectedOff}
-                    onSwitchOn={handleSwitchSelectedOn}
-                    onDelete={handleDelete}
-                  />
-                ) : null}
+                {resolveDock()}
 
                 {cornersFinishNode}
                 {refineBarNode}
@@ -3680,8 +4145,12 @@ const WALL_ACTION = {
 
 /** A ring's state as a screen reader says it. Literal keys, so the catalogue checks can see them. */
 function roleLabel(role: SprayHoldRole, t: Translate): string {
-  if (role === 'on') return t('sprayEditor.a11y.role.on');
-  if (role === 'maybe') return t('sprayEditor.a11y.role.maybe');
+  if (role === 'on') {
+    return t('sprayEditor.a11y.role.on');
+  }
+  if (role === 'maybe') {
+    return t('sprayEditor.a11y.role.maybe');
+  }
   return t('sprayEditor.a11y.role.off');
 }
 
@@ -3718,13 +4187,17 @@ function bannerFor({
 }): { message: string; actionLabel?: string; onAction?: () => void; tone?: 'info' | 'error' } | null {
   if (tool === 'add') {
     const done = t('sprayEditor.banner.done');
-    if (errorText) return { message: errorText, actionLabel: done, onAction: onDone, tone: 'error' };
+    if (errorText) {
+      return { message: errorText, actionLabel: done, onAction: onDone, tone: 'error' };
+    }
     const message = addShape === 'corners' ? t('sprayEditor.banner.addCorners') : t('sprayEditor.banner.addDraw');
     return { message, actionLabel: done, onAction: onDone };
   }
   if (picking && (tool === 'trace' || tool === 'refine' || tool === 'join')) {
     const cancel = t('sprayEditor.banner.cancel');
-    if (errorText) return { message: errorText, actionLabel: cancel, onAction: onCancel, tone: 'error' };
+    if (errorText) {
+      return { message: errorText, actionLabel: cancel, onAction: onCancel, tone: 'error' };
+    }
     return { message: pickBannerMessage(tool, t), actionLabel: cancel, onAction: onCancel };
   }
   if (tool === 'trace') {
@@ -3738,36 +4211,64 @@ function bannerFor({
   }
   if (tool === 'refine') {
     const cancel = t('sprayEditor.banner.cancel');
-    if (errorText) return { message: errorText, actionLabel: cancel, onAction: onCancel, tone: 'error' };
-    if (refineNotice) return { message: refineNotice, actionLabel: cancel, onAction: onCancel };
+    if (errorText) {
+      return { message: errorText, actionLabel: cancel, onAction: onCancel, tone: 'error' };
+    }
+    if (refineNotice) {
+      return { message: refineNotice, actionLabel: cancel, onAction: onCancel };
+    }
     return { message: refineBannerMessage(refineMode, pencilOnly, t), actionLabel: cancel, onAction: onCancel };
   }
-  if (errorText) return { message: errorText, tone: 'error' };
-  if (!viewerCanEdit) return { message: t('sprayEditor.readOnly') };
-  if (notice) return notice;
+  if (errorText) {
+    return { message: errorText, tone: 'error' };
+  }
+  if (!viewerCanEdit) {
+    return { message: t('sprayEditor.readOnly') };
+  }
+  if (notice) {
+    return notice;
+  }
   return null;
 }
 
 /** What a mode's pick step asks for. Literal keys, so the catalogue checks can see them. */
 function pickBannerMessage(tool: 'trace' | 'refine' | 'join', t: Translate): string {
-  if (tool === 'trace') return t('sprayEditor.banner.tracePick');
-  if (tool === 'refine') return t('sprayEditor.banner.refinePick');
+  if (tool === 'trace') {
+    return t('sprayEditor.banner.tracePick');
+  }
+  if (tool === 'refine') {
+    return t('sprayEditor.banner.refinePick');
+  }
   return t('sprayEditor.banner.joinPick');
 }
 
 function hintText(id: SprayHintId, t: Translate): string {
-  if (id === 'maybe') return t('sprayEditor.hints.maybe');
-  if (id === 'longPress') return t('sprayEditor.hints.longPress');
-  if (id === 'addHold') return t('sprayEditor.hints.addHold');
-  if (id === 'pencil') return t('sprayEditor.hints.pencil');
+  if (id === 'maybe') {
+    return t('sprayEditor.hints.maybe');
+  }
+  if (id === 'longPress') {
+    return t('sprayEditor.hints.longPress');
+  }
+  if (id === 'addHold') {
+    return t('sprayEditor.hints.addHold');
+  }
+  if (id === 'pencil') {
+    return t('sprayEditor.hints.pencil');
+  }
   return t('sprayEditor.hints.tap');
 }
 
 /** Why a Corners outline would not close. Worded for tapped corners, not a drawn loop. */
 function cornersRejectionMessage(reason: StrokeRejection, t: Translate): string {
-  if (reason === 'self-overlap') return t('sprayEditor.errors.cornersCross');
-  if (reason === 'centre-outside') return t('sprayEditor.errors.cornersHollow');
-  if (reason === 'too-few-points') return t('sprayEditor.errors.cornersTooFew');
+  if (reason === 'self-overlap') {
+    return t('sprayEditor.errors.cornersCross');
+  }
+  if (reason === 'centre-outside') {
+    return t('sprayEditor.errors.cornersHollow');
+  }
+  if (reason === 'too-few-points') {
+    return t('sprayEditor.errors.cornersTooFew');
+  }
   return rejectionMessage(reason, t);
 }
 
@@ -3781,7 +4282,9 @@ function refineBannerMessage(mode: RefineMode, pencilOnly: boolean, t: Translate
 
 /** Why a Refine stroke (or Done) was refused. Worded for a brush, not a drawn loop. */
 function refineRejectionMessage(reason: RefineRejection, t: Translate): string {
-  if (reason === 'nothing-left' || reason === 'too-few-points') return t('sprayEditor.errors.refineNothingLeft');
+  if (reason === 'nothing-left' || reason === 'too-few-points') {
+    return t('sprayEditor.errors.refineNothingLeft');
+  }
   if (reason === 'too-complex' || reason === 'self-intersecting' || reason === 'self-overlap') {
     return t('sprayEditor.errors.refineTooDetailed');
   }
@@ -3789,9 +4292,15 @@ function refineRejectionMessage(reason: RefineRejection, t: Translate): string {
 }
 
 function rejectionMessage(reason: StrokeRejection, t: Translate): string {
-  if (reason === 'centre-outside') return t('sprayEditor.errors.strokeNotClosed');
-  if (reason === 'out-of-bounds') return t('sprayEditor.errors.strokeTooBig');
-  if (reason === 'too-complex') return t('sprayEditor.errors.strokeTooDetailed');
+  if (reason === 'centre-outside') {
+    return t('sprayEditor.errors.strokeNotClosed');
+  }
+  if (reason === 'out-of-bounds') {
+    return t('sprayEditor.errors.strokeTooBig');
+  }
+  if (reason === 'too-complex') {
+    return t('sprayEditor.errors.strokeTooDetailed');
+  }
   return t('sprayEditor.errors.strokeTooShort');
 }
 

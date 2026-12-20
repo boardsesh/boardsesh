@@ -107,10 +107,11 @@ async function fixture(withPassword = false) {
   await environment.database
     .insert(accounts)
     .values({ userId, provider: 'google', providerAccountId: providerSubject, type: 'oauth' });
-  if (withPassword)
+  if (withPassword) {
     await environment.database
       .insert(userCredentials)
       .values({ userId, passwordHash: await hash(' original-password ', 4) });
+  }
   return { userId, sessionId, email, providerSubject };
 }
 const command = (
@@ -162,7 +163,9 @@ describe('backend-issued web generation/freshness proofs', () => {
       credentialProofVersion: WEB_CREDENTIAL_PROOF_VERSION,
       payload: { email: owner.email, password: ' original-password ' },
     });
-    if (reply.outcome !== 'authenticated' || !reply.credentialProof) throw new Error('Missing backend proof');
+    if (reply.outcome !== 'authenticated' || !reply.credentialProof) {
+      throw new Error('Missing backend proof');
+    }
     expect(reply.credentialProof).toMatchObject({ userId: owner.userId, generation: 0, linkGuarded: true });
     const signed = await cookie(owner.userId, reply.credentialProof.authSessionId, reply.credentialProof.generation);
     await environment.database
@@ -213,9 +216,13 @@ describe('backend-issued web generation/freshness proofs', () => {
     const owner = await fixture();
     const credential = await cookie(owner.userId, owner.sessionId);
     const before = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (before.status !== 'admitted') throw new Error('Missing source session');
+    if (before.status !== 'admitted') {
+      throw new Error('Missing source session');
+    }
     const reply = await setWebPassword(environment.database, authority, command(owner, credential));
-    if (reply.outcome !== 'set') throw new Error('Set password failed');
+    if (reply.outcome !== 'set') {
+      throw new Error('Set password failed');
+    }
     expect(reply.credentialProof).toMatchObject({
       userId: owner.userId,
       authSessionId: owner.sessionId,
@@ -324,8 +331,9 @@ describe('backend-issued web generation/freshness proofs', () => {
       { ...proof, accessToken: 'never-copy' },
       { ...proof, authenticatedAt: 'unknown' },
       { ...proof, linkGuarded: undefined },
-    ])
+    ]) {
       expect(webCredentialProofSchema.safeParse(malformed).success).toBe(false);
+    }
     const request = {
       protocolVersion: AUTH_PROTOCOL_VERSION,
       operation: 'password',
@@ -391,7 +399,9 @@ describe('backend-issued web generation/freshness proofs', () => {
         credential: actorCookie,
         secret,
       });
-      if (before.status !== 'admitted') throw new Error('Missing actor proof');
+      if (before.status !== 'admitted') {
+        throw new Error('Missing actor proof');
+      }
       const flow = randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', '');
       await recordWebOAuthIntent(environment.database, authority, secret, {
         webOAuthProtocolVersion: 1,
@@ -416,7 +426,9 @@ describe('backend-issued web generation/freshness proofs', () => {
           image: null,
         },
       });
-      if (reply.outcome !== 'resolved') throw new Error('Expected existing linked owner');
+      if (reply.outcome !== 'resolved') {
+        throw new Error('Expected existing linked owner');
+      }
       expect(reply.credentialProof).toMatchObject({
         userId: owner.userId,
         authSessionId: owner.sessionId,
@@ -443,7 +455,9 @@ describe('backend-issued web generation/freshness proofs', () => {
     const owner = await fixture();
     const credential = await cookie(owner.userId, owner.sessionId);
     const bridged = await bridgeLegacyCredential(environment.database, credential, secret, testBridgeTokenKey, 'on');
-    if (bridged.status !== 'bridged') throw new Error('Expected owned canonical session');
+    if (bridged.status !== 'bridged') {
+      throw new Error('Expected owned canonical session');
+    }
     const old = bridged.session;
     const oldToken = bridged.token;
     expect((await setWebPassword(environment.database, authority, command(owner, credential))).outcome).toBe('set');

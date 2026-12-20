@@ -9,7 +9,12 @@ import { encrypt } from '@boardsesh/crypto';
 import { createDb } from '@boardsesh/db/client';
 import { BACKGROUND_JOB_QUEUES } from '@boardsesh/db/background-jobs';
 import { auroraCredentials, backgroundJobRuns, providerSyncControls } from '@boardsesh/db/schema';
-import { acquireCredentialSyncLease, claimNextCredentialForSync, rotateLinkGeneration } from '@boardsesh/db/queries';
+import {
+  acquireCredentialSyncLease,
+  claimNextCredentialForSync,
+  rotateLinkGeneration,
+  StaleLinkGenerationError,
+} from '@boardsesh/db/queries';
 import { enqueueBackgroundJob, executeBackgroundJob, handlerForRole, type BackgroundJobPayload } from '../../jobs';
 import { InvalidJobPayloadError, type BackgroundJobContext } from '../types';
 import { providerRoutineCycleFamily } from '../provider-routine-cycle';
@@ -195,8 +200,19 @@ function recordingSync(synced: string[], afterEach?: (userId: string) => void | 
 
 function stubAuroraLogin(response: () => Response) {
   const fetchMock = vi.fn(async (input: string | URL | Request) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.endsWith('/sessions')) return response();
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.toString();
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
+    if (url.endsWith('/sessions')) {
+      return response();
+    }
     throw new Error(`Unexpected request in test: ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -248,8 +264,9 @@ describe('provider-routine-cycle', () => {
     expect(after['routine-a'].lastSyncAttemptAt!.getTime()).toBeGreaterThan(
       before['routine-a'].lastSyncAttemptAt!.getTime(),
     );
-    for (const control of await controls())
+    for (const control of await controls()) {
       expect(control).toMatchObject({ activeRunId: null, activeLeaseUntil: null });
+    }
   });
 
   it('claims nothing more once ROUTINE_CYCLE_BUDGET_MS has passed', async () => {
@@ -370,7 +387,9 @@ describe('provider-routine-cycle', () => {
       expect(credential).toMatchObject({ syncStatus: 'error', consecutiveFailures: 1, credentialFailureCount: 1 });
       expect(credential.lastSyncError).toMatch(/Login failed/);
     }
-    for (const control of await controls()) expect(control.activeRunId).toBeNull();
+    for (const control of await controls()) {
+      expect(control.activeRunId).toBeNull();
+    }
   });
 
   it('ends the cycle on a 429 with Retry-After and parks that account for the delay', async () => {
@@ -567,6 +586,38 @@ describe('runRoutineCredentialSync binds the run to the credential as it is now'
 
   beforeEach(() => {
     enqueued.length = 0;
+  });
+
+  it('skips a stale token when the credential deadline expires during the same attempt', async () => {
+    const claimed = await claim('routine-a');
+    const context = routineContext();
+    const deadline = new AbortController();
+    const newToken = encrypt('refreshed-session');
+    adapterOverride.sync = async () => {
+      await database
+        .update(auroraCredentials)
+        .set({ auroraToken: newToken })
+        .where(eq(auroraCredentials.id, claimed!.id));
+      deadline.abort();
+      throw new StaleLinkGenerationError();
+    };
+    const adapter = await loadProviderSyncAdapter(context, 'aurora');
+    const recordFailure = vi.spyOn(adapter, 'recordTransientFailure');
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
+    try {
+      expect(await runRoutineCredentialSync(context, claimed!, adapter)).toEqual({
+        result: 'skipped',
+        reason: 'STALE_LINK_GENERATION',
+      });
+      expect(recordFailure).not.toHaveBeenCalled();
+      expect((await credentials())['routine-a']).toMatchObject({
+        auroraToken: newToken,
+        consecutiveFailures: 0,
+        lastSyncError: null,
+      });
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it('skips a credential relinked between the claim and the fence, signing in with nothing', async () => {

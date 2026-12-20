@@ -14,6 +14,7 @@ export function useProfileShareOptions({ userId, displayName, isPrivate }: Profi
   const { t } = useTranslation('profile');
   return useMemo(
     () => ({
+      highlight: userId && isPrivate === false ? { kind: 'profile' as const, id: userId } : undefined,
       url: userId && isPrivate === false ? `${WEB_BASE_URL}/profile/${encodeURIComponent(userId)}` : null,
       message: t('page.shareText', { name: displayName || t('page.displayNameFallback') }),
       accessibilityLabel: t('page.shareAriaLabel'),

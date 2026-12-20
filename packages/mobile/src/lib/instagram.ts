@@ -11,10 +11,9 @@ export type OpenInstagramResult = {
 };
 
 /**
- * Open Instagram so the climber can post their reel. Instagram has no public
- * compose API, so we can't pre-fill the video or caption — the caller copies the
- * caption to the clipboard first and this just drops the user into Instagram's
- * camera. Tries the native app (`instagram://camera`); if that's rejected (app
+ * Camera fallback for beta without a sticker. The caller copies the caption
+ * first. Reels with a selected clip and sticker go through instagram-share.
+ * Tries the native app (`instagram://camera`); if that's rejected (app
  * not installed) it falls back to the website so the caller can tell the user
  * what happened instead of silently landing them on instagram.com.
  *

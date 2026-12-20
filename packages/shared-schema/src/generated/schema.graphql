@@ -1,3 +1,52 @@
+input OfflineWriteReleaseInput {
+  applicationId: String
+  platform: String!
+  appVersion: String
+  runtimeVersion: String
+  updateId: String
+  isEmbedded: Boolean
+  branch: String
+}
+
+input OfflineWriteObservationInput {
+  deliveryId: ID!
+  tableName: String!
+  operation: String!
+  queuedAt: String!
+  connectivityReason: String!
+  originRelease: OfflineWriteReleaseInput!
+  state: String!
+  observedAt: String!
+  revision: Int!
+  recovered: Boolean!
+  serverResponseAt: String
+  reconciledAt: String
+  firstDeadLetterAt: String
+  lastDeadLetterAt: String
+  observedRelease: OfflineWriteReleaseInput
+}
+
+input RecordOfflineWriteObservationsInput {
+  ownerUserId: ID!
+  observations: [OfflineWriteObservationInput!]!
+}
+
+type OfflineWriteDeliveryReceipt {
+  deliveryId: ID!
+  revision: Int!
+  serverAcceptedAt: String
+  serverRejectedAt: String
+}
+
+type RecordOfflineWriteObservationsResult {
+  receipts: [OfflineWriteDeliveryReceipt!]!
+}
+
+extend type Mutation {
+  "Private account-scoped delivery evidence, independent of product analytics consent."
+  recordOfflineWriteObservations(input: RecordOfflineWriteObservationsInput!): RecordOfflineWriteObservationsResult!
+}
+
 "Stored board metadata for global admins; separate from public UserBoard projections."
 type AdminBoard {
   uuid: ID!
@@ -223,6 +272,14 @@ type ResourcePrivacySettings {
   audience: PrivacyResourceAudience!
   locationAudience: PrivacyLocationAudience!
   inheritFollowers: Boolean!
+  """
+  "Show to friends": an Unlisted or Invite-only board is listed in the
+  friendsBoards of the owner's friends (people who follow each other; the
+  field name predates the mutual-follow rule). It grants no access: an
+  Invite-only board still needs an approved grant to climb on. No effect on
+  other audiences.
+  """
+  listedToFollowers: Boolean!
   revision: Int!
 }
 input UpdateResourcePrivacyInput {
@@ -231,6 +288,8 @@ input UpdateResourcePrivacyInput {
   audience: PrivacyResourceAudience!
   locationAudience: PrivacyLocationAudience
   inheritFollowers: Boolean
+  "Omit to keep the stored value. Saving any audience but unlisted or invite_only turns it off. See ResourcePrivacySettings.listedToFollowers."
+  listedToFollowers: Boolean
 }
 type PrivacyResourceGrant {
   displayName: String
@@ -259,6 +318,12 @@ type BoardShareLinkRedemption {
 "What a signed-out visitor holding a share link may see: the board's name only."
 type BoardShareLinkPreview {
   name: String!
+  "Board family for signed-in link holders checking rollout eligibility."
+  boardType: String
+  "Quantum configuration for signed-in link holders checking rollout eligibility."
+  layoutId: Int
+  sizeId: Int
+  setIds: String
 }
 extend type PublicUserProfile {
   isPrivate: Boolean!
@@ -307,8 +372,24 @@ extend type Mutation {
   removeFollower(userId: ID!): Boolean!
   setContentAudience(input: SetContentAudienceInput!): Boolean!
   updateResourcePrivacy(input: UpdateResourcePrivacyInput!): ResourcePrivacySettings!
+  """
+  Ask the owner to climb on a board (or join a session). Tells a board's owner
+  once (board_access_requested) while the request waits. Asking again while it
+  waits, or after the owner removed you, changes nothing and tells nobody.
+  At most 5 a day per climber.
+  """
   requestResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!): Boolean!
+  "Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved)."
   approveResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
+  """
+  Owner only. Says no to a waiting request: the request is deleted, so the
+  climber can ask again later. Not a ban (that is revokeResourceAccess); a
+  member's or removed person's grant is left as it is. True when a request was
+  waiting.
+  """
+  declineResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
+  "Take back your own waiting request. True when one was waiting."
+  cancelResourceAccessRequest(kind: PrivacyResourceKind!, resourceId: ID!): Boolean!
   revokeResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
   inviteResourceMember(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
   "Revoke the board's share link and mint a new one. Owner only; null when the board has no share link."
@@ -346,6 +427,8 @@ type Climb {
   description: String
   "Encoded hold positions and colors for lighting up the board"
   frames: String!
+  "External route identifier understood by the physical board controller. Null for boards that use the Boardsesh climb UUID directly."
+  controllerRouteUuid: ID
   "The angle the climber is browsing at. Named for the set angle historically, but every producer stamps the browsed angle here, and ticks, the queue and the BLE spill guard all key on that. See statsAngle for where the numbers below came from."
   angle: Int!
   "The angle the grade, ascents and quality on this climb were actually read from. Equals angle normally; differs when the browsed angle had no stats row and the climb own set angle supplied them: in a search that set ClimbSearchInput.crossAngleStats (issue #5405), in a by-name search on Woods, and on the Woods climb detail read (issue #5642). Null when the climb has no stats at any angle, i.e. a genuine project. Display only: show it beside the grade when it differs, never key on it. Deliberately absent from ClimbInput, so a queued climb carries no set-angle marker, because adding a field there means changing four lists at once (see queue-climb-field-contract.test.ts) and the marker is not worth that."
@@ -382,6 +465,8 @@ type Climb {
   published_at: String
   "ISO timestamp of when this climb row was created"
   created_at: String
+  "ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere."
+  updated_at: String
   "Number of animation frames encoded in the frames string. 1 for static climbs; >1 for variable-speed Aurora routes/circuits."
   framesCount: Int
   "Animation pace between frames, in Aurora's native unit (treated as milliseconds). 0 when not set."
@@ -491,6 +576,8 @@ input ClimbInput {
   name: String!
   description: String
   frames: String!
+  "External route identifier understood by the physical board controller."
+  controllerRouteUuid: ID
   angle: Int!
   ascensionist_count: Int!
   difficulty: String!
@@ -609,6 +696,8 @@ input ClimbSearchInput {
   onlyWideClimbs: Boolean
   "Only show climbs that have a beta video"
   onlyWithBetaVideos: Boolean
+  "Only climbs carrying any of these rule tokens (method_footless, campus, no_match, ...)"
+  characteristicsAny: [String!]
   "Hold filter object: { holdId: 'ANY' | 'NOT', ... }"
   holdsFilter: JSON
   "Hide climbs the user has attempted (requires auth)"
@@ -647,6 +736,10 @@ input ClimbSearchInput {
   zoneBox: ZoneBoxInput
   "How the zone should match climb holds. Defaults to allHolds when omitted."
   zoneMode: ZoneMatchMode
+  "Occupied placement IDs from a confirmed Quantum controller roster. Controller identities are never sent."
+  occupiedPlacementIds: [Int!]
+  "Maximum occupied holds a climb may share: 0 for none, 1 for at most one. Omit to disable."
+  maxOccupiedOverlap: Int
 }
 
 """
@@ -1709,6 +1802,19 @@ type Tick {
 """
 Input for recording a climb attempt.
 """
+enum TickReportingTimePrecision {
+  instant
+  day
+}
+
+input TickReportingTimeInput {
+  precision: TickReportingTimePrecision!
+  "The chosen calendar date, in YYYY-MM-DD form, for a day-only tick."
+  date: String
+  "IANA zone of the author’s chosen calendar date."
+  timeZone: String
+}
+
 input SaveTickInput {
   privacy: PrivacyPublicationInput
   "Optional client-generated UUID for offline idempotent replay"
@@ -1737,6 +1843,7 @@ input SaveTickInput {
   comment: String!
   "When the climb was attempted (ISO 8601)"
   climbedAt: String!
+  reportingTime: TickReportingTimeInput
   "Session ID if in a session"
   sessionId: String
   "Layout ID for board resolution"
@@ -1775,6 +1882,7 @@ input UpdateTickInput {
   comment: String
   "When the climb was attempted (ISO 8601)"
   climbedAt: String
+  reportingTime: TickReportingTimeInput
   "Board angle to move this ascent to"
   angle: Int
 }
@@ -2683,6 +2791,566 @@ type UserClimbPercentile {
   totalActiveUsers: Int!
 }
 
+"What a Profile summary covers: one local month, one local calendar year, or everything."
+enum ProfileSummaryPeriod {
+  month
+  year
+  allTime
+}
+
+"""
+How long a monthly recap is. Both are built from the month's own ticks: full
+from 10 sends, soFar under 10 (a shorter story). Apps from before short
+months told the month read soFar as a story of all time; the name is kept for them.
+"""
+enum ProfileRecapKind {
+  full
+  soFar
+}
+
+input ProfileSummaryInput {
+  period: ProfileSummaryPeriod!
+  "YYYY-MM, read when period is month. Missing means the viewer's current local month."
+  month: String
+  "Read when period is year. Missing means the viewer's current local year."
+  year: Int
+  "One board type. Missing means every board."
+  boardType: String
+  "One layout of boardType. Ignored without boardType."
+  layoutId: Int
+  """
+  IANA zone the months, days and weeks are read in (e.g. "Australia/Sydney"),
+  so a send at 23:30 local on the 31st belongs to that month. Defaults to UTC
+  when absent or unrecognised.
+  """
+  timeZone: String
+}
+
+"A grade with the board it was set on: MoonBoard labels its difficulty ids its own way."
+type ProfileGradeRef {
+  difficulty: Int!
+  boardType: String!
+}
+
+"The scope the summary actually covers, and what the scope menu can offer."
+type ProfileSummaryScope {
+  period: ProfileSummaryPeriod!
+  "YYYY-MM when period is month."
+  month: String
+  "The year when period is year."
+  year: Int
+  requestedPeriod: ProfileSummaryPeriod!
+  requestedMonth: String
+  requestedYear: Int
+  "The requested month or year had no send on the chosen board, so the summary covers all time."
+  fellBackToAllTime: Boolean!
+  "Null means every board."
+  boardType: String
+  "Null means every layout of boardType."
+  layoutId: Int
+  "Local months with a send on the chosen board, newest first (YYYY-MM)."
+  availableMonths: [String!]!
+  "Local years with a send on the chosen board, newest first."
+  availableYears: [Int!]!
+  "The zone the days were read in: the requested one, or UTC."
+  timeZone: String!
+}
+
+type ProfileHeroParams {
+  "Distinct climbs sent in what the summary covers."
+  sends: Int!
+  "Sessions in what the summary covers (totals.sessions), attempt-only ones included."
+  sessions: Int!
+  "Local days with any tick in what the summary covers (totals.climbingDays)."
+  climbingDays: Int!
+  "YYYY-MM: the summary's month, or for a soFar sentence the month that had no send."
+  month: String
+  year: Int
+  hardest: ProfileGradeRef
+}
+
+"The sentence at the top of the Profile, as an i18n key (hero.self.month, hero.other.soFarUngraded, ...) and its parameters."
+type ProfileHeroSentence {
+  key: String!
+  params: ProfileHeroParams!
+}
+
+type ProfileSummaryTotals {
+  "Every tick in scope, attempts included."
+  ticks: Int!
+  "Distinct climbs sent (flash or send), whatever the angle."
+  sends: Int!
+  "Distinct climbs with a flash."
+  flashes: Int!
+  sessions: Int!
+  "Distinct local days with any tick."
+  climbingDays: Int!
+  "The hardest graded send, the latest one on a tie."
+  hardest: ProfileGradeRef
+  "Some tick anywhere in the climber's logbook, on any board and date, was imported rather than logged in Boardsesh: the account's answer, the same whatever the scope. Null unless the viewer is the profile's owner."
+  hasImportedTicks: Boolean
+}
+
+"One row of the scope menu's board list: sends and ticks per board type and layout in the resolved period."
+type ProfileBoardCount {
+  boardType: String!
+  layoutId: Int
+  sends: Int!
+  ticks: Int!
+}
+
+type ProfileAngleCount {
+  angle: Int!
+  sends: Int!
+  ticks: Int!
+}
+
+"""
+Distinct climbs sent at one grade on one board; flashes is the part of sends
+that was flashed. Label it on its board's scale: MoonBoard reads id 16 as
+6A/V2 where every other board reads 6a/V3.
+"""
+type ProfileGradePyramidRow {
+  difficulty: Int!
+  "The board the row's sends are on, which decides how its grade reads."
+  boardType: String!
+  sends: Int!
+  flashes: Int!
+}
+
+"One climb at one angle on the top-sends shelf, with what a board thumbnail needs to draw it."
+type ProfileTopSend {
+  boardType: String!
+  layoutId: Int
+  climbUuid: String!
+  climbName: String
+  angle: Int!
+  isMirror: Boolean!
+  "The hardest grade it was sent at."
+  difficulty: Int!
+  "flash or send."
+  status: TickStatus!
+  "ISO 8601 instant of the send shown."
+  climbedAt: String!
+  "Local date of the send shown, YYYY-MM-DD."
+  date: String!
+  "Hold frames of the climb. Null when the climb row is gone or hidden from the viewer."
+  frames: String
+  "The board to draw it on: the board it was logged on, else the climber's own board it fits."
+  renderBoard: RenderBoardConfig
+}
+
+"One local month of the month-by-month series and the climbing-days calendar."
+type ProfileMonthEntry {
+  month: String!
+  sends: Int!
+  flashes: Int!
+  ticks: Int!
+  hardest: ProfileGradeRef
+  "Local dates with any tick, oldest first (YYYY-MM-DD)."
+  climbingDays: [String!]!
+}
+
+"One local ISO week (Monday to Sunday) of the trailing weekly series."
+type ProfileWeekEntry {
+  "The week's Monday, YYYY-MM-DD."
+  weekStart: String!
+  "Distinct climbs sent that week."
+  sends: Int!
+  "Every tick that week, attempts included."
+  ticks: Int!
+  "Distinct sessions that week. A session running past Sunday midnight counts in both weeks."
+  sessions: Int!
+  "Distinct local days with any tick."
+  climbingDays: Int!
+}
+
+"How many weeks of the weekly series had any tick, attempts included."
+type ProfileConsistency {
+  activeWeeks: Int!
+  "Always 12, the length of weekSeries."
+  totalWeeks: Int!
+}
+
+"One send in a recap session."
+type ProfileRecapTile {
+  difficulty: Int
+  status: TickStatus!
+  boardType: String!
+}
+
+type ProfileRecapSession {
+  "Opaque, stable within one response."
+  key: String!
+  date: String!
+  startedAt: String!
+  ticks: Int!
+  tiles: [ProfileRecapTile!]!
+}
+
+type ProfileRecap {
+  month: String!
+  kind: ProfileRecapKind!
+  totals: ProfileSummaryTotals!
+  grades: [ProfileGradePyramidRow!]!
+  topSend: ProfileTopSend
+  sessions: [ProfileRecapSession!]!
+}
+
+"Whether a year holds a recap: ready from 10 sends, belowThreshold under it."
+enum ProfileYearRecapStatus {
+  ready
+  belowThreshold
+}
+
+"The day with the most climbs first sent."
+type ProfileRecapBusiestDay {
+  "YYYY-MM-DD."
+  date: String!
+  sends: Int!
+}
+
+"One month of a year recap."
+type ProfileYearRecapMonth {
+  "YYYY-MM."
+  month: String!
+  "Climbs first sent that month, so the twelve months add up to the year's sends."
+  sends: Int!
+  "Local days with any tick that month, attempts included."
+  climbingDays: Int!
+}
+
+"Sends on one board type in a year recap. Board types never share a climb, so these add up to the year's sends."
+type ProfileYearRecapBoard {
+  boardType: String!
+  sends: Int!
+}
+
+"""
+One board's sends in a year recap. layoutId is null when the board type alone is
+the unit: a spray wall, or a climb whose layout is unknown.
+"""
+type ProfileYearRecapBoardShare {
+  boardType: String!
+  layoutId: Int
+  sends: Int!
+}
+
+"""
+The board and layout with the most sends in a year recap, built by
+buildYearTopBoard. Ties go to more climbing days, then the most recent send.
+Its sends and the others' add up to the year's sends.
+"""
+type ProfileYearRecapTopBoard {
+  boardType: String!
+  "Null when the board type alone is the unit: a spray wall, or a layout that is not known."
+  layoutId: Int
+  "Distinct climbs sent on it."
+  sends: Int!
+  "Local days with any tick on it, attempts included."
+  climbingDays: Int!
+  "The angle with the most of its sends. Null for a spray wall, whose angle is set when it is built."
+  angle: Int
+  "Every send on it was at angle."
+  everySendAtAngle: Boolean!
+  "Every other board with a send in the year, most climbed first."
+  others: [ProfileYearRecapBoardShare!]!
+}
+
+"One local calendar year on the chosen board, built by buildYearRecap."
+type ProfileYearRecap {
+  year: Int!
+  totals: ProfileSummaryTotals!
+  "Exactly twelve, January first, empty months as zeros."
+  months: [ProfileYearRecapMonth!]!
+  "The year's local dates with any tick, ascending (YYYY-MM-DD)."
+  climbedDates: [String!]!
+  busiestDay: ProfileRecapBusiestDay
+  "Sends per board type, most first."
+  boards: [ProfileYearRecapBoard!]!
+  "The most climbed board and layout of the year, with every other one. Null when nothing was sent."
+  topBoard: ProfileYearRecapTopBoard
+  "Up to three different climbs, hardest first."
+  topSends: [ProfileTopSend!]!
+  grades: [ProfileGradePyramidRow!]!
+}
+
+"What the requested year holds: its recap, or under 10 sends only how many it has."
+type ProfileYearRecapResult {
+  year: Int!
+  status: ProfileYearRecapStatus!
+  "Distinct climbs sent in the year on the chosen board."
+  sends: Int!
+  "Present only when status is ready."
+  recap: ProfileYearRecap
+}
+
+"Everything the Profile tab draws for one scope."
+type ProfileSummary {
+  scope: ProfileSummaryScope!
+  hero: ProfileHeroSentence!
+  totals: ProfileSummaryTotals!
+  "Every board and layout in the resolved period, whichever is chosen."
+  boards: [ProfileBoardCount!]!
+  angles: [ProfileAngleCount!]!
+  "Hardest grade first, one row per grade and board, only grades with a send."
+  gradePyramid: [ProfileGradePyramidRow!]!
+  "At most 12, hardest first."
+  topSends: [ProfileTopSend!]!
+  monthSeries: [ProfileMonthEntry!]!
+  """
+  Exactly 12 local ISO weeks on the chosen board, oldest first, empty weeks
+  included. They end with the current week, or with the last week of a past
+  month or year in scope. Not filtered by period.
+  """
+  weekSeries: [ProfileWeekEntry!]!
+  consistency: ProfileConsistency!
+  "The month the calendar and the recap describe (YYYY-MM)."
+  focusMonth: String
+  recap: ProfileRecap
+  """
+  The requested year's recap, whenever period is year (a year that fell back
+  to all time reads as one with no sends). Null for a month or all time.
+  """
+  yearRecap: ProfileYearRecapResult
+}
+
+extend type Query {
+  """
+  A climber's Profile summary for one scope, computed from the ticks the
+  viewer may see (the userTicks rules). Readable without signing in.
+  """
+  profileSummary(userId: ID!, input: ProfileSummaryInput!): ProfileSummary!
+}
+
+"""
+The month or year a recap share image shows: the signed-in climber's own,
+read like ProfileSummaryInput. Exactly one of month and year.
+"""
+input ProfileRecapShareLinkInput {
+  "YYYY-MM, from 2000-01 to the current month in timeZone."
+  month: String
+  "A calendar year, from 2000 to the current year in timeZone."
+  year: Int
+  "IANA zone the month is read in. Defaults to UTC when absent or unrecognised."
+  timeZone: String
+  "One board type. Missing means every board."
+  boardType: String
+}
+
+"""
+A link to the recap share image (GET /og/profile-recap) that opens even when
+the profile is private. Signed over the climber, month or year, zone and board, and
+good for 24 hours; anyone holding it sees the image, nothing else.
+"""
+type ProfileRecapShareLink {
+  "The image URL. Treat it as a share target, not something to store."
+  url: String!
+  "ISO 8601. Ask for another one after this."
+  expiresAt: String!
+}
+
+extend type Mutation {
+  "Mint a 24-hour link to the signed-in climber's own recap share image."
+  createProfileRecapShareLink(input: ProfileRecapShareLinkInput!): ProfileRecapShareLink!
+}
+
+enum InstagramArtworkKind {
+  climb
+  playlist
+  profile
+  session
+  month
+  year
+}
+
+enum SessionArtworkScope {
+  personal
+  crew
+  both
+}
+
+extend type SessionDetail {
+  "Which completed session results this viewer can export. Null for live sessions and nonparticipants."
+  artworkScope: SessionArtworkScope
+}
+
+enum InstagramArtworkStyle {
+  card
+  minimal
+  visual
+  "Compact transparent climb overlay for beta footage."
+  beta
+  "Climb name, grade and angle without a board diagram."
+  text
+}
+
+input InstagramArtworkInput {
+  kind: InstagramArtworkKind!
+  style: InstagramArtworkStyle!
+  branded: Boolean!
+  gradeFormat: String!
+  "Climb, playlist, profile or completed session identifier. Monthly and yearly recaps always belong to the caller."
+  id: ID
+  boardType: String
+  layoutId: Int
+  sizeId: Int
+  setIds: String
+  angle: Int
+  mirrored: Boolean
+  crew: Boolean
+  "YYYY-MM or YYYY for the selected recap."
+  period: String
+  timeZone: String
+}
+
+extend type Mutation {
+  "Creates a private PNG data URL for the current viewer, or null if unavailable."
+  createInstagramArtwork(input: InstagramArtworkInput!): String
+}
+
+"One board, layout and angle: the unit a benchmark list is counted per."
+input ProfileBenchmarkSetupInput {
+  boardType: String!
+  layoutId: Int!
+  angle: Int!
+}
+
+input ProfileBenchmarksInput {
+  "The Profile scope's board. Lists only its setups and picks the default among them. Missing means every board."
+  boardType: String
+  "One layout of boardType. Ignored without boardType."
+  layoutId: Int
+  """
+  One setup by name. Missing means the setup with the most benchmark sends in
+  scope. It picks what setup, grades, overall and closest describe; period still
+  covers every setup in scope.
+  """
+  setup: ProfileBenchmarkSetupInput
+  "YYYY-MM: the recap's month, for period. Wins over year."
+  month: String
+  "The recap's year, for period, when month is missing."
+  year: Int
+  "IANA zone a send's local date is read in, as ProfileSummaryInput.timeZone. Defaults to UTC."
+  timeZone: String
+}
+
+"A setup with its counts. done and total are cumulative: every send ever, whatever the Profile's period."
+type ProfileBenchmarkSetup {
+  boardType: String!
+  layoutId: Int!
+  angle: Int!
+  "The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. A label, never a maker's endorsement."
+  benchmarkTerm: String!
+  "The size counted for: the wall the climber logged most of these benchmark sends on. Null when no wall is known, and then every size counts."
+  sizeId: Int
+  "The hold sets counted for, from the same wall. Null when no wall is known."
+  setIds: [Int!]
+  "Benchmarks of this setup sent (flash or send) at its angle."
+  done: Int!
+  "Benchmarks on the list that fit the wall, plus any of them sent elsewhere."
+  total: Int!
+  "Benchmarks of this setup first sent in the requested month or year. 0 without one."
+  firstSendsInPeriod: Int!
+  """
+  Difficulty ids of this setup's grades whose last benchmark was first sent in
+  the requested month or year, easiest first. Empty without one. Label them on
+  this setup's board.
+  """
+  completedGradesInPeriod: [Int!]!
+}
+
+"""
+One grade of a setup's list. difficulty is the list's own grade, never the
+crowd's; label it on the setup's board, which may read ids its own way.
+"""
+type ProfileBenchmarkGrade {
+  difficulty: Int!
+  done: Int!
+  total: Int!
+  "Local date (YYYY-MM-DD) the last benchmark of the grade was first sent, when every one is. Null while one is to do."
+  completedOn: String
+}
+
+type ProfileBenchmarkTotals {
+  done: Int!
+  total: Int!
+}
+
+"A benchmark first sent in the period, with what a board thumbnail needs to draw it."
+type ProfileBenchmarkClimb {
+  boardType: String!
+  layoutId: Int!
+  climbUuid: String!
+  climbName: String
+  angle: Int!
+  "The list's grade."
+  difficulty: Int!
+  "How the first send went: flash or send."
+  status: TickStatus!
+  "ISO 8601 instant of the first send."
+  climbedAt: String!
+  "Local date of the first send, YYYY-MM-DD."
+  date: String!
+  frames: String
+  "The board to draw it on: the wall it was logged on, else the climber's own board it fits."
+  renderBoard: RenderBoardConfig
+}
+
+"""
+What happened in the requested month or year on every setup in scope (every
+board when boardType is missing), whichever setup is answered: the recap's
+numbers.
+"""
+type ProfileBenchmarkPeriod {
+  month: String
+  year: Int
+  """
+  Benchmarks first sent in the period on every setup in scope: the sum of
+  setups[].firstSendsInPeriod. A climb that is a benchmark at two angles is two
+  list entries and counts once per angle.
+  """
+  firstSends: Int!
+  "Up to three of them from any setup in scope, hardest first, then the latest first send. Each names its board, layout and angle."
+  examples: [ProfileBenchmarkClimb!]!
+  """
+  The answered setup's completedGradesInPeriod: difficulty ids of its grades
+  whose last benchmark was first sent in the period, easiest first. Empty when no
+  setup is answered. Ids from two lists are two different grades, so every
+  other setup's are on setups[].completedGradesInPeriod.
+  """
+  completedGrades: [Int!]!
+}
+
+type ProfileBenchmarks {
+  "The setup the grades describe. Null when the scope has no benchmark send, or the setup asked for has no list."
+  setup: ProfileBenchmarkSetup
+  "Every setup in scope with a benchmark send, most sends first: the setup picker's rows."
+  setups: [ProfileBenchmarkSetup!]!
+  "The setup's grades, easiest first, only grades with a benchmark."
+  grades: [ProfileBenchmarkGrade!]!
+  overall: ProfileBenchmarkTotals!
+  """
+  The started, unfinished grade with the highest share done (ties: fewer left,
+  then the easier grade), on the difficulty-id scale. A client that merges ids
+  reading alike (4a, 4b and 4c are all V0) recomputes it from the merged rows
+  with closestBenchmarkGrade.
+  """
+  closest: ProfileBenchmarkGrade
+  "Null without month or year. With one it is never null, even when nothing is in scope."
+  period: ProfileBenchmarkPeriod
+  "The zone the dates were read in: the requested one, or UTC."
+  timeZone: String!
+}
+
+extend type Query {
+  """
+  A climber's benchmark completion, from the ticks the viewer may see (the
+  userTicks rules). Readable without signing in.
+  """
+  profileBenchmarks(userId: ID!, input: ProfileBenchmarksInput!): ProfileBenchmarks!
+}
+
 # ============================================
 # Playlist Types
 # ============================================
@@ -2727,6 +3395,61 @@ type Playlist {
   isPinnedByMe: Boolean!
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
   gradeSummary: PlaylistGradeSummary
+  "Who made it: the owner's public name and picture. Null only for a playlist with no owner."
+  creator: PlaylistCreatorSummary
+  """
+  "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
+  a follow from an older app counts too, and a climber who did both counts once.
+  """
+  saveCount: Int!
+  "Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated."
+  isSavedByMe: Boolean!
+  """
+  The layout it is for: layoutId, else the layout most of its climbs are on
+  (how Discover scopes a synced circuit). Null when neither says one layout.
+  """
+  primaryLayoutId: Int
+  "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+  layoutName: String
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
+}
+
+"""
+One climb on a playlist's cover: enough to draw it on the playlist's board.
+Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+"""
+type PlaylistCoverClimb {
+  "Climb UUID"
+  uuid: ID!
+  "Encoded hold positions and colors"
+  frames: String!
+  "Layout the climb was set on"
+  layoutId: Int!
+  "Product sizes the climb fits on. Null when the server has no compatibility data for it."
+  compatibleSizeIds: [Int!]
+  "The angle it was added to the playlist at, else the setter's angle. Null when neither is known."
+  angle: Int
+}
+
+"""
+A playlist creator's public name and picture, the same two fields their
+public profile shows. Open their profile with userId.
+"""
+type PlaylistCreatorSummary {
+  "User ID"
+  userId: ID!
+  "Display name"
+  displayName: String!
+  "Avatar URL"
+  avatarUrl: String
 }
 
 """
@@ -2849,9 +3572,25 @@ input GetUserPlaylistsInput {
 }
 
 """
+Which playlists a library list holds. OWNED is the ones you made, SAVED the
+ones you saved (pinned, or followed from an older app), your own pinned ones
+included, and ALL both.
+"""
+enum PlaylistLibrarySource {
+  OWNED
+  SAVED
+  ALL
+}
+
+"""
 Input for getting all user's playlists across boards.
 """
 input GetAllUserPlaylistsInput {
+  """
+  Which playlists to list. Omitted means OWNED, the list this query always
+  returned. SAVED and ALL are ordered by when you last saved or used each one.
+  """
+  source: PlaylistLibrarySource
   "Optional filter by board type"
   boardType: String
   "Optional filter by layout ID (includes playlists with null layoutId)"
@@ -2872,6 +3611,36 @@ type AllUserPlaylistsResult {
   totalCount: Int!
   "Whether more are available"
   hasMore: Boolean!
+  """
+  Playlists of the same source that the board filter left out: "4 more saved
+  on other boards". Null when no boardType or layoutId was given. Only counted
+  when selected.
+  """
+  otherBoardsCount: Int
+}
+
+"""
+Input for saving or unsaving a playlist.
+"""
+input SavePlaylistInput {
+  "The playlist UUID"
+  playlistUuid: ID!
+}
+
+"""
+Input for a climber's public playlists, for their profile and "More by".
+"""
+input UserPublicPlaylistsInput {
+  "Whose playlists"
+  userId: ID!
+  "Optional filter by board type. Omit for every board."
+  boardType: String
+  "Sort by: 'recent' (default) or 'popular' (most saved, then size)"
+  sortBy: String
+  "Page number (0-indexed)"
+  page: Int
+  "Page size (max 100)"
+  pageSize: Int
 }
 
 """
@@ -3116,6 +3885,8 @@ type PlaylistCreator {
   userId: ID!
   "Display name"
   displayName: String!
+  "Avatar URL. Set by search's creators; playlistCreators with a board and layout leaves it null."
+  avatarUrl: String
   "Number of public playlists"
   playlistCount: Int!
 }
@@ -3150,10 +3921,40 @@ type DiscoverablePlaylist {
   creatorId: ID!
   "Creator's display name"
   creatorName: String!
+  "Who made it, with their profile picture. Open their profile with creator.userId."
+  creator: PlaylistCreatorSummary!
+  """
+  "Saved by N": climbers other than the owner who saved it (pinned, or followed
+  from an older app). The 'popular' sort orders by this number.
+  """
+  saveCount: Int!
+  """
+  The layout it is for: layoutId, else the layout most of its climbs are on
+  (how Discover scopes a synced circuit). Null when neither says one layout.
+  """
+  primaryLayoutId: Int
+  "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
+  layoutName: String
   "Whether this is a system-generated recommendation playlist"
   isGeneratedRecommendation: Boolean!
+  """
+  Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems', 'fresh' or
+  'new-benchmarks' today (more may come). Null for a playlist a climber made.
+  """
+  generatedKind: String
+  "The board angle a Boardsesh mix was picked for. Null for a playlist a climber made."
+  generatedAngle: Int
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
   gradeSummary: PlaylistGradeSummary
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
 }
 
 """
@@ -3186,7 +3987,11 @@ input DiscoverPlaylistsInput {
   boardType: String
   "Layout ID (optional — omit to discover across all layouts)"
   layoutId: Int
-  "Board size ID for generated recommendation filters"
+  """
+  Board size ID for generated recommendation filters. With generatedRecommendation:
+  true, boardType and layoutId, a new-benchmarks list counts only the climbs that
+  fit this size, and drops out when none does.
+  """
   sizeId: Int
   "Board angle for generated recommendation filters"
   angle: Int
@@ -3202,6 +4007,18 @@ input DiscoverPlaylistsInput {
   maxClimbs: Int
   "Filter by generated recommendation status"
   generatedRecommendation: Boolean
+  """
+  Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems', 'fresh' or
+  'new-benchmarks', the same slug DiscoverablePlaylist.generatedKind returns. Read
+  from the stored key, not the list's name. Any other value is a validation error,
+  and so is combining it with generatedRecommendation: false.
+  """
+  generatedKind: String
+  """
+  Leave out Boardsesh mixes of these kinds (same slugs as generatedKind); a
+  climber's playlist is never left out by it. Any other value is a validation error.
+  """
+  excludeGeneratedKinds: [String!]
   """
   Only playlists whose grade band starts at or above this difficulty id: the
   10th-percentile grade is >= minGrade, so one easy warm-up does not let a hard
@@ -3219,7 +4036,7 @@ input DiscoverPlaylistsInput {
   from the viewer's follows. Signed out, the result is empty.
   """
   followedOnly: Boolean
-  "Sort by: 'recent' (default) or 'popular' (climbers who pinned or followed it, then size)"
+  "Sort by: 'recent' (default) or 'popular' (saveCount, then size)"
   sortBy: String
   "Page number"
   page: Int
@@ -3247,6 +4064,17 @@ input SearchPlaylistsInput {
   query: String!
   "Optional board type filter"
   boardType: String
+  "Optional layout filter, with boardType. Same layout rule as discoverPlaylists."
+  layoutId: Int
+  "Rank playlists on this board type first without filtering the others out"
+  preferBoardType: String
+  "With preferBoardType: rank this layout above the rest of the board type"
+  preferLayoutId: Int
+  """
+  true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+  for both. totalCount counts the same rows.
+  """
+  generatedRecommendation: Boolean
   "Max results to return"
   limit: Int
   "Offset for pagination"
@@ -3263,18 +4091,62 @@ type SearchPlaylistsResult {
   totalCount: Int!
   "Whether more are available"
   hasMore: Boolean!
+  """
+  Climbers whose name matches the query and who made public playlists, most
+  playlists first (on preferBoardType first, when given), at most 10. Counted
+  on boardType when it is set. Empty on later pages (offset > 0).
+  """
+  creators: [PlaylistCreator!]!
 }
 
 """
 Input for getting playlist creators.
 """
 input GetPlaylistCreatorsInput {
-  "Board type"
-  boardType: String!
-  "Layout ID"
-  layoutId: Int!
+  "Board type. Omit for creators on every board."
+  boardType: String
+  "Layout ID, with boardType. Omit for every layout."
+  layoutId: Int
   "Search query for autocomplete"
   searchQuery: String
+}
+
+"""
+Input for playlistScopeCounts.
+"""
+input PlaylistScopeCountsInput {
+  "The active board type"
+  boardType: String!
+  "The active layout. Omit and layoutCount is 0, every layout is listed in otherLayouts."
+  layoutId: Int
+}
+
+"""
+How many community playlists Discover has at each width. Counted like the
+community shelves: public, at least one climb, not generated, visible to the
+viewer, and not the viewer's own.
+"""
+type PlaylistScopeCounts {
+  boardType: String!
+  layoutId: Int
+  "On this layout (by the same layout rule as discoverPlaylists)"
+  layoutCount: Int!
+  "On every layout of this board type, including playlists on no single layout"
+  boardTypeCount: Int!
+  "On every board"
+  allBoardsCount: Int!
+  "Each other layout of this board type with at least one, most first. Always empty for spray walls."
+  otherLayouts: [PlaylistLayoutCount!]!
+}
+
+"""
+Community playlists on one layout.
+"""
+type PlaylistLayoutCount {
+  layoutId: Int!
+  "Catalogue name, e.g. MoonBoard 2016. Null when unknown."
+  layoutName: String
+  count: Int!
 }
 
 """
@@ -3427,6 +4299,31 @@ type ObservedBoardSerialMatch {
   boardType: String!
   observedSerialNumber: String!
   candidates: [UserBoard!]!
+  """
+  Lined up with candidates: entry i is candidate i's request card, or null.
+  Only a signed-in viewer gets cards: an account at least 7 days old with a
+  verified email, only for an Invite-only home board they cannot open whose
+  owner they follow and who follows them back (the board is in their Friends'
+  boards), and at most 10 distinct boards an hour, 15 a UTC day and 40 in 30
+  days. Every other
+  entry is null, and the candidate stays the anonymous stub it always was.
+  """
+  candidateRequestCards: [SerialBoardRequestCard]!
+}
+"""
+A private home board heard over Bluetooth that the viewer cannot open: whose
+it is, so they can ask to climb on it (requestResourceAccess with the
+preview's uuid). The preview's name is the board type, never the board's own
+name. Never the location, slug, serial, presence ids, counts or the owner's id.
+"""
+type SerialBoardRequestCard {
+  preview: FriendBoardPreview!
+  "Profile display name, falling back to the account name"
+  ownerDisplayName: String
+  "Profile avatar, falling back to the account image"
+  ownerAvatarUrl: String
+  "The viewer already asked and the owner has not answered."
+  requested: Boolean!
 }
 "A public climb preview without sender identity. See each field for its presence or logbook source."
 type BoardDiscoveryClimb {
@@ -3576,6 +4473,18 @@ type UserBoard {
   timerName: String
   "Whether the current viewer may edit this board (owner, community admin/leader for its board type, or owner/admin of its linked gym)"
   canEdit: Boolean!
+  "Whether the current viewer may delete this board with deleteBoard: its owner; the owner or an admin of its linked gym, on a synced (system-owned) board only; or a global admin. False for a deleted board and when signed out."
+  canDelete: Boolean!
+  """
+  Whether the current viewer may take this board off its gym's listing. True when
+  the board is linked to a gym and the viewer is its owner (call linkBoardToGym
+  with gymUuid null) or can edit that gym: its owner, a gym admin or editor, or a
+  community admin/leader covering it (call detachBoardFromGym). Gym staff use this
+  instead of deleting a climber's board. A synced (system-owned) board is deleted,
+  not removed: false for it unless the viewer is a global admin. False when
+  signed out.
+  """
+  canRemoveFromGym: Boolean!
   "Whether the current viewer has pinned this board to the front of their board list (false when unauthenticated)"
   isPinnedByMe: Boolean!
 }
@@ -3590,6 +4499,78 @@ type UserBoardConnection {
   totalCount: Int!
   "Whether more boards are available"
   hasMore: Boolean!
+}
+
+"""
+What the viewer may do on a friend's board (friendsBoards).
+"""
+enum FriendBoardAccess {
+  "The viewer can open and climb on it: FriendBoard.board is set."
+  CAN_CLIMB
+  "An Invite-only board its owner shows to friends, with no approved grant. The viewer may ask to climb (requestResourceAccess)."
+  CAN_REQUEST
+  "The viewer asked to climb and the owner has not answered yet."
+  REQUESTED
+}
+
+"""
+The person who owns a friend's board: always a friend, someone the viewer follows who follows them back.
+"""
+type FriendBoardOwner {
+  userId: ID!
+  "Profile display name, falling back to the account name"
+  displayName: String
+  "Profile avatar, falling back to the account image"
+  avatarUrl: String
+}
+
+"""
+The part of a friend's board every listed row may show, whatever the viewer's
+access, and all a Bluetooth request card shows of a board. Never carries the
+slug, serial number, location, presence ids or counts.
+"""
+type FriendBoardPreview {
+  "The board's uuid: the resourceId for requestResourceAccess. Opens nothing by itself on a Followers or Invite-only board."
+  uuid: ID!
+  "The board's own name on a Friends' boards row. On a Bluetooth request card, the board type: a name can name a place."
+  name: String!
+  boardType: String!
+  layoutId: Int!
+  sizeId: Int!
+  setIds: String!
+  angle: Int!
+}
+
+"""
+One board owned by one of the viewer's friends (people who follow each other).
+"""
+type FriendBoard {
+  viewerAccess: FriendBoardAccess!
+  owner: FriendBoardOwner!
+  preview: FriendBoardPreview!
+  "The full board, for CAN_CLIMB only. Null for CAN_REQUEST and REQUESTED."
+  board: UserBoard
+}
+
+"""
+A page of friends' boards.
+"""
+type FriendBoardConnection {
+  items: [FriendBoard!]!
+  totalCount: Int!
+  hasMore: Boolean!
+}
+
+"""
+Input for friendsBoards.
+"""
+input FriendsBoardsInput {
+  "Filter on the board name or the owner's display name (case-insensitive, up to 100 characters)."
+  query: String
+  "Max boards to return (1-50, default 20)"
+  limit: Int
+  "Offset for pagination"
+  offset: Int
 }
 
 """
@@ -3712,6 +4693,103 @@ input CreateBoardInput {
   allowDuplicateConfig: Boolean
   "Create even when the serial is already registered to another user's board with the same configuration (default false — such creates fail with BOARD_SERIAL_EXISTS so clients can route the user to the existing board)"
   allowDuplicateSerial: Boolean
+  """
+  Opt in to the existing-wall recheck (#8151). Absent: no check, exactly the
+  behaviour before it existed. Set: when the board has no serial and lands on a
+  gym (named, auto-attached or minted), the server looks for walls the caller
+  can see at that gym, its merged listings and public listings within 150 m,
+  and refuses with BOARD_EXISTING_WALLS per the mode.
+  """
+  existingWallCheck: ExistingWallCheck
+  """
+  With CONFIRMED_SEPARATE: the walls the climber was shown and said are
+  different from theirs. At most 40.
+  """
+  acknowledgedWallUuids: [ID!]
+}
+
+"""
+How createBoard treats walls that already exist where the new board lands.
+"""
+enum ExistingWallCheck {
+  "Refuse when a wall with the same layout and size exists (same sets or not)."
+  REJECT_IF_FOUND
+  """
+  The climber confirmed theirs is a separate wall. Refuse only for a
+  same-setup wall missing from acknowledgedWallUuids. With an empty list, only
+  honoured when the server finds no same-layout wall at all.
+  """
+  CONFIRMED_SEPARATE
+}
+
+"""
+How an existing wall compares with the setup the climber is entering. Angle is
+never compared.
+"""
+enum WallMatchKind {
+  "Same layout, size and hold sets."
+  EXACT
+  "Same layout and size, different hold sets."
+  SETS_DIFFER
+  "Same board type, another layout or size. Advisory only; never blocks a create."
+  LAYOUT_OR_SIZE_DIFFERS
+}
+
+"""
+Where an existing wall was found relative to the chosen gym.
+"""
+enum WallCandidateSource {
+  "Linked to the chosen gym."
+  SELECTED_GYM
+  "Linked to a listing an admin merged into the chosen gym."
+  MERGED_LISTING
+  "Linked to another public, listed gym within 150 m."
+  NEARBY_LISTING
+}
+
+"""
+Input for existingWallCandidates.
+"""
+input ExistingWallCandidatesInput {
+  "Board type. Spray walls are not supported."
+  boardType: String!
+  "The chosen gym. A merged listing's uuid resolves to the gym it merged into."
+  gymUuid: ID!
+  "The draft's layout. Send layoutId, sizeId and setIds together, or none of them."
+  layoutId: Int
+  "The draft's size."
+  sizeId: Int
+  "The draft's comma-separated hold sets."
+  setIds: String
+  "Most candidates to return (default 20, max 40)."
+  limit: Int
+}
+
+"""
+A wall the climber can see that may be the one they are about to add.
+"""
+type ExistingWallCandidate {
+  board: UserBoard!
+  "How it compares with the draft; null when no draft setup was sent."
+  matchKind: WallMatchKind
+  "Hold sets the draft has and the wall lacks (SETS_DIFFER only)."
+  missingSetIds: [Int!]!
+  "Hold sets the wall has and the draft lacks (SETS_DIFFER only)."
+  extraSetIds: [Int!]!
+  source: WallCandidateSource!
+  "Name of the gym the wall is linked to."
+  gymName: String!
+  "Metres from the chosen gym to a nearby listing; null for the chosen gym and merged listings."
+  gymDistanceMeters: Float
+}
+
+"""
+Existing walls at a gym, best match first.
+"""
+type ExistingWallCandidates {
+  candidates: [ExistingWallCandidate!]!
+  "True when more walls matched than were returned."
+  truncated: Boolean!
 }
 
 """
@@ -3836,6 +4914,8 @@ input SearchBoardsInput {
   layoutIds: [Int!]
   "Filter by size id (OR)"
   sizeIds: [Int!]
+  "Filter by the board's recorded angle (OR), including adjustable boards"
+  angles: [Int!]
   "Latitude for proximity search"
   latitude: Float
   "Longitude for proximity search"
@@ -3928,6 +5008,12 @@ input PopularBoardConfigsInput {
   offset: Int
 }
 
+"Coordinates from an explicit authenticated address search; null when no unambiguous match is available."
+type GymAddressCoordinates {
+  latitude: Float!
+  longitude: Float!
+}
+
 "A city or town from the locally hosted GeoNames gazetteer."
 type PlaceSuggestion {
   id: Int!
@@ -3963,7 +5049,10 @@ enum GymClaimStatus {
   pending
   approved
   denied
+  "An admin-review claim nobody decided within 30 days, or a domain link that went unused."
   expired
+  "An approved claim a Boardsesh admin took back (revertGymClaim). The gym is unclaimed again."
+  revoked
 }
 
 "Outcome of a requestGymClaim call, so clients can show the right next step."
@@ -4002,6 +5091,29 @@ type MyGymClaim {
 }
 
 """
+Who runs a gym listing. The same for every viewer.
+"""
+enum GymListingState {
+  "Synced from an upstream board provider; nobody has claimed it yet."
+  UNCLAIMED
+  "Owned by a climber who did not claim it, usually by naming the gym while setting up a board."
+  CLIMBER_LISTED
+  "Owned through an approved claim or an admin handover: the gym runs it."
+  RUN_BY_GYM
+}
+
+"""
+Why a gym's owner can't delete it themselves. Our team removes it instead,
+after a Report a problem.
+"""
+enum GymDeleteBlocker {
+  "The owner runs the gym through an approved claim or an admin handover."
+  CLAIMED
+  "A board someone else owns is listed at the gym, a synced board included."
+  OTHER_BOARDS
+}
+
+"""
 A physical gym location that can contain multiple boards.
 """
 type Gym {
@@ -4019,7 +5131,7 @@ type Gym {
   name: String!
   "Optional description"
   description: String
-  "Opening hours as one free-text line the gym maintains itself (no structured per-day model)."
+  "Opening hours as free text the gym maintains itself, line breaks kept (no structured per-day model)."
   hours: String
   "ISO timestamp of the last time someone with edit access confirmed the hours. Shown publicly so a stale schedule reads as stale."
   hoursUpdatedAt: String
@@ -4077,6 +5189,8 @@ type Gym {
   canClaim: Boolean!
   "Whether a real person owns this gym, as opposed to the system import user. Viewer-independent — unlike canClaim, which is false for every signed-out viewer."
   isClaimed: Boolean!
+  "Who runs this listing: not claimed yet, added by a climber, or run by the gym. Viewer-independent."
+  listingState: GymListingState!
   """
   Whether this gym's website can drive the self-service email claim: a real
   (non-free-provider) domain that the gym's OWNER put on the listing. Mirrors
@@ -4094,6 +5208,19 @@ type Gym {
   is nullable.
   """
   myPendingClaim: MyGymClaim
+  """
+  Whether the viewer may delete this gym as its owner: they listed it as a
+  climber (not through a claim or handover) and no one else's board is
+  listed at it. False for everyone but the owner, at no cost. A global
+  admin may delete any gym regardless; this field does not say so. Not in
+  GYM_FIELDS.
+  """
+  canDelete: Boolean!
+  """
+  Why the owner can't delete this gym, so the app can offer "Ask us to
+  remove it" instead. Null when they can, and for everyone but the owner.
+  """
+  deleteBlocker: GymDeleteBlocker
 }
 
 """
@@ -4244,6 +5371,39 @@ input CreateGymInput {
   imageUrl: String
   "Optional board UUID to link on creation"
   boardUuid: String
+  """
+  How createGym treats similar gyms that are already listed (the same ones
+  findSimilarGyms returns). Absent means REJECT_IF_FOUND: the create is refused
+  with GYM_SIMILAR_EXISTS, whose extensions.candidates are SimilarGym objects.
+  """
+  duplicateCheck: GymDuplicateCheckInput
+}
+
+"""
+How createGym treats similar gyms that already exist.
+"""
+enum GymDuplicateCheckMode {
+  "Refuse when any similar gym is listed."
+  REJECT_IF_FOUND
+  """
+  The climber saw the similar gyms and said theirs is a different one. Refuse
+  only for a similar gym missing from acknowledgedGymUuids.
+  """
+  CONFIRMED_SEPARATE
+}
+
+"""
+createGym's duplicate check.
+"""
+input GymDuplicateCheckInput {
+  "What to do when similar gyms exist."
+  mode: GymDuplicateCheckMode!
+  """
+  With CONFIRMED_SEPARATE: the gyms the climber was shown and said are not
+  theirs. At most 50 (the server refuses more); a client that showed more
+  keeps the most recent 50.
+  """
+  acknowledgedGymUuids: [ID!]
 }
 
 """
@@ -4324,15 +5484,21 @@ Input for listing current user's gyms.
 input MyGymsInput {
   "Include gyms the user follows"
   includeFollowed: Boolean
+  "Include gyms covered by the viewer’s community admin or leader role."
+  includeManaged: Boolean
   "Max gyms to return"
   limit: Int
   "Offset for pagination"
   offset: Int
 }
 
-"""
-Input for searching gyms.
-"""
+"A public canonical venue URL and its last content update, without private gym fields."
+type GymSitemapEntry {
+  slug: String!
+  updatedAt: String!
+}
+
+"Input for searching gyms."
 input SearchGymsInput {
   "Search query"
   query: String
@@ -4348,6 +5514,8 @@ input SearchGymsInput {
   multiBoardTypeOnly: Boolean
   "Only gyms that have a URL slug, i.e. that can be linked to at /gym/[slug]. Opt-in: omitting it leaves the emitted SQL untouched for existing callers."
   requireSlug: Boolean
+  "Only gyms with valid geographic coordinates. Opt-in; excludes personal walls without a location."
+  requireLocation: Boolean
   "Show claimed gyms first, preserving the existing order within each group. Opt-in; other callers keep their current ordering."
   prioritizeClaimed: Boolean
   "Latitude for proximity search"
@@ -4494,6 +5662,14 @@ type GymClaim {
   message: String
   "When the claim was created"
   createdAt: String!
+  "Admin queue only: days since the claimant's account was created."
+  claimantAccountAgeDays: Int
+  "Admin queue only: how many climbs the claimant has logged."
+  claimantTickCount: Int
+  "Admin queue only: how many other live gyms the claimant owns or is an admin of."
+  claimantGymsHeld: Int
+  "Auto-approved list only: when the claim took the gym."
+  approvedAt: String
 }
 
 """
@@ -4527,6 +5703,30 @@ input ReviewGymClaimInput {
 }
 
 """
+Input for taking back an approved gym claim (global admin only).
+"""
+input RevertGymClaimInput {
+  "The approved claim to take back (the id the admin queue and the daily digest use)"
+  claimId: ID!
+  "Why, for the ownership audit trail. Optional."
+  reason: String
+}
+
+"""
+What revertGymClaim did.
+"""
+type RevertGymClaimResult {
+  "The reverted claim"
+  claimId: ID!
+  "The gym, now unclaimed"
+  gymUuid: ID!
+  "The gym's name"
+  gymName: String!
+  "Gym members and editors removed: the claimant's own row and everyone added since the claim"
+  removedMemberCount: Int!
+}
+
+"""
 Input for listing pending gym claims (admin only).
 """
 input PendingGymClaimsInput {
@@ -4534,6 +5734,18 @@ input PendingGymClaimsInput {
   limit: Int
   "Offset for pagination"
   offset: Int
+}
+
+"""
+Input for listing claims that approved themselves (admin only).
+"""
+input AutoApprovedGymClaimsInput {
+  "Max claims to return"
+  limit: Int
+  "Offset for pagination"
+  offset: Int
+  "Only this claim, for the daily digest's revert link. A claim that didn't approve itself comes back as an empty list."
+  claimId: ID
 }
 
 # ============================================
@@ -4587,7 +5799,15 @@ from the top-climb / busiest-day lists because only these scalars feed the
 week-over-week deltas; the lists are only rendered for the current window.
 """
 type GymStatsWindow {
-  "Distinct climbers with a flash/send on the gym's boards in this window."
+  "Inclusive UTC boundary."
+  startAt: String!
+  "Exclusive UTC boundary."
+  endAt: String!
+  "Confirmed Boardsesh display events, including anonymous displays."
+  displayCount: Int!
+  "Eligible Boardsesh ticks, including attempts."
+  tickCount: Int!
+  "Distinct identified accounts from qualifying displays and ticks."
   uniqueClimbers: Int!
   "Total ascents (flash + send) on the gym's boards in this window."
   ascentCount: Int!
@@ -4600,7 +5820,186 @@ aggregate is bounded to the gym's linked boards and the time window — no
 unbounded tick scans. `topClimbs` and `busiestDays` cover the CURRENT window
 only (that's all the dashboard renders). Requires gym edit access.
 """
+type GymReportingBoardConfig {
+  uuid: ID!
+  name: String!
+}
+
+type GymReportingBoard {
+  uuid: ID!
+  name: String!
+  boardType: String!
+  configurations: [GymReportingBoardConfig!]!
+}
+
+type GymReportingCoverage {
+  "Inclusive UTC start of the 365-day descriptive observation interval, ending exclusively at asOf."
+  observedSince: String!
+  "Earliest eligible observed display in the checked interval, when known."
+  firstDisplayAt: String
+  "Earliest eligible observed tick with an exact timestamp in the checked interval."
+  firstTickAt: String
+  "Eligible records with an attested date and no trustworthy hour."
+  dateOnlyCount: Int!
+  "Date-only records whose possible occurrence crosses a window boundary."
+  boundaryUncertainCount: Int!
+  "Attributed ticks with no trustworthy occurrence time in the candidate scan."
+  unknownTimeCount: Int!
+  "The report includes activity scoped to boards currently linked to the gym."
+  includesCurrentBoardHistory: Boolean!
+  "Recorded sources cover only activity which meets their reporting rules."
+  isPartial: Boolean!
+}
+
+enum GymReachCoverage {
+  complete
+  partial
+  unavailable
+}
+
+type GymReachCount {
+  "Count of available eligible records or people. Consult coverage before displaying zero."
+  count: Int!
+  coverage: GymReachCoverage!
+}
+
+type GymReachWindow {
+  climbers: GymReachCount!
+  "First recorded here in available eligible records. It may change when older history arrives."
+  firstRecorded: GymReachCount!
+  uncertainFirstRecorded: Int!
+  sends: GymReachCount!
+  sendLoggers: Int!
+  "Distinct identified climber and gym-local date with a send."
+  sessions: GymReachCount!
+}
+
+type GymReachReturn {
+  returning: Int!
+  previousClimbers: Int!
+  "A return rate can be displayed only with complete coverage and a positive denominator."
+  coverage: GymReachCoverage!
+}
+
+type GymReachWeek {
+  "Gym-local Monday date in YYYY-MM-DD format."
+  startDate: String!
+  "Gym-local Sunday date in YYYY-MM-DD format."
+  endDate: String!
+  inProgress: Boolean!
+  climbers: GymReachCount!
+  sends: GymReachCount!
+}
+
+type GymReachOverview {
+  "UTC start of the forward observation contract for every accepted gym."
+  observationStartedAt: String
+  "UTC start of the interval immediately before the previous period."
+  baselineStartAt: String!
+  current: GymReachWindow!
+  previous: GymReachWindow!
+  cameBack: GymReachReturn!
+  previousCameBack: GymReachReturn!
+  "Twelve gym-local Monday-start weeks, including the week in progress."
+  weeklyTrend: [GymReachWeek!]!
+}
+
+type GymAngleActivityCounts {
+  "Qualifying native ticks, including attempts."
+  tickCount: Int!
+  "Canonical native flashes and sends."
+  sendCount: Int!
+  "Confirmed Boardsesh displays."
+  displayCount: Int!
+}
+
+type GymAngleUsageRow {
+  angle: Int!
+  distinctClimberCount: Int!
+  "Distinct identified climber and definitely known gym-local date pairs."
+  climberDayCount: Int!
+  "Identified ticks in the period without a provable gym-local date."
+  unresolvedLocalDateTickCount: Int!
+  tickCount: Int!
+  sendCount: Int!
+  displayCount: Int!
+}
+
+type GymBoardAngleUsage {
+  "An independently authorized physical LED board in the selected scope."
+  boardUuid: ID!
+  "Distinct identified climbers across all known angles on this physical board."
+  knownAngleClimberCount: Int!
+  "Recorded compatible angles, ordered by degrees."
+  angles: [GymAngleUsageRow!]!
+  "Activity with missing or unsupported recorded angles, excluded from ranking."
+  unknownAngle: GymAngleActivityCounts!
+}
+
+enum GymBusyTimesStatus {
+  ready
+  zoneRequired
+  historyUnavailable
+  calendarUnavailable
+}
+
+type GymBusyWeekday {
+  "ISO weekday, Monday 1 through Sunday 7."
+  dayOfWeek: Int!
+  "Completed covered dates of this weekday."
+  eligibleDates: Int!
+  "Sum of distinct identified climbers per eligible date."
+  recordedClimbers: Int!
+}
+
+type GymBusyHour {
+  "ISO weekday, Monday 1 through Sunday 7."
+  dayOfWeek: Int!
+  "Civil hour from 0 to 23 in the gym time zone."
+  hour: Int!
+  "Completed covered dates on which this local hour existed."
+  eligibleDates: Int!
+  "Sum of distinct identified climbers per eligible date and civil hour."
+  recordedClimbers: Int!
+}
+
+type GymBusyTimes {
+  status: GymBusyTimesStatus!
+  "First nominal local date of the fixed 90-day interval."
+  startDate: String
+  "Last nominal local date of the fixed 90-day interval."
+  endDate: String
+  coveredDates: Int!
+  firstCoveredDate: String
+  "Identified confirmed display records with a trustworthy occurrence instant in covered dates."
+  instantDisplays: Int!
+  "Identified eligible ticks with a trustworthy occurrence instant in covered dates."
+  instantTicks: Int!
+  "Eligible identified date-only ticks that could have occurred in a covered date."
+  dateOnlyRecords: Int!
+  "Date-only ticks with no definite assignment to a covered date."
+  unplacedDateOnlyRecords: Int!
+  "Identified candidates with unproved time in the bounded source scan."
+  unknownTimeRecords: Int!
+  "At least one in-scope identified tick has no provable occurrence date, regardless of its saved timestamp."
+  hasUnboundedUnknownTime: Boolean!
+  "Seven weekday cells in ISO order."
+  weekdays: [GymBusyWeekday!]!
+  "168 weekday and civil-hour cells in ISO weekday then hour order."
+  hours: [GymBusyHour!]!
+}
+
 type GymStats {
+  gymName: String!
+  boardUuid: ID
+  boards: [GymReportingBoard!]!
+  canManageBoardAliases: Boolean!
+  asOf: String!
+  timeZone: String!
+  timeZoneConfigured: Boolean!
+  coverage: GymReportingCoverage!
+  reachOverview: GymReachOverview
+  busyTimes: GymBusyTimes
   "The gym these stats are for."
   gymUuid: ID!
   "Window length in days (7 for the default week)."
@@ -4613,6 +6012,8 @@ type GymStats {
   topClimbs: [GymTopClimb!]!
   "Ascents per day of week in the current window (only non-empty days)."
   busiestDays: [GymDayActivity!]!
+  "Recorded angle usage on eligible physical LED boards in the current window."
+  angleUsage: [GymBoardAngleUsage!]!
 }
 
 """
@@ -4620,10 +6021,78 @@ Input for the gym Insights query. `period` sets the window length: `week`
 (7 days, the default) or `month` (30 days). The comparison window is always the
 equally-long span immediately before it.
 """
+enum GymGradeInventoryKind {
+  SPRAY_WALL
+  LED_COLLECTION
+}
+
+enum GymGradeInventoryStatus {
+  READY
+  OWNER_ONLY
+  WALL_UNAVAILABLE
+  CHOOSE_COLLECTION
+  COLLECTION_UNAVAILABLE
+  COLLECTION_EMPTY
+}
+
+type GymGradeInventoryBoard {
+  boardUuid: ID!
+  physicalBoardUuid: ID!
+  boardName: String!
+  kind: GymGradeInventoryKind!
+  status: GymGradeInventoryStatus!
+  included: Boolean!
+  variantCount: Int!
+  collectionName: String
+}
+
+type GymGradeComparisonBucket {
+  boardType: String!
+  difficultyId: Int
+  availableCount: Int!
+  sendCount: Int!
+}
+
+type GymGradeComparison {
+  gymUuid: ID!
+  asOf: String!
+  startAt: String!
+  timeZone: String!
+  availableCount: Int!
+  sendCount: Int!
+  grades: [GymGradeComparisonBucket!]!
+  boards: [GymGradeInventoryBoard!]!
+}
+
+type GymGradeCollectionOption {
+  uuid: ID!
+  name: String!
+}
+
+type GymGradeCollectionPage {
+  collections: [GymGradeCollectionOption!]!
+  nextCursor: String
+}
+
+input GymGradeCollectionOptionsInput {
+  gymUuid: ID!
+  boardUuid: ID!
+  search: String
+  cursor: String
+}
+
+input SetGymGradeCollectionInput {
+  gymUuid: ID!
+  boardUuid: ID!
+  playlistUuid: ID
+}
+
 input GymStatsInput {
   "The gym to report on. The caller must have gym edit access."
   gymUuid: ID!
-  "Window length: week (7 days, default) or month (30 days)."
+  "An authorized physical board in the requested gym. Omit for all boards."
+  boardUuid: ID
+  "Window length: week (7 days, default), month (30 days) or quarter (90 days)."
   period: GymStatsPeriod
 }
 
@@ -4635,6 +6104,21 @@ enum GymStatsPeriod {
   week
   "Rolling last 30 days."
   month
+  "Rolling last 90 days."
+  quarter
+}
+
+input SetGymReportingTimeZoneInput {
+  gymUuid: ID!
+  "A valid IANA zone, or null to clear the setting."
+  timeZone: String
+}
+
+input SetGymReportingBoardAliasInput {
+  gymUuid: ID!
+  boardUuid: ID!
+  "The verified physical board root. Null removes the existing relationship."
+  rootBoardUuid: ID
 }
 
 # ============================================
@@ -5006,6 +6490,21 @@ extend type Mutation {
   refreshGymActivityStats(force: Boolean = false): GymActivityStatsRefreshResult!
 }
 
+"The persisted setters sitemap summary, or the previous summary when skipped."
+type SetterSitemapSummaryRefreshResult {
+  refreshed: Boolean!
+  itemCount: Int
+  lastModified: String
+  computedAt: String
+  "fresh or locked; null when the summary was refreshed."
+  skipped: String
+}
+
+extend type Mutation {
+  "HTTP cron credentials only. Force bypasses freshness, never validation or locking."
+  refreshSetterSitemapSummary(force: Boolean = false): SetterSitemapSummaryRefreshResult!
+}
+
 input RegisterNotificationDeviceInput {
   installationId: String!
   token: String!
@@ -5040,6 +6539,22 @@ enum NotificationType {
   comment_on_playlist
   comment_on_board
   comment_on_gym
+  board_report_opened
+  board_report_resolved
+  board_removed_from_gym
+  board_deleted_by_staff
+  board_edited_by_staff
+  gym_report_opened
+  gym_report_resolved
+  gym_claimed_with_your_board
+  gym_claim_denied
+  board_setup_changed_by_climber
+  board_access_requested
+  board_access_approved
+  # Push only: the feed never lists it (services/logbook-import/arrival-sweep.ts).
+  logbook_import_arrived
+  # Push only: the feed never lists it (services/year-recap-push/sweep.ts).
+  year_recap_ready
 }
 
 """
@@ -5674,6 +7189,20 @@ type SetterProfile {
 }
 
 """
+The photo for one setter name, from setterAvatars. Only returned for a name
+whose account has a photo, so userId and avatarUrl are always set today;
+they stay nullable so the query could later list a name without one.
+"""
+type SetterAvatar {
+  "The setter name exactly as it was asked for, to join with SetterStat.setterUsername"
+  setterUsername: String!
+  "The Boardsesh account behind the name"
+  userId: ID
+  "The account's photo URL"
+  avatarUrl: String
+}
+
+"""
 A setter result from unified search.
 """
 type SetterSearchResult {
@@ -5829,6 +7358,23 @@ input UserClimbsInput {
   limit: Int
   "Number of climbs to skip (for pagination)"
   offset: Int
+  """
+  Which of the user's climbs to list. PUBLISHED (the default) is their
+  public work. DRAFT is their own unpublished drafts from every board,
+  last edited first; it is honoured only when the caller is that user, and
+  for anyone else, signed in or not, the result is empty, so a draft never
+  reaches another climber.
+  """
+  visibility: UserClimbVisibility
+}
+
+"""
+Which of a user's climbs a user-climbs list holds. A third state (asking
+for feedback) may join later, which is why this is not a boolean.
+"""
+enum UserClimbVisibility {
+  PUBLISHED
+  DRAFT
 }
 
 # ============================================
@@ -6157,6 +7703,8 @@ type SaveClimbResult {
   "True when the UUID already existed and no fields were changed."
   replayed: Boolean
   uuid: ID!
+  "Stable controller-native route UUID. Present for user-created Quantum climbs."
+  controllerRouteUuid: ID
   synced: Boolean!
   "ISO timestamp of when the row was created"
   createdAt: String
@@ -6325,6 +7873,27 @@ type SimilarClimb {
   targetHoldCount: Int!
 }
 
+input PublicClimbRelatedContentInput {
+  boardType: String!
+  layoutId: Int!
+  sizeId: Int!
+  setIds: [Int!]!
+  angle: Int!
+  climbUuid: String!
+  includeNearby: Boolean = true
+}
+
+type PublicClimbRelatedContent {
+  similarStatus: String!
+  similarClimbs: [SimilarClimb!]!
+  nearbyStatus: String
+  nearbyClimbs: [SimilarClimb!]!
+  nearbyGrade: String
+  betaStatus: String!
+  betaHasMore: Boolean!
+  betaLinks: [BetaLink!]!
+}
+
 """
 An external Instagram or TikTok beta link attached to a climb.
 Thumbnail (when present) is served from our own S3 bucket.
@@ -6443,6 +8012,12 @@ Connection state of one external platform integration for the current user.
 """
 type IntegrationStatus {
   provider: IntegrationProvider!
+  "Whether this user can connect and export under the current beta configuration"
+  available: Boolean!
+  "Bounded availability reason; no provider credentials or internal errors"
+  unavailableReason: String
+  "Athlete slots still open for new connections; null when the integration is closed"
+  remainingSlots: Int
   "Whether the user has linked an account for this provider"
   connected: Boolean!
   "Display name of the linked external account (e.g. Strava athlete name)"
@@ -6463,6 +8038,7 @@ Result of exporting a session to an external platform.
 type IntegrationExportResult {
   provider: IntegrationProvider!
   sessionId: ID!
+  state: IntegrationExportState!
   "Activity ID on the external platform; null when the export failed"
   externalActivityId: String
   "Web URL of the activity on the external platform"
@@ -6471,6 +8047,30 @@ type IntegrationExportResult {
   syncedAt: String
   "Error message when the export failed"
   error: String
+}
+
+enum IntegrationExportState {
+  QUEUED
+  UPLOADING
+  SUCCEEDED
+  FAILED
+  UNCERTAIN
+  CANCELLED
+}
+
+"""
+Shape of the session card image. SQUARE (1080x1080) suits a Strava photo;
+STORY (1080x1920) fills a phone story.
+"""
+enum SessionCardFormat {
+  SQUARE
+  STORY
+}
+
+type IntegrationSessionPreview {
+  name: String!
+  description: String!
+  imageDataUrl: String!
 }
 
 # ============================================
@@ -7138,6 +8738,12 @@ type SprayWallHoldUsage {
   draftClimbCount: Int!
 }
 
+"Distinct climbs on a wall that use any of the requested holds."
+type SprayWallHoldUsageSummary {
+  publishedClimbCount: Int!
+  draftClimbCount: Int!
+}
+
 input ResetSprayWallInput {
   "The published, live wall to replace."
   wallUuid: ID!
@@ -7190,6 +8796,8 @@ input SprayWallHoldInput {
 }
 
 input UpsertSprayWallHoldsInput {
+  "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+  preserveClimbLinks: Boolean
   wallUuid: ID!
   "The DRAFT version being edited. Published versions are immutable."
   versionId: ID!
@@ -7197,12 +8805,16 @@ input UpsertSprayWallHoldsInput {
 }
 
 input RemoveSprayWallHoldsInput {
+  "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+  preserveClimbLinks: Boolean
   wallUuid: ID!
   versionId: ID!
   holdIds: [Int!]!
 }
 
 input PublishSprayWallVersionInput {
+  "Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true."
+  preserveClimbLinks: Boolean
   versionId: ID!
 }
 
@@ -8036,7 +9648,8 @@ type SprayWallPhotoPurgeResult {
 What the buyer is allowed to build with a pack.
 `personal` is one wall for their own non-commercial use; `commercial_single`
 is one identified customer installation, which is why those orders also carry
-a site name.
+a site name. New free packs only allow `personal`; commercial use requires
+contacting partnerships@boardsesh.com.
 """
 enum CncLicenceTier {
   personal
@@ -8046,12 +9659,9 @@ enum CncLicenceTier {
 """
 Lifecycle of one order.
 
-An order starts as a FREE PREVIEW: `preview_queued -> preview_generating ->
-preview_ready`, repeatable and never charged. Finalising it moves it to
-`pending_payment`, and everything after that is driven by a Stripe webhook or
-by the pack generator. `refunded` is terminal for downloads and is
-deliberately distinct from `cancelled`, which only ever means the checkout
-session expired before payment.
+An order starts as a free preview: `preview_queued -> preview_generating ->
+preview_ready`. Finalising attaches the accepted licence and queues the full
+pack for free. Payment-related states remain for historical orders and refunds.
 
 A `preview_failed` order can be previewed again; so can a `preview_ready` one
 whose configuration changed — both write a NEW order, because a preview is an
@@ -8075,7 +9685,7 @@ enum CncOrderStatus {
 Which artifact a download link is for.
 
 `PREVIEW` is the free watermarked, rasterised pack — available from
-`preview_ready` onward, including after the order is bought. `FULL` is the
+`preview_ready` onward, including after the order is finalised. `FULL` is the
 licensed pack with the DXFs and is only ever available at `ready`.
 """
 enum CncDownloadKind {
@@ -8110,10 +9720,10 @@ enum CncArtworkKind {
   png
 }
 
-"One purchasable licence tier and its price, in the smallest currency unit."
+"One licence tier and its price, in the smallest currency unit."
 type CncTierPrice {
   tier: CncLicenceTier!
-  "Price in cents. Prices live in Stripe; this is the display copy of them."
+  "Zero for free generation. Historical paid orders retain their charged amount."
   amountCents: Int!
   "ISO 4217 code. AUD for every v1 tier."
   currency: String!
@@ -8293,7 +9903,7 @@ type CncOrder {
   id: ID!
   "The licence printed on every file in the pack. The id support and leak investigations start from."
   licenceId: String!
-  "Null until the order is finalised: a preview is not a sale, so nothing has been licensed yet."
+  "Null until the order is finalised: nothing has been licensed yet."
   tier: CncLicenceTier
   status: CncOrderStatus!
   boardName: String!
@@ -8317,7 +9927,7 @@ type CncOrder {
   lastDownloadedAt: String
   "A fixed public message when the order failed, null otherwise. Never generator internals."
   errorMessage: String
-  "True once the free preview has been generated. Stays true after the pack is bought."
+  "True once the free preview has been generated. Stays true after the pack is finalised."
   hasPreview: Boolean!
   previewGeneratedAt: String
   """
@@ -8339,42 +9949,40 @@ type CncOrder {
 }
 
 """
-Everything buying a previewed order needs: who the licence names, how to reach
+Everything finalising a previewed order needs: who the licence names, how to reach
 them, and their acceptance of it.
 
 No configuration. The order already carries the exact wall the buyer
-previewed and approved — re-submitting it here would let a client buy
+previewed and approved — re-submitting it here would let a client request
 something other than what it was shown.
 
-`acceptLicence` must be `true`. The licence is the product, so there is no
-such thing as a checkout that proceeds without it.
+`acceptLicence` must be `true`. Generation is free, but accepting
+the manufacturing licence is still required.
 """
 input FinaliseCncOrderInput {
-  "The preview order being bought. It must be the caller's own and it must be `preview_ready`."
+  "The preview order being finalised. It must be the caller's own and it must be `preview_ready`."
   orderId: ID!
   tier: CncLicenceTier!
   "The name printed on every file in the pack."
   licenseeName: String!
   "Where the licence and the download link are sent. Not taken from the account."
   licenseeEmail: String!
-  "The installation the licence names. Required for `commercial_single`, rejected for `personal`."
+  "Historical compatibility field. New free packs reject commercial requests; contact partnerships@boardsesh.com."
   customerSiteName: String
   acceptLicence: Boolean!
 }
 
 """
-An opened Stripe Checkout Session and the order it will pay for.
+A finalised free pack and its order-page URL.
 
-The order already exists in `pending_payment` by the time this comes back —
-creating a session is not a payment, and nothing is queued for generation
-until the Stripe webhook confirms the charge. Send the buyer to
-`checkoutUrl`; they land back on the order page either way.
+The order is already queued when this returns. Historical type and field
+names remain stable for existing clients; no payment session is opened.
 """
 type CncCheckoutSession {
   orderId: ID!
-  "The licence this order will carry, reserved now so the order page works before payment lands."
+  "The licence identifying this queued pack."
   licenceId: String!
-  "Stripe's hosted checkout page. Expires 31 minutes after it is created."
+  "The order page for this free pack, retained under its historical field name."
   checkoutUrl: String!
 }
 
@@ -8530,6 +10138,12 @@ type Query {
   """
   sessionStatus(sessionId: ID!): SessionStatus
 
+  """
+  Geometry of an accessible session's current board, including when its live
+  roster is empty. Returns null when the target cannot be disclosed or resolved.
+  """
+  sessionRestoreBoardPath(sessionId: ID!): String
+
   # ============================================
   # Board Configuration Queries
   # ============================================
@@ -8575,6 +10189,7 @@ type Query {
   (no climbUuid) is admin-only. See docs/data/similar-climbs.md.
   """
   similarClimbs(input: SimilarClimbsInput!): [SimilarClimb!]!
+  publicClimbRelatedContent(input: PublicClimbRelatedContentInput!): PublicClimbRelatedContent!
 
   """
   Per-hold usage over the climbs a search matches (the hold heatmap). Admin
@@ -8775,6 +10390,9 @@ type Query {
   """
   Get all current user's playlists across boards/layouts, paginated.
   Optional boardType/layoutId filter. Requires authentication.
+  source picks owned (default), saved, or both; saved ones come from every
+  board unless a filter is given, and otherBoardsCount says how many the
+  filter left out.
   """
   allUserPlaylists(input: GetAllUserPlaylistsInput!): AllUserPlaylistsResult!
 
@@ -8824,7 +10442,25 @@ type Query {
   discoverPlaylists(input: DiscoverPlaylistsInput!): DiscoverPlaylistsResult!
 
   """
-  Search public playlists globally by name.
+  A climber's public playlists from every board, for their profile and
+  "More by". The same playlists Discover would show under creatorIds: only
+  public ones with at least one climb, and none from a private account the
+  viewer may not see.
+  """
+  userPublicPlaylists(input: UserPublicPlaylistsInput!): DiscoverPlaylistsResult!
+
+  """
+  How many community playlists Discover has for this layout, this board type,
+  every board, and each other layout of the board type. No auth required.
+  """
+  playlistScopeCounts(input: PlaylistScopeCountsInput!): PlaylistScopeCounts!
+
+  """
+  Search public playlists globally by name. Filter with boardType/layoutId and
+  generatedRecommendation. Order: how well the name matches (the whole name,
+  then its start, then the start of a word, then anywhere), then playlists
+  climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+  preferBoardType, then most saved. creators lists matching climbers.
   """
   searchPlaylists(input: SearchPlaylistsInput!): SearchPlaylistsResult!
 
@@ -8904,6 +10540,24 @@ type Query {
   setterProfile(input: SetterProfileInput!): SetterProfile
 
   """
+  Photos for setter names on one board, for the Discover setter row. Ask the
+  network, not the device: setterStats answers from the device once a board
+  is downloaded, and has no photos.
+
+  Each name resolves to its Boardsesh account the way setterProfile names it,
+  on this board only: the account that set the name's published climbs, else
+  a linked board login the caller may see. A private account linked by its
+  login alone stays hidden from callers who may not see its activity.
+
+  Only names whose account has a photo get an entry, in request order; every
+  other name, unknown ones included, is left out, so a missing name means
+  "draw the monogram". Names match exactly as setterStats returns them (case
+  matters) and repeats are answered once. At most 24 names: a longer list is
+  rejected, not truncated. Rate-limited per caller.
+  """
+  setterAvatars(boardType: String!, usernames: [String!]!): [SetterAvatar!]!
+
+  """
   Get climbs created by a setter.
   """
   setterClimbs(input: SetterClimbsInput!): SetterClimbsConnection!
@@ -8919,6 +10573,12 @@ type Query {
   Includes both directly created climbs and Aurora-imported climbs linked via board credentials.
   """
   userClimbs(input: UserClimbsInput!): PlaylistClimbsResult!
+
+  """
+  The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+  Requires authentication.
+  """
+  myDraftClimbCount: Int!
 
   """
   Get activity feed of ascents from followed users.
@@ -8983,7 +10643,7 @@ type Query {
 
   """
   Backfill the recent "now on the wall" history for a board (last ~50, 1
-  week window (BOARD_HISTORY_TTL)) from the Redis FIFO. Used by late joiners
+  week window, checked against server time) from the Redis FIFO. Used by late joiners
   before the live `boardNowPlaying` subscription takes over.
   """
   boardRecentClimbs(
@@ -8991,30 +10651,35 @@ type Query {
     "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
     boardUuid: ID
   ): [BoardPresenceClimb!]!
-  "Merged native and imported recent displays, used to infer the current climb by display time."
+  "Merged native and imported displays from the last seven days, used to infer the current climb by display time."
   boardRecentHistory(
     boardId: Int!
     "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
     boardUuid: ID
+    "Opt in to Aurora history; older clients only understand native and Kilter displays."
+    includeAurora: Boolean = false
   ): [BoardPresenceClimb!]!
-  "Chronological durable history with an opaque, board-scoped pagination cursor."
+  "Public catalog grades for up to 50 climbs on this wall, at the viewer's selected angle."
+  boardPresenceClimbGrades(boardId: Int!, boardUuid: ID, angle: Int!, climbUuids: [ID!]!): [BoardPresenceClimbGrade!]!
+  "Last seven days of chronological display history with an opaque, board-scoped cursor. Expired cursors return an empty final page."
   boardHistoryPage(
     boardId: Int!
     "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
     boardUuid: ID
     limit: Int
     before: String
+    "Opt in to Aurora history; older clients only understand native and Kilter displays."
+    includeAurora: Boolean = false
   ): BoardHistoryPage!
 
   """
-  Durable history of what was pushed to a board (survives past the 1 week
-  Redis window (BOARD_HISTORY_TTL)), newest-first by `seq`. For keyset
+  Last seven days of native displays pushed to a board, newest-first by `seq`. For keyset
   paging pass the `seq` of the last item from the previous page as
   `before` (not `sentAt`) — `seq` is unique and monotonic per board, so
   paging never repeats or skips even when several sends share a `sentAt`
   second. A non-integer `before` is rejected with BAD_USER_INPUT. `limit`
-  is capped at 100. This is the lasting "what was on the wall" record;
-  `boardRecentClimbs` is the hot 1 week cache. Access follows the board's
+  is capped at 100. The rolling server-time window applies before pagination;
+  older rows remain stored but cannot be paged through here. Access follows the board's
   policy: the board id alone is the no-link reading, `boardUuid` adds the
   link. A board the caller may not read is masked as NOT_FOUND.
   """
@@ -9064,6 +10729,12 @@ type Query {
     "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
     boardUuid: ID
   ): BoardConnectionHolder
+
+  """
+  Latest confirmed QuantumBoard layer roster. Returns null until a compatible
+  controller reports readback. Controller identities are never exposed.
+  """
+  boardLayers(boardId: Int!, boardUuid: ID): BoardLayersSnapshot
 
   """
   Redacted "Up next" snapshot of the party-session queue bound to a shared
@@ -9148,9 +10819,31 @@ type Query {
   myBoards(input: MyBoardsInput): UserBoardConnection!
 
   """
+  Home boards owned by the viewer's friends, for "A friend's board": friends
+  are people who follow each other, and a one-way follow lists nothing.
+  Public and Followers boards are listed and open; Unlisted boards when their
+  owner turned on "Show to friends" (listedToFollowers) or the viewer already
+  holds them; Invite-only boards when the owner turned the switch on (CAN_CLIMB
+  with an approved grant, otherwise CAN_REQUEST or REQUESTED). With privacy
+  controls off only boards the viewer can open are listed. Only-me boards, gym
+  boards, spray walls, the viewer's own boards and boards already in their
+  Your boards are left out. Boards the viewer has logged on come first, most
+  recent first, then by the owner's latest log, then by owner name.
+  Requires authentication. 30 requests per minute.
+  """
+  friendsBoards(input: FriendsBoardsInput): FriendBoardConnection!
+
+  """
   Search public boards.
   """
   searchBoards(input: SearchBoardsInput!): UserBoardConnection!
+
+  """
+  Find published, listed public spray walls using anonymous visibility, including for signed-in callers.
+  Supports text, exact angles, proximity and pagination; catalogue selectors are ignored.
+  Limited to 50 results per request and 300 requests per minute per caller.
+  """
+  publicSprayWalls(input: SearchBoardsInput!): UserBoardConnection!
 
   "Search all active registered boards, including private boards. Global admins only."
   adminBoards(input: AdminBoardsInput!): AdminBoardConnection!
@@ -9207,8 +10900,12 @@ type Query {
   Search public gyms.
   """
   searchGyms(input: SearchGymsInput!): GymConnection!
+  "Canonical public venues for sitemap publication. Fails rather than truncating when the sitemap budget is exceeded."
+  publicGymSitemap: [GymSitemapEntry!]!
   "City/town suggestions; query must contain 3–80 characters. At most five results."
   searchPlaces(query: String!): [PlaceSuggestion!]!
+  "Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete."
+  lookupGymAddressCoordinates(address: String!): GymAddressCoordinates
 
   """
   Live gyms that resemble one the user is about to create, so they can view or
@@ -9238,6 +10935,16 @@ type Query {
   gymBoards(gymUuid: ID!): [UserBoard!]!
 
   """
+  Walls that may already be the one a climber is about to add at a gym (#8151):
+  boards of the given type on the gym, on listings merged into it, and on
+  public, listed gyms within 150 m (at most 10). Only walls the caller can see
+  are returned or counted: their own, and public listed boards. A private gym
+  the caller can't edit throws NOT_FOUND. Auth-optional and rate-limited. A
+  failed lookup throws; it never answers with an empty list.
+  """
+  existingWallCandidates(input: ExistingWallCandidatesInput!): ExistingWallCandidates!
+
+  """
   Boards that probably belong to a gym but aren't linked to it yet, for the
   gym's Boards tab. Requires edit access to the gym. Returns two kinds of
   candidate: boards on a listing whose merged_into chain resolves to this gym
@@ -9251,6 +10958,12 @@ type Query {
   List pending gym ownership claims for the admin review queue (admin only).
   """
   pendingGymClaims(input: PendingGymClaimsInput): GymClaimConnection!
+
+  """
+  Claims that approved themselves (admin only), newest first: approved ones
+  an admin can revert with revertGymClaim, and ones already reverted.
+  """
+  autoApprovedGymClaims(input: AutoApprovedGymClaimsInput): GymClaimConnection!
 
   """
   List submitted app feedback (bug reports + ratings) for the admin feedback
@@ -9288,6 +11001,9 @@ type Query {
   bounded to the gym's linked boards and the time window.
   """
   gymStats(input: GymStatsInput!): GymStats!
+  "Compare current inventory and attributable sends. Requires live gym staff access."
+  gymGradeComparison(input: GymStatsInput!): GymGradeComparison!
+  gymGradeCollectionOptions(input: GymGradeCollectionOptionsInput!): GymGradeCollectionPage!
 
   """
   Candidate duplicate-gym clusters for the /admin/gym-duplicates review queue
@@ -9377,6 +11093,13 @@ type Query {
   """
   sprayWallHoldUsage(wallUuid: ID!, holdIds: [Int!]!): [SprayWallHoldUsage!]!
 
+  """
+  Distinct published and draft climbs that use any of the given holds. A climb
+  using several requested holds counts once. Same editing and archive gates
+  as sprayWallHoldUsage. Accepts up to the wall's 1500 holds in one call.
+  """
+  sprayWallHoldUsageSummary(wallUuid: ID!, holdIds: [Int!]!): SprayWallHoldUsageSummary!
+
   "Every wall the caller owns, newest first. Includes walls with no published version."
   mySprayWalls: [SprayWall!]!
 
@@ -9459,6 +11182,9 @@ type Query {
   Get notifications for the current user.
   """
   notifications(unreadOnly: Boolean, limit: Int, offset: Int): NotificationConnection!
+
+  "One pending request in your inbox, including its Approve/Decline actor."
+  requestNotification(notificationUuid: ID!): GroupedNotification
 
   """
   Get grouped notifications for the current user.
@@ -9604,6 +11330,10 @@ type Query {
   Requires authentication.
   """
   integrations: [IntegrationStatus!]!
+  "The caller's durable export result for a session; null before export."
+  sessionIntegrationExport(provider: IntegrationProvider!, sessionId: ID!): IntegrationExportResult
+  "A personal summary card for a finished recorded session. Requires session participation."
+  integrationSessionPreview(sessionId: ID!, format: SessionCardFormat = SQUARE): IntegrationSessionPreview!
 
   # ============================================
   # Offline Sync Pull Queries (Phase 2, require auth)
@@ -9780,6 +11510,8 @@ type Mutation {
     sessionName: String
     "Entries of initialQueue before Up next when no seed climb is current in it (F3). Ignored when initialCurrentClimb is in initialQueue."
     initialHistoryCount: Int
+    "Require the current saved board and angle to match this positional path before switching rooms."
+    expectedBoardPath: String
   ): Session!
 
   """
@@ -10050,6 +11782,13 @@ type Mutation {
   """
   reportBoardClear(boardId: Int!): Boolean!
 
+  """
+  Publish a confirmed QuantumBoard controller roster after BLE readback.
+  The caller must have live proof-of-presence for this board. Controller
+  user and route UUIDs are deliberately absent from the input.
+  """
+  reportBoardLayers(boardId: Int!, layers: [ReportBoardLayerInput!]!): BoardLayersSnapshot!
+
   # ============================================
   # User Management Mutations (require auth)
   # ============================================
@@ -10259,6 +11998,20 @@ type Mutation {
   unfollowPlaylist(input: FollowPlaylistInput!): Boolean!
 
   """
+  Save a playlist to your library. Idempotent. Saving writes a pin, so it
+  shows wherever pinned playlists do; you can save your own playlists and any
+  you can read. The owner sees it as one more in saveCount.
+  """
+  savePlaylist(input: SavePlaylistInput!): Boolean!
+
+  """
+  Unsave a playlist. Idempotent. Removes the pin and any follow an older app
+  left, so the playlist leaves every saved list at once. Works on a playlist
+  you can no longer read.
+  """
+  unsavePlaylist(input: SavePlaylistInput!): Boolean!
+
+  """
   Pin a playlist to the authenticated user's library. Idempotent.
   Pinning is per-user; the same playlist can be pinned by many users.
   Only playlists the user can access (own or public) may be pinned.
@@ -10298,7 +12051,10 @@ type Mutation {
   adminUpdateBoard(input: UpdateBoardInput!): AdminBoard!
 
   """
-  Soft-delete a board as its owner or an owner/admin of its linked gym.
+  Soft-delete a board. Allowed for its owner; for the owner or an admin of its
+  linked gym on a synced (system-owned) board only; and for a global admin. A
+  non-owner must also be able to read the board. Gym staff take a climber's
+  board off their listing with detachBoardFromGym instead. See UserBoard.canDelete.
   """
   deleteBoard(boardUuid: ID!): Boolean!
 
@@ -10351,9 +12107,17 @@ type Mutation {
   Update a gym's metadata.
   """
   updateGym(input: UpdateGymInput!): Gym!
+  setGymReportingTimeZone(input: SetGymReportingTimeZoneInput!): Boolean!
+  setGymReportingBoardAlias(input: SetGymReportingBoardAliasInput!): Boolean!
+  setGymGradeCollection(input: SetGymGradeCollectionInput!): Boolean!
 
   """
-  Soft-delete a gym.
+  Soft-delete a gym. Its owner may while Gym.canDelete is true: they listed
+  it as a climber and no one else's board is listed at it. Otherwise the
+  owner gets GYM_DELETE_BLOCKED with extensions.reason (a GymDeleteBlocker),
+  or GYM_CLAIM_PROBATION in the 14 days after an auto-approved claim. A
+  global admin may delete any gym. Every board comes off the gym and every
+  waiting report on it closes as deleted.
   """
   deleteGym(gymUuid: ID!): Boolean!
 
@@ -10381,7 +12145,9 @@ type Mutation {
   Link or unlink a board you own to/from a gym. Unlinking is always yours to
   do. Linking needs either owner/admin rights on the gym, or — so a climber can
   list their board at the gym they actually climb at — a public gym within
-  150 m of the board's coordinates, subject to a per-caller cap.
+  150 m of the board's coordinates, subject to a per-caller cap. A board the
+  gym's staff took off their listing can't be self-linked back to that gym
+  (error code BOARD_REMOVED_BY_GYM) until the gym's staff put it back.
   """
   linkBoardToGym(input: LinkBoardToGymInput!): Boolean!
 
@@ -10389,14 +12155,19 @@ type Mutation {
   Attach a stray board (surfaced by strayBoardsForGym) to a gym in one tap.
   Re-points the board's gym_id to this gym. The caller need not own the board;
   the gate is edit access to the target gym, and the board must be a genuine
-  stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one).
+  stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one),
+  or a still-unlinked board this gym's staff removed, which this puts back.
   """
   attachBoardToGym(input: AttachBoardToGymInput!): Boolean!
 
   """
   Remove a board from this gym's listing. Gated on edit access to the gym, and
-  the board must currently be listed at it. Lets gym staff undo an unwanted
-  self-link; clears gym_id only, leaving the board with its owner.
+  the board must currently be listed at it. Gym staff's tool for a climber's
+  board: clears gym_id and freezes the board against the location sync,
+  leaving the board with its owner. A removal by staff stops the owner
+  self-linking it back to this gym. A synced (system-owned) board is refused
+  with SYSTEM_BOARD_DELETE_INSTEAD unless the caller is a global admin: the
+  gym's owner or admin deletes it instead. See UserBoard.canRemoveFromGym.
   """
   detachBoardFromGym(input: DetachBoardFromGymInput!): Boolean!
 
@@ -10426,6 +12197,17 @@ type Mutation {
   ownership to the claimant.
   """
   reviewGymClaim(input: ReviewGymClaimInput!): Boolean!
+
+  """
+  Take back an approved gym claim (global admin only): the gym goes back to
+  the SYSTEM account, every approved claim on it becomes `revoked`, the sync
+  freeze set at approval is cleared so the location sync curates the listing
+  again, and the claimant plus every gym member or editor added since the
+  claim lose their membership. Only for a claim that took the gym from the
+  SYSTEM account when nobody has moved it since; anything else is refused, and
+  reassignGymOwner is the tool for it.
+  """
+  revertGymClaim(input: RevertGymClaimInput!): RevertGymClaimResult!
 
   """
   Fold one or more duplicate gyms into a canonical survivor (admin only). Every
@@ -10589,7 +12371,8 @@ type Mutation {
   """
   Soft-delete a wall. The catalogue rows and every climb ever set on it stay
   behind — a deleted wall stops being reachable, it does not un-set the climbs.
-  Owner only.
+  The same gate as deleteBoard: the wall's owner, the owner or an admin of its
+  gym on a system-owned wall, or a global admin, who must be able to read it.
   """
   deleteSprayWall(uuid: ID!): Boolean!
 
@@ -10852,9 +12635,11 @@ type Mutation {
   Mint a short-lived, single-use handoff code for starting the provider's
   browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
   the session token out of URLs, where it would persist in logs and browser
-  history. Requires authentication.
+  history. Requires authentication. Clients that tell the climber new sessions
+  upload automatically pass autoSyncOnConnect: true; without it a new
+  connection starts with automatic uploads off.
   """
-  createIntegrationOAuthHandoff(provider: IntegrationProvider!): String!
+  createIntegrationOAuthHandoff(provider: IntegrationProvider!, autoSyncOnConnect: Boolean): String!
 
   """
   Unlink an external platform integration. Revokes the token on the
@@ -10905,18 +12690,12 @@ type Mutation {
   createCncPreview(config: CncBoardConfigInput!): CncOrder!
 
   """
-  Buy a previewed order: attach the licence and open Stripe Checkout for it.
+  Finalise an approved preview and queue a free non-commercial pack.
 
-  The order must be the caller's own and in `preview_ready` — this is the
-  only way a build pack is ever paid for, so nothing can be bought that was
-  not previewed first. It takes the tier, the licensee and the acceptance,
-  moves to `pending_payment` and returns the hosted page to send the buyer
-  to; nothing is queued for generation until Stripe confirms the charge. If
-  Stripe will not open a session the order goes back to `preview_ready` and
-  this throws `CNC_CHECKOUT_UNAVAILABLE`. The returned session expires 31
-  minutes after it is created.
-
-  Requires authentication.
+  Requires authentication, ownership, a `preview_ready` order and acceptance
+  of the personal manufacturing licence. Commercial use is not available
+  through this mutation; contact partnerships@boardsesh.com. The returned
+  historical checkout URL field points to the queued order page.
   """
   finaliseCncOrder(input: FinaliseCncOrderInput!): CncCheckoutSession!
 
@@ -10941,6 +12720,8 @@ type Mutation {
   Allowed from `ready` and `failed` only. Requires an admin.
   """
   regenerateCncPack(licenceId: String!): CncOrder!
+  "Queue the caller's opted-in exports after their device has saved the session's pending records."
+  finalizeIntegrationSession(sessionId: ID!): Boolean!
 }
 
 """
@@ -10995,6 +12776,8 @@ type Subscription {
     boardId: Int!
     "The board's uuid, its link. The numeric id alone is countable, so without this an Unlisted board reads as NOT_FOUND."
     boardUuid: ID
+    "Opt in to Aurora history; older clients only understand native and Kilter displays."
+    includeAurora: Boolean = false
   ): BoardPresenceEvent!
 
   """
@@ -11814,6 +13597,27 @@ type SendDeviceLogsResponse {
 }
 
 """
+Private, best-effort telemetry identifiers for feedback investigation.
+Available only through the authenticated admin dashboard.
+"""
+type FeedbackDiagnostics {
+  schemaVersion: Int
+  reportId: String
+  launchId: String
+  previousLaunchId: String
+  nativeStartupId: String
+  lastUserOperationId: String
+  posthogDistinctId: String
+  posthogSessionId: String
+  easClientId: String
+  otaUpdateId: String
+  otaBranch: String
+  otaRuntimeVersion: String
+  previousLaunchCrashed: Boolean
+  otaIsEmbedded: Boolean
+}
+
+"""
 Free-form debug context attached to a feedback submission. Stored as jsonb.
 Every field is optional — anonymous submissions made outside a board route
 may carry only `url` / `userAgent`.
@@ -11826,6 +13630,11 @@ input FeedbackContextInput {
   sessionName: String
   url: String
   userAgent: String
+  """
+  Optional diagnostic fields are validated individually by the backend.
+  Reports from newer apps may include unrecognized fields.
+  """
+  diagnostics: JSON
 }
 
 """
@@ -11934,6 +13743,10 @@ type AppFeedbackContext {
   sessionName: String
   url: String
   userAgent: String
+  """
+  Private identifiers. Any resolver returning this context must require admin access.
+  """
+  diagnostics: FeedbackDiagnostics
 }
 
 """
@@ -12243,7 +14056,7 @@ A climb reported as lit on a physical board. Denormalised for display (mirrors
 the ESP32 LedUpdate payload) plus server-derived attribution and ordering.
 """
 type BoardPresenceClimb {
-  "Origin of the display: boardsesh or kilter. Missing means boardsesh."
+  "Origin of the display: boardsesh, kilter, or aurora. Missing means boardsesh."
   source: String
   "UUID of the climb lit on the wall"
   climbUuid: String!
@@ -12355,6 +14168,54 @@ type BoardConnectionChanged {
 }
 
 """
+One sanitized QuantumBoard layer confirmed by controller readback. Physical
+controller user and route UUIDs are intentionally excluded.
+"""
+type BoardLayerPresence {
+  "Fixed display colour for this layer."
+  color: String!
+  "Controller-reported lifetime remaining, in seconds."
+  remainingSeconds: Int!
+  "Resolved Boardsesh climb UUID, or null for an unknown foreign layer."
+  climbUuid: String
+  "Wall angle associated with the resolved climb, when known."
+  angle: Int
+  "Whether Boardsesh has hold geometry for overlap filtering and rendering."
+  geometryKnown: Boolean!
+  "Catalogue placement ids occupied by this layer; never supplied by the reporting client."
+  placementIds: [Int!]!
+}
+
+"""
+Latest confirmed, sanitized QuantumBoard roster for a shared wall.
+"""
+type BoardLayersSnapshot {
+  boardId: Int!
+  layers: [BoardLayerPresence!]!
+  "ISO 8601 timestamp stamped by the backend when readback was reported."
+  observedAt: String!
+  "True after the reporting wall holder disconnects."
+  stale: Boolean!
+  "Monotonic per-board sequence shared with other presence events."
+  seq: Int!
+}
+
+"""
+Input for one confirmed QuantumBoard layer; contains no controller IDs.
+"""
+input ReportBoardLayerInput {
+  color: String!
+  remainingSeconds: Int!
+  climbUuid: String
+  angle: Int
+  geometryKnown: Boolean!
+}
+
+type BoardLayersChanged {
+  snapshot: BoardLayersSnapshot!
+}
+
+"""
 Union of board-presence events streamed by `boardNowPlaying`.
 """
 type BoardHistoryUpdated {
@@ -12362,8 +14223,19 @@ type BoardHistoryUpdated {
   seq: Int!
 }
 
+"Public catalog grades for a wall at the viewer's selected angle."
+type BoardPresenceClimbGrade {
+  "The requested climb UUID, retaining an alias when one was supplied."
+  uuid: String!
+  difficulty: String
+  boardseshDifficulty: Float
+  boardseshConfidence: String
+}
+
 type BoardHistoryPage {
+  "Displays within the rolling seven-day window, newest display time first."
   entries: [BoardPresenceClimb!]!
+  "Null when no more entries remain within the window."
   nextCursor: String
 }
 
@@ -12373,6 +14245,7 @@ union BoardPresenceEvent =
   | BoardStatsUpdated
   | BoardConnectionChanged
   | BoardHistoryUpdated
+  | BoardLayersChanged
 
 """
 The first climber to send the hardest grade logged on this wall.
@@ -12742,6 +14615,12 @@ type OAuthClient {
   maxNewConnectionsPerDay: Int!
   "Climbers connected now. Deleting the app disconnects every one of them."
   activeConnections: Int!
+  "The developer terms version accepted for this app. Null for an app registered before terms were recorded."
+  acceptedTermsVersion: String
+  "True when acceptedTermsVersion is the current developer terms or a later version (versions are ISO dates)."
+  acceptedTermsCurrent: Boolean!
+  "True when acceptOAuthClientTerms can record the current terms for this app: they are published, and Boardsesh does not manage the app's settings itself. False for a suspended app."
+  canAcceptTerms: Boolean!
 }
 
 "An app with a secret that is shown this once and can never be read again."
@@ -12791,6 +14670,12 @@ extend type Mutation {
   createOAuthClient(input: CreateOAuthClientInput!): OAuthClientCredentials!
   "Edit the signed-in developer's app."
   updateOAuthClient(input: UpdateOAuthClientInput!): OAuthClient!
+  """
+  Accept the current developer terms for one of the signed-in developer's apps.
+  acceptedTermsVersion must equal the current version. Accepting the version
+  the app already has changes nothing.
+  """
+  acceptOAuthClientTerms(clientId: ID!, acceptedTermsVersion: String!): OAuthClient!
   "Replace a confidential app's secret. The old secret stops working at once."
   rotateOAuthClientSecret(clientId: ID!): OAuthClientCredentials!
   "Delete the signed-in developer's app and end every climber connection to it. False when there was no such app."
@@ -12805,8 +14690,26 @@ extend type Query {
   partnerDeveloperEmailStatus: PartnerDeveloperEmailStatus!
 }
 extend type Mutation {
+  """
+  True when a confirmation email is on its way to the account's address (or
+  looks that way: a mailbox that had its emails for the day gets no more, and
+  the answer does not say so). False when the address is already confirmed,
+  so nothing was sent.
+  """
   requestPartnerDeveloperEmail: Boolean!
   confirmPartnerDeveloperEmail(token: String!): Boolean!
+}
+
+"A partner developer ban: the one in force on an account, or one an unban lifted."
+type AdminPartnerDeveloperBan {
+  reason: String!
+  bannedAt: String!
+  bannedByUserId: ID!
+  bannedByName: String
+  "The account the ban was made against, which may since have been deleted."
+  bannedUserId: ID!
+  "The ban was made against another account with this account's address (a deleted account's ban that carries over)."
+  matchedByAddress: Boolean!
 }
 
 "Global-admin app directory. Never contains client credentials or connected climber identities."
@@ -12821,7 +14724,17 @@ type AdminPartnerApp {
   createdAt: String!
   disabled: Boolean!
   suspendedAt: String
+  "Shown to the developer on the app's card in the developer console."
   suspensionReason: String
+  "The admin who suspended the app most recently, while it is suspended."
+  suspendedByUserId: ID
+  suspendedByName: String
+  "The ban in force on the owner's account, or null."
+  ownerBan: AdminPartnerDeveloperBan
+  "The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned."
+  ownerIsAdmin: Boolean!
+  "The owner proved their current account email for the developer console, by the emailed link or an admin's word. Open mode admits only such an account; the legacy email_verified stamp does not count."
+  ownerEmailVerified: Boolean!
   activeConnections: Int!
   newConnectionsLast24Hours: Int!
   maxActiveConnections: Int!
@@ -12832,6 +14745,57 @@ type AdminPartnerAppConnection {
   apps: [AdminPartnerApp!]!
   totalCount: Int!
   hasMore: Boolean!
+}
+
+enum AdminPartnerAppHistoryAction {
+  SUSPENDED
+  UNSUSPENDED
+  LIMITS_CHANGED
+  DEVELOPER_BANNED
+  DEVELOPER_UNBANNED
+  DEVELOPER_EMAIL_VERIFIED
+}
+
+"One moderation record for an app: its suspensions, its limit changes, and its owner's bans and admin-verified emails."
+type AdminPartnerAppHistoryEntry {
+  id: ID!
+  action: AdminPartnerAppHistoryAction!
+  actorUserId: ID!
+  actorName: String
+  "Null for a limit change."
+  reason: String
+  createdAt: String!
+  previousMaxActiveConnections: Int
+  previousMaxNewConnectionsPerDay: Int
+  maxActiveConnections: Int
+  maxNewConnectionsPerDay: Int
+}
+
+type AdminPartnerAppModerationResult {
+  "False when the app was already in the requested state."
+  changed: Boolean!
+  "Null only for an app outside the directory, one with no policy row."
+  app: AdminPartnerApp
+}
+
+type AdminPartnerDeveloperModerationResult {
+  "False when there was nothing to do."
+  changed: Boolean!
+  developerUserId: ID!
+  "The ban in force after the change, or null once lifted."
+  ban: AdminPartnerDeveloperBan
+  "Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban."
+  liftedBans: [AdminPartnerDeveloperBan!]!
+  "The developer's apps in the directory, after the change."
+  apps: [AdminPartnerApp!]!
+}
+
+type AdminPartnerDeveloperEmailResult {
+  "False when the developer's current email was verified already: nothing was written."
+  changed: Boolean!
+  developerUserId: ID!
+  "The developer's apps in the directory, after the change."
+  apps: [AdminPartnerApp!]!
 }
 
 input AdminPartnerAppsInput {
@@ -12846,12 +14810,59 @@ input UpdatePartnerAppLimitsInput {
   maxNewConnectionsPerDay: Int!
 }
 
+input SuspendPartnerAppInput {
+  clientId: ID!
+  "Shown to the developer on the app's card and kept in the audit."
+  reason: String!
+  "Added to the email the developer gets. The reason is not."
+  developerMessage: String
+}
+
+input UnsuspendPartnerAppInput {
+  clientId: ID!
+  "Kept in the audit only."
+  reason: String!
+  "Added to the email the developer gets. The reason is not."
+  developerMessage: String
+}
+
+input BanPartnerDeveloperInput {
+  developerUserId: ID!
+  "Kept with the ban and written as the suspension reason of each app it suspends."
+  reason: String!
+  "Added to the email the developer gets. The reason is not."
+  developerMessage: String
+}
+
+input UnbanPartnerDeveloperInput {
+  developerUserId: ID!
+  "Kept with the ban only."
+  reason: String!
+}
+
+input VerifyPartnerDeveloperEmailInput {
+  "The app owner whose current account email is marked as verified."
+  developerUserId: ID!
+  "The address the admin checked, exactly as shown. Refused with EMAIL_CHANGED when the account's address differs."
+  email: String!
+  "Kept in the audit only. The developer is not emailed."
+  reason: String!
+}
+
 extend type Query {
   adminPartnerApps(input: AdminPartnerAppsInput): AdminPartnerAppConnection!
+  "Newest first, at most 50 records."
+  adminPartnerAppHistory(clientId: ID!): [AdminPartnerAppHistoryEntry!]!
 }
 
 extend type Mutation {
   updatePartnerAppLimits(input: UpdatePartnerAppLimitsInput!): AdminPartnerApp!
+  suspendPartnerApp(input: SuspendPartnerAppInput!): AdminPartnerAppModerationResult!
+  unsuspendPartnerApp(input: UnsuspendPartnerAppInput!): AdminPartnerAppModerationResult!
+  banPartnerDeveloper(input: BanPartnerDeveloperInput!): AdminPartnerDeveloperModerationResult!
+  unbanPartnerDeveloper(input: UnbanPartnerDeveloperInput!): AdminPartnerDeveloperModerationResult!
+  "Global admins only. Marks the developer's current account email as verified, as the emailed link would."
+  verifyPartnerDeveloperEmail(input: VerifyPartnerDeveloperEmailInput!): AdminPartnerDeveloperEmailResult!
 }
 
 type PartnerWebhookSettings {
@@ -12977,4 +14988,737 @@ extend type Mutation {
   connections.
   """
   disconnectApp(connectionId: ID!): Boolean!
+}
+
+"Why a climber reported a board. relist_request is filed only by the board's creator, after gym staff removed it."
+enum BoardReportReason {
+  wrong_setup
+  duplicate
+  gone
+  wrong_place
+  other
+  relist_request
+}
+
+"Why a climber reported a gym listing."
+enum GymReportReason {
+  duplicate
+  closed
+  wrong_details
+  not_a_gym
+  other
+}
+
+"Every board and gym report reason."
+enum DirectoryReportReason {
+  wrong_setup
+  duplicate
+  gone
+  wrong_place
+  other
+  relist_request
+  closed
+  wrong_details
+  not_a_gym
+}
+
+enum DirectoryReportTargetKind {
+  board
+  gym
+}
+
+"""
+Where a report stands. open and escalated are still waiting (escalated: in the
+Boardsesh admin queue); the rest are outcomes and never change.
+"""
+enum DirectoryReportStatus {
+  open
+  escalated
+  fixed
+  removed
+  deleted
+  kept
+  merged
+}
+
+"How a report was closed."
+enum DirectoryReportOutcome {
+  fixed
+  removed
+  deleted
+  kept
+  merged
+}
+
+"Who a report goes to. gym_staff is the gym's owner and admins."
+enum DirectoryReportRecipient {
+  creator
+  gym_staff
+  admin
+}
+
+"""
+Who closed a report. auto is the system (the merge tool, or a sweep that found
+the board or gym gone). climber is a climber whose suggested setup changed the
+board at a gym nobody runs.
+"""
+enum DirectoryReportResolverRole {
+  creator
+  gym_staff
+  admin
+  auto
+  climber
+}
+
+"""
+What a report call did: opened a new report, added the reporter to the open
+report on the same target and reason, or found they had already reported it.
+"""
+enum DirectoryReportSubmitStatus {
+  created
+  added
+  already_reported
+}
+
+"Why the viewer can read a report."
+enum DirectoryReportViewerRole {
+  creator
+  gym_staff
+  admin
+}
+
+"""
+A board's setup within its own board type: what a "Set up wrong" report can
+suggest. There is no board type: it is always the board's own.
+"""
+input BoardSetupInput {
+  "A layout of the board's type."
+  layoutId: Int!
+  "A size of that layout."
+  sizeId: Int!
+  "Hold set ids of that layout and size, comma-separated. At least one."
+  setIds: String!
+  """
+  Only for a board that doesn't tilt (isAngleAdjustable false). Leave it out to
+  keep the angle. An angle other than the board's own must be one the board
+  type's Angle row offers (the MoonBoard wide range included).
+  """
+  angle: Int
+}
+
+"A board's setup, as a suggestion or a recorded change carries it."
+type BoardSetup {
+  layoutId: Int!
+  sizeId: Int!
+  "Hold set ids, comma-separated, in ascending order."
+  setIds: String!
+  "Set only when the angle is part of the setup (a board that doesn't tilt)."
+  angle: Int
+}
+
+"What a suggested setup did."
+enum BoardSetupOutcome {
+  "The board changed for everyone straight away."
+  APPLIED
+  "The suggestion waits on the report for someone who can change the board."
+  SENT_FOR_REVIEW
+}
+
+"Why a suggested setup went to review instead of changing the board."
+enum BoardSetupReviewReason {
+  "The gym is run by the gym. Its staff check suggestions first."
+  CLAIMED_GYM
+  "The board has no gym. Whoever added it checks suggestions first."
+  NO_GYM
+  "A climber changed this board's setup in the last 24 hours."
+  RECENT_CHANGE
+  "A climber's change to this board was undone, or put back by hand, in the last 90 days."
+  RECENTLY_UNDONE
+  "The reporter already changed 3 boards in the last 24 hours."
+  DAILY_LIMIT
+  "The change would make this board a copy of another board with the same owner, or clash with a serial number."
+  CLASHES
+}
+
+"""
+Where a climber's setup change stands. LIVE: the board still has it.
+UNDONE: someone put the old setup back. CHANGED_SINCE: the board changed
+again since, so it can't be undone.
+"""
+enum BoardSetupChangeState {
+  LIVE
+  UNDONE
+  CHANGED_SINCE
+}
+
+input ReportBoardInput {
+  boardUuid: ID!
+  reason: BoardReportReason!
+  "For duplicate: the other board at the same gym that is the same wall."
+  duplicateOfBoardUuid: ID
+  "Optional, trimmed, at most 500 characters. Required (10 or more characters) for other."
+  note: String
+  """
+  The setup the reporter says is right. Only with wrong_setup, and never on a
+  spray wall. It must be a real setup of the board's type (a known layout,
+  size and sets, and an angle the board type offers) and differ from the
+  board's setup now; otherwise the report is refused with BAD_USER_INPUT and
+  nothing is filed. The setup the board has now is refused with
+  extensions.reason SETUP_UNCHANGED (isBoardSetupUnchangedError): the board
+  may have been fixed since the client read it, so read it again. At a gym
+  nobody runs (not RUN_BY_GYM) it changes the board for everyone straight away
+  unless a limit sends it to review; see setupOutcome on the result.
+  """
+  suggestedSetup: BoardSetupInput
+}
+
+input ReportGymInput {
+  gymUuid: ID!
+  reason: GymReportReason!
+  "For duplicate: the other listing that is the same gym."
+  duplicateOfGymUuid: ID
+  "Optional, trimmed, at most 500 characters. Required (10 or more characters) for other."
+  note: String
+}
+
+type DirectoryReportSubmitResult {
+  status: DirectoryReportSubmitStatus!
+  reportUuid: ID!
+  "Who the report goes to, as the report sheet's routing line said."
+  routedTo: [DirectoryReportRecipient!]!
+  "How many other climbers are on the same report, for 'N other climbers flagged this too'."
+  otherReporterCount: Int!
+  "What the suggested setup did. Null when the report carried none (and always for reportGym)."
+  setupOutcome: BoardSetupOutcome
+  """
+  Why the suggested setup went to review. Null when it applied, and when no
+  suggestion can apply right now (the directory-setup-suggestions flag is off).
+  """
+  setupReviewReason: BoardSetupReviewReason
+  """
+  The board with its new setup, for 'Climb it now'. Set only when setupOutcome
+  is APPLIED, and even then it can be null: the change has committed but the
+  board could not be read back. Then refetch the board by its uuid; the
+  change still applied.
+  """
+  board: UserBoard
+}
+
+input ResolveDirectoryReportInput {
+  reportUuid: ID!
+  """
+  kept: the creator or gym staff (owner, admins) looked and it is right as it
+  is. Global admins may also close a report as fixed, removed, deleted or
+  merged once they have taken that action with the existing mutations;
+  removed and deleted are checked against the board or gym.
+  """
+  outcome: DirectoryReportOutcome!
+  "Passed on to the reporters. Optional, trimmed, at most 500 characters."
+  note: String
+}
+
+"A reporter, shown to global admins only."
+type DirectoryReportReporter {
+  userId: ID!
+  displayName: String
+  avatarUrl: String
+}
+
+"One reporter's note. reporter is null for everyone but global admins: reporters stay anonymous."
+type DirectoryReportNote {
+  "What the reporter wrote. Empty when they suggested a setup and wrote nothing."
+  note: String!
+  createdAt: String!
+  reporter: DirectoryReportReporter
+  "The setup this reporter suggested on a wrong_setup report, if any."
+  suggestedSetup: BoardSetup
+}
+
+type DirectoryReport {
+  uuid: ID!
+  targetKind: DirectoryReportTargetKind!
+  reason: DirectoryReportReason!
+  status: DirectoryReportStatus!
+  routedTo: [DirectoryReportRecipient!]!
+  "Board reports: the board."
+  boardUuid: ID
+  boardName: String
+  boardType: String
+  "Board reports: the gym the board was at when reported (for relist_request, the gym that removed it). Gym reports: the gym."
+  gymUuid: ID
+  gymName: String
+  "Listed twice: the other board, when the viewer can read it."
+  duplicateOfBoardUuid: ID
+  duplicateOfBoardName: String
+  "Listed twice: the other gym listing."
+  duplicateOfGymUuid: ID
+  duplicateOfGymName: String
+  "How many climbers are on the report."
+  reporterCount: Int!
+  "What reporters said, oldest first. Reporters with neither a note nor a suggested setup are counted but not listed."
+  notes: [DirectoryReportNote!]!
+  createdAt: String!
+  remindedAt: String
+  escalatedAt: String
+  "When a waiting report goes to the admin queue (14 days after it opened)."
+  escalatesAt: String!
+  resolvedAt: String
+  resolvedByRole: DirectoryReportResolverRole
+  resolutionNote: String
+  "Why the viewer can read this report."
+  viewerRole: DirectoryReportViewerRole!
+  "The viewer is one of the reporters."
+  viewerIsReporter: Boolean!
+  "The viewer may close it as kept (and, as a global admin, with the other outcomes)."
+  viewerCanResolve: Boolean!
+}
+
+type DirectoryReportConnection {
+  reports: [DirectoryReport!]!
+  "Pass as after for the next page; null on the last page."
+  nextCursor: String
+}
+
+"Who acted on a board in a staff action notice: the gym's staff, or a Boardsesh moderator (a community leader or admin)."
+enum DirectoryNoticeActorRole {
+  gym_staff
+  moderator
+}
+
+"""
+What a directory notification is about. Set on the board_report_*,
+gym_report_*, board_removed_from_gym, board_deleted_by_staff,
+board_edited_by_staff and board_setup_changed_by_climber types.
+"""
+type DirectoryNotice {
+  targetKind: DirectoryReportTargetKind!
+  boardUuid: ID
+  boardName: String
+  "Spray walls are worded apart from boards."
+  boardType: String
+  "The gym concerned: the board's gym at report time, or the gym staff removed it from."
+  gymUuid: ID
+  gymName: String
+  reportUuid: ID
+  reason: DirectoryReportReason
+  "Resolved notices: how the report was closed."
+  outcome: DirectoryReportOutcome
+  resolvedByRole: DirectoryReportResolverRole
+  "Resolved as kept: what the person who closed it said."
+  resolutionNote: String
+  "board_removed_from_gym / board_deleted_by_staff / board_edited_by_staff: who did it."
+  actorRole: DirectoryNoticeActorRole
+  "board_report_opened / gym_report_opened: the seven-day reminder rather than the first notice."
+  isReminder: Boolean!
+  "The recipient created the board (wording: 'your board' rather than '{{board}} at {{gym}}')."
+  recipientIsCreator: Boolean!
+  "board_setup_changed_by_climber: the change, to pass to undoBoardSetupChange."
+  setupChangeEventId: ID
+  "board_setup_changed_by_climber: the setup before the change."
+  setupBefore: BoardSetup
+  "board_setup_changed_by_climber: the setup the climber changed it to."
+  setupAfter: BoardSetup
+  "board_setup_changed_by_climber: where the change stands now. Offer Undo only while it is LIVE."
+  setupChangeState: BoardSetupChangeState
+}
+
+"The board a climber changed, in the admin list of setup changes."
+type BoardSetupChangeBoard {
+  uuid: ID!
+  name: String!
+  slug: String!
+  boardType: String!
+}
+
+"The gym a board was at when a climber changed it."
+type BoardSetupChangeGym {
+  uuid: ID!
+  name: String!
+  slug: String
+}
+
+"One climber's change to a board's setup, made by a suggestion on a report."
+type BoardSetupChange {
+  "Pass to undoBoardSetupChange."
+  eventId: ID!
+  board: BoardSetupChangeBoard!
+  "Null when the gym has been deleted since."
+  gym: BoardSetupChangeGym
+  before: BoardSetup!
+  after: BoardSetup!
+  "The climber who suggested it. Null once their account is deleted."
+  climberDisplayName: String
+  "When the change was made."
+  createdAt: String!
+  state: BoardSetupChangeState!
+}
+
+type BoardSetupChangeConnection {
+  "Newest first."
+  changes: [BoardSetupChange!]!
+  "Pass as after for the next page; null on the last page."
+  nextCursor: String
+}
+
+extend type Notification {
+  directoryNotice: DirectoryNotice
+}
+
+extend type GroupedNotification {
+  directoryNotice: DirectoryNotice
+}
+
+extend type UserBoard {
+  """
+  Waiting reports the viewer can act on: all of them for the board's creator
+  (but their own relist requests) and global admins, the ones routed to gym
+  staff for the gym's owner, admins and editors. Null for anyone else.
+  """
+  openReportCount: Int
+  "The viewer is a reporter on a waiting report about this board. Null when signed out."
+  viewerHasOpenReport: Boolean
+}
+
+extend type Query {
+  """
+  Reports about one board, waiting and closed in the last 30 days, newest
+  first. For its creator, the staff of the gym a report went to, and global
+  admins; an empty list for anyone else.
+  """
+  boardReports(boardUuid: ID!): [DirectoryReport!]!
+  """
+  Reports the viewer can act on: about boards they created, and routed to the
+  staff of gyms they own, administer or edit. Waiting reports first (oldest
+  first), then those closed in the last 30 days when includeResolved is true.
+  """
+  myDirectoryReportsToReview(includeResolved: Boolean, first: Int): [DirectoryReport!]!
+  "The admin queue. Global admins only. status defaults to escalated."
+  adminDirectoryReports(
+    status: DirectoryReportStatus
+    targetKind: DirectoryReportTargetKind
+    first: Int
+    after: String
+  ): DirectoryReportConnection!
+  """
+  Every change a climber's suggested setup made to a board, newest first, with
+  where each one stands. Global admins only. first defaults to 50 (at most 100).
+  """
+  adminBoardSetupChanges(first: Int, after: String): BoardSetupChangeConnection!
+}
+
+extend type Mutation {
+  """
+  Report a problem with a board. Signed in, 5 per minute, and the board must be
+  readable by the reporter. Joins the waiting report on the same board and
+  reason when there is one. Refused while the directory-reports flag is off.
+  """
+  reportBoard(input: ReportBoardInput!): DirectoryReportSubmitResult!
+  "Report a problem with a gym listing. Same rules as reportBoard."
+  reportGym(input: ReportGymInput!): DirectoryReportSubmitResult!
+  "Close a report. See ResolveDirectoryReportInput.outcome for who may close it how."
+  resolveDirectoryReport(input: ResolveDirectoryReportInput!): DirectoryReport!
+  """
+  Put back the setup a climber's change replaced. For global admins, the
+  board's creator (not for a synced board) and the owner and admins of the
+  board's gym. Only while the board still has the climber's setup: a change
+  someone undid first is refused with BOARD_SETUP_ALREADY_UNDONE
+  (isBoardSetupAlreadyUndoneError; the old setup is back already), and one the
+  board changed again since with BOARD_SETUP_CHANGED_SINCE
+  (isBoardSetupChangedSinceError). Returns the board with its old setup back,
+  and the sync freeze the change replaced while nobody edited the board since.
+  The report the change closed stays closed, and for 90 days the board's
+  suggestions go to review.
+  """
+  undoBoardSetupChange(eventId: ID!): UserBoard!
+}
+
+"""
+One of the climber's boards a new-benchmarks shelf covers. Enough to label
+the shelf and to open a climb on the board.
+"""
+type NewBenchmarkShelfBoard {
+  uuid: ID!
+  name: String!
+  slug: String!
+  boardType: String!
+  layoutId: Int!
+  sizeId: Int!
+  setIds: [Int!]!
+  "The angle the board is set to."
+  angle: Int!
+  "False for a fixed-angle board, which only gets benchmarks at its own angle."
+  isAngleAdjustable: Boolean!
+}
+
+"A new benchmark on a shelf, ranked for the climber who asked."
+type NewBenchmarkClimb {
+  "Hydrated at the angle it was marked at."
+  climb: Climb!
+  angle: Int!
+  "When the climb became a benchmark at this angle (ISO 8601)."
+  markedAt: String!
+  "Inside the climber's grade band (top V -3 to +1). False with no graded sends."
+  inGradeRange: Boolean!
+}
+
+"""
+New benchmarks (marked in the last 30 days, not sent by the climber) that fit
+one or more of the climber's boards. Boards with the same type, layout, size,
+hold sets and angle mode share one shelf. See docs/data/new-benchmarks.md.
+"""
+type NewBenchmarkShelf {
+  "Stable id of the fit, the key the app stores its seen mark under."
+  fitKey: String!
+  "The climber's boards this shelf covers, the most recently used first. Never empty."
+  boards: [NewBenchmarkShelfBoard!]!
+  "The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere."
+  benchmarkTerm: String!
+  "Every new benchmark on the shelf, before the per-board cap."
+  totalNew: Int!
+  "How many of those are inside the climber's grade band."
+  inGradeCount: Int!
+  "The newest mark on the shelf (ISO 8601)."
+  newestMarkedAt: String!
+  "The first perBoard climbs, the climber's grade range first."
+  climbs: [NewBenchmarkClimb!]!
+}
+
+extend type Query {
+  """
+  New benchmarks on the boards the climber owns or follows (spray walls
+  excluded), one shelf per fit. With boardUuid, only that board. Empty for
+  anonymous callers and when nothing new fits. perBoard is clamped to 1..50.
+  """
+  newBenchmarksForMe(boardUuid: ID, perBoard: Int = 12): [NewBenchmarkShelf!]!
+}
+
+"Why a climber is offered a logbook import. The first rule that matches wins, in this order."
+enum LogbookImportAudience {
+  "First Boardsesh tick at least 60 days ago, on at least 5 different days."
+  STARTED_FROM_ZERO
+  "The account is at most 7 days old."
+  NEW_ACCOUNT
+  "At most 11 ticks in total, 0 included."
+  FEW_TICKS
+}
+
+"What the climber did with the import offer."
+enum LogbookImportOfferEvent {
+  "The offer was on screen. The first one is kept; later ones change nothing."
+  SHOWN
+  "The climber took the offer."
+  STARTED
+  "The climber said not now."
+  DECLINED
+}
+
+"Where one board brand's import stands."
+enum LogbookImportState {
+  "A link was made once, but there is nothing to copy with and nothing was copied."
+  NOT_LINKED
+  "Linked and waiting for the copy to start."
+  QUEUED
+  "The copy is running."
+  COPYING
+  "The copy finished at least once. Ticks may still be 0 for an empty logbook."
+  DONE
+  "The copy stopped and the climber can try again."
+  FAILED
+  "The board no longer accepts the saved login. Linking again fixes it."
+  NEEDS_RELINK
+}
+
+"The logbook import offer for the signed-in climber."
+type LogbookImportOffer {
+  audience: LogbookImportAudience!
+  """
+  The board brand to offer: the one with the most ticks, else the board type
+  the app passed as activeBoardType. Always one Boardsesh can import from
+  (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+  """
+  boardType: String!
+  "Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported."
+  tickCount: Int!
+  "Flashes and sends among those ticks."
+  sendCount: Int!
+  "ISO 8601. When the first of those ticks was climbed. Null with no ticks."
+  firstClimbedAt: String
+}
+
+"One board brand's import for the signed-in climber."
+type LogbookImportStatus {
+  "kilter, tension, decoy, touchstone, grasshopper, soill or moonboard."
+  boardType: String!
+  state: LogbookImportState!
+  "Ticks on this brand that came from outside Boardsesh (account sync or file import), attempts included."
+  ticksAdded: Int!
+  "ISO 8601. When the link or the import request was made. Null when unknown."
+  startedAt: String
+  """
+  ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+  completion, else when the first imported tick landed. Set only for DONE and
+  NEEDS_RELINK. Routine syncs after the first copy do not move it.
+  """
+  finishedAt: String
+  "ISO 8601. When the climber closed this brand's arrival replay. Null until then."
+  arrivalSeenAt: String
+}
+
+"A climb from an imported logbook, with what is needed to draw it on the board."
+type ArrivalClimb {
+  climbUuid: String!
+  name: String!
+  "The angle it was climbed at."
+  angle: Int!
+  isMirror: Boolean!
+  "Difficulty id on the brand's scale: the climber's own grade, else the consensus. Null when neither exists."
+  difficulty: Int
+  "Encoded holds. Null when the climb is not in the catalogue."
+  frames: String
+  layoutId: Int
+  "Board configuration to draw the climb on. Null when it cannot be resolved."
+  renderBoard: RenderBoardConfig
+  "ISO 8601. The send shown: the first send of the hardest climb, the latest send of the go-to climb."
+  climbedAt: String!
+}
+
+"Ticks at one difficulty."
+type LogbookArrivalGradeCount {
+  "Difficulty id on the brand's scale. The app maps it to a grade name."
+  difficulty: Int!
+  "Sends (flashes and sends) at this difficulty."
+  count: Int!
+}
+
+"""
+The imported part of one brand's logbook, for the arrival replay. Every number
+counts imported ticks only (not ticks logged in Boardsesh).
+"""
+type LogbookArrival {
+  boardType: String!
+  "Imported ticks, attempts included."
+  tickCount: Int!
+  "Imported flashes and sends."
+  sendCount: Int!
+  flashCount: Int!
+  "ISO 8601. The oldest imported tick."
+  firstClimbedAt: String
+  "The hardest graded send. Ties go to the earliest. Null without a graded send."
+  hardestSend: ArrivalClimb
+  "The climb sent most often, only when sent at least 3 times."
+  goToClimb: ArrivalClimb
+  "Sends of goToClimb. Null when goToClimb is null."
+  goToSendCount: Int
+  "Sends per difficulty, easiest first. Ungraded sends are left out."
+  gradeCounts: [LogbookArrivalGradeCount!]!
+  "ISO 8601. When the climber closed the replay. Null until then."
+  seenAt: String
+}
+
+extend type Query {
+  """
+  The logbook import offer, or null when there is none to show: signed out,
+  anything already imported, any board account linked or MoonBoard import
+  requested, the offer already shown once, no rule matching, or a main board
+  Boardsesh cannot import from. activeBoardType is the app's current board
+  type, used only when the climber has no ticks.
+  """
+  logbookImportOffer(activeBoardType: String): LogbookImportOffer
+  """
+  The same once-only offer for a new account that has not picked a board yet,
+  asked before its first pick. No board means no brand, so it returns only the
+  audience, and the app asks which app the climber logged on. Null on the same
+  guards and rules as logbookImportOffer, or when the climber's main board is
+  one Boardsesh cannot import from.
+  """
+  logbookImportOfferBeforeFirstBoard: LogbookImportAudience
+  "One row per brand the climber linked, asked to import or imported into. Empty when signed out or none."
+  logbookImports: [LogbookImportStatus!]!
+  "The imported part of one brand's logbook. Null when signed out or nothing was imported for it."
+  logbookArrival(boardType: String!): LogbookArrival
+}
+
+extend type Mutation {
+  "Record what the climber did with the import offer. Requires sign-in. Returns true."
+  recordLogbookImportOffer(event: LogbookImportOfferEvent!): Boolean!
+  "Record that the climber closed the arrival replay for one brand. Requires sign-in. Returns true."
+  markLogbookArrivalSeen(boardType: String!): Boolean!
+}
+
+"""
+A session as the Logbook's group header sees it: one climber's part of it.
+Sent beside a page of userAscentsFeed or userGroupedAscentsFeed for every
+session that page's rows carry a sessionId for. Counts cover the whole
+session, not the page and not the feed's filters, but only this climber's
+ticks that the viewer may read: never the crew's ticks, never hidden ones.
+See docs/product/logbook-sessions.md.
+"""
+type LogbookSession {
+  "The session's id, the same value as AscentFeedItem.sessionId on its rows."
+  sessionId: ID!
+  "'explicit' when someone pressed Start, 'inferred' when built from a run of ticks."
+  origin: String!
+  "True only on the climber's own logbook, for a started session that has not ended."
+  isLive: Boolean!
+  "True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies."
+  viewerCanEdit: Boolean!
+  "The logbook owner is a current member of this completed session."
+  viewerCanShareArtwork: Boolean!
+  "The session's name, when someone named it."
+  name: String
+  "The climber's first readable tick in the session (ISO 8601, UTC)."
+  firstTickAt: String!
+  "The climber's last readable tick in the session (ISO 8601, UTC)."
+  lastTickAt: String!
+  "Minutes from firstTickAt to lastTickAt. Null when they are the same minute."
+  durationMinutes: Int
+  "Distinct board types of the climber's ticks in the session."
+  boardTypes: [String!]!
+  "Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle."
+  wallLabels: [String!]!
+  "Climbers with a tick the viewer may see in the session, this climber included."
+  participantCount: Int!
+  "Distinct climb + angle + mirror the climber logged in the session."
+  climbCount: Int!
+  "The climber's readable ticks in the session."
+  tickCount: Int!
+  "Sends and flashes among them."
+  totalSends: Int!
+  "Flashes among them."
+  totalFlashes: Int!
+  "Label of the hardest send (logged grade, else consensus). Null with no send."
+  hardestGrade: String
+  "Difficulty id of the hardest send. Null with no send."
+  hardestDifficulty: Int
+  "High-fives on the session."
+  upvotes: Int!
+  "Comments on the session the viewer may read."
+  commentCount: Int!
+}
+
+extend type AscentFeedItem {
+  """
+  The session this tick was logged in. Only userAscentsFeed and
+  userGroupedAscentsFeed fill it. Null when the tick has no session, and on
+  another climber's logbook when the viewer may not see that session listed
+  (a session id is its invite link). The page's sessions[] then has no summary
+  for it either.
+  """
+  sessionId: ID
+  """
+  The service this tick was imported from, as a board type ('kilter',
+  'tension', 'moonboard', …). Null for a tick logged in Boardsesh. Only the
+  two Logbook feeds fill it, and only on the climber's own logbook.
+  """
+  importedFrom: String
+}
+
+extend type AscentFeedResult {
+  "Summaries of the sessions this page's items carry, newest last tick first."
+  sessions: [LogbookSession!]!
+}
+
+extend type GroupedAscentFeedResult {
+  "Summaries of the sessions this page's group items carry, newest last tick first."
+  sessions: [LogbookSession!]!
 }

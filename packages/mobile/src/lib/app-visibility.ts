@@ -15,10 +15,14 @@ let appStateSub: NativeEventSubscription | null = null;
 function setVisibility(state: string | null): void {
   const nextBackgrounded = state === 'background';
   const nextActive = state === 'active';
-  if (nextBackgrounded === backgrounded && nextActive === active) return;
+  if (nextBackgrounded === backgrounded && nextActive === active) {
+    return;
+  }
   backgrounded = nextBackgrounded;
   active = nextActive;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(onStoreChange: () => void): () => void {

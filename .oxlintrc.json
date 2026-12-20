@@ -1,11 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "nextjs", "import"],
+  "jsPlugins": ["./scripts/lint/readable-ternaries.ts"],
   "options": {
     "typeAware": true,
     "typeCheck": true
   },
   "rules": {
+    "curly": ["error", "all"],
     "no-unused-vars": "error",
     "react/no-array-index-key": "warn",
     "import/no-cycle": "error",
@@ -18,7 +20,8 @@
         "allow": ["warn", "error", "info"]
       }
     ],
-    "no-nested-ternary": "error",
+    "eslint/no-nested-ternary": "error",
+    "boardsesh/readable-ternary": "error",
     "no-restricted-globals": [
       "error",
       {
@@ -212,6 +215,8 @@
     }
   ],
   "ignorePatterns": [
+    "packages/docs/.source/**",
+    "packages/docs/public/**",
     "dist/**",
     "node_modules/**",
     ".next/**",
@@ -220,6 +225,8 @@
     "**/board-controller/**",
     "embedded/**",
     "packages/board-renderer/wasm/pkg/**",
+    "packages/mobile/public/wasm/board_renderer_wasm.js",
+    "packages/web/public/wasm/board_renderer_wasm.js",
     "packages/db/drizzle/**",
     "design/**",
     "**/generated/**"

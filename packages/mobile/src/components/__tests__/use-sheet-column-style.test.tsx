@@ -46,6 +46,17 @@ describe('useSheetColumnStyle', () => {
     expect(result.current).toEqual({ height: 480 });
   });
 
+  it('fills the sheet on iOS when nothing is pinned to its bottom (#8382)', () => {
+    const { result: medium } = renderHook(() =>
+      useSheetColumnStyle(['50%', '90%'], { activeIndex: 0, fillsDetent: true }),
+    );
+    const { result: large } = renderHook(() =>
+      useSheetColumnStyle(['50%', '90%'], { activeIndex: 1, fillsDetent: true }),
+    );
+    expect(medium.current).toEqual(FILL);
+    expect(large.current).toEqual(FILL);
+  });
+
   it('selects the active detent among multiple % snap points', () => {
     const { result: shorter } = renderHook(() => useSheetColumnStyle(['50%', '90%'], { activeIndex: 0 }));
     const { result: taller } = renderHook(() => useSheetColumnStyle(['50%', '90%'], { activeIndex: 1 }));

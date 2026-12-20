@@ -20,7 +20,9 @@ let handle: Handler;
 const received: { authorization?: string; body: string }[] = [];
 const server = createServer(async (request, response) => {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
+  for await (const chunk of request) {
+    chunks.push(Buffer.from(chunk));
+  }
   received.push({ authorization: request.headers.authorization, body: Buffer.concat(chunks).toString() });
   await handle(request, response);
 });
@@ -34,7 +36,9 @@ function reply(response: ServerResponse, status: number, body: unknown) {
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing fixture address');
+  }
   fixture.url = `http://127.0.0.1:${address.port}/graphql`;
 });
 

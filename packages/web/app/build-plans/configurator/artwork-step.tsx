@@ -128,7 +128,9 @@ export default function ArtworkStep({
   // while somebody reconfigures a wall a dozen times is.
   useEffect(
     () => () => {
-      for (const preview of Object.values(previewsRef.current)) URL.revokeObjectURL(preview.url);
+      for (const preview of Object.values(previewsRef.current)) {
+        URL.revokeObjectURL(preview.url);
+      }
     },
     [],
   );
@@ -141,13 +143,17 @@ export default function ArtworkStep({
     const file = event.target.files?.[0];
     // Let the same file be picked again after a failure.
     event.target.value = '';
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     setLocalErrorKey(null);
     clearError();
 
     const result = await upload(file);
-    if (!result) return;
+    if (!result) {
+      return;
+    }
 
     // The kind comes from the mime the SERVER sniffed, never from the file's
     // name or the type the browser guessed.
@@ -313,9 +319,15 @@ function ArtworkVerdict({
     return <Alert severity="info">{t('configurator.artwork.signInToCheck')}</Alert>;
   }
 
-  if (validationOk === true) return <Alert severity="success">{t('configurator.artwork.fits')}</Alert>;
-  if (validationOk === false && hasCollisions) return null; // Each card already says what is wrong.
-  if (validationOk === false) return <Alert severity="error">{t('configurator.artwork.doesNotFit')}</Alert>;
+  if (validationOk === true) {
+    return <Alert severity="success">{t('configurator.artwork.fits')}</Alert>;
+  }
+  if (validationOk === false && hasCollisions) {
+    return null;
+  } // Each card already says what is wrong.
+  if (validationOk === false) {
+    return <Alert severity="error">{t('configurator.artwork.doesNotFit')}</Alert>;
+  }
   return null;
 }
 

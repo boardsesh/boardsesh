@@ -1,16 +1,18 @@
-# Simplified Chinese terminology and native-speaker questionnaire (2.8.0)
+# Simplified Chinese terminology and native-speaker feedback
 
-Boardsesh 2.8.0 adds AI-assisted Mandarin translations in Simplified Chinese
-(`zh-CN`, displayed as 中文（简体）). These are provisional translations, not a
-native-speaker-reviewed glossary. All 23 shared catalogs cover web and mobile;
-mobile bundles only its existing 13 namespaces. iOS permission prompts use
+Boardsesh 2.8.0 introduced AI-assisted Mandarin translations in Simplified Chinese
+(`zh-CN`, displayed as 中文（简体）). The working vocabulary below incorporates
+the first two native-speaker questionnaire responses. This is a small sample,
+not a complete native-speaker review; unconfirmed terms remain provisional.
+Shared catalogs cover web and mobile; mobile bundles its configured subset of
+namespaces. iOS permission prompts use
 `zh-Hans`. Simplified Chinese device preferences select this catalog; Traditional
 Chinese preferences continue to the next supported device language.
 
 ## Working vocabulary
 
-Use the same term across catalogs until native-speaker feedback establishes a
-better one. Keep Boardsesh, Kilter, Tension, MoonBoard and manufacturer product
+Use the preferred terms below across shared catalogs, translated help pages,
+and store copy. Keep Boardsesh, Kilter, Tension, MoonBoard and manufacturer product
 names unchanged. A completed climb, lighting a climb on the board, and posting a
 message are different actions: do not translate all three as “发送”. Preserve
 interpolation placeholders, markup and code examples exactly.
@@ -22,34 +24,104 @@ climb. Kilter circuits imported as collections are “训练线路组”, distin
 multi-frame routes. A gym listing is one gym’s “资料” or one “岩馆记录”; “列表”
 means a list of records and is misleading in ownership or merge confirmations.
 
-| English concept | Provisional Chinese | Meaning in Boardsesh |
+| English concept | Preferred Chinese UI copy | Meaning in Boardsesh |
 | --- | --- | --- |
 | Climb / boulder problem | 线路 | An individual problem to climb |
 | Board | 训练板 | The physical training board |
 | Hold | 岩点 | A handhold or foothold |
 | Send | 完攀 | Finishing a climb successfully |
-| Flash | 一次完攀 | Finishing on the first attempt; beta is allowed |
+| Flash | Flash | Finishing on the first attempt; beta is allowed |
 | Attempt | 尝试 | A go on a climb, successful or unsuccessful |
-| Beta | 攀爬方法 | How to do the moves, including a video |
-| Project | 攻克目标 | A climb someone is working toward |
+| Beta | Beta | How to do the moves, including a video: Beta 视频 |
+| Project / projecting | 磕线 / 磕线目标 | Working on a climb / a climb someone is working toward; status 磕线中, smart list 正在磕的线, section 继续磕线 |
 | Setter | 定线员 | The person who creates a climb |
 | Queue | 队列 | The ordered list of climbs to play |
 | Tick / log entry | 攀爬记录 | A saved ascent or attempt |
 | Session | 攀爬活动 | A period of climbing, solo or together |
-| Crew | 伙伴 | The people climbing together |
-| Spraywall | 喷点墙 | A wall with many holds and overlapping climbs |
-| Benchmark | 基准线路 | A reference climb used to compare difficulty |
+| Crew | 岩友 | The people climbing together; gym staff are 员工 or 团队 |
+| Spraywall | Spraywall | A wall with many holds and overlapping climbs; explain as Spraywall（喷点墙） when introducing it |
+| Benchmark | Benchmark | A reference climb used to compare difficulty |
 | Campus | 无脚攀爬 | Climbing without using feet |
 | Matching | 并手 | Placing both hands on the same hold |
 | Kickboard / kicker | 踢脚板 | The lower, usually vertical foot section |
 | Redpoint | 红点完攀 | A successful ascent after previous attempts |
-| Repeat | 重复完攀 | The same climber completes a previously completed climb again |
-| Consensus grade | 共识难度 | Community-assessed difficulty, distinct from the setter’s initial grade |
-| Crimp | 抠点 | A small edge hold, not a required finger posture |
-| Tall climbs | 高线路 | Climbs unavailable on a shorter board of the same layout; top-row use is not required |
-| Set angle | 设置角度 | The board angle at which a climb was set, distinct from the current climbing angle |
+| Repeat | 复攀 | The same climber completes a previously completed climb again |
+| Consensus grade | 公认难度 | Community-assessed difficulty, distinct from the setter’s initial grade |
+| Crimp | Crimp | A small edge hold, not a required finger posture; explain as Crimp（抠点） |
+| Tall climbs | 含高处岩点 / 用到高处岩点的线路 | Climbs unavailable on a shorter board of the same layout; top-row use is not required |
+| Set angle | 设定角度 | The board angle at which a climb was set, distinct from the current climbing angle |
 | Multi-stage route | 连续线路 | One climb whose groups of lit holds change in sequence |
 | Imported Kilter circuit | 训练线路组 | A collection of several climbs, distinct from a multi-stage route |
+| Playlist | 线路清单 | An ordered, saved collection of climbs |
+| Volume (hold geometry) | 造型 | A large three-dimensional wall feature, sometimes carrying holds; not training volume |
+| Kiosk | 公共屏幕 | A shared gym display showing climbs and the queue; not necessarily a tablet |
+| Drive the wall | 控制岩壁 | Selecting climbs on the phone controls which climb lights up |
+| Set screw | 防转螺丝 | The small screw that prevents a hold rotating, separate from its main bolt |
+| T-nut | 背钉 | The nut behind the panel that receives a hold bolt; introduce as 背钉（T 形螺母） |
+
+## Applying the first feedback batch
+
+Source: the user-supplied export `帮 Boardsesh 说好攀岩中文.csv.zip`, containing
+two responses dated 27 November and 3 December 2026. Both respondents use Kilter
+and Tension. Answers are optional: a blank is no evidence, and a single answer
+is not consensus. Keep raw responses and personal background out of the repo;
+record only the terminology decisions needed by future contributors here.
+
+Both respondents prefer **Flash**, **Beta**, **磕线**, **岩友**, and **造型**.
+Both recognize English **Crimp**, with colloquial 小抠抠 / 抠抠 alternatives;
+use Crimp in taxonomy labels and Crimp（抠点） when an explanation is useful.
+Both support 完攀 and 岩点. Their climb answers support the existing 线路,
+and their matching answers both include 并手. Keep those established terms.
+
+One respondent supplied 复攀, 公认难度, 线路清单, Benchmark, Spraywall,
+防转螺丝, and 背钉. Adopt these as working preferences, not established
+community consensus. For the original setter angle, 设定角度 fits the two
+answers (设定仰角 and 设置角度/设定角度). Preserve 设置角度 when it is an
+instruction to change the current board angle. Keep 红点完攀: the single
+redpoint answer includes 红点 as well as 红线. Keep 踢脚板, explicitly
+supported by one response, and 攀爬记录 for log entries and logbooks: the
+single 记录/打卡 answer does not establish separate labels for those concepts.
+
+Preserve product meaning when an answer is uncertain or describes another action:
+
+- **Session:** keep 攀爬活动. “一个攀爬日？” is tentative and would incorrectly
+  imply that every session lasts a day.
+- **Campus:** keep 无脚攀爬. “引体” can describe pull-ups rather than climbing
+  without feet.
+- **Drive the wall:** keep 控制岩壁. “自选岩点” describes choosing holds, which
+  is not the automatic light-following control mode.
+- **Board / route / circuit:** keep 训练板, 连续线路, and 训练线路组 in explanatory
+  UI. 板 and brand shorthand are conversational; the single 线路/多组线路
+  answer does not capture the distinction between changing hold frames and a
+  collection of independent climbs.
+- **Tall climbs / kiosk:** the respondent had no established term. Use a clear
+  description of high holds absent on shorter boards, and 公共屏幕 for the
+  shared display. Do not equate tall climbs with the top row or climber height,
+  or call every public screen a 公用平板.
+
+Use a space between Chinese text and Latin terms in prose, for example 添加 Beta
+视频, 仅 Benchmark, and 创建 Spraywall. Use Chinese parentheses for concise
+explanations. Do not replace 合作伙伴 with 合作岩友, translate software beta as
+Beta climbing advice, or change training-volume counts to 造型. A first-mention
+gloss such as Spraywall（喷点墙） can preserve discoverability; concise controls
+should use Spraywall consistently.
+
+Apply future feedback to shared catalogs and corresponding help/store copy in
+the same change. The copy surfaces are `packages/shared/i18n/locales/zh-CN/`,
+`packages/docs/content/docs/**/*.zh-CN.mdx`, `app-stores/presentation/zh-CN.json`,
+`fastlane/metadata/zh-Hans/`, and `fastlane/metadata/android/zh-CN/`.
+Keep Chinese search synonyms such as 喷点墙 in store `keywords.txt` even when
+visible copy uses Spraywall. Preserve keys, placeholders, markup, links, code
+samples and the distinction between attempts and successful ascents.
+Store listing descriptions under `fastlane/metadata/` and screenshot captions
+under `app-stores/presentation/` are not native fingerprint inputs; they ship
+through store metadata or screenshot workflows separately from the app binary.
+Shared in-app translation catalogs are JavaScript changes and can ship by OTA.
+Native permission copy
+in `packages/mobile/locales/zh-Hans.json` is a separate binary-release surface;
+include terminology updates there with a planned native release, since it changes
+the native fingerprint. Keep the AI-assisted translation invitation accurate:
+two terminology responses do not amount to reviewing every translated screen.
 
 ## Google Form questionnaire
 
@@ -66,6 +138,12 @@ checks. The generator leaves a draft; a public respondent URL still requires
 owner verification before it is configured in the app.
 
 ### Reviewed questionnaire copy
+
+The wording below records the published questionnaire as it was presented to
+respondents, including its original provisional terms. It is historical form
+copy, not the current translation guide. Do not rewrite the form generator or
+its saved plan signature as part of applying responses; see the
+[form guide](i18n-terminology-forms.md) before changing a live questionnaire.
 
 **Title:** 帮 Boardsesh 说好攀岩中文
 

@@ -1,160 +1,132 @@
 import { PressableSurface } from '../PressableSurface';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
 import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
-import { overlays, spacing } from '../../theme/tokens';
-import { PlaylistPreviewSquare } from './PlaylistPreviewSquare';
-import { PlaylistPinButton } from './PlaylistPinButton';
+import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
+import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
+import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import { playlistStampLabel, type PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
+import { gradeCoverAccessibilityLabel, PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
+import { DiscoverMutedLineText } from './DiscoverMutedLineText';
+import {
+  PLAYLIST_CARD_ART,
+  PLAYLIST_CARD_ART_GAP,
+  PLAYLIST_CARD_TEXT_GAP,
+  PLAYLIST_CARD_TITLE_LINES,
+  playlistCardText,
+  playlistCardTitleVariant,
+  type PlaylistCardSize,
+} from './playlist-card-layout';
+import { PlaylistShelfTextContext } from './playlist-card-text-context';
 
-// Tile edge lengths per variant. Grid cards sit two-up in the smart/pinned
-// sections; scroll cards are larger and live in horizontal scrollers.
-const GRID_SQUARE = 64;
-const SCROLL_SQUARE = 120;
+/** The cover surface each card size draws (`PlaylistCoverArt`). */
+const CARD_COVER_SURFACE: Record<PlaylistCardSize, PlaylistCoverArtSurface> = { small: 'card104', large: 'card160' };
 
-export type PlaylistCardProps = {
-  name: string;
-  climbCount: number;
-  color?: string;
-  icon?: string;
-  /** `grid` = compact 2-up tile; `scroll` = larger horizontal-scroller card. */
-  variant: 'grid' | 'scroll';
-  /** Index into the preview's fallback colour palette. */
-  index?: number;
-  /** Optional byline shown under the name. Defaults to localized climb count. */
-  metaLabel?: string;
-  /**
-   * The playlist's grade band, already formatted ("V3–V5"). Drawn as a pill on
-   * the preview's bottom-left corner, so a card with one is no taller than a
-   * card without, and read out after the byline.
-   */
-  gradeLabel?: string | null;
-  onPress: () => void;
-  /** When set, renders a pin toggle overlay on the preview (library cards). */
-  isPinned?: boolean;
-  onTogglePin?: () => void;
-};
+export type PlaylistCardProps = PlaylistCoverRenderProps &
+  PlaylistCoverGradeProps &
+  PlaylistStampProps & {
+    name: string;
+    size: PlaylistCardSize;
+    /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
+    coverId: string;
+    color?: string;
+    icon?: string;
+    /** A Boardsesh mix: the cover takes its kind's colour and emoji. */
+    mixKind?: PlaylistMixKind | null;
+    /** The muted line under the title: grade first, then who made it (or the board). */
+    muted: DiscoverMutedLine;
+    onPress: () => void;
+  };
 
+/**
+ * A square Discover card: the cover (the list's grade range and one of its
+ * climbs on its grade colours, or the colour cover when it has no grades; the
+ * stamp with who made it and how many saved it), a title of up to two lines
+ * and the muted line. A grade cover already prints the grades, so the muted
+ * line leaves them out. The cover is hidden from the screen reader: the card's
+ * label says the grades and the stamp in words. Inside a `PlaylistShelf` the
+ * title takes the lines the shelf made room for, and the muted line drops what
+ * follows the grade when it would be cut (#8406).
+ */
 export const PlaylistCard = memo(function PlaylistCard({
   name,
-  climbCount,
+  size,
+  coverId,
   color,
   icon,
-  variant,
-  index = 0,
-  metaLabel,
-  gradeLabel,
+  mixKind,
+  muted,
   onPress,
-  isPinned,
-  onTogglePin,
+  ...cover
 }: PlaylistCardProps) {
-  const { t } = useTranslation('playlists');
-
+  const { t, i18n } = useTranslation('playlists');
+  const coverGrade = usePlaylistCoverGrade(cover);
+  // The cover says the grades in big type; the line under it doesn't repeat them.
+  const caption = useMemo(
+    () => (coverGrade && muted.grade ? { grade: null, detail: muted.detail } : muted),
+    [coverGrade, muted],
+  );
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();
   }, [onPress]);
 
-  const isScroll = variant === 'scroll';
-  const squareSize = isScroll ? SCROLL_SQUARE : GRID_SQUARE;
-  const countLabel = t('detail.climbCount', { count: climbCount });
-  const displayMeta = metaLabel ?? countLabel;
-  const accessibilityLabel = gradeLabel
-    ? `${name}, ${displayMeta}, ${t('library.gradeBand', { band: gradeLabel })}`
-    : `${name}, ${displayMeta}`;
-
-  // Preview square + optional pin overlay (top-right). The pin sits in its own
-  // Pressable so tapping it toggles without triggering the card's navigation.
-  const preview = (
-    <View>
-      <PlaylistPreviewSquare color={color} icon={icon} index={index} size={squareSize} />
-      {gradeLabel ? (
-        <View style={styles.gradeOverlay} pointerEvents="none">
-          <Text emphasized variant="caption2" numberOfLines={1} style={styles.gradeText}>
-            {gradeLabel}
-          </Text>
-        </View>
-      ) : null}
-      {onTogglePin ? (
-        <PlaylistPinButton isPinned={!!isPinned} onToggle={onTogglePin} size={16} style={styles.pinOverlay} />
-      ) : null}
-    </View>
+  const shelfText = useContext(PlaylistShelfTextContext);
+  const showDetail = useMemo(
+    () =>
+      shelfText
+        ? playlistCardText(size, { title: name, grade: caption.grade, detail: caption.detail }, shelfText.metrics)
+            .showDetail
+        : size === 'large' || !caption.grade,
+    [shelfText, size, name, caption],
   );
 
-  if (isScroll) {
-    return (
-      <PressableSurface
-        onPress={handlePress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        style={[styles.scrollCard, { width: SCROLL_SQUARE }]}
-      >
-        {preview}
-        <Text emphasized variant="subheadline" numberOfLines={1}>
-          {name}
-        </Text>
-        <Text tone="secondary" variant="caption1" numberOfLines={1}>
-          {displayMeta}
-        </Text>
-      </PressableSurface>
-    );
-  }
+  const artSize = PLAYLIST_CARD_ART[size];
+  // The screen reader hears the grades, the stamp and the whole line, creator
+  // included, even when the card drops it; the creator once.
+  const { stampCreatorName, stampSaveCount, coverAngle } = cover;
+  const accessibilityLabel = useMemo(() => {
+    const stampLabel = playlistStampLabel({ stampCreatorName, stampSaveCount }, t, i18n.language);
+    const grades = muted.grade ?? (coverGrade ? gradeCoverAccessibilityLabel(coverGrade, t) : null);
+    // A Boardsesh list's angle is printed only in the cover's kicker, which the screen reader skips.
+    const angle = coverGrade && coverAngle != null ? `${coverAngle}°` : null;
+    const detail = muted.detail && muted.detail !== stampCreatorName ? muted.detail : angle;
+    return [name, joinDiscoverMutedLine({ grade: grades, detail }), stampLabel].filter(Boolean).join(', ');
+  }, [name, muted, coverGrade, coverAngle, stampCreatorName, stampSaveCount, t, i18n.language]);
 
   return (
     <PressableSurface
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={styles.gridCard}
+      style={[styles.card, { width: artSize }]}
     >
-      {preview}
-      <View style={styles.gridInfo}>
-        <Text emphasized variant="subheadline" numberOfLines={1}>
+      <PlaylistCoverArt
+        coverId={coverId}
+        color={color}
+        icon={icon}
+        mixKind={mixKind}
+        surface={CARD_COVER_SURFACE[size]}
+        {...cover}
+      />
+      <View style={styles.text}>
+        <Text
+          variant={playlistCardTitleVariant(size)}
+          emphasized
+          numberOfLines={shelfText?.titleLines ?? PLAYLIST_CARD_TITLE_LINES}
+        >
           {name}
         </Text>
-        <Text tone="secondary" variant="caption1" numberOfLines={1}>
-          {displayMeta}
-        </Text>
+        <DiscoverMutedLineText line={caption} showDetail={showDetail} />
       </View>
     </PressableSurface>
   );
 });
 
 const styles = StyleSheet.create({
-  gridCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-  },
-  gridInfo: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  scrollCard: {
-    gap: spacing[2],
-  },
-  gradeOverlay: {
-    position: 'absolute',
-    left: spacing[1],
-    bottom: spacing[1],
-    maxWidth: '90%',
-    paddingHorizontal: spacing[1],
-    paddingVertical: 2,
-    borderRadius: 8,
-    backgroundColor: overlays.scrim,
-  },
-  gradeText: {
-    color: overlays.onScrim,
-  },
-  pinOverlay: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-  },
+  card: { gap: PLAYLIST_CARD_ART_GAP },
+  text: { gap: PLAYLIST_CARD_TEXT_GAP },
 });

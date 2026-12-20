@@ -24,7 +24,9 @@ const interactions = vi.hoisted(() => {
       return { cancel: vi.fn() };
     }),
     drain: () => {
-      for (const callback of pending.splice(0)) callback();
+      for (const callback of pending.splice(0)) {
+        callback();
+      }
     },
   };
 });

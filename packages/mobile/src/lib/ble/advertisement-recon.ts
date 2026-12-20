@@ -12,13 +12,14 @@
 
 import { parseApiLevel, parseSerialNumber } from '@boardsesh/ble-protocol';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { track } from '../analytics';
+import { capture } from '../analytics';
+import { Platform } from 'react-native';
+import { BleEvidenceCollector, blePlxEvidencePacket, bleEvidenceProperties } from './controller-evidence';
 import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
 import { waitForBlePoweredOn } from './availability';
 import { requestBleRuntimePermissions } from './use-ble-permissions';
 import { isLikelyBoardDevice } from './board-device-filter';
-import { base64ToHex, serviceDataToHex } from './base64';
 import { manufacturerCompanyId } from './advertisement';
 import type { BoardScanFamily } from './types';
 
@@ -26,8 +27,12 @@ const RECON_SCAN_MS = 8_000;
 const MAX_RECON_DEVICES = 30;
 
 function classifyFamily(name: string | undefined, serviceUuids: string[]): BoardScanFamily | undefined {
-  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) return 'aurora';
-  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'moonboard' })) return 'moonboard';
+  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) {
+    return 'aurora';
+  }
+  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'moonboard' })) {
+    return 'moonboard';
+  }
   return undefined;
 }
 
@@ -39,9 +44,13 @@ function classifyFamily(name: string | undefined, serviceUuids: string[]): Board
  */
 export async function runBleAdvertisementRecon(reconCorrelationId: string): Promise<number> {
   const permissionsGranted = await requestBleRuntimePermissions();
-  if (!permissionsGranted) return 0;
+  if (!permissionsGranted) {
+    return 0;
+  }
   const poweredOn = await waitForBlePoweredOn();
-  if (!poweredOn) return 0;
+  if (!poweredOn) {
+    return 0;
+  }
 
   // Accumulate per device across the whole window and emit once at the end. BLE
   // splits the advertisement across packets (ADV_IND vs SCAN_RSP), so the name,
@@ -55,20 +64,34 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
     rssi?: number;
   };
   const entries = new Map<string, ReconEntry>();
+  const evidenceCollector = new BleEvidenceCollector('bug_report', Platform.OS, reconCorrelationId);
   const scanToken = Symbol('board-advertisement-recon');
-  if (!claimBleScan(scanToken)) return 0;
+  if (!claimBleScan(scanToken)) {
+    return 0;
+  }
 
   return new Promise<number>((resolve) => {
     let settled = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
-      if (timeoutId) clearTimeout(timeoutId);
-      if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
-      for (const entry of entries.values()) {
-        track(SHARED_EVENTS.BleAdvertisementRecon, {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+      if (releaseBleScan(scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
+      for (const [deviceId, entry] of entries) {
+        const observed = evidenceCollector.snapshot(deviceId, true);
+        capture(SHARED_EVENTS.BleAdvertisementRecon, {
           reconCorrelationId,
+          ...bleEvidenceProperties({
+            ...observed,
+            devices: observed.devices.filter((device) => device.deviceId === deviceId),
+          }),
           family: classifyFamily(entry.name, [...entry.serviceUuids]),
           deviceName: entry.name ?? undefined,
           deviceNamePresent: !!entry.name,
@@ -84,30 +107,41 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
       resolve(entries.size);
     };
 
-    void getBleManager().startDeviceScan(null, null, (error, device) => {
+    void getBleManager().startDeviceScan(null, { allowDuplicates: true }, (error, device) => {
       if (error || settled) {
         finish();
         return;
       }
-      if (!device) return;
+      if (!device) {
+        return;
+      }
 
-      const name = device.localName ?? device.name ?? undefined;
-      const serviceUuids = [...(device.serviceUUIDs ?? []), ...(device.overflowServiceUUIDs ?? [])];
+      const observation = evidenceCollector.observe(blePlxEvidencePacket(device));
+      const name = observation.localName ?? observation.cachedName;
+      const serviceUuids = observation.serviceUuids;
       // Only keep board-like peripherals so unrelated BLE devices never reach
       // analytics. Classify on this packet's fields plus anything already merged.
       const existing = entries.get(device.id);
-      if (!existing && entries.size >= MAX_RECON_DEVICES) return;
+      if (!existing && entries.size >= MAX_RECON_DEVICES) {
+        return;
+      }
       const mergedName = name ?? existing?.name;
       const mergedServiceUuids = new Set([...(existing?.serviceUuids ?? []), ...serviceUuids]);
-      if (!classifyFamily(mergedName, [...mergedServiceUuids])) return;
+      if (!classifyFamily(mergedName, [...mergedServiceUuids])) {
+        return;
+      }
 
       const entry: ReconEntry = existing ?? { serviceUuids: new Set() };
       entry.name = mergedName;
       entry.serviceUuids = mergedServiceUuids;
-      entry.manufacturerData = base64ToHex(device.manufacturerData) ?? entry.manufacturerData;
-      const serviceData = serviceDataToHex(device.serviceData);
-      if (serviceData) entry.serviceData = { ...entry.serviceData, ...serviceData };
-      if (device.rssi != null) entry.rssi = device.rssi;
+      entry.manufacturerData = observation.manufacturerData ?? entry.manufacturerData;
+      const serviceData = observation.serviceData;
+      if (serviceData) {
+        entry.serviceData = { ...entry.serviceData, ...serviceData };
+      }
+      if (device.rssi != null) {
+        entry.rssi = device.rssi;
+      }
       entries.set(device.id, entry);
     });
 

@@ -1,0 +1,115 @@
+---
+title: "Lege Workouts an und lies die Ergebnisse"
+description: "Schicke einer Kletterer*in eine geplante Session, öffne sie in Boardsesh und lies zurück, was sie gemacht hat."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { FINISHED_WORKOUT_RETENTION_DAYS, WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+[Als Markdown lesen](/developers/workouts.md)
+
+Ein Workout ist eine geplante Board-Session, die deine App einer Kletterer*in übergibt. Sie öffnet es in Boardsesh, klettert es, und du liest zurück, was sie gemacht hat. Du siehst immer nur Workouts, die deine App für die Kletterer*in hinter dem Bearer-Token angelegt hat.
+
+Frag `workouts:write` an, um Workouts anzulegen und abzubrechen, und `workouts:read`, um sie zu lesen, dazu `offline_access` für ein Refresh-Token. Siehe [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth).
+
+## Lege ein Workout an [#create]
+
+POST /v1/workouts braucht workouts:write und einen `Idempotency-Key`-Header mit einer UUID. Sende einen JSON-Body von höchstens 64 KB.
+
+<CodeSample id="workoutCreate" title={"Ein Workout anlegen"} />
+
+- `externalRef`: Deine ID für diese Session, 1 bis 200 Zeichen. Pflicht.
+- `title`: Wird auf der Workout-Karte angezeigt, bis zu 80 Zeichen. Pflicht.
+- `scheduledFor`: Ein Datum wie 2026-09-18, höchstens 90 Tage im Voraus. Nur zur Anzeige: Die Kletterer*in kann das Workout an jedem Tag öffnen, bevor es abläuft.
+- `notes`: Notizen der Trainer*in, bis zu 2.000 Zeichen.
+- `preferredBoard`: Ein Board-Typ und ein Winkel als Hinweis. Die Kletterer*in kann jedes Board wählen.
+- `blocks`: 1 bis 12 Blöcke, der Reihe nach ausgeführt. Die Blocktypen und ihre Felder stehen in der [Partner-API-Referenz](/de/api/partner).
+
+Die Antwort ist 201 mit ID, Status, Links und Ablaufzeit des Workouts. Jeder Block sagt, ob er nativ in Boardsesh läuft oder als freie Anweisung.
+
+Ein Body, der kein JSON ist, ein fehlender oder fehlerhafter Idempotency-Key und ein falscher Content-Type antworten mit `400 invalid_request`. Ein Body, der lesbar ist, aber eine Regel verletzt, antwortet mit `422 invalid_block`, wobei `field` das erste Problem benennt.
+
+<CodeSample id="workoutInvalid" title={"Ein Body, der eine Regel verletzt"} />
+
+## Öffne es in Boardsesh [#launch]
+
+Die Antwort enthält zwei Links. Setz einen Button In Boardsesh öffnen an die geplante Session.
+
+- `appUrl` öffnet direkt die Boardsesh-App: com.boardsesh.app://w/{"{id}"}. Probiere ihn zuerst, wenn die App installiert ist. Füge unter iOS com.boardsesh.app zu LSApplicationQueriesSchemes hinzu und prüfe zuerst canOpenURL. Füge unter Android 11 und höher einen `<queries>`-Eintrag für das Schema com.boardsesh.app hinzu, wenn du prüfst, ob die App den Link öffnen kann, bevor du ihn öffnest. Ohne Prüfung startest du den Intent und fällst auf launchUrl zurück, wenn er fehlschlägt.
+- `launchUrl` ist eine Webseite unter https://www.boardsesh.com/w/{"{id}"}. Öffne sie im Browser, wenn die App nicht installiert ist. Sie zeigt den Namen deiner App und verlinkt auf die App-Stores. Titel, Blöcke oder Notizen des Workouts zeigt sie nicht.
+
+Die Kletterer*in sieht oben im Tab Aufzeichnen den Namen deiner App und den Workout-Titel, wählt ein Board und drückt auf Start. Ist sie mit einem anderen Boardsesh-Konto angemeldet als dem, das deine App verbunden hat, bietet Boardsesh an, das Konto zu wechseln. GET zeigt dann `openedByMismatch: true`: Das Workout wurde von einem anderen Boardsesh-Konto geöffnet als dem, das deine App verbunden hat. Der Status ändert sich nicht, du kannst die Kletterer*in also bitten, sich mit dem richtigen Konto neu zu verbinden.
+
+## Folge dem Lebenszyklus [#lifecycle]
+
+- `created`: Du hast es angelegt. Niemand hat es geöffnet.
+- `opened`: Die Kletterer*in hat es in der App geöffnet.
+- `started`: Sie hat auf Start gedrückt. Eine Session läuft dazu.
+- `completed`: Sie hat auf Beenden gedrückt. Ergebnisse sind angehängt.
+- `auto_closed`: Sie hat aufgehört zu klettern und nie auf Beenden gedrückt. Boardsesh hat die Session nach einer Stunde ohne Aktivität geschlossen. Ergebnisse sind angehängt und reichen bis zum letzten tick.
+- `cancelled`: Du hast es abgebrochen.
+- `expired`: Niemand hat es vor `expiresAt` gestartet.
+- `revoked`: Die Kletterer*in hat deine App getrennt, bevor es beendet war: unter Verbundene Apps, über DELETE /v1/connection oder durch ein Zurücksetzen des Passworts oder das Löschen des Kontos. Beendete Workouts behalten ihren Status.
+
+Behandle einen Status, den du nicht kennst, als unbeendet. Neue können in v1 dazukommen.
+
+`expiresAt` ist der spätere Zeitpunkt aus 7 Tagen nach dem Anlegen und scheduledFor um 00:00 UTC plus zwei Tage. Das Öffnen verlängert es nicht. Ein gestartetes Workout läuft nicht ab. Ein ungestartetes Workout lebt höchstens 92 Tage.
+
+Zum Abbrechen rufst du DELETE /v1/workouts/{"{id}"} mit workouts:write auf. Es antwortet mit 204, solange das Workout created oder opened ist, und noch einmal mit 204, wenn es schon abgebrochen ist. Es antwortet mit 409, sobald das Workout gestartet wurde oder abgelaufen ist, und mit 404 für eine ID, die deine App nicht besitzt.
+
+Eine App kann {WORKOUTS_UNFINISHED_PER_CLIMBER} unbeendete Workouts (created, opened oder started) für eine Kletterer*in halten. Das nächste Anlegen antwortet mit `409 workout_limit`. Brich einige ab, beende sie oder warte, bis sie ablaufen.
+
+## Wiederholungen und Duplikate [#duplicates]
+
+`externalRef` ist pro Kletterer*in und App eindeutig. Legst du ein zweites Workout mit einem vorhandenen an, bekommst du `409 conflict`, mit dem vorhandenen Workout in `existing`. Lies seinen Status, bevor du entscheidest, was du tust. Hat sich der Plan geändert, brich das alte Workout ab und lege ein neues mit neuem externalRef an. Abbrechen gibt die alte Referenz nicht frei.
+
+<CodeSample id="workoutConflict" title={"Ein wiederverwendetes externalRef"} />
+
+`Idempotency-Key` macht eine Wiederholung nach einer verlorenen Antwort sicher. Sende denselben Key und denselben Body innerhalb von 24 Stunden, und du bekommst die ursprüngliche Antwort zurück, ohne zweites Workout und ohne Anrechnung auf deine Tageslimits. Derselbe Key mit anderem Body antwortet mit `422 idempotency_mismatch`. Boardsesh merkt sich einen Key 24 Stunden. Ein Key wird nicht wiedergegeben, nachdem die Kletterer*in deine App neu verbunden hat.
+
+## Lies die Ergebnisse [#results]
+
+GET /v1/workouts/{"{id}"} braucht workouts:read und liefert das Workout mit seinem aktuellen Status. GET /v1/workouts listet sie auf, mit optionalen externalRef, limit (1 bis 100, Standard 50) und cursor. Blättere nach hasMore, nicht nach einer kurzen Seite.
+
+Ergebnisse erscheinen nur, wenn der Status `completed` oder `auto_closed` ist. Boardsesh berechnet sie, wenn du fragst, also lies sie erneut, nachdem die Kletterer*in einen späten Offline-tick synchronisiert hat. Es gibt zwei Wege zu erfahren, wann du lesen sollst:
+
+- Abonniere den [Webhook](/de/developers/webhooks) workout.completed. Er trägt die workoutId.
+- Polling. Prüfe gestartete Workouts, wenn die Kletterer*in deine App öffnet, und durchsuche jedes gestartete Workout, das älter als einen Tag ist.
+
+<CodeSample id="workoutResult" title={"Ein beendetes Workout (gekürzt)"} />
+
+Die Ergebnisse enthalten nur die Einträge dieses Workouts in zeitlicher Reihenfolge, jeweils mit dem Block, in dem sie eingetragen wurden (`blockIndex`, oder null). Native 4x4-Blöcke melden außerdem den Rundenfortschritt.
+
+Ergebnisse enthalten höchstens {new Intl.NumberFormat('de').format(WORKOUT_RESULT_MAX_TICKS)} tick-Einträge. Die Grenze zählt jeden tick in der Session der Kletterer*in, nicht nur die, die zum Workout gehören. Ein beendetes Workout darüber kommt mit `resultsOmitted: "too_large"` statt `results`, in GET und in der Liste. Es kommt nie mit einer gekürzten Liste. Behandle jeden resultsOmitted-Wert, den du nicht kennst, genauso: beendet, Ergebnisse nicht verfügbar.
+
+## Limits [#limits]
+
+- Deine App kann in beliebigen 24 Stunden {WORKOUTS_PER_CLIMBER_PER_DAY} Workouts für eine Kletterer*in anlegen.
+- Über alle Kletterer*innen hinweg kann deine App {new Intl.NumberFormat('de').format(WORKOUTS_PER_APP_PER_DAY)} in 24 Stunden anlegen, oder {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} für jede Kletterer*in, die gleichzeitig verbunden sein darf, je nachdem, was mehr ist.
+- Über einem Limit antwortet POST mit `429 workout_daily_limit`. Retry-After nennt die Sekunden, bis das älteste gezählte Workout einen Tag alt ist, und RateLimit-Limit benennt das Limit. Das Limit pro Kletterer*in lehnt jetzt ab, und abgebrochene und abgelaufene Workouts zählen dazu. Das appweite Limit wird vorerst nur gezählt: Das [Änderungsprotokoll](/de/developers/changelog) kündigt an, bevor Boardsesh anfängt, darüber hinaus abzulehnen.
+- Ein gespeichertes Workout umfasst höchstens {WORKOUT_SPEC_MAX_BYTES / 1024} KB UTF-8-JSON. Ein größeres antwortet mit `422 invalid_block` und `field: "body"`. Titel und Notizen werden ohne Steuerzeichen und in Unicode NFC gespeichert.
+- Ein Anfrage-Body über 64 KB antwortet mit 413.
+- {WORKOUTS_UNFINISHED_PER_CLIMBER} unbeendete Workouts pro Kletterer*in, wie oben.
+
+## Was Boardsesh aufbewahrt [#retention]
+
+Ein Workout, das ohne Durchlauf endete (cancelled, expired oder revoked vor dem Start), kann seinen Text {FINISHED_WORKOUT_RETENTION_DAYS} Tage nach dem Ende verlieren. Dieser Text sind die Notizen sowie Label, Anweisungen und externalRef jedes Blocks. ID, Status, Titel, Termin und das externalRef des Workouts bleiben. GET und die Liste antworten weiterhin, und das externalRef bleibt vergeben.
+
+Ein Workout, das gestartet wurde, wird nie verändert, seine Ergebnisse bleiben also lesbar.
+
+## Weiterlesen [#related]
+
+<a href={OPENAPI_URL}>OpenAPI 3.1 herunterladen</a>
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>
+
+- [Erfahre, wenn sich Daten einer Kletterer*in ändern](/de/developers/webhooks)
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Behandle API-Fehler und Grenzen](/de/developers/errors)
+- [Boardsesh-API-Referenz für Apps](/de/developers/reference)
+- [Entwicklerübersicht](/de/developers)

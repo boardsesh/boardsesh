@@ -45,7 +45,7 @@ vi.mock('@/app/lib/graphql/client', () => ({
 
 vi.mock('@/app/lib/gym-funnel-analytics', () => ({ trackGymFunnelEvent: vi.fn() }));
 
-const GymFollowButton = (await import('../gym-follow-button')).default;
+const GymFollowButton = (await import('../gym-follow-runtime')).default;
 
 const OWNER_ID = 'owner-1';
 

@@ -28,7 +28,8 @@ export type NudgeSurface =
   | 'board_card'
   | 'onboarding'
   | 'similar_climbs'
-  | 'hold_heatmap';
+  | 'hold_heatmap'
+  | 'strava_post_session';
 
 export const NUDGE_SURFACES: readonly NudgeSurface[] = [
   'post_session',
@@ -38,10 +39,16 @@ export const NUDGE_SURFACES: readonly NudgeSurface[] = [
   'onboarding',
   'similar_climbs',
   'hold_heatmap',
+  'strava_post_session',
 ];
 
-/** Surfaces that interrupt, and therefore carry frequency machinery. */
-const CAPPED_SURFACES: ReadonlySet<NudgeSurface> = new Set<NudgeSurface>(['post_session']);
+/**
+ * Surfaces that interrupt, and therefore carry frequency machinery.
+ * `strava_post_session` is the session summary's Strava offer: not an offline
+ * nudge, but it shares the one prompt slot, so it shares the caps and the
+ * cross-prompt cooldown with `post_session`.
+ */
+const CAPPED_SURFACES: ReadonlySet<NudgeSurface> = new Set<NudgeSurface>(['post_session', 'strava_post_session']);
 
 export const POST_SESSION_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
 export const POST_SESSION_MAX_SHOWS = 3;
@@ -78,6 +85,7 @@ export function emptyNudgeState(): OfflineNudgeState {
       onboarding: emptySurfaceState(),
       similar_climbs: emptySurfaceState(),
       hold_heatmap: emptySurfaceState(),
+      strava_post_session: emptySurfaceState(),
     },
     lastPromptAtMs: null,
     lastAcceptedAtMs: null,
@@ -126,30 +134,73 @@ export type NudgeDecisionInput = {
  */
 
 export function shouldShowNudge(input: NudgeDecisionInput): boolean {
-  if (!input.offlineEngineEnabled) return false;
+  if (!input.offlineEngineEnabled) {
+    return false;
+  }
   // The board is already downloaded, downloading, or armed — there is nothing
   // to suggest.
-  if (input.offlineState !== 'off') return false;
+  if (input.offlineState !== 'off') {
+    return false;
+  }
   // This user opted into downloading every board they own; suggesting one is noise.
-  if (input.autoOfflineBoards) return false;
+  if (input.autoOfflineBoards) {
+    return false;
+  }
 
   const surfaceState = input.state.surfaces[input.surface] ?? emptySurfaceState();
-  if (surfaceState.dismissedForever) return false;
-
-  if (!CAPPED_SURFACES.has(input.surface)) return true;
-
-  if (input.storeReviewWillPrompt) return false;
-  if (surfaceState.shownCount >= POST_SESSION_MAX_SHOWS) return false;
-  if (surfaceState.lastShownAtMs !== null && input.nowMs - surfaceState.lastShownAtMs < POST_SESSION_COOLDOWN_MS) {
+  if (surfaceState.dismissedForever) {
     return false;
   }
-  if (input.state.lastPromptAtMs !== null && input.nowMs - input.state.lastPromptAtMs < GLOBAL_PROMPT_COOLDOWN_MS) {
+
+  if (!CAPPED_SURFACES.has(input.surface)) {
+    return true;
+  }
+
+  if (input.storeReviewWillPrompt) {
     return false;
   }
-  if (input.state.lastAcceptedAtMs !== null && input.nowMs - input.state.lastAcceptedAtMs < POST_ACCEPT_QUIET_MS) {
+  return passesPromptCaps(input.state, input.surface, input.nowMs);
+}
+
+/**
+ * The frequency rules every interrupting prompt obeys: dismiss-forever, the
+ * lifetime cap, the surface's own cooldown after a show or "Not now", the 72 h
+ * cross-prompt cooldown and the 30-day quiet after any accept.
+ */
+export function passesPromptCaps(state: OfflineNudgeState, surface: NudgeSurface, nowMs: number): boolean {
+  const surfaceState = state.surfaces[surface] ?? emptySurfaceState();
+  if (surfaceState.dismissedForever) {
+    return false;
+  }
+  if (surfaceState.shownCount >= POST_SESSION_MAX_SHOWS) {
+    return false;
+  }
+  if (surfaceState.lastShownAtMs !== null && nowMs - surfaceState.lastShownAtMs < POST_SESSION_COOLDOWN_MS) {
+    return false;
+  }
+  if (state.lastPromptAtMs !== null && nowMs - state.lastPromptAtMs < GLOBAL_PROMPT_COOLDOWN_MS) {
+    return false;
+  }
+  if (state.lastAcceptedAtMs !== null && nowMs - state.lastAcceptedAtMs < POST_ACCEPT_QUIET_MS) {
     return false;
   }
   return true;
+}
+
+export type StravaPromptDecisionInput = {
+  state: OfflineNudgeState;
+  nowMs: number;
+  /**
+   * Everything outside the caps: flag, platform, signed in, Strava open and
+   * not connected, a session the climber just ended. See
+   * `use-strava-prompt-eligibility`.
+   */
+  eligible: boolean;
+};
+
+/** Whether the session summary may offer Strava. Same caps as the offline prompt. */
+export function shouldShowStravaPrompt({ state, nowMs, eligible }: StravaPromptDecisionInput): boolean {
+  return eligible && passesPromptCaps(state, 'strava_post_session', nowMs);
 }
 
 function withSurface(

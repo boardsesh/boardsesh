@@ -30,8 +30,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
   const address = new URL(
     process.env.AUTH_FENCE_TEST_DATABASE_URL ?? 'postgres://postgres:password@127.0.0.1:5432/postgres',
   );
-  if (!['127.0.0.1', 'localhost'].includes(address.hostname) || address.pathname !== '/postgres' || address.search)
+  if (!['127.0.0.1', 'localhost'].includes(address.hostname) || address.pathname !== '/postgres' || address.search) {
     throw new Error('LOCAL_TEST_ADMIN_REQUIRED');
+  }
   const databaseName = `boardsesh_ba04_${randomUUID().replaceAll('-', '')}`;
   const admin = postgres(address.toString(), { max: 1, onnotice: () => {} });
   address.pathname = `/${databaseName}`;
@@ -58,8 +59,12 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
     const [role] = await admin<{ present: boolean; writer: boolean }[]>`
       SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'boardsesh_web') AS present,
         EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${WRITER_ROLE}) AS writer`;
-    if (role.present) throw new Error('TEST_REQUIRES_ABSENT_WEB_ROLE');
-    if (role.writer) throw new Error('TEST_REQUIRES_ABSENT_WRITER_ROLE');
+    if (role.present) {
+      throw new Error('TEST_REQUIRES_ABSENT_WEB_ROLE');
+    }
+    if (role.writer) {
+      throw new Error('TEST_REQUIRES_ABSENT_WRITER_ROLE');
+    }
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
     createdDatabase = true;
     const schema = readFileSync(schemaFile!, 'utf8')
@@ -85,8 +90,49 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
         readFileSync(new URL('../../../../../db/drizzle/0306_yielding_scrambler.sql', import.meta.url), 'utf8'),
       );
     }
+    const [gymReporting] = await owner<{ sink: boolean; routine: boolean }[]>`SELECT
+      to_regclass('public.gym_reporting_board_aliases') IS NOT NULL AS sink,
+      to_regprocedure('public.revoke_gym_reporting_aliases_on_board_move()') IS NOT NULL AS routine`;
+    // Developers may load a historical schema dump. Exercise the actual new
+    // migration there as well. CI's canonical dump already contains it.
+    if (!gymReporting.sink) {
+      await owner.unsafe(
+        readFileSync(new URL('../../../../../db/drizzle/0338_gym_reporting_foundation.sql', import.meta.url), 'utf8'),
+      );
+    }
+    if (!gymReporting.routine) {
+      await owner.unsafe(
+        readFileSync(
+          new URL('../../../../../db/drizzle/0340_gym_reporting_alias_venue_guard.sql', import.meta.url),
+          'utf8',
+        ),
+      );
+    }
+    const [exposure] = await owner<{ present: boolean }[]>`SELECT
+      EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname IN (
+        'gym_board_grade_collections','spray_exposure_invalidations','spray_exposure_observations',
+        'spray_exposure_checkpoints','spray_exposure_event_seq'))
+      OR EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN (
+        'spray_exposure_board_change','spray_exposure_wall_change','spray_exposure_version_change',
+        'spray_exposure_policy_change','spray_exposure_climb_change','spray_exposure_invalidate',
+        'spray_exposure_policy_invalidate','spray_exposure_climb_key','spray_exposure_fence_key')) AS present`;
+    if (!exposure.present) {
+      const tables = readFileSync(
+        new URL('../../../../../db/drizzle/0343_gym_grade_inventory.sql', import.meta.url),
+        'utf8',
+      );
+      const triggers = readFileSync(
+        new URL('../../../../../db/drizzle/0344_observe_spray_inventory.sql', import.meta.url),
+        'utf8',
+      );
+      await owner.unsafe(`${tables}
+${triggers}`);
+    }
+    // A partial fixture is left intact so verifyFence rejects it.
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     expect(plan.sql).toContain('CREATE ROLE "boardsesh_web" LOGIN');
     createdRole = true;
     expect(
@@ -99,13 +145,19 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
     await writer.end({ timeout: 3 });
     await owner.end({ timeout: 3 });
     try {
-      if (createdDatabase) await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+      if (createdDatabase) {
+        await admin.unsafe(`DROP DATABASE "${databaseName}"`);
+      }
     } finally {
       try {
-        if (createdRole) await admin.unsafe('DROP ROLE IF EXISTS boardsesh_web');
+        if (createdRole) {
+          await admin.unsafe('DROP ROLE IF EXISTS boardsesh_web');
+        }
       } finally {
         try {
-          if (createdWriterRole) await admin.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(WRITER_ROLE)}`);
+          if (createdWriterRole) {
+            await admin.unsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(WRITER_ROLE)}`);
+          }
         } finally {
           await admin.end({ timeout: 3 });
         }
@@ -142,7 +194,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
         throw new Error('ROLLBACK_FIXTURE');
       })
       .catch((error: unknown) => {
-        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+          throw error;
+        }
       });
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
   });
@@ -173,7 +227,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
@@ -192,7 +248,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
     expect(await verifyFence(owner)).toMatchObject({ verified: true });
@@ -211,10 +269,169 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
   });
+  it('verifies the reviewed alias path and preserves revocation through a restricted board update', async () => {
+    const userId = randomUUID();
+    const gymUuid = randomUUID();
+    const boardUuid = randomUUID();
+    const rootUuid = randomUUID();
+    await owner`INSERT INTO public.users (id, email) VALUES (${userId}, ${`${userId}@example.invalid`})`;
+    const [gym] = await owner<{ id: string }[]>`INSERT INTO public.gyms (uuid, name, owner_id)
+      VALUES (${gymUuid}, 'Fence gym', ${userId}) RETURNING id`;
+    const [board, root] = await owner<{ id: string }[]>`INSERT INTO public.user_boards
+      (uuid, slug, name, owner_id, board_type, layout_id, size_id, set_ids, gym_id)
+      VALUES (${boardUuid}, ${boardUuid}, 'Fence board', ${userId}, 'kilter', 1, 1, '1', ${gym.id}),
+        (${rootUuid}, ${rootUuid}, 'Fence root board', ${userId}, 'kilter', 1, 2, '1', ${gym.id}) RETURNING id`;
+    await owner`INSERT INTO public.gym_reporting_board_aliases (gym_id, board_id, root_board_id, verified_by)
+      VALUES (${gym.id}, ${board.id}, ${root.id}, ${userId})`;
+    const [routine] = await owner<{ executable: boolean }[]>`SELECT
+      has_function_privilege('boardsesh_web','public.revoke_gym_reporting_aliases_on_board_move()','EXECUTE') AS executable`;
+    expect(routine.executable).toBe(false);
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+    await web`UPDATE public.user_boards SET gym_id = NULL WHERE id = ${board.id}`;
+    const [alias] = await owner<{ revoked: boolean }[]>`SELECT revoked_at IS NOT NULL AS revoked
+      FROM public.gym_reporting_board_aliases WHERE board_id = ${board.id}`;
+    expect(alias.revoked).toBe(true);
+  });
+
+  it('refuses unreviewed executable dependencies in the reporting alias sink', async () => {
+    for (const mutation of [
+      `CREATE FUNCTION public.alias_fence_noop() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog
+        AS $$ BEGIN RETURN NEW; END; $$;
+        CREATE TRIGGER alias_fence_noop BEFORE UPDATE ON public.gym_reporting_board_aliases
+          FOR EACH ROW EXECUTE FUNCTION public.alias_fence_noop();
+        REVOKE ALL ON FUNCTION public.alias_fence_noop() FROM PUBLIC, boardsesh_web`,
+      `ALTER TABLE public.gym_reporting_board_aliases ADD CONSTRAINT alias_fence_builtin_probe
+        CHECK (pg_catalog.length(verified_by) >= 0) NOT VALID`,
+    ]) {
+      await owner
+        .begin(async (transaction) => {
+          await transaction.unsafe(mutation);
+          await expect(verifyFence(transaction)).rejects.toThrow('UNREVIEWED_GYM_REPORTING_ALIAS_CLOSURE');
+          throw new Error('ROLLBACK_FIXTURE');
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
+        });
+    }
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+  });
+
+  it('refuses an unreviewed gym partial index even when its key is not read', async () => {
+    const [spatial] = await owner<{ present: boolean }[]>`SELECT
+      to_regclass('public.gyms_location_idx') IS NOT NULL AS present`;
+    expect(spatial.present).toBe(true);
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+    await owner
+      .begin(async (transaction) => {
+        // A harmless alternate catalog object using only the built-in text
+        // operations. Its unread slug key would not have hit the old check.
+        await transaction.unsafe(`CREATE OPERATOR CLASS public.gym_fence_text_ops FOR TYPE text USING btree AS
+        OPERATOR 1 pg_catalog.< (text, text), OPERATOR 2 pg_catalog.<= (text, text),
+        OPERATOR 3 pg_catalog.= (text, text), OPERATOR 4 pg_catalog.>= (text, text),
+        OPERATOR 5 pg_catalog.> (text, text), FUNCTION 1 pg_catalog.bttextcmp(text, text);
+        CREATE INDEX gym_fence_partial_slug_idx ON public.gyms (slug public.gym_fence_text_ops) WHERE id IS NOT NULL`);
+        await expect(verifyFence(transaction)).rejects.toThrow('UNREVIEWED_GYM_REPORTING_ALIAS_CLOSURE');
+        throw new Error('ROLLBACK_FIXTURE');
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+          throw error;
+        }
+      });
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+  });
+
+  it('lets restricted web source writers invalidate spray exposure without direct access to its tables, sequence or routines', async () => {
+    const userId = randomUUID();
+    const boardUuid = randomUUID();
+    await owner`INSERT INTO public.users (id, email) VALUES (${userId}, ${`${userId}@example.invalid`})`;
+    await owner`INSERT INTO public.user_boards (uuid, slug, name, owner_id, board_type, layout_id, size_id, set_ids)
+      VALUES (${boardUuid}, ${boardUuid}, 'Spray fence board', ${userId}, 'spray', 9001, 9001, '1')`;
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+    const [before] = await owner<{ count: number }[]>`SELECT count(*)::int AS count
+      FROM public.spray_exposure_invalidations WHERE kind='board' AND key=${boardUuid}`;
+    await web`UPDATE public.user_boards SET angle = 45 WHERE uuid = ${boardUuid}`;
+    const [after] = await owner<{ count: number }[]>`SELECT count(*)::int AS count
+      FROM public.spray_exposure_invalidations WHERE kind='board' AND key=${boardUuid}`;
+    expect(after.count).toBe(before.count + 1);
+
+    for (const statement of [
+      'SELECT * FROM public.gym_board_grade_collections',
+      'SELECT * FROM public.spray_exposure_invalidations',
+      'SELECT * FROM public.spray_exposure_observations',
+      'SELECT * FROM public.spray_exposure_checkpoints',
+      "SELECT nextval('public.spray_exposure_event_seq')",
+      "SELECT public.spray_exposure_invalidate('board', 'fixture', NULL)",
+      "SELECT public.spray_exposure_policy_invalidate('fixture')",
+      'DELETE FROM public.users WHERE false',
+    ]) {
+      await expect(webStatement(statement), statement).rejects.toMatchObject({ code: '42501' });
+    }
+    const executable = await owner<{ name: string }[]>`
+      SELECT proname AS name FROM pg_proc routine WHERE routine.pronamespace = 'public'::regnamespace
+        AND proname IN ('spray_exposure_board_change','spray_exposure_wall_change','spray_exposure_version_change',
+          'spray_exposure_policy_change','spray_exposure_climb_change')
+        AND has_function_privilege('boardsesh_web', routine.oid, 'EXECUTE')`;
+    expect(executable).toEqual([]);
+  });
+
+  it('refuses substitute spray routines, attachment drift and executable sink changes', async () => {
+    const mutations = [
+      [
+        `CREATE OR REPLACE FUNCTION public.spray_exposure_fence_key(dependency text, source_key text)
+          RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog
+          AS $$ SELECT 1::bigint $$`,
+        'UNREVIEWED_SPRAY_EXPOSURE_ROUTINE',
+      ],
+      [
+        `CREATE FUNCTION public.spray_exposure_policy_invalidate(board_uuid text, extra text DEFAULT NULL)
+          RETURNS void LANGUAGE sql SET search_path = pg_catalog AS $$ SELECT NULL::void $$`,
+        'UNREVIEWED_SPRAY_EXPOSURE_ROUTINE',
+      ],
+      [
+        'DROP TRIGGER spray_exposure_version_update ON public.spray_wall_versions',
+        'UNREVIEWED_SPRAY_EXPOSURE_ATTACHMENT',
+      ],
+      [
+        `DROP TRIGGER spray_exposure_board_insert ON public.user_boards;
+          CREATE TRIGGER spray_exposure_board_insert AFTER INSERT ON public.user_boards
+          FOR EACH ROW WHEN (NEW.board_type = 'kilter') EXECUTE FUNCTION public.spray_exposure_board_change()`,
+        'UNREVIEWED_SPRAY_EXPOSURE_ATTACHMENT',
+      ],
+      [
+        `CREATE FUNCTION public.exposure_fence_noop() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+          AS $$ BEGIN RETURN NEW; END; $$;
+          CREATE TRIGGER exposure_fence_noop BEFORE INSERT ON public.spray_exposure_invalidations
+          FOR EACH ROW EXECUTE FUNCTION public.exposure_fence_noop()`,
+        'UNREVIEWED_SPRAY_EXPOSURE_CLOSURE',
+      ],
+      ['ALTER SEQUENCE public.spray_exposure_event_seq CACHE 10', 'UNREVIEWED_SPRAY_EXPOSURE_CLOSURE'],
+      ['GRANT SELECT ON public.spray_exposure_checkpoints TO boardsesh_web', 'UNREVIEWED_GYM_INVENTORY_PRIVILEGE'],
+    ] as const;
+    for (const [mutation, result] of mutations) {
+      await owner
+        .begin(async (transaction) => {
+          await transaction.unsafe(mutation);
+          await expect(verifyFence(transaction)).rejects.toThrow(result);
+          throw new Error('ROLLBACK_FIXTURE');
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
+        });
+    }
+    await expect(verifyFence(owner)).resolves.toMatchObject({ verified: true });
+  });
+
   it('keeps new tables denied by default and explicitly reconciles auth versus nonauth', async () => {
     await owner.unsafe('CREATE TABLE auth_future_identity (id text); CREATE TABLE fence_product (id text)');
     const [before] = await owner<
@@ -245,7 +462,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
   });
   it('applies the same reviewed CLI plan with operator parser settings', async () => {
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     expect(plan.sql).toContain('REVOKE');
     await expect(
       runAuthFence(['apply', '--confirm-host', address.hostname, '--plan-sha256', 'wrong'], environment),
@@ -256,7 +475,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
   });
   it('apply waits for the fence lock a migration reconcile holds, then gives up at 2 seconds', async () => {
     const plan = await runAuthFence(['plan', '--confirm-host', address.hostname], environment);
-    if (plan.mode !== 'plan') throw new Error('PLAN_EXPECTED');
+    if (plan.mode !== 'plan') {
+      throw new Error('PLAN_EXPECTED');
+    }
     await owner.begin(async (transaction) => {
       await transaction.unsafe(WEB_FENCE_LOCK_SQL);
       await expect(
@@ -320,7 +541,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     }
   });
@@ -333,8 +556,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
       () => database.insert(users).values({ id: randomUUID(), email: 'denied@example.invalid' }),
       () => database.update(users).set({ name: 'denied' }).where(eq(users.id, identityId)),
       () => database.delete(users).where(eq(users.id, identityId)),
-    ])
+    ]) {
       await expect(operation()).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
     const [before] = await owner<{ count: number }[]>`SELECT count(*)::int AS count FROM logbook_changes`;
     await database.insert(boardseshTicks).values({
       uuid: tickId,
@@ -396,7 +620,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
               ? 'ALLOWED'
               : ((error as { code?: string }).code ?? 'NO_SQLSTATE'),
         );
-        if (code !== '42501') allowed.push(`${statement}: ${code}`);
+        if (code !== '42501') {
+          allowed.push(`${statement}: ${code}`);
+        }
       }
     }
     expect(allowed).toEqual([]);
@@ -452,7 +678,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
         manifest: { phase: 'prepared' },
       });
     } finally {
-      for (const id of identityIds) await drizzle(owner).delete(users).where(eq(users.id, id));
+      for (const id of identityIds) {
+        await drizzle(owner).delete(users).where(eq(users.id, id));
+      }
     }
   });
   it('reconciles as a restricted DDL owner without impersonating a separate helper owner', async () => {
@@ -471,11 +699,29 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema' AND relation.relkind IN ('r','p','v','m','S')
             AND NOT EXISTS (SELECT 1 FROM pg_depend WHERE classid='pg_class'::regclass AND objid=relation.oid AND deptype='e')
           ORDER BY CASE WHEN relation.relkind='S' THEN 1 ELSE 0 END`;
-          for (const { statement } of transfers) await transaction.unsafe(statement);
+          for (const { statement } of transfers) {
+            await transaction.unsafe(statement);
+          }
           const schemas = await transaction<
             { statement: string }[]
           >`SELECT format('ALTER SCHEMA %I OWNER TO %I',nspname,${ddlOwner}::text) AS statement FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema'`;
-          for (const { statement } of schemas) await transaction.unsafe(statement);
+          for (const { statement } of schemas) {
+            await transaction.unsafe(statement);
+          }
+          // Keep each reviewed routine under the same owner as its sink.
+          for (const signature of [
+            'public.spray_exposure_fence_key(text, text)',
+            'public.spray_exposure_climb_key(integer, text)',
+            'public.spray_exposure_invalidate(text, text, text)',
+            'public.spray_exposure_policy_invalidate(text)',
+            'public.spray_exposure_board_change()',
+            'public.spray_exposure_wall_change()',
+            'public.spray_exposure_version_change()',
+            'public.spray_exposure_policy_change()',
+            'public.spray_exposure_climb_change()',
+          ]) {
+            await transaction.unsafe(`ALTER FUNCTION ${signature} OWNER TO ${quoteIdentifier(ddlOwner)}`);
+          }
           await transaction.unsafe(
             `CREATE FUNCTION public.ba04_separate_helper() RETURNS void LANGUAGE sql SECURITY DEFINER AS 'SELECT'; ALTER FUNCTION public.ba04_separate_helper() OWNER TO ${quoteIdentifier(helperOwner)}`,
           );
@@ -491,7 +737,9 @@ describe.skipIf(!schemaFile)('full migrated local schema authority fence', () =>
           throw new Error('ROLLBACK_FIXTURE');
         })
         .catch((error: unknown) => {
-          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') throw error;
+          if (!(error instanceof Error) || error.message !== 'ROLLBACK_FIXTURE') {
+            throw error;
+          }
         });
     } finally {
       await admin.unsafe(`DROP ROLE ${quoteIdentifier(helperOwner)}; DROP ROLE ${quoteIdentifier(ddlOwner)}`);

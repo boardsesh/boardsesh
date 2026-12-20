@@ -1,14 +1,20 @@
+import {
+  isAddressLookupDocument,
+  sanitizeAddressLookupError,
+  sanitizeAddressLookupResult,
+} from '../graphql/address-lookup-privacy';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 import { useServer, type Extra as WsExtra } from 'graphql-ws/use/ws';
 import type { Context as GqlWsContext } from 'graphql-ws';
-import { GraphQLError, parse, type DocumentNode } from 'graphql';
+import { GraphQLError, parse } from 'graphql';
 import * as Sentry from '@sentry/node';
 import { schema } from '../graphql/index';
 import { createContext, removeContext, getContext } from '../graphql/context';
-import { validateQueryDepth } from '../graphql/query-depth';
+import { validateOperation } from '../graphql/query-validation';
 import { roomManager } from '../services/room-manager';
 import { kilterLiveSync } from '../services/kilter-live-sync';
+import { auroraLiveSync } from '../services/aurora-live-sync';
 import { pubsub } from '../pubsub/index';
 import {
   validateToken,
@@ -203,7 +209,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     }
   };
   const checkHumanConnection = async (ctx: ServerContext): Promise<'admitted' | 'denied' | 'unavailable'> => {
-    if (!ctx.extra.context?.isAuthenticated) return 'admitted';
+    if (!ctx.extra.context?.isAuthenticated) {
+      return 'admitted';
+    }
     const socket = ctx.extra.socket,
       binding = humanBindings.get(socket);
     if (!binding) {
@@ -217,8 +225,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         humanBindings.get(socket) !== binding ||
         getContext(binding.context.connectionId) !== binding.context ||
         binding.context.userId !== binding.userId
-      )
+      ) {
         return 'unavailable';
+      }
       if (!auth || auth.userId !== binding.userId) {
         closeAdmission(socket, false);
         return 'denied';
@@ -227,7 +236,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     } catch {
       // graphql-ws treats an operation error as final, so a refused subscription
       // would never come back. Closing lets the client reconnect and resubscribe.
-      if (humanBindings.get(socket) === binding) closeAdmission(socket, true);
+      if (humanBindings.get(socket) === binding) {
+        closeAdmission(socket, true);
+      }
       return 'unavailable';
     }
   };
@@ -235,13 +246,16 @@ export function setupWebSocketServer(httpServer: HttpServer): {
   let sweepOutageLogged = false;
   let sweepBatchOffset = 0;
   const admissionSweep = setInterval(() => {
-    if (sweeping) return;
+    if (sweeping) {
+      return;
+    }
     sweeping = true;
     const captured = [...humanBindings.entries()];
     const userIds = [...new Set(captured.map(([, binding]) => binding.userId))];
     const batches: string[][] = [];
-    for (let offset = 0; offset < userIds.length; offset += AUTH_ADMISSION_BATCH_SIZE)
+    for (let offset = 0; offset < userIds.length; offset += AUTH_ADMISSION_BATCH_SIZE) {
       batches.push(userIds.slice(offset, offset + AUTH_ADMISSION_BATCH_SIZE));
+    }
     const { roundBatches, nextOffset } = selectSweepBatches(batches, sweepBatchOffset);
     sweepBatchOffset = nextOffset;
     let roundFailed = false;
@@ -275,14 +289,16 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             humanBindings.get(socket) !== binding ||
             getContext(binding.context.connectionId) !== binding.context ||
             binding.context.userId !== binding.userId
-          )
+          ) {
             continue;
+          }
           const decision = decideCredential(binding.credential, subjects.get(binding.userId), decidedAt);
           if (
             !admitsCredential(decision, 'socket-sweep') ||
             (binding.browserSession && !isBrowserSessionStillLive(binding, liveBrowserSessions))
-          )
+          ) {
             closeAdmission(socket, false);
+          }
         }
       }),
     ).finally(() => {
@@ -303,6 +319,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
   useServer<Record<string, unknown>, CustomExtra>(
     {
       schema,
+      validate: validateOperation,
       // onConnect is called ONCE when client connects and sends ConnectionInit
       onConnect: async (ctx: ServerContext) => {
         // Extract and validate auth token
@@ -327,7 +344,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             // signed-in climber. 4401 makes it refresh, and the refresh's 401
             // signs it out. An outage is never a refusal: 1013, try again.
             const refused = error instanceof AuthCredentialRefusedError;
-            if (!refused && !isAuthAdmissionUnavailable(error)) throw error;
+            if (!refused && !isAuthAdmissionUnavailable(error)) {
+              throw error;
+            }
             closeAdmission(ctx.extra.socket, !refused);
             return false;
           }
@@ -466,7 +485,10 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         }
 
         await roomManager.registerClient(context.connectionId, undefined, authenticatedUserId);
-        ctx.extra.socket.once('close', () => kilterLiveSync.releaseConnection(context.connectionId));
+        ctx.extra.socket.once('close', () => {
+          kilterLiveSync.releaseConnection(context.connectionId);
+          auroraLiveSync.releaseConnection(context.connectionId);
+        });
 
         // The socket can die while any of the awaits above are in flight, and
         // graphql-ws only runs onDisconnect once the connection is acknowledged
@@ -524,7 +546,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         ctx.extra.activityPlatform = resolveActivityPlatform(
           connectionParams?.[CLIENT_PLATFORM_CONNECTION_PARAM] ?? upgradeRequest?.headers[CLIENT_PLATFORM_HEADER],
         );
-        if (authenticatedUserId) void recordUserActivity(authenticatedUserId, ctx.extra.activityPlatform);
+        if (authenticatedUserId) {
+          void recordUserActivity(authenticatedUserId, ctx.extra.activityPlatform);
+        }
 
         return true; // Allow connection (both authenticated and unauthenticated)
       },
@@ -566,9 +590,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         const context = ctx.extra?.context;
         if (context) {
           logger.info(`Client disconnected: ${context.connectionId} (code: ${code})`);
-
-          // Get the latest context state (sessionId may have been updated)
-          const latestContext = getContext(context.connectionId);
+          // Room membership can be established before the JOIN response
+          // updates the GraphQL context. Mark it closed before any await.
+          const wasInSession = roomManager.markClientClosing(context.connectionId);
 
           // Board-presence crash backstop: if this connection held a board's
           // writer slot, free it (compare-and-delete, no-op once someone else
@@ -580,7 +604,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
           await roomManager.clearBoardWriterForConnection(context.connectionId);
 
           // Handle session cleanup
-          if (latestContext?.sessionId) {
+          if (wasInSession) {
             const result = await roomManager.disconnectClient(context.connectionId);
 
             if (result?.participantFullyLeft) {
@@ -616,13 +640,14 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       },
       onSubscribe: async (ctx: ServerContext, _id: string, payload) => {
         const admission = await checkHumanConnection(ctx);
-        if (admission !== 'admitted')
+        if (admission !== 'admitted') {
           return [
             new GraphQLError(
               admission === 'unavailable' ? 'Authentication is temporarily unavailable' : 'Authentication is required',
               { extensions: { code: admission === 'unavailable' ? 'SERVICE_UNAVAILABLE' : 'UNAUTHENTICATED' } },
             ),
           ];
+        }
         // Block this HTTP-only credential before parsing/coercing a document;
         // graphql-ws otherwise sends its original validation errors to clients.
         if (payload.query.includes('exchangeAppleAdsAttribution')) {
@@ -634,14 +659,17 @@ export function setupWebSocketServer(httpServer: HttpServer): {
           );
         }
 
-        // Validate query depth to prevent DoS via deeply nested subscriptions
+        // Preserve parse-error redaction before graphql-ws performs its normal
+        // parse/validate/context flow with our shared operation limits.
         if (payload.query) {
-          let document: DocumentNode;
           try {
-            document = typeof payload.query === 'string' ? parse(payload.query) : payload.query;
+            parse(payload.query);
           } catch (error: unknown) {
             // A thrown parse error escapes into graphql-ws' generic server
             // logger. Return a safe error before its token-bearing source does.
+            if (error instanceof GraphQLError && isAddressLookupDocument(payload.query)) {
+              return [sanitizeAddressLookupError(error, payload.query)];
+            }
             if (error instanceof GraphQLError && isBoardShareTokenDocument(payload.query)) {
               return [sanitizeBoardShareGraphqlError(error, payload.query)];
             }
@@ -650,27 +678,28 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             // closes with 4500, and the code, locations and extensions survive.
             throw error instanceof GraphQLError ? clipThrownGraphqlError(error) : error;
           }
-          const depthError = validateQueryDepth(document);
-          if (depthError) {
-            return [new GraphQLError(depthError)];
-          }
         }
       },
       // No admission read per delivery: the sweep closes a deleted account's socket
       // within a second, and a read here would make every live update wait on the
       // primary.
       onNext: (_ctx: ServerContext, _id: string, payload, _executionArgs, result) =>
-        sanitizeBoardShareResult(result, payload.query),
+        sanitizeAddressLookupResult(sanitizeBoardShareResult(result, payload.query), payload.query),
       onError: (_ctx: ServerContext, _id: string, payload, errors) => {
         const safeErrors = errors.map((error) =>
-          sanitizeBoardShareGraphqlError(sanitizeAppleAdsGraphqlError(error), payload.query),
+          sanitizeAddressLookupError(
+            sanitizeBoardShareGraphqlError(sanitizeAppleAdsGraphqlError(error), payload.query),
+            payload.query,
+          ),
         );
         logger.error('GraphQL error:', safeErrors.map(clipGraphqlErrorForLog));
         // Only report errors that wrap an internal exception. GraphQLError
         // instances without `originalError` are validation/parse/auth/depth
         // errors triggered by malformed client input — noisy, not actionable.
         for (const err of safeErrors) {
-          if (err instanceof GraphQLError && !err.originalError) continue;
+          if (err instanceof GraphQLError && !err.originalError) {
+            continue;
+          }
           Sentry.captureException(err, { tags: { source: 'graphql-ws' } });
         }
         return safeErrors;
@@ -704,7 +733,9 @@ export function setupWebSocketServer(httpServer: HttpServer): {
     wss.clients.forEach((ws) => {
       const aliveWs = ws as AliveWebSocket;
       if (!aliveWs.isAlive) {
-        if (DEBUG) logger.info('[WebSocket] Terminating unresponsive connection');
+        if (DEBUG) {
+          logger.info('[WebSocket] Terminating unresponsive connection');
+        }
         aliveWs.terminate();
         return;
       }

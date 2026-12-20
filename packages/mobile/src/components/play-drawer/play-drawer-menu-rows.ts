@@ -33,8 +33,6 @@ export type PlayDrawerHiddenButtons = {
 
 export type PlayDrawerMenuRowOptions = {
   hidden: PlayDrawerHiddenButtons;
-  /** The switch-board scrim is up: the climb belongs to a board the climber isn't on. */
-  boardMismatch: boolean;
   /** The displayed climb is the one on the wall, so "Play next" means nothing. */
   isActiveClimb: boolean;
   /**
@@ -66,20 +64,6 @@ const MENU_GROUPS: ClimbMenuGroups = [
   ['report', 'delete'],
 ];
 
-/**
- * Rows that neither write nor touch the wall, so they stay live while the climb
- * belongs to another board. Every other row is shown disabled there rather than
- * hidden: a disabled row says what is unavailable, and keeping it in its slot
- * keeps the menu the same shape as the bar's scrim comes and goes.
- */
-const LIVE_ON_BOARD_MISMATCH: ReadonlySet<PlayDrawerMenuRowId> = new Set<PlayDrawerMenuRowId>([
-  'share',
-  'viewOptions',
-  'openInApp',
-  // The board sheet acts on the connected board, not on this climb.
-  'boardControls',
-]);
-
 function isOffered(id: PlayDrawerMenuRowId, { hidden, isActiveClimb }: PlayDrawerMenuRowOptions): boolean {
   switch (id) {
     case 'playNext':
@@ -107,8 +91,10 @@ function isOffered(id: PlayDrawerMenuRowId, { hidden, isActiveClimb }: PlayDrawe
  * The rows the player's ⋯ menu shows for one climb and one bar state.
  *
  * Pure so the row set can be tested per state: which rows exist, in which
- * order, which are disabled, and where the dividers fall. The caller maps a
- * tapped index back through the array THIS call returned, never a later one.
+ * order, and where the dividers fall. Every row is live, a climb drawn on
+ * another board's included (#8510): its writes go to its own board, and Play
+ * next and Queue meet the queue's cross-board prompt. The caller maps a tapped
+ * index back through the array THIS call returned, never a later one.
  */
 export function buildPlayDrawerMenuRows(
   items: readonly PlayDrawerMenuItem[],
@@ -121,14 +107,15 @@ export function buildPlayDrawerMenuRows(
     let opensGroup = rows.length > 0;
     for (const id of group) {
       const item = itemsById.get(id);
-      if (!item || !isOffered(id, options)) continue;
+      if (!item || !isOffered(id, options)) {
+        continue;
+      }
       rows.push({
         id,
         run: item.run,
         label: item.title,
         systemIcon: iconMap[item.icon].ios,
         destructive: id === 'delete',
-        disabled: options.boardMismatch && !LIVE_ON_BOARD_MISMATCH.has(id),
         dividerBefore: opensGroup,
       });
       opensGroup = false;
@@ -148,6 +135,8 @@ export function resolveQueuedSlotUuid(
   queue: readonly { uuid: string }[],
   displayedQueueItemUuid: string | undefined,
 ): string | undefined {
-  if (displayedQueueItemUuid === undefined) return undefined;
+  if (displayedQueueItemUuid === undefined) {
+    return undefined;
+  }
   return queue.some((queueItem) => queueItem.uuid === displayedQueueItemUuid) ? displayedQueueItemUuid : undefined;
 }

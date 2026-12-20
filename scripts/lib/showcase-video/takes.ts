@@ -249,7 +249,9 @@ const NO_LOCAL_WALL = 'the dev DB has no wall of this type; record it against pr
 const boardTake = (id: ShowcaseTakeId, kind: ShowcaseBoardKind): ShowcaseTake => {
   const slot = SHOWCASE_BOARD_SLOTS.indexOf(kind);
   const configLink = SHOWCASE_BOARD_CONFIG_LINKS[kind];
-  if (slot === -1 && !configLink) throw new Error(`No way to reach a ${kind} wall`);
+  if (slot === -1 && !configLink) {
+    throw new Error(`No way to reach a ${kind} wall`);
+  }
   return take({
     id,
     summary: `A lit climb on the ${kind} wall, held still.`,
@@ -404,11 +406,19 @@ export const SHOWCASE_TAKES: readonly ShowcaseTake[] = [
 
 /** Wall, crew, and workouts must use the selected board, including their validation. */
 export function takeForBoard(take: ShowcaseTake, kind: ShowcaseVariantKind): ShowcaseTake {
-  if (kind === 'default') return take;
-  if (take.id === 'log') return { ...take, flow: `log-${kind}.yaml` };
-  if (!['wall', 'crew', 'workouts'].includes(take.id)) return take;
+  if (kind === 'default') {
+    return take;
+  }
+  if (take.id === 'log') {
+    return { ...take, flow: `log-${kind}.yaml` };
+  }
+  if (!['wall', 'crew', 'workouts'].includes(take.id)) {
+    return take;
+  }
   const slot = SHOWCASE_BOARD_SLOTS.indexOf(kind);
-  if (slot < 0) throw new Error(`No screenshot board slot for ${kind}`);
+  if (slot < 0) {
+    throw new Error(`No screenshot board slot for ${kind}`);
+  }
   return {
     ...take,
     board: { slot, kind },
@@ -431,9 +441,12 @@ export function recordingTakes(
   if (args.kind !== 'default') {
     const permittedBoardTakes = storeSearchTakeIds(args.kind).filter((takeId) => takeId.startsWith('boards-'));
     const wrongBoard = selected.find((takeId) => takeId.startsWith('boards-') && !permittedBoardTakes.includes(takeId));
-    if (wrongBoard) throw new Error(`--kind ${args.kind} cannot record ${wrongBoard}`);
-    if (args.kind !== 'moonboard' && selected.some((takeId) => takeId.startsWith('moonboard-')))
+    if (wrongBoard) {
+      throw new Error(`--kind ${args.kind} cannot record ${wrongBoard}`);
+    }
+    if (args.kind !== 'moonboard' && selected.some((takeId) => takeId.startsWith('moonboard-'))) {
       throw new Error('MoonBoard takes require --kind moonboard');
+    }
   }
   return SHOWCASE_TAKES.filter((take) => selected.includes(take.id)).map((take) =>
     takeForBoard(takeForPlatform(take, args.platform), args.kind),
@@ -442,7 +455,9 @@ export function recordingTakes(
 
 export function findShowcaseTake(takeId: ShowcaseTakeId): ShowcaseTake {
   const found = SHOWCASE_TAKES.find((candidate) => candidate.id === takeId);
-  if (!found) throw new Error(`No showcase take "${takeId}"`);
+  if (!found) {
+    throw new Error(`No showcase take "${takeId}"`);
+  }
   return found;
 }
 
@@ -467,9 +482,13 @@ export const isShowcaseFlow = (step: string): boolean => step !== SHOWCASE_RELAU
  * unavailable on every backend, so the recorder skips it with the reason.
  */
 export function takeForPlatform(take: ShowcaseTake, platform: ShowcasePlatform): ShowcaseTake {
-  if (platform === 'ios') return take;
+  if (platform === 'ios') {
+    return take;
+  }
   const override = take.platforms[platform];
-  if (!override) return take;
+  if (!override) {
+    return take;
+  }
   const { unavailable, ...fields } = override;
   return {
     ...take,
@@ -490,7 +509,9 @@ export function showcaseFlowPathFor(
 ): string {
   if (platform !== 'ios') {
     const specific = resolve(SHOWCASE_FLOW_DIR, platform, flow);
-    if (exists(specific)) return specific;
+    if (exists(specific)) {
+      return specific;
+    }
   }
   return resolve(SHOWCASE_FLOW_DIR, flow);
 }

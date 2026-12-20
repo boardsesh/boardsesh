@@ -65,10 +65,14 @@ const ACTION_SF_SYMBOL = {
 // `disabled` row (another switch in flight) keeps the chevron a pressable preview
 // row would show — the whole row is just dimmed — matching the original.
 function TargetTrailing({ row }: { row: SwitcherTargetRow }) {
-  if (row.state === 'switching') return <ProgressView />;
-  if (row.state === 'active') return <Image systemName="checkmark" modifiers={[ROW_ICON, SECONDARY_LABEL]} />;
+  if (row.state === 'switching') {
+    return <ProgressView />;
+  }
+  if (row.state === 'active') {
+    return <Image systemName="checkmark" modifiers={[ROW_ICON, SECONDARY_LABEL]} />;
+  }
   if ((row.state === 'pressable' || row.state === 'disabled') && row.showChevronWhenPressable) {
-    return <Image systemName="chevron.right" modifiers={[CHEVRON, TERTIARY_LABEL]} />;
+    return <Image systemName="chevron.forward" modifiers={[CHEVRON, TERTIARY_LABEL]} />;
   }
   return null;
 }
@@ -168,8 +172,16 @@ function ActionRow({ row, iconColors }: { row: SwitcherActionRow; iconColors: Ac
   // Semantic tint for the Sentry glyphs, matching the original RN icon colours:
   // warning amber, flame red, everything else the control tint (a glyph on the
   // card, so the foreground violet, not the fill).
-  const iconColor =
-    row.icon === 'warning' ? iconColors.warning : row.icon === 'flame' ? iconColors.error : iconColors.accent;
+  const resolveIconColor = () => {
+    if (row.icon === 'warning') {
+      return iconColors.warning;
+    }
+    if (row.icon === 'flame') {
+      return iconColors.error;
+    }
+    return iconColors.accent;
+  };
+  const iconColor = resolveIconColor();
   return (
     <Button role={row.destructive ? 'destructive' : undefined} onPress={row.onPress} modifiers={modifiers}>
       <HStack spacing={spacing[3]}>

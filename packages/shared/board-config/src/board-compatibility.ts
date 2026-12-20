@@ -13,13 +13,17 @@ import type { ClimbCompatibilityInput, BoardCompatibilityTarget } from './types'
  * empty, malformed, or nullish input.
  */
 export function parseClimbFrameHoldIds(frames: string | null | undefined): number[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const ids: number[] = [];
   const pattern = /p(\d+)r-?\d+/g;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(frames)) !== null) {
     const id = Number(match[1]);
-    if (Number.isFinite(id)) ids.push(id);
+    if (Number.isFinite(id)) {
+      ids.push(id);
+    }
   }
   return ids;
 }
@@ -40,7 +44,9 @@ function getValidHoldIds(target: BoardCompatibilityTarget): Set<number> | null {
     return null;
   }
   const cached = validHoldIdCache.get(target);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const set = new Set<number>();
   for (const hold of target.holdsData) {
     set.add(hold.id);
@@ -169,7 +175,9 @@ export type ClimbBoardIdentity = {
 /** The sets bolted on the wall, normalised, or null when the caller named none. */
 function installedWallSetIds(activeConfig: ActiveBoardForCompatibility): number[] | null {
   const { setIds } = activeConfig;
-  if (setIds == null) return null;
+  if (setIds == null) {
+    return null;
+  }
   const parsedSetIds = typeof setIds === 'string' ? parseSetIds(setIds) : [...setIds];
   return parsedSetIds.length > 0 ? parsedSetIds : null;
 }
@@ -180,8 +188,12 @@ function installedWallSetIds(activeConfig: ActiveBoardForCompatibility): number[
  * measured sizes, leaves the verdict to the other checks.
  */
 function climbFitsWallSize(activeConfig: ActiveBoardForCompatibility, climb: ClimbBoardIdentity): boolean {
-  if (activeConfig.sizeId == null) return true;
-  if (!climb.compatibleSizeIds?.length) return true;
+  if (activeConfig.sizeId == null) {
+    return true;
+  }
+  if (!climb.compatibleSizeIds?.length) {
+    return true;
+  }
   return climb.compatibleSizeIds.includes(activeConfig.sizeId);
 }
 
@@ -195,10 +207,16 @@ function climbFitsWallSize(activeConfig: ActiveBoardForCompatibility, climb: Cli
  * map is the only signal, and it needs nothing but the frames.
  */
 function climbFitsWallSets(activeConfig: ActiveBoardForCompatibility, climb: ClimbBoardIdentity): boolean {
-  if (activeConfig.boardName !== 'moonboard') return true;
-  if (!climb.frames) return true;
+  if (activeConfig.boardName !== 'moonboard') {
+    return true;
+  }
+  if (!climb.frames) {
+    return true;
+  }
   const wallSetIds = installedWallSetIds(activeConfig);
-  if (!wallSetIds) return true;
+  if (!wallSetIds) {
+    return true;
+  }
   const installedSetIds = new Set(wallSetIds);
   return requiredSetIdsForMoonBoard(activeConfig.layoutId, climb.frames).every((setId) => installedSetIds.has(setId));
 }
@@ -234,14 +252,26 @@ export function classifyClimbBoardCompatibility(
   activeConfig: ActiveBoardForCompatibility | undefined,
   climb: ClimbBoardIdentity,
 ): ClimbBoardCompatibility {
-  if (!activeConfig) return 'unknown';
+  if (!activeConfig) {
+    return 'unknown';
+  }
   const climbBoardName = climb.boardType ? toBoardName(climb.boardType) : undefined;
   const hasLayoutSignal = climb.layoutId != null;
-  if (climbBoardName == null && !hasLayoutSignal) return 'unknown';
-  if (climbBoardName != null && climbBoardName !== activeConfig.boardName) return 'incompatible';
-  if (hasLayoutSignal && climb.layoutId !== activeConfig.layoutId) return 'incompatible';
-  if (!climbFitsWallSize(activeConfig, climb)) return 'incompatible';
-  if (!climbFitsWallSets(activeConfig, climb)) return 'incompatible';
+  if (climbBoardName == null && !hasLayoutSignal) {
+    return 'unknown';
+  }
+  if (climbBoardName != null && climbBoardName !== activeConfig.boardName) {
+    return 'incompatible';
+  }
+  if (hasLayoutSignal && climb.layoutId !== activeConfig.layoutId) {
+    return 'incompatible';
+  }
+  if (!climbFitsWallSize(activeConfig, climb)) {
+    return 'incompatible';
+  }
+  if (!climbFitsWallSets(activeConfig, climb)) {
+    return 'incompatible';
+  }
   return 'compatible';
 }
 

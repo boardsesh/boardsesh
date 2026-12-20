@@ -62,7 +62,9 @@ export function mergeGymBoards(roster: readonly UserBoard[], nearby: readonly Us
   const seen = new Set(roster.map((board) => board.uuid));
   const merged = [...roster];
   for (const board of nearby) {
-    if (seen.has(board.uuid)) continue;
+    if (seen.has(board.uuid)) {
+      continue;
+    }
     seen.add(board.uuid);
     merged.push(board);
   }

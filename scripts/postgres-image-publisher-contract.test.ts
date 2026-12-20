@@ -1,5 +1,6 @@
 /// <reference types="node" />
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -242,7 +243,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
       name: 'validate-main timeout widened',
       mutate: (workflow: string) =>
         mutateWorkflowJob(workflow, 'validate-main', (job) => {
-          if (job['timeout-minutes'] !== 30) throw new Error('validate-main must start with a 30-minute timeout');
+          if (job['timeout-minutes'] !== 30) {
+            throw new Error('validate-main must start with a 30-minute timeout');
+          }
           job['timeout-minutes'] = 90;
         }),
       expected: /validate-main timeout must remain 30 minutes/,
@@ -351,7 +354,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
           'smoke-seeded',
           'Install locked dependencies after registry credential removal',
           (step) => {
-            if (step.run !== 'vp install --frozen-lockfile') throw new Error('seeded smoke install must be frozen');
+            if (step.run !== 'vp install --frozen-lockfile') {
+              throw new Error('seeded smoke install must be frozen');
+            }
             step.run = 'vp install';
           },
         ),
@@ -417,8 +422,9 @@ describe('trusted PostgreSQL image publisher contract', () => {
       name: 'Dockerfile frontend directive revalidation removed',
       mutate: (workflow: string) =>
         mutateWorkflowStep(workflow, 'publish-images', 'Revalidate offline build inputs', (step) => {
-          if (typeof step.run !== 'string')
+          if (typeof step.run !== 'string') {
             throw new Error('offline input revalidation must contain an inline run body');
+          }
           step.run = replaceRequired(
             step.run,
             '$found ||= /^[ \\t]*#[ \\t]*syntax[ \\t]*=/i;',
@@ -705,5 +711,33 @@ describe('development database snapshot reader default', () => {
     expect(configuredBase).toBe('https://snapshots.boardsesh.com');
     expect(dockerfile).toContain('--snapshot-base-url "$SNAPSHOT_BASE_URL"');
     expect(dockerfile).toContain('ENV SNAPSHOT_BASE_URL=${SNAPSHOT_BASE_URL}');
+  });
+});
+
+describe('development database standalone dependencies', () => {
+  it('removes every workspace dependency before installing the isolated seed package', () => {
+    const dockerfile = readFileSync(resolve(REPOSITORY_ROOT, 'packages/db/docker/Dockerfile.dev-db'), 'utf8');
+    const manifestSource = readFileSync(resolve(REPOSITORY_ROOT, 'packages/db/package.json'), 'utf8');
+    const stripCommand = dockerfile.match(/^\s+sed -i (.+) package\.json && \\$/m)?.[1];
+    expect(stripCommand).toBeDefined();
+    const expressions = [...stripCommand!.matchAll(/-e '([^']+)'/g)].flatMap((expression) => ['-e', expression[1]]);
+    const standaloneManifest = requireRecord(
+      JSON.parse(execFileSync('sed', expressions, { input: manifestSource, encoding: 'utf8' })),
+      'standalone seed package',
+    );
+    const sourceManifest = requireRecord(JSON.parse(manifestSource), 'database package');
+
+    for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+      if (sourceManifest[section] === undefined) {
+        continue;
+      }
+      const dependencies = requireRecord(sourceManifest[section], section);
+      const expected = Object.fromEntries(
+        Object.entries(dependencies).filter(
+          ([name, version]) => name !== 'sharp' && !(typeof version === 'string' && version.startsWith('workspace:')),
+        ),
+      );
+      expect(standaloneManifest[section]).toEqual(expected);
+    }
   });
 });

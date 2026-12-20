@@ -52,7 +52,9 @@ const sockets = new Set<Socket>();
 async function listen(handle: (request: IncomingMessage, response: ServerResponse) => Promise<void>) {
   const server = createServer((request, response) => {
     void handle(request, response).catch(() => {
-      if (!response.headersSent) response.writeHead(500);
+      if (!response.headersSent) {
+        response.writeHead(500);
+      }
       response.end();
     });
   });
@@ -62,7 +64,9 @@ async function listen(handle: (request: IncomingMessage, response: ServerRespons
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Owned command server failed to bind');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned command server failed to bind');
+  }
   return { server, origin: `http://127.0.0.1:${address.port}` };
 }
 
@@ -81,17 +85,25 @@ export async function startWebSessionBackend(database: Database): Promise<WebSes
     preparedAt: new Date(),
   });
   const guards = { limits: createPasswordLoginLimiter({ redis: () => null }), gate: createPasswordCompareGate() };
-  const real = await listen((request, response) =>
-    request.url?.startsWith('/api/internal/auth/current-store/web-session/v1/')
-      ? handleCurrentStoreWebSession(request, response, database)
-      : request.url?.startsWith('/api/internal/auth/current-store/web-oauth/v1/')
-        ? handleCurrentStoreWebOAuth(request, response, database)
-        : request.url?.startsWith('/api/internal/auth/current-store/provider-security/v1/')
-          ? handleProviderSecurity(request, response, database)
-          : request.url?.startsWith('/api/internal/auth/current-store/first-password/v1/')
-            ? handleFirstPassword(request, response, database)
-            : handleCurrentStoreWebAuth(request, response, database, guards),
-  );
+  const real = await listen((request, response) => {
+    if (request.url?.startsWith('/api/internal/auth/current-store/web-session/v1/')) {
+      return handleCurrentStoreWebSession(request, response, database);
+    } else {
+      if (request.url?.startsWith('/api/internal/auth/current-store/web-oauth/v1/')) {
+        return handleCurrentStoreWebOAuth(request, response, database);
+      } else {
+        if (request.url?.startsWith('/api/internal/auth/current-store/provider-security/v1/')) {
+          return handleProviderSecurity(request, response, database);
+        } else {
+          if (request.url?.startsWith('/api/internal/auth/current-store/first-password/v1/')) {
+            return handleFirstPassword(request, response, database);
+          } else {
+            return handleCurrentStoreWebAuth(request, response, database, guards);
+          }
+        }
+      }
+    }
+  });
   const refusing = await listen((request, response) => {
     request.headers.origin = 'https://www.boardsesh.com';
     return handleCurrentStoreWebSession(request, response, database);
@@ -100,9 +112,12 @@ export async function startWebSessionBackend(database: Database): Promise<WebSes
     origin: real.origin,
     refusingOrigin: refusing.origin,
     async close() {
-      for (const socket of sockets) socket.destroy();
-      for (const server of [real.server, refusing.server])
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+      for (const server of [real.server, refusing.server]) {
         await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
     },
   };
 }
@@ -127,8 +142,9 @@ export function stubBetterAuthEnvironment(backendOrigin: string): void {
     EMAIL_VERIFICATION_ENABLED: 'false',
     DEBUG_SQL: 'false',
     PARTNER_OAUTH_MODE: 'off',
-  }))
+  })) {
     vi.stubEnv(name, content);
+  }
 }
 
 export async function createClimber(database: Database, { verified = true } = {}) {
@@ -197,7 +213,9 @@ export function browserSteps(route: AuthRoute) {
       ...(method === 'POST' ? { form: { csrfToken } } : {}),
     });
     const allowed = bridges ? [BRIDGED, MARKER] : [];
-    if (!writes) expect(sessionCookieNamesIn(response).filter((name) => !allowed.includes(name))).toEqual([]);
+    if (!writes) {
+      expect(sessionCookieNamesIn(response).filter((name) => !allowed.includes(name))).toEqual([]);
+    }
     return response;
   }
   async function signOut(
@@ -242,7 +260,9 @@ export function expectViewerMarkerFor(response: Response, authSessionId: string)
 /** The raw session token inside the Domain-scoped login cookie the jar holds. */
 export function loginToken(jar: CookieJar): string {
   const signed = jar.get(LOGIN, DOMAIN);
-  if (!signed) throw new Error('No login cookie');
+  if (!signed) {
+    throw new Error('No login cookie');
+  }
   return signed.slice(0, signed.indexOf('.'));
 }
 

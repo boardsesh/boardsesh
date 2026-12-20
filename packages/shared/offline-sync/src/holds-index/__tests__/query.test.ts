@@ -106,7 +106,9 @@ describe('aggregateHoldUsage', () => {
       ],
     ];
     const usage = aggregateHoldUsage(pages[0]);
-    for (const page of pages.slice(1)) expect(aggregateHoldUsage(page, usage)).toBe(usage);
+    for (const page of pages.slice(1)) {
+      expect(aggregateHoldUsage(page, usage)).toBe(usage);
+    }
     expect(usage).toEqual(aggregateHoldUsage(pages.flat()));
     expect(usage.get(1)).toEqual({
       uses: 3,
@@ -169,7 +171,9 @@ describe('findSimilarClimbCandidates', () => {
   for (let index = 0; index < 120; index += 1) {
     const holds = new Set<number>();
     const count = 4 + (next() % 9);
-    while (holds.size < count) holds.add(1 + (next() % 40));
+    while (holds.size < count) {
+      holds.add(1 + (next() % 40));
+    }
     climbs.push({ uuid: `c-${String(index).padStart(3, '0')}`, holds: [...holds] });
   }
 
@@ -183,12 +187,18 @@ describe('findSimilarClimbCandidates', () => {
         return { uuid: climb.uuid, shared, candidateSize: climb.holds.length, jaccard };
       })
       .filter((candidate) => candidate.shared > 0 && candidate.jaccard >= threshold)
-      .sort(
-        (left, right) =>
-          right.jaccard - left.jaccard ||
-          right.shared - left.shared ||
-          (left.uuid < right.uuid ? -1 : left.uuid > right.uuid ? 1 : 0),
-      );
+      .sort((left, right) => {
+        const resolveUuidOrder = () => {
+          if (left.uuid < right.uuid) {
+            return -1;
+          }
+          if (left.uuid > right.uuid) {
+            return 1 as const;
+          }
+          return 0 as const;
+        };
+        return right.jaccard - left.jaccard || right.shared - left.shared || resolveUuidOrder();
+      });
   }
 
   beforeEach(async () => {

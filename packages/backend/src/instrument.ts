@@ -17,19 +17,29 @@ if (dotenvConfigPath) {
 function applyGeneratedDevDbEnv(): void {
   const sourceFile = fileURLToPath(import.meta.url);
   const generatedEnvFile = resolve(dirname(sourceFile), '../../..', '.boardsesh', 'dev-db.env');
-  if (!existsSync(generatedEnvFile)) return;
+  if (!existsSync(generatedEnvFile)) {
+    return;
+  }
 
   const lines = readFileSync(generatedEnvFile, 'utf8').split(/\r?\n/);
   for (const line of lines) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.startsWith('#')) continue;
+    if (!trimmedLine || trimmedLine.startsWith('#')) {
+      continue;
+    }
 
     const separatorIndex = trimmedLine.indexOf('=');
-    if (separatorIndex <= 0) continue;
+    if (separatorIndex <= 0) {
+      continue;
+    }
 
     const key = trimmedLine.slice(0, separatorIndex);
-    if (!/^[A-Z0-9_]+$/.test(key)) continue;
-    if (inheritedEnvKeys.has(key)) continue;
+    if (!/^[A-Z0-9_]+$/.test(key)) {
+      continue;
+    }
+    if (inheritedEnvKeys.has(key)) {
+      continue;
+    }
 
     process.env[key] = trimmedLine.slice(separatorIndex + 1);
   }
@@ -46,6 +56,13 @@ import { redactOriginProof } from '@boardsesh/consent/origin-proof';
 import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boardsesh/db/client/config';
 // Same rule: a leaf of pure functions and constants, no imports of its own.
 import { BACKEND_TRACE_PROPAGATION_TARGETS, resolveBackendTracesSampleRate } from './lib/sentry-sampling';
+// Same rule again: pure string functions, no imports.
+import { redactRecapSignaturesFromEvent } from './lib/redact-recap-signature';
+
+/** Origin proof and recap share signatures out of everything sent to Sentry. */
+function redactSentryPayload<TEvent>(event: TEvent): TEvent {
+  return redactRecapSignaturesFromEvent(redactOriginProof(event));
+}
 
 // Report only from the *production* environment. Railway prod leaves NODE_ENV
 // unset, so we can't gate on `NODE_ENV === 'production'` (that regressed prod to
@@ -75,10 +92,11 @@ Sentry.init({
   // carry passwords and refresh tokens there, so keep bodies out of every event.
   integrations: [Sentry.requestDataIntegration({ include: { data: false } })],
   // Custom headers are still captured with PII off. Keep the origin proof out
-  // of errors, transactions, and independently streamed spans.
-  beforeSend: redactOriginProof,
-  beforeSendTransaction: redactOriginProof,
-  beforeSendSpan: redactOriginProof,
+  // of errors, transactions, and independently streamed spans, and the recap
+  // share link's `sig` out of the URLs they copy (lib/redact-recap-signature).
+  beforeSend: redactSentryPayload,
+  beforeSendTransaction: redactSentryPayload,
+  beforeSendSpan: redactSentryPayload,
   // Platform-neutral — no RAILWAY_*-style branching. See resolveSentryEnvironment.
   environment: resolveSentryEnvironment(),
   serverName: 'boardsesh-backend',

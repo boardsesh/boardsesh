@@ -15,7 +15,9 @@ const connectivity = vi.hoisted(() => {
     listeners,
     publish(next: { effectiveOffline: boolean; reason: string | null }) {
       state.snapshot = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
   };
 });

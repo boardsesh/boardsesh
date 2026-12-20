@@ -36,7 +36,9 @@ const DB_CLOCK_TOLERANCE_MS = 5_000;
 async function claimCursor(): Promise<string> {
   const claimToken = await claimSharedSyncSlot(db, { ...CURSOR, cooldownMs: COOLDOWN_MS });
   expect(claimToken).not.toBeNull();
-  if (claimToken === null) throw new Error('Expected the shared-sync cooldown claim to succeed');
+  if (claimToken === null) {
+    throw new Error('Expected the shared-sync cooldown claim to succeed');
+  }
   return claimToken;
 }
 
@@ -54,7 +56,9 @@ async function readRawCursor(): Promise<string | null> {
 
 function expectMarkerNear(marker: Date | null, expectedAtMs: number): void {
   expect(marker).not.toBeNull();
-  if (marker === null) return;
+  if (marker === null) {
+    return;
+  }
   expect(Math.abs(marker.getTime() - expectedAtMs)).toBeLessThanOrEqual(DB_CLOCK_TOLERANCE_MS);
 }
 
@@ -161,14 +165,18 @@ describe('shared-sync cooldown compare-and-set (real DB)', () => {
       cooldownMs: COOLDOWN_MS,
       now: duplicateSkewedClientNow,
     });
-    if (staleClaimToken === null) throw new Error('Expected the stale claim to succeed');
+    if (staleClaimToken === null) {
+      throw new Error('Expected the stale claim to succeed');
+    }
     await backdateCursor(`interval '90 minutes'`);
     const currentClaimToken = await claimSharedSyncSlot(db, {
       ...CURSOR,
       cooldownMs: COOLDOWN_MS,
       now: duplicateSkewedClientNow,
     });
-    if (currentClaimToken === null) throw new Error('Expected the replacement claim to succeed');
+    if (currentClaimToken === null) {
+      throw new Error('Expected the replacement claim to succeed');
+    }
 
     expect(currentClaimToken).not.toBe(staleClaimToken);
     expect(currentClaimToken).toContain('#claim:');
@@ -222,7 +230,9 @@ describe('shared-sync cooldown compare-and-set (real DB)', () => {
       ...CURSOR,
       cooldownMs: shortFullCooldownMs,
     });
-    if (shortClaimToken === null) throw new Error('Expected the short cooldown claim to succeed');
+    if (shortClaimToken === null) {
+      throw new Error('Expected the short cooldown claim to succeed');
+    }
     const clampedCompletionStartedAtMs = Date.now();
 
     expect(

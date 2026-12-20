@@ -45,10 +45,14 @@ function errorDetails(error: Error): ErrorDetails {
 export const appendSplatFormat: FormatFactory = format((info) => {
   const infoRecord = info as LoggerInfoRecord;
   const splatValue = infoRecord[SPLAT];
-  if (!Array.isArray(splatValue)) return info;
+  if (!Array.isArray(splatValue)) {
+    return info;
+  }
 
   delete infoRecord[SPLAT];
-  if (splatValue.length === 0) return info;
+  if (splatValue.length === 0) {
+    return info;
+  }
 
   const rendered = splatValue
     .map((arg) => {
@@ -63,7 +67,9 @@ export const appendSplatFormat: FormatFactory = format((info) => {
         infoRecord[ERROR_INSTANCE] ??= arg;
         return arg.stack ?? `${arg.name}: ${arg.message}`;
       }
-      if (typeof arg === 'string') return arg;
+      if (typeof arg === 'string') {
+        return arg;
+      }
       return util.inspect(arg, { depth: 4, breakLength: Infinity });
     })
     .join(' ');
@@ -73,7 +79,9 @@ export const appendSplatFormat: FormatFactory = format((info) => {
 
 export const instanceIdFormat: FormatFactory = format((info) => {
   const instanceId = instanceIdProvider?.();
-  if (instanceId) info.instanceId = instanceId.slice(0, 8);
+  if (instanceId) {
+    info.instanceId = instanceId.slice(0, 8);
+  }
   return info;
 });
 

@@ -14,11 +14,15 @@ let clearedClimbUuid: string | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function markWallCleared(climbUuid: string | null): void {
-  if (clearedClimbUuid === climbUuid) return;
+  if (clearedClimbUuid === climbUuid) {
+    return;
+  }
   clearedClimbUuid = climbUuid;
   emit();
 }

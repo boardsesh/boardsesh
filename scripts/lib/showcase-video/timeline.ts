@@ -140,7 +140,9 @@ export const SHOWCASE_FULL_PLAN: readonly ShowcaseScenePlan[] = SHOWCASE_SCENES.
 
 const storyboardScene = (id: ShowcaseSceneId): ShowcaseScene => {
   const scene = SHOWCASE_SCENES.find((candidate) => candidate.id === id);
-  if (!scene) throw new Error(`No storyboard scene "${id}"`);
+  if (!scene) {
+    throw new Error(`No storyboard scene "${id}"`);
+  }
   return scene;
 };
 
@@ -178,19 +180,27 @@ export function resolveTimeline(
   const kept = planned.filter(({ scene, optional }) => {
     const missing =
       (optional ?? SHOWCASE_SKIPPABLE_SCENES.includes(scene.id)) && scene.takes.some((take) => !available.has(take));
-    if (missing) skipped.push(scene.id);
+    if (missing) {
+      skipped.push(scene.id);
+    }
     return !missing;
   });
   let frame = 0;
   const scenes = kept.map(({ scene, frames, plain }, index): ShowcaseScene => {
     const length = frames ?? scene.endFrame - scene.startFrame;
-    const background = plain
-      ? 'dark'
-      : index === kept.length - 1
-        ? scene.background
-        : index % 2 === 0
-          ? 'dark'
-          : 'light';
+    const resolveBackground = () => {
+      if (plain) {
+        return 'dark' as const;
+      }
+      if (index === kept.length - 1) {
+        return scene.background;
+      }
+      if (index % 2 === 0) {
+        return 'dark' as const;
+      }
+      return 'light' as const;
+    };
+    const background = resolveBackground();
     const moved = {
       ...scene,
       ...(plain ? { takes: scene.takes.filter((take) => available.has(take)) } : {}),
@@ -215,6 +225,8 @@ export const DEFAULT_TAKE_SECONDS = 6;
  */
 export function requiredTakeSeconds(takeId: ShowcaseTakeId): number {
   const scene = SHOWCASE_SCENES.find((candidate) => candidate.takes.includes(takeId));
-  if (!scene) return DEFAULT_TAKE_SECONDS;
+  if (!scene) {
+    return DEFAULT_TAKE_SECONDS;
+  }
   return (scene.endFrame - scene.startFrame) / SHOWCASE_FPS + 2;
 }

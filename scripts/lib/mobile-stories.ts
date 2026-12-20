@@ -13,6 +13,7 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import {
   DEFAULT_METRO_PORT,
   METRO_LOG_PATH,
@@ -83,7 +84,9 @@ export interface StoryShotOptions {
 /** After parsing: turn `--story` into the `--to` route and default label. */
 export function applyStoryOptions(options: StoryShotOptions): void {
   if (options.story) {
-    if (options.to) throw new Error('Pass --to or --story, not both');
+    if (options.to) {
+      throw new Error('Pass --to or --story, not both');
+    }
     const target = { id: options.story, theme: options.theme, variant: options.variant };
     options.to = storyRoute(target);
     options.label ??= storyLabel(target);
@@ -107,14 +110,22 @@ export function findStoryLogEvent(logText: string, id: string): StoryLogEvent | 
   const missing = new RegExp(`\\[stories\\] missing ${id}(?![a-z0-9-]).*`);
   const error = new RegExp(`\\[stories\\] error (?:${idPattern}|root)(?![a-z0-9-]).*`);
   const errorMatch = error.exec(logText);
-  if (errorMatch) return { kind: 'error', line: errorMatch[0] };
+  if (errorMatch) {
+    return { kind: 'error', line: errorMatch[0] };
+  }
   for (const line of logText.split('\n')) {
     const readyMatch = ready.exec(line);
-    if (readyMatch) return { kind: 'ready', storyId: readyMatch[1] };
+    if (readyMatch) {
+      return { kind: 'ready', storyId: readyMatch[1] };
+    }
     const scenarioMatch = scenario.exec(line);
-    if (scenarioMatch) return { kind: 'scenario', storyId: scenarioMatch[1], route: scenarioMatch[2] };
+    if (scenarioMatch) {
+      return { kind: 'scenario', storyId: scenarioMatch[1], route: scenarioMatch[2] };
+    }
     const missingMatch = missing.exec(line);
-    if (missingMatch) return { kind: 'missing', line: missingMatch[0] };
+    if (missingMatch) {
+      return { kind: 'missing', line: missingMatch[0] };
+    }
   }
   return null;
 }
@@ -128,7 +139,9 @@ export function findStoryLogEvent(logText: string, id: string): StoryLogEvent | 
  * and the dev:mobile log.
  */
 export function resolveMetroLogPath(explicit: string | null, rootDir: string, port: number = METRO_PORT): string {
-  if (explicit) return resolve(explicit);
+  if (explicit) {
+    return resolve(explicit);
+  }
   const portLog = metroLogPathForPort(port);
   const devMobileLog = join(rootDir, '.boardsesh', 'mobile-metro.log');
   if (port !== DEFAULT_METRO_PORT) {
@@ -140,6 +153,8 @@ export function resolveMetroLogPath(explicit: string | null, rootDir: string, po
   return existing[0] ?? METRO_LOG_PATH;
 }
 
+export class StoryReadyTimeout extends Error {}
+
 /** A visual capture succeeds only after the requested view reports readiness. */
 export function settleAfterStory(
   id: string,
@@ -148,24 +163,38 @@ export function settleAfterStory(
   _fallbackSettleSeconds: number,
   logPrefix: string,
   additionalLogs: readonly CaptureLogBoundary[] = [],
+  expectedShot?: number,
+  timeoutSeconds = STORY_READY_TIMEOUT_SECONDS,
 ): void {
   if (!existsSync(logPath)) {
     throw new Error(`${logPrefix} No Metro log at ${logPath}; cannot verify story ${id}. Pass --metro-log.`);
   }
   const boundaries = [{ path: logPath, offset }, ...additionalLogs];
-  const matches = (candidate: string) => findStoryLogEvent(candidate, id) !== null;
+  const matches = (candidate: string) => {
+    const event = findStoryLogEvent(candidate, id);
+    if (event?.kind !== 'ready' || expectedShot === undefined) {
+      return event !== null;
+    }
+    return stripVTControlCharacters(candidate)
+      .trimEnd()
+      .endsWith(`[stories] ready ${event.storyId} shot=${expectedShot}`);
+  };
   const line = additionalLogs.length
-    ? waitForCaptureLogLine(matches, boundaries, STORY_READY_TIMEOUT_SECONDS)
-    : waitForMetroLogLine(matches, offset, STORY_READY_TIMEOUT_SECONDS, logPath);
+    ? waitForCaptureLogLine(matches, boundaries, timeoutSeconds)
+    : waitForMetroLogLine(matches, offset, timeoutSeconds, logPath);
   const event = line === null ? null : findStoryLogEvent(line, id);
   if (event === null) {
-    throw new Error(
-      `${logPrefix} Story ${id} did not report readiness within ${STORY_READY_TIMEOUT_SECONDS}s. ` +
+    throw new StoryReadyTimeout(
+      `${logPrefix} Story ${id} did not report readiness within ${timeoutSeconds}s. ` +
         `Check required assets and the Metro log at ${logPath}.`,
     );
   }
-  if (event.kind === 'missing') throw new Error(event.line.replace('[stories] missing', 'No story'));
-  if (event.kind === 'error') throw new Error(event.line);
+  if (event.kind === 'missing') {
+    throw new Error(event.line.replace('[stories] missing', 'No story'));
+  }
+  if (event.kind === 'error') {
+    throw new Error(event.line);
+  }
   if (event.kind === 'scenario') {
     throw new Error(`Story ${id} redirects to ${event.route}; capture a view story with explicit readiness instead.`);
   }
@@ -174,26 +203,36 @@ export function settleAfterStory(
   const assertNoFailure = () => {
     for (const candidate of readCaptureLogs(boundaries).split('\n')) {
       const latest = findStoryLogEvent(candidate, id);
-      if (latest?.kind === 'error') throw new Error(latest.line);
-      if (latest?.kind === 'missing') throw new Error(latest.line.replace('[stories] missing', 'No story'));
-      if (latest?.kind === 'scenario')
+      if (latest?.kind === 'error') {
+        throw new Error(latest.line);
+      }
+      if (latest?.kind === 'missing') {
+        throw new Error(latest.line.replace('[stories] missing', 'No story'));
+      }
+      if (latest?.kind === 'scenario') {
         throw new Error(
           `Story ${id} redirects to ${latest.route}; capture a view story with explicit readiness instead.`,
         );
+      }
     }
   };
   assertNoFailure();
-  sleepSeconds(STORY_READY_SETTLE_SECONDS);
+  // Direct simulator links do not have Maestro's animation wait.
+  sleepSeconds(expectedShot === undefined ? STORY_READY_SETTLE_SECONDS : 1.5);
   assertNoFailure();
   console.log(`${logPrefix} Story ${event.storyId} is ready.`);
 }
 
 /** Story captures never inherit live-app fixture transports or test credentials. */
 export function buildStoryEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const storyEnv = Object.fromEntries(
-    Object.entries(baseEnv).filter(([key]) => !key.startsWith('EXPO_PUBLIC_SCREENSHOT_')),
-  );
-  return { ...storyEnv, EXPO_PUBLIC_STORY_MODE: '1' };
+  const storyEnv = { ...baseEnv };
+  for (const key of Object.keys(storyEnv)) {
+    if (key.startsWith('EXPO_PUBLIC_SCREENSHOT_')) {
+      delete storyEnv[key];
+    }
+  }
+  storyEnv.EXPO_PUBLIC_STORY_MODE = '1';
+  return storyEnv;
 }
 
 export function isStoryRootReadyLine(line: string): boolean {

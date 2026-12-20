@@ -44,7 +44,9 @@ export function useDoubleTap(callback: (() => void) | undefined) {
       return;
     }
 
-    if (!callbackRef.current) return;
+    if (!callbackRef.current) {
+      return;
+    }
 
     const now = Date.now();
     const timeSinceLastTap = now - lastTapTimeRef.current;
@@ -79,7 +81,9 @@ export function useDoubleTap(callback: (() => void) | undefined) {
 
   const onDoubleClick = useCallback(() => {
     // On touch devices, ignore synthesized dblclick events entirely
-    if (isTouchDeviceRef.current) return;
+    if (isTouchDeviceRef.current) {
+      return;
+    }
     callbackRef.current?.();
   }, []);
 

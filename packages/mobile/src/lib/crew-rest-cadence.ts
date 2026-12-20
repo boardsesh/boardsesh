@@ -8,15 +8,11 @@ import { canAdoptRestTimerAcceptance } from './rest-timer-foreground-state';
 // revision floor and the last subscribe seed.
 //
 // The rules, from the workouts contracts (§10):
-//   - A change at or below the revision this phone holds is dropped, unless it
-//     is a snapshot (the subscribe seed, or a reply after the server lost
-//     state), which replaces everything and resets the floor.
-//   - An armed clock is taken when this phone is already armed for that
-//     session, or another member set it, or (on the subscribe seed only) this
-//     phone set it and has not turned the timer off here since launch. So a
-//     cold start brings back the setter's live clock and the setter keeps
-//     pacing the wall (Marco, 2026-10-25), while an echo of this phone's own
-//     ARM can never re-arm a timer it has since turned off.
+//   - Only a snapshot (subscribe seed or lost server state) can lower the revision.
+//   - Personal timers retain the latest change for rejoining without adopting it.
+//   - Otherwise follow an armed clock if already armed, or if another member
+//     set it. A seed can also restore our own clock after a cold start if we
+//     haven't explicitly turned it off. A late ARM echo never re-arms it.
 //   - A mode or advance rule this app does not know makes the clock
 //     unsupported: it is held (config null) so the scheduler never fires on it.
 //   - Every instant is server epoch ms on the wire and is converted when the
@@ -33,7 +29,14 @@ import type {
   SessionRestCadenceInput,
 } from '@boardsesh/shared-schema/generated';
 import type { RestTimerMode } from './rest-timer';
-import type { CrewConfigFields, CrewRestConfig, RestAdvanceRule, RestTimerLastTick } from './rest-timer-pacing';
+import { getSetting } from '../settings';
+import {
+  sameCrewConfig,
+  type CrewConfigFields,
+  type CrewRestConfig,
+  type RestAdvanceRule,
+  type RestTimerLastTick,
+} from './rest-timer-pacing';
 import type { SessionRestCadenceChangeWire, SessionRestCadenceWire } from './graphql/operations';
 import {
   adoptCrewCadence,
@@ -45,7 +48,7 @@ import {
 } from './rest-timer-store';
 import { noteServerTimeFromEvent, noteServerTimeFromMutation, serverToLocalMs, localToServerMs } from './server-clock';
 
-export { spendAdvanceOnce, type CrewConfigFields } from './rest-timer-pacing';
+export { sameCrewConfig, spendAdvanceOnce, type CrewConfigFields } from './rest-timer-pacing';
 
 /**
  * The crew clock as the rest-timer store holds it: the server's state with
@@ -111,7 +114,9 @@ function isOneOf<T extends string>(options: readonly T[], candidate: unknown): c
 }
 
 function parseServerMs(value: string | null | undefined): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -177,30 +182,19 @@ export function parseCrewRestCadence(
   };
 }
 
-/** Field by field, so a freshly built config compares equal to the one held. */
-export function sameCrewConfig(left: CrewConfigFields | null, right: CrewConfigFields | null): boolean {
-  if (left === null || right === null) return left === right;
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Taking a change: the revision floor, the adoption rule, the seed
 // ---------------------------------------------------------------------------
 
-let revisionFloor: { sessionId: string; revision: number } | null = null;
+let latest: { sessionId: string; change: SessionRestCadenceChangeWire } | null = null;
 const liveTickAcceptances = new Set<string>();
 export function noteLiveCrewTickAcceptance(acceptanceId: string): void {
   liveTickAcceptances.add(acceptanceId);
   if (liveTickAcceptances.size > 256) {
     const oldest = liveTickAcceptances.values().next().value;
-    if (oldest !== undefined) liveTickAcceptances.delete(oldest);
+    if (oldest !== undefined) {
+      liveTickAcceptances.delete(oldest);
+    }
   }
 }
 
@@ -231,12 +225,8 @@ let lastSnapshot: CrewCadenceSnapshot | null = null;
 const snapshotListeners = new Set<(snapshot: CrewCadenceSnapshot) => void>();
 
 /**
- * What became of a change:
- *   adopted      the store now follows it
- *   cleared      the crew turned the clock off, so this phone's timer is off too
- *   unsupported  held, but never fired on (a mode or rule this app lacks)
- *   ignored      armed clock this phone may not take (see the adoption rule)
- *   stale        at or below the revision already held
+ * A clock may be adopted, cleared or held as unsupported. Personal timers
+ * ignore even fresh updates. Stale updates only contribute a clock sample.
  */
 export type CrewCadenceOutcome = 'adopted' | 'cleared' | 'unsupported' | 'ignored' | 'stale';
 
@@ -263,38 +253,64 @@ export function handleCrewCadenceChange(
   { sessionId, ownParticipantId, receivedAtMs, sentAtMs }: CrewCadenceChangeContext,
 ): CrewCadenceOutcome {
   const serverNowMs = Number(change.serverNow);
-  if (sentAtMs === undefined) noteServerTimeFromEvent({ serverNowMs, receivedAtMs });
-  else noteServerTimeFromMutation({ serverNowMs, sentAtMs, receivedAtMs });
+  if (sentAtMs === undefined) {
+    noteServerTimeFromEvent({ serverNowMs, receivedAtMs });
+  } else {
+    noteServerTimeFromMutation({ serverNowMs, sentAtMs, receivedAtMs });
+  }
 
-  if (ownParticipantId !== null) ownParticipant = { sessionId, participantId: ownParticipantId };
-  if (revisionFloor?.sessionId !== sessionId) revisionFloor = null;
-  if (!change.isSnapshot && revisionFloor !== null && change.revision <= revisionFloor.revision) {
+  if (ownParticipantId !== null) {
+    ownParticipant = { sessionId, participantId: ownParticipantId };
+  }
+  if (latest?.sessionId !== sessionId) {
+    latest = null;
+  }
+  if (!change.isSnapshot && latest !== null && change.revision <= latest.change.revision) {
     // Too old to take, but its clock sample still counts: a FIRE that came back
     // refused or too late is often the round trip that shows the offset was out.
     reconvertHeldCrewCadence(sessionId);
     return 'stale';
   }
-  revisionFloor = { sessionId, revision: change.revision };
-
-  const outcome = applyCrewCadence(change, sessionId, ownParticipantId);
+  // Keep the revision and clock even when resting alone, for an explicit rejoin.
+  latest = { sessionId, change };
+  const personal = getSetting('restTimerPersonal') === true;
+  const outcome = personal ? 'ignored' : applyCrewCadence(change, sessionId, ownParticipantId);
   if (change.isSnapshot) {
     lastSnapshot = { sessionId, hasClock: change.restCadence != null };
-    for (const listener of snapshotListeners) listener(lastSnapshot);
+    for (const listener of snapshotListeners) {
+      listener(lastSnapshot);
+    }
   }
   return outcome;
+}
+
+/** Rejoin the latest clock as a seed, without sending an ARM or re-sampling old server time. */
+export function rejoinCrewRestClock(sessionId: string, serverNow: number): 'joined' | 'off' | 'unknown' {
+  if (latest?.sessionId !== sessionId) {
+    return 'unknown';
+  }
+  if (!latest.change.restCadence) {
+    return 'off';
+  }
+  const seed = { ...latest.change, isSnapshot: true, serverNow: String(serverNow) };
+  applyCrewCadence(seed, sessionId, null, true);
+  return 'joined';
 }
 
 function applyCrewCadence(
   change: SessionRestCadenceChangeWire,
   sessionId: string,
   ownParticipantId: string | null,
+  rejoining = false,
 ): CrewCadenceOutcome {
   const state = getRestTimerState();
   const wire = change.restCadence ?? null;
   if (wire === null) {
     // Only a clock this phone was following goes: a timer armed here whose ARM
     // has not reached the server yet is not the clock someone turned off.
-    if (state.crew?.sessionId !== sessionId) return 'ignored';
+    if (state.crew?.sessionId !== sessionId) {
+      return 'ignored';
+    }
     clearCrewCadence();
     return 'cleared';
   }
@@ -305,7 +321,9 @@ function applyCrewCadence(
   // own ARM after it turned the timer off must never turn it back on.
   const restoresOwnClock =
     change.isSnapshot && setBy !== null && setBy === ownParticipantId && !state.armed && !turnedOffHere.has(sessionId);
-  if (!armedFor(state, sessionId) && !setByAnotherMember && !restoresOwnClock) return 'ignored';
+  if (!rejoining && !armedFor(state, sessionId) && !setByAnotherMember && !restoresOwnClock) {
+    return 'ignored';
+  }
   const crew = parseCrewRestCadence(sessionId, change.revision, wire);
   const serverNowMs = Number(change.serverNow);
   const expiredWorkoutRest =
@@ -344,7 +362,9 @@ function applyCrewCadence(
  */
 function reconvertHeldCrewCadence(sessionId: string): void {
   const { crew } = getRestTimerState();
-  if (crew === null || crew.sessionId !== sessionId || crew.config === null) return;
+  if (crew === null || crew.sessionId !== sessionId || crew.config === null) {
+    return;
+  }
   const anchorMs = crew.anchorServerMs === null ? null : serverToLocalMs(crew.anchorServerMs);
   const lastFiredBeatMs = crew.lastFiredBeatServerMs === null ? null : serverToLocalMs(crew.lastFiredBeatServerMs);
   if (!crewConversionMoved(crew.anchorMs, anchorMs) && !crewConversionMoved(crew.lastFiredBeatMs, lastFiredBeatMs)) {
@@ -361,7 +381,9 @@ function reconvertHeldCrewCadence(sessionId: string): void {
  */
 export function followsAnotherMembersCrewClock(): boolean {
   const { crew } = getRestTimerState();
-  if (crew === null || crew.config === null) return false;
+  if (crew === null || crew.config === null) {
+    return false;
+  }
   const own = ownParticipant?.sessionId === crew.sessionId ? ownParticipant.participantId : null;
   return own === null || crew.config.setByParticipantId !== own;
 }
@@ -381,7 +403,7 @@ export function subscribeCrewCadenceSnapshots(listener: (snapshot: CrewCadenceSn
 
 /** Forget the floor and the seed: the session went, or tests. */
 export function resetCrewCadenceLink(): void {
-  revisionFloor = null;
+  latest = null;
   lastSnapshot = null;
   ownParticipant = null;
 }
@@ -434,7 +456,9 @@ export function toCrewConfigInput(pacing: CrewConfigFields): SessionRestCadenceC
 }
 
 function elapsedSince(anchorMs: number | null, nowMs: number): number {
-  if (anchorMs === null) return 0;
+  if (anchorMs === null) {
+    return 0;
+  }
   return Math.min(MAX_ELAPSED_MS, Math.max(0, Math.round(nowMs - anchorMs)));
 }
 
@@ -461,7 +485,9 @@ export function buildRestartInput(
   state: RestTimerState,
   nowMs: number,
 ): SessionRestCadenceInput {
-  if (config.mode === 'afterTick' && config.advanceOn === 'deadline') return { action: 'RESET', isRunning: true };
+  if (config.mode === 'afterTick' && config.advanceOn === 'deadline') {
+    return { action: 'RESET', isRunning: true };
+  }
   return {
     action: 'CONFIGURE',
     config: toCrewConfigInput(config),
@@ -513,8 +539,12 @@ export function buildConfigureInput({
     fromMs = null;
   }
   const unchanged = sameCrewConfig(previous, config);
-  if (unchanged && resolvedAnchor === 'KEEP') return null;
-  if (unchanged && resolvedAnchor === 'CLEAR' && state.crew !== null && state.crew.anchorMs === null) return null;
+  if (unchanged && resolvedAnchor === 'KEEP') {
+    return null;
+  }
+  if (unchanged && resolvedAnchor === 'CLEAR' && state.crew !== null && state.crew.anchorMs === null) {
+    return null;
+  }
   return {
     action: 'CONFIGURE',
     config,
@@ -541,10 +571,14 @@ export type CrewRestPacingEdit = Partial<Pick<CrewConfigFields, 'targetSeconds' 
 export function editCrewRestPacing(edit: CrewRestPacingEdit): boolean {
   const state = getRestTimerState();
   const crewConfig = state.crew?.config ?? null;
-  if (!state.armed || crewConfig === null) return false;
+  if (!state.armed || crewConfig === null) {
+    return false;
+  }
   const base = state.crewPacingDraft ?? crewConfig;
   const next = normalizeCrewConfig({ ...base, ...edit, source: 'settings' });
-  if (sameCrewConfig(next, base)) return false;
+  if (sameCrewConfig(next, base)) {
+    return false;
+  }
   // Built from `next` alone, so a flag the edit dropped is not put back from `base`.
   return setCrewRestPacingDraft({ ...next, setByParticipantId: base.setByParticipantId });
 }
@@ -560,7 +594,9 @@ export function editCrewRestPacing(edit: CrewRestPacingEdit): boolean {
  * wall would move again after the next set's first rep.
  */
 export function rebaseCrewPacingDraft(draft: CrewConfigFields, held: CrewConfigFields | null): CrewConfigFields {
-  if (draft.autoAdvanceOnce !== true || held === null || held.autoAdvanceOnce === true) return draft;
+  if (draft.autoAdvanceOnce !== true || held === null || held.autoAdvanceOnce === true) {
+    return draft;
+  }
   return {
     mode: draft.mode,
     targetSeconds: draft.targetSeconds,
@@ -586,9 +622,19 @@ export function buildCrewPacingEditInput({
   held: CrewConfigFields | null;
 }): { input: SessionRestCadenceInput; config: CrewConfigFields } | null {
   const config = normalizeCrewConfig(rebaseCrewPacingDraft(draft, held));
-  if (held !== null && sameCrewConfig(held, config)) return null;
-  const anchor: SessionRestCadenceAnchor =
-    held !== null && held.mode === config.mode ? 'KEEP' : config.mode === 'onTheMinute' ? 'NOW' : 'CLEAR';
+  if (held !== null && sameCrewConfig(held, config)) {
+    return null;
+  }
+  const resolveAnchor = (): SessionRestCadenceAnchor => {
+    if (held !== null && held.mode === config.mode) {
+      return 'KEEP' as const;
+    }
+    if (config.mode === 'onTheMinute') {
+      return 'NOW' as const;
+    }
+    return 'CLEAR' as const;
+  };
+  const anchor: SessionRestCadenceAnchor = resolveAnchor();
   return { input: { action: 'CONFIGURE', config, anchor, ...(anchor === 'NOW' ? { elapsedMs: 0 } : {}) }, config };
 }
 
@@ -631,8 +677,9 @@ export function crewBeatServerMs(crew: CrewRestCadence, localDeadlineMs: number)
     return null;
   }
   const intervalMs = config.targetSeconds * 1000;
-  if (config.mode === 'afterTick')
+  if (config.mode === 'afterTick') {
     return Math.max(crew.anchorServerMs + intervalMs, crew.qualifyingTickAcceptedAtServerMs ?? -Infinity);
+  }
   const beats = Math.max(1, Math.round((localToServerMs(localDeadlineMs) - crew.anchorServerMs) / intervalMs));
   return crew.anchorServerMs + beats * intervalMs;
 }
@@ -649,7 +696,9 @@ export function crewBeatFenced(
   lastFiredBeatServerMs: number | null,
   beatServerMs: number,
 ): boolean {
-  if (lastFiredBeatServerMs === null || config.targetSeconds === null) return false;
+  if (lastFiredBeatServerMs === null || config.targetSeconds === null) {
+    return false;
+  }
   const minSpacingMs =
     config.mode === 'afterTick'
       ? config.targetSeconds * 1000 - CREW_AFTER_TICK_SPACING_SLACK_MS
@@ -689,31 +738,50 @@ export function planCrewFireOutcome({
   beatServerMs: number;
   attempt: number;
 }): CrewFireOutcome {
-  if (applied) return { kind: 'advance' };
+  if (applied) {
+    return { kind: 'advance' };
+  }
   const wire = change.restCadence ?? null;
-  if (wire === null) return { kind: 'refused' };
+  if (wire === null) {
+    return { kind: 'refused' };
+  }
   const lastFiredMs = parseServerMs(wire.lastFiredBeatAt);
-  if (lastFiredMs !== null && lastFiredMs >= beatServerMs) return { kind: 'claimed' };
+  if (lastFiredMs !== null && lastFiredMs >= beatServerMs) {
+    return { kind: 'claimed' };
+  }
   const config = parseCrewConfig(wire);
   const anchorMs = parseServerMs(wire.anchorAt);
-  if (config === null || !wire.isRunning || !config.autoAdvance || anchorMs === null) return { kind: 'refused' };
+  if (config === null || !wire.isRunning || !config.autoAdvance || anchorMs === null) {
+    return { kind: 'refused' };
+  }
   if (
     config.targetSeconds === null ||
     (config.targetSeconds <= 0 && !(config.mode === 'afterTick' && wire.tickAcceptedAt != null))
-  )
+  ) {
     return { kind: 'refused' };
+  }
   const intervalMs = config.targetSeconds * 1000;
   const stillTheBeat =
     config.mode === 'afterTick'
       ? Math.max(anchorMs + intervalMs, parseServerMs(wire.tickAcceptedAt) ?? -Infinity) === beatServerMs
       : beatServerMs > anchorMs && (beatServerMs - anchorMs) % intervalMs === 0;
-  if (!stillTheBeat) return { kind: 'refused' };
+  if (!stillTheBeat) {
+    return { kind: 'refused' };
+  }
   // The spacing fence refuses the retry too: no use waiting for the beat.
-  if (crewBeatFenced(config, lastFiredMs, beatServerMs)) return { kind: 'refused' };
+  if (crewBeatFenced(config, lastFiredMs, beatServerMs)) {
+    return { kind: 'refused' };
+  }
   const serverNowMs = Number(change.serverNow);
-  if (!Number.isFinite(serverNowMs)) return { kind: 'refused' };
-  if (serverNowMs - beatServerMs > CREW_FIRE_LATE_TOLERANCE_MS) return { kind: 'lost' };
-  if (attempt >= MAX_CREW_FIRE_RETRIES) return { kind: 'refused' };
+  if (!Number.isFinite(serverNowMs)) {
+    return { kind: 'refused' };
+  }
+  if (serverNowMs - beatServerMs > CREW_FIRE_LATE_TOLERANCE_MS) {
+    return { kind: 'lost' };
+  }
+  if (attempt >= MAX_CREW_FIRE_RETRIES) {
+    return { kind: 'refused' };
+  }
   return {
     kind: 'retry',
     atServerMs: serverNowMs < beatServerMs - CREW_FIRE_EARLY_TOLERANCE_MS ? beatServerMs : serverNowMs,

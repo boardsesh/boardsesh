@@ -171,7 +171,8 @@ export const boardseshConfidenceExpr = dbSchema.boardClimbGrades.confidence;
 
 // A tick pulled from Kilter carries no per-tick quality, but the climber's own
 // star rating for that (climb, angle) may already live in board_climb_ratings
-// (kilter-sync writes it there, keyed by board_type/climb_uuid/angle/user_id).
+// (kilter-sync writes it there, keyed by board_type/climb_uuid/angle/user_id;
+// the MoonBoard logbook import writes a rated attempt's stars there too).
 // Join on the tick's OWN user + raw climb_uuid so a public viewer sees the
 // tick owner's synced rating, and expose it as `effectiveQuality`
 // (COALESCE(quality, rating)) — the same raw-vs-effective split as
@@ -195,7 +196,8 @@ export const boardseshConfidenceExpr = dbSchema.boardClimbGrades.confidence;
 //
 // The marker is Kilter-specific but this predicate is not: a marked row is
 // hidden whatever its rating's origin. That is correct today because
-// kilter-sync is the only writer of this table. The day an Aurora writer
+// kilter-sync is the only writer that sets the marker or a kilter_id; the
+// MoonBoard import's rows carry neither. The day an Aurora writer
 // lands, revisit it — an Aurora-origin row that adopted a kilter_id and then
 // took a Kilter REMOVE would be hidden even though its Aurora rating is live.
 function tickRatingMatch(ratings: typeof dbSchema.boardClimbRatings): SQL {

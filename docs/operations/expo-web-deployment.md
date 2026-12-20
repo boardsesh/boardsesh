@@ -57,6 +57,31 @@ route is rooted at the origin, then served as a plain static directory at the
 root of `app.boardsesh.com` by a static host / CDN / Vercel project. Next is not
 in this path — the subdomain is its own deployment.
 
+### Preparing a production export
+
+When a release also changes www or the backend, `prepare-app-web` starts the
+export after change detection. It packages the standalone directory, including
+Metro’s hidden font paths, in an archive scoped to that run and attempt.
+`deploy-app-web` waits for the required migration and backend rollout, downloads
+that exact artifact from the same run and verifies its SHA-256 before extraction.
+For browser-only releases it exports directly. Both paths verify the production
+origins and telemetry before adding older chunks. A failed preparation or digest
+mismatch stops publication. Rerun the full workflow if a rerun outlives the
+seven-day retention period. `APP_WEB_DEPLOY_HOLD` suppresses both jobs.
+
+### Comparing PR and main exports
+
+Set the repository variable `EXPO_WEB_COMPARE=true` to sample matching
+same-repository PRs. Clear it to stop. The optional workflow has read-only
+permissions and no production environment. Keep it outside required checks and
+disable it if queue time for required checks increases.
+
+Compare the **Expo browser export** summaries for the PR merge tree and the
+corresponding main push. Match the source tree and Node version first, then
+compare the archive SHA-256. A different digest for the same inputs means the
+export needs investigation before reuse. A matching digest is an observation
+only. Production never downloads PR artifacts or trusts a PR-reported digest.
+
 ### Building the artifact
 
 ```

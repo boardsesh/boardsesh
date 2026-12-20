@@ -1,3 +1,4 @@
+import { offlineWriteFetch } from './offline-write-transport';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useOfflineDatabase } from '../db/use-offline-database';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,7 +16,6 @@ import {
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
 import { isOfflineEngineEnabled } from '../lib/offline-engine';
-import { getOfflineSyncHttpClient } from '../lib/graphql/client';
 import { notifyBootstrapMetadataChanged, notifyScopeDownloadComplete, setSyncProgress } from '../sync';
 import { triggerSync, drainMutationQueue, hasUsableInternetConnection } from './offline-sync-adapter';
 import { isUserStartedTrigger } from './download-keep-awake';
@@ -23,13 +23,16 @@ import { markUserStartedDownload } from './download-keep-awake-store';
 import { useSnapshotSource } from './use-snapshot-source';
 import { useOfflineSchemaReady } from '../db/use-offline-schema-ready';
 import { rememberSprayWallDownloadCapability } from './opened-spray-wall-pins';
+import { recordDownloadRequests } from './download-request-telemetry';
 import { getDownloadRequest, getDownloadRequests, transitionDownload } from './download-lifecycle';
 import { getConnectivitySnapshot } from '../lib/connectivity/connectivity-store';
 
 function deferRequestedDownloads(reason: string): void {
   const enabled = new Set(getSetting('syncEnabledBoards'));
   for (const request of getDownloadRequests()) {
-    if (enabled.has(request.scopeKey)) transitionDownload(request, 'deferred', { reason });
+    if (enabled.has(request.scopeKey)) {
+      transitionDownload(request, 'deferred', { reason });
+    }
   }
 }
 
@@ -72,10 +75,7 @@ export function useBoardDownloads() {
   // it has no tables yet and a snapshot import would land in a half-set-up file.
   const schemaReady = useOfflineSchemaReady();
 
-  const graphqlFetch = useMemo<GraphQLFetch>(
-    () => (query, variables) => getOfflineSyncHttpClient().request(query, variables),
-    [],
-  );
+  const graphqlFetch = useMemo<GraphQLFetch>(() => offlineWriteFetch, []);
   const drainQueue = useCallback(
     () => drainMutationQueue(db, queryClient, graphqlFetch),
     [db, queryClient, graphqlFetch],
@@ -83,7 +83,9 @@ export function useBoardDownloads() {
 
   const startDownloadCycle = useCallback(() => {
     const connectivity = getConnectivitySnapshot();
-    if (connectivity.effectiveOffline) deferRequestedDownloads(connectivity.reason ?? 'offline');
+    if (connectivity.effectiveOffline) {
+      deferRequestedDownloads(connectivity.reason ?? 'offline');
+    }
     // Reads `syncEnabledBoards` at call time, never a captured list — so a deferred
     // kick downloads what is enabled NOW, not what was enabled when the user tapped.
     // Someone who turns a board on and off again while the schema is unready gets
@@ -112,7 +114,9 @@ export function useBoardDownloads() {
     return () => {
       mountedRef.current = false;
       reachabilityProbeGenerationRef.current += 1;
-      for (const timeout of reachabilityRetryTimeoutsRef.current) clearTimeout(timeout);
+      for (const timeout of reachabilityRetryTimeoutsRef.current) {
+        clearTimeout(timeout);
+      }
       reachabilityRetryTimeoutsRef.current.clear();
     };
   }, []);
@@ -123,9 +127,13 @@ export function useBoardDownloads() {
 
     function runProbe(attemptIndex: number): void {
       const scheduleNext = (): void => {
-        if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) return;
+        if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) {
+          return;
+        }
         const delay = ARM_REACHABILITY_RETRY_DELAYS_MS[attemptIndex];
-        if (delay === undefined) return;
+        if (delay === undefined) {
+          return;
+        }
         const timeout = setTimeout(() => {
           reachabilityRetryTimeoutsRef.current.delete(timeout);
           runProbe(attemptIndex + 1);
@@ -135,7 +143,9 @@ export function useBoardDownloads() {
 
       void hasUsableInternetConnection()
         .then((isReachable) => {
-          if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) return;
+          if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) {
+            return;
+          }
           if (!isReachable) {
             deferRequestedDownloads('connection-unavailable');
             scheduleNext();
@@ -153,7 +163,9 @@ export function useBoardDownloads() {
           startDownloadCycle();
         })
         .catch(() => {
-          if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) return;
+          if (!mountedRef.current || reachabilityProbeGenerationRef.current !== generation) {
+            return;
+          }
           deferRequestedDownloads('connection-probe-failed');
           scheduleNext();
         });
@@ -173,6 +185,7 @@ export function useBoardDownloads() {
     (list: UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
       const trigger = options?.trigger ?? 'unknown';
       const source = options?.source ?? 'manage';
+      const previouslyEnabled = new Set(getSetting('syncEnabledBoards'));
       void rememberSprayWallDownloadCapability(list);
       // Two boards can share one offline scope — the key is board type + layout +
       // size, so a climber who follows two gyms with the same wall gets one entry
@@ -185,7 +198,9 @@ export function useBoardDownloads() {
       const seenScopeKeys = new Set<string>();
       for (const board of list) {
         const scopeKey = offlineBoardKeyForBoard(board);
-        if (seenScopeKeys.has(scopeKey)) continue;
+        if (seenScopeKeys.has(scopeKey)) {
+          continue;
+        }
         seenScopeKeys.add(scopeKey);
         setOfflineBoardEnabled(offlineBoardScopeForBoard(board), true, { trigger });
         // Persisted, then consumed when the download actually starts — which can
@@ -195,7 +210,9 @@ export function useBoardDownloads() {
         // A tap, as opposed to a setting acting on its own, holds the screen
         // awake until the download finishes (issue #4310). After the enable
         // above on purpose: the mark only sticks for an enabled board.
-        if (isUserStartedTrigger(trigger)) markUserStartedDownload(scopeKey);
+        if (isUserStartedTrigger(trigger)) {
+          markUserStartedDownload(scopeKey);
+        }
         track(SHARED_EVENTS.OfflineBoardToggled, {
           scopeKey,
           requestId: getDownloadRequest(scopeKey)?.requestId,
@@ -205,7 +222,13 @@ export function useBoardDownloads() {
         });
       }
       rememberOfflineBoards(list);
-      if (!schemaReadyRef.current) deferRequestedDownloads('schema-unready');
+      recordDownloadRequests(
+        [...seenScopeKeys].filter((scopeKey) => !previouslyEnabled.has(scopeKey)),
+        { trigger, source, replaceDisabled: true },
+      );
+      if (!schemaReadyRef.current) {
+        deferRequestedDownloads('schema-unready');
+      }
     },
     [],
   );
@@ -213,7 +236,9 @@ export function useBoardDownloads() {
   const enableBoardsOffline = useCallback(
     (boards: UserBoard | UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
       const list = Array.isArray(boards) ? boards : [boards];
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        return;
+      }
       markBoardsEnabled(list, options);
       if (!schemaReady) {
         deferRequestedDownloads('schema-unready');
@@ -226,7 +251,9 @@ export function useBoardDownloads() {
   );
 
   useEffect(() => {
-    if (!schemaReady || !downloadKickPendingRef.current) return;
+    if (!schemaReady || !downloadKickPendingRef.current) {
+      return;
+    }
     downloadKickPendingRef.current = false;
     startDownloadCycle();
   }, [schemaReady, startDownloadCycle]);
@@ -241,7 +268,9 @@ export function useBoardDownloads() {
   const retryFastDownload = useCallback(
     async (board: UserBoard) => {
       const request = getDownloadRequest(offlineBoardKeyForBoard(board));
-      if (request) transitionDownload(request, 'deferred', { reason: 'user-retry' });
+      if (request) {
+        transitionDownload(request, 'deferred', { reason: 'user-retry' });
+      }
       await restoreBootstrapRetryBudget(db, offlineBoardKeyForBoard(board));
       notifyBootstrapMetadataChanged({ scopeKey: offlineBoardKeyForBoard(board) });
       // A retry is a person asking again, so it holds the screen awake like the
@@ -271,7 +300,9 @@ export function useBoardDownloads() {
   const armBoardsOffline = useCallback(
     (boards: UserBoard | UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
       const list = Array.isArray(boards) ? boards : [boards];
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        return;
+      }
       markBoardsEnabled(list, options);
       startDownloadCycleIfReachable();
     },

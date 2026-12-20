@@ -35,6 +35,7 @@ const PICKER_STATES_BY_BOARD: Record<BoardName, readonly HoldFilterType[]> = {
   // Spray-wall climbs use all four too — the holds are a climber's own, so
   // nothing rules a role out the way MoonBoard's footless format does.
   spray: SETTER_STATE_ORDER,
+  quantum: ['STARTING', 'HAND', 'FINISH'],
 };
 
 /** Plain-white swatch colour for the `ANY` wildcard (no LED colour of its own). */
@@ -62,16 +63,22 @@ export function buildHoldFilterOptions(
     for (const entry of Object.values(boardMap)) {
       // Skip non-selectable states (OFF / NOT / AUX / ANY) so the narrowing to
       // HoldFilterType is sound — no unsafe cast.
-      if (!SETTER_STATE_ORDER_SET.has(entry.name)) continue;
+      if (!SETTER_STATE_ORDER_SET.has(entry.name)) {
+        continue;
+      }
       const name = entry.name as Exclude<HoldFilterType, 'ANY'>;
-      if (!colorByState.has(name)) colorByState.set(name, colorOverrides[name] ?? entry.displayColor ?? entry.color);
+      if (!colorByState.has(name)) {
+        colorByState.set(name, colorOverrides[name] ?? entry.displayColor ?? entry.color);
+      }
     }
   }
 
   const options: HoldFilterOption[] = [];
   for (const type of PICKER_STATES_BY_BOARD[boardName] ?? SETTER_STATE_ORDER) {
     const color = colorByState.get(type);
-    if (!color) continue;
+    if (!color) {
+      continue;
+    }
     options.push({ type, color });
   }
   options.push({ type: 'ANY', color: ANY_HOLD_COLOR });
@@ -106,10 +113,14 @@ export function toggleHoldFilterType(
 
 /** Number of holds that carry at least one active type filter. */
 export function countFilteredHolds(holdsFilter: Record<string, HoldFilterEntry> | undefined): number {
-  if (!holdsFilter) return 0;
+  if (!holdsFilter) {
+    return 0;
+  }
   let count = 0;
   for (const entry of Object.values(holdsFilter)) {
-    if (entry && Object.keys(entry).length > 0) count += 1;
+    if (entry && Object.keys(entry).length > 0) {
+      count += 1;
+    }
   }
   return count;
 }
@@ -127,14 +138,18 @@ const HOLD_FILTER_MODES = new Set<string>(['include', 'exclude'] satisfies HoldF
 export function sanitizeHoldsFilter(raw: Record<string, unknown>): HoldsFilter {
   const result: HoldsFilter = {};
   for (const [holdKey, rawEntry] of Object.entries(raw)) {
-    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      continue;
+    }
     const entry: HoldFilterEntry = {};
     for (const [type, mode] of Object.entries(rawEntry as Record<string, unknown>)) {
       if (typeof mode === 'string' && HOLD_FILTER_MODES.has(mode)) {
         entry[type as HoldFilterType] = mode as HoldFilterMode;
       }
     }
-    if (Object.keys(entry).length > 0) result[holdKey] = entry;
+    if (Object.keys(entry).length > 0) {
+      result[holdKey] = entry;
+    }
   }
   return result;
 }
@@ -146,7 +161,9 @@ export function sanitizeHoldsFilter(raw: Record<string, unknown>): HoldsFilter {
  * `HoldFilterMode` (see {@link sanitizeHoldsFilter}).
  */
 export function parseHoldsFilter(raw: string | undefined | null): HoldsFilter {
-  if (!raw) return {};
+  if (!raw) {
+    return {};
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {

@@ -56,7 +56,9 @@ describe.each(WOODS_BOARD_SIZES)('WOODS_HOLD_POSITIONS[%s]', (size) => {
     let previousRowBottom = -Infinity;
     for (const { start, end } of rowRanges(size)) {
       const ys = [];
-      for (let location = start; location < end; location++) ys.push(positions[location][1]);
+      for (let location = start; location < end; location++) {
+        ys.push(positions[location][1]);
+      }
       expect(Math.min(...ys)).toBeGreaterThanOrEqual(previousRowBottom - ROW_OVERLAP_TOLERANCE);
       previousRowBottom = Math.max(...ys);
     }
@@ -76,7 +78,9 @@ describe.each(WOODS_BOARD_SIZES)('WOODS_HOLD_POSITIONS[%s]', (size) => {
       for (let second = first + 1; second < centres.length; second++) {
         const dx = centres[first].x - centres[second].x;
         const dy = centres[first].y - centres[second].y;
-        if (Math.hypot(dx, dy) < COINCIDENT_EPSILON_PX) coincidentPairs++;
+        if (Math.hypot(dx, dy) < COINCIDENT_EPSILON_PX) {
+          coincidentPairs++;
+        }
       }
     }
 
@@ -113,7 +117,9 @@ describe('Woods artwork landmarks (#4971)', () => {
     const occupied = WOODS_OCCUPIED_HOLD_IDS[size];
     expect(new Set(occupied).size).toBe(occupied.length);
     expect(occupied).toHaveLength(size === '8x10' ? 379 : 725);
-    for (const id of occupied) expect(WOODS_HOLD_POSITIONS[size][id]).toBeDefined();
+    for (const id of occupied) {
+      expect(WOODS_HOLD_POSITIONS[size][id]).toBeDefined();
+    }
   });
 
   it('keeps the empty slot beside the large 12x12 rail out of its outline', () => {

@@ -20,6 +20,7 @@ import { useClimbFilterSession } from '../hooks/use-climb-filter-session';
 import { usePersonalGradesActive } from '../hooks/use-personal-grades';
 import { usePlaylistActivation, type UsePlaylistActivationOptions } from '../lib/playlists/use-playlist-activation';
 import { usePlaylistRenderBoard } from '../lib/playlists/use-playlist-render-board';
+import { usePlaylistDetailCover } from '../lib/playlists/playlist-detail-cover';
 import {
   SETTER_FILTER_DEFAULTS,
   isSetterViewActive,
@@ -210,7 +211,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   // belongs to another view, so it counts only once it is this view's own.
   const viewMatchCount = viewCount.isPlaceholderData ? undefined : viewCount.data;
   useEffect(() => {
-    if (viewMatchCount !== undefined) setSheetMatchCount(viewMatchCount);
+    if (viewMatchCount !== undefined) {
+      setSheetMatchCount(viewMatchCount);
+    }
   }, [viewMatchCount]);
 
   // The list's query resolves `crossAngleStats` against the flag inside
@@ -220,7 +223,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   const crossAngleStatsFlagOn = useFeatureFlag('cross-angle-stats') === true;
   const fetchPage = useCallback<UsePlaylistActivationOptions['fetchPage']>(
     async ({ page, pageSize, board: activatedBoard, signal }) => {
-      if (signal.aborted) throw createAbortError('Setter playlist navigation was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist navigation was cancelled');
+      }
       // The view on screen, with the grade source and cross-angle stats the
       // list sends, so the drawer swipes and Play next / Play last walk the same rows in
       // the same order.
@@ -235,7 +240,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
         boardseshGrades,
       );
       const response = await offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, { input });
-      if (signal.aborted) throw createAbortError('Setter playlist navigation was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist navigation was cancelled');
+      }
       return { climbs: toQueueClimbs(response.searchClimbs.climbs), hasMore: response.searchClimbs.hasMore };
     },
     [username, settledView.view, boardseshGrades, crossAngleStatsFlagOn],
@@ -247,7 +254,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   const fetchCachedCount = useFetchCachedSearchClimbsCount();
   const fetchTotal = useCallback<NonNullable<UsePlaylistActivationOptions['fetchTotal']>>(
     async ({ board: activatedBoard, signal }) => {
-      if (signal.aborted) throw createAbortError('Setter playlist count was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist count was cancelled');
+      }
       const pageView = settledView.view;
       const countView = pageView
         ? { ...pageView, selection: { ...pageView.selection, sort: DEFAULT_SETTER_SORT } }
@@ -279,13 +288,26 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
     refreshErrorMessage: 'Failed to refresh setter playlist',
   });
 
+  // The cover draws one of the setter's climbs, as a playlist's does: the first
+  // rows to land pick it, and only the default order re-picks it.
+  const cover = usePlaylistDetailCover({
+    rows: allClimbs,
+    // The view the rows on screen belong to: `settledView` catches up a render later.
+    inOwnOrder: (viewRowsOnScreen ? viewKey : settledView.key) === null,
+    boardType: renderBoard?.boardName,
+    activeBoard: renderBoard,
+    loading: query.isLoading,
+  });
   const hero = useMemo(
     () => ({
       name: username,
       climbCount: plainCount.data ?? allClimbs.length,
+      coverId: `setter:${username}`,
+      coverCandidates: cover.candidates,
+      coverPending: cover.pending,
       subtitle: t('authors.playlistSubtitleSort', { sort: filterState.sortDescription }),
     }),
-    [username, plainCount.data, allClimbs.length, t, filterState.sortDescription],
+    [username, plainCount.data, allClimbs.length, t, filterState.sortDescription, cover],
   );
   const trackSetterShared = useCallback(() => {
     track(SHARED_EVENTS.SetterShared, { username, method: 'share' });
@@ -384,7 +406,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
     !query.isError && settledFiltered && settledSelection ? playlistEmptyKind(settledSelection) : null;
   const queriedName = settledSelection?.name ?? '';
   const emptyMessage = useMemo(() => {
-    if (query.isError) return t('authors.loadError');
+    if (query.isError) {
+      return t('authors.loadError');
+    }
     switch (emptyKind) {
       case 'noName':
         return tPlaylists('detail.view.empty.noName', { name: queriedName });

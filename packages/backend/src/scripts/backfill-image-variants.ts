@@ -59,18 +59,23 @@ function parseOptions(argv: readonly string[]): Options {
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '--dry-run') continue;
+    if (argument === '--dry-run') {
+      continue;
+    }
     if (argument === '--prefix') {
       const value = argv[index + 1];
-      if (!value) throw new Error('--prefix requires a value');
+      if (!value) {
+        throw new Error('--prefix requires a value');
+      }
       prefixFilters.push(value);
       index += 1;
       continue;
     }
     if (argument === '--concurrency') {
       concurrency = Number(argv[index + 1]);
-      if (!Number.isInteger(concurrency) || concurrency <= 0)
+      if (!Number.isInteger(concurrency) || concurrency <= 0) {
         throw new Error('--concurrency must be a positive integer');
+      }
       index += 1;
       continue;
     }
@@ -96,7 +101,9 @@ async function withConcurrency<T>(
       while (true) {
         const index = nextIndex;
         nextIndex += 1;
-        if (index >= items.length) return;
+        if (index >= items.length) {
+          return;
+        }
         await worker(items[index]);
       }
     }),
@@ -130,7 +137,9 @@ async function main(): Promise<void> {
         continue;
       }
       for (const size of rule.sizes) {
-        if (present.has(resizedVariantKey(base.key, size))) continue;
+        if (present.has(resizedVariantKey(base.key, size))) {
+          continue;
+        }
         pending.push({ baseKey: base.key, size, cacheControl: rule.cacheControl });
         rulePending += 1;
       }
@@ -184,7 +193,9 @@ async function main(): Promise<void> {
   logger.info(
     `[backfill-variants] done: ${generated} generated, ${failed} failed, ${Math.round((Date.now() - startedAt) / 1000)}s`,
   );
-  if (failed > 0) process.exit(1);
+  if (failed > 0) {
+    process.exit(1);
+  }
 }
 
 main().catch((error: unknown) => {

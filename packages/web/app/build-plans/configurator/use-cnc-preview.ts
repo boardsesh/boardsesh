@@ -71,7 +71,9 @@ export function useCncPreview(authToken: string | null): CncPreviewResult {
   const requestPreview = useCallback(
     async (config: CncBoardConfigInput): Promise<CncOrder | null> => {
       const isCurrent = beginRequest();
-      if (!isCurrent()) return null;
+      if (!isCurrent()) {
+        return null;
+      }
       setErrorKey(null);
       setIsRequesting(true);
       try {
@@ -82,10 +84,14 @@ export function useCncPreview(authToken: string | null): CncPreviewResult {
         );
         return isCurrent() ? response.createCncPreview : null;
       } catch (error) {
-        if (isCurrent()) setErrorKey(cncErrorKey(error));
+        if (isCurrent()) {
+          setErrorKey(cncErrorKey(error));
+        }
         return null;
       } finally {
-        if (isCurrent()) setIsRequesting(false);
+        if (isCurrent()) {
+          setIsRequesting(false);
+        }
       }
     },
     [authToken, beginRequest],
@@ -94,7 +100,9 @@ export function useCncPreview(authToken: string | null): CncPreviewResult {
   const downloadPreview = useCallback(
     async (licenceId: string) => {
       const isCurrent = beginRequest();
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       setErrorKey(null);
       setIsDownloading(true);
       try {
@@ -103,7 +111,9 @@ export function useCncPreview(authToken: string | null): CncPreviewResult {
           CreateCncDownloadGrantMutationResponse,
           CreateCncDownloadGrantMutationVariables
         >(CREATE_CNC_DOWNLOAD_GRANT, { licenceId, kind: 'PREVIEW' });
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const grantUrl = response.createCncDownloadGrant.url;
         if (!isBackendDownloadUrl(grantUrl)) {
           setErrorKey('generic');
@@ -115,9 +125,13 @@ export function useCncPreview(authToken: string | null): CncPreviewResult {
         // back into this one through `window.opener`.
         window.open(grantUrl, '_blank', 'noopener,noreferrer');
       } catch (error) {
-        if (isCurrent()) setErrorKey(cncErrorKey(error));
+        if (isCurrent()) {
+          setErrorKey(cncErrorKey(error));
+        }
       } finally {
-        if (isCurrent()) setIsDownloading(false);
+        if (isCurrent()) {
+          setIsDownloading(false);
+        }
       }
     },
     [authToken, beginRequest],

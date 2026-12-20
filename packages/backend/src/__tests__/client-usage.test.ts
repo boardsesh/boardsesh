@@ -50,7 +50,7 @@ describe('client usage reporter', () => {
     vi.useRealTimers();
   });
 
-  it('flushes one summary line and one analytics event per bucket every minute', () => {
+  it('flushes one summary log line every minute without analytics events', () => {
     startClientUsageReporter();
     recordClientOperation(mobileIdentity, 'http');
     recordClientOperation(mobileIdentity, 'http');
@@ -72,11 +72,7 @@ describe('client usage reporter', () => {
         totalOperations: 4,
       },
     ]);
-    expect(mockCaptureBackendEvent).toHaveBeenCalledTimes(3);
-    expect(mockCaptureBackendEvent).toHaveBeenCalledWith('Client Usage Summary', {
-      systemDistinctId: 'system:client-usage',
-      properties: { client_name: 'boardsesh-mobile', client_version: '2.6.0', transport: 'http', operations: 2 },
-    });
+    expect(mockCaptureBackendEvent).not.toHaveBeenCalled();
     expect(getClientUsageSnapshotForTests()).toEqual([]);
   });
 
@@ -112,7 +108,7 @@ describe('client usage reporter', () => {
     expect(summary.buckets).toHaveLength(CLIENT_USAGE_REPORTED_BUCKETS);
     expect(summary.droppedBuckets).toBe(5);
     expect(summary.buckets[0]).toMatchObject({ clientVersion: `1.0.${bucketCount - 1}`, operations: bucketCount });
-    expect(mockCaptureBackendEvent).toHaveBeenCalledTimes(CLIENT_USAGE_REPORTED_BUCKETS);
+    expect(mockCaptureBackendEvent).not.toHaveBeenCalled();
   });
 
   it('folds new keys into an overflow bucket once the tracked-bucket cap is reached', () => {

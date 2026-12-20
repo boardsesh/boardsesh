@@ -5,7 +5,9 @@ import {
   POST_SESSION_COOLDOWN_MS,
   POST_SESSION_MAX_SHOWS,
   emptyNudgeState,
+  passesPromptCaps,
   shouldShowNudge,
+  shouldShowStravaPrompt,
   suppressedNudgeState,
   withNudgeAccepted,
   withNudgeDismissed,
@@ -31,8 +33,11 @@ function input(overrides: Partial<NudgeDecisionInput> = {}): NudgeDecisionInput 
 
 const originalScreenshotMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
 afterEach(() => {
-  if (originalScreenshotMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-  else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  if (originalScreenshotMode === undefined) {
+    delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+  } else {
+    process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  }
 });
 
 describe('shouldShowNudge — eligibility', () => {
@@ -150,6 +155,71 @@ describe('shouldShowNudge — caps apply to the interruptive prompt only', () =>
     // ...and NOT to the bare "≥3 sends" eligibility, which is on for the whole
     // audience this prompt is written for.
     expect(shouldShowNudge(input({ storeReviewWillPrompt: false }))).toBe(true);
+  });
+});
+
+describe('shouldShowStravaPrompt — the summary Strava offer shares the prompt caps', () => {
+  const strava = (state: OfflineNudgeState, nowMs = NOW, eligible = true) =>
+    shouldShowStravaPrompt({ state, nowMs, eligible });
+
+  it('shows when eligible and nothing has been shown', () => {
+    expect(strava(emptyNudgeState())).toBe(true);
+  });
+
+  it('never shows when the climber is not eligible', () => {
+    expect(strava(emptyNudgeState(), NOW, false)).toBe(false);
+  });
+
+  it('stops after 3 shows', () => {
+    let state = emptyNudgeState();
+    let nowMs = NOW;
+    for (let show = 0; show < POST_SESSION_MAX_SHOWS; show += 1) {
+      expect(strava(state, nowMs)).toBe(true);
+      state = withNudgeShown(state, 'strava_post_session', nowMs);
+      nowMs += POST_SESSION_COOLDOWN_MS;
+    }
+    expect(strava(state, nowMs)).toBe(false);
+  });
+
+  it('waits 14 days after "Not now"', () => {
+    const state = withNudgeDismissed(emptyNudgeState(), 'strava_post_session', 'once', NOW);
+    expect(strava(state, NOW + POST_SESSION_COOLDOWN_MS - 1)).toBe(false);
+    expect(strava(state, NOW + POST_SESSION_COOLDOWN_MS)).toBe(true);
+  });
+
+  it('never returns after "Don\'t ask again"', () => {
+    const state = withNudgeDismissed(emptyNudgeState(), 'strava_post_session', 'forever', NOW);
+    expect(strava(state, NOW + 365 * 24 * 60 * 60 * 1000)).toBe(false);
+  });
+
+  // One interruption per 72 hours, whichever prompt it was.
+  it('stays out for 72 h after the offline prompt showed', () => {
+    const state = withNudgeShown(emptyNudgeState(), 'post_session', NOW);
+    expect(strava(state, NOW + GLOBAL_PROMPT_COOLDOWN_MS - 1)).toBe(false);
+    expect(strava(state, NOW + GLOBAL_PROMPT_COOLDOWN_MS)).toBe(true);
+  });
+
+  it('holds the offline prompt for 72 h after the Strava offer showed', () => {
+    const state = withNudgeShown(emptyNudgeState(), 'strava_post_session', NOW);
+    expect(state.lastPromptAtMs).toBe(NOW);
+    expect(shouldShowNudge(input({ state, nowMs: NOW + GLOBAL_PROMPT_COOLDOWN_MS - 1 }))).toBe(false);
+    expect(shouldShowNudge(input({ state, nowMs: NOW + GLOBAL_PROMPT_COOLDOWN_MS }))).toBe(true);
+  });
+
+  it('goes quiet for a month after any accept', () => {
+    const state = withNudgeAccepted(emptyNudgeState(), 'post_session', NOW);
+    expect(strava(state, NOW + POST_ACCEPT_QUIET_MS - 1)).toBe(false);
+    expect(strava(state, NOW + POST_ACCEPT_QUIET_MS)).toBe(true);
+  });
+
+  it('is silenced by a storage read failure like every other surface', () => {
+    expect(strava(suppressedNudgeState())).toBe(false);
+  });
+
+  it('keeps the two prompt surfaces independent for their own caps', () => {
+    const state = withNudgeDismissed(emptyNudgeState(), 'post_session', 'forever', NOW);
+    expect(passesPromptCaps(state, 'post_session', NOW)).toBe(false);
+    expect(passesPromptCaps(state, 'strava_post_session', NOW)).toBe(true);
   });
 });
 

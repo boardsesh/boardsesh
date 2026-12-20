@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from 'next-auth';
 import { getSession, SessionContext, type SessionContextValue } from 'next-auth/react';
 import { installNextAuthCookieFetchLock } from '../../lib/auth/nextauth-cookie-fetch-lock';
@@ -20,6 +20,13 @@ import {
 
 export { useSession as useBrowserSession } from 'next-auth/react';
 export type { Session as BrowserSession } from 'next-auth';
+export { SessionContext as BrowserSessionContext } from 'next-auth/react';
+export type { SessionContextValue as BrowserSessionContextValue } from 'next-auth/react';
+
+/** Reads an existing browser session without requiring a provider or starting a session request. */
+export function useOptionalBrowserSession(): SessionContextValue | undefined {
+  return useContext(SessionContext);
+}
 
 const EXPO_AUTH_CHANNEL_NAME = 'boardsesh-expo-web-auth-v1';
 const NEXT_AUTH_STORAGE_KEY = 'nextauth.message';
@@ -29,26 +36,35 @@ const IDENTITY_PROBE_PATH = '/api/internal/ws-auth';
 const FOCUS_CHECK_INTERVAL_MS = 30_000;
 
 function isExpoAuthClearMessage(message: unknown): boolean {
-  if (typeof message !== 'object' || message === null || Array.isArray(message)) return false;
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+    return false;
+  }
   const candidate = message as Record<string, unknown>;
   return candidate.type === 'auth-token-cleared' && typeof candidate.sourceId === 'string';
 }
 
 function parseSession(candidate: unknown): Session | null {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate))
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
     throw new Error('Invalid session response');
+  }
   const session = candidate as Record<string, unknown>;
-  if (Object.keys(session).length === 0) return null;
-  if (typeof session.user !== 'object' || session.user === null || Array.isArray(session.user))
+  if (Object.keys(session).length === 0) {
+    return null;
+  }
+  if (typeof session.user !== 'object' || session.user === null || Array.isArray(session.user)) {
     throw new Error('Invalid session response');
+  }
   const user = session.user as Record<string, unknown>;
-  if (typeof user.id !== 'string' || !user.id.trim() || typeof session.expires !== 'string')
+  if (typeof user.id !== 'string' || !user.id.trim() || typeof session.expires !== 'string') {
     throw new Error('Invalid session response');
+  }
   return candidate as Session;
 }
 
 async function readSessionJson(response: Response, signal: AbortSignal): Promise<unknown> {
-  if (!response.body) return response.json();
+  if (!response.body) {
+    return response.json();
+  }
   const reader = response.body.getReader();
   const cancelBody = () => {
     void reader.cancel().catch(() => {});
@@ -63,8 +79,12 @@ async function readSessionJson(response: Response, signal: AbortSignal): Promise
     let contents = '';
     while (true) {
       const chunk = await reader.read();
-      if (signal.aborted) throw new Error('Session authority is unavailable');
-      if (chunk.done) break;
+      if (signal.aborted) {
+        throw new Error('Session authority is unavailable');
+      }
+      if (chunk.done) {
+        break;
+      }
       contents += decoder.decode(chunk.value, { stream: true });
     }
     return JSON.parse(contents + decoder.decode());
@@ -77,6 +97,7 @@ async function readSessionJson(response: Response, signal: AbortSignal): Promise
 type SessionProviderWrapperProps = {
   children: ReactNode;
   enableExpoAuthBridge?: boolean;
+  awaitExpoAuthBridge?: boolean;
 };
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -88,6 +109,7 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 export default function SessionProviderWrapper({
   children,
   enableExpoAuthBridge = false,
+  awaitExpoAuthBridge = false,
 }: SessionProviderWrapperProps) {
   const [acceptedView, setAcceptedView] = useState<{ session: Session | null; retired: boolean }>({
     session: null,
@@ -112,7 +134,9 @@ export default function SessionProviderWrapper({
   }, []);
 
   const update = useCallback(async (payload?: unknown): Promise<Session | null> => {
-    if (suspendedRef.current) return null;
+    if (suspendedRef.current) {
+      return null;
+    }
     if (retryTimerRef.current !== null) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
@@ -130,12 +154,16 @@ export default function SessionProviderWrapper({
       requestSequenceRef.current === sequence &&
       captureWebSessionEpoch() === epoch;
     const scheduleInitialRetry = () => {
-      if (!ownsResult() || settledRef.current || retryTimerRef.current !== null) return;
+      if (!ownsResult() || settledRef.current || retryTimerRef.current !== null) {
+        return;
+      }
       const retryDelay = retryDelayRef.current;
       retryDelayRef.current = Math.min(retryDelay * 2, 30_000);
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
-        if (ownsResult() && !settledRef.current) requestWebSessionRefresh(epoch);
+        if (ownsResult() && !settledRef.current) {
+          requestWebSessionRefresh(epoch);
+        }
       }, retryDelay);
     };
     const deadline = setTimeout(() => {
@@ -149,8 +177,12 @@ export default function SessionProviderWrapper({
       if (payload !== undefined) {
         const csrfResponse = await fetch('/api/auth/csrf', requestInit);
         const csrfBody = await readSessionJson(csrfResponse, controller.signal);
-        if (!ownsResult()) return sessionRef.current;
-        if (controller.signal.aborted) throw new Error('Session update is unavailable');
+        if (!ownsResult()) {
+          return sessionRef.current;
+        }
+        if (controller.signal.aborted) {
+          throw new Error('Session update is unavailable');
+        }
         if (
           !csrfResponse.ok ||
           typeof csrfBody !== 'object' ||
@@ -169,9 +201,15 @@ export default function SessionProviderWrapper({
       }
       const response = await fetch('/api/auth/session', requestInit);
       const body = await readSessionJson(response, controller.signal);
-      if (!ownsResult()) return sessionRef.current;
-      if (controller.signal.aborted) throw new Error('Session authority is unavailable');
-      if (!response.ok) throw new Error('Session authority is unavailable');
+      if (!ownsResult()) {
+        return sessionRef.current;
+      }
+      if (controller.signal.aborted) {
+        throw new Error('Session authority is unavailable');
+      }
+      if (!response.ok) {
+        throw new Error('Session authority is unavailable');
+      }
       const acceptedSession = parseSession(body);
       // An account change made in another tab or app is never shown in this
       // page: the guard clears its caches and reloads it from the root.
@@ -195,11 +233,15 @@ export default function SessionProviderWrapper({
       // through the public refresh event instead of replaying an update POST.
       scheduleInitialRetry();
       // A re-check waiting on this read learns that it proved nothing.
-      if (ownsResult()) browserSessionGuard().sessionChecked(readStarted);
+      if (ownsResult()) {
+        browserSessionGuard().sessionChecked(readStarted);
+      }
       return sessionRef.current;
     } finally {
       clearTimeout(deadline);
-      if (activeControllerRef.current === controller) activeControllerRef.current = null;
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
     }
   }, []);
 
@@ -215,7 +257,9 @@ export default function SessionProviderWrapper({
       refresh();
     };
     const storageRefresh = (event: StorageEvent) => {
-      if (event.key === NEXT_AUTH_STORAGE_KEY) externalRefresh();
+      if (event.key === NEXT_AUTH_STORAGE_KEY) {
+        externalRefresh();
+      }
     };
     const pageHide = () => {
       // A frozen document keeps its accepted session but drops any read in
@@ -229,7 +273,9 @@ export default function SessionProviderWrapper({
       }
     };
     const pageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+      if (!event.persisted) {
+        return;
+      }
       suspendedRef.current = false;
       externalRefresh();
     };
@@ -244,12 +290,18 @@ export default function SessionProviderWrapper({
     // The viewer a probe last found ended (401), so the next 401 for it reads nothing.
     let endedProbeViewer: string | undefined;
     const checkIdentity = async (throttled: boolean) => {
-      if (suspendedRef.current || !settledRef.current) return;
-      if (identityProbe) {
-        if (!throttled) recheckAfterProbe = true;
+      if (suspendedRef.current || !settledRef.current) {
         return;
       }
-      if (throttled && Date.now() - lastIdentityCheck < FOCUS_CHECK_INTERVAL_MS) return;
+      if (identityProbe) {
+        if (!throttled) {
+          recheckAfterProbe = true;
+        }
+        return;
+      }
+      if (throttled && Date.now() - lastIdentityCheck < FOCUS_CHECK_INTERVAL_MS) {
+        return;
+      }
       lastIdentityCheck = Date.now();
       const probe = new AbortController();
       const probeStarted = browserSessionGuard().sessionReadStarted();
@@ -267,8 +319,11 @@ export default function SessionProviderWrapper({
         // same login, a repeated 401 proves nothing (#7792 review, L2).
         const viewerBefore = browserSessionGuard().viewerKey();
         const sessionEnded = response.status === 401 && endedProbeViewer !== viewerBefore;
-        if (response.status === 401) endedProbeViewer = viewerBefore;
-        else if (response.ok) endedProbeViewer = undefined;
+        if (response.status === 401) {
+          endedProbeViewer = viewerBefore;
+        } else if (response.ok) {
+          endedProbeViewer = undefined;
+        }
         const probed = response.ok ? readProbedViewer(await response.json()) : undefined;
         if (sessionEnded && identityProbe === probe) {
           recheckAfterProbe = false;
@@ -303,7 +358,9 @@ export default function SessionProviderWrapper({
       }
     };
     const focusCheck = () => {
-      if (document.visibilityState !== 'hidden') void checkIdentity(true);
+      if (document.visibilityState !== 'hidden') {
+        void checkIdentity(true);
+      }
     };
     const unauthorizedCheck = () => void checkIdentity(false);
     window.addEventListener(WEB_SESSION_REFRESH_EVENT, refresh);
@@ -314,18 +371,6 @@ export default function SessionProviderWrapper({
     window.addEventListener('focus', focusCheck);
     document.addEventListener('visibilitychange', focusCheck);
     window.addEventListener(WEB_SESSION_CHECK_EVENT, unauthorizedCheck);
-    let channel: BroadcastChannel | undefined;
-    const onExpoMessage = (event: MessageEvent<unknown>) => {
-      if (isExpoAuthClearMessage(event.data)) externalRefresh();
-    };
-    if (enableExpoAuthBridge && typeof BroadcastChannel !== 'undefined') {
-      try {
-        channel = new BroadcastChannel(EXPO_AUTH_CHANNEL_NAME);
-        channel.addEventListener('message', onExpoMessage);
-      } catch {
-        /* The local provider still works without cross-tab hints. */
-      }
-    }
     return () => {
       mountedRef.current = false;
       ++requestSequenceRef.current;
@@ -345,30 +390,82 @@ export default function SessionProviderWrapper({
       window.removeEventListener(WEB_SESSION_CHECK_EVENT, unauthorizedCheck);
       identityProbe?.abort();
       identityProbe = null;
-      channel?.removeEventListener('message', onExpoMessage);
-      channel?.close();
     };
-  }, [enableExpoAuthBridge, update]);
+  }, [update]);
+
+  // Static marketing HTML discovers this runtime flag after hydration. Updating
+  // cross-tab hints must not cancel or restart the owned session read above.
+  const listenForExpoAuth = enableExpoAuthBridge || awaitExpoAuthBridge;
+  useEffect(() => {
+    if (!listenForExpoAuth) {
+      return;
+    }
+    if (typeof BroadcastChannel === 'undefined') {
+      return;
+    }
+    let channel: BroadcastChannel;
+    const externalRefresh = () => {
+      beginWebSessionIntent();
+      void update();
+    };
+    const onExpoMessage = (event: MessageEvent<unknown>) => {
+      if (!isExpoAuthClearMessage(event.data)) {
+        return;
+      }
+      // Unknown configuration may outlive a cross-app sign-out. The hint asks
+      // for actual cookie evidence; it never supplies an accepted identity.
+      externalRefresh();
+    };
+    try {
+      channel = new BroadcastChannel(EXPO_AUTH_CHANNEL_NAME);
+      channel.addEventListener('message', onExpoMessage);
+    } catch {
+      /* The local provider still works without cross-tab hints. */
+      return;
+    }
+    return () => {
+      channel.removeEventListener('message', onExpoMessage);
+      channel.close();
+    };
+  }, [listenForExpoAuth, update]);
 
   useEffect(() => {
-    if (!enableExpoAuthBridge || !settled) return;
+    if (!enableExpoAuthBridge || !settled) {
+      return;
+    }
     const identity = sessionViewerKey(sessionViewerOf(session));
-    if (broadcastIdentityRef.current === identity) return;
+    if (broadcastIdentityRef.current === identity) {
+      return;
+    }
     broadcastIdentityRef.current = identity;
     // Public NextAuth notification reaches already-open Expo/legacy pages.
     // Its nullable result is never accepted as an authority decision here.
     void getSession().catch(() => {});
   }, [enableExpoAuthBridge, session, settled]);
 
-  const context = useMemo<SessionContextValue>(
-    () =>
-      retired
-        ? { data: null, status: 'loading', update }
-        : session
-          ? { data: session, status: 'authenticated', update }
-          : { data: null, status: settled ? 'unauthenticated' : 'loading', update },
-    [retired, session, settled, update],
-  );
+  const context = useMemo<SessionContextValue>(() => {
+    if (retired) {
+      return {
+        data: null,
+        status: 'loading',
+        update,
+      };
+    } else {
+      if (session) {
+        return {
+          data: session,
+          status: 'authenticated',
+          update,
+        };
+      } else {
+        return {
+          data: null,
+          status: settled ? 'unauthenticated' : 'loading',
+          update,
+        };
+      }
+    }
+  }, [retired, session, settled, update]);
 
   return <SessionContext.Provider value={context}>{children}</SessionContext.Provider>;
 }

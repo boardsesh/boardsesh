@@ -6,7 +6,9 @@ import { captureFirstPasswordRuntime } from './first-password-policy';
 export function firstPasswordConfiguration(input: Readonly<Record<string, string | undefined>> = process.env) {
   const environment = Object.freeze({ ...input });
   const mode = firstPasswordMode(environment);
-  if (mode === 'legacy') return { mode } as const;
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const rpcSecret = currentStoreRpcSecret(environment);
   return {

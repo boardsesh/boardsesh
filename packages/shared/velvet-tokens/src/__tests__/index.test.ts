@@ -6,16 +6,18 @@ import {
   brandColorsDark,
   currentBrandColor,
   marketingSurfaces,
+  materialOutline,
+  materialSurfaceContainers,
   materialSurfaces,
+  materialTonalContainers,
   withAlpha,
 } from '../index';
+import { hexToOklch, srgbChannelToLinear, type Oklch } from '../oklch';
 
 /** sRGB `#RRGGBB` channels, linearised. */
 function linearChannels(hex: string): [number, number, number] {
   const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
-  const [red, green, blue] = channels.map((channel) =>
-    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
-  );
+  const [red, green, blue] = channels.map(srgbChannelToLinear);
   return [red, green, blue];
 }
 
@@ -28,17 +30,13 @@ function contrastRatio(first: string, second: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** OKLCH (Björn Ottosson's OKLab, polar), hue in degrees. */
-function toOklch(hex: string): { lightness: number; chroma: number; hue: number } {
-  const [red, green, blue] = linearChannels(hex);
-  const long = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
-  const medium = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
-  const short = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
-  const lightness = 0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short;
-  const greenRed = 1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short;
-  const blueYellow = 0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short;
-  const hue = (Math.atan2(blueYellow, greenRed) * 180) / Math.PI;
-  return { lightness, chroma: Math.hypot(greenRed, blueYellow), hue: hue < 0 ? hue + 360 : hue };
+/** OKLCH through the package's own maths, so the test and the palette share one copy. */
+function toOklch(hex: string): Oklch {
+  const color = hexToOklch(hex);
+  if (!color) {
+    throw new Error(`not a hex colour: ${hex}`);
+  }
+  return color;
 }
 
 describe('brand palette anchors', () => {
@@ -145,7 +143,51 @@ describe('brand palette anchors', () => {
   it('keeps every opaque Material surface and label a pure grey', () => {
     for (const scheme of ['light', 'dark'] as const) {
       for (const [role, color] of Object.entries(materialSurfaces[scheme])) {
-        if (role === 'accent' || !color.startsWith('#')) continue;
+        if (role === 'accent' || !color.startsWith('#')) {
+          continue;
+        }
+        const red = color.slice(1, 3);
+        expect({ role, green: color.slice(3, 5), blue: color.slice(5, 7) }).toEqual({ role, green: red, blue: red });
+      }
+    }
+  });
+
+  it('holds the Graphite container ladder the app reads, step for step', () => {
+    expect(materialSurfaceContainers).toEqual({
+      light: {
+        lowest: '#EEEEEE',
+        low: '#EAEAEA',
+        base: '#E4E4E4',
+        high: '#DFDFDF',
+        level4: '#DCDCDC',
+        highest: '#D9D9D9',
+      },
+      dark: {
+        lowest: '#121212',
+        low: '#161616',
+        base: '#1A1A1A',
+        high: '#262626',
+        level4: '#2A2A2A',
+        highest: '#2E2E2E',
+      },
+    });
+  });
+
+  it('holds the violet tonal containers and their ink', () => {
+    expect(materialTonalContainers).toEqual({
+      light: { primaryContainer: '#E1E0FF', secondaryContainer: '#DEDDFC', ink: '#21005D' },
+      dark: { primaryContainer: '#483A8E', secondaryContainer: '#34276B', ink: '#E1E0FF' },
+    });
+  });
+
+  it('holds the M3 outline grey', () => {
+    expect(materialOutline).toEqual({ light: '#7A7A7A', dark: '#8A8A8A' });
+  });
+
+  it('keeps every container step and the outline a pure grey', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const greys = { ...materialSurfaceContainers[scheme], outline: materialOutline[scheme] };
+      for (const [role, color] of Object.entries(greys)) {
         const red = color.slice(1, 3);
         expect({ role, green: color.slice(3, 5), blue: color.slice(5, 7) }).toEqual({ role, green: red, blue: red });
       }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -35,9 +35,11 @@ describe('deriveAngleLifetimeStats', () => {
   });
 
   it('counts one session for multiple same-day entries and floors zero tries', () => {
+    // A morning and an evening on the same LOCAL day. As fixed UTC strings
+    // they would straddle local midnight from UTC+6 east and west of UTC-9.
     const stats = deriveAngleLifetimeStats([
-      entry({ tries: 0, climbed_at: '2026-06-01T09:00:00' }), // imported zero → 1
-      entry({ tries: 3, climbed_at: '2026-06-01T18:00:00', status: 'send' }),
+      entry({ tries: 0, climbed_at: storedUtcFromLocal('2026-06-01 09:00') }), // imported zero → 1
+      entry({ tries: 3, climbed_at: storedUtcFromLocal('2026-06-01 18:00'), status: 'send' }),
     ]);
     expect(stats).toEqual([{ angle: 40, totalTries: 4, sessionCount: 1, sendCount: 1 }]);
   });
@@ -59,6 +61,49 @@ describe('deriveAngleLifetimeStats', () => {
 
   it('returns empty for no entries', () => {
     expect(deriveAngleLifetimeStats([])).toEqual([]);
+  });
+
+  describe('on the device calendar in real time zones', () => {
+    const originalTz = process.env.TZ;
+    afterEach(() => {
+      if (originalTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTz;
+      }
+    });
+
+    it.each([
+      'UTC',
+      'Australia/Sydney',
+      'America/Los_Angeles',
+      'Asia/Kathmandu',
+      'Pacific/Kiritimati',
+      'Pacific/Honolulu',
+    ])('%s: same local day is one session, across local midnight is two', (timeZone) => {
+      process.env.TZ = timeZone;
+      // Fixtures are built after the zone switch so they land on its calendar.
+      const sameDay = deriveAngleLifetimeStats([
+        entry({ climbed_at: storedUtcFromLocal('2026-06-01 09:00') }),
+        entry({ climbed_at: storedUtcFromLocal('2026-06-01 18:00') }),
+      ]);
+      const acrossMidnight = deriveAngleLifetimeStats([
+        entry({ climbed_at: storedUtcFromLocal('2026-06-01 23:30') }),
+        entry({ climbed_at: storedUtcFromLocal('2026-06-02 00:30') }),
+      ]);
+      expect(sameDay[0].sessionCount).toBe(1);
+      expect(acrossMidnight[0].sessionCount).toBe(2);
+    });
+
+    it('cuts sessions on the local day, not the UTC date', () => {
+      // 09:00Z and 18:00Z on 1 June share a UTC date. In Sydney (UTC+10 in
+      // June) they are 19:00 on 1 June and 04:00 on 2 June: two local days.
+      const sameUtcDate = [entry({ climbed_at: '2026-06-01T09:00:00' }), entry({ climbed_at: '2026-06-01T18:00:00' })];
+      process.env.TZ = 'UTC';
+      expect(deriveAngleLifetimeStats(sameUtcDate)[0].sessionCount).toBe(1);
+      process.env.TZ = 'Australia/Sydney';
+      expect(deriveAngleLifetimeStats(sameUtcDate)[0].sessionCount).toBe(2);
+    });
   });
 });
 

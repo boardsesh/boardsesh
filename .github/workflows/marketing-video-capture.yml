@@ -1,0 +1,132 @@
+name: Marketing Video Capture
+
+# PR code runs only here. Record simulator footage with sample data. No R2,
+# production account or publishing access. The trusted renderer reads the
+# recipe directly from the PR's Git objects, never from this job's outputs.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['marketing/videos/**']
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: marketing-video-capture-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  VIDEO_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  EXPO_PUBLIC_USE_RN_FETCH: '1'
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 401523882502-0f6d7te1vekvkpmg18t8di6l0ig560q7.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 401523882502-h92kdkck1qhmdbgq7ltek87g4rg8rg3h.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 401523882502-hvfhh79p4q1qq0md7lk646c6sgmsi9q0.apps.googleusercontent.com
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      platforms: ${{ steps.projects.outputs.platforms }}
+      projects: ${{ steps.projects.outputs.projects }}
+      cache: ${{ steps.projects.outputs.cache }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - id: projects
+        run: vp exec tsx scripts/marketing-video.ts plan
+
+  capture:
+    needs: plan
+    if: needs.plan.outputs.platforms != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.plan.outputs.platforms) }}
+    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '300000'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          key: marketing-takes-${{ github.event.pull_request.number }}-${{ matrix.platform }}-${{ needs.plan.outputs.cache }}
+          path: .boardsesh/marketing-videos/captures/${{ matrix.platform }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: vp install --frozen-lockfile
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install the pinned Maestro recorder
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 4 'https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.6.1/maestro.zip' -o "$RUNNER_TEMP/maestro.zip"
+          echo "3440825f514f537c6a96bcf5de995780c2a4a7f83a43208fdc95d4f1fecfad3b  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/.maestro-dist"
+          echo "$HOME/.maestro-dist/maestro/bin" >> "$GITHUB_PATH"
+      - if: steps.cache.outputs.cache-hit != 'true' && matrix.platform == 'ios'
+        run: |
+          bash scripts/select-screenshot-xcode.sh
+          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+      - if: steps.cache.outputs.cache-hit != 'true' && matrix.platform == 'android'
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '16111833'
+          packages: ''
+      - if: steps.cache.outputs.cache-hit != 'true' && matrix.platform == 'android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - id: apk
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.platform == 'android'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp run mobile:android-apk
+      - name: Reclaim generated Android build space before installing the emulator
+        if: steps.apk.outputs.apk_path != ''
+        run: |
+          # The APK resolver copies local builds outside the generated Gradle tree.
+          rm -rf packages/mobile/android/build packages/mobile/android/app/build packages/mobile/android/app/.cxx
+      - if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          SCREENSHOT_APK_PATH: ${{ steps.apk.outputs.apk_path }}
+          VIDEO_CAPTURE_PROJECTS: ${{ needs.plan.outputs.projects }}
+        run: vp exec tsx scripts/marketing-video.ts capture "$PLATFORM"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: takes-${{ matrix.platform }}
+          path: .boardsesh/marketing-videos/captures/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true

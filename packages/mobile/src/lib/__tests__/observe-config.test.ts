@@ -146,6 +146,17 @@ describe('Observe router metadata with the pinned public SDK', () => {
       },
     },
     {
+      route: '/create-climb',
+      params: {
+        forkFrames: 'hold-data',
+        forkName: 'personal climb name',
+        forkDescription: 'personal text',
+        forkCharacteristics: '["no matching"]',
+        forkParentUuid: 'parent-id',
+        editClimbUuid: 'private-climb-id',
+      },
+    },
+    {
       route: '/moderation',
       params: { proposalUuid: 'proposal-id', climbUuid: 'climb-id', boardType: 'kilter' },
     },
@@ -203,7 +214,8 @@ describe('first-party Observe endpoint', () => {
       'https://ota.boardsesh.com/manifest',
       'http://ota.boardsesh.com/observe/app-id',
       'https://user:password@ota.boardsesh.com/observe/app-id',
-    ])
+    ]) {
       expect(isFirstPartyObserveEndpointConfigured(endpoint)).toBe(false);
+    }
   });
 });

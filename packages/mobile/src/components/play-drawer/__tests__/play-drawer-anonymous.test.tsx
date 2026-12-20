@@ -38,6 +38,7 @@
 //   9. The mirror toggle doesn't push a previewed climb's frames to a board that
 //      is lit with the LIVE climb.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderInitial, act, waitFor } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
@@ -358,7 +359,7 @@ vi.mock('../WallStatePill', () => ({
 // Recorded, not stubbed: only the host decides when the explainer opens, and
 // there is no card of its own any more when a browse begins.
 // Record the real resolver's result, including a climb for another board at
-// the same gym, where the switch-board scrim stays hidden.
+// the same gym, which gets Put on {board} rather than a switch.
 // Recorded: the end of a list (#6664) is a join this file pins, see below.
 vi.mock('../TrackEndCard', () => ({
   TrackEndCard: (props: Props) => {
@@ -440,7 +441,6 @@ vi.mock('../SwipeableHeader', () => ({
     return createElement('div', null, props.current, props.leading);
   },
 }));
-vi.mock('../SwitchBoardOverlay', () => ({ SwitchBoardOverlay: () => null }));
 vi.mock('../AngleSelectorSheet', () => ({ AngleSelectorSheet: () => null }));
 vi.mock('../../LogAscentSheet', () => ({ LogAscentSheet: () => null }));
 // The player's ⋯: whether it is there at all, and what the drawer hands it.
@@ -662,8 +662,12 @@ function flushOpeningFrame() {
   openingFrames.clear();
   act(() => scheduled.forEach((callback) => callback(0)));
 }
-function render(...args: Parameters<typeof renderInitial>) {
-  const rendered = renderInitial(...args);
+function render(ui: Parameters<typeof renderInitial>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function QueryWrapper({ children }: { children: ReactNode }) {
+    return createElement(QueryClientProvider, { client }, children);
+  }
+  const rendered = renderInitial(ui, { wrapper: QueryWrapper });
   flushOpeningFrame();
   return rendered;
 }
@@ -677,7 +681,9 @@ function joinedNoticeAnnouncements(): number {
 
 /** Taps the header pill as last rendered (or the given render of it). */
 function pressWallPill(pillProps: Props | undefined = recorded.wallPill.at(-1)): void {
-  if (!pillProps) throw new Error('WallStatePill never rendered');
+  if (!pillProps) {
+    throw new Error('WallStatePill never rendered');
+  }
   (pillProps.onPress as () => void)();
 }
 
@@ -697,13 +703,17 @@ function afterBusyWallDebounce(answer: () => void): void {
 
 function lastActionBarProps(): Props {
   const props = recorded.actionBar.at(-1);
-  if (!props) throw new Error('PlayDrawerActionBar never rendered');
+  if (!props) {
+    throw new Error('PlayDrawerActionBar never rendered');
+  }
   return props;
 }
 
 function lastSimilarClimbHandler(): (climb: Climb, similarClimbs?: Climb[]) => void {
   const props = recorded.deferredSections.at(-1);
-  if (!props) throw new Error('DeferredSections never rendered');
+  if (!props) {
+    throw new Error('DeferredSections never rendered');
+  }
   return props.onSimilarClimbPress as (climb: Climb, similarClimbs?: Climb[]) => void;
 }
 
@@ -715,7 +725,9 @@ function lastSimilarClimbHandler(): (climb: Climb, similarClimbs?: Climb[]) => v
  */
 function lastDisplayedClimbUuid(): string {
   const props = recorded.deferredSections.at(-1);
-  if (!props) throw new Error('DeferredSections never rendered');
+  if (!props) {
+    throw new Error('DeferredSections never rendered');
+  }
   return (props.climb as Climb).uuid;
 }
 
@@ -2804,7 +2816,9 @@ describe('PlayDrawer — reading the wall', () => {
     expect(lastActionBarProps().wallControlState).toBe('lit');
     // A hold on the wall button opens the board sheet, which marks the climb on screen.
     const openSheet = lastActionBarProps().onWallControlLongPress;
-    if (typeof openSheet !== 'function') throw new Error('no wall button');
+    if (typeof openSheet !== 'function') {
+      throw new Error('no wall button');
+    }
     act(() => {
       openSheet();
     });
@@ -2962,7 +2976,9 @@ describe('PlayDrawer — the preview-first card (2.7)', () => {
   it('goes when Got it is tapped', async () => {
     const view = await renderFirstPreview();
     const onExit = recorded.previewFirstTip.at(-1)?.onExit as ((exit: string) => void) | undefined;
-    if (!onExit) throw new Error('The preview-first card never rendered');
+    if (!onExit) {
+      throw new Error('The preview-first card never rendered');
+    }
     act(() => onExit('got_it'));
     expect(view.queryByTestId('player-preview-tip')).toBeNull();
   });
@@ -2981,7 +2997,9 @@ describe('PlayDrawer — the preview-first card (2.7)', () => {
   it('opens Settings › Board on its lighting group from Lighting settings', async () => {
     const view = await renderFirstPreview();
     const onExit = recorded.previewFirstTip.at(-1)?.onExit as ((exit: string) => void) | undefined;
-    if (!onExit) throw new Error('The preview-first card never rendered');
+    if (!onExit) {
+      throw new Error('The preview-first card never rendered');
+    }
     act(() => onExit('settings'));
 
     expect(routerMock.push).toHaveBeenCalledExactlyOnceWith({
@@ -3099,10 +3117,16 @@ describe('PlayDrawer — the mirror toggle and the wall', () => {
         expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledTimes(1);
         expect(queueActions.mirrorCurrentClimb).toHaveBeenCalledWith(true, 'queue-item-current');
       } finally {
-        if (previousMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
-        if (previousCommands === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        if (previousMode === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
+        }
+        if (previousCommands === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        }
       }
     },
   );
@@ -3637,7 +3661,9 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
 
   function lastLiveHeaderProps(): Props {
     const props = recorded.liveHeader.at(-1);
-    if (!props) throw new Error('the live header never rendered');
+    if (!props) {
+      throw new Error('the live header never rendered');
+    }
     return props;
   }
 
@@ -3649,7 +3675,9 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
 
   function lastTrackEndCardProps(): Props {
     const props = recorded.trackEndCard.at(-1);
-    if (!props) throw new Error('the end card never opened');
+    if (!props) {
+      throw new Error('the end card never opened');
+    }
     return props;
   }
 
@@ -3683,7 +3711,9 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
   /** The props of the header waiting beside the current one. */
   function neighbourHeaderProps(side: 'next' | 'previous'): Props | undefined {
     const neighbour = recorded.swipeableHeader.at(-1)?.[side];
-    if (!neighbour || typeof neighbour !== 'object' || !('props' in neighbour)) return undefined;
+    if (!neighbour || typeof neighbour !== 'object' || !('props' in neighbour)) {
+      return undefined;
+    }
     return neighbour.props as Props;
   }
 
@@ -3748,7 +3778,9 @@ describe('PlayDrawer — the list it walks, and its end (#6664)', () => {
     }
     function lastBoardProps(): Props {
       const props = recorded.board.at(-1);
-      if (!props) throw new Error('the board never rendered');
+      if (!props) {
+        throw new Error('the board never rendered');
+      }
       return props;
     }
     function swipeNext() {

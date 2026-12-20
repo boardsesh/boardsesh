@@ -22,7 +22,9 @@ const KILTER_HOMEWALL_10X12 = { boardName: 'kilter', layoutId: 8, sizeId: 25 };
 
 function entryFor(sizeId: number) {
   const entry = findCatalogEntry({ boardName: 'kilter', layoutId: 8, sizeId });
-  if (!entry) throw new Error(`no catalogue entry for size ${sizeId}`);
+  if (!entry) {
+    throw new Error(`no catalogue entry for size ${sizeId}`);
+  }
   return entry;
 }
 
@@ -39,7 +41,7 @@ describe('CNC catalogue', () => {
   });
 
   it('has a version string orders can be pinned to', () => {
-    expect(CNC_CATALOG_VERSION).toBe('2026-09-07.5');
+    expect(CNC_CATALOG_VERSION).toBe('2026-11-26.1');
   });
 
   it('takes its default set ids from board-constants rather than a second hardcoded list', () => {
@@ -60,17 +62,12 @@ describe('CNC catalogue', () => {
     expect(entryFor(25).kickerOptional).toBe(true);
   });
 
-  it('prices both tiers in AUD against their Stripe price env vars', () => {
-    const tiers = entryFor(25).tiers;
-    expect(tiers).toEqual([
-      { tier: 'personal', priceCents: 14900, currency: 'AUD', stripePriceEnv: 'STRIPE_PRICE_CNC_PERSONAL' },
-      {
-        tier: 'commercial_single',
-        priceCents: 75000,
-        currency: 'AUD',
-        stripePriceEnv: 'STRIPE_PRICE_CNC_COMMERCIAL',
-      },
-    ]);
+  it('offers only a free personal licence for every supported wall', () => {
+    for (const entry of CNC_CATALOG) {
+      expect(entry.tiers).toEqual([
+        { tier: 'personal', priceCents: 0, currency: 'AUD', stripePriceEnv: 'STRIPE_PRICE_CNC_PERSONAL' },
+      ]);
+    }
   });
 });
 
@@ -106,7 +103,9 @@ describe('validateCatalogOptions', () => {
   it('fills every missing option with its default', () => {
     const result = validateCatalogOptions(entry, {});
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.options).toEqual({
       sheetStock: '2440x1220',
       tnutHoleDiameterMm: 12.5,
@@ -136,14 +135,18 @@ describe('validateCatalogOptions', () => {
   it('takes the seam backing strips off when the buyer says so', () => {
     const result = validateCatalogOptions(entry, { supportStrips: false });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.options.supportStrips).toBe(false);
   });
 
   it('keeps chosen values and still returns the complete set', () => {
     const result = validateCatalogOptions(entry, { gridPitchMm: 101.6, dxfFlavour: 'R2010_polylines' });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.options.gridPitchMm).toBe(101.6);
     expect(result.options.dxfFlavour).toBe('R2010_polylines');
     expect(Object.keys(result.options)).toHaveLength(entry.manufacturingOptions.length);
@@ -152,7 +155,9 @@ describe('validateCatalogOptions', () => {
   it('normalises transport-flattened values onto the catalogue value', () => {
     const result = validateCatalogOptions(entry, { gridPitchMm: '101.6', engraveHoldIds: 'true' });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.options.gridPitchMm).toBe(101.6);
     expect(result.options.engraveHoldIds).toBe(true);
   });
@@ -165,14 +170,18 @@ describe('validateCatalogOptions', () => {
     expect(RETIRED_OPTION_KEYS).toContain('panelThicknessMm');
     const result = validateCatalogOptions(entry, { panelThicknessMm: 21 });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.options).not.toHaveProperty('panelThicknessMm');
   });
 
   it('rejects a value outside the allowed set instead of clamping it', () => {
     const result = validateCatalogOptions(entry, { tnutHoleDiameterMm: 14 });
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors).toEqual([
       {
         key: 'tnutHoleDiameterMm',
@@ -185,21 +194,27 @@ describe('validateCatalogOptions', () => {
   it('rejects an unknown option rather than silently dropping it', () => {
     const result = validateCatalogOptions(entry, { wallColour: 'purple' });
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors[0]).toMatchObject({ key: 'wallColour', code: 'unknown_option' });
   });
 
   it('collects every error in one pass', () => {
     const result = validateCatalogOptions(entry, { wallColour: 'purple', paper: 'A0', gridPitchMm: 42 });
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors.map((error) => error.key).sort()).toEqual(['gridPitchMm', 'paper', 'wallColour']);
   });
 
   it.each([['not an object'], [42], [null], [['a']]])('rejects a non-object payload (%p)', (options) => {
     const result = validateCatalogOptions(entry, options);
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors[0].code).toBe('not_an_object');
   });
 });
@@ -208,42 +223,54 @@ describe('validateSetIds', () => {
   it('rejects a set id that is not part of the size (7x10 has no kicker at all)', () => {
     const result = validateSetIds(entryFor(17), [26, 27, 28]);
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors).toEqual(["Set 28 is not part of this size's catalogue entry."]);
   });
 
   it('allows the 10x12 kicker sets to be left off since the kicker is optional there', () => {
     const result = validateSetIds(entryFor(25), [26, 27]);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.setIds).toEqual([26, 27]);
   });
 
   it('accepts the 8x12 wall with every one of its sets, including the kicker', () => {
     const result = validateSetIds(entryFor(23), [26, 27, 28, 29]);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.setIds).toEqual([26, 27, 28, 29]);
   });
 
   it('rejects a duplicated set id', () => {
     const result = validateSetIds(entryFor(25), [26, 26, 27]);
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors).toEqual(['Set 26 was submitted more than once.']);
   });
 
   it('rejects a mainline set left off a wall where it is not optional', () => {
     const result = validateSetIds(entryFor(17), [26]);
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok) {
+      return;
+    }
     expect(result.errors).toEqual(['Set 27 is required for this size.']);
   });
 
   it('sorts the result regardless of submission order', () => {
     const result = validateSetIds(entryFor(25), [27, 26]);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.setIds).toEqual([26, 27]);
   });
 });
@@ -297,7 +324,9 @@ describe('Kilter Original catalogue', () => {
     'keeps both sets mandatory and publishes explicit kicker inclusion for size %i',
     (sizeId) => {
       const entry = findCatalogEntry({ boardName: 'kilter', layoutId: 1, sizeId });
-      if (!entry) throw new Error('Original entry missing');
+      if (!entry) {
+        throw new Error('Original entry missing');
+      }
       expect(entry.setIds).toBe('1,20');
       expect(validateSetIds(entry, [1, 20])).toEqual({ ok: true, setIds: [1, 20] });
       expect(validateSetIds(entry, [1])).toMatchObject({ ok: false });

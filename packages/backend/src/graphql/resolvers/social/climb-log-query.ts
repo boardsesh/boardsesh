@@ -55,7 +55,9 @@ const SPRAY_BOARD_TYPE = 'spray';
  * Spray climbs are returned unchanged, see point 3 in the header.
  */
 export async function resolveClimbLogUuid(boardType: string, climbUuid: string): Promise<string> {
-  if (boardType === SPRAY_BOARD_TYPE) return climbUuid;
+  if (boardType === SPRAY_BOARD_TYPE) {
+    return climbUuid;
+  }
   return resolveCanonicalClimbUuid(db, boardType, climbUuid);
 }
 
@@ -67,7 +69,9 @@ export async function resolveClimbLogUuid(boardType: string, climbUuid: string):
  * `boardsesh_ticks_climb_idx` with the handful of uuids it found.
  */
 function climbUuidCondition(ticks: TicksTable, boardType: string, canonicalClimbUuid: string): SQL {
-  if (boardType === SPRAY_BOARD_TYPE) return eq(ticks.climbUuid, canonicalClimbUuid);
+  if (boardType === SPRAY_BOARD_TYPE) {
+    return eq(ticks.climbUuid, canonicalClimbUuid);
+  }
   return sql`${ticks.climbUuid} = ANY(array_append(ARRAY(
     SELECT climb_alias.alias_uuid
     FROM board_climb_aliases climb_alias

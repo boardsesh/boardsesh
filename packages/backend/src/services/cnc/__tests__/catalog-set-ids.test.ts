@@ -9,7 +9,9 @@ import { findCatalogEntry, validateSetIds, type CncCatalogEntry } from '../catal
 
 function entryFor(sizeId: number): CncCatalogEntry {
   const entry = findCatalogEntry({ boardName: 'kilter', layoutId: 8, sizeId });
-  if (!entry) throw new Error(`no catalogue entry for size ${sizeId}`);
+  if (!entry) {
+    throw new Error(`no catalogue entry for size ${sizeId}`);
+  }
   return entry;
 }
 
@@ -31,7 +33,9 @@ describe('validateSetIds', () => {
   it('rejects a set that belongs to another wall', () => {
     const result = validateSetIds(SEVEN_BY_TEN(), [26, 27, 28]);
     expect(result).toMatchObject({ ok: false });
-    if (result.ok) throw new Error('expected a rejection');
+    if (result.ok) {
+      throw new Error('expected a rejection');
+    }
     expect(result.errors.join(' ')).toContain('28');
   });
 
@@ -44,7 +48,9 @@ describe('validateSetIds', () => {
   it('rejects half a kicker', () => {
     const result = validateSetIds(TEN_BY_TWELVE(), [26, 27, 28]);
     expect(result).toMatchObject({ ok: false });
-    if (result.ok) throw new Error('expected a rejection');
+    if (result.ok) {
+      throw new Error('expected a rejection');
+    }
     expect(result.errors.join(' ')).toContain('both of its sets');
   });
 

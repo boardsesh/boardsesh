@@ -33,9 +33,13 @@ export function attributeTickToQueueItem(
   tick: TickAttributionTick,
   current: TickAttributionCandidate | null,
 ): string | null {
-  if (current === null || current.climb.uuid !== tick.climbUuid) return null;
+  if (current === null || current.climb.uuid !== tick.climbUuid) {
+    return null;
+  }
   // Typed as a number, but a queue item rebuilt from the wire can carry none.
   const wallAngle: unknown = current.climb.angle;
-  if (typeof wallAngle !== 'number' || !Number.isFinite(wallAngle) || wallAngle !== tick.angle) return null;
+  if (typeof wallAngle !== 'number' || !Number.isFinite(wallAngle) || wallAngle !== tick.angle) {
+    return null;
+  }
   return current.uuid;
 }

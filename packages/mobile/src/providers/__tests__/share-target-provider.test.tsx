@@ -42,6 +42,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+// Incoming links do not use the outbound native share sheet.
+vi.mock('../highlight-share-provider', () => ({
+  HighlightShareProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 const authState = { isAuthenticated: true };
 vi.mock('../auth-provider', () => ({
   useAuth: () => authState,
@@ -50,11 +55,6 @@ vi.mock('../auth-provider', () => ({
 const showToastMock = vi.fn();
 vi.mock('../toast-provider', () => ({
   useToast: () => ({ showToast: showToastMock }),
-}));
-
-// Treat Instagram/TikTok URLs as valid beta links; everything else invalid.
-vi.mock('@boardsesh/shared-schema', () => ({
-  isBetaVideoUrl: (url: string) => /instagram\.com|tiktok\.com/.test(url),
 }));
 
 import { ShareTargetProvider, extractSharedLink } from '../share-target-provider';
@@ -97,6 +97,70 @@ describe('extractSharedLink', () => {
     );
   });
 
+  it.each([
+    ['https://www.instagram.com/reel/abc/', 'Watch “https://www.instagram.com/reel/abc/”'],
+    ['https://www.instagram.com/reel/abc/', '看 https://www.instagram.com/reel/abc/。'],
+    ['https://instagram.com/reel/abc/', 'https://instagram.com/reel/abc/🏋️‍♀️'],
+    ['https://vm.tiktok.com/abc/', 'Watch “https://vm.tiktok.com/abc/”'],
+  ])('keeps the clean link Expo inferred from %s in %s', (webUrl, text) => {
+    expect(extractSharedLink({ webUrl, text })).toBe(webUrl);
+  });
+
+  it('keeps the first supported link when Expo skips a parenthesized URL', () => {
+    const first = 'https://www.instagram.com/reel/first/';
+    const webUrl = 'https://vm.tiktok.com/second/';
+    expect(extractSharedLink({ webUrl, text: `(${first}) and ${webUrl}` })).toBe(first);
+  });
+
+  it.each([',', '、', '，', ';', '。'])('separates URLs joined by %s without a space', (separator) => {
+    const webUrl = 'https://example.com/me';
+    const link = 'https://www.instagram.com/reel/first/';
+    expect(extractSharedLink({ webUrl, text: webUrl + separator + link })).toBe(link);
+  });
+
+  it('does not pass two adjacent URLs to the TikTok prefix validator as one link', () => {
+    const first = 'https://vm.tiktok.com/first/';
+    expect(extractSharedLink({ webUrl: null, text: first + ',https://instagram.com/reel/second/' })).toBe(first);
+  });
+
+  it.each(['.', ':'])('splits at %s even if Expo inferred both URLs together', (separator) => {
+    const first = 'https://vm.tiktok.com/first/';
+    const text = first + separator + 'https://instagram.com/reel/second/';
+    expect(extractSharedLink({ webUrl: text, text })).toBe(first);
+  });
+
+  it.each(['。没问题', '—best'])('stops before adjacent caption prose %s', (suffix) => {
+    const webUrl = 'https://www.instagram.com/reel/first/';
+    expect(extractSharedLink({ webUrl, text: webUrl + suffix })).toBe(webUrl);
+  });
+
+  it('preserves commas inside caption URL query values even when Expo truncates the URL', () => {
+    const webUrl = 'https://vm.tiktok.com/first/?tags=a';
+    const link = webUrl + ',b';
+    expect(extractSharedLink({ webUrl, text: 'Watch ' + link })).toBe(link);
+  });
+
+  it('also cleans a later link when Expo inferred an unrelated URL', () => {
+    const webUrl = 'https://example.com/';
+    const link = 'https://www.instagram.com/reel/abc/';
+    expect(extractSharedLink({ webUrl, text: webUrl + ' 看 “' + link + '”🏋️‍♀️' })).toBe(link);
+  });
+
+  it('removes sentence punctuation from a bare TikTok share', () => {
+    const text = 'https://vm.tiktok.com/abc/.';
+    expect(extractSharedLink({ webUrl: text, text })).toBe('https://vm.tiktok.com/abc/');
+  });
+
+  it('keeps a structured iOS URL with a query intact', () => {
+    const webUrl = 'https://vm.tiktok.com/abc/?share=abc.';
+    expect(extractSharedLink({ webUrl, text: webUrl })).toBe(webUrl);
+  });
+
+  it('preserves query padding in a shared caption', () => {
+    const link = 'https://www.instagram.com/reel/abc123/?igsh=abc==';
+    expect(extractSharedLink({ webUrl: link, text: 'See ' + link })).toBe(link);
+  });
+
   it('strips an emoji glued directly onto the URL', () => {
     expect(extractSharedLink({ webUrl: null, text: 'crushed it https://www.instagram.com/reel/abc123🔥' })).toBe(
       'https://www.instagram.com/reel/abc123',
@@ -133,6 +197,39 @@ describe('ShareTargetProvider', () => {
       expect(navigateMock).toHaveBeenCalledWith({ pathname: '/share-beta', params: { link: INSTAGRAM_LINK } });
     });
     expect(resetShareIntentMock).toHaveBeenCalled();
+    expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
+  });
+
+  it('finds the first beta link in Android shared text even when the inferred URL is unrelated', () => {
+    const webUrl = 'https://example.com/profile';
+    const link = 'https://www.instagram.com/share/reel/ABC123/?igsh=xyz';
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl, text: ` ${webUrl}\nSee (${link}) and https://vm.tiktok.com/another/` };
+
+    renderProvider();
+
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+    expect(resetShareIntentMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([INSTAGRAM_LINK, 'https://vm.tiktok.com/abc/'])('removes caption punctuation from an inferred %s', (link) => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: `${link}.`, text: `Watch ${link}.` };
+
+    renderProvider();
+
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+  });
+
+  it('explains plain text without a beta link and discards it', () => {
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: null, text: 'just a caption' };
+
+    renderProvider();
+
+    expect(showToastMock).toHaveBeenCalledWith('mobile.betaVideos.urlInvalid', 'error');
+    expect(resetShareIntentMock).toHaveBeenCalledOnce();
+    expect(navigateMock).not.toHaveBeenCalled();
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
   });
 

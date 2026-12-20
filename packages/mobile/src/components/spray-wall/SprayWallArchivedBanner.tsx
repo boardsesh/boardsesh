@@ -12,7 +12,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useSprayWallArchiveState } from '../../lib/spray/use-spray-wall-archive';
@@ -33,7 +33,9 @@ export const SprayWallArchivedBanner = memo(function SprayWallArchivedBanner({
 }: SprayWallArchivedBannerProps) {
   const archive = useSprayWallArchiveState(boardName, layoutId);
   // The live path stops here: one registry read, no switching machinery.
-  if (!archive?.archivedAt) return null;
+  if (!archive?.archivedAt) {
+    return null;
+  }
   return (
     <ArchivedNotice archivedAt={archive.archivedAt} replacedByWallUuid={archive.replacedByWallUuid} style={style} />
   );
@@ -54,7 +56,9 @@ const ArchivedNotice = memo(function ArchivedNotice({
   const setActiveBoard = useSetActiveBoard();
   const openSprayWall = useOpenSprayWall(setActiveBoard);
   const switchToReplacement = useCallback(() => {
-    if (replacedByWallUuid) void openSprayWall(replacedByWallUuid);
+    if (replacedByWallUuid) {
+      void openSprayWall(replacedByWallUuid);
+    }
   }, [openSprayWall, replacedByWallUuid]);
 
   const date = formatSprayArchiveDate(archivedAt, i18n.resolvedLanguage ?? i18n.language);
@@ -72,7 +76,9 @@ const ArchivedNotice = memo(function ArchivedNotice({
         </Text>
       </View>
       {replacedByWallUuid ? (
-        <Button title={t('sprayArchive.switchToNew')} variant="text" onPress={switchToReplacement} />
+        <CardActionRow
+          primary={{ title: t('sprayArchive.switchToNew'), variant: 'text', onPress: switchToReplacement }}
+        />
       ) : null}
     </View>
   );

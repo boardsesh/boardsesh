@@ -32,7 +32,9 @@ function scratch() {
 }
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function put(directory: string, path: string, contents = 'fixture') {
   const target = join(directory, path);
@@ -51,8 +53,9 @@ function candidate() {
     'packages/mobile/app.config.ts',
     'patches/expo.patch',
     'packages/mobile/src/example.ts',
-  ])
+  ]) {
     put(directory, path);
+  }
   execFileSync('git', ['add', '.'], { cwd: directory });
   put(directory, 'packages/mobile/.env', 'EXPO_PUBLIC_URL=https://example.com');
   return directory;
@@ -107,8 +110,9 @@ describe('preview cache keys', () => {
       { RUNNER_OS: 'Windows' },
       { RUNNER_ARCH: 'ARM64' },
       { PR_NUMBER: '124' },
-    ])
+    ]) {
       expect(cacheName(directory, { ...ENV, ...override })).not.toBe(initial);
+    }
     expect(cacheName(directory, { ...ENV, EOO_TOKEN: 'secret', GH_TOKEN: 'secret' })).toBe(initial);
     expect(
       cacheName(directory, {
@@ -145,8 +149,9 @@ describe('same-PR artifact selection', () => {
       { size_in_bytes: 0 },
       { size_in_bytes: MAX_BYTES + 1 },
       { workflow_run: { id: 13 } },
-    ])
+    ]) {
       expect(eligibleArtifact({ ...artifact, ...override }, 12, artifact.name)).toBe(false);
+    }
   });
   it('does not query artifacts for rejected producers, and bounds run lookups', async () => {
     const listArtifacts = vi.fn(async () => [artifact]);

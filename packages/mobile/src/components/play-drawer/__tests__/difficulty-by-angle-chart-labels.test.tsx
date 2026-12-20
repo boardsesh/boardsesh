@@ -86,7 +86,9 @@ function bars(count: number, gradeName = 'V6 / 7A'): AngleGradeBar[] {
 /** The text of each line the top label draws above the first bar. */
 function labelLines(props: CapturedChartProps): string[] {
   const element = props.data?.[0]?.topLabelComponent?.();
-  if (!element) return [];
+  if (!element) {
+    return [];
+  }
   const { children } = element.props as { children?: ReactElement[] };
   return (children ?? []).map((line) => String((line.props as { children?: unknown }).children));
 }
@@ -110,7 +112,9 @@ describe('DifficultyByAngleChart grade labels (#4164)', () => {
     render(<DifficultyByAngleChart data={bars(4)} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(labelLines(props)).toEqual(['V6 / 7A']);
     // No rotation, and the plot keeps its full height.
@@ -121,7 +125,9 @@ describe('DifficultyByAngleChart grade labels (#4164)', () => {
     render(<DifficultyByAngleChart data={bars(8)} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     // The joined grade is far wider than a bar plus its gap.
     expect(props.barWidth).toBeLessThan(30);
@@ -133,7 +139,9 @@ describe('DifficultyByAngleChart grade labels (#4164)', () => {
     render(<DifficultyByAngleChart data={bars(8)} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     // The bug: a fixed 60px box, anchored left, spilling over the next bar.
     const { width: boxWidth = 0, left = 0 } = props.topLabelContainerStyle ?? {};
@@ -147,7 +155,9 @@ describe('DifficultyByAngleChart grade labels (#4164)', () => {
     render(<DifficultyByAngleChart data={rising} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     // Nothing rotates any more — that was the unreadable first attempt.
     expect(labelStyles(props).some((style) => 'transform' in style)).toBe(false);
@@ -162,7 +172,9 @@ describe('DifficultyByAngleChart grade labels (#4164)', () => {
     render(<DifficultyByAngleChart data={bars(8, 'V6')} />);
     const props = chartProps;
     expect(props).not.toBeNull();
-    if (!props) return;
+    if (!props) {
+      return;
+    }
 
     expect(labelLines(props)).toEqual(['V6']);
     expect(labelStyles(props).some((style) => 'transform' in style)).toBe(false);

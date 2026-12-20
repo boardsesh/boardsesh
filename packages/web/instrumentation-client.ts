@@ -126,8 +126,8 @@ Sentry.init({
 });
 
 // A home board's share link (`/b/{slug}?invite=…`), an unlisted wall's share
-// link (`?wall=<uuid>`) and the sign-in page that carries either back all hold a
-// capability in the URL Sentry records.
+// link (`?wall=<uuid>`), the sign-in page that carries either back and a private
+// climber's shared month (`?sig=`) all hold a capability in the URL Sentry records.
 Sentry.addEventProcessor(redactShareCapabilitiesFromEvent);
 
 // eslint-disable-next-line import/namespace -- oxlint can't see captureRouterTransitionStart in @sentry/nextjs's exports, but it's a real export.

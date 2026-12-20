@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { SwitchRow } from '../../components/SwitchRow';
 import { RestTimerHeroClockView, type RestTimerDisplay } from '../../components/queue-control/RestTimerViews';
 import { RestTimerPacerCaptionView } from '../../components/queue-control/RestTimerPacerCaption';
 import { RestTimerCrewNoteView } from '../../components/queue-control/RestTimerCrewNote';
@@ -15,10 +17,19 @@ import type { WallDriverRole } from '../../lib/session-timer/driver-rule';
 import type { RestTimerStagePacing } from '../../lib/rest-timer-pacing';
 
 export function timerDisplay(secondsLeft = 80, targetSeconds = 120): RestTimerDisplay {
+  const resolvePhase = () => {
+    if (secondsLeft < 0) {
+      return 'exceeded' as const;
+    }
+    if (secondsLeft <= 3) {
+      return 'final' as const;
+    }
+    return 'running' as const;
+  };
   return {
     armed: true,
     isRunning: true,
-    phase: secondsLeft < 0 ? 'exceeded' : secondsLeft <= 3 ? 'final' : 'running',
+    phase: resolvePhase(),
     elapsedSeconds: targetSeconds - secondsLeft,
     targetSeconds,
     remainingSeconds: secondsLeft,
@@ -37,6 +48,8 @@ export function RestTimerScene({
   stage?: RestTimerStagePacing;
   onReady: () => void;
 }) {
+  const { t } = useTranslation('session');
+  const [personal, setPersonal] = useState(false);
   const [visible, setVisible] = useState(true);
   const [running, setRunning] = useState(true);
   const [target, setTarget] = useState<number | null>(stage?.targetSeconds ?? 120);
@@ -45,7 +58,9 @@ export function RestTimerScene({
   const [lockScreen, setLockScreen] = useState(true);
   const [elapsed, setElapsed] = useState(40);
   const display = { ...timerDisplay((target ?? 120) - elapsed, target ?? 120), isRunning: running };
-  if (!running) display.phase = 'paused';
+  if (!running) {
+    display.phase = 'paused';
+  }
   const close = () => setVisible(false);
   return (
     <RestTimerSheetView
@@ -53,25 +68,37 @@ export function RestTimerScene({
       onPresented={onReady}
       onClose={close}
       isRunning={running}
-      waitingForFirstTick={false}
-      onTogglePause={() => setRunning((previous) => !previous)}
+      canStart={!running && elapsed === 0}
+      onToggle={() => setRunning((previous) => !previous)}
       onReset={() => setElapsed(0)}
       onTurnOff={close}
       clock={
         <RestTimerHeroClockView
           display={display}
           pacer={
-            <RestTimerPacerCaptionView
-              role={role}
-              pacerDisplayName="Sam"
-              variant="subheadline"
-              centered
-              scalesWithText
-            />
+            personal ? null : (
+              <RestTimerPacerCaptionView
+                role={role}
+                pacerDisplayName="Sam"
+                variant="subheadline"
+                centered
+                scalesWithText
+              />
+            )
           }
         />
       }
-      crewNote={<RestTimerCrewNoteView placement="sheet" status="shared" isCrewSession={role !== 'solo'} />}
+      personal={
+        <SwitchRow
+          label={t('mobile.restTimer.personal')}
+          description={stage ? t('mobile.restTimer.personalWorkoutHint') : t('mobile.restTimer.personalHint')}
+          value={personal}
+          onValueChange={setPersonal}
+        />
+      }
+      crewNote={
+        personal ? null : <RestTimerCrewNoteView placement="sheet" status="shared" isCrewSession={role !== 'solo'} />
+      }
       length={
         stage ? (
           <RestTimerWorkoutPacingRow stage={stage} />
@@ -80,10 +107,12 @@ export function RestTimerScene({
         )
       }
       cadence={
-        stage ? null : <RestTimerCadenceSettingView inset mode={mode} targetSeconds={target} onSelect={setMode} />
+        stage || personal ? null : (
+          <RestTimerCadenceSettingView inset mode={mode} targetSeconds={target} onSelect={setMode} />
+        )
       }
       autoAdvance={
-        stage ? null : (
+        stage || personal ? null : (
           <RestTimerAutoAdvanceSettingView
             autoAdvance={autoAdvance}
             setAutoAdvance={setAutoAdvance}

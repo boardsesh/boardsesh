@@ -1,0 +1,115 @@
+---
+title: "Crée des entraînements et lis les résultats"
+description: "Envoie une séance prévue à un grimpeur, ouvre-la dans Boardsesh et relis ce qu’il a fait."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL, WORKOUTS_UNFINISHED_PER_CLIMBER } from '@boardsesh/developer-docs';
+import { FINISHED_WORKOUT_RETENTION_DAYS, WORKOUT_RESULT_MAX_TICKS, WORKOUT_SPEC_MAX_BYTES, WORKOUTS_PER_APP_PER_DAY, WORKOUTS_PER_CLIMBER_PER_DAY, WORKOUTS_PER_CONNECTION_SLOT_PER_DAY } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} />
+
+[Lire en Markdown](/developers/workouts.md)
+
+Un entraînement est une séance de board prévue que ton app remet à un grimpeur. Il l’ouvre dans Boardsesh, la grimpe, et tu relis ce qu’il a fait. Tu ne vois jamais que les entraînements créés par ton app pour le grimpeur du bearer token.
+
+Demande `workouts:write` pour créer et annuler des entraînements et `workouts:read` pour les lire, plus `offline_access` pour un refresh token. Voir [Connecte un compte avec OAuth](/fr/developers/auth).
+
+## Crée un entraînement [#create]
+
+POST /v1/workouts nécessite workouts:write et un en-tête `Idempotency-Key` contenant un UUID. Envoie un corps JSON de 64 Ko au plus.
+
+<CodeSample id="workoutCreate" title={"Crée un entraînement"} />
+
+- `externalRef`: Ton id pour cette séance, de 1 à 200 caractères. Obligatoire.
+- `title`: Affiché sur la carte de l’entraînement, 80 caractères au plus. Obligatoire.
+- `scheduledFor`: Une date comme 2026-09-18, au plus 90 jours à l’avance. Affichage seulement : le grimpeur peut ouvrir l’entraînement n’importe quel jour avant son expiration.
+- `notes`: Notes du coach, 2 000 caractères au plus.
+- `preferredBoard`: Un type de board et un angle, à titre d’indication. Le grimpeur peut choisir n’importe quelle board.
+- `blocks`: De 1 à 12 phases, exécutées dans l’ordre. Les types de phases et leurs champs sont dans la [référence de l’API partenaire](/fr/api/partner).
+
+La réponse est un 201 avec l’id, le statut, les liens et l’expiration de l’entraînement. Chaque phase indique si elle s’exécute nativement dans Boardsesh ou comme instructions libres.
+
+Un corps qui n’est pas du JSON, un Idempotency-Key absent ou mal formé et un mauvais type de contenu répondent `400 invalid_request`. Un corps qui se lit mais enfreint une règle répond `422 invalid_block`, avec `field` qui nomme le premier problème.
+
+<CodeSample id="workoutInvalid" title={"Un corps qui enfreint une règle"} />
+
+## Ouvre-le dans Boardsesh [#launch]
+
+La réponse contient deux liens. Mets un bouton Ouvrir dans Boardsesh sur la séance prévue.
+
+- `appUrl` ouvre directement l’app Boardsesh : com.boardsesh.app://w/{"{id}"}. Essaie-le d’abord quand l’app est installée. Sur iOS, ajoute com.boardsesh.app à LSApplicationQueriesSchemes et vérifie canOpenURL d’abord. Sur Android 11 et versions ultérieures, ajoute une entrée `<queries>` pour le schéma com.boardsesh.app si tu vérifies que l’app peut ouvrir le lien avant de l’ouvrir. Sans vérification, lance l’intent et passe à launchUrl s’il échoue.
+- `launchUrl` est une page web sur https://www.boardsesh.com/w/{"{id}"}. Ouvre-la dans le navigateur quand l’app n’est pas installée. Elle affiche le nom de ton app et des liens vers les stores. Elle n’affiche ni le titre, ni les phases, ni les notes de l’entraînement.
+
+Le grimpeur voit le nom de ton app et le titre de l’entraînement en haut de l’onglet Enregistrer, choisit une board et appuie sur Démarrer. S’il est connecté avec un autre compte Boardsesh que celui qui a connecté ton app, Boardsesh propose de changer de compte. GET affiche alors `openedByMismatch: true` : l’entraînement a été ouvert par un compte Boardsesh autre que celui qui a connecté ton app. Son statut ne change pas, tu peux donc demander au grimpeur de se reconnecter avec le bon compte.
+
+## Suis le cycle de vie [#lifecycle]
+
+- `created`: Tu l’as créé. Personne ne l’a ouvert.
+- `opened`: Le grimpeur l’a ouvert dans l’app.
+- `started`: Il a appuyé sur Démarrer. Une séance est en cours dessus.
+- `completed`: Il a appuyé sur Terminer. Les résultats sont joints.
+- `auto_closed`: Il a arrêté de grimper sans appuyer sur Terminer. Boardsesh a fermé la séance après une heure sans activité. Les résultats sont joints et vont jusqu’à la dernière entrée.
+- `cancelled`: Tu l’as annulé.
+- `expired`: Personne ne l’a démarré avant `expiresAt`.
+- `revoked`: Le grimpeur a déconnecté ton app avant la fin : dans Apps connectées, via DELETE /v1/connection, ou par une réinitialisation de mot de passe ou la suppression du compte. Les entraînements terminés gardent leur statut.
+
+Traite un statut que tu ne connais pas comme non terminé. De nouveaux peuvent apparaître sur v1.
+
+`expiresAt` est la plus tardive de ces deux dates : 7 jours après la création, et scheduledFor à 00:00 UTC plus deux jours. L’ouverture de l’entraînement ne la prolonge pas. Un entraînement démarré n’expire pas. Un entraînement non démarré vit 92 jours au plus.
+
+Pour annuler, appelle DELETE /v1/workouts/{"{id}"} avec workouts:write. Il répond 204 tant que l’entraînement est created ou opened, et encore 204 s’il est déjà annulé. Il répond 409 une fois l’entraînement démarré ou expiré, et 404 pour un id que ton app ne possède pas.
+
+Une app peut avoir {WORKOUTS_UNFINISHED_PER_CLIMBER} entraînements non terminés (created, opened ou started) pour un même grimpeur. La création suivante répond `409 workout_limit`. Annule-en ou termine-en quelques-uns, ou attends leur expiration.
+
+## Nouvelles tentatives et doublons [#duplicates]
+
+`externalRef` est unique par grimpeur et par app. Crée un second entraînement avec un externalRef existant et tu obtiens `409 conflict`, avec l’entraînement existant dans `existing`. Lis son statut avant de décider quoi faire. Si le plan a changé, annule l’ancien entraînement et crée-en un nouveau avec un nouvel externalRef. L’annulation ne libère pas l’ancienne référence.
+
+<CodeSample id="workoutConflict" title={"Un externalRef réutilisé"} />
+
+`Idempotency-Key` rend une nouvelle tentative sûre après une réponse perdue. Envoie la même clé et le même corps dans les 24 heures et tu reçois la réponse d’origine, sans second entraînement et sans compter dans tes limites quotidiennes. La même clé avec un autre corps répond `422 idempotency_mismatch`. Une clé n’est plus rejouée après que le grimpeur a reconnecté ton app.
+
+## Lis les résultats [#results]
+
+GET /v1/workouts/{"{id}"} nécessite workouts:read et renvoie l’entraînement et son statut actuel. GET /v1/workouts les liste, avec externalRef, limit (de 1 à 100, 50 par défaut) et cursor en option. Pagine d’après hasMore, pas d’après une page courte.
+
+Les résultats n’apparaissent que si le statut est `completed` ou `auto_closed`. Boardsesh les calcule à la demande : relis-les donc après que le grimpeur a synchronisé une entrée hors ligne tardive. Il y a deux façons de savoir quand lire :
+
+- Abonne-toi au [webhook](/fr/developers/webhooks) workout.completed. Il porte le workoutId.
+- Interroge régulièrement. Vérifie les entraînements démarrés quand le grimpeur ouvre ton app, et balaie tout entraînement démarré depuis plus d’un jour.
+
+<CodeSample id="workoutResult" title={"Un entraînement terminé (abrégé)"} />
+
+Les résultats ne contiennent que les entrées de cet entraînement, dans l’ordre du temps, chacune avec la phase sur laquelle elle a été enregistrée (`blockIndex`, ou null). Les phases 4x4 natives indiquent aussi la progression des tours.
+
+Les résultats contiennent au plus {new Intl.NumberFormat('fr').format(WORKOUT_RESULT_MAX_TICKS)} entrées. Ce plafond compte chaque entrée de la séance du grimpeur, pas seulement celles de l’entraînement. Un entraînement terminé au-delà arrive avec `resultsOmitted: "too_large"` au lieu de `results`, dans GET comme dans la liste. Il n’arrive jamais avec une liste raccourcie. Traite toute valeur de resultsOmitted que tu ne connais pas de la même façon : terminé, résultats indisponibles.
+
+## Limites [#limits]
+
+- Ton app peut créer {WORKOUTS_PER_CLIMBER_PER_DAY} entraînements pour un même grimpeur sur n’importe quelles 24 heures.
+- Tous grimpeurs confondus, ton app peut en créer {new Intl.NumberFormat('fr').format(WORKOUTS_PER_APP_PER_DAY)} en 24 heures, ou {WORKOUTS_PER_CONNECTION_SLOT_PER_DAY} par grimpeur qu’elle peut avoir connecté en même temps, selon le plus grand.
+- Au-delà d’une limite, POST répond `429 workout_daily_limit`. Retry-After donne le nombre de secondes avant que l’entraînement compté le plus ancien ait un jour, et RateLimit-Limit nomme la limite. La limite par grimpeur refuse dès maintenant, et les entraînements annulés et expirés comptent dedans. La limite de toute l’app est seulement comptée pour l’instant : l’[historique](/fr/developers/changelog) l’annonce avant que Boardsesh commence à refuser au-delà.
+- Un entraînement enregistré fait au plus {WORKOUT_SPEC_MAX_BYTES / 1024} Ko de JSON UTF-8. Un plus gros répond `422 invalid_block` avec `field: "body"`. Les titres et les notes sont stockés sans caractères de contrôle et en Unicode NFC.
+- Un corps de requête de plus de 64 Ko répond 413.
+- {WORKOUTS_UNFINISHED_PER_CLIMBER} entraînements non terminés par grimpeur, comme ci-dessus.
+
+## Ce que Boardsesh conserve [#retention]
+
+Un entraînement qui s’est arrêté sans avoir été exécuté (cancelled, expired, ou revoked avant le démarrage) peut perdre son texte {FINISHED_WORKOUT_RETENTION_DAYS} jours après son arrêt. Ce texte comprend les notes et, pour chaque phase, le libellé, les instructions et l’externalRef. L’id, le statut, le titre, le calendrier et l’externalRef de l’entraînement restent. GET et la liste répondent toujours, et l’externalRef reste pris.
+
+Un entraînement qui a démarré n’est jamais modifié : ses résultats restent lisibles.
+
+## Pour aller plus loin [#related]
+
+<a href={OPENAPI_URL}>Télécharger OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Télécharger l’exemple de synchronisation</a>
+
+- [Sois prévenu quand les données d’un grimpeur changent](/fr/developers/webhooks)
+- [Connecte un compte avec OAuth](/fr/developers/auth)
+- [Gère les erreurs et limites de l’API](/fr/developers/errors)
+- [Référence de l’API pour applications](/fr/developers/reference)
+- [Présentation développeur](/fr/developers)

@@ -18,7 +18,7 @@ import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../Avatar';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -73,6 +73,11 @@ const FACE_SIZE = 24;
 const FACE_CAP = 3;
 const SEPARATOR = ' · ';
 
+/** An empty state's one button, at the card's trailing edge. */
+function EmptyAction({ title, onPress }: { title: string; onPress: () => void }) {
+  return <CardActionRow primary={{ title, variant: 'tonal', size: 'small', onPress }} style={styles.cta} />;
+}
+
 /** The viewer follows nobody. `children` is the fall-through list, under the pitch and its button. */
 export const ClimberLogsFollowNobody = memo(function ClimberLogsFollowNobody({
   onFindClimbers,
@@ -89,9 +94,7 @@ export const ClimberLogsFollowNobody = memo(function ClimberLogsFollowNobody({
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {t('mobile.climberLogs.emptyFollowNobodyBody')}
       </Text>
-      <View style={styles.cta}>
-        <Button title={t('mobile.climberLogs.findClimbers')} variant="tonal" size="small" onPress={onFindClimbers} />
-      </View>
+      <EmptyAction title={t('mobile.climberLogs.findClimbers')} onPress={onFindClimbers} />
       {children}
     </View>
   );
@@ -116,11 +119,7 @@ export const ClimberLogsNobodyLogged = memo(function ClimberLogsNobodyLogged({
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {t('mobile.climberLogs.emptyNobodyLogged')}
       </Text>
-      {children ?? (
-        <View style={styles.cta}>
-          <Button title={t('mobile.climberLogs.findClimbers')} variant="tonal" size="small" onPress={onFindClimbers} />
-        </View>
-      )}
+      {children ?? <EmptyAction title={t('mobile.climberLogs.findClimbers')} onPress={onFindClimbers} />}
     </View>
   );
 });
@@ -154,20 +153,23 @@ const ClimberLogsBlocked = memo(function ClimberLogsBlocked({
     }
   })();
 
+  const resolveClimberLogsBlocked = () => {
+    if (reason === 'error') {
+      return tCommon('mobile.offlineState.errorBody');
+    }
+    if (reason === 'backend_unreachable') {
+      return tCommon('mobile.offlineState.serverBody');
+    }
+    return t('mobile.climberLogs.offlineBody');
+  };
   return (
     <View style={styles.empty}>
       <Text variant="headline">{title}</Text>
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {/* A failed request or our server being down is not a signal problem. */}
-        {reason === 'error'
-          ? tCommon('mobile.offlineState.errorBody')
-          : reason === 'backend_unreachable'
-            ? tCommon('mobile.offlineState.serverBody')
-            : t('mobile.climberLogs.offlineBody')}
+        {resolveClimberLogsBlocked()}
       </Text>
-      <View style={styles.cta}>
-        <Button title={tCommon('mobile.offlineState.retry')} variant="tonal" size="small" onPress={onRetry} />
-      </View>
+      <EmptyAction title={tCommon('mobile.offlineState.retry')} onPress={onRetry} />
     </View>
   );
 });
@@ -182,7 +184,9 @@ function useBareNames() {
     (groups: readonly ClimberLogGroup[], complete: boolean): string => {
       const { names, extra, andMore } = describeBareNames(groups, complete);
       const listed = names.map((name) => name ?? t('mobile.climberLogs.unknownClimber')).join(', ');
-      if (extra > 0) return t('mobile.climberLogs.namesPlus', { names: listed, count: extra });
+      if (extra > 0) {
+        return t('mobile.climberLogs.namesPlus', { names: listed, count: extra });
+      }
       return andMore ? t('mobile.climberLogs.namesAndMore', { names: listed }) : listed;
     },
     [t],
@@ -460,7 +464,9 @@ export const ClimberLogsSection = memo(function ClimberLogsSection({
       return <ClimberLogsBlocked reason={offline.reason} onRetry={handleRetry} />;
     }
     // Waiting for the climb to settle counts as loading: the request follows.
-    if (isLoading || !settled) return <ClimberLogsSkeleton />;
+    if (isLoading || !settled) {
+      return <ClimberLogsSkeleton />;
+    }
     // Not asking yet (the viewer id is still being read): nothing honest to show.
     return null;
   }
@@ -468,7 +474,9 @@ export const ClimberLogsSection = memo(function ClimberLogsSection({
   const { summary, hasMore } = data;
   if (summary.climberCount === 0) {
     // Held on the skeleton until the rows land, so the card resizes once.
-    if (previewPending) return <ClimberLogsSkeleton />;
+    if (previewPending) {
+      return <ClimberLogsSkeleton />;
+    }
     return <ClimberLogsNobodyLogged onFindClimbers={onFindClimbers}>{fromEveryone}</ClimberLogsNobodyLogged>;
   }
 
@@ -545,7 +553,6 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   cta: {
-    alignItems: 'flex-start',
     marginTop: spacing[1],
   },
   rowRule: {

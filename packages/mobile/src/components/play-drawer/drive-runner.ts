@@ -53,19 +53,29 @@ export type StartDriveInput = {
  * goes live.
  */
 export function startDrive(input: StartDriveInput): DriveStartOutcome {
-  if (input.model.swipeAction !== 'drive') return 'unavailable';
+  if (input.model.swipeAction !== 'drive') {
+    return 'unavailable';
+  }
   // Read synchronously: two starts in one frame (a swipe and the screen-reader
   // action, or a double fire) both see a model rendered before either armed.
   const current = getDriveMode();
   if (current) {
     // A keep-lighting window (2.7): the swipe or Light every climb keeps every
     // pick lighting with no end. A climb on screen that isn't lit goes up too.
-    if (current.phase !== 'live' || !makeDriveOpenEnded()) return 'unavailable';
-    if (input.committing) input.commit();
-    if (input.connected && input.model.state !== 'lit') input.relight();
+    if (current.phase !== 'live' || !makeDriveOpenEnded()) {
+      return 'unavailable';
+    }
+    if (input.committing) {
+      input.commit();
+    }
+    if (input.connected && input.model.state !== 'lit') {
+      input.relight();
+    }
     return 'started';
   }
-  if (input.model.holder === 'crew' || input.wallHeldByOtherUser) return 'held_by_crew';
+  if (input.model.holder === 'crew' || input.wallHeldByOtherUser) {
+    return 'held_by_crew';
+  }
   enterDriveMode({
     sessionId: input.sessionId,
     boardId: null,
@@ -74,7 +84,9 @@ export function startDrive(input: StartDriveInput): DriveStartOutcome {
   });
   const startedAt = getDriveMode()?.startedAt ?? null;
   const endThisDrive = (reason: 'connect_failed' | 'commit_failed') => {
-    if (getDriveMode()?.startedAt === startedAt) exitDriveMode(reason);
+    if (getDriveMode()?.startedAt === startedAt) {
+      exitDriveMode(reason);
+    }
   };
   if (input.committing && !input.commit()) {
     endThisDrive('commit_failed');
@@ -86,8 +98,11 @@ export function startDrive(input: StartDriveInput): DriveStartOutcome {
   }
   void input.connect().then(
     (connected) => {
-      if (connected) input.relight();
-      else endThisDrive('connect_failed');
+      if (connected) {
+        input.relight();
+      } else {
+        endThisDrive('connect_failed');
+      }
     },
     () => endThisDrive('connect_failed'),
   );
@@ -116,7 +131,9 @@ export function startKeepLighting({
   boardType?: string | null;
   wallHeldByOtherUser: boolean;
 }): boolean {
-  if (getDriveMode() || wallHeldByOtherUser) return false;
+  if (getDriveMode() || wallHeldByOtherUser) {
+    return false;
+  }
   enterDriveMode({
     sessionId,
     boardId: null,

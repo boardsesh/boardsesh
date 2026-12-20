@@ -12,15 +12,15 @@ vi.mock('@/app/lib/i18n/server', () => ({
 vi.mock('../front-door-breadcrumb', () => ({ default: () => null }));
 vi.mock('../climb-creative-work-json-ld', () => ({ default: () => null }));
 vi.mock('../climb-list-json-ld', () => ({ default: () => null }));
-vi.mock('../climb-facts', () => ({ default: () => null }));
-vi.mock('../angle-cross-links', () => ({ default: () => null }));
+vi.mock('../angle-table', () => ({ default: () => null }));
+vi.mock('../about-climb', () => ({ default: () => null }));
 vi.mock('@/app/components/climb-detail/climb-view-seo-fragment', () => ({ default: () => null }));
-vi.mock('@/app/components/social/climb-social-section', () => ({ default: () => null }));
 vi.mock('@/app/components/beta-videos/boardsesh-beta-list', () => ({ default: () => null }));
 vi.mock('@/app/components/similar-climbs/similar-climbs-list', () => ({ default: () => null }));
 vi.mock('@/app/components/climb-list/static-climb-list', () => ({ default: () => null }));
 
 import ClimbFrontDoor from '../climb-front-door';
+import { resolveServerTree } from '@/app/lib/__tests__/helpers/resolve-server-tree';
 import StaticListFrontDoor from '../static-list-front-door';
 import SimilarClimbsList from '@/app/components/similar-climbs/similar-climbs-list';
 import StaticClimbList from '@/app/components/climb-list/static-climb-list';
@@ -29,10 +29,14 @@ function clientProps(node: React.ReactNode, component: unknown): Record<string, 
   if (Array.isArray(node)) {
     for (const child of node) {
       const found = clientProps(child, component);
-      if (Object.keys(found).length) return found;
+      if (Object.keys(found).length) {
+        return found;
+      }
     }
   }
-  if (!React.isValidElement(node)) return {};
+  if (!React.isValidElement(node)) {
+    return {};
+  }
   const element = node as React.ReactElement<Record<string, unknown>>;
   return element.type === component ? element.props : clientProps(element.props.children as React.ReactNode, component);
 }
@@ -61,8 +65,10 @@ describe('real server component board-image boundaries', () => {
       angle: 40,
       canonicalAngle: 40,
       angleStats: [],
-      similarClimbs: { status: 'loaded', items: [] },
-      betaLinks: { status: 'loaded', items: [] },
+      relatedContent: Promise.resolve({
+        similarClimbs: { status: 'loaded', items: [] },
+        betaLinks: { status: 'loaded', items: [] },
+      }),
       handoffPath: '/example',
       tree: 'config-tuple',
     });
@@ -75,7 +81,7 @@ describe('real server component board-image boundaries', () => {
       basePath: '/example/list',
       tree: 'config-tuple',
     });
-    const similarDetails = clientProps(climbTree, SimilarClimbsList).viewerBoardDetails;
+    const similarDetails = clientProps(await resolveServerTree(climbTree), SimilarClimbsList).viewerBoardDetails;
     const listDetails = clientProps(listTree, StaticClimbList).boardDetails;
     expect(similarDetails).toEqual(toBoardImageDetails(full));
     expect(listDetails).toEqual(toBoardImageDetails(full));

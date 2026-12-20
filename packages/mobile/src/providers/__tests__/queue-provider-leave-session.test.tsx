@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, waitFor } from '@testing-library/react';
-import { createElement, useEffect } from 'react';
+import { createElement, Fragment, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem } from '@boardsesh/queue';
@@ -8,6 +8,10 @@ import type { ClimbQueueItem } from '@boardsesh/queue';
 // Self-contained QueueProvider harness scoped to clearSession's notifyServer
 // option: an intentional session switch must emit LEAVE_SESSION so peers see
 // the departure immediately (web parity with sendLeaveOnCleanup).
+
+vi.mock('../../lib/integrations/session-finalization-events', () => ({
+  rememberIntegrationSessionEnd: vi.fn(async () => undefined),
+}));
 
 const ws = vi.hoisted(() => ({
   client: {
@@ -62,7 +66,7 @@ const queueMutations = vi.hoisted(() => ({
 }));
 
 const sessionStore = vi.hoisted(() => ({
-  getStoredSessionId: vi.fn(async () => 'session-1'),
+  getStoredSessionId: vi.fn(async (): Promise<string | null> => 'session-1'),
   setStoredSessionId: vi.fn(async () => {}),
   clearStoredSessionId: vi.fn(async () => {}),
   // Device provenance for the leave-vs-end emphasis (#3502).
@@ -128,6 +132,7 @@ vi.mock('../queue/use-reachable-board-keys', () => ({
 }));
 
 import { QueueProvider, useQueue, useQueueSessionId } from '../queue-provider';
+import { useQuantumBluetoothSelection } from '../use-quantum-bluetooth-selection';
 
 type Snapshot = {
   sessionId: string | null;
@@ -152,6 +157,22 @@ function Probe({ onSnapshot }: { onSnapshot: (snapshot: Snapshot) => void }) {
   return null;
 }
 
+const isBoardSelectionCurrent = () => true;
+
+type QuantumSelectionSnapshot = { isCurrent: () => boolean; ready: boolean; revision: number | undefined };
+
+function QuantumSelectionProbe({ onSelection }: { onSelection: (snapshot: QuantumSelectionSnapshot) => void }) {
+  const { sessionContextRevision } = useQueueSessionId();
+  const { isSelectionIntentCurrent, sessionContextReady } = useQuantumBluetoothSelection(
+    activeBoard.stored,
+    isBoardSelectionCurrent,
+  );
+  useEffect(() => {
+    onSelection({ isCurrent: isSelectionIntentCurrent, ready: sessionContextReady, revision: sessionContextRevision });
+  }, [isSelectionIntentCurrent, onSelection, sessionContextReady, sessionContextRevision]);
+  return null;
+}
+
 function leaveSessionCalls() {
   return graph.execute.mock.calls.filter((call) => {
     const operation = call[1] as { query?: string } | undefined;
@@ -160,14 +181,24 @@ function leaveSessionCalls() {
 }
 
 function operationText(operation: unknown): string {
-  if (typeof operation === 'string') return operation;
-  if (operation == null || typeof operation !== 'object') return '';
+  if (typeof operation === 'string') {
+    return operation;
+  }
+  if (operation == null || typeof operation !== 'object') {
+    return '';
+  }
   const operationRecord = operation as Record<string, unknown>;
-  if (typeof operationRecord.query === 'string') return operationRecord.query;
+  if (typeof operationRecord.query === 'string') {
+    return operationRecord.query;
+  }
   const loc = operationRecord.loc;
-  if (loc == null || typeof loc !== 'object') return '';
+  if (loc == null || typeof loc !== 'object') {
+    return '';
+  }
   const source = (loc as Record<string, unknown>).source;
-  if (source == null || typeof source !== 'object') return '';
+  if (source == null || typeof source !== 'object') {
+    return '';
+  }
   const body = (source as Record<string, unknown>).body;
   return typeof body === 'string' ? body : '';
 }
@@ -197,7 +228,9 @@ describe('QueueProvider clearSession notifyServer', () => {
     // keep the stored session active so these tests land in-session before
     // clearSession.
     http.request.mockImplementation(async (operation: unknown) =>
-      operationText(operation).includes('SessionStatus') ? { sessionStatus: 'active' } : {},
+      operationText(operation).includes('SessionStatus')
+        ? { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' }
+        : {},
     );
     graph.execute.mockReset();
     // joinSession resolves the active session; leaveSession resolves true.
@@ -212,6 +245,39 @@ describe('QueueProvider clearSession notifyServer', () => {
       },
       leaveSession: true,
     });
+  });
+
+  it('retires a prior Quantum action and allows a fresh action after clearing a solo session', async () => {
+    sessionStore.getStoredSessionId.mockResolvedValue(null);
+    const snapshots: Snapshot[] = [];
+    const selections: QuantumSelectionSnapshot[] = [];
+    render(
+      createElement(
+        QueueProvider,
+        null,
+        createElement(
+          Fragment,
+          null,
+          createElement(Probe, { onSnapshot: (snapshot) => snapshots.push(snapshot) }),
+          createElement(QuantumSelectionProbe, { onSelection: (snapshot) => selections.push(snapshot) }),
+        ),
+      ),
+    );
+
+    await waitFor(() => expect(selections.at(-1)?.ready).toBe(true));
+    const priorSelection = selections.at(-1);
+    expect(priorSelection?.isCurrent()).toBe(true);
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+    await act(async () => {
+      const clearing = snapshots.at(-1)?.clearSession();
+      expect(priorSelection?.isCurrent()).toBe(false);
+      await clearing;
+    });
+
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+    expect(priorSelection?.isCurrent()).toBe(false);
+    expect(selections.at(-1)?.revision).toBe((priorSelection?.revision ?? 0) + 1);
+    expect(selections.at(-1)?.isCurrent()).toBe(true);
   });
 
   it('emits LEAVE_SESSION when clearSession is called with notifyServer:true (session switch)', async () => {
@@ -270,7 +336,9 @@ describe('QueueProvider clearSession notifyServer', () => {
       // contains 'GetSession' too.
       if (queryText.includes('GetSessionQueueState')) {
         // The first resync hangs (pins the guard true); later resyncs resolve.
-        if (hangNextQueueState) return new Promise<never>(() => {});
+        if (hangNextQueueState) {
+          return new Promise<never>(() => {});
+        }
         return Promise.resolve({ session: { queueState: { queue: [], currentClimbQueueItem: null } } });
       }
       // Cold-start status check keeps the stored session alive (#2683). This
@@ -278,7 +346,7 @@ describe('QueueProvider clearSession notifyServer', () => {
       // itself — otherwise the restore guard sees no status and clears the
       // stored session before the test gets in-session.
       if (queryText.includes('SessionStatus')) {
-        return Promise.resolve({ sessionStatus: 'active' });
+        return Promise.resolve({ sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' });
       }
       if (queryText.includes('GetSession')) {
         return Promise.resolve({ session: { id: 'session-1', endedAt: null } });
@@ -338,8 +406,12 @@ describe('QueueProvider clearSession notifyServer', () => {
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBe('session-1'));
 
     http.request.mockImplementation(async (operation: unknown) => {
-      if (operationText(operation).includes('SessionStatus')) return { sessionStatus: 'active' };
-      if (operationText(operation).includes('endSession')) throw new Error('Only the session creator can end this');
+      if (operationText(operation).includes('SessionStatus')) {
+        return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
+      }
+      if (operationText(operation).includes('endSession')) {
+        throw new Error('Only the session creator can end this');
+      }
       return {};
     });
 

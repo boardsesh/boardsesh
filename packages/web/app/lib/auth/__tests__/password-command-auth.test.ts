@@ -30,7 +30,9 @@ function base() {
 }
 function provider(options: NextAuthOptions) {
   const configured = options.providers.find((entry) => (entry.options?.id ?? entry.id) === 'credentials');
-  if (!configured || configured.type !== 'credentials') throw new Error('Missing credentials provider');
+  if (!configured || configured.type !== 'credentials') {
+    throw new Error('Missing credentials provider');
+  }
   return { ...configured, ...configured.options };
 }
 function parameters(userId: string) {
@@ -272,7 +274,9 @@ describe('on the standalone server, whose request URL is its bind address', () =
     const attempt = () =>
       admitPasswordLogin(new Request(bindAddress, { method: 'POST', headers: { 'X-Forwarded-For': '203.0.113.201' } }))
         .limitedResponse;
-    for (let count = 0; count < 10; count += 1) expect(attempt()).toBeNull();
+    for (let count = 0; count < 10; count += 1) {
+      expect(attempt()).toBeNull();
+    }
     const limited = attempt();
     expect(limited?.status).toBe(429);
     expect(await limited?.json()).toEqual({ url: www });
@@ -302,8 +306,9 @@ describe('per-client password sign-in limit in legacy mode', () => {
       expect(admission.limitedResponse).toBeNull();
       admission.passwordAccepted();
     }
-    for (let count = 0; count < 10; count += 1)
+    for (let count = 0; count < 10; count += 1) {
       expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse).toBeNull();
+    }
     expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse?.status).toBe(429);
   });
 
@@ -318,10 +323,13 @@ describe('per-client password sign-in limit in legacy mode', () => {
     const visitor = '203.0.113.33';
     const accepted = admitPasswordLogin(fromVisitor(visitor));
     expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse).toBeNull(); // a rejected one stays counted
-    for (let count = 0; count < 5; count += 1) accepted.passwordAccepted();
+    for (let count = 0; count < 5; count += 1) {
+      accepted.passwordAccepted();
+    }
     // One counted attempt remains, so 9 more fill the 10.
-    for (let count = 0; count < 9; count += 1)
+    for (let count = 0; count < 9; count += 1) {
       expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse).toBeNull();
+    }
     expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse?.status).toBe(429);
   });
 
@@ -337,11 +345,14 @@ describe('per-client password sign-in limit in legacy mode', () => {
   ])('skips the limit, rather than share one bucket, with %s', (_case, headers) => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    for (let count = 0; count < 15; count += 1) expect(admitPasswordLogin(request(headers)).limitedResponse).toBeNull();
+    for (let count = 0; count < 15; count += 1) {
+      expect(admitPasswordLogin(request(headers)).limitedResponse).toBeNull();
+    }
     // Those attempts went into no bucket, so a vouched visitor still has all 10.
     const visitor = `203.0.113.${nextVisitorOctet++}`;
-    for (let count = 0; count < 10; count += 1)
+    for (let count = 0; count < 10; count += 1) {
       expect(admitPasswordLogin(fromVisitor(visitor)).limitedResponse).toBeNull();
+    }
   });
 
   it('says it skipped the limit at most once a minute', () => {
@@ -349,7 +360,9 @@ describe('per-client password sign-in limit in legacy mode', () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.UTC(2030, 0, 1));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    for (let count = 0; count < 5; count += 1) admitPasswordLogin(request({}));
+    for (let count = 0; count < 5; count += 1) {
+      admitPasswordLogin(request({}));
+    }
     expect(warn).toHaveBeenCalledOnce();
     expect(String(warn.mock.calls[0][0])).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
     vi.setSystemTime(Date.UTC(2030, 0, 1, 0, 0, 59));
@@ -371,7 +384,9 @@ it('preserves a full daily backend refusal through the actual private client and
       CURRENT_STORE_AUTH_RPC_SECRET: 'daily-private-test-rpc-secret-distinct-32bytes',
     },
     fetch: async (_input, init) => {
-      if (typeof init?.body !== 'string') throw new Error('Expected serialized command');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected serialized command');
+      }
       const command = JSON.parse(init.body) as { requestId: string };
       return Response.json(
         {

@@ -1,3 +1,17 @@
+// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
+vi.mock('../offline-write-context', () => ({
+  readOfflineWriteRelease: () => ({
+    platform: 'ios',
+    appVersion: null,
+    runtimeVersion: null,
+    updateId: null,
+    isEmbedded: null,
+    branch: null,
+  }),
+  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
+    (await import('@boardsesh/offline-sync')).enqueue(...args),
+}));
+
 // The workout's trip to the server (#6903): queued through the real outbox
 // table at a fresh revision, after the ticks already queued, never for a
 // session id the server never minted.
@@ -48,7 +62,9 @@ vi.mock('../offline-sync-adapter', () => ({
   // The real helper never rejects; a failed read answers null.
   readSignedInUserIdOrNull: async () => {
     await mocks.accountReadGate.shift()?.promise;
-    if (mocks.accountReadFails || mocks.account.status !== 'signed-in') return null;
+    if (mocks.accountReadFails || mocks.account.status !== 'signed-in') {
+      return null;
+    }
     return mocks.account.userId ?? null;
   },
 }));
@@ -207,6 +223,7 @@ describe('enqueueSessionWorkoutWrite', () => {
     expect(mocks.request).toHaveBeenCalledWith(
       expect.stringContaining('recordSessionWorkout(input: $input)'),
       expect.objectContaining({ input: expect.objectContaining({ sessionId: SESSION_ID, revision: 86_400 }) }),
+      undefined,
     );
   });
 
@@ -313,7 +330,9 @@ describe('enqueueEndedSessionWorkout (the session ended some other way)', () => 
     const cleared: WorkoutRunRecord[] = [];
     await clearWorkoutRunForSession(sessionId, (record) => cleared.push(record));
     const [record] = cleared;
-    if (!record) throw new Error('nothing was cleared');
+    if (!record) {
+      throw new Error('nothing was cleared');
+    }
     return record;
   }
 
@@ -365,7 +384,9 @@ describe('enqueueEndedSessionWorkout (the session ended some other way)', () => 
     // The End button's copy, then a minute of resolver errors kills it.
     await enqueueSessionWorkoutWrite(SESSION_ID, { queryClient });
     const [endCopy] = await peekPending(db, 1);
-    if (!endCopy) throw new Error('the End copy was not queued');
+    if (!endCopy) {
+      throw new Error('the End copy was not queued');
+    }
     await db.runAsync("UPDATE pending_mutations SET status = 'dead_letter', last_error = ? WHERE id = ?", [
       'INTERNAL_SERVER_ERROR',
       endCopy.id,

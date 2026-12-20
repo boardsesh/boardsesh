@@ -42,22 +42,34 @@ export type StoredLastConnectedBoard = {
 };
 
 function isStoredLastConnectedBoard(value: unknown): value is StoredLastConnectedBoard {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const candidate = value as Record<string, unknown>;
-  if (typeof candidate.configKey !== 'string') return false;
+  if (typeof candidate.configKey !== 'string') {
+    return false;
+  }
   const hasSerial = typeof candidate.serial === 'string';
   const hasDeviceId = typeof candidate.deviceId === 'string';
   // Reject stray non-string handles, and require at least one usable handle so a
   // config-only record can never be offered as a reconnect target.
-  if (candidate.serial !== undefined && !hasSerial) return false;
-  if (candidate.deviceId !== undefined && !hasDeviceId) return false;
-  if (!hasValidForgetAfter(candidate)) return false;
+  if (candidate.serial !== undefined && !hasSerial) {
+    return false;
+  }
+  if (candidate.deviceId !== undefined && !hasDeviceId) {
+    return false;
+  }
+  if (!hasValidForgetAfter(candidate)) {
+    return false;
+  }
   // The two handles are mutually exclusive by board generation (Aurora serial vs.
   // a serial-less box's device id) — the writer only ever sets one. Reject a record with
   // both rather than silently picking one, so a future writer bug that sets both
   // fails visibly (falls back to the picker) instead of reconnecting on an
   // unvalidated pairing.
-  if (hasSerial && hasDeviceId) return false;
+  if (hasSerial && hasDeviceId) {
+    return false;
+  }
   return hasSerial || hasDeviceId;
 }
 

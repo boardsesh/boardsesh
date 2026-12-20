@@ -33,16 +33,25 @@ export function RestTimerWorkoutPacingRow({ stage, inset = true }: RestTimerWork
   const stageName = workoutStageName(stage.kind, t, stage.isCoolDown === true);
   const summary = pacingSummary(stage, stageName, t);
 
-  const advance =
-    driverBlockedReason !== null
-      ? t('mobile.restTimer.autoAdvanceBlocked')
-      : stage.reps !== undefined
-        ? t('mobile.restTimer.workoutPacingAdvanceSet')
-        : stage.advanceOn === 'send'
-          ? t('mobile.restTimer.workoutPacingAdvanceSend')
-          : stage.advanceOn === 'tick'
-            ? t('mobile.restTimer.workoutPacingAdvanceTick')
-            : t('mobile.restTimer.workoutPacingAdvanceBeat');
+  const resolveAdvance = () => {
+    if (driverBlockedReason === 'personal') {
+      return t('mobile.restTimer.personalNoAdvance');
+    }
+    if (driverBlockedReason !== null) {
+      return t('mobile.restTimer.autoAdvanceBlocked');
+    }
+    if (stage.reps !== undefined) {
+      return t('mobile.restTimer.workoutPacingAdvanceSet');
+    }
+    if (stage.advanceOn === 'send') {
+      return t('mobile.restTimer.workoutPacingAdvanceSend');
+    }
+    if (stage.advanceOn === 'tick') {
+      return t('mobile.restTimer.workoutPacingAdvanceTick');
+    }
+    return t('mobile.restTimer.workoutPacingAdvanceBeat');
+  };
+  const advance = resolveAdvance();
 
   return (
     <View style={inset ? null : styles.cardBleed}>
@@ -84,6 +93,23 @@ function pacingSummary(stage: RestTimerStagePacing, stageName: string, t: Transl
           setRest,
         })
       : t('mobile.restTimer.workoutPacingSets', { stage: stageName, reps, setRest });
+  }
+  if (stagePacing.advanceOn === 'round') {
+    const { rounds } = stagePacing;
+    const roundRest = formatRestLength(rounds.restBetweenRoundsSeconds);
+    if (rounds.climbCount === 1) {
+      return t('mobile.restTimer.workoutPacingOneClimbRounds', {
+        stage: stageName,
+        count: rounds.roundCount,
+        roundRest,
+      });
+    }
+    return t('mobile.restTimer.workoutPacingRounds', {
+      stage: stageName,
+      count: rounds.climbCount,
+      climbRest: formatRestLength(stagePacing.restSeconds),
+      roundRest,
+    });
   }
   return t('mobile.restTimer.workoutPacingRest', {
     stage: stageName,

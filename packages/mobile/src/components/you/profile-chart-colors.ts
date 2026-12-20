@@ -69,7 +69,9 @@ function stablePaletteIndex(key: string): number {
 
 /** Color for a `${boardType}-${layoutId}` layout key. */
 export function layoutChartColor(layoutKey: string, colorScheme: ColorSchemeName = 'light'): string {
-  if (layoutColors[layoutKey]) return layoutColors[layoutKey][colorScheme];
+  if (layoutColors[layoutKey]) {
+    return layoutColors[layoutKey][colorScheme];
+  }
   return fallbackLayoutPalette[stablePaletteIndex(layoutKey)][colorScheme];
 }
 
@@ -83,7 +85,9 @@ export function gradeChartColor(gradeKey: string, colorScheme: ColorSchemeName =
   const hexColor = getGradeColor(gradeKey);
   // An unknown grade gets a plain grey mark: no hue, so it can't pass for a grade.
   // #B4B4B4 is 8.0:1 on the dark #1E1E1E card; #5E5E5E is 6.5:1 on white.
-  if (!hexColor) return colorScheme === 'dark' ? '#B4B4B4' : '#5E5E5E';
+  if (!hexColor) {
+    return colorScheme === 'dark' ? '#B4B4B4' : '#5E5E5E';
+  }
 
   const hex = hexColor.replace('#', '');
   const r = parseInt(hex.substring(0, 2), 16) / 255;
@@ -97,9 +101,13 @@ export function gradeChartColor(gradeKey: string, colorScheme: ColorSchemeName =
   if (max !== min) {
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-    else if (max === g) h = ((b - r) / d + 2) / 6;
-    else h = ((r - g) / d + 4) / 6;
+    if (max === r) {
+      h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    } else if (max === g) {
+      h = ((b - r) / d + 2) / 6;
+    } else {
+      h = ((r - g) / d + 4) / 6;
+    }
   }
 
   const hDeg = Math.round(h * 360);
@@ -185,7 +193,9 @@ export function buildSessionGradeBars(
   const ordered = [...distribution].sort((a, b) => gradeSortValue(a.grade) - gradeSortValue(b.grade));
   for (const item of ordered) {
     const total = item.flash + item.send;
-    if (total <= 0) continue;
+    if (total <= 0) {
+      continue;
+    }
     const label = formatGrade?.(item.grade) ?? item.grade;
     if (splitFlash) {
       const segments: ColoredBarSegment[] = [];

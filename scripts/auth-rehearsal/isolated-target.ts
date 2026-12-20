@@ -19,33 +19,49 @@ import { REHEARSAL_REDIS_IMAGE } from './owned-target';
 
 const createdTargets = new WeakSet<object>();
 export function requireCreatedIsolatedTarget(target: object): void {
-  if (!createdTargets.has(target)) throw new RehearsalSafetyError('OWNED_ISOLATED_TARGET_RECEIPT_REQUIRED');
+  if (!createdTargets.has(target)) {
+    throw new RehearsalSafetyError('OWNED_ISOLATED_TARGET_RECEIPT_REQUIRED');
+  }
 }
 function record(candidate: unknown): Record<string, unknown> {
-  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
     throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  }
   return candidate as Record<string, unknown>;
 }
 function one(serialized: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(serialized);
-  if (!Array.isArray(parsed) || parsed.length !== 1) throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  if (!Array.isArray(parsed) || parsed.length !== 1) {
+    throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  }
   return record(parsed[0]);
 }
 function text(candidate: unknown): string {
-  if (typeof candidate !== 'string') throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  if (typeof candidate !== 'string') {
+    throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  }
   return candidate;
 }
 function strings(candidate: unknown): string[] {
-  if (candidate == null) return [];
-  if (!Array.isArray(candidate) || candidate.some((entry) => typeof entry !== 'string'))
+  if (candidate == null) {
+    return [];
+  }
+  if (!Array.isArray(candidate) || candidate.some((entry) => typeof entry !== 'string')) {
     throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  }
   return candidate as string[];
 }
 function bindings(candidate: unknown): number {
-  if (candidate == null) return 0;
+  if (candidate == null) {
+    return 0;
+  }
   return Object.values(record(candidate)).reduce<number>((count, entries) => {
-    if (entries === null) return count;
-    if (!Array.isArray(entries)) throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+    if (entries === null) {
+      return count;
+    }
+    if (!Array.isArray(entries)) {
+      throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+    }
     return count + entries.length;
   }, 0);
 }
@@ -54,8 +70,12 @@ function resource(container: Record<string, unknown>): NamespaceResource {
   const host = record(container.HostConfig);
   const network = record(container.NetworkSettings);
   const mounts = container.Mounts;
-  if (!Array.isArray(mounts)) throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
-  if (bindings(host.PortBindings) !== 0) throw new RehearsalSafetyError('OWNED_NAMESPACE_PUBLICATION_FORBIDDEN');
+  if (!Array.isArray(mounts)) {
+    throw new RehearsalSafetyError('NAMESPACE_METADATA_REFUSED');
+  }
+  if (bindings(host.PortBindings) !== 0) {
+    throw new RehearsalSafetyError('OWNED_NAMESPACE_PUBLICATION_FORBIDDEN');
+  }
   return {
     id: text(container.Id),
     image: text(container.Image),
@@ -83,8 +103,9 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
   const nonce = randomBytes(16).toString('hex');
   const auditDirectory = fileURLToPath(new URL('../../.boardsesh/', import.meta.url));
   mkdirSync(auditDirectory, { recursive: true });
-  if (!lstatSync(auditDirectory).isDirectory() || lstatSync(auditDirectory).isSymbolicLink())
+  if (!lstatSync(auditDirectory).isDirectory() || lstatSync(auditDirectory).isSymbolicLink()) {
     throw new RehearsalSafetyError('OWNED_CREATION_AUDIT_REFUSED');
+  }
   const auditPath = `${auditDirectory}auth-rehearsal-creation-${nonce}.json`;
   const actions: Readonly<Record<string, unknown>>[] = [];
   function audit(action: Readonly<Record<string, unknown>>) {
@@ -108,7 +129,9 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
   }
   async function immutableImage(reference: string) {
     const id = await pinned(['image', 'inspect', reference, '--format', '{{.Id}}']);
-    if (!/^sha256:[a-f0-9]{64}$/.test(id)) throw new RehearsalSafetyError('PINNED_LOCAL_IMAGE_REQUIRED');
+    if (!/^sha256:[a-f0-9]{64}$/.test(id)) {
+      throw new RehearsalSafetyError('PINNED_LOCAL_IMAGE_REQUIRED');
+    }
     return id;
   }
   const postgresImage = await immutableImage(REHEARSAL_POSTGRES_IMAGE);
@@ -122,7 +145,9 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
     `${REHEARSAL_CONTAINER_LABEL}=${nonce}`,
     `boardsesh-auth-rehearsal-${nonce}`,
   ]);
-  if (!/^[a-f0-9]{64}$/.test(networkId)) throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+  if (!/^[a-f0-9]{64}$/.test(networkId)) {
+    throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+  }
   audit({ operation: 'network-create-internal', networkId });
   async function run(
     service: 'postgres' | 'redis' | 'runtime',
@@ -159,7 +184,9 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
       ],
       environment,
     );
-    if (!/^[a-f0-9]{64}$/.test(id)) throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+    if (!/^[a-f0-9]{64}$/.test(id)) {
+      throw new RehearsalSafetyError('OWNED_RESOURCE_ID_REQUIRED');
+    }
     audit({ operation: 'container-run', service, id, image: serviceImage, networkMode: namespace });
     return Object.freeze({ id, image: serviceImage });
   }
@@ -215,7 +242,9 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
   });
   let disposed = false;
   async function attest(): Promise<IsolatedNamespace> {
-    if (disposed) throw new RehearsalSafetyError('OWNED_TARGET_DISPOSED');
+    if (disposed) {
+      throw new RehearsalSafetyError('OWNED_TARGET_DISPOSED');
+    }
     const daemonId: unknown = JSON.parse(await pinned(['info', '--format', '{{json .ID}}']));
     const network = one(await pinned(['network', 'inspect', networkId]));
     return attestIsolatedNamespace(expected, {
@@ -238,9 +267,13 @@ export async function createIsolatedTarget(image: RuntimeImage, docker: DockerCo
     expected,
     attest,
     async dispose() {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       await attest();
-      for (const container of [runtime, redis, postgres]) await pinned(['rm', '--force', container.id]);
+      for (const container of [runtime, redis, postgres]) {
+        await pinned(['rm', '--force', container.id]);
+      }
       await pinned(['network', 'rm', networkId]);
       disposed = true;
       audit({ operation: 'owned-dispose-complete' });

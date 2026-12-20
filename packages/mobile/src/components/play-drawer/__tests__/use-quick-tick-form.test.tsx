@@ -37,8 +37,11 @@ const saveMock = vi.hoisted(() => {
     mutateAsync: vi.fn((_input: unknown) => ({
       // oxlint-disable-next-line unicorn/no-thenable -- a save double that settles before it returns
       then: (onSaved: (result: unknown) => void, onFailed: (error: unknown) => void) => {
-        if (state.failure) onFailed(state.failure);
-        else onSaved(undefined);
+        if (state.failure) {
+          onFailed(state.failure);
+        } else {
+          onSaved(undefined);
+        }
       },
     })),
   };
@@ -94,6 +97,15 @@ const activeBoardState = vi.hoisted(() => ({
 }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
+}));
+// The gym roster and the climber's boards are queries; these tests run with the
+// active board alone.
+vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
+  useReachableBoardKeys: () => new Set<string>(),
+  useGymWallKeys: () => ({ keys: new Set<string>(), listingKnown: false }),
+}));
+vi.mock('../../../hooks/use-climber-boards', () => ({
+  useClimberBoards: () => ({ viewerUserId: null, boards: [] }),
 }));
 vi.mock('../../../hooks/use-local-ticks', () => ({ useLocalPendingTicks: () => ({ data: 0 }) }));
 // Connectivity drives which save-failure message the form shows (issue #4315).

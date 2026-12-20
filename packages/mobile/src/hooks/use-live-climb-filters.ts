@@ -37,7 +37,9 @@ export function useLiveClimbFilters<S extends ClimbFilterSelection>(options: Liv
   // already open, so a caller can tell a real opening from a no-op.
   const openFilters = useCallback((): boolean => {
     const { scopeKey } = optionsRef.current;
-    if (scopeKey === null || sessionRef.current?.scopeKey === scopeKey) return false;
+    if (scopeKey === null || sessionRef.current?.scopeKey === scopeKey) {
+      return false;
+    }
     const nextSession = { id: ++nextSessionIdRef.current, scopeKey };
     sessionRef.current = nextSession;
     setSession(nextSession);
@@ -58,8 +60,9 @@ export function useLiveClimbFilters<S extends ClimbFilterSelection>(options: Liv
         currentSession &&
         currentSession.id === session?.id &&
         currentSession.scopeKey === optionsRef.current.scopeKey
-      )
+      ) {
         callback();
+      }
     },
     [session?.id],
   );
@@ -71,8 +74,9 @@ export function useLiveClimbFilters<S extends ClimbFilterSelection>(options: Liv
         !currentSession ||
         currentSession.id !== session?.id ||
         currentSession.scopeKey !== optionsRef.current.scopeKey
-      )
+      ) {
         return;
+      }
       // Synchronous snapshot: a last tap followed by a close in the same batch
       // must finalize the selection even before the parent's next render.
       selectionRef.current = { ...selectionRef.current, filters, boardFilters };
@@ -83,8 +87,13 @@ export function useLiveClimbFilters<S extends ClimbFilterSelection>(options: Liv
 
   const closeFilters = useCallback(() => {
     const currentSession = sessionRef.current;
-    if (!currentSession || currentSession.id !== session?.id || currentSession.scopeKey !== optionsRef.current.scopeKey)
+    if (
+      !currentSession ||
+      currentSession.id !== session?.id ||
+      currentSession.scopeKey !== optionsRef.current.scopeKey
+    ) {
       return;
+    }
     const finalSelection = selectionRef.current;
     sessionRef.current = null;
     setSession(null);
@@ -92,7 +101,9 @@ export function useLiveClimbFilters<S extends ClimbFilterSelection>(options: Liv
   }, [session?.id]);
 
   useEffect(() => {
-    if (sessionRef.current && sessionRef.current.scopeKey !== options.scopeKey) hideFilters();
+    if (sessionRef.current && sessionRef.current.scopeKey !== options.scopeKey) {
+      hideFilters();
+    }
   }, [options.scopeKey, hideFilters]);
 
   useEffect(
@@ -138,13 +149,15 @@ export function useDebouncedClimbFilterSelection<S extends ClimbFilterSelection>
     return () => clearTimeout(timeout);
   }, [selection, editing, scopeKey, sessionId]);
 
-  return useMemo(
-    () =>
-      !editing
-        ? selection
-        : settled.scopeKey === scopeKey && settled.sessionId === sessionId
-          ? settled.selection
-          : sessionStartRef.current.selection,
-    [selection, editing, scopeKey, sessionId, settled],
-  );
+  return useMemo(() => {
+    if (!editing) {
+      return selection;
+    } else {
+      if (settled.scopeKey === scopeKey && settled.sessionId === sessionId) {
+        return settled.selection;
+      } else {
+        return sessionStartRef.current.selection;
+      }
+    }
+  }, [selection, editing, scopeKey, sessionId, settled]);
 }

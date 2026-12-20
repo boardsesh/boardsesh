@@ -39,8 +39,8 @@ export type BarTopLabelLayout = {
   rotated: boolean;
   /** Bottom margin that lifts the label clear of the bar it belongs to. */
   marginBottom: number;
-  /** Extra vertical room the label needs above a plain one-line label. */
-  headroom: number;
+  /** How far the label reaches above the top of its bar, gap included. */
+  extent: number;
 };
 
 /**
@@ -70,7 +70,7 @@ export function computeBarTopLabelLayout(
       left: Math.round((barWidth - width) / 2),
       rotated: false,
       marginBottom: BASE_LABEL_GAP,
-      headroom: 0,
+      extent: lineHeight + BASE_LABEL_GAP,
     };
   }
 
@@ -81,6 +81,24 @@ export function computeBarTopLabelLayout(
     // The rotation pivots on the label's centre, so half of it would swing down
     // over the bar. Push the whole box up by that half before it turns.
     marginBottom: Math.round((textWidth - lineHeight) / 2) + BASE_LABEL_GAP,
-    headroom: Math.max(0, textWidth - lineHeight),
+    // Turned on end, the label is as tall as its text is wide.
+    extent: Math.max(textWidth, lineHeight) + BASE_LABEL_GAP,
   };
+}
+
+/**
+ * Top of the value range for a bar chart that prints a count above each bar.
+ *
+ * Fitting the range to the biggest bar alone would push that bar's label out
+ * of the plot, where the chart's scroll view clips it. Stretching the range
+ * keeps `labelExtent` px free above the tallest bar, so the bar still reaches
+ * near the top of the plot whether the biggest count is 3 or 300. The label is
+ * never allowed more than half the plot.
+ */
+export function valueRangeWithLabelRoom(maxValue: number, plotHeight: number, labelExtent: number): number {
+  if (plotHeight <= 0 || maxValue <= 0) {
+    return Math.max(maxValue, 1);
+  }
+  const barRoom = Math.max(plotHeight - Math.max(labelExtent, 0), plotHeight / 2);
+  return (maxValue * plotHeight) / barRoom;
 }

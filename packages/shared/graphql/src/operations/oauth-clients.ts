@@ -26,6 +26,9 @@ const OAUTH_CLIENT_FIELDS = `
   maxActiveConnections
   maxNewConnectionsPerDay
   activeConnections
+  acceptedTermsVersion
+  acceptedTermsCurrent
+  canAcceptTerms
 `;
 
 export const GET_MY_OAUTH_CLIENTS = gql`
@@ -52,6 +55,14 @@ export const CREATE_OAUTH_CLIENT = gql`
 export const UPDATE_OAUTH_CLIENT = gql`
   mutation UpdateOAuthClient($input: UpdateOAuthClientInput!) {
     updateOAuthClient(input: $input) {
+      ${OAUTH_CLIENT_FIELDS}
+    }
+  }
+`;
+
+export const ACCEPT_OAUTH_CLIENT_TERMS = gql`
+  mutation AcceptOAuthClientTerms($clientId: ID!, $acceptedTermsVersion: String!) {
+    acceptOAuthClientTerms(clientId: $clientId, acceptedTermsVersion: $acceptedTermsVersion) {
       ${OAUTH_CLIENT_FIELDS}
     }
   }
@@ -86,6 +97,9 @@ export type CreateOAuthClientMutationResponse = { createOAuthClient: OAuthClient
 export type UpdateOAuthClientMutationVariables = { input: UpdateOAuthClientInput };
 export type UpdateOAuthClientMutationResponse = { updateOAuthClient: OAuthClient };
 
+export type AcceptOAuthClientTermsMutationVariables = { clientId: string; acceptedTermsVersion: string };
+export type AcceptOAuthClientTermsMutationResponse = { acceptOAuthClientTerms: OAuthClient };
+
 export type RotateOAuthClientSecretMutationVariables = { clientId: string };
 export type RotateOAuthClientSecretMutationResponse = { rotateOAuthClientSecret: OAuthClientCredentials };
 
@@ -111,3 +125,5 @@ export const CONFIRM_PARTNER_DEVELOPER_EMAIL = gql`
   }
 `;
 export type PartnerDeveloperEmailStatusResponse = { partnerDeveloperEmailStatus: { email: string; verified: boolean } };
+/** False when the address was already proven, so nothing was sent. */
+export type RequestPartnerDeveloperEmailResponse = { requestPartnerDeveloperEmail: boolean };

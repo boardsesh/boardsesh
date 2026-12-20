@@ -12,6 +12,7 @@ vi.mock('../../PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -237,6 +238,17 @@ vi.mock('../../../theme/ios-colors', () => ({
 vi.mock('../../../theme/layout', () => ({ glassSize: { mini: 32, hero: 56 } }));
 const haptics = vi.hoisted(() => ({ hapticMedium: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../../lib/haptics', () => haptics);
+// The Mirror button's badge reads one indexed logbook lookup; here only what it is handed and what it draws.
+const mirrorBadge = vi.hoisted(() => ({
+  status: null as 'flash' | 'send' | 'attempt' | null,
+  targets: [] as unknown[],
+}));
+vi.mock('../../../hooks/use-mirror-badge-status', () => ({
+  useMirrorBadgeStatus: (target: unknown) => {
+    mirrorBadge.targets.push(target);
+    return target ? mirrorBadge.status : null;
+  },
+}));
 
 import { PlayDrawerActionBar } from '../PlayDrawerActionBar';
 import { DEFAULT_PLAYER_BUTTONS } from '../../../lib/player-buttons';
@@ -455,14 +467,19 @@ describe('PlayDrawerActionBar', () => {
     themeState.scheme = scheme;
     const props = { ...baseProps, buttons: DEFAULT_PLAYER_BUTTONS, previousNext: false, ascentCount: 0 };
     const rendered = render(createElement(PlayDrawerActionBar, props));
-    const expectedColor =
-      variant === 'liquidGlass'
-        ? scheme === 'dark'
-          ? '#FFFFFF'
-          : '#1C1C1E'
-        : scheme === 'dark'
-          ? '#D0D0D0'
-          : '#3C3C43';
+    const resolveExpectedColor = () => {
+      if (variant === 'liquidGlass') {
+        if (scheme === 'dark') {
+          return '#FFFFFF' as const;
+        }
+        return '#1C1C1E' as const;
+      }
+      if (scheme === 'dark') {
+        return '#D0D0D0' as const;
+      }
+      return '#3C3C43' as const;
+    };
+    const expectedColor = resolveExpectedColor();
     for (const ascentCount of [0, 1, 140]) {
       rendered.rerender(createElement(PlayDrawerActionBar, { ...props, ascentCount }));
       const tick = rendered.container.querySelector('[data-icon="tick.fill"]');
@@ -472,7 +489,16 @@ describe('PlayDrawerActionBar', () => {
       expect(tick?.getAttribute('data-icon-size')).toBe('56');
       const target = rendered.getByTestId('play-drawer-tick');
       expect(target.getAttribute('data-background')).toBeNull();
-      expect(target.textContent).toBe(ascentCount === 0 ? '' : ascentCount === 140 ? '99+' : '1');
+      const resolveExpectedAscentBadge = () => {
+        if (ascentCount === 0) {
+          return '' as const;
+        }
+        if (ascentCount === 140) {
+          return '99+' as const;
+        }
+        return '1' as const;
+      };
+      expect(target.textContent).toBe(resolveExpectedAscentBadge());
     }
   });
 
@@ -874,7 +900,9 @@ describe('PlayDrawerActionBar (anonymous viewer)', () => {
 describe('PlayDrawerActionBar haptics', () => {
   function press(container: HTMLElement, selector: string) {
     const node = container.querySelector(selector);
-    if (!node) throw new Error(`nothing matches ${selector}`);
+    if (!node) {
+      throw new Error(`nothing matches ${selector}`);
+    }
     fireEvent.click(node);
   }
 
@@ -1034,7 +1062,9 @@ describe('PlayDrawerActionBar (timed workout block)', () => {
     const primaryRow = view.container.querySelector('[data-testid="play-drawer-action-bar-primary-row"]');
     expect(primaryRow).not.toBeNull();
     expect(primaryRow).not.toBe(workoutRow);
-    for (const slot of primaryRow?.children ?? []) expect(workoutSlots).not.toContain(slot);
+    for (const slot of primaryRow?.children ?? []) {
+      expect(workoutSlots).not.toContain(slot);
+    }
     expect(primaryRow?.children).toHaveLength(5);
 
     view.rerender(createElement(PlayDrawerActionBar, workoutProps));
@@ -1186,8 +1216,10 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
     const onToggleFavorite = vi.fn();
     const onOpenAngleSelector = vi.fn();
     const handlers = { onToggleFavorite, onOpenAngleSelector };
+    const client = new QueryClient();
     const rendered = render(
       createElement(HeldBar, { live: limitTarget, committedQueueItemUuid: 'item-1', ...handlers }),
+      { wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children) },
     );
     // The beat: the wall moves to the cool-down climb, which has no Fell / Sent.
     rendered.rerender(createElement(HeldBar, { live: null, committedQueueItemUuid: 'item-cool', ...handlers }));
@@ -1292,5 +1324,53 @@ describe('PlayDrawerActionBar: where the wall button spans its row', () => {
       createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: favoriteAndShare, onShare: undefined }),
     );
     expect(spansRow(nothingToShare.container)).toBe('true');
+  });
+});
+
+describe('PlayDrawerActionBar: the mirror result on the Mirror button', () => {
+  const target = { boardName: 'tension' as const, climbUuid: 'c1', angle: 40, holdsRevisionNumber: null };
+  const mirrorButton = (container: HTMLElement) => container.querySelector('[data-action^="mirror"]');
+
+  beforeEach(() => {
+    mirrorBadge.status = null;
+    mirrorBadge.targets = [];
+  });
+
+  it('draws nothing while the mirror is untried, and keeps the plain label', () => {
+    const { container } = render(<PlayDrawerActionBar {...baseProps} mirrorBadgeTarget={target} />);
+    expect(mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]')).toBeNull();
+    expect(mirrorButton(container)?.getAttribute('data-label')).toBe('playView.actionBar.mirrorAria');
+  });
+
+  it.each([
+    ['send', 'check.small', 'playView.actionBar.mirrorBadgeSentAria'],
+    ['flash', 'flash.fill', 'playView.actionBar.mirrorBadgeFlashedAria'],
+    ['attempt', 'close', 'playView.actionBar.mirrorBadgeTriedAria'],
+  ] as const)('wears a %s and says it, toggle on or off', (status, glyph, label) => {
+    mirrorBadge.status = status;
+    for (const isMirrored of [false, true]) {
+      const { container, unmount } = render(
+        <PlayDrawerActionBar {...baseProps} isMirrored={isMirrored} mirrorBadgeTarget={target} />,
+      );
+      const badge = mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]');
+      expect(badge?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe(glyph);
+      expect(mirrorButton(container)?.getAttribute('data-label')).toBe(label);
+      unmount();
+    }
+  });
+
+  it('draws the 9pt glyph on the large first-row button', () => {
+    mirrorBadge.status = 'send';
+    const large = render(<PlayDrawerActionBar {...baseProps} mirrorBadgeTarget={target} />);
+    expect(mirrorButton(large.container)?.getAttribute('data-size')).toBe('lg');
+    const badge = mirrorButton(large.container)?.querySelector('[data-testid="toggle-status-badge"]');
+    expect(badge?.querySelector('[data-icon]')?.getAttribute('data-icon-size')).toBe('9');
+  });
+
+  it('asks for nothing without a target: the switch is off or the board cannot mirror', () => {
+    mirrorBadge.status = 'send';
+    const { container } = render(<PlayDrawerActionBar {...baseProps} />);
+    expect(mirrorButton(container)?.querySelector('[data-testid="toggle-status-badge"]')).toBeNull();
+    expect(mirrorBadge.targets.every((handed) => handed === null)).toBe(true);
   });
 });

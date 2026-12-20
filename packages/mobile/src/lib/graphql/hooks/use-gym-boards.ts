@@ -6,7 +6,8 @@
 // which was split out for the same reason). Re-exported from the barrel so
 // callers keep one import path.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   GET_GYM_BOARDS_FOR_SWITCHER,
@@ -48,7 +49,9 @@ function boardsAtGymFromRoster(
   roster: GetMyBoardsQueryResponse | undefined,
   gymUuid: string | null,
 ): GetGymBoardsForSwitcherQueryResponse | undefined {
-  if (!roster || gymUuid == null) return undefined;
+  if (!roster || gymUuid == null) {
+    return undefined;
+  }
   const boardsAtGym = roster.myBoards.boards.filter((board) => board.gymUuid === gymUuid);
   return boardsAtGym.length > 0 ? { gymBoards: boardsAtGym } : undefined;
 }
@@ -68,7 +71,9 @@ async function requestGymBoards(gymUuid: string | null): Promise<GetGymBoardsFor
       gymUuid,
     });
   } catch (error) {
-    if (extractGraphqlCode(error) === 'NOT_FOUND') return { gymBoards: [] };
+    if (extractGraphqlCode(error) === 'NOT_FOUND') {
+      return { gymBoards: [] };
+    }
     throw error;
   }
 }
@@ -87,6 +92,12 @@ async function requestGymBoards(gymUuid: string | null): Promise<GetGymBoardsFor
  */
 export function useGymBoards(gymUuid: string | null) {
   const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const selectVisibleBoards = useCallback(
+    (response: GetGymBoardsForSwitcherQueryResponse) =>
+      response.gymBoards.filter((board) => isBoardConfigVisible(board)),
+    [isBoardConfigVisible],
+  );
   // Read rather than subscribe: the roster only matters for the first paint, and
   // `useMyBoards` already re-renders the surfaces that care when it changes.
   const cachedRoster = queryClient.getQueryData<GetMyBoardsQueryResponse>(myBoardsQueryKey());
@@ -97,7 +108,7 @@ export function useGymBoards(gymUuid: string | null) {
   return useQuery({
     queryKey: gymBoardsQueryKey(gymUuid),
     queryFn: () => requestGymBoards(gymUuid),
-    select: (data) => data.gymBoards,
+    select: selectVisibleBoards,
     enabled: gymUuid != null,
     staleTime: GYM_BOARDS_STALE_TIME_MS,
     gcTime: GYM_BOARDS_GC_TIME_MS,

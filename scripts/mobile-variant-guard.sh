@@ -79,7 +79,11 @@ fi
 #    it on the expanded-hero (collapsed=false) path; PlaylistDetailView asks for the
 #    collapsed form on Material, which returns a variant-branched GlassIconButton
 #    overflow instead. So it never renders on Android Material.
-GLASS_CHROME_ALLOWLIST='playlist/PlaylistOwnerToolbar\.tsx'
+#  - ProfileTrailingActions: GlassProfileTrailingActions (the Profile's Logbook + Share
+#    island) is mounted only from ProfileTopChrome's Liquid Glass branch and, in the
+#    stories, from a selectByVariant whose Material side is MaterialLogbookAction, the
+#    bare app-bar glyph from the same file.
+GLASS_CHROME_ALLOWLIST='playlist/PlaylistOwnerToolbar\.tsx|you/ProfileTrailingActions\.tsx'
 
 glass_chrome_unbranched=''
 while IFS= read -r file; do

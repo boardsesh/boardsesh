@@ -24,7 +24,9 @@ const measured: Measured[] = listCatalogueEntries().flatMap((entry) => {
       size_id: entry.sizeId,
       set_ids: entry.setIds,
     });
-    if (!boardDetails.boardWidth || !boardDetails.boardHeight) return [];
+    if (!boardDetails.boardWidth || !boardDetails.boardHeight) {
+      return [];
+    }
     const { outputWidth } = buildRenderConfig({
       boardName: entry.boardName,
       boardDetails,

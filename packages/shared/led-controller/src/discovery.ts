@@ -5,12 +5,18 @@ const MAX_HOSTS = 254;
 
 function parseIpv4(address: string): number | null {
   const parts = address.trim().split('.');
-  if (parts.length !== 4) return null;
+  if (parts.length !== 4) {
+    return null;
+  }
   let value = 0;
   for (const part of parts) {
-    if (!/^\d{1,3}$/u.test(part)) return null;
+    if (!/^\d{1,3}$/u.test(part)) {
+      return null;
+    }
     const octet = Number(part);
-    if (octet > 255) return null;
+    if (octet > 255) {
+      return null;
+    }
     value = value * 256 + octet;
   }
   return value;
@@ -27,19 +33,25 @@ function formatIpv4(value: number): string {
  */
 export function wledScanHosts(ipAddress: string, subnetMask?: string | null): string[] {
   const ip = parseIpv4(ipAddress);
-  if (ip === null || !isPrivateIpv4(ip)) return [];
+  if (ip === null || !isPrivateIpv4(ip)) {
+    return [];
+  }
   const mask = subnetMask ? parseIpv4(subnetMask) : null;
   // Prefix length of the mask; anything wider than /24 is narrowed to /24.
   let prefix = 24;
   if (mask !== null) {
     const bits = mask.toString(2).padStart(32, '0');
-    if (/^1*0*$/u.test(bits)) prefix = Math.max(24, bits.indexOf('0') === -1 ? 32 : bits.indexOf('0'));
+    if (/^1*0*$/u.test(bits)) {
+      prefix = Math.max(24, bits.indexOf('0') === -1 ? 32 : bits.indexOf('0'));
+    }
   }
   const size = 2 ** (32 - prefix);
   const network = ip - (ip % size);
   const hosts: string[] = [];
   for (let host = network + 1; host < network + size - 1 && hosts.length < MAX_HOSTS; host++) {
-    if (host !== ip) hosts.push(formatIpv4(host));
+    if (host !== ip) {
+      hosts.push(formatIpv4(host));
+    }
   }
   return hosts;
 }
@@ -78,16 +90,22 @@ export async function discoverLedControllers(
       const url = `http://${hosts[order]}`;
       try {
         const info = await probe(url, abort.signal);
-        if (abort.signal.aborted) return;
+        if (abort.signal.aborted) {
+          return;
+        }
         const controller = { ...info, url };
         found.push({ order, controller });
         onFound?.(controller);
       } catch (error) {
-        if (error instanceof LedControllerError && error.code === 'cancelled') return;
+        if (error instanceof LedControllerError && error.code === 'cancelled') {
+          return;
+        }
         // Nothing there, or not WLED: keep looking.
       }
       checked++;
-      if (!abort.signal.aborted) onProgress?.(checked, hosts.length);
+      if (!abort.signal.aborted) {
+        onProgress?.(checked, hosts.length);
+      }
     }
   }
   try {
@@ -95,6 +113,8 @@ export async function discoverLedControllers(
   } finally {
     signal?.removeEventListener('abort', cancel);
   }
-  if (signal?.aborted) throw new LedControllerError('cancelled');
+  if (signal?.aborted) {
+    throw new LedControllerError('cancelled');
+  }
   return found.sort((left, right) => left.order - right.order).map(({ controller }) => controller);
 }

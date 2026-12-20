@@ -15,7 +15,9 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('@/app/lib/server-popular-configs', () => ({ getAllBoardConfigsOrThrow: () => state.configs() }));
 vi.mock('../server-setter-data', () => ({
   getSetterPageData: async (): Promise<SetterPageData> => {
-    if (state.dataDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, state.dataDelayMs));
+    if (state.dataDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, state.dataDelayMs));
+    }
     return {
       username: 'marco',
       climbs: [

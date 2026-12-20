@@ -2,18 +2,19 @@ import { expect, test } from '@playwright/test';
 import * as oauth from 'oauth4webapi';
 import { CREATE_OAUTH_CLIENT, SAVE_TICK } from '@boardsesh/graphql/operations';
 import { edgeFetch } from './edge';
+import { LEGACY_COOKIE, LOGIN_COOKIE, SESSION_COOKIE_NAME } from '../e2e/browser-session/stack';
 import {
+  disconnectInConnectedApps,
   firstPartyToken,
   graphqlFromWww,
   newVisitor,
   signInOnLoginPage,
+  signInToConsent,
   startLoopbackRedirect,
-  visitWithSignInReady,
 } from './helpers';
 import {
   API_HOST,
   E2E_DEVELOPER_TERMS_VERSION,
-  GRAPHQL_URL,
   ISSUER,
   RESOURCE,
   WS_HOST,
@@ -65,9 +66,10 @@ test.describe.configure({ mode: 'serial' });
 
 test('an app registers, connects a climber on www, syncs the logbook, refreshes and is disconnected', async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
   const stack = readStack(browser.browserType().name(), 'journey');
+  expect(stack.canonicalSession).toBe(testInfo.config.metadata.firstPartySessionMode === 'better-auth');
   const appFetch = edgeFetch(stack.appEdgePort, stack.certificatePem, [API_HOST, WS_HOST, WWW_HOST]);
   const viaEdge = { [oauth.customFetch]: appFetch };
 
@@ -138,20 +140,23 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     // 3. The climber signs in on www and approves on the consent page.
     // -------------------------------------------------------------------
     const climber = await newVisitor(browser, stack);
-    await visitWithSignInReady(climber.page, authorizeUrl.toString());
-    await climber.page.waitForURL((url) => url.origin === WWW_ORIGIN && url.pathname === '/oauth/sign-in');
-    await expect(climber.page.getByRole('heading', { name: 'Sign in to connect an app' })).toBeVisible();
-    await climber.page.getByLabel('Email').fill(stack.climber.email);
-    await climber.page.getByLabel('Password').fill(stack.climber.password);
-    await climber.page.getByRole('button', { name: 'Sign in', exact: true }).click();
-
-    // Back through authorize, now with a fresh www session, onto the consent screen.
-    await climber.page.waitForURL((url) => url.origin === WWW_ORIGIN && url.pathname === '/oauth/consent', {
-      timeout: 60_000,
-    });
-    await expect(
-      climber.page.getByRole('heading', { name: `Connect ${APP_NAME} to your Boardsesh account?` }),
-    ).toBeVisible();
+    if (stack.canonicalSession) {
+      await signInOnLoginPage(climber.page, stack.climber);
+      await climber.context.clearCookies({ name: LEGACY_COOKIE });
+      for (const origin of [WWW_ORIGIN, ISSUER]) {
+        const credentialNames = (await climber.context.cookies(origin))
+          .map((cookie) => cookie.name)
+          .filter((name) => SESSION_COOKIE_NAME.test(name));
+        expect(credentialNames).toEqual([LOGIN_COOKIE]);
+      }
+      await climber.page.goto(authorizeUrl.toString());
+      await expect(
+        climber.page.getByRole('heading', { name: `Connect ${APP_NAME} to your Boardsesh account?` }),
+      ).toBeVisible();
+      await expect(climber.page.getByText(`Signed in as ${stack.climber.email}.`)).toBeVisible();
+    } else {
+      await signInToConsent(climber.page, authorizeUrl.toString(), stack.climber, APP_NAME);
+    }
     await expect(climber.page.getByText(`Made by ${PUBLISHER_NAME}`)).toBeVisible();
     await expect(climber.page.getByText('See every tick in your logbook, on every board')).toBeVisible();
     await expect(climber.page.getByText('See your display name and profile photo')).toBeVisible();
@@ -210,9 +215,13 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     const readChanges = async (cursor?: string): Promise<LogbookPage> => {
       for (let attempt = 0; attempt < 20; attempt += 1) {
         const query = new URLSearchParams({ limit: '100' });
-        if (cursor) query.set('cursor', cursor);
+        if (cursor) {
+          query.set('cursor', cursor);
+        }
         const response = await callApi(`/v1/logbook/changes?${query}`);
-        if (response.status === 200) return (await response.json()) as LogbookPage;
+        if (response.status === 200) {
+          return (await response.json()) as LogbookPage;
+        }
         // A snapshot being built answers 503 with Retry-After; a real client waits.
         if (response.status === 503) {
           const waitSeconds = Math.min(Number(response.headers.get('retry-after')) || 1, 2);
@@ -227,14 +236,20 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     const mirror = new Map<string, NonNullable<LogbookPage['changes'][number]['tick']>>();
     const apply = (page: LogbookPage) => {
       for (const change of page.changes) {
-        if (change.type === 'tick' && change.tick) mirror.set(change.tick.id, change.tick);
-        if (change.type === 'tick.deleted' && change.id) mirror.delete(change.id);
+        if (change.type === 'tick' && change.tick) {
+          mirror.set(change.tick.id, change.tick);
+        }
+        if (change.type === 'tick.deleted' && change.id) {
+          mirror.delete(change.id);
+        }
       }
     };
     let snapshotPage = await readChanges();
     apply(snapshotPage);
     for (let pages = 1; snapshotPage.hasMore; pages += 1) {
-      if (pages > 50) throw new Error('The bootstrap never finished.');
+      if (pages > 50) {
+        throw new Error('The bootstrap never finished.');
+      }
       snapshotPage = await readChanges(snapshotPage.cursor);
       apply(snapshotPage);
     }
@@ -270,7 +285,9 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     });
     expect(saved.body.errors).toBeUndefined();
     const savedTick = saved.body.data?.saveTick as { uuid: string } | undefined;
-    if (!savedTick) throw new Error('saveTick returned no tick.');
+    if (!savedTick) {
+      throw new Error('saveTick returned no tick.');
+    }
     const newTickId = savedTick.uuid;
 
     // The feed serves a change once every write that started before it has
@@ -320,27 +337,11 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     // 9. The climber disconnects in Connected apps on www; the app's next
     //    call is refused.
     // -------------------------------------------------------------------
-    await climber.page.goto(`${WWW_ORIGIN}/settings`);
-    const connectedApps = climber.page.getByRole('region', { name: 'Connected apps' });
-    // The row the www settings page shows for this app; it opens the app's detail.
-    await connectedApps.getByRole('button', { name: new RegExp(APP_NAME) }).click();
-    const detail = climber.page.getByRole('dialog', { name: APP_NAME });
-    await expect(detail.getByRole('heading', { name: `What ${APP_NAME} can do`, exact: true })).toBeVisible();
-    await expect(detail.getByText('Sees every tick in your logbook, on every board')).toBeVisible();
-    await expect(detail.getByText('Sees your display name and profile photo')).toBeVisible();
-    await expect(detail.getByText('Keeps this access until you disconnect it')).toBeVisible();
-    await detail.getByRole('button', { name: `Disconnect ${APP_NAME}` }).click();
-    // Through the console's `disconnectApp` mutation, with the climber's own session.
-    const disconnectRequest = climber.page.waitForRequest(
-      (request) => request.url() === GRAPHQL_URL && (request.postData() ?? '').includes('disconnectApp'),
-    );
-    const confirm = climber.page.getByRole('dialog', { name: `Disconnect ${APP_NAME}?` });
-    await confirm.getByRole('button', { name: 'Disconnect', exact: true }).click();
-    const disconnectResponse = await (await disconnectRequest).response();
-    expect(disconnectResponse?.status()).toBe(200);
-    expect(await disconnectResponse?.json()).toEqual({ data: { disconnectApp: true } });
-    await expect(climber.page.getByText(`${APP_NAME} disconnected`)).toBeVisible();
-    await expect(connectedApps.getByRole('button', { name: new RegExp(APP_NAME) })).toHaveCount(0);
+    await disconnectInConnectedApps(climber.page, APP_NAME, async (detail) => {
+      await expect(detail.getByText('Sees every tick in your logbook, on every board')).toBeVisible();
+      await expect(detail.getByText('Sees your display name and profile photo')).toBeVisible();
+      await expect(detail.getByText('Keeps this access until you disconnect it')).toBeVisible();
+    });
 
     const afterDisconnect = await callApi('/v1/me');
     expect(afterDisconnect.status).toBe(401);

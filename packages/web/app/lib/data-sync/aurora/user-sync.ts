@@ -134,7 +134,9 @@ export async function upsertTableData(
   data: Record<string, string>[],
   logger: AuroraProxySyncLogger = DEFAULT_AURORA_PROXY_SYNC_LOGGER,
 ) {
-  if (data.length === 0) return;
+  if (data.length === 0) {
+    return;
+  }
 
   switch (tableName) {
     case 'users': {
@@ -347,7 +349,9 @@ export async function upsertTableData(
             });
         }
 
-        if (!nextAuthUserId) return;
+        if (!nextAuthUserId) {
+          return;
+        }
 
         // The lock set makes this single fresh owner query stable for the rest of
         // the transaction. A second query is reserved for the unexpected SQL
@@ -455,7 +459,9 @@ export async function upsertTableData(
               const climbAngle = climb.angle ?? null;
               const climbPosition = climb.position ?? i;
 
-              if (typeof climbUuid !== 'string') continue;
+              if (typeof climbUuid !== 'string') {
+                continue;
+              }
               if (seenClimbUuids.has(climbUuid)) {
                 droppedDuplicateClimbs++;
                 continue;

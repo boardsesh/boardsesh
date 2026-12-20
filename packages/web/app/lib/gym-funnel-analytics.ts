@@ -1,5 +1,5 @@
 import type { AnalyticsPropertyValue, GymClaimViewerState, GymFunnelEventName } from '@boardsesh/analytics';
-import { track } from './analytics';
+import { track } from './analytics-capture';
 
 /**
  * The one bridge between the gym funnel event contract

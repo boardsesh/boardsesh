@@ -195,7 +195,9 @@ vi.mock('expo-router', () => ({
 vi.mock('../../../hooks/use-header-actions', () => ({
   ownHeaderRight: (headerRight: unknown) => ({ headerRight, unstable_headerRightItems: undefined }),
   useHeaderActions: (actions: { leading?: HeaderLeading; trailing?: HeaderTrailing; trailingAccessory?: unknown }) => {
-    if (actions.leading) header.leading = actions.leading;
+    if (actions.leading) {
+      header.leading = actions.leading;
+    }
     if (actions.trailing || actions.trailingAccessory != null) {
       header.trailing = actions.trailing ?? null;
       header.accessory = actions.trailingAccessory ?? null;
@@ -340,7 +342,8 @@ vi.mock('../../Button', () => ({
     createElement('button', { onClick: onPress }, title),
 }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('i') }));
-vi.mock('../../board-discovery/GymPickerSheet', () => ({ GymPickerSheet: () => null }));
+// The gym row pushes a route; its own suite covers the handoff.
+vi.mock('../../../lib/boards/use-gym-picker-route', () => ({ useGymPickerRoute: () => () => undefined }));
 // The rename sheet is a native sheet; here it is a field that hands its value
 // straight back, as Done would.
 vi.mock('../SprayWallNameSheet', () => ({
@@ -442,7 +445,9 @@ function mountWizard() {
 function lastAlertButton(label: string): { onPress: () => void } {
   const buttons = alertMock.mock.calls.at(-1)?.[2] as { text: string; onPress: () => void }[];
   const found = buttons.find((button) => button.text === label);
-  if (!found) throw new Error(`no alert button "${label}"`);
+  if (!found) {
+    throw new Error(`no alert button "${label}"`);
+  }
   return found;
 }
 
@@ -1243,7 +1248,9 @@ describe('the header', () => {
     expect(routerMock.back).not.toHaveBeenCalled();
 
     // Unfocused, it stops listening.
-    if (typeof unsubscribe === 'function') unsubscribe();
+    if (typeof unsubscribe === 'function') {
+      unsubscribe();
+    }
     expect(hardwareBack.handler).toBeNull();
   });
 });
@@ -1288,6 +1295,10 @@ describe('the opener', () => {
     expect(getByTestId('spray-photo-preview')).toBeTruthy();
     expect(getByText('sprayWizard.photo.adjust')).toBeTruthy();
     expect(getByText('sprayWizard.photo.change')).toBeTruthy();
+    const photoTile = getByTestId('spray-photo-tile');
+    for (const action of [getByText('sprayWizard.photo.adjust'), getByText('sprayWizard.photo.change')]) {
+      expect(photoTile.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    }
     expect(queryByText('sprayWizard.photo.retake')).toBeNull();
     expect(queryByText('sprayWizard.photo.tip')).toBeNull();
     expect(queryByTestId('spray-photo-guide')).toBeNull();

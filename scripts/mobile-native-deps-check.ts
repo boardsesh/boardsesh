@@ -61,7 +61,7 @@ export const RULES: readonly NativeDepRule[] = [
   {
     trigger: '@sentry/react-native',
     tools: ['@sentry/cli'],
-    triggerToolResolutionVersions: ['8.24.0', '8.32.0', '8.33.0', '8.35.0'],
+    triggerToolResolutionVersions: ['8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'],
   },
 ];
 
@@ -98,7 +98,9 @@ export function checkNativeBuildPhaseDeps(
   let checked = 0;
 
   for (const { trigger, tools, triggerToolResolutionVersions } of rules) {
-    if (!mobileDeps[trigger]) continue;
+    if (!mobileDeps[trigger]) {
+      continue;
+    }
     for (const tool of tools) {
       checked += 1;
 
@@ -183,7 +185,9 @@ export const nodeResolver: DepResolver = {
   },
   readVersion(packageJsonPath) {
     const { version } = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { version?: string };
-    if (!version) throw new Error(`no "version" field in ${packageJsonPath}`);
+    if (!version) {
+      throw new Error(`no "version" field in ${packageJsonPath}`);
+    }
     return version;
   },
 };
@@ -206,7 +210,9 @@ export function main(): number {
 
   if (errors.length > 0) {
     console.error('[mobile-native-deps] FAILED — native deps not OK:');
-    for (const error of errors) console.error(`  ✗ ${error}`);
+    for (const error of errors) {
+      console.error(`  ✗ ${error}`);
+    }
     return 1;
   }
 

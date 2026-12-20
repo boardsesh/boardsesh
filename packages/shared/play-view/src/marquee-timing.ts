@@ -16,6 +16,8 @@ export const MARQUEE_MAX_DURATION_S = 24;
  * isn't all motion. Returns 0 when nothing overflows (no animation needed).
  */
 export function computeMarqueeDurationS(overflowPx: number): number {
-  if (overflowPx <= 0) return 0;
+  if (overflowPx <= 0) {
+    return 0;
+  }
   return Math.min(MARQUEE_MAX_DURATION_S, Math.max(MARQUEE_MIN_DURATION_S, overflowPx / MARQUEE_PIXELS_PER_SECOND + 6));
 }

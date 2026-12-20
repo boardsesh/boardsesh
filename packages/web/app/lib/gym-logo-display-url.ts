@@ -13,11 +13,17 @@
 //    never the Docker-internal one)
 
 function resolveGymAssetDisplayUrl(storedUrl: string | null, backendHttpBaseUrl: string | null): string | null {
-  if (!storedUrl) return null;
+  if (!storedUrl) {
+    return null;
+  }
   // Protocol-relative (//host/...) is already absolute — only single-slash
   // backend paths get the origin prepended.
-  if (!storedUrl.startsWith('/') || storedUrl.startsWith('//')) return storedUrl;
-  if (!backendHttpBaseUrl) return storedUrl;
+  if (!storedUrl.startsWith('/') || storedUrl.startsWith('//')) {
+    return storedUrl;
+  }
+  if (!backendHttpBaseUrl) {
+    return storedUrl;
+  }
   return `${backendHttpBaseUrl.replace(/\/+$/, '')}${storedUrl}`;
 }
 

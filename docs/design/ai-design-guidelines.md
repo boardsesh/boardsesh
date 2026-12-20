@@ -240,8 +240,10 @@ lowest, low, base, high (4.68:1). Light: page, card, lowest, low (4.63:1). Never
 
 **Compose, nav bar, www.** `ComposeHost` seeds Android Compose from `primaryFill` plus `composeSurfaceColorOverrides`,
 so menus and dialogs sit on the same greys. The Android phone nav bar overlays tab roots at `m3.surface` 94% dark /
-85% light so it can hide on scroll, with a 24dp fade above its top edge; dark needs the extra cover so the violet label stays 4.5:1 over white content. `theme.m3` exposes the MD3 role palette on Material only. www stays violet on
-purpose (`packages/web/app/theme/theme-config.ts`; video renders read the frozen `marketingSurfaces`).
+85% light so it can hide on scroll, with a 24dp fade above its top edge; dark needs the extra cover so the violet label stays 4.5:1 over white content. `theme.m3` exposes the MD3 role palette on Material only. www uses the same
+Graphite surfaces, labels, outline and tonal selected container, imported from `@boardsesh/velvet-tokens`
+(`packages/web/app/theme/theme-config.ts`, see [web-velvet-send.md](web-velvet-send.md)); video renders keep
+the frozen stage and `marketingSurfaces` the footage was cut on.
 
 ### Data ramp (`theme.heatRamp`)
 
@@ -374,14 +376,17 @@ Shadows `xs`…`xl` carry iOS shadow keys and Android `elevation` (1, 2, 4, 8, 1
 
 In `packages/mobile/src/components/`, each with a story (`dev/stories/<id>`). Reach for these before hand-rolling a heading, row, pill or placard. Full props, spacing numbers and accessibility rules: [velvet-components.md](velvet-components.md).
 
-- **`ShelfHeader` / `ShelfSection`**: the heading of a shelf of content; title 3 emphasized, a VoiceOver heading; 8pt to content, 28pt between shelves.
+- **`ShelfHeader` / `ShelfSection`**: the heading of a shelf of content; title 2 emphasized (22/700, 22/500 on Material), a VoiceOver heading; 8pt to content, 28pt between shelves.
+- **`Avatar`**: a person's photo, else their initials in a secondary-label grey (`avatarFallbackInk`, 4.5:1 or better) on a quiet opaque grey, never the brand violet; `fallback="monogram"` gives a setter one or two letters on one of eight muted hues.
 - **`TextAction`**: a borderless accent text button that adds no height to its row; 44pt (Liquid Glass) / 48dp (Material) target.
-- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter.
+- **Card actions sit at the trailing edge, near the thumb** (`CardActionRow`): the primary last, a quieter one just before it. At large text, or when the labels don't fit, they stack full width with the primary on top.
+- **Sheet and modal actions live in the top bar** (`SheetTopBar` or `useHeaderActions`): way out leading, one primary trailing. Never put Done, Cancel or a primary button after the body text. The only other place is `BottomActionBar`, for a decision screen (equal answers, nothing to edit) or a quick repeated commit like logging an ascent, and only in allowlisted files. See [mobile-sheets-vs-routes.md](../mobile/mobile-sheets-vs-routes.md), "Where actions go".
+- **`InsetGroupedList`**: the inset-grouped `Card`; rows own the 16pt gutter. A secondary or destructive action at the end of a sheet's content is an `InsetGroupedActionRow` in one.
 - **`ArtRow`**: a row leading with art (board, playlist, icon); `selected` takes `theme.selection`; presses dip in opacity, never scale.
 - **`StatusPill`**: something you can't tap; never shrinks or truncates.
 - **`EmptyState`**: `screen`, `section` or `quiet` (one footnote line plus a `TextAction`).
 - **`BoardThumbnail`**: a board's bare art in a 36×44, 44×56 or 72×92 slot; spray walls show the cached photo.
-- **Other primitives** (`components/index.ts`): `Text`, `Button`, `Card`, `ListRow`, `Avatar`, `Badge`, `Separator`, `SectionHeader`, `Sheet`, `ModalSheet`, `GlassSurface`, `Icon`, `SegmentedControl`, `Toast`, `SwitchRow`. Prefer them over raw RN host components. Touch feedback goes through `PressableSurface` (Material ripple on Android, scale or opacity spring on iOS), never a hand-rolled `AnimatedPressable`.
+- **Other primitives** (`components/index.ts`): `Text`, `Button`, `Card`, `ListRow`, `Badge`, `Separator`, `SectionHeader`, `Sheet`, `ModalSheet`, `GlassSurface`, `Icon`, `SegmentedControl`, `Toast`, `SwitchRow`. Prefer them over raw RN host components. Touch feedback goes through `PressableSurface` (Material ripple on Android, scale or opacity spring on iOS), never a hand-rolled `AnimatedPressable`.
 
 ---
 
@@ -401,7 +406,8 @@ action bar's rows, like the wall button's "Disconnect board" (`WallControlButton
 
 Allowed over the board, and nothing else:
 
-1. Cards that take the board over: a workout's rest and "Workout done", the end of a list, and Switch board.
+1. Cards that take the board over: a workout's rest and "Workout done", and the end of a list. Switch board is no
+   longer one: since #8510 a climb on a board elsewhere says **Switch to {board}** in the wall button's own row.
 2. Corner badges on thumbnails.
 3. The MoonBoard grid letters.
 4. The reset-zoom button.
@@ -478,7 +484,7 @@ Dark only, with the foreground/fill violet split never collapsed: [web-velvet-se
 
 ## English website words
 
-The website uses “Get the free app” on phones and “App Store” / “Google Play” for the desktop store pair. “Open it in your browser” opens the browser app; the desktop header keeps “Start climbing”. A climb handoff says “Open climb in the app”: opening it does not itself light a connected wall. “Chip in” opens Support; “Give once” and “Give monthly” appear only for configured giving routes. “Bring your logbook” opens import guidance.
+The website's store links are the official App Store and Google Play badges, whose alt text is the badge's own words; the phone's sticky install bar keeps its “Get the app” button. “Open it in your browser” opens the browser app; the desktop header keeps “Start climbing”. A climb handoff says “Open climb in the app”: opening it does not itself light a connected wall. “Chip in” opens Support; “Give once” and “Give monthly” appear only for configured giving routes. “Bring your logbook” opens import guidance.
 
 A board is the physical product, a wall is the climbing surface and a gym is the place. A completed climb is a send; use “log” for recording it and “logbook entry” when sends and attempts are both included. The crew is the people, a session is their shared climbing time and the queue is the ordered list within it. The logbook is history; a profile is the public page.
 

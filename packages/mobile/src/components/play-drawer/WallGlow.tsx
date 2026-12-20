@@ -53,10 +53,14 @@ export function useGlideHeldFade(key: string, fade: number, gliding: boolean, ho
   useEffect(() => {
     // A fade that rose past the held one ends the hold for good; otherwise a
     // later drop on the same climb would bring an old hold back.
-    if (stale) setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest));
+    if (stale) {
+      setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest));
+    }
   }, [key, stale]);
   useEffect(() => {
-    if (!holding) return undefined;
+    if (!holding) {
+      return undefined;
+    }
     const timer = setTimeout(
       () => setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest)),
       holdMs,
@@ -116,32 +120,53 @@ function WallGlowComponent({ layer, width, moving = false, swap }: WallGlowProps
     fade > 0
       ? `linear-gradient(to right, transparent 0%, ${baseWithAlpha(surface.base, fade)} 10%, ${baseWithAlpha(surface.base, fade)} 90%, transparent 100%)`
       : null;
-  const fadeStyle: StyleProp<ViewStyle> | null =
-    fade > 0 && fullSurfaceFade
-      ? [styles.fullFade, { backgroundColor: baseWithAlpha(surface.base, fade) }]
-      : fadeGradient
-        ? [styles.fade, { left: width * FADE_LEFT, width: width * FADE_WIDTH, ...gradientBackground(fadeGradient) }]
-        : null;
+  const resolveFadeStyle = (): StyleProp<ViewStyle> | null => {
+    if (fade > 0 && fullSurfaceFade) {
+      return [
+        styles.fullFade,
+        {
+          backgroundColor: baseWithAlpha(surface.base, fade),
+        },
+      ];
+    }
+    if (fadeGradient) {
+      return [
+        styles.fade,
+        {
+          left: width * FADE_LEFT,
+          width: width * FADE_WIDTH,
+          ...gradientBackground(fadeGradient),
+        },
+      ];
+    }
+    return null;
+  };
+  const fadeStyle: StyleProp<ViewStyle> | null = resolveFadeStyle();
 
+  const resolveBeforeFrost = () => {
+    if (fadeStyle === null) {
+      return null;
+    }
+    if (swapFollowed) {
+      return (
+        <SwapLabelFade
+          frames={swapFollowed.frames}
+          fades={swapFades}
+          held={heldFade}
+          strongest={fade}
+          style={fadeStyle}
+        />
+      );
+    }
+    return <View style={fadeStyle} testID="wall-glow-label-fade" />;
+  };
   return (
     <FrostedBokeh
       layer={layer}
       moving={moving}
       swap={swapFollowed}
       testID="wall-glow"
-      beforeFrost={
-        fadeStyle === null ? null : swapFollowed ? (
-          <SwapLabelFade
-            frames={swapFollowed.frames}
-            fades={swapFades}
-            held={heldFade}
-            strongest={fade}
-            style={fadeStyle}
-          />
-        ) : (
-          <View style={fadeStyle} testID="wall-glow-label-fade" />
-        )
-      }
+      beforeFrost={resolveBeforeFrost()}
     />
   );
 }

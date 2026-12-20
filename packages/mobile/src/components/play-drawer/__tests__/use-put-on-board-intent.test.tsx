@@ -4,7 +4,12 @@
 // once, through the wall button's own handler.
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { putOnBoardIntentPresses, usePutOnBoardIntent, type PutOnBoardIntentInputs } from '../use-put-on-board-intent';
+import {
+  putOnBoardIntentPresses,
+  usePutOnBoardIntent,
+  usePutOnBoardIntentPress,
+  type PutOnBoardIntentInputs,
+} from '../use-put-on-board-intent';
 import type { WallControlAction } from '../wall-control';
 
 function inputs(over: Partial<PutOnBoardIntentInputs> = {}): PutOnBoardIntentInputs {
@@ -63,5 +68,28 @@ describe('putOnBoardIntentPresses', () => {
 
   it.each(['noop', 'stop_driving', 'stop_window'] as WallControlAction[])('never presses for %s', (action) => {
     expect(putOnBoardIntentPresses(action)).toBe(false);
+  });
+
+  // #8510: the MiniPlayer's gym-board list can disagree with the player's
+  // (still loading, offline). A Put on board request that lands on Switch to
+  // {board} must not change the climber's board without their tap on Switch.
+  it('never presses Switch to {board}', () => {
+    expect(putOnBoardIntentPresses('switch_board')).toBe(false);
+  });
+});
+
+describe('usePutOnBoardIntentPress', () => {
+  it('skips the press when the wall control would switch boards', () => {
+    const press = vi.fn();
+    const { result } = renderHook(() => usePutOnBoardIntentPress('switch_board', press));
+    result.current();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('presses as the bar for Put on board', () => {
+    const press = vi.fn();
+    const { result } = renderHook(() => usePutOnBoardIntentPress('put_on_wall', press));
+    result.current();
+    expect(press).toHaveBeenCalledWith('mini_bar');
   });
 });

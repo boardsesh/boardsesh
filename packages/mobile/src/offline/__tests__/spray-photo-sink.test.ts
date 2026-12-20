@@ -237,7 +237,9 @@ describe('sprayWallPhotoSink', () => {
     await insertWallRow();
     const originalRunAsync = db.runAsync.bind(db);
     db.runAsync = (async (sql: string, params?: unknown[]) => {
-      if (typeof sql === 'string' && sql.includes('sync_meta')) throw new Error('database is locked');
+      if (typeof sql === 'string' && sql.includes('sync_meta')) {
+        throw new Error('database is locked');
+      }
       return originalRunAsync(sql, params as never);
     }) as typeof db.runAsync;
 

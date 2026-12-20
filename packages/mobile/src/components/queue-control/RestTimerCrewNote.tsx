@@ -1,11 +1,5 @@
-// The line that tells a climber the rest timer is the crew's (#5382). In the
-// sheet: "Your crew shares this rest timer. Changes here go to everyone in the
-// session." On the Record tab's arm row: "Turns it on or off for everyone in
-// this session." And, on either, when the crew's clock uses something this app
-// cannot run, that it needs an update to follow it.
-//
-// Only in a crew: a lone climber's session clock is theirs alone, and saying
-// "everyone" there would read as a warning about nobody.
+// Shared timer notices (#5382) for the sheet and Session tab. The personal
+// switch replaces these with a description of whose climbs count.
 
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -28,17 +22,25 @@ export function RestTimerCrewNoteView({
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
 
-  const note =
-    status === 'unsupported'
-      ? t('mobile.restTimer.crew.unsupported')
-      : !isCrewSession
-        ? null
-        : placement === 'armRow'
-          ? t('mobile.restTimer.crew.armNote')
-          : status === 'shared'
-            ? t('mobile.restTimer.crew.sheetNote')
-            : null;
-  if (note === null) return null;
+  const resolveNote = () => {
+    if (status === 'unsupported') {
+      return t('mobile.restTimer.crew.unsupported');
+    }
+    if (!isCrewSession) {
+      return null;
+    }
+    if (placement === 'armRow') {
+      return t('mobile.restTimer.crew.armNote');
+    }
+    if (status === 'shared') {
+      return t('mobile.restTimer.crew.sheetNote');
+    }
+    return null;
+  };
+  const note = resolveNote();
+  if (note === null) {
+    return null;
+  }
 
   return (
     <Text

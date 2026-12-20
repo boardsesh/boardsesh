@@ -72,15 +72,19 @@ describe('native artwork display handoff', () => {
       const originalA = latest(props.overlayUri);
       act(() => originalA.display?.());
       expect(queryByTestId(props.overlayTestID)).not.toBeNull();
+      const resolvePhysicalIdentity = () => {
+        if (physicalIdentity === 'overlayUri') {
+          return 'file:///undisplayed-b.png' as const;
+        }
+        if (physicalIdentity === 'overlayLoadKey') {
+          return 'b:0' as const;
+        }
+        return 'second' as const;
+      };
       rerender(
         createElement(LayeredClimbImage, {
           ...props,
-          [physicalIdentity]:
-            physicalIdentity === 'overlayUri'
-              ? 'file:///undisplayed-b.png'
-              : physicalIdentity === 'overlayLoadKey'
-                ? 'b:0'
-                : 'second',
+          [physicalIdentity]: resolvePhysicalIdentity(),
         }),
       );
       expect(queryByTestId(props.overlayTestID)).toBeNull();
@@ -272,7 +276,9 @@ describe('native artwork display handoff', () => {
     const { rerender } = render(createElement(LayeredClimbImage, props));
     act(() => {
       latest('file:///available-board.webp').display?.();
-      if (props.overlayUri) latest(props.overlayUri).display?.();
+      if (props.overlayUri) {
+        latest(props.overlayUri).display?.();
+      }
     });
     expect(readiness).not.toHaveBeenCalledWith(true);
 
@@ -293,7 +299,9 @@ describe('native artwork display handoff', () => {
     };
     const { rerender } = render(createElement(LayeredClimbImage, props));
     act(() => {
-      if (props.overlayUri) latest(props.overlayUri).display?.();
+      if (props.overlayUri) {
+        latest(props.overlayUri).display?.();
+      }
     });
     expect(readiness).not.toHaveBeenCalledWith(true);
 
@@ -354,7 +362,9 @@ describe('native artwork display handoff', () => {
   it('preserves a cached display received before passive identity-reset effects', () => {
     function CachedBoard({ uri }: { uri: string | null }) {
       useLayoutEffect(() => {
-        if (uri) latest(uri).display?.();
+        if (uri) {
+          latest(uri).display?.();
+        }
       }, [uri]);
       return createElement(LayeredClimbImage, {
         overlayUri: uri,
@@ -690,7 +700,9 @@ describe('native artwork display handoff', () => {
       }),
     );
     act(() => {
-      for (const event of native.events) event.load?.();
+      for (const event of native.events) {
+        event.load?.();
+      }
     });
     expect(displayed).not.toHaveBeenCalled();
     act(() => {
@@ -734,7 +746,9 @@ describe('native artwork display handoff', () => {
     native.hidden = false;
     rerender(createElement(LayeredClimbImage, { ...props, displayIdentity: 'shown' }));
     act(() => {
-      for (const event of stale) event.display?.();
+      for (const event of stale) {
+        event.display?.();
+      }
     });
     expect(displayed).not.toHaveBeenCalled();
     act(() => {

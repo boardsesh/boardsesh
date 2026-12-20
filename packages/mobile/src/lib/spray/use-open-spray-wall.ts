@@ -26,7 +26,9 @@ export function useOpenSprayWall(activate: (board: UserBoard) => Promise<void | 
   const inFlightRef = useRef(false);
   return useCallback(
     async (wallUuid: string): Promise<boolean> => {
-      if (inFlightRef.current) return false;
+      if (inFlightRef.current) {
+        return false;
+      }
       inFlightRef.current = true;
       try {
         await activatePublishedSprayWall(queryClient, wallUuid, activate);

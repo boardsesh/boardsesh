@@ -244,15 +244,21 @@ export function SprayWallLookStep({
 
   // Rounded through whole steps: a native slider hands back 0.15000000000000002.
   const commitDim = useCallback((value: number) => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      return;
+    }
     setLiveDim(null);
     setDim(roundDim(value));
   }, []);
   const cancelDim = useCallback(() => {
-    if (!savingRef.current) setLiveDim(null);
+    if (!savingRef.current) {
+      setLiveDim(null);
+    }
   }, []);
   const previewDim = useCallback((value: number) => {
-    if (!savingRef.current) setLiveDim(roundDim(value));
+    if (!savingRef.current) {
+      setLiveDim(roundDim(value));
+    }
   }, []);
   const formatDim = useCallback(
     (value: number) =>
@@ -308,7 +314,9 @@ export function SprayWallLookStep({
 
   const previewAspect = preview ? preview.boardWidth / preview.boardHeight : null;
   const heroThumb = useMemo(() => {
-    if (formHeight <= 0 || previewAspect == null) return null;
+    if (formHeight <= 0 || previewAspect == null) {
+      return null;
+    }
     return fitSprayLookHero({
       aspect: previewAspect,
       windowWidth: railWidth,
@@ -332,10 +340,14 @@ export function SprayWallLookStep({
   const [backgroundTouched, setBackgroundTouched] = useState(initialChoice?.backgroundTouched ?? false);
   // "Wall only" is the suggestion once the photo passes, until the creator picks.
   useEffect(() => {
-    if (!backgroundTouched) setBackground(suggestedBackground(backgroundGate));
+    if (!backgroundTouched) {
+      setBackground(suggestedBackground(backgroundGate));
+    }
   }, [backgroundGate, backgroundTouched]);
   const pickBackground = useCallback((next: SprayWallBackground) => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      return;
+    }
     setBackgroundTouched(true);
     setBackground(next);
   }, []);
@@ -346,9 +358,13 @@ export function SprayWallLookStep({
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleContinue = useCallback(async () => {
-    if (savingRef.current || saving || phase !== 'look' || !selectedOption) return;
+    if (savingRef.current || saving || phase !== 'look' || !selectedOption) {
+      return;
+    }
     const look = boardLookOptionWallDefault(selectedOption.id, previewOptions);
-    if (!look) return;
+    if (!look) {
+      return;
+    }
     // `background` only to a backend that answered `sprayWallArt` (an older one
     // refuses the key), and only for a generated look or a photo the creator
     // picked by hand: an omitted key keeps whatever an earlier save stored.
@@ -414,20 +430,28 @@ export function SprayWallLookStep({
   );
   const selectFallbackLook = useCallback(
     (id: string) => {
-      if (savingRef.current || saving) return;
+      if (savingRef.current || saving) {
+        return;
+      }
       const option = options.find((candidate) => candidate.id === id);
-      if (option) setSelectedId(option.id);
+      if (option) {
+        setSelectedId(option.id);
+      }
     },
     [saving, options],
   );
 
   const displayedBackground = canPickBackground(backgroundGate, background) ? background : 'photo';
-  const backgroundLabel =
-    displayedBackground === 'photo'
-      ? t('sprayBackground.photo')
-      : displayedBackground === 'wall-crop'
-        ? t('sprayBackground.wallCrop')
-        : t('sprayBackground.holdCutouts');
+  const resolveBackgroundLabel = () => {
+    if (displayedBackground === 'photo') {
+      return t('sprayBackground.photo');
+    }
+    if (displayedBackground === 'wall-crop') {
+      return t('sprayBackground.wallCrop');
+    }
+    return t('sprayBackground.holdCutouts');
+  };
+  const backgroundLabel = resolveBackgroundLabel();
   const confirmWithout = useCallback(() => {
     if (!savingRef.current && !saving) {
       onConfirmed({ selectedId: selectedOption?.id ?? selectedId, dim, background, backgroundTouched });
@@ -450,9 +474,12 @@ export function SprayWallLookStep({
 
   const lookNotes = useMemo(() => {
     const notes: string[] = [];
-    if (displayedBackground !== 'photo')
+    if (displayedBackground !== 'photo') {
       notes.push(t('sprayWizard.look.previewPhoto', { background: backgroundLabel }));
-    if (notice) notes.push(notice);
+    }
+    if (notice) {
+      notes.push(notice);
+    }
     return notes;
   }, [displayedBackground, backgroundLabel, notice, t]);
 
@@ -575,6 +602,122 @@ export function SprayWallLookStep({
   const measured = formHeight > 0;
   const showsLookForm = phase === 'look' && preview != null;
 
+  const renderLookAdjustmentStage = () => {
+    if (phase === 'background') {
+      if (measured) {
+        return (
+          <MoreFormRN
+            model={backgroundModel}
+            fitted
+            scrollable={backgroundOverflows}
+            onReservedHeightChange={handleReservedBackgroundHeight}
+          />
+        );
+      }
+      return null;
+    }
+    if (showsLookForm) {
+      if (measured) {
+        return (
+          <MoreFormRN
+            model={lookModel}
+            fitted
+            scrollable={lookOverflows}
+            onReservedHeightChange={handleReservedLookHeight}
+          />
+        );
+      }
+      return null;
+    }
+    return (
+      // No preview to swipe through (still loading, or the draft cannot be
+      // drawn here): the looks by name, and the dim slider, so a look can
+      // still be picked and saved.
+      <ScrollView contentContainerStyle={styles.fallback} showsVerticalScrollIndicator>
+        {saveError ? (
+          <View style={styles.saveError}>
+            <Text variant="subheadline" color={systemColors.error} accessibilityLiveRegion="polite">
+              {saveError}
+            </Text>
+            <Button
+              title={confirmWithoutLabel}
+              variant="text"
+              size="small"
+              onPress={confirmWithout}
+              disabled={saving}
+            />
+          </View>
+        ) : null}
+        {lookNotes.map((line) => (
+          <Text key={line} variant="footnote" color={systemColors.secondaryLabel}>
+            {line}
+          </Text>
+        ))}
+        <View style={styles.placeholder}>
+          {draftState.isStalled || draftState.isUnavailable || previewStatus === 'unavailable' ? (
+            <>
+              <Text
+                variant="subheadline"
+                color={systemColors.secondaryLabel}
+                style={styles.centered}
+                accessibilityLiveRegion="polite"
+              >
+                {draftState.isStalled ? t('sprayEditor.loadStalled') : t('sprayWizard.look.unavailable')}
+              </Text>
+              <Button
+                title={t('sprayWizard.review.retry')}
+                variant="text"
+                size="small"
+                onPress={draftState.retry}
+                disabled={saving}
+                testID="spray-look-retry"
+              />
+            </>
+          ) : (
+            <>
+              <ActivityIndicator />
+              <Text variant="subheadline" color={systemColors.secondaryLabel} accessibilityLiveRegion="polite">
+                {t('sprayWizard.look.loading')}
+              </Text>
+            </>
+          )}
+        </View>
+        <LookOptionSlider
+          options={fallbackOptions}
+          value={selectedId}
+          onChange={selectFallbackLook}
+          accessibilityLabel={t('sprayWizard.look.title')}
+          disabled={saving}
+          testID="spray-hold-look-slider"
+        />
+        {selectedDim !== null ? (
+          <View style={styles.dim}>
+            <View style={styles.dimLabels}>
+              <Text variant="subheadline">{t('sprayWizard.look.dimTitle')}</Text>
+              <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                {formatDim(shownDim)}
+              </Text>
+            </View>
+            <ValueSlider
+              value={selectedDim}
+              min={DIM_MIN}
+              max={DIM_MAX}
+              round={roundDim}
+              notch={dimNotch}
+              format={formatDim}
+              accessibilityLabel={t('sprayWizard.look.dimTitle')}
+              adjust={adjustDim}
+              disabled={saving}
+              onLiveChange={previewDim}
+              onCommit={commitDim}
+              onCancel={cancelDim}
+              testID="spray-look-dim-slider"
+            />
+          </View>
+        ) : null}
+      </ScrollView>
+    );
+  };
   const content = (
     <View
       style={[
@@ -605,112 +748,7 @@ export function SprayWallLookStep({
         onLayout={handleFormLayout}
         testID="spray-look-form"
       >
-        {phase === 'background' ? (
-          measured ? (
-            <MoreFormRN
-              model={backgroundModel}
-              fitted
-              scrollable={backgroundOverflows}
-              onReservedHeightChange={handleReservedBackgroundHeight}
-            />
-          ) : null
-        ) : showsLookForm ? (
-          measured ? (
-            <MoreFormRN
-              model={lookModel}
-              fitted
-              scrollable={lookOverflows}
-              onReservedHeightChange={handleReservedLookHeight}
-            />
-          ) : null
-        ) : (
-          // No preview to swipe through (still loading, or the draft cannot be
-          // drawn here): the looks by name, and the dim slider, so a look can
-          // still be picked and saved.
-          <ScrollView contentContainerStyle={styles.fallback} showsVerticalScrollIndicator>
-            {saveError ? (
-              <View style={styles.saveError}>
-                <Text variant="subheadline" color={systemColors.error} accessibilityLiveRegion="polite">
-                  {saveError}
-                </Text>
-                <Button
-                  title={confirmWithoutLabel}
-                  variant="text"
-                  size="small"
-                  onPress={confirmWithout}
-                  disabled={saving}
-                />
-              </View>
-            ) : null}
-            {lookNotes.map((line) => (
-              <Text key={line} variant="footnote" color={systemColors.secondaryLabel}>
-                {line}
-              </Text>
-            ))}
-            <View style={styles.placeholder}>
-              {draftState.isStalled || draftState.isUnavailable || previewStatus === 'unavailable' ? (
-                <>
-                  <Text
-                    variant="subheadline"
-                    color={systemColors.secondaryLabel}
-                    style={styles.centered}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {draftState.isStalled ? t('sprayEditor.loadStalled') : t('sprayWizard.look.unavailable')}
-                  </Text>
-                  <Button
-                    title={t('sprayWizard.review.retry')}
-                    variant="text"
-                    size="small"
-                    onPress={draftState.retry}
-                    disabled={saving}
-                    testID="spray-look-retry"
-                  />
-                </>
-              ) : (
-                <>
-                  <ActivityIndicator />
-                  <Text variant="subheadline" color={systemColors.secondaryLabel} accessibilityLiveRegion="polite">
-                    {t('sprayWizard.look.loading')}
-                  </Text>
-                </>
-              )}
-            </View>
-            <LookOptionSlider
-              options={fallbackOptions}
-              value={selectedId}
-              onChange={selectFallbackLook}
-              accessibilityLabel={t('sprayWizard.look.title')}
-              disabled={saving}
-              testID="spray-hold-look-slider"
-            />
-            {selectedDim !== null ? (
-              <View style={styles.dim}>
-                <View style={styles.dimLabels}>
-                  <Text variant="subheadline">{t('sprayWizard.look.dimTitle')}</Text>
-                  <Text variant="subheadline" color={systemColors.secondaryLabel}>
-                    {formatDim(shownDim)}
-                  </Text>
-                </View>
-                <ValueSlider
-                  value={selectedDim}
-                  min={DIM_MIN}
-                  max={DIM_MAX}
-                  round={roundDim}
-                  notch={dimNotch}
-                  format={formatDim}
-                  accessibilityLabel={t('sprayWizard.look.dimTitle')}
-                  adjust={adjustDim}
-                  disabled={saving}
-                  onLiveChange={previewDim}
-                  onCommit={commitDim}
-                  onCancel={cancelDim}
-                  testID="spray-look-dim-slider"
-                />
-              </View>
-            ) : null}
-          </ScrollView>
-        )}
+        {renderLookAdjustmentStage()}
       </View>
     </View>
   );

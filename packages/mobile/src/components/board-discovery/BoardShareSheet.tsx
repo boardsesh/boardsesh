@@ -89,7 +89,9 @@ export function BoardShareSheet({
   const { showToast } = useToast();
 
   const handleCopyLink = useCallback(() => {
-    if (!shareUrl) return;
+    if (!shareUrl) {
+      return;
+    }
     hapticSelection();
     void Clipboard.setStringAsync(shareUrl).then(() => {
       showToast(t('mobile.sprayShare.copied'), 'success');
@@ -110,7 +112,9 @@ export function BoardShareSheet({
   // association file, `/poster` can still be claimed by the app and the tap
   // would come straight back here.
   const handlePrintPoster = useCallback(() => {
-    if (!printableUrl) return;
+    if (!printableUrl) {
+      return;
+    }
     hapticSelection();
     void openExternalUrl(printableUrl, 'board-share-poster');
   }, [printableUrl]);
@@ -148,6 +152,9 @@ export function BoardShareSheet({
             <QRCode value={shareUrl} size={QR_SIZE} backgroundColor={QR_TILE_BACKGROUND} />
           </View>
 
+          <Text variant="footnote" emphasized color={systemColors.label} style={styles.subtitle}>
+            {t('mobile.boardShare.qrCaption')}
+          </Text>
           <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={2} style={styles.url}>
             {shareUrl}
           </Text>
@@ -224,7 +231,9 @@ function shareBody(subject: 'wall' | 'board', visibility: BoardShareVisibility, 
   if (subject === 'wall') {
     return visibility === 'public' ? t('mobile.sprayShare.publicBody') : t('mobile.sprayShare.unlistedBody');
   }
-  if (visibility === 'invite') return t('mobile.boardShare.inviteBody');
+  if (visibility === 'invite') {
+    return t('mobile.boardShare.inviteBody');
+  }
   return visibility === 'public' ? t('mobile.boardShare.publicBody') : t('mobile.boardShare.unlistedBody');
 }
 

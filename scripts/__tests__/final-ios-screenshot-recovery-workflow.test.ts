@@ -104,7 +104,9 @@ describe('frozen final screenshot recovery', () => {
     const command = workflow.jobs.finalize.steps.find(
       (step) => step.name === 'Preflight, upload screenshots only, and verify complete readback',
     )?.run;
-    if (!command) throw new Error('Missing publication script');
+    if (!command) {
+      throw new Error('Missing publication script');
+    }
     const suffix = command.slice(command.indexOf('upload_status=0'));
     for (const [upload, audit, verify] of [
       [0, 0, 0],

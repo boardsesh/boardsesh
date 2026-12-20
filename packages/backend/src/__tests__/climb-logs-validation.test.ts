@@ -8,7 +8,9 @@ describe('ClimbLogsInputSchema', () => {
     const result = ClimbLogsInputSchema.safeParse(base);
 
     expect(result.success).toBe(true);
-    if (!result.success) return;
+    if (!result.success) {
+      return;
+    }
     expect(result.data.limit).toBe(20);
     expect(result.data.angle).toBeUndefined();
     expect(result.data.withNotes).toBeUndefined();

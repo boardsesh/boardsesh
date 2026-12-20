@@ -144,14 +144,18 @@ function resolvedEdit(takeId: ShowcaseTakeId) {
   const marks = RECORDED_MARKS[takeId];
   const frames = RECORDED_FRAMES[takeId];
   const scene = SHOWCASE_SCENES.find((candidate) => candidate.takes.includes(takeId));
-  if (!edit || !marks || !frames || !scene) throw new Error(`no edit for ${takeId}`);
+  if (!edit || !marks || !frames || !scene) {
+    throw new Error(`no edit for ${takeId}`);
+  }
   return resolveTakeEdit(takeId, edit, marks, scene.endFrame - scene.startFrame, frames);
 }
 
 const copy = JSON.parse(readFileSync(SHOWCASE_STAGE_COPY, 'utf8')) as ShowcaseCopy;
 const sceneOf = (id: string) => {
   const scene = SHOWCASE_SCENES.find((candidate) => candidate.id === id);
-  if (!scene) throw new Error(`no scene ${id}`);
+  if (!scene) {
+    throw new Error(`no scene ${id}`);
+  }
   return scene;
 };
 
@@ -200,7 +204,9 @@ describe('anchors', () => {
   ];
 
   it('resolves samples the same way in Node and in the stage', () => {
-    for (const t of [-1, 0, 1.9, 2, 9]) expect(stageAnchorAt(samples, t)).toEqual(anchorAt(samples, t));
+    for (const t of [-1, 0, 1.9, 2, 9]) {
+      expect(stageAnchorAt(samples, t)).toEqual(anchorAt(samples, t));
+    }
   });
 
   it('calls an anchor on screen only when most of it is', () => {
@@ -306,7 +312,9 @@ describe('callout layout', () => {
   it('lays out every placeholder callout in both formats', () => {
     for (const format of ['16x9', '9x16'] as const) {
       for (const scene of SHOWCASE_SCENES) {
-        if (scene.callouts.length === 0) continue;
+        if (scene.callouts.length === 0) {
+          continue;
+        }
         const take = scene.takes[0];
         const file = placeholderAnchorsFile(take, SHOWCASE_PLACEHOLDER_TAKES[take]!);
         const labels = sceneCalloutCopy(copy, scene.id);
@@ -358,7 +366,9 @@ describe('every render target on the recorded takes', () => {
         const edit = SHOWCASE_TAKE_EDITS[takeId];
         const marks = RECORDED_MARKS[takeId];
         const frames = RECORDED_FRAMES[takeId];
-        if (!edit || !marks || !frames) continue;
+        if (!edit || !marks || !frames) {
+          continue;
+        }
         edits[takeId] = resolveTakeEdit(takeId, edit, marks, scene.endFrame - scene.startFrame, frames);
       }
     }
@@ -368,7 +378,9 @@ describe('every render target on the recorded takes', () => {
   it('meets the reading budget in every motion target, callouts included, at its own scene lengths', () => {
     for (const name of SHOWCASE_TARGET_NAMES) {
       const target = SHOWCASE_TARGETS[name];
-      if (target.layout !== 'motion' || target.storeSearch) continue;
+      if (target.layout !== 'motion' || target.storeSearch) {
+        continue;
+      }
       const timeline = resolveTimeline(available, target.scenes);
       const targetCopy = target.donationLine ? copy : withoutDonationLine(copy);
       for (const report of readingBudgetReport(targetCopy, timeline.scenes, editsFor(timeline.scenes))) {
@@ -382,7 +394,9 @@ describe('every render target on the recorded takes', () => {
     for (const clip of target.clips) {
       const marks = RECORDED_MARKS[clip.take];
       const frames = RECORDED_FRAMES[clip.take];
-      if (!marks || !frames) throw new Error(`no recording for ${clip.take}`);
+      if (!marks || !frames) {
+        throw new Error(`no recording for ${clip.take}`);
+      }
       const edit = resolveTakeEdit(clip.take, { segments: clip.segments }, marks, clip.frames, frames);
       expect(edit.warnings, clip.take).toEqual([]);
       expect(segmentsLength(edit.segments), clip.take).toBe(clip.frames);
@@ -467,7 +481,9 @@ describe('reading budget', () => {
 
   it('has copy for every callout the storyboard asks for', () => {
     for (const scene of SHOWCASE_SCENES) {
-      for (const name of scene.callouts) expect(sceneCalloutCopy(copy, scene.id)[name], name).toBeTruthy();
+      for (const name of scene.callouts) {
+        expect(sceneCalloutCopy(copy, scene.id)[name], name).toBeTruthy();
+      }
     }
   });
 });
@@ -570,8 +586,9 @@ describe('encoding', () => {
 
 describe('placeholder footage', () => {
   it('covers every take and every callout anchor the storyboard asks for', () => {
-    for (const takeId of SHOWCASE_SCENES.flatMap((scene) => scene.takes))
+    for (const takeId of SHOWCASE_SCENES.flatMap((scene) => scene.takes)) {
       expect(SHOWCASE_PLACEHOLDER_TAKES[takeId]).toBeDefined();
+    }
     expect(SHOWCASE_PLACEHOLDER_TAKES['moonboard-import']).toBeUndefined();
     expect(SHOWCASE_PLACEHOLDER_TAKES['moonboard-filter']).toBeUndefined();
     for (const scene of SHOWCASE_SCENES) {
@@ -762,7 +779,9 @@ describe('island placeholder', () => {
 
   it('cuts the take from the two climbs, switching on the Next tap', () => {
     const take = SHOWCASE_PLACEHOLDER_TAKES['lock-screen'];
-    if (take.source.kind !== 'island') throw new Error('island placeholder expected');
+    if (take.source.kind !== 'island') {
+      throw new Error('island placeholder expected');
+    }
     const args = buildPlaceholderFootageArgs('lock-screen', take, '/f/island', ['/s/a.png', '/s/b.png']);
     expect(args).toContain('/s/a.png');
     expect(args).toContain('/s/b.png');
@@ -822,7 +841,9 @@ describe('board placeholders', () => {
 describe('island scene', () => {
   it('zooms onto the island and lays its callouts out at the zoomed pose, after the zoom settles', () => {
     const staging = SHOWCASE_SCENE_STAGING['lock-screen'];
-    if (!staging) throw new Error('island staging missing');
+    if (!staging) {
+      throw new Error('island staging missing');
+    }
     expect(staging.zoomPose).toBe('ISLAND');
     const island = sceneOf('lock-screen');
     const timings = calloutTimings(island, island.callouts, resolvedEdit('lock-screen'));
@@ -875,10 +896,14 @@ describe('the edit', () => {
   it('fills every scene exactly with footage, and every callout window sits in a range the scene plays', () => {
     for (const takeId of Object.keys(SHOWCASE_TAKE_EDITS) as ShowcaseTakeId[]) {
       const scene = SHOWCASE_SCENES.find((candidate) => candidate.takes.includes(takeId));
-      if (!scene) throw new Error(`no scene for ${takeId}`);
+      if (!scene) {
+        throw new Error(`no scene for ${takeId}`);
+      }
       const edit = resolvedEdit(takeId);
       expect(segmentsLength(edit.segments), takeId).toBe(scene.endFrame - scene.startFrame);
-      for (const [from, to] of edit.segments) expect(to, takeId).toBeGreaterThan(from);
+      for (const [from, to] of edit.segments) {
+        expect(to, takeId).toBeGreaterThan(from);
+      }
       for (const [name, window] of Object.entries(edit.callouts)) {
         expect(scene.callouts, `${takeId}/${name}`).toContain(name);
         expect(localAtFootage(edit.segments, window[0]), `${takeId}/${name}`).not.toBeNull();
@@ -888,15 +913,20 @@ describe('the edit', () => {
 
   it('reads only marks the recorder documents for each take', () => {
     for (const [takeId, edit] of Object.entries(SHOWCASE_TAKE_EDITS)) {
-      if (!edit) continue;
-      for (const mark of marksNeeded(edit))
+      if (!edit) {
+        continue;
+      }
+      for (const mark of marksNeeded(edit)) {
         expect(DOCUMENTED_MARKS[takeId as ShowcaseTakeId], `${takeId}/${mark}`).toContain(mark);
+      }
     }
   });
 
   it('places cuts on marks: a re-record that moves every mark moves the cut, not its length', () => {
     const edit = SHOWCASE_TAKE_EDITS['lock-screen'];
-    if (!edit) throw new Error('island edit missing');
+    if (!edit) {
+      throw new Error('island edit missing');
+    }
     const island = sceneOf('lock-screen');
     const length = island.endFrame - island.startFrame;
     const early = resolveTakeEdit('lock-screen', edit, { 'island-expanded': 10, 'next-tapped': 13 }, length, 600);
@@ -910,7 +940,9 @@ describe('the edit', () => {
 
   it('fails clearly when a mark is missing or a segment runs off the footage', () => {
     const edit = SHOWCASE_TAKE_EDITS['lock-screen'];
-    if (!edit) throw new Error('island edit missing');
+    if (!edit) {
+      throw new Error('island edit missing');
+    }
     const island = sceneOf('lock-screen');
     const length = island.endFrame - island.startFrame;
     expect(() => resolveTakeEdit('lock-screen', edit, { 'island-expanded': 10 }, length, 600)).toThrow(
@@ -1018,7 +1050,9 @@ describe('the edit', () => {
     expect(enters[2]).toBeGreaterThan(enters[1]);
     for (const name of crew.callouts) {
       const timing = timings[name];
-      if (!timing) throw new Error(name);
+      if (!timing) {
+        throw new Error(name);
+      }
       expect(timing.exit - timing.enter, name).toBeGreaterThanOrEqual(26);
     }
   });
@@ -1034,7 +1068,9 @@ describe('no flat frames', () => {
       expect(['dark', 'light']).toContain(background.to);
       expect(background.amount).toBeGreaterThanOrEqual(0);
       expect(background.amount).toBeLessThanOrEqual(1);
-      if (background.from !== background.to) transitions += 1;
+      if (background.from !== background.to) {
+        transitions += 1;
+      }
     }
     // Six background changes (spray, wall, crew, workouts, island, log), 10 frames each.
     expect(transitions).toBe(6 * (backgroundLeadIn + backgroundLeadOut));
@@ -1051,7 +1087,11 @@ describe('no flat frames', () => {
   it('flags a flat fill and passes a real frame', () => {
     expect(isFlatFrame(new Uint8Array(48 * 27).fill(122))).toBe(true);
     const phoneOnGrey = new Uint8Array(48 * 27).fill(122);
-    for (let y = 5; y < 22; y += 1) for (let x = 20; x < 28; x += 1) phoneOnGrey[y * 48 + x] = 10;
+    for (let y = 5; y < 22; y += 1) {
+      for (let x = 20; x < 28; x += 1) {
+        phoneOnGrey[y * 48 + x] = 10;
+      }
+    }
     expect(isFlatFrame(phoneOnGrey)).toBe(false);
     expect(isFlatFrame([])).toBe(true);
   });
@@ -1188,7 +1228,9 @@ describe('stage geometry and motion edge cases', () => {
   it('keeps the under-damped spring the stage uses (ζ 0.78) bit-for-bit unchanged', () => {
     // The formula the stage has always used for ζ < 1; the rendered video depends on it.
     const before = (seconds: number, zeta: number, period: number) => {
-      if (seconds <= 0) return 0;
+      if (seconds <= 0) {
+        return 0;
+      }
       const omega = (2 * Math.PI) / period;
       const damped = omega * Math.sqrt(1 - zeta * zeta);
       const decay = Math.exp(-zeta * omega * seconds);

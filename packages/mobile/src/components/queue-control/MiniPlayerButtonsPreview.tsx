@@ -121,15 +121,24 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   }, [buttons, board.supportsMirroring, board.angleAvailable, board.showLightbulb, signedIn, wide, tablet]);
   // The real bar's slot rule at the width the bar measured on this device, or a representative one before it has drawn.
   const slotCountAt = useCallback(
-    (placement: 'regular' | 'inline') =>
-      miniPlayerSlotCount({
+    (placement: 'regular' | 'inline') => {
+      const resolveRowWidth = () => {
+        if (wide) {
+          return PREVIEW_WIDE_ROW_WIDTH;
+        }
+        if (host === 'materialCard') {
+          return PREVIEW_CARD_ROW_WIDTH;
+        }
+        return PREVIEW_PHONE_ROW_WIDTH;
+      };
+      return miniPlayerSlotCount({
+        host,
         placement,
-        rowWidth:
-          measuredBar?.rowWidth ??
-          (wide ? PREVIEW_WIDE_ROW_WIDTH : host === 'materialCard' ? PREVIEW_CARD_ROW_WIDTH : PREVIEW_PHONE_ROW_WIDTH),
+        rowWidth: measuredBar?.rowWidth ?? resolveRowWidth(),
         widthBesideName: measuredBar?.widthBesideName ?? (wide ? WIDE_WIDTH_BESIDE_NAME : PHONE_WIDTH_BESIDE_NAME),
         wide,
-      }),
+      });
+    },
     [wide, measuredBar, host],
   );
   const openControls = useMemo(() => resolve(slotCountAt('regular'), 'regular'), [resolve, slotCountAt]);
@@ -172,19 +181,25 @@ export const MiniPlayerButtonsPreview = memo(function MiniPlayerButtonsPreview({
   const bar = (caption: string, shape: string, controls: MiniPlayerControls, wideLayout: boolean, testID: string) => {
     const buttonGlyphs = controls.leading.map((buttonId) => {
       const transportIcon = wideLayout ? WIDE_TRANSPORT_ICONS[buttonId] : undefined;
-      if (transportIcon) return glyph(buttonId, transportIcon, systemColors.label);
+      if (transportIcon) {
+        return glyph(buttonId, transportIcon, systemColors.label);
+      }
       return glyph(buttonId, BUTTON_ICONS[buttonId], wideLayout ? systemColors.secondaryLabel : systemColors.label);
     });
     const trailingGlyphs = [
       ...(controls.more ? [glyph('more', 'more', systemColors.label)] : []),
       ...(controls.wallDisplay ? [glyph('wallDisplay', BUTTON_ICONS.wallDisplay, systemColors.label)] : []),
-      ...controls.trailing.map((slot) =>
-        slot === 'lightbulb'
-          ? glyph(slot, 'lightbulb', systemColors.label)
-          : wideLayout
-            ? glyph(slot, 'checkmark.circle.fill', brandColors.primary, WIDE_LOG_ICON_SIZE)
-            : glyph(slot, 'tick.outline', brandColors.success),
-      ),
+      ...controls.trailing.map((slot) => {
+        if (slot === 'lightbulb') {
+          return glyph(slot, 'lightbulb', systemColors.label);
+        } else {
+          if (wideLayout) {
+            return glyph(slot, 'checkmark.circle.fill', brandColors.primary, WIDE_LOG_ICON_SIZE);
+          } else {
+            return glyph(slot, 'tick.outline', brandColors.success);
+          }
+        }
+      }),
     ];
     return (
       <View

@@ -156,13 +156,15 @@ describe('AUTH_CUTOFF_ENFORCEMENT', () => {
       'native-generation',
       'session-denied',
       'malformed-stamp',
-    ] as const)
+    ] as const) {
       expect(isCredentialAdmitted(decision(denial), 'enforce')).toBe(false);
+    }
   });
 
   it('observe admits a cutoff denial but never a deleted account', () => {
-    for (const denial of ['generation', 'native-generation', 'session-denied', 'malformed-stamp'] as const)
+    for (const denial of ['generation', 'native-generation', 'session-denied', 'malformed-stamp'] as const) {
       expect(isCredentialAdmitted(decision(denial), 'observe')).toBe(true);
+    }
     expect(isCredentialAdmitted(decision('subject-inactive'), 'observe')).toBe(false);
   });
 });

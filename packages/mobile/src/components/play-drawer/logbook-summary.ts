@@ -24,9 +24,14 @@ export function deriveOtherAngleActivity(entries: readonly LogbookEntry[], curre
   // deriveAngleLifetimeStats returns ascending by angle, so both lists inherit
   // that order without a re-sort.
   for (const stats of deriveAngleLifetimeStats(entries)) {
-    if (stats.angle === currentAngle) continue;
-    if (stats.sendCount > 0) sentAngles.push(stats.angle);
-    else if (stats.totalTries > 0) triedAngles.push(stats.angle);
+    if (stats.angle === currentAngle) {
+      continue;
+    }
+    if (stats.sendCount > 0) {
+      sentAngles.push(stats.angle);
+    } else if (stats.totalTries > 0) {
+      triedAngles.push(stats.angle);
+    }
   }
   return { sentAngles, triedAngles };
 }
@@ -49,9 +54,14 @@ export function deriveAngleTickCounts(entries: readonly LogbookEntry[], angle: n
   let sends = 0;
   let attempts = 0;
   for (const entry of entries) {
-    if (entry.angle !== angle) continue;
-    if (entry.status === 'flash' || entry.status === 'send') sends += 1;
-    else if (entry.status === 'attempt') attempts += 1;
+    if (entry.angle !== angle) {
+      continue;
+    }
+    if (entry.status === 'flash' || entry.status === 'send') {
+      sends += 1;
+    } else if (entry.status === 'attempt') {
+      attempts += 1;
+    }
   }
   return { sends, attempts };
 }

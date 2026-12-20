@@ -25,7 +25,9 @@ vi.mock('expo-router', () => ({
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => {
-    if (state.changeAccountDuringQuery) state.generation += 1;
+    if (state.changeAccountDuringQuery) {
+      state.generation += 1;
+    }
     return { data: state.answer, isError: state.error, isFetching: state.fetching, refetch: vi.fn() };
   },
 }));

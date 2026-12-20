@@ -57,7 +57,16 @@ describe('durable climb write dependencies', () => {
           ...(query.includes('updateClimb') ? { clientMutationId: 'edit' } : {}),
         });
       }
-      deliveries.push(query.includes('saveClimb') ? 'create' : query.includes('updateClimb') ? 'edit' : 'tick');
+      const resolveGraphqlFetch = () => {
+        if (query.includes('saveClimb')) {
+          return 'create' as const;
+        }
+        if (query.includes('updateClimb')) {
+          return 'edit' as const;
+        }
+        return 'tick' as const;
+      };
+      deliveries.push(resolveGraphqlFetch());
       return {} as T;
     };
     await drainMutationQueue(db, { invalidateQueries: vi.fn() }, graphqlFetch, {
@@ -96,7 +105,9 @@ describe('durable climb write dependencies', () => {
     await enqueue(db, 'boardsesh_ticks', 'create', { climbUuid: 'existing-climb' }, 'unrelated');
     const sentClimbs: unknown[] = [];
     const graphqlFetch = async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (query.includes('saveClimb')) throw new Response(null, { status: 400 });
+      if (query.includes('saveClimb')) {
+        throw new Response(null, { status: 400 });
+      }
       sentClimbs.push((variables?.input as Record<string, unknown>)?.climbUuid);
       return {} as T;
     };
@@ -142,7 +153,9 @@ describe('durable climb write dependencies', () => {
       const sentReferences: string[] = [];
       const graphqlFetch = async <T>(query: string): Promise<T> => {
         if (query.includes('saveClimb')) {
-          if (rejectCreate) throw new Response(null, { status: 400 });
+          if (rejectCreate) {
+            throw new Response(null, { status: 400 });
+          }
           climbExists = true;
         } else {
           if (!climbExists) {

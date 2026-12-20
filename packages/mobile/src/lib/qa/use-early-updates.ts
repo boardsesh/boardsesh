@@ -45,10 +45,16 @@ export function earlyUpdatesRowState(input: {
 }): EarlyUpdatesRowState {
   const pinnedKind = otaBranchKind(input.pinnedBranch);
   const testing = (kind: OtaBranchKind) => kind === 'preview' || kind === 'staging';
-  if (testing(input.runningBranchKind)) return 'testing';
-  if (testing(pinnedKind) && !input.stalePreviewPin) return 'testing';
+  if (testing(input.runningBranchKind)) {
+    return 'testing';
+  }
+  if (testing(pinnedKind) && !input.stalePreviewPin) {
+    return 'testing';
+  }
   const pinnedEarly = input.pinnedBranch === EARLY_UPDATES_OTA_BRANCH;
-  if (input.choice) return pinnedEarly ? 'on' : 'waiting';
+  if (input.choice) {
+    return pinnedEarly ? 'on' : 'waiting';
+  }
   return pinnedEarly ? 'leaving' : 'off';
 }
 
@@ -88,7 +94,9 @@ export function useEarlyUpdatesSyncEnvironment(): EarlyUpdatesSyncEnvironment {
   const flag = useEarlyUpdatesFlagState();
   const { data: profile } = useProfile();
   const userId = profile?.id;
-  if (userId !== undefined && launchUserId === undefined) launchUserId = userId;
+  if (userId !== undefined && launchUserId === undefined) {
+    launchUserId = userId;
+  }
   const flagOffConfirmed = flagsFresh && userId !== undefined && userId === launchUserId;
 
   return useMemo(

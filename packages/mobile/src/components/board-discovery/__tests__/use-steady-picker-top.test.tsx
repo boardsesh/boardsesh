@@ -54,8 +54,12 @@ function heard(target: UserBoard): InRangeBoardRow {
 
 function lead(view: PickerTopView<PickerTopBoard>): string {
   const { content } = view;
-  if (content.kind === 'hero') return `hero:${content.board.key}${content.strongestSignal ? '' : '~nearby'}`;
-  if (content.kind === 'at_gym') return `at_gym:${content.gymName}[${content.rows.map((row) => row.key).join(',')}]`;
+  if (content.kind === 'hero') {
+    return `hero:${content.board.key}${content.strongestSignal ? '' : '~nearby'}`;
+  }
+  if (content.kind === 'at_gym') {
+    return `at_gym:${content.gymName}[${content.rows.map((row) => row.key).join(',')}]`;
+  }
   return content.kind;
 }
 
@@ -261,5 +265,27 @@ describe('the top while one scan runs', () => {
     expect(result.current.top).toBe('at_gym:Bloc[bloc-kilter,bloc-moon,bloc-tension]');
     rerender(onCrux([heard(cruxKilter), heard(cruxTension), heard(blocKilter), heard(blocTension)]));
     expect(result.current.top).toBe('at_gym:Bloc[bloc-kilter,bloc-moon,bloc-tension]');
+  });
+});
+
+describe('picker visibility scope', () => {
+  it('drops a retained hero immediately when visibility changes', () => {
+    const { result, rerender } = renderHook(({ scope }) => usePickerTopSteadiness('done', 'resolved', scope), {
+      initialProps: { scope: 'enabled' },
+    });
+    const hero = buildPickerTopView(
+      decidePickerTop({
+        phase: 'done',
+        rows: [heard(homeWall)],
+        lookup: 'resolved',
+        activeBoard: null,
+        holdScanLead: false,
+      }),
+      [],
+    );
+    act(() => result.current.record(hero));
+    expect(result.current.drawn?.kind).toBe('hero');
+    rerender({ scope: 'disabled' });
+    expect(result.current.drawn).toBeNull();
   });
 });

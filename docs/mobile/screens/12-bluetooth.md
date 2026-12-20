@@ -115,6 +115,39 @@ switch, each rescanning once it works. A radio the scan could not read
 (`unknown`) says "Couldn't reach Bluetooth" with Scan again, never "Turn on
 Bluetooth".
 
+**Bluetooth off or not allowed in the picker.** Over 60 days 333 climbers reached
+the picker with the radio off and 67 with the permission blocked, so the off line
+leads with the fix (`bluetooth-radio.ts`). On Android it says "Bluetooth is off."
+with Turn on Bluetooth, which opens the system's own enable dialog
+(`ACTION_REQUEST_ENABLE` through `Linking.sendIntent`, JS only). If that can't open
+it tries the Bluetooth settings page, then the app's settings page. A radio
+already on just scans. When the app comes back from the dialog it reads the radio
+once and scans if it is on, whatever the auto-scan switch says. iOS has no way to
+turn the radio on, so the line points at Control Center and keeps Scan again.
+While the line shows and auto-scan is on, the radio being on (a report, or one
+read right after subscribing) starts one scan by itself (`watchBluetoothPoweredOn`),
+reported as `trigger = 'picker_tap'` because the trigger type lives in
+`lib/ble/use-board-scan.ts`. Never after a pick until the next tap, and a start
+held for the app is dropped once the radio came on over 60 s ago. The Continue
+card that asks for the permission has Not now. After it the card is one line,
+"Boardsesh needs Bluetooth to light climbs on the wall." with Allow Bluetooth, for
+good (`pickerBluetoothNotNow`, per device): it never goes away, because a board
+can't be lit without Bluetooth.
+
+**A serial nobody saved.** The unknown-setup row keeps, per board type, every
+heard serial no saved board answers for and the count of bare-name boxes of that
+type. "It's my own board" hands the builder a serial (`/boards/create?serial=`)
+only when the lookup has answered every serial heard, exactly one box of the type
+was heard (one unsaved serial, no bare-name box) and the scan listened at least
+5 s (`builderSerialForRow`). The builder fills the field only when the picker just
+offered that serial for that same `presetBoardType` (`heard-serial-offer.ts`, 10
+minutes), so a link naming a serial by itself opens with the field empty. The
+form says "Serial 751737, from the box in front of you." above the fold, with
+Change opening More options, and moving the board type off the one it was heard
+as clears it. The builder's own foreign-serial and serial-reuse checks run on a
+filled serial as on a typed one. MoonBoards and bare-name boxes advertise no
+serial and keep the 10-minute box hold (`pending-board-recognition.ts`).
+
 What the scan hears leads the picker's top only 3 s after it first hears
 anything (or once it ends; the permission prompt and a start waiting on the
 radio don't count), and only once the serial lookup has named everything heard
@@ -126,6 +159,36 @@ At {its own gym}, once a second wall there is named, however many walls another
 gym has (`use-steady-picker-top.ts`, `decisionAtDrawnTop`). The hero says "In
 front of you" while no box is heard louder, "Nearby" otherwise, from what the
 scan hears now.
+
+**A friend's private board in range.** The In range slot's serial lookup asks
+for request cards (`GetObservedBoardSerialMatchesWithRequestCards`, `requestCards`
+on `useBoardsBySerialNumbers`); the device picker and every other caller use the
+lookup without them, so they spend none of the climber's caps. A signed-in
+climber at an Invite-only home board they can't open, shown to friends, whose
+owner they follow and who follows them back (the board is in their Friends'
+boards), gets
+the same anonymous stub as before plus a card, which `fetchBoardsForObservedSerials`
+puts on that stub (`requestCard`, read with `requestCardOf` in
+`src/lib/boards/in-range-request-card.ts`). A card on a board with a uuid, or of
+another board type, is ignored. The hero then reads "Sam's board is here"
+(`mobile.inRange.friendBoardHere`, or "A climber's board is here" with no name),
+the board and its angle under it, and Ask to climb, or Requested once they asked,
+in place of Climb here. The card's name is the board type, never the board's own
+name, so the hero titles it by its owner. Nothing is drawn over the art. The tap is not a pick: the
+scan goes on, nothing is bound, and `useFriendBoardAction` opens the same sheet
+as the Friends' boards shelf. After an ask or a cancel the serial lookup is read
+again, so the button follows the server. A backend without the cards (this
+bundle shipped first, or it was rolled back) rejects the document with
+`GRAPHQL_VALIDATION_FAILED`; the lookup then asks once more without them, so In
+range keeps finding own and gym boards. Over the caps (10 boards an hour, 15 a
+UTC day, 40 in 30 days), while the server's Redis is down, for an account under
+7 days old or without a verified email, for a climber who is not the owner's
+friend (a one-way follow either way), signed out, or on an Unlisted or Only me
+board, the stub draws exactly as before. A friend can open a Followers board, so
+it shows as itself and never as a card. What
+the server reveals and why is in
+[privacy](../../product/privacy.md#what-a-serial-tells-a-climber-nearby). The scan
+itself is unchanged.
 
 **Remembered boards.** A connect remembers the box for the board in view: by
 serial for Aurora boxes, by BLE device id for a MoonBoard or a serial-less

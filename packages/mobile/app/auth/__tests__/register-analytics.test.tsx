@@ -293,7 +293,9 @@ describe('RegisterScreen analytics', () => {
     expect(url).toBe('https://www.boardsesh.com/api/auth/resend-verification');
     expect(options.credentials).toBe('include');
     expect(options.method).toBe('POST');
-    if (typeof options.body !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof options.body !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     expect(JSON.parse(options.body)).toEqual({ email: 'new@example.com' });
     await waitFor(() => expect(screen.getByText('login.toasts.checkEmail')).toBeTruthy());
     expect(screen.queryByText('login.signUp.verificationEmailNotSent')).toBeNull();

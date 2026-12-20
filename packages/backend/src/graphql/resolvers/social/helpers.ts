@@ -17,7 +17,9 @@ export async function batchEnrichUserProfiles(
   userIds: string[],
   authenticatedUserId: string | undefined,
 ): Promise<Map<string, UserProfileEnrichment>> {
-  if (userIds.length === 0) return new Map();
+  if (userIds.length === 0) {
+    return new Map();
+  }
 
   // Batch: follower counts (how many people follow each user)
   const followerCounts = await db

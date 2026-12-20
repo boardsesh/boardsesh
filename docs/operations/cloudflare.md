@@ -1,7 +1,11 @@
 # Cloudflare (zone config, edge caching, deploy tooling)
 
 Everything Cloudflare for the `boardsesh.com` zone: the config-as-code tooling,
-token setup, CI auto-apply, and the Pages deploy of `app.boardsesh.com`.
+token setup, CI auto-apply, and the Pages deploys of `app.boardsesh.com` and
+`docs.boardsesh.com`. The docs project, root language redirect, deploy hold and
+rollback are described in [the docs-site runbook](docs-site.md). Its proxied
+CNAME is managed in `infra/cloudflare/config.ts`; attach the custom domain to
+the `boardsesh-docs` Pages project before applying that DNS entry.
 
 
 ## R2 buckets
@@ -10,6 +14,9 @@ token setup, CI auto-apply, and the Pages deploy of `app.boardsesh.com`.
 
 - `boardsesh-user-media` serves public user media at `media.boardsesh.com`.
 - `boardsesh-user-private` holds exports and OCR submissions without a domain.
+- [Marketing videos](../marketing/video-workflow.md) keep sources and review records private in
+  `boardsesh-video-assets` and `boardsesh-video-state`. Public cuts use `boardsesh-video-previews`
+  at `video-previews.boardsesh.com` for 30 days and `boardsesh-videos` at `videos.boardsesh.com` permanently.
 - `boardsesh-static-assets` declares the unchanged public hostname `assets.boardsesh.com`;
   the staging domain `assets-r2.boardsesh.com` remains available for verification.
 - `boardsesh-board-snapshots` stages mobile bootstrap data at `snapshots.boardsesh.com`.
@@ -21,6 +28,57 @@ token setup, CI auto-apply, and the Pages deploy of `app.boardsesh.com`.
 
 See `docs/operations/user-media-storage.md`, `docs/operations/static-assets.md`, `docs/data/board-snapshots.md`, and
 `docs/operations/mobile-ota-updates.md` for the storage-specific contracts and cutover runbooks.
+
+### Next script and stylesheet compression
+
+`boardsesh:next-static-compression` prefers Brotli for GET/HEAD JavaScript and CSS
+under `/_next/static/` on www, assets and assets-r2. The remaining preference is
+Zstandard, then gzip, so clients without Brotli can still receive compressed
+files. Clients supporting none of these receive identity responses.
+[Cloudflare's compression settings](https://developers.cloudflare.com/rules/compression-rules/settings/)
+document the ordered algorithm list and negotiation behavior.
+
+The release-88 comparison on November 26, 2026 fetched 34 startup JS/CSS URLs in
+both encodings, with all 68 responses returning immutable cache HITs and matching
+decoded hashes. Brotli transferred 449,002 bytes versus 462,002 for Zstandard:
+13,000 bytes (2.81%) less. This measures response-body bytes, not an LCP reduction.
+Images, fonts, source maps, API responses and the OTA host are outside this rule.
+
+After the normal production apply, probe a current script and stylesheet with
+`Accept-Encoding: br, zstd, gzip` and require `Content-Encoding: br`. Repeat with
+Zstandard-only, gzip-only and identity requests; compare decoded SHA-256 and MIME
+types, and confirm repeat cache HITs. Recheck both public landing pages. The
+2.5-second LCP target still requires the production mobile measurement protocol.
+
+### Public marketing contacts
+
+When applied, `boardsesh:critical-marketing-email` disables Email Obfuscation for GET/HEAD
+requests to `www.boardsesh.com/` and `/apps/kilter`. These pages already expose
+their public contact addresses in Next's Flight data. Serving their original
+contact markup avoids injecting Cloudflare's parser-blocking decoder and keeps
+the contact details usable without JavaScript.
+
+The rule uses the `http_config_settings` phase, with `set_config` and
+`email_obfuscation: false`. It is a page override, rather than a zone setting.
+The production apply on November 26, 2026 returned HTTP 403 on this phase's read,
+before any writes. It requires **Zone → Config Rules → Edit**, also listed as
+Config Settings Write in the [API permission table](https://developers.cloudflare.com/fundamentals/api/reference/permissions/).
+Existing Transform Rules and Zone WAF scopes did not authorize it. Keep every
+existing token permission when adding the new one.
+
+During permission bootstrap, this phase is optional so other resources can
+still deploy. The apply reports it as unreadable/unapplied, never fully
+converged. The email decoder remains until a successful live apply is verified.
+After the new scope has been confirmed, make the phase mandatory like the
+other seven phases so a later permission loss fails loudly.
+
+After production apply, allow existing HTML cache entries to expire. Check both
+pages with JavaScript disabled: Home must retain its original `mailto:` contact
+link, and Kilter must show its original plain-text contact address. The returned
+documents must contain no email-decoder script or encoded email link. Confirm
+repeat anonymous cache HITs, then rerun
+the mobile LCP protocol. Removing a request does not by itself prove the
+2.5-second target.
 
 ### OTA assets host
 
@@ -323,6 +381,23 @@ writes, reverse-copy and verify those hashes before routing back to Tigris.
 Reintroduce the DNS-only record below only in an explicit rollback change;
 never proxy a Tigris custom domain.
 
+### Retained Next.js build assets
+
+The earlier compatibility release generated URLs on `assets.boardsesh.com`.
+Current www HTML uses same-origin Next asset URLs. A request to
+`www.boardsesh.com/_next/static/` for a file from another build can redirect to
+its retained CDN copy. These files are public. The request-header rule
+removes `Cookie`, `Authorization` and `Referer` before forwarding requests under
+`/_next/static/` to the www, assets and assets-r2 origins. A redirect can
+trigger a second browser request carrying domain cookies or a private referring
+page, so the rule covers the destination as well.
+
+On these three hosts, a cache rule applies to GET and HEAD under `/_next/static/`.
+It respects origin headers for immutable files and the no-store redirect for a
+file missing from the current image. It runs after the general assets rule and
+sets the edge TTL to `-1` for HTTP 400–599 so a failed fetch can be retried
+immediately. Requests under `/static/v1/` use the general catalogue policy.
+
 ### Historical Tigris routing and rollback
 
 Before the cutover, `vp run cf:apply` managed this complete DNS record. An
@@ -437,6 +512,144 @@ Verify:
 curl -si https://api.boardsesh.com/health | head -1      # expect 200
 curl -si https://api.boardsesh.com/graphql | head -1     # expect 404
 ```
+
+### Partner climb image cache rule
+
+The `boardsesh:og-edge-cache` rule (`http_request_cache_settings`) matches share cards on `ws.boardsesh.com`
+and `api.boardsesh.com/v1/images/*`. The latter are the climb image URLs `GET /v1/logbook/images` mints
+([partner-api.md, "Climb images"](../integrations/partner-api.md#climb-images)). They carry no bearer token, and the
+same image for the same app on the same day is the same URL. The rule has `edge_ttl: bypass_by_default` and
+`browser_ttl: respect_origin`, so the origin decides:
+
+- an image answers `Cache-Control: public, max-age=N, s-maxage=N`, where N is what the URL has left before it expires,
+  and never more than 86,400 seconds (a day). It is never `immutable`;
+- every error (404 for a withdrawn climb or a suspended app, 410 for an expired URL, 429, 503) answers `no-store`, so
+  the edge keeps none of them.
+
+A withdrawn climb or a suspended app therefore stops being served from the edge within a day. To stop it sooner,
+purge `https://api.boardsesh.com/v1/images/` by prefix in the dashboard. Nothing else on the API host is cache
+eligible; `scripts/cloudflare-apply.test.ts` checks that no other managed rule names the host.
+
+The two paths share one rule because they use identical cache settings. This keeps the nine managed rules and the
+dashboard rule within the Free plan's ten slots. If the standalone partner-image rule was already created,
+`cf:apply` replaces it in the same phase write that ensures the shared rule is active. The preflight counts the
+resulting rules against the live plan before any writes.
+
+Verify once the `partner-climb-images` flag is on (take a URL from a real mint response):
+
+```bash
+curl -sI "$IMAGE_URL" | grep -iE '^(HTTP|cf-cache-status|cache-control)'   # first MISS, then HIT
+```
+
+### Partner API flood rule
+
+The backend limits each app, connection and address (`handlers/partner-auth.ts`, `handlers/public-api/router.ts`),
+but every request it refuses still costs the `boardsesh-backend` process that also serves `ws.boardsesh.com`. This
+rule refuses a flood from one address at Cloudflare, before it reaches Railway. It is not a stage D gate: the
+backend's per-address and per-app limits are the launch protection. Partner traffic was about 1,300 requests a week
+when this was written, so revisit the rule after the first single-source flood.
+
+**Status: declared, held back.** The zone is on the Free plan. Free allows 1 rate-limit rule, which the climb-view
+rule holds, and 5 WAF custom rules, all in use. The flood rule is a second rate-limit rule, so it needs Pro: 2
+rate-limit rules and 20 custom rules, USD 20 a month billed yearly or 25 billed monthly (Cloudflare's list price on
+2026-12-02). `MINIMUM_PLAN_BY_RULE` in `infra/cloudflare/config.ts` holds it back while `CLOUDFLARE_ZONE_PLAN` is
+`'free'`, and every `cf:apply` run lists it as withheld.
+
+| Rule | What it does |
+| --- | --- |
+| `boardsesh:partner-api-flood` (rate limit) | Counts every request to `api.boardsesh.com` per client address per Cloudflare data centre (`ip.src`, `cf.colo.id`). Past 15,000 in 60 seconds the address gets Cloudflare's `429` on the whole host for 60 seconds, then is counted afresh |
+| `boardsesh:partner-api-flood-exempt` (WAF custom rule, first in its phase) | **Not declared today.** It exists only once `PARTNER_API_FLOOD_EXEMPT_ADDRESSES` or `PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES` has an entry, and then needs Pro too. It skips the rate-limit phase, and nothing else, for listed partner servers and listed partner Worker zones on the API host |
+
+**Why 15,000 a minute.** The backend's limits all count per minute:
+
+| Backend limit | Per minute |
+| --- | --- |
+| One app's `/v1` calls (`API_PER_APP`) | 6,000 |
+| Refresh per app per address (`REFRESH_PER_APP_AND_IP`) | 600 |
+| Code exchange per app per address (`TOKEN_PER_APP_AND_IP`) | 60 |
+| Body reads per address (`BODY_READS_PER_IP`), the largest per-address limit | 1,200 |
+| Failed token lookups per address (`INVALID_TOKENS_PER_IP`) | 600 |
+
+One app at its whole budget from one server is 6,660 a minute. The rule refuses only an address carrying more than
+two apps' full budgets (13,320), and it is 12.5 times the largest per-address limit. It is not a ceiling the backend
+shares: three apps at full budget behind one address (19,980 a minute) are within every backend limit and would be
+blocked here. One machine sending 5,000 requests a second (300,000 a minute) crosses 15,000 in 3 seconds and is
+then blocked for 60, so roughly 15,000 a minute, roughly 5%, reaches Railway. `scripts/cloudflare-apply.test.ts`
+reads those backend constants from source and fails if the threshold drops below two full apps or ten times the
+largest per-address limit.
+
+**Who it leaves alone.**
+
+- **Server-to-server partners.** A rate limit looks at nothing but the count. No browser signal, cookie or
+  challenge is involved; `block` was chosen because an API client cannot run a challenge.
+- **Bulk logbook bootstrap.** It is bounded first by 120 requests per connection per minute and by the `/v1` lanes
+  (16 places per address), which answer `503` long before an address reaches 15,000.
+
+**Cloudflare Workers are counted together.** Every Worker on every Cloudflare account reaches us from
+`2a06:98c0:3600::103`. Exempting that address would let any Worker anywhere skip the rule, so it is not exempt.
+Without an exemption, all Workers in one data centre share one 15,000-a-minute counter, and one junk Worker can get
+every Worker-hosted partner there blocked for a minute. The backend still limits each Worker zone separately
+(#7403, #7404). When a Worker-hosted partner appears, add its zone to `PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES`. The
+rule then matches `ip.src eq 2a06:98c0:3600::103 and cf.worker.upstream_zone in {...}`:
+
+- **Why not the `CF-Worker` header**, which the backend reads: Cloudflare documents that custom rules run before it
+  adds that header, so a rule on it never matches, and points to the `cf.worker.upstream_zone` field instead
+  ([HTTP headers reference](https://developers.cloudflare.com/fundamentals/reference/http-headers/), read
+  2026-12-03). The field carries no plan label in Cloudflare's field reference.
+- **What could be verified:** the field is set by Cloudflare, not sent by the client, and the rule also requires the
+  Worker address, so a client that is not a Worker cannot match it. **Not verified:** whether someone else's Worker
+  can run under a zone name a partner uses, and the field's value on a live cross-zone request.
+
+**Any exemption skips every rate-limit rule on the API host.** A skip of the `http_ratelimit` phase is not scoped to
+one rule: an exempt partner also skips any rate-limit rule added to `api.boardsesh.com` later. A test lists the
+API-host rate-limit rules, so adding one forces that decision.
+
+**What it does not stop.** Many addresses that each send a little. 18 separate /48s each keeping one request
+waiting fill the shared `/v1` lane at a few requests a second each, far below any per-address threshold. Counting
+by network (ASN) needs Enterprise Advanced Rate Limiting. A Worker-borne flood is only held to the shared Worker
+counter here. Cloudflare does not document whether its IP counter groups an IPv6 client by /64 or counts each
+address; if each address, one host with a /64 can spread a flood over many counters. Not verified.
+
+**What a partner sees when it fires.** `429` with Cloudflare's own body, not the API's JSON error, and no
+`Boardsesh-Request-Id`; the response does carry `cf-ray`. Whether it carries `Retry-After` is not documented; the
+client in [partner-api.md](../integrations/partner-api.md) falls back to exponential backoff without one.
+
+#### Turning it on
+
+1. The owner moves `boardsesh.com` to Pro in the Cloudflare dashboard. The next `deploy-cloudflare` run logs
+   `The zone is on the pro plan, which has room for 1 withheld rule(s)` and changes nothing else.
+2. A PR changes the one line `CLOUDFLARE_ZONE_PLAN = 'pro'`; the tests derive their expectations from it. Its merge
+   writes the flood rule with one PUT to the rate-limit phase. The token's existing **Zone > Zone WAF > Edit**
+   covers it.
+3. Check: the deploy log shows `Plan: pro` and no withheld rules; Security → WAF lists the rule;
+   `curl -sS -o /dev/null -w '%{http_code}\n' https://api.boardsesh.com/health` prints `200`.
+
+`cf:apply` stops before its first write in two cases. The first is `CLOUDFLARE_ZONE_PLAN` naming a dearer plan than
+the zone is on. The second is a capped phase (cache, custom, or rate-limit rules) that would exceed the live plan's quota
+once dashboard rules are counted with ours. Phases are written one at a time, so failing later would leave the zone
+half converged.
+
+Running the rule on Free instead would mean deleting the climb-view rate limit in the dashboard (the tool never
+deletes rules) and dropping the period and the mitigation to Free's 10 seconds (2,500 per 10 seconds). A partner
+exemption would need a sixth custom rule, which Free does not have.
+
+#### Loosening it, and turning it off
+
+- **For one partner server:** add its egress address or prefix (`203.0.113.7`, `2001:db8:1234::/48`) to
+  `PARTNER_API_FLOOD_EXEMPT_ADDRESSES`, with a comment naming the app and the date.
+- **For one Worker-hosted partner:** add the zone that owns its Worker to `PARTNER_API_FLOOD_EXEMPT_WORKER_ZONES`,
+  same comment. Either list's first entry declares the exemption rule, a custom-rule slot.
+- **For everyone:** raise `PARTNER_API_FLOOD_REQUESTS_PER_MINUTE`.
+- **Off:** `enabled: false` on the rate-limit rule, then merge. A dashboard toggle is reverted by the next apply.
+
+The backend's per-app limits still apply to an exempt partner.
+
+#### Reading whether it fired
+
+Blocked requests never reach Railway, so the backend logs nothing for them. In the dashboard: Security → Events
+(Security Analytics on the newer dashboard), filter host `api.boardsesh.com` and source "Rate limiting rules"; the
+rule name is `boardsesh:partner-api-flood`. A partner reporting `429`s that have no `Boardsesh-Request-Id` and no
+matching backend log line hit this rule, not the backend's limits.
 
 ## www.boardsesh.com DNS, and the origin flip
 
@@ -732,11 +945,25 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
      MJ12, DotBot, BLEXBot, Barkrowler, serpstat, Seznam, Zoominfo, Screaming
      Frog). Each was verified reaching our origin on 2026-08-24. They sell
      backlink data and send Boardsesh no traffic. The same rule also blocks
-     automated AI training and search crawlers and **Yandex**, using the shared
-     tokens in `packages/web/app/lib/crawler-policy.ts`. Google, Bing,
-     DuckDuckGo, Apple, Brave, Baidu, Qwant and the share-card unfurlers remain
-     allowed. Human-triggered AI fetchers (ChatGPT-User, Claude-User,
+     AI **training** crawlers (GPTBot, ClaudeBot, Amazonbot, Bytespider, CCBot,
+     meta-externalagent) and **Yandex**, using the shared tokens in
+     `packages/web/app/lib/crawler-policy.ts`. Google, Bing, DuckDuckGo, Apple,
+     Brave, Baidu, Qwant, the share-card unfurlers and the AI search crawlers
+     remain allowed. Human-triggered AI fetchers (ChatGPT-User, Claude-User,
      Perplexity-User) are on the allow list, not this one.
+
+  **AI search crawlers moved from the block list to the allow list on
+  2026-11-24** (owner decision, with the board app comparison pages, #8098).
+  OAI-SearchBot, Claude-SearchBot, PerplexityBot and Amzn-SearchBot fetch a page
+  so an AI answer can cite it with a link back, the same trade a search engine
+  makes, and the comparison pages are written for "best climbing board app"
+  questions that are increasingly asked in those products. Training crawlers
+  give nothing back and stay blocked (`AI_TRAINING_CRAWLER_TOKENS`). The search
+  crawlers are on `CRAWLER_ALLOW_TOKENS` rather than merely off the block list,
+  because each UA carries the `bot` signature and the automation default-deny
+  would refuse it otherwise. robots.txt drops them from the disallow group in
+  the same change. The owner watches crawl load after the merge; to undo, move
+  the four tokens back.
 
   **Yandex moved from the allow list to the block list on 2026-09-11.** It was
   added to the allow list four days earlier, in the AI-crawler commit, with no
@@ -786,7 +1013,7 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   of `boardsesh-backend` on 2026-09-10 had Applebot issuing 173 of the 436
   `/graphql` requests on the service.
 
-  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Climb pages are deliberately excluded — see the shareability rule below. This is the only
+  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Anonymous browser visits to climbs also qualify as described below. This is the only
      rule that can catch an ordinary browser string, so every agent we have a
      verdict on has to be judged before it.
 
@@ -842,17 +1069,21 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   itself was fine throughout — the break was that nothing could read the page
   pointing at it.
 
-  **The rule to carry forward: never JavaScript-challenge a surface you want
-  people to share.** Naming every unfurler that will ever exist is not a list
-  anyone can finish. The allow list was widened anyway (Signal, Bluesky,
-  Mastodon, Teams, Skype, Reddit and the common embed services) so the frequent
-  ones survive if `/view/` is ever re-challenged, and
-  `cloudflare-apply.test.ts` pins all of them — but the durable answer is to
-  keep shareable surfaces out of the rule.
+  **December 18, 2026.** Rotating IPs again requested the same climb after
+  503s. The final rule now also challenges anonymous GETs containing `/view/`
+  on www across desktop and mobile. Chrome 158 traffic continued after the
+  initial version list shipped. Match a `Mozilla/` user agent (case insensitive)
+  or an Accept header containing `text/html`. The production smoke sends
+  neither. Known preview services still skip first. Verified bots,
+  API paths, RSC fetches and browsers carrying a legacy or Better Auth session
+  cookie are excluded from this additional branch. Cookie names and browser
+  strings are spoofable. They reduce friction and cannot authenticate a visitor.
 
-  Dropping `/view/` cost nothing: the farm had already abandoned it by the 08:34
-  sample. If it returns there, the lever is a non-JavaScript signal, not this
-  one.
+  Compare origin climb volume and 5xx rates with Cloudflare challenge events.
+  Check an anonymous matching browser, a signed-in visit and a shared link
+  preview. Unknown previews requesting HTML or using a browser signature
+  can be challenged. If previews or navigation break, remove the
+  `anonymousClimbChallenge` branch only and preserve list and setter coverage.
 
   The rule's description string still reads `boardsesh:climb-view-challenge`
   even though it now covers three surfaces. That is the never-rename contract:
@@ -867,6 +1098,9 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   - It never reorders our group relative to **foreign** rules. Cloudflare's own
     AI-crawler block remains in its existing position. Our explicit policy
     also covers these agents so it does not depend on that unmanaged rule.
+    The reverse also holds: if that dashboard setting blocks AI search crawlers,
+    our allow rule cannot override it, so check it whenever the AI search
+    policy changes (it last did on 2026-11-24).
   - It never uses `cf.client.bot` as the allowlist. Ahrefs and Semrush are
     themselves Cloudflare _verified bots_, so that field is true for precisely
     the crawlers we are blocking.
@@ -881,7 +1115,7 @@ rule and before the challenge. It blocks a `GET` to www or ws whose UA carries a
 generic automation signature (`bot`, `crawler`, `spider`, `scraper`,
 `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`,
 `scrapy`, `httpclient`) unless the agent is on the allow list. The "unless" is
-rule order: the allow rule's `skip` runs first. So a crawler now has to be
+rule order: the allow rule's `skip` runs before the default-deny rule. So a crawler now has to be
 named to get in, instead of named to be kept out.
 
 Why: `Lightpanda/1.0`, a headless browser for AI agents, was 96% of a www log
@@ -917,9 +1151,14 @@ The limits, on purpose:
   the Railway hostname, and Playwright's headless Chromium says
   `HeadlessChrome`. Named crawlers are refused in every environment.
 
-The zone is on the Free plan, which allows 5 custom rules in total. This rule
-is the fourth, so one slot is left. Anything new should extend an existing
-rule's expression before it takes that slot.
+The zone is on the Free plan, which allows 5 custom rules in total. All five
+slots are now used: the Perplexity public-guide exception from #8130 precedes
+the four existing rules. Extend an existing rule where possible; another
+custom rule needs a slot freed or a plan change. A partner API flood exemption
+would be a sixth, so the first partner listed for one needs Pro; see
+[Partner API flood rule](#partner-api-flood-rule). `cf:apply` refuses to start
+if the declared rules outgrow the plan in `CLOUDFLARE_ZONE_PLAN`, and refuses to
+write if dashboard rules plus ours outgrow the live plan.
 
 The SEO-scraper tokens on the block rule are now mostly redundant. Keep them for
 one release, then prune them.
@@ -930,7 +1169,124 @@ Cloudflare both read it), with a comment saying who it is and why we want it.
 Add its full UA to the `mustPass` fixture in `scripts/cloudflare-apply.test.ts`.
 The merge deploys both the edge rule and the web middleware. To keep one out
 that carries no signature (as Lightpanda did), add it to
-`COST_BLOCKED_CRAWLER_TOKENS` or `AI_CRAWLER_TOKENS` and to `mustBlock`.
+`COST_BLOCKED_CRAWLER_TOKENS` or `AI_TRAINING_CRAWLER_TOKENS` and to `mustBlock`.
+
+#### App-guide rollout: Perplexity policy conflict (2026-11-24, #8122)
+
+The signed-in dashboard showed **Search: Allow (do not block)**,
+**Training: Disallow**, and **Agents: Block on pages with ads**. AI Crawl
+Control's individual block switches for OAI-SearchBot, Claude-SearchBot and
+PerplexityBot were off. Do not infer access from those switches alone.
+
+A public GET to `/apps/kilter` with `PerplexityBot` still returned 403.
+Security Events for Ray `a5fa94b3ae69fe9e` identified **Managed rules**, action
+**Block**, ruleset **Cloudflare Bot Management rules for all plans**
+(`3e677e63d4e9479382576f3fa66279e7`), rule **Block AI training crawlers for Bot
+Preference Sync disallow** (`6f906b86376f49cea265be5acc45b807`). This is an edge
+policy classification conflict, not a missing repo allowlist entry. Cloudflare
+describes this enforcement for crawlers it considers noncompliant in its
+[Bot Preference Sync explanation](https://blog.cloudflare.com/bot-preference-sync/).
+
+The repo-managed `boardsesh:perplexity-public-guides` custom rule matches only GET
+requests on www identifying as PerplexityBot. The original eleven paths now
+expand to the 78 exact marketing cache paths plus `/robots.txt`, the sitemap
+index and the guide shard. The exception shares the cache rule's query,
+session, authorization, router and language redirect exclusions. A matching
+user agent does not establish identity. Keep the scope public and read-only.
+It must precede `boardsesh:allow-search-crawlers`, whose skip of the remaining
+custom rules would otherwise prevent evaluation. It skips only the bot phase;
+it does not exempt API/auth/write traffic or climb-view pages, and does not
+skip the managed-WAF or rate-limit phases. The `http_request_sbfm` skip was
+verified with before/after requests after the config deployment, not merely
+accepted by the dashboard. Keep Training Disallow and the explicit
+training-crawler block rule intact.
+
+The initial dashboard deployment was rejected by automatic approval review.
+The owner subsequently approved the scoped exception and required config as
+code, then merged #8130 (`dc143e81c0`). The unused dashboard form was canceled;
+the repo's `deploy-cloudflare` job is the deployment path. The merged commit's
+queued run was superseded by the next main push, as designed. The
+[surviving production job](https://github.com/boardsesh/boardsesh/actions/runs/45470266040/job/138717052434)
+applied exactly one planned change at **19:30:22 UTC** and reported the zone
+converged. Its source commit was `e07872ed7c`, which includes #8130.
+
+At 19:31 UTC, synthetic PerplexityBot GETs returned **200 on all eleven allowed
+documents**. The out-of-scope `/auth/login` remained **403**. All six explicit
+training tokens (GPTBot, ClaudeBot, Amazonbot, Bytespider, CCBot and
+meta-externalagent) returned **403** on `/apps/kilter`; OAI-SearchBot returned
+200. This verifies the intended exception without a dashboard mutation or a
+zone-wide policy change. The exact paths, status codes and Cloudflare Ray IDs
+are recorded in `docs/web/seo-app-guides/rollout-2026-11-24.json`. These requests
+are operator probes, not proof of crawler identity or actual crawler visits.
+
+For day-zero load, a capped Railway HTTP sample contained 501 www requests
+from 18:38:02 through 18:40:08 UTC, with none of the four newly allowed search
+UA tokens. It is a two-minute origin sample, not a complete post-release or
+edge denominator; it cannot establish a bot's daily request share or p95.
+The AI Crawl Control screen's default seven-day totals also include the old
+policy period and all zone hostnames. Do not combine those denominators.
+
+Two complete, bounded origin windows were retrieved by recursively splitting
+Railway reads until every response was below the 500-entry cap:
+
+| UTC window | www requests | Climb-view requests | Climb-view p95 |
+| --- | ---: | ---: | ---: |
+| 17:50–17:55 | 934 | 792 | 668 ms |
+| 17:55–18:00 | 1,157 | 956 | 706 ms |
+
+The earlier window included one OAI-SearchBot and one Claude-SearchBot request
+to `/apps/kilter` (54 ms each, 0.107% each of that origin window); the later
+window included none of the four new search tokens. PerplexityBot and
+Amzn-SearchBot had no requests in either window. No per-bot p95 can be estimated
+meaningfully from zero or one request. The adjacent windows are an initial
+observation, not a causal latency comparison or a daily load verdict.
+
+Cloudflare AI Metrics, filtered to `www.boardsesh.com` and
+`[17:55,19:00 UTC)`, displayed one OAI-SearchBot and one Claude-SearchBot
+request. These may include our synthetic UA probes. That screen's total is
+AI-crawler traffic, not all www requests; it cannot supply the requested all-www
+share. UA probes demonstrate policy behavior, not bot identity or a real
+Perplexity crawl. Preserve these distinctions in later checks.
+Capture matching www windows at the edge and origin on the dated checkpoints
+in `docs/web/seo-app-guides/README.md`; report sampled/truncated windows and
+unavailable quantiles explicitly. AI referral sessions in PostHog measure a
+different population from crawler HTTP requests.
+
+If a search crawler exceeds about 10% of www requests or materially raises
+climb-view p95, remove its allow token and add it to
+`COST_BLOCKED_CRAWLER_TOKENS` (or restrict its paths), update the match fixtures,
+and deploy. `AI_CRAWLER_TOKENS` is an obsolete name; search load is not a reason
+to label a bot as a training crawler.
+
+#### Claude search crawl scope (#8122, December 2026)
+
+The December 2 check-in found Claude-SearchBot fetching 25–59 requests per
+minute in four complete five-minute www origin windows. Of its 835 requests,
+798 were climb views. Those windows contained no HTTP 5xx responses across
+10,195 www requests. They establish crawl volume, not daily shares or a causal
+latency regression. OAI-SearchBot's sampled traffic was mostly directories,
+help and marketing pages, so it remains allowed.
+
+The owner approved a path restriction for Claude's search crawler instead of
+a blanket block. The shared crawler policy identifies board climb-view/list
+routes and setter routes, including locale and short-board forms. Only GET
+requests from Claude-SearchBot on those paths are refused. Guides, the homepage,
+the boards directory and sitemaps remain readable; human-triggered Claude
+fetches and other search crawlers retain their existing access.
+
+The policy is enforced by the existing custom WAF rules and the web origin
+fallback. Rule markers and the five-rule quota remain unchanged. Robots adds
+a Claude-specific group that also retains the wildcard group's private-path
+restrictions and image carve-outs: a crawler selecting a specific group does
+not inherit the wildcard group. Training crawlers stay fully blocked.
+
+Deploy through the repo's Cloudflare workflow. A PR's tests establish desired
+behavior, not production convergence; confirm the deployment job and probe
+both restricted and permitted paths after merge. Revert this scoped policy
+to restore the previous access. The later dated indexing/outcome checks remain
+in the app-guide README and the existing automation, even though the owner
+requested closing the rollout issue. No ranking, citation or install gain is
+claimed from the early observations.
 
 **What this does not catch.** UA blocking only stops crawlers that identify
 themselves honestly. A UA-rotating farm walked ~2,500 climb-view URLs on
@@ -957,7 +1313,63 @@ cover all five locales and keep the public climb translation payload below half
 the former compressed size. That budget measures translation data, not total
 HTML size or a guaranteed reduction in the Railway bill.
 
-`packages/web/middleware.ts` has decorated list pages and climb-view pages with
+#### Public catalogue climb HTML
+
+The application defaults to private, uncached climb documents. Only a clean
+anonymous GET for a public manufacturer's catalogue climb can receive
+`Cloudflare-CDN-Cache-Control: public, s-maxage=2592000, must-revalidate`.
+This [Cloudflare-specific directive](https://developers.cloudflare.com/cache/concepts/cdn-cache-control/)
+leaves browsers and other CDNs on `no-store`. Cloudflare can evict entries
+before 30 days. The cache key remains the full URL.
+
+The production preload records request eligibility before Next removes router
+headers. The page and a device-neutral document shell must both opt in. Before
+admission the origin checks the climb and all recommendations against the
+primary database with a 350 ms ceiling. Each must be listed, visible, published
+and manufacturer-owned. The final writer requires a 200 HTML response without
+Set-Cookie or redirects. Beta videos, unavailable sections, unknown IDs, board
+aliases (`/b/`), spray walls, Quantum, localized paths, request parameters,
+credentials, saved language cookies and Flight requests stay uncached.
+
+**Activation**
+
+1. Deploy the Cloudflare rule first. Confirm the web service runs a single
+   active Node process, retains old Next assets for at least a month and
+   shares a working `REVALIDATE_SECRET` with the backend.
+2. Give the web service a dedicated `CLOUDFLARE_CLIMB_PURGE_TOKEN` scoped to
+   Cache Purge on boardsesh.com only, and `CLOUDFLARE_CLIMB_ZONE_ID` for that
+   zone. Set them together. Keep the CI configuration token separate.
+3. On the first candidate the server purges an unused probe tag. Success is
+   remembered for one hour and failure for one minute. Verify an eligible
+   anonymous GET twice from one Cloudflare location, with no cache-busting
+   headers. Expect MISS then HIT. Check the origin for the Cloudflare-only
+   TTL and `Cache-Tag`, which the edge consumes. Verify a board alias, signed-in
+   request and missing climb do not hit the entry.
+4. Use the authenticated backend revalidation path for the chosen UUID and
+   verify the next GET misses. A successful API response alone does not
+   establish eviction. No live purge is part of a build or test.
+
+**Invalidation and rollback**
+
+Each document carries a [cache tag](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/)
+for every included climb, `climb-` plus its lowercase UUID without hyphens.
+The internal revalidation route queues Next tag expiration and requests
+Cloudflare invalidation. It pauses new cache fills while purging and for 15
+seconds afterward, and rejects renders begun before invalidation. This
+coordination is process-local. Multiple active replicas need shared coordination.
+
+The backend notification is best effort. A missed notification, failed purge,
+concurrent fill at the edge or import outside that path can leave stale data
+for up to 30 days. On a 502 or a backend web-revalidate warning, retry the
+authenticated revalidation and verify the MISS. If necessary purge the tag in
+Cloudflare directly. To roll back, disable climb eligibility at the edge while
+preserving list coverage, remove both web variables and invalidate existing
+entries before restoring eligibility. Changing origin headers cannot evict a
+stored document.
+
+#### List HTML
+
+`packages/web/middleware.ts` has decorated list pages with
 `CDN-Cache-Control: s-maxage=86400, stale-while-revalidate=604800` since long
 before www moved to Railway (TTLs from `app/lib/list-page-cache.ts`). Those
 headers were **inert**: Cloudflare had no cache rule for www HTML, and it caches
@@ -1033,14 +1445,9 @@ Two things about that second clause:
   dangerous state — a rule that caches HTML *without* the RSC bypass — cannot
   be reached by that failure, only by someone deleting the clause.
 
-The path gate is the full {locale prefix} × {board tree root} cross product
-(4 × 9 = 36 `starts_with` clauses, 2,187 of the 4,096 characters a rule
-expression may hold), because the middleware tests the first segment of the
-**locale-stripped** path and Cloudflare cannot strip a prefix. A test reads
-`SUPPORTED_BOARDS` and `SUPPORTED_LOCALES` from their real source files and
-fails if either list grows without this one; another fails at 3,072 characters,
-so the cross product's growth gets compacted deliberately rather than
-discovered as a 400 during a production apply.
+The list gate includes the cross product of locales and board roots. The
+climb gate includes unprefixed catalogue roots only. Grouping exact prefixes
+by length keeps the expression below Cloudflare's 4,096-character limit.
 
 **Known behaviour change: `/es`, `/fr` and `/de` pages stop handing out the
 sticky-locale cookie once they are served from cache.** The middleware sets
@@ -1050,6 +1457,89 @@ Cloudflare does not cache a response carrying `Set-Cookie` under
 the ones that populate the edge — and a human landing on a cached `/es` page
 gets no cookie. Navigation within `/es` is locale-prefixed anyway
 (`LocaleLink`), so this only affects a later unprefixed entry point.
+
+### Error pages stay out of the edge cache
+
+**What went wrong.** On 2026-11-22,
+`https://www.boardsesh.com/kilter/original/12x12-square/screw_bolt/40/list`
+(a sitemap URL) answered Next's "404: This page could not be found" twice
+through Cloudflare. The Railway origin answered 200 for the same path. The
+origin's 404s carried the list page's TTL: a `curl -sI` against
+`boardsesh-web-production.up.railway.app` for
+`/kilter/original/99x99-not-a-size/screw_bolt/40/list` returned `HTTP/2 404`
+with `cdn-cache-control: s-maxage=86400, stale-while-revalidate=604800`. A
+missing climb under `/view/` returned the same header.
+
+**Why.** The middleware stamps `CDN-Cache-Control` before the page renders.
+Next copies middleware headers onto the response with `res.setHeader` before
+it renders (`next/dist/server/lib/router-server.js`). No error path in Next
+16.3.5 removes the header:
+
+- An in-page `notFound()` or a thrown render error ends in app-render's shell
+  catch (`server/app-render/app-render.js`, the "errorRecovery classification"
+  block). That only sets the status to 404 or 500. `Cache-Control` comes from
+  `build/templates/app-page-runtime.js` and `send-payload.js`
+  `sendRenderResult`, and both set it only when no `Cache-Control` exists yet.
+- The unmatched-route 404 in `router-server.js` and `base-server.js`
+  `renderErrorImpl` overwrite `Cache-Control` and leave other headers alone.
+
+Cloudflare ranks `CDN-Cache-Control` above `Cache-Control`, and
+`bypass_by_default` honours it. One 404 from a deploy blip or a failed read was
+therefore served from the edge for 24 hours, and then for up to 7 more days as
+stale content. Moving the TTL into `Cache-Control` would not help: the shell
+catch keeps a `Cache-Control` set beforehand in exactly the same way.
+
+**Fix: at the origin, on any plan.** `app/lib/error-response-cdn-cache.server.ts`
+wraps `ServerResponse.prototype.writeHead`, and `instrumentation.ts` installs it
+at boot, before the first request. When a 4xx or 5xx carries
+`CDN-Cache-Control`, `Cloudflare-CDN-Cache-Control` or
+`Vercel-CDN-Cache-Control`, the response leaves with that header set to
+`no-store`. The guard sits in `writeHead` because that is where the status is
+final: Node calls it on the first `write` or on `end`, however the body is sent.
+
+- List redirects retain their TTL. Climb redirects always use no-store.
+- An error response that never had a shared-cache header gets none added.
+- The middleware cannot make this decision. It would need the page's own
+  database reads to know whether a URL will 404, and the URL that failed was a
+  valid one.
+- The cost: a URL that is permanently missing now renders at the origin on every
+  request. An out-of-range `?page` 404s before the query runs, so that render is
+  cheap.
+- Not covered: a degraded page that still answers 200 keeps the full TTL. One
+  example is a setter page whose `generateMetadata` falls back to noindex
+  metadata during a database brownout. That copy stays at the edge for the TTL.
+  The follow-up is the Cache Response Rule below, which can match response
+  headers as well as status. It needs the page to mark the degradation on a
+  response header first, because a 200 status looks the same either way.
+- The production smoke (`scripts/production-smoke.ts`, "a missing climb view
+  404s without a CDN cache TTL") checks the whole path on every deploy against
+  the Railway origin, and every 30 minutes against www. It asks for a climb that
+  does not exist to confirm the 404 carries no shared TTL. The smoke user agent skips custom challenges on GET via
+  `CRAWLER_ALLOW_TOKENS`. Cloudflare passes `CDN-Cache-Control`
+  downstream; only `Cloudflare-CDN-Cache-Control` stays at the edge. The check
+  adds a query key that changes on every run, so the edge has never stored the
+  URL it asks for.
+
+**Edge options considered and not adopted:**
+
+- **Cache Rule `edge_ttl.status_code_ttl`.** Cloudflare's Cache Rules docs name
+  no plan for it. The Page Rules version ("Cache TTL by status code") was
+  Enterprise only, and the docs say a status code TTL ignores the origin's
+  `Cache-Control`. It is not confirmed on this zone's Free plan.
+- **Cache Response Rules** (phase `http_response_cache_settings`, action
+  `set_cache_control`). These are documented for every plan, with 10 rules on
+  Free. They can match `http.response.code` and take precedence over an origin
+  `CDN-Cache-Control`. A rule matching
+  `http.host eq "www.boardsesh.com" and http.response.code ge 400` that sets
+  `no-store` with `cloudflare_only` would add a second layer at the edge. It is
+  not added yet for two reasons: `cf:apply` does not manage that phase
+  (`MANAGED_RULE_PHASES`), and the token scope it needs has not been checked.
+  Add it if an error response is ever seen cached again.
+
+The fix does not remove copies the edge already holds. Purge an affected URL by
+hand: Caching → Configuration → Custom Purge, by URL. There is no purge tooling,
+and the CI token has no `Zone.Cache Purge` scope. Without a purge, a cached copy
+expires on its own once its TTL and stale window run out.
 
 ### Rate limiting the climb-view path
 
@@ -1101,6 +1591,10 @@ NAT, which is why the threshold is generous rather than tight. Rollback is the
 usual one: set `enabled: false` on the rule and re-run
 `vp run cf:apply -- --apply`.
 
+This rule holds the zone's one Free-plan rate-limit slot. The
+[partner API flood rule](#partner-api-flood-rule) is the second and waits for
+Pro.
+
 The API token driving `cf:apply` needs **Zone > Zone WAF > Edit** to create or
 update this rule and the crawler rules. Cloudflare documents the API permission
 as `Zone WAF Write` for the `http_ratelimit` phase in
@@ -1128,12 +1622,14 @@ Create ONE token covering today's zone tooling and the Pages deploy of
 Create a token at <https://dash.cloudflare.com/profile/api-tokens> scoped to the
 `boardsesh.com` zone with:
 
-- **Zone.Zone Read** — resolve the zone id by name + read the zone list
+- **Zone.Zone Read** — resolve the zone id by name + read the zone list and the
+  zone's plan
 - **Zone.DNS Edit** — patch the `ws` proxy flag, manage the apex and DR records,
   and read the zone's CNAME-flattening settings
 - **Zone.Cache Rules Edit** — create/update the `/og/` and board-render cache rules
-- **Zone.Zone WAF Edit** — create/update the crawler rules and climb-view
-  rate-limit rule in `http_request_firewall_custom` and `http_ratelimit`.
+- **Zone.Zone WAF Edit** — create/update the crawler rules, the partner API
+  flood exemption, and the climb-view and partner API rate-limit rules in
+  `http_request_firewall_custom` and `http_ratelimit`.
   The permission picker is **Zone > Zone WAF > Edit**. Without it, these phases
   fail authorization while earlier phases may already have applied.
 - **Zone.Single Redirect Edit** — create/update the apex → www redirect in the
@@ -1275,8 +1771,8 @@ show() { curl -s -o /dev/null -D - "$@" | grep -iE '^(HTTP|cf-cache-status|age|l
 show "$L"
 show "$L"
 
-# 2. Same for a climb view, and for a locale twin. Pick a real climb URL from
-#    https://www.boardsesh.com/sitemap.xml.
+# 2. Board-specific climb links always bypass. For public catalogue HTML
+#    use the activation checks above.
 show 'https://www.boardsesh.com/b/<board-slug>/40/view/<climb-uuid>'
 
 # 3. Signed in: BYPASS, every time. Paste a real session cookie from a logged-in
@@ -1411,3 +1907,78 @@ resolve their SDK behavior locally. The cookie is Secure, SameSite=Lax,
 Path=/, one year, and Domain=.boardsesh.com on production so www and the Expo
 browser app share the choice. Embeds show no banner and send no product
 analytics; kiosks show no banner and use minimal operational telemetry.
+
+
+### Anonymous marketing HTML (#8140)
+
+The `boardsesh:www-marketing-html-edge-cache` rule uses the exact paths in
+`packages/web/app/lib/marketing-page-cache.ts`. Cloudflare honors a dedicated
+TTL on successful anonymous HTML. Browsers and other CDNs receive no-store.
+
+| Public document | Maximum edge lifetime | URL count |
+| --- | --- | --- |
+| English app guides, hub and comparison | 30 days | 6 |
+| About, For gyms and Bring your logbook | 30 days | 18 |
+| Homepage, legal and privacy | 24 hours | 18 |
+| Boards, gyms and the three gym facets | 1 hour | 30 |
+| Spray wall finder | 15 minutes | 6 |
+
+The five translated prefixes are `/de`, `/es`, `/fr`, `/it` and `/zh-CN`.
+Translated documents save language after hydration so shared HTML never sets a
+cookie. Without JavaScript a direct visit preserves the URL language for that
+page only. Unprefixed pages with a saved language bypass the cache for the
+redirect, except the English-only guides. Queries, credentials, session cookies,
+router traffic, redirects, errors and responses setting cookies stay outside.
+Gym MCP, support, playlists, build plans and account pages have no entry.
+Directory renders must opt in after successful public data and rollout checks.
+
+#### Activation and invalidation
+
+Use the existing web Cloudflare purge token, zone ID and backend revalidation
+secret documented under public catalogue climb HTML. Additionally configure
+the same dedicated `MARKETING_REVALIDATE_SECRET` on Railway production web and
+GitHub Production. With that secret absent only the original seven documents
+retain their five-minute policy. The first render may bypass during the shared
+Cloudflare permissions probe. No page waits for the probe.
+
+On deployment the asset publisher compares the new source to the live release
+and last successful workflow baseline. It follows page and layout imports and
+maps changed translation sections to affected route and language tags. The
+production web job submits known tags to `/api/internal/revalidate-marketing`
+after origin smoke. Unrelated deploys retain cached HTML and hashed assets.
+Changes to the route registry currently refresh all registered marketing pages.
+The dependency scan does not infer external data changes or runtime-generated
+imports. Update its mapping when adding indirect dependencies or translation
+namespaces. A failed purge fails the workflow without rolling back a healthy
+origin. Retry after checking credentials. Purge removed URLs separately.
+
+Backend mutations use `REVALIDATE_SECRET` and the same endpoint with
+`{"group":"gyms"}` or `{"group":"spraywalls"}`. After changing a board launch
+flag externally, POST `{"group":"boards"}` with that bearer token to expire
+the server flag and both board and gym directories. Repeat the appropriate
+group after out-of-band imports or web-revalidate warnings. Verify HTTP 204,
+wait 15 seconds, then check for MISS followed by HIT in one location.
+Notifications are best effort. Missed invalidations can leave stale entries
+until expiry. The in-flight render guard assumes one active web process.
+
+Shared marketing HTML must contain deterministic platform markup and no recent
+beta cards. Fresh beta waits for session resolution, sends a signed-in viewer's
+token, and keys its browser cache by account and login. Its query runs near the
+viewport and preserves the backend's per-response visibility check when a video
+becomes private. Store/platform selection happens after hydration.
+Shared screenshot frames reserve their space, but their image URLs are only
+attached after browser platform detection. A `noscript` image remains available
+without JavaScript. This avoids fetching Android captures and then their iOS
+replacements on Apple browsers.
+
+Next normalizes middleware requests by removing Flight headers and `_rsc`.
+Middleware exclusions alone therefore cannot identify every router request.
+The final response guard requires `text/html` and rechecks the Node request
+before keeping the marketing TTL. It withdraws ordinary and CDN cache
+directives on Flight/non-HTML responses, ineligible requests, redirects, errors
+and responses setting cookies, while preserving intentional board 308s.
+
+After deployment check a repeated anonymous GET, a signed-in request, an RSC
+request and a saved-language redirect. Only the anonymous HTML should hit.
+For rollback disable the marketing edge rule and purge existing marketing tags
+before restoring eligibility. Board climb caching has a separate rule.

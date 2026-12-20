@@ -17,15 +17,17 @@ export function passwordRecoveryUnavailableResponse(): NextResponse {
 }
 
 function recoveryError(reply: ForgotPasswordReply | ResetPasswordReply): NextResponse {
-  if (reply.outcome === 'error' && reply.code === 'validation_error')
+  if (reply.outcome === 'error' && reply.code === 'validation_error') {
     return withEmailVerificationPrivacy(NextResponse.json({ error: reply.message }, { status: 400 }));
-  if (reply.outcome === 'error' && reply.code === 'rate_limited')
+  }
+  if (reply.outcome === 'error' && reply.code === 'rate_limited') {
     return withEmailVerificationPrivacy(
       NextResponse.json(
         { error: 'Too many requests. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(reply.retryAfterSeconds) } },
       ),
     );
+  }
   return passwordRecoveryUnavailableResponse();
 }
 
@@ -34,7 +36,9 @@ export async function forgotPasswordWithCommand(request: NextRequest, payload: u
     // Validate trusted mail configuration before a command can commit a receipt.
     const origin = registrationMailOrigin(request.nextUrl.origin);
     const reply = await createPasswordCommandClient().forgotPassword(payload);
-    if (reply.outcome !== 'accepted') return recoveryError(reply);
+    if (reply.outcome !== 'accepted') {
+      return recoveryError(reply);
+    }
     if (reply.mailPlan) {
       try {
         // Only the committed recipient and capability may reach the mail adapter.
@@ -58,13 +62,16 @@ export async function resetPasswordWithCommand(payload: unknown): Promise<NextRe
     const reply = await createPasswordCommandClient().resetPassword(payload);
     if (reply.outcome === 'reset') {
       const response = withEmailVerificationPrivacy(NextResponse.json({ message: PASSWORD_RESET_SUCCESS_MESSAGE }));
-      if (reply.deviceToken) appendDeviceTokenCookie(response, reply.deviceToken);
+      if (reply.deviceToken) {
+        appendDeviceTokenCookie(response, reply.deviceToken);
+      }
       return response;
     }
-    if (reply.outcome === 'invalid_or_expired')
+    if (reply.outcome === 'invalid_or_expired') {
       return withEmailVerificationPrivacy(
         NextResponse.json({ error: INVALID_PASSWORD_RESET_MESSAGE }, { status: 400 }),
       );
+    }
     return recoveryError(reply);
   } catch {
     return passwordRecoveryUnavailableResponse();

@@ -42,7 +42,9 @@ export async function qualifyCredentialPool(
     expectedDatabase: configuration.databaseName,
     contract: configuration.contract,
   });
-  if (receipt.contract !== configuration.contract) throw new Error('CREDENTIAL_DATABASE_CONTRACT_MISMATCH');
+  if (receipt.contract !== configuration.contract) {
+    throw new Error('CREDENTIAL_DATABASE_CONTRACT_MISMATCH');
+  }
   await assertSameCredentialDatabaseTarget(pool, configuration.contentConnectionString, {
     writerRole: CREDENTIAL_WRITER_ROLE,
     contentRole: configuration.contentRole,
@@ -73,6 +75,7 @@ let credentialDatabase: Promise<CredentialDatabase> | undefined;
 let credentialConnectionIdentity: string | undefined;
 const reviewedCapabilities: Readonly<Record<CredentialWriterContract, readonly CredentialWriterContract[]>> =
   Object.freeze({
+    'private-registration-v1': Object.freeze(['private-registration-v1', 'private-web-v1'] as const),
     'private-web-v1': Object.freeze(['private-web-v1'] as const),
     'private-browser-v1': Object.freeze(['private-web-v1', 'private-browser-v1'] as const),
     'private-provider-v1': Object.freeze(['private-web-v1', 'private-browser-v1', 'private-provider-v1'] as const),
@@ -102,8 +105,9 @@ const reviewedCapabilities: Readonly<Record<CredentialWriterContract, readonly C
 /** Called only after a private command has passed transport and input checks. */
 export async function getCredentialDatabase(requiredContract?: CredentialWriterContract): Promise<DbInstance> {
   const configuration = credentialDatabaseConfiguration(process.env);
-  if (requiredContract !== undefined && !reviewedCapabilities[configuration.contract].includes(requiredContract))
+  if (requiredContract !== undefined && !reviewedCapabilities[configuration.contract].includes(requiredContract)) {
     throw new Error('CREDENTIAL_DATABASE_CAPABILITY_REQUIRED');
+  }
   const connectionIdentity = `${configuration.contract}\0${configuration.connectionString}\0${configuration.contentConnectionString}`;
   if (credentialDatabase && credentialConnectionIdentity !== connectionIdentity) {
     throw new Error('CREDENTIAL_DATABASE_CONFIGURATION_CHANGED');
@@ -127,5 +131,7 @@ export async function closeCredentialDatabase(): Promise<void> {
   const pending = credentialDatabase;
   credentialDatabase = undefined;
   credentialConnectionIdentity = undefined;
-  if (pending) await (await pending.catch(() => undefined))?.close();
+  if (pending) {
+    await (await pending.catch(() => undefined))?.close();
+  }
 }

@@ -142,6 +142,10 @@ reason. Today that list holds only `user_profiles` (display name, avatar and
 privacy; web sign-in and registration create the row). `aurora_credentials`
 (encrypted board passwords and refresh tokens) and `user_board_mappings` are now
 fenced: the backend and sync workers write them, the web only reads them.
+`moonboard_import_jobs` is fenced too, though it holds no credential: its
+completion trigger (`moonboard_forget_login_after_import`) deletes the climber's
+MoonBoard row of `aurora_credentials` as the trigger's owner, so a web write to
+the jobs would reach a table the web may only read. The web never uses the table.
 `auth_session` has no web read grant; `auth_subject_cutoffs` keeps SELECT
 because web credential stamping needs it. An identity table's own sequence gets
 no web USAGE either (re-granted only by the emergency rollback SQL).

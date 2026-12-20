@@ -26,7 +26,9 @@ export async function bounded<T>(pending: Promise<T>, milliseconds = 8000): Prom
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -89,8 +91,12 @@ export async function blockedStatement(
         AND waiter.application_name = ${applicationName}
         AND waiter.wait_event_type = 'Lock'
       GROUP BY waiter.query`;
-    if (waiting) return waiting;
-    if (settled) throw new Error(`${applicationName} finished without waiting on a lock`);
+    if (waiting) {
+      return waiting;
+    }
+    if (settled) {
+      throw new Error(`${applicationName} finished without waiting on a lock`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`${applicationName} never waited on a lock`);

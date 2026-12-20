@@ -30,7 +30,9 @@ function collectActiveFilters(entry: HoldFilterEntry): ActiveFilter[] {
   const out: ActiveFilter[] = [];
   for (const type of TYPE_DRAW_ORDER) {
     const mode = entry[type];
-    if (mode === 'include' || mode === 'exclude') out.push({ type, mode });
+    if (mode === 'include' || mode === 'exclude') {
+      out.push({ type, mode });
+    }
   }
   return out;
 }
@@ -62,7 +64,9 @@ export const SearchHoldFilterRings = React.memo(function SearchHoldFilterRings({
   } = holdStyleOverride ?? storedHoldStyle;
   const colorByType = useMemo(() => {
     const map = new Map<HoldFilterType, string>();
-    for (const option of buildHoldFilterOptions(boardName, holdColorOverrides)) map.set(option.type, option.color);
+    for (const option of buildHoldFilterOptions(boardName, holdColorOverrides)) {
+      map.set(option.type, option.color);
+    }
     return map;
   }, [boardName, holdColorOverrides]);
   const shapeByType = useMemo(() => {
@@ -75,19 +79,29 @@ export const SearchHoldFilterRings = React.memo(function SearchHoldFilterRings({
 
   const holdById = useMemo(() => {
     const map = new Map<number, BoardHoldTarget>();
-    for (const hold of holdTargets) map.set(hold.id, hold);
+    for (const hold of holdTargets) {
+      map.set(hold.id, hold);
+    }
     return map;
   }, [holdTargets]);
 
   const markers = useMemo(() => {
-    if (measuredWidth <= 0) return null;
+    if (measuredWidth <= 0) {
+      return null;
+    }
     const out: React.ReactNode[] = [];
     for (const [holdIdRaw, entry] of Object.entries(holdsFilter)) {
-      if (!entry) continue;
+      if (!entry) {
+        continue;
+      }
       const filters = collectActiveFilters(entry);
-      if (filters.length === 0) continue;
+      if (filters.length === 0) {
+        continue;
+      }
       const hold = holdById.get(Number(holdIdRaw));
-      if (!hold) continue;
+      if (!hold) {
+        continue;
+      }
       const geometry = holdGeometry(hold, boardWidth, boardHeight, measuredWidth, mirrored);
       out.push(
         <HoldFilterMarker
@@ -156,10 +170,10 @@ const HoldFilterMarker = React.memo(function HoldFilterMarker({
   const outerShape = filters[0] ? (shapeByType.get(filters[0].type) ?? 'circle') : 'circle';
   const outerDiameter = baseRadius * 2;
 
-  return (
-    <>
-      {hasExclude ? (
-        outerShape === 'circle' ? (
+  const resolveHoldFilterMarker = () => {
+    if (hasExclude) {
+      if (outerShape === 'circle') {
+        return (
           <View
             pointerEvents="none"
             style={[
@@ -176,27 +190,34 @@ const HoldFilterMarker = React.memo(function HoldFilterMarker({
               },
             ]}
           />
-        ) : (
-          <HoldMarkerShapeSvg
-            pointerEvents="none"
-            shape={outerShape}
-            color="#000000"
-            diameter={outerDiameter}
-            strokeWidth={0}
-            fillOpacity={0.55}
-            equalArea={false}
-            style={[
-              styles.absolute,
-              {
-                left: `${leftPct}%`,
-                top: `${topPct}%`,
-                marginStart: -baseRadius,
-                marginTop: -baseRadius,
-              },
-            ]}
-          />
-        )
-      ) : null}
+        );
+      }
+      return (
+        <HoldMarkerShapeSvg
+          pointerEvents="none"
+          shape={outerShape}
+          color="#000000"
+          diameter={outerDiameter}
+          strokeWidth={0}
+          fillOpacity={0.55}
+          equalArea={false}
+          style={[
+            styles.absolute,
+            {
+              left: `${leftPct}%`,
+              top: `${topPct}%`,
+              marginStart: -baseRadius,
+              marginTop: -baseRadius,
+            },
+          ]}
+        />
+      );
+    }
+    return null;
+  };
+  return (
+    <>
+      {resolveHoldFilterMarker()}
       {filters.map((filter, index) => {
         const ringRadius = Math.max(1, baseRadius - index * ringStep);
         const ringDiameter = ringRadius * 2;

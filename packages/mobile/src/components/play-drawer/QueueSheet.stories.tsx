@@ -1,6 +1,6 @@
 import { useStorySheetPresentation } from '../../dev/stories/use-story-sheet-presentation';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BottomSheetModal } from '@expo/ui/community/bottom-sheet';
+import type { BottomSheetModal } from '../sheet-presentation';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ClimbQueueItem } from '@boardsesh/queue';
@@ -17,8 +17,17 @@ import { QueueSheetView } from './QueueSheetView';
 
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
 
-const assetId = (row: QueueListRow) =>
-  row.type === 'off-queue' ? row.climb.uuid : 'item' in row ? (row.item.climb?.uuid ?? null) : null;
+const assetId = (row: QueueListRow) => {
+  if (row.type === 'off-queue') {
+    return row.climb.uuid;
+  } else {
+    if ('item' in row) {
+      return row.item.climb?.uuid ?? null;
+    } else {
+      return null;
+    }
+  }
+};
 const noop = () => {};
 const menu = {
   rows: [],
@@ -46,7 +55,9 @@ function QueueStory({
   const markArtReady = useCallback(() => setArtReady(true), []);
   const art = useVisibleArtReadiness(assetId, markArtReady);
   useEffect(() => {
-    if (presented && artReady) onReady();
+    if (presented && artReady) {
+      onReady();
+    }
   }, [presented, artReady, onReady]);
   const insets = useSafeAreaInsets();
   const [queue, setQueue] = useState(empty ? [] : initialQueue);
@@ -62,8 +73,11 @@ function QueueStory({
     (uuid: string) =>
       setSelected((previous) => {
         const next = new Set(previous);
-        if (next.has(uuid)) next.delete(uuid);
-        else next.add(uuid);
+        if (next.has(uuid)) {
+          next.delete(uuid);
+        } else {
+          next.add(uuid);
+        }
         return next;
       }),
     [],

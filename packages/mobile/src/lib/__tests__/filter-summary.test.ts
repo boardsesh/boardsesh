@@ -25,18 +25,40 @@ const mockT = ((key: string, options?: Record<string, unknown>) => {
     'mobile.filter.sort.popular': 'Popular',
     'mobile.filter.sort.creation': 'Newest',
   };
-  if (translations[key]) return translations[key];
+  if (translations[key]) {
+    return translations[key];
+  }
 
-  if (key === 'mobile.search.gradeRange') return `${text(options?.min)}–${text(options?.max)}`;
-  if (key === 'mobile.search.gradeMin') return `${text(options?.grade)}+`;
-  if (key === 'mobile.search.gradeMax') return `≤${text(options?.grade)}`;
-  if (key === 'mobile.search.ascents') return `${text(options?.count)}+ 🧗`;
-  if (key === 'mobile.search.rating') return `${text(options?.count)}+ ⭐`;
-  if (key === 'mobile.search.myRating') return `My ${text(options?.count)}+ ⭐`;
-  if (key === 'mobile.filter.ratedByMeShort') return 'Rated by me';
-  if (key === 'mobile.search.more') return `+${text(options?.count)} more`;
-  if (key === 'mobile.search.setterName') return `By ${text(options?.setter)}`;
-  if (key === 'mobile.search.settersCount') return `${text(options?.count)} setters`;
+  if (key === 'mobile.search.gradeRange') {
+    return `${text(options?.min)}–${text(options?.max)}`;
+  }
+  if (key === 'mobile.search.gradeMin') {
+    return `${text(options?.grade)}+`;
+  }
+  if (key === 'mobile.search.gradeMax') {
+    return `≤${text(options?.grade)}`;
+  }
+  if (key === 'mobile.search.ascents') {
+    return `${text(options?.count)}+ 🧗`;
+  }
+  if (key === 'mobile.search.rating') {
+    return `${text(options?.count)}+ ⭐`;
+  }
+  if (key === 'mobile.search.myRating') {
+    return `My ${text(options?.count)}+ ⭐`;
+  }
+  if (key === 'mobile.filter.ratedByMeShort') {
+    return 'Rated by me';
+  }
+  if (key === 'mobile.search.more') {
+    return `+${text(options?.count)} more`;
+  }
+  if (key === 'mobile.search.setterName') {
+    return `By ${text(options?.setter)}`;
+  }
+  if (key === 'mobile.search.settersCount') {
+    return `${text(options?.count)} setters`;
+  }
 
   return key;
 }) as unknown as Parameters<typeof getFilterSummary>[3];

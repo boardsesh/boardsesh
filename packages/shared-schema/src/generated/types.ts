@@ -277,11 +277,21 @@ export type AdminPartnerApp = {
   maxNewConnectionsPerDay: Scalars['Int']['output'];
   name?: Maybe<Scalars['String']['output']>;
   newConnectionsLast24Hours: Scalars['Int']['output'];
+  /** The ban in force on the owner's account, or null. */
+  ownerBan?: Maybe<AdminPartnerDeveloperBan>;
   ownerEmail?: Maybe<Scalars['String']['output']>;
+  /** The owner proved their current account email for the developer console, by the emailed link or an admin's word. Open mode admits only such an account; the legacy email_verified stamp does not count. */
+  ownerEmailVerified: Scalars['Boolean']['output'];
+  /** The owner holds the global admin role, so this is one of Boardsesh's own apps. Such an owner cannot be banned. */
+  ownerIsAdmin: Scalars['Boolean']['output'];
   ownerName?: Maybe<Scalars['String']['output']>;
   ownerUserId: Scalars['ID']['output'];
   publisherName?: Maybe<Scalars['String']['output']>;
   suspendedAt?: Maybe<Scalars['String']['output']>;
+  suspendedByName?: Maybe<Scalars['String']['output']>;
+  /** The admin who suspended the app most recently, while it is suspended. */
+  suspendedByUserId?: Maybe<Scalars['ID']['output']>;
+  /** Shown to the developer on the app's card in the developer console. */
   suspensionReason?: Maybe<Scalars['String']['output']>;
 };
 
@@ -292,10 +302,77 @@ export type AdminPartnerAppConnection = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type AdminPartnerAppHistoryAction =
+  | 'DEVELOPER_BANNED'
+  | 'DEVELOPER_EMAIL_VERIFIED'
+  | 'DEVELOPER_UNBANNED'
+  | 'LIMITS_CHANGED'
+  | 'SUSPENDED'
+  | 'UNSUSPENDED';
+
+/** One moderation record for an app: its suspensions, its limit changes, and its owner's bans and admin-verified emails. */
+export type AdminPartnerAppHistoryEntry = {
+  __typename?: 'AdminPartnerAppHistoryEntry';
+  action: AdminPartnerAppHistoryAction;
+  actorName?: Maybe<Scalars['String']['output']>;
+  actorUserId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  maxActiveConnections?: Maybe<Scalars['Int']['output']>;
+  maxNewConnectionsPerDay?: Maybe<Scalars['Int']['output']>;
+  previousMaxActiveConnections?: Maybe<Scalars['Int']['output']>;
+  previousMaxNewConnectionsPerDay?: Maybe<Scalars['Int']['output']>;
+  /** Null for a limit change. */
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminPartnerAppModerationResult = {
+  __typename?: 'AdminPartnerAppModerationResult';
+  /** Null only for an app outside the directory, one with no policy row. */
+  app?: Maybe<AdminPartnerApp>;
+  /** False when the app was already in the requested state. */
+  changed: Scalars['Boolean']['output'];
+};
+
 export type AdminPartnerAppsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
   query?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A partner developer ban: the one in force on an account, or one an unban lifted. */
+export type AdminPartnerDeveloperBan = {
+  __typename?: 'AdminPartnerDeveloperBan';
+  bannedAt: Scalars['String']['output'];
+  bannedByName?: Maybe<Scalars['String']['output']>;
+  bannedByUserId: Scalars['ID']['output'];
+  /** The account the ban was made against, which may since have been deleted. */
+  bannedUserId: Scalars['ID']['output'];
+  /** The ban was made against another account with this account's address (a deleted account's ban that carries over). */
+  matchedByAddress: Scalars['Boolean']['output'];
+  reason: Scalars['String']['output'];
+};
+
+export type AdminPartnerDeveloperEmailResult = {
+  __typename?: 'AdminPartnerDeveloperEmailResult';
+  /** The developer's apps in the directory, after the change. */
+  apps: Array<AdminPartnerApp>;
+  /** False when the developer's current email was verified already: nothing was written. */
+  changed: Scalars['Boolean']['output'];
+  developerUserId: Scalars['ID']['output'];
+};
+
+export type AdminPartnerDeveloperModerationResult = {
+  __typename?: 'AdminPartnerDeveloperModerationResult';
+  /** The developer's apps in the directory, after the change. */
+  apps: Array<AdminPartnerApp>;
+  /** The ban in force after the change, or null once lifted. */
+  ban?: Maybe<AdminPartnerDeveloperBan>;
+  /** False when there was nothing to do. */
+  changed: Scalars['Boolean']['output'];
+  developerUserId: Scalars['ID']['output'];
+  /** Unban: every ban it lifted, made against this account or carried over by its address. Empty for ban. */
+  liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
 /** Result of fetching the authenticated user's playlists, paginated. */
@@ -303,6 +380,12 @@ export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
   /** Whether more are available */
   hasMore: Scalars['Boolean']['output'];
+  /**
+   * Playlists of the same source that the board filter left out: "4 more saved
+   * on other boards". Null when no boardType or layoutId was given. Only counted
+   * when selected.
+   */
+  otherBoardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of playlists */
   playlists: Array<Playlist>;
   /** Total count across all pages */
@@ -392,6 +475,8 @@ export type AppFeedbackContext = {
   __typename?: 'AppFeedbackContext';
   climbName?: Maybe<Scalars['String']['output']>;
   climbUuid?: Maybe<Scalars['String']['output']>;
+  /** Private identifiers. Any resolver returning this context must require admin access. */
+  diagnostics?: Maybe<FeedbackDiagnostics>;
   difficulty?: Maybe<Scalars['String']['output']>;
   sessionId?: Maybe<Scalars['String']['output']>;
   sessionName?: Maybe<Scalars['String']['output']>;
@@ -532,6 +617,25 @@ export type AppleAdsConsentInput = {
   version: Scalars['Int']['input'];
 };
 
+/** A climb from an imported logbook, with what is needed to draw it on the board. */
+export type ArrivalClimb = {
+  __typename?: 'ArrivalClimb';
+  /** The angle it was climbed at. */
+  angle: Scalars['Int']['output'];
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601. The send shown: the first send of the hardest climb, the latest send of the go-to climb. */
+  climbedAt: Scalars['String']['output'];
+  /** Difficulty id on the brand's scale: the climber's own grade, else the consensus. Null when neither exists. */
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  /** Encoded holds. Null when the climb is not in the catalogue. */
+  frames?: Maybe<Scalars['String']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  name: Scalars['String']['output'];
+  /** Board configuration to draw the climb on. Null when it cannot be resolved. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+};
+
 /** Pagination input for ascent feeds. */
 export type AscentFeedInput = {
   /** When true, only include benchmark climbs */
@@ -636,6 +740,12 @@ export type AscentFeedItem = {
    * (following/global activity).
    */
   hasBetaVideo?: Maybe<Scalars['Boolean']['output']>;
+  /**
+   * The service this tick was imported from, as a board type ('kilter',
+   * 'tension', 'moonboard', …). Null for a tick logged in Boardsesh. Only the
+   * two Logbook feeds fill it, and only on the climber's own logbook.
+   */
+  importedFrom?: Maybe<Scalars['String']['output']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['output'];
   /** Whether climb was mirrored */
@@ -650,6 +760,14 @@ export type AscentFeedItem = {
   qualityAverage?: Maybe<Scalars['Float']['output']>;
   /** Board configuration to draw this ascent on. Populated by userAscentsFeed and userGroupedAscentsFeed. */
   renderBoard?: Maybe<RenderBoardConfig>;
+  /**
+   * The session this tick was logged in. Only userAscentsFeed and
+   * userGroupedAscentsFeed fill it. Null when the tick has no session, and on
+   * another climber's logbook when the viewer may not see that session listed
+   * (a session id is its invite link). The page's sessions[] then has no summary
+   * for it either.
+   */
+  sessionId?: Maybe<Scalars['ID']['output']>;
   /** Username of the setter */
   setterUsername?: Maybe<Scalars['String']['output']>;
   /** Result of the attempt */
@@ -665,6 +783,8 @@ export type AscentFeedResult = {
   hasMore: Scalars['Boolean']['output'];
   /** List of ascent feed items */
   items: Array<AscentFeedItem>;
+  /** Summaries of the sessions this page's items carry, newest last tick first. */
+  sessions: Array<LogbookSession>;
   /** Total count for pagination */
   totalCount: Scalars['Int']['output'];
 };
@@ -736,6 +856,24 @@ export type AuroraCredentialStatus = {
   userId?: Maybe<Scalars['Int']['output']>;
   /** Aurora account username */
   username: Scalars['String']['output'];
+};
+
+/** Input for listing claims that approved themselves (admin only). */
+export type AutoApprovedGymClaimsInput = {
+  /** Only this claim, for the daily digest's revert link. A claim that didn't approve itself comes back as an empty list. */
+  claimId?: InputMaybe<Scalars['ID']['input']>;
+  /** Max claims to return */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** Offset for pagination */
+  offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type BanPartnerDeveloperInput = {
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  developerUserId: Scalars['ID']['input'];
+  /** Kept with the ban and written as the suspension reason of each app it suspends. */
+  reason: Scalars['String']['input'];
 };
 
 /**
@@ -913,7 +1051,9 @@ export type BoardDiscoveryInput = {
 
 export type BoardHistoryPage = {
   __typename?: 'BoardHistoryPage';
+  /** Displays within the rolling seven-day window, newest display time first. */
   entries: Array<BoardPresenceClimb>;
+  /** Null when no more entries remain within the window. */
   nextCursor?: Maybe<Scalars['String']['output']>;
 };
 
@@ -942,6 +1082,44 @@ export type BoardHoldOutlines = {
   /** Traced silhouettes from the geometry shard this backend ships. Empty when no shard covers the config. */
   shardOutlines: Array<PlacementOutline>;
   sizeId: Scalars['Int']['output'];
+};
+
+/**
+ * One sanitized QuantumBoard layer confirmed by controller readback. Physical
+ * controller user and route UUIDs are intentionally excluded.
+ */
+export type BoardLayerPresence = {
+  __typename?: 'BoardLayerPresence';
+  /** Wall angle associated with the resolved climb, when known. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** Resolved Boardsesh climb UUID, or null for an unknown foreign layer. */
+  climbUuid?: Maybe<Scalars['String']['output']>;
+  /** Fixed display colour for this layer. */
+  color: Scalars['String']['output'];
+  /** Whether Boardsesh has hold geometry for overlap filtering and rendering. */
+  geometryKnown: Scalars['Boolean']['output'];
+  /** Catalogue placement ids occupied by this layer; never supplied by the reporting client. */
+  placementIds: Array<Scalars['Int']['output']>;
+  /** Controller-reported lifetime remaining, in seconds. */
+  remainingSeconds: Scalars['Int']['output'];
+};
+
+export type BoardLayersChanged = {
+  __typename?: 'BoardLayersChanged';
+  snapshot: BoardLayersSnapshot;
+};
+
+/** Latest confirmed, sanitized QuantumBoard roster for a shared wall. */
+export type BoardLayersSnapshot = {
+  __typename?: 'BoardLayersSnapshot';
+  boardId: Scalars['Int']['output'];
+  layers: Array<BoardLayerPresence>;
+  /** ISO 8601 timestamp stamped by the backend when readback was reported. */
+  observedAt: Scalars['String']['output'];
+  /** Monotonic per-board sequence shared with other presence events. */
+  seq: Scalars['Int']['output'];
+  /** True after the reporting wall holder disconnects. */
+  stale: Scalars['Boolean']['output'];
 };
 
 /** Board leaderboard result. */
@@ -1028,8 +1206,18 @@ export type BoardPresenceClimb = {
   seq: Scalars['Int']['output'];
   /** Catalog route setter display name (who set the climb) */
   setter?: Maybe<Scalars['String']['output']>;
-  /** Origin of the display: boardsesh or kilter. Missing means boardsesh. */
+  /** Origin of the display: boardsesh, kilter, or aurora. Missing means boardsesh. */
   source?: Maybe<Scalars['String']['output']>;
+};
+
+/** Public catalog grades for a wall at the viewer's selected angle. */
+export type BoardPresenceClimbGrade = {
+  __typename?: 'BoardPresenceClimbGrade';
+  boardseshConfidence?: Maybe<Scalars['String']['output']>;
+  boardseshDifficulty?: Maybe<Scalars['Float']['output']>;
+  difficulty?: Maybe<Scalars['String']['output']>;
+  /** The requested climb UUID, retaining an alias when one was supplied. */
+  uuid: Scalars['String']['output'];
 };
 
 export type BoardPresenceEvent =
@@ -1037,6 +1225,7 @@ export type BoardPresenceEvent =
   | BoardClimbSet
   | BoardConnectionChanged
   | BoardHistoryUpdated
+  | BoardLayersChanged
   | BoardStatsUpdated;
 
 /** The first climber to send the hardest grade logged on this wall. */
@@ -1144,6 +1333,9 @@ export type BoardQueuePreviewItem = {
   setter?: Maybe<Scalars['String']['output']>;
 };
 
+/** Why a climber reported a board. relist_request is filed only by the board's creator, after gym staff removed it. */
+export type BoardReportReason = 'duplicate' | 'gone' | 'other' | 'relist_request' | 'wrong_place' | 'wrong_setup';
+
 /**
  * Auto-recorded board configuration that the current user was on the last time
  * they connected to a controller with the given serial. Acts as a fallback for
@@ -1171,6 +1363,107 @@ export type BoardSerialConfig = {
   updatedAt: Scalars['String']['output'];
 };
 
+/** A board's setup, as a suggestion or a recorded change carries it. */
+export type BoardSetup = {
+  __typename?: 'BoardSetup';
+  /** Set only when the angle is part of the setup (a board that doesn't tilt). */
+  angle?: Maybe<Scalars['Int']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** Hold set ids, comma-separated, in ascending order. */
+  setIds: Scalars['String']['output'];
+  sizeId: Scalars['Int']['output'];
+};
+
+/** One climber's change to a board's setup, made by a suggestion on a report. */
+export type BoardSetupChange = {
+  __typename?: 'BoardSetupChange';
+  after: BoardSetup;
+  before: BoardSetup;
+  board: BoardSetupChangeBoard;
+  /** The climber who suggested it. Null once their account is deleted. */
+  climberDisplayName?: Maybe<Scalars['String']['output']>;
+  /** When the change was made. */
+  createdAt: Scalars['String']['output'];
+  /** Pass to undoBoardSetupChange. */
+  eventId: Scalars['ID']['output'];
+  /** Null when the gym has been deleted since. */
+  gym?: Maybe<BoardSetupChangeGym>;
+  state: BoardSetupChangeState;
+};
+
+/** The board a climber changed, in the admin list of setup changes. */
+export type BoardSetupChangeBoard = {
+  __typename?: 'BoardSetupChangeBoard';
+  boardType: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+export type BoardSetupChangeConnection = {
+  __typename?: 'BoardSetupChangeConnection';
+  /** Newest first. */
+  changes: Array<BoardSetupChange>;
+  /** Pass as after for the next page; null on the last page. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+};
+
+/** The gym a board was at when a climber changed it. */
+export type BoardSetupChangeGym = {
+  __typename?: 'BoardSetupChangeGym';
+  name: Scalars['String']['output'];
+  slug?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
+
+/**
+ * Where a climber's setup change stands. LIVE: the board still has it.
+ * UNDONE: someone put the old setup back. CHANGED_SINCE: the board changed
+ * again since, so it can't be undone.
+ */
+export type BoardSetupChangeState = 'CHANGED_SINCE' | 'LIVE' | 'UNDONE';
+
+/**
+ * A board's setup within its own board type: what a "Set up wrong" report can
+ * suggest. There is no board type: it is always the board's own.
+ */
+export type BoardSetupInput = {
+  /**
+   * Only for a board that doesn't tilt (isAngleAdjustable false). Leave it out to
+   * keep the angle. An angle other than the board's own must be one the board
+   * type's Angle row offers (the MoonBoard wide range included).
+   */
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  /** A layout of the board's type. */
+  layoutId: Scalars['Int']['input'];
+  /** Hold set ids of that layout and size, comma-separated. At least one. */
+  setIds: Scalars['String']['input'];
+  /** A size of that layout. */
+  sizeId: Scalars['Int']['input'];
+};
+
+/** What a suggested setup did. */
+export type BoardSetupOutcome =
+  /** The board changed for everyone straight away. */
+  | 'APPLIED'
+  /** The suggestion waits on the report for someone who can change the board. */
+  | 'SENT_FOR_REVIEW';
+
+/** Why a suggested setup went to review instead of changing the board. */
+export type BoardSetupReviewReason =
+  /** The gym is run by the gym. Its staff check suggestions first. */
+  | 'CLAIMED_GYM'
+  /** The change would make this board a copy of another board with the same owner, or clash with a serial number. */
+  | 'CLASHES'
+  /** The reporter already changed 3 boards in the last 24 hours. */
+  | 'DAILY_LIMIT'
+  /** The board has no gym. Whoever added it checks suggestions first. */
+  | 'NO_GYM'
+  /** A climber's change to this board was undone, or put back by hand, in the last 90 days. */
+  | 'RECENTLY_UNDONE'
+  /** A climber changed this board's setup in the last 24 hours. */
+  | 'RECENT_CHANGE';
+
 /**
  * A home board's share link. A signed-in climber who opens it and chooses Join
  * becomes an approved member of the board; opening it alone grants nothing.
@@ -1188,7 +1481,13 @@ export type BoardShareLink = {
 /** What a signed-out visitor holding a share link may see: the board's name only. */
 export type BoardShareLinkPreview = {
   __typename?: 'BoardShareLinkPreview';
+  /** Board family for signed-in link holders checking rollout eligibility. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  /** Quantum configuration for signed-in link holders checking rollout eligibility. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
   name: Scalars['String']['output'];
+  setIds?: Maybe<Scalars['String']['output']>;
+  sizeId?: Maybe<Scalars['Int']['output']>;
 };
 
 /** Where a redeemed share link points, so the client can open the board. */
@@ -1360,6 +1659,8 @@ export type Climb = {
    * apart (see canAddClimbToBoard rule 5).
    */
   compatibleSizeIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** External route identifier understood by the physical board controller. Null for boards that use the Boardsesh climb UUID directly. */
+  controllerRouteUuid?: Maybe<Scalars['ID']['output']>;
   /** ISO timestamp of when this climb row was created */
   created_at?: Maybe<Scalars['String']['output']>;
   /** Setter-written notes about the climb (nullable). Carried on search results too — the play drawer and the www climb page both render it. */
@@ -1442,6 +1743,8 @@ export type Climb = {
   stars: Scalars['Float']['output'];
   /** The angle the grade, ascents and quality on this climb were actually read from. Equals angle normally; differs when the browsed angle had no stats row and the climb own set angle supplied them: in a search that set ClimbSearchInput.crossAngleStats (issue #5405), in a by-name search on Woods, and on the Woods climb detail read (issue #5642). Null when the climb has no stats at any angle, i.e. a genuine project. Display only: show it beside the grade when it differs, never key on it. Deliberately absent from ClimbInput, so a queued climb carries no set-angle marker, because adding a field there means changing four lists at once (see queue-climb-field-contract.test.ts) and the marker is not worth that. */
   statsAngle?: Maybe<Scalars['Int']['output']>;
+  /** ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere. */
+  updated_at?: Maybe<Scalars['String']['output']>;
   /** Number of times the current user has sent this climb */
   userAscents?: Maybe<Scalars['Int']['output']>;
   /** Number of times the current user has attempted this climb */
@@ -1503,6 +1806,8 @@ export type ClimbInput = {
   characteristics?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Product sizes this climb fits on. Round-tripped through the queue so a party peer on a different-sized wall can tell the climb doesn't fit theirs — on Woods the two sizes' hold ids overlap, so this is the only signal that separates them. */
   compatibleSizeIds?: InputMaybe<Array<Scalars['Int']['input']>>;
+  /** External route identifier understood by the physical board controller. */
+  controllerRouteUuid?: InputMaybe<Scalars['ID']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   difficulty: Scalars['String']['input'];
   difficulty_error: Scalars['String']['input'];
@@ -1728,6 +2033,8 @@ export type ClimbSearchInput = {
   boardName: Scalars['String']['input'];
   /** Include single-frame climbs (boulders). Omitting both boulders and routes matches all climb types; set boulders=true with routes=false (or omit routes) to filter to boulders only. */
   boulders?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only climbs carrying any of these rule tokens (method_footless, campus, no_match, ...) */
+  characteristicsAny?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Resolve each climb's grade and ascents through its own set angle when the browsed angle has no stats row, instead of ranking it below every climb that does have one (issue #5405). Opt-in on every board; omitted means off. On Woods, whose climbs are bound to the angle they were set at, off also narrows the list to the climbs for the browsed angle: set there, with no set angle recorded, or with stats there (issue #5642). A name search on Woods resolves across angles either way, so a climb is findable by name at any angle. */
   crossAngleStats?: InputMaybe<Scalars['Boolean']['input']>;
   /** OWN lists personal drafts; WALL lists all drafts on an accessible spray wall. */
@@ -1748,6 +2055,8 @@ export type ClimbSearchInput = {
   layoutId: Scalars['Int']['input'];
   /** Maximum difficulty grade ID */
   maxGrade?: InputMaybe<Scalars['Int']['input']>;
+  /** Maximum occupied holds a climb may share: 0 for none, 1 for at most one. Omit to disable. */
+  maxOccupiedOverlap?: InputMaybe<Scalars['Int']['input']>;
   /** Minimum number of ascents */
   minAscents?: InputMaybe<Scalars['Int']['input']>;
   /** Minimum difficulty grade ID */
@@ -1758,6 +2067,8 @@ export type ClimbSearchInput = {
   minUserRating?: InputMaybe<Scalars['Int']['input']>;
   /** Filter by climb name (partial match) */
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Occupied placement IDs from a confirmed Quantum controller roster. Controller identities are never sent. */
+  occupiedPlacementIds?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Only show benchmark climbs */
   onlyBenchmarks?: InputMaybe<Scalars['Boolean']['input']>;
   /** Show only the user's draft climbs (requires auth) */
@@ -2090,18 +2401,16 @@ export type CncCatalogEntry = {
 };
 
 /**
- * An opened Stripe Checkout Session and the order it will pay for.
+ * A finalised free pack and its order-page URL.
  *
- * The order already exists in `pending_payment` by the time this comes back —
- * creating a session is not a payment, and nothing is queued for generation
- * until the Stripe webhook confirms the charge. Send the buyer to
- * `checkoutUrl`; they land back on the order page either way.
+ * The order is already queued when this returns. Historical type and field
+ * names remain stable for existing clients; no payment session is opened.
  */
 export type CncCheckoutSession = {
   __typename?: 'CncCheckoutSession';
-  /** Stripe's hosted checkout page. Expires 31 minutes after it is created. */
+  /** The order page for this free pack, retained under its historical field name. */
   checkoutUrl: Scalars['String']['output'];
-  /** The licence this order will carry, reserved now so the order page works before payment lands. */
+  /** The licence identifying this queued pack. */
   licenceId: Scalars['String']['output'];
   orderId: Scalars['ID']['output'];
 };
@@ -2137,7 +2446,7 @@ export type CncDownloadGrant = {
  * Which artifact a download link is for.
  *
  * `PREVIEW` is the free watermarked, rasterised pack — available from
- * `preview_ready` onward, including after the order is bought. `FULL` is the
+ * `preview_ready` onward, including after the order is finalised. `FULL` is the
  * licensed pack with the DXFs and is only ever available at `ready`.
  */
 export type CncDownloadKind = 'FULL' | 'PREVIEW';
@@ -2146,7 +2455,8 @@ export type CncDownloadKind = 'FULL' | 'PREVIEW';
  * What the buyer is allowed to build with a pack.
  * `personal` is one wall for their own non-commercial use; `commercial_single`
  * is one identified customer installation, which is why those orders also carry
- * a site name.
+ * a site name. New free packs only allow `personal`; commercial use requires
+ * contacting partnerships@boardsesh.com.
  */
 export type CncLicenceTier = 'commercial_single' | 'personal';
 
@@ -2197,7 +2507,7 @@ export type CncOrder = {
   /** A fixed public message when the order failed, null otherwise. Never generator internals. */
   errorMessage?: Maybe<Scalars['String']['output']>;
   generatedAt?: Maybe<Scalars['String']['output']>;
-  /** True once the free preview has been generated. Stays true after the pack is bought. */
+  /** True once the free preview has been generated. Stays true after the pack is finalised. */
   hasPreview: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
   lastDownloadedAt?: Maybe<Scalars['String']['output']>;
@@ -2219,7 +2529,7 @@ export type CncOrder = {
   setIds: Scalars['String']['output'];
   sizeId: Scalars['Int']['output'];
   status: CncOrderStatus;
-  /** Null until the order is finalised: a preview is not a sale, so nothing has been licensed yet. */
+  /** Null until the order is finalised: nothing has been licensed yet. */
   tier?: Maybe<CncLicenceTier>;
   zipSizeBytes?: Maybe<Scalars['Int']['output']>;
 };
@@ -2243,12 +2553,9 @@ export type CncOrderConnection = {
 /**
  * Lifecycle of one order.
  *
- * An order starts as a FREE PREVIEW: `preview_queued -> preview_generating ->
- * preview_ready`, repeatable and never charged. Finalising it moves it to
- * `pending_payment`, and everything after that is driven by a Stripe webhook or
- * by the pack generator. `refunded` is terminal for downloads and is
- * deliberately distinct from `cancelled`, which only ever means the checkout
- * session expired before payment.
+ * An order starts as a free preview: `preview_queued -> preview_generating ->
+ * preview_ready`. Finalising attaches the accepted licence and queues the full
+ * pack for free. Payment-related states remain for historical orders and refunds.
  *
  * A `preview_failed` order can be previewed again; so can a `preview_ready` one
  * whose configuration changed — both write a NEW order, because a preview is an
@@ -2305,10 +2612,10 @@ export type CncPreviewImage = {
   url: Scalars['String']['output'];
 };
 
-/** One purchasable licence tier and its price, in the smallest currency unit. */
+/** One licence tier and its price, in the smallest currency unit. */
 export type CncTierPrice = {
   __typename?: 'CncTierPrice';
-  /** Price in cents. Prices live in Stripe; this is the display copy of them. */
+  /** Zero for free generation. Historical paid orders retain their charged amount. */
   amountCents: Scalars['Int']['output'];
   /** ISO 4217 code. AUD for every v1 tier. */
   currency: Scalars['String']['output'];
@@ -2643,6 +2950,11 @@ export type ControllerRegistration = {
 /** Input for creating a board. */
 export type CreateBoardInput = {
   /**
+   * With CONFIRMED_SEPARATE: the walls the climber was shown and said are
+   * different from theirs. At most 40.
+   */
+  acknowledgedWallUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /**
    * Create this board even though the caller already owns one with the same
    * configuration at the same place. Set only after the user has confirmed it is
    * a physically different wall (another gym, another room) — never by default.
@@ -2657,6 +2969,14 @@ export type CreateBoardInput = {
   boardType: Scalars['String']['input'];
   /** Optional description */
   description?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * Opt in to the existing-wall recheck (#8151). Absent: no check, exactly the
+   * behaviour before it existed. Set: when the board has no serial and lands on a
+   * gym (named, auto-attached or minted), the server looks for walls the caller
+   * can see at that gym, its merged listings and public listings within 150 m,
+   * and refuses with BOARD_EXISTING_WALLS per the mode.
+   */
+  existingWallCheck?: InputMaybe<ExistingWallCheck>;
   /** Optional gym UUID to link board to */
   gymUuid?: InputMaybe<Scalars['String']['input']>;
   /** Whether this wall has an LED light kit (default true) */
@@ -2706,6 +3026,12 @@ export type CreateGymInput = {
   contactPhone?: InputMaybe<Scalars['String']['input']>;
   /** Optional description */
   description?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * How createGym treats similar gyms that are already listed (the same ones
+   * findSimilarGyms returns). Absent means REJECT_IF_FOUND: the create is refused
+   * with GYM_SIMILAR_EXISTS, whose extensions.candidates are SimilarGym objects.
+   */
+  duplicateCheck?: InputMaybe<GymDuplicateCheckInput>;
   /** Opening hours; nonblank hours receive a confirmation timestamp. */
   hours?: InputMaybe<Scalars['String']['input']>;
   /** Image URL */
@@ -2988,6 +3314,179 @@ export type DeviceLogEntry = {
   ts: Scalars['Float']['input'];
 };
 
+/**
+ * What a directory notification is about. Set on the board_report_*,
+ * gym_report_*, board_removed_from_gym, board_deleted_by_staff,
+ * board_edited_by_staff and board_setup_changed_by_climber types.
+ */
+export type DirectoryNotice = {
+  __typename?: 'DirectoryNotice';
+  /** board_removed_from_gym / board_deleted_by_staff / board_edited_by_staff: who did it. */
+  actorRole?: Maybe<DirectoryNoticeActorRole>;
+  boardName?: Maybe<Scalars['String']['output']>;
+  /** Spray walls are worded apart from boards. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  boardUuid?: Maybe<Scalars['ID']['output']>;
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** The gym concerned: the board's gym at report time, or the gym staff removed it from. */
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  /** board_report_opened / gym_report_opened: the seven-day reminder rather than the first notice. */
+  isReminder: Scalars['Boolean']['output'];
+  /** Resolved notices: how the report was closed. */
+  outcome?: Maybe<DirectoryReportOutcome>;
+  reason?: Maybe<DirectoryReportReason>;
+  /** The recipient created the board (wording: 'your board' rather than '{{board}} at {{gym}}'). */
+  recipientIsCreator: Scalars['Boolean']['output'];
+  reportUuid?: Maybe<Scalars['ID']['output']>;
+  /** Resolved as kept: what the person who closed it said. */
+  resolutionNote?: Maybe<Scalars['String']['output']>;
+  resolvedByRole?: Maybe<DirectoryReportResolverRole>;
+  /** board_setup_changed_by_climber: the setup the climber changed it to. */
+  setupAfter?: Maybe<BoardSetup>;
+  /** board_setup_changed_by_climber: the setup before the change. */
+  setupBefore?: Maybe<BoardSetup>;
+  /** board_setup_changed_by_climber: the change, to pass to undoBoardSetupChange. */
+  setupChangeEventId?: Maybe<Scalars['ID']['output']>;
+  /** board_setup_changed_by_climber: where the change stands now. Offer Undo only while it is LIVE. */
+  setupChangeState?: Maybe<BoardSetupChangeState>;
+  targetKind: DirectoryReportTargetKind;
+};
+
+/** Who acted on a board in a staff action notice: the gym's staff, or a Boardsesh moderator (a community leader or admin). */
+export type DirectoryNoticeActorRole = 'gym_staff' | 'moderator';
+
+export type DirectoryReport = {
+  __typename?: 'DirectoryReport';
+  boardName?: Maybe<Scalars['String']['output']>;
+  boardType?: Maybe<Scalars['String']['output']>;
+  /** Board reports: the board. */
+  boardUuid?: Maybe<Scalars['ID']['output']>;
+  createdAt: Scalars['String']['output'];
+  duplicateOfBoardName?: Maybe<Scalars['String']['output']>;
+  /** Listed twice: the other board, when the viewer can read it. */
+  duplicateOfBoardUuid?: Maybe<Scalars['ID']['output']>;
+  duplicateOfGymName?: Maybe<Scalars['String']['output']>;
+  /** Listed twice: the other gym listing. */
+  duplicateOfGymUuid?: Maybe<Scalars['ID']['output']>;
+  escalatedAt?: Maybe<Scalars['String']['output']>;
+  /** When a waiting report goes to the admin queue (14 days after it opened). */
+  escalatesAt: Scalars['String']['output'];
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Board reports: the gym the board was at when reported (for relist_request, the gym that removed it). Gym reports: the gym. */
+  gymUuid?: Maybe<Scalars['ID']['output']>;
+  /** What reporters said, oldest first. Reporters with neither a note nor a suggested setup are counted but not listed. */
+  notes: Array<DirectoryReportNote>;
+  reason: DirectoryReportReason;
+  remindedAt?: Maybe<Scalars['String']['output']>;
+  /** How many climbers are on the report. */
+  reporterCount: Scalars['Int']['output'];
+  resolutionNote?: Maybe<Scalars['String']['output']>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+  resolvedByRole?: Maybe<DirectoryReportResolverRole>;
+  routedTo: Array<DirectoryReportRecipient>;
+  status: DirectoryReportStatus;
+  targetKind: DirectoryReportTargetKind;
+  uuid: Scalars['ID']['output'];
+  /** The viewer may close it as kept (and, as a global admin, with the other outcomes). */
+  viewerCanResolve: Scalars['Boolean']['output'];
+  /** The viewer is one of the reporters. */
+  viewerIsReporter: Scalars['Boolean']['output'];
+  /** Why the viewer can read this report. */
+  viewerRole: DirectoryReportViewerRole;
+};
+
+export type DirectoryReportConnection = {
+  __typename?: 'DirectoryReportConnection';
+  /** Pass as after for the next page; null on the last page. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  reports: Array<DirectoryReport>;
+};
+
+/** One reporter's note. reporter is null for everyone but global admins: reporters stay anonymous. */
+export type DirectoryReportNote = {
+  __typename?: 'DirectoryReportNote';
+  createdAt: Scalars['String']['output'];
+  /** What the reporter wrote. Empty when they suggested a setup and wrote nothing. */
+  note: Scalars['String']['output'];
+  reporter?: Maybe<DirectoryReportReporter>;
+  /** The setup this reporter suggested on a wrong_setup report, if any. */
+  suggestedSetup?: Maybe<BoardSetup>;
+};
+
+/** How a report was closed. */
+export type DirectoryReportOutcome = 'deleted' | 'fixed' | 'kept' | 'merged' | 'removed';
+
+/** Every board and gym report reason. */
+export type DirectoryReportReason =
+  | 'closed'
+  | 'duplicate'
+  | 'gone'
+  | 'not_a_gym'
+  | 'other'
+  | 'relist_request'
+  | 'wrong_details'
+  | 'wrong_place'
+  | 'wrong_setup';
+
+/** Who a report goes to. gym_staff is the gym's owner and admins. */
+export type DirectoryReportRecipient = 'admin' | 'creator' | 'gym_staff';
+
+/** A reporter, shown to global admins only. */
+export type DirectoryReportReporter = {
+  __typename?: 'DirectoryReportReporter';
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  displayName?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+/**
+ * Who closed a report. auto is the system (the merge tool, or a sweep that found
+ * the board or gym gone). climber is a climber whose suggested setup changed the
+ * board at a gym nobody runs.
+ */
+export type DirectoryReportResolverRole = 'admin' | 'auto' | 'climber' | 'creator' | 'gym_staff';
+
+/**
+ * Where a report stands. open and escalated are still waiting (escalated: in the
+ * Boardsesh admin queue); the rest are outcomes and never change.
+ */
+export type DirectoryReportStatus = 'deleted' | 'escalated' | 'fixed' | 'kept' | 'merged' | 'open' | 'removed';
+
+export type DirectoryReportSubmitResult = {
+  __typename?: 'DirectoryReportSubmitResult';
+  /**
+   * The board with its new setup, for 'Climb it now'. Set only when setupOutcome
+   * is APPLIED, and even then it can be null: the change has committed but the
+   * board could not be read back. Then refetch the board by its uuid; the
+   * change still applied.
+   */
+  board?: Maybe<UserBoard>;
+  /** How many other climbers are on the same report, for 'N other climbers flagged this too'. */
+  otherReporterCount: Scalars['Int']['output'];
+  reportUuid: Scalars['ID']['output'];
+  /** Who the report goes to, as the report sheet's routing line said. */
+  routedTo: Array<DirectoryReportRecipient>;
+  /** What the suggested setup did. Null when the report carried none (and always for reportGym). */
+  setupOutcome?: Maybe<BoardSetupOutcome>;
+  /**
+   * Why the suggested setup went to review. Null when it applied, and when no
+   * suggestion can apply right now (the directory-setup-suggestions flag is off).
+   */
+  setupReviewReason?: Maybe<BoardSetupReviewReason>;
+  status: DirectoryReportSubmitStatus;
+};
+
+/**
+ * What a report call did: opened a new report, added the reporter to the open
+ * report on the same target and reason, or found they had already reported it.
+ */
+export type DirectoryReportSubmitStatus = 'added' | 'already_reported' | 'created';
+
+export type DirectoryReportTargetKind = 'board' | 'gym';
+
+/** Why the viewer can read a report. */
+export type DirectoryReportViewerRole = 'admin' | 'creator' | 'gym_staff';
+
 /** Input for discovering public playlists. */
 export type DiscoverPlaylistsInput = {
   /** Board angle for generated recommendation filters */
@@ -2999,10 +3498,22 @@ export type DiscoverPlaylistsInput = {
   /** Exclude these creators. The viewer's own playlists, for a discovery surface. */
   excludeCreatorIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /**
+   * Leave out Boardsesh mixes of these kinds (same slugs as generatedKind); a
+   * climber's playlist is never left out by it. Any other value is a validation error.
+   */
+  excludeGeneratedKinds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /**
    * Only playlists by climbers the signed-in viewer follows. Resolved on the server
    * from the viewer's follows. Signed out, the result is empty.
    */
   followedOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Only Boardsesh mixes of this kind: 'crowd-favorites', 'hidden-gems', 'fresh' or
+   * 'new-benchmarks', the same slug DiscoverablePlaylist.generatedKind returns. Read
+   * from the stored key, not the list's name. Any other value is a validation error,
+   * and so is combining it with generatedRecommendation: false.
+   */
+  generatedKind?: InputMaybe<Scalars['String']['input']>;
   /** Filter by generated recommendation status */
   generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Layout ID (optional — omit to discover across all layouts) */
@@ -3029,9 +3540,13 @@ export type DiscoverPlaylistsInput = {
   page?: InputMaybe<Scalars['Int']['input']>;
   /** Page size */
   pageSize?: InputMaybe<Scalars['Int']['input']>;
-  /** Board size ID for generated recommendation filters */
+  /**
+   * Board size ID for generated recommendation filters. With generatedRecommendation:
+   * true, boardType and layoutId, a new-benchmarks list counts only the climbs that
+   * fit this size, and drops out when none does.
+   */
   sizeId?: InputMaybe<Scalars['Int']['input']>;
-  /** Sort by: 'recent' (default) or 'popular' (climbers who pinned or followed it, then size) */
+  /** Sort by: 'recent' (default) or 'popular' (saveCount, then size) */
   sortBy?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -3055,14 +3570,32 @@ export type DiscoverablePlaylist = {
   climbCount: Scalars['Int']['output'];
   /** Display color */
   color?: Maybe<Scalars['String']['output']>;
+  /**
+   * The list's first climbs in the author's order that the viewer may see, for
+   * its cover art. Only published, listed climbs not hidden by moderation, on
+   * the playlist's board, that have holds; private spray walls and unreleased
+   * Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+   * place goes to the next one. limit is clamped to 1-3. Empty when there is
+   * nothing to draw, or when the lookup fails.
+   */
+  coverClimbs: Array<PlaylistCoverClimb>;
   /** When created */
   createdAt: Scalars['String']['output'];
+  /** Who made it, with their profile picture. Open their profile with creator.userId. */
+  creator: PlaylistCreatorSummary;
   /** Creator's user ID */
   creatorId: Scalars['ID']['output'];
   /** Creator's display name */
   creatorName: Scalars['String']['output'];
   /** Description */
   description?: Maybe<Scalars['String']['output']>;
+  /** The board angle a Boardsesh mix was picked for. Null for a playlist a climber made. */
+  generatedAngle?: Maybe<Scalars['Int']['output']>;
+  /**
+   * Which Boardsesh mix this is: 'crowd-favorites', 'hidden-gems', 'fresh' or
+   * 'new-benchmarks' today (more may come). Null for a playlist a climber made.
+   */
+  generatedKind?: Maybe<Scalars['String']['output']>;
   /** Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet. */
   gradeSummary?: Maybe<PlaylistGradeSummary>;
   /** Display icon */
@@ -3073,12 +3606,29 @@ export type DiscoverablePlaylist = {
   isGeneratedRecommendation: Scalars['Boolean']['output'];
   /** Layout ID */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls. */
+  layoutName?: Maybe<Scalars['String']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * The layout it is for: layoutId, else the layout most of its climbs are on
+   * (how Discover scopes a synced circuit). Null when neither says one layout.
+   */
+  primaryLayoutId?: Maybe<Scalars['Int']['output']>;
+  /**
+   * "Saved by N": climbers other than the owner who saved it (pinned, or followed
+   * from an older app). The 'popular' sort orders by this number.
+   */
+  saveCount: Scalars['Int']['output'];
   /** When last updated */
   updatedAt: Scalars['String']['output'];
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+};
+
+/** A public playlist with creator information. */
+export type DiscoverablePlaylistCoverClimbsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** A session that can be discovered by nearby users via GPS. */
@@ -3244,6 +3794,58 @@ export type EventsReplayResponse = {
   events: Array<QueueEvent>;
 };
 
+/** A wall the climber can see that may be the one they are about to add. */
+export type ExistingWallCandidate = {
+  __typename?: 'ExistingWallCandidate';
+  board: UserBoard;
+  /** Hold sets the wall has and the draft lacks (SETS_DIFFER only). */
+  extraSetIds: Array<Scalars['Int']['output']>;
+  /** Metres from the chosen gym to a nearby listing; null for the chosen gym and merged listings. */
+  gymDistanceMeters?: Maybe<Scalars['Float']['output']>;
+  /** Name of the gym the wall is linked to. */
+  gymName: Scalars['String']['output'];
+  /** How it compares with the draft; null when no draft setup was sent. */
+  matchKind?: Maybe<WallMatchKind>;
+  /** Hold sets the draft has and the wall lacks (SETS_DIFFER only). */
+  missingSetIds: Array<Scalars['Int']['output']>;
+  source: WallCandidateSource;
+};
+
+/** Existing walls at a gym, best match first. */
+export type ExistingWallCandidates = {
+  __typename?: 'ExistingWallCandidates';
+  candidates: Array<ExistingWallCandidate>;
+  /** True when more walls matched than were returned. */
+  truncated: Scalars['Boolean']['output'];
+};
+
+/** Input for existingWallCandidates. */
+export type ExistingWallCandidatesInput = {
+  /** Board type. Spray walls are not supported. */
+  boardType: Scalars['String']['input'];
+  /** The chosen gym. A merged listing's uuid resolves to the gym it merged into. */
+  gymUuid: Scalars['ID']['input'];
+  /** The draft's layout. Send layoutId, sizeId and setIds together, or none of them. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** Most candidates to return (default 20, max 40). */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** The draft's comma-separated hold sets. */
+  setIds?: InputMaybe<Scalars['String']['input']>;
+  /** The draft's size. */
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** How createBoard treats walls that already exist where the new board lands. */
+export type ExistingWallCheck =
+  /**
+   * The climber confirmed theirs is a separate wall. Refuse only for a
+   * same-setup wall missing from acknowledgedWallUuids. With an empty list, only
+   * honoured when the server finds no same-layout wall at all.
+   */
+  | 'CONFIRMED_SEPARATE'
+  /** Refuse when a wall with the same layout and size exists (same sets or not). */
+  | 'REJECT_IF_FOUND';
+
 /** Count of favorited climbs per board. */
 export type FavoritesCount = {
   __typename?: 'FavoritesCount';
@@ -3261,6 +3863,11 @@ export type FavoritesCount = {
 export type FeedbackContextInput = {
   climbName?: InputMaybe<Scalars['String']['input']>;
   climbUuid?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * Optional diagnostic fields are validated individually by the backend.
+   * Reports from newer apps may include unrecognized fields.
+   */
+  diagnostics?: InputMaybe<Scalars['JSON']['input']>;
   difficulty?: InputMaybe<Scalars['String']['input']>;
   sessionId?: InputMaybe<Scalars['String']['input']>;
   sessionName?: InputMaybe<Scalars['String']['input']>;
@@ -3269,25 +3876,47 @@ export type FeedbackContextInput = {
 };
 
 /**
- * Everything buying a previewed order needs: who the licence names, how to reach
+ * Private, best-effort telemetry identifiers for feedback investigation.
+ * Available only through the authenticated admin dashboard.
+ */
+export type FeedbackDiagnostics = {
+  __typename?: 'FeedbackDiagnostics';
+  easClientId?: Maybe<Scalars['String']['output']>;
+  lastUserOperationId?: Maybe<Scalars['String']['output']>;
+  launchId?: Maybe<Scalars['String']['output']>;
+  nativeStartupId?: Maybe<Scalars['String']['output']>;
+  otaBranch?: Maybe<Scalars['String']['output']>;
+  otaIsEmbedded?: Maybe<Scalars['Boolean']['output']>;
+  otaRuntimeVersion?: Maybe<Scalars['String']['output']>;
+  otaUpdateId?: Maybe<Scalars['String']['output']>;
+  posthogDistinctId?: Maybe<Scalars['String']['output']>;
+  posthogSessionId?: Maybe<Scalars['String']['output']>;
+  previousLaunchCrashed?: Maybe<Scalars['Boolean']['output']>;
+  previousLaunchId?: Maybe<Scalars['String']['output']>;
+  reportId?: Maybe<Scalars['String']['output']>;
+  schemaVersion?: Maybe<Scalars['Int']['output']>;
+};
+
+/**
+ * Everything finalising a previewed order needs: who the licence names, how to reach
  * them, and their acceptance of it.
  *
  * No configuration. The order already carries the exact wall the buyer
- * previewed and approved — re-submitting it here would let a client buy
+ * previewed and approved — re-submitting it here would let a client request
  * something other than what it was shown.
  *
- * `acceptLicence` must be `true`. The licence is the product, so there is no
- * such thing as a checkout that proceeds without it.
+ * `acceptLicence` must be `true`. Generation is free, but accepting
+ * the manufacturing licence is still required.
  */
 export type FinaliseCncOrderInput = {
   acceptLicence: Scalars['Boolean']['input'];
-  /** The installation the licence names. Required for `commercial_single`, rejected for `personal`. */
+  /** Historical compatibility field. New free packs reject commercial requests; contact partnerships@boardsesh.com. */
   customerSiteName?: InputMaybe<Scalars['String']['input']>;
   /** Where the licence and the download link are sent. Not taken from the account. */
   licenseeEmail: Scalars['String']['input'];
   /** The name printed on every file in the pack. */
   licenseeName: Scalars['String']['input'];
-  /** The preview order being bought. It must be the caller's own and it must be `preview_ready`. */
+  /** The preview order being finalised. It must be the caller's own and it must be `preview_ready`. */
   orderId: Scalars['ID']['input'];
   tier: CncLicenceTier;
 };
@@ -3508,6 +4137,71 @@ export type FreezeClimbInput = {
   reason?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** One board owned by one of the viewer's friends (people who follow each other). */
+export type FriendBoard = {
+  __typename?: 'FriendBoard';
+  /** The full board, for CAN_CLIMB only. Null for CAN_REQUEST and REQUESTED. */
+  board?: Maybe<UserBoard>;
+  owner: FriendBoardOwner;
+  preview: FriendBoardPreview;
+  viewerAccess: FriendBoardAccess;
+};
+
+/** What the viewer may do on a friend's board (friendsBoards). */
+export type FriendBoardAccess =
+  /** The viewer can open and climb on it: FriendBoard.board is set. */
+  | 'CAN_CLIMB'
+  /** An Invite-only board its owner shows to friends, with no approved grant. The viewer may ask to climb (requestResourceAccess). */
+  | 'CAN_REQUEST'
+  /** The viewer asked to climb and the owner has not answered yet. */
+  | 'REQUESTED';
+
+/** A page of friends' boards. */
+export type FriendBoardConnection = {
+  __typename?: 'FriendBoardConnection';
+  hasMore: Scalars['Boolean']['output'];
+  items: Array<FriendBoard>;
+  totalCount: Scalars['Int']['output'];
+};
+
+/** The person who owns a friend's board: always a friend, someone the viewer follows who follows them back. */
+export type FriendBoardOwner = {
+  __typename?: 'FriendBoardOwner';
+  /** Profile avatar, falling back to the account image */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** Profile display name, falling back to the account name */
+  displayName?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+/**
+ * The part of a friend's board every listed row may show, whatever the viewer's
+ * access, and all a Bluetooth request card shows of a board. Never carries the
+ * slug, serial number, location, presence ids or counts.
+ */
+export type FriendBoardPreview = {
+  __typename?: 'FriendBoardPreview';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** The board's own name on a Friends' boards row. On a Bluetooth request card, the board type: a name can name a place. */
+  name: Scalars['String']['output'];
+  setIds: Scalars['String']['output'];
+  sizeId: Scalars['Int']['output'];
+  /** The board's uuid: the resourceId for requestResourceAccess. Opens nothing by itself on a Followers or Invite-only board. */
+  uuid: Scalars['ID']['output'];
+};
+
+/** Input for friendsBoards. */
+export type FriendsBoardsInput = {
+  /** Max boards to return (1-50, default 20) */
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  /** Offset for pagination */
+  offset?: InputMaybe<Scalars['Int']['input']>;
+  /** Filter on the board name or the owner's display name (case-insensitive, up to 100 characters). */
+  query?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type FrozenLocationSyncEntitiesInput = {
   entityType: LocationSyncEntityType;
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -3563,6 +4257,11 @@ export type GetAllUserPlaylistsInput = {
   page?: InputMaybe<Scalars['Int']['input']>;
   /** Page size */
   pageSize?: InputMaybe<Scalars['Int']['input']>;
+  /**
+   * Which playlists to list. Omitted means OWNED, the list this query always
+   * returned. SAVED and ALL are ordered by when you last saved or used each one.
+   */
+  source?: InputMaybe<PlaylistLibrarySource>;
 };
 
 export type GetClimbProposalsInput = {
@@ -3617,10 +4316,10 @@ export type GetPlaylistClimbsInput = {
 
 /** Input for getting playlist creators. */
 export type GetPlaylistCreatorsInput = {
-  /** Board type */
-  boardType: Scalars['String']['input'];
-  /** Layout ID */
-  layoutId: Scalars['Int']['input'];
+  /** Board type. Omit for creators on every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Layout ID, with boardType. Omit for every layout. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Search query for autocomplete */
   searchQuery?: InputMaybe<Scalars['String']['input']>;
 };
@@ -3820,6 +4519,8 @@ export type GroupedAscentFeedResult = {
   groups: Array<GroupedAscentFeedItem>;
   /** Whether more groups are available */
   hasMore: Scalars['Boolean']['output'];
+  /** Summaries of the sessions this page's group items carry, newest last tick first. */
+  sessions: Array<LogbookSession>;
   /** Total count */
   totalCount: Scalars['Int']['output'];
 };
@@ -3870,6 +4571,7 @@ export type GroupedNotification = {
   commentBody?: Maybe<Scalars['String']['output']>;
   /** When the most recent notification was created */
   createdAt: Scalars['String']['output'];
+  directoryNotice?: Maybe<DirectoryNotice>;
   /** Entity ID */
   entityId?: Maybe<Scalars['String']['output']>;
   /** Entity type */
@@ -3957,6 +4659,14 @@ export type Gym = {
    * unlike canClaim, this says nothing about who is asking.
    */
   canClaimByDomain: Scalars['Boolean']['output'];
+  /**
+   * Whether the viewer may delete this gym as its owner: they listed it as a
+   * climber (not through a claim or handover) and no one else's board is
+   * listed at it. False for everyone but the owner, at no cost. A global
+   * admin may delete any gym regardless; this field does not say so. Not in
+   * GYM_FIELDS.
+   */
+  canDelete: Scalars['Boolean']['output'];
   /** Whether the current viewer may edit this gym (owner, gym admin, gym editor, or community admin/leader for one of its board types) */
   canEdit: Scalars['Boolean']['output'];
   /** Whether the current viewer may grant/revoke write access to other users (owner, gym admin, or community admin/leader for one of its board types) */
@@ -3969,11 +4679,16 @@ export type Gym = {
   contactPhone?: Maybe<Scalars['String']['output']>;
   /** When created */
   createdAt: Scalars['String']['output'];
+  /**
+   * Why the owner can't delete this gym, so the app can offer "Ask us to
+   * remove it" instead. Null when they can, and for everyone but the owner.
+   */
+  deleteBlocker?: Maybe<GymDeleteBlocker>;
   /** Optional description */
   description?: Maybe<Scalars['String']['output']>;
   /** Number of followers */
   followerCount: Scalars['Int']['output'];
-  /** Opening hours as one free-text line the gym maintains itself (no structured per-day model). */
+  /** Opening hours as free text the gym maintains itself, line breaks kept (no structured per-day model). */
   hours?: Maybe<Scalars['String']['output']>;
   /** ISO timestamp of the last time someone with edit access confirmed the hours. Shown publicly so a stale schedule reads as stale. */
   hoursUpdatedAt?: Maybe<Scalars['String']['output']>;
@@ -3991,6 +4706,8 @@ export type Gym = {
   isPublic: Scalars['Boolean']['output'];
   /** GPS latitude */
   latitude?: Maybe<Scalars['Float']['output']>;
+  /** Who runs this listing: not claimed yet, added by a climber, or run by the gym. Viewer-independent. */
+  listingState: GymListingState;
   /** Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, which is the gym photo. */
   logoUrl?: Maybe<Scalars['String']['output']>;
   /** GPS longitude */
@@ -4039,6 +4756,48 @@ export type GymActivityStatsRefreshResult = {
   writeDurationMs: Scalars['Float']['output'];
 };
 
+/** Coordinates from an explicit authenticated address search; null when no unambiguous match is available. */
+export type GymAddressCoordinates = {
+  __typename?: 'GymAddressCoordinates';
+  latitude: Scalars['Float']['output'];
+  longitude: Scalars['Float']['output'];
+};
+
+export type GymAngleActivityCounts = {
+  __typename?: 'GymAngleActivityCounts';
+  /** Confirmed Boardsesh displays. */
+  displayCount: Scalars['Int']['output'];
+  /** Canonical native flashes and sends. */
+  sendCount: Scalars['Int']['output'];
+  /** Qualifying native ticks, including attempts. */
+  tickCount: Scalars['Int']['output'];
+};
+
+export type GymAngleUsageRow = {
+  __typename?: 'GymAngleUsageRow';
+  angle: Scalars['Int']['output'];
+  /** Distinct identified climber and definitely known gym-local date pairs. */
+  climberDayCount: Scalars['Int']['output'];
+  displayCount: Scalars['Int']['output'];
+  distinctClimberCount: Scalars['Int']['output'];
+  sendCount: Scalars['Int']['output'];
+  tickCount: Scalars['Int']['output'];
+  /** Identified ticks in the period without a provable gym-local date. */
+  unresolvedLocalDateTickCount: Scalars['Int']['output'];
+};
+
+export type GymBoardAngleUsage = {
+  __typename?: 'GymBoardAngleUsage';
+  /** Recorded compatible angles, ordered by degrees. */
+  angles: Array<GymAngleUsageRow>;
+  /** An independently authorized physical LED board in the selected scope. */
+  boardUuid: Scalars['ID']['output'];
+  /** Distinct identified climbers across all known angles on this physical board. */
+  knownAngleClimberCount: Scalars['Int']['output'];
+  /** Activity with missing or unsupported recorded angles, excluded from ranking. */
+  unknownAngle: GymAngleActivityCounts;
+};
+
 /**
  * One board-type + angle pair present at a gym, for the directory's board chips.
  * Deliberately minimal: a card renders "Kilter 40°", nothing else. Distinct pairs
@@ -4052,15 +4811,74 @@ export type GymBoardSummary = {
   boardType: Scalars['String']['output'];
 };
 
+export type GymBusyHour = {
+  __typename?: 'GymBusyHour';
+  /** ISO weekday, Monday 1 through Sunday 7. */
+  dayOfWeek: Scalars['Int']['output'];
+  /** Completed covered dates on which this local hour existed. */
+  eligibleDates: Scalars['Int']['output'];
+  /** Civil hour from 0 to 23 in the gym time zone. */
+  hour: Scalars['Int']['output'];
+  /** Sum of distinct identified climbers per eligible date and civil hour. */
+  recordedClimbers: Scalars['Int']['output'];
+};
+
+export type GymBusyTimes = {
+  __typename?: 'GymBusyTimes';
+  coveredDates: Scalars['Int']['output'];
+  /** Eligible identified date-only ticks that could have occurred in a covered date. */
+  dateOnlyRecords: Scalars['Int']['output'];
+  /** Last nominal local date of the fixed 90-day interval. */
+  endDate?: Maybe<Scalars['String']['output']>;
+  firstCoveredDate?: Maybe<Scalars['String']['output']>;
+  /** At least one in-scope identified tick has no provable occurrence date, regardless of its saved timestamp. */
+  hasUnboundedUnknownTime: Scalars['Boolean']['output'];
+  /** 168 weekday and civil-hour cells in ISO weekday then hour order. */
+  hours: Array<GymBusyHour>;
+  /** Identified confirmed display records with a trustworthy occurrence instant in covered dates. */
+  instantDisplays: Scalars['Int']['output'];
+  /** Identified eligible ticks with a trustworthy occurrence instant in covered dates. */
+  instantTicks: Scalars['Int']['output'];
+  /** First nominal local date of the fixed 90-day interval. */
+  startDate?: Maybe<Scalars['String']['output']>;
+  status: GymBusyTimesStatus;
+  /** Identified candidates with unproved time in the bounded source scan. */
+  unknownTimeRecords: Scalars['Int']['output'];
+  /** Date-only ticks with no definite assignment to a covered date. */
+  unplacedDateOnlyRecords: Scalars['Int']['output'];
+  /** Seven weekday cells in ISO order. */
+  weekdays: Array<GymBusyWeekday>;
+};
+
+export type GymBusyTimesStatus = 'calendarUnavailable' | 'historyUnavailable' | 'ready' | 'zoneRequired';
+
+export type GymBusyWeekday = {
+  __typename?: 'GymBusyWeekday';
+  /** ISO weekday, Monday 1 through Sunday 7. */
+  dayOfWeek: Scalars['Int']['output'];
+  /** Completed covered dates of this weekday. */
+  eligibleDates: Scalars['Int']['output'];
+  /** Sum of distinct identified climbers per eligible date. */
+  recordedClimbers: Scalars['Int']['output'];
+};
+
 /** A pending or resolved gym ownership claim (admin queue). */
 export type GymClaim = {
   __typename?: 'GymClaim';
+  /** Auto-approved list only: when the claim took the gym. */
+  approvedAt?: Maybe<Scalars['String']['output']>;
   /** Email address (domain path) */
   claimEmail?: Maybe<Scalars['String']['output']>;
+  /** Admin queue only: days since the claimant's account was created. */
+  claimantAccountAgeDays?: Maybe<Scalars['Int']['output']>;
   /** Claimant avatar URL */
   claimantAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Claimant display name */
   claimantDisplayName?: Maybe<Scalars['String']['output']>;
+  /** Admin queue only: how many other live gyms the claimant owns or is an admin of. */
+  claimantGymsHeld?: Maybe<Scalars['Int']['output']>;
+  /** Admin queue only: how many climbs the claimant has logged. */
+  claimantTickCount?: Maybe<Scalars['Int']['output']>;
   /** Claimant user ID */
   claimantUserId: Scalars['ID']['output'];
   /** When the claim was created */
@@ -4108,7 +4926,14 @@ export type GymClaimRequestStatus =
   /** A verification email was sent to the claimant's work address. */
   | 'email_sent';
 
-export type GymClaimStatus = 'approved' | 'denied' | 'expired' | 'pending';
+export type GymClaimStatus =
+  | 'approved'
+  | 'denied'
+  /** An admin-review claim nobody decided within 30 days, or a domain link that went unused. */
+  | 'expired'
+  | 'pending'
+  /** An approved claim a Boardsesh admin took back (revertGymClaim). The gym is unclaimed again. */
+  | 'revoked';
 
 /** The strongest ownership-claim state on a gym row. */
 export type GymClusterClaimStatus =
@@ -4148,6 +4973,104 @@ export type GymDayActivity = {
   /** Day of week (UTC), 0 = Sunday … 6 = Saturday. */
   dayOfWeek: Scalars['Int']['output'];
 };
+
+/**
+ * Why a gym's owner can't delete it themselves. Our team removes it instead,
+ * after a Report a problem.
+ */
+export type GymDeleteBlocker =
+  /** The owner runs the gym through an approved claim or an admin handover. */
+  | 'CLAIMED'
+  /** A board someone else owns is listed at the gym, a synced board included. */
+  | 'OTHER_BOARDS';
+
+/** createGym's duplicate check. */
+export type GymDuplicateCheckInput = {
+  /**
+   * With CONFIRMED_SEPARATE: the gyms the climber was shown and said are not
+   * theirs. At most 50 (the server refuses more); a client that showed more
+   * keeps the most recent 50.
+   */
+  acknowledgedGymUuids?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** What to do when similar gyms exist. */
+  mode: GymDuplicateCheckMode;
+};
+
+/** How createGym treats similar gyms that already exist. */
+export type GymDuplicateCheckMode =
+  /**
+   * The climber saw the similar gyms and said theirs is a different one. Refuse
+   * only for a similar gym missing from acknowledgedGymUuids.
+   */
+  | 'CONFIRMED_SEPARATE'
+  /** Refuse when any similar gym is listed. */
+  | 'REJECT_IF_FOUND';
+
+export type GymGradeCollectionOption = {
+  __typename?: 'GymGradeCollectionOption';
+  name: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+export type GymGradeCollectionOptionsInput = {
+  boardUuid: Scalars['ID']['input'];
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  gymUuid: Scalars['ID']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type GymGradeCollectionPage = {
+  __typename?: 'GymGradeCollectionPage';
+  collections: Array<GymGradeCollectionOption>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+};
+
+export type GymGradeComparison = {
+  __typename?: 'GymGradeComparison';
+  asOf: Scalars['String']['output'];
+  availableCount: Scalars['Int']['output'];
+  boards: Array<GymGradeInventoryBoard>;
+  grades: Array<GymGradeComparisonBucket>;
+  gymUuid: Scalars['ID']['output'];
+  sendCount: Scalars['Int']['output'];
+  startAt: Scalars['String']['output'];
+  timeZone: Scalars['String']['output'];
+};
+
+export type GymGradeComparisonBucket = {
+  __typename?: 'GymGradeComparisonBucket';
+  availableCount: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  difficultyId?: Maybe<Scalars['Int']['output']>;
+  sendCount: Scalars['Int']['output'];
+};
+
+export type GymGradeInventoryBoard = {
+  __typename?: 'GymGradeInventoryBoard';
+  boardName: Scalars['String']['output'];
+  boardUuid: Scalars['ID']['output'];
+  collectionName?: Maybe<Scalars['String']['output']>;
+  included: Scalars['Boolean']['output'];
+  kind: GymGradeInventoryKind;
+  physicalBoardUuid: Scalars['ID']['output'];
+  status: GymGradeInventoryStatus;
+  variantCount: Scalars['Int']['output'];
+};
+
+/**
+ * Input for the gym Insights query. `period` sets the window length: `week`
+ * (7 days, the default) or `month` (30 days). The comparison window is always the
+ * equally-long span immediately before it.
+ */
+export type GymGradeInventoryKind = 'LED_COLLECTION' | 'SPRAY_WALL';
+
+export type GymGradeInventoryStatus =
+  | 'CHOOSE_COLLECTION'
+  | 'COLLECTION_EMPTY'
+  | 'COLLECTION_UNAVAILABLE'
+  | 'OWNER_ONLY'
+  | 'READY'
+  | 'WALL_UNAVAILABLE';
 
 /**
  * A gym kiosk: a preset-based smart-TV wall dashboard, addressed publicly as
@@ -4221,6 +5144,15 @@ export type GymKioskBoard = {
   /** Public URL slug (userBoards.slug) — the kiosk's per-board install QR deep-links to /b/{slug}. */
   slug: Scalars['String']['output'];
 };
+
+/** Who runs a gym listing. The same for every viewer. */
+export type GymListingState =
+  /** Owned by a climber who did not claim it, usually by naming the gym while setting up a board. */
+  | 'CLIMBER_LISTED'
+  /** Owned through an approved claim or an admin handover: the gym runs it. */
+  | 'RUN_BY_GYM'
+  /** Synced from an upstream board provider; nobody has claimed it yet. */
+  | 'UNCLAIMED';
 
 /** A member of a gym. */
 export type GymMember = {
@@ -4341,6 +5273,71 @@ export type GymOwnershipUserSummary = {
   userId: Scalars['ID']['output'];
 };
 
+export type GymReachCount = {
+  __typename?: 'GymReachCount';
+  /** Count of available eligible records or people. Consult coverage before displaying zero. */
+  count: Scalars['Int']['output'];
+  coverage: GymReachCoverage;
+};
+
+export type GymReachCoverage = 'complete' | 'partial' | 'unavailable';
+
+export type GymReachOverview = {
+  __typename?: 'GymReachOverview';
+  /** UTC start of the interval immediately before the previous period. */
+  baselineStartAt: Scalars['String']['output'];
+  cameBack: GymReachReturn;
+  current: GymReachWindow;
+  /** UTC start of the forward observation contract for every accepted gym. */
+  observationStartedAt?: Maybe<Scalars['String']['output']>;
+  previous: GymReachWindow;
+  previousCameBack: GymReachReturn;
+  /** Twelve gym-local Monday-start weeks, including the week in progress. */
+  weeklyTrend: Array<GymReachWeek>;
+};
+
+export type GymReachReturn = {
+  __typename?: 'GymReachReturn';
+  /** A return rate can be displayed only with complete coverage and a positive denominator. */
+  coverage: GymReachCoverage;
+  previousClimbers: Scalars['Int']['output'];
+  returning: Scalars['Int']['output'];
+};
+
+export type GymReachWeek = {
+  __typename?: 'GymReachWeek';
+  climbers: GymReachCount;
+  /** Gym-local Sunday date in YYYY-MM-DD format. */
+  endDate: Scalars['String']['output'];
+  inProgress: Scalars['Boolean']['output'];
+  sends: GymReachCount;
+  /** Gym-local Monday date in YYYY-MM-DD format. */
+  startDate: Scalars['String']['output'];
+};
+
+export type GymReachWindow = {
+  __typename?: 'GymReachWindow';
+  climbers: GymReachCount;
+  /** First recorded here in available eligible records. It may change when older history arrives. */
+  firstRecorded: GymReachCount;
+  sendLoggers: Scalars['Int']['output'];
+  sends: GymReachCount;
+  /** Distinct identified climber and gym-local date with a send. */
+  sessions: GymReachCount;
+  uncertainFirstRecorded: Scalars['Int']['output'];
+};
+
+/** Why a climber reported a gym listing. */
+export type GymReportReason = 'closed' | 'duplicate' | 'not_a_gym' | 'other' | 'wrong_details';
+
+export type GymReportingBoard = {
+  __typename?: 'GymReportingBoard';
+  boardType: Scalars['String']['output'];
+  configurations: Array<GymReportingBoardConfig>;
+  name: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
 /**
  * A gym owner's activity snapshot for the current window and the window
  * immediately before it (same length), for week-over-week deltas. Every
@@ -4348,31 +5345,73 @@ export type GymOwnershipUserSummary = {
  * unbounded tick scans. `topClimbs` and `busiestDays` cover the CURRENT window
  * only (that's all the dashboard renders). Requires gym edit access.
  */
+export type GymReportingBoardConfig = {
+  __typename?: 'GymReportingBoardConfig';
+  name: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+export type GymReportingCoverage = {
+  __typename?: 'GymReportingCoverage';
+  /** Date-only records whose possible occurrence crosses a window boundary. */
+  boundaryUncertainCount: Scalars['Int']['output'];
+  /** Eligible records with an attested date and no trustworthy hour. */
+  dateOnlyCount: Scalars['Int']['output'];
+  /** Earliest eligible observed display in the checked interval, when known. */
+  firstDisplayAt?: Maybe<Scalars['String']['output']>;
+  /** Earliest eligible observed tick with an exact timestamp in the checked interval. */
+  firstTickAt?: Maybe<Scalars['String']['output']>;
+  /** The report includes activity scoped to boards currently linked to the gym. */
+  includesCurrentBoardHistory: Scalars['Boolean']['output'];
+  /** Recorded sources cover only activity which meets their reporting rules. */
+  isPartial: Scalars['Boolean']['output'];
+  /** Inclusive UTC start of the 365-day descriptive observation interval, ending exclusively at asOf. */
+  observedSince: Scalars['String']['output'];
+  /** Attributed ticks with no trustworthy occurrence time in the candidate scan. */
+  unknownTimeCount: Scalars['Int']['output'];
+};
+
+/** A public canonical venue URL and its last content update, without private gym fields. */
+export type GymSitemapEntry = {
+  __typename?: 'GymSitemapEntry';
+  slug: Scalars['String']['output'];
+  updatedAt: Scalars['String']['output'];
+};
+
 export type GymStats = {
   __typename?: 'GymStats';
+  /** Recorded angle usage on eligible physical LED boards in the current window. */
+  angleUsage: Array<GymBoardAngleUsage>;
+  asOf: Scalars['String']['output'];
+  boardUuid?: Maybe<Scalars['ID']['output']>;
+  boards: Array<GymReportingBoard>;
   /** Ascents per day of week in the current window (only non-empty days). */
   busiestDays: Array<GymDayActivity>;
+  busyTimes?: Maybe<GymBusyTimes>;
+  canManageBoardAliases: Scalars['Boolean']['output'];
+  coverage: GymReportingCoverage;
   /** Counts for the current window (last `periodDays` days). */
   current: GymStatsWindow;
+  gymName: Scalars['String']['output'];
   /** The gym these stats are for. */
   gymUuid: Scalars['ID']['output'];
   /** Window length in days (7 for the default week). */
   periodDays: Scalars['Int']['output'];
   /** Counts for the window immediately before the current one (same length). */
   previous: GymStatsWindow;
+  reachOverview?: Maybe<GymReachOverview>;
+  timeZone: Scalars['String']['output'];
+  timeZoneConfigured: Scalars['Boolean']['output'];
   /** Top 10 climbs by ascents in the current window. */
   topClimbs: Array<GymTopClimb>;
 };
 
-/**
- * Input for the gym Insights query. `period` sets the window length: `week`
- * (7 days, the default) or `month` (30 days). The comparison window is always the
- * equally-long span immediately before it.
- */
 export type GymStatsInput = {
+  /** An authorized physical board in the requested gym. Omit for all boards. */
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
   /** The gym to report on. The caller must have gym edit access. */
   gymUuid: Scalars['ID']['input'];
-  /** Window length: week (7 days, default) or month (30 days). */
+  /** Window length: week (7 days, default), month (30 days) or quarter (90 days). */
   period?: InputMaybe<GymStatsPeriod>;
 };
 
@@ -4380,6 +5419,8 @@ export type GymStatsInput = {
 export type GymStatsPeriod =
   /** Rolling last 30 days. */
   | 'month'
+  /** Rolling last 90 days. */
+  | 'quarter'
   /** Rolling last 7 days. */
   | 'week';
 
@@ -4392,7 +5433,15 @@ export type GymStatsWindow = {
   __typename?: 'GymStatsWindow';
   /** Total ascents (flash + send) on the gym's boards in this window. */
   ascentCount: Scalars['Int']['output'];
-  /** Distinct climbers with a flash/send on the gym's boards in this window. */
+  /** Confirmed Boardsesh display events, including anonymous displays. */
+  displayCount: Scalars['Int']['output'];
+  /** Exclusive UTC boundary. */
+  endAt: Scalars['String']['output'];
+  /** Inclusive UTC boundary. */
+  startAt: Scalars['String']['output'];
+  /** Eligible Boardsesh ticks, including attempts. */
+  tickCount: Scalars['Int']['output'];
+  /** Distinct identified accounts from qualifying displays and ticks. */
   uniqueClimbers: Scalars['Int']['output'];
 };
 
@@ -4491,6 +5540,36 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+export type InstagramArtworkInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  branded: Scalars['Boolean']['input'];
+  crew?: InputMaybe<Scalars['Boolean']['input']>;
+  gradeFormat: Scalars['String']['input'];
+  /** Climb, playlist, profile or completed session identifier. Monthly and yearly recaps always belong to the caller. */
+  id?: InputMaybe<Scalars['ID']['input']>;
+  kind: InstagramArtworkKind;
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  mirrored?: InputMaybe<Scalars['Boolean']['input']>;
+  /** YYYY-MM or YYYY for the selected recap. */
+  period?: InputMaybe<Scalars['String']['input']>;
+  setIds?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  style: InstagramArtworkStyle;
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type InstagramArtworkKind = 'climb' | 'month' | 'playlist' | 'profile' | 'session' | 'year';
+
+export type InstagramArtworkStyle =
+  /** Compact transparent climb overlay for beta footage. */
+  | 'beta'
+  | 'card'
+  | 'minimal'
+  /** Climb name, grade and angle without a board diagram. */
+  | 'text'
+  | 'visual';
+
 /** A scanned post whose climb name matched multiple climbs — the user picks one. */
 export type InstagramBetaAmbiguous = {
   __typename?: 'InstagramBetaAmbiguous';
@@ -4566,9 +5645,12 @@ export type IntegrationExportResult = {
   externalActivityUrl?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
   sessionId: Scalars['ID']['output'];
+  state: IntegrationExportState;
   /** ISO 8601 timestamp of the export */
   syncedAt?: Maybe<Scalars['String']['output']>;
 };
+
+export type IntegrationExportState = 'CANCELLED' | 'FAILED' | 'QUEUED' | 'SUCCEEDED' | 'UNCERTAIN' | 'UPLOADING';
 
 /**
  * Server-side external platform integrations. Device-local integrations
@@ -4577,11 +5659,20 @@ export type IntegrationExportResult = {
  */
 export type IntegrationProvider = 'STRAVA';
 
+export type IntegrationSessionPreview = {
+  __typename?: 'IntegrationSessionPreview';
+  description: Scalars['String']['output'];
+  imageDataUrl: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
 /** Connection state of one external platform integration for the current user. */
 export type IntegrationStatus = {
   __typename?: 'IntegrationStatus';
   /** Whether finished sessions upload automatically */
   autoSyncEnabled: Scalars['Boolean']['output'];
+  /** Whether this user can connect and export under the current beta configuration */
+  available: Scalars['Boolean']['output'];
   /** Whether the user has linked an account for this provider */
   connected: Scalars['Boolean']['output'];
   /** Display name of the linked external account (e.g. Strava athlete name) */
@@ -4591,8 +5682,12 @@ export type IntegrationStatus = {
   /** ISO 8601 timestamp of the last successful upload */
   lastSyncAt?: Maybe<Scalars['String']['output']>;
   provider: IntegrationProvider;
+  /** Athlete slots still open for new connections; null when the integration is closed */
+  remainingSlots?: Maybe<Scalars['Int']['output']>;
   /** Credential health: 'active' | 'expired' | 'error' | 'revoked'. Null when not connected. */
   status?: Maybe<Scalars['String']['output']>;
+  /** Bounded availability reason; no provider credentials or internal errors */
+  unavailableReason?: Maybe<Scalars['String']['output']>;
 };
 
 /**
@@ -4797,6 +5892,164 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/**
+ * The imported part of one brand's logbook, for the arrival replay. Every number
+ * counts imported ticks only (not ticks logged in Boardsesh).
+ */
+export type LogbookArrival = {
+  __typename?: 'LogbookArrival';
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. The oldest imported tick. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  flashCount: Scalars['Int']['output'];
+  /** The climb sent most often, only when sent at least 3 times. */
+  goToClimb?: Maybe<ArrivalClimb>;
+  /** Sends of goToClimb. Null when goToClimb is null. */
+  goToSendCount?: Maybe<Scalars['Int']['output']>;
+  /** Sends per difficulty, easiest first. Ungraded sends are left out. */
+  gradeCounts: Array<LogbookArrivalGradeCount>;
+  /** The hardest graded send. Ties go to the earliest. Null without a graded send. */
+  hardestSend?: Maybe<ArrivalClimb>;
+  /** ISO 8601. When the climber closed the replay. Null until then. */
+  seenAt?: Maybe<Scalars['String']['output']>;
+  /** Imported flashes and sends. */
+  sendCount: Scalars['Int']['output'];
+  /** Imported ticks, attempts included. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** Ticks at one difficulty. */
+export type LogbookArrivalGradeCount = {
+  __typename?: 'LogbookArrivalGradeCount';
+  /** Sends (flashes and sends) at this difficulty. */
+  count: Scalars['Int']['output'];
+  /** Difficulty id on the brand's scale. The app maps it to a grade name. */
+  difficulty: Scalars['Int']['output'];
+};
+
+/** Why a climber is offered a logbook import. The first rule that matches wins, in this order. */
+export type LogbookImportAudience =
+  /** At most 11 ticks in total, 0 included. */
+  | 'FEW_TICKS'
+  /** The account is at most 7 days old. */
+  | 'NEW_ACCOUNT'
+  /** First Boardsesh tick at least 60 days ago, on at least 5 different days. */
+  | 'STARTED_FROM_ZERO';
+
+/** The logbook import offer for the signed-in climber. */
+export type LogbookImportOffer = {
+  __typename?: 'LogbookImportOffer';
+  audience: LogbookImportAudience;
+  /**
+   * The board brand to offer: the one with the most ticks, else the board type
+   * the app passed as activeBoardType. Always one Boardsesh can import from
+   * (kilter, tension, decoy, touchstone, grasshopper, soill or moonboard).
+   */
+  boardType: Scalars['String']['output'];
+  /** ISO 8601. When the first of those ticks was climbed. Null with no ticks. */
+  firstClimbedAt?: Maybe<Scalars['String']['output']>;
+  /** Flashes and sends among those ticks. */
+  sendCount: Scalars['Int']['output'];
+  /** Every tick the climber has logged, attempts included. All native: the offer never exists once anything was imported. */
+  tickCount: Scalars['Int']['output'];
+};
+
+/** What the climber did with the import offer. */
+export type LogbookImportOfferEvent =
+  /** The climber said not now. */
+  | 'DECLINED'
+  /** The offer was on screen. The first one is kept; later ones change nothing. */
+  | 'SHOWN'
+  /** The climber took the offer. */
+  | 'STARTED';
+
+/** Where one board brand's import stands. */
+export type LogbookImportState =
+  /** The copy is running. */
+  | 'COPYING'
+  /** The copy finished at least once. Ticks may still be 0 for an empty logbook. */
+  | 'DONE'
+  /** The copy stopped and the climber can try again. */
+  | 'FAILED'
+  /** The board no longer accepts the saved login. Linking again fixes it. */
+  | 'NEEDS_RELINK'
+  /** A link was made once, but there is nothing to copy with and nothing was copied. */
+  | 'NOT_LINKED'
+  /** Linked and waiting for the copy to start. */
+  | 'QUEUED';
+
+/** One board brand's import for the signed-in climber. */
+export type LogbookImportStatus = {
+  __typename?: 'LogbookImportStatus';
+  /** ISO 8601. When the climber closed this brand's arrival replay. Null until then. */
+  arrivalSeenAt?: Maybe<Scalars['String']['output']>;
+  /** kilter, tension, decoy, touchstone, grasshopper, soill or moonboard. */
+  boardType: Scalars['String']['output'];
+  /**
+   * ISO 8601. When this brand's logbook first arrived: the MoonBoard import's
+   * completion, else when the first imported tick landed. Set only for DONE and
+   * NEEDS_RELINK. Routine syncs after the first copy do not move it.
+   */
+  finishedAt?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601. When the link or the import request was made. Null when unknown. */
+  startedAt?: Maybe<Scalars['String']['output']>;
+  state: LogbookImportState;
+  /** Ticks on this brand that came from outside Boardsesh (account sync or file import), attempts included. */
+  ticksAdded: Scalars['Int']['output'];
+};
+
+/**
+ * A session as the Logbook's group header sees it: one climber's part of it.
+ * Sent beside a page of userAscentsFeed or userGroupedAscentsFeed for every
+ * session that page's rows carry a sessionId for. Counts cover the whole
+ * session, not the page and not the feed's filters, but only this climber's
+ * ticks that the viewer may read: never the crew's ticks, never hidden ones.
+ * See docs/product/logbook-sessions.md.
+ */
+export type LogbookSession = {
+  __typename?: 'LogbookSession';
+  /** Distinct board types of the climber's ticks in the session. */
+  boardTypes: Array<Scalars['String']['output']>;
+  /** Distinct climb + angle + mirror the climber logged in the session. */
+  climbCount: Scalars['Int']['output'];
+  /** Comments on the session the viewer may read. */
+  commentCount: Scalars['Int']['output'];
+  /** Minutes from firstTickAt to lastTickAt. Null when they are the same minute. */
+  durationMinutes?: Maybe<Scalars['Int']['output']>;
+  /** The climber's first readable tick in the session (ISO 8601, UTC). */
+  firstTickAt: Scalars['String']['output'];
+  /** Difficulty id of the hardest send. Null with no send. */
+  hardestDifficulty?: Maybe<Scalars['Int']['output']>;
+  /** Label of the hardest send (logged grade, else consensus). Null with no send. */
+  hardestGrade?: Maybe<Scalars['String']['output']>;
+  /** True only on the climber's own logbook, for a started session that has not ended. */
+  isLive: Scalars['Boolean']['output'];
+  /** The climber's last readable tick in the session (ISO 8601, UTC). */
+  lastTickAt: Scalars['String']['output'];
+  /** The session's name, when someone named it. */
+  name?: Maybe<Scalars['String']['output']>;
+  /** 'explicit' when someone pressed Start, 'inferred' when built from a run of ticks. */
+  origin: Scalars['String']['output'];
+  /** Climbers with a tick the viewer may see in the session, this climber included. */
+  participantCount: Scalars['Int']['output'];
+  /** The session's id, the same value as AscentFeedItem.sessionId on its rows. */
+  sessionId: Scalars['ID']['output'];
+  /** The climber's readable ticks in the session. */
+  tickCount: Scalars['Int']['output'];
+  /** Flashes among them. */
+  totalFlashes: Scalars['Int']['output'];
+  /** Sends and flashes among them. */
+  totalSends: Scalars['Int']['output'];
+  /** High-fives on the session. */
+  upvotes: Scalars['Int']['output'];
+  /** True when the viewer created the session (inferred sessions belong to their climber): the same rule updateSession applies. */
+  viewerCanEdit: Scalars['Boolean']['output'];
+  /** The logbook owner is a current member of this completed session. */
+  viewerCanShareArtwork: Scalars['Boolean']['output'];
+  /** Each counted tick's wall as its row reads it (boardDisplayName, else the climb's layout name), deduplicated. No angle. */
+  wallLabels: Array<Scalars['String']['output']>;
+};
+
 /** A setter of climbs the user has logged. */
 export type LoggedSetter = {
   __typename?: 'LoggedSetter';
@@ -4869,6 +6122,12 @@ export type MoonBoardMethod =
 /** Root mutation type for all write operations. */
 export type Mutation = {
   __typename?: 'Mutation';
+  /**
+   * Accept the current developer terms for one of the signed-in developer's apps.
+   * acceptedTermsVersion must equal the current version. Accepting the version
+   * the app already has changes nothing.
+   */
+  acceptOAuthClientTerms: OAuthClient;
   /** Add a climb to a playlist. */
   addClimbToPlaylist: PlaylistClimb;
   /** Add a comment to an entity. */
@@ -4888,6 +6147,7 @@ export type Mutation = {
   /** Edit active board metadata as a global admin; privacy and credentials remain owner-only. */
   adminUpdateBoard: AdminBoard;
   approveFollowRequest: Scalars['Boolean']['output'];
+  /** Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved). */
   approveResourceAccess: Scalars['Boolean']['output'];
   attachAppWorkout: Scalars['Boolean']['output'];
   /**
@@ -4899,11 +6159,15 @@ export type Mutation = {
    * Attach a stray board (surfaced by strayBoardsForGym) to a gym in one tap.
    * Re-points the board's gym_id to this gym. The caller need not own the board;
    * the gate is edit access to the target gym, and the board must be a genuine
-   * stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one).
+   * stray candidate for it (a merged-twin board or a nearby unlinked/SYSTEM one),
+   * or a still-unlinked board this gym's staff removed, which this puts back.
    */
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
+  banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   cancelFollowRequest: Scalars['Boolean']['output'];
+  /** Take back your own waiting request. True when one was waiting. */
+  cancelResourceAccessRequest: Scalars['Boolean']['output'];
   /**
    * Confirm which board a (non-unique) serial routes to after the user picks
    * from a disambiguation prompt. Remembers the choice per user so the prompt
@@ -4985,17 +6249,23 @@ export type Mutation = {
    * when the gym already has the maximum number of kiosks.
    */
   createGymKiosk: GymKiosk;
+  /** Creates a private PNG data URL for the current viewer, or null if unavailable. */
+  createInstagramArtwork?: Maybe<Scalars['String']['output']>;
   /**
    * Mint a short-lived, single-use handoff code for starting the provider's
    * browser OAuth flow (GET /integrations/:provider/start?handoff=...). Keeps
    * the session token out of URLs, where it would persist in logs and browser
-   * history. Requires authentication.
+   * history. Requires authentication. Clients that tell the climber new sessions
+   * upload automatically pass autoSyncOnConnect: true; without it a new
+   * connection starts with automatic uploads off.
    */
   createIntegrationOAuthHandoff: Scalars['String']['output'];
   /** Register an app. Returns its client ID and, for a confidential app, a secret shown once. */
   createOAuthClient: OAuthClientCredentials;
   /** Create a new playlist. */
   createPlaylist: Playlist;
+  /** Mint a 24-hour link to the signed-in climber's own recap share image. */
+  createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
   /** Create a new session with GPS coordinates for discovery. */
@@ -5022,6 +6292,13 @@ export type Mutation = {
   createSprayWallVersion: SprayWallVersion;
   declineFollowRequest: Scalars['Boolean']['output'];
   /**
+   * Owner only. Says no to a waiting request: the request is deleted, so the
+   * climber can ask again later. Not a ban (that is revokeResourceAccess); a
+   * member's or removed person's grant is left as it is. True when a request was
+   * waiting.
+   */
+  declineResourceAccess: Scalars['Boolean']['output'];
+  /**
    * Delete the current user's account.
    * Deletes draft climbs, optionally removes setter name from published climbs,
    * then deletes the user row (cascading all related data).
@@ -5030,7 +6307,12 @@ export type Mutation = {
   deleteAccount: Scalars['Boolean']['output'];
   /** Delete stored Aurora credentials for a board type. */
   deleteAuroraCredential: Scalars['Boolean']['output'];
-  /** Soft-delete a board as its owner or an owner/admin of its linked gym. */
+  /**
+   * Soft-delete a board. Allowed for its owner; for the owner or an admin of its
+   * linked gym on a synced (system-owned) board only; and for a global admin. A
+   * non-owner must also be able to read the board. Gym staff take a climber's
+   * board off their listing with detachBoardFromGym instead. See UserBoard.canDelete.
+   */
   deleteBoard: Scalars['Boolean']['output'];
   /**
    * Delete one of the current user's spray wall climbs, published or not, while
@@ -5049,7 +6331,14 @@ export type Mutation = {
    * Published climbs cannot be deleted through this mutation.
    */
   deleteDraftClimb: Scalars['Boolean']['output'];
-  /** Soft-delete a gym. */
+  /**
+   * Soft-delete a gym. Its owner may while Gym.canDelete is true: they listed
+   * it as a climber and no one else's board is listed at it. Otherwise the
+   * owner gets GYM_DELETE_BLOCKED with extensions.reason (a GymDeleteBlocker),
+   * or GYM_CLAIM_PROBATION in the 14 days after an auto-approved claim. A
+   * global admin may delete any gym. Every board comes off the gym and every
+   * waiting report on it closes as deleted.
+   */
   deleteGym: Scalars['Boolean']['output'];
   /** Soft-delete a kiosk. Requires gym edit access. The slug is freed for reuse. */
   deleteGymKiosk: Scalars['Boolean']['output'];
@@ -5068,15 +6357,20 @@ export type Mutation = {
   /**
    * Soft-delete a wall. The catalogue rows and every climb ever set on it stay
    * behind — a deleted wall stops being reachable, it does not un-set the climbs.
-   * Owner only.
+   * The same gate as deleteBoard: the wall's owner, the owner or an admin of its
+   * gym on a system-owned wall, or a global admin, who must be able to read it.
    */
   deleteSprayWall: Scalars['Boolean']['output'];
   /** Delete a tick (climb attempt record). Only the owner can delete. */
   deleteTick: Scalars['Boolean']['output'];
   /**
    * Remove a board from this gym's listing. Gated on edit access to the gym, and
-   * the board must currently be listed at it. Lets gym staff undo an unwanted
-   * self-link; clears gym_id only, leaving the board with its owner.
+   * the board must currently be listed at it. Gym staff's tool for a climber's
+   * board: clears gym_id and freezes the board against the location sync,
+   * leaving the board with its owner. A removal by staff stops the owner
+   * self-linking it back to this gym. A synced (system-owned) board is refused
+   * with SYSTEM_BOARD_DELETE_INSTEAD unless the caller is a global admin: the
+   * gym's owner or admin deletes it instead. See UserBoard.canRemoveFromGym.
    */
   detachBoardFromGym: Scalars['Boolean']['output'];
   /**
@@ -5130,20 +6424,16 @@ export type Mutation = {
    */
   exportSprayTrainingDataset: SprayTrainingExportResult;
   /**
-   * Buy a previewed order: attach the licence and open Stripe Checkout for it.
+   * Finalise an approved preview and queue a free non-commercial pack.
    *
-   * The order must be the caller's own and in `preview_ready` — this is the
-   * only way a build pack is ever paid for, so nothing can be bought that was
-   * not previewed first. It takes the tier, the licensee and the acceptance,
-   * moves to `pending_payment` and returns the hosted page to send the buyer
-   * to; nothing is queued for generation until Stripe confirms the charge. If
-   * Stripe will not open a session the order goes back to `preview_ready` and
-   * this throws `CNC_CHECKOUT_UNAVAILABLE`. The returned session expires 31
-   * minutes after it is created.
-   *
-   * Requires authentication.
+   * Requires authentication, ownership, a `preview_ready` order and acceptance
+   * of the personal manufacturing licence. Commercial use is not available
+   * through this mutation; contact partnerships@boardsesh.com. The returned
+   * historical checkout URL field points to the queued order page.
    */
   finaliseCncOrder: CncCheckoutSession;
+  /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
+  finalizeIntegrationSession: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -5188,7 +6478,9 @@ export type Mutation = {
    * Link or unlink a board you own to/from a gym. Unlinking is always yours to
    * do. Linking needs either owner/admin rights on the gym, or — so a climber can
    * list their board at the gym they actually climb at — a public gym within
-   * 150 m of the board's coordinates, subject to a per-caller cap.
+   * 150 m of the board's coordinates, subject to a per-caller cap. A board the
+   * gym's staff took off their listing can't be self-linked back to that gym
+   * (error code BOARD_REMOVED_BY_GYM) until the gym's staff put it back.
    */
   linkBoardToGym: Scalars['Boolean']['output'];
   /** Mark all notifications as read. */
@@ -5198,6 +6490,8 @@ export type Mutation = {
    * Returns the number of notifications that were marked as read.
    */
   markGroupNotificationsRead: Scalars['Int']['output'];
+  /** Record that the climber closed the arrival replay for one brand. Requires sign-in. Returns true. */
+  markLogbookArrivalSeen: Scalars['Boolean']['output'];
   /** Mark a notification as read. */
   markNotificationRead: Scalars['Boolean']['output'];
   /**
@@ -5268,6 +6562,10 @@ export type Mutation = {
    * Returns null when a saved board already matches the connect (nothing to record).
    */
   recordBoardSerial?: Maybe<BoardSerialConfig>;
+  /** Record what the climber did with the import offer. Requires sign-in. Returns true. */
+  recordLogbookImportOffer: Scalars['Boolean']['output'];
+  /** Private account-scoped delivery evidence, independent of product analytics consent. */
+  recordOfflineWriteObservations: RecordOfflineWriteObservationsResult;
   /**
    * Store the caller's workout for a session. Written only when revision is
    * higher than the stored one; an equal or lower revision is a no-op that still
@@ -5282,6 +6580,8 @@ export type Mutation = {
   redeemBoardShareLink: BoardShareLinkRedemption;
   /** HTTP cron credentials only. Refused refreshes report HTTP 409 and a CONFLICT error. */
   refreshGymActivityStats: GymActivityStatsRefreshResult;
+  /** HTTP cron credentials only. Force bypasses freshness, never validation or locking. */
+  refreshSetterSitemapSummary: SetterSitemapSummaryRefreshResult;
   /**
    * Rebuild a pack from scratch: back to `queued` with the generation counter
    * bumped, the same licence id and the same output key, so the new zip replaces
@@ -5329,6 +6629,12 @@ export type Mutation = {
   /** Replace a queue item with a new one (same UUID). */
   replaceQueueItem: ClimbQueueItem;
   /**
+   * Report a problem with a board. Signed in, 5 per minute, and the board must be
+   * readable by the reporter. Joins the waiting report on the same board and
+   * reason when there is one. Refused while the directory-reports flag is off.
+   */
+  reportBoard: DirectoryReportSubmitResult;
+  /**
    * Report that this client turned off every light on `boardId` while keeping its
    * BLE link (the "Turn off all lights" action). Publishes `BoardClimbCleared` so
    * every viewer stops showing the cleared climb as lit, and keeps the clear for a
@@ -5355,10 +6661,18 @@ export type Mutation = {
    */
   reportBoardDisconnect: Scalars['Boolean']['output'];
   /**
+   * Publish a confirmed QuantumBoard controller roster after BLE readback.
+   * The caller must have live proof-of-presence for this board. Controller
+   * user and route UUIDs are deliberately absent from the input.
+   */
+  reportBoardLayers: BoardLayersSnapshot;
+  /**
    * Report a climb for hiding or a grade change. Joins an existing open proposal
    * (one vote + one comment per user) or opens one.
    */
   reportClimb: ReportClimbResult;
+  /** Report a problem with a gym listing. Same rules as reportBoard. */
+  reportGym: DirectoryReportSubmitResult;
   /**
    * Report that two gym listings are the same gym (any signed-in user). Surfaces the
    * pair to admins for review in the merge queue. Rate-limited and de-duplicated per
@@ -5393,6 +6707,12 @@ export type Mutation = {
    * notified). Requires authentication.
    */
   requestGymClaim: RequestGymClaimResult;
+  /**
+   * True when a confirmation email is on its way to the account's address (or
+   * looks that way: a mailbox that had its emails for the day gets no more, and
+   * the answer does not say so). False when the address is already confirmed,
+   * so nothing was sent.
+   */
   requestPartnerDeveloperEmail: Scalars['Boolean']['output'];
   /**
    * Pull the latest logbook from a linked board account now.
@@ -5400,6 +6720,12 @@ export type Mutation = {
    * Rate limited to 5 requests a minute.
    */
   requestProviderSync: ProviderSyncRequest;
+  /**
+   * Ask the owner to climb on a board (or join a session). Tells a board's owner
+   * once (board_access_requested) while the request waits. Asking again while it
+   * waits, or after the owner removed you, changes nothing and tells nobody.
+   * At most 5 a day per climber.
+   */
   requestResourceAccess: Scalars['Boolean']['output'];
   requestSprayWallDetection: SprayWallDetection;
   /** Prepare a weekly climbing archive and, where supported, its Aurora companion. */
@@ -5469,6 +6795,8 @@ export type Mutation = {
    * connects and stay aligned with board-scoped ticks.
    */
   resolveBoardForUuid: ResolvedBoard;
+  /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
+  resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
   /**
@@ -5478,6 +6806,16 @@ export type Mutation = {
    */
   retryAppBugReportMessage: AppBugReportMessage;
   retrySprayWallDetection: SprayWallDetection;
+  /**
+   * Take back an approved gym claim (global admin only): the gym goes back to
+   * the SYSTEM account, every approved claim on it becomes `revoked`, the sync
+   * freeze set at approval is cleared so the location sync curates the listing
+   * again, and the claimant plus every gym member or editor added since the
+   * claim lose their membership. Only for a claim that took the gym from the
+   * SYSTEM account when nobody has moved it since; anything else is refused, and
+   * reassignGymOwner is the tool for it.
+   */
+  revertGymClaim: RevertGymClaimResult;
   /**
    * Approve or deny a pending gym claim (admin only). Approving transfers
    * ownership to the claimant.
@@ -5503,6 +6841,12 @@ export type Mutation = {
   saveClimb: SaveClimbResult;
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
+  /**
+   * Save a playlist to your library. Idempotent. Saving writes a pin, so it
+   * shows wherever pinned playlists do; you can save your own playlists and any
+   * you can read. The owner sees it as one more in saveCount.
+   */
+  savePlaylist: Scalars['Boolean']['output'];
   /**
    * Save part of a spray wall's LED setup. Owner only: this value reaches every
    * climber's phone at the wall. Refuses an address that is not on a local network
@@ -5531,6 +6875,9 @@ export type Mutation = {
    * omit it for the shipped behaviour.
    */
   setCurrentClimb?: Maybe<ClimbQueueItem>;
+  setGymGradeCollection: Scalars['Boolean']['output'];
+  setGymReportingBoardAlias: Scalars['Boolean']['output'];
+  setGymReportingTimeZone: Scalars['Boolean']['output'];
   /**
    * Toggle automatic upload of finished sessions for a connected integration.
    * Requires authentication.
@@ -5634,6 +6981,7 @@ export type Mutation = {
   submitQaVerdict: QaVerdict;
   /** Subscribe to new climbs for a board type and layout. */
   subscribeNewClimbs: Scalars['Boolean']['output'];
+  suspendPartnerApp: AdminPartnerAppModerationResult;
   /**
    * Export an ended session to an external platform. Idempotent: returns the
    * existing export when the session was already uploaded (e.g. by auto-sync).
@@ -5646,6 +6994,20 @@ export type Mutation = {
    * Returns new favorite state.
    */
   toggleFavorite: ToggleFavoriteResult;
+  unbanPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  /**
+   * Put back the setup a climber's change replaced. For global admins, the
+   * board's creator (not for a synced board) and the owner and admins of the
+   * board's gym. Only while the board still has the climber's setup: a change
+   * someone undid first is refused with BOARD_SETUP_ALREADY_UNDONE
+   * (isBoardSetupAlreadyUndoneError; the old setup is back already), and one the
+   * board changed again since with BOARD_SETUP_CHANGED_SINCE
+   * (isBoardSetupChangedSinceError). Returns the board with its old setup back,
+   * and the sync freeze the change replaced while nobody edited the board since.
+   * The report the change closed stays closed, and for 90 days the board's
+   * suggestions go to review.
+   */
+  undoBoardSetupChange: UserBoard;
   /** Unfollow a board. */
   unfollowBoard: Scalars['Boolean']['output'];
   /** Unfollow a gym. */
@@ -5669,8 +7031,15 @@ export type Mutation = {
   unregisterActivityPushToken: Scalars['Boolean']['output'];
   /** Stop pushes to this installation for the signed-in account. */
   unregisterNotificationDevice: Scalars['Boolean']['output'];
+  /**
+   * Unsave a playlist. Idempotent. Removes the pin and any follow an older app
+   * left, so the playlist leaves every saved list at once. Works on a playlist
+   * you can no longer read.
+   */
+  unsavePlaylist: Scalars['Boolean']['output'];
   /** Unsubscribe from new climbs for a board type and layout. */
   unsubscribeNewClimbs: Scalars['Boolean']['output'];
+  unsuspendPartnerApp: AdminPartnerAppModerationResult;
   updateAppFeedbackStatus: AppFeedbackReport;
   /** Update a board's metadata. */
   updateBoard: UserBoard;
@@ -5747,10 +7116,18 @@ export type Mutation = {
    * out to the generator, not a cacheable read. Requires authentication.
    */
   validateCncArtwork: CncArtworkValidation;
+  /** Global admins only. Marks the developer's current account email as verified, as the emailed link would. */
+  verifyPartnerDeveloperEmail: AdminPartnerDeveloperEmailResult;
   /** Vote on an entity. Same value toggles (removes vote). */
   vote: VoteSummary;
   /** Vote on an open proposal. */
   voteOnProposal: Proposal;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAcceptOAuthClientTermsArgs = {
+  acceptedTermsVersion: Scalars['String']['input'];
+  clientId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -5819,8 +7196,19 @@ export type MutationAuthorizeControllerForSessionArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationBanPartnerDeveloperArgs = {
+  input: BanPartnerDeveloperInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelFollowRequestArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCancelResourceAccessRequestArgs = {
+  kind: PrivacyResourceKind;
+  resourceId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -5882,7 +7270,13 @@ export type MutationCreateGymKioskArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationCreateInstagramArtworkArgs = {
+  input: InstagramArtworkInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCreateIntegrationOAuthHandoffArgs = {
+  autoSyncOnConnect?: InputMaybe<Scalars['Boolean']['input']>;
   provider: IntegrationProvider;
 };
 
@@ -5894,6 +7288,11 @@ export type MutationCreateOAuthClientArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreatePlaylistArgs = {
   input: CreatePlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateProfileRecapShareLinkArgs = {
+  input: ProfileRecapShareLinkInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -5918,6 +7317,13 @@ export type MutationCreateSprayWallVersionArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationDeclineFollowRequestArgs = {
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationDeclineResourceAccessArgs = {
+  kind: PrivacyResourceKind;
+  resourceId: Scalars['ID']['input'];
   userId: Scalars['ID']['input'];
 };
 
@@ -6042,6 +7448,11 @@ export type MutationFinaliseCncOrderArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationFinalizeIntegrationSessionArgs = {
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationFollowBoardArgs = {
   input: FollowBoardInput;
 };
@@ -6092,6 +7503,7 @@ export type MutationInviteResourceMemberArgs = {
 export type MutationJoinSessionArgs = {
   avatarUrl?: InputMaybe<Scalars['String']['input']>;
   boardPath: Scalars['String']['input'];
+  expectedBoardPath?: InputMaybe<Scalars['String']['input']>;
   initialCurrentClimb?: InputMaybe<ClimbQueueItemInput>;
   initialHistoryCount?: InputMaybe<Scalars['Int']['input']>;
   initialQueue?: InputMaybe<Array<ClimbQueueItemInput>>;
@@ -6116,6 +7528,11 @@ export type MutationMarkGroupNotificationsReadArgs = {
   entityId?: InputMaybe<Scalars['String']['input']>;
   entityType?: InputMaybe<SocialEntityType>;
   type: NotificationType;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationMarkLogbookArrivalSeenArgs = {
+  boardType: Scalars['String']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -6189,6 +7606,16 @@ export type MutationRecordBoardSerialArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRecordLogbookImportOfferArgs = {
+  event: LogbookImportOfferEvent;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRecordOfflineWriteObservationsArgs = {
+  input: RecordOfflineWriteObservationsInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRecordSessionWorkoutArgs = {
   input: RecordSessionWorkoutInput;
 };
@@ -6200,6 +7627,11 @@ export type MutationRedeemBoardShareLinkArgs = {
 
 /** Root mutation type for all write operations. */
 export type MutationRefreshGymActivityStatsArgs = {
+  force?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRefreshSetterSitemapSummaryArgs = {
   force?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -6273,6 +7705,11 @@ export type MutationReplaceQueueItemArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportBoardArgs = {
+  input: ReportBoardInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportBoardClearArgs = {
   boardId: Scalars['Int']['input'];
 };
@@ -6290,8 +7727,19 @@ export type MutationReportBoardDisconnectArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportBoardLayersArgs = {
+  boardId: Scalars['Int']['input'];
+  layers: Array<ReportBoardLayerInput>;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportClimbArgs = {
   input: ReportClimbInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReportGymArgs = {
+  input: ReportGymInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -6392,6 +7840,11 @@ export type MutationResolveBoardForUuidArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationResolveDirectoryReportArgs = {
+  input: ResolveDirectoryReportInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationResolveProposalArgs = {
   input: ResolveProposalInput;
 };
@@ -6404,6 +7857,11 @@ export type MutationRetryAppBugReportMessageArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRetrySprayWallDetectionArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRevertGymClaimArgs = {
+  input: RevertGymClaimInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -6451,6 +7909,11 @@ export type MutationSaveClimbArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSaveMoonBoardClimbArgs = {
   input: SaveMoonBoardClimbInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSavePlaylistArgs = {
+  input: SavePlaylistInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -6506,6 +7969,21 @@ export type MutationSetCurrentClimbArgs = {
   item?: InputMaybe<ClimbQueueItemInput>;
   placement?: InputMaybe<CurrentClimbPlacement>;
   shouldAddToQueue?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetGymGradeCollectionArgs = {
+  input: SetGymGradeCollectionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetGymReportingBoardAliasArgs = {
+  input: SetGymReportingBoardAliasInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetGymReportingTimeZoneArgs = {
+  input: SetGymReportingTimeZoneInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -6584,6 +8062,11 @@ export type MutationSubscribeNewClimbsArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSuspendPartnerAppArgs = {
+  input: SuspendPartnerAppInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSyncSessionToIntegrationArgs = {
   provider: IntegrationProvider;
   sessionId: Scalars['ID']['input'];
@@ -6597,6 +8080,16 @@ export type MutationTestPartnerWebhookArgs = {
 /** Root mutation type for all write operations. */
 export type MutationToggleFavoriteArgs = {
   input: ToggleFavoriteInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnbanPartnerDeveloperArgs = {
+  input: UnbanPartnerDeveloperInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUndoBoardSetupChangeArgs = {
+  eventId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -6646,8 +8139,18 @@ export type MutationUnregisterNotificationDeviceArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationUnsavePlaylistArgs = {
+  input: SavePlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationUnsubscribeNewClimbsArgs = {
   input: NewClimbSubscriptionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnsuspendPartnerAppArgs = {
+  input: UnsuspendPartnerAppInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -6758,6 +8261,11 @@ export type MutationValidateCncArtworkArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationVerifyPartnerDeveloperEmailArgs = {
+  input: VerifyPartnerDeveloperEmailInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationVoteArgs = {
   input: VoteInput;
 };
@@ -6800,10 +8308,66 @@ export type MyGymClaim = {
 export type MyGymsInput = {
   /** Include gyms the user follows */
   includeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Include gyms covered by the viewer’s community admin or leader role. */
+  includeManaged?: InputMaybe<Scalars['Boolean']['input']>;
   /** Max gyms to return */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A new benchmark on a shelf, ranked for the climber who asked. */
+export type NewBenchmarkClimb = {
+  __typename?: 'NewBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  /** Hydrated at the angle it was marked at. */
+  climb: Climb;
+  /** Inside the climber's grade band (top V -3 to +1). False with no graded sends. */
+  inGradeRange: Scalars['Boolean']['output'];
+  /** When the climb became a benchmark at this angle (ISO 8601). */
+  markedAt: Scalars['String']['output'];
+};
+
+/**
+ * New benchmarks (marked in the last 30 days, not sent by the climber) that fit
+ * one or more of the climber's boards. Boards with the same type, layout, size,
+ * hold sets and angle mode share one shelf. See docs/data/new-benchmarks.md.
+ */
+export type NewBenchmarkShelf = {
+  __typename?: 'NewBenchmarkShelf';
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. */
+  benchmarkTerm: Scalars['String']['output'];
+  /** The climber's boards this shelf covers, the most recently used first. Never empty. */
+  boards: Array<NewBenchmarkShelfBoard>;
+  /** The first perBoard climbs, the climber's grade range first. */
+  climbs: Array<NewBenchmarkClimb>;
+  /** Stable id of the fit, the key the app stores its seen mark under. */
+  fitKey: Scalars['String']['output'];
+  /** How many of those are inside the climber's grade band. */
+  inGradeCount: Scalars['Int']['output'];
+  /** The newest mark on the shelf (ISO 8601). */
+  newestMarkedAt: Scalars['String']['output'];
+  /** Every new benchmark on the shelf, before the per-board cap. */
+  totalNew: Scalars['Int']['output'];
+};
+
+/**
+ * One of the climber's boards a new-benchmarks shelf covers. Enough to label
+ * the shelf and to open a climb on the board.
+ */
+export type NewBenchmarkShelfBoard = {
+  __typename?: 'NewBenchmarkShelfBoard';
+  /** The angle the board is set to. */
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  /** False for a fixed-angle board, which only gets benchmarks at its own angle. */
+  isAngleAdjustable: Scalars['Boolean']['output'];
+  layoutId: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  setIds: Array<Scalars['Int']['output']>;
+  sizeId: Scalars['Int']['output'];
+  slug: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
 };
 
 export type NewClimbCreatedEvent = {
@@ -6873,6 +8437,7 @@ export type Notification = {
   commentBody?: Maybe<Scalars['String']['output']>;
   /** When the notification was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
+  directoryNotice?: Maybe<DirectoryNotice>;
   /** Entity ID this notification relates to */
   entityId?: Maybe<Scalars['String']['output']>;
   /** Entity type this notification relates to */
@@ -6939,6 +8504,14 @@ export type NotificationEvent = {
 
 export type NotificationType =
   | 'app_feedback_reply'
+  | 'board_access_approved'
+  | 'board_access_requested'
+  | 'board_deleted_by_staff'
+  | 'board_edited_by_staff'
+  | 'board_removed_from_gym'
+  | 'board_report_opened'
+  | 'board_report_resolved'
+  | 'board_setup_changed_by_climber'
   | 'comment_on_board'
   | 'comment_on_climb'
   | 'comment_on_gym'
@@ -6948,6 +8521,11 @@ export type NotificationType =
   | 'comment_reply'
   | 'follow_request'
   | 'gym_claim_approved'
+  | 'gym_claim_denied'
+  | 'gym_claimed_with_your_board'
+  | 'gym_report_opened'
+  | 'gym_report_resolved'
+  | 'logbook_import_arrived'
   | 'new_climb'
   | 'new_climb_global'
   | 'new_climbs_synced'
@@ -6959,14 +8537,21 @@ export type NotificationType =
   | 'proposal_vote'
   | 'spray_wall_detection_completed'
   | 'vote_on_comment'
-  | 'vote_on_tick';
+  | 'vote_on_tick'
+  | 'year_recap_ready';
 
 /** An app a developer registered for the Boardsesh API. Never carries its secret. */
 export type OAuthClient = {
   __typename?: 'OAuthClient';
+  /** True when acceptedTermsVersion is the current developer terms or a later version (versions are ISO dates). */
+  acceptedTermsCurrent: Scalars['Boolean']['output'];
+  /** The developer terms version accepted for this app. Null for an app registered before terms were recorded. */
+  acceptedTermsVersion?: Maybe<Scalars['String']['output']>;
   /** Climbers connected now. Deleting the app disconnects every one of them. */
   activeConnections: Scalars['Int']['output'];
   applicationType: OAuthClientApplicationType;
+  /** True when acceptOAuthClientTerms can record the current terms for this app: they are published, and Boardsesh does not manage the app's settings itself. False for a suspended app. */
+  canAcceptTerms: Scalars['Boolean']['output'];
   clientId: Scalars['ID']['output'];
   /** ISO 8601. */
   createdAt: Scalars['String']['output'];
@@ -7019,8 +8604,54 @@ export type ObservedBoardSerialInput = {
 export type ObservedBoardSerialMatch = {
   __typename?: 'ObservedBoardSerialMatch';
   boardType: Scalars['String']['output'];
+  /**
+   * Lined up with candidates: entry i is candidate i's request card, or null.
+   * Only a signed-in viewer gets cards: an account at least 7 days old with a
+   * verified email, only for an Invite-only home board they cannot open whose
+   * owner they follow and who follows them back (the board is in their Friends'
+   * boards), and at most 10 distinct boards an hour, 15 a UTC day and 40 in 30
+   * days. Every other
+   * entry is null, and the candidate stays the anonymous stub it always was.
+   */
+  candidateRequestCards: Array<Maybe<SerialBoardRequestCard>>;
   candidates: Array<UserBoard>;
   observedSerialNumber: Scalars['String']['output'];
+};
+
+export type OfflineWriteDeliveryReceipt = {
+  __typename?: 'OfflineWriteDeliveryReceipt';
+  deliveryId: Scalars['ID']['output'];
+  revision: Scalars['Int']['output'];
+  serverAcceptedAt?: Maybe<Scalars['String']['output']>;
+  serverRejectedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type OfflineWriteObservationInput = {
+  connectivityReason: Scalars['String']['input'];
+  deliveryId: Scalars['ID']['input'];
+  firstDeadLetterAt?: InputMaybe<Scalars['String']['input']>;
+  lastDeadLetterAt?: InputMaybe<Scalars['String']['input']>;
+  observedAt: Scalars['String']['input'];
+  observedRelease?: InputMaybe<OfflineWriteReleaseInput>;
+  operation: Scalars['String']['input'];
+  originRelease: OfflineWriteReleaseInput;
+  queuedAt: Scalars['String']['input'];
+  reconciledAt?: InputMaybe<Scalars['String']['input']>;
+  recovered: Scalars['Boolean']['input'];
+  revision: Scalars['Int']['input'];
+  serverResponseAt?: InputMaybe<Scalars['String']['input']>;
+  state: Scalars['String']['input'];
+  tableName: Scalars['String']['input'];
+};
+
+export type OfflineWriteReleaseInput = {
+  appVersion?: InputMaybe<Scalars['String']['input']>;
+  applicationId?: InputMaybe<Scalars['String']['input']>;
+  branch?: InputMaybe<Scalars['String']['input']>;
+  isEmbedded?: InputMaybe<Scalars['Boolean']['input']>;
+  platform: Scalars['String']['input'];
+  runtimeVersion?: InputMaybe<Scalars['String']['input']>;
+  updateId?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** An alias-less, system-owned live gym with no location-sync source — an orphan for the audit list. */
@@ -7225,8 +8856,19 @@ export type Playlist = {
   climbCount: Scalars['Int']['output'];
   /** Display color */
   color?: Maybe<Scalars['String']['output']>;
+  /**
+   * The list's first climbs in the author's order that the viewer may see, for
+   * its cover art. Only published, listed climbs not hidden by moderation, on
+   * the playlist's board, that have holds; private spray walls and unreleased
+   * Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+   * place goes to the next one. limit is clamped to 1-3. Empty when there is
+   * nothing to draw, or when the lookup fails.
+   */
+  coverClimbs: Array<PlaylistCoverClimb>;
   /** When created (ISO 8601) */
   createdAt: Scalars['String']['output'];
+  /** Who made it: the owner's public name and picture. Null only for a playlist with no owner. */
+  creator?: Maybe<PlaylistCreatorSummary>;
   /** Optional description */
   description?: Maybe<Scalars['String']['output']>;
   /** Number of users following this playlist */
@@ -7243,18 +8885,37 @@ export type Playlist = {
   isPinnedByMe: Scalars['Boolean']['output'];
   /** Whether publicly visible */
   isPublic: Scalars['Boolean']['output'];
+  /** Whether the current user saved it: pinned it, or followed it from an older app. False when unauthenticated. */
+  isSavedByMe: Scalars['Boolean']['output'];
   /** When last accessed/viewed (ISO 8601) */
   lastAccessedAt?: Maybe<Scalars['String']['output']>;
   /** Layout ID (null for Aurora-synced circuits) */
   layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls. */
+  layoutName?: Maybe<Scalars['String']['output']>;
   /** Playlist name */
   name: Scalars['String']['output'];
+  /**
+   * The layout it is for: layoutId, else the layout most of its climbs are on
+   * (how Discover scopes a synced circuit). Null when neither says one layout.
+   */
+  primaryLayoutId?: Maybe<Scalars['Int']['output']>;
+  /**
+   * "Saved by N": climbers other than the owner who saved it. Saving writes a pin;
+   * a follow from an older app counts too, and a climber who did both counts once.
+   */
+  saveCount: Scalars['Int']['output'];
   /** When last updated (ISO 8601) */
   updatedAt: Scalars['String']['output'];
   /** Current user's role (owner/editor/viewer) */
   userRole?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+};
+
+/** A user-created collection of climbs. */
+export type PlaylistCoverClimbsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** A climb within a playlist. */
@@ -7385,13 +9046,47 @@ export type PlaylistClimbsResult = {
   unfilteredCount?: Maybe<Scalars['Int']['output']>;
 };
 
+/**
+ * One climb on a playlist's cover: enough to draw it on the playlist's board.
+ * Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+ */
+export type PlaylistCoverClimb = {
+  __typename?: 'PlaylistCoverClimb';
+  /** The angle it was added to the playlist at, else the setter's angle. Null when neither is known. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** Product sizes the climb fits on. Null when the server has no compatibility data for it. */
+  compatibleSizeIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** Encoded hold positions and colors */
+  frames: Scalars['String']['output'];
+  /** Layout the climb was set on */
+  layoutId: Scalars['Int']['output'];
+  /** Climb UUID */
+  uuid: Scalars['ID']['output'];
+};
+
 /** A user who has created public playlists. */
 export type PlaylistCreator = {
   __typename?: 'PlaylistCreator';
+  /** Avatar URL. Set by search's creators; playlistCreators with a board and layout leaves it null. */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name */
   displayName: Scalars['String']['output'];
   /** Number of public playlists */
   playlistCount: Scalars['Int']['output'];
+  /** User ID */
+  userId: Scalars['ID']['output'];
+};
+
+/**
+ * A playlist creator's public name and picture, the same two fields their
+ * public profile shows. Open their profile with userId.
+ */
+export type PlaylistCreatorSummary = {
+  __typename?: 'PlaylistCreatorSummary';
+  /** Avatar URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** Display name */
+  displayName: Scalars['String']['output'];
   /** User ID */
   userId: Scalars['ID']['output'];
 };
@@ -7417,6 +9112,49 @@ export type PlaylistGradeSummary = {
   p10Difficulty: Scalars['Int']['output'];
   /** 90th percentile: the high end of the band cards show and the grade filter checks */
   p90Difficulty: Scalars['Int']['output'];
+};
+
+/** Community playlists on one layout. */
+export type PlaylistLayoutCount = {
+  __typename?: 'PlaylistLayoutCount';
+  count: Scalars['Int']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** Catalogue name, e.g. MoonBoard 2016. Null when unknown. */
+  layoutName?: Maybe<Scalars['String']['output']>;
+};
+
+/**
+ * Which playlists a library list holds. OWNED is the ones you made, SAVED the
+ * ones you saved (pinned, or followed from an older app), your own pinned ones
+ * included, and ALL both.
+ */
+export type PlaylistLibrarySource = 'ALL' | 'OWNED' | 'SAVED';
+
+/**
+ * How many community playlists Discover has at each width. Counted like the
+ * community shelves: public, at least one climb, not generated, visible to the
+ * viewer, and not the viewer's own.
+ */
+export type PlaylistScopeCounts = {
+  __typename?: 'PlaylistScopeCounts';
+  /** On every board */
+  allBoardsCount: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  /** On every layout of this board type, including playlists on no single layout */
+  boardTypeCount: Scalars['Int']['output'];
+  /** On this layout (by the same layout rule as discoverPlaylists) */
+  layoutCount: Scalars['Int']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Each other layout of this board type with at least one, most first. Always empty for spray walls. */
+  otherLayouts: Array<PlaylistLayoutCount>;
+};
+
+/** Input for playlistScopeCounts. */
+export type PlaylistScopeCountsInput = {
+  /** The active board type */
+  boardType: Scalars['String']['input'];
+  /** The active layout. Omit and layoutCount is 0, every layout is listed in otherLayouts. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /**
@@ -7583,6 +9321,295 @@ export type PrivacySettings = {
   privacyRevision: Scalars['Int']['output'];
 };
 
+export type ProfileAngleCount = {
+  __typename?: 'ProfileAngleCount';
+  angle: Scalars['Int']['output'];
+  sends: Scalars['Int']['output'];
+  ticks: Scalars['Int']['output'];
+};
+
+/** A benchmark first sent in the period, with what a board thumbnail needs to draw it. */
+export type ProfileBenchmarkClimb = {
+  __typename?: 'ProfileBenchmarkClimb';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601 instant of the first send. */
+  climbedAt: Scalars['String']['output'];
+  /** Local date of the first send, YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  /** The list's grade. */
+  difficulty: Scalars['Int']['output'];
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** The board to draw it on: the wall it was logged on, else the climber's own board it fits. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+  /** How the first send went: flash or send. */
+  status: TickStatus;
+};
+
+/**
+ * One grade of a setup's list. difficulty is the list's own grade, never the
+ * crowd's; label it on the setup's board, which may read ids its own way.
+ */
+export type ProfileBenchmarkGrade = {
+  __typename?: 'ProfileBenchmarkGrade';
+  /** Local date (YYYY-MM-DD) the last benchmark of the grade was first sent, when every one is. Null while one is to do. */
+  completedOn?: Maybe<Scalars['String']['output']>;
+  difficulty: Scalars['Int']['output'];
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+/**
+ * What happened in the requested month or year on every setup in scope (every
+ * board when boardType is missing), whichever setup is answered: the recap's
+ * numbers.
+ */
+export type ProfileBenchmarkPeriod = {
+  __typename?: 'ProfileBenchmarkPeriod';
+  /**
+   * The answered setup's completedGradesInPeriod: difficulty ids of its grades
+   * whose last benchmark was first sent in the period, easiest first. Empty when no
+   * setup is answered. Ids from two lists are two different grades, so every
+   * other setup's are on setups[].completedGradesInPeriod.
+   */
+  completedGrades: Array<Scalars['Int']['output']>;
+  /** Up to three of them from any setup in scope, hardest first, then the latest first send. Each names its board, layout and angle. */
+  examples: Array<ProfileBenchmarkClimb>;
+  /**
+   * Benchmarks first sent in the period on every setup in scope: the sum of
+   * setups[].firstSendsInPeriod. A climb that is a benchmark at two angles is two
+   * list entries and counts once per angle.
+   */
+  firstSends: Scalars['Int']['output'];
+  month?: Maybe<Scalars['String']['output']>;
+  year?: Maybe<Scalars['Int']['output']>;
+};
+
+/** A setup with its counts. done and total are cumulative: every send ever, whatever the Profile's period. */
+export type ProfileBenchmarkSetup = {
+  __typename?: 'ProfileBenchmarkSetup';
+  angle: Scalars['Int']['output'];
+  /** The board's own word for its list: 'verified' on Kilter, 'benchmark' elsewhere. A label, never a maker's endorsement. */
+  benchmarkTerm: Scalars['String']['output'];
+  boardType: Scalars['String']['output'];
+  /**
+   * Difficulty ids of this setup's grades whose last benchmark was first sent in
+   * the requested month or year, easiest first. Empty without one. Label them on
+   * this setup's board.
+   */
+  completedGradesInPeriod: Array<Scalars['Int']['output']>;
+  /** Benchmarks of this setup sent (flash or send) at its angle. */
+  done: Scalars['Int']['output'];
+  /** Benchmarks of this setup first sent in the requested month or year. 0 without one. */
+  firstSendsInPeriod: Scalars['Int']['output'];
+  layoutId: Scalars['Int']['output'];
+  /** The hold sets counted for, from the same wall. Null when no wall is known. */
+  setIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** The size counted for: the wall the climber logged most of these benchmark sends on. Null when no wall is known, and then every size counts. */
+  sizeId?: Maybe<Scalars['Int']['output']>;
+  /** Benchmarks on the list that fit the wall, plus any of them sent elsewhere. */
+  total: Scalars['Int']['output'];
+};
+
+/** One board, layout and angle: the unit a benchmark list is counted per. */
+export type ProfileBenchmarkSetupInput = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  layoutId: Scalars['Int']['input'];
+};
+
+export type ProfileBenchmarkTotals = {
+  __typename?: 'ProfileBenchmarkTotals';
+  done: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+};
+
+export type ProfileBenchmarks = {
+  __typename?: 'ProfileBenchmarks';
+  /**
+   * The started, unfinished grade with the highest share done (ties: fewer left,
+   * then the easier grade), on the difficulty-id scale. A client that merges ids
+   * reading alike (4a, 4b and 4c are all V0) recomputes it from the merged rows
+   * with closestBenchmarkGrade.
+   */
+  closest?: Maybe<ProfileBenchmarkGrade>;
+  /** The setup's grades, easiest first, only grades with a benchmark. */
+  grades: Array<ProfileBenchmarkGrade>;
+  overall: ProfileBenchmarkTotals;
+  /** Null without month or year. With one it is never null, even when nothing is in scope. */
+  period?: Maybe<ProfileBenchmarkPeriod>;
+  /** The setup the grades describe. Null when the scope has no benchmark send, or the setup asked for has no list. */
+  setup?: Maybe<ProfileBenchmarkSetup>;
+  /** Every setup in scope with a benchmark send, most sends first: the setup picker's rows. */
+  setups: Array<ProfileBenchmarkSetup>;
+  /** The zone the dates were read in: the requested one, or UTC. */
+  timeZone: Scalars['String']['output'];
+};
+
+export type ProfileBenchmarksInput = {
+  /** The Profile scope's board. Lists only its setups and picks the default among them. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** One layout of boardType. Ignored without boardType. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** YYYY-MM: the recap's month, for period. Wins over year. */
+  month?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * One setup by name. Missing means the setup with the most benchmark sends in
+   * scope. It picks what setup, grades, overall and closest describe; period still
+   * covers every setup in scope.
+   */
+  setup?: InputMaybe<ProfileBenchmarkSetupInput>;
+  /** IANA zone a send's local date is read in, as ProfileSummaryInput.timeZone. Defaults to UTC. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** The recap's year, for period, when month is missing. */
+  year?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** One row of the scope menu's board list: sends and ticks per board type and layout in the resolved period. */
+export type ProfileBoardCount = {
+  __typename?: 'ProfileBoardCount';
+  boardType: Scalars['String']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  sends: Scalars['Int']['output'];
+  ticks: Scalars['Int']['output'];
+};
+
+/** How many weeks of the weekly series had any tick, attempts included. */
+export type ProfileConsistency = {
+  __typename?: 'ProfileConsistency';
+  activeWeeks: Scalars['Int']['output'];
+  /** Always 12, the length of weekSeries. */
+  totalWeeks: Scalars['Int']['output'];
+};
+
+/**
+ * Distinct climbs sent at one grade on one board; flashes is the part of sends
+ * that was flashed. Label it on its board's scale: MoonBoard reads id 16 as
+ * 6A/V2 where every other board reads 6a/V3.
+ */
+export type ProfileGradePyramidRow = {
+  __typename?: 'ProfileGradePyramidRow';
+  /** The board the row's sends are on, which decides how its grade reads. */
+  boardType: Scalars['String']['output'];
+  difficulty: Scalars['Int']['output'];
+  flashes: Scalars['Int']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/** A grade with the board it was set on: MoonBoard labels its difficulty ids its own way. */
+export type ProfileGradeRef = {
+  __typename?: 'ProfileGradeRef';
+  boardType: Scalars['String']['output'];
+  difficulty: Scalars['Int']['output'];
+};
+
+export type ProfileHeroParams = {
+  __typename?: 'ProfileHeroParams';
+  /** Local days with any tick in what the summary covers (totals.climbingDays). */
+  climbingDays: Scalars['Int']['output'];
+  hardest?: Maybe<ProfileGradeRef>;
+  /** YYYY-MM: the summary's month, or for a soFar sentence the month that had no send. */
+  month?: Maybe<Scalars['String']['output']>;
+  /** Distinct climbs sent in what the summary covers. */
+  sends: Scalars['Int']['output'];
+  /** Sessions in what the summary covers (totals.sessions), attempt-only ones included. */
+  sessions: Scalars['Int']['output'];
+  year?: Maybe<Scalars['Int']['output']>;
+};
+
+/** The sentence at the top of the Profile, as an i18n key (hero.self.month, hero.other.soFarUngraded, ...) and its parameters. */
+export type ProfileHeroSentence = {
+  __typename?: 'ProfileHeroSentence';
+  key: Scalars['String']['output'];
+  params: ProfileHeroParams;
+};
+
+/** One local month of the month-by-month series and the climbing-days calendar. */
+export type ProfileMonthEntry = {
+  __typename?: 'ProfileMonthEntry';
+  /** Local dates with any tick, oldest first (YYYY-MM-DD). */
+  climbingDays: Array<Scalars['String']['output']>;
+  flashes: Scalars['Int']['output'];
+  hardest?: Maybe<ProfileGradeRef>;
+  month: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+  ticks: Scalars['Int']['output'];
+};
+
+export type ProfileRecap = {
+  __typename?: 'ProfileRecap';
+  grades: Array<ProfileGradePyramidRow>;
+  kind: ProfileRecapKind;
+  month: Scalars['String']['output'];
+  sessions: Array<ProfileRecapSession>;
+  topSend?: Maybe<ProfileTopSend>;
+  totals: ProfileSummaryTotals;
+};
+
+/** The day with the most climbs first sent. */
+export type ProfileRecapBusiestDay = {
+  __typename?: 'ProfileRecapBusiestDay';
+  /** YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/**
+ * How long a monthly recap is. Both are built from the month's own ticks: full
+ * from 10 sends, soFar under 10 (a shorter story). Apps from before short
+ * months told the month read soFar as a story of all time; the name is kept for them.
+ */
+export type ProfileRecapKind = 'full' | 'soFar';
+
+export type ProfileRecapSession = {
+  __typename?: 'ProfileRecapSession';
+  date: Scalars['String']['output'];
+  /** Opaque, stable within one response. */
+  key: Scalars['String']['output'];
+  startedAt: Scalars['String']['output'];
+  ticks: Scalars['Int']['output'];
+  tiles: Array<ProfileRecapTile>;
+};
+
+/**
+ * A link to the recap share image (GET /og/profile-recap) that opens even when
+ * the profile is private. Signed over the climber, month or year, zone and board, and
+ * good for 24 hours; anyone holding it sees the image, nothing else.
+ */
+export type ProfileRecapShareLink = {
+  __typename?: 'ProfileRecapShareLink';
+  /** ISO 8601. Ask for another one after this. */
+  expiresAt: Scalars['String']['output'];
+  /** The image URL. Treat it as a share target, not something to store. */
+  url: Scalars['String']['output'];
+};
+
+/**
+ * The month or year a recap share image shows: the signed-in climber's own,
+ * read like ProfileSummaryInput. Exactly one of month and year.
+ */
+export type ProfileRecapShareLinkInput = {
+  /** One board type. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** YYYY-MM, from 2000-01 to the current month in timeZone. */
+  month?: InputMaybe<Scalars['String']['input']>;
+  /** IANA zone the month is read in. Defaults to UTC when absent or unrecognised. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** A calendar year, from 2000 to the current year in timeZone. */
+  year?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** One send in a recap session. */
+export type ProfileRecapTile = {
+  __typename?: 'ProfileRecapTile';
+  boardType: Scalars['String']['output'];
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  status: TickStatus;
+};
+
 /** Aggregated profile statistics across all boards. */
 export type ProfileStats = {
   __typename?: 'ProfileStats';
@@ -7590,6 +9617,222 @@ export type ProfileStats = {
   layoutStats: Array<LayoutStats>;
   /** Total distinct climbs sent across all boards */
   totalDistinctClimbs: Scalars['Int']['output'];
+};
+
+/** Everything the Profile tab draws for one scope. */
+export type ProfileSummary = {
+  __typename?: 'ProfileSummary';
+  angles: Array<ProfileAngleCount>;
+  /** Every board and layout in the resolved period, whichever is chosen. */
+  boards: Array<ProfileBoardCount>;
+  consistency: ProfileConsistency;
+  /** The month the calendar and the recap describe (YYYY-MM). */
+  focusMonth?: Maybe<Scalars['String']['output']>;
+  /** Hardest grade first, one row per grade and board, only grades with a send. */
+  gradePyramid: Array<ProfileGradePyramidRow>;
+  hero: ProfileHeroSentence;
+  monthSeries: Array<ProfileMonthEntry>;
+  recap?: Maybe<ProfileRecap>;
+  scope: ProfileSummaryScope;
+  /** At most 12, hardest first. */
+  topSends: Array<ProfileTopSend>;
+  totals: ProfileSummaryTotals;
+  /**
+   * Exactly 12 local ISO weeks on the chosen board, oldest first, empty weeks
+   * included. They end with the current week, or with the last week of a past
+   * month or year in scope. Not filtered by period.
+   */
+  weekSeries: Array<ProfileWeekEntry>;
+  /**
+   * The requested year's recap, whenever period is year (a year that fell back
+   * to all time reads as one with no sends). Null for a month or all time.
+   */
+  yearRecap?: Maybe<ProfileYearRecapResult>;
+};
+
+export type ProfileSummaryInput = {
+  /** One board type. Missing means every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** One layout of boardType. Ignored without boardType. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** YYYY-MM, read when period is month. Missing means the viewer's current local month. */
+  month?: InputMaybe<Scalars['String']['input']>;
+  period: ProfileSummaryPeriod;
+  /**
+   * IANA zone the months, days and weeks are read in (e.g. "Australia/Sydney"),
+   * so a send at 23:30 local on the 31st belongs to that month. Defaults to UTC
+   * when absent or unrecognised.
+   */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** Read when period is year. Missing means the viewer's current local year. */
+  year?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What a Profile summary covers: one local month, one local calendar year, or everything. */
+export type ProfileSummaryPeriod = 'allTime' | 'month' | 'year';
+
+/** The scope the summary actually covers, and what the scope menu can offer. */
+export type ProfileSummaryScope = {
+  __typename?: 'ProfileSummaryScope';
+  /** Local months with a send on the chosen board, newest first (YYYY-MM). */
+  availableMonths: Array<Scalars['String']['output']>;
+  /** Local years with a send on the chosen board, newest first. */
+  availableYears: Array<Scalars['Int']['output']>;
+  /** Null means every board. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  /** The requested month or year had no send on the chosen board, so the summary covers all time. */
+  fellBackToAllTime: Scalars['Boolean']['output'];
+  /** Null means every layout of boardType. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** YYYY-MM when period is month. */
+  month?: Maybe<Scalars['String']['output']>;
+  period: ProfileSummaryPeriod;
+  requestedMonth?: Maybe<Scalars['String']['output']>;
+  requestedPeriod: ProfileSummaryPeriod;
+  requestedYear?: Maybe<Scalars['Int']['output']>;
+  /** The zone the days were read in: the requested one, or UTC. */
+  timeZone: Scalars['String']['output'];
+  /** The year when period is year. */
+  year?: Maybe<Scalars['Int']['output']>;
+};
+
+export type ProfileSummaryTotals = {
+  __typename?: 'ProfileSummaryTotals';
+  /** Distinct local days with any tick. */
+  climbingDays: Scalars['Int']['output'];
+  /** Distinct climbs with a flash. */
+  flashes: Scalars['Int']['output'];
+  /** The hardest graded send, the latest one on a tie. */
+  hardest?: Maybe<ProfileGradeRef>;
+  /** Some tick anywhere in the climber's logbook, on any board and date, was imported rather than logged in Boardsesh: the account's answer, the same whatever the scope. Null unless the viewer is the profile's owner. */
+  hasImportedTicks?: Maybe<Scalars['Boolean']['output']>;
+  /** Distinct climbs sent (flash or send), whatever the angle. */
+  sends: Scalars['Int']['output'];
+  sessions: Scalars['Int']['output'];
+  /** Every tick in scope, attempts included. */
+  ticks: Scalars['Int']['output'];
+};
+
+/** One climb at one angle on the top-sends shelf, with what a board thumbnail needs to draw it. */
+export type ProfileTopSend = {
+  __typename?: 'ProfileTopSend';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** ISO 8601 instant of the send shown. */
+  climbedAt: Scalars['String']['output'];
+  /** Local date of the send shown, YYYY-MM-DD. */
+  date: Scalars['String']['output'];
+  /** The hardest grade it was sent at. */
+  difficulty: Scalars['Int']['output'];
+  /** Hold frames of the climb. Null when the climb row is gone or hidden from the viewer. */
+  frames?: Maybe<Scalars['String']['output']>;
+  isMirror: Scalars['Boolean']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** The board to draw it on: the board it was logged on, else the climber's own board it fits. */
+  renderBoard?: Maybe<RenderBoardConfig>;
+  /** flash or send. */
+  status: TickStatus;
+};
+
+/** One local ISO week (Monday to Sunday) of the trailing weekly series. */
+export type ProfileWeekEntry = {
+  __typename?: 'ProfileWeekEntry';
+  /** Distinct local days with any tick. */
+  climbingDays: Scalars['Int']['output'];
+  /** Distinct climbs sent that week. */
+  sends: Scalars['Int']['output'];
+  /** Distinct sessions that week. A session running past Sunday midnight counts in both weeks. */
+  sessions: Scalars['Int']['output'];
+  /** Every tick that week, attempts included. */
+  ticks: Scalars['Int']['output'];
+  /** The week's Monday, YYYY-MM-DD. */
+  weekStart: Scalars['String']['output'];
+};
+
+/** One local calendar year on the chosen board, built by buildYearRecap. */
+export type ProfileYearRecap = {
+  __typename?: 'ProfileYearRecap';
+  /** Sends per board type, most first. */
+  boards: Array<ProfileYearRecapBoard>;
+  busiestDay?: Maybe<ProfileRecapBusiestDay>;
+  /** The year's local dates with any tick, ascending (YYYY-MM-DD). */
+  climbedDates: Array<Scalars['String']['output']>;
+  grades: Array<ProfileGradePyramidRow>;
+  /** Exactly twelve, January first, empty months as zeros. */
+  months: Array<ProfileYearRecapMonth>;
+  /** The most climbed board and layout of the year, with every other one. Null when nothing was sent. */
+  topBoard?: Maybe<ProfileYearRecapTopBoard>;
+  /** Up to three different climbs, hardest first. */
+  topSends: Array<ProfileTopSend>;
+  totals: ProfileSummaryTotals;
+  year: Scalars['Int']['output'];
+};
+
+/** Sends on one board type in a year recap. Board types never share a climb, so these add up to the year's sends. */
+export type ProfileYearRecapBoard = {
+  __typename?: 'ProfileYearRecapBoard';
+  boardType: Scalars['String']['output'];
+  sends: Scalars['Int']['output'];
+};
+
+/**
+ * One board's sends in a year recap. layoutId is null when the board type alone is
+ * the unit: a spray wall, or a climb whose layout is unknown.
+ */
+export type ProfileYearRecapBoardShare = {
+  __typename?: 'ProfileYearRecapBoardShare';
+  boardType: Scalars['String']['output'];
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  sends: Scalars['Int']['output'];
+};
+
+/** One month of a year recap. */
+export type ProfileYearRecapMonth = {
+  __typename?: 'ProfileYearRecapMonth';
+  /** Local days with any tick that month, attempts included. */
+  climbingDays: Scalars['Int']['output'];
+  /** YYYY-MM. */
+  month: Scalars['String']['output'];
+  /** Climbs first sent that month, so the twelve months add up to the year's sends. */
+  sends: Scalars['Int']['output'];
+};
+
+/** What the requested year holds: its recap, or under 10 sends only how many it has. */
+export type ProfileYearRecapResult = {
+  __typename?: 'ProfileYearRecapResult';
+  /** Present only when status is ready. */
+  recap?: Maybe<ProfileYearRecap>;
+  /** Distinct climbs sent in the year on the chosen board. */
+  sends: Scalars['Int']['output'];
+  status: ProfileYearRecapStatus;
+  year: Scalars['Int']['output'];
+};
+
+/** Whether a year holds a recap: ready from 10 sends, belowThreshold under it. */
+export type ProfileYearRecapStatus = 'belowThreshold' | 'ready';
+
+/**
+ * The board and layout with the most sends in a year recap, built by
+ * buildYearTopBoard. Ties go to more climbing days, then the most recent send.
+ * Its sends and the others' add up to the year's sends.
+ */
+export type ProfileYearRecapTopBoard = {
+  __typename?: 'ProfileYearRecapTopBoard';
+  /** The angle with the most of its sends. Null for a spray wall, whose angle is set when it is built. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  boardType: Scalars['String']['output'];
+  /** Local days with any tick on it, attempts included. */
+  climbingDays: Scalars['Int']['output'];
+  /** Every send on it was at angle. */
+  everySendAtAngle: Scalars['Boolean']['output'];
+  /** Null when the board type alone is the unit: a spray wall, or a layout that is not known. */
+  layoutId?: Maybe<Scalars['Int']['output']>;
+  /** Every other board with a send in the year, most climbed first. */
+  others: Array<ProfileYearRecapBoardShare>;
+  /** Distinct climbs sent on it. */
+  sends: Scalars['Int']['output'];
 };
 
 /** A community proposal for changing a climb's grade, classic status, or benchmark status. */
@@ -7686,6 +9929,28 @@ export type ProviderSyncRequest = {
   status: Scalars['String']['output'];
 };
 
+export type PublicClimbRelatedContent = {
+  __typename?: 'PublicClimbRelatedContent';
+  betaHasMore: Scalars['Boolean']['output'];
+  betaLinks: Array<BetaLink>;
+  betaStatus: Scalars['String']['output'];
+  nearbyClimbs: Array<SimilarClimb>;
+  nearbyGrade?: Maybe<Scalars['String']['output']>;
+  nearbyStatus?: Maybe<Scalars['String']['output']>;
+  similarClimbs: Array<SimilarClimb>;
+  similarStatus: Scalars['String']['output'];
+};
+
+export type PublicClimbRelatedContentInput = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+  includeNearby?: InputMaybe<Scalars['Boolean']['input']>;
+  layoutId: Scalars['Int']['input'];
+  setIds: Array<Scalars['Int']['input']>;
+  sizeId: Scalars['Int']['input'];
+};
+
 /** Public-facing user profile for social features. */
 export type PublicUserProfile = {
   __typename?: 'PublicUserProfile';
@@ -7708,6 +9973,8 @@ export type PublicUserProfile = {
 };
 
 export type PublishSprayWallVersionInput = {
+  /** Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true. */
+  preserveClimbLinks?: InputMaybe<Scalars['Boolean']['input']>;
   versionId: Scalars['ID']['input'];
 };
 
@@ -7802,6 +10069,11 @@ export type Query = {
   adminAppFeedback: AdminAppFeedbackResult;
   /** Stored editable metadata for one active board. Global admins only. */
   adminBoard?: Maybe<AdminBoard>;
+  /**
+   * Every change a climber's suggested setup made to a board, newest first, with
+   * where each one stands. Global admins only. first defaults to 50 (at most 100).
+   */
+  adminBoardSetupChanges: BoardSetupChangeConnection;
   /** Search all active registered boards, including private boards. Global admins only. */
   adminBoards: AdminBoardConnection;
   /**
@@ -7815,10 +10087,17 @@ export type Query = {
    * is capped at 100, and `cursor` comes from the previous page.
    */
   adminCncOrders: CncOrderConnection;
+  /** The admin queue. Global admins only. status defaults to escalated. */
+  adminDirectoryReports: DirectoryReportConnection;
+  /** Newest first, at most 50 records. */
+  adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
+   * source picks owned (default), saved, or both; saved ones come from every
+   * board unless a filter is given, and otherBoardsCount says how many the
+   * filter left out.
    */
   allUserPlaylists: AllUserPlaylistsResult;
   /** Get available angles for a board layout. */
@@ -7842,6 +10121,11 @@ export type Query = {
    * Authority failures return SERVICE_UNAVAILABLE instead of an identity.
    */
   authenticatedUserId: Scalars['ID']['output'];
+  /**
+   * Claims that approved themselves (admin only), newest first: approved ones
+   * an admin can revert with revertGymClaim, and ones already reverted.
+   */
+  autoApprovedGymClaims: GymClaimConnection;
   /**
    * Live preview metadata for a shared Instagram/TikTok URL, before it's
    * attached. Powers the mobile share flow: shows the post thumbnail/caption and
@@ -7884,20 +10168,24 @@ export type Query = {
   /** Public physical boards ranked by distinct climbers before limiting; optionally within one public gym. */
   boardDiscovery: Array<BoardDiscoveryBoard>;
   /**
-   * Durable history of what was pushed to a board (survives past the 1 week
-   * Redis window (BOARD_HISTORY_TTL)), newest-first by `seq`. For keyset
+   * Last seven days of native displays pushed to a board, newest-first by `seq`. For keyset
    * paging pass the `seq` of the last item from the previous page as
    * `before` (not `sentAt`) — `seq` is unique and monotonic per board, so
    * paging never repeats or skips even when several sends share a `sentAt`
    * second. A non-integer `before` is rejected with BAD_USER_INPUT. `limit`
-   * is capped at 100. This is the lasting "what was on the wall" record;
-   * `boardRecentClimbs` is the hot 1 week cache. Access follows the board's
+   * is capped at 100. The rolling server-time window applies before pagination;
+   * older rows remain stored but cannot be paged through here. Access follows the board's
    * policy: the board id alone is the no-link reading, `boardUuid` adds the
    * link. A board the caller may not read is masked as NOT_FOUND.
    */
   boardHistory: Array<BoardPresenceClimb>;
-  /** Chronological durable history with an opaque, board-scoped pagination cursor. */
+  /** Last seven days of chronological display history with an opaque, board-scoped cursor. Expired cursors return an empty final page. */
   boardHistoryPage: BoardHistoryPage;
+  /**
+   * Latest confirmed QuantumBoard layer roster. Returns null until a compatible
+   * controller reports readback. Controller identities are never exposed.
+   */
+  boardLayers?: Maybe<BoardLayersSnapshot>;
   /**
    * Get leaderboard for a board. Anonymous access is allowed for public and
    * system-shared boards; private boards are masked as NOT_FOUND for anonymous
@@ -7914,6 +10202,8 @@ export type Query = {
    * followed-climber reasons need authentication.
    */
   boardLiveSessions: Array<LiveSession>;
+  /** Public catalog grades for up to 50 climbs on this wall, at the viewer's selected angle. */
+  boardPresenceClimbGrades: Array<BoardPresenceClimbGrade>;
   /**
    * Lightweight stats for a board's wall feed — durable counts derived from
    * `boardsesh_ticks` stamped with this board_id, plus the live window.
@@ -7946,12 +10236,18 @@ export type Query = {
   boardQueuePreview?: Maybe<BoardQueuePreview>;
   /**
    * Backfill the recent "now on the wall" history for a board (last ~50, 1
-   * week window (BOARD_HISTORY_TTL)) from the Redis FIFO. Used by late joiners
+   * week window, checked against server time) from the Redis FIFO. Used by late joiners
    * before the live `boardNowPlaying` subscription takes over.
    */
   boardRecentClimbs: Array<BoardPresenceClimb>;
-  /** Merged native and imported recent displays, used to infer the current climb by display time. */
+  /** Merged native and imported displays from the last seven days, used to infer the current climb by display time. */
   boardRecentHistory: Array<BoardPresenceClimb>;
+  /**
+   * Reports about one board, waiting and closed in the last 30 days, newest
+   * first. For its creator, the staff of the gym a report went to, and global
+   * admins; an empty list for anyone else.
+   */
+  boardReports: Array<DirectoryReport>;
   /**
    * The owner's share link for a Followers or Invite-only home board, minted on
    * first read. Null for a Public, Unlisted or Only-me board, and for a spray wall.
@@ -8107,6 +10403,15 @@ export type Query = {
    */
   eventsReplay: EventsReplayResponse;
   /**
+   * Walls that may already be the one a climber is about to add at a gym (#8151):
+   * boards of the given type on the gym, on listings merged into it, and on
+   * public, listed gyms within 150 m (at most 10). Only walls the caller can see
+   * are returned or counted: their own, and public listed boards. A private gym
+   * the caller can't edit throws NOT_FOUND. Auth-optional and rate-limited. A
+   * failed lookup throws; it never answers with an empty list.
+   */
+  existingWallCandidates: ExistingWallCandidates;
+  /**
    * Check which climbs from a list are favorited by the current user.
    * Returns array of favorited climb UUIDs.
    */
@@ -8148,6 +10453,20 @@ export type Query = {
    */
   followingClimbAscents: FollowingClimbAscentsResult;
   /**
+   * Home boards owned by the viewer's friends, for "A friend's board": friends
+   * are people who follow each other, and a one-way follow lists nothing.
+   * Public and Followers boards are listed and open; Unlisted boards when their
+   * owner turned on "Show to friends" (listedToFollowers) or the viewer already
+   * holds them; Invite-only boards when the owner turned the switch on (CAN_CLIMB
+   * with an approved grant, otherwise CAN_REQUEST or REQUESTED). With privacy
+   * controls off only boards the viewer can open are listed. Only-me boards, gym
+   * boards, spray walls, the viewer's own boards and boards already in their
+   * Your boards are left out. Boards the viewer has logged on come first, most
+   * recent first, then by the owner's latest log, then by owner name.
+   * Requires authentication. 30 requests per minute.
+   */
+  friendsBoards: FriendBoardConnection;
+  /**
    * Frozen gym or board rows awaiting an explicit location-sync release (global
    * admin only). Includes soft-deleted rows because a later source sync may
    * deliberately resurrect them. Merged gyms are excluded.
@@ -8188,6 +10507,9 @@ export type Query = {
   gymBoards: Array<UserBoard>;
   /** Get a gym by slug (for URL routing). */
   gymBySlug?: Maybe<Gym>;
+  gymGradeCollectionOptions: GymGradeCollectionPage;
+  /** Compare current inventory and attributable sends. Requires live gym staff access. */
+  gymGradeComparison: GymGradeComparison;
   /**
    * A gym's public kiosk (smart-TV wall dashboard) by gym slug, with an optional
    * kiosk slug. Public read, rate-limited, no login: a public gym's kiosks are
@@ -8248,6 +10570,8 @@ export type Query = {
    * attaches the missing ones via the attachBetaLink mutation.
    */
   instagramBetaScan: InstagramBetaScanResult;
+  /** A personal summary card for a finished recorded session. Requires session participation. */
+  integrationSessionPreview: IntegrationSessionPreview;
   /**
    * Connection state of every supported external platform integration for the
    * current user, including never-connected providers (connected: false).
@@ -8259,6 +10583,28 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
+  logbookArrival?: Maybe<LogbookArrival>;
+  /**
+   * The logbook import offer, or null when there is none to show: signed out,
+   * anything already imported, any board account linked or MoonBoard import
+   * requested, the offer already shown once, no rule matching, or a main board
+   * Boardsesh cannot import from. activeBoardType is the app's current board
+   * type, used only when the climber has no ticks.
+   */
+  logbookImportOffer?: Maybe<LogbookImportOffer>;
+  /**
+   * The same once-only offer for a new account that has not picked a board yet,
+   * asked before its first pick. No board means no brand, so it returns only the
+   * audience, and the app asks which app the climber logged on. Null on the same
+   * guards and rules as logbookImportOffer, or when the climber's main board is
+   * one Boardsesh cannot import from.
+   */
+  logbookImportOfferBeforeFirstBoard?: Maybe<LogbookImportAudience>;
+  /** One row per brand the climber linked, asked to import or imported into. Empty when signed out or none. */
+  logbookImports: Array<LogbookImportStatus>;
+  /** Explicit address search for a map pin. Authentication required; 5–500 characters; no autocomplete. */
+  lookupGymAddressCoordinates?: Maybe<GymAddressCoordinates>;
   /** Current release context. Available without signing in. */
   mobileReleaseStatus: ReleaseContext;
   /** The signed-in climber's current analytics consent, or null when they have never answered. */
@@ -8286,6 +10632,17 @@ export type Query = {
   /** The signed-in climber's connected apps, in every PARTNER_OAUTH_MODE. */
   myConnectedApps: ConnectedApps;
   myControllers: Array<ControllerInfo>;
+  /**
+   * Reports the viewer can act on: about boards they created, and routed to the
+   * staff of gyms they own, administer or edit. Waiting reports first (oldest
+   * first), then those closed in the last 30 days when includeResolved is true.
+   */
+  myDirectoryReportsToReview: Array<DirectoryReport>;
+  /**
+   * The signed-in user's draft climbs on every board, the Drafts side of My climbs.
+   * Requires authentication.
+   */
+  myDraftClimbCount: Scalars['Int']['output'];
   /**
    * Get current user's gyms (owned + optionally followed).
    * Requires authentication.
@@ -8326,6 +10683,12 @@ export type Query = {
    * Default radius is 1000 meters.
    */
   nearbySessions: Array<DiscoverableSession>;
+  /**
+   * New benchmarks on the boards the climber owns or follows (spray walls
+   * excluded), one shelf per fit. With boardUuid, only that board. Empty for
+   * anonymous callers and when nothing new fits. perBoard is clamped to 1..50.
+   */
+  newBenchmarksForMe: Array<NewBenchmarkShelf>;
   /** Get a feed of newly created climbs for a board type and layout. */
   newClimbFeed: NewClimbFeedResult;
   /**
@@ -8367,6 +10730,11 @@ export type Query = {
   /** Get playlist creators for autocomplete suggestions. */
   playlistCreators: Array<PlaylistCreator>;
   /**
+   * How many community playlists Discover has for this layout, this board type,
+   * every board, and each other layout of the board type. No auth required.
+   */
+  playlistScopeCounts: PlaylistScopeCounts;
+  /**
    * Setters of the climbs in a playlist, or a logbook smart list, that the viewer
    * can see: the same climbs as playlistClimbs or smartPlaylist without a view.
    * Most climbs first, then by username. Capped at the 200 with the most climbs,
@@ -8387,6 +10755,16 @@ export type Query = {
    * Returns null if not authenticated.
    */
   profile?: Maybe<UserProfile>;
+  /**
+   * A climber's benchmark completion, from the ticks the viewer may see (the
+   * userTicks rules). Readable without signing in.
+   */
+  profileBenchmarks: ProfileBenchmarks;
+  /**
+   * A climber's Profile summary for one scope, computed from the ticks the
+   * viewer may see (the userTicks rules). Readable without signing in.
+   */
+  profileSummary: ProfileSummary;
   /** Stored report release diagnostics; empty for callers without an admin role on this board. */
   proposalReportReleaseContexts: Array<ProposalReportReleaseContext>;
   /**
@@ -8403,8 +10781,17 @@ export type Query = {
   proposeSprayWallReset?: Maybe<SprayWallResetProposal>;
   /** Only the registered app's public name; never the workout title, notes or blocks. */
   publicAppWorkoutLaunch?: Maybe<AppWorkoutLaunch>;
+  publicClimbRelatedContent: PublicClimbRelatedContent;
+  /** Canonical public venues for sitemap publication. Fails rather than truncating when the sitemap budget is exceeded. */
+  publicGymSitemap: Array<GymSitemapEntry>;
   /** Get a public user profile by ID. */
   publicProfile?: Maybe<PublicUserProfile>;
+  /**
+   * Find published, listed public spray walls using anonymous visibility, including for signed-in callers.
+   * Supports text, exact angles, proximity and pagination; catalogue selectors are ignored.
+   * Limited to 50 results per request and 300 requests per minute per caller.
+   */
+  publicSprayWalls: UserBoardConnection;
   /**
    * Crowdsourced QA: the open pull requests among `prNumbers` (the tester's
    * loadable `pr-<n>` OTA branches), each with its title, `## Test plan`
@@ -8439,6 +10826,8 @@ export type Query = {
    * @deprecated Remix after a reset was retired. Always null.
    */
   remixClimb?: Maybe<SprayRemixSeed>;
+  /** One pending request in your inbox, including its Approve/Decline actor. */
+  requestNotification?: Maybe<GroupedNotification>;
   /**
    * Resolve a partner export reference to a read-only completed session detail
    * for its authenticated creator or a durable participant. This is a
@@ -8464,7 +10853,13 @@ export type Query = {
   searchGyms: GymConnection;
   /** City/town suggestions; query must contain 3–80 characters. At most five results. */
   searchPlaces: Array<PlaceSuggestion>;
-  /** Search public playlists globally by name. */
+  /**
+   * Search public playlists globally by name. Filter with boardType/layoutId and
+   * generatedRecommendation. Order: how well the name matches (the whole name,
+   * then its start, then the start of a word, then anywhere), then playlists
+   * climbers made before Boardsesh mixes, then preferLayoutId, then the rest of
+   * preferBoardType, then most saved. creators lists matching climbers.
+   */
   searchPlaylists: SearchPlaylistsResult;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
@@ -8490,6 +10885,13 @@ export type Query = {
    * Requires authentication and returns only the requesting user's ticks.
    */
   sessionHealthExport?: Maybe<SessionHealthExport>;
+  /** The caller's durable export result for a session; null before export. */
+  sessionIntegrationExport?: Maybe<IntegrationExportResult>;
+  /**
+   * Geometry of an accessible session's current board, including when its live
+   * roster is empty. Returns null when the target cannot be disclosed or resolved.
+   */
+  sessionRestoreBoardPath?: Maybe<Scalars['String']['output']>;
   /**
    * Lightweight, presence-independent lifecycle check for a session.
    * Reads the durable session row (not live Redis presence), so it tells an
@@ -8517,6 +10919,23 @@ export type Query = {
    * see are left out along with their ticks.
    */
   sessionWorkouts: Array<SessionWorkout>;
+  /**
+   * Photos for setter names on one board, for the Discover setter row. Ask the
+   * network, not the device: setterStats answers from the device once a board
+   * is downloaded, and has no photos.
+   *
+   * Each name resolves to its Boardsesh account the way setterProfile names it,
+   * on this board only: the account that set the name's published climbs, else
+   * a linked board login the caller may see. A private account linked by its
+   * login alone stays hidden from callers who may not see its activity.
+   *
+   * Only names whose account has a photo get an entry, in request order; every
+   * other name, unknown ones included, is left out, so a missing name means
+   * "draw the monogram". Names match exactly as setterStats returns them (case
+   * matters) and repeats are answered once. At most 24 names: a longer list is
+   * rejected, not truncated. Rate-limited per caller.
+   */
+  setterAvatars: Array<SetterAvatar>;
   /** Get climbs created by a setter. */
   setterClimbs: SetterClimbsConnection;
   /**
@@ -8589,6 +11008,12 @@ export type Query = {
    * wall's holds; refused on an archived wall. At most 500 holds per call.
    */
   sprayWallHoldUsage: Array<SprayWallHoldUsage>;
+  /**
+   * Distinct published and draft climbs that use any of the given holds. A climb
+   * using several requested holds counts once. Same editing and archive gates
+   * as sprayWallHoldUsage. Accepts up to the wall's 1500 holds in one call.
+   */
+  sprayWallHoldUsageSummary: SprayWallHoldUsageSummary;
   sprayWallImportProgress: Array<SprayWallImportProgress>;
   /**
    * A spray wall's LED setup, for lighting it from this phone. Anyone who can read
@@ -8745,6 +11170,13 @@ export type Query = {
   /** Get profile statistics with distinct climb counts per grade. */
   userProfileStats: ProfileStats;
   /**
+   * A climber's public playlists from every board, for their profile and
+   * "More by". The same playlists Discover would show under creatorIds: only
+   * public ones with at least one climb, and none from a private account the
+   * viewer may not see.
+   */
+  userPublicPlaylists: DiscoverPlaylistsResult;
+  /**
    * Per-board-type tick counts for a user, as a single grouped aggregate.
    * Lets the home feed infer a default board without fetching every tick per
    * board type (avoids one userTicks request per board on cold load).
@@ -8772,6 +11204,12 @@ export type QueryAdminBoardArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryAdminBoardSetupChangesArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryAdminBoardsArgs = {
   input: AdminBoardsInput;
 };
@@ -8781,6 +11219,19 @@ export type QueryAdminCncOrdersArgs = {
   cursor?: InputMaybe<Scalars['String']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   status?: InputMaybe<CncOrderStatus>;
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminDirectoryReportsArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  status?: InputMaybe<DirectoryReportStatus>;
+  targetKind?: InputMaybe<DirectoryReportTargetKind>;
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminPartnerAppHistoryArgs = {
+  clientId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -8817,6 +11268,11 @@ export type QueryAppWorkoutArgs = {
 /** Root query type for all read operations. */
 export type QueryAuroraCredentialArgs = {
   boardType: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAutoApprovedGymClaimsArgs = {
+  input?: InputMaybe<AutoApprovedGymClaimsInput>;
 };
 
 /** Root query type for all read operations. */
@@ -8873,7 +11329,14 @@ export type QueryBoardHistoryPageArgs = {
   before?: InputMaybe<Scalars['String']['input']>;
   boardId: Scalars['Int']['input'];
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  includeAurora?: InputMaybe<Scalars['Boolean']['input']>;
   limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryBoardLayersArgs = {
+  boardId: Scalars['Int']['input'];
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -8885,6 +11348,14 @@ export type QueryBoardLeaderboardArgs = {
 export type QueryBoardLiveSessionsArgs = {
   boardId: Scalars['Int']['input'];
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryBoardPresenceClimbGradesArgs = {
+  angle: Scalars['Int']['input'];
+  boardId: Scalars['Int']['input'];
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  climbUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -8909,6 +11380,12 @@ export type QueryBoardRecentClimbsArgs = {
 export type QueryBoardRecentHistoryArgs = {
   boardId: Scalars['Int']['input'];
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  includeAurora?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryBoardReportsArgs = {
+  boardUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -9085,6 +11562,11 @@ export type QueryEventsReplayArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryExistingWallCandidatesArgs = {
+  input: ExistingWallCandidatesInput;
+};
+
+/** Root query type for all read operations. */
 export type QueryFavoritesArgs = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   boardName?: InputMaybe<Scalars['String']['input']>;
@@ -9120,6 +11602,11 @@ export type QueryFollowingAscentsFeedArgs = {
 /** Root query type for all read operations. */
 export type QueryFollowingClimbAscentsArgs = {
   input: FollowingClimbAscentsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryFriendsBoardsArgs = {
+  input?: InputMaybe<FriendsBoardsInput>;
 };
 
 /** Root query type for all read operations. */
@@ -9161,6 +11648,16 @@ export type QueryGymBoardsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymBySlugArgs = {
   slug: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymGradeCollectionOptionsArgs = {
+  input: GymGradeCollectionOptionsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymGradeComparisonArgs = {
+  input: GymStatsInput;
 };
 
 /** Root query type for all read operations. */
@@ -9210,8 +11707,29 @@ export type QueryInstagramBetaScanArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryIntegrationSessionPreviewArgs = {
+  format?: InputMaybe<SessionCardFormat>;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookArrivalArgs = {
+  boardType: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogbookImportOfferArgs = {
+  activeBoardType?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryLookupGymAddressCoordinatesArgs = {
+  address: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -9235,6 +11753,12 @@ export type QueryMyBoardsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryMyDirectoryReportsToReviewArgs = {
+  first?: InputMaybe<Scalars['Int']['input']>;
+  includeResolved?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** Root query type for all read operations. */
 export type QueryMyGymsArgs = {
   input?: InputMaybe<MyGymsInput>;
 };
@@ -9249,6 +11773,12 @@ export type QueryNearbySessionsArgs = {
   latitude: Scalars['Float']['input'];
   longitude: Scalars['Float']['input'];
   radiusMeters?: InputMaybe<Scalars['Float']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryNewBenchmarksForMeArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  perBoard?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -9309,6 +11839,11 @@ export type QueryPlaylistCreatorsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryPlaylistScopeCountsArgs = {
+  input: PlaylistScopeCountsInput;
+};
+
+/** Root query type for all read operations. */
 export type QueryPlaylistSettersArgs = {
   input: PlaylistSettersInput;
 };
@@ -9334,6 +11869,18 @@ export type QueryPrivacyRelationshipArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryProfileBenchmarksArgs = {
+  input: ProfileBenchmarksInput;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryProfileSummaryArgs = {
+  input: ProfileSummaryInput;
+  userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryProposalReportReleaseContextsArgs = {
   proposalUuid: Scalars['ID']['input'];
 };
@@ -9349,8 +11896,18 @@ export type QueryPublicAppWorkoutLaunchArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryPublicClimbRelatedContentArgs = {
+  input: PublicClimbRelatedContentInput;
+};
+
+/** Root query type for all read operations. */
 export type QueryPublicProfileArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryPublicSprayWallsArgs = {
+  input: SearchBoardsInput;
 };
 
 /** Root query type for all read operations. */
@@ -9370,6 +11927,11 @@ export type QueryRecentBetaLinksArgs = {
 export type QueryRemixClimbArgs = {
   parentUuid: Scalars['ID']['input'];
   sprayWallUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryRequestNotificationArgs = {
+  notificationUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -9447,6 +12009,17 @@ export type QuerySessionHealthExportArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QuerySessionIntegrationExportArgs = {
+  provider: IntegrationProvider;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionRestoreBoardPathArgs = {
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QuerySessionStatusArgs = {
   sessionId: Scalars['ID']['input'];
 };
@@ -9464,6 +12037,12 @@ export type QuerySessionWorkoutHeadlinesArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionWorkoutsArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySetterAvatarsArgs = {
+  boardType: Scalars['String']['input'];
+  usernames: Array<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -9533,6 +12112,12 @@ export type QuerySprayWallDetectionForVersionArgs = {
 
 /** Root query type for all read operations. */
 export type QuerySprayWallHoldUsageArgs = {
+  holdIds: Array<Scalars['Int']['input']>;
+  wallUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySprayWallHoldUsageSummaryArgs = {
   holdIds: Array<Scalars['Int']['input']>;
   wallUuid: Scalars['ID']['input'];
 };
@@ -9752,6 +12337,11 @@ export type QueryUserProfileStatsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryUserPublicPlaylistsArgs = {
+  input: UserPublicPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
 export type QueryUserTickCountsByBoardArgs = {
   userId: Scalars['ID']['input'];
 };
@@ -9946,6 +12536,16 @@ export type RecordBoardSerialInput = {
   sizeId: Scalars['Int']['input'];
 };
 
+export type RecordOfflineWriteObservationsInput = {
+  observations: Array<OfflineWriteObservationInput>;
+  ownerUserId: Scalars['ID']['input'];
+};
+
+export type RecordOfflineWriteObservationsResult = {
+  __typename?: 'RecordOfflineWriteObservationsResult';
+  receipts: Array<OfflineWriteDeliveryReceipt>;
+};
+
 export type RecordSessionWorkoutInput = {
   /** The phone's per-session write counter. Only a higher revision than the stored one is written. */
   revision: Scalars['Int']['input'];
@@ -10019,6 +12619,8 @@ export type RemoveGymMemberInput = {
 
 export type RemoveSprayWallHoldsInput = {
   holdIds: Array<Scalars['Int']['input']>;
+  /** Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true. */
+  preserveClimbLinks?: InputMaybe<Scalars['Boolean']['input']>;
   versionId: Scalars['ID']['input'];
   wallUuid: Scalars['ID']['input'];
 };
@@ -10050,6 +12652,36 @@ export type ReorderPlaylistClimbInput = {
   newIndex: Scalars['Int']['input'];
   /** Playlist ID */
   playlistId: Scalars['ID']['input'];
+};
+
+export type ReportBoardInput = {
+  boardUuid: Scalars['ID']['input'];
+  /** For duplicate: the other board at the same gym that is the same wall. */
+  duplicateOfBoardUuid?: InputMaybe<Scalars['ID']['input']>;
+  /** Optional, trimmed, at most 500 characters. Required (10 or more characters) for other. */
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: BoardReportReason;
+  /**
+   * The setup the reporter says is right. Only with wrong_setup, and never on a
+   * spray wall. It must be a real setup of the board's type (a known layout,
+   * size and sets, and an angle the board type offers) and differ from the
+   * board's setup now; otherwise the report is refused with BAD_USER_INPUT and
+   * nothing is filed. The setup the board has now is refused with
+   * extensions.reason SETUP_UNCHANGED (isBoardSetupUnchangedError): the board
+   * may have been fixed since the client read it, so read it again. At a gym
+   * nobody runs (not RUN_BY_GYM) it changes the board for everyone straight away
+   * unless a limit sends it to review; see setupOutcome on the result.
+   */
+  suggestedSetup?: InputMaybe<BoardSetupInput>;
+};
+
+/** Input for one confirmed QuantumBoard layer; contains no controller IDs. */
+export type ReportBoardLayerInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  climbUuid?: InputMaybe<Scalars['String']['input']>;
+  color: Scalars['String']['input'];
+  geometryKnown: Scalars['Boolean']['input'];
+  remainingSeconds: Scalars['Int']['input'];
 };
 
 export type ReportClimbInput = {
@@ -10098,6 +12730,15 @@ export type ReportGymDuplicateResult = {
 };
 
 export type ReportGymDuplicateStatus = 'already_reported' | 'reported';
+
+export type ReportGymInput = {
+  /** For duplicate: the other listing that is the same gym. */
+  duplicateOfGymUuid?: InputMaybe<Scalars['ID']['input']>;
+  gymUuid: Scalars['ID']['input'];
+  /** Optional, trimmed, at most 500 characters. Required (10 or more characters) for other. */
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: GymReportReason;
+};
 
 export type ReportSprayWallInput = {
   reason: SprayWallReportReason;
@@ -10148,6 +12789,19 @@ export type ResolveBoardResult = {
   candidates?: Maybe<Array<BoardCandidate>>;
 };
 
+export type ResolveDirectoryReportInput = {
+  /** Passed on to the reporters. Optional, trimmed, at most 500 characters. */
+  note?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * kept: the creator or gym staff (owner, admins) looked and it is right as it
+   * is. Global admins may also close a report as fixed, removed, deleted or
+   * merged once they have taken that action with the existing mutations;
+   * removed and deleted are checked against the board or gym.
+   */
+  outcome: DirectoryReportOutcome;
+  reportUuid: Scalars['ID']['input'];
+};
+
 export type ResolveProposalInput = {
   proposalUuid: Scalars['ID']['input'];
   reason?: InputMaybe<Scalars['String']['input']>;
@@ -10179,10 +12833,39 @@ export type ResourcePrivacySettings = {
   audience: PrivacyResourceAudience;
   inheritFollowers: Scalars['Boolean']['output'];
   kind: PrivacyResourceKind;
+  /**
+   * "Show to friends": an Unlisted or Invite-only board is listed in the
+   * friendsBoards of the owner's friends (people who follow each other; the
+   * field name predates the mutual-follow rule). It grants no access: an
+   * Invite-only board still needs an approved grant to climb on. No effect on
+   * other audiences.
+   */
+  listedToFollowers: Scalars['Boolean']['output'];
   locationAudience: PrivacyLocationAudience;
   ownerId?: Maybe<Scalars['ID']['output']>;
   resourceId: Scalars['ID']['output'];
   revision: Scalars['Int']['output'];
+};
+
+/** Input for taking back an approved gym claim (global admin only). */
+export type RevertGymClaimInput = {
+  /** The approved claim to take back (the id the admin queue and the daily digest use) */
+  claimId: Scalars['ID']['input'];
+  /** Why, for the ownership audit trail. Optional. */
+  reason?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What revertGymClaim did. */
+export type RevertGymClaimResult = {
+  __typename?: 'RevertGymClaimResult';
+  /** The reverted claim */
+  claimId: Scalars['ID']['output'];
+  /** The gym's name */
+  gymName: Scalars['String']['output'];
+  /** The gym, now unclaimed */
+  gymUuid: Scalars['ID']['output'];
+  /** Gym members and editors removed: the claimant's own row and everyone added since the claim */
+  removedMemberCount: Scalars['Int']['output'];
 };
 
 /** Input for an admin reviewing a pending gym claim. */
@@ -10266,6 +12949,8 @@ export type SaveClimbInput = {
 
 export type SaveClimbResult = {
   __typename?: 'SaveClimbResult';
+  /** Stable controller-native route UUID. Present for user-created Quantum climbs. */
+  controllerRouteUuid?: Maybe<Scalars['ID']['output']>;
   /** ISO timestamp of when the row was created */
   createdAt?: Maybe<Scalars['String']['output']>;
   /** ISO timestamp of when the row was first published (null while still a draft) */
@@ -10296,6 +12981,12 @@ export type SaveMoonBoardClimbInput = {
   userGrade?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Input for saving or unsaving a playlist. */
+export type SavePlaylistInput = {
+  /** The playlist UUID */
+  playlistUuid: Scalars['ID']['input'];
+};
+
 /**
  * Save part of a wall's LED setup. A field left out (or null) keeps its stored
  * value, so the settings and the layout save from separate code paths without
@@ -10314,7 +13005,6 @@ export type SaveSprayWallLedSetupInput = {
   layout?: InputMaybe<Scalars['JSON']['input']>;
 };
 
-/** Input for recording a climb attempt. */
 export type SaveTickInput = {
   /** Board angle */
   angle: Scalars['Int']['input'];
@@ -10345,6 +13035,7 @@ export type SaveTickInput = {
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** Quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Session ID if in a session */
   sessionId?: InputMaybe<Scalars['String']['input']>;
   /** Set IDs for board resolution */
@@ -10361,6 +13052,8 @@ export type SaveTickInput = {
 
 /** Input for searching boards. */
 export type SearchBoardsInput = {
+  /** Filter by the board's recorded angle (OR), including adjustable boards */
+  angles?: InputMaybe<Array<Scalars['Int']['input']>>;
   /** Filter by board type */
   boardType?: InputMaybe<Scalars['String']['input']>;
   /** Filter by board type (OR) — multi-select; composes with boardType if both are set */
@@ -10407,6 +13100,8 @@ export type SearchGymsInput = {
   query?: InputMaybe<Scalars['String']['input']>;
   /** Radius in km for proximity search (default 50) */
   radiusKm?: InputMaybe<Scalars['Float']['input']>;
+  /** Only gyms with valid geographic coordinates. Opt-in; excludes personal walls without a location. */
+  requireLocation?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only gyms that have a URL slug, i.e. that can be linked to at /gym/[slug]. Opt-in: omitting it leaves the emitted SQL untouched for existing callers. */
   requireSlug?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to gyms that have a board with one of these size ids (OR). Combined with boardTypes/layoutIds, all must match the same board. */
@@ -10417,10 +13112,21 @@ export type SearchGymsInput = {
 export type SearchPlaylistsInput = {
   /** Optional board type filter */
   boardType?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * true: only Boardsesh mixes. false: only playlists climbers made. Omit or null
+   * for both. totalCount counts the same rows.
+   */
+  generatedRecommendation?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Optional layout filter, with boardType. Same layout rule as discoverPlaylists. */
+  layoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Max results to return */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+  /** Rank playlists on this board type first without filtering the others out */
+  preferBoardType?: InputMaybe<Scalars['String']['input']>;
+  /** With preferBoardType: rank this layout above the rest of the board type */
+  preferLayoutId?: InputMaybe<Scalars['Int']['input']>;
   /** Search query */
   query: Scalars['String']['input'];
 };
@@ -10428,6 +13134,12 @@ export type SearchPlaylistsInput = {
 /** Result of global playlist search. */
 export type SearchPlaylistsResult = {
   __typename?: 'SearchPlaylistsResult';
+  /**
+   * Climbers whose name matches the query and who made public playlists, most
+   * playlists first (on preferBoardType first, when given), at most 10. Counted
+   * on boardType when it is set. Empty on later pages (offset > 0).
+   */
+  creators: Array<PlaylistCreator>;
   /** Whether more are available */
   hasMore: Scalars['Boolean']['output'];
   /** List of playlists */
@@ -10462,6 +13174,23 @@ export type SendDeviceLogsResponse = {
   __typename?: 'SendDeviceLogsResponse';
   accepted: Scalars['Int']['output'];
   success: Scalars['Boolean']['output'];
+};
+
+/**
+ * A private home board heard over Bluetooth that the viewer cannot open: whose
+ * it is, so they can ask to climb on it (requestResourceAccess with the
+ * preview's uuid). The preview's name is the board type, never the board's own
+ * name. Never the location, slug, serial, presence ids, counts or the owner's id.
+ */
+export type SerialBoardRequestCard = {
+  __typename?: 'SerialBoardRequestCard';
+  /** Profile avatar, falling back to the account image */
+  ownerAvatarUrl?: Maybe<Scalars['String']['output']>;
+  /** Profile display name, falling back to the account name */
+  ownerDisplayName?: Maybe<Scalars['String']['output']>;
+  preview: FriendBoardPreview;
+  /** The viewer already asked and the owner has not answered. */
+  requested: Scalars['Boolean']['output'];
 };
 
 /** An active climbing session where users can collaborate on a queue. */
@@ -10508,6 +13237,8 @@ export type Session = {
   users: Array<SessionUser>;
 };
 
+export type SessionArtworkScope = 'both' | 'crew' | 'personal';
+
 /**
  * Event when the session's stored boardPath changes — today carries angle
  * changes from any participant's angle selector. Recipients update their
@@ -10537,12 +13268,20 @@ export type SessionBoardSerialChanged = {
   lastConnectedBoardSerial?: Maybe<Scalars['String']['output']>;
 };
 
+/**
+ * Shape of the session card image. SQUARE (1080x1080) suits a Strava photo;
+ * STORY (1080x1920) fills a phone story.
+ */
+export type SessionCardFormat = 'SQUARE' | 'STORY';
+
 /** Current realtime connection state for a session participant. */
 export type SessionConnectionState = 'CONNECTED' | 'RECONNECTING';
 
 /** Full detail for a single session, including all ticks. */
 export type SessionDetail = {
   __typename?: 'SessionDetail';
+  /** Which completed session results this viewer can export. Null for live sessions and nonparticipants. */
+  artworkScope?: Maybe<SessionArtworkScope>;
   boardTypes: Array<Scalars['String']['output']>;
   commentCount: Scalars['Int']['output'];
   downvotes: Scalars['Int']['output'];
@@ -11299,6 +14038,25 @@ export type SetContentAudienceInput = {
   privacyRevision: Scalars['Int']['input'];
 };
 
+export type SetGymGradeCollectionInput = {
+  boardUuid: Scalars['ID']['input'];
+  gymUuid: Scalars['ID']['input'];
+  playlistUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type SetGymReportingBoardAliasInput = {
+  boardUuid: Scalars['ID']['input'];
+  gymUuid: Scalars['ID']['input'];
+  /** The verified physical board root. Null removes the existing relationship. */
+  rootBoardUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type SetGymReportingTimeZoneInput = {
+  gymUuid: Scalars['ID']['input'];
+  /** A valid IANA zone, or null to clear the setting. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Result of `setSessionRestCadence`. */
 export type SetSessionRestCadencePayload = {
   __typename?: 'SetSessionRestCadencePayload';
@@ -11339,6 +14097,21 @@ export type SetSprayWallRenderSettingsInput = {
    */
   renderSettings?: InputMaybe<Scalars['JSON']['input']>;
   uuid: Scalars['ID']['input'];
+};
+
+/**
+ * The photo for one setter name, from setterAvatars. Only returned for a name
+ * whose account has a photo, so userId and avatarUrl are always set today;
+ * they stay nullable so the query could later list a name without one.
+ */
+export type SetterAvatar = {
+  __typename?: 'SetterAvatar';
+  /** The account's photo URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** The setter name exactly as it was asked for, to join with SetterStat.setterUsername */
+  setterUsername: Scalars['String']['output'];
+  /** The Boardsesh account behind the name */
+  userId?: Maybe<Scalars['ID']['output']>;
 };
 
 /** A climb created by a setter, for display on profile pages. */
@@ -11464,6 +14237,17 @@ export type SetterSearchResult = {
   isFollowedByMe: Scalars['Boolean']['output'];
   /** The setter's Aurora username */
   username: Scalars['String']['output'];
+};
+
+/** The persisted setters sitemap summary, or the previous summary when skipped. */
+export type SetterSitemapSummaryRefreshResult = {
+  __typename?: 'SetterSitemapSummaryRefreshResult';
+  computedAt?: Maybe<Scalars['String']['output']>;
+  itemCount?: Maybe<Scalars['Int']['output']>;
+  lastModified?: Maybe<Scalars['String']['output']>;
+  refreshed: Scalars['Boolean']['output'];
+  /** fresh or locked; null when the summary was refreshed. */
+  skipped?: Maybe<Scalars['String']['output']>;
 };
 
 /**
@@ -12235,6 +15019,13 @@ export type SprayWallHoldUsage = {
   publishedClimbCount: Scalars['Int']['output'];
 };
 
+/** Distinct climbs on a wall that use any of the requested holds. */
+export type SprayWallHoldUsageSummary = {
+  __typename?: 'SprayWallHoldUsageSummary';
+  draftClimbCount: Scalars['Int']['output'];
+  publishedClimbCount: Scalars['Int']['output'];
+};
+
 export type SprayWallImportProgress = {
   __typename?: 'SprayWallImportProgress';
   detectionId?: Maybe<Scalars['ID']['output']>;
@@ -12737,6 +15528,7 @@ export type Subscription = {
 export type SubscriptionBoardNowPlayingArgs = {
   boardId: Scalars['Int']['input'];
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  includeAurora?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Root subscription type for real-time updates. */
@@ -12776,6 +15568,14 @@ export type SubscriptionQueueUpdatesArgs = {
 /** Root subscription type for real-time updates. */
 export type SubscriptionSessionUpdatesArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+export type SuspendPartnerAppInput = {
+  clientId: Scalars['ID']['input'];
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  /** Shown to the developer on the app's card and kept in the audit. */
+  reason: Scalars['String']['input'];
 };
 
 /** Rows needed by ordinary sync or to complete an imported public snapshot. */
@@ -12933,6 +15733,17 @@ export type TickBoardOptions = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type TickReportingTimeInput = {
+  /** The chosen calendar date, in YYYY-MM-DD form, for a day-only tick. */
+  date?: InputMaybe<Scalars['String']['input']>;
+  precision: TickReportingTimePrecision;
+  /** IANA zone of the author’s chosen calendar date. */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Input for recording a climb attempt. */
+export type TickReportingTimePrecision = 'day' | 'instant';
+
 /** Status of a climb attempt. */
 export type TickStatus =
   /** Did not complete */
@@ -12964,6 +15775,12 @@ export type ToggleFavoriteResult = {
   favorited: Scalars['Boolean']['output'];
 };
 
+export type UnbanPartnerDeveloperInput = {
+  developerUserId: Scalars['ID']['input'];
+  /** Kept with the ban only. */
+  reason: Scalars['String']['input'];
+};
+
 /** Paginated unified search results. */
 export type UnifiedSearchConnection = {
   __typename?: 'UnifiedSearchConnection';
@@ -12986,6 +15803,14 @@ export type UnifiedSearchResult = {
   setter?: Maybe<SetterSearchResult>;
   /** Boardsesh user profile (if result is a registered user) */
   user?: Maybe<PublicUserProfile>;
+};
+
+export type UnsuspendPartnerAppInput = {
+  clientId: Scalars['ID']['input'];
+  /** Added to the email the developer gets. The reason is not. */
+  developerMessage?: InputMaybe<Scalars['String']['input']>;
+  /** Kept in the audit only. */
+  reason: Scalars['String']['input'];
 };
 
 /**
@@ -13245,6 +16070,8 @@ export type UpdateResourcePrivacyInput = {
   audience: PrivacyResourceAudience;
   inheritFollowers?: InputMaybe<Scalars['Boolean']['input']>;
   kind: PrivacyResourceKind;
+  /** Omit to keep the stored value. Saving any audience but unlisted or invite_only turns it off. See ResourcePrivacySettings.listedToFollowers. */
+  listedToFollowers?: InputMaybe<Scalars['Boolean']['input']>;
   locationAudience?: InputMaybe<PrivacyLocationAudience>;
   resourceId: Scalars['ID']['input'];
 };
@@ -13352,6 +16179,7 @@ export type UpdateTickInput = {
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** User's quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Result of the attempt */
   status?: InputMaybe<TickStatus>;
 };
@@ -13370,6 +16198,8 @@ export type UpsertHoldOutlineOverrideInput = {
 
 export type UpsertSprayWallHoldsInput = {
   holds: Array<SprayWallHoldInput>;
+  /** Require a writer that preserves climb links when existing holds are refined. Omit for older clients; when supplied, must be true. */
+  preserveClimbLinks?: InputMaybe<Scalars['Boolean']['input']>;
   /** The DRAFT version being edited. Published versions are immutable. */
   versionId: Scalars['ID']['input'];
   wallUuid: Scalars['ID']['input'];
@@ -13393,8 +16223,20 @@ export type UserBoard = {
   boardId?: Maybe<Scalars['Int']['output']>;
   /** Board type (kilter, tension, moonboard) */
   boardType: Scalars['String']['output'];
+  /** Whether the current viewer may delete this board with deleteBoard: its owner; the owner or an admin of its linked gym, on a synced (system-owned) board only; or a global admin. False for a deleted board and when signed out. */
+  canDelete: Scalars['Boolean']['output'];
   /** Whether the current viewer may edit this board (owner, community admin/leader for its board type, or owner/admin of its linked gym) */
   canEdit: Scalars['Boolean']['output'];
+  /**
+   * Whether the current viewer may take this board off its gym's listing. True when
+   * the board is linked to a gym and the viewer is its owner (call linkBoardToGym
+   * with gymUuid null) or can edit that gym: its owner, a gym admin or editor, or a
+   * community admin/leader covering it (call detachBoardFromGym). Gym staff use this
+   * instead of deleting a climber's board. A synced (system-owned) board is deleted,
+   * not removed: false for it unless the viewer is a global admin. False when
+   * signed out.
+   */
+  canRemoveFromGym: Scalars['Boolean']['output'];
   /** Number of comments */
   commentCount: Scalars['Int']['output'];
   /** When created */
@@ -13447,6 +16289,12 @@ export type UserBoard = {
   longitude?: Maybe<Scalars['Float']['output']>;
   /** Board name */
   name: Scalars['String']['output'];
+  /**
+   * Waiting reports the viewer can act on: all of them for the board's creator
+   * (but their own relist requests) and global admins, the ones routed to gym
+   * staff for the gym's owner, admins and editors. Null for anyone else.
+   */
+  openReportCount?: Maybe<Scalars['Int']['output']>;
   /** Owner avatar URL */
   ownerAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Owner display name */
@@ -13476,6 +16324,8 @@ export type UserBoard = {
   uniqueClimbers: Scalars['Int']['output'];
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** The viewer is a reporter on a waiting report about this board. Null when signed out. */
+  viewerHasOpenReport?: Maybe<Scalars['Boolean']['output']>;
 };
 
 /** Paginated list of boards. */
@@ -13501,6 +16351,12 @@ export type UserClimbPercentile = {
 };
 
 /**
+ * Which of a user's climbs a user-climbs list holds. A third state (asking
+ * for feedback) may join later, which is why this is not a boolean.
+ */
+export type UserClimbVisibility = 'DRAFT' | 'PUBLISHED';
+
+/**
  * Input for fetching all climbs created by a user.
  * Looks up both directly created climbs (by userId) and Aurora-imported climbs (via linked setter usernames).
  */
@@ -13513,6 +16369,14 @@ export type UserClimbsInput = {
   sortBy?: InputMaybe<Scalars['String']['input']>;
   /** The Boardsesh user ID */
   userId: Scalars['ID']['input'];
+  /**
+   * Which of the user's climbs to list. PUBLISHED (the default) is their
+   * public work. DRAFT is their own unpublished drafts from every board,
+   * last edited first; it is honoured only when the caller is that user, and
+   * for anyone else, signed in or not, the result is empty, so a draft never
+   * reaches another climber.
+   */
+  visibility?: InputMaybe<UserClimbVisibility>;
 };
 
 export type UserDataExportDownloadLink = {
@@ -13604,6 +16468,20 @@ export type UserProfile = {
   isTester: Scalars['Boolean']['output'];
 };
 
+/** Input for a climber's public playlists, for their profile and "More by". */
+export type UserPublicPlaylistsInput = {
+  /** Optional filter by board type. Omit for every board. */
+  boardType?: InputMaybe<Scalars['String']['input']>;
+  /** Page number (0-indexed) */
+  page?: InputMaybe<Scalars['Int']['input']>;
+  /** Page size (max 100) */
+  pageSize?: InputMaybe<Scalars['Int']['input']>;
+  /** Sort by: 'recent' (default) or 'popular' (most saved, then size) */
+  sortBy?: InputMaybe<Scalars['String']['input']>;
+  /** Whose playlists */
+  userId: Scalars['ID']['input'];
+};
+
 /** Paginated user search results. */
 export type UserSearchConnection = {
   __typename?: 'UserSearchConnection';
@@ -13624,6 +16502,15 @@ export type UserSearchResult = {
   recentAscentCount: Scalars['Int']['output'];
   /** The matching user profile */
   user: PublicUserProfile;
+};
+
+export type VerifyPartnerDeveloperEmailInput = {
+  /** The app owner whose current account email is marked as verified. */
+  developerUserId: Scalars['ID']['input'];
+  /** The address the admin checked, exactly as shown. Refused with EMAIL_CHANGED when the account's address differs. */
+  email: Scalars['String']['input'];
+  /** Kept in the audit only. The developer is not emailed. */
+  reason: Scalars['String']['input'];
 };
 
 /** Input for voting on an entity. */
@@ -13658,6 +16545,15 @@ export type VoteSummary = {
   voteScore: Scalars['Int']['output'];
 };
 
+/** Where an existing wall was found relative to the chosen gym. */
+export type WallCandidateSource =
+  /** Linked to a listing an admin merged into the chosen gym. */
+  | 'MERGED_LISTING'
+  /** Linked to another public, listed gym within 150 m. */
+  | 'NEARBY_LISTING'
+  /** Linked to the chosen gym. */
+  | 'SELECTED_GYM';
+
 /**
  * Event broadcast when a participant's phone successfully relays a climb to the
  * wall over BLE. Other clients use this confirmation to flip the queue-control-bar
@@ -13690,6 +16586,18 @@ export type WallDisconnected = {
   /** Stable participant id of the member whose connection was relaying the climb, or null for a system/crash backstop (WebSocket close) */
   disconnectedByParticipantId?: Maybe<Scalars['ID']['output']>;
 };
+
+/**
+ * How an existing wall compares with the setup the climber is entering. Angle is
+ * never compared.
+ */
+export type WallMatchKind =
+  /** Same layout, size and hold sets. */
+  | 'EXACT'
+  /** Same board type, another layout or size. Advisory only; never blocks a create. */
+  | 'LAYOUT_OR_SIZE_DIFFERS'
+  /** Same layout and size, different hold sets. */
+  | 'SETS_DIFFER';
 
 /**
  * Bounding box defining a board region for filtering climbs.
@@ -13794,6 +16702,7 @@ export type ResolversUnionTypes<_RefType extends Record<string, unknown>> = Reso
     | BoardClimbSet
     | BoardConnectionChanged
     | BoardHistoryUpdated
+    | BoardLayersChanged
     | BoardStatsUpdated;
   CommentEvent: CommentAdded | CommentDeleted | CommentUpdated;
   ControllerEvent: ControllerPing | ControllerQueueSync | LedUpdate;
@@ -13842,7 +16751,13 @@ export type ResolversTypes = ResolversObject<{
   AdminBoardsInput: AdminBoardsInput;
   AdminPartnerApp: ResolverTypeWrapper<AdminPartnerApp>;
   AdminPartnerAppConnection: ResolverTypeWrapper<AdminPartnerAppConnection>;
+  AdminPartnerAppHistoryAction: AdminPartnerAppHistoryAction;
+  AdminPartnerAppHistoryEntry: ResolverTypeWrapper<AdminPartnerAppHistoryEntry>;
+  AdminPartnerAppModerationResult: ResolverTypeWrapper<AdminPartnerAppModerationResult>;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
+  AdminPartnerDeveloperBan: ResolverTypeWrapper<AdminPartnerDeveloperBan>;
+  AdminPartnerDeveloperEmailResult: ResolverTypeWrapper<AdminPartnerDeveloperEmailResult>;
+  AdminPartnerDeveloperModerationResult: ResolverTypeWrapper<AdminPartnerDeveloperModerationResult>;
   AllUserPlaylistsResult: ResolverTypeWrapper<AllUserPlaylistsResult>;
   AnalyticsConsent: ResolverTypeWrapper<AnalyticsConsent>;
   Angle: ResolverTypeWrapper<Angle>;
@@ -13867,6 +16782,7 @@ export type ResolversTypes = ResolversObject<{
   AppleAdsAttributionResult: ResolverTypeWrapper<AppleAdsAttributionResult>;
   AppleAdsAttributionStatus: AppleAdsAttributionStatus;
   AppleAdsConsentInput: AppleAdsConsentInput;
+  ArrivalClimb: ResolverTypeWrapper<ArrivalClimb>;
   AscentFeedInput: AscentFeedInput;
   AscentFeedItem: ResolverTypeWrapper<AscentFeedItem>;
   AscentFeedResult: ResolverTypeWrapper<AscentFeedResult>;
@@ -13874,6 +16790,8 @@ export type ResolversTypes = ResolversObject<{
   AttachBoardToGymInput: AttachBoardToGymInput;
   AuroraCredential: ResolverTypeWrapper<AuroraCredential>;
   AuroraCredentialStatus: ResolverTypeWrapper<AuroraCredentialStatus>;
+  AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
+  BanPartnerDeveloperInput: BanPartnerDeveloperInput;
   BetaLink: ResolverTypeWrapper<BetaLink>;
   BetaLinkPreview: ResolverTypeWrapper<BetaLinkPreview>;
   BoardCandidate: ResolverTypeWrapper<BoardCandidate>;
@@ -13888,16 +16806,30 @@ export type ResolversTypes = ResolversObject<{
   BoardHistoryPage: ResolverTypeWrapper<BoardHistoryPage>;
   BoardHistoryUpdated: ResolverTypeWrapper<BoardHistoryUpdated>;
   BoardHoldOutlines: ResolverTypeWrapper<BoardHoldOutlines>;
+  BoardLayerPresence: ResolverTypeWrapper<BoardLayerPresence>;
+  BoardLayersChanged: ResolverTypeWrapper<BoardLayersChanged>;
+  BoardLayersSnapshot: ResolverTypeWrapper<BoardLayersSnapshot>;
   BoardLeaderboard: ResolverTypeWrapper<BoardLeaderboard>;
   BoardLeaderboardEntry: ResolverTypeWrapper<BoardLeaderboardEntry>;
   BoardLeaderboardInput: BoardLeaderboardInput;
   BoardPresenceClimb: ResolverTypeWrapper<BoardPresenceClimb>;
+  BoardPresenceClimbGrade: ResolverTypeWrapper<BoardPresenceClimbGrade>;
   BoardPresenceEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['BoardPresenceEvent']>;
   BoardPresenceHardestSend: ResolverTypeWrapper<BoardPresenceHardestSend>;
   BoardPresenceStats: ResolverTypeWrapper<BoardPresenceStats>;
   BoardQueuePreview: ResolverTypeWrapper<BoardQueuePreview>;
   BoardQueuePreviewItem: ResolverTypeWrapper<BoardQueuePreviewItem>;
+  BoardReportReason: BoardReportReason;
   BoardSerialConfig: ResolverTypeWrapper<BoardSerialConfig>;
+  BoardSetup: ResolverTypeWrapper<BoardSetup>;
+  BoardSetupChange: ResolverTypeWrapper<BoardSetupChange>;
+  BoardSetupChangeBoard: ResolverTypeWrapper<BoardSetupChangeBoard>;
+  BoardSetupChangeConnection: ResolverTypeWrapper<BoardSetupChangeConnection>;
+  BoardSetupChangeGym: ResolverTypeWrapper<BoardSetupChangeGym>;
+  BoardSetupChangeState: BoardSetupChangeState;
+  BoardSetupInput: BoardSetupInput;
+  BoardSetupOutcome: BoardSetupOutcome;
+  BoardSetupReviewReason: BoardSetupReviewReason;
   BoardShareLink: ResolverTypeWrapper<BoardShareLink>;
   BoardShareLinkPreview: ResolverTypeWrapper<BoardShareLinkPreview>;
   BoardShareLinkRedemption: ResolverTypeWrapper<BoardShareLinkRedemption>;
@@ -14002,6 +16934,21 @@ export type ResolversTypes = ResolversObject<{
   DeleteProposalInput: DeleteProposalInput;
   DetachBoardFromGymInput: DetachBoardFromGymInput;
   DeviceLogEntry: DeviceLogEntry;
+  DirectoryNotice: ResolverTypeWrapper<DirectoryNotice>;
+  DirectoryNoticeActorRole: DirectoryNoticeActorRole;
+  DirectoryReport: ResolverTypeWrapper<DirectoryReport>;
+  DirectoryReportConnection: ResolverTypeWrapper<DirectoryReportConnection>;
+  DirectoryReportNote: ResolverTypeWrapper<DirectoryReportNote>;
+  DirectoryReportOutcome: DirectoryReportOutcome;
+  DirectoryReportReason: DirectoryReportReason;
+  DirectoryReportRecipient: DirectoryReportRecipient;
+  DirectoryReportReporter: ResolverTypeWrapper<DirectoryReportReporter>;
+  DirectoryReportResolverRole: DirectoryReportResolverRole;
+  DirectoryReportStatus: DirectoryReportStatus;
+  DirectoryReportSubmitResult: ResolverTypeWrapper<DirectoryReportSubmitResult>;
+  DirectoryReportSubmitStatus: DirectoryReportSubmitStatus;
+  DirectoryReportTargetKind: DirectoryReportTargetKind;
+  DirectoryReportViewerRole: DirectoryReportViewerRole;
   DiscoverPlaylistsInput: DiscoverPlaylistsInput;
   DiscoverPlaylistsResult: ResolverTypeWrapper<DiscoverPlaylistsResult>;
   DiscoverablePlaylist: ResolverTypeWrapper<DiscoverablePlaylist>;
@@ -14018,8 +16965,13 @@ export type ResolversTypes = ResolversObject<{
   EventsReplayResponse: ResolverTypeWrapper<
     Omit<EventsReplayResponse, 'events'> & { events: Array<ResolversTypes['QueueEvent']> }
   >;
+  ExistingWallCandidate: ResolverTypeWrapper<ExistingWallCandidate>;
+  ExistingWallCandidates: ResolverTypeWrapper<ExistingWallCandidates>;
+  ExistingWallCandidatesInput: ExistingWallCandidatesInput;
+  ExistingWallCheck: ExistingWallCheck;
   FavoritesCount: ResolverTypeWrapper<FavoritesCount>;
   FeedbackContextInput: FeedbackContextInput;
+  FeedbackDiagnostics: ResolverTypeWrapper<FeedbackDiagnostics>;
   FinaliseCncOrderInput: FinaliseCncOrderInput;
   FindSimilarGymsInput: FindSimilarGymsInput;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
@@ -14041,6 +16993,12 @@ export type ResolversTypes = ResolversObject<{
   FollowingClimbAscentsResult: ResolverTypeWrapper<FollowingClimbAscentsResult>;
   FollowingClimbAscentsSummary: ResolverTypeWrapper<FollowingClimbAscentsSummary>;
   FreezeClimbInput: FreezeClimbInput;
+  FriendBoard: ResolverTypeWrapper<FriendBoard>;
+  FriendBoardAccess: FriendBoardAccess;
+  FriendBoardConnection: ResolverTypeWrapper<FriendBoardConnection>;
+  FriendBoardOwner: ResolverTypeWrapper<FriendBoardOwner>;
+  FriendBoardPreview: ResolverTypeWrapper<FriendBoardPreview>;
+  FriendsBoardsInput: FriendsBoardsInput;
   FrozenLocationSyncEntitiesInput: FrozenLocationSyncEntitiesInput;
   FrozenLocationSyncEntity: ResolverTypeWrapper<FrozenLocationSyncEntity>;
   FrozenLocationSyncEntityConnection: ResolverTypeWrapper<FrozenLocationSyncEntityConnection>;
@@ -14068,7 +17026,15 @@ export type ResolversTypes = ResolversObject<{
   GroupedNotificationConnection: ResolverTypeWrapper<GroupedNotificationConnection>;
   Gym: ResolverTypeWrapper<Gym>;
   GymActivityStatsRefreshResult: ResolverTypeWrapper<GymActivityStatsRefreshResult>;
+  GymAddressCoordinates: ResolverTypeWrapper<GymAddressCoordinates>;
+  GymAngleActivityCounts: ResolverTypeWrapper<GymAngleActivityCounts>;
+  GymAngleUsageRow: ResolverTypeWrapper<GymAngleUsageRow>;
+  GymBoardAngleUsage: ResolverTypeWrapper<GymBoardAngleUsage>;
   GymBoardSummary: ResolverTypeWrapper<GymBoardSummary>;
+  GymBusyHour: ResolverTypeWrapper<GymBusyHour>;
+  GymBusyTimes: ResolverTypeWrapper<GymBusyTimes>;
+  GymBusyTimesStatus: GymBusyTimesStatus;
+  GymBusyWeekday: ResolverTypeWrapper<GymBusyWeekday>;
   GymClaim: ResolverTypeWrapper<GymClaim>;
   GymClaimConnection: ResolverTypeWrapper<GymClaimConnection>;
   GymClaimDecision: GymClaimDecision;
@@ -14078,8 +17044,20 @@ export type ResolversTypes = ResolversObject<{
   GymClusterClaimStatus: GymClusterClaimStatus;
   GymConnection: ResolverTypeWrapper<GymConnection>;
   GymDayActivity: ResolverTypeWrapper<GymDayActivity>;
+  GymDeleteBlocker: GymDeleteBlocker;
+  GymDuplicateCheckInput: GymDuplicateCheckInput;
+  GymDuplicateCheckMode: GymDuplicateCheckMode;
+  GymGradeCollectionOption: ResolverTypeWrapper<GymGradeCollectionOption>;
+  GymGradeCollectionOptionsInput: GymGradeCollectionOptionsInput;
+  GymGradeCollectionPage: ResolverTypeWrapper<GymGradeCollectionPage>;
+  GymGradeComparison: ResolverTypeWrapper<GymGradeComparison>;
+  GymGradeComparisonBucket: ResolverTypeWrapper<GymGradeComparisonBucket>;
+  GymGradeInventoryBoard: ResolverTypeWrapper<GymGradeInventoryBoard>;
+  GymGradeInventoryKind: GymGradeInventoryKind;
+  GymGradeInventoryStatus: GymGradeInventoryStatus;
   GymKiosk: ResolverTypeWrapper<GymKiosk>;
   GymKioskBoard: ResolverTypeWrapper<GymKioskBoard>;
+  GymListingState: GymListingState;
   GymMember: ResolverTypeWrapper<GymMember>;
   GymMemberConnection: ResolverTypeWrapper<GymMemberConnection>;
   GymMemberRole: GymMemberRole;
@@ -14091,6 +17069,17 @@ export type ResolversTypes = ResolversObject<{
   GymOwnershipLookupResult: ResolverTypeWrapper<GymOwnershipLookupResult>;
   GymOwnershipSummary: ResolverTypeWrapper<GymOwnershipSummary>;
   GymOwnershipUserSummary: ResolverTypeWrapper<GymOwnershipUserSummary>;
+  GymReachCount: ResolverTypeWrapper<GymReachCount>;
+  GymReachCoverage: GymReachCoverage;
+  GymReachOverview: ResolverTypeWrapper<GymReachOverview>;
+  GymReachReturn: ResolverTypeWrapper<GymReachReturn>;
+  GymReachWeek: ResolverTypeWrapper<GymReachWeek>;
+  GymReachWindow: ResolverTypeWrapper<GymReachWindow>;
+  GymReportReason: GymReportReason;
+  GymReportingBoard: ResolverTypeWrapper<GymReportingBoard>;
+  GymReportingBoardConfig: ResolverTypeWrapper<GymReportingBoardConfig>;
+  GymReportingCoverage: ResolverTypeWrapper<GymReportingCoverage>;
+  GymSitemapEntry: ResolverTypeWrapper<GymSitemapEntry>;
   GymStats: ResolverTypeWrapper<GymStats>;
   GymStatsInput: GymStatsInput;
   GymStatsPeriod: GymStatsPeriod;
@@ -14102,6 +17091,9 @@ export type ResolversTypes = ResolversObject<{
   HoldOutlineOverride: ResolverTypeWrapper<HoldOutlineOverride>;
   HoldStat: ResolverTypeWrapper<HoldStat>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  InstagramArtworkInput: InstagramArtworkInput;
+  InstagramArtworkKind: InstagramArtworkKind;
+  InstagramArtworkStyle: InstagramArtworkStyle;
   InstagramBetaAmbiguous: ResolverTypeWrapper<InstagramBetaAmbiguous>;
   InstagramBetaCandidate: ResolverTypeWrapper<InstagramBetaCandidate>;
   InstagramBetaMatch: ResolverTypeWrapper<InstagramBetaMatch>;
@@ -14111,7 +17103,9 @@ export type ResolversTypes = ResolversObject<{
   InstagramScanPostInput: InstagramScanPostInput;
   Int: ResolverTypeWrapper<Scalars['Int']['output']>;
   IntegrationExportResult: ResolverTypeWrapper<IntegrationExportResult>;
+  IntegrationExportState: IntegrationExportState;
   IntegrationProvider: IntegrationProvider;
+  IntegrationSessionPreview: ResolverTypeWrapper<IntegrationSessionPreview>;
   IntegrationStatus: ResolverTypeWrapper<IntegrationStatus>;
   JSON: ResolverTypeWrapper<Scalars['JSON']['output']>;
   KioskHeartbeatInput: KioskHeartbeatInput;
@@ -14128,6 +17122,14 @@ export type ResolversTypes = ResolversObject<{
   LiveSessionReason: LiveSessionReason;
   LiveSessionUser: ResolverTypeWrapper<LiveSessionUser>;
   LocationSyncEntityType: LocationSyncEntityType;
+  LogbookArrival: ResolverTypeWrapper<LogbookArrival>;
+  LogbookArrivalGradeCount: ResolverTypeWrapper<LogbookArrivalGradeCount>;
+  LogbookImportAudience: LogbookImportAudience;
+  LogbookImportOffer: ResolverTypeWrapper<LogbookImportOffer>;
+  LogbookImportOfferEvent: LogbookImportOfferEvent;
+  LogbookImportState: LogbookImportState;
+  LogbookImportStatus: ResolverTypeWrapper<LogbookImportStatus>;
+  LogbookSession: ResolverTypeWrapper<LogbookSession>;
   LoggedSetter: ResolverTypeWrapper<LoggedSetter>;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: ResolverTypeWrapper<MergeGymsResult>;
@@ -14140,6 +17142,9 @@ export type ResolversTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: ResolverTypeWrapper<MyGymClaim>;
   MyGymsInput: MyGymsInput;
+  NewBenchmarkClimb: ResolverTypeWrapper<NewBenchmarkClimb>;
+  NewBenchmarkShelf: ResolverTypeWrapper<NewBenchmarkShelf>;
+  NewBenchmarkShelfBoard: ResolverTypeWrapper<NewBenchmarkShelfBoard>;
   NewClimbCreatedEvent: ResolverTypeWrapper<NewClimbCreatedEvent>;
   NewClimbFeedInput: NewClimbFeedInput;
   NewClimbFeedItem: ResolverTypeWrapper<NewClimbFeedItem>;
@@ -14157,6 +17162,9 @@ export type ResolversTypes = ResolversObject<{
   OAuthClientCredentials: ResolverTypeWrapper<OAuthClientCredentials>;
   ObservedBoardSerialInput: ObservedBoardSerialInput;
   ObservedBoardSerialMatch: ResolverTypeWrapper<ObservedBoardSerialMatch>;
+  OfflineWriteDeliveryReceipt: ResolverTypeWrapper<OfflineWriteDeliveryReceipt>;
+  OfflineWriteObservationInput: OfflineWriteObservationInput;
+  OfflineWriteReleaseInput: OfflineWriteReleaseInput;
   OrphanGym: ResolverTypeWrapper<OrphanGym>;
   OrphanGymConnection: ResolverTypeWrapper<OrphanGymConnection>;
   OrphanGymsInput: OrphanGymsInput;
@@ -14177,8 +17185,14 @@ export type ResolversTypes = ResolversObject<{
   PlaylistClimbSort: PlaylistClimbSort;
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: ResolverTypeWrapper<PlaylistClimbsResult>;
+  PlaylistCoverClimb: ResolverTypeWrapper<PlaylistCoverClimb>;
   PlaylistCreator: ResolverTypeWrapper<PlaylistCreator>;
+  PlaylistCreatorSummary: ResolverTypeWrapper<PlaylistCreatorSummary>;
   PlaylistGradeSummary: ResolverTypeWrapper<PlaylistGradeSummary>;
+  PlaylistLayoutCount: ResolverTypeWrapper<PlaylistLayoutCount>;
+  PlaylistLibrarySource: PlaylistLibrarySource;
+  PlaylistScopeCounts: ResolverTypeWrapper<PlaylistScopeCounts>;
+  PlaylistScopeCountsInput: PlaylistScopeCountsInput;
   PlaylistSetter: ResolverTypeWrapper<PlaylistSetter>;
   PlaylistSettersInput: PlaylistSettersInput;
   PopularBoardConfig: ResolverTypeWrapper<PopularBoardConfig>;
@@ -14196,7 +17210,44 @@ export type ResolversTypes = ResolversObject<{
   PrivacyResourceGrant: ResolverTypeWrapper<PrivacyResourceGrant>;
   PrivacyResourceKind: PrivacyResourceKind;
   PrivacySettings: ResolverTypeWrapper<PrivacySettings>;
+  ProfileAngleCount: ResolverTypeWrapper<ProfileAngleCount>;
+  ProfileBenchmarkClimb: ResolverTypeWrapper<ProfileBenchmarkClimb>;
+  ProfileBenchmarkGrade: ResolverTypeWrapper<ProfileBenchmarkGrade>;
+  ProfileBenchmarkPeriod: ResolverTypeWrapper<ProfileBenchmarkPeriod>;
+  ProfileBenchmarkSetup: ResolverTypeWrapper<ProfileBenchmarkSetup>;
+  ProfileBenchmarkSetupInput: ProfileBenchmarkSetupInput;
+  ProfileBenchmarkTotals: ResolverTypeWrapper<ProfileBenchmarkTotals>;
+  ProfileBenchmarks: ResolverTypeWrapper<ProfileBenchmarks>;
+  ProfileBenchmarksInput: ProfileBenchmarksInput;
+  ProfileBoardCount: ResolverTypeWrapper<ProfileBoardCount>;
+  ProfileConsistency: ResolverTypeWrapper<ProfileConsistency>;
+  ProfileGradePyramidRow: ResolverTypeWrapper<ProfileGradePyramidRow>;
+  ProfileGradeRef: ResolverTypeWrapper<ProfileGradeRef>;
+  ProfileHeroParams: ResolverTypeWrapper<ProfileHeroParams>;
+  ProfileHeroSentence: ResolverTypeWrapper<ProfileHeroSentence>;
+  ProfileMonthEntry: ResolverTypeWrapper<ProfileMonthEntry>;
+  ProfileRecap: ResolverTypeWrapper<ProfileRecap>;
+  ProfileRecapBusiestDay: ResolverTypeWrapper<ProfileRecapBusiestDay>;
+  ProfileRecapKind: ProfileRecapKind;
+  ProfileRecapSession: ResolverTypeWrapper<ProfileRecapSession>;
+  ProfileRecapShareLink: ResolverTypeWrapper<ProfileRecapShareLink>;
+  ProfileRecapShareLinkInput: ProfileRecapShareLinkInput;
+  ProfileRecapTile: ResolverTypeWrapper<ProfileRecapTile>;
   ProfileStats: ResolverTypeWrapper<ProfileStats>;
+  ProfileSummary: ResolverTypeWrapper<ProfileSummary>;
+  ProfileSummaryInput: ProfileSummaryInput;
+  ProfileSummaryPeriod: ProfileSummaryPeriod;
+  ProfileSummaryScope: ResolverTypeWrapper<ProfileSummaryScope>;
+  ProfileSummaryTotals: ResolverTypeWrapper<ProfileSummaryTotals>;
+  ProfileTopSend: ResolverTypeWrapper<ProfileTopSend>;
+  ProfileWeekEntry: ResolverTypeWrapper<ProfileWeekEntry>;
+  ProfileYearRecap: ResolverTypeWrapper<ProfileYearRecap>;
+  ProfileYearRecapBoard: ResolverTypeWrapper<ProfileYearRecapBoard>;
+  ProfileYearRecapBoardShare: ResolverTypeWrapper<ProfileYearRecapBoardShare>;
+  ProfileYearRecapMonth: ResolverTypeWrapper<ProfileYearRecapMonth>;
+  ProfileYearRecapResult: ResolverTypeWrapper<ProfileYearRecapResult>;
+  ProfileYearRecapStatus: ProfileYearRecapStatus;
+  ProfileYearRecapTopBoard: ResolverTypeWrapper<ProfileYearRecapTopBoard>;
   Proposal: ResolverTypeWrapper<Proposal>;
   ProposalConnection: ResolverTypeWrapper<ProposalConnection>;
   ProposalReportReleaseContext: ResolverTypeWrapper<ProposalReportReleaseContext>;
@@ -14205,6 +17256,8 @@ export type ResolversTypes = ResolversObject<{
   ProposalVoteSummary: ResolverTypeWrapper<ProposalVoteSummary>;
   ProposeSprayWallResetInput: ProposeSprayWallResetInput;
   ProviderSyncRequest: ResolverTypeWrapper<ProviderSyncRequest>;
+  PublicClimbRelatedContent: ResolverTypeWrapper<PublicClimbRelatedContent>;
+  PublicClimbRelatedContentInput: PublicClimbRelatedContentInput;
   PublicUserProfile: ResolverTypeWrapper<PublicUserProfile>;
   PublishSprayWallVersionInput: PublishSprayWallVersionInput;
   QaLabel: ResolverTypeWrapper<QaLabel>;
@@ -14227,6 +17280,8 @@ export type ResolversTypes = ResolversObject<{
   RecentBetaLink: ResolverTypeWrapper<RecentBetaLink>;
   RecordBoardOpenedInput: RecordBoardOpenedInput;
   RecordBoardSerialInput: RecordBoardSerialInput;
+  RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
+  RecordOfflineWriteObservationsResult: ResolverTypeWrapper<RecordOfflineWriteObservationsResult>;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
   RegisterControllerInput: RegisterControllerInput;
   RegisterNotificationDeviceInput: RegisterNotificationDeviceInput;
@@ -14238,6 +17293,8 @@ export type ResolversTypes = ResolversObject<{
   RemoveSprayWallHoldsInput: RemoveSprayWallHoldsInput;
   RenderBoardConfig: ResolverTypeWrapper<RenderBoardConfig>;
   ReorderPlaylistClimbInput: ReorderPlaylistClimbInput;
+  ReportBoardInput: ReportBoardInput;
+  ReportBoardLayerInput: ReportBoardLayerInput;
   ReportClimbInput: ReportClimbInput;
   ReportClimbKind: ReportClimbKind;
   ReportClimbResult: ResolverTypeWrapper<ReportClimbResult>;
@@ -14245,15 +17302,19 @@ export type ResolversTypes = ResolversObject<{
   ReportGymDuplicateInput: ReportGymDuplicateInput;
   ReportGymDuplicateResult: ResolverTypeWrapper<ReportGymDuplicateResult>;
   ReportGymDuplicateStatus: ReportGymDuplicateStatus;
+  ReportGymInput: ReportGymInput;
   ReportSprayWallInput: ReportSprayWallInput;
   RequestGymClaimInput: RequestGymClaimInput;
   RequestGymClaimResult: ResolverTypeWrapper<RequestGymClaimResult>;
   RequestSprayWallDetectionInput: RequestSprayWallDetectionInput;
   ResetSprayWallInput: ResetSprayWallInput;
   ResolveBoardResult: ResolverTypeWrapper<ResolveBoardResult>;
+  ResolveDirectoryReportInput: ResolveDirectoryReportInput;
   ResolveProposalInput: ResolveProposalInput;
   ResolvedBoard: ResolverTypeWrapper<ResolvedBoard>;
   ResourcePrivacySettings: ResolverTypeWrapper<ResourcePrivacySettings>;
+  RevertGymClaimInput: RevertGymClaimInput;
+  RevertGymClaimResult: ResolverTypeWrapper<RevertGymClaimResult>;
   ReviewGymClaimInput: ReviewGymClaimInput;
   RevokeGymWriteAccessInput: RevokeGymWriteAccessInput;
   RevokeRoleInput: RevokeRoleInput;
@@ -14261,6 +17322,7 @@ export type ResolversTypes = ResolversObject<{
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: ResolverTypeWrapper<SaveClimbResult>;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
+  SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
   SaveTickInput: SaveTickInput;
   SearchBoardsInput: SearchBoardsInput;
@@ -14271,9 +17333,12 @@ export type ResolversTypes = ResolversObject<{
   SendAppBugReportMessageInput: SendAppBugReportMessageInput;
   SendDeviceLogsInput: SendDeviceLogsInput;
   SendDeviceLogsResponse: ResolverTypeWrapper<SendDeviceLogsResponse>;
+  SerialBoardRequestCard: ResolverTypeWrapper<SerialBoardRequestCard>;
   Session: ResolverTypeWrapper<Session>;
+  SessionArtworkScope: SessionArtworkScope;
   SessionBoardPathChanged: ResolverTypeWrapper<SessionBoardPathChanged>;
   SessionBoardSerialChanged: ResolverTypeWrapper<SessionBoardSerialChanged>;
+  SessionCardFormat: SessionCardFormat;
   SessionConnectionState: SessionConnectionState;
   SessionDetail: ResolverTypeWrapper<SessionDetail>;
   SessionDetailTick: ResolverTypeWrapper<SessionDetailTick>;
@@ -14315,10 +17380,14 @@ export type ResolversTypes = ResolversObject<{
   SetAnalyticsConsentInput: SetAnalyticsConsentInput;
   SetCommunitySettingInput: SetCommunitySettingInput;
   SetContentAudienceInput: SetContentAudienceInput;
+  SetGymGradeCollectionInput: SetGymGradeCollectionInput;
+  SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
+  SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
   SetSessionRestCadencePayload: ResolverTypeWrapper<SetSessionRestCadencePayload>;
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: ResolverTypeWrapper<SetterAvatar>;
   SetterClimb: ResolverTypeWrapper<SetterClimb>;
   SetterClimbsConnection: ResolverTypeWrapper<SetterClimbsConnection>;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -14327,6 +17396,7 @@ export type ResolversTypes = ResolversObject<{
   SetterProfile: ResolverTypeWrapper<SetterProfile>;
   SetterProfileInput: SetterProfileInput;
   SetterSearchResult: ResolverTypeWrapper<SetterSearchResult>;
+  SetterSitemapSummaryRefreshResult: ResolverTypeWrapper<SetterSitemapSummaryRefreshResult>;
   SetterStat: ResolverTypeWrapper<SetterStat>;
   SetterStatsInput: SetterStatsInput;
   SimilarClimb: ResolverTypeWrapper<SimilarClimb>;
@@ -14367,6 +17437,7 @@ export type ResolversTypes = ResolversObject<{
   SprayWallHold: ResolverTypeWrapper<SprayWallHold>;
   SprayWallHoldInput: SprayWallHoldInput;
   SprayWallHoldUsage: ResolverTypeWrapper<SprayWallHoldUsage>;
+  SprayWallHoldUsageSummary: ResolverTypeWrapper<SprayWallHoldUsageSummary>;
   SprayWallImportProgress: ResolverTypeWrapper<SprayWallImportProgress>;
   SprayWallKeptDecisionInput: SprayWallKeptDecisionInput;
   SprayWallLedSetup: ResolverTypeWrapper<SprayWallLedSetup>;
@@ -14394,6 +17465,7 @@ export type ResolversTypes = ResolversObject<{
   SubmitAppFeedbackInput: SubmitAppFeedbackInput;
   SubmitQaVerdictInput: SubmitQaVerdictInput;
   Subscription: ResolverTypeWrapper<{}>;
+  SuspendPartnerAppInput: SuspendPartnerAppInput;
   SyncAudience: SyncAudience;
   SyncClimbDocuments: ResolverTypeWrapper<SyncClimbDocuments>;
   SyncCursor: ResolverTypeWrapper<SyncCursor>;
@@ -14404,12 +17476,16 @@ export type ResolversTypes = ResolversObject<{
   Tick: ResolverTypeWrapper<Tick>;
   TickBoardOption: ResolverTypeWrapper<TickBoardOption>;
   TickBoardOptions: ResolverTypeWrapper<TickBoardOptions>;
+  TickReportingTimeInput: TickReportingTimeInput;
+  TickReportingTimePrecision: TickReportingTimePrecision;
   TickStatus: TickStatus;
   TimePeriod: TimePeriod;
   ToggleFavoriteInput: ToggleFavoriteInput;
   ToggleFavoriteResult: ResolverTypeWrapper<ToggleFavoriteResult>;
+  UnbanPartnerDeveloperInput: UnbanPartnerDeveloperInput;
   UnifiedSearchConnection: ResolverTypeWrapper<UnifiedSearchConnection>;
   UnifiedSearchResult: ResolverTypeWrapper<UnifiedSearchResult>;
+  UnsuspendPartnerAppInput: UnsuspendPartnerAppInput;
   UpdateAppFeedbackStatusInput: UpdateAppFeedbackStatusInput;
   UpdateBoardInput: UpdateBoardInput;
   UpdateClimbInput: UpdateClimbInput;
@@ -14434,6 +17510,7 @@ export type ResolversTypes = ResolversObject<{
   UserBoard: ResolverTypeWrapper<UserBoard>;
   UserBoardConnection: ResolverTypeWrapper<UserBoardConnection>;
   UserClimbPercentile: ResolverTypeWrapper<UserClimbPercentile>;
+  UserClimbVisibility: UserClimbVisibility;
   UserClimbsInput: UserClimbsInput;
   UserDataExportDownloadLink: ResolverTypeWrapper<UserDataExportDownloadLink>;
   UserDataExportFile: ResolverTypeWrapper<UserDataExportFile>;
@@ -14445,13 +17522,17 @@ export type ResolversTypes = ResolversObject<{
   UserLoggedSettersInput: UserLoggedSettersInput;
   UserPresenceChanged: ResolverTypeWrapper<UserPresenceChanged>;
   UserProfile: ResolverTypeWrapper<UserProfile>;
+  UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: ResolverTypeWrapper<UserSearchConnection>;
   UserSearchResult: ResolverTypeWrapper<UserSearchResult>;
+  VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
   VoteSummary: ResolverTypeWrapper<VoteSummary>;
+  WallCandidateSource: WallCandidateSource;
   WallConfirmedClimb: ResolverTypeWrapper<WallConfirmedClimb>;
   WallDisconnected: ResolverTypeWrapper<WallDisconnected>;
+  WallMatchKind: WallMatchKind;
   ZoneBoxInput: ZoneBoxInput;
   ZoneMatchMode: ZoneMatchMode;
 }>;
@@ -14474,7 +17555,12 @@ export type ResolversParentTypes = ResolversObject<{
   AdminBoardsInput: AdminBoardsInput;
   AdminPartnerApp: AdminPartnerApp;
   AdminPartnerAppConnection: AdminPartnerAppConnection;
+  AdminPartnerAppHistoryEntry: AdminPartnerAppHistoryEntry;
+  AdminPartnerAppModerationResult: AdminPartnerAppModerationResult;
   AdminPartnerAppsInput: AdminPartnerAppsInput;
+  AdminPartnerDeveloperBan: AdminPartnerDeveloperBan;
+  AdminPartnerDeveloperEmailResult: AdminPartnerDeveloperEmailResult;
+  AdminPartnerDeveloperModerationResult: AdminPartnerDeveloperModerationResult;
   AllUserPlaylistsResult: AllUserPlaylistsResult;
   AnalyticsConsent: AnalyticsConsent;
   Angle: Angle;
@@ -14494,6 +17580,7 @@ export type ResolversParentTypes = ResolversObject<{
   AppleAdsAttribution: AppleAdsAttribution;
   AppleAdsAttributionResult: AppleAdsAttributionResult;
   AppleAdsConsentInput: AppleAdsConsentInput;
+  ArrivalClimb: ArrivalClimb;
   AscentFeedInput: AscentFeedInput;
   AscentFeedItem: AscentFeedItem;
   AscentFeedResult: AscentFeedResult;
@@ -14501,6 +17588,8 @@ export type ResolversParentTypes = ResolversObject<{
   AttachBoardToGymInput: AttachBoardToGymInput;
   AuroraCredential: AuroraCredential;
   AuroraCredentialStatus: AuroraCredentialStatus;
+  AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
+  BanPartnerDeveloperInput: BanPartnerDeveloperInput;
   BetaLink: BetaLink;
   BetaLinkPreview: BetaLinkPreview;
   BoardCandidate: BoardCandidate;
@@ -14515,16 +17604,26 @@ export type ResolversParentTypes = ResolversObject<{
   BoardHistoryPage: BoardHistoryPage;
   BoardHistoryUpdated: BoardHistoryUpdated;
   BoardHoldOutlines: BoardHoldOutlines;
+  BoardLayerPresence: BoardLayerPresence;
+  BoardLayersChanged: BoardLayersChanged;
+  BoardLayersSnapshot: BoardLayersSnapshot;
   BoardLeaderboard: BoardLeaderboard;
   BoardLeaderboardEntry: BoardLeaderboardEntry;
   BoardLeaderboardInput: BoardLeaderboardInput;
   BoardPresenceClimb: BoardPresenceClimb;
+  BoardPresenceClimbGrade: BoardPresenceClimbGrade;
   BoardPresenceEvent: ResolversUnionTypes<ResolversParentTypes>['BoardPresenceEvent'];
   BoardPresenceHardestSend: BoardPresenceHardestSend;
   BoardPresenceStats: BoardPresenceStats;
   BoardQueuePreview: BoardQueuePreview;
   BoardQueuePreviewItem: BoardQueuePreviewItem;
   BoardSerialConfig: BoardSerialConfig;
+  BoardSetup: BoardSetup;
+  BoardSetupChange: BoardSetupChange;
+  BoardSetupChangeBoard: BoardSetupChangeBoard;
+  BoardSetupChangeConnection: BoardSetupChangeConnection;
+  BoardSetupChangeGym: BoardSetupChangeGym;
+  BoardSetupInput: BoardSetupInput;
   BoardShareLink: BoardShareLink;
   BoardShareLinkPreview: BoardShareLinkPreview;
   BoardShareLinkRedemption: BoardShareLinkRedemption;
@@ -14620,6 +17719,12 @@ export type ResolversParentTypes = ResolversObject<{
   DeleteProposalInput: DeleteProposalInput;
   DetachBoardFromGymInput: DetachBoardFromGymInput;
   DeviceLogEntry: DeviceLogEntry;
+  DirectoryNotice: DirectoryNotice;
+  DirectoryReport: DirectoryReport;
+  DirectoryReportConnection: DirectoryReportConnection;
+  DirectoryReportNote: DirectoryReportNote;
+  DirectoryReportReporter: DirectoryReportReporter;
+  DirectoryReportSubmitResult: DirectoryReportSubmitResult;
   DiscoverPlaylistsInput: DiscoverPlaylistsInput;
   DiscoverPlaylistsResult: DiscoverPlaylistsResult;
   DiscoverablePlaylist: DiscoverablePlaylist;
@@ -14631,8 +17736,12 @@ export type ResolversParentTypes = ResolversObject<{
   DuplicateGymClustersInput: DuplicateGymClustersInput;
   DuplicateGymMember: DuplicateGymMember;
   EventsReplayResponse: Omit<EventsReplayResponse, 'events'> & { events: Array<ResolversParentTypes['QueueEvent']> };
+  ExistingWallCandidate: ExistingWallCandidate;
+  ExistingWallCandidates: ExistingWallCandidates;
+  ExistingWallCandidatesInput: ExistingWallCandidatesInput;
   FavoritesCount: FavoritesCount;
   FeedbackContextInput: FeedbackContextInput;
+  FeedbackDiagnostics: FeedbackDiagnostics;
   FinaliseCncOrderInput: FinaliseCncOrderInput;
   FindSimilarGymsInput: FindSimilarGymsInput;
   Float: Scalars['Float']['output'];
@@ -14654,6 +17763,11 @@ export type ResolversParentTypes = ResolversObject<{
   FollowingClimbAscentsResult: FollowingClimbAscentsResult;
   FollowingClimbAscentsSummary: FollowingClimbAscentsSummary;
   FreezeClimbInput: FreezeClimbInput;
+  FriendBoard: FriendBoard;
+  FriendBoardConnection: FriendBoardConnection;
+  FriendBoardOwner: FriendBoardOwner;
+  FriendBoardPreview: FriendBoardPreview;
+  FriendsBoardsInput: FriendsBoardsInput;
   FrozenLocationSyncEntitiesInput: FrozenLocationSyncEntitiesInput;
   FrozenLocationSyncEntity: FrozenLocationSyncEntity;
   FrozenLocationSyncEntityConnection: FrozenLocationSyncEntityConnection;
@@ -14681,11 +17795,25 @@ export type ResolversParentTypes = ResolversObject<{
   GroupedNotificationConnection: GroupedNotificationConnection;
   Gym: Gym;
   GymActivityStatsRefreshResult: GymActivityStatsRefreshResult;
+  GymAddressCoordinates: GymAddressCoordinates;
+  GymAngleActivityCounts: GymAngleActivityCounts;
+  GymAngleUsageRow: GymAngleUsageRow;
+  GymBoardAngleUsage: GymBoardAngleUsage;
   GymBoardSummary: GymBoardSummary;
+  GymBusyHour: GymBusyHour;
+  GymBusyTimes: GymBusyTimes;
+  GymBusyWeekday: GymBusyWeekday;
   GymClaim: GymClaim;
   GymClaimConnection: GymClaimConnection;
   GymConnection: GymConnection;
   GymDayActivity: GymDayActivity;
+  GymDuplicateCheckInput: GymDuplicateCheckInput;
+  GymGradeCollectionOption: GymGradeCollectionOption;
+  GymGradeCollectionOptionsInput: GymGradeCollectionOptionsInput;
+  GymGradeCollectionPage: GymGradeCollectionPage;
+  GymGradeComparison: GymGradeComparison;
+  GymGradeComparisonBucket: GymGradeComparisonBucket;
+  GymGradeInventoryBoard: GymGradeInventoryBoard;
   GymKiosk: GymKiosk;
   GymKioskBoard: GymKioskBoard;
   GymMember: GymMember;
@@ -14697,6 +17825,15 @@ export type ResolversParentTypes = ResolversObject<{
   GymOwnershipLookupResult: GymOwnershipLookupResult;
   GymOwnershipSummary: GymOwnershipSummary;
   GymOwnershipUserSummary: GymOwnershipUserSummary;
+  GymReachCount: GymReachCount;
+  GymReachOverview: GymReachOverview;
+  GymReachReturn: GymReachReturn;
+  GymReachWeek: GymReachWeek;
+  GymReachWindow: GymReachWindow;
+  GymReportingBoard: GymReportingBoard;
+  GymReportingBoardConfig: GymReportingBoardConfig;
+  GymReportingCoverage: GymReportingCoverage;
+  GymSitemapEntry: GymSitemapEntry;
   GymStats: GymStats;
   GymStatsInput: GymStatsInput;
   GymStatsWindow: GymStatsWindow;
@@ -14705,6 +17842,7 @@ export type ResolversParentTypes = ResolversObject<{
   HoldOutlineOverride: HoldOutlineOverride;
   HoldStat: HoldStat;
   ID: Scalars['ID']['output'];
+  InstagramArtworkInput: InstagramArtworkInput;
   InstagramBetaAmbiguous: InstagramBetaAmbiguous;
   InstagramBetaCandidate: InstagramBetaCandidate;
   InstagramBetaMatch: InstagramBetaMatch;
@@ -14714,6 +17852,7 @@ export type ResolversParentTypes = ResolversObject<{
   InstagramScanPostInput: InstagramScanPostInput;
   Int: Scalars['Int']['output'];
   IntegrationExportResult: IntegrationExportResult;
+  IntegrationSessionPreview: IntegrationSessionPreview;
   IntegrationStatus: IntegrationStatus;
   JSON: Scalars['JSON']['output'];
   KioskHeartbeatInput: KioskHeartbeatInput;
@@ -14728,6 +17867,11 @@ export type ResolversParentTypes = ResolversObject<{
   LiveSessionBoard: LiveSessionBoard;
   LiveSessionClimb: LiveSessionClimb;
   LiveSessionUser: LiveSessionUser;
+  LogbookArrival: LogbookArrival;
+  LogbookArrivalGradeCount: LogbookArrivalGradeCount;
+  LogbookImportOffer: LogbookImportOffer;
+  LogbookImportStatus: LogbookImportStatus;
+  LogbookSession: LogbookSession;
   LoggedSetter: LoggedSetter;
   MergeGymsInput: MergeGymsInput;
   MergeGymsResult: MergeGymsResult;
@@ -14739,6 +17883,9 @@ export type ResolversParentTypes = ResolversObject<{
   MyBoardsInput: MyBoardsInput;
   MyGymClaim: MyGymClaim;
   MyGymsInput: MyGymsInput;
+  NewBenchmarkClimb: NewBenchmarkClimb;
+  NewBenchmarkShelf: NewBenchmarkShelf;
+  NewBenchmarkShelfBoard: NewBenchmarkShelfBoard;
   NewClimbCreatedEvent: NewClimbCreatedEvent;
   NewClimbFeedInput: NewClimbFeedInput;
   NewClimbFeedItem: NewClimbFeedItem;
@@ -14753,6 +17900,9 @@ export type ResolversParentTypes = ResolversObject<{
   OAuthClientCredentials: OAuthClientCredentials;
   ObservedBoardSerialInput: ObservedBoardSerialInput;
   ObservedBoardSerialMatch: ObservedBoardSerialMatch;
+  OfflineWriteDeliveryReceipt: OfflineWriteDeliveryReceipt;
+  OfflineWriteObservationInput: OfflineWriteObservationInput;
+  OfflineWriteReleaseInput: OfflineWriteReleaseInput;
   OrphanGym: OrphanGym;
   OrphanGymConnection: OrphanGymConnection;
   OrphanGymsInput: OrphanGymsInput;
@@ -14772,8 +17922,13 @@ export type ResolversParentTypes = ResolversObject<{
   PlaylistClimb: PlaylistClimb;
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: PlaylistClimbsResult;
+  PlaylistCoverClimb: PlaylistCoverClimb;
   PlaylistCreator: PlaylistCreator;
+  PlaylistCreatorSummary: PlaylistCreatorSummary;
   PlaylistGradeSummary: PlaylistGradeSummary;
+  PlaylistLayoutCount: PlaylistLayoutCount;
+  PlaylistScopeCounts: PlaylistScopeCounts;
+  PlaylistScopeCountsInput: PlaylistScopeCountsInput;
   PlaylistSetter: PlaylistSetter;
   PlaylistSettersInput: PlaylistSettersInput;
   PopularBoardConfig: PopularBoardConfig;
@@ -14785,13 +17940,49 @@ export type ResolversParentTypes = ResolversObject<{
   PrivacyRelationship: PrivacyRelationship;
   PrivacyResourceGrant: PrivacyResourceGrant;
   PrivacySettings: PrivacySettings;
+  ProfileAngleCount: ProfileAngleCount;
+  ProfileBenchmarkClimb: ProfileBenchmarkClimb;
+  ProfileBenchmarkGrade: ProfileBenchmarkGrade;
+  ProfileBenchmarkPeriod: ProfileBenchmarkPeriod;
+  ProfileBenchmarkSetup: ProfileBenchmarkSetup;
+  ProfileBenchmarkSetupInput: ProfileBenchmarkSetupInput;
+  ProfileBenchmarkTotals: ProfileBenchmarkTotals;
+  ProfileBenchmarks: ProfileBenchmarks;
+  ProfileBenchmarksInput: ProfileBenchmarksInput;
+  ProfileBoardCount: ProfileBoardCount;
+  ProfileConsistency: ProfileConsistency;
+  ProfileGradePyramidRow: ProfileGradePyramidRow;
+  ProfileGradeRef: ProfileGradeRef;
+  ProfileHeroParams: ProfileHeroParams;
+  ProfileHeroSentence: ProfileHeroSentence;
+  ProfileMonthEntry: ProfileMonthEntry;
+  ProfileRecap: ProfileRecap;
+  ProfileRecapBusiestDay: ProfileRecapBusiestDay;
+  ProfileRecapSession: ProfileRecapSession;
+  ProfileRecapShareLink: ProfileRecapShareLink;
+  ProfileRecapShareLinkInput: ProfileRecapShareLinkInput;
+  ProfileRecapTile: ProfileRecapTile;
   ProfileStats: ProfileStats;
+  ProfileSummary: ProfileSummary;
+  ProfileSummaryInput: ProfileSummaryInput;
+  ProfileSummaryScope: ProfileSummaryScope;
+  ProfileSummaryTotals: ProfileSummaryTotals;
+  ProfileTopSend: ProfileTopSend;
+  ProfileWeekEntry: ProfileWeekEntry;
+  ProfileYearRecap: ProfileYearRecap;
+  ProfileYearRecapBoard: ProfileYearRecapBoard;
+  ProfileYearRecapBoardShare: ProfileYearRecapBoardShare;
+  ProfileYearRecapMonth: ProfileYearRecapMonth;
+  ProfileYearRecapResult: ProfileYearRecapResult;
+  ProfileYearRecapTopBoard: ProfileYearRecapTopBoard;
   Proposal: Proposal;
   ProposalConnection: ProposalConnection;
   ProposalReportReleaseContext: ProposalReportReleaseContext;
   ProposalVoteSummary: ProposalVoteSummary;
   ProposeSprayWallResetInput: ProposeSprayWallResetInput;
   ProviderSyncRequest: ProviderSyncRequest;
+  PublicClimbRelatedContent: PublicClimbRelatedContent;
+  PublicClimbRelatedContentInput: PublicClimbRelatedContentInput;
   PublicUserProfile: PublicUserProfile;
   PublishSprayWallVersionInput: PublishSprayWallVersionInput;
   QaLabel: QaLabel;
@@ -14812,6 +18003,8 @@ export type ResolversParentTypes = ResolversObject<{
   RecentBetaLink: RecentBetaLink;
   RecordBoardOpenedInput: RecordBoardOpenedInput;
   RecordBoardSerialInput: RecordBoardSerialInput;
+  RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
+  RecordOfflineWriteObservationsResult: RecordOfflineWriteObservationsResult;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
   RegisterControllerInput: RegisterControllerInput;
   RegisterNotificationDeviceInput: RegisterNotificationDeviceInput;
@@ -14823,19 +18016,25 @@ export type ResolversParentTypes = ResolversObject<{
   RemoveSprayWallHoldsInput: RemoveSprayWallHoldsInput;
   RenderBoardConfig: RenderBoardConfig;
   ReorderPlaylistClimbInput: ReorderPlaylistClimbInput;
+  ReportBoardInput: ReportBoardInput;
+  ReportBoardLayerInput: ReportBoardLayerInput;
   ReportClimbInput: ReportClimbInput;
   ReportClimbResult: ReportClimbResult;
   ReportGymDuplicateInput: ReportGymDuplicateInput;
   ReportGymDuplicateResult: ReportGymDuplicateResult;
+  ReportGymInput: ReportGymInput;
   ReportSprayWallInput: ReportSprayWallInput;
   RequestGymClaimInput: RequestGymClaimInput;
   RequestGymClaimResult: RequestGymClaimResult;
   RequestSprayWallDetectionInput: RequestSprayWallDetectionInput;
   ResetSprayWallInput: ResetSprayWallInput;
   ResolveBoardResult: ResolveBoardResult;
+  ResolveDirectoryReportInput: ResolveDirectoryReportInput;
   ResolveProposalInput: ResolveProposalInput;
   ResolvedBoard: ResolvedBoard;
   ResourcePrivacySettings: ResourcePrivacySettings;
+  RevertGymClaimInput: RevertGymClaimInput;
+  RevertGymClaimResult: RevertGymClaimResult;
   ReviewGymClaimInput: ReviewGymClaimInput;
   RevokeGymWriteAccessInput: RevokeGymWriteAccessInput;
   RevokeRoleInput: RevokeRoleInput;
@@ -14843,6 +18042,7 @@ export type ResolversParentTypes = ResolversObject<{
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: SaveClimbResult;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
+  SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
   SaveTickInput: SaveTickInput;
   SearchBoardsInput: SearchBoardsInput;
@@ -14853,6 +18053,7 @@ export type ResolversParentTypes = ResolversObject<{
   SendAppBugReportMessageInput: SendAppBugReportMessageInput;
   SendDeviceLogsInput: SendDeviceLogsInput;
   SendDeviceLogsResponse: SendDeviceLogsResponse;
+  SerialBoardRequestCard: SerialBoardRequestCard;
   Session: Session;
   SessionBoardPathChanged: SessionBoardPathChanged;
   SessionBoardSerialChanged: SessionBoardSerialChanged;
@@ -14892,10 +18093,14 @@ export type ResolversParentTypes = ResolversObject<{
   SetAnalyticsConsentInput: SetAnalyticsConsentInput;
   SetCommunitySettingInput: SetCommunitySettingInput;
   SetContentAudienceInput: SetContentAudienceInput;
+  SetGymGradeCollectionInput: SetGymGradeCollectionInput;
+  SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
+  SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
   SetSessionRestCadencePayload: SetSessionRestCadencePayload;
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: SetterAvatar;
   SetterClimb: SetterClimb;
   SetterClimbsConnection: SetterClimbsConnection;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -14904,6 +18109,7 @@ export type ResolversParentTypes = ResolversObject<{
   SetterProfile: SetterProfile;
   SetterProfileInput: SetterProfileInput;
   SetterSearchResult: SetterSearchResult;
+  SetterSitemapSummaryRefreshResult: SetterSitemapSummaryRefreshResult;
   SetterStat: SetterStat;
   SetterStatsInput: SetterStatsInput;
   SimilarClimb: SimilarClimb;
@@ -14932,6 +18138,7 @@ export type ResolversParentTypes = ResolversObject<{
   SprayWallHold: SprayWallHold;
   SprayWallHoldInput: SprayWallHoldInput;
   SprayWallHoldUsage: SprayWallHoldUsage;
+  SprayWallHoldUsageSummary: SprayWallHoldUsageSummary;
   SprayWallImportProgress: SprayWallImportProgress;
   SprayWallKeptDecisionInput: SprayWallKeptDecisionInput;
   SprayWallLedSetup: SprayWallLedSetup;
@@ -14954,6 +18161,7 @@ export type ResolversParentTypes = ResolversObject<{
   SubmitAppFeedbackInput: SubmitAppFeedbackInput;
   SubmitQaVerdictInput: SubmitQaVerdictInput;
   Subscription: {};
+  SuspendPartnerAppInput: SuspendPartnerAppInput;
   SyncClimbDocuments: SyncClimbDocuments;
   SyncCursor: SyncCursor;
   SyncCursorInput: SyncCursorInput;
@@ -14963,10 +18171,13 @@ export type ResolversParentTypes = ResolversObject<{
   Tick: Tick;
   TickBoardOption: TickBoardOption;
   TickBoardOptions: TickBoardOptions;
+  TickReportingTimeInput: TickReportingTimeInput;
   ToggleFavoriteInput: ToggleFavoriteInput;
   ToggleFavoriteResult: ToggleFavoriteResult;
+  UnbanPartnerDeveloperInput: UnbanPartnerDeveloperInput;
   UnifiedSearchConnection: UnifiedSearchConnection;
   UnifiedSearchResult: UnifiedSearchResult;
+  UnsuspendPartnerAppInput: UnsuspendPartnerAppInput;
   UpdateAppFeedbackStatusInput: UpdateAppFeedbackStatusInput;
   UpdateBoardInput: UpdateBoardInput;
   UpdateClimbInput: UpdateClimbInput;
@@ -15000,8 +18211,10 @@ export type ResolversParentTypes = ResolversObject<{
   UserLoggedSettersInput: UserLoggedSettersInput;
   UserPresenceChanged: UserPresenceChanged;
   UserProfile: UserProfile;
+  UserPublicPlaylistsInput: UserPublicPlaylistsInput;
   UserSearchConnection: UserSearchConnection;
   UserSearchResult: UserSearchResult;
+  VerifyPartnerDeveloperEmailInput: VerifyPartnerDeveloperEmailInput;
   VoteInput: VoteInput;
   VoteOnProposalInput: VoteOnProposalInput;
   VoteSummary: VoteSummary;
@@ -15158,11 +18371,16 @@ export type AdminPartnerAppResolvers<
   maxNewConnectionsPerDay?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   newConnectionsLast24Hours?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ownerBan?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
   ownerEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ownerEmailVerified?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  ownerIsAdmin?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   ownerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   publisherName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   suspendedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  suspendedByName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  suspendedByUserId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   suspensionReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -15178,11 +18396,78 @@ export type AdminPartnerAppConnectionResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type AdminPartnerAppHistoryEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerAppHistoryEntry'] =
+    ResolversParentTypes['AdminPartnerAppHistoryEntry'],
+> = ResolversObject<{
+  action?: Resolver<ResolversTypes['AdminPartnerAppHistoryAction'], ParentType, ContextType>;
+  actorName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  actorUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  maxActiveConnections?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  maxNewConnectionsPerDay?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  previousMaxActiveConnections?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  previousMaxNewConnectionsPerDay?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerAppModerationResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerAppModerationResult'] =
+    ResolversParentTypes['AdminPartnerAppModerationResult'],
+> = ResolversObject<{
+  app?: Resolver<Maybe<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperBanResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperBan'] =
+    ResolversParentTypes['AdminPartnerDeveloperBan'],
+> = ResolversObject<{
+  bannedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  bannedByName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  bannedByUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  bannedUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  matchedByAddress?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperEmailResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperEmailResult'] =
+    ResolversParentTypes['AdminPartnerDeveloperEmailResult'],
+> = ResolversObject<{
+  apps?: Resolver<Array<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  developerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminPartnerDeveloperModerationResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['AdminPartnerDeveloperModerationResult'] =
+    ResolversParentTypes['AdminPartnerDeveloperModerationResult'],
+> = ResolversObject<{
+  apps?: Resolver<Array<ResolversTypes['AdminPartnerApp']>, ParentType, ContextType>;
+  ban?: Resolver<Maybe<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
+  changed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  developerUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  liftedBans?: Resolver<Array<ResolversTypes['AdminPartnerDeveloperBan']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type AllUserPlaylistsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['AllUserPlaylistsResult'] = ResolversParentTypes['AllUserPlaylistsResult'],
 > = ResolversObject<{
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  otherBoardsCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   playlists?: Resolver<Array<ResolversTypes['Playlist']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -15273,6 +18558,7 @@ export type AppFeedbackContextResolvers<
 > = ResolversObject<{
   climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  diagnostics?: Resolver<Maybe<ResolversTypes['FeedbackDiagnostics']>, ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sessionId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sessionName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -15387,6 +18673,22 @@ export type AppleAdsAttributionResultResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ArrivalClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ArrivalClimb'] = ResolversParentTypes['ArrivalClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type AscentFeedItemResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['AscentFeedItem'] = ResolversParentTypes['AscentFeedItem'],
@@ -15412,6 +18714,7 @@ export type AscentFeedItemResolvers<
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasBetaVideo?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  importedFrom?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   isBenchmark?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isNoMatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -15419,6 +18722,7 @@ export type AscentFeedItemResolvers<
   quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   qualityAverage?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  sessionId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   setterUsername?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -15431,6 +18735,7 @@ export type AscentFeedResultResolvers<
 > = ResolversObject<{
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['AscentFeedItem']>, ParentType, ContextType>;
+  sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -15621,6 +18926,39 @@ export type BoardHoldOutlinesResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type BoardLayerPresenceResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardLayerPresence'] = ResolversParentTypes['BoardLayerPresence'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  color?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  geometryKnown?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  placementIds?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  remainingSeconds?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardLayersChangedResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardLayersChanged'] = ResolversParentTypes['BoardLayersChanged'],
+> = ResolversObject<{
+  snapshot?: Resolver<ResolversTypes['BoardLayersSnapshot'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardLayersSnapshotResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardLayersSnapshot'] = ResolversParentTypes['BoardLayersSnapshot'],
+> = ResolversObject<{
+  boardId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layers?: Resolver<Array<ResolversTypes['BoardLayerPresence']>, ParentType, ContextType>;
+  observedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  seq?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  stale?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type BoardLeaderboardResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardLeaderboard'] = ResolversParentTypes['BoardLeaderboard'],
@@ -15671,12 +19009,28 @@ export type BoardPresenceClimbResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type BoardPresenceClimbGradeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardPresenceClimbGrade'] = ResolversParentTypes['BoardPresenceClimbGrade'],
+> = ResolversObject<{
+  boardseshConfidence?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardseshDifficulty?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type BoardPresenceEventResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardPresenceEvent'] = ResolversParentTypes['BoardPresenceEvent'],
 > = ResolversObject<{
   __resolveType: TypeResolveFn<
-    'BoardClimbCleared' | 'BoardClimbSet' | 'BoardConnectionChanged' | 'BoardHistoryUpdated' | 'BoardStatsUpdated',
+    | 'BoardClimbCleared'
+    | 'BoardClimbSet'
+    | 'BoardConnectionChanged'
+    | 'BoardHistoryUpdated'
+    | 'BoardLayersChanged'
+    | 'BoardStatsUpdated',
     ParentType,
     ContextType
   >;
@@ -15753,6 +19107,63 @@ export type BoardSerialConfigResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type BoardSetupResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardSetup'] = ResolversParentTypes['BoardSetup'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  setIds?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sizeId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardSetupChangeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardSetupChange'] = ResolversParentTypes['BoardSetupChange'],
+> = ResolversObject<{
+  after?: Resolver<ResolversTypes['BoardSetup'], ParentType, ContextType>;
+  before?: Resolver<ResolversTypes['BoardSetup'], ParentType, ContextType>;
+  board?: Resolver<ResolversTypes['BoardSetupChangeBoard'], ParentType, ContextType>;
+  climberDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  eventId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  gym?: Resolver<Maybe<ResolversTypes['BoardSetupChangeGym']>, ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['BoardSetupChangeState'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardSetupChangeBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardSetupChangeBoard'] = ResolversParentTypes['BoardSetupChangeBoard'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardSetupChangeConnectionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardSetupChangeConnection'] =
+    ResolversParentTypes['BoardSetupChangeConnection'],
+> = ResolversObject<{
+  changes?: Resolver<Array<ResolversTypes['BoardSetupChange']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BoardSetupChangeGymResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardSetupChangeGym'] = ResolversParentTypes['BoardSetupChangeGym'],
+> = ResolversObject<{
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  slug?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type BoardShareLinkResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardShareLink'] = ResolversParentTypes['BoardShareLink'],
@@ -15768,7 +19179,11 @@ export type BoardShareLinkPreviewResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardShareLinkPreview'] = ResolversParentTypes['BoardShareLinkPreview'],
 > = ResolversObject<{
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  setIds?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sizeId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -15857,6 +19272,7 @@ export type ClimbResolvers<
   boardseshDifficulty?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   characteristics?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   compatibleSizeIds?: Resolver<Maybe<Array<ResolversTypes['Int']>>, ParentType, ContextType>;
+  controllerRouteUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   created_at?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   difficulty?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -15882,6 +19298,7 @@ export type ClimbResolvers<
   setter_username?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   stars?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
   statsAngle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  updated_at?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userAscents?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   userAttempts?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   userId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
@@ -16596,6 +20013,110 @@ export type DeleteAccountInfoResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type DirectoryNoticeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryNotice'] = ResolversParentTypes['DirectoryNotice'],
+> = ResolversObject<{
+  actorRole?: Resolver<Maybe<ResolversTypes['DirectoryNoticeActorRole']>, ParentType, ContextType>;
+  boardName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  isReminder?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  outcome?: Resolver<Maybe<ResolversTypes['DirectoryReportOutcome']>, ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['DirectoryReportReason']>, ParentType, ContextType>;
+  recipientIsCreator?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  reportUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  resolutionNote?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  resolvedByRole?: Resolver<Maybe<ResolversTypes['DirectoryReportResolverRole']>, ParentType, ContextType>;
+  setupAfter?: Resolver<Maybe<ResolversTypes['BoardSetup']>, ParentType, ContextType>;
+  setupBefore?: Resolver<Maybe<ResolversTypes['BoardSetup']>, ParentType, ContextType>;
+  setupChangeEventId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  setupChangeState?: Resolver<Maybe<ResolversTypes['BoardSetupChangeState']>, ParentType, ContextType>;
+  targetKind?: Resolver<ResolversTypes['DirectoryReportTargetKind'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DirectoryReportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryReport'] = ResolversParentTypes['DirectoryReport'],
+> = ResolversObject<{
+  boardName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  duplicateOfBoardName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  duplicateOfBoardUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  duplicateOfGymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  duplicateOfGymUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  escalatedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  escalatesAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  notes?: Resolver<Array<ResolversTypes['DirectoryReportNote']>, ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['DirectoryReportReason'], ParentType, ContextType>;
+  remindedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reporterCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  resolutionNote?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  resolvedByRole?: Resolver<Maybe<ResolversTypes['DirectoryReportResolverRole']>, ParentType, ContextType>;
+  routedTo?: Resolver<Array<ResolversTypes['DirectoryReportRecipient']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['DirectoryReportStatus'], ParentType, ContextType>;
+  targetKind?: Resolver<ResolversTypes['DirectoryReportTargetKind'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerCanResolve?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  viewerIsReporter?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  viewerRole?: Resolver<ResolversTypes['DirectoryReportViewerRole'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DirectoryReportConnectionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryReportConnection'] =
+    ResolversParentTypes['DirectoryReportConnection'],
+> = ResolversObject<{
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reports?: Resolver<Array<ResolversTypes['DirectoryReport']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DirectoryReportNoteResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryReportNote'] = ResolversParentTypes['DirectoryReportNote'],
+> = ResolversObject<{
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  note?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  reporter?: Resolver<Maybe<ResolversTypes['DirectoryReportReporter']>, ParentType, ContextType>;
+  suggestedSetup?: Resolver<Maybe<ResolversTypes['BoardSetup']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DirectoryReportReporterResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryReportReporter'] = ResolversParentTypes['DirectoryReportReporter'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DirectoryReportSubmitResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['DirectoryReportSubmitResult'] =
+    ResolversParentTypes['DirectoryReportSubmitResult'],
+> = ResolversObject<{
+  board?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
+  otherReporterCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  reportUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  routedTo?: Resolver<Array<ResolversTypes['DirectoryReportRecipient']>, ParentType, ContextType>;
+  setupOutcome?: Resolver<Maybe<ResolversTypes['BoardSetupOutcome']>, ParentType, ContextType>;
+  setupReviewReason?: Resolver<Maybe<ResolversTypes['BoardSetupReviewReason']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['DirectoryReportSubmitStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type DiscoverPlaylistsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['DiscoverPlaylistsResult'] = ResolversParentTypes['DiscoverPlaylistsResult'],
@@ -16613,16 +20134,28 @@ export type DiscoverablePlaylistResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  coverClimbs?: Resolver<
+    Array<ResolversTypes['PlaylistCoverClimb']>,
+    ParentType,
+    ContextType,
+    RequireFields<DiscoverablePlaylistCoverClimbsArgs, 'limit'>
+  >;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  creator?: Resolver<ResolversTypes['PlaylistCreatorSummary'], ParentType, ContextType>;
   creatorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   creatorName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  generatedAngle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  generatedKind?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   gradeSummary?: Resolver<Maybe<ResolversTypes['PlaylistGradeSummary']>, ParentType, ContextType>;
   icon?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isGeneratedRecommendation?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  primaryLayoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -16714,12 +20247,56 @@ export type EventsReplayResponseResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ExistingWallCandidateResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ExistingWallCandidate'] = ResolversParentTypes['ExistingWallCandidate'],
+> = ResolversObject<{
+  board?: Resolver<ResolversTypes['UserBoard'], ParentType, ContextType>;
+  extraSetIds?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  gymDistanceMeters?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  matchKind?: Resolver<Maybe<ResolversTypes['WallMatchKind']>, ParentType, ContextType>;
+  missingSetIds?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  source?: Resolver<ResolversTypes['WallCandidateSource'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ExistingWallCandidatesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ExistingWallCandidates'] = ResolversParentTypes['ExistingWallCandidates'],
+> = ResolversObject<{
+  candidates?: Resolver<Array<ResolversTypes['ExistingWallCandidate']>, ParentType, ContextType>;
+  truncated?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type FavoritesCountResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['FavoritesCount'] = ResolversParentTypes['FavoritesCount'],
 > = ResolversObject<{
   boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type FeedbackDiagnosticsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['FeedbackDiagnostics'] = ResolversParentTypes['FeedbackDiagnostics'],
+> = ResolversObject<{
+  easClientId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  lastUserOperationId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  launchId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  nativeStartupId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  otaBranch?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  otaIsEmbedded?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  otaRuntimeVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  otaUpdateId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  posthogDistinctId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  posthogSessionId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  previousLaunchCrashed?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  previousLaunchId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  reportId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  schemaVersion?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -16838,6 +20415,51 @@ export type FollowingClimbAscentsSummaryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type FriendBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['FriendBoard'] = ResolversParentTypes['FriendBoard'],
+> = ResolversObject<{
+  board?: Resolver<Maybe<ResolversTypes['UserBoard']>, ParentType, ContextType>;
+  owner?: Resolver<ResolversTypes['FriendBoardOwner'], ParentType, ContextType>;
+  preview?: Resolver<ResolversTypes['FriendBoardPreview'], ParentType, ContextType>;
+  viewerAccess?: Resolver<ResolversTypes['FriendBoardAccess'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type FriendBoardConnectionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['FriendBoardConnection'] = ResolversParentTypes['FriendBoardConnection'],
+> = ResolversObject<{
+  hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  items?: Resolver<Array<ResolversTypes['FriendBoard']>, ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type FriendBoardOwnerResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['FriendBoardOwner'] = ResolversParentTypes['FriendBoardOwner'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type FriendBoardPreviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['FriendBoardPreview'] = ResolversParentTypes['FriendBoardPreview'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  setIds?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sizeId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type FrozenLocationSyncEntityResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['FrozenLocationSyncEntity'] =
@@ -16929,6 +20551,7 @@ export type GroupedAscentFeedResultResolvers<
 > = ResolversObject<{
   groups?: Resolver<Array<ResolversTypes['GroupedAscentFeedItem']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sessions?: Resolver<Array<ResolversTypes['LogbookSession']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -16949,6 +20572,7 @@ export type GroupedNotificationResolvers<
   climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   commentBody?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  directoryNotice?: Resolver<Maybe<ResolversTypes['DirectoryNotice']>, ParentType, ContextType>;
   entityId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   entityType?: Resolver<Maybe<ResolversTypes['SocialEntityType']>, ParentType, ContextType>;
   gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -17004,12 +20628,14 @@ export type GymResolvers<
   brandPrimaryColor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   canClaim?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canClaimByDomain?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  canDelete?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canGrantAccess?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   contactEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   contactPhone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  deleteBlocker?: Resolver<Maybe<ResolversTypes['GymDeleteBlocker']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   followerCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   hours?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -17021,6 +20647,7 @@ export type GymResolvers<
   isMember?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPublic?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   latitude?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  listingState?: Resolver<ResolversTypes['GymListingState'], ParentType, ContextType>;
   logoUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   longitude?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   memberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -17051,6 +20678,50 @@ export type GymActivityStatsRefreshResultResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymAddressCoordinatesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymAddressCoordinates'] = ResolversParentTypes['GymAddressCoordinates'],
+> = ResolversObject<{
+  latitude?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  longitude?: Resolver<ResolversTypes['Float'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymAngleActivityCountsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymAngleActivityCounts'] = ResolversParentTypes['GymAngleActivityCounts'],
+> = ResolversObject<{
+  displayCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymAngleUsageRowResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymAngleUsageRow'] = ResolversParentTypes['GymAngleUsageRow'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climberDayCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  displayCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  distinctClimberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unresolvedLocalDateTickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymBoardAngleUsageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymBoardAngleUsage'] = ResolversParentTypes['GymBoardAngleUsage'],
+> = ResolversObject<{
+  angles?: Resolver<Array<ResolversTypes['GymAngleUsageRow']>, ParentType, ContextType>;
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  knownAngleClimberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unknownAngle?: Resolver<ResolversTypes['GymAngleActivityCounts'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymBoardSummaryResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymBoardSummary'] = ResolversParentTypes['GymBoardSummary'],
@@ -17060,13 +20731,58 @@ export type GymBoardSummaryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymBusyHourResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymBusyHour'] = ResolversParentTypes['GymBusyHour'],
+> = ResolversObject<{
+  dayOfWeek?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  eligibleDates?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hour?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  recordedClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymBusyTimesResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymBusyTimes'] = ResolversParentTypes['GymBusyTimes'],
+> = ResolversObject<{
+  coveredDates?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  dateOnlyRecords?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  firstCoveredDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hasUnboundedUnknownTime?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  hours?: Resolver<Array<ResolversTypes['GymBusyHour']>, ParentType, ContextType>;
+  instantDisplays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  instantTicks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['GymBusyTimesStatus'], ParentType, ContextType>;
+  unknownTimeRecords?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  unplacedDateOnlyRecords?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  weekdays?: Resolver<Array<ResolversTypes['GymBusyWeekday']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymBusyWeekdayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymBusyWeekday'] = ResolversParentTypes['GymBusyWeekday'],
+> = ResolversObject<{
+  dayOfWeek?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  eligibleDates?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  recordedClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymClaimResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymClaim'] = ResolversParentTypes['GymClaim'],
 > = ResolversObject<{
+  approvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   claimEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  claimantAccountAgeDays?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   claimantAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   claimantDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  claimantGymsHeld?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  claimantTickCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   claimantUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -17104,6 +20820,67 @@ export type GymDayActivityResolvers<
 > = ResolversObject<{
   ascentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   dayOfWeek?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGradeCollectionOptionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGradeCollectionOption'] =
+    ResolversParentTypes['GymGradeCollectionOption'],
+> = ResolversObject<{
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGradeCollectionPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGradeCollectionPage'] = ResolversParentTypes['GymGradeCollectionPage'],
+> = ResolversObject<{
+  collections?: Resolver<Array<ResolversTypes['GymGradeCollectionOption']>, ParentType, ContextType>;
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGradeComparisonResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGradeComparison'] = ResolversParentTypes['GymGradeComparison'],
+> = ResolversObject<{
+  asOf?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  availableCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boards?: Resolver<Array<ResolversTypes['GymGradeInventoryBoard']>, ParentType, ContextType>;
+  grades?: Resolver<Array<ResolversTypes['GymGradeComparisonBucket']>, ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  timeZone?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGradeComparisonBucketResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGradeComparisonBucket'] =
+    ResolversParentTypes['GymGradeComparisonBucket'],
+> = ResolversObject<{
+  availableCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficultyId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGradeInventoryBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGradeInventoryBoard'] = ResolversParentTypes['GymGradeInventoryBoard'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  collectionName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  included?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['GymGradeInventoryKind'], ParentType, ContextType>;
+  physicalBoardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['GymGradeInventoryStatus'], ParentType, ContextType>;
+  variantCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -17220,15 +20997,128 @@ export type GymOwnershipUserSummaryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymReachCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReachCount'] = ResolversParentTypes['GymReachCount'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  coverage?: Resolver<ResolversTypes['GymReachCoverage'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReachOverviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReachOverview'] = ResolversParentTypes['GymReachOverview'],
+> = ResolversObject<{
+  baselineStartAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  cameBack?: Resolver<ResolversTypes['GymReachReturn'], ParentType, ContextType>;
+  current?: Resolver<ResolversTypes['GymReachWindow'], ParentType, ContextType>;
+  observationStartedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  previous?: Resolver<ResolversTypes['GymReachWindow'], ParentType, ContextType>;
+  previousCameBack?: Resolver<ResolversTypes['GymReachReturn'], ParentType, ContextType>;
+  weeklyTrend?: Resolver<Array<ResolversTypes['GymReachWeek']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReachReturnResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReachReturn'] = ResolversParentTypes['GymReachReturn'],
+> = ResolversObject<{
+  coverage?: Resolver<ResolversTypes['GymReachCoverage'], ParentType, ContextType>;
+  previousClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  returning?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReachWeekResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReachWeek'] = ResolversParentTypes['GymReachWeek'],
+> = ResolversObject<{
+  climbers?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  endDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  inProgress?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  startDate?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReachWindowResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReachWindow'] = ResolversParentTypes['GymReachWindow'],
+> = ResolversObject<{
+  climbers?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  firstRecorded?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  sendLoggers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['GymReachCount'], ParentType, ContextType>;
+  uncertainFirstRecorded?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReportingBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReportingBoard'] = ResolversParentTypes['GymReportingBoard'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  configurations?: Resolver<Array<ResolversTypes['GymReportingBoardConfig']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReportingBoardConfigResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReportingBoardConfig'] = ResolversParentTypes['GymReportingBoardConfig'],
+> = ResolversObject<{
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymReportingCoverageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymReportingCoverage'] = ResolversParentTypes['GymReportingCoverage'],
+> = ResolversObject<{
+  boundaryUncertainCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  dateOnlyCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  firstDisplayAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  firstTickAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  includesCurrentBoardHistory?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isPartial?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  observedSince?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  unknownTimeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymSitemapEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymSitemapEntry'] = ResolversParentTypes['GymSitemapEntry'],
+> = ResolversObject<{
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymStatsResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymStats'] = ResolversParentTypes['GymStats'],
 > = ResolversObject<{
+  angleUsage?: Resolver<Array<ResolversTypes['GymBoardAngleUsage']>, ParentType, ContextType>;
+  asOf?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  boards?: Resolver<Array<ResolversTypes['GymReportingBoard']>, ParentType, ContextType>;
   busiestDays?: Resolver<Array<ResolversTypes['GymDayActivity']>, ParentType, ContextType>;
+  busyTimes?: Resolver<Maybe<ResolversTypes['GymBusyTimes']>, ParentType, ContextType>;
+  canManageBoardAliases?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  coverage?: Resolver<ResolversTypes['GymReportingCoverage'], ParentType, ContextType>;
   current?: Resolver<ResolversTypes['GymStatsWindow'], ParentType, ContextType>;
+  gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   periodDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   previous?: Resolver<ResolversTypes['GymStatsWindow'], ParentType, ContextType>;
+  reachOverview?: Resolver<Maybe<ResolversTypes['GymReachOverview']>, ParentType, ContextType>;
+  timeZone?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  timeZoneConfigured?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   topClimbs?: Resolver<Array<ResolversTypes['GymTopClimb']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -17238,6 +21128,10 @@ export type GymStatsWindowResolvers<
   ParentType extends ResolversParentTypes['GymStatsWindow'] = ResolversParentTypes['GymStatsWindow'],
 > = ResolversObject<{
   ascentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  displayCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  endAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  startAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uniqueClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -17357,7 +21251,19 @@ export type IntegrationExportResultResolvers<
   externalActivityUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   provider?: Resolver<ResolversTypes['IntegrationProvider'], ParentType, ContextType>;
   sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['IntegrationExportState'], ParentType, ContextType>;
   syncedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type IntegrationSessionPreviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['IntegrationSessionPreview'] =
+    ResolversParentTypes['IntegrationSessionPreview'],
+> = ResolversObject<{
+  description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  imageDataUrl?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -17366,12 +21272,15 @@ export type IntegrationStatusResolvers<
   ParentType extends ResolversParentTypes['IntegrationStatus'] = ResolversParentTypes['IntegrationStatus'],
 > = ResolversObject<{
   autoSyncEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  available?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   connected?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   externalAccountName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lastError?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lastSyncAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   provider?: Resolver<ResolversTypes['IntegrationProvider'], ParentType, ContextType>;
+  remainingSlots?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   status?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  unavailableReason?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -17498,6 +21407,85 @@ export type LiveSessionUserResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type LogbookArrivalResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookArrival'] = ResolversParentTypes['LogbookArrival'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstClimbedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  flashCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  goToClimb?: Resolver<Maybe<ResolversTypes['ArrivalClimb']>, ParentType, ContextType>;
+  goToSendCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  gradeCounts?: Resolver<Array<ResolversTypes['LogbookArrivalGradeCount']>, ParentType, ContextType>;
+  hardestSend?: Resolver<Maybe<ResolversTypes['ArrivalClimb']>, ParentType, ContextType>;
+  seenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookArrivalGradeCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookArrivalGradeCount'] =
+    ResolversParentTypes['LogbookArrivalGradeCount'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookImportOfferResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookImportOffer'] = ResolversParentTypes['LogbookImportOffer'],
+> = ResolversObject<{
+  audience?: Resolver<ResolversTypes['LogbookImportAudience'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  firstClimbedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sendCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookImportStatusResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookImportStatus'] = ResolversParentTypes['LogbookImportStatus'],
+> = ResolversObject<{
+  arrivalSeenAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  finishedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  startedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['LogbookImportState'], ParentType, ContextType>;
+  ticksAdded?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type LogbookSessionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogbookSession'] = ResolversParentTypes['LogbookSession'],
+> = ResolversObject<{
+  boardTypes?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  durationMinutes?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  firstTickAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  hardestDifficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  hardestGrade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isLive?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  lastTickAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  origin?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  participantCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  tickCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalFlashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  viewerCanEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  viewerCanShareArtwork?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  wallLabels?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type LoggedSetterResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LoggedSetter'] = ResolversParentTypes['LoggedSetter'],
@@ -17532,6 +21520,12 @@ export type MutationResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation'],
 > = ResolversObject<{
+  acceptOAuthClientTerms?: Resolver<
+    ResolversTypes['OAuthClient'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAcceptOAuthClientTermsArgs, 'acceptedTermsVersion' | 'clientId'>
+  >;
   addClimbToPlaylist?: Resolver<
     ResolversTypes['PlaylistClimb'],
     ParentType,
@@ -17604,11 +21598,23 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationAuthorizeControllerForSessionArgs, 'controllerId' | 'sessionId'>
   >;
+  banPartnerDeveloper?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationBanPartnerDeveloperArgs, 'input'>
+  >;
   cancelFollowRequest?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
     ContextType,
     RequireFields<MutationCancelFollowRequestArgs, 'userId'>
+  >;
+  cancelResourceAccessRequest?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCancelResourceAccessRequestArgs, 'kind' | 'resourceId'>
   >;
   chooseBoardForSerial?: Resolver<
     ResolversTypes['ResolvedBoard'],
@@ -17671,6 +21677,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationCreateGymKioskArgs, 'input'>
   >;
+  createInstagramArtwork?: Resolver<
+    Maybe<ResolversTypes['String']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateInstagramArtworkArgs, 'input'>
+  >;
   createIntegrationOAuthHandoff?: Resolver<
     ResolversTypes['String'],
     ParentType,
@@ -17688,6 +21700,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationCreatePlaylistArgs, 'input'>
+  >;
+  createProfileRecapShareLink?: Resolver<
+    ResolversTypes['ProfileRecapShareLink'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateProfileRecapShareLinkArgs, 'input'>
   >;
   createProposal?: Resolver<
     ResolversTypes['Proposal'],
@@ -17718,6 +21736,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationDeclineFollowRequestArgs, 'userId'>
+  >;
+  declineResourceAccess?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationDeclineResourceAccessArgs, 'kind' | 'resourceId' | 'userId'>
   >;
   deleteAccount?: Resolver<
     ResolversTypes['Boolean'],
@@ -17858,6 +21882,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationFinaliseCncOrderArgs, 'input'>
   >;
+  finalizeIntegrationSession?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationFinalizeIntegrationSessionArgs, 'sessionId'>
+  >;
   followBoard?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -17938,6 +21968,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationMarkGroupNotificationsReadArgs, 'type'>
   >;
+  markLogbookArrivalSeen?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationMarkLogbookArrivalSeenArgs, 'boardType'>
+  >;
   markNotificationRead?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -18012,6 +22048,18 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRecordBoardSerialArgs, 'input'>
   >;
+  recordLogbookImportOffer?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRecordLogbookImportOfferArgs, 'event'>
+  >;
+  recordOfflineWriteObservations?: Resolver<
+    ResolversTypes['RecordOfflineWriteObservationsResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRecordOfflineWriteObservationsArgs, 'input'>
+  >;
   recordSessionWorkout?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -18029,6 +22077,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRefreshGymActivityStatsArgs, 'force'>
+  >;
+  refreshSetterSitemapSummary?: Resolver<
+    ResolversTypes['SetterSitemapSummaryRefreshResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRefreshSetterSitemapSummaryArgs, 'force'>
   >;
   regenerateCncPack?: Resolver<
     ResolversTypes['CncOrder'],
@@ -18108,6 +22162,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReplaceQueueItemArgs, 'item' | 'uuid'>
   >;
+  reportBoard?: Resolver<
+    ResolversTypes['DirectoryReportSubmitResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportBoardArgs, 'input'>
+  >;
   reportBoardClear?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -18126,11 +22186,23 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationReportBoardDisconnectArgs, 'boardId'>
   >;
+  reportBoardLayers?: Resolver<
+    ResolversTypes['BoardLayersSnapshot'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportBoardLayersArgs, 'boardId' | 'layers'>
+  >;
   reportClimb?: Resolver<
     ResolversTypes['ReportClimbResult'],
     ParentType,
     ContextType,
     RequireFields<MutationReportClimbArgs, 'input'>
+  >;
+  reportGym?: Resolver<
+    ResolversTypes['DirectoryReportSubmitResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReportGymArgs, 'input'>
   >;
   reportGymDuplicate?: Resolver<
     ResolversTypes['ReportGymDuplicateResult'],
@@ -18233,6 +22305,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationResolveBoardForUuidArgs, 'boardUuid'>
   >;
+  resolveDirectoryReport?: Resolver<
+    ResolversTypes['DirectoryReport'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResolveDirectoryReportArgs, 'input'>
+  >;
   resolveProposal?: Resolver<
     ResolversTypes['Proposal'],
     ParentType,
@@ -18250,6 +22328,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRetrySprayWallDetectionArgs, 'id'>
+  >;
+  revertGymClaim?: Resolver<
+    ResolversTypes['RevertGymClaimResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRevertGymClaimArgs, 'input'>
   >;
   reviewGymClaim?: Resolver<
     ResolversTypes['Boolean'],
@@ -18305,6 +22389,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSaveMoonBoardClimbArgs, 'input'>
   >;
+  savePlaylist?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSavePlaylistArgs, 'input'>
+  >;
   saveSprayWallLedSetup?: Resolver<
     ResolversTypes['SprayWallLedSetup'],
     ParentType,
@@ -18359,6 +22449,24 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     Partial<MutationSetCurrentClimbArgs>
+  >;
+  setGymGradeCollection?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetGymGradeCollectionArgs, 'input'>
+  >;
+  setGymReportingBoardAlias?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetGymReportingBoardAliasArgs, 'input'>
+  >;
+  setGymReportingTimeZone?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetGymReportingTimeZoneArgs, 'input'>
   >;
   setIntegrationAutoSync?: Resolver<
     ResolversTypes['IntegrationStatus'],
@@ -18444,6 +22552,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSubscribeNewClimbsArgs, 'input'>
   >;
+  suspendPartnerApp?: Resolver<
+    ResolversTypes['AdminPartnerAppModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSuspendPartnerAppArgs, 'input'>
+  >;
   syncSessionToIntegration?: Resolver<
     ResolversTypes['IntegrationExportResult'],
     ParentType,
@@ -18461,6 +22575,18 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationToggleFavoriteArgs, 'input'>
+  >;
+  unbanPartnerDeveloper?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnbanPartnerDeveloperArgs, 'input'>
+  >;
+  undoBoardSetupChange?: Resolver<
+    ResolversTypes['UserBoard'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUndoBoardSetupChangeArgs, 'eventId'>
   >;
   unfollowBoard?: Resolver<
     ResolversTypes['Boolean'],
@@ -18516,11 +22642,23 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationUnregisterNotificationDeviceArgs, 'installationId'>
   >;
+  unsavePlaylist?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnsavePlaylistArgs, 'input'>
+  >;
   unsubscribeNewClimbs?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
     ContextType,
     RequireFields<MutationUnsubscribeNewClimbsArgs, 'input'>
+  >;
+  unsuspendPartnerApp?: Resolver<
+    ResolversTypes['AdminPartnerAppModerationResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnsuspendPartnerAppArgs, 'input'>
   >;
   updateAppFeedbackStatus?: Resolver<
     ResolversTypes['AppFeedbackReport'],
@@ -18643,6 +22781,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationValidateCncArtworkArgs, 'config'>
   >;
+  verifyPartnerDeveloperEmail?: Resolver<
+    ResolversTypes['AdminPartnerDeveloperEmailResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationVerifyPartnerDeveloperEmailArgs, 'input'>
+  >;
   vote?: Resolver<ResolversTypes['VoteSummary'], ParentType, ContextType, RequireFields<MutationVoteArgs, 'input'>>;
   voteOnProposal?: Resolver<
     ResolversTypes['Proposal'],
@@ -18659,6 +22803,47 @@ export type MyGymClaimResolvers<
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   method?: Resolver<ResolversTypes['GymClaimMethod'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type NewBenchmarkClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkClimb'] = ResolversParentTypes['NewBenchmarkClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  climb?: Resolver<ResolversTypes['Climb'], ParentType, ContextType>;
+  inGradeRange?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  markedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type NewBenchmarkShelfResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkShelf'] = ResolversParentTypes['NewBenchmarkShelf'],
+> = ResolversObject<{
+  benchmarkTerm?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boards?: Resolver<Array<ResolversTypes['NewBenchmarkShelfBoard']>, ParentType, ContextType>;
+  climbs?: Resolver<Array<ResolversTypes['NewBenchmarkClimb']>, ParentType, ContextType>;
+  fitKey?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  inGradeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  newestMarkedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  totalNew?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type NewBenchmarkShelfBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['NewBenchmarkShelfBoard'] = ResolversParentTypes['NewBenchmarkShelfBoard'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  isAngleAdjustable?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  setIds?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  sizeId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  slug?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -18721,6 +22906,7 @@ export type NotificationResolvers<
   climbUuid?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   commentBody?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  directoryNotice?: Resolver<Maybe<ResolversTypes['DirectoryNotice']>, ParentType, ContextType>;
   entityId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   entityType?: Resolver<Maybe<ResolversTypes['SocialEntityType']>, ParentType, ContextType>;
   gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -18760,8 +22946,11 @@ export type OAuthClientResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['OAuthClient'] = ResolversParentTypes['OAuthClient'],
 > = ResolversObject<{
+  acceptedTermsCurrent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  acceptedTermsVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   activeConnections?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   applicationType?: Resolver<ResolversTypes['OAuthClientApplicationType'], ParentType, ContextType>;
+  canAcceptTerms?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   clientId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   homepageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -18792,8 +22981,21 @@ export type ObservedBoardSerialMatchResolvers<
     ResolversParentTypes['ObservedBoardSerialMatch'],
 > = ResolversObject<{
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  candidateRequestCards?: Resolver<Array<Maybe<ResolversTypes['SerialBoardRequestCard']>>, ParentType, ContextType>;
   candidates?: Resolver<Array<ResolversTypes['UserBoard']>, ParentType, ContextType>;
   observedSerialNumber?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type OfflineWriteDeliveryReceiptResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['OfflineWriteDeliveryReceipt'] =
+    ResolversParentTypes['OfflineWriteDeliveryReceipt'],
+> = ResolversObject<{
+  deliveryId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  serverAcceptedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  serverRejectedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -18929,7 +23131,14 @@ export type PlaylistResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  coverClimbs?: Resolver<
+    Array<ResolversTypes['PlaylistCoverClimb']>,
+    ParentType,
+    ContextType,
+    RequireFields<PlaylistCoverClimbsArgs, 'limit'>
+  >;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  creator?: Resolver<Maybe<ResolversTypes['PlaylistCreatorSummary']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   followerCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   gradeSummary?: Resolver<Maybe<ResolversTypes['PlaylistGradeSummary']>, ParentType, ContextType>;
@@ -18938,9 +23147,13 @@ export type PlaylistResolvers<
   isFollowedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPinnedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPublic?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isSavedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   lastAccessedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  primaryLayoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  saveCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userRole?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -18972,12 +23185,35 @@ export type PlaylistClimbsResultResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type PlaylistCoverClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistCoverClimb'] = ResolversParentTypes['PlaylistCoverClimb'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  compatibleSizeIds?: Resolver<Maybe<Array<ResolversTypes['Int']>>, ParentType, ContextType>;
+  frames?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type PlaylistCreatorResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['PlaylistCreator'] = ResolversParentTypes['PlaylistCreator'],
 > = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   playlistCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistCreatorSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistCreatorSummary'] = ResolversParentTypes['PlaylistCreatorSummary'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -18992,6 +23228,29 @@ export type PlaylistGradeSummaryResolvers<
   minDifficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   p10Difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   p90Difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistLayoutCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistLayoutCount'] = ResolversParentTypes['PlaylistLayoutCount'],
+> = ResolversObject<{
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistScopeCountsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistScopeCounts'] = ResolversParentTypes['PlaylistScopeCounts'],
+> = ResolversObject<{
+  allBoardsCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardTypeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  otherLayouts?: Resolver<Array<ResolversTypes['PlaylistLayoutCount']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -19092,12 +23351,387 @@ export type PrivacySettingsResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProfileAngleCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileAngleCount'] = ResolversParentTypes['ProfileAngleCount'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkClimb'] = ResolversParentTypes['ProfileBenchmarkClimb'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkGradeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkGrade'] = ResolversParentTypes['ProfileBenchmarkGrade'],
+> = ResolversObject<{
+  completedOn?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkPeriodResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkPeriod'] = ResolversParentTypes['ProfileBenchmarkPeriod'],
+> = ResolversObject<{
+  completedGrades?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  examples?: Resolver<Array<ResolversTypes['ProfileBenchmarkClimb']>, ParentType, ContextType>;
+  firstSends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  month?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkSetupResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkSetup'] = ResolversParentTypes['ProfileBenchmarkSetup'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  benchmarkTerm?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  completedGradesInPeriod?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  firstSendsInPeriod?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  setIds?: Resolver<Maybe<Array<ResolversTypes['Int']>>, ParentType, ContextType>;
+  sizeId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarkTotalsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarkTotals'] = ResolversParentTypes['ProfileBenchmarkTotals'],
+> = ResolversObject<{
+  done?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBenchmarksResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBenchmarks'] = ResolversParentTypes['ProfileBenchmarks'],
+> = ResolversObject<{
+  closest?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkGrade']>, ParentType, ContextType>;
+  grades?: Resolver<Array<ResolversTypes['ProfileBenchmarkGrade']>, ParentType, ContextType>;
+  overall?: Resolver<ResolversTypes['ProfileBenchmarkTotals'], ParentType, ContextType>;
+  period?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkPeriod']>, ParentType, ContextType>;
+  setup?: Resolver<Maybe<ResolversTypes['ProfileBenchmarkSetup']>, ParentType, ContextType>;
+  setups?: Resolver<Array<ResolversTypes['ProfileBenchmarkSetup']>, ParentType, ContextType>;
+  timeZone?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileBoardCountResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileBoardCount'] = ResolversParentTypes['ProfileBoardCount'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileConsistencyResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileConsistency'] = ResolversParentTypes['ProfileConsistency'],
+> = ResolversObject<{
+  activeWeeks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  totalWeeks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileGradePyramidRowResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileGradePyramidRow'] = ResolversParentTypes['ProfileGradePyramidRow'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  flashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileGradeRefResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileGradeRef'] = ResolversParentTypes['ProfileGradeRef'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileHeroParamsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileHeroParams'] = ResolversParentTypes['ProfileHeroParams'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hardest?: Resolver<Maybe<ResolversTypes['ProfileGradeRef']>, ParentType, ContextType>;
+  month?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileHeroSentenceResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileHeroSentence'] = ResolversParentTypes['ProfileHeroSentence'],
+> = ResolversObject<{
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  params?: Resolver<ResolversTypes['ProfileHeroParams'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileMonthEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileMonthEntry'] = ResolversParentTypes['ProfileMonthEntry'],
+> = ResolversObject<{
+  climbingDays?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  flashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hardest?: Resolver<Maybe<ResolversTypes['ProfileGradeRef']>, ParentType, ContextType>;
+  month?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecap'] = ResolversParentTypes['ProfileRecap'],
+> = ResolversObject<{
+  grades?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['ProfileRecapKind'], ParentType, ContextType>;
+  month?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sessions?: Resolver<Array<ResolversTypes['ProfileRecapSession']>, ParentType, ContextType>;
+  topSend?: Resolver<Maybe<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
+  totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapBusiestDayResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapBusiestDay'] = ResolversParentTypes['ProfileRecapBusiestDay'],
+> = ResolversObject<{
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapSessionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapSession'] = ResolversParentTypes['ProfileRecapSession'],
+> = ResolversObject<{
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  key?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  startedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tiles?: Resolver<Array<ResolversTypes['ProfileRecapTile']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapShareLinkResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapShareLink'] = ResolversParentTypes['ProfileRecapShareLink'],
+> = ResolversObject<{
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileRecapTileResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileRecapTile'] = ResolversParentTypes['ProfileRecapTile'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ProfileStatsResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ProfileStats'] = ResolversParentTypes['ProfileStats'],
 > = ResolversObject<{
   layoutStats?: Resolver<Array<ResolversTypes['LayoutStats']>, ParentType, ContextType>;
   totalDistinctClimbs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileSummary'] = ResolversParentTypes['ProfileSummary'],
+> = ResolversObject<{
+  angles?: Resolver<Array<ResolversTypes['ProfileAngleCount']>, ParentType, ContextType>;
+  boards?: Resolver<Array<ResolversTypes['ProfileBoardCount']>, ParentType, ContextType>;
+  consistency?: Resolver<ResolversTypes['ProfileConsistency'], ParentType, ContextType>;
+  focusMonth?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gradePyramid?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
+  hero?: Resolver<ResolversTypes['ProfileHeroSentence'], ParentType, ContextType>;
+  monthSeries?: Resolver<Array<ResolversTypes['ProfileMonthEntry']>, ParentType, ContextType>;
+  recap?: Resolver<Maybe<ResolversTypes['ProfileRecap']>, ParentType, ContextType>;
+  scope?: Resolver<ResolversTypes['ProfileSummaryScope'], ParentType, ContextType>;
+  topSends?: Resolver<Array<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
+  totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
+  weekSeries?: Resolver<Array<ResolversTypes['ProfileWeekEntry']>, ParentType, ContextType>;
+  yearRecap?: Resolver<Maybe<ResolversTypes['ProfileYearRecapResult']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileSummaryScopeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileSummaryScope'] = ResolversParentTypes['ProfileSummaryScope'],
+> = ResolversObject<{
+  availableMonths?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  availableYears?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  fellBackToAllTime?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  month?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  period?: Resolver<ResolversTypes['ProfileSummaryPeriod'], ParentType, ContextType>;
+  requestedMonth?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  requestedPeriod?: Resolver<ResolversTypes['ProfileSummaryPeriod'], ParentType, ContextType>;
+  requestedYear?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  timeZone?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  year?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileSummaryTotalsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileSummaryTotals'] = ResolversParentTypes['ProfileSummaryTotals'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  flashes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hardest?: Resolver<Maybe<ResolversTypes['ProfileGradeRef']>, ParentType, ContextType>;
+  hasImportedTicks?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileTopSendResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileTopSend'] = ResolversParentTypes['ProfileTopSend'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  date?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  difficulty?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  renderBoard?: Resolver<Maybe<ResolversTypes['RenderBoardConfig']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['TickStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileWeekEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileWeekEntry'] = ResolversParentTypes['ProfileWeekEntry'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  sessions?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  ticks?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  weekStart?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecap'] = ResolversParentTypes['ProfileYearRecap'],
+> = ResolversObject<{
+  boards?: Resolver<Array<ResolversTypes['ProfileYearRecapBoard']>, ParentType, ContextType>;
+  busiestDay?: Resolver<Maybe<ResolversTypes['ProfileRecapBusiestDay']>, ParentType, ContextType>;
+  climbedDates?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  grades?: Resolver<Array<ResolversTypes['ProfileGradePyramidRow']>, ParentType, ContextType>;
+  months?: Resolver<Array<ResolversTypes['ProfileYearRecapMonth']>, ParentType, ContextType>;
+  topBoard?: Resolver<Maybe<ResolversTypes['ProfileYearRecapTopBoard']>, ParentType, ContextType>;
+  topSends?: Resolver<Array<ResolversTypes['ProfileTopSend']>, ParentType, ContextType>;
+  totals?: Resolver<ResolversTypes['ProfileSummaryTotals'], ParentType, ContextType>;
+  year?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapBoard'] = ResolversParentTypes['ProfileYearRecapBoard'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapBoardShareResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapBoardShare'] =
+    ResolversParentTypes['ProfileYearRecapBoardShare'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapMonthResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapMonth'] = ResolversParentTypes['ProfileYearRecapMonth'],
+> = ResolversObject<{
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  month?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapResult'] = ResolversParentTypes['ProfileYearRecapResult'],
+> = ResolversObject<{
+  recap?: Resolver<Maybe<ResolversTypes['ProfileYearRecap']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['ProfileYearRecapStatus'], ParentType, ContextType>;
+  year?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProfileYearRecapTopBoardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ProfileYearRecapTopBoard'] =
+    ResolversParentTypes['ProfileYearRecapTopBoard'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  climbingDays?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  everySendAtAngle?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  others?: Resolver<Array<ResolversTypes['ProfileYearRecapBoardShare']>, ParentType, ContextType>;
+  sends?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -19178,6 +23812,22 @@ export type ProviderSyncRequestResolvers<
   coalesced?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   runId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PublicClimbRelatedContentResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PublicClimbRelatedContent'] =
+    ResolversParentTypes['PublicClimbRelatedContent'],
+> = ResolversObject<{
+  betaHasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  betaLinks?: Resolver<Array<ResolversTypes['BetaLink']>, ParentType, ContextType>;
+  betaStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  nearbyClimbs?: Resolver<Array<ResolversTypes['SimilarClimb']>, ParentType, ContextType>;
+  nearbyGrade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  nearbyStatus?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  similarClimbs?: Resolver<Array<ResolversTypes['SimilarClimb']>, ParentType, ContextType>;
+  similarStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -19266,6 +23916,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryAdminBoardArgs, 'boardUuid'>
   >;
+  adminBoardSetupChanges?: Resolver<
+    ResolversTypes['BoardSetupChangeConnection'],
+    ParentType,
+    ContextType,
+    Partial<QueryAdminBoardSetupChangesArgs>
+  >;
   adminBoards?: Resolver<
     ResolversTypes['AdminBoardConnection'],
     ParentType,
@@ -19277,6 +23933,18 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     Partial<QueryAdminCncOrdersArgs>
+  >;
+  adminDirectoryReports?: Resolver<
+    ResolversTypes['DirectoryReportConnection'],
+    ParentType,
+    ContextType,
+    Partial<QueryAdminDirectoryReportsArgs>
+  >;
+  adminPartnerAppHistory?: Resolver<
+    Array<ResolversTypes['AdminPartnerAppHistoryEntry']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryAdminPartnerAppHistoryArgs, 'clientId'>
   >;
   adminPartnerApps?: Resolver<
     ResolversTypes['AdminPartnerAppConnection'],
@@ -19322,6 +23990,12 @@ export type QueryResolvers<
   >;
   auroraCredentials?: Resolver<Array<ResolversTypes['AuroraCredentialStatus']>, ParentType, ContextType>;
   authenticatedUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  autoApprovedGymClaims?: Resolver<
+    ResolversTypes['GymClaimConnection'],
+    ParentType,
+    ContextType,
+    Partial<QueryAutoApprovedGymClaimsArgs>
+  >;
   betaLinkPreview?: Resolver<
     ResolversTypes['BetaLinkPreview'],
     ParentType,
@@ -19374,7 +24048,13 @@ export type QueryResolvers<
     ResolversTypes['BoardHistoryPage'],
     ParentType,
     ContextType,
-    RequireFields<QueryBoardHistoryPageArgs, 'boardId'>
+    RequireFields<QueryBoardHistoryPageArgs, 'boardId' | 'includeAurora'>
+  >;
+  boardLayers?: Resolver<
+    Maybe<ResolversTypes['BoardLayersSnapshot']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardLayersArgs, 'boardId'>
   >;
   boardLeaderboard?: Resolver<
     ResolversTypes['BoardLeaderboard'],
@@ -19387,6 +24067,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryBoardLiveSessionsArgs, 'boardId'>
+  >;
+  boardPresenceClimbGrades?: Resolver<
+    Array<ResolversTypes['BoardPresenceClimbGrade']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardPresenceClimbGradesArgs, 'angle' | 'boardId' | 'climbUuids'>
   >;
   boardPresenceStats?: Resolver<
     ResolversTypes['BoardPresenceStats'],
@@ -19410,7 +24096,13 @@ export type QueryResolvers<
     Array<ResolversTypes['BoardPresenceClimb']>,
     ParentType,
     ContextType,
-    RequireFields<QueryBoardRecentHistoryArgs, 'boardId'>
+    RequireFields<QueryBoardRecentHistoryArgs, 'boardId' | 'includeAurora'>
+  >;
+  boardReports?: Resolver<
+    Array<ResolversTypes['DirectoryReport']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardReportsArgs, 'boardUuid'>
   >;
   boardShareLink?: Resolver<
     Maybe<ResolversTypes['BoardShareLink']>,
@@ -19588,6 +24280,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryEventsReplayArgs, 'sessionId' | 'sinceSequence'>
   >;
+  existingWallCandidates?: Resolver<
+    ResolversTypes['ExistingWallCandidates'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryExistingWallCandidatesArgs, 'input'>
+  >;
   favorites?: Resolver<
     Array<ResolversTypes['String']>,
     ParentType,
@@ -19631,6 +24329,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryFollowingClimbAscentsArgs, 'input'>
   >;
+  friendsBoards?: Resolver<
+    ResolversTypes['FriendBoardConnection'],
+    ParentType,
+    ContextType,
+    Partial<QueryFriendsBoardsArgs>
+  >;
   frozenLocationSyncEntities?: Resolver<
     ResolversTypes['FrozenLocationSyncEntityConnection'],
     ParentType,
@@ -19673,6 +24377,18 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryGymBySlugArgs, 'slug'>
+  >;
+  gymGradeCollectionOptions?: Resolver<
+    ResolversTypes['GymGradeCollectionPage'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymGradeCollectionOptionsArgs, 'input'>
+  >;
+  gymGradeComparison?: Resolver<
+    ResolversTypes['GymGradeComparison'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymGradeComparisonArgs, 'input'>
   >;
   gymKiosk?: Resolver<
     Maybe<ResolversTypes['GymKiosk']>,
@@ -19724,12 +24440,42 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryInstagramBetaScanArgs, 'input'>
   >;
+  integrationSessionPreview?: Resolver<
+    ResolversTypes['IntegrationSessionPreview'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryIntegrationSessionPreviewArgs, 'format' | 'sessionId'>
+  >;
   integrations?: Resolver<Array<ResolversTypes['IntegrationStatus']>, ParentType, ContextType>;
   isFollowing?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
     ContextType,
     RequireFields<QueryIsFollowingArgs, 'userId'>
+  >;
+  logbookArrival?: Resolver<
+    Maybe<ResolversTypes['LogbookArrival']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryLogbookArrivalArgs, 'boardType'>
+  >;
+  logbookImportOffer?: Resolver<
+    Maybe<ResolversTypes['LogbookImportOffer']>,
+    ParentType,
+    ContextType,
+    Partial<QueryLogbookImportOfferArgs>
+  >;
+  logbookImportOfferBeforeFirstBoard?: Resolver<
+    Maybe<ResolversTypes['LogbookImportAudience']>,
+    ParentType,
+    ContextType
+  >;
+  logbookImports?: Resolver<Array<ResolversTypes['LogbookImportStatus']>, ParentType, ContextType>;
+  lookupGymAddressCoordinates?: Resolver<
+    Maybe<ResolversTypes['GymAddressCoordinates']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryLookupGymAddressCoordinatesArgs, 'address'>
   >;
   mobileReleaseStatus?: Resolver<
     ResolversTypes['ReleaseContext'],
@@ -19754,6 +24500,13 @@ export type QueryResolvers<
   myCncOrders?: Resolver<Array<ResolversTypes['CncOrder']>, ParentType, ContextType>;
   myConnectedApps?: Resolver<ResolversTypes['ConnectedApps'], ParentType, ContextType>;
   myControllers?: Resolver<Array<ResolversTypes['ControllerInfo']>, ParentType, ContextType>;
+  myDirectoryReportsToReview?: Resolver<
+    Array<ResolversTypes['DirectoryReport']>,
+    ParentType,
+    ContextType,
+    Partial<QueryMyDirectoryReportsToReviewArgs>
+  >;
+  myDraftClimbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myGyms?: Resolver<ResolversTypes['GymConnection'], ParentType, ContextType, Partial<QueryMyGymsArgs>>;
   myNewClimbSubscriptions?: Resolver<Array<ResolversTypes['NewClimbSubscription']>, ParentType, ContextType>;
   myOAuthClients?: Resolver<Array<ResolversTypes['OAuthClient']>, ParentType, ContextType>;
@@ -19772,6 +24525,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryNearbySessionsArgs, 'latitude' | 'longitude'>
+  >;
+  newBenchmarksForMe?: Resolver<
+    Array<ResolversTypes['NewBenchmarkShelf']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryNewBenchmarksForMeArgs, 'perBoard'>
   >;
   newClimbFeed?: Resolver<
     ResolversTypes['NewClimbFeedResult'],
@@ -19836,6 +24595,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryPlaylistCreatorsArgs, 'input'>
   >;
+  playlistScopeCounts?: Resolver<
+    ResolversTypes['PlaylistScopeCounts'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryPlaylistScopeCountsArgs, 'input'>
+  >;
   playlistSetters?: Resolver<
     Array<ResolversTypes['PlaylistSetter']>,
     ParentType,
@@ -19868,6 +24633,18 @@ export type QueryResolvers<
   >;
   privacySettings?: Resolver<ResolversTypes['PrivacySettings'], ParentType, ContextType>;
   profile?: Resolver<Maybe<ResolversTypes['UserProfile']>, ParentType, ContextType>;
+  profileBenchmarks?: Resolver<
+    ResolversTypes['ProfileBenchmarks'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryProfileBenchmarksArgs, 'input' | 'userId'>
+  >;
+  profileSummary?: Resolver<
+    ResolversTypes['ProfileSummary'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryProfileSummaryArgs, 'input' | 'userId'>
+  >;
   proposalReportReleaseContexts?: Resolver<
     Array<ResolversTypes['ProposalReportReleaseContext']>,
     ParentType,
@@ -19886,11 +24663,24 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryPublicAppWorkoutLaunchArgs, 'id'>
   >;
+  publicClimbRelatedContent?: Resolver<
+    ResolversTypes['PublicClimbRelatedContent'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryPublicClimbRelatedContentArgs, 'input'>
+  >;
+  publicGymSitemap?: Resolver<Array<ResolversTypes['GymSitemapEntry']>, ParentType, ContextType>;
   publicProfile?: Resolver<
     Maybe<ResolversTypes['PublicUserProfile']>,
     ParentType,
     ContextType,
     RequireFields<QueryPublicProfileArgs, 'userId'>
+  >;
+  publicSprayWalls?: Resolver<
+    ResolversTypes['UserBoardConnection'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryPublicSprayWallsArgs, 'input'>
   >;
   qaPreviews?: Resolver<
     Array<ResolversTypes['QaPreview']>,
@@ -19909,6 +24699,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryRemixClimbArgs, 'parentUuid'>
+  >;
+  requestNotification?: Resolver<
+    Maybe<ResolversTypes['GroupedNotification']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryRequestNotificationArgs, 'notificationUuid'>
   >;
   resolvePartnerSessionHistory?: Resolver<
     Maybe<ResolversTypes['ID']>,
@@ -19994,6 +24790,18 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QuerySessionHealthExportArgs, 'sessionId'>
   >;
+  sessionIntegrationExport?: Resolver<
+    Maybe<ResolversTypes['IntegrationExportResult']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySessionIntegrationExportArgs, 'provider' | 'sessionId'>
+  >;
+  sessionRestoreBoardPath?: Resolver<
+    Maybe<ResolversTypes['String']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySessionRestoreBoardPathArgs, 'sessionId'>
+  >;
   sessionStatus?: Resolver<
     Maybe<ResolversTypes['SessionStatus']>,
     ParentType,
@@ -20017,6 +24825,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySessionWorkoutsArgs, 'sessionId'>
+  >;
+  setterAvatars?: Resolver<
+    Array<ResolversTypes['SetterAvatar']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySetterAvatarsArgs, 'boardType' | 'usernames'>
   >;
   setterClimbs?: Resolver<
     ResolversTypes['SetterClimbsConnection'],
@@ -20095,6 +24909,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySprayWallHoldUsageArgs, 'holdIds' | 'wallUuid'>
+  >;
+  sprayWallHoldUsageSummary?: Resolver<
+    ResolversTypes['SprayWallHoldUsageSummary'],
+    ParentType,
+    ContextType,
+    RequireFields<QuerySprayWallHoldUsageSummaryArgs, 'holdIds' | 'wallUuid'>
   >;
   sprayWallImportProgress?: Resolver<
     Array<ResolversTypes['SprayWallImportProgress']>,
@@ -20292,6 +25112,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryUserProfileStatsArgs, 'userId'>
   >;
+  userPublicPlaylists?: Resolver<
+    ResolversTypes['DiscoverPlaylistsResult'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryUserPublicPlaylistsArgs, 'input'>
+  >;
   userTickCountsByBoard?: Resolver<
     Array<ResolversTypes['BoardTickCount']>,
     ParentType,
@@ -20436,6 +25262,15 @@ export type RecentBetaLinkResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type RecordOfflineWriteObservationsResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['RecordOfflineWriteObservationsResult'] =
+    ResolversParentTypes['RecordOfflineWriteObservationsResult'],
+> = ResolversObject<{
+  receipts?: Resolver<Array<ResolversTypes['OfflineWriteDeliveryReceipt']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type ReleaseContextResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ReleaseContext'] = ResolversParentTypes['ReleaseContext'],
@@ -20516,6 +25351,7 @@ export type ResourcePrivacySettingsResolvers<
   audience?: Resolver<ResolversTypes['PrivacyResourceAudience'], ParentType, ContextType>;
   inheritFollowers?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   kind?: Resolver<ResolversTypes['PrivacyResourceKind'], ParentType, ContextType>;
+  listedToFollowers?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   locationAudience?: Resolver<ResolversTypes['PrivacyLocationAudience'], ParentType, ContextType>;
   ownerId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   resourceId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -20523,10 +25359,22 @@ export type ResourcePrivacySettingsResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type RevertGymClaimResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['RevertGymClaimResult'] = ResolversParentTypes['RevertGymClaimResult'],
+> = ResolversObject<{
+  claimId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  gymName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  removedMemberCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type SaveClimbResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SaveClimbResult'] = ResolversParentTypes['SaveClimbResult'],
 > = ResolversObject<{
+  controllerRouteUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   createdAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   publishedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   replayed?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
@@ -20539,6 +25387,7 @@ export type SearchPlaylistsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SearchPlaylistsResult'] = ResolversParentTypes['SearchPlaylistsResult'],
 > = ResolversObject<{
+  creators?: Resolver<Array<ResolversTypes['PlaylistCreator']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   playlists?: Resolver<Array<ResolversTypes['DiscoverablePlaylist']>, ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -20551,6 +25400,17 @@ export type SendDeviceLogsResponseResolvers<
 > = ResolversObject<{
   accepted?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   success?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SerialBoardRequestCardResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SerialBoardRequestCard'] = ResolversParentTypes['SerialBoardRequestCard'],
+> = ResolversObject<{
+  ownerAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  ownerDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  preview?: Resolver<ResolversTypes['FriendBoardPreview'], ParentType, ContextType>;
+  requested?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -20601,6 +25461,7 @@ export type SessionDetailResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SessionDetail'] = ResolversParentTypes['SessionDetail'],
 > = ResolversObject<{
+  artworkScope?: Resolver<Maybe<ResolversTypes['SessionArtworkScope']>, ParentType, ContextType>;
   boardTypes?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   downvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
@@ -21065,6 +25926,16 @@ export type SetSessionRestCadencePayloadResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type SetterAvatarResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SetterAvatar'] = ResolversParentTypes['SetterAvatar'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  setterUsername?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  userId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type SetterClimbResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SetterClimb'] = ResolversParentTypes['SetterClimb'],
@@ -21115,6 +25986,19 @@ export type SetterSearchResultResolvers<
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   isFollowedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   username?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SetterSitemapSummaryRefreshResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SetterSitemapSummaryRefreshResult'] =
+    ResolversParentTypes['SetterSitemapSummaryRefreshResult'],
+> = ResolversObject<{
+  computedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  itemCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  lastModified?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  refreshed?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  skipped?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -21452,6 +26336,16 @@ export type SprayWallHoldUsageResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type SprayWallHoldUsageSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SprayWallHoldUsageSummary'] =
+    ResolversParentTypes['SprayWallHoldUsageSummary'],
+> = ResolversObject<{
+  draftClimbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  publishedClimbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type SprayWallImportProgressResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['SprayWallImportProgress'] = ResolversParentTypes['SprayWallImportProgress'],
@@ -21681,7 +26575,7 @@ export type SubscriptionResolvers<
     'boardNowPlaying',
     ParentType,
     ContextType,
-    RequireFields<SubscriptionBoardNowPlayingArgs, 'boardId'>
+    RequireFields<SubscriptionBoardNowPlayingArgs, 'boardId' | 'includeAurora'>
   >;
   boardQueuePreview?: SubscriptionResolver<
     ResolversTypes['BoardQueuePreview'],
@@ -21921,7 +26815,9 @@ export type UserBoardResolvers<
   angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   boardId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  canDelete?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  canRemoveFromGym?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -21946,6 +26842,7 @@ export type UserBoardResolvers<
   locationName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   longitude?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  openReportCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   ownerAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ownerId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
@@ -21961,6 +26858,7 @@ export type UserBoardResolvers<
   totalAscents?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uniqueClimbers?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerHasOpenReport?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22125,6 +27023,11 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AdminBoardConnection?: AdminBoardConnectionResolvers<ContextType>;
   AdminPartnerApp?: AdminPartnerAppResolvers<ContextType>;
   AdminPartnerAppConnection?: AdminPartnerAppConnectionResolvers<ContextType>;
+  AdminPartnerAppHistoryEntry?: AdminPartnerAppHistoryEntryResolvers<ContextType>;
+  AdminPartnerAppModerationResult?: AdminPartnerAppModerationResultResolvers<ContextType>;
+  AdminPartnerDeveloperBan?: AdminPartnerDeveloperBanResolvers<ContextType>;
+  AdminPartnerDeveloperEmailResult?: AdminPartnerDeveloperEmailResultResolvers<ContextType>;
+  AdminPartnerDeveloperModerationResult?: AdminPartnerDeveloperModerationResultResolvers<ContextType>;
   AllUserPlaylistsResult?: AllUserPlaylistsResultResolvers<ContextType>;
   AnalyticsConsent?: AnalyticsConsentResolvers<ContextType>;
   Angle?: AngleResolvers<ContextType>;
@@ -22141,6 +27044,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AppWorkoutLaunch?: AppWorkoutLaunchResolvers<ContextType>;
   AppleAdsAttribution?: AppleAdsAttributionResolvers<ContextType>;
   AppleAdsAttributionResult?: AppleAdsAttributionResultResolvers<ContextType>;
+  ArrivalClimb?: ArrivalClimbResolvers<ContextType>;
   AscentFeedItem?: AscentFeedItemResolvers<ContextType>;
   AscentFeedResult?: AscentFeedResultResolvers<ContextType>;
   AuroraCredential?: AuroraCredentialResolvers<ContextType>;
@@ -22158,15 +27062,24 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   BoardHistoryPage?: BoardHistoryPageResolvers<ContextType>;
   BoardHistoryUpdated?: BoardHistoryUpdatedResolvers<ContextType>;
   BoardHoldOutlines?: BoardHoldOutlinesResolvers<ContextType>;
+  BoardLayerPresence?: BoardLayerPresenceResolvers<ContextType>;
+  BoardLayersChanged?: BoardLayersChangedResolvers<ContextType>;
+  BoardLayersSnapshot?: BoardLayersSnapshotResolvers<ContextType>;
   BoardLeaderboard?: BoardLeaderboardResolvers<ContextType>;
   BoardLeaderboardEntry?: BoardLeaderboardEntryResolvers<ContextType>;
   BoardPresenceClimb?: BoardPresenceClimbResolvers<ContextType>;
+  BoardPresenceClimbGrade?: BoardPresenceClimbGradeResolvers<ContextType>;
   BoardPresenceEvent?: BoardPresenceEventResolvers<ContextType>;
   BoardPresenceHardestSend?: BoardPresenceHardestSendResolvers<ContextType>;
   BoardPresenceStats?: BoardPresenceStatsResolvers<ContextType>;
   BoardQueuePreview?: BoardQueuePreviewResolvers<ContextType>;
   BoardQueuePreviewItem?: BoardQueuePreviewItemResolvers<ContextType>;
   BoardSerialConfig?: BoardSerialConfigResolvers<ContextType>;
+  BoardSetup?: BoardSetupResolvers<ContextType>;
+  BoardSetupChange?: BoardSetupChangeResolvers<ContextType>;
+  BoardSetupChangeBoard?: BoardSetupChangeBoardResolvers<ContextType>;
+  BoardSetupChangeConnection?: BoardSetupChangeConnectionResolvers<ContextType>;
+  BoardSetupChangeGym?: BoardSetupChangeGymResolvers<ContextType>;
   BoardShareLink?: BoardShareLinkResolvers<ContextType>;
   BoardShareLinkPreview?: BoardShareLinkPreviewResolvers<ContextType>;
   BoardShareLinkRedemption?: BoardShareLinkRedemptionResolvers<ContextType>;
@@ -22233,6 +27146,12 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CrewSessionItem?: CrewSessionItemResolvers<ContextType>;
   CurrentClimbChanged?: CurrentClimbChangedResolvers<ContextType>;
   DeleteAccountInfo?: DeleteAccountInfoResolvers<ContextType>;
+  DirectoryNotice?: DirectoryNoticeResolvers<ContextType>;
+  DirectoryReport?: DirectoryReportResolvers<ContextType>;
+  DirectoryReportConnection?: DirectoryReportConnectionResolvers<ContextType>;
+  DirectoryReportNote?: DirectoryReportNoteResolvers<ContextType>;
+  DirectoryReportReporter?: DirectoryReportReporterResolvers<ContextType>;
+  DirectoryReportSubmitResult?: DirectoryReportSubmitResultResolvers<ContextType>;
   DiscoverPlaylistsResult?: DiscoverPlaylistsResultResolvers<ContextType>;
   DiscoverablePlaylist?: DiscoverablePlaylistResolvers<ContextType>;
   DiscoverableSession?: DiscoverableSessionResolvers<ContextType>;
@@ -22241,7 +27160,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   DuplicateGymClusterConnection?: DuplicateGymClusterConnectionResolvers<ContextType>;
   DuplicateGymMember?: DuplicateGymMemberResolvers<ContextType>;
   EventsReplayResponse?: EventsReplayResponseResolvers<ContextType>;
+  ExistingWallCandidate?: ExistingWallCandidateResolvers<ContextType>;
+  ExistingWallCandidates?: ExistingWallCandidatesResolvers<ContextType>;
   FavoritesCount?: FavoritesCountResolvers<ContextType>;
+  FeedbackDiagnostics?: FeedbackDiagnosticsResolvers<ContextType>;
   FollowConnection?: FollowConnectionResolvers<ContextType>;
   FollowedAuthorUser?: FollowedAuthorUserResolvers<ContextType>;
   FollowedAuthors?: FollowedAuthorsResolvers<ContextType>;
@@ -22251,6 +27173,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   FollowingClimbAscentsAngleCount?: FollowingClimbAscentsAngleCountResolvers<ContextType>;
   FollowingClimbAscentsResult?: FollowingClimbAscentsResultResolvers<ContextType>;
   FollowingClimbAscentsSummary?: FollowingClimbAscentsSummaryResolvers<ContextType>;
+  FriendBoard?: FriendBoardResolvers<ContextType>;
+  FriendBoardConnection?: FriendBoardConnectionResolvers<ContextType>;
+  FriendBoardOwner?: FriendBoardOwnerResolvers<ContextType>;
+  FriendBoardPreview?: FriendBoardPreviewResolvers<ContextType>;
   FrozenLocationSyncEntity?: FrozenLocationSyncEntityResolvers<ContextType>;
   FrozenLocationSyncEntityConnection?: FrozenLocationSyncEntityConnectionResolvers<ContextType>;
   FullSync?: FullSyncResolvers<ContextType>;
@@ -22263,11 +27189,23 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GroupedNotificationConnection?: GroupedNotificationConnectionResolvers<ContextType>;
   Gym?: GymResolvers<ContextType>;
   GymActivityStatsRefreshResult?: GymActivityStatsRefreshResultResolvers<ContextType>;
+  GymAddressCoordinates?: GymAddressCoordinatesResolvers<ContextType>;
+  GymAngleActivityCounts?: GymAngleActivityCountsResolvers<ContextType>;
+  GymAngleUsageRow?: GymAngleUsageRowResolvers<ContextType>;
+  GymBoardAngleUsage?: GymBoardAngleUsageResolvers<ContextType>;
   GymBoardSummary?: GymBoardSummaryResolvers<ContextType>;
+  GymBusyHour?: GymBusyHourResolvers<ContextType>;
+  GymBusyTimes?: GymBusyTimesResolvers<ContextType>;
+  GymBusyWeekday?: GymBusyWeekdayResolvers<ContextType>;
   GymClaim?: GymClaimResolvers<ContextType>;
   GymClaimConnection?: GymClaimConnectionResolvers<ContextType>;
   GymConnection?: GymConnectionResolvers<ContextType>;
   GymDayActivity?: GymDayActivityResolvers<ContextType>;
+  GymGradeCollectionOption?: GymGradeCollectionOptionResolvers<ContextType>;
+  GymGradeCollectionPage?: GymGradeCollectionPageResolvers<ContextType>;
+  GymGradeComparison?: GymGradeComparisonResolvers<ContextType>;
+  GymGradeComparisonBucket?: GymGradeComparisonBucketResolvers<ContextType>;
+  GymGradeInventoryBoard?: GymGradeInventoryBoardResolvers<ContextType>;
   GymKiosk?: GymKioskResolvers<ContextType>;
   GymKioskBoard?: GymKioskBoardResolvers<ContextType>;
   GymMember?: GymMemberResolvers<ContextType>;
@@ -22277,6 +27215,15 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymOwnershipLookupResult?: GymOwnershipLookupResultResolvers<ContextType>;
   GymOwnershipSummary?: GymOwnershipSummaryResolvers<ContextType>;
   GymOwnershipUserSummary?: GymOwnershipUserSummaryResolvers<ContextType>;
+  GymReachCount?: GymReachCountResolvers<ContextType>;
+  GymReachOverview?: GymReachOverviewResolvers<ContextType>;
+  GymReachReturn?: GymReachReturnResolvers<ContextType>;
+  GymReachWeek?: GymReachWeekResolvers<ContextType>;
+  GymReachWindow?: GymReachWindowResolvers<ContextType>;
+  GymReportingBoard?: GymReportingBoardResolvers<ContextType>;
+  GymReportingBoardConfig?: GymReportingBoardConfigResolvers<ContextType>;
+  GymReportingCoverage?: GymReportingCoverageResolvers<ContextType>;
+  GymSitemapEntry?: GymSitemapEntryResolvers<ContextType>;
   GymStats?: GymStatsResolvers<ContextType>;
   GymStatsWindow?: GymStatsWindowResolvers<ContextType>;
   GymTopClimb?: GymTopClimbResolvers<ContextType>;
@@ -22288,6 +27235,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   InstagramBetaScanResult?: InstagramBetaScanResultResolvers<ContextType>;
   InstagramBetaUnmatched?: InstagramBetaUnmatchedResolvers<ContextType>;
   IntegrationExportResult?: IntegrationExportResultResolvers<ContextType>;
+  IntegrationSessionPreview?: IntegrationSessionPreviewResolvers<ContextType>;
   IntegrationStatus?: IntegrationStatusResolvers<ContextType>;
   JSON?: GraphQLScalarType;
   KioskSlugWarning?: KioskSlugWarningResolvers<ContextType>;
@@ -22299,11 +27247,19 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LiveSessionBoard?: LiveSessionBoardResolvers<ContextType>;
   LiveSessionClimb?: LiveSessionClimbResolvers<ContextType>;
   LiveSessionUser?: LiveSessionUserResolvers<ContextType>;
+  LogbookArrival?: LogbookArrivalResolvers<ContextType>;
+  LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
+  LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;
+  LogbookImportStatus?: LogbookImportStatusResolvers<ContextType>;
+  LogbookSession?: LogbookSessionResolvers<ContextType>;
   LoggedSetter?: LoggedSetterResolvers<ContextType>;
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
   MyGymClaim?: MyGymClaimResolvers<ContextType>;
+  NewBenchmarkClimb?: NewBenchmarkClimbResolvers<ContextType>;
+  NewBenchmarkShelf?: NewBenchmarkShelfResolvers<ContextType>;
+  NewBenchmarkShelfBoard?: NewBenchmarkShelfBoardResolvers<ContextType>;
   NewClimbCreatedEvent?: NewClimbCreatedEventResolvers<ContextType>;
   NewClimbFeedItem?: NewClimbFeedItemResolvers<ContextType>;
   NewClimbFeedResult?: NewClimbFeedResultResolvers<ContextType>;
@@ -22314,6 +27270,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   OAuthClient?: OAuthClientResolvers<ContextType>;
   OAuthClientCredentials?: OAuthClientCredentialsResolvers<ContextType>;
   ObservedBoardSerialMatch?: ObservedBoardSerialMatchResolvers<ContextType>;
+  OfflineWriteDeliveryReceipt?: OfflineWriteDeliveryReceiptResolvers<ContextType>;
   OrphanGym?: OrphanGymResolvers<ContextType>;
   OrphanGymConnection?: OrphanGymConnectionResolvers<ContextType>;
   OutlierAnalysis?: OutlierAnalysisResolvers<ContextType>;
@@ -22327,8 +27284,12 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   Playlist?: PlaylistResolvers<ContextType>;
   PlaylistClimb?: PlaylistClimbResolvers<ContextType>;
   PlaylistClimbsResult?: PlaylistClimbsResultResolvers<ContextType>;
+  PlaylistCoverClimb?: PlaylistCoverClimbResolvers<ContextType>;
   PlaylistCreator?: PlaylistCreatorResolvers<ContextType>;
+  PlaylistCreatorSummary?: PlaylistCreatorSummaryResolvers<ContextType>;
   PlaylistGradeSummary?: PlaylistGradeSummaryResolvers<ContextType>;
+  PlaylistLayoutCount?: PlaylistLayoutCountResolvers<ContextType>;
+  PlaylistScopeCounts?: PlaylistScopeCountsResolvers<ContextType>;
   PlaylistSetter?: PlaylistSetterResolvers<ContextType>;
   PopularBoardConfig?: PopularBoardConfigResolvers<ContextType>;
   PopularBoardConfigConnection?: PopularBoardConfigConnectionResolvers<ContextType>;
@@ -22337,12 +27298,43 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   PrivacyRelationship?: PrivacyRelationshipResolvers<ContextType>;
   PrivacyResourceGrant?: PrivacyResourceGrantResolvers<ContextType>;
   PrivacySettings?: PrivacySettingsResolvers<ContextType>;
+  ProfileAngleCount?: ProfileAngleCountResolvers<ContextType>;
+  ProfileBenchmarkClimb?: ProfileBenchmarkClimbResolvers<ContextType>;
+  ProfileBenchmarkGrade?: ProfileBenchmarkGradeResolvers<ContextType>;
+  ProfileBenchmarkPeriod?: ProfileBenchmarkPeriodResolvers<ContextType>;
+  ProfileBenchmarkSetup?: ProfileBenchmarkSetupResolvers<ContextType>;
+  ProfileBenchmarkTotals?: ProfileBenchmarkTotalsResolvers<ContextType>;
+  ProfileBenchmarks?: ProfileBenchmarksResolvers<ContextType>;
+  ProfileBoardCount?: ProfileBoardCountResolvers<ContextType>;
+  ProfileConsistency?: ProfileConsistencyResolvers<ContextType>;
+  ProfileGradePyramidRow?: ProfileGradePyramidRowResolvers<ContextType>;
+  ProfileGradeRef?: ProfileGradeRefResolvers<ContextType>;
+  ProfileHeroParams?: ProfileHeroParamsResolvers<ContextType>;
+  ProfileHeroSentence?: ProfileHeroSentenceResolvers<ContextType>;
+  ProfileMonthEntry?: ProfileMonthEntryResolvers<ContextType>;
+  ProfileRecap?: ProfileRecapResolvers<ContextType>;
+  ProfileRecapBusiestDay?: ProfileRecapBusiestDayResolvers<ContextType>;
+  ProfileRecapSession?: ProfileRecapSessionResolvers<ContextType>;
+  ProfileRecapShareLink?: ProfileRecapShareLinkResolvers<ContextType>;
+  ProfileRecapTile?: ProfileRecapTileResolvers<ContextType>;
   ProfileStats?: ProfileStatsResolvers<ContextType>;
+  ProfileSummary?: ProfileSummaryResolvers<ContextType>;
+  ProfileSummaryScope?: ProfileSummaryScopeResolvers<ContextType>;
+  ProfileSummaryTotals?: ProfileSummaryTotalsResolvers<ContextType>;
+  ProfileTopSend?: ProfileTopSendResolvers<ContextType>;
+  ProfileWeekEntry?: ProfileWeekEntryResolvers<ContextType>;
+  ProfileYearRecap?: ProfileYearRecapResolvers<ContextType>;
+  ProfileYearRecapBoard?: ProfileYearRecapBoardResolvers<ContextType>;
+  ProfileYearRecapBoardShare?: ProfileYearRecapBoardShareResolvers<ContextType>;
+  ProfileYearRecapMonth?: ProfileYearRecapMonthResolvers<ContextType>;
+  ProfileYearRecapResult?: ProfileYearRecapResultResolvers<ContextType>;
+  ProfileYearRecapTopBoard?: ProfileYearRecapTopBoardResolvers<ContextType>;
   Proposal?: ProposalResolvers<ContextType>;
   ProposalConnection?: ProposalConnectionResolvers<ContextType>;
   ProposalReportReleaseContext?: ProposalReportReleaseContextResolvers<ContextType>;
   ProposalVoteSummary?: ProposalVoteSummaryResolvers<ContextType>;
   ProviderSyncRequest?: ProviderSyncRequestResolvers<ContextType>;
+  PublicClimbRelatedContent?: PublicClimbRelatedContentResolvers<ContextType>;
   PublicUserProfile?: PublicUserProfileResolvers<ContextType>;
   QaLabel?: QaLabelResolvers<ContextType>;
   QaPreview?: QaPreviewResolvers<ContextType>;
@@ -22358,6 +27350,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   QueueState?: QueueStateResolvers<ContextType>;
   ReassignGymOwnerResult?: ReassignGymOwnerResultResolvers<ContextType>;
   RecentBetaLink?: RecentBetaLinkResolvers<ContextType>;
+  RecordOfflineWriteObservationsResult?: RecordOfflineWriteObservationsResultResolvers<ContextType>;
   ReleaseContext?: ReleaseContextResolvers<ContextType>;
   RenderBoardConfig?: RenderBoardConfigResolvers<ContextType>;
   ReportClimbResult?: ReportClimbResultResolvers<ContextType>;
@@ -22366,9 +27359,11 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ResolveBoardResult?: ResolveBoardResultResolvers<ContextType>;
   ResolvedBoard?: ResolvedBoardResolvers<ContextType>;
   ResourcePrivacySettings?: ResourcePrivacySettingsResolvers<ContextType>;
+  RevertGymClaimResult?: RevertGymClaimResultResolvers<ContextType>;
   SaveClimbResult?: SaveClimbResultResolvers<ContextType>;
   SearchPlaylistsResult?: SearchPlaylistsResultResolvers<ContextType>;
   SendDeviceLogsResponse?: SendDeviceLogsResponseResolvers<ContextType>;
+  SerialBoardRequestCard?: SerialBoardRequestCardResolvers<ContextType>;
   Session?: SessionResolvers<ContextType>;
   SessionBoardPathChanged?: SessionBoardPathChangedResolvers<ContextType>;
   SessionBoardSerialChanged?: SessionBoardSerialChangedResolvers<ContextType>;
@@ -22400,10 +27395,12 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionWorkoutStage?: SessionWorkoutStageResolvers<ContextType>;
   SessionWorkoutTally?: SessionWorkoutTallyResolvers<ContextType>;
   SetSessionRestCadencePayload?: SetSessionRestCadencePayloadResolvers<ContextType>;
+  SetterAvatar?: SetterAvatarResolvers<ContextType>;
   SetterClimb?: SetterClimbResolvers<ContextType>;
   SetterClimbsConnection?: SetterClimbsConnectionResolvers<ContextType>;
   SetterProfile?: SetterProfileResolvers<ContextType>;
   SetterSearchResult?: SetterSearchResultResolvers<ContextType>;
+  SetterSitemapSummaryRefreshResult?: SetterSitemapSummaryRefreshResultResolvers<ContextType>;
   SetterStat?: SetterStatResolvers<ContextType>;
   SimilarClimb?: SimilarClimbResolvers<ContextType>;
   SimilarGym?: SimilarGymResolvers<ContextType>;
@@ -22427,6 +27424,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SprayWallDetection?: SprayWallDetectionResolvers<ContextType>;
   SprayWallHold?: SprayWallHoldResolvers<ContextType>;
   SprayWallHoldUsage?: SprayWallHoldUsageResolvers<ContextType>;
+  SprayWallHoldUsageSummary?: SprayWallHoldUsageSummaryResolvers<ContextType>;
   SprayWallImportProgress?: SprayWallImportProgressResolvers<ContextType>;
   SprayWallLedSetup?: SprayWallLedSetupResolvers<ContextType>;
   SprayWallLedSetupView?: SprayWallLedSetupViewResolvers<ContextType>;

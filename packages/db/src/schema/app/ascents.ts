@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   timestamp,
+  date,
   bigserial,
   index,
   uniqueIndex,
@@ -114,6 +115,12 @@ export const boardseshTicks = pgTable(
     climbedAt: timestamp('climbed_at', { mode: 'string' }).notNull(),
     createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull(),
+    // When the tick's content last changed. Trigger-owned (migration 0374):
+    // NULL on insert, so read it as COALESCE(edited_at, updated_at) via
+    // tickEditedAt(). A session_id-only change moves updated_at (offline pull
+    // must ship the regroup) but not this, so the Aurora/Kilter edit guards
+    // compare against it instead of updated_at.
+    editedAt: timestamp('edited_at', { mode: 'string' }),
 
     // Optional link to group session (if tick was during party mode)
     sessionId: text('session_id').references(() => boardSessions.id, { onDelete: 'set null' }),
@@ -122,6 +129,18 @@ export const boardseshTicks = pgTable(
     boardId: bigint('board_id', { mode: 'number' }).references(() => userBoards.id, {
       onDelete: 'set null',
     }),
+
+    // Board identity and gym at acceptance, captured under the board lock.
+    // A captured board with a null gym was unlinked, unlike a legacy unknown.
+    reportingBoardId: bigint('reporting_board_id', { mode: 'number' }),
+    reportingGymId: bigint('reporting_gym_id', { mode: 'number' }),
+    reportingAttribution: text('reporting_attribution').$type<'uuid' | 'presence' | 'session' | 'edit'>(),
+    reportingTimePrecision: text('reporting_time_precision').$type<'instant' | 'day'>(),
+    // Precision only attests to the exact timestamp accepted by the native
+    // writer. An upstream timestamp rewrite may preserve origin='native'.
+    reportingClimbedAt: timestamp('reporting_climbed_at', { mode: 'string' }),
+    reportingDate: date('reporting_date'),
+    reportingDateTimeZone: text('reporting_date_time_zone'),
 
     // Aurora sync tracking - populated by periodic sync job
     auroraType: auroraTableTypeEnum('aurora_type'), // 'ascents' or 'bids'
@@ -169,6 +188,14 @@ export const boardseshTicks = pgTable(
     // Index for board-scoped queries
     boardClimbedAtIdx: index('boardsesh_ticks_board_climbed_at_idx').on(table.boardId, table.climbedAt),
     boardUserIdx: index('boardsesh_ticks_board_user_idx').on(table.boardId, table.userId),
+    // The unbounded coverage query considers native, physically attributed
+    // ticks without exact certified timing. All day-only rows remain in the
+    // superset because their certification also depends on the IANA date.
+    reportingUnboundedIdx: index('boardsesh_ticks_reporting_unbounded_idx').on(table.boardId, table.userId)
+      .where(sql`${table.origin} = 'native'
+        AND ${table.reportingAttribution} IN ('uuid', 'presence', 'session', 'edit')
+        AND (${table.reportingTimePrecision} IS DISTINCT FROM 'instant'
+          OR ${table.reportingClimbedAt} IS DISTINCT FROM ${table.climbedAt})`),
     // Covering index for climb search user tick lookups (ascents/attempts per climb)
     userClimbLookupIdx: index('boardsesh_ticks_user_climb_lookup_idx').on(
       table.userId,

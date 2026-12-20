@@ -171,7 +171,11 @@ export function consensusDeltaDirection(
   loggedDifficulty: number | null | undefined,
   consensusDifficulty: number | null | undefined,
 ): 'up' | 'down' | null {
-  if (loggedDifficulty == null || consensusDifficulty == null) return null;
-  if (loggedDifficulty === consensusDifficulty) return null;
+  if (loggedDifficulty == null || consensusDifficulty == null) {
+    return null;
+  }
+  if (loggedDifficulty === consensusDifficulty) {
+    return null;
+  }
   return loggedDifficulty > consensusDifficulty ? 'up' : 'down';
 }

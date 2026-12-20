@@ -18,7 +18,7 @@ type NameRequiredHintProps = {
 export function NameRequiredHint({ announceKey }: NameRequiredHintProps) {
   const { t } = useTranslation('climbs');
   const { brandColors } = useTheme();
-  const message = t('mobile.create.header.nameRequired');
+  const message = t('mobile.create.wizard.nameRequired');
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(message);
   }, [message, announceKey]);

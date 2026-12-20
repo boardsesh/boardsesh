@@ -80,8 +80,11 @@ describe('batch family crons', () => {
       expect(schedules.every((schedule) => (schedule.tz ?? 'UTC') === 'UTC')).toBe(true);
       const { on } = workflow(name);
       // Before the cutover the workflow mirrors the same minute; after it only the family fires.
-      if (cutOver) expect(on).not.toHaveProperty('schedule');
-      else expect(on.schedule?.map((entry) => entry.cron)).toEqual(crons);
+      if (cutOver) {
+        expect(on).not.toHaveProperty('schedule');
+      } else {
+        expect(on.schedule?.map((entry) => entry.cron)).toEqual(crons);
+      }
       // Cutover keeps the manual trigger for backfills and dry runs.
       expect(on).toHaveProperty('workflow_dispatch');
     },

@@ -28,7 +28,8 @@ import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
-import { getInstagramMediaId, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
+import { getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
+import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import {
   InstagramBetaValidationError,
   validateInstagramBetaLink,
@@ -41,11 +42,16 @@ import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { logger } from '../../../utils/logger';
 import { canAttributeTickToBoard } from '@boardsesh/board-config';
 import { findTickClimb, tickBoardFitsClimb } from './board-options';
-import { reconcileInferredSessions } from '../../../services/inferred-sessions/reconcile';
-import { parseClimbedAt } from '../../../services/inferred-sessions/timestamps';
+import { parseClimbedAt, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
+import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
-  acquireUserTickMutationLock,
+  TickMutationSurfaceChangedError,
+  lockTicksForLiveMutation,
+  lockTicksForLiveSave,
+  retryTickMutationOnChangedSurface,
+} from './tick-mutation-concurrency';
+import {
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
@@ -165,7 +171,9 @@ async function readTickMutationBoardSurface(
   boardIds: number[],
   lockRows: boolean,
 ): Promise<TickMutationBoardSurfaceRow[]> {
-  if (boardIds.length === 0) return [];
+  if (boardIds.length === 0) {
+    return [];
+  }
   return rowsFromResult<TickMutationBoardSurfaceRow>(
     await transactionDb.execute(buildTickMutationBoardSurfaceQuery(boardIds, lockRows)),
   );
@@ -208,8 +216,12 @@ function resolveLockedTickBoardId(
   operation: 'saveTick' | 'updateTick',
 ): number | null {
   const requestedBoard = lockedBoards.find((board) => Number(board.id) === requestedBoardId);
-  if (!requestedBoard) return null;
-  if (requestedBoard.deletedAt === null) return Number(requestedBoard.id);
+  if (!requestedBoard) {
+    return null;
+  }
+  if (requestedBoard.deletedAt === null) {
+    return Number(requestedBoard.id);
+  }
 
   const boardsByUuid = new Map(lockedBoards.map((board) => [board.uuid, board]));
   let nextBoardUuid = requestedBoard.mergedIntoBoardUuid;
@@ -221,7 +233,9 @@ function resolveLockedTickBoardId(
       );
       return null;
     }
-    if (candidate.deletedAt === null) return Number(candidate.id);
+    if (candidate.deletedAt === null) {
+      return Number(candidate.id);
+    }
     nextBoardUuid = candidate.mergedIntoBoardUuid;
   }
 
@@ -242,7 +256,9 @@ async function presentedUuidLinksCanonicalBoard(
   requestedBoard: { id: number; ownerId: string },
   canonicalBoardId: number,
 ): Promise<boolean> {
-  if (canonicalBoardId === Number(requestedBoard.id)) return true;
+  if (canonicalBoardId === Number(requestedBoard.id)) {
+    return true;
+  }
   const [canonical] = await readDb
     .select({ ownerId: dbSchema.userBoards.ownerId })
     .from(dbSchema.userBoards)
@@ -285,7 +301,9 @@ export async function lockCanonicalTickBoardId(
 // status (e.g. 'project') forces a recompile here — otherwise a new value
 // would silently drop video URLs for it.
 export function videoUrlForTickStatus(status: TickStatus, videoUrl: string | null | undefined): string | null {
-  if (!videoUrl) return null;
+  if (!videoUrl) {
+    return null;
+  }
   switch (status) {
     case 'flash':
     case 'send':
@@ -328,7 +346,9 @@ async function reportTickClimbCatalogPresence(
 ): Promise<void> {
   try {
     const presence = await resolveClimbCatalogPresence(boardType, climbUuid);
-    if (presence !== 'unknown') return;
+    if (presence !== 'unknown') {
+      return;
+    }
 
     logger.warn(
       `[saveTick] climb not in catalog — saving anyway (#3528): ${boardType}/${climbUuid} angle=${angle} user=${userId}`,
@@ -419,7 +439,9 @@ export async function findBetaLinkIdentityConflict(
     }
     return { kind: 'cross-climb', climbName: entry.climbName ?? 'another climb', existingBoardType: entry.boardType };
   }
-  if (sawSameClimb) return { kind: 'same-climb' };
+  if (sawSameClimb) {
+    return { kind: 'same-climb' };
+  }
   return { kind: 'none' };
 }
 
@@ -565,12 +587,13 @@ const inputClimbAlias = aliasedTable(dbSchema.boardClimbAliases, 'beta_link_inpu
 export async function resolveBetaLinkTickContext(
   input: { boardType: string; climbUuid: string; angle?: number | null; tickUuid?: string | null; link?: string },
   userId: string,
+  executor: Pick<typeof db, 'select'> = db,
 ): Promise<BetaLinkTickContext> {
   if (!input.tickUuid) {
     return { tickUuid: null, boardId: null, angle: input.angle ?? null };
   }
 
-  const [tick] = await db
+  const [tick] = await executor
     .select({
       uuid: dbSchema.boardseshTicks.uuid,
       userId: dbSchema.boardseshTicks.userId,
@@ -627,7 +650,7 @@ export async function resolveBetaLinkTickContext(
     });
   }
 
-  const [existingTickBetaLink] = await db
+  const [existingTickBetaLink] = await executor
     .select({ link: dbSchema.boardBetaLinks.link })
     .from(dbSchema.boardBetaLinks)
     .where(eq(dbSchema.boardBetaLinks.tickUuid, tick.uuid))
@@ -677,27 +700,6 @@ function tickResult(tick: dbSchema.BoardseshTick): Record<string, unknown> {
 const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutation_twin');
 
 type TickMutationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-class TickMutationSurfaceChangedError extends Error {}
-
-async function retryTickMutationOnChangedSurface<T>(operation: () => Promise<T>): Promise<T> {
-  const maxAttempts = 2;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!(error instanceof TickMutationSurfaceChangedError)) throw error;
-      if (attempt === maxAttempts) {
-        throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-          extensions: { code: 'TICK_CHANGED_RETRY' },
-        });
-      }
-    }
-  }
-  throw new GraphQLError('The tick or board changed while saving. Please try again.', {
-    extensions: { code: 'TICK_CHANGED_RETRY' },
-  });
-}
 
 /**
  * Convert a client timestamp to the UTC wall-clock text PostgreSQL stores for
@@ -766,7 +768,9 @@ async function selectTickMutationGroupForUpdate(
     throw new GraphQLError(message, { extensions: { code: 'FORBIDDEN' } });
   }
 
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) return [targetResult.tick];
+  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
+    return [targetResult.tick];
+  }
 
   // Directional and pairwise on purpose: the addressed target must itself be
   // the smaller witness for every member. Never walk through a middle row.
@@ -805,7 +809,9 @@ async function selectTickMutationGroupSnapshot(
   if (targetResult.tick.userId !== userId) {
     throw new GraphQLError('Not authorized to update this tick', { extensions: { code: 'FORBIDDEN' } });
   }
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) return [targetResult.tick];
+  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
+    return [targetResult.tick];
+  }
 
   const directTwins = await tx
     .select({ tick: auroraMutationTwin })
@@ -830,7 +836,9 @@ function tickMutationGroup(
   // `isDirectAuroraTwin` intentionally permits one NULL Kilter link. That is
   // safe pairwise, but a NULL target can individually witness two different
   // real links. Do not turn that V shape into one mutable logical ascent.
-  if (kilterIds.size > 1) return [targetTick];
+  if (kilterIds.size > 1) {
+    return [targetTick];
+  }
 
   return mutationGroup;
 }
@@ -854,7 +862,9 @@ async function lockUpdateTickMutationSurface(
       .from(dbSchema.boardseshTicks)
       .where(and(eq(dbSchema.boardseshTicks.uuid, uuid), eq(dbSchema.boardseshTicks.userId, userId)))
       .limit(1);
-    if (!ownedTick) throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    if (!ownedTick) {
+      throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
+    }
   }
 
   const snapshotTicks = await selectTickMutationGroupSnapshot(tx, uuid, userId);
@@ -879,7 +889,9 @@ async function lockUpdateTickMutationSurface(
         .sort((first, second) => first.localeCompare(second)),
     ),
   ];
-  for (const serialNumber of serialNumbers) await lockBoardSerialWrite(tx, serialNumber);
+  for (const serialNumber of serialNumbers) {
+    await lockBoardSerialWrite(tx, serialNumber);
+  }
 
   // A merge or serial edit can commit while the row-lock query waits. Re-read
   // the same union after serial locks and restart before touching tick rows if
@@ -906,7 +918,9 @@ async function lockUpdateTickMutationSurface(
     throw new TickMutationSurfaceChangedError();
   }
 
-  if (boardUuid == null) return { snapshotTicks, selectedBoard: null, selectedByLink: false };
+  if (boardUuid == null) {
+    return { snapshotTicks, selectedBoard: null, selectedByLink: false };
+  }
   if (!requestedBoard) {
     throw new GraphQLError('Board is no longer available', { extensions: { code: 'TICK_BOARD_UNAVAILABLE' } });
   }
@@ -957,7 +971,9 @@ function distinctTickSessions(ticks: dbSchema.BoardseshTick[]): string[] {
 function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: number; boardType: string }> {
   const boards = new Map<number, string>();
   for (const tick of ticks) {
-    if (tick.boardId != null) boards.set(tick.boardId, tick.boardType);
+    if (tick.boardId != null) {
+      boards.set(tick.boardId, tick.boardType);
+    }
   }
   return [...boards].map(([boardId, boardType]) => ({ boardId, boardType }));
 }
@@ -972,7 +988,7 @@ export const tickMutations = {
     const userId = ctx.userId!;
 
     const mutationResult = await db.transaction(async (tx) => {
-      await acquireUserTickMutationLock(tx, userId);
+      await lockTicksForLiveMutation(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
@@ -1029,7 +1045,7 @@ export const tickMutations = {
       // logical ascent's rows share one climbed_at and would otherwise reconcile the
       // same window repeatedly.
       for (const climbedAt of new Set(affectedTicks.map((tick) => tick.climbedAt))) {
-        await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt));
+        await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
       return { affectedTicks, detachedBetaLinks: detachedBetaLinks.length > 0 };
@@ -1368,7 +1384,9 @@ export const tickMutations = {
         validatedInput.sizeId,
         validatedInput.setIds,
       );
-      if (boardId !== null) boardAssociationSource = 'config';
+      if (boardId !== null) {
+        boardAssociationSource = 'config';
+      }
     }
 
     // Rung 5: the per-config shared feed rung 2 set aside. Reached when the
@@ -1379,6 +1397,8 @@ export const tickMutations = {
       boardId = sharedConfigFeedBoardId;
       boardAssociationSource = 'explicitBoardId';
     }
+
+    const reportingTime = await tickReportingTime(validatedInput.climbedAt, validatedInput.reportingTime);
 
     // Run write-time beta-link validation before opening the transaction so a
     // bad video URL doesn't leave a half-state. Zod already validated the
@@ -1401,7 +1421,7 @@ export const tickMutations = {
     // fatal: the user explicitly chose this URL for this climb and should see
     // the "post a separate reel" message.
     const tickVideoUrl = videoUrlForTickStatus(validatedInput.status, validatedInput.videoUrl);
-    const attachedVideoUrl = tickVideoUrl ? normalizeBetaVideoUrl(tickVideoUrl) : tickVideoUrl;
+    const attachedVideoUrl = tickVideoUrl ? await canonicalizeBetaVideoUrl(ctx, tickVideoUrl) : tickVideoUrl;
     const betaPlan: BetaLinkInsertPlan = attachedVideoUrl
       ? await validateAndEnrichBetaLinkInsert(ctx, validatedInput.boardType, climbUuid, attachedVideoUrl, {
           onSameClimbDup: 'skip',
@@ -1414,6 +1434,9 @@ export const tickMutations = {
     // we detect that, return the original row, and skip every side effect below.
     const [tick] = await db.transaction(
       async (tx) => {
+        // First, before any row lock: the climber's tick lock, so the grouping below
+        // sees an import's ticks rather than racing it (docs/data/inferred-sessions.md).
+        await lockTicksForLiveSave(tx, userId);
         // A spray climb can be hard-deleted by its setter while nobody has
         // logged it (`deleteClimb`, #5960). The visibility check above ran
         // outside this transaction, so it cannot stop a delete committing
@@ -1434,13 +1457,46 @@ export const tickMutations = {
           canonicalBoardId != null &&
           presentedUuidBoard !== null &&
           (await presentedUuidLinksCanonicalBoard(tx, presentedUuidBoard, canonicalBoardId));
-        const lockedBoardId =
-          canonicalBoardId != null &&
-          (await tickBoardFitsClimb(tx, canonicalBoardId, catalogClimb, userId, {
-            allowUnlistedLink: presentedLink,
-          }))
-            ? canonicalBoardId
-            : null;
+        const lockedBoard =
+          canonicalBoardId == null
+            ? null
+            : await tickBoardFitsClimb(tx, canonicalBoardId, catalogClimb, userId, {
+                allowUnlistedLink: presentedLink,
+              });
+        const lockedBoardId = lockedBoard?.id ?? null;
+        let reportingAttribution: dbSchema.BoardseshTick['reportingAttribution'] = null;
+        if (lockedBoard && !isSharedConfigFeedBoard(lockedBoard)) {
+          if (boardAssociationSource === 'boardUuid') {
+            reportingAttribution = 'uuid';
+          }
+          if (boardAssociationSource === 'explicitBoardId') {
+            reportingAttribution = 'presence';
+          }
+          if (boardAssociationSource === null && resolvedSessionId && sessionBoardId === boardId) {
+            // A supplied session id alone does not prove this climber recorded
+            // activity there. Recheck a bound wall and persisted participation.
+            const [session] = await tx
+              .select({ id: dbSchema.boardSessions.id })
+              .from(dbSchema.boardSessions)
+              .where(
+                and(
+                  eq(dbSchema.boardSessions.id, resolvedSessionId),
+                  eq(dbSchema.boardSessions.boardId, lockedBoard.id),
+                  or(
+                    eq(dbSchema.boardSessions.createdByUserId, userId),
+                    sql`EXISTS (
+                  SELECT 1 FROM board_session_participants participant
+                  WHERE participant.session_id = ${dbSchema.boardSessions.id} AND participant.user_id = ${userId}
+                )`,
+                  ),
+                ),
+              )
+              .limit(1);
+            if (session) {
+              reportingAttribution = 'session';
+            }
+          }
+        }
         const boardAssociationBecameUnavailable = boardId !== null && lockedBoardId === null;
         // Why the association was dropped, for the warning below. A missing
         // canonical row is a concurrent delete or a dangling tombstone chain.
@@ -1498,6 +1554,11 @@ export const tickMutations = {
             updatedAt: now,
             sessionId: resolvedSessionId,
             boardId: lockedBoardId,
+            reportingAttribution,
+            reportingBoardId: reportingAttribution ? lockedBoardId : null,
+            reportingGymId: reportingAttribution ? lockedBoard?.gymId : null,
+            ...reportingTime,
+            reportingClimbedAt: reportingTime.reportingTimePrecision ? climbedAt : null,
             // Aurora sync fields are null - will be populated by periodic sync job
             auroraType: null,
             auroraId: null,
@@ -1509,7 +1570,9 @@ export const tickMutations = {
           })
           .returning();
 
-        if (!createdTick) return [];
+        if (!createdTick) {
+          return [];
+        }
         if (validatedInput.privacy) {
           await setContentPrivacy(
             tx,
@@ -1578,7 +1641,7 @@ export const tickMutations = {
         // transaction so the tick and its assignment commit together. Inert unless
         // INFERRED_SESSIONS_ENABLED is set. A tick that already carries an explicit
         // session still goes through, because the run around it may need redrawing.
-        await reconcileInferredSessions(tx, userId, parseClimbedAt(createdTick.climbedAt));
+        await reconcileInferredSessions(tx, userId, parseClimbedAt(createdTick.climbedAt), { logger });
 
         return [createdTick];
       },
@@ -1597,7 +1660,9 @@ export const tickMutations = {
         .from(dbSchema.boardseshTicks)
         .where(eq(dbSchema.boardseshTicks.uuid, uuid))
         .limit(1);
-      if (existingTick?.userId === userId) return tickResult(existingTick);
+      if (existingTick?.userId === userId) {
+        return tickResult(existingTick);
+      }
       throw new GraphQLError('Tick UUID is already in use', {
         extensions: { code: 'TICK_UUID_CONFLICT' },
       });
@@ -1678,9 +1743,8 @@ export const tickMutations = {
     requireAuthenticated(ctx);
 
     const validated = validateInput(AttachBetaLinkInputSchema, input, 'input');
-    // Strip Instagram share-attribution params (`?igsh=...`) before the dedup
-    // probe and insert so the stored `link` opens straight to the reel.
-    const normalizedLink = normalizeBetaVideoUrl(validated.link);
+    // Resolve /share/ links to the reel permalink and strip ?igsh=, so dedup and storage use the reel.
+    const normalizedLink = await canonicalizeBetaVideoUrl(ctx, validated.link);
     const userId = ctx.userId!;
     const now = new Date().toISOString();
 
@@ -1695,7 +1759,7 @@ export const tickMutations = {
     // use; the two-token cost is a side effect of the gating architecture, not
     // a deliberate rate ceiling, but 15/min is still the effective limit.
     await applyRateLimit(ctx, 30, 'beta-link-validation');
-    const tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId);
+    await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId);
 
     // Validation runs first — it's an outbound HTTP fetch we don't want to
     // hold a DB connection open for. attachBetaLink is a deliberate user
@@ -1720,39 +1784,71 @@ export const tickMutations = {
     }
 
     try {
-      await db.transaction(async (tx) => {
-        const [inserted] = await tx
-          .insert(dbSchema.boardBetaLinks)
-          .values({
-            boardType: validated.boardType,
-            climbUuid: validated.climbUuid,
-            link: normalizedLink,
-            shortcode: getInstagramMediaId(normalizedLink),
-            videoIdentity: betaLinkIdentity(normalizedLink),
-            tickUuid: tickContext.tickUuid,
-            boardId: tickContext.boardId,
-            angle: tickContext.angle,
-            isListed: true,
-            thumbnail: betaPlan.thumbnail,
-            foreignUsername: betaPlan.foreignUsername,
-            createdAt: now,
-            createdByUserId: userId,
-          })
-          .onConflictDoNothing()
-          .returning({ link: dbSchema.boardBetaLinks.link });
-        if (inserted && validated.privacy) {
-          await setContentPrivacy(
-            tx,
-            userId,
-            'beta',
-            betaPrivacyEntityId(validated.boardType, validated.climbUuid, normalizedLink),
-            validated.privacy.audience,
-            validated.privacy.privacyRevision,
-          );
-        }
-      });
+      await retryTickMutationOnChangedSurface(() =>
+        db.transaction(async (tx) => {
+          // The validation fetch deliberately held no database locks. Its tick
+          // may now belong to the merge survivor, so derive the context again.
+          let tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
+          if (tickContext.tickUuid) {
+            if (tickContext.boardId !== null) {
+              // Board-before-tick matches tick edits and merge. Ordinary deleted
+              // boards retain historical beta attribution; merge tombstones do not.
+              const [board] = await tx
+                .select({ id: dbSchema.userBoards.id, mergedIntoBoardUuid: dbSchema.userBoards.mergedIntoBoardUuid })
+                .from(dbSchema.userBoards)
+                .where(eq(dbSchema.userBoards.id, tickContext.boardId))
+                .for('share')
+                .limit(1);
+              if (!board || board.mergedIntoBoardUuid) {
+                throw new TickMutationSurfaceChangedError();
+              }
+            }
+            const [lockedTick] = await tx
+              .select({ boardId: dbSchema.boardseshTicks.boardId })
+              .from(dbSchema.boardseshTicks)
+              .where(eq(dbSchema.boardseshTicks.uuid, tickContext.tickUuid))
+              .for('share')
+              .limit(1);
+            if (!lockedTick || lockedTick.boardId !== tickContext.boardId) {
+              throw new TickMutationSurfaceChangedError();
+            }
+            tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
+          }
+          const [inserted] = await tx
+            .insert(dbSchema.boardBetaLinks)
+            .values({
+              boardType: validated.boardType,
+              climbUuid: validated.climbUuid,
+              link: normalizedLink,
+              shortcode: getInstagramMediaId(normalizedLink),
+              videoIdentity: betaLinkIdentity(normalizedLink),
+              tickUuid: tickContext.tickUuid,
+              boardId: tickContext.boardId,
+              angle: tickContext.angle,
+              isListed: true,
+              thumbnail: betaPlan.thumbnail,
+              foreignUsername: betaPlan.foreignUsername,
+              createdAt: now,
+              createdByUserId: userId,
+            })
+            .onConflictDoNothing()
+            .returning({ link: dbSchema.boardBetaLinks.link });
+          if (inserted && validated.privacy) {
+            await setContentPrivacy(
+              tx,
+              userId,
+              'beta',
+              betaPrivacyEntityId(validated.boardType, validated.climbUuid, normalizedLink),
+              validated.privacy.audience,
+              validated.privacy.privacyRevision,
+            );
+          }
+        }),
+      );
     } catch (err) {
-      if (err instanceof GraphQLError) throw err;
+      if (err instanceof GraphQLError) {
+        throw err;
+      }
       logger.error('[attachBetaLink] insert failed after validation passed:', err);
       throw new GraphQLError("Couldn't save the beta link. Please try again.", {
         extensions: { code: 'BETA_LINK_INSERT_FAILED' },
@@ -1783,13 +1879,17 @@ export const tickMutations = {
     const validatedInput = validateInput(UpdateTickInputSchema, input, 'input');
     const canonicalClimbedAt =
       validatedInput.climbedAt === undefined ? undefined : normalizeClimbedAt(validatedInput.climbedAt);
+    const reportingTime =
+      validatedInput.climbedAt === undefined
+        ? undefined
+        : await tickReportingTime(validatedInput.climbedAt, validatedInput.reportingTime);
 
     const changedFields = Object.keys(validatedInput);
     logger.info(`[updateTick] user=${userId} tick=${uuid} fields=[${changedFields.join(',')}]`);
 
     const mutationResult = await retryTickMutationOnChangedSurface(() =>
       db.transaction(async (tx) => {
-        await acquireUserTickMutationLock(tx, userId);
+        await lockTicksForLiveMutation(tx, userId);
         const lockContext = await lockUpdateTickMutationSurface(tx, uuid, userId, validatedInput.boardUuid);
         const { selectedBoard, selectedByLink } = lockContext;
         const existingTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'update');
@@ -1817,15 +1917,44 @@ export const tickMutations = {
         const updates: Partial<typeof dbSchema.boardseshTicks.$inferInsert> = {
           updatedAt: new Date().toISOString(),
         };
-        if (validatedInput.boardUuid !== undefined) updates.boardId = selectedBoard?.id ?? null;
-        if (validatedInput.status !== undefined) updates.status = validatedInput.status;
-        if (validatedInput.attemptCount !== undefined) updates.attemptCount = validatedInput.attemptCount;
-        if (validatedInput.quality !== undefined) updates.quality = validatedInput.quality;
-        if (validatedInput.difficulty !== undefined) updates.difficulty = validatedInput.difficulty;
-        if (validatedInput.isBenchmark !== undefined) updates.isBenchmark = validatedInput.isBenchmark;
-        if (validatedInput.comment !== undefined) updates.comment = validatedInput.comment;
-        if (canonicalClimbedAt !== undefined) updates.climbedAt = canonicalClimbedAt;
-        if (validatedInput.angle !== undefined) updates.angle = validatedInput.angle;
+        if (validatedInput.boardUuid !== undefined) {
+          updates.boardId = selectedBoard?.id ?? null;
+          if (targetTick.origin === 'native') {
+            const physicalBoard = selectedBoard && !isSharedConfigFeedBoard(selectedBoard) ? selectedBoard : null;
+            updates.reportingAttribution = physicalBoard ? 'edit' : null;
+            updates.reportingBoardId = physicalBoard?.id ?? null;
+            updates.reportingGymId = physicalBoard?.gymId ?? null;
+          }
+        }
+        if (validatedInput.status !== undefined) {
+          updates.status = validatedInput.status;
+        }
+        if (validatedInput.attemptCount !== undefined) {
+          updates.attemptCount = validatedInput.attemptCount;
+        }
+        if (validatedInput.quality !== undefined) {
+          updates.quality = validatedInput.quality;
+        }
+        if (validatedInput.difficulty !== undefined) {
+          updates.difficulty = validatedInput.difficulty;
+        }
+        if (validatedInput.isBenchmark !== undefined) {
+          updates.isBenchmark = validatedInput.isBenchmark;
+        }
+        if (validatedInput.comment !== undefined) {
+          updates.comment = validatedInput.comment;
+        }
+        if (canonicalClimbedAt !== undefined) {
+          updates.climbedAt = canonicalClimbedAt;
+          if (targetTick.origin === 'native' && reportingTime) {
+            Object.assign(updates, reportingTime, {
+              reportingClimbedAt: reportingTime.reportingTimePrecision ? canonicalClimbedAt : null,
+            });
+          }
+        }
+        if (validatedInput.angle !== undefined) {
+          updates.angle = validatedInput.angle;
+        }
 
         const finalStatus = validatedInput.status ?? targetTick.status;
         const finalAttemptCount = validatedInput.attemptCount ?? targetTick.attemptCount;
@@ -1902,7 +2031,7 @@ export const tickMutations = {
           ...existingTicks.map((tick) => tick.climbedAt),
           ...updatedTicks.map((tick) => tick.climbedAt),
         ])) {
-          await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt));
+          await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
         }
 
         // Numeric historical attribution is not proof of a held board link.
@@ -2041,7 +2170,9 @@ async function publishAscentEvent(
       //
       // Silently skipped rather than failed: the tick itself is saved and correct,
       // and there is nothing for the climber to do about the feed.
-      if (tick.boardType === 'spray' && !(await sprayWallMayAnnounceByLayout(climbData?.layoutId))) return;
+      if (tick.boardType === 'spray' && !(await sprayWallMayAnnounceByLayout(climbData?.layoutId))) {
+        return;
+      }
 
       const [userProfile] = await db
         .select({

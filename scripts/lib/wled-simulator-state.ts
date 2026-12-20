@@ -37,7 +37,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function createWledSimulatorState(ledCount: number, name = 'Boardsesh WLED simulator'): WledSimulatorState {
-  if (!Number.isInteger(ledCount) || ledCount <= 0 || ledCount > 4096) throw new RangeError('LED count must be 1-4096');
+  if (!Number.isInteger(ledCount) || ledCount <= 0 || ledCount > 4096) {
+    throw new RangeError('LED count must be 1-4096');
+  }
   return {
     name,
     ledCount,
@@ -115,18 +117,26 @@ export function applyIndividualColors(state: WledSimulatorState, entries: readon
   while (position < entries.length) {
     const first = entries[position];
     const second = entries[position + 1];
-    if (typeof first !== 'number') throw new Error(`Expected an LED index at position ${position}`);
+    if (typeof first !== 'number') {
+      throw new Error(`Expected an LED index at position ${position}`);
+    }
     if (typeof second === 'number') {
       const color = parseColor(entries[position + 2]);
-      if (!color) throw new Error(`Expected a colour at position ${position + 2}`);
+      if (!color) {
+        throw new Error(`Expected a colour at position ${position + 2}`);
+      }
       for (let index = Math.max(0, first); index < Math.min(second, state.ledCount); index++) {
         state.pixels[index] = [...color];
       }
       position += 3;
     } else {
       const color = parseColor(second);
-      if (!color) throw new Error(`Expected a colour at position ${position + 1}`);
-      if (first >= 0 && first < state.ledCount) state.pixels[first] = color;
+      if (!color) {
+        throw new Error(`Expected a colour at position ${position + 1}`);
+      }
+      if (first >= 0 && first < state.ledCount) {
+        state.pixels[first] = color;
+      }
       position += 2;
     }
   }
@@ -134,7 +144,9 @@ export function applyIndividualColors(state: WledSimulatorState, entries: readon
 
 /** Apply one POST /json/state body. Returns what changed, for the console log. */
 export function applyWledCommand(state: WledSimulatorState, command: unknown): string[] {
-  if (!isRecord(command)) throw new Error('The state command must be a JSON object');
+  if (!isRecord(command)) {
+    throw new Error('The state command must be a JSON object');
+  }
   const changes: string[] = [];
   if (typeof command.on === 'boolean' && command.on !== state.on) {
     state.on = command.on;
@@ -146,17 +158,29 @@ export function applyWledCommand(state: WledSimulatorState, command: unknown): s
   }
   if (isRecord(command.nl)) {
     const nightlight = command.nl;
-    if (typeof nightlight.dur === 'number') state.nightlight.dur = Math.max(1, Math.min(255, nightlight.dur));
-    if (typeof nightlight.mode === 'number') state.nightlight.mode = nightlight.mode;
-    if (typeof nightlight.tbri === 'number') state.nightlight.tbri = nightlight.tbri;
+    if (typeof nightlight.dur === 'number') {
+      state.nightlight.dur = Math.max(1, Math.min(255, nightlight.dur));
+    }
+    if (typeof nightlight.mode === 'number') {
+      state.nightlight.mode = nightlight.mode;
+    }
+    if (typeof nightlight.tbri === 'number') {
+      state.nightlight.tbri = nightlight.tbri;
+    }
     // Like WLED, this only sets the flag: the countdown starts or stops on the next tick.
-    if (typeof nightlight.on === 'boolean') state.nightlight.on = nightlight.on;
+    if (typeof nightlight.on === 'boolean') {
+      state.nightlight.on = nightlight.on;
+    }
   }
   // WLED ends the nightlight once the wall is at its target brightness (off, for auto-off).
-  if (!state.on && state.nightlight.tbri === 0) state.nightlight.on = false;
+  if (!state.on && state.nightlight.tbri === 0) {
+    state.nightlight.on = false;
+  }
   if (Array.isArray(command.seg)) {
     for (const segment of command.seg) {
-      if (!isRecord(segment) || (segment.id ?? 0) !== 0) continue;
+      if (!isRecord(segment) || (segment.id ?? 0) !== 0) {
+        continue;
+      }
       if (Array.isArray(segment.col) && segment.col.length) {
         const color = parseColor(segment.col[0]);
         if (color) {
@@ -180,7 +204,9 @@ export function applyWledCommand(state: WledSimulatorState, command: unknown): s
  */
 export function tickNightlight(state: WledSimulatorState, now: number): boolean {
   const nightlight = state.nightlight;
-  if (now - nightlight.lastTick < 100) return false;
+  if (now - nightlight.lastTick < 100) {
+    return false;
+  }
   nightlight.lastTick = now;
   if (!nightlight.on) {
     nightlight.running = false;
@@ -191,11 +217,15 @@ export function tickNightlight(state: WledSimulatorState, now: number): boolean 
     nightlight.startedAt = now;
     nightlight.lengthMs = nightlight.dur * 60_000;
   }
-  if (now - nightlight.startedAt < nightlight.lengthMs) return false;
+  if (now - nightlight.startedAt < nightlight.lengthMs) {
+    return false;
+  }
   nightlight.on = false;
   nightlight.running = false;
   // Instant mode: the brightness drops to the target; with target 0 the wall goes dark.
-  if (nightlight.mode !== 0) return false;
+  if (nightlight.mode !== 0) {
+    return false;
+  }
   if (nightlight.tbri > 0) {
     state.bri = nightlight.tbri;
     return false;
@@ -205,7 +235,9 @@ export function tickNightlight(state: WledSimulatorState, now: number): boolean 
 }
 
 export function litIndices(state: WledSimulatorState): number[] {
-  if (!state.on || state.bri === 0) return [];
+  if (!state.on || state.bri === 0) {
+    return [];
+  }
   return state.pixels.flatMap((color, index) => (color.some((channel) => channel > 0) ? [index] : []));
 }
 

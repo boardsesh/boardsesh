@@ -1,5 +1,7 @@
 'use client';
 
+import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +19,7 @@ import {
   type SearchGymsDirectoryQueryResponse,
   type SearchGymsDirectoryQueryVariables,
 } from '@boardsesh/graphql/operations';
-import { gymDirectorySearched } from '@boardsesh/analytics';
+import { gymDirectorySearched, type GymClaimViewerState } from '@boardsesh/analytics';
 import { toGymBoardFilterInput, type GymBoardFilter } from '@boardsesh/gym-filters';
 import { useGeolocation } from '@/app/hooks/use-geolocation';
 import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
@@ -26,6 +28,7 @@ import type { Locale } from '@/app/lib/i18n/config';
 import { themeTokens } from '@/app/theme/theme-config';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { PageCard } from '@/app/components/ui/page-shell';
+import SelectedCheck from '@/app/components/ui/selected-check';
 import GymDirectorySearchForm, { type GymDirectorySearchFormProps } from './gym-directory-search-form';
 import { buildDirectoryHref, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
 import { numberFormatFor } from './directory-card-model';
@@ -56,6 +59,7 @@ const WIDE_LAYOUT = '@media (min-width: 960px)';
 type GymDirectoryNearMeProps = {
   /** Server-rendered filters stay inside the search form; map state stays in this island. */
   searchForm?: Omit<GymDirectorySearchFormProps, 'locale' | 'actions'>;
+  visibilityFlags?: BoardVisibilityFlags;
   selectedArea?: { facet: DirectoryFacet; query: DirectoryQuery };
   /**
    * The board filter the surrounding route is already applying — types,
@@ -78,6 +82,8 @@ type GymDirectoryNearMeProps = {
   browseShownCount: number;
   /** The server-rendered results block: heading, card grid, pagination. */
   children: React.ReactNode;
+  /** Claim mode (`?claim=1`): near-me cards carry Claim this gym too. */
+  claim?: { viewerState: GymClaimViewerState };
 };
 
 /**
@@ -112,6 +118,7 @@ type GymDirectoryNearMeProps = {
 export default function GymDirectoryNearMe({
   searchForm,
   selectedArea,
+  visibilityFlags = {},
   boardFilter,
   searchQuery,
   locale,
@@ -119,6 +126,7 @@ export default function GymDirectoryNearMe({
   browsePinnedCount,
   browseShownCount,
   children,
+  claim,
 }: GymDirectoryNearMeProps) {
   const { t } = useTranslation('gyms');
 
@@ -141,7 +149,9 @@ export default function GymDirectoryNearMe({
     return () => window.removeEventListener('popstate', restoreView);
   }, []);
   useEffect(() => {
-    if (!revealMapRef.current) return;
+    if (!revealMapRef.current) {
+      return;
+    }
     revealMapRef.current = false;
     if (mapOpen) {
       mapContainerRef.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
@@ -151,12 +161,18 @@ export default function GymDirectoryNearMe({
     const nextMapOpen = !mapOpen;
     revealMapRef.current = nextMapOpen;
     const nextUrl = new URL(window.location.href);
-    if (nextMapOpen) nextUrl.searchParams.set('view', 'map');
-    else nextUrl.searchParams.delete('view');
+    if (nextMapOpen) {
+      nextUrl.searchParams.set('view', 'map');
+    } else {
+      nextUrl.searchParams.delete('view');
+    }
     window.history.replaceState(window.history.state, '', nextUrl);
     setMapOpen(nextMapOpen);
   };
   const [radiusKm, setRadiusKm] = useState<NearMeRadiusKm>(DEFAULT_NEAR_ME_RADIUS_KM);
+  // The radius the toggle group shows as selected: the place's own radius when a
+  // place is picked (the buttons are links then), the local choice otherwise.
+  const activeRadiusKm: number = selectedArea ? (selectedArea.query.radiusKm ?? 50) : radiusKm;
   // Resolved in an effect rather than at render: `navigator` does not exist
   // during SSR, and a render-time read would make the server and the first
   // client render disagree.
@@ -220,7 +236,14 @@ export default function GymDirectoryNearMe({
   // a pill describing them — two surfaces answering different questions.
   const showingNearMeResults = nearMeActive && nearMeData !== undefined;
 
-  const nearMeGyms = useMemo(() => (showingNearMeResults ? nearMeData.gyms : []), [showingNearMeResults, nearMeData]);
+  const nearMeGyms = useMemo(
+    () =>
+      (showingNearMeResults ? nearMeData.gyms : []).map((gym) => ({
+        ...gym,
+        boardSummaries: gym.boardSummaries.filter((summary) => isBoardTypeVisible(summary.boardType, visibilityFlags)),
+      })),
+    [showingNearMeResults, nearMeData, visibilityFlags],
+  );
   const nearMePins = useMemo(() => toMapPins(nearMeGyms), [nearMeGyms]);
   const nearMeCoverage = useMemo(() => pinCoverage(nearMeGyms), [nearMeGyms]);
 
@@ -243,9 +266,13 @@ export default function GymDirectoryNearMe({
   const reportedSearchesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!showingNearMeResults) return;
+    if (!showingNearMeResults) {
+      return;
+    }
     const signature = `${boardFilterKey}|${searchQuery.length}|${radiusKm}|${nearMeData.totalCount}`;
-    if (reportedSearchesRef.current.has(signature)) return;
+    if (reportedSearchesRef.current.has(signature)) {
+      return;
+    }
     reportedSearchesRef.current.add(signature);
 
     trackGymFunnelEvent(
@@ -295,6 +322,65 @@ export default function GymDirectoryNearMe({
     </Button>
   );
 
+  const renderClearLocationAction = () => {
+    if (selectedArea) {
+      return (
+        <Button
+          variant="outlined"
+          component={LocaleLink}
+          href={buildDirectoryHref(
+            selectedArea.facet,
+            {
+              ...selectedArea.query,
+              query: '',
+              place: undefined,
+              latitude: null,
+              longitude: null,
+              radiusKm: null,
+            },
+            1,
+          )}
+          sx={{
+            textTransform: 'none',
+            minHeight: 44,
+            fontSize: 16,
+          }}
+        >
+          {t('places.clear')}
+        </Button>
+      );
+    }
+    if (showingNearMeResults) {
+      return (
+        <Button
+          variant="outlined"
+          onClick={handleShowAll}
+          sx={{
+            textTransform: 'none',
+            minHeight: 44,
+            fontSize: 16,
+          }}
+        >
+          {t('nearMe.showAll')}
+        </Button>
+      );
+    }
+    return (
+      <Button
+        variant="outlined"
+        startIcon={<MyLocationOutlined />}
+        onClick={handleUseMyLocation}
+        disabled={loading || fallbackReason === 'unsupported'}
+        sx={{
+          textTransform: 'none',
+          minHeight: 44,
+          fontSize: 16,
+        }}
+      >
+        {loading ? t('nearMe.locating') : t('nearMe.cta')}
+      </Button>
+    );
+  };
   return (
     <>
       {searchForm && (
@@ -314,47 +400,18 @@ export default function GymDirectoryNearMe({
           {/* Keyed on the RESULTS being on screen, not on "the button was
               pressed": after a denial the control has to offer the retry again,
               not a "show all" for a near-me list that never rendered. */}
-          {selectedArea ? (
-            <Button
-              variant="outlined"
-              component={LocaleLink}
-              href={buildDirectoryHref(
-                selectedArea.facet,
-                { ...selectedArea.query, query: '', place: undefined, latitude: null, longitude: null, radiusKm: null },
-                1,
-              )}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {t('places.clear')}
-            </Button>
-          ) : showingNearMeResults ? (
-            <Button
-              variant="outlined"
-              onClick={handleShowAll}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {t('nearMe.showAll')}
-            </Button>
-          ) : (
-            <Button
-              variant="outlined"
-              startIcon={<MyLocationOutlined />}
-              onClick={handleUseMyLocation}
-              disabled={loading || fallbackReason === 'unsupported'}
-              sx={{ textTransform: 'none', minHeight: 44, fontSize: 16 }}
-            >
-              {loading ? t('nearMe.locating') : t('nearMe.cta')}
-            </Button>
-          )}
+          {renderClearLocationAction()}
 
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {/* Wraps, so the label can sit above the group when a translated
+              label and the selected button's check do not fit one row. */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
             <Typography variant="body2" color="text.secondary" id="gym-near-me-radius-label">
               {t('nearMe.radiusLabel')}
             </Typography>
             <ToggleButtonGroup
               exclusive
               size="small"
-              value={selectedArea ? (selectedArea.query.radiusKm ?? 50) : radiusKm}
+              value={activeRadiusKm}
               onChange={selectedArea ? undefined : handleRadiusChange}
               aria-labelledby="gym-near-me-radius-label"
             >
@@ -362,30 +419,23 @@ export default function GymDirectoryNearMe({
                 <ToggleButton
                   key={option}
                   value={option}
+                  // With a place picked the buttons are links, so the selected one
+                  // is aria-current and none carries ToggleButton's aria-pressed
+                  // (which only a button may carry).
                   {...(selectedArea
                     ? {
                         component: LocaleLink,
                         href: buildDirectoryHref(selectedArea.facet, { ...selectedArea.query, radiusKm: option }, 1),
+                        'aria-pressed': undefined,
+                        'aria-current': option === activeRadiusKm ? ('true' as const) : undefined,
                       }
                     : {})}
-                  // Same two states as the facet chips, for the same reason: on
-                  // the near-black ground a default toggle group is a row of
-                  // hairlines with no legible "this one".
-                  sx={{
-                    textTransform: 'none',
-                    minHeight: 44,
-                    fontSize: 14,
-                    borderColor: 'var(--control-border)',
-                    backgroundColor: 'var(--semantic-surface)',
-                    color: 'var(--neutral-900)',
-                    '&.Mui-selected': {
-                      backgroundColor: 'var(--semantic-surface-elevated)',
-                      borderColor: 'var(--color-primary)',
-                      color: 'var(--color-primary)',
-                    },
-                    '&.Mui-selected:hover': { backgroundColor: 'var(--semantic-surface-elevated)' },
-                  }}
+                  // The theme draws both states (grey edge at rest, the tonal
+                  // container when selected); the check is the selected state's
+                  // non-colour cue.
+                  sx={{ minHeight: 44, fontSize: 14, gap: 0.5 }}
                 >
+                  {option === activeRadiusKm && <SelectedCheck />}
                   {radiusOptionLabel(t, option)}
                 </ToggleButton>
               ))}
@@ -449,6 +499,7 @@ export default function GymDirectoryNearMe({
         <Box sx={{ display: mapOpen ? 'none' : 'block', [WIDE_LAYOUT]: { display: 'block' } }}>
           {showingNearMeResults ? (
             <NearMeResults
+              claim={claim}
               gyms={nearMeGyms}
               totalCount={nearMeData.totalCount}
               origin={origin}
@@ -523,6 +574,7 @@ function fallbackBody(t: TranslateFn, reason: 'unsupported' | 'denied' | 'unavai
 }
 
 type NearMeResultsProps = {
+  claim?: { viewerState: GymClaimViewerState };
   gyms: SearchGymsDirectoryQueryResponse['searchGyms']['gyms'];
   /** Everything in range, which is not always what fits in one request. */
   totalCount: number;
@@ -531,7 +583,7 @@ type NearMeResultsProps = {
   locale: Locale;
 };
 
-function NearMeResults({ gyms, totalCount, origin, radiusKm, locale }: NearMeResultsProps) {
+function NearMeResults({ gyms, totalCount, origin, radiusKm, locale, claim }: NearMeResultsProps) {
   const { t } = useTranslation('gyms');
   const formatNumber = numberFormatFor(locale);
   // The request is capped at the backend's 50 and near-me has no pagination, so
@@ -568,7 +620,7 @@ function NearMeResults({ gyms, totalCount, origin, radiusKm, locale }: NearMeRes
       ) : (
         <Box component="ul" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0, m: 0, p: 0 }}>
           {gyms.map((gym) => (
-            <GymDirectoryCard key={gym.uuid} gym={gym} origin={origin} locale={locale} />
+            <GymDirectoryCard key={gym.uuid} gym={gym} origin={origin} locale={locale} claim={claim} />
           ))}
         </Box>
       )}

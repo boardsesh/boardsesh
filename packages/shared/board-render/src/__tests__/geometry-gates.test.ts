@@ -32,8 +32,8 @@ import {
  * They were written for the spike as "throwaway scripts to re-run after changing
  * the tracer", and that is exactly why the record drifted: nobody re-ran them,
  * and the traced counts in the write-up stayed on a pre-fix run through two
- * rounds of fixes. Gates 1 to 5 are geometry against geometry over all 51
- * shards; gates 6 and 7 decode real board art, so they run a nine-board sample
+ * rounds of fixes. Gates 1 to 5 are geometry against geometry over all 55
+ * shards; gates 6 and 7 decode real board art, so they run a 13-config sample
  * by default and the whole catalogue under `BOARD_ART_GATES=all`.
  *
  * Woods uses photographed art with touching holds. Its calibrated mounting grid
@@ -54,11 +54,11 @@ const ALL_SHARD_KEYS = listBoardArtGeometryKeys();
  * Homewall against the commercial Original, Grasshopper (the board the issue was
  * filed against) and two MoonBoards whose art is drawn for a white wall.
  *
- * Both Woods sizes are here because they are the ONLY configs on the white-key
- * path — mask from a flood fill instead of an alpha channel, a wider search box,
- * empty mounting slots excluded from segmentation. A code path that runs only under
- * `BOARD_ART_GATES=all` is a code path that breaks on somebody else's PR, and
- * these two cost 8 seconds.
+ * Both Woods sizes cover the white-key photograph path, wider search box and
+ * empty mounting slots excluded from segmentation. Four Quantum sizes cover
+ * dark-ground keying, S Fitness' white ground and the calibrated contact seams.
+ * A code path that runs only under `BOARD_ART_GATES=all` is a code path that
+ * breaks on somebody else's PR.
  */
 const SPIKE_SAMPLE_KEYS = [
   'grasshopper/1-5',
@@ -70,6 +70,10 @@ const SPIKE_SAMPLE_KEYS = [
   'moonboard/5-1',
   'woods/1-1',
   'woods/1-2',
+  'quantum/9101-9201',
+  'quantum/9101-9202',
+  'quantum/9101-9203',
+  'quantum/9104-9204',
 ];
 
 const RUN_EVERY_CONFIG = process.env.BOARD_ART_GATES === 'all';
@@ -126,6 +130,10 @@ const ART_GATE_KEYS = RUN_EVERY_CONFIG ? ALL_SHARD_KEYS : SPIKE_SAMPLE_KEYS;
  * physical holds only, excluding empty logical mounting slots.
  */
 const PINNED_CUT_SHARES: Record<string, { neighbourMean: number; overFivePercent: number; opaqueMean: number }> = {
+  'quantum/9101-9201': { neighbourMean: 0.4, overFivePercent: 9, opaqueMean: 8.3 },
+  'quantum/9101-9202': { neighbourMean: 0.3, overFivePercent: 9, opaqueMean: 8.5 },
+  'quantum/9101-9203': { neighbourMean: 0.4, overFivePercent: 7, opaqueMean: 8.4 },
+  'quantum/9104-9204': { neighbourMean: 0.4, overFivePercent: 3, opaqueMean: 7.5 },
   'decoy/2-1': { neighbourMean: 0, overFivePercent: 0, opaqueMean: 6.2 },
   'decoy/2-2': { neighbourMean: 0, overFivePercent: 0, opaqueMean: 0 },
   'decoy/2-3': { neighbourMean: 0, overFivePercent: 0, opaqueMean: 0 },
@@ -205,6 +213,9 @@ const PINNED_PLACEMENT_ON_THE_EDGE: Record<string, number> = {
   // 3 while the boundary was the 37.6% isoline; the crisp profile's tighter
   // 50% cut moved one of the three beside-the-bolt screw-ons fully outside
   // (see PINNED_PLACEMENT_OUTSIDE_OUTLINE) and grazed one grasshopper bolt.
+  'quantum/9101-9201': 13,
+  'quantum/9101-9202': 13,
+  'quantum/9101-9203': 12,
   'grasshopper/1-4': 1,
   'kilter/1-28': 2,
 };
@@ -224,6 +235,19 @@ const PINNED_PLACEMENT_OUTSIDE_OUTLINE: Record<string, { holds: number[]; worstD
   // plus the half-pixel inset put it at 1.61 px — 0.05 radii, beside its own
   // hold, not on another.
   'kilter/1-28': { holds: [4810], worstDistancePx: 1.61 },
+  // Source-art inspection: optical LED registration lies just outside these edges.
+  'quantum/9101-9201': {
+    holds: [1001007, 1001012, 1001047, 1001048, 1002056, 1006078],
+    worstDistancePx: 3.61,
+  },
+  'quantum/9101-9202': {
+    holds: [1001007, 1001012, 1001047, 1001048, 1002056, 1006078],
+    worstDistancePx: 3.61,
+  },
+  'quantum/9101-9203': {
+    holds: [1001007, 1001012, 1001047, 1001048, 1002056, 1006078],
+    worstDistancePx: 3.61,
+  },
 };
 
 /**
@@ -266,7 +290,9 @@ type BoardAudit = {
 function auditShard(key: string): BoardAudit {
   const board = shardBoardForKey(key);
   const geometry = loadBoardArtGeometry(board);
-  if (geometry === null) throw new Error(`${key}: shard is indexed but did not load`);
+  if (geometry === null) {
+    throw new Error(`${key}: shard is indexed but did not load`);
+  }
   // Gates 1-3 below run on every outline including these; gate 1's PIN and gate
   // 5 skip them. See `overriddenPlacementIds` for which measures a human's
   // drawing can legitimately fail and why.
@@ -289,7 +315,9 @@ function auditShard(key: string): BoardAudit {
   for (const [holdIdText, flat] of Object.entries(geometry.outlines)) {
     const holdId = Number(holdIdText);
     const placement = board.placementById.get(holdId);
-    if (placement === undefined) throw new Error(`${key}: outline ${holdId} has no placement`);
+    if (placement === undefined) {
+      throw new Error(`${key}: outline ${holdId} has no placement`);
+    }
     // Every measure below is half-pixel-sensitive, so they all run in the whole
     // board pixels the tracer cut in rather than in the shard's radius units.
     const tracerPixels = toTracerPixels(flat, placement);
@@ -310,9 +338,13 @@ function auditShard(key: string): BoardAudit {
     // reason: it is the ceiling on the pinned Woods exceptions, and a hand
     // correction is not one of them.
     if (!handCorrected.has(holdId)) {
-      if (!containsPoint(tracerPixels, 0, 0)) audit.placementOnTheEdge += 1;
+      if (!containsPoint(tracerPixels, 0, 0)) {
+        audit.placementOnTheEdge += 1;
+      }
       const outsideDistance = distanceOutsidePolygon(tracerPixels, 0, 0);
-      if (outsideDistance > SIMPLIFY_EPSILON) audit.withoutOwnPlacement.push(holdId);
+      if (outsideDistance > SIMPLIFY_EPSILON) {
+        audit.withoutOwnPlacement.push(holdId);
+      }
       audit.worstOutsideDistance = Math.max(audit.worstOutsideDistance, outsideDistance);
     }
 
@@ -333,23 +365,40 @@ function auditShard(key: string): BoardAudit {
     let coveredTwin = false;
     const ownGroup = board.canonicalPlacement.get(holdId);
     for (const other of board.placements) {
-      if (other.id === holdId) continue;
+      if (other.id === holdId) {
+        continue;
+      }
       // An empty logical mounting slot underneath a large physical hold is
       // not a second hold. Only placements the art actually draws can be
       // swallowed neighbours (also matches MoonBoard's empty-cell routing).
-      if ((board.layerOfPlacement.get(other.id) ?? -1) < 0) continue;
+      if ((board.layerOfPlacement.get(other.id) ?? -1) < 0) {
+        continue;
+      }
       const offsetX = other.cx - centreX;
       const offsetY = other.cy - centreY;
-      if (offsetX < minX || offsetX > maxX || offsetY < minY || offsetY > maxY) continue;
-      if (!containsPoint(tracerPixels, offsetX, offsetY)) continue;
-      if (board.canonicalPlacement.get(other.id) === ownGroup) coveredTwin = true;
-      else swallowedNeighbour = true;
+      if (offsetX < minX || offsetX > maxX || offsetY < minY || offsetY > maxY) {
+        continue;
+      }
+      if (!containsPoint(tracerPixels, offsetX, offsetY)) {
+        continue;
+      }
+      if (board.canonicalPlacement.get(other.id) === ownGroup) {
+        coveredTwin = true;
+      } else {
+        swallowedNeighbour = true;
+      }
     }
-    if (swallowedNeighbour) audit.withSecondPlacement.push(holdId);
-    if (coveredTwin) audit.coincidentTwins.push(holdId);
+    if (swallowedNeighbour) {
+      audit.withSecondPlacement.push(holdId);
+    }
+    if (coveredTwin) {
+      audit.coincidentTwins.push(holdId);
+    }
 
     const box = Math.round(placement.r * board.searchRadii);
-    if (boxEdgeShare(tracerPixels, box) > MAX_BOX_EDGE_SHARE) audit.onSearchBoxEdge.push(holdId);
+    if (boxEdgeShare(tracerPixels, box) > MAX_BOX_EDGE_SHARE) {
+      audit.onSearchBoxEdge.push(holdId);
+    }
     const { runs, share } = axisAlignedRuns(tracerPixels);
     if (runs >= CROP_BOX_MIN_RUNS && share > CROP_BOX_PERIMETER_SHARE && reachesSearchBox(tracerPixels, box)) {
       audit.cropBoxShaped.push(holdId);
@@ -371,7 +420,7 @@ describe('board-art-geometry gates', () => {
     // the count is pinned — a shard going missing is a broken art path, not a
     // decision anyone would take quietly.
     expect(ALL_SHARD_KEYS.filter((key) => key.startsWith('woods/'))).toEqual(['woods/1-1', 'woods/1-2']);
-    expect(ALL_SHARD_KEYS.length).toBe(51);
+    expect(ALL_SHARD_KEYS.length).toBe(55);
   });
 
   it('gate 1: every outline sits on its own placement', () => {
@@ -392,7 +441,9 @@ describe('board-art-geometry gates', () => {
   });
 
   it('gate 2: no outline contains a placement from another hold', () => {
-    for (const audit of AUDITS) expect([audit.key, audit.withSecondPlacement]).toEqual([audit.key, []]);
+    for (const audit of AUDITS) {
+      expect([audit.key, audit.withSecondPlacement]).toEqual([audit.key, []]);
+    }
   });
 
   it('gate 2: the outlines covering a second placement are the pinned coincident twins', () => {
@@ -463,6 +514,10 @@ const PINNED_AREA_RECOVERY: Record<
   string,
   { recoveryMeanFloor: number; recoveryP10Floor: number; choppedCeiling: number }
 > = {
+  'quantum/9101-9201': { recoveryMeanFloor: 0.984, recoveryP10Floor: 0.94, choppedCeiling: 7 },
+  'quantum/9101-9202': { recoveryMeanFloor: 0.983, recoveryP10Floor: 0.937, choppedCeiling: 6 },
+  'quantum/9101-9203': { recoveryMeanFloor: 0.984, recoveryP10Floor: 0.939, choppedCeiling: 5 },
+  'quantum/9104-9204': { recoveryMeanFloor: 0.994, recoveryP10Floor: 0.961, choppedCeiling: 0 },
   'decoy/2-1': { recoveryMeanFloor: 0.979, recoveryP10Floor: 0.964, choppedCeiling: 2 },
   'decoy/2-2': { recoveryMeanFloor: 0.995, recoveryP10Floor: 0.982, choppedCeiling: 0 },
   'decoy/2-3': { recoveryMeanFloor: 0.994, recoveryP10Floor: 0.982, choppedCeiling: 0 },
@@ -531,17 +586,21 @@ const MIN_AREA_RECOVERY = 0.8;
 /**
  * One decode and one pass over a shard's art, feeding both art gates.
  *
- * Memoised because gates 6 and 7 ask about the same 49 boards and decoding
- * nineteen layers of Decoy twice is minutes of nothing.
+ * Memoised because gates 6 and 7 ask about the same 13 sampled configs (or all
+ * 55 under BOARD_ART_GATES=all). Decoding nineteen Decoy layers twice wastes minutes.
  */
 const artAudits = new Map<string, Promise<ArtAudit>>();
 function artAuditFor(key: string): Promise<ArtAudit> {
   const existing = artAudits.get(key);
-  if (existing !== undefined) return existing;
+  if (existing !== undefined) {
+    return existing;
+  }
   const audit = (async (): Promise<ArtAudit> => {
     const board = shardBoardForKey(key);
     const geometry = loadBoardArtGeometry(board);
-    if (geometry === null) throw new Error(`${key}: shard is indexed but did not load`);
+    if (geometry === null) {
+      throw new Error(`${key}: shard is indexed but did not load`);
+    }
     const layers = await loadBoardArtLayers(board);
     const handCorrected = overriddenPlacementIds(key);
 
@@ -558,10 +617,14 @@ function artAuditFor(key: string): Promise<ArtAudit> {
       // the members would weight one hold by how many centres were detected on
       // it — and measuring an alias against the canonical's partition cell would
       // read the polygon as covering twice its own body.
-      if (board.canonicalPlacement.get(placement.id) !== placement) continue;
+      if (board.canonicalPlacement.get(placement.id) !== placement) {
+        continue;
+      }
       const layerIndex = board.layerOfPlacement.get(placement.id) ?? -1;
       // A placement no layer draws has no art edge to be right or wrong about.
-      if (layerIndex < 0) continue;
+      if (layerIndex < 0) {
+        continue;
+      }
       const layerArt = layers[layerIndex];
       const candidates = nearbyCandidates(board.placementsByLayer[layerIndex], placement, board.searchRadii);
       const tracerPixels = toTracerPixels(flat, placement);
@@ -576,7 +639,9 @@ function artAuditFor(key: string): Promise<ArtAudit> {
         const shares = cutShares(layerArt, candidates, placement, tracerPixels);
         neighbourSum += shares.neighbour;
         opaqueSum += shares.opaque;
-        if (shares.neighbour > 0.05) overFivePercent += 1;
+        if (shares.neighbour > 0.05) {
+          overFivePercent += 1;
+        }
         counted += 1;
       }
       recoveries.push(areaRecovery(layerArt, candidates, placement, tracerPixels, board.searchRadii));
@@ -717,7 +782,11 @@ describe('board-art-geometry gate fixtures', () => {
     const width = 40;
     const height = 20;
     const opaque = new Uint8Array(width * height);
-    for (let y = 2; y <= 17; y += 1) for (let x = 2; x <= 36; x += 1) opaque[y * width + x] = 1;
+    for (let y = 2; y <= 17; y += 1) {
+      for (let x = 2; x <= 36; x += 1) {
+        opaque[y * width + x] = 1;
+      }
+    }
     return { opaque, width, height };
   })();
   const FIXTURE_PLACEMENTS: Placement[] = [

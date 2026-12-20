@@ -18,7 +18,9 @@ const mobileReactTypes = join(dirname(mobileRequire.resolve('@types/react/packag
 const fixtureDirectories: string[] = [];
 
 afterAll(() => {
-  for (const directory of fixtureDirectories) rmSync(directory, { recursive: true, force: true });
+  for (const directory of fixtureDirectories) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function compileSpread(sourcePath: string, declaration: string): { status: number | null; output: string } {
@@ -80,7 +82,9 @@ export const field: ScopedTextFieldProps = { ...params };
     encoding: 'utf8',
     timeout: 15_000,
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    throw result.error;
+  }
   return { status: result.status, output: result.stdout + result.stderr };
 }
 

@@ -56,6 +56,8 @@ type DeferredSectionsProps = {
   sizeId: number;
   setIds: string;
   angle: number;
+  /** The player shows the climb mirrored: the Logbook verdict leads with that direction. */
+  isMirrored?: boolean;
   enabled: boolean;
   contentEnabled: boolean;
   sections?: PlayDrawerSectionsVisibility;
@@ -148,15 +150,25 @@ const SimilarClimbsPeekRequest = memo(function SimilarClimbsPeekRequest({
   const { data: similarClimbs, source, isResolvingSource } = useSimilarClimbs(scope, climbUuid, angle);
   const closestName = similarClimbs ? (rankBySizeCompatibility(similarClimbs, sizeId)[0]?.climb.name ?? null) : null;
   // No answer yet: no line at all, never a spinner.
-  const line = similarClimbs
-    ? closestName
-      ? t('mobile.similarClimbs.collapsedSummary', { name: closestName })
-      : t('mobile.similarClimbs.collapsedEmpty')
-    : source === 'download' && !isResolvingSource
-      ? t('mobile.similarClimbs.collapsedDownload')
-      : null;
+  const resolveLine = () => {
+    if (similarClimbs) {
+      if (closestName) {
+        return t('mobile.similarClimbs.collapsedSummary', {
+          name: closestName,
+        });
+      }
+      return t('mobile.similarClimbs.collapsedEmpty');
+    }
+    if (source === 'download' && !isResolvingSource) {
+      return t('mobile.similarClimbs.collapsedDownload');
+    }
+    return null;
+  };
+  const line = resolveLine();
   useEffect(() => {
-    if (line !== null) onAnswer({ climbUuid, angle, line });
+    if (line !== null) {
+      onAnswer({ climbUuid, angle, line });
+    }
   }, [climbUuid, angle, line, onAnswer]);
   return null;
 });
@@ -174,6 +186,7 @@ export const DeferredSections = memo(function DeferredSections({
   sizeId,
   setIds,
   angle,
+  isMirrored = false,
   enabled,
   contentEnabled,
   sections = DEFAULT_PLAY_DRAWER_SECTIONS,
@@ -288,13 +301,19 @@ export const DeferredSections = memo(function DeferredSections({
   const { data: followedAuthors, isError: followedAuthorsFailed } = useFollowedAuthorsSnapshot({
     loadWhenMissing: crewWanted && isAuthenticated && settled,
   });
-  const followState: 'none' | 'some' | 'unknown' | 'none-yet' = followedAuthors
-    ? followedAuthors.users.length > 0
-      ? 'some'
-      : 'none'
-    : followedAuthorsFailed
-      ? 'unknown'
-      : 'none-yet';
+  const resolveFollowState = (): 'none' | 'some' | 'unknown' | 'none-yet' => {
+    if (followedAuthors) {
+      if (followedAuthors.users.length > 0) {
+        return 'some' as const;
+      }
+      return 'none' as const;
+    }
+    if (followedAuthorsFailed) {
+      return 'unknown' as const;
+    }
+    return 'none-yet' as const;
+  };
+  const followState: 'none' | 'some' | 'unknown' | 'none-yet' = resolveFollowState();
   const { data: crewLogs } = useFollowingClimbLogs(boardName, climb.uuid, {
     enabled: crewWanted && isAuthenticated && settled && (followState === 'some' || followState === 'unknown'),
   });
@@ -339,19 +358,26 @@ export const DeferredSections = memo(function DeferredSections({
     // Logged-out visitors have no logbook, so "not tried yet" would be a lie —
     // show no subtitle at all. The section body carries the sign-in line instead
     // (LogbookSection's signed-out branch).
-    if (!isAuthenticated) return null;
+    if (!isAuthenticated) {
+      return null;
+    }
     const sends = Math.max(climb.userAscents ?? 0, angleTickCounts.sends);
     const attempts = Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts);
     const sendsLabel = t('mobile.logbook.sendCount', { count: sends });
     const attemptsLabel = t('mobile.logbook.attemptCount', { count: attempts });
     let body: string;
-    if (sends > 0 && attempts > 0)
+    if (sends > 0 && attempts > 0) {
       body = t('mobile.logbook.summarySendsAndAttempts', { sends: sendsLabel, attempts: attemptsLabel });
-    else if (sends > 0) body = sendsLabel;
+    } else if (sends > 0) {
+      body = sendsLabel;
+    }
     // Attempts but no send yet — the "how often did I fight this" case, named as
     // unfinished business to invite the return.
-    else if (attempts > 0) body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
-    else body = t('mobile.logbook.summaryUntried');
+    else if (attempts > 0) {
+      body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
+    } else {
+      body = t('mobile.logbook.summaryUntried');
+    }
 
     const line = t('mobile.logbook.summaryAnglePrefix', { angle, body });
     // Followed climbers who sent it at this angle. The climber's own status
@@ -368,18 +394,34 @@ export const DeferredSections = memo(function DeferredSections({
     const formatAngles = (angles: number[]) => angles.map((otherAngle) => `${otherAngle}°`).join(', ');
     // At most 2 angles inline, then collapse to a count so the one line stays
     // scannable. A send elsewhere is the achievement, so its clause leads.
-    const sentClause =
-      sentAngles.length === 0
-        ? null
-        : sentAngles.length <= 2
-          ? t('mobile.logbook.otherAnglesSent', { angles: formatAngles(sentAngles) })
-          : t('mobile.logbook.otherAnglesSentCount', { count: sentAngles.length });
-    const triedClause =
-      triedAngles.length === 0
-        ? null
-        : triedAngles.length <= 2
-          ? t('mobile.logbook.otherAnglesTried', { angles: formatAngles(triedAngles) })
-          : t('mobile.logbook.otherAnglesTriedCount', { count: triedAngles.length });
+    const resolveSentClause = () => {
+      if (sentAngles.length === 0) {
+        return null;
+      }
+      if (sentAngles.length <= 2) {
+        return t('mobile.logbook.otherAnglesSent', {
+          angles: formatAngles(sentAngles),
+        });
+      }
+      return t('mobile.logbook.otherAnglesSentCount', {
+        count: sentAngles.length,
+      });
+    };
+    const sentClause = resolveSentClause();
+    const resolveTriedClause = () => {
+      if (triedAngles.length === 0) {
+        return null;
+      }
+      if (triedAngles.length <= 2) {
+        return t('mobile.logbook.otherAnglesTried', {
+          angles: formatAngles(triedAngles),
+        });
+      }
+      return t('mobile.logbook.otherAnglesTriedCount', {
+        count: triedAngles.length,
+      });
+    };
+    const triedClause = resolveTriedClause();
     const clause = [sentClause, triedClause].filter(Boolean).join(' · ');
 
     return clause ? t('mobile.logbook.summaryWithOtherAngles', { body: lead, clause }) : lead;
@@ -435,11 +477,18 @@ export const DeferredSections = memo(function DeferredSections({
   // Beta Videos' collapsed line: how many there are, so an empty shelf is never
   // opened for nothing. Same hook and key as the shelf, which reads it on open.
   const { data: betaLinks } = useBetaLinks(boardName, climb.uuid, peekMayFetch('betaVideos') && !isOffline);
-  const betaVideosSummary = betaLinks
-    ? betaLinks.length > 0
-      ? t('mobile.betaVideos.videoCount', { count: betaLinks.length })
-      : t('mobile.betaVideos.collapsedEmpty')
-    : null;
+  const resolveBetaVideosSummary = () => {
+    if (betaLinks) {
+      if (betaLinks.length > 0) {
+        return t('mobile.betaVideos.videoCount', {
+          count: betaLinks.length,
+        });
+      }
+      return t('mobile.betaVideos.collapsedEmpty');
+    }
+    return null;
+  };
+  const betaVideosSummary = resolveBetaVideosSummary();
 
   // Similar climbs' collapsed line: the closest match by name.
   const [similarPeek, setSimilarPeek] = useState<SimilarClimbsPeek | null>(null);
@@ -453,7 +502,9 @@ export const DeferredSections = memo(function DeferredSections({
   const renderSection = useCallback(
     (sectionId: BelowFoldSectionId) => {
       const isFirst = firstSectionId === sectionId;
-      if (!readyToRender && !isFirst) return null;
+      if (!readyToRender && !isFirst) {
+        return null;
+      }
       const onHeaderLayout = isFirst ? onFirstSectionHeaderLayout : undefined;
       const onToggle = isFirst ? onFirstSectionToggle : undefined;
       let section: ReactNode;
@@ -484,6 +535,7 @@ export const DeferredSections = memo(function DeferredSections({
                 boardName={boardName}
                 layoutId={layoutId}
                 angle={angle}
+                isMirrored={isMirrored}
                 userAscents={climb.userAscents}
                 userAttempts={climb.userAttempts}
                 onOpenFullLogbook={onOpenFullLogbook}

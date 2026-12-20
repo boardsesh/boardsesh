@@ -14,21 +14,29 @@ type ClimbedAtFieldProps = {
 
 function parseDateInput(input: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   const day = Number(match[3]);
   const parsed = new Date(year, monthIndex, day);
-  if (parsed.getFullYear() !== year || parsed.getMonth() !== monthIndex || parsed.getDate() !== day) return null;
+  if (parsed.getFullYear() !== year || parsed.getMonth() !== monthIndex || parsed.getDate() !== day) {
+    return null;
+  }
   return parsed;
 }
 
 function parseTimeInput(input: string): Date | null {
   const match = /^(\d{2}):(\d{2})$/.exec(input);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) return null;
+  if (hours > 23 || minutes > 59) {
+    return null;
+  }
   const parsed = new Date(2000, 0, 1, hours, minutes, 0, 0);
   return parsed;
 }
@@ -58,7 +66,9 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
           ? applyDatePart(value, picked, { clampToPresent: false })
           : applyTimePart(value, picked, { clampToPresent: false });
       const clamped = clampToNow(requested);
-      if (clamped.getTime() !== requested.getTime()) onFutureAdjusted?.();
+      if (clamped.getTime() !== requested.getTime()) {
+        onFutureAdjusted?.();
+      }
       onChange(clamped);
     },
     [mode, value, onChange, onFutureAdjusted],
@@ -68,7 +78,9 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
     (event: ChangeEvent<HTMLInputElement>) => {
       const picked =
         mode === 'date' ? parseDateInput(event.currentTarget.value) : parseTimeInput(event.currentTarget.value);
-      if (picked) commitPicked(picked);
+      if (picked) {
+        commitPicked(picked);
+      }
     },
     [commitPicked, mode],
   );

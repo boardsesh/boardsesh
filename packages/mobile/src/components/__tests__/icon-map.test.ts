@@ -13,12 +13,25 @@ describe('iconMap', () => {
 
   it('keeps every optical-centre correction a small downward fraction', () => {
     for (const mapping of Object.values<IconMapping>(iconMap)) {
-      if (mapping.iosOpticalCenterRatio === undefined) continue;
+      if (mapping.iosOpticalCenterRatio === undefined) {
+        continue;
+      }
       // A nudge, not a relayout: anything beyond a fifth of the point size means
       // the glyph is wrong for the slot, not merely off-centre.
       expect(mapping.iosOpticalCenterRatio).toBeGreaterThan(0);
       expect(mapping.iosOpticalCenterRatio).toBeLessThanOrEqual(0.2);
     }
+  });
+
+  it('draws mirror as a flip, never as the refresh or swap glyphs', () => {
+    // Circular arrows read as refresh (Discord feedback); a bare ⇆ is `transfer`.
+    const notMirror = new Set<string>([iconMap.refresh.ios, iconMap.transfer.ios, 'arrow.triangle.2.circlepath']);
+    const notMirrorAndroid = new Set<string>([iconMap.refresh.android, iconMap.transfer.android, 'sync']);
+    for (const name of ['mirror', 'mirror.fill'] as const) {
+      expect(notMirror.has(iconMap[name].ios)).toBe(false);
+      expect(notMirrorAndroid.has(iconMap[name].android)).toBe(false);
+    }
+    expect(iconMap['mirror.fill'].ios).toBe(`${iconMap.mirror.ios}.fill`);
   });
 
   it('has unique keys', () => {

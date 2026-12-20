@@ -9,6 +9,17 @@ import { createElement } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { AppMenuProps } from '../../AppMenu.types';
 import type { MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
+import type { MiniPlayerMenuAnchorProps } from '../MiniPlayerMenuAnchor.types';
+
+// Exercise the real wrapper fallback while marking this integration boundary:
+// restoring a direct AppMenu call must fail even when isolated anchor tests pass.
+vi.mock('../MiniPlayerMenuAnchor', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../MiniPlayerMenuAnchor')>();
+  return {
+    MiniPlayerMenuAnchor: (props: MiniPlayerMenuAnchorProps) =>
+      createElement('section', { 'data-root-menu-anchor': true }, createElement(original.MiniPlayerMenuAnchor, props)),
+  };
+});
 
 const menu = vi.hoisted(() => ({ props: null as AppMenuProps | null }));
 const rootOpeners = vi.hoisted(() => ({
@@ -78,7 +89,10 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ ...rootOpeners, boardConfig: null }),
   boardConfigsMatch: () => true,
 }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useClimbModerationEnabled: () => true }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useClimbModerationEnabled: () => true,
+  useFeatureFlag: () => undefined,
+}));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueActions: () => ({
     addToQueue: vi.fn(),
@@ -160,7 +174,9 @@ const labels = (container: HTMLElement) => [...container.querySelectorAll('butto
 
 function tap(container: HTMLElement, label: string) {
   const row = [...container.querySelectorAll('button')].find((button) => button.textContent === label);
-  if (!row) throw new Error(`no row labelled ${label}`);
+  if (!row) {
+    throw new Error(`no row labelled ${label}`);
+  }
   fireEvent.click(row);
 }
 
@@ -215,6 +231,10 @@ describe('withPaletteRows', () => {
 });
 
 describe('MiniPlayerActionsMenu', () => {
+  it('uses the root-capable accessory anchor instead of mounting AppMenu in the platter', () => {
+    const { container } = renderMenu();
+    expect(container.querySelector('[data-root-menu-anchor] [data-icon="more"]')).not.toBeNull();
+  });
   it("offers Music's order, with a row for each bar button the bar is not showing", () => {
     const { container } = renderMenu();
     expect(labels(container)).toEqual([

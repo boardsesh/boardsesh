@@ -55,7 +55,9 @@ export const LostHoldGhostLayer = React.memo(function LostHoldGhostLayer({
   // Photo pixels per screen point at 1x.
   const pxPerPt = renderWidth > 0 ? boardWidth / renderWidth : 1;
   const rings = useMemo(() => ghosts.map((ghost) => ({ id: ghost.id, path: ringPath(ghost) })), [ghosts]);
-  if (rings.length === 0) return null;
+  if (rings.length === 0) {
+    return null;
+  }
 
   const dash = GHOST_DASH_PT.map((length) => length * pxPerPt);
   return (

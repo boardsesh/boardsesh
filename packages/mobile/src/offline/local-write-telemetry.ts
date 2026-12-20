@@ -6,48 +6,55 @@
 // ladder's `onSettled` seam to one PostHog event so every table's contention
 // shows up in the same chart.
 //
-// Silent on a clean write — `onSettled` only fires when the first attempt threw
-// — so the event's raw count is the contention rate, not the write rate.
+// Clean writes stay silent. Ordered toggles that expire before entering the
+// ladder report zero attempts and the full wait since the tap. Once admitted,
+// only the ladder reports, and only if the first attempt threw.
 
 import {
-  isDatabaseLockedError,
+  getWriteLockSource,
   type LocalWriteRetryOptions,
   type LocalWriteRetryOutcome,
+  type WriteQueueTimeoutError,
 } from '@boardsesh/offline-sync';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
 import { isOnline } from './offline-sync-adapter';
 import { getJsRestartCount } from '../lib/launch-reload-window';
 
-/**
- * Retry options carrying the `onSettled` reporter for one write.
- *
- * Never throws: a failed report must not turn a saved write into a lost one
- * (the shared ladder also guards this, so the try/catch here is belt and braces
- * for the property reads, mirroring `reportEnqueueSuppressed`).
- */
+/** A failed report must never change a write's result or strand a waiter. */
+export function reportLocalWriteFailure(
+  tableName: string,
+  operation: 'create' | 'delete',
+  failure: LocalWriteRetryOutcome | { error: WriteQueueTimeoutError; elapsedMs: number },
+  outboxOnly = false,
+): void {
+  const retry = 'attempts' in failure ? failure : undefined;
+  try {
+    const lockSource = getWriteLockSource(failure.error);
+    track(SHARED_EVENTS.OfflineLocalWriteAttemptFailed, {
+      tableName,
+      operation,
+      attempts: retry?.attempts ?? 0,
+      elapsedMs: failure.elapsedMs,
+      outcome: retry?.recovered ? 'recovered' : 'exhausted',
+      isLockError: lockSource !== null,
+      lockSource,
+      outboxOnly,
+      wasOffline: !isOnline(),
+      // Correlate a restart with contention without assuming its cause (#6689).
+      jsRestartCount: getJsRestartCount(),
+    });
+  } catch (reportError) {
+    if (__DEV__) {
+      console.warn('[LocalWriteTelemetry] attempt-failed report failed:', reportError);
+    }
+  }
+}
+
 export function localWriteRetryOptions(
   tableName: string,
   operation: 'create' | 'delete',
+  outboxOnly = false,
 ): Pick<LocalWriteRetryOptions, 'onSettled'> {
-  return {
-    onSettled: ({ attempts, error, recovered, elapsedMs }: LocalWriteRetryOutcome) => {
-      try {
-        track(SHARED_EVENTS.OfflineLocalWriteAttemptFailed, {
-          tableName,
-          operation,
-          attempts,
-          elapsedMs,
-          outcome: recovered ? 'recovered' : 'exhausted',
-          isLockError: isDatabaseLockedError(error),
-          wasOffline: !isOnline(),
-          // Above zero, this runtime came from a reload. On Android a lock that
-          // never frees after one is a transaction the old runtime left open (#6689).
-          jsRestartCount: getJsRestartCount(),
-        });
-      } catch (reportError) {
-        if (__DEV__) console.warn('[LocalWriteTelemetry] attempt-failed report failed:', reportError);
-      }
-    },
-  };
+  return { onSettled: (outcome) => reportLocalWriteFailure(tableName, operation, outcome, outboxOnly) };
 }

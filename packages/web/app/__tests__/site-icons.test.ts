@@ -8,13 +8,15 @@ vi.mock('next/headers', () => ({
   headers: async () => new Headers(),
 }));
 
-const rootLayout = await import('../layout');
+const rootLayout = await import('@/app/(site)/layout');
 const metadata = await rootLayout.generateMetadata();
 
 type IconEntry = { url: string | URL; sizes?: string; type?: string };
 
 function toEntries(value: unknown): IconEntry[] {
-  if (!value) return [];
+  if (!value) {
+    return [];
+  }
   const list = Array.isArray(value) ? value : [value];
   return list.map((entry) => (typeof entry === 'string' ? { url: entry } : (entry as IconEntry)));
 }

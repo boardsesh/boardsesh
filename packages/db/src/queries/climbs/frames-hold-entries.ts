@@ -25,15 +25,21 @@ export type NormalizedHoldRow = NormalizedHold & {
  * same way; the backend re-exports it from `climb-similarity.ts`.
  */
 export function parseFramesToHoldEntries(boardType: BoardName, frames: string | null | undefined): NormalizedHoldRow[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const frameMap = convertLitUpHoldsStringToMap(frames, boardType);
   const rows: NormalizedHoldRow[] = [];
   for (const [frameIndexKey, holdsMap] of Object.entries(frameMap)) {
     const frameNumber = Number(frameIndexKey);
     for (const [holdIdKey, hold] of Object.entries(holdsMap)) {
-      if (isSentinelHoldState(hold.state)) continue;
+      if (isSentinelHoldState(hold.state)) {
+        continue;
+      }
       const holdId = Number(holdIdKey);
-      if (!Number.isFinite(holdId)) continue;
+      if (!Number.isFinite(holdId)) {
+        continue;
+      }
       rows.push({ frameNumber, holdId, holdState: hold.state });
     }
   }

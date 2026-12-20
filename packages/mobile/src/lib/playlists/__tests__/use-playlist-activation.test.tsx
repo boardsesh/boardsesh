@@ -228,7 +228,9 @@ function renderActivation(
 }
 
 function captured(): UsePlaylistClimbActivationOptions {
-  if (!mocks.captured) throw new Error('usePlaylistClimbActivation was not called');
+  if (!mocks.captured) {
+    throw new Error('usePlaylistClimbActivation was not called');
+  }
   return mocks.captured;
 }
 
@@ -268,7 +270,9 @@ beforeEach(() => {
 /** The values the three-way fork offered, in display order. */
 function chooseValues(callIndex = 0): string[] {
   const call = mocks.choose.mock.calls[callIndex];
-  if (!call) throw new Error('choose() was not called');
+  if (!call) {
+    throw new Error('choose() was not called');
+  }
   return call[0].options.map((option) => option.value);
 }
 
@@ -872,7 +876,9 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
     function seededSlot(): ClimbQueueItem {
       const seedQueue = mocks.setQueue.mock.calls[0]?.[0] as ClimbQueueItem[] | undefined;
       const slot = seedQueue?.[2];
-      if (!slot) throw new Error('Up next was never seeded');
+      if (!slot) {
+        throw new Error('Up next was never seeded');
+      }
       return slot;
     }
 
@@ -1472,7 +1478,9 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
   it('marks the first track of a list tap as still loading until the refresh lands (#6664)', async () => {
     renderActivation();
     const continuation = captured().pendingContinuation?.(Promise.resolve(true));
-    if (!continuation) throw new Error('the first track says nothing about the load still out');
+    if (!continuation) {
+      throw new Error('the first track says nothing about the load still out');
+    }
     const seed = { playlistUuid: 'p', activatedClimbUuid: 'a', boardKey: 'k', climbs: [makeClimb('a')], continuation };
 
     expect(canLoadMoreOfTrack(seed)).toBe(true);
@@ -1751,7 +1759,9 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
           activation = result.current.activate(listClimbs[1]);
         });
         const tappedItem = mocks.queueState.currentClimbQueueItem;
-        if (!tappedItem) throw new Error('the tap did not seed the queue');
+        if (!tappedItem) {
+          throw new Error('the tap did not seed the queue');
+        }
         return {
           tappedItem,
           finishLoad: () =>
@@ -2046,7 +2056,9 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
           mocks.queueState.currentClimbQueueItem,
           mocks.suggestionSource as unknown as PlaylistSuggestionSource | null,
         );
-        if (!next) throw new Error('nothing to swipe to');
+        if (!next) {
+          throw new Error('nothing to swipe to');
+        }
         mocks.setCurrentClimb(next);
       }
 
@@ -2236,7 +2248,9 @@ describe('usePlaylistActivation (mobile wrapper)', () => {
       const seedItem = mocks.queueState.currentClimbQueueItem;
       expect(seedItem?.climb.uuid).toBe('b');
       expect(mocks.choose).not.toHaveBeenCalled();
-      if (!seedItem) throw new Error('the tap did not seed the queue');
+      if (!seedItem) {
+        throw new Error('the tap did not seed the queue');
+      }
       const landed = makeQueueItem('q-landed', 'landed');
       mocks.queueState = { queue: [seedItem, landed], currentClimbQueueItem: seedItem };
 

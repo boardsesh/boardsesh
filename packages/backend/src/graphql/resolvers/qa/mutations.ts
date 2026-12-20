@@ -46,7 +46,9 @@ async function loadAuthorDisplayName(userId: string): Promise<string | null> {
  * in so both sides of that comparison live in the same frame.
  */
 function toUtcTimestamp(value: string | null | undefined): string | null {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
@@ -137,7 +139,9 @@ export const qaMutations = {
       })
       .returning();
 
-    if (!row) throw new Error('Could not record the verdict');
+    if (!row) {
+      throw new Error('Could not record the verdict');
+    }
 
     // Fire-and-forget mirror to GitHub. Failures never surface to the caller and
     // the row stands either way — but they no longer pass unnoticed: anything

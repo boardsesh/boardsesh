@@ -46,13 +46,17 @@ export function sprayFullResolutionPhoto(
     discard: (request: SprayFullPhotoRequest) => void;
   },
 ): FullResolutionPhoto | null {
-  if (!wall || !photoFullUrl) return null;
+  if (!wall || !photoFullUrl) {
+    return null;
+  }
   const photo: FullResolutionPhoto = {
     uri: photoFullUrl,
     cacheKey: `spray-full/${wall.wallUuid}/v${wall.versionId}`,
     minScale: SPRAY_FULL_PHOTO_MIN_SCALE,
   };
-  if (!keepOnDisk) return photo;
+  if (!keepOnDisk) {
+    return photo;
+  }
   const request: SprayFullPhotoRequest = {
     layoutId: wall.layoutId,
     wallUuid: wall.wallUuid,

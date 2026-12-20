@@ -82,9 +82,15 @@ export function legacyEvaluateQueueEventSequence(
   lastSequence: number | null,
   eventSequence: number,
 ): LegacySequenceDecision {
-  if (lastSequence === null) return 'apply';
-  if (eventSequence <= lastSequence) return 'ignore-stale';
-  if (eventSequence > lastSequence + 1) return 'gap';
+  if (lastSequence === null) {
+    return 'apply';
+  }
+  if (eventSequence <= lastSequence) {
+    return 'ignore-stale';
+  }
+  if (eventSequence > lastSequence + 1) {
+    return 'gap';
+  }
   return 'apply';
 }
 
@@ -110,9 +116,13 @@ export function legacyQueueReducer(state: LegacyQueueState, action: LegacyQueueA
 
     case 'DELTA_ADD_QUEUE_ITEM': {
       const { item, position } = action.payload;
-      if (!item || !item.climb) return state;
+      if (!item || !item.climb) {
+        return state;
+      }
       const newQueue = legacyInsertQueueItemIdempotent(state.queue, item, position);
-      if (newQueue === state.queue) return state;
+      if (newQueue === state.queue) {
+        return state;
+      }
       return { ...state, queue: newQueue };
     }
 
@@ -131,7 +141,9 @@ export function legacyQueueReducer(state: LegacyQueueState, action: LegacyQueueA
       if (oldIndex < 0 || oldIndex >= newQueue.length || newIndex < 0 || newIndex >= newQueue.length) {
         return state;
       }
-      if (newQueue[oldIndex].uuid !== uuid) return state;
+      if (newQueue[oldIndex].uuid !== uuid) {
+        return state;
+      }
       const [movedItem] = newQueue.splice(oldIndex, 1);
       newQueue.splice(newIndex, 0, movedItem);
       return { ...state, queue: newQueue };
@@ -165,7 +177,9 @@ export function legacyQueueReducer(state: LegacyQueueState, action: LegacyQueueA
       }
 
       if (!isServerEvent && item && state.currentClimbQueueItem?.uuid === item.uuid) {
-        if (!correlationId) return state;
+        if (!correlationId) {
+          return state;
+        }
         return {
           ...state,
           pendingCurrentClimbUpdates: [...state.pendingCurrentClimbUpdates, correlationId].slice(-50),
@@ -200,9 +214,13 @@ export function legacyQueueReducer(state: LegacyQueueState, action: LegacyQueueA
 
     case 'DELTA_MIRROR_CURRENT_CLIMB': {
       const { mirrored, mirroredUuid } = action.payload;
-      if (mirroredUuid === null) return state;
+      if (mirroredUuid === null) {
+        return state;
+      }
       const mirrorsCurrent = state.currentClimbQueueItem?.uuid === mirroredUuid;
-      if (!mirrorsCurrent && !state.queue.some((item) => item.uuid === mirroredUuid)) return state;
+      if (!mirrorsCurrent && !state.queue.some((item) => item.uuid === mirroredUuid)) {
+        return state;
+      }
       const mirrorItem = (item: ClimbQueueItem) => ({ ...item, climb: { ...item.climb, mirrored } });
       return {
         ...state,
@@ -253,7 +271,9 @@ export function legacyMapQueueEventToAction(
 
     case 'QueueItemAdded': {
       const added = event.addedItem ?? event.item;
-      if (!added) return { kind: 'ignore', reason: 'no item payload' };
+      if (!added) {
+        return { kind: 'ignore', reason: 'no item payload' };
+      }
       return {
         kind: 'dispatch',
         action: { type: 'DELTA_ADD_QUEUE_ITEM', payload: { item: added, position: event.position ?? undefined } },
@@ -330,14 +350,18 @@ export function toSwiftQueueItem(item: ClimbQueueItem): SwiftQueueItem {
 }
 
 function swiftCurrentItemUuid(state: SwiftQueueState): string | null {
-  if (state.currentIndex < 0 || state.currentIndex >= state.items.length) return null;
+  if (state.currentIndex < 0 || state.currentIndex >= state.items.length) {
+    return null;
+  }
   return state.items[state.currentIndex].uuid;
 }
 
 function swiftResolveCurrentIndex(previousUuid: string | null, previousIndex: number, items: SwiftQueueItem[]): number {
   if (previousUuid !== null) {
     const index = items.findIndex((item) => item.uuid === previousUuid);
-    if (index >= 0) return index;
+    if (index >= 0) {
+      return index;
+    }
   }
   return Math.min(Math.max(previousIndex, 0), Math.max(items.length - 1, 0));
 }
@@ -347,9 +371,13 @@ function swiftStateSettingCurrent(
   items: SwiftQueueItem[],
   fallbackIndex: number,
 ): SwiftQueueState {
-  if (!item) return { items, currentIndex: fallbackIndex };
+  if (!item) {
+    return { items, currentIndex: fallbackIndex };
+  }
   const index = items.findIndex((queued) => queued.uuid === item.uuid);
-  if (index >= 0) return { items, currentIndex: index };
+  if (index >= 0) {
+    return { items, currentIndex: index };
+  }
   const appended = [...items, item];
   return { items: appended, currentIndex: appended.length - 1 };
 }
@@ -363,7 +391,9 @@ export function swiftApply(event: SwiftQueueEvent, state: SwiftQueueState): Swif
       return swiftStateSettingCurrent(event.currentItem, [...event.items], 0);
 
     case 'currentClimbChanged':
-      if (!event.item) return state;
+      if (!event.item) {
+        return state;
+      }
       return swiftStateSettingCurrent(event.item, items, state.currentIndex);
 
     case 'itemAdded': {
@@ -374,7 +404,9 @@ export function swiftApply(event: SwiftQueueEvent, state: SwiftQueueState): Swif
 
     case 'itemRemoved': {
       const removeIndex = items.findIndex((item) => item.uuid === event.uuid);
-      if (removeIndex === -1) return state;
+      if (removeIndex === -1) {
+        return state;
+      }
       items.splice(removeIndex, 1);
       return { items, currentIndex: swiftResolveCurrentIndex(currentUuid, state.currentIndex, items) };
     }
@@ -385,7 +417,9 @@ export function swiftApply(event: SwiftQueueEvent, state: SwiftQueueState): Swif
         sourceIndex = event.oldIndex;
       } else {
         sourceIndex = items.findIndex((item) => item.uuid === event.uuid);
-        if (sourceIndex === -1) return state;
+        if (sourceIndex === -1) {
+          return state;
+        }
       }
       const [moved] = items.splice(sourceIndex, 1);
       const destination = Math.min(Math.max(event.newIndex, 0), items.length);
@@ -394,9 +428,13 @@ export function swiftApply(event: SwiftQueueEvent, state: SwiftQueueState): Swif
     }
 
     case 'climbMirrored': {
-      if (event.uuid === null) return state;
+      if (event.uuid === null) {
+        return state;
+      }
       const itemIndex = items.findIndex((item) => item.uuid === event.uuid);
-      if (itemIndex === -1) return state;
+      if (itemIndex === -1) {
+        return state;
+      }
       items[itemIndex] = { ...items[itemIndex], mirrored: event.mirrored };
       return { items, currentIndex: state.currentIndex };
     }
@@ -407,9 +445,13 @@ export type SwiftSequenceDecision = { kind: 'apply'; newLastSequence: number } |
 
 /** `QueueSequencePolicy.decision` with `QueueMessageParser.hasSequenceGap`. -1 means no sequence yet. */
 export function swiftSequenceDecision(event: SwiftQueueEvent, lastKnown: number): SwiftSequenceDecision {
-  if (event.kind === 'fullSync') return { kind: 'apply', newLastSequence: event.sequence };
+  if (event.kind === 'fullSync') {
+    return { kind: 'apply', newLastSequence: event.sequence };
+  }
   const hasGap = lastKnown >= 0 && event.sequence > lastKnown + 1;
-  if (hasGap) return { kind: 'resync' };
+  if (hasGap) {
+    return { kind: 'resync' };
+  }
   return { kind: 'apply', newLastSequence: event.sequence };
 }
 

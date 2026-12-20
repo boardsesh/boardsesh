@@ -67,7 +67,9 @@ export const FIRST_ANDROID_BUILD_WITH_NEVER_FOR_LOCATION = 2_000_761;
  * for a binary we can't place.
  */
 export function manifestHasNeverForLocation(nativeBuildVersion: string | null | undefined): boolean {
-  if (!nativeBuildVersion || !/^\d+$/.test(nativeBuildVersion.trim())) return false;
+  if (!nativeBuildVersion || !/^\d+$/.test(nativeBuildVersion.trim())) {
+    return false;
+  }
   return Number(nativeBuildVersion.trim()) >= FIRST_ANDROID_BUILD_WITH_NEVER_FOR_LOCATION;
 }
 
@@ -101,8 +103,12 @@ export function androidBuildHidesScanResultsWithoutLocation({
   androidApiLevel,
   nativeBuildVersion,
 }: AndroidScanLocationGateInput): boolean {
-  if (platformOs !== 'android') return false;
-  if (androidApiLevel < ANDROID_12_API_LEVEL) return false;
+  if (platformOs !== 'android') {
+    return false;
+  }
+  if (androidApiLevel < ANDROID_12_API_LEVEL) {
+    return false;
+  }
 
   return !manifestHasNeverForLocation(nativeBuildVersion);
 }
@@ -126,6 +132,8 @@ export function androidScanRequiresLocationServices({
   platformOs,
   androidApiLevel,
 }: AndroidScanLocationGateInput): boolean {
-  if (platformOs !== 'android') return false;
+  if (platformOs !== 'android') {
+    return false;
+  }
   return androidApiLevel >= ANDROID_6_API_LEVEL && androidApiLevel < ANDROID_12_API_LEVEL;
 }

@@ -1,5 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { oauthAccessToken, oauthClient, oauthConnections, oauthGrants, oauthSession } from '@boardsesh/db/schema/auth';
+import {
+  oauthAccessToken,
+  oauthClient,
+  oauthConnections,
+  oauthGrants,
+  oauthSession,
+  oauthMcpClientPolicy,
+} from '@boardsesh/db/schema/auth';
 import type { PartnerDatabase } from './tables';
 
 /**
@@ -54,6 +61,7 @@ type PartnerBearerRow = {
   connectionRevokedAt: Date | null;
   connectionLastUsedAt: Date | null;
   clientDisabled: boolean | null;
+  mcpPolicySuspendedAt?: Date | null;
 };
 
 /**
@@ -68,20 +76,36 @@ export function judgePartnerBearer(
   row: PartnerBearerRow | undefined,
   { accessTokenHash, resource, now }: { accessTokenHash: string; resource: string; now: Date },
 ): PartnerBearerResult {
-  if (!row || row.userId === null) return { refusal: 'unknown' };
-  if (row.expiresAt.getTime() <= now.getTime()) return { refusal: 'expired' };
-  if (row.revoked !== null) return { refusal: 'revoked' };
-  if (row.confirmation !== null && row.confirmation !== undefined) return { refusal: 'sender_constrained' };
-  if (!row.resources?.includes(resource)) return { refusal: 'wrong_audience' };
-  if (row.clientDisabled === true) return { refusal: 'client_disabled' };
+  if (!row || row.userId === null) {
+    return { refusal: 'unknown' };
+  }
+  if (row.expiresAt.getTime() <= now.getTime()) {
+    return { refusal: 'expired' };
+  }
+  if (row.revoked !== null) {
+    return { refusal: 'revoked' };
+  }
+  if (row.confirmation !== null && row.confirmation !== undefined) {
+    return { refusal: 'sender_constrained' };
+  }
+  if (!row.resources?.includes(resource)) {
+    return { refusal: 'wrong_audience' };
+  }
+  if (row.clientDisabled === true || row.mcpPolicySuspendedAt) {
+    return { refusal: 'client_disabled' };
+  }
   if (row.sessionId !== null && (row.sessionExpiresAt === null || row.sessionExpiresAt.getTime() <= now.getTime())) {
     return { refusal: 'session_ended' };
   }
   if (row.connectionUserId !== row.userId || row.connectionClientId !== row.clientId) {
     return { refusal: 'connection_mismatch' };
   }
-  if (row.connectionRevokedAt !== null) return { refusal: 'connection_revoked' };
-  if (row.grantGeneration !== row.connectionGeneration) return { refusal: 'stale_generation' };
+  if (row.connectionRevokedAt !== null) {
+    return { refusal: 'connection_revoked' };
+  }
+  if (row.grantGeneration !== row.connectionGeneration) {
+    return { refusal: 'stale_generation' };
+  }
   return {
     principal: {
       clientId: row.clientId,
@@ -123,11 +147,13 @@ export async function findPartnerApiPrincipal(
       connectionRevokedAt: oauthConnections.revokedAt,
       connectionLastUsedAt: oauthConnections.lastUsedAt,
       clientDisabled: oauthClient.disabled,
+      mcpPolicySuspendedAt: oauthMcpClientPolicy.suspendedAt,
     })
     .from(oauthAccessToken)
     .innerJoin(oauthGrants, eq(oauthGrants.authorizationCodeId, oauthAccessToken.authorizationCodeId))
     .innerJoin(oauthConnections, eq(oauthConnections.id, oauthGrants.connectionId))
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthAccessToken.clientId))
+    .leftJoin(oauthMcpClientPolicy, eq(oauthMcpClientPolicy.clientId, oauthAccessToken.clientId))
     .leftJoin(oauthSession, eq(oauthSession.id, oauthAccessToken.sessionId))
     .where(eq(oauthAccessToken.token, accessTokenHash))
     .limit(1);

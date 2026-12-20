@@ -43,6 +43,13 @@ export type SetterProfile = {
   linkedUserAvatarUrl?: string | null;
 };
 
+/** One entry of `setterAvatars`: only a name whose account has a photo gets one. */
+export type SetterAvatar = {
+  setterUsername: string;
+  userId?: string | null;
+  avatarUrl?: string | null;
+};
+
 export type SetterSearchResult = {
   username: string;
   climbCount: number;

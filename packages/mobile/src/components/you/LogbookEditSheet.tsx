@@ -1,7 +1,7 @@
 import { ContentAudienceControl } from '../privacy/ContentAudienceControl';
-import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { type BottomSheet } from '@expo/ui/community/bottom-sheet';
+import { type BottomSheet } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
 import { useUpdateTick, useDeleteTick } from '@boardsesh/board-react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
@@ -33,7 +33,12 @@ import {
   TickNoteField,
   shouldShowAngleRow,
 } from '../tick';
-import { clampToNow, toEditableDate, MAXIMUM_CLIMBED_AT_REFRESH_MS } from '../logbook/climbed-at';
+import {
+  clampToNow,
+  selectedTickReportingTime,
+  toEditableDate,
+  MAXIMUM_CLIMBED_AT_REFRESH_MS,
+} from '../logbook/climbed-at';
 import { useGrades } from '../../lib/graphql/hooks';
 import { hapticSuccess, hapticError } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
@@ -83,6 +88,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   const [attemptCount, setAttemptCount] = useState(1);
   const [climbedAt, setClimbedAt] = useState(() => new Date());
   const [hasClimbedAtChanged, setHasClimbedAtChanged] = useState(false);
+  const hasPickedTimeRef = useRef(false);
   const [maximumClimbedAtDate, setMaximumClimbedAtDate] = useState(() => new Date());
   const [comment, setComment] = useState('');
   const [angle, setAngle] = useState(0);
@@ -97,7 +103,9 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
 
   // Re-seed the form whenever a different ascent opens the sheet.
   useEffect(() => {
-    if (!ascent) return;
+    if (!ascent) {
+      return;
+    }
     setBoardPickerOpen(false);
     setSelectedBoard(undefined);
     setStatus(ascent.status);
@@ -106,13 +114,16 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     setAttemptCount(Math.max(1, ascent.attemptCount));
     setClimbedAt(toEditableDate(ascent.climbedAt));
     setHasClimbedAtChanged(false);
+    hasPickedTimeRef.current = false;
     setComment(ascent.comment ?? '');
     setAngle(ascent.angle);
     setLastError(null);
   }, [ascent]);
 
   useEffect(() => {
-    if (!ascent?.uuid) return undefined;
+    if (!ascent?.uuid) {
+      return undefined;
+    }
     setMaximumClimbedAtDate(new Date());
     const intervalId = setInterval(() => setMaximumClimbedAtDate(new Date()), MAXIMUM_CLIMBED_AT_REFRESH_MS);
     return () => clearInterval(intervalId);
@@ -131,7 +142,10 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     setStatus(nextStatus);
   }, []);
 
-  const handleClimbedAtChange = useCallback((next: Date) => {
+  const handleClimbedAtChange = useCallback((next: Date, editedPart: 'date' | 'time') => {
+    if (editedPart === 'time') {
+      hasPickedTimeRef.current = true;
+    }
     setHasClimbedAtChanged(true);
     setClimbedAt(next);
   }, []);
@@ -157,7 +171,9 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   );
 
   const save = useCallback(() => {
-    if (!ascent || isMutating) return;
+    if (!ascent || isMutating) {
+      return;
+    }
     setLastError(null);
     const finalAttemptCount = status === 'flash' ? 1 : attemptCount;
     const input: UpdateTickInput = {
@@ -168,9 +184,13 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
       comment,
       angle,
     };
-    if (selectedBoard !== undefined) input.boardUuid = selectedBoard?.uuid ?? null;
+    if (selectedBoard !== undefined) {
+      input.boardUuid = selectedBoard?.uuid ?? null;
+    }
     if (hasClimbedAtChanged) {
-      input.climbedAt = clampToNow(climbedAt).toISOString();
+      const selectedDate = clampToNow(climbedAt);
+      input.climbedAt = selectedDate.toISOString();
+      input.reportingTime = selectedTickReportingTime(selectedDate, hasPickedTimeRef.current);
     }
     updateTick.mutate(
       {
@@ -207,7 +227,9 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
   ]);
 
   const confirmDelete = useCallback(async () => {
-    if (!ascent || isMutating) return;
+    if (!ascent || isMutating) {
+      return;
+    }
     const confirmed = await confirm({
       title: t('mobile.logbook.deleteTitle'),
       message: t('mobile.logbook.deleteConfirm'),
@@ -215,7 +237,9 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
       cancelLabel: t('mobile.cancel'),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
     setLastError(null);
     deleteTick.mutate(ascent.uuid, {
       onSuccess: () => {

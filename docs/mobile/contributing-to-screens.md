@@ -6,11 +6,11 @@ This page is for anyone who wants to improve a screen that already exists in the
 
 Contributions are welcome. We do not assign volunteers by default. Comment on the issue you want to work on, say what you plan to change, and start once nobody has objected. If there is no issue yet, open one first.
 
-Good entry points right now:
+Good entry points right now (open and unassigned on 2026-12-07):
 
-- [#6230](https://github.com/boardsesh/boardsesh/issues/6230): queue, playlist and search model.
-- [#6229](https://github.com/boardsesh/boardsesh/issues/6229): the order of sections on the climb view.
-- [#6291](https://github.com/boardsesh/boardsesh/issues/6291): Boardz workouts.
+- [#7609](https://github.com/boardsesh/boardsesh/issues/7609): one empty-state pattern across Liked climbs, Storage, My gyms and other lists.
+- [#7637](https://github.com/boardsesh/boardsesh/issues/7637): bring the Android filters sheet to the iOS shape.
+- [#7639](https://github.com/boardsesh/boardsesh/issues/7639): group the rarely used account menu rows under one "Help and about" row.
 - Anything open under the [`epic:climbing-experience`](https://github.com/boardsesh/boardsesh/labels/epic%3Aclimbing-experience) label.
 
 Questions go in the issue, or on [Discord](https://discord.gg/YXA8GsXfQK).
@@ -77,6 +77,52 @@ A display preference never changes who can see what. Privacy follows [docs/produ
 ## Text and translations
 
 Every visible string goes in every locale: en-US, es, fr and de. Catalogs live in `packages/shared/i18n/locales/`. Follow the glossaries: [Spanish](../i18n/i18n-spanish-glossary.md), [French](../i18n/i18n-french-glossary.md), [German](../i18n/i18n-german-glossary.md). Don't hardcode strings. See "Internationalisation" in [CLAUDE.md](../../CLAUDE.md).
+
+## Icons
+
+Use the app-owned `MaterialDesignIcon` wrapper for Material glyphs. It waits for
+a shared Expo-managed registration store to load the `MaterialDesignIcons`
+family before mounting the scoped `@react-native-vector-icons/material-design-icons` component. The shared
+`Icon` component selects Expo SF Symbols on iOS and this wrapper on Android;
+Material tabs, the tablet rail and configurable Paper icons use the same wrapper.
+Paper's automatic selected-chip checkmark and `Appbar.BackAction` bypass its icon
+setting. Supply the selected check through the configured icon renderer, disable
+the automatic check, and use a configured app-bar action for the back arrow.
+Keep the shared back icon's right-to-left behavior.
+
+The `expo-font` config plugin embeds `MaterialDesignIcons.ttf` in iOS and Android
+store builds. Expo recognizes the registered `MaterialDesignIcons` family
+synchronously, so icons can render immediately without an asset download or
+asynchronous registration. Keep the font pack excluded from native autolinking:
+`expo-font` owns the native font copy. Keep the root import rather than `/static`
+so the browser and builds without the embedded font retain the Expo asset fallback.
+`loadRequiredFonts` only preloads an unregistered family and reports failures
+through the app's error reporter with `source: icon-font`.
+
+The plugin's font file is a native fingerprint input, including its bytes. A font
+or glyph-map update must ship in a compatible native build; do not send new glyphs
+to an older runtime whose embedded font does not contain them.
+
+The wrapper's readiness check is required even with the root preload: child
+icon effects can run before that preload finishes. The scoped pack's dynamic
+loader resolves Android resource names through React Native's image resolver,
+then treats them as download URLs. On an OTA launch that can fail instead of
+using Expo's local asset lookup. It marks loading complete after a failed load,
+so a persistent tab icon can retain a fallback glyph after the root preload
+succeeds. Mounting the icon only after Expo confirms registration avoids that
+loader path. Readiness must be shared across existing icon instances and the
+root preload: if a later mount retries a failed registration successfully, tabs
+that stayed mounted must appear too. Keep regression coverage for delayed and
+failed registration, recovery without remounting, and Paper's real render paths.
+
+SwiftUI controls use `systemName` or `systemImage`, and native tabs use
+`expo-router/native-tabs` with `sf` names. Use logical `chevron.forward` /
+`chevron.backward` for navigation so arrows mirror in right-to-left layouts.
+MUI belongs to the web app.
+
+[Expo's icon migration guidance](https://expo.dev/blog/moving-away-from-expo-vector-icons)
+explains the scoped packages and the supported Expo loader. Registration-order
+coverage does not substitute for verification on a reporter's affected device.
 
 ## JS or native
 

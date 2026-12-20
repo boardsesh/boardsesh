@@ -33,6 +33,7 @@ import {
   getCheckpointKey,
   markScopeDownloadComplete,
   isScopeDownloadComplete,
+  isScopeDownloadStarted,
 } from '../checkpoints';
 import { TABLE_CONFIGS, USER_DATA_TABLES, BOARD_DATA_TABLES } from '../table-config';
 import { USER_DATA_COMPLETE_KEY } from '../local-user-owner';
@@ -165,7 +166,9 @@ describe('pullSync', () => {
   async function flushPullEntry() {
     // Coverage/checkpoint reads precede the first request. Flush their finite
     // await chain so an incorrectly concurrent cycle reaches its network call.
-    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+    for (let turn = 0; turn < 50; turn += 1) {
+      await Promise.resolve();
+    }
   }
 
   it('correlates request and attempt IDs through paged completion', async () => {
@@ -281,6 +284,151 @@ describe('pullSync', () => {
         onScopeDownloadLifecycle: () => {
           throw new Error('reporter failed');
         },
+      }),
+    ).resolves.toBeUndefined();
+    expect(markScopeDownloadComplete).toHaveBeenCalled();
+  });
+
+  it('captures and clones download correlation before its FIFO wait', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const context = { requestId: 'request-at-enqueue', batchId: 'batch-at-enqueue' };
+    const getDownloadRequestContext = vi.fn(() => context);
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadComplete = vi.fn();
+    const onScopeDownloadObserved = vi.fn();
+    const queued = pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getDownloadRequestContext,
+      onScopeDownloadStart,
+      onScopeDownloadComplete,
+      onScopeDownloadObserved,
+    });
+    expect(getDownloadRequestContext).toHaveBeenCalledExactlyOnceWith('spray:9001:9001');
+    context.requestId = 'replacement-request';
+    context.batchId = 'replacement-batch';
+    first.release();
+    await Promise.all([initial, queued]);
+    for (const reporter of [onScopeDownloadStart, onScopeDownloadComplete, onScopeDownloadObserved]) {
+      expect(reporter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scopeKey: 'spray:9001:9001',
+          downloadRequest: { requestId: 'request-at-enqueue', batchId: 'batch-at-enqueue' },
+        }),
+      );
+    }
+    expect(getDownloadRequestContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps operational attempts and bulk validation requests distinct across the same FIFO wait', async () => {
+    setupGraphqlFetchForAllTables();
+    const first = pausedFetch();
+    const initial = pullSync(db, queryClient, first.fetch, { enabledBoards: [] });
+    await first.started;
+    const operational = { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 };
+    const bulk = { requestId: 'bulk-request', batchId: 'batch-at-enqueue' };
+    const onScopeDownloadStart = vi.fn();
+    const onScopeDownloadComplete = vi.fn();
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadLifecycle = vi.fn();
+    const queued = pullSync(db, queryClient, graphqlFetch, {
+      enabledBoards: ['spray:9001:9001'],
+      getScopeDownloadContext: () => operational,
+      getDownloadRequestContext: () => bulk,
+      onScopeDownloadStart,
+      onScopeDownloadComplete,
+      onScopeDownloadObserved,
+      onScopeDownloadLifecycle,
+    });
+    operational.requestId = 'replacement-operational';
+    operational.attemptId = 'replacement-attempt';
+    operational.accountGeneration = 8;
+    bulk.requestId = 'replacement-bulk';
+    bulk.batchId = 'replacement-batch';
+    first.release();
+    await Promise.all([initial, queued]);
+    for (const reporter of [onScopeDownloadStart, onScopeDownloadComplete]) {
+      expect(reporter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          downloadContext: { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 },
+          downloadRequest: { requestId: 'bulk-request', batchId: 'batch-at-enqueue' },
+        }),
+      );
+    }
+    expect(onScopeDownloadObserved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        downloadRequest: { requestId: 'bulk-request', batchId: 'batch-at-enqueue' },
+      }),
+    );
+    expect(onScopeDownloadLifecycle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: { requestId: 'operational-request', attemptId: 'attempt-at-enqueue', accountGeneration: 7 },
+        state: 'completed',
+      }),
+    );
+  });
+
+  it('observes an already-complete scope without manufacturing another Started', async () => {
+    setupGraphqlFetchForAllTables();
+    vi.mocked(isScopeDownloadComplete).mockResolvedValue(true);
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadStart = vi.fn();
+    try {
+      await pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: () => ({ requestId: 'cached-request', batchId: 'batch' }),
+        onScopeDownloadObserved,
+        onScopeDownloadStart,
+      });
+      expect(onScopeDownloadObserved).toHaveBeenCalledExactlyOnceWith({
+        scopeKey: 'spray:9001:9001',
+        complete: true,
+        downloadRequest: { requestId: 'cached-request', batchId: 'batch' },
+      });
+      expect(onScopeDownloadStart).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(isScopeDownloadComplete).mockResolvedValue(false);
+    }
+  });
+
+  it('observes a resumed request even when its legacy Started marker survived cancellation', async () => {
+    setupGraphqlFetchForAllTables();
+    vi.mocked(isScopeDownloadStarted).mockResolvedValue(true);
+    const onScopeDownloadObserved = vi.fn();
+    const onScopeDownloadStart = vi.fn();
+    try {
+      await pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: () => ({ requestId: 're-enabled-request', batchId: 'new-batch' }),
+        onScopeDownloadObserved,
+        onScopeDownloadStart,
+      });
+      expect(onScopeDownloadObserved).toHaveBeenCalledExactlyOnceWith({
+        scopeKey: 'spray:9001:9001',
+        complete: false,
+        downloadRequest: { requestId: 're-enabled-request', batchId: 'new-batch' },
+      });
+      expect(onScopeDownloadStart).not.toHaveBeenCalled();
+      expect(markScopeDownloadComplete).toHaveBeenCalled();
+    } finally {
+      vi.mocked(isScopeDownloadStarted).mockResolvedValue(false);
+    }
+  });
+
+  it('does not let broken download probes and observations interrupt a pull', async () => {
+    setupGraphqlFetchForAllTables();
+    const failTelemetry = (): never => {
+      throw new Error('telemetry unavailable');
+    };
+    await expect(
+      pullSync(db, queryClient, graphqlFetch, {
+        enabledBoards: ['spray:9001:9001'],
+        getDownloadRequestContext: failTelemetry,
+        onScopeDownloadStart: failTelemetry,
+        onScopeDownloadComplete: failTelemetry,
+        onScopeDownloadObserved: failTelemetry,
       }),
     ).resolves.toBeUndefined();
     expect(markScopeDownloadComplete).toHaveBeenCalled();
@@ -547,6 +695,9 @@ describe('pullSync', () => {
     // page-wide column union every synced column, so 100 rows must split into
     // several statements inside the one transaction.
     const climbsConfig = TABLE_CONFIGS.board_climbs;
+    // Supplying every allowlisted key makes the page-wide column union use the
+    // real table width. Keep this assertion derived from that width so adding a
+    // synced column continues to test batching instead of hard-coding old math.
     const documents = Array.from({ length: 100 }, (_, index) =>
       Object.fromEntries(
         climbsConfig.localColumns.map((column) => [column, column === 'uuid' ? `climb-${index}` : `${column}-value`]),
@@ -659,7 +810,9 @@ describe('pullSync', () => {
     let userDataComplete = false;
     const completionAtRefresh: boolean[] = [];
     const readCompletion = async (_sql: string, params: unknown[]) => {
-      if (params[0] === USER_DATA_COMPLETE_KEY) return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        return userDataComplete ? { key: USER_DATA_COMPLETE_KEY } : null;
+      }
       return null;
     };
     // The pre-check reads the main connection; the decision and the write happen
@@ -668,11 +821,15 @@ describe('pullSync', () => {
     mockTxn.getFirstAsync.mockImplementation(readCompletion);
     mockTxn.runAsync.mockImplementation(async (sql: string, params: unknown[]) => {
       sqlCalls.push({ sql, params });
-      if (params[0] === USER_DATA_COMPLETE_KEY) userDataComplete = true;
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        userDataComplete = true;
+      }
     });
     (queryClient.invalidateQueries as ReturnType<typeof vi.fn>).mockImplementation(
       (filters: { queryKey?: string[] }) => {
-        if (filters.queryKey?.[0] === 'localTicks') completionAtRefresh.push(userDataComplete);
+        if (filters.queryKey?.[0] === 'localTicks') {
+          completionAtRefresh.push(userDataComplete);
+        }
       },
     );
 
@@ -685,7 +842,9 @@ describe('pullSync', () => {
   it('does not mark completion or refresh local ticks when a purge lands during the completion read', async () => {
     setupGraphqlFetchForAllTables();
     (db.getFirstAsync as ReturnType<typeof vi.fn>).mockImplementation(async (_sql: string, params: unknown[]) => {
-      if (params[0] === USER_DATA_COMPLETE_KEY) beginGlobalPurge();
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        beginGlobalPurge();
+      }
       return null;
     });
 
@@ -700,7 +859,9 @@ describe('pullSync', () => {
     setupGraphqlFetchForAllTables();
     mockTxn.runAsync.mockImplementation(async (sql: string, params: unknown[]) => {
       sqlCalls.push({ sql, params });
-      if (params[0] === USER_DATA_COMPLETE_KEY) beginGlobalPurge();
+      if (params[0] === USER_DATA_COMPLETE_KEY) {
+        beginGlobalPurge();
+      }
     });
 
     await pullSync(db, queryClient, graphqlFetch);
@@ -877,7 +1038,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -916,7 +1079,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -954,7 +1119,9 @@ describe('pullSync', () => {
         );
       }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
@@ -1410,7 +1577,9 @@ describe('pullSync', () => {
   describe('the onDocumentsPulled sink', () => {
     function fetchWithSprayWall() {
       graphqlFetch.mockImplementation(async (query: string) => {
-        if (query.includes('syncDeletions')) return makeDeletionsResult([], false);
+        if (query.includes('syncDeletions')) {
+          return makeDeletionsResult([], false);
+        }
         if (query.includes('syncSprayWalls')) {
           return makeSyncResult(
             'syncSprayWalls',
@@ -1425,7 +1594,9 @@ describe('pullSync', () => {
           );
         }
         for (const config of Object.values(TABLE_CONFIGS)) {
-          if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+          if (query.includes(config.queryName)) {
+            return makeSyncResult(config.queryName, [], false);
+          }
         }
         throw new Error(`Unexpected query: ${query}`);
       });
@@ -1466,7 +1637,9 @@ describe('pullSync', () => {
       await pullSync(db, queryClient, graphqlFetch, {
         enabledBoards: ['spray:4:4'],
         onDocumentsPulled: ({ tableName }) => {
-          if (tableName === 'spray_walls') order.push('sink');
+          if (tableName === 'spray_walls') {
+            order.push('sink');
+          }
         },
       });
 
@@ -1511,14 +1684,18 @@ describe('pullSync', () => {
           const already = graphqlFetch.mock.calls.filter((args: unknown[]) =>
             String(args[0]).includes('syncDeletions'),
           ).length;
-          if (already > 1) return makeDeletionsResult([], false);
+          if (already > 1) {
+            return makeDeletionsResult([], false);
+          }
           return makeDeletionsResult(
             [{ tableName: 'spray_walls', recordId: '4', deletedAt: '2026-06-02T00:00:00Z' }],
             false,
           );
         }
         for (const config of Object.values(TABLE_CONFIGS)) {
-          if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+          if (query.includes(config.queryName)) {
+            return makeSyncResult(config.queryName, [], false);
+          }
         }
         throw new Error(`Unexpected query: ${query}`);
       });

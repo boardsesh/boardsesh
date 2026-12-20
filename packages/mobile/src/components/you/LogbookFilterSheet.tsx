@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, View, StyleSheet, type LayoutChangeEvent } from 'react-native';
-import { BottomSheetModal, BottomSheetScrollView } from '@expo/ui/community/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
 import type { GradeBound } from '@boardsesh/climb-filters';
 import {
@@ -31,7 +31,6 @@ import { AngleRangeRail } from '../filter-sheet/AngleRangeRail';
 import { FilterSheetSection } from '../filter-sheet/FilterSheetSection';
 import { FilterLabelRow } from '../filter-sheet/FilterLabelRow';
 import { FilterChip, FilterChipGroup } from '../filter-sheet/FilterChip';
-import { FilterNameField } from '../filter-sheet/FilterNameField';
 import { FilterTappableRow } from '../filter-sheet/FilterTappableRow';
 import { filterSheetStyles } from '../filter-sheet/filter-sheet-styles';
 import { androidSafeSnapPoints } from '../sheet-snap-points';
@@ -48,6 +47,7 @@ import { visibleSearchTextNeedsSync } from '../../lib/search-name';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { DateRangeRow } from './logbook-facet-controls';
+import { LogbookSheetNameSection } from './LogbookSheetNameSection';
 import {
   countLogbookFilters,
   isLogbookSortActive,
@@ -78,10 +78,10 @@ type LogbookFilterSheetProps = {
   /** Each control commits as it changes; there is no Apply. */
   onChangeFilters: (patch: Partial<LogbookFilterState>) => void;
   onChangeSort: (sort: LogbookSortState) => void;
-  /** Every keystroke of the name field; the parent debounces the commit. */
-  onNameChange: (text: string) => void;
-  /** The name field's ×, and part of Reset: clears the committed name at once. */
-  onClearName: () => void;
+  /** Every keystroke of the name field; the parent debounces. Omitted, no field: the bar has the search. */
+  onNameChange?: (text: string) => void;
+  /** The name field's ×: clears the committed name at once. */
+  onClearName?: () => void;
   /** Filters, sort and name back to their defaults. */
   onReset: () => void;
   /**
@@ -99,11 +99,12 @@ const SHEET_DETENT_FRACTION = 0.9;
 const ALL_BOARDS = '';
 
 /**
- * The Logbook's full filter set: the climb-name search, then every filter the
- * capsule row can pin, then sort. Built from the shared filter-sheet parts, so
- * it reads and spaces like the climbs sheet. Everything applies live: X and a
- * swipe only close it. The setter row pushes a picker route; the sheet suspends
- * around it the way the climbs sheet does (useSheetSubRoute).
+ * The Logbook's full filter set: the climb-name search (unless the screen's bar
+ * has it), then every filter the capsule row can pin, then sort. Built from the
+ * shared filter-sheet parts, so it reads and spaces like the climbs sheet.
+ * Everything applies live: X and a swipe only close it. The setter row pushes a
+ * picker route; the sheet suspends around it the way the climbs sheet does
+ * (useSheetSubRoute).
  */
 export function LogbookFilterSheet({
   onDismiss,
@@ -168,27 +169,35 @@ export function LogbookFilterSheet({
   const nameDraftRef = useRef(nameDraft);
   nameDraftRef.current = nameDraft;
   useEffect(() => {
-    if (!visibleSearchTextNeedsSync(nameDraftRef.current, name)) return;
+    if (!visibleSearchTextNeedsSync(nameDraftRef.current, name)) {
+      return;
+    }
     setNameDraft(name);
   }, [name]);
 
   const handleNameChange = useCallback(
     (text: string) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       setNameDraft(text);
-      onNameChange(text);
+      onNameChange?.(text);
     },
     [isCurrentPresentation, onNameChange],
   );
   const handleClearName = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     setNameDraft('');
-    onClearName();
+    onClearName?.();
   }, [isCurrentPresentation, onClearName]);
 
   const patchFilters = useCallback(
     (patch: Partial<LogbookFilterState>) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       filtersRef.current = { ...filtersRef.current, ...patch };
       onChangeFilters(patch);
     },
@@ -196,7 +205,9 @@ export function LogbookFilterSheet({
   );
   const commitSort = useCallback(
     (nextSort: LogbookSortState) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       sortRef.current = nextSort;
       onChangeSort(nextSort);
     },
@@ -206,13 +217,17 @@ export function LogbookFilterSheet({
   // Every selection is committed already: closing only waits for the native
   // animation before releasing the parent.
   const handleClose = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) return;
+    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) {
+      return;
+    }
     closingRef.current = true;
     sheetRef.current?.dismiss();
   }, [isCurrentPresentation, isAwaitingReturn]);
 
   const handleSheetDismiss = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) {
+      return;
+    }
     dismissedRef.current = true;
     closingRef.current = true;
     onDismissRef.current();
@@ -223,14 +238,18 @@ export function LogbookFilterSheet({
   const managed = useManagedSheet({ open: !suspended, sheetRef, onClose: handleSheetDismiss });
 
   const handleReset = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     hapticSelection();
     setNameDraft('');
     onReset();
   }, [isCurrentPresentation, onReset]);
 
   const handleOpenSetters = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     onOpenSetters(suspend);
   }, [isCurrentPresentation, isAwaitingReturn, suspend, onOpenSetters]);
 
@@ -243,7 +262,9 @@ export function LogbookFilterSheet({
   const scrollToWhenWhenMeasured = useCallback(() => {
     const sectionY = ascentsSectionYRef.current;
     const blockY = whenBlockYRef.current;
-    if (!pendingWhenScrollRef.current || sectionY == null || blockY == null) return;
+    if (!pendingWhenScrollRef.current || sectionY == null || blockY == null) {
+      return;
+    }
     pendingWhenScrollRef.current = false;
     scrollRef.current?.scrollTo({ y: Math.max(0, sectionY + blockY - spacing[3]), animated: false });
   }, [scrollRef]);
@@ -266,7 +287,9 @@ export function LogbookFilterSheet({
   const { isPinned, togglePin } = useLogbookPinnedChips();
   const pinToggles = useMemo(() => {
     const toggles = {} as Record<LogbookPinnableChipKind, () => void>;
-    for (const kind of LOGBOOK_PINNABLE_CHIP_KINDS) toggles[kind] = () => togglePin(kind);
+    for (const kind of LOGBOOK_PINNABLE_CHIP_KINDS) {
+      toggles[kind] = () => togglePin(kind);
+    }
     return toggles;
   }, [togglePin]);
   const pinProps = (kind: LogbookPinnableChipKind) => ({ pinned: isPinned(kind), onTogglePin: pinToggles[kind] });
@@ -386,6 +409,7 @@ export function LogbookFilterSheet({
 
   return (
     <BottomSheetModal
+      surfaceSize="list"
       key={presentEpoch}
       ref={sheetRef}
       index={0}
@@ -433,17 +457,11 @@ export function LogbookFilterSheet({
           keyboardShouldPersistTaps="handled"
         >
           <View style={filterSheetStyles.body}>
-            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionName')} first>
-              <FilterNameField
-                value={nameDraft}
-                onChangeText={handleNameChange}
-                onClear={handleClearName}
-                placeholder={t('mobile.logbook.filterSheet.namePlaceholder')}
-                accessibilityLabel={t('mobile.logbook.filterSheet.sectionName')}
-              />
-            </FilterSheetSection>
+            {onNameChange ? (
+              <LogbookSheetNameSection value={nameDraft} onChangeText={handleNameChange} onClear={handleClearName} />
+            ) : null}
 
-            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionDifficulty')}>
+            <FilterSheetSection title={t('mobile.logbook.filterSheet.sectionDifficulty')} first={!onNameChange}>
               <FilterLabelRow label={t('mobile.logbook.filterSheet.gradeRange')} {...pinProps('grade')} />
               <GradeRangeRail
                 grades={grades}

@@ -71,7 +71,9 @@ export function redactGithubErrorBody(body: string): string {
     redacted = redacted.replace(pattern, replacement);
   }
   const collapsed = redacted.replace(/\s+/g, ' ').trim();
-  if (!collapsed) return '<empty body>';
+  if (!collapsed) {
+    return '<empty body>';
+  }
   return collapsed.length > ERROR_BODY_LIMIT ? `${collapsed.slice(0, ERROR_BODY_LIMIT)}...` : collapsed;
 }
 
@@ -137,8 +139,12 @@ export async function readGithubErrorDetail(
 /** One-line rendering of a detail, for a log message or an Error message. */
 export function formatGithubErrorDetail(detail: GithubErrorDetail): string {
   const parts = [`status=${detail.status}`];
-  if (detail.requestId) parts.push(`request_id=${detail.requestId}`);
-  if (detail.rateLimitRemaining) parts.push(`rate_limit_remaining=${detail.rateLimitRemaining}`);
+  if (detail.requestId) {
+    parts.push(`request_id=${detail.requestId}`);
+  }
+  if (detail.rateLimitRemaining) {
+    parts.push(`rate_limit_remaining=${detail.rateLimitRemaining}`);
+  }
   parts.push(`body=${detail.body}`);
   return parts.join(' ');
 }
@@ -177,7 +183,9 @@ export function githubErrorDetailOf(error: unknown): GithubErrorDetail | null {
   let current: unknown = error;
   // Bounded: a malformed cause chain must not spin here.
   for (let depth = 0; depth < 8 && current; depth += 1) {
-    if (current instanceof GithubRequestError) return current.detail;
+    if (current instanceof GithubRequestError) {
+      return current.detail;
+    }
     current = (current as { cause?: unknown }).cause;
   }
   return null;

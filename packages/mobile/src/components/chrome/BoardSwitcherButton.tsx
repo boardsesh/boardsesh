@@ -40,7 +40,9 @@ export function BoardSwitcherButton({
     [activeBoard],
   );
 
-  if (!boardLabel) return <MaterialAppBarTitle title={title} />;
+  if (!boardLabel) {
+    return <MaterialAppBarTitle title={title} />;
+  }
 
   return (
     <MaterialAppBarTitle

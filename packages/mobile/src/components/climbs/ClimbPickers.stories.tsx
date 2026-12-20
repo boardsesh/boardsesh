@@ -42,7 +42,7 @@ function PickerStory({
   const fixture = useStoryBoardFixture();
   const STORY_BOARD = fixture.board;
   const geometry = useMemo<CreateBoardHolds>(() => {
-    if (fixture.spray)
+    if (fixture.spray) {
       return {
         boardWidth: fixture.spray.width,
         boardHeight: fixture.spray.height,
@@ -53,8 +53,11 @@ function PickerStory({
         holdTargets: fixture.spray.holds,
         family: 'spray',
       };
+    }
     const resolved = getCreateBoardHolds({ ...STORY_BOARD, setIds: STORY_BOARD.setIds.split(',').map(Number) });
-    if (!resolved) throw new Error('Story board geometry missing');
+    if (!resolved) {
+      throw new Error('Story board geometry missing');
+    }
     return resolved;
   }, [fixture, STORY_BOARD]);
   const dims = useMemo(
@@ -71,11 +74,15 @@ function PickerStory({
   const targets = geometry.holdTargets;
   const [photo, setPhoto] = useState<string>();
   useEffect(() => {
-    if (!fixture.spray) return;
+    if (!fixture.spray) {
+      return;
+    }
     let cancelled = false;
     const asset = sprayStoryPhoto(fixture.spray.photoId);
     void asset.downloadAsync().then(() => {
-      if (!cancelled) setPhoto(asset.localUri ?? asset.uri);
+      if (!cancelled) {
+        setPhoto(asset.localUri ?? asset.uri);
+      }
     }, onError);
     return () => {
       cancelled = true;
@@ -98,8 +105,11 @@ function PickerStory({
       setHolds((previous) => {
         const next = { ...previous };
         const entry = toggleHoldFilterType(previous[id] ?? {}, selectedType, applyMode);
-        if (Object.keys(entry).length) next[id] = entry;
-        else delete next[id];
+        if (Object.keys(entry).length) {
+          next[id] = entry;
+        } else {
+          delete next[id];
+        }
         return next;
       }),
     [selectedType, applyMode],
@@ -132,8 +142,11 @@ function PickerStory({
   );
   const onArtReadinessChange = useCallback(
     (state: string) => {
-      if (state === 'ready') onReady();
-      else if (state === 'failed') onError(new Error('Filter board art failed'));
+      if (state === 'ready') {
+        onReady();
+      } else if (state === 'failed') {
+        onError(new Error('Filter board art failed'));
+      }
     },
     [onReady, onError],
   );
@@ -154,21 +167,29 @@ function PickerStory({
     }),
     [width, onArtReadinessChange, renderStyle, STORY_BOARD, photo, dims, targets],
   );
-  const title =
-    kind === 'zone'
-      ? t('mobile.zoneFilter.title')
-      : kind === 'holds'
-        ? t('mobile.holdFilter.title')
-        : t('authors.title');
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <SheetTopBar
-        title={title}
-        leading={{ kind: 'close', onPress: noop, accessibilityLabel: t('mobile.filter.close') }}
-      />
-      {kind === 'holds' ? (
+  const resolveTitle = () => {
+    if (kind === 'zone') {
+      return t('mobile.zoneFilter.title');
+    }
+    if (kind === 'holds') {
+      return t('mobile.holdFilter.title');
+    }
+    return t('authors.title');
+  };
+  const title = resolveTitle();
+  const renderFilterPicker = () => {
+    if (kind === 'holds') {
+      return (
         <HoldFilterView
-          board={fixture.spray && !photo ? null : { ...board, holdsFilter, onHoldTap }}
+          board={
+            fixture.spray && !photo
+              ? null
+              : {
+                  ...board,
+                  holdsFilter,
+                  onHoldTap,
+                }
+          }
           picker={{
             holdStyleOverride: renderStyle.holds,
             boardName: STORY_BOARD.boardName,
@@ -178,39 +199,70 @@ function PickerStory({
             onApplyModeChange: setMode,
           }}
         />
-      ) : kind === 'zone' ? (
+      );
+    }
+    if (kind === 'zone') {
+      return (
         <ZoneFilterView
-          board={{ ...board, renderInTransform: renderZone }}
+          board={{
+            ...board,
+            renderInTransform: renderZone,
+          }}
           zoneActive={zoneBox !== null}
           zoneMode={zoneMode}
           modeOptions={[
-            { key: 'allHolds', label: t('mobile.zoneFilter.allHolds') },
-            { key: 'anyHold', label: t('mobile.zoneFilter.anyHold') },
+            {
+              key: 'allHolds',
+              label: t('mobile.zoneFilter.allHolds'),
+            },
+            {
+              key: 'anyHold',
+              label: t('mobile.zoneFilter.anyHold'),
+            },
           ]}
           onModeChange={setZoneMode}
           onClear={() => setZoneBox(null)}
           onEnable={() => setZoneBox(buildDefaultZone(dims))}
           bottomInset={insets.bottom}
         />
-      ) : (
-        <View style={{ flex: 1 }} onLayout={onReady}>
-          <SetterPickerList
-            setters={setters.filter((setter) => setter.setterUsername.includes(query.toLowerCase()))}
-            isLoading={false}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('authors.searchPlaceholder')}
-            formatCount={(count) => t('authors.climbCount', { count })}
-            selected={selected}
-            onToggle={(name) =>
-              setSelected((previous) =>
-                previous.includes(name) ? previous.filter((item) => item !== name) : [...previous, name],
-              )
-            }
-            onClearAll={() => setSelected([])}
-            emptyLabel={t('authors.empty')}
-          />
-        </View>
-      )}
+      );
+    }
+    return (
+      <View
+        style={{
+          flex: 1,
+        }}
+        onLayout={onReady}
+      >
+        <SetterPickerList
+          setters={setters.filter((setter) => setter.setterUsername.includes(query.toLowerCase()))}
+          isLoading={false}
+          onSearchChange={setQuery}
+          searchPlaceholder={t('authors.searchPlaceholder')}
+          formatCount={(count) =>
+            t('authors.climbCount', {
+              count,
+            })
+          }
+          selected={selected}
+          onToggle={(name) =>
+            setSelected((previous) =>
+              previous.includes(name) ? previous.filter((item) => item !== name) : [...previous, name],
+            )
+          }
+          onClearAll={() => setSelected([])}
+          emptyLabel={t('authors.empty')}
+        />
+      </View>
+    );
+  };
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <SheetTopBar
+        title={title}
+        leading={{ kind: 'close', onPress: noop, accessibilityLabel: t('mobile.filter.close') }}
+      />
+      {renderFilterPicker()}
     </View>
   );
 }

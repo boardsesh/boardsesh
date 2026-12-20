@@ -10,7 +10,9 @@ import type { PlacementGeom, GeometryFeatures } from './types.js';
  */
 export function computeGeometryFeatures(placements: readonly PlacementGeom[]): Map<number, GeometryFeatures> {
   const result = new Map<number, GeometryFeatures>();
-  if (placements.length === 0) return result;
+  if (placements.length === 0) {
+    return result;
+  }
 
   let minX = Infinity;
   let maxX = -Infinity;
@@ -19,10 +21,18 @@ export function computeGeometryFeatures(placements: readonly PlacementGeom[]): M
   let sumX = 0;
   let sumY = 0;
   for (const placement of placements) {
-    if (placement.x < minX) minX = placement.x;
-    if (placement.x > maxX) maxX = placement.x;
-    if (placement.y < minY) minY = placement.y;
-    if (placement.y > maxY) maxY = placement.y;
+    if (placement.x < minX) {
+      minX = placement.x;
+    }
+    if (placement.x > maxX) {
+      maxX = placement.x;
+    }
+    if (placement.y < minY) {
+      minY = placement.y;
+    }
+    if (placement.y > maxY) {
+      maxY = placement.y;
+    }
     sumX += placement.x;
     sumY += placement.y;
   }
@@ -44,9 +54,13 @@ export function computeGeometryFeatures(placements: readonly PlacementGeom[]): M
     // Nearest other placement, normalized by the board diagonal.
     let nearest = Infinity;
     for (const other of placements) {
-      if (other.placementId === placement.placementId) continue;
+      if (other.placementId === placement.placementId) {
+        continue;
+      }
       const distance = Math.hypot(other.x - placement.x, other.y - placement.y);
-      if (distance < nearest) nearest = distance;
+      if (distance < nearest) {
+        nearest = distance;
+      }
     }
     const neighborDist = Number.isFinite(nearest) ? nearest / diagonal : 0;
 
@@ -73,7 +87,9 @@ export function computeGeometryFeatures(placements: readonly PlacementGeom[]): M
 export function pullDirectionToCentroid(x: number, y: number, centroidX: number, centroidY: number): number {
   const dx = centroidX - x;
   const dy = centroidY - y;
-  if (dx === 0 && dy === 0) return 180;
+  if (dx === 0 && dy === 0) {
+    return 180;
+  }
   // atan2 with 0=up, clockwise-positive so 90=right, 180=down, 270=left.
   const degrees = (Math.atan2(dx, dy) * 180) / Math.PI;
   return Math.round((degrees + 360) % 360);

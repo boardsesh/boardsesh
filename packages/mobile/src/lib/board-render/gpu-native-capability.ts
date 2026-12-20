@@ -12,11 +12,15 @@ function readApiVersion(): number {
     const { requireOptionalNativeModule } = require('expo-modules-core') as typeof import('expo-modules-core');
     const nativeModule = requireOptionalNativeModule<{ apiVersion?: unknown }>('ClimbOverlayGPU');
     const apiVersion = nativeModule?.apiVersion;
-    return typeof apiVersion === 'number' && Number.isSafeInteger(apiVersion) && apiVersion > 0
-      ? apiVersion
-      : nativeModule
-        ? 1
-        : 0;
+    if (typeof apiVersion === 'number' && Number.isSafeInteger(apiVersion) && apiVersion > 0) {
+      return apiVersion;
+    } else {
+      if (nativeModule) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
   } catch {
     return 0;
   }
@@ -91,10 +95,14 @@ const SWAP_LOOK_PROBE_RESULTS: readonly ClimbOverlaySwapLookProbeResult[] = [
 
 /** The historical constant's value, or null for binaries without a startup probe. */
 export function parseSwapLookProbe(value: unknown): ClimbOverlaySwapLookProbe | null {
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
   const { result, ms, failure } = value as { result?: unknown; ms?: unknown; failure?: unknown };
   const knownResult = SWAP_LOOK_PROBE_RESULTS.find((candidate) => candidate === result);
-  if (knownResult === undefined || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return null;
+  if (knownResult === undefined || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
+    return null;
+  }
   return typeof failure === 'string' && failure.length > 0
     ? { result: knownResult, ms, failure }
     : { result: knownResult, ms };

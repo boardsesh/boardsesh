@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import type { AppBugReport } from '@boardsesh/shared-schema';
@@ -62,16 +62,19 @@ export default function BugReportsScreen() {
   const screenOptions = useStackScreenOptions();
   const bottomChrome = useBottomChromeMetrics();
   const router = useRouter();
-  const query = useMyAppBugReports(isAuthenticated ? userId : undefined);
-  const { data, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isRefetching } = query;
+  const focused = useIsFocused();
+  const query = useMyAppBugReports(isAuthenticated ? userId : undefined, focused);
+  const { data, refetch, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isRefetching } = query;
   const offline = useOfflineQueryState(query);
   const reports = useMemo(() => data?.pages.flatMap((page) => page.reports) ?? EMPTY_REPORTS, [data]);
   const handleRefresh = useCallback(() => {
-    void refetch();
+    void refetch({ cancelRefetch: false });
   }, [refetch]);
   const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (focused && hasNextPage && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [focused, hasNextPage, isFetching, fetchNextPage]);
   const openReport = useCallback(
     (report: AppBugReport) => {
       router.push({ pathname: '/bug-reports/[id]', params: { id: report.id } });
@@ -86,11 +89,38 @@ export default function BugReportsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (isAuthenticated && userId) void refetch();
+      if (isAuthenticated && userId) {
+        void refetch({ cancelRefetch: false });
+      }
     }, [isAuthenticated, userId, refetch]),
   );
 
   const loading = authLoading || accountLoading || (isAuthenticated && query.isPending);
+  const resolveListEmptyComponent = () => {
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRefresh} />;
+    }
+    if (loading) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (query.isError) {
+      return (
+        <View style={styles.state}>
+          <Text>{t('bugReports.loadError')}</Text>
+          <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text tone="secondary">{t('bugReports.empty')}</Text>
+      </View>
+    );
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <Stack.Screen options={{ ...screenOptions, title: t('bugReports.title'), headerShown: true }} />
@@ -108,24 +138,7 @@ export default function BugReportsScreen() {
           refreshControl={<RefreshControl refreshing={isRefetching && !isFetchingNextPage} onRefresh={handleRefresh} />}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.5}
-          ListEmptyComponent={
-            offline.isBlocked && offline.reason ? (
-              <OfflineState reason={offline.reason} onRetry={handleRefresh} />
-            ) : loading ? (
-              <View style={styles.state}>
-                <ActivityIndicator size="large" />
-              </View>
-            ) : query.isError ? (
-              <View style={styles.state}>
-                <Text>{t('bugReports.loadError')}</Text>
-                <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
-              </View>
-            ) : (
-              <View style={styles.state}>
-                <Text tone="secondary">{t('bugReports.empty')}</Text>
-              </View>
-            )
-          }
+          ListEmptyComponent={resolveListEmptyComponent()}
           ListFooterComponent={
             hasNextPage ? (
               <Button

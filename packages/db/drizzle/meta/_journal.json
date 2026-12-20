@@ -2325,6 +2325,314 @@
       "when": 1795262380274,
       "tag": "0331_feedback_github_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1795372348876,
+      "tag": "0332_offline_write_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1795428172077,
+      "tag": "0333_board_moderation_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1795432928470,
+      "tag": "0334_directory_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1795439791727,
+      "tag": "0335_gym_claim_revoked",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1795443893672,
+      "tag": "0336_gym_claim_decision_previous_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1795474912694,
+      "tag": "0337_climb_play_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1795478508503,
+      "tag": "0338_gym_reporting_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1795478508504,
+      "tag": "0339_gym_reporting_tick_time_binding",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1795478508505,
+      "tag": "0340_gym_reporting_alias_venue_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1795506037104,
+      "tag": "0341_board_setup_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1795510081319,
+      "tag": "0342_gym_reach_observations",
+      "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1795512012581,
+      "tag": "0343_gym_grade_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1795512012582,
+      "tag": "0344_observe_spray_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1795519774541,
+      "tag": "0345_spray_hold_refinements",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1795529110953,
+      "tag": "0346_hosted_gym_mcp",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1795529110954,
+      "tag": "0347_gym_mcp_receipt_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1795548792025,
+      "tag": "0348_aurora_live_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1795553779208,
+      "tag": "0349_gym_directory_repair_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1795556070734,
+      "tag": "0350_gym_repair_actor_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1795642962189,
+      "tag": "0351_resource_privacy_listed_to_followers",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1795644950513,
+      "tag": "0352_board_access_notification_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1795709980133,
+      "tag": "0353_quantum_board_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796241397007,
+      "tag": "0354_partner_developer_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796241403159,
+      "tag": "0355_backfill_partner_app_registrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796251031135,
+      "tag": "0356_moonboard_oneoff_user_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1796283375519,
+      "tag": "0357_moonboard_list_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1796340710441,
+      "tag": "0358_moonboard_forget_login_after_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1796348401682,
+      "tag": "0359_partner_developer_email_sends",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1796348409054,
+      "tag": "0360_partner_redirect_origin_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1796371601247,
+      "tag": "0361_gym_mcp_metadata_freshness",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1796449559318,
+      "tag": "0362_playlist_layout_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1796510634391,
+      "tag": "0363_partner_webhook_delivery_fairness",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1796601566834,
+      "tag": "0364_partner_workout_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1796607438970,
+      "tag": "0365_strava_release_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1796615459029,
+      "tag": "0366_partner_developer_email_vouches",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796618351685,
+      "tag": "0367_new_benchmark_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796767242181,
+      "tag": "0368_request_notification_push_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797251216353,
+      "tag": "0369_logbook_import_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797273569607,
+      "tag": "0370_logbook_first_imported_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797280406655,
+      "tag": "0371_moonboard_dedup_alias_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797313614122,
+      "tag": "0372_year_recap_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797320527320,
+      "tag": "0373_tick_edited_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797320549418,
+      "tag": "0374_tick_edited_at_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797330758488,
+      "tag": "0375_moonboard_variant_tick_note",
+      "breakpoints": true
     }
   ]
 }

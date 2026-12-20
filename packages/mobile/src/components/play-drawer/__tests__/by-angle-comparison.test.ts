@@ -221,7 +221,9 @@ describe('buildDumbbellAxis', () => {
     expect(labels.filter((label) => label === BLANK_TICK).length).toBeGreaterThan(0);
     // Strictly increasing V-numbers bottom→top across the labelled ticks.
     const vNumbers = visibleLabels(axis).map((label) => Number.parseInt(label.replace(/[^0-9]/g, ''), 10));
-    for (let i = 1; i < vNumbers.length; i++) expect(vNumbers[i]).toBeGreaterThan(vNumbers[i - 1]);
+    for (let i = 1; i < vNumbers.length; i++) {
+      expect(vNumbers[i]).toBeGreaterThan(vNumbers[i - 1]);
+    }
     // Marker geometry invariant: a grade float plots at `grade - minId` in the span.
     expect(axis.maxValue).toBe(axis.maxId - axis.minId);
   });
@@ -326,8 +328,11 @@ describe('buildDumbbellAxis', () => {
         // sits on the top line by design: the alternative is a top tick labelled
         // with a grade that doesn't exist, and unlike the bottom there's no axis
         // line or label row up there to collide with.
-        if (high < MAX_DIFFICULTY_ID) expect(axis.maxId).toBeGreaterThan(high);
-        else expect(axis.maxId).toBe(MAX_DIFFICULTY_ID);
+        if (high < MAX_DIFFICULTY_ID) {
+          expect(axis.maxId).toBeGreaterThan(high);
+        } else {
+          expect(axis.maxId).toBe(MAX_DIFFICULTY_ID);
+        }
       }
     }
   });

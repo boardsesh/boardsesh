@@ -1,14 +1,13 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initialStableState } from './lib/ota-stable';
+import { initialStableState, recordPlatformHistory, releaseHistory } from './lib/ota-stable';
 import { tickStable, prepareStable, abortStable, parseStableArgs, saveState, readState } from './mobile-ota-stable';
 import type { XpremAdminClient } from './lib/xprem-admin.mts';
-import { activeFixture, candidateFixture } from './__tests__/helpers/ota-stable-fixtures';
+import { activeFixture, candidateFixture, invokeWithoutAdmin } from './__tests__/helpers/ota-stable-fixtures';
+import { hashSourceMapExport } from './mobile-upload-sourcemaps';
 import { desiredOtaState } from '../infra/ota/config';
 
 const mocks = vi.hoisted(() => ({ baseline: vi.fn(), promote: vi.fn(), validate: vi.fn(), unchanged: vi.fn() }));
@@ -30,7 +29,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const path of tempPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of tempPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function writePromotionRecord(path: string, record: Record<string, unknown>): void {
   const previous = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
@@ -59,9 +60,14 @@ function fixture() {
   }));
   const setUpdateRolloutPercentage = vi.fn(async (_branch: string, runtime: string, percentage: number, id: string) => {
     const index = live.findIndex((entry) => entry.updateId === id);
-    if (index < 0) throw new Error('No live rollout');
-    if (state.active.candidate.receipt.platforms[live[index].platform as 'ios' | 'android'].runtimeVersion !== runtime)
+    if (index < 0) {
+      throw new Error('No live rollout');
+    }
+    if (
+      state.active.candidate.receipt.platforms[live[index].platform as 'ios' | 'android'].runtimeVersion !== runtime
+    ) {
       throw new Error('Wrong runtime');
+    }
     live[index].percentage = percentage;
     if (percentage === 100) {
       const platform = live[index].platform as 'ios' | 'android';
@@ -71,7 +77,9 @@ function fixture() {
   });
   const revertUpdateRollout = vi.fn(async (_branch: string, _runtime: string, id: string) => {
     const index = live.findIndex((entry) => entry.updateId === id);
-    if (index < 0) throw new Error('No live rollout');
+    if (index < 0) {
+      throw new Error('No live rollout');
+    }
     const platform = live[index].platform as 'ios' | 'android';
     baselineIds[platform] =
       platform === 'ios' ? '55555555-5555-5555-5555-555555555555' : '66666666-6666-6666-6666-666666666666';
@@ -139,9 +147,236 @@ function fixture() {
   return { options, client, live, baselineIds, save, root };
 }
 describe('stable controller execution', () => {
-  it('pauses candidate preparation until BOTH runtimes are publicly released', async () => {
+  it.each(['ios', 'android'] as const)(
+    'prepares, starts, soaks and finishes only public %s, then admits its sibling at the same SHA',
+    async (platform) => {
+      const { options, root, live, client, baselineIds } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      const originalReceipt = candidateFixture().receipt;
+      const commit = originalReceipt.commitHash;
+      options.state.active = null;
+      live.splice(0);
+      options.liveStoreRuntimes![sibling].runtimeVersion = 'f'.repeat(40);
+      writeFileSync(join(root, 'receipt.json'), JSON.stringify(originalReceipt));
+      mocks.baseline.mockImplementation(async (input: { selectedPlatforms: readonly ('ios' | 'android')[] }) => ({
+        ios: input.selectedPlatforms.includes('ios') ? baselineIds.ios : null,
+        android: input.selectedPlatforms.includes('android') ? baselineIds.android : null,
+      }));
+      mocks.promote.mockImplementation(
+        async (input: Parameters<typeof import('./mobile-ota-promote').promoteArchivedOta>[0]) => {
+          if (input.branch !== 'production') {
+            return;
+          }
+          const selected = input.selectedPlatforms!;
+          expect(selected).toHaveLength(1);
+          const currentPlatform = selected[0];
+          const id = currentPlatform === 'ios' ? '31' : '32';
+          const record = {
+            updateIds: { [currentPlatform]: id },
+            unchangedPlatforms: {},
+            baselineUpdateIds: { [currentPlatform]: baselineIds[currentPlatform] },
+          };
+          input.rollout!.onRecord!(record);
+          writePromotionRecord(input.rollout!.receiptPath, record);
+          live.push({
+            platform: currentPlatform,
+            updateId: id,
+            percentage: 5,
+            controlUpdateId: currentPlatform === 'ios' ? '1' : '2',
+            createdAt: options.now.toISOString(),
+          });
+        },
+      );
+      const prepared = await prepareStable(options, '101', commit, '102');
+      expect(prepared?.platforms).toEqual([platform]);
+      expect(prepared?.receipt.baselineProductionUpdateIds).toEqual({
+        [platform]: originalReceipt.baselineProductionUpdateIds[platform],
+        [sibling]: null,
+      });
+      expect(mocks.promote).toHaveBeenCalledWith(expect.objectContaining({ branch: 'pr-stable-candidate' }));
+      prepared!.qaPassed = true;
+      await tickStable(options);
+      expect(options.state.active).toMatchObject({ platforms: [platform], phase: 'ramping' });
+      const start = Date.parse(options.state.active!.startedAt);
+      for (const [hours, percentage] of [
+        [4, 10],
+        [8, 25],
+        [12, 50],
+        [20, 100],
+      ]) {
+        options.now = new Date(start + hours * 3600_000);
+        await tickStable(options);
+        expect(client.setUpdateRolloutPercentage).toHaveBeenLastCalledWith(
+          'production',
+          originalReceipt.platforms[platform].runtimeVersion,
+          percentage,
+          platform === 'ios' ? '31' : '32',
+        );
+      }
+      expect(options.state.active).toBeNull();
+      expect(releaseHistory(options.state, platform).lastCompletedCommit).toBe(commit);
+      expect(releaseHistory(options.state, sibling)).toEqual({
+        lastStartedDate: null,
+        lastCompletedCommit: null,
+        rejectedCommit: null,
+      });
+      const productionCaptures = mocks.baseline.mock.calls.filter(([input]) => input.branch === 'production');
+      expect(productionCaptures.length).toBeGreaterThan(0);
+      expect(
+        productionCaptures.every(([input]) => JSON.stringify(input.selectedPlatforms) === JSON.stringify([platform])),
+      ).toBe(true);
+      expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+
+      // A fresh preparation can admit the same commit for the newly public sibling.
+      options.liveStoreRuntimes![sibling].runtimeVersion = originalReceipt.platforms[sibling].runtimeVersion;
+      writeFileSync(join(root, 'receipt.json'), JSON.stringify(originalReceipt));
+      const next = await prepareStable(options, '101', commit, '103');
+      expect(next?.platforms).toEqual([sibling]);
+      next!.qaPassed = true;
+      await tickStable(options);
+      expect(options.state.active).toMatchObject({
+        platforms: [sibling],
+        updateIds: { [sibling]: sibling === 'ios' ? '31' : '32' },
+      });
+      expect(releaseHistory(options.state, platform).lastCompletedCommit).toBe(commit);
+      expect(releaseHistory(options.state, sibling).lastCompletedCommit).toBeNull();
+    },
+  );
+
+  it('narrows a paired frozen candidate at start and keeps the sibling eligible in the same cycle', async () => {
+    const { options, root, live } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = candidateFixture();
+    recordPlatformHistory(options.state, ['ios'], { lastStartedDate: '2026-10-08' });
+    options.state.lastStartedDate = '2026-10-08';
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(options.state.candidate));
+    mocks.promote.mockImplementationOnce(
+      async (input: Parameters<typeof import('./mobile-ota-promote').promoteArchivedOta>[0]) => {
+        expect(input.selectedPlatforms).toEqual(['android']);
+        writePromotionRecord(input.rollout!.receiptPath, { updateIds: { android: '32' }, unchangedPlatforms: {} });
+      },
+    );
+    await tickStable(options);
+    expect(options.state.active).toMatchObject({ platforms: ['android'] });
+    expect(options.state.active).not.toHaveProperty('candidate.platforms');
+    expect(options.state.candidate?.receipt.commitHash).toBe(candidateFixture().receipt.commitHash);
+  });
+
+  it.each(['ios', 'android'] as const)(
+    'does not enlarge active %s scope when its sibling becomes public',
+    async (platform) => {
+      const { options, live, client } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      options.state.active!.platforms = [platform];
+      delete options.state.active!.updateIds[sibling];
+      live.splice(
+        live.findIndex((entry) => entry.platform === sibling),
+        1,
+      );
+      options.liveStoreRuntimes![sibling].runtimeVersion = 'f'.repeat(40);
+      await tickStable(options);
+      options.liveStoreRuntimes![sibling].runtimeVersion = candidateFixture().receipt.platforms[sibling].runtimeVersion;
+      options.now = new Date('2026-10-09T06:01:00Z');
+      await tickStable(options);
+      expect(options.state.active?.platforms).toEqual([platform]);
+      expect(client.setUpdateRolloutPercentage.mock.calls.map((call) => call[1])).toEqual([
+        candidateFixture().receipt.platforms[platform].runtimeVersion,
+        candidateFixture().receipt.platforms[platform].runtimeVersion,
+      ]);
+      expect(mocks.promote).not.toHaveBeenCalled();
+      expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['ios', 'android'] as const)(
+    'recovers and aborts only the selected %s lease without a sibling baseline',
+    async (platform) => {
+      const { options, root, live, client, baselineIds } = fixture();
+      const sibling = platform === 'ios' ? 'android' : 'ios';
+      const id = platform === 'ios' ? '31' : '32';
+      options.state.active!.platforms = [platform];
+      options.state.active!.phase = 'starting';
+      options.state.active!.updateIds = {};
+      live.splice(
+        live.findIndex((entry) => entry.platform === sibling),
+        1,
+      );
+      baselineIds[sibling] = null;
+      writeFileSync(
+        join(root, 'rollout-receipt.json'),
+        JSON.stringify({
+          branch: 'production',
+          commitHash: candidateFixture().receipt.commitHash,
+          updateIds: { [platform]: id },
+          unchangedPlatforms: {},
+          baselineUpdateIds: candidateFixture().receipt.baselineProductionUpdateIds,
+        }),
+      );
+      await abortStable(options);
+      expect(options.state.active).toBeNull();
+      expect(client.revertUpdateRollout.mock.calls.map((call) => call[2])).toEqual([id]);
+      expect(
+        mocks.baseline.mock.calls.every(
+          ([input]) => JSON.stringify(input.selectedPlatforms) === JSON.stringify([platform]),
+        ),
+      ).toBe(true);
+      expect(releaseHistory(options.state, platform).rejectedCommit).toBe(candidateFixture().receipt.commitHash);
+      expect(releaseHistory(options.state, sibling).rejectedCommit).toBeNull();
+    },
+  );
+
+  it('refuses recovered ownership outside the frozen active scope before any release write', async () => {
+    const { options, root, live, client } = fixture();
+    live.splice(0);
+    options.state.active!.platforms = ['ios'];
+    options.state.active!.phase = 'starting';
+    options.state.active!.updateIds = {};
+    writeFileSync(
+      join(root, 'rollout-receipt.json'),
+      JSON.stringify({
+        branch: 'production',
+        commitHash: candidateFixture().receipt.commitHash,
+        updateIds: { android: '32' },
+        unchangedPlatforms: {},
+        baselineUpdateIds: candidateFixture().receipt.baselineProductionUpdateIds,
+      }),
+    );
+    await expect(tickStable(options)).rejects.toThrow('outside the active platform scope');
+    expect(mocks.promote).not.toHaveBeenCalled();
+    expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
+    expect(client.revertUpdateRollout).not.toHaveBeenCalled();
+  });
+
+  it('never expands a frozen single-platform candidate to a different compatible sibling', async () => {
+    const { options, root, live, client } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = { ...candidateFixture(), platforms: ['android'] };
+    options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+    options.operation = 'start';
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(options.state.candidate));
+    await expect(tickStable(options)).rejects.toThrow('production soaking is paused');
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
+    expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
+  });
+
+  it('requires frozen scope equality before starting a newly scoped checkpoint', async () => {
+    const { options, root, live } = fixture();
+    live.splice(0);
+    options.state.active = null;
+    options.state.candidate = { ...candidateFixture(), platforms: ['ios'] };
+    writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
+    await expect(tickStable(options)).rejects.toThrow('Frozen artifact differs');
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
+  });
+
+  it('pauses candidate preparation when neither runtime is publicly released', async () => {
     const { options, root } = fixture();
     options.state.active = null;
+    options.liveStoreRuntimes!.ios.runtimeVersion = 'f'.repeat(40);
     options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
     writeFileSync(join(root, 'receipt.json'), JSON.stringify(candidateFixture().receipt));
     expect(await prepareStable(options, '101', candidateFixture().receipt.commitHash, '102')).toBeNull();
@@ -175,8 +410,12 @@ describe('stable controller execution', () => {
         options.operation = operation;
         options.expectedSha = candidateFixture().receipt.commitHash;
         writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
-        if (evidence === 'missing') options.liveStoreRuntimes = null;
-        else options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        if (evidence === 'missing') {
+          options.liveStoreRuntimes = null;
+        } else {
+          options.liveStoreRuntimes!.ios.runtimeVersion = 'f'.repeat(40);
+          options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        }
         await expect(tickStable(options)).rejects.toThrow('production soaking is paused');
         expect(mocks.promote).not.toHaveBeenCalled();
         expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
@@ -347,6 +586,7 @@ describe('stable controller execution', () => {
           }),
         );
         writeFileSync(join(root, platform, 'expoConfig.json'), JSON.stringify(expoConfig));
+        candidate.receipt.platforms[platform].fileHashes = hashSourceMapExport(join(root, platform));
       }
       options.state.candidate = candidate;
       options.now = new Date('2026-10-08T22:00:00Z');
@@ -354,11 +594,20 @@ describe('stable controller execution', () => {
       const statePath = join(root, 'state.json');
       options.save = () => saveState(statePath, options.state, '201');
       const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-        const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+        const resolveUrl = () => {
+          if (input instanceof URL) {
+            return input.href;
+          }
+          if (typeof input === 'string') {
+            return input;
+          }
+          return input.url;
+        };
+        const url = new URL(resolveUrl());
         const platform = (url.searchParams.get('platform') ?? new Headers(init.headers).get('expo-platform')) as
           | 'ios'
           | 'android';
-        if (url.pathname === '/manifest')
+        if (url.pathname === '/manifest') {
           return Response.json({
             id: candidate.receipt.baselineProductionUpdateIds[platform],
             runtimeVersion: candidate.receipt.platforms[platform].runtimeVersion,
@@ -368,7 +617,8 @@ describe('stable controller execution', () => {
             assets: [],
             extra: { branch: 'production', expoClient: expoConfig },
           });
-        if (url.pathname.includes('/requestUploadUrl/'))
+        }
+        if (url.pathname.includes('/requestUploadUrl/')) {
           return Response.json({
             updateId,
             rolloutPercentage: 5,
@@ -380,6 +630,7 @@ describe('stable controller execution', () => {
               },
             ],
           });
+        }
         throw new Error(`Unexpected request ${init.method ?? 'GET'} ${url.pathname}`);
       });
       vi.stubGlobal('fetch', fetchMock);
@@ -390,13 +641,18 @@ describe('stable controller execution', () => {
       expect(options.state.active).toMatchObject({ updateIds: {} });
       expect(JSON.parse(readFileSync(join(root, 'rollout-receipt.json'), 'utf8')).updateIds).toEqual({});
       expect(
-        fetchMock.mock.calls.some(
-          ([input, init]) =>
-            init?.method === 'PUT' ||
-            (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).includes(
-              '/markUpdateAsUploaded/',
-            ),
-        ),
+        fetchMock.mock.calls.some(([input, init]) => {
+          const resolveRequestUrl = () => {
+            if (typeof input === 'string') {
+              return input;
+            }
+            if (input instanceof URL) {
+              return input.href;
+            }
+            return input.url;
+          };
+          return init?.method === 'PUT' || resolveRequestUrl().includes('/markUpdateAsUploaded/');
+        }),
       ).toBe(false);
       await abortStable(options);
       expect(options.state.active).toBeNull();
@@ -850,11 +1106,15 @@ describe('stable controller execution', () => {
       options.save = () => saveState(path, options.state, '201');
       writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
       const write = client.setUpdateRolloutPercentage.getMockImplementation()!;
-      if (failureAt === 'second') client.setUpdateRolloutPercentage.mockImplementationOnce(write);
+      if (failureAt === 'second') {
+        client.setUpdateRolloutPercentage.mockImplementationOnce(write);
+      }
       client.setUpdateRolloutPercentage.mockRejectedValueOnce(new Error('Interrupted forced finish'));
       await expect(tickStable(options)).rejects.toThrow('Interrupted forced finish');
       expect(readState(path).active).toMatchObject({ phase: 'finishing', forceRelease: true, pendingPercentage: 10 });
-      if (failureAt === 'second') expect(readState(path).active?.completedPlatforms.ios).toBe(nativeUUIDs.ios);
+      if (failureAt === 'second') {
+        expect(readState(path).active?.completedPlatforms.ios).toBe(nativeUUIDs.ios);
+      }
       options.operation = 'tick';
       options.expectedSha = undefined;
       client.getUpdateHealth.mockRejectedValue(new Error('Health unavailable'));
@@ -888,13 +1148,20 @@ describe('stable controller execution', () => {
       options.operation = 'force-release';
       options.expectedSha = candidateFixture().receipt.commitHash;
       const selected = options.state.active!.candidate;
-      if (failure === 'unqualified') selected.qaPassed = false;
-      if (failure === 'expired') options.now = new Date('2026-12-01T09:00:00Z');
-      if (failure === 'rejected') options.state.rejectedCommit = selected.receipt.commitHash;
-      if (failure === 'archive')
+      if (failure === 'unqualified') {
+        selected.qaPassed = false;
+      }
+      if (failure === 'expired') {
+        options.now = new Date('2026-12-01T09:00:00Z');
+      }
+      if (failure === 'rejected') {
+        options.state.rejectedCommit = selected.receipt.commitHash;
+      }
+      if (failure === 'archive') {
         mocks.validate.mockImplementationOnce(() => {
           throw new Error('Archive hash differs');
         });
+      }
       if (failure === 'control') {
         const getDetails = client.getUpdateDetails.getMockImplementation()!;
         client.getUpdateDetails.mockImplementation(async (branch, runtime, id) => {
@@ -902,9 +1169,15 @@ describe('stable controller execution', () => {
           return id === '1' ? { ...details, updateUUID: nativeUUIDs.ios } : details;
         });
       }
-      if (failure === 'percentage') live[0].percentage = 25;
-      if (failure === 'foreign') live[0].updateId = '99';
-      if (failure === 'missing') live.splice(0, 1);
+      if (failure === 'percentage') {
+        live[0].percentage = 25;
+      }
+      if (failure === 'foreign') {
+        live[0].updateId = '99';
+      }
+      if (failure === 'missing') {
+        live.splice(0, 1);
+      }
       writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
       await expect(tickStable(options)).rejects.toThrow();
       expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
@@ -1015,18 +1288,34 @@ describe('stable controller execution', () => {
     });
     const androidControl = candidateFixture().receipt.baselineProductionUpdateIds.android;
     // The real shape: Android 2.6.0 still a Play draft, canary 0 devices, control 1. Judged by the real judgeCanary.
-    client.getUpdateHealth.mockImplementation(async (ids: string[]) =>
-      Object.fromEntries(
-        ids.map((id) => [
-          id,
-          id === nativeUUIDs.android
-            ? { devicesOnUpdate: 0, successfulDevices: 0, faultyDevices: 0 }
-            : id === androidControl
-              ? { devicesOnUpdate: 1, successfulDevices: 1, faultyDevices: 0 }
-              : { devicesOnUpdate: 20, successfulDevices: 20, faultyDevices: 0 },
-        ]),
-      ),
-    );
+    client.getUpdateHealth.mockImplementation(async (ids: string[]) => {
+      return Object.fromEntries(
+        ids.map((id) => {
+          const resolveFixtureDeviceHealth = () => {
+            if (id === nativeUUIDs.android) {
+              return {
+                devicesOnUpdate: 0,
+                successfulDevices: 0,
+                faultyDevices: 0,
+              };
+            }
+            if (id === androidControl) {
+              return {
+                devicesOnUpdate: 1,
+                successfulDevices: 1,
+                faultyDevices: 0,
+              };
+            }
+            return {
+              devicesOnUpdate: 20,
+              successfulDevices: 20,
+              faultyDevices: 0,
+            };
+          };
+          return [id, resolveFixtureDeviceHealth()];
+        }),
+      );
+    });
     client.getUpdateHealthHistory.mockImplementation(async (ids: string[]) => ({
       source: 'snapshots',
       latest: Object.fromEntries(ids.map((id) => [id, { updateIssues: 0, runtimeIssues: 0 }])),
@@ -1053,18 +1342,34 @@ describe('stable controller execution', () => {
     });
     const androidControl = candidateFixture().receipt.baselineProductionUpdateIds.android;
     // Same no-fleet shape as the finishing case (canary 0, control 1), so only the issue counters decide.
-    client.getUpdateHealth.mockImplementation(async (ids: string[]) =>
-      Object.fromEntries(
-        ids.map((id) => [
-          id,
-          id === nativeUUIDs.android
-            ? { devicesOnUpdate: 0, successfulDevices: 0, faultyDevices: 0 }
-            : id === androidControl
-              ? { devicesOnUpdate: 1, successfulDevices: 1, faultyDevices: 0 }
-              : { devicesOnUpdate: 20, successfulDevices: 20, faultyDevices: 0 },
-        ]),
-      ),
-    );
+    client.getUpdateHealth.mockImplementation(async (ids: string[]) => {
+      return Object.fromEntries(
+        ids.map((id) => {
+          const resolveFixtureControlHealth = () => {
+            if (id === nativeUUIDs.android) {
+              return {
+                devicesOnUpdate: 0,
+                successfulDevices: 0,
+                faultyDevices: 0,
+              };
+            }
+            if (id === androidControl) {
+              return {
+                devicesOnUpdate: 1,
+                successfulDevices: 1,
+                faultyDevices: 0,
+              };
+            }
+            return {
+              devicesOnUpdate: 20,
+              successfulDevices: 20,
+              faultyDevices: 0,
+            };
+          };
+          return [id, resolveFixtureControlHealth()];
+        }),
+      );
+    });
     client.getUpdateHealthHistory.mockImplementation(async (ids: string[]) => ({
       source,
       latest: Object.fromEntries(ids.map((id) => [id, { updateIssues, runtimeIssues: 0 }])),
@@ -1221,40 +1526,6 @@ describe('stable controller execution', () => {
   });
 });
 describe('checkpoint file and command safety', () => {
-  function invokeWithoutAdmin(
-    path: string,
-    root: string,
-    overrides: { ref?: string; attempt?: string; loadedProducer?: string; apply?: boolean } = {},
-  ) {
-    return spawnSync(
-      process.execPath,
-      [
-        '--experimental-strip-types',
-        fileURLToPath(new URL('./mobile-ota-stable.ts', import.meta.url)),
-        'tick',
-        ...(overrides.apply === false ? [] : ['--apply']),
-        '--state',
-        path,
-        '--stage',
-        root,
-        '--loaded-state-run-id',
-        overrides.loadedProducer ?? '201',
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 10_000,
-        env: {
-          ...process.env,
-          GITHUB_ACTIONS: 'true',
-          GITHUB_REF: overrides.ref ?? 'refs/heads/main',
-          GITHUB_RUN_ATTEMPT: overrides.attempt ?? '1',
-          GITHUB_RUN_ID: '202',
-          OTA_ADMIN_EMAIL: '',
-          OTA_ADMIN_PASSWORD: '',
-        },
-      },
-    );
-  }
   it('retains validated ownership under the new run producer when admin initialization fails', () => {
     const { root, options } = fixture();
     options.state.candidate = candidateFixture();
@@ -1311,6 +1582,29 @@ describe('checkpoint file and command safety', () => {
     expect(() => parseStableArgs(['tick', ...paths, '--expected-sha', 'a'.repeat(40)])).toThrow('only supported');
     expect(parseStableArgs(['force-release', ...paths, '--expected-sha', 'a'.repeat(40)]).apply).toBe(false);
     expect(parseStableArgs(['start', ...paths, '--apply']).command).toBe('start');
+  });
+  it('retains and reverts a prior-main v1 checkpoint without export hash manifests', async () => {
+    const { root, options, client } = fixture();
+    options.state.candidate = candidateFixture();
+    options.state.candidate.receipt.commitHash = 'f'.repeat(40);
+    for (const candidate of [options.state.candidate, options.state.active!.candidate]) {
+      for (const platform of ['ios', 'android'] as const) {
+        delete candidate.receipt.platforms[platform].fileHashes;
+      }
+    }
+    const path = join(root, 'state.json');
+    saveState(path, options.state, '201');
+    const original = readFileSync(path, 'utf8');
+    options.state = readState(path);
+    expect(options.state.active?.updateIds).toEqual({ ios: '31', android: '32' });
+    expect(options.state.candidate?.receipt.commitHash).toBe('f'.repeat(40));
+    saveState(path, options.state, '201');
+    expect(readFileSync(path, 'utf8')).toBe(original);
+    expect(original).not.toContain('fileHashes');
+    await abortStable(options);
+    expect(client.revertUpdateRollout).toHaveBeenCalledTimes(2);
+    expect(options.state.active).toBeNull();
+    expect(mocks.promote).not.toHaveBeenCalled();
   });
   it('atomically round-trips a validated checkpoint and rejects corrupt files', () => {
     const { root } = fixture();

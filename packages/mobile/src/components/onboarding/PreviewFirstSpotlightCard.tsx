@@ -6,7 +6,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -40,7 +40,9 @@ function PreviewFirstSpotlightCardComponent({ style }: PreviewFirstSpotlightCard
     let active = true;
     void loadPreviewFirstSpotlight().then(async (loaded) => {
       const now = Date.now();
-      if (!active || !isPreviewFirstSpotlightActive(loaded, now)) return;
+      if (!active || !isPreviewFirstSpotlightActive(loaded, now)) {
+        return;
+      }
       recordRef.current = loaded;
       setVisible(true);
       try {
@@ -61,10 +63,14 @@ function PreviewFirstSpotlightCardComponent({ style }: PreviewFirstSpotlightCard
   const handleDismiss = useCallback(() => {
     setVisible(false);
     const record = recordRef.current;
-    if (record) void dismissPreviewFirstSpotlight(record).catch(() => undefined);
+    if (record) {
+      void dismissPreviewFirstSpotlight(record).catch(() => undefined);
+    }
   }, []);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   return (
     <View
@@ -90,23 +96,23 @@ function PreviewFirstSpotlightCardComponent({ style }: PreviewFirstSpotlightCard
       <Text variant="subheadline" color={systemColors.label}>
         {t('mobile.changelog.previewFirstSpotlight.back')}
       </Text>
-      <Button
-        testID="preview-first-spotlight-help"
-        title={t('mobile.changelog.previewFirstSpotlight.cta')}
-        variant="filled"
-        onPress={handleOpenHelp}
-        style={styles.primary}
+      <CardActionRow
+        primary={{
+          testID: 'preview-first-spotlight-help',
+          title: t('mobile.changelog.previewFirstSpotlight.cta'),
+          variant: 'filled',
+          onPress: handleOpenHelp,
+        }}
+        secondary={{
+          testID: 'preview-first-spotlight-dismiss',
+          title: t('mobile.changelog.previewFirstSpotlight.dismiss'),
+          variant: 'text',
+          size: 'small',
+          minHeight: DISMISS_MIN_HEIGHT,
+          onPress: handleDismiss,
+        }}
+        style={styles.actions}
       />
-      <View style={styles.dismissRow}>
-        <Button
-          testID="preview-first-spotlight-dismiss"
-          title={t('mobile.changelog.previewFirstSpotlight.dismiss')}
-          variant="text"
-          size="small"
-          minHeight={DISMISS_MIN_HEIGHT}
-          onPress={handleDismiss}
-        />
-      </View>
     </View>
   );
 }
@@ -128,12 +134,7 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
   },
-  primary: {
+  actions: {
     marginTop: spacing[2],
-    alignSelf: 'stretch',
-  },
-  dismissRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
   },
 });

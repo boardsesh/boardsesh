@@ -11,6 +11,7 @@ import { sprayWallDetections } from '@boardsesh/db/schema';
 import { readSprayDetection, sprayDetectionSourceIsCurrent } from '@boardsesh/db/queries';
 import { db } from '../db/client';
 import { MAINTENANCE_POLLING_INTERVAL_SECONDS } from './job-queue-client';
+import { reportNotificationPushHealth } from './notification-push-health';
 
 let reconcileCursor: string | undefined;
 
@@ -34,19 +35,32 @@ export async function reconcileSprayDetections(boss: PgBoss): Promise<void> {
     const invalid = !source || !sprayDetectionSourceIsCurrent(source);
     const job = await boss.getJobById(SPRAY_DETECTION_QUEUE, detection.jobId);
     const failed = !job || job.state === 'failed' || job.state === 'cancelled' || job.state === 'completed';
-    if (!expired && !invalid && !failed) continue;
+    if (!expired && !invalid && !failed) {
+      continue;
+    }
+    const resolveError = () => {
+      if (invalid) {
+        return 'SOURCE_EXPIRED' as const;
+      }
+      if (expired) {
+        return 'QUEUE_EXPIRED' as const;
+      }
+      return 'DETECTION_FAILED' as const;
+    };
     await db
       .update(sprayWallDetections)
       .set({
         status: invalid ? 'cancelled' : 'failed',
-        error: invalid ? 'SOURCE_EXPIRED' : expired ? 'QUEUE_EXPIRED' : 'DETECTION_FAILED',
+        error: resolveError(),
         finishedAt: new Date(),
         attemptToken: null,
       })
       .where(
         and(eq(sprayWallDetections.id, detection.id), inArray(sprayWallDetections.status, ['pending', 'running'])),
       );
-    if (job && (expired || invalid)) await boss.cancel(SPRAY_DETECTION_QUEUE, detection.jobId);
+    if (job && (expired || invalid)) {
+      await boss.cancel(SPRAY_DETECTION_QUEUE, detection.jobId);
+    }
   }
 }
 
@@ -74,6 +88,7 @@ export async function startSprayDetectionMaintenance(boss: PgBoss): Promise<void
     { pollingIntervalSeconds: MAINTENANCE_POLLING_INTERVAL_SECONDS },
     async () => {
       await reconcileSprayDetections(boss);
+      await reportNotificationPushHealth();
     },
   );
 }

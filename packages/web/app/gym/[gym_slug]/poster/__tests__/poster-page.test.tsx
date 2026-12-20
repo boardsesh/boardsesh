@@ -34,7 +34,7 @@ vi.mock('@/app/lib/auth/server-auth', () => ({ getServerAuthToken }));
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
-const posterModule = await import('../page');
+const posterModule = await import('@/app/(site)/gym/[gym_slug]/poster/page');
 const GymPosterPage = posterModule.default;
 const { generateMetadata } = posterModule;
 
@@ -119,11 +119,15 @@ describe('poster sheet structure', () => {
   function sheetChildren(tree: React.ReactElement): React.ReactElement[] {
     const found: React.ReactElement[] = [];
     const walk = (node: React.ReactNode): void => {
-      if (!React.isValidElement(node)) return;
+      if (!React.isValidElement(node)) {
+        return;
+      }
       const props = node.props as { children?: React.ReactNode };
       if (node.type === 'main') {
         React.Children.forEach(props.children, (child) => {
-          if (React.isValidElement(child)) found.push(child);
+          if (React.isValidElement(child)) {
+            found.push(child);
+          }
         });
         return;
       }
@@ -153,9 +157,13 @@ describe('poster sheet structure', () => {
     const typedBlock = sheetChildren(tree).at(-2) as React.ReactElement;
     const lines: string[] = [];
     React.Children.forEach((typedBlock.props as { children?: React.ReactNode }).children, (child) => {
-      if (!React.isValidElement(child)) return;
+      if (!React.isValidElement(child)) {
+        return;
+      }
       const text = (child.props as { children?: unknown }).children;
-      if (typeof text === 'string') lines.push(text);
+      if (typeof text === 'string') {
+        lines.push(text);
+      }
     });
 
     // Encoded the same way `gymQrUrl` encodes: the code and the line are
@@ -172,9 +180,13 @@ describe('poster sheet structure', () => {
     const lastBlock = sheetChildren(tree).at(-1) as React.ReactElement;
     const lines: string[] = [];
     React.Children.forEach((lastBlock.props as { children?: React.ReactNode }).children, (child) => {
-      if (!React.isValidElement(child)) return;
+      if (!React.isValidElement(child)) {
+        return;
+      }
       const text = (child.props as { children?: unknown }).children;
-      if (typeof text === 'string') lines.push(text);
+      if (typeof text === 'string') {
+        lines.push(text);
+      }
     });
     // The i18n mock echoes keys, so these are the catalog paths.
     expect(lines).toContain('gymPage.poster.compatibility');

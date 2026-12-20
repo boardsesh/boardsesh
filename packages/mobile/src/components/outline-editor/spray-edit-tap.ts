@@ -97,9 +97,13 @@ export function resolveEditTap({
   /** False when the tap landed past the photo's edge. `hitId` is ignored then. */
   onPhoto?: boolean;
 }): SprayEditTapResult {
-  if (!onPhoto) return tool === 'edit' && selectedId != null ? 'deselect' : 'none';
+  if (!onPhoto) {
+    return tool === 'edit' && selectedId != null ? 'deselect' : 'none';
+  }
   if (picking && tool !== 'edit' && tool !== 'add') {
-    if (hitId == null) return 'none';
+    if (hitId == null) {
+      return 'none';
+    }
     return hitIsOn ? 'pickTarget' : 'pickNeedsOn';
   }
   if (tool === 'join') {
@@ -109,12 +113,20 @@ export function resolveEditTap({
   }
   // Trace, Refine and Add own their touches through their own overlays; a tap that
   // still arrives here (one in flight as the tool changed) does nothing.
-  if (tool !== 'edit') return 'none';
-  if (input === 'pencil') return hitId == null ? 'addHold' : 'toggle';
+  if (tool !== 'edit') {
+    return 'none';
+  }
+  if (input === 'pencil') {
+    return hitId == null ? 'addHold' : 'toggle';
+  }
   if (pencilOnly) {
-    if (hitId == null) return selectedId != null ? 'deselect' : 'none';
+    if (hitId == null) {
+      return selectedId != null ? 'deselect' : 'none';
+    }
     return hitId === selectedId ? 'none' : 'select';
   }
-  if (hitId == null) return selectedId != null ? 'deselect' : 'bareWallHint';
+  if (hitId == null) {
+    return selectedId != null ? 'deselect' : 'bareWallHint';
+  }
   return hitId === selectedId ? 'toggle' : 'select';
 }

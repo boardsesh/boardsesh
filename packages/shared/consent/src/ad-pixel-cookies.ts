@@ -13,7 +13,9 @@ export const AD_PIXEL_COOKIE_NAMES = ['_fbp', '_fbc', '_rdt_uuid', '_rdt_cid'] a
 export function adPixelCookieExpiries(hostname: string): string[] {
   const labels = hostname.split('.');
   const domains: Array<string | null> = [null];
-  for (let index = 0; index < labels.length - 1; index += 1) domains.push(labels.slice(index).join('.'));
+  for (let index = 0; index < labels.length - 1; index += 1) {
+    domains.push(labels.slice(index).join('.'));
+  }
   return AD_PIXEL_COOKIE_NAMES.flatMap((name) =>
     domains.map((domain) => `${name}=; Max-Age=0; Path=/${domain ? `; Domain=${domain}` : ''}`),
   );

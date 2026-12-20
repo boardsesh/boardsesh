@@ -15,6 +15,8 @@ import { isWorkoutRunPendingStart } from './workout-run-store';
  * it armed.
  */
 export function armRestTimerForAddedBlock(sessionId: string, blockRun: WorkoutRun, nowMs: number): boolean {
-  if (isWorkoutRunPendingStart(sessionId)) return false;
+  if (isWorkoutRunPendingStart(sessionId)) {
+    return false;
+  }
   return armRestTimerForWorkout(sessionId, blockRun, nowMs);
 }

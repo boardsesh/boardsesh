@@ -75,10 +75,17 @@
     "headline": "One app for all your boards",
     "description": "One logbook for every board."
   },
-  "storeCrew": {
-    "headline": "Your crew.\nOne queue.",
-    "description": "Add climbs together. Everyone can pick what’s next.",
-    "emphasis": "queue."
+  "storePresence": {
+    "headline": "See what’s lit\nright now",
+    "description": "See who lit the climb and what was on before."
+  },
+  "storeProjects": {
+    "headline": "Save your projects",
+    "description": "Keep your climbs in a playlist for next time."
+  },
+  "storeWorkout": {
+    "headline": "Build a workout for your session",
+    "description": "Pick your grade and train with pyramids or 4×4s."
   },
   "storeSpray": {
     "headline": "Your Spraywall,\ntoo.",
@@ -160,9 +167,19 @@
     "description": "Kilter, Tension and MoonBoard sends too.",
     "emphasis": "same logbook"
   },
-  "cppSprayProjects": {
-    "headline": "Back to your\nprojects",
-    "description": "Climbs you’ve worked but not sent."
+  "cppReel": {
+    "headline": "Reel stickers\nfor your sends",
+    "description": "Share your Reel to Boardsesh.\nTap the climb to link your beta.",
+    "emphasis": "for your sends"
+  },
+  "cppLinkBeta": {
+    "headline": "Your beta,\non the climb",
+    "description": "Share your Reel to Boardsesh and tap the climb you sent.",
+    "emphasis": "on the climb"
+  },
+  "cppPlaylist": {
+    "headline": "Hit play on\nyour projects",
+    "description": "Save your climbs in a playlist for next session."
   },
   "cppSpraySetting": {
     "headline": "Set on your\nspray wall",

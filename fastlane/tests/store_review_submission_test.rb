@@ -788,27 +788,41 @@ class StoreReviewSubmissionTest < Minitest::Test
     refute @client.writes.any? { |method, _path, _body| method == "PATCH" }
   end
 
-  class TimeoutTransport
+  class WriteTransport
     attr_accessor :use_ssl, :open_timeout, :read_timeout
     attr_reader :attempts
-    def initialize
+    def initialize(&result)
+      @result = result
       @attempts = 0
     end
     def request(_request)
       @attempts += 1
-      raise Net::ReadTimeout
+      @result.call
     end
   end
 
   def test_ambiguous_post_and_patch_are_never_retried
     %w[POST PATCH].each do |method|
-      transport = TimeoutTransport.new
+      transport = WriteTransport.new { raise Net::ReadTimeout }
       client = BoardseshStoreReview::Client.new(token: -> { "secret" }, transport: ->(_uri) { transport })
       path = method == "POST" ? "/v1/reviewSubmissions" : "/v1/reviewSubmissions/submission-1"
       error = assert_raises(BoardseshStoreReview::Error) { client.request_once(method, path, { "data" => {} }) }
       assert_match(/ambiguous/, error.message)
       assert_equal 1, transport.attempts
       refute_match(/secret/, error.message)
+    end
+  end
+
+  def test_review_writes_are_not_replayed_when_apple_rejects_the_token
+    %w[POST PATCH].each do |method|
+      transport = WriteTransport.new { Struct.new(:code, :body).new("401", "Bearer secret") }
+      client = BoardseshStoreReview::Client.new(token: -> { "private-token" },
+        refresh_token: -> { flunk "review write attempted to refresh" }, transport: ->(_uri) { transport })
+      path = method == "POST" ? "/v1/reviewSubmissions" : "/v1/reviewSubmissions/submission-1"
+      error = assert_raises(BoardseshStoreReview::Error) { client.request_once(method, path, { "data" => {} }) }
+      assert_equal 1, transport.attempts
+      assert_match(/HTTP 401/, error.message)
+      refute_match(/Bearer|secret|private-token/, error.message)
     end
   end
 end

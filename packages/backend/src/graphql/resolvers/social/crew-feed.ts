@@ -67,7 +67,9 @@ function loadKnownTimeZones(): Promise<Set<string>> {
  * reaches `AT TIME ZONE` and Postgres raises on a name it does not know.
  */
 async function resolveTimeZone(timeZone: string | null | undefined): Promise<string> {
-  if (!timeZone) return 'UTC';
+  if (!timeZone) {
+    return 'UTC';
+  }
   try {
     return (await loadKnownTimeZones()).has(timeZone.toLowerCase()) ? timeZone : 'UTC';
   } catch {
@@ -95,7 +97,9 @@ function visibleClimbs(viewerId: string) {
  */
 async function enrichClimbs(timeById: Map<string, string>, viewerId: string): Promise<Map<string, ActivityFeedItem>> {
   const climbUuids = [...timeById.keys()];
-  if (climbUuids.length === 0) return new Map();
+  if (climbUuids.length === 0) {
+    return new Map();
+  }
   const rows = await dbRead
     .select({
       climb: boardClimbs,
@@ -186,7 +190,9 @@ async function loadGroupClimbs(
   snapshotAt: string,
   timeZone: string,
 ): Promise<Map<string, ActivityFeedItem[]>> {
-  if (groups.length === 0) return new Map();
+  if (groups.length === 0) {
+    return new Map();
+  }
   const rankedResult = await withSerialPlan(dbRead, (tx) =>
     tx.execute(buildCrewGroupClimbsQuery({ viewerId, snapshotAt, groups, timeZone, perGroup: CREW_CLIMB_GROUP_LIMIT })),
   );
@@ -198,11 +204,16 @@ async function loadGroupClimbs(
   // this order is the card's swipe order.
   for (const row of [...ranked].sort((left, right) => left.rank - right.rank)) {
     const climb = climbs.get(row.uuid);
-    if (!climb) continue;
+    if (!climb) {
+      continue;
+    }
     const key = groupKeyOf(row);
     const existing = byGroup.get(key);
-    if (existing) existing.push(climb);
-    else byGroup.set(key, [climb]);
+    if (existing) {
+      existing.push(climb);
+    } else {
+      byGroup.set(key, [climb]);
+    }
   }
   return byGroup;
 }
@@ -225,7 +236,9 @@ function toCrewClimbCards(
   climbs: ActivityFeedItem[],
   climbCount: number,
 ): CrewFeedItem[] {
-  if (climbs.length === 0) return [];
+  if (climbs.length === 0) {
+    return [];
+  }
   if (climbs.length === 1 && climbCount === 1) {
     return [{ __typename: 'CrewClimbItem', id, occurredAt, climb: climbs[0] }];
   }
@@ -267,7 +280,9 @@ export const crewFeedQueries = {
     let climbCandidates: CrewCandidate[];
     if (grouped) {
       const rows = rowsFromResult<CrewClimbCandidateRow>(candidateResult);
-      for (const row of rows) groupsById.set(row.groupId, row);
+      for (const row of rows) {
+        groupsById.set(row.groupId, row);
+      }
       climbCandidates = rows.map((row) => ({
         sourceId: row.groupId,
         occurredAt: row.occurredAt,
@@ -291,7 +306,9 @@ export const crewFeedQueries = {
           [
             ...climbCandidates,
             ...sessionRows.map((row): CrewCandidate => {
-              if (!row.candidate_time) throw new Error('Missing Crew session timestamp');
+              if (!row.candidate_time) {
+                throw new Error('Missing Crew session timestamp');
+              }
               return {
                 id: `session:${row.session_id}`,
                 sourceId: row.session_id,
@@ -329,15 +346,21 @@ export const crewFeedQueries = {
       if (candidate.kind === 'climb') {
         if (!grouped) {
           const climb = looseClimbs.get(candidate.sourceId);
-          if (climb) items.push({ __typename: 'CrewClimbItem', id, occurredAt, climb });
+          if (climb) {
+            items.push({ __typename: 'CrewClimbItem', id, occurredAt, climb });
+          }
           continue;
         }
         const group = groupsById.get(candidate.sourceId);
-        if (!group) continue;
+        if (!group) {
+          continue;
+        }
         items.push(...toCrewClimbCards(id, occurredAt, groupedClimbs.get(groupKeyOf(group)) ?? [], group.climbCount));
       } else {
         const session = sessions.get(candidate.sourceId);
-        if (session) items.push({ __typename: 'CrewSessionItem', id, occurredAt, session });
+        if (session) {
+          items.push({ __typename: 'CrewSessionItem', id, occurredAt, session });
+        }
       }
     }
     const last = selection.selected.at(-1);

@@ -7,7 +7,11 @@ import type { BoardImageDetails, Climb } from '@/app/lib/types';
 import StaticClimbRow from '../static-climb-row';
 
 vi.mock('@/app/components/i18n/locale-link', () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+  default: ({ href, rel, children }: { href: string; rel?: string; children: React.ReactNode }) => (
+    <a href={href} rel={rel}>
+      {children}
+    </a>
+  ),
 }));
 
 // The rendered board is irrelevant here — only the href the row wraps is.
@@ -69,6 +73,7 @@ describe('StaticClimbRow climb-view href', () => {
         pathname="/b/the-gym-kilter/40/list"
       />,
     );
+    expect(screen.getByRole('link').getAttribute('rel')).toBe('nofollow');
     expect(screen.getByRole('link').getAttribute('href')).toBe('/b/the-gym-kilter/40/view/test-climb-ABC123');
   });
 
@@ -123,6 +128,7 @@ describe('StaticClimbRow climb-view href', () => {
   it('renders exactly one interactive element, so the anchor stays valid and keyboard-navigable', () => {
     render(<StaticClimbRow climb={makeClimb()} boardDetails={makeBoardDetails(10)} pathname="/playlists/some-uuid" />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link').getAttribute('rel')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

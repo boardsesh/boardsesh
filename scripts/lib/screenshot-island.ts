@@ -15,7 +15,9 @@ export async function extractScreenshotIsland(source: Buffer): Promise<Buffer> {
       break;
     }
   }
-  if (seed < 0) throw new Error('Expanded Dynamic Island silhouette is missing');
+  if (seed < 0) {
+    throw new Error('Expanded Dynamic Island silhouette is missing');
+  }
 
   // Only the connected black surface defines the outline. Filling between its
   // left/right edges restores the captured text, thumbnail and colored controls.
@@ -38,14 +40,18 @@ export async function extractScreenshotIsland(source: Buffer): Promise<Buffer> {
       index - width,
       index + width,
     ]) {
-      if (neighbor < 0 || neighbor >= visited.length || visited[neighbor] || !dark(neighbor)) continue;
+      if (neighbor < 0 || neighbor >= visited.length || visited[neighbor] || !dark(neighbor)) {
+        continue;
+      }
       visited[neighbor] = 1;
       queue[queued++] = neighbor;
     }
   }
   const top = leftEdges.findIndex((edge) => edge < width);
   let bottom = searchHeight - 1;
-  while (rightEdges[bottom] < 0) bottom--;
+  while (rightEdges[bottom] < 0) {
+    bottom--;
+  }
   const left = Math.min(...leftEdges);
   const right = Math.max(...rightEdges);
   const islandWidth = right - left + 1;
@@ -58,12 +64,15 @@ export async function extractScreenshotIsland(source: Buffer): Promise<Buffer> {
     islandHeight < 350 ||
     islandHeight > 550 ||
     Math.abs(left - (width - right - 1)) > 12
-  )
+  ) {
     throw new Error('Expanded Dynamic Island outline does not match the supported native captures');
+  }
 
   const cutout = Buffer.alloc(islandWidth * islandHeight * 4);
   for (let row = top; row <= bottom; row++) {
-    if (leftEdges[row] >= rightEdges[row]) throw new Error('Expanded Dynamic Island outline is incomplete');
+    if (leftEdges[row] >= rightEdges[row]) {
+      throw new Error('Expanded Dynamic Island outline is incomplete');
+    }
     for (let column = leftEdges[row]; column <= rightEdges[row]; column++) {
       const sourceOffset = (row * width + column) * channels;
       const outputOffset = ((row - top) * islandWidth + column - left) * 4;

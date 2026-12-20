@@ -56,7 +56,7 @@
     "shareFailed": "No se pudo compartir"
   },
   "myBoards": {
-    "title": "Gestionar tus plafones"
+    "title": "Tus plafones"
   },
   "myGyms": {
     "roleOwner": "Propietario",
@@ -214,8 +214,7 @@
       "delete": "No se pudo eliminar el comentario",
       "reply": "No se pudo publicar la respuesta",
       "loadReplies": "No se pudieron cargar las respuestas"
-    },
-    "signInToSuggestGrade": "Inicia sesión para proponer un grado"
+    }
   },
   "vote": {
     "upvote": "Voto positivo",
@@ -274,12 +273,52 @@
     "empty": "Sin vídeos de beta todavía",
     "openClimb": "Ver {{climb}} y su beta",
     "openVideo": "Ver la beta de {{creator}} en {{platform}}",
-    "watchOn": "Ver beta en {{platform}}"
+    "watchOn": "Ver beta en {{platform}}",
+    "watch": "Ver la beta",
+    "showAll": "Ver los {{total}} vídeos"
   },
   "board": {
     "resetZoom": "Restablecer zoom"
   },
   "mobile": {
+    "highlightShare": {
+      "beta": "Beta",
+      "text": "Texto",
+      "betaHint": "Elige Beta para mostrar el plafón o Texto para ocultarlo. Al compartir directamente en historias, se oculta el nombre de Boardsesh.",
+      "copySticker": "Copiar sticker",
+      "copiedSticker": "Sticker copiado",
+      "copyStickerFailed": "No se pudo copiar el sticker. Prueba a guardarlo en Fotos.",
+      "title": "Compartir",
+      "personal": "Mi sesión",
+      "crew": "Resumen del grupo",
+      "results": "Resultados que compartir",
+      "card": "Tarjeta",
+      "minimal": "Minimalista",
+      "visual": "Visual",
+      "format": "Estilo de tarjeta o sticker",
+      "loading": "Preparando vista previa",
+      "cardPreview": "Tarjeta de historia a pantalla completa",
+      "stickerPreview": "Sticker transparente",
+      "unavailable": "No se pudo cargar la imagen. Comprueba tu conexión o tu acceso.",
+      "retry": "Reintentar",
+      "story": "Historia de Instagram",
+      "reel": "Reel",
+      "reelHint": "Elige Minimalista o Visual para añadir un sticker a un reel. Las historias no incluyen el nombre de Boardsesh.",
+      "stickerHint": "Elige tu propio vídeo para el reel. Las historias no incluyen el nombre de Boardsesh.",
+      "install": "Instagram no está disponible. Guarda la imagen para usarla en otra app.",
+      "save": "Guardar",
+      "saveCard": "Guardar tarjeta en Fotos",
+      "saveSticker": "Guardar sticker en Fotos",
+      "saved": "Guardado en Fotos",
+      "clip": "Elige un vídeo de 3 a 60 segundos.",
+      "failed": "No se pudo abrir Instagram. Inténtalo de nuevo o guarda la imagen.",
+      "saveFailed": "No se pudo guardar. Comprueba tu conexión y el acceso a Fotos.",
+      "link": "Compartir enlace",
+      "more": "Más formas de compartir",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "copyFailed": "No se pudo copiar el enlace."
+    },
     "avatar": {
       "viewProfile": "Ver el perfil de {{name}}",
       "thisClimber": "este escalador"
@@ -302,6 +341,9 @@
         },
         "home": {
           "title": "Inicio"
+        },
+        "discover": {
+          "title": "Descubrir"
         },
         "earlyAccess": {
           "title": "Acceso anticipado"
@@ -654,6 +696,15 @@
         "personalGrades": "Usar mis grados",
         "personalGradesDescription": "Muestra el grado que le pusiste a un bloque en vez del de la comunidad, y ordena y filtra por él."
       },
+      "tabBarSearch": {
+        "sectionTitle": "Barra de pestañas",
+        "title": "Buscar desde la barra de pestañas",
+        "footer": "Bloques tiene su propio botón a la derecha de la barra de pestañas, con un campo para nombres de bloques. Desactivado, es una pestaña normal y buscas nombres en Filtros. Se aplica cuando reinicies Boardsesh.",
+        "restartTitle": "¿Reiniciar Boardsesh?",
+        "restartMessage": "La nueva barra de pestañas aparece después de reiniciar.",
+        "restartNow": "Reiniciar ahora",
+        "restartLater": "Más tarde"
+      },
       "offline": {
         "title": "Sin conexión",
         "offlineMode": "Modo sin conexión",
@@ -770,24 +821,55 @@
           "board": "Tu plafón",
           "session": "Sesión",
           "projects": "Tus proyectos",
+          "newBenchmarks": "Nuevos bloques benchmark",
           "playlists": "A tu nivel",
           "climbingNow": "Escalando ahora",
           "beta": "Beta reciente",
-          "feed": "Feed"
+          "feed": "Feed",
+          "logbookImport": "Tu logbook importado",
+          "yearRecap": "Tu resumen del año"
         },
         "descriptions": {
           "week": "Sesiones, encadenes y semanas seguidas",
           "board": "Explora bloques o cambia de plafón",
           "session": "Tu último entrenamiento, o empieza una sesión",
-          "projects": "Bloques que probaste y aún no encadenaste",
-          "playlists": "A tu nivel, Joyas ocultas y Novedades",
+          "projects": "Bloques con intentos registrados que aún no has encadenado",
+          "newBenchmarks": "Aparece cuando tus plafones reciben nuevos bloques benchmark.",
+          "playlists": "Encuentra bloques que aún no has registrado",
           "climbingNow": "Sesiones en directo a las que unirte",
           "beta": "Vídeos de beta nuevos para tu plafón",
-          "feed": "Sesiones y bloques nuevos de tu crew. Siempre al final."
+          "feed": "Sesiones y bloques nuevos de tu crew. Siempre al final.",
+          "logbookImport": "Mientras se copia un logbook y cuando llega",
+          "yearRecap": "En diciembre y enero, si tu año suma 10 encadenes o más"
         },
         "presets": {
           "default": "Predeterminado",
           "custom": "Personalizado"
+        }
+      },
+      "discoverSections": {
+        "groupTitle": "En Descubrir",
+        "footer": "Las secciones ocultas no se cargan. Los cambios se aplican al momento y solo en este teléfono.",
+        "restoreDefaults": "Restablecer",
+        "sections": {
+          "yourPlaylists": "Tus playlists",
+          "pick": "Selección de Boardsesh",
+          "moreFromBoardsesh": "Más de Boardsesh",
+          "newBenchmarks": "Nuevos bloques benchmark",
+          "popular": "Populares",
+          "setters": "Setters",
+          "new": "Nuevas",
+          "following": "De escaladores que sigues"
+        },
+        "descriptions": {
+          "yourPlaylists": "Guardadas, creadas por ti y tus listas inteligentes, en accesos rápidos",
+          "pick": "Una lista de Boardsesh para tu plafón, para escalar ya",
+          "moreFromBoardsesh": "Listas que Boardsesh renueva cada noche y otras elegidas para ti",
+          "newBenchmarks": "Listas de Boardsesh con los bloques benchmark más nuevos de tu plafón",
+          "popular": "Las playlists públicas más guardadas",
+          "setters": "Setters que abren en tu plafón",
+          "new": "Las playlists públicas más recientes",
+          "following": "Playlists públicas nuevas de tu crew"
         }
       },
       "climbList": {
@@ -867,7 +949,9 @@
           "wallButton": "Botón del muro",
           "lightbulb": "Bombilla",
           "footer": "Los dos controles conectan, encienden el bloque y muestran quién tiene el plafón. Con el plafón conectado, mantén pulsado para las opciones. Lee la etiqueta del botón del muro: Estás al mando del plafón significa que cada bloque que elijas se enciende; tócala para dejar el mando. Tu móvil sigue conectado salvo que Desconectar el Bluetooth al dejar el mando esté activado. Si el mando tiene límite de tiempo, un reloj junto a la etiqueta y el esmerilado que se encoge muestran cuándo termina. La bombilla queda arriba a la derecha."
-        }
+        },
+        "mirrorBadge": "Mostrar encadenes en espejo en el botón",
+        "mirrorBadgeDescription": "Una pequeña marca en Espejo muestra tu mejor resultado en espejo a este ángulo."
       },
       "climbView": {
         "title": "Vista del bloque",
@@ -943,8 +1027,7 @@
       "title_one": "1 encadene va de camino",
       "title_other": "{{count}} encadenes van de camino",
       "body_one": "Lo registraste, pero nunca llegó hasta nosotros. Lo hemos encontrado y lo hemos puesto de nuevo en la cola. Se subirá en cuanto tengas conexión, así que no hace falta que lo vuelvas a registrar.",
-      "body_other": "Los registraste, pero nunca llegaron hasta nosotros. Los hemos encontrado y los hemos puesto de nuevo en la cola. Se subirán en cuanto tengas conexión, así que no hace falta que los vuelvas a registrar.",
-      "dismiss": "Entendido"
+      "body_other": "Los registraste, pero nunca llegaron hasta nosotros. Los hemos encontrado y los hemos puesto de nuevo en la cola. Se subirán en cuanto tengas conexión, así que no hace falta que los vuelvas a registrar."
     },
     "about": {
       "title": "Sobre Boardsesh",
@@ -1078,6 +1161,10 @@
       "intro": "Últimos cambios",
       "currentBuild": "Actualizado {{date}}",
       "currentBuildVersion": "Versión {{version}}",
+      "installSource": {
+        "googlePlay": "Google Play",
+        "sideloadedApk": "APK instalado manualmente"
+      },
       "category": {
         "new": "Nuevo",
         "improved": "Mejorado",
@@ -1212,13 +1299,63 @@
       "hideCard": "Ocultar esta tarjeta",
       "settingTitle": "Mostrar peticiones de apoyo",
       "settingFooter": "Una fila «Apoya Boardsesh» en Cuenta y una tarjeta en Inicio la primera semana de cada mes."
-    }
+    },
+    "more": {
+      "accessibility": {
+        "mode": {},
+        "sliders": {},
+        "shapes": {},
+        "preview": {},
+        "cvd": {},
+        "compare": {},
+        "brush": {},
+        "size": {},
+        "roles": {}
+      },
+      "storage": {},
+      "appearance": {},
+      "gradeFormat": {},
+      "displayOptions": {},
+      "offline": {},
+      "language": {},
+      "diagnostics": {},
+      "integrations": {},
+      "syncIssues": {},
+      "signOut": {}
+    },
+    "previewChannels": {}
   },
   "lightControl": {
     "turnOffAll": "Apagar todas las luces",
     "lightAdjacentHolds": "Iluminar la presa de arriba",
     "lightAdjacentHoldsHelp": "Enciende un segundo LED, más tenue, sobre cada presa de inicio o de mano iluminada. Requiere un controlador MoonBoard con la función de LED adicional.",
-    "disconnect": "Desconectar plafón"
+    "spraywallLightAdjacentHoldsHelp": "Enciende los LED asignados sobre cada presa iluminada en blanco al 25 % de brillo.",
+    "disconnect": "Desconectar plafón",
+    "quantum": {
+      "open": "Abrir capas Quantum",
+      "layerTitle": "Capa {{color}}",
+      "layerAction": "Capa {{color}}: {{action}}",
+      "colors": {
+        "green": "verde",
+        "cyan": "cian",
+        "magenta": "magenta",
+        "yellow": "amarilla"
+      },
+      "foreign": "En uso por otra persona",
+      "boardFull": "Las cuatro plazas del plafón están ocupadas",
+      "noClimb": "Elige un bloque para iluminar",
+      "routeMissing": "Este bloque no tiene ruta de control",
+      "saveFirst": "Guarda este bloque antes de iluminarlo",
+      "geometryMissing": "Las posiciones LED aún no están listas para este bloque",
+      "multiFrameUnsupported": "Los bloques de varias secuencias aún no se pueden iluminar en Quantum",
+      "tooManyHolds": "Este bloque supera el límite de 92 luces de Boardsesh",
+      "actionFailed": "No se pudo actualizar el plafón. Inténtalo de nuevo.",
+      "active": "Encendido en el plafón",
+      "remove": "Apagar mis luces",
+      "removeColor": "Apagar mis luces de color {{color}}",
+      "invalidFrames": "No se han podido leer las presas de este bloque",
+      "sessionDriver": "El móvil que inició la sesión controla las luces"
+    }
   },
   "bluetooth": {
     "boardNotFound": "No se encontró tu plafón. Asegúrate de que esté encendido y cerca; y si otro teléfono está conectado, desconéctalo allí primero.",
@@ -1251,6 +1388,7 @@
     "tagline": "Tus plafones. Una app. Gratis para tu próxima sesión.",
     "navLabel": "Pie de página",
     "trademarkNote": "Compatible con los plafones {{boards}}. Boardsesh es independiente y no está creado ni respaldado por ningún fabricante, incluido Aurora Climbing. Las marcas pertenecen a sus titulares.",
+    "storeTrademarks": "Apple y el logotipo de Apple son marcas comerciales de Apple Inc., registradas en EE. UU. y otros países. App Store es una marca de servicio de Apple Inc. Google Play y el logotipo de Google Play son marcas comerciales de Google LLC.",
     "links": {
       "about": "Sobre nosotros",
       "support": "Apoya Boardsesh",
@@ -1276,7 +1414,8 @@
       "discord": "Discord",
       "developers": "Desarrolladores",
       "bluetooth": "¿No se conecta el plafón?",
-      "reportBug": "Informa de un error"
+      "reportBug": "Informa de un error",
+      "appGuides": "Guías de apps para plafones (en inglés)"
     },
     "openBrowser": "Ábrelo en el navegador"
   },
@@ -1301,5 +1440,9 @@
     "continue": "Continuar a Boardsesh",
     "formPending": "Nuestro formulario de terminología aún no está listo. Puedes colaborar desde Ayudar a traducir en Ajustes → General.",
     "formDescription": "Rellena nuestro formulario de Google para ayudarnos a elegir términos de escalada naturales en chino."
+  },
+  "moonboardImport": {},
+  "otaPreview": {
+    "metadata": {}
   }
 }

@@ -1,3 +1,5 @@
+import { QUANTUM_DEFAULT_PREVIEW_CONFIG } from '@boardsesh/board-config';
+
 /** Default configs warmed after WASM initialisation, and the board a gym card draws when it has no photo. */
 export const FALLBACK_BOARD_PREVIEW_CONFIGS: Record<string, { layout_id: number; size_id: number; set_ids: number[] }> =
   {
@@ -9,4 +11,5 @@ export const FALLBACK_BOARD_PREVIEW_CONFIGS: Record<string, { layout_id: number;
     grasshopper: { layout_id: 1, size_id: 4, set_ids: [1, 2] },
     soill: { layout_id: 1, size_id: 1, set_ids: [1] },
     woods: { layout_id: 1, size_id: 2, set_ids: [1] },
+    quantum: QUANTUM_DEFAULT_PREVIEW_CONFIG,
   };

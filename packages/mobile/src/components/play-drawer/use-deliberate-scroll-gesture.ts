@@ -64,7 +64,9 @@ export function useDeliberateScrollGesture({
           const deltaX = Math.abs(touch.absoluteX - startTouchX.value);
           const deltaY = touch.absoluteY - startTouchY.value;
           const absoluteDeltaY = Math.abs(deltaY);
-          if (deltaX <= DIRECTION_THRESHOLD && absoluteDeltaY <= DIRECTION_THRESHOLD) return;
+          if (deltaX <= DIRECTION_THRESHOLD && absoluteDeltaY <= DIRECTION_THRESHOLD) {
+            return;
+          }
           if (absoluteDeltaY < deltaX * VERTICAL_LOCK_RATIO) {
             state.fail();
             return;

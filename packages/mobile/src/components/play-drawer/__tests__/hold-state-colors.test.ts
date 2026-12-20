@@ -5,7 +5,9 @@ import { holdStateColors, roleStateInfo } from '../hold-state-colors';
 describe('holdStateColors', () => {
   it('gives every role on the board a colour', () => {
     const colours = holdStateColors('kilter', 'classic', {});
-    for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) expect(colours.get(role)).toMatch(/^#/);
+    for (const role of ['STARTING', 'HAND', 'FINISH', 'FOOT']) {
+      expect(colours.get(role)).toMatch(/^#/);
+    }
   });
 
   it("carries the climber's colour overrides", () => {

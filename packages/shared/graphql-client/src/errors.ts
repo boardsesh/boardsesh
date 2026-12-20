@@ -130,7 +130,9 @@ function isNotInSessionGraphqlError(graphqlError: { message?: unknown; extension
   const { extensions } = graphqlError;
   const code =
     typeof extensions === 'object' && extensions !== null ? (extensions as { code?: unknown }).code : undefined;
-  if (code === SESSION_REQUIRED_CODE) return true;
+  if (code === SESSION_REQUIRED_CODE) {
+    return true;
+  }
   return typeof graphqlError.message === 'string' && NOT_IN_SESSION_MESSAGE_RE.test(graphqlError.message);
 }
 
@@ -172,7 +174,9 @@ export class GraphQLTransportClosedError extends Error {
 
 /** Structural CloseEvent test, the same shape check graphql-ws makes. */
 export function isLikeCloseEvent(value: unknown): value is { code: number; reason: string } {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const { code, reason } = value as { code?: unknown; reason?: unknown };
   return typeof code === 'number' && typeof reason === 'string';
 }
@@ -209,9 +213,13 @@ export type ParsedRateLimit = {
 };
 
 function parseRateLimitExtensions(extensions: unknown): ParsedRateLimit | null {
-  if (typeof extensions !== 'object' || extensions === null) return null;
+  if (typeof extensions !== 'object' || extensions === null) {
+    return null;
+  }
   const code = (extensions as { code?: unknown }).code;
-  if (code !== 'RATE_LIMITED') return null;
+  if (code !== 'RATE_LIMITED') {
+    return null;
+  }
   const retryAfterSeconds = (extensions as { retryAfterSeconds?: unknown }).retryAfterSeconds;
   return { retryAfterSeconds: typeof retryAfterSeconds === 'number' ? retryAfterSeconds : null };
 }
@@ -220,15 +228,25 @@ function parseGraphqlRequestClientError(error: unknown): ParsedRateLimit | null 
   // graphql-request's ClientError is intentionally matched structurally so
   // this renderer-neutral package does not need that HTTP client at runtime.
   // Its response carries the original GraphQL errors and extensions.
-  if (typeof error !== 'object' || error === null) return null;
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
   const response = (error as { response?: unknown }).response;
-  if (typeof response !== 'object' || response === null) return null;
+  if (typeof response !== 'object' || response === null) {
+    return null;
+  }
   const errors = (response as { errors?: unknown }).errors;
-  if (!Array.isArray(errors)) return null;
+  if (!Array.isArray(errors)) {
+    return null;
+  }
   for (const graphqlError of errors) {
-    if (typeof graphqlError !== 'object' || graphqlError === null) continue;
+    if (typeof graphqlError !== 'object' || graphqlError === null) {
+      continue;
+    }
     const parsed = parseRateLimitExtensions((graphqlError as { extensions?: unknown }).extensions);
-    if (parsed) return parsed;
+    if (parsed) {
+      return parsed;
+    }
   }
   return null;
 }
@@ -255,10 +273,14 @@ export function parseRateLimitError(error: unknown): ParsedRateLimit | null {
     return messageMatch ? { retryAfterSeconds: Number(messageMatch[1]) } : null;
   }
   const clientErrorRateLimit = parseGraphqlRequestClientError(error);
-  if (clientErrorRateLimit) return clientErrorRateLimit;
+  if (clientErrorRateLimit) {
+    return clientErrorRateLimit;
+  }
   if (error instanceof Error) {
     const messageMatch = error.message.match(RATE_LIMIT_MESSAGE_RE);
-    if (messageMatch) return { retryAfterSeconds: Number(messageMatch[1]) };
+    if (messageMatch) {
+      return { retryAfterSeconds: Number(messageMatch[1]) };
+    }
   }
   return null;
 }

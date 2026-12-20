@@ -5,7 +5,9 @@ const sanitizedSnapshots = new WeakMap<UserBoard, UserBoard>();
 /** Keep the wall usable offline without persisting its protected identity or location. */
 export function sanitizeActiveBoard(board: UserBoard): UserBoard {
   const previous = sanitizedSnapshots.get(board);
-  if (previous) return previous;
+  if (previous) {
+    return previous;
+  }
   const sanitized: UserBoard = {
     uuid: board.uuid,
     boardType: board.boardType,

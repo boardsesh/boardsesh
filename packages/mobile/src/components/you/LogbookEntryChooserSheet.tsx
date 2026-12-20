@@ -1,7 +1,7 @@
 import { PressableSurface } from '../PressableSurface';
 import { useCallback, useMemo, useRef, type ComponentRef } from 'react';
 import { View, Platform, StyleSheet } from 'react-native';
-import { BottomSheetModal, BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
+import { BottomSheetModal, BottomSheetFlatList } from '../sheet-presentation';
 import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useTranslation } from 'react-i18next';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
@@ -74,12 +74,16 @@ export function LogbookEntryChooserSheet({
 
   const renderEntry = useCallback(
     ({ item: entry }: { item: AscentFeedItem }) => {
-      const statusColor =
-        entry.status === 'flash'
-          ? brandColors.warning
-          : entry.status === 'send'
-            ? brandColors.success
-            : iosSystemColors.systemOrange;
+      const resolveStatusColor = () => {
+        if (entry.status === 'flash') {
+          return brandColors.warning;
+        }
+        if (entry.status === 'send') {
+          return brandColors.success;
+        }
+        return iosSystemColors.systemOrange;
+      };
+      const statusColor = resolveStatusColor();
       // Effective quality so a Kilter-pulled tick shows the climber's own synced rating.
       const quality = normalizeLogbookQuality(entry.effectiveQuality ?? entry.quality);
       const timeLabel = parseTickTime(entry.climbedAt)
@@ -146,6 +150,11 @@ export function LogbookEntryChooserSheet({
 
   return (
     <BottomSheetModal
+      surfaceSize="list"
+      accessibilityLabel={
+        intent === 'delete' ? t('mobile.logbook.chooser.deleteTitle') : t('mobile.logbook.chooser.editTitle')
+      }
+      onRequestClose={managed.handle.dismiss}
       ref={sheetRef}
       index={0}
       snapPoints={snapPoints}

@@ -1,26 +1,13 @@
-import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import { expandAllLocales } from '../entries';
-import { DEVELOPER_DOCS_ENTRY, STATIC_ENTRIES, buildStaticEntries } from '../static-entries';
+import { STATIC_ENTRIES, buildStaticEntries } from '../static-entries';
 
-describe('developer docs entry', () => {
-  const originalMode = process.env.PARTNER_OAUTH_MODE;
-  afterEach(() => {
-    if (originalMode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-    else process.env.PARTNER_OAUTH_MODE = originalMode;
-  });
-
-  const listsDevelopers = () => buildStaticEntries().some((entry) => entry.path === '/developers');
-
-  it.each([undefined, 'off', 'hold', 'allowlist'])('is not listed while PARTNER_OAUTH_MODE is %s', (mode) => {
-    if (mode === undefined) delete process.env.PARTNER_OAUTH_MODE;
-    else process.env.PARTNER_OAUTH_MODE = mode;
-    expect(listsDevelopers()).toBe(false);
-  });
-
-  it('is listed once PARTNER_OAUTH_MODE is open, with a real date', () => {
-    process.env.PARTNER_OAUTH_MODE = 'open';
-    expect(buildStaticEntries()).toContain(DEVELOPER_DOCS_ENTRY);
-    expect(DEVELOPER_DOCS_ENTRY.lastModified!.getTime()).toBeLessThan(Date.now() - 60 * 1000);
+describe('migrated docs sitemap entries', () => {
+  it('keeps help, API and developer redirects out of the www sitemap', () => {
+    const migrated = buildStaticEntries().filter(
+      ({ path }) => path === '/docs' || path === '/help' || path.startsWith('/help/') || path.startsWith('/developers'),
+    );
+    expect(migrated).toEqual([]);
   });
 });
 
@@ -36,16 +23,21 @@ describe('static sitemap entries', () => {
     expect(urls).toContain('https://www.boardsesh.com');
   });
 
-  it('includes about, help, docs and playlists', () => {
+  it('includes about and playlists', () => {
     expect(urls).toContain('https://www.boardsesh.com/about');
-    expect(urls).toContain('https://www.boardsesh.com/help');
-    expect(urls).toContain('https://www.boardsesh.com/docs');
     expect(urls).toContain('https://www.boardsesh.com/playlists');
   });
 
   it('does not include /feed or /auth paths', () => {
     expect(urls.some((url) => url.includes('/feed'))).toBe(false);
     expect(urls.some((url) => url.includes('/auth'))).toBe(false);
+  });
+
+  it('includes the clean spray-wall directory in every supported locale', () => {
+    for (const prefix of ['', '/es', '/fr', '/de', '/it', '/zh-CN']) {
+      expect(urls).toContain(`https://www.boardsesh.com${prefix}/spraywalls/find`);
+    }
+    expect(urls.filter((url) => url.includes('/spraywalls/find'))).toHaveLength(6);
   });
 
   it('sets a real lastModified on every entry', () => {

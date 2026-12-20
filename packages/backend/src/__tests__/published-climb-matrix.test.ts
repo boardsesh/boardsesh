@@ -522,7 +522,9 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
           .select({ allowed: notificationPrivacyCondition(viewerId) })
           .from(schema.notifications)
           .where(eq(schema.notifications.uuid, uuid));
-        if (row?.allowed === true) visible.push(uuid);
+        if (row?.allowed === true) {
+          visible.push(uuid);
+        }
       }
       return visible;
     };
@@ -821,12 +823,16 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
         store.clear();
         hits = 0;
         vi.spyOn(searchCache, 'getCachedResult').mockImplementation(async <T>(key: string): Promise<T | null> => {
-          if (!cached || !store.has(key)) return null;
+          if (!cached || !store.has(key)) {
+            return null;
+          }
           hits += 1;
           return store.get(key) as T;
         });
         vi.spyOn(searchCache, 'setCachedResult').mockImplementation((key: string, data: unknown) => {
-          if (cached) store.set(key, data);
+          if (cached) {
+            store.set(key, data);
+          }
         });
       });
       afterEach(() => {

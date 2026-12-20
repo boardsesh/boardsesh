@@ -3,8 +3,9 @@ import { createSectionLayoutStore, settingsLayoutStorage, useSectionLayout } fro
 
 // The sections Home shows, and in what order (#6289). The default is the Home
 // redesign's (#7688): This week (#7690), Session, Climbing now, Back to your
-// projects (#7691, which draws nothing for a climber with no project), At your
-// level, then the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
+// projects (#7691, which draws nothing for a climber with no project), New
+// benchmarks (which draws nothing until a board gets one), At your level, then
+// the feed. Your board and Fresh beta (the beta shelf Home had until #5518)
 // start hidden, and "Focused" is one tap away.
 //
 // Climbing now stays its own rail until the Session card can lead with a live
@@ -23,6 +24,7 @@ export const HOME_SECTION_IDS = [
   'session',
   'climbingNow',
   'projects',
+  'newBenchmarks',
   'playlists',
   'board',
   'beta',
@@ -31,6 +33,16 @@ export const HOME_SECTION_IDS = [
 export type HomeSectionId = (typeof HOME_SECTION_IDS)[number];
 /** The sections drawn above the feed; the feed is the list itself. */
 export type HomeTopSectionId = Exclude<HomeSectionId, 'feed'>;
+
+/**
+ * A Customize Home row: a section, or one of Home's notices. A notice is not a
+ * section: it sits above them (`lib/home-notices.ts`, one at a time) and only
+ * shows for a while, so it has a switch and no place to move to. The logbook
+ * import shows while an import copies or has just landed; the year recap in
+ * December and January.
+ */
+export type HomeNoticeRowId = 'logbookImport' | 'yearRecap';
+export type HomeCustomizeRowId = HomeSectionId | HomeNoticeRowId;
 
 function isTopSection(sectionId: HomeSectionId): sectionId is HomeTopSectionId {
   return sectionId !== 'feed';
@@ -45,6 +57,7 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
       session: true,
       climbingNow: true,
       projects: true,
+      newBenchmarks: true,
       playlists: true,
       board: false,
       beta: false,
@@ -54,10 +67,11 @@ export const HOME_SECTIONS: SectionLayoutSpec<HomeSectionId> = {
   lockedLast: 'feed',
 };
 
-/** What "Focused" shows: your week, your projects and the three cards, without the feed and Climbing now. */
+/** What "Focused" shows: your week, your projects, new benchmarks and the three cards, without the feed and Climbing now. */
 const FOCUSED_VISIBILITY: Readonly<Record<HomeSectionId, boolean>> = {
   week: true,
   projects: true,
+  newBenchmarks: true,
   board: true,
   session: true,
   playlists: true,
@@ -83,7 +97,9 @@ export function isDefaultHomeLayout(layout: SectionLayout<HomeSectionId>): boole
 export type HomeLayoutPreset = 'default' | 'focused' | 'custom';
 
 export function homeLayoutPreset(layout: SectionLayout<HomeSectionId>): HomeLayoutPreset {
-  if (isDefaultHomeLayout(layout)) return 'default';
+  if (isDefaultHomeLayout(layout)) {
+    return 'default';
+  }
   return isFocusedHomeLayout(layout) ? 'focused' : 'custom';
 }
 

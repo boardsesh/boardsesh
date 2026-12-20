@@ -26,9 +26,13 @@ function base64UrlToBytes(segment: string): Uint8Array | undefined {
   let accumulator = 0;
   let bitsHeld = 0;
   for (const character of normalized) {
-    if (character === '=') break;
+    if (character === '=') {
+      break;
+    }
     const sextet = BASE64_ALPHABET.indexOf(character);
-    if (sextet === -1) return undefined;
+    if (sextet === -1) {
+      return undefined;
+    }
     accumulator = (accumulator << 6) | sextet;
     bitsHeld += 6;
     if (bitsHeld >= 8) {
@@ -74,7 +78,9 @@ function utf8Decode(bytes: Uint8Array): string {
     }
     for (let offset = 1; offset <= continuationCount; offset += 1) {
       const continuationByte = bytes[index + offset];
-      if (continuationByte === undefined || (continuationByte & 0xc0) !== 0x80) return decoded + '�';
+      if (continuationByte === undefined || (continuationByte & 0xc0) !== 0x80) {
+        return decoded + '�';
+      }
       codePoint = (codePoint << 6) | (continuationByte & 0x3f);
     }
     decoded += String.fromCodePoint(codePoint);
@@ -89,14 +95,22 @@ function utf8Decode(bytes: Uint8Array): string {
  * reads as "no id", which callers already handle.
  */
 export function userIdFromJwt(token: string | null | undefined): string | undefined {
-  if (!token) return undefined;
+  if (!token) {
+    return undefined;
+  }
   const segments = token.split('.');
-  if (segments.length !== 3) return undefined;
+  if (segments.length !== 3) {
+    return undefined;
+  }
   try {
     const payloadBytes = base64UrlToBytes(segments[1]);
-    if (!payloadBytes || payloadBytes.length === 0) return undefined;
+    if (!payloadBytes || payloadBytes.length === 0) {
+      return undefined;
+    }
     const payload: unknown = JSON.parse(utf8Decode(payloadBytes));
-    if (typeof payload !== 'object' || payload === null) return undefined;
+    if (typeof payload !== 'object' || payload === null) {
+      return undefined;
+    }
     const subject = (payload as { sub?: unknown }).sub;
     return typeof subject === 'string' && subject.length > 0 ? subject : undefined;
   } catch {

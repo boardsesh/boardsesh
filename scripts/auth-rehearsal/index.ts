@@ -50,10 +50,14 @@ export async function runSyntheticRehearsal(): Promise<unknown> {
       });
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');
-        if (stdout.length > 1024 * 1024) child.kill();
+        if (stdout.length > 1024 * 1024) {
+          child.kill();
+        }
       });
       child.stderr.on('data', (chunk: Buffer) => {
-        if (stderr.length < 1024) stderr += chunk.toString('utf8');
+        if (stderr.length < 1024) {
+          stderr += chunk.toString('utf8');
+        }
       });
       child.once('close', (code) => {
         clearTimeout(timer);
@@ -80,7 +84,9 @@ export async function runSyntheticRehearsal(): Promise<unknown> {
     failure = error;
   }
   await target.dispose();
-  if (failure) throw failure;
+  if (failure) {
+    throw failure;
+  }
   return report;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

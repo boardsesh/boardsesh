@@ -2,10 +2,10 @@
 import type { MouseEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { webAppOpened } from '@boardsesh/analytics';
-import { track, trackBeforeNavigation } from '../analytics';
+import { track, trackBeforeNavigation } from '../analytics-capture';
 import { trackWebsiteJourneyEvent, trackWebsiteJourneyLinkClick } from '../website-journey-analytics';
 
-vi.mock('../analytics', () => ({ track: vi.fn(), trackBeforeNavigation: vi.fn() }));
+vi.mock('../analytics-capture', () => ({ track: vi.fn(), trackBeforeNavigation: vi.fn() }));
 
 const navigate = vi.fn();
 function linkClick(modifiers: Partial<MouseEvent<HTMLAnchorElement>> = {}, target = '') {
@@ -28,7 +28,9 @@ function linkClick(modifiers: Partial<MouseEvent<HTMLAnchorElement>> = {}, targe
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubGlobal('window', { location: { origin: 'https://www.boardsesh.com', assign: navigate } });
+  vi.stubGlobal('window', {
+    location: { origin: 'https://www.boardsesh.com', pathname: '/help', search: '', assign: navigate },
+  });
   vi.mocked(trackBeforeNavigation).mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -76,6 +78,15 @@ describe('website journey tracking', () => {
       expect(track).toHaveBeenCalledWith(payload.name, payload.properties);
     },
   );
+
+  it('keeps download navigation inside the browser click', () => {
+    const click = linkClick();
+    click.currentTarget.setAttribute('download', '');
+    trackWebsiteJourneyLinkClick(click, payload);
+    expect(click.preventDefault).not.toHaveBeenCalled();
+    expect(trackBeforeNavigation).not.toHaveBeenCalled();
+    expect(track).toHaveBeenCalledWith(payload.name, payload.properties);
+  });
 
   it('keeps a new-tab link intact', () => {
     const click = linkClick({}, '_blank');

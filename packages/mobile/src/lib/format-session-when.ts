@@ -24,9 +24,15 @@ function weekdayLabel(day: number, t: TFunc): string {
 }
 
 function partOfDayLabel(hour: number, t: TFunc): string {
-  if (hour >= 5 && hour < 12) return t('detail.partOfDay.morning');
-  if (hour >= 12 && hour < 17) return t('detail.partOfDay.afternoon');
-  if (hour >= 17 && hour < 21) return t('detail.partOfDay.evening');
+  if (hour >= 5 && hour < 12) {
+    return t('detail.partOfDay.morning');
+  }
+  if (hour >= 12 && hour < 17) {
+    return t('detail.partOfDay.afternoon');
+  }
+  if (hour >= 17 && hour < 21) {
+    return t('detail.partOfDay.evening');
+  }
   return t('detail.partOfDay.night');
 }
 

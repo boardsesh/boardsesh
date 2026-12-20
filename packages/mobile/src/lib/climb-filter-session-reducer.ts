@@ -145,7 +145,7 @@ export function createClimbFilterSessionState<K extends string>(options: {
 }
 
 /** The board filters without the hold and zone picks. Same reference when there are none. */
-function withoutGeometryFilters(boardFilters: ClimbBoardFilterState): ClimbBoardFilterState {
+export function withoutGeometryFilters(boardFilters: ClimbBoardFilterState): ClimbBoardFilterState {
   if (boardFilters.holdsFilter === undefined && boardFilters.zoneBox == null && boardFilters.zoneMode === undefined) {
     return boardFilters;
   }
@@ -267,7 +267,9 @@ export function climbFilterSessionReducer<K extends string>(
     case 'resumeView':
       return state.pausedSort ? { ...state, sort: state.pausedSort, pausedSort: null } : state;
     case 'boardGeometry':
-      if (action.geometry === null || action.geometry === state.boardGeometry) return state;
+      if (action.geometry === null || action.geometry === state.boardGeometry) {
+        return state;
+      }
       return {
         ...state,
         boardGeometry: action.geometry,

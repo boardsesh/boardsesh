@@ -110,7 +110,9 @@ export async function runRefreshClimbNeighbors({
     });
     results.push(result);
     rowsWritten += result.rowsWritten;
-    if (result.interrupted) throw new ClimbNeighborsInterruptedError(boardType);
+    if (result.interrupted) {
+      throw new ClimbNeighborsInterruptedError(boardType);
+    }
   }
   log.info(
     `${LOG_PREFIX} done: ${rowsWritten} rows ${dryRun ? 'computed' : 'written'} in ` +

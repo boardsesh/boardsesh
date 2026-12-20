@@ -21,10 +21,11 @@ import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 import { ActivityHeatmap } from './ActivityHeatmap';
 import { PeriodComparisonCard } from './PeriodComparisonCard';
-import { flashRedpointColor, layoutChartColor } from './profile-chart-colors';
+import { GradeDistributionSection } from './GradeDistributionSection';
 import { ProfileBoardOverview, ProfileBoardRow } from './ProfileBoardOverview';
 import { StatsSummaryCard } from './StatsSummaryCard';
-import { GroupedBarChart, StackedBarChart, TotalAreaChart, type ChartLegendItem } from './YouCharts';
+import { useFlashRedpointLegend } from './use-flash-redpoint-legend';
+import { GroupedBarChart, StackedBarChart, TotalAreaChart } from './YouCharts';
 
 /** Display state shared by the connected tab and its isolated stories. */
 export type ProgressViewData = Pick<
@@ -66,7 +67,11 @@ export type ProgressViewProps = {
   recordTipVisible?: boolean;
   onDismissRecordTip?: () => void;
   betaShelf?: ReactNode;
+  /** The climber's public playlists from every board (#8387). */
+  playlistsShelf?: ReactNode;
   boardLinkPrompt?: ReactNode;
+  /** "Sent on {Brand} before Boardsesh?", under the records card. */
+  logbookImportCard?: ReactNode;
 };
 
 const dismissNothing = () => {};
@@ -81,6 +86,7 @@ type ProgressItem =
         | 'tip'
         | 'progress'
         | 'records'
+        | 'import'
         | 'comparison'
         | 'filtered-empty'
         | 'calendar'
@@ -88,6 +94,7 @@ type ProgressItem =
         | 'grades'
         | 'flash'
         | 'points'
+        | 'playlists'
         | 'beta';
     };
 const keyForProgressItem = (item: ProgressItem) =>
@@ -98,7 +105,9 @@ export const ProgressView = memo(function ProgressView({
   data,
   topInset,
   betaShelf,
+  playlistsShelf,
   boardLinkPrompt,
+  logbookImportCard,
   onOpenFilters,
   isOwnProfile = true,
   scrollEdge,
@@ -128,26 +137,13 @@ export const ProgressView = memo(function ProgressView({
   const toggleBoards = useCallback(() => {
     // Removing expanded rows while retaining their old scroll offset lands the
     // reader deep inside the charts. Return to the overview before collapsing.
-    if (boardsExpanded) listRef.current?.scrollToOffset({ offset: listTopOffset, animated: false });
+    if (boardsExpanded) {
+      listRef.current?.scrollToOffset({ offset: listTopOffset, animated: false });
+    }
     setBoardsExpanded(!boardsExpanded);
   }, [boardsExpanded, listTopOffset]);
 
-  const gradeDistLegend = useMemo<ChartLegendItem[] | undefined>(
-    () =>
-      data.aggregatedStackedBars?.legend.map((entry) => ({
-        label: entry.label,
-        color: layoutChartColor(entry.key, colorScheme),
-      })),
-    [colorScheme, data.aggregatedStackedBars],
-  );
-  const flashRedpointLegend = useMemo<ChartLegendItem[] | undefined>(
-    () =>
-      data.aggregatedFlashRedpointBars?.[0]?.values.map((entry) => ({
-        label: entry.label,
-        color: flashRedpointColor(entry.key, colorScheme),
-      })),
-    [data.aggregatedFlashRedpointBars, colorScheme],
-  );
+  const flashRedpointLegend = useFlashRedpointLegend(data.aggregatedFlashRedpointBars, colorScheme);
 
   const boardLabel =
     data.selectedBoard === 'all' ? tYou('mobile.filter.allBoards') : formatBoardDisplayName(data.selectedBoard);
@@ -176,24 +172,64 @@ export const ProgressView = memo(function ProgressView({
         largestCount: layouts[0]?.count ?? 0,
       }),
     );
-    if (layouts.length > collapsedBoardCount) result.push({ kind: 'expand' });
-    if (knownNoSends && !hasActivity) result.push({ kind: 'empty' });
-    if (recordTipVisible) result.push({ kind: 'tip' });
+    if (layouts.length > collapsedBoardCount) {
+      result.push({ kind: 'expand' });
+    }
+    if (knownNoSends && !hasActivity) {
+      result.push({ kind: 'empty' });
+    }
+    if (recordTipVisible) {
+      result.push({ kind: 'tip' });
+    }
     if (hasSends || hasActivity || data.hasActiveFilters) {
       result.push({ kind: 'progress' });
-      if (data.hardestSend || data.hardestFlash || (data.selectedBoard === 'all' && data.percentile))
+      if (data.hardestSend || data.hardestFlash || (data.selectedBoard === 'all' && data.percentile)) {
         result.push({ kind: 'records' });
-      if (data.periodComparison) result.push({ kind: 'comparison' });
-      if (!hasActivity) result.push({ kind: 'filtered-empty' });
-      if (data.activityHeatmap) result.push({ kind: 'calendar' });
-      if (data.weeklyBars) result.push({ kind: 'activity' });
-      if (data.aggregatedStackedBars) result.push({ kind: 'grades' });
-      if (data.aggregatedFlashRedpointBars) result.push({ kind: 'flash' });
-      if (data.vPointsTimeline) result.push({ kind: 'points' });
+      }
+      if (logbookImportCard && hasSends) {
+        result.push({ kind: 'import' });
+      }
+      if (data.periodComparison) {
+        result.push({ kind: 'comparison' });
+      }
+      if (!hasActivity) {
+        result.push({ kind: 'filtered-empty' });
+      }
+      if (data.activityHeatmap) {
+        result.push({ kind: 'calendar' });
+      }
+      if (data.weeklyBars) {
+        result.push({ kind: 'activity' });
+      }
+      if (data.aggregatedStackedBars) {
+        result.push({ kind: 'grades' });
+      }
+      if (data.aggregatedFlashRedpointBars) {
+        result.push({ kind: 'flash' });
+      }
+      if (data.vPointsTimeline) {
+        result.push({ kind: 'points' });
+      }
     }
-    if (betaShelf) result.push({ kind: 'beta' });
+    if (playlistsShelf) {
+      result.push({ kind: 'playlists' });
+    }
+    if (betaShelf) {
+      result.push({ kind: 'beta' });
+    }
     return result;
-  }, [data, boardsExpanded, collapsedBoardCount, hasActivity, hasSends, knownNoSends, recordTipVisible, betaShelf]);
+  }, [
+    data,
+    boardsExpanded,
+    collapsedBoardCount,
+    hasActivity,
+    hasSends,
+    knownNoSends,
+    recordTipVisible,
+    playlistsShelf,
+    betaShelf,
+    logbookImportCard,
+  ]);
 
   const renderItem = useCallback(
     ({ item }: { item: ProgressItem }) => {
@@ -294,6 +330,8 @@ export const ProgressView = memo(function ProgressView({
               percentile={data.selectedBoard === 'all' ? data.percentile : null}
             />
           );
+        case 'import':
+          return logbookImportCard ? <>{logbookImportCard}</> : null;
         case 'comparison':
           return (
             <PeriodComparisonCard
@@ -308,6 +346,8 @@ export const ProgressView = memo(function ProgressView({
               {t('stats.progress.filteredEmpty')}
             </Text>
           );
+        case 'playlists':
+          return playlistsShelf ? <>{playlistsShelf}</> : null;
         case 'beta':
           return betaShelf ? <>{betaShelf}</> : null;
         case 'calendar':
@@ -315,7 +355,7 @@ export const ProgressView = memo(function ProgressView({
             <>
               <SectionHeader title={t('stats.calendar')} />
               <Card style={styles.chartCard}>
-                <ActivityHeatmap heatmap={data.activityHeatmap} />
+                <ActivityHeatmap heatmap={data.activityHeatmap} trackAs="calendar" />
               </Card>
             </>
           ) : null;
@@ -330,6 +370,7 @@ export const ProgressView = memo(function ProgressView({
                 <StackedBarChart
                   bars={data.weeklyBars}
                   colorBy="grade"
+                  trackAs="weekly_activity"
                   emptyLabel={noAscentData}
                   maxXLabels={6}
                   showYAxisScale
@@ -339,22 +380,7 @@ export const ProgressView = memo(function ProgressView({
             </>
           );
         case 'grades':
-          return (
-            <>
-              <SectionHeader title={t('stats.gradeDistribution')} />
-              <Card style={styles.chartCard}>
-                <StackedBarChart
-                  bars={data.aggregatedStackedBars?.bars ?? null}
-                  colorBy="layout"
-                  gradeAxis
-                  emptyLabel={noAscentData}
-                  legend={gradeDistLegend}
-                  showYAxisScale
-                  accessibilityLabel={t('stats.gradeDistributionAria')}
-                />
-              </Card>
-            </>
-          );
+          return <GradeDistributionSection stackedBars={data.aggregatedStackedBars} filtered={data.hasActiveFilters} />;
         case 'flash':
           return data.aggregatedFlashRedpointBars ? (
             <>
@@ -362,6 +388,7 @@ export const ProgressView = memo(function ProgressView({
               <Card style={styles.chartCard} accessibilityLabel={t('stats.flashRedpointAria')}>
                 <GroupedBarChart
                   bars={data.aggregatedFlashRedpointBars}
+                  trackAs="flash_redpoint"
                   emptyLabel={noAscentData}
                   legend={flashRedpointLegend}
                 />
@@ -378,7 +405,12 @@ export const ProgressView = memo(function ProgressView({
                     value: getCachedNumberFormat(i18n.language).format(data.vPointsTimeline.totalPoints),
                   })}
                 </Text>
-                <TotalAreaChart timeline={data.vPointsTimeline} color={brandColors.primary} emptyLabel={noAscentData} />
+                <TotalAreaChart
+                  timeline={data.vPointsTimeline}
+                  color={brandColors.primary}
+                  emptyLabel={noAscentData}
+                  trackAs="v_points"
+                />
               </Card>
             </>
           ) : null;
@@ -400,8 +432,9 @@ export const ProgressView = memo(function ProgressView({
       scopeLabel,
       boardLabel,
       betaShelf,
+      playlistsShelf,
       boardLinkPrompt,
-      gradeDistLegend,
+      logbookImportCard,
       flashRedpointLegend,
       i18n.language,
     ],

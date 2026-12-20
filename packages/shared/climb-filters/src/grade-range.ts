@@ -91,7 +91,9 @@ export function isExactGradeStop(bound: GradeBound, stop: GradeStop): boolean {
 
 /** Whether the stop sits between the two ends of a range, and is neither end. */
 export function isGradeStopInRange(bound: GradeBound, stop: GradeStop): boolean {
-  if (bound.minGradeId === undefined || bound.maxGradeId === undefined) return false;
+  if (bound.minGradeId === undefined || bound.maxGradeId === undefined) {
+    return false;
+  }
   return stop.minGradeId > bound.minGradeId && stop.maxGradeId < bound.maxGradeId;
 }
 
@@ -186,9 +188,15 @@ export function computeGradeTap(
   withinExtendWindow: boolean,
 ): GradeBound {
   const { minGradeId, maxGradeId } = current;
-  if (minGradeId === undefined || maxGradeId === undefined) return selectStop(tapped);
-  if (isExactGradeStop(current, tapped)) return clearGradeBound();
-  if (isGradeStopAlone(current, tapped)) return selectStop(tapped);
+  if (minGradeId === undefined || maxGradeId === undefined) {
+    return selectStop(tapped);
+  }
+  if (isExactGradeStop(current, tapped)) {
+    return clearGradeBound();
+  }
+  if (isGradeStopAlone(current, tapped)) {
+    return selectStop(tapped);
+  }
 
   const lowerStop = stopOf(stops, minGradeId);
   const upperStop = stopOf(stops, maxGradeId);
@@ -230,8 +238,12 @@ export function computeGradeTap(
 export function extendGradeRange(current: GradeBound, held: GradeStop, stops: readonly GradeStop[]): GradeBound {
   const lowerGradeId = current.minGradeId ?? current.maxGradeId;
   const upperGradeId = current.maxGradeId ?? current.minGradeId;
-  if (lowerGradeId === undefined || upperGradeId === undefined) return selectStop(held);
-  if (isExactGradeStop(current, held)) return clearGradeBound();
+  if (lowerGradeId === undefined || upperGradeId === undefined) {
+    return selectStop(held);
+  }
+  if (isExactGradeStop(current, held)) {
+    return clearGradeBound();
+  }
 
   const lowerStop = stopOf(stops, lowerGradeId);
   const upperStop = stopOf(stops, upperGradeId);

@@ -11,10 +11,24 @@ import { spacing } from '../../theme/tokens';
  * 8pt further apart than Climbing now and Fresh beta, which keep 20pt until they
  * move to the shelf header too.
  */
-export function HomeSectionFrame({ title, testID, children }: { title: string; testID: string; children: ReactNode }) {
+export function HomeSectionFrame({
+  title,
+  caption,
+  trailing,
+  testID,
+  children,
+}: {
+  title: string;
+  /** A line under the title ("3 new on your 12x12"). */
+  caption?: string;
+  /** At the header's trailing edge, such as a `TextAction` ("Mark as seen"). */
+  trailing?: ReactNode;
+  testID: string;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.section} testID={testID}>
-      <ShelfHeader title={title} />
+      <ShelfHeader title={title} caption={caption} trailing={trailing} />
       <View style={styles.body}>{children}</View>
     </View>
   );

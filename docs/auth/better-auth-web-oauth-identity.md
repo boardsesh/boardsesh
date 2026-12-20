@@ -3,13 +3,13 @@
 This implements another default-off part of [BA-03 #6977](https://github.com/boardsesh/boardsesh/issues/6977)
 in [epic #6975](https://github.com/boardsesh/boardsesh/issues/6975). It follows
 the [configured-provider proof](better-auth-app-router-oauth.md) and
-[publication boundary investigation](better-auth-session-publication.md).
+[publication boundary investigation](better-auth-browser-cookie-order.md#nextauth-server-reads-and-rolling-renewal).
 The accepted direction remains [better-auth-migration.md](better-auth-migration.md).
 
 This note records the implemented scope, qualification and decisions before
 activation; it is not a production readiness claim.
-No shared or production database was migrated, no account was reassigned or
-deleted, and no deployment, production grant change or authority switch occurred.
+Qualification migrated no shared or production database, reassigned or deleted
+no account, and made no deployment, production grant change or authority switch.
 
 ## Resulting boundary
 
@@ -20,8 +20,9 @@ Password and native mode selectors remain independent. Existing V2 command
 shapes and endpoints are unchanged. An invalid or unavailable enabled authority
 does not fall back to local identity writes.
 
-The configured Google, Apple and Facebook providers still authenticate through
-the installed public NextAuth handler. Only after its provider verification does
+The installed public NextAuth handler authenticates Google and Apple sign-ins.
+Released routes reject new Facebook sign-ins and callbacks. Existing Facebook
+identities and sessions remain readable. Only after its provider verification does
 the web delegate send provider/subject/profile assertions to the authenticated
 backend command. The private backend trusts that authenticated delegate; it does
 not independently re-run a vendor token exchange.
@@ -35,6 +36,38 @@ web email heuristics, account linking and identity/profile writes in this mode.
 Continuing credentials remain the existing NextAuth JWE and 30-day rolling
 session. No canonical source, fresh-age evidence, replacement session family or
 all-validator revocation authority is issued by these identity commands.
+
+## Pre-enforcement backend for legacy browser sign-in
+
+The backend also exposes private `intent` and `resolve` commands under
+`/api/internal/auth/current-store/pre-enforcement-web-oauth/v1`. The switch
+`CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE` defaults to `legacy`, which
+returns 404. Local qualification uses `backend-staging`, cutoff enforcement,
+mirroring off, SQL debug logging off, the private RPC secret and the legacy
+NextAuth actor key. It reuses the reviewed `private-registration-v1` database
+profile with its existing grants. The released web handler does not call it.
+
+The trusted www callback must verify the provider response and supply its
+verified-email assertion. The backend locks the manifest and provider subject.
+A returning subject keeps its stored user and profile, including when Apple
+omits email. For a new anonymous subject, the backend locks the normalized
+address shared with password registration. Only a verified claim for a free
+address creates a user, default profile and provider link. The new web account
+stores a null verification timestamp. An occupied address yields
+`email_conflict`. An admitted legacy session with an unknown subject yields
+`link_required`. A subject owned by the same user can continue the original
+login. A different owner's subject is denied. Account switching belongs to the
+session-issuing flow, which can revoke the presented session.
+
+The pre-enforcement intent has a distinct hash namespace and the legacy actor
+must match the recorded user, login lineage and generation. Resolve consumes
+the intent and creates the identity in one transaction. The mandatory versioned
+proof preserves an existing login's original age; an ordinary provider callback
+on its own produces unknown authentication time. Neither operation can issue a
+canonical session, create an explicit provider link to an existing account, or
+run once the manifest is enforced. Real provider qualification, ingress and
+credential-role qualification, a usable Settings/reauthentication path, and
+all eligible old writers remain rollout gates before adopting a web consumer.
 
 ## Decisions retained for review
 
@@ -178,11 +211,12 @@ distinct coverage:
 
 The first 59-task canonical run preceded the final assertion-only receipt helper.
 The strengthened test also passed the repository's type-aware, type-checking
-`vp check`. After clean replay, all 59 canonical tasks passed again, with four
-cache hits; that run includes the final receipt assertions.
+`vp check`. A later run of all 59 canonical tasks, with four cache hits,
+includes the final receipt assertions.
 
-Draft [PR #7300](https://github.com/boardsesh/boardsesh/pull/7300) is published,
-with current-head CI and review feedback monitored. No normal test result implies a real vendor UI, Safari/iPhone,
+The code reached main through [#7323](https://github.com/boardsesh/boardsesh/pull/7323);
+the earlier draft [#7300](https://github.com/boardsesh/boardsesh/pull/7300) was closed.
+No normal test result implies a real vendor UI, Safari/iPhone,
 installed native/watch client, production provider registration or SMTP proof.
 
 The HTTP fixture initially failed before server admission because a forced-close
@@ -227,92 +261,6 @@ through browser cookie I/O, not a second completed password/UI login. The earlie
 publication investigation separately exercises that actual credentials-login
 boundary. Normal backend test discovery does not select this browser proof.
 
-## Clean review branch and reproduction
-
-Implementation began on fresh main `eceaa2d61e` with published prerequisite
-`3ffa23818f` merged in commit `7b33f34079`. The complete qualified source commit
-`b11406a589c23fb2ec853dc056fb6dc032247bf7` is preserved locally as
-`backup/6977-web-oauth-main-qualified-20261105`. Its tree is
-`e8f831a7b25b2ca460030f9012060ef10af91a06`. Actual pre-commit and commit-message
-hooks passed for all 45 staged files, including 40 TypeScript/JavaScript files.
-
-Only that implementation patch was replayed onto the published prerequisite,
-producing `b6746838ceed9264ec87d4280b321d64b972847e`. Both own patches contain
-the same 45 paths, and every file blob is identical. An independent reviewer
-confirmed the equality and reran `git merge-tree` with pinned main: the result
-is exactly the qualified tree above, without conflict resolution. The 27 excluded
-differences are incoming main mobile, OTA, workflow and changelog files. No auth
-source, dependency, lockfile or BLE change was discarded or introduced by replay.
-The changelog guard remains unchanged.
-
-The clean branch then passed all 59 canonical typecheck tasks, including the
-final receipt assertions, with four cache hits. This final documentation update
-records that result; it changes no executable code. Main integration equality,
-runtime cases and clean-branch compilation are separate evidence, rather than
-an assumption that changing parents preserves qualification.
-
-## Isolated full-Next preview
-
-A fresh owned PostgreSQL 18 database contains one synthetic password account.
-The preview runs the final qualified executable source at `3d20a56f97`, with
-all four identity/password/native selectors explicitly legacy, providers and
-SMTP disabled, source secrets suppressed, and the normal memory guard retained.
-The startup log identifies the injected QA notes; the actual development metadata
-endpoint returns HTTP 200 with the correct branch and normalized notes. The
-previous owned preview remains running separately.
-
-One final bounded Chromium run passed all five flows: actual password login with
-matching fixture UID and stable SID across session reads; guarded sign-out and
-empty session; wrong-password 401 with a visible error; invalid recovery email
-with zero API requests; and invalid reset 400 with a visible error and no login.
-It observed eight structurally read-only GraphQL POSTs, five owned development
-HMR sockets, zero external or unexpected mutation requests, zero unexpected
-console/page errors, and exactly the expected one 401 and one 400 resource
-message. Context and browser cleanup both completed; the deadline did not fire.
-Independent review approved the counter-only artifact against the reviewed helper.
-This is default-legacy UI acceptance, separate from the staged route/browser
-qualification above; it sends no valid reset, SMTP or real vendor request.
-
-Earlier setup failures remain recorded. A plain-Node invocation acknowledged a
-new fixture but failed before hydration at an extensionless TypeScript import.
-A transport-denied, dead-environment import-only probe established the exact
-module-resolution error and proved the public TypeScript loader could import
-without calling setup. The claimed failed namespace and receipt were retained,
-with no reset, retry or deletion. The corrected creator requires that loader
-before any service I/O, and a separately reviewed fresh namespace then hydrated
-successfully.
-
-The first UI attempt stopped before authentication because it expected untrimmed
-notes and blocked the actual owned HMR path. Source-based corrections preserved
-exact metadata matching and restricted HMR to its canonical owned path. A second
-attempt passed all five functional checks but failed its overall guard after
-blocking nine background POSTs and counting nine console errors. Those requests
-were not retroactively declared harmless. A separate read-only diagnostic proved
-one anonymous-page request was a single GraphQL query sent by POST. The final
-helper permits only the exact owned GraphQL endpoint with a bounded 64 KiB JSON
-object, 2,000-token limit, one query operation and correlated operation name;
-mutations, subscriptions, batches and persisted-query shortcuts remain blocked.
-Its separately qualified pure guard cases passed 32/32 with no network attempts.
-The final fresh-context run then independently observed zero unexpected events.
-These helper corrections changed no product code, deadline or flow assertion.
-
-## Existing public-route unit fixture correction
-
-Initial published-head CI failed 21 existing public-route unit cases because
-their mocked `authOptions` object omitted the required `providers` array. The
-new OAuth wrapper reads configured providers before dispatch. The mock now
-supplies an empty provider list and explicitly pins both password and OAuth
-selectors to legacy for these wrapper-isolation cases. All original assertions
-remain unchanged; no production guard or fallback was relaxed.
-
-The original 347-case local auth-library selection did not include this separate
-API-route partition. Independent supplemental qualification now passes all 131
-auth API cases across ten files in 15.01 seconds, including all 21 previously
-failing cases. These cases cover existing sign-out, cookie clearing, Expo return,
-password delegation and recovery boundaries. This post-publication change adds
-one existing test fixture to the review diff; executable product source is
-unchanged. Current-head CI remains the readiness record.
-
 ## Gates that remain open
 
 Before activation, adopt and fence every identity and credential writer, resolve
@@ -322,12 +270,13 @@ HTTP/WebSocket/native/watch/refresh validator enforce one authority. Database
 generation checks here do not fix a reset after identity resolution but before
 legacy cookie issuance.
 
-The measured browser publication races remain open: delayed old responses can
-overwrite or clear a newer shared session cookie. This slice uses request-local
-identity results and exact buffered publication checks, but it does not claim to
-coordinate all browser tabs/origins or all existing session responses. Provider
-registration, deployed IAM, historical receipts, delivery, capable-reader
-retention and mutation-safe restored-database rollback remain launch gates.
+The browser publication races this slice left open are handled by the
+re-scoped design in [better-auth-browser-session.md](better-auth-browser-session.md)
+(#7596): only login and sign-out responses write the session cookie, apart from
+the one read that bridges a legacy cookie, which is an open question there. It
+coordinates tabs and origins with one client guard and a reload on account
+change, not a cross-tab protocol. A login racing a later login remains, and
+#7596 accepts it. Provider registration, deployed IAM, historical receipts,
+delivery, capable-reader retention and mutation-safe restored-database rollback
+remain launch gates.
 Partner OAuth acceptance is separate from first-party authority migration.
-
-> **Note for #7596.** The re-scoped design in [better-auth-browser-session.md](better-auth-browser-session.md) closes the delayed-response races by letting only login and sign-out responses write the session cookie, apart from the one read that bridges a legacy cookie, which is an open question there. It coordinates tabs and origins with one client guard and a reload on account change, not a cross-tab protocol. A login racing a later login remains, and #7596 accepts it.

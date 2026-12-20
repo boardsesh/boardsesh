@@ -1,6 +1,11 @@
 import type { OfflineDatabase, QueryInvalidator } from '../database';
 import type { GraphQLFetch } from './handlers';
 import { processMutation } from './handlers';
+import {
+  observeOfflineWriteAttemptFailure,
+  observeOfflineWriteLocalRecovery,
+  observeOfflineWriteServerResponse,
+} from './delivery-journal';
 import { peekPending, markCompleted, recordFailure, markDeadLetter, type PendingMutation } from './queue';
 import {
   isGraphQLEmptyResponseError,
@@ -18,6 +23,9 @@ import { createInvalidationBatch, type InvalidationBatch } from '../sync/invalid
 import { parseQueueTimestamp } from './queue-timestamps';
 import { getLocalUserId } from '../sync/local-user-owner';
 
+import { advanceWipeEpoch, getWipeEpoch, resetWipeEpochsForTests } from './wipe-epochs';
+export { getWipeEpoch, getAccountWipeEpoch } from './wipe-epochs';
+
 // Module-level singletons (drain flag, sign-out guard, wipe epoch): correct as
 // long as exactly one app runtime consumes this package per JS context — the
 // guards coordinate the drainer, the pull client, and sign-out, which all live
@@ -31,19 +39,6 @@ let _isDraining = false;
 // drain entered while it's set early-returns. The one bounded drain sign-out
 // itself performs runs BEFORE the flag is set, so it isn't blocked.
 let _isSigningOut = false;
-
-// Monotonic GLOBAL wipe generation. The boolean above is true only for the
-// milliseconds clearUserData takes, so an async operation whose network await
-// was in flight during that window sees `false` on both sides of it and would
-// happily write the old user's data back after the wipe (or, in a drain, post
-// the old user's queued writes under the NEXT user's token). Long-running
-// operations capture the epoch at start and abort when it has moved.
-//
-// GLOBAL means "nothing local survives this": sign-out, the owner-stamp
-// mismatch wipe, and the manual database compaction. Removing ONE board's
-// catalog bumps a per-namespace epoch instead (see beginScopePurge) so it stops
-// only the work it can actually invalidate (issue #4370).
-let _globalWipeEpoch = 0;
 
 /**
  * Per-namespace purge generation, keyed by `purgeNamespaceKey(scope)` —
@@ -84,7 +79,7 @@ export type PurgeToken = {
  * holds at most one entry per layout the user removed this app session.
  */
 export function capturePurgeToken(): PurgeToken {
-  return { global: _globalWipeEpoch, namespaces: new Map(_purgeEpochs) };
+  return { global: getWipeEpoch(), namespaces: new Map(_purgeEpochs) };
 }
 
 /**
@@ -97,9 +92,15 @@ export function capturePurgeToken(): PurgeToken {
  * call path rather than at every check site.
  */
 export function hasPurgeLanded(token: PurgeToken, namespace?: string): boolean {
-  if (token.global !== _globalWipeEpoch) return true;
-  if (namespace === undefined) return false;
-  if (_purgesInFlight.has(namespace)) return true;
+  if (token.global !== getWipeEpoch()) {
+    return true;
+  }
+  if (namespace === undefined) {
+    return false;
+  }
+  if (_purgesInFlight.has(namespace)) {
+    return true;
+  }
   return (token.namespaces.get(namespace) ?? 0) !== (_purgeEpochs.get(namespace) ?? 0);
 }
 
@@ -138,9 +139,13 @@ function notifyTeardown(): void {
 }
 
 export function setSigningOut(value: boolean): void {
-  if (value && !_isSigningOut) _globalWipeEpoch += 1;
+  if (value && !_isSigningOut) {
+    advanceWipeEpoch('account');
+  }
   _isSigningOut = value;
-  if (value) notifyTeardown();
+  if (value) {
+    notifyTeardown();
+  }
 }
 
 /**
@@ -180,13 +185,17 @@ export function beginScopePurge(namespace: string): () => void {
 
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     const inFlight = _purgesInFlight.get(namespace) ?? 0;
     if (inFlight <= 1) {
       _purgesInFlight.delete(namespace);
       notifyPurgeSettled(namespace);
-    } else _purgesInFlight.set(namespace, inFlight - 1);
+    } else {
+      _purgesInFlight.set(namespace, inFlight - 1);
+    }
   };
 }
 
@@ -235,8 +244,8 @@ function notifyPurgeSettled(namespace: string): void {
 }
 
 /**
- * Bump the GLOBAL epoch: a wipe that is not scoped to one board, so every
- * in-flight operation must bail whatever it is working on. Two callers — the
+ * Bump the GLOBAL epoch: both drains and catalogue work stop across all
+ * boards. Only account wipes invalidate local writes. Two callers — the
  * owner-stamp mismatch wipe, and compactOfflineDatabase before a VACUUM (an
  * exclusive lock held for 5-20s, which a concurrent import would meet as
  * SQLITE_BUSY and charge itself a structural failure for). Sign-out bumps the
@@ -246,8 +255,8 @@ function notifyPurgeSettled(namespace: string): void {
  * unset, nothing to leak, and no cleanup a throw could skip. In-flight cycles
  * captured the old value and bail; the next cycle captures the new one.
  */
-export function beginGlobalPurge(): void {
-  _globalWipeEpoch += 1;
+export function beginGlobalPurge(reason: 'account' | 'compaction' = 'account'): void {
+  advanceWipeEpoch(reason);
   notifyTeardown();
 }
 
@@ -258,18 +267,15 @@ export function isSigningOut(): boolean {
   return _isSigningOut;
 }
 
-/** The GLOBAL epoch only — a board purge never moves it. See beginGlobalPurge. */
-export function getWipeEpoch(): number {
-  return _globalWipeEpoch;
-}
-
 // Backgrounding guard (Sentry BOARDSESH-AN), same shape as the sign-out guard above.
 let _isBackgrounded = false;
 
 export function setBackgrounded(value: boolean): void {
   const wasBackgrounded = _isBackgrounded;
   _isBackgrounded = value;
-  if (value && !wasBackgrounded) notifyTeardown();
+  if (value && !wasBackgrounded) {
+    notifyTeardown();
+  }
 }
 
 export function isBackgrounded(): boolean {
@@ -467,9 +473,13 @@ function notifyOutboxOwnerRefused(options: DrainOptions, reason: OutboxOwnerRefu
 /** Null when the outbox is provably the signed-in account's. See `getSignedInUserId`. */
 async function outboxOwnerRefusal(db: OfflineDatabase, options: DrainOptions): Promise<OutboxOwnerRefusal | null> {
   const signedInUserId = await options.getSignedInUserId();
-  if (!signedInUserId) return 'no-signed-in-user';
+  if (!signedInUserId) {
+    return 'no-signed-in-user';
+  }
   const stampedUserId = await getLocalUserId(db);
-  if (stampedUserId === null) return 'unstamped';
+  if (stampedUserId === null) {
+    return 'unstamped';
+  }
   return stampedUserId === signedInUserId ? null : 'other-account';
 }
 
@@ -502,7 +512,9 @@ function queueInvalidationForTable(invalidations: InvalidationBatch, tableName: 
 }
 
 function formatError(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    return error.message;
+  }
   return String(error);
 }
 
@@ -519,9 +531,15 @@ export async function drainMutationQueue(
   options: DrainOptions,
 ): Promise<void> {
   // Don't start (or re-enter) a drain while sign-out is wiping local data.
-  if (_isSigningOut) return;
-  if (_isBackgrounded) return;
-  if (_isDraining) return;
+  if (_isSigningOut) {
+    return;
+  }
+  if (_isBackgrounded) {
+    return;
+  }
+  if (_isDraining) {
+    return;
+  }
   // Offline: nothing can be pushed, and attempting would only churn retry counts
   // and burn backoff sleeps. Skip; the reconnect/foreground trigger drains later.
   // "Offline" here is wider than "no radio": the mobile connectivity store writes
@@ -530,7 +548,9 @@ export async function drainMutationQueue(
   // in-cycle re-checks below therefore stop a drain for the whole of a KNOWN
   // outage; `confirmServerAvailability` covers the one failure that DISCOVERS
   // an outage, before the store has learned about it (#4862).
-  if (!options.isOnline()) return;
+  if (!options.isOnline()) {
+    return;
+  }
   _isDraining = true;
 
   const sleep = options.sleep ?? defaultSleep;
@@ -546,7 +566,7 @@ export async function drainMutationQueue(
   // being replayed belong to the signing-out user, and graphqlFetch resolves
   // the CURRENT token per request — a drain tail that outlives the account
   // switch would post the old user's writes into the new user's account.
-  const startEpoch = _globalWipeEpoch;
+  const startEpoch = getWipeEpoch();
   // Hold one batch for the whole invocation, including retry passes. Delivery
   // callbacks still fire per row; query reads wait until bookkeeping settles.
   const invalidations = createInvalidationBatch({
@@ -555,7 +575,7 @@ export async function drainMutationQueue(
       // interrupted, but teardown must not start new network or SQLite reads.
       // Check each call: an invalidation callback can itself begin teardown.
       return queryClient.invalidateQueries(
-        _isBackgrounded || _isSigningOut || _globalWipeEpoch !== startEpoch
+        _isBackgrounded || _isSigningOut || getWipeEpoch() !== startEpoch
           ? { ...filters, refetchType: 'none' }
           : filters,
       );
@@ -574,15 +594,19 @@ export async function drainMutationQueue(
     }
 
     while (true) {
-      if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) break;
+      if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+        break;
+      }
       const batch = await peekPending(db, 10);
-      if (batch.length === 0) break;
+      if (batch.length === 0) {
+        break;
+      }
 
       let retryableHit = false;
       let networkStop = false;
 
       for (const mutation of batch) {
-        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) {
+        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
           networkStop = true; // reuse the "end cycle now" path
           break;
         }
@@ -593,12 +617,23 @@ export async function drainMutationQueue(
           // reached the server, but the local bookkeeping write must not — leave
           // the row pending (idempotency_key makes a resend on the next drain
           // safe) rather than dispatch a SQLite call right as iOS suspends.
-          if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) {
+          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
             networkStop = true; // reuse the "end cycle now" path
             break;
           }
+          if (mutation.delivery_id) {
+            try {
+              await observeOfflineWriteServerResponse(db, mutation.id);
+            } catch {
+              // Evidence gaps remain unknown; they never become server rejections.
+            }
+          }
+          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+            networkStop = true;
+            break;
+          }
           await options.beforeMutationAcknowledged?.(mutation, graphqlFetch);
-          if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) {
+          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
             networkStop = true;
             break;
           }
@@ -615,7 +650,25 @@ export async function drainMutationQueue(
           // is no read-then-upgrade inside a deferred transaction for SQLite to
           // skip the busy handler on. So the ladder below is a second chance
           // after a real wait, not the only one.
-          await runLocalWriteWithRetry(() => markCompleted(db, mutation.id));
+          let localFinalizationRecovered = false;
+          await runLocalWriteWithRetry(() => markCompleted(db, mutation.id), {
+            onSettled: (outcome) => {
+              localFinalizationRecovered = outcome.recovered;
+            },
+          });
+          if (
+            mutation.delivery_id &&
+            localFinalizationRecovered &&
+            !_isSigningOut &&
+            getWipeEpoch() === startEpoch &&
+            !_isBackgrounded
+          ) {
+            try {
+              await observeOfflineWriteLocalRecovery(db, mutation.id);
+            } catch {
+              // The saved write stays saved if its recovery evidence cannot be recorded.
+            }
+          }
           queueInvalidationForTable(invalidations, mutation.table_name);
           notifyMutationStatus(options, {
             tableName: mutation.table_name,
@@ -626,6 +679,19 @@ export async function drainMutationQueue(
           });
         } catch (error: unknown) {
           const errorMessage = formatError(error);
+          if (
+            mutation.delivery_id &&
+            !_isSigningOut &&
+            getWipeEpoch() === startEpoch &&
+            !_isBackgrounded &&
+            !isDatabaseLockedError(error)
+          ) {
+            try {
+              await observeOfflineWriteAttemptFailure(db, mutation.id);
+            } catch {
+              // Publication/retry diagnostics cannot change mutation classification.
+            }
+          }
 
           if (isGraphQLEmptyResponseError(error)) {
             // A 2xx response with no usable GraphQL body is ambiguous: the
@@ -714,7 +780,7 @@ export async function drainMutationQueue(
           // await just above: sign-out, a wipe, or backgrounding may have started
           // while that probe was in flight, and its bookkeeping writes must not
           // land either.
-          if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) {
+          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
             networkStop = true;
             break;
           }
@@ -802,20 +868,28 @@ export async function drainMutationQueue(
       }
 
       // Connectivity is gone — end the cycle; the reconnect trigger drains again.
-      if (networkStop) break;
+      if (networkStop) {
+        break;
+      }
 
       if (retryableHit) {
         // Give up this cycle once the in-cycle attempt budget is spent; the next
         // external trigger (or the scheduler's own retrigger) starts fresh.
-        if (retryAttempts >= maxCycleAttempts) break;
+        if (retryAttempts >= maxCycleAttempts) {
+          break;
+        }
         // Lifecycle/connectivity may change after the failed request but before
         // backoff starts. Avoid sleeping when this cycle can no longer retry.
-        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) break;
+        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded || !options.isOnline()) {
+          break;
+        }
         await sleep(backoffDelay(retryAttempts, baseDelayMs, maxDelayMs));
         retryAttempts += 1;
         // The app may sign out, background, or lose connectivity during the
         // sleep. Re-check before touching SQLite or sending the mutation again.
-        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) break;
+        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded || !options.isOnline()) {
+          break;
+        }
         continue;
       }
 
@@ -845,7 +919,7 @@ export function __resetDrainerStateForTests(): void {
   _isBackgrounded = false;
   // Epoch checks are relative (capture-then-compare), so a residual value is
   // technically harmless — reset anyway so no test inherits another's wipes.
-  _globalWipeEpoch = 0;
+  resetWipeEpochsForTests();
   _purgeEpochs.clear();
   // A leaked latch would block that namespace's work for every later test.
   _purgesInFlight.clear();

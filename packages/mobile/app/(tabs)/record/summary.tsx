@@ -12,6 +12,7 @@ import { useHeaderActions } from '../../../src/hooks/use-header-actions';
 import { useSessionSummary } from '../../../src/lib/graphql/hooks';
 import { STORE_REVIEW_PROMPT_DELAY_MS, maybeRequestSessionStoreReview } from '../../../src/lib/store-review';
 import { usePostSessionPrompt } from '../../../src/lib/offline-nudges/use-post-session-prompt';
+import { useStravaPromptEligibility } from '../../../src/lib/integrations/use-strava-prompt-eligibility';
 import { spacing } from '../../../src/theme/tokens';
 
 export default function SessionSummaryScreen() {
@@ -30,16 +31,23 @@ export default function SessionSummaryScreen() {
   const promptedSessionIdRef = useRef<string | null>(null);
   const reviewCandidateParam = Array.isArray(reviewCandidate) ? reviewCandidate[0] : reviewCandidate;
 
-  // One decision for the whole screen: the store review, the offline-download
-  // offer, or neither. Resolving it once is what keeps the offline prompt alive
-  // on the ≥3-send sessions where the review is merely on cooldown — see
-  // usePostSessionPrompt.
-  const postSessionPrompt = usePostSessionPrompt(summary, reviewCandidateParam);
+  // One decision for the whole screen: the store review, the Strava offer, the
+  // offline-download offer, or nothing. Resolving it once is what keeps the
+  // offline prompt alive on the ≥3-send sessions where the review is merely on
+  // cooldown — see usePostSessionPrompt.
+  const stravaEligible = useStravaPromptEligibility(summary, reviewCandidateParam);
+  const postSessionPrompt = usePostSessionPrompt(summary, reviewCandidateParam, stravaEligible);
 
   useEffect(() => {
-    if (!summary) return undefined;
-    if (postSessionPrompt !== 'review') return undefined;
-    if (promptedSessionIdRef.current === summary.sessionId) return undefined;
+    if (!summary) {
+      return undefined;
+    }
+    if (postSessionPrompt !== 'review') {
+      return undefined;
+    }
+    if (promptedSessionIdRef.current === summary.sessionId) {
+      return undefined;
+    }
 
     const timer = setTimeout(() => {
       promptedSessionIdRef.current = summary.sessionId;
@@ -83,7 +91,7 @@ export default function SessionSummaryScreen() {
   return (
     <SessionSummaryContent
       summary={summary}
-      storeReviewWillPrompt={postSessionPrompt !== 'offline'}
+      postSessionPrompt={postSessionPrompt}
       workout={workoutState?.workout}
       pendingTicks={workoutState?.pendingTicks}
       offline={workoutState?.offline}

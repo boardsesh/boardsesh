@@ -1,23 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { openingTags, readMobileSources, stripComments } from './source-scan';
 
-// Sheet and screen actions go in the top bar (SheetTopBar through a sheet's
-// `header`, useHeaderActions on a screen). A pinned bottom footer moves with
-// the keyboard, the bottom inset and any error text above it, which is the
-// yank this rule removes. See docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
+// The app supports two places for an action, and only two. See
+// docs/mobile/mobile-sheets-vs-routes.md, "Where actions go".
+//
+// 1. The top bar, the default for every sheet, modal route and flow step:
+//    SheetTopBar through a sheet's `header`, useHeaderActions on a screen. A top
+//    bar never moves with the keyboard, the bottom inset or error text.
+// 2. A bottom action bar, BottomActionBar: large buttons pinned in thumb reach,
+//    for a decision screen (equal answers, nothing to edit) or a quick repeated
+//    commit (logging an ascent). Every file that uses it is listed below.
 //
 // This is a source scan, not a render test: it fails when a file passes
-// `footer=` to ModalSheet / Sheet, imports TickActionBar, or imports
-// useSheetColumnStyle (the hook a hand-rolled sheet needs to pin its own
-// footer), unless the file is on the list below.
+// `footer=` to ModalSheet / Sheet, imports useSheetColumnStyle (the hook a
+// hand-rolled sheet needs to pin its own footer) or imports BottomActionBar,
+// unless the file is on the list below.
+// sheet-actions-in-top-bar.test.ts catches the other way round: a Done or
+// Cancel button left in a sheet's body.
 //
 // Known gaps, accepted for a cheap scan: a footer passed through a spread
-// (`<ModalSheet {...props}>`) is invisible to it, and the comment stripper
-// treats a `//` inside a string as a comment start (a URL after a colon is
-// handled; other strings are not).
-
-const MOBILE_ROOT = join(__dirname, '../../..');
+// (`<ModalSheet {...props}>`) is invisible to it, and see stripComments.
 
 /** The two footers the rule keeps for good. */
 const PERMANENT_FOOTERS = [
@@ -27,12 +29,37 @@ const PERMANENT_FOOTERS = [
   'src/components/you/CommentSheetView.tsx',
 ];
 
+/**
+ * The bottom action bar's users. Each new one is a reviewed choice: a decision
+ * screen or a quick repeated commit, never a form or a flow step.
+ */
+const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
+  // Analytics consent: Allow and No thanks are equal answers with nothing to
+  // edit, so both sit at the bottom with equal weight (owner decision, #8681).
+  'src/components/privacy/PrivacyConsentView.tsx',
+  // Logging an ascent: Attempt / Save stay in thumb reach, Save emphasised.
+  'src/components/LogAscentSheetView.tsx',
+  // "Bring your logbook", the once-only offer: one question, two answers (bring
+  // it, not now) and nothing to edit, so both sit at the bottom (owner decision,
+  // the E1 entry page).
+  'src/components/logbook-import/LogbookOfferPage.tsx',
+  // The same offer before the first board pick, "Which app did you log on?":
+  // the brand rows are the answers and Not now sits at the bottom (owner
+  // decision, logbook before the pick).
+  'src/components/logbook-import/LogbookPickPage.tsx',
+  // "Which board do you climb on?", the onboarding decision screen: the owner
+  // asked for Find my board (and the offline skip, when there is nothing to
+  // pick) as large buttons at the bottom instead of the top bar.
+  'src/components/onboarding/OnboardingBoardStepView.tsx',
+]);
+
+/** Where BottomActionBar is defined: not a use of it. */
+const BOTTOM_ACTION_BAR_HOME = new Set(['src/components/BottomActionBar.tsx']);
+
 /** Footers still to move to the top bar. Each later PR deletes its lines. */
 const PENDING_FOOTERS: string[] = [];
 
 const FOOTER_ALLOWLIST = new Set([...PERMANENT_FOOTERS, ...PENDING_FOOTERS]);
-
-const TICK_ACTION_BAR_ALLOWLIST = new Set(['src/components/LogAscentSheetView.tsx']);
 
 /** Hand-rolled sheets that bound their own column. Shrink-only. */
 const SHEET_COLUMN_STYLE_ALLOWLIST = new Set([
@@ -54,78 +81,24 @@ const SHEET_COLUMN_STYLE_ALLOWLIST = new Set([
 /** Where useSheetColumnStyle is defined. */
 const SHEET_COLUMN_STYLE_HOME = new Set(['src/components/use-sheet-column-style.ts']);
 
-/** Where TickActionBar is defined and re-exported: not a use of it. */
-const TICK_ACTION_BAR_HOME = new Set(['src/components/tick/TickActionBar.tsx', 'src/components/tick/index.ts']);
-
-function listSourceFiles(directory: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const fullPath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
-      files.push(...listSourceFiles(fullPath));
-    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
-      files.push(fullPath);
-    }
-  }
-  return files;
-}
-
-function toRelative(filePath: string): string {
-  return relative(MOBILE_ROOT, filePath).split(sep).join('/');
-}
-
-/** Drops comments, so prose that mentions a footer or TickActionBar is not a hit. */
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\w])\/\/.*$/gm, '$1');
-}
-
-/**
- * The opening tag of every `<ModalSheet` / `<Sheet` in the source, up to the
- * `>` that closes it. Braces are counted so an arrow function or a JSX element
- * inside a prop does not end the tag early.
- */
 function sheetOpeningTags(source: string): string[] {
-  const tags: string[] = [];
-  for (const match of source.matchAll(/<(ModalSheet|Sheet)\b/g)) {
-    const start = match.index ?? 0;
-    let depth = 0;
-    let quote: string | null = null;
-    let end = source.length;
-    for (let index = start + match[0].length; index < source.length; index += 1) {
-      const char = source[index];
-      if (quote) {
-        if (char === quote) quote = null;
-        continue;
-      }
-      if (depth === 0 && (char === '"' || char === "'")) quote = char;
-      else if (char === '{') depth += 1;
-      else if (char === '}') depth -= 1;
-      else if (char === '>' && depth === 0) {
-        end = index + 1;
-        break;
-      }
-    }
-    tags.push(source.slice(start, end));
-  }
-  return tags;
+  return openingTags(source, ['ModalSheet', 'Sheet']);
 }
 
 function passesSheetFooter(source: string): boolean {
   return sheetOpeningTags(stripComments(source)).some((tag) => /\sfooter\s*=/.test(tag));
 }
 
-function importsTickActionBar(source: string): boolean {
-  const code = stripComments(source);
-  return /import\s[^;]*\bTickActionBar\b[^;]*\sfrom\s/.test(code) || /<TickActionBar\b/.test(code);
-}
-
 function importsSheetColumnStyle(source: string): boolean {
   return /import\s[^;]*\buseSheetColumnStyle\b[^;]*\sfrom\s/.test(stripComments(source));
 }
 
-const SOURCE_FILES = [...listSourceFiles(join(MOBILE_ROOT, 'src')), ...listSourceFiles(join(MOBILE_ROOT, 'app'))];
-const SOURCES = new Map(SOURCE_FILES.map((filePath) => [toRelative(filePath), readFileSync(filePath, 'utf8')]));
+function importsBottomActionBar(source: string): boolean {
+  const code = stripComments(source);
+  return /import\s[^;]*\bBottomActionBar\b[^;]*\sfrom\s/.test(code) || /<BottomActionBar\b/.test(code);
+}
+
+const SOURCES = readMobileSources();
 
 describe('no pinned bottom footers on sheets', () => {
   it('scans a real source tree', () => {
@@ -138,16 +111,6 @@ describe('no pinned bottom footers on sheets', () => {
       .filter(([path, source]) => !FOOTER_ALLOWLIST.has(path) && passesSheetFooter(source))
       .map(([path]) => path);
     // Put the actions in a SheetTopBar through the sheet's `header` instead.
-    expect(offenders).toEqual([]);
-  });
-
-  it('no file outside the allowlist imports TickActionBar', () => {
-    const offenders = [...SOURCES]
-      .filter(
-        ([path, source]) =>
-          !TICK_ACTION_BAR_ALLOWLIST.has(path) && !TICK_ACTION_BAR_HOME.has(path) && importsTickActionBar(source),
-      )
-      .map(([path]) => path);
     expect(offenders).toEqual([]);
   });
 
@@ -164,6 +127,26 @@ describe('no pinned bottom footers on sheets', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('no file outside the allowlist uses BottomActionBar', () => {
+    const offenders = [...SOURCES]
+      .filter(
+        ([path, source]) =>
+          !BOTTOM_ACTION_BAR_ALLOWLIST.has(path) && !BOTTOM_ACTION_BAR_HOME.has(path) && importsBottomActionBar(source),
+      )
+      .map(([path]) => path);
+    // Put the actions in the top bar. A new decision screen joins the list in review.
+    expect(offenders).toEqual([]);
+  });
+
+  it.each([...BOTTOM_ACTION_BAR_ALLOWLIST])(
+    '%s still uses BottomActionBar (delete it from the list if not)',
+    (path) => {
+      const source = SOURCES.get(path);
+      expect(source, `${path} no longer exists`).toBeDefined();
+      expect(importsBottomActionBar(source ?? '')).toBe(true);
+    },
+  );
+
   it.each([...SHEET_COLUMN_STYLE_ALLOWLIST])(
     '%s still imports useSheetColumnStyle (delete it from the list if not)',
     (path) => {
@@ -179,12 +162,6 @@ describe('no pinned bottom footers on sheets', () => {
     const source = SOURCES.get(path);
     expect(source, `${path} no longer exists`).toBeDefined();
     expect(passesSheetFooter(source ?? '')).toBe(true);
-  });
-
-  it.each([...TICK_ACTION_BAR_ALLOWLIST])('%s still imports TickActionBar (delete it from the list if not)', (path) => {
-    const source = SOURCES.get(path);
-    expect(source, `${path} no longer exists`).toBeDefined();
-    expect(importsTickActionBar(source ?? '')).toBe(true);
   });
 });
 
@@ -207,9 +184,8 @@ describe('the footer scanner', () => {
     expect(passesSheetFooter(`<ModalSheet visible>\n<Section footer={x} />\n</ModalSheet>`)).toBe(false);
   });
 
-  it('finds TickActionBar imports, direct and through the barrel, but not a comment', () => {
-    expect(importsTickActionBar(`import { TickActionBar } from './tick/TickActionBar';`)).toBe(true);
-    expect(importsTickActionBar(`import {\n  TickSheetHeader,\n  TickActionBar,\n} from '../tick';`)).toBe(true);
-    expect(importsTickActionBar(`// Mirrors tickButtonStyles in TickActionBar.`)).toBe(false);
+  it('finds a BottomActionBar import, but not a mention in a comment', () => {
+    expect(importsBottomActionBar(`import { BottomActionBar } from '../BottomActionBar';`)).toBe(true);
+    expect(importsBottomActionBar(`// Unlike BottomActionBar, this sits in the top bar.`)).toBe(false);
   });
 });

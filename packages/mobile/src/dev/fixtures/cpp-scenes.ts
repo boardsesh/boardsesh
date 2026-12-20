@@ -7,8 +7,8 @@ export const CPP_STORY_TARGETS = {
 } as const;
 export type CppStoryTarget = keyof typeof CPP_STORY_TARGETS;
 export const CPP_STORY_SCENES = {
-  kilter: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk'],
-  tension: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk'],
-  moonboard: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk'],
-  spray: ['search', 'logbook', 'queue', 'workout', 'setting', 'playlist', 'holds'],
+  kilter: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk', 'playlist', 'beta'],
+  tension: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk', 'playlist', 'beta'],
+  moonboard: ['search', 'logbook', 'queue', 'workout', 'status', 'kiosk', 'playlist', 'beta'],
+  spray: ['search', 'logbook', 'queue', 'workout', 'setting', 'playlist', 'holds', 'beta'],
 } as const;

@@ -62,11 +62,18 @@ vi.mock('../../../PressableSurface', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number; formattedCount?: string; grade?: string; plannedGrade?: string }) => {
-      if (key === 'mobile.climbRow.frameCount') return `${options?.count} frames`;
-      if (key === 'mobile.session.preWorkoutPreviewBorrowedGrade')
+      if (key === 'mobile.climbRow.frameCount') {
+        return `${options?.count} frames`;
+      }
+      if (key === 'mobile.session.preWorkoutPreviewBorrowedGrade') {
         return `${options?.grade} for ${options?.plannedGrade}`;
-      if (key === 'sends') return `${options?.formattedCount ?? options?.count} sends`;
-      if (key === 'playView.tickBar.starRating') return `${options?.count} stars`;
+      }
+      if (key === 'sends') {
+        return `${options?.formattedCount ?? options?.count} sends`;
+      }
+      if (key === 'playView.tickBar.starRating') {
+        return `${options?.count} stars`;
+      }
       return key;
     },
   }),
@@ -117,7 +124,9 @@ const flattenStyle = (style: unknown): Record<string, unknown> => {
   if (Array.isArray(style)) {
     return Object.assign({}, ...style.map((entry) => flattenStyle(entry)));
   }
-  if (style && typeof style === 'object') return style as Record<string, unknown>;
+  if (style && typeof style === 'object') {
+    return style as Record<string, unknown>;
+  }
   return {};
 };
 
@@ -173,7 +182,9 @@ describe('WorkoutPreviewRow refresh button', () => {
   });
 
   it('announces the name and the grade alone with sends, rating and setter all hidden', () => {
-    for (const fieldId of ['sends', 'rating', 'setter'] as const) setClimbRowField(fieldId, false);
+    for (const fieldId of ['sends', 'rating', 'setter'] as const) {
+      setClimbRowField(fieldId, false);
+    }
 
     renderRow({ isRefreshing: false, refreshDisabled: false });
 

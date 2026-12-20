@@ -85,21 +85,34 @@ export function TickBoardPicker({
   });
   const choices = useMemo<Choice[]>(() => {
     const boards = new Map<string, TickBoardOption>();
-    for (const page of query.data?.pages ?? []) for (const board of page.boards) boards.set(board.uuid, board);
+    for (const page of query.data?.pages ?? []) {
+      for (const board of page.boards) {
+        boards.set(board.uuid, board);
+      }
+    }
     return [null, ...boards.values()];
   }, [query.data]);
-  const selectedUuid =
-    selection === undefined
-      ? query.data
-        ? (query.data.pages[0]?.currentBoard?.uuid ?? 'none')
-        : undefined
-      : (selection?.uuid ?? 'none');
+  const resolveSelectedUuid = () => {
+    if (selection === undefined) {
+      if (query.data) {
+        return query.data.pages[0]?.currentBoard?.uuid ?? 'none';
+      }
+      return undefined;
+    }
+    return selection?.uuid ?? 'none';
+  };
+  const selectedUuid = resolveSelectedUuid();
   const loadMore = useCallback(() => {
-    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) void query.fetchNextPage();
+    if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError) {
+      void query.fetchNextPage();
+    }
   }, [query.hasNextPage, query.isFetching, query.isFetchNextPageError, query.fetchNextPage]);
   const retry = useCallback(() => {
-    if (query.isFetchNextPageError) void query.fetchNextPage();
-    else void query.refetch();
+    if (query.isFetchNextPageError) {
+      void query.fetchNextPage();
+    } else {
+      void query.refetch();
+    }
   }, [query.isFetchNextPageError, query.fetchNextPage, query.refetch]);
   return (
     <TickBoardPickerView
@@ -145,6 +158,19 @@ export function TickBoardPickerView({
     ),
     [onSelect, selectedUuid],
   );
+  const resolveListFooterComponent = () => {
+    if (isError) {
+      return (
+        <PressableSurface onPress={onRetry} accessibilityRole="button">
+          <Text>{t('mobile.logbook.boardRetry')}</Text>
+        </PressableSurface>
+      );
+    }
+    if (!isPending && choices.length === 1) {
+      return <Text color={systemColors.secondaryLabel}>{t('mobile.logbook.boardEmpty')}</Text>;
+    }
+    return null;
+  };
   return (
     <View style={styles.body}>
       <PressableSurface
@@ -165,13 +191,7 @@ export function TickBoardPickerView({
         ListFooterComponent={
           <View style={{ padding: spacing[3] }}>
             {isFetching ? <ActivityIndicator /> : null}
-            {isError ? (
-              <PressableSurface onPress={onRetry} accessibilityRole="button">
-                <Text>{t('mobile.logbook.boardRetry')}</Text>
-              </PressableSurface>
-            ) : !isPending && choices.length === 1 ? (
-              <Text color={systemColors.secondaryLabel}>{t('mobile.logbook.boardEmpty')}</Text>
-            ) : null}
+            {resolveListFooterComponent()}
           </View>
         }
       />

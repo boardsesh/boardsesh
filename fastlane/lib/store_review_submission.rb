@@ -17,9 +17,9 @@ module BoardseshStoreReview
   CPP_CONTEXT_APPROVED = %w[READY_FOR_DISTRIBUTION PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE].freeze
   CPP_CONTEXT_NOT_APPROVED = %w[PREPARE_FOR_SUBMISSION READY_FOR_REVIEW WAITING_FOR_REVIEW IN_REVIEW REJECTED METADATA_REJECTED DEVELOPER_REJECTED INVALID_BINARY REPLACED_WITH_NEW_VERSION NOT_APPLICABLE].freeze
   METADATA_FILES = { "description" => "description.txt", "keywords" => "keywords.txt", "marketingUrl" => "marketing_url.txt", "promotionalText" => "promotional_text.txt", "supportUrl" => "support_url.txt", "whatsNew" => "release_notes.txt" }.freeze
-  # The release type a submission of the default app version must carry. MANUAL is
-  # the hand-run default; only the automatic merge-back submission
-  # (mobile-store-submit.yml) passes AFTER_APPROVAL, after setting it itself.
+  # The existing release type an app-version review must match. MANUAL remains
+  # the hand-run default. Only the combined submission (mobile-store-submit.yml)
+  # changes the policy to AFTER_APPROVAL before passing it here.
   RELEASE_TYPES = %w[MANUAL AFTER_APPROVAL].freeze
 
   # POST and the final submission PATCH must never be retried automatically.

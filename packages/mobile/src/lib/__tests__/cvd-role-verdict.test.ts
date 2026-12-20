@@ -48,7 +48,9 @@ describe('two roles that collapse into one another', () => {
       FOOT: '#f0e442',
     });
     expect(verdict.kind).toBe('close');
-    if (verdict.kind !== 'close') throw new Error('expected close');
+    if (verdict.kind !== 'close') {
+      throw new Error('expected close');
+    }
     expect(verdict.vision).toBe('deuteranopia');
     expect(verdict.roles).toEqual(['HAND', 'FINISH']);
     expect(verdict.deltaE00).toBeLessThan(MIN_ROLE_PAIR_DELTA_E00);
@@ -64,7 +66,9 @@ describe('two roles that collapse into one another', () => {
       FOOT: '#00FFFF',
     });
     expect(verdict.kind).toBe('close');
-    if (verdict.kind !== 'close') throw new Error('expected close');
+    if (verdict.kind !== 'close') {
+      throw new Error('expected close');
+    }
     expect(verdict.vision).toBe('protanopia');
     expect(verdict.roles).toEqual(['HAND', 'FINISH']);
     expect(verdict.deltaE00).toBeCloseTo(3.8, 1);
@@ -80,7 +84,9 @@ describe('two roles that collapse into one another', () => {
       FOOT: '#9acd32',
     });
     expect(verdict.kind).toBe('close');
-    if (verdict.kind !== 'close') throw new Error('expected close');
+    if (verdict.kind !== 'close') {
+      throw new Error('expected close');
+    }
     expect(verdict.roles).toEqual(['HAND', 'FINISH']);
   });
 });
@@ -94,7 +100,9 @@ describe('a role that washes into the board', () => {
       FOOT: '#4a4460',
     });
     expect(verdict.kind).toBe('faint');
-    if (verdict.kind !== 'faint') throw new Error('expected faint');
+    if (verdict.kind !== 'faint') {
+      throw new Error('expected faint');
+    }
     expect(verdict.role).toBe('FOOT');
     expect(verdict.contrastRatio).toBeLessThan(MIN_FIELD_CONTRAST);
   });

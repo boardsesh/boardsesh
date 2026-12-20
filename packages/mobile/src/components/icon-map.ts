@@ -1,10 +1,11 @@
 import type { SymbolViewProps } from 'expo-symbols';
+import type { MaterialDesignIconsIconName } from '@react-native-vector-icons/material-design-icons';
 
 export type IconMapping = {
   // SFSymbol union (from sf-symbols-typescript via expo-symbols) — every name is
   // validated at compile time, so a typo fails `vp run typecheck:mobile`.
-  ios: SymbolViewProps['name'];
-  android: string;
+  ios: Extract<SymbolViewProps['name'], string>;
+  android: MaterialDesignIconsIconName;
   /**
    * Downward nudge applied to the SF Symbol, as a fraction of its point size, so
    * the glyph's *ink* lands on the centre line rather than its bounding box.
@@ -55,6 +56,9 @@ export const iconMap = {
   'chevron.left.2': { ios: 'chevron.backward.2', android: 'chevron-double-left' },
   'chevron.down': { ios: 'chevron.down', android: 'chevron-down' },
   'chevron.up': { ios: 'chevron.up', android: 'chevron-up' },
+  // A pop-up button's indicator (the Profile scope menu).
+  'chevron.up.down': { ios: 'chevron.up.chevron.down', android: 'unfold-more-horizontal' },
+  'tray.arrow.down': { ios: 'tray.and.arrow.down', android: 'tray-arrow-down' },
   close: { ios: 'xmark', android: 'close' },
   // A search field's clear control: the system's filled circle glyph (no hand-drawn disc).
   'search.clear': { ios: 'xmark.circle.fill', android: 'close-circle' },
@@ -85,10 +89,13 @@ export const iconMap = {
   copy: { ios: 'doc.on.doc', android: 'content-copy' },
   print: { ios: 'printer', android: 'printer-outline' },
   'doc.text': { ios: 'doc.text', android: 'file-document-outline' },
+  // The Profile's Logbook bar button. `text.book.closed` is in every iOS the app supports.
+  logbook: { ios: 'text.book.closed', android: 'notebook-outline' },
   mail: { ios: 'envelope', android: 'email-outline' },
   paw: { ios: 'pawprint.fill', android: 'paw' },
   flag: { ios: 'flag', android: 'flag-outline' },
   link: { ios: 'link', android: 'link-variant' },
+  scissors: { ios: 'scissors', android: 'content-cut' },
   github: { ios: 'chevron.left.forwardslash.chevron.right', android: 'github' },
   upload: { ios: 'arrow.up.to.line', android: 'upload-outline' },
   delete: { ios: 'trash', android: 'delete-outline' },
@@ -96,6 +103,8 @@ export const iconMap = {
   edit: { ios: 'pencil', android: 'pencil-outline' },
   pin: { ios: 'pin', android: 'pin-outline' },
   'pin.fill': { ios: 'pin.fill', android: 'pin' },
+  // A playlist's save count on its cover stamp (Discover round 5).
+  'saved.fill': { ios: 'bookmark.fill', android: 'bookmark' },
   transfer: { ios: 'arrow.left.arrow.right', android: 'swap-horizontal' },
   tag: { ios: 'tag', android: 'tag-outline' },
   // `checkmark` draws entirely above the baseline but reserves descender space
@@ -113,7 +122,14 @@ export const iconMap = {
   tv: { ios: 'tv', android: 'television' },
 
   // Climb/Board
-  mirror: { ios: 'arrow.triangle.2.circlepath', android: 'sync' },
+  // Mirror a climb: Apple's flip-horizontal glyph (two triangles facing across an
+  // axis), not circular arrows, which read as refresh. Filled while mirrored and
+  // on the small mirrored-log badges, where the outline thins to ~1px at 12pt.
+  mirror: { ios: 'arrow.left.and.right.righttriangle.left.righttriangle.right', android: 'reflect-horizontal' },
+  'mirror.fill': {
+    ios: 'arrow.left.and.right.righttriangle.left.righttriangle.right.fill',
+    android: 'reflect-horizontal',
+  },
   shuffle: { ios: 'shuffle', android: 'shuffle-variant' },
   lightbulb: { ios: 'lightbulb', android: 'lightbulb-on-outline' },
   'lightbulb.fill': { ios: 'lightbulb.fill', android: 'lightbulb-on' },
@@ -129,11 +145,18 @@ export const iconMap = {
   // mirrors the circled check used for `send`, so the climb-row status glyphs
   // (bolt / check / x) read as one matched set.
   'ascent.attempt': { ios: 'xmark.circle', android: 'close-circle-outline' },
+  // Ascent-status "nothing logged" for one direction of a mirror board's row,
+  // drawn only once the other direction has a status. A circled dash, the same
+  // matched set as the check and the X.
+  'ascent.none': { ios: 'minus.circle', android: 'minus-circle-outline' },
   // Remove-one-frame in the create-climb route editor — a circled X, distinct
   // from the trash-can `delete` glyph the Clear-all-holds action already uses.
   // Stable stack glyphs distinguish routes from single-frame boulders.
   frames: { ios: 'rectangle.stack', android: 'card-multiple-outline' },
   'frame.remove': { ios: 'xmark.circle', android: 'close-circle-outline' },
+  // Spray-wall LED step: hand a hold's LED back to automatic mapping. Not an
+  // arrow, so it never reads as the Undo beside it.
+  'led.automatic': { ios: 'wand.and.stars', android: 'auto-fix' },
   // Intrinsic climb-attribute glyphs shown after the name (web parity:
   // climb-card/climb-icons.tsx © benchmark + ⊘ no-match).
   'no.match': { ios: 'hand.raised.slash', android: 'hand-back-right-off-outline' },
@@ -188,7 +211,7 @@ export const iconMap = {
   'person.check': { ios: 'person.crop.circle.badge.checkmark', android: 'account-check-outline' },
   people: { ios: 'person.2', android: 'account-multiple-outline' },
   'people.fill': { ios: 'person.2.fill', android: 'account-multiple' },
-  discord: { ios: 'bubble.left.and.bubble.right.fill', android: 'discord' },
+  discord: { ios: 'bubble.left.and.bubble.right.fill', android: 'message-text' },
   notification: { ios: 'bell', android: 'bell-outline' },
   'notification.fill': { ios: 'bell.fill', android: 'bell' },
 

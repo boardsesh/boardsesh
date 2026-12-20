@@ -11,11 +11,126 @@ Public store submission is manual. Merging a PR, completing a native build, crea
 an automatic store draft, or merging the retired release branch never submits the live
 app for review. TestFlight beta review is a separate, automatic tester-distribution step.
 
+Final public iOS App Review submission is always the release owner's click in
+App Store Connect. Agents prepare the release and hand off its exact version,
+build number, source SHA, and readiness results. Never submit the app version
+through an API, CLI, or workflow, or enable `STORE_AUTO_SUBMIT`. "Ship", "release
+it as a patch", and general autonomy authorize preparation only. A
+`workflow_dispatch` can be invoked by an agent and does not prove human approval.
+The existing submission machinery remains present; this is an operating rule,
+not a new technical gate. TestFlight beta review remains automatic.
+
+## Minimum OS exploratory testing
+
+For every native release, test each shipping platform at its supported minimum.
+Read `MinimumOSVersion` from the built iOS app and `minSdkVersion` from the merged
+Android release manifest. Recheck these values for each candidate so the test
+matrix follows changes in support.
+
+1. Install the candidate on a device at that minimum. Cold-launch it, then
+   background and reopen it. Check for crashes, blank screens and stuck loading.
+2. Sign in with a valid test account. Check Home and live sessions. Distinguish
+   an empty list from a failed request. Retry after a restart.
+3. Scroll Home in light and dark mode. Check the tab labels and buttons at the
+   top, mid-scroll and at the end of the page.
+4. Pick a climb in Climbs. Minimize it, switch tabs, reopen it from the active
+   climb bar and open the log sheet. Check the selected climb and tap targets.
+5. Explore the native features changed in this release, including interrupted
+   flows and recovery. Use physical hardware for Bluetooth and other device-only
+   behavior.
+
+Record the version, build number, source SHA, device, OS or API level, scenarios,
+results and screenshots in the release QA notes. Label simulator or emulator
+runs and identify the build tested. If the minimum runtime is unavailable, test
+the oldest available version and flag the missing coverage in the handoff.
+Leave minimum-version QA open until it passes. CI launch checks and newer OS
+runs alone cannot establish compatibility at the minimum.
+
+## Launch compatibility below iOS 18
+
+MMKV accepts any Nitro Modules peer version. The workspace pins 0.37.2,
+which includes [Nitro's upstream fix](https://github.com/margelo/nitro/pull/1824)
+for launches on iOS 16 and 17. It replaces our local 0.37.0 backport.
+Xcode 27's Swift C++ interop can compile inline exception helpers against
+iOS 18-only libc++ symbols despite the app's iOS 16.4 deployment target.
+On older systems, the loader exits before `main`, so neither Sentry nor Observe
+can install a crash handler or send a launch event.
+
+The Swift-visible error and pending-promise helpers use `throw` and
+`std::current_exception()`, preserving their errors without the newer symbols.
+Keep the compiled-symbol check on the app and embedded libraries for every
+simulator and store build, including future Nitro upgrades.
+
+This requires rebuilt native binaries. An OTA cannot repair an installed binary's
+load commands. Before public release, verify a cold launch on the minimum
+supported iOS version and on a current iOS version.
+
+## Android gesture cancellation patch
+
+The RNGH 3.3.0 patch for #8427 backports the terminal-state reentrancy guard
+present in 3.4.0. Pointer cancellation synchronously invokes the gesture's touch
+callback. If that callback finishes the gesture, cleanup can clear the native
+orchestrator before the original cancellation resumes. The original transition
+must then return; continuing overwrites the completed state and throws
+"Manually handled gesture had not been assigned to any detector".
+
+This is Android native code and needs a new binary. An OTA cannot patch an
+installed handler. Keep the player and dialog gesture roots: their removal does
+not repair the state-transition lifetime. Retire the patch only after verifying
+the replacement library preserves nested failed, cancelled and ended outcomes.
+
+`vp exec tsx scripts/check-gesture-cancellation-native.ts` compiles the installed
+Kotlin transition into a small JVM fixture. It exercises synchronous cancellation
+callbacks and checks one terminal notification, including ordinary cancellation
+and handlers without tracked pointers. It needs Java and `kotlinc` on PATH, or
+`KOTLIN_COMPILER_CLASSPATH` containing the embeddable compiler and its dependencies
+plus `KOTLIN_STDLIB_PATH`. Android developers can reuse the compiler jars in their
+Gradle cache. A missing compiler fails the runner; it does not skip silently.
+This focused fixture stubs Android pointer transport and orchestrator cleanup;
+it does not replace physical-device player scrolling and queue-drag QA. The
+regular patch check independently rejects loss or reordering of the guard.
+The Android PR gate also runs this fixture after its native unit tests, using
+the Kotlin compiler installed in the Ubuntu runner image. A missing compiler fails that step.
+
+## Embedded icon font patch
+
+The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both
+platforms. The font is registered before JavaScript renders icons; Expo's asset
+loader remains available for browsers and binaries without that registration.
+The plugin hashes the font file into each native runtime, so this requires new
+store binaries. Existing installs retain their compatible icon-loading fix from
+#8291 until they update. A [read-only store audit on 2 December 2026](https://github.com/boardsesh/boardsesh/actions/runs/46774736146)
+confirmed that Apple released version 2.8.1 build 2. Later native changes target
+2.8.2; they cannot be uploaded to the closed 2.8.1 train. Before rebuilding, enable
+Hotspot Configuration for `com.boardsesh.app`, regenerate its App Store distribution
+profile with the existing signing certificate, and update the Production
+`IOS_APP_PROVISIONING_PROFILE_BASE64` secret. The profile used by the failed 2.8.1
+build 4 runs lacked the entitlement required by the WLED setup change in #8288.
+
+The 2.8.1 patch's requested rollout was 100% after store approval. Use Build-pair
+plan and manual iOS handoff below when preparing the 2.8.2 follow-up. A version-only
+bump does not start tester builds; after fixing the profile, dispatch the native
+workflows from main with `force_native=true` and `source_sha` left blank.
+
 After a native fingerprint change, older binaries keep their last compatible OTA.
 Ordinary main publishes cannot deliver new JavaScript to those older runtimes until
 users install a compatible binary. Accepted release anchors and the explicit OTA
 backport workflow remain available for urgent older-fleet fixes. Keep the backend
 compatible with installed apps.
+
+## Text measurement during native navigation
+
+The React Native cache patch for #8426 runs value producers outside the cache
+mutex. An iOS text-storage notification can wait for the main thread while that
+thread measures the queue accessory's text. Holding the cache mutex during the
+producer creates a cycle: the main thread needs the cache and the producer needs
+the main thread. Cache hits and returned value copies remain protected; concurrent
+misses may compute twice, and the first inserted value wins.
+
+This is a native source patch and requires rebuilt store binaries. An OTA cannot
+change the cache in an installed binary. The compiled regression exercises the
+cross-thread wait, concurrent insertion, eviction and exception recovery; physical
+device verification must still cover accessory attachment and navigation on iOS.
 
 ## Android device availability
 
@@ -192,6 +307,14 @@ store submission remains manual.
   the live backend to serve the source schema. Main OTAs still follow backend
   deployment and promotion checks.
 
+Android recovery checks the older binary's committed GraphQL schema against the
+live backend's committed schema before uploading to testers. New backend fields,
+optional inputs, enum values, and documentation do not block an older compatible
+binary. Removed fields, changed types, and new required inputs still stop the
+upload. The readiness guard comes from the trusted workflow commit; the APK/AAB
+remain built from the exact selected native source. Other promotion paths retain
+their exact-schema gate.
+
 ### Automatic TestFlight access for Discord testers
 
 After a successful iOS native build, **Distribute iOS TestFlight to Discord Users**
@@ -307,11 +430,28 @@ runtime. It independently reads both Play tester tracks; beta must confirm revie
 approval awaiting publication, or publication. It never creates a Play edit.
 
 Recovery publishes only missing immutable build/fingerprint tags, refusing any
-different existing target. It verifies the retained APK's SHA-256 after downloading
+different existing build target. An existing fingerprint gate remains at its original
+commit, matching normal native publication when two binaries share a runtime.
+It verifies the retained APK's SHA-256 after downloading
 its GitHub prerelease asset and retains a native-source receipt in the recovery
 run. Select that recovery run when a downstream workflow requests a source run ID;
 the original failed run remains an accurate record. Sources pinned to a different
 commit than the original workflow's head SHA are deliberately unsupported.
+
+If the upload response failed after Play accepted the binary, select
+`allow_unconfirmed_upload=true` in the same recovery workflow. The default still
+requires a successful upload. The explicit audit requires all original build,
+signature, alignment, artifact and backend-schema steps to succeed before the
+failed upload step. It downloads the original AAB and a Play-generated APK for
+the exact versionCode using GET requests, then requires matching embedded Expo
+manifests, package, versionCode, marketing version and full runtime. Missing or
+different evidence stops before publication. It never creates a Play edit or
+uploads a binary. Google documents these reads in the
+[generated APK API](https://developers.google.com/android-publisher/api-ref/rest/v3/generatedapks/list).
+This explicit lost-response path requires the exact build to be published in
+production. Tester tracks may have already replaced or removed it; they cannot
+establish whether a public binary is still offered. Normal recovery after a
+confirmed successful upload continues to require both tester-track readbacks.
 
 Native tag publication tokens request both Contents write and Workflows write.
 The latter uses the App's existing permission and allows tags for native sources
@@ -394,10 +534,16 @@ runs on every `main` push that touches `fastlane/metadata/**`, the Fastfile, or
 the committed Play screenshots, and pushes listing text plus the Play icon and
 feature graphic. The iOS half can only write onto an _editable_ App Store
 version, so when the copy lands before a version exists (the normal order, §1)
-that run skips iOS; `mobile-store-draft.yml` dispatches it again with
-`platform: ios` right after it creates the version (§4), so the text and What's
-New land without anyone running it by hand. Dispatch it manually only to re-push
-unchanged copy.
+that run skips iOS. After creating a version, `mobile-store-draft.yml` runs
+the same lane with the release's pinned metadata (§4).
+
+The app name is always **Boardsesh** in every language. Verify it under
+App Information in App Store Connect. The six version-level text fields in
+the listing audit do not cover the app name. Keep Apple `name.txt` files
+out of the release inputs and use exactly `Boardsesh` in every Play
+`title.txt`. Never rerun an old metadata workflow to repair a listing.
+Use the current guarded workflow on `main`. Select `ios-name-check` in
+**Mobile Store Metadata** to check the Apple names without editing either store.
 
 An iOS listing text push keeps the version's phased release and rating reset
 request as they are on App Store Connect (#7225). Every iOS push runs the same
@@ -675,10 +821,10 @@ fingerprints, and checks source ancestry in main. New unrelated main commits do 
 invalidate that pin. Drafts prepare metadata and screenshots; they do not submit review
 or start a public rollout. Another open App Store version can prevent drafting.
 
-### Manual build-pair submission
+### Build-pair plan and manual iOS handoff
 
-Dispatch **Mobile Store Submission** (`mobile-store-submit.yml`) from main with all
-four exact inputs: `release_sha`, `version`, `ios_build_number`, and
+For a read-only plan, dispatch **Mobile Store Submission**
+(`mobile-store-submit.yml`) from main with all four exact inputs: `release_sha`, `version`, `ios_build_number`, and
 `android_version_code`. Its default `action=plan` reads stores and validates the pair.
 There is no push trigger, schedule, merge-back discovery, or automatic public retry.
 
@@ -688,19 +834,21 @@ gh workflow run mobile-store-submit.yml --ref main \
   -f ios_build_number=<build> -f android_version_code=<version-code>
 ```
 
-Inspect that plan, then dispatch the same explicit inputs with `action=submit`.
-`STORE_AUTO_SUBMIT=off` is a repository-scoped emergency stop: even a submit dispatch
-becomes read-only while it is set. Clear it only when intentionally enabling manual
-public submissions. The selected source must be in main, each immutable tester build
-must be contained in that source, and both platform fingerprints must match. A newer
-build is never silently substituted for a requested build.
+Agents hand off that plan to the release owner, who makes the final iOS submission
+by clicking in App Store Connect. Use the separate draft and metadata workflows
+for preparation; do not dispatch the combined workflow with `action=submit`.
+That existing write path sets iOS to AFTER_APPROVAL and submits its review snapshot,
+so it bypasses the required owner click. It also releases Android at 100%; use
+Android Production Release below for an independent Play submission.
 
-The iOS path prepares the exact build, reads readiness, sets AFTER_APPROVAL, reads that
-back, plans a review snapshot, and submits that exact snapshot. Android releases the
-exact selected internal versionCode to production at 100%, preserving Play review and
-managed-publishing requirements. If a newer tester upload replaced the selected
-internal build, choose the current candidate or use Play Console; the workflow stops.
-A busy store is reported as deferred; retry requires another explicit dispatch.
+Keep `STORE_AUTO_SUBMIT=off`. This repository-scoped emergency stop makes even a
+combined submit dispatch read-only. It does not disable every other submission
+tool, so agents must also obey the owner-click rule. The selected source must be
+in main, each immutable tester build must be contained in that source, and both
+platform fingerprints must match. A newer build is never silently substituted
+for a requested build. If a newer tester upload replaced the selected internal
+build, choose the current candidate or use Play Console; the workflow stops.
+A busy store is reported as deferred.
 
 All public writes keep their existing queued store locks and identity checks. Rejected
 versions, custom product pages, staged rollouts, and release-control changes remain
@@ -709,11 +857,11 @@ workflow: see Phased release: hold at 5% (below).
 
 ### Submitting by hand
 
-The manual tools remain for anything the combined manual workflow does not cover:
+The release owner can use these tools for the final submission:
 
-- **App Store Connect:** confirm the attached TestFlight build, metadata and
-  screenshots, then submit it for review (or use App Store Review Submission,
-  below).
+- **App Store Connect:** the release owner confirms the attached TestFlight build,
+  metadata and screenshots, then clicks the final submission for review.
+  App Store Review Submission, below, can prepare a read-only app-version plan.
 - **Google Play:** dispatch **Android Production Release**
   (`mobile-store-android-production.yml`) on `main` with the exact published
   internal versionCode. Its default is a GET-only plan; select `apply` to
@@ -797,16 +945,15 @@ The combined Mobile Store Submission (above) can't start a phased release: it
 releases Android at 100%, and Android Production Release can't shrink a completed
 release afterwards. Listing text pushes keep an App Store phased release the
 version already has (#7226) but never create one. So a phased release goes
-through the two single-store workflows, Android first:
+through Android Production Release and App Store Connect, Android first:
 
 1. **Release Android at 5%.** Dispatch Android Production Release (above) with
    the exact versionCode, `rollout_percent=5` and `apply`, before anything else
-   writes Android production. If the combined submission runs for the same build
-   pair later, it reports Android `done` (production already carries the build)
-   and leaves Android alone.
-2. **Submit iOS with phased release on.** Turn on phased release for automatic
-   updates on the version in App Store Connect, then submit with App Store Review
-   Submission (below). Later listing text pushes keep it on (#7226); each run's
+   writes Android production. Keep the combined submission workflow plan-only;
+   its submit action also submits the iOS app version.
+2. **Submit iOS with phased release on.** The release owner turns on phased release
+   for automatic updates on the version in App Store Connect, then clicks the final
+   review submission there. Later listing text pushes keep it on (#7226); each run's
    step summary says "Phased release: on for <version>". Don't switch it while a
    listing push is running, because the push reads it once at the start, and
    check it is still on right before you submit. Apple's percentage covers
@@ -860,12 +1007,15 @@ the alert source's SQL, and the `2.6.0` floor on the dashboard's charts. What
 each chart and prop means: `docs/analytics/growth-metrics.md`, "Connect release watch
 (2.7)".
 
-### Submit reviewed Apple content
+### Plan reviewed Apple content and submit CPP-only changes
 
-The combined manual submission (above) runs these same helpers: the release control
-helper in its after-approval mode (`STORE_RELEASE_TYPE=AFTER_APPROVAL`), then the
-review helper with `release_type:AFTER_APPROVAL`. Everything below describes the
-hand-run flow, which still holds the release for a manual release (`MANUAL`).
+For a public app version, use these helpers only to prepare a plan and handoff;
+the release owner clicks final review submission in App Store Connect. The
+combined workflow's existing `action=submit` path is not part of this handoff.
+CPP-only reviews do not submit the app version and may still use the separate
+owner-operated submission tool described below. The hand-run helpers default to
+holding the approved app for manual release (`MANUAL`); release timing is separate
+from the final review-submission click.
 
 If the independent audit reports `AFTER_APPROVAL`, dispatch **Apple Manual Release
 Control** (`mobile-store-release-control.yml`) on `main` with the exact version and
@@ -880,17 +1030,24 @@ credential-free tests only.
 After screenshot upload, independent image review and metadata readback, dispatch
 **App Store Review Submission** (`mobile-store-review-submission.yml`) on `main`
 with `action=plan`, the exact version/build, and the selected comma-separated
-surfaces (`default,kilter,tension,moonboard,spray`). Download the `store-review`
+surfaces (`default,kilter,tension,moonboard,spray`). Set `release_type` to the
+existing policy reported by the audit (`MANUAL` by default, or `AFTER_APPROVAL`
+for an app-version plan that preserves that setting). This input verifies the
+policy; it does not change release timing. CPP-only selections require `MANUAL`.
+Download the `store-review`
 artifact and check its snapshot against the reviewed source images and copy.
-The default page requires 150 images; each CPP requires 180, across five locales
-and four device slots. Every image must have a source checksum and be fully
-processed. A valid snapshot does not substitute for visual review or comparison
-with the expected source checksums.
+The default page requires 38 images per declared listing locale across five
+device slots, including the Duo. Each CPP requires 36 images per declared CPP
+locale across four device slots. Every image must have a source checksum and be
+fully processed. A valid snapshot does not substitute for visual review or
+comparison with the expected source checksums.
 
-Submit with the same selection and the artifact's `snapshotSha256`. The helper
-rechecks exact metadata, image order/checksums, attached build, current CPP versions,
-keyword membership and review membership before submitting. Submissions containing
-the app version require that exact version as their review context. Standalone CPP
+When the selection includes `default`, hand off the plan for the owner's final
+click in App Store Connect. Never pass `action=submit` for an app-version selection.
+For CPP-only changes (no `default`), the release owner may dispatch `action=submit`
+with the same selection and the artifact's `snapshotSha256`. The helper rechecks
+exact metadata, image order/checksums, attached build, current CPP versions,
+keyword membership and review membership before submitting. Standalone CPP
 submissions use the latest approved app version's review information, as described
 in [Apple's review information rules](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 Every CPP-only plan and submission requires `cpp_review_context_version_id`, the exact approved
@@ -903,9 +1060,10 @@ input when the selected surfaces include `default`.
 An approved context's build may have expired for TestFlight testing; its identity
 and version must still match. The intended release build must remain valid and
 unexpired.
-The helper requires manual app release (MANUAL) unless it is given
-`release_type:AFTER_APPROVAL`, which only the combined manual submission passes, and
-changes no CPP visibility or keywords. Stage CPP assets
+The helper requires manual app release (MANUAL) unless explicitly given
+`release_type:AFTER_APPROVAL` for an app-version selection. Use the same policy
+for a plan and its snapshot-bound action; a changed policy invalidates the plan.
+The helper changes no CPP visibility or keywords. Stage CPP assets
 without assigning search terms that Apple has not approved.
 
 Afterward, read the receipt and repeat the independent audit to confirm actual
@@ -965,11 +1123,12 @@ after the shipped fingerprint moves on.
 
 1. Merge native work into main and wait for its stamp and tester builds of the open version.
 2. Check Discord Users assignment, beta-review state, and Android tester availability.
-3. QA the exact uploaded candidates and inspect their drafts, listing, and screenshots.
+3. QA the exact uploaded candidates, complete [minimum OS exploratory testing](#minimum-os-exploratory-testing)
+   and inspect their drafts, listing, and screenshots.
 4. Plan the explicit build pair, then submit it in phases: Android at 5% through
-   Android Production Release first, then iOS with phased release on through App
-   Store Review Submission (Phased release: hold at 5%, above). The combined manual
-   workflow releases Android at 100%.
+   Android Production Release first, then the release owner submits iOS in App
+   Store Connect with phased release on (Phased release: hold at 5%, above).
+   Keep the combined workflow plan-only; its submit action submits iOS too.
 5. Confirm public availability and immutable accepted-build anchors after store approval.
    The anchor closes the version; the next native merge opens the next patch.
 6. Hold the phased release at 5% until the connect alerts stay quiet for 48 hours
@@ -982,6 +1141,30 @@ Only main requires release workflow access; there is no separate native-release 
 or environment. Keep `build-*`, `fingerprint-*`, and `release/*` tags protected.
 Historical release-branch PRs remain part of changelog discovery because their base
 branch does not change when their commits enter main. Do not squash away that ancestry.
+
+### Check the Reel and beta screenshots
+
+Local iOS view stories keep the original capture filenames. The former search
+position now shows the beta picker. Check capture 7 on Kilter, 6 on MoonBoard
+and Tension, and 8 on Spray. Older recorded replays still show the original
+filters at those positions.
+
+For the 2.9.0 Kilter and MoonBoard drafts, move the Reel sticker to position 3
+in App Store Connect after staging. Playlists move to position 4. Keep the
+first two board shots and the relative order of all remaining screenshots.
+Verify all nine image IDs and their order across five locales and four display
+sizes per page. Generate a fresh review plan after reordering. The local capture
+filenames alone cannot confirm the order on Apple.
+
+Compare the first climb in the native picker with the climb above it. Kilter
+and Tension can match a quoted name in the Reel caption. MoonBoard and Spray
+show a recent ascent for manual selection. The board stickers use the same
+renderer as the Reel export. Spray uses the wall photo from the native
+climb view because that board has no sticker option.
+
+Check the grade, angle, selected holds and first row on iPhone and iPad
+in each locale. A change to the story, rendering inputs or captions requires
+a fresh capture. A local capture does not qualify as a retained replay.
 
 ### Stage the exact reviewed CPP replay
 
@@ -1154,3 +1337,13 @@ testing with `completed` (100%) and the strict review guard. Google accepted
 the commit. Its independent summary returned HTTP 204 and then quota exceeded,
 so publication and delivery to individual testers were not verified. Check
 Publishing overview and the open-testing track before promising availability.
+
+### December 2026 rollback to 2.8.3
+
+Formatting the fingerprint config and two plugins in #8515 changed both native fingerprints.
+While the latest stamp is the expired 2.8.4 bump (`c9b7614e1c`) and the app
+version is 2.8.3, coordination compares both fingerprints with the accepted
+2.8.3 stamp (`c83ff447f3`). Recovery uses its existing uploads. The expired
+source cannot rebuild. Build tags retain their reservations. The next native
+change goes through normal version planning. The iOS 16/17 launch fix restores
+the three brace edits and removes their lint exception as part of that native release.

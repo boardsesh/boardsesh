@@ -198,8 +198,11 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
     }
     // The page sits below the whole dark ladder; in light it sits above it.
     const pageLuminance = relativeLuminance(parseColor(surfaces.background));
-    if (scheme === 'dark') expect(pageLuminance).toBeLessThan(luminances[0]);
-    else expect(pageLuminance).toBeGreaterThan(luminances[0]);
+    if (scheme === 'dark') {
+      expect(pageLuminance).toBeLessThan(luminances[0]);
+    } else {
+      expect(pageLuminance).toBeGreaterThan(luminances[0]);
+    }
   });
 
   it('keeps every Material neutral at chroma 0 (R = G = B)', () => {
@@ -277,9 +280,11 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
     const menu = scheme === 'dark' ? containers.high : containers.base;
     expect(overrides.surfaceContainer).toBe(toComposeRgbaHex(menu));
     // Dark lifts above the card (M3's dark direction); light sinks below white.
-    if (scheme === 'dark')
+    if (scheme === 'dark') {
       expect(relativeLuminance(parseColor(menu))).toBeGreaterThan(relativeLuminance(parseColor(card)));
-    else expect(relativeLuminance(parseColor(menu))).toBeLessThan(relativeLuminance(parseColor(card)));
+    } else {
+      expect(relativeLuminance(parseColor(menu))).toBeLessThan(relativeLuminance(parseColor(card)));
+    }
   });
 });
 

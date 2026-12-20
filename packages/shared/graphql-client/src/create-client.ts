@@ -81,7 +81,9 @@ function guardStaleLazyClose(
 ): typeof WebSocket {
   return class StaleLazyCloseGuardedSocket extends socketImpl {
     close(code?: number, reason?: string): void {
-      if (code === NORMAL_CLOSURE && !isDisposing() && hasLiveOperations()) return;
+      if (code === NORMAL_CLOSURE && !isDisposing() && hasLiveOperations()) {
+        return;
+      }
       super.close(code, reason);
     }
   };
@@ -121,11 +123,18 @@ export function createGraphQLClient(options: CreateGraphQLClientOptions): Extend
         )
       : webSocketImpl;
 
-  const resolvedConnectionParams = connectionParamsProvider
-    ? connectionParamsProvider
-    : authToken
-      ? { authToken }
-      : undefined;
+  const selectConnectionParams = () => {
+    if (connectionParamsProvider) {
+      return connectionParamsProvider;
+    }
+    if (authToken) {
+      return {
+        authToken,
+      };
+    }
+    return undefined;
+  };
+  const resolvedConnectionParams = selectConnectionParams();
 
   const client = createClient({
     url,
@@ -168,7 +177,9 @@ export function createGraphQLClient(options: CreateGraphQLClientOptions): Extend
       liveOperations += 1;
       let counted = true;
       const stopCounting = () => {
-        if (!counted) return;
+        if (!counted) {
+          return;
+        }
         counted = false;
         liveOperations -= 1;
       };

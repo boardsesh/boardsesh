@@ -7,7 +7,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { useLightbulbControl } from '../ble/use-lightbulb-control';
-import { getBleLightbulbLabelKind } from '../ble/ble-lightbulb-button-state';
 import { useBleControlSheet } from '../../providers/ble-control-sheet-provider';
 import { hapticLight } from '../../lib/haptics';
 import { useBulbDriveTap } from '../queue-control/bar-bulb-tap';
@@ -46,7 +45,9 @@ export function LightbulbToolbarAction() {
     [canOpenControls, onLongPress],
   );
 
-  if (!available) return null;
+  if (!available) {
+    return null;
+  }
 
   return (
     <GlassToolbarAction
@@ -85,21 +86,19 @@ export function LightbulbToolbarAction() {
  * "Stop driving". With no drive it connects or hangs up, as before.
  */
 export function useToolbarLightbulb() {
-  const { t: tCommon } = useTranslation('common');
   const { t: tSettings } = useTranslation('settings');
   const { open: openControls } = useBleControlSheet();
   const {
-    bluetooth,
+    available,
     lit,
     localConnected,
     ledless,
     inAppBoardConnection,
     onPress,
     onLongPress,
-    pressAction,
-    holderIsAuthoritative,
+    accessibilityLabel: actionLabel,
+    drivingAccessibilityLabel,
   } = useLightbulbControl({ surface: 'toolbar', onOpenControls: openControls });
-  const labelKind = getBleLightbulbLabelKind(pressAction, holderIsAuthoritative);
   const { driving, takeTap } = useBulbDriveTap({
     drivesTheWall: phoneDrivesTheWall({ inAppBoardConnection, localConnected, ledless }),
     linked: localConnected,
@@ -108,33 +107,19 @@ export function useToolbarLightbulb() {
 
   const handlePress = useCallback(() => {
     // A stop buzzes on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
+    if (takeTap()) {
+      return;
+    }
     hapticLight();
     onPress();
   }, [takeTap, onPress]);
 
-  // On a wall with no light kit there is no Bluetooth link to describe, so the
-  // label names the two states that DO exist there: holding the wall or not.
-  let accessibilityLabel: string;
-  if (driving) {
-    accessibilityLabel = tSettings('ble.barControl.stopDrivingLabel');
-  } else if (labelKind === 'releaseWall') {
-    accessibilityLabel = tSettings('ble.releaseWall');
-  } else if (labelKind === 'takeWall') {
-    accessibilityLabel = tSettings('ble.takeWall');
-  } else if (labelKind === 'relay') {
-    accessibilityLabel = tSettings('ble.relayToWall');
-  } else if (labelKind === 'peerDriving') {
-    accessibilityLabel = tSettings('ble.peerDrivingBoard');
-  } else {
-    accessibilityLabel =
-      labelKind === 'disconnect' ? tCommon('lightControl.disconnect') : tSettings('ble.connectBoard');
-  }
+  const accessibilityLabel = driving ? drivingAccessibilityLabel : actionLabel;
 
   const accessibilityHint = driving ? tSettings('ble.barControl.stopDrivingHint') : undefined;
 
   return {
-    available: bluetooth != null,
+    available,
     lit,
     localConnected,
     onLongPress,

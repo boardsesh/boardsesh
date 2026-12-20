@@ -4,7 +4,7 @@ import { View, ScrollView, StyleSheet, useWindowDimensions } from 'react-native'
 import { useDeviceLayout } from '../../hooks/use-device-layout';
 import { PointAnchoredPopover } from '../navigation/PointAnchoredPopover';
 import type { WindowAnchorPoint } from '../navigation/AnchoredPopover.types';
-import BottomSheet from '@expo/ui/community/bottom-sheet';
+import BottomSheet from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
 import type { BoardName, HoldState, LitUpHoldsMap } from '@boardsesh/shared-schema';
 import { Sheet } from '../Sheet';
@@ -78,7 +78,9 @@ export function HoldRoleSheet({
   const popoverPoint = presentationRef.current.point;
 
   useEffect(() => {
-    if (usesPopover) return;
+    if (usesPopover) {
+      return;
+    }
     if (holdId != null) {
       sheetRef.current?.snapToIndex(0);
     } else {
@@ -92,7 +94,9 @@ export function HoldRoleSheet({
   const paintRoles = useMemo(() => getPaintRoles(boardName), [boardName]);
 
   const handleSelect = (role: BrushRole) => {
-    if (holdId == null) return;
+    if (holdId == null) {
+      return;
+    }
     hapticSelection();
     onSelectRole(holdId, role);
     onClose();
@@ -154,7 +158,7 @@ export function HoldRoleSheet({
       </View>
     </View>
   );
-  if (usesPopover && popoverPoint)
+  if (usesPopover && popoverPoint) {
     return (
       <PointAnchoredPopover
         point={popoverPoint}
@@ -171,6 +175,7 @@ export function HoldRoleSheet({
         }
       />
     );
+  }
 
   return (
     <Sheet ref={sheetRef} snapPoints={snapPoints} onClose={onClose} enablePanDownToClose scrollable>

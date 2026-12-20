@@ -9,15 +9,23 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 // oxlint-disable-next-line no-restricted-imports -- raw postgres-js sql usage; migrate to drizzle
 import { rowsFromResult, sql } from '@/app/lib/db/db';
-import { getGradeLabel, privateSafeFirstAscentAt, privateSafeFirstAscentName } from '@boardsesh/db/queries';
-import { sql as drizzleSql } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
+import {
+  getGradeLabel,
+  privateSafeFirstAscentAt,
+  privateSafeFirstAscentName,
+  unavailableCatalogClimbCondition,
+} from '@boardsesh/db/queries';
+import { and, eq, isNull, not, or, sql as drizzleSql } from 'drizzle-orm';
+import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
+import { boardClimbs } from '@boardsesh/db/schema';
+import { hidesWithdrawnCatalogClimbs } from '@boardsesh/board-config';
 
 import type { Climb, ParsedBoardRouteParametersWithUuid, BoardName, LayoutId, Size } from '../types';
 import { getSizesForLayoutId, getAllLayouts, getSetsForLayoutAndSize } from '@/app/lib/board-constants';
 import { resolveClimbNoMatch } from '@/app/lib/no-match-climb';
 import { withReadDeadline } from '@/app/lib/db/read-deadline';
 import { remainingReadBudgetMs } from '@/app/lib/db/request-read-budget';
+import { withClimbStage } from '@/app/lib/observability/climb-performance';
 
 /**
  * Thrown by the cached executor for a genuinely missing row, and translated back
@@ -66,13 +74,11 @@ async function fetchClimbFromDb(
   angle: number,
   requestedClimbUuid: string,
 ): Promise<Climb> {
-  // Direct-by-UUID lookups intentionally do NOT filter `frames_count = 1`.
-  // Search/dedupe still skip multi-frame climbs (see queries/climbs/*),
-  // but the player needs to be able to render them when a URL points at one.
-  const result = rowsFromResult<Climb & { difficulty_id: number | null }>(
-    await withReadDeadline(
-      'climb-select',
-      sql`
+  return withClimbStage('climb.db', async () => {
+    // Direct-by-UUID lookups intentionally do NOT filter `frames_count = 1`.
+    // Search/dedupe still skip multi-frame climbs (see queries/climbs/*),
+    // but the player needs to be able to render them when a URL points at one.
+    const climbQuery = new PgDialect().sqlToQuery(drizzleSql`
         WITH resolved_climb AS NOT MATERIALIZED (
           SELECT CASE
             WHEN EXISTS (
@@ -111,7 +117,7 @@ async function fetchClimbFromDb(
         CASE WHEN climb_stats.benchmark_difficulty > 0 AND climb_stats.benchmark_difficulty <> 'NaN'::double precision
           THEN climb_stats.benchmark_difficulty::text ELSE NULL END as benchmark_difficulty,
         climbs.is_draft, climbs.is_hidden, climbs.created_at, climbs.published_at, climbs.characteristics,
-        climbs.compatible_size_ids as "compatibleSizeIds"
+        climbs.compatible_size_ids as "compatibleSizeIds", climbs.required_set_ids as "requiredSetIds"
         FROM resolved_climb
         INNER JOIN board_climbs climbs ON climbs.uuid = resolved_climb.uuid
         LEFT JOIN board_climb_stats climb_stats
@@ -123,18 +129,26 @@ async function fetchClimbFromDb(
         -- A draft is its owner's alone, and this read has no viewer: it backs
         -- public pages and a cache keyed on the uuid. NULL is not a draft.
         AND climbs.is_draft IS NOT TRUE
+        AND NOT ${unavailableCatalogClimbCondition(drizzleSql`climbs.`)}
         limit 1
-      `,
-      remainingReadBudgetMs(),
-    ),
-  );
-  const row = result[0];
-  if (!row) throw new ClimbRowMissingError(requestedClimbUuid);
-  return {
-    ...row,
-    difficulty: getGradeLabel(row.difficulty_id),
-    is_no_match: resolveClimbNoMatch(boardName, row.characteristics, row.description),
-  } as Climb;
+      `);
+    const result = rowsFromResult<Climb & { difficulty_id: number | null }>(
+      await withReadDeadline(
+        'climb-select',
+        sql.unsafe(climbQuery.sql, climbQuery.params as Parameters<typeof sql.unsafe>[1]),
+        remainingReadBudgetMs(),
+      ),
+    );
+    const row = result[0];
+    if (!row) {
+      throw new ClimbRowMissingError(requestedClimbUuid);
+    }
+    return {
+      ...row,
+      difficulty: getGradeLabel(row.difficulty_id),
+      is_no_match: resolveClimbNoMatch(boardName, row.characteristics, row.description),
+    } as Climb;
+  });
 }
 
 /**
@@ -163,9 +177,38 @@ async function cachedClimbFetch(
       tags: [`climb-${climbUuid}`],
     })(boardName, layoutId, angle, climbUuid);
   } catch (error) {
-    if (error instanceof ClimbRowMissingError) return null;
+    if (error instanceof ClimbRowMissingError) {
+      return null;
+    }
     throw error;
   }
+}
+
+/** Catalogue withdrawals and Quantum model release rules apply even while content is cached.
+ * Check the resolved canonical identity on every request, outside unstable_cache.
+ * A failed read rejects rather than falling back to previously public content. */
+async function isClimbCurrentlyPublic(boardName: BoardName, climbUuid: string): Promise<boolean> {
+  const query = new QueryBuilder()
+    .select({ uuid: boardClimbs.uuid })
+    .from(boardClimbs)
+    .where(
+      and(
+        eq(boardClimbs.boardType, boardName),
+        eq(boardClimbs.uuid, climbUuid),
+        or(isNull(boardClimbs.isDraft), eq(boardClimbs.isDraft, false)),
+        not(unavailableCatalogClimbCondition()),
+      ),
+    )
+    .limit(1)
+    .toSQL();
+  const rows = rowsFromResult<{ uuid: string }>(
+    await withReadDeadline(
+      'climb-current-visibility',
+      sql.unsafe(query.sql, query.params as Parameters<typeof sql.unsafe>[1]),
+      remainingReadBudgetMs(),
+    ),
+  );
+  return rows.length > 0;
 }
 
 /**
@@ -181,16 +224,30 @@ async function cachedClimbFetch(
  */
 const getClimbCached = cache(
   async (boardName: BoardName, layoutId: LayoutId, angle: number, climbUuid: string): Promise<Climb | null> => {
-    const climb = await cachedClimbFetch(boardName, layoutId, angle, climbUuid);
-    if (!climb || climb.uuid === climbUuid) return climb;
-    // An alias URL. The entry above is keyed and tagged on the alias uuid, and
-    // `revalidate-climb` only ever clears `climb-${canonical}`, so an edit to
-    // the canonical climb would sit behind the alias URL for up to an hour.
-    // Keep only the mapping from that entry and serve the row from the
-    // canonical's own entry, which the revalidate does clear. Alias URLs are
-    // rare (the sitemap never emits them), so the extra read on a cold alias
-    // entry is cheap. There are no alias chains, so one hop is enough.
-    return cachedClimbFetch(boardName, layoutId, angle, climb.uuid);
+    return withClimbStage('climb.read', async () => {
+      let climb = await cachedClimbFetch(boardName, layoutId, angle, climbUuid);
+      if (!climb) {
+        return null;
+      }
+      // An alias URL. The entry above is keyed and tagged on the alias uuid, and
+      // `revalidate-climb` only ever clears `climb-${canonical}`, so an edit to
+      // the canonical climb would sit behind the alias URL for up to an hour.
+      // Keep only the mapping from that entry and serve the row from the
+      // canonical's own entry, which the revalidate does clear. Alias URLs are
+      // rare (the sitemap never emits them), so the extra read on a cold alias
+      // entry is cheap. There are no alias chains, so one hop is enough.
+      if (climb.uuid !== climbUuid) {
+        climb = await cachedClimbFetch(boardName, layoutId, angle, climb.uuid);
+      }
+      if (
+        climb &&
+        (boardName === 'quantum' || hidesWithdrawnCatalogClimbs(boardName)) &&
+        !(await isClimbCurrentlyPublic(boardName, climb.uuid))
+      ) {
+        return null;
+      }
+      return climb;
+    });
   },
 );
 
@@ -234,22 +291,23 @@ async function fetchClimbStatsForAllAnglesFromDb(
   boardName: BoardName,
   climbUuid: string,
 ): Promise<ClimbStatsForAngle[]> {
-  // The first ascent is a tick projection, not the stored `fa_username`: for a
-  // climb set on Boardsesh the stored name is the earliest sender whatever their
-  // tick or account privacy, and after the author deletes their account it may
-  // be theirs. This page has no viewer, so it credits the earliest send an
-  // anonymous visitor may read, and dates that same send. Manufacturer climbs
-  // keep their stored credit. On the primary: tick audiences are privacy rules.
-  //
-  // The projection is built with drizzle and rendered to text, then run through
-  // postgres.js `unsafe`, so the read deadline can still `.cancel()` a
-  // timed-out statement (a drizzle `execute` promise has no cancel).
-  const firstAscentStats = {
-    boardType: drizzleSql`climb_stats.board_type`,
-    climbUuid: drizzleSql`climb_stats.climb_uuid`,
-    angle: drizzleSql`climb_stats.angle`,
-  };
-  const statsQuery = new PgDialect().sqlToQuery(drizzleSql`
+  return withClimbStage('climb.angles.db', async () => {
+    // The first ascent is a tick projection, not the stored `fa_username`: for a
+    // climb set on Boardsesh the stored name is the earliest sender whatever their
+    // tick or account privacy, and after the author deletes their account it may
+    // be theirs. This page has no viewer, so it credits the earliest send an
+    // anonymous visitor may read, and dates that same send. Manufacturer climbs
+    // keep their stored credit. On the primary: tick audiences are privacy rules.
+    //
+    // The projection is built with drizzle and rendered to text, then run through
+    // postgres.js `unsafe`, so the read deadline can still `.cancel()` a
+    // timed-out statement (a drizzle `execute` promise has no cancel).
+    const firstAscentStats = {
+      boardType: drizzleSql`climb_stats.board_type`,
+      climbUuid: drizzleSql`climb_stats.climb_uuid`,
+      angle: drizzleSql`climb_stats.angle`,
+    };
+    const statsQuery = new PgDialect().sqlToQuery(drizzleSql`
     SELECT
       climb_stats.angle,
       COALESCE(climb_stats.ascensionist_count, 0) as ascensionist_count,
@@ -279,17 +337,18 @@ async function fetchClimbStatsForAllAnglesFromDb(
     )
     ORDER BY climb_stats.angle ASC
   `);
-  const result = rowsFromResult<ClimbStatsForAngle & { difficulty_id: number | null }>(
-    await withReadDeadline(
-      'climb-stats-all-angles',
-      sql.unsafe(statsQuery.sql, statsQuery.params as Parameters<typeof sql.unsafe>[1]),
-      remainingReadBudgetMs(),
-    ),
-  );
-  return result.map((row) => ({
-    ...row,
-    difficulty: getGradeLabel(row.difficulty_id),
-  })) as ClimbStatsForAngle[];
+    const result = rowsFromResult<ClimbStatsForAngle & { difficulty_id: number | null }>(
+      await withReadDeadline(
+        'climb-stats-all-angles',
+        sql.unsafe(statsQuery.sql, statsQuery.params as Parameters<typeof sql.unsafe>[1]),
+        remainingReadBudgetMs(),
+      ),
+    );
+    return result.map((row) => ({
+      ...row,
+      difficulty: getGradeLabel(row.difficulty_id),
+    })) as ClimbStatsForAngle[];
+  });
 }
 
 /**
@@ -307,18 +366,20 @@ async function fetchClimbStatsForAllAnglesFromDb(
  */
 export const getClimbStatsForAllAngles = cache(
   async (boardName: BoardName, climbUuid: string): Promise<ClimbStatsForAngle[]> => {
-    const angleStats: readonly (ClimbStatsForAngle | null | undefined)[] = await unstable_cache(
-      fetchClimbStatsForAllAnglesFromDb,
-      ['climb-stats-all-angles', boardName, climbUuid],
-      {
-        revalidate: 3600,
-        tags: [`climb-${climbUuid}`],
-      },
-    )(boardName, climbUuid);
-    // A failed streamed read used to leave holes in the driver's next result.
-    // JSON caching turns those holes into null. Normalize AFTER the cache so
-    // already-stored entries cannot crash canonical selection or the page.
-    return angleStats.filter((stats) => stats != null);
+    return withClimbStage('climb.angles.read', async () => {
+      const angleStats: readonly (ClimbStatsForAngle | null | undefined)[] = await unstable_cache(
+        fetchClimbStatsForAllAnglesFromDb,
+        ['climb-stats-all-angles', boardName, climbUuid],
+        {
+          revalidate: 3600,
+          tags: [`climb-${climbUuid}`],
+        },
+      )(boardName, climbUuid);
+      // A failed streamed read used to leave holes in the driver's next result.
+      // JSON caching turns those holes into null. Normalize AFTER the cache so
+      // already-stored entries cannot crash canonical selection or the page.
+      return angleStats.filter((stats) => stats != null);
+    });
   },
 );
 

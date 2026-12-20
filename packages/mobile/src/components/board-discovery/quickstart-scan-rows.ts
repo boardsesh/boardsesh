@@ -67,8 +67,12 @@ export function quickstartLookupState({
   /** The lookup, or the climber's saved serial choices, are still loading. */
   resolving: boolean;
 }): QuickstartLookupState {
-  if (serialCount === 0) return 'none';
-  if (hasResult) return resolving ? 'pending' : 'resolved';
+  if (serialCount === 0) {
+    return 'none';
+  }
+  if (hasResult) {
+    return resolving ? 'pending' : 'resolved';
+  }
   return failed ? 'failed' : 'pending';
 }
 
@@ -100,13 +104,19 @@ export function carryDrawnAnswer({
   /** The answer for the serials heard now when `resolved`, else the last one drawn. */
   drawn: QuickstartSerialAnswer | null;
 }): { lookup: QuickstartLookupState; answer: QuickstartSerialAnswer | null } {
-  if (lookup === 'none') return { lookup, answer: null };
+  if (lookup === 'none') {
+    return { lookup, answer: null };
+  }
   const answeredThisScan =
     drawn !== null &&
     drawn.serials.length <= serials.length &&
     drawn.serials.every((serial, index) => serials[index] === serial);
-  if (!answeredThisScan) return { lookup, answer: null };
-  if (lookup === 'pending') return { lookup: 'updating', answer: drawn };
+  if (!answeredThisScan) {
+    return { lookup, answer: null };
+  }
+  if (lookup === 'pending') {
+    return { lookup: 'updating', answer: drawn };
+  }
   return { lookup, answer: drawn };
 }
 
@@ -119,8 +129,22 @@ export type QuickstartRowRecognition = 'serial' | 'device_id';
 export type QuickstartRow =
   /** A board we can name. Tap to make it active. */
   | { kind: 'board'; key: string; board: UserBoard; rssi: number | null; recognizedBy: QuickstartRowRecognition }
-  /** A serial nobody has saved a board for. */
-  | { kind: 'unknown_setup'; key: string; boardType: BoardName; rssi: number | null }
+  /**
+   * Serials nobody has saved a board for, one row per board type. `serials`
+   * are every serial of that type heard that no saved board answers for,
+   * looked up or not, in the order heard; `serialLessBoxCount` the bare-name
+   * boxes of that type heard, which could be the same wall. With exactly one
+   * box behind the row, the builder can open with its serial filled in
+   * (`builderSerialForRow`).
+   */
+  | {
+      kind: 'unknown_setup';
+      key: string;
+      boardType: BoardName;
+      rssi: number | null;
+      serials: readonly string[];
+      serialLessBoxCount: number;
+    }
   /** A MoonBoard. Its controller never says which layout it drives. */
   | { kind: 'moonboard'; key: string; boardType: BoardName; rssi: number | null; deviceId: string | null }
   /** An Aurora box that advertises only its type, no serial. */
@@ -137,14 +161,20 @@ type GroupedRowKind = 'unknown_setup' | 'moonboard' | 'bare_name';
  * the signal cannot say which one the climber is standing at.
  */
 function soleDeviceId(deviceIds: ReadonlySet<string> | undefined): string | null {
-  if (!deviceIds || deviceIds.size !== 1) return null;
+  if (!deviceIds || deviceIds.size !== 1) {
+    return null;
+  }
   const [deviceId] = deviceIds;
   return deviceId ?? null;
 }
 
 function strongest(current: number | null | undefined, next: number | null): number | null {
-  if (current === undefined || current === null) return next;
-  if (next === null) return current;
+  if (current === undefined || current === null) {
+    return next;
+  }
+  if (next === null) {
+    return current;
+  }
   return Math.max(current, next);
 }
 
@@ -168,7 +198,9 @@ function recognizedBoardFor(
   knownBoardsByUuid: ReadonlyMap<string, UserBoard>,
 ): UserBoard | null {
   const recognized = recognizedById.get(normalizeBoardDeviceId(device.deviceId));
-  if (!recognized || recognized.boardType !== device.boardType) return null;
+  if (!recognized || recognized.boardType !== device.boardType) {
+    return null;
+  }
   const board = knownBoardsByUuid.get(recognized.boardUuid);
   return board && toBoardName(board.boardType) === device.boardType ? board : null;
 }
@@ -217,11 +249,16 @@ export function buildQuickstartRows({
   const signalBySerial = new Map<string, number | null>();
   const groupSignal = new Map<string, { kind: GroupedRowKind; boardType: BoardName; rssi: number | null }>();
   const groupDeviceIds = new Map<string, Set<string>>();
+  // Serials a saved board answers for. Every other serial of a type is a box
+  // the unknown_setup row of that type may stand for.
+  const matchedSerials = new Set<string>();
   const recognizedById = indexRecognizedBoardDevices(recognition?.devices ?? []);
   const knownBoardsByUuid = new Map<string, UserBoard>();
   for (const board of recognition?.knownBoards ?? []) {
     const boardUuid = boardUuidOrNull(board.uuid);
-    if (boardUuid) knownBoardsByUuid.set(boardUuid, board);
+    if (boardUuid) {
+      knownBoardsByUuid.set(boardUuid, board);
+    }
   }
   // Keyed by board uuid: two boxes recognised as one board make one row.
   const recognizedBoards = new Map<string, { board: UserBoard; rssi: number | null }>();
@@ -230,7 +267,9 @@ export function buildQuickstartRows({
     const groupKey = `${kind}:${boardType}`;
     const group = groupSignal.get(groupKey);
     groupSignal.set(groupKey, { kind, boardType, rssi: strongest(group?.rssi, rssi) });
-    if (deviceId === undefined) return;
+    if (deviceId === undefined) {
+      return;
+    }
     const deviceIds = groupDeviceIds.get(groupKey) ?? new Set<string>();
     deviceIds.add(deviceId);
     groupDeviceIds.set(groupKey, deviceIds);
@@ -261,17 +300,20 @@ export function buildQuickstartRows({
   const isAnswered = (serial: string): boolean => lookup === 'resolved' || (carriedSerials?.has(serial) ?? false);
 
   if (lookup === 'resolved' || carriesAnswer) {
-    const matchedSerials = new Set<string>();
     // A hidden board found by serial has an empty uuid, so rows key on its
     // serial and config instead (#6552).
     const boardKeys = boardRowKeys(boards);
     for (const [boardIndex, board] of boards.entries()) {
-      if (board.serialNumber) matchedSerials.add(board.serialNumber);
+      if (board.serialNumber) {
+        matchedSerials.add(board.serialNumber);
+      }
       const serialSignal = board.serialNumber ? (signalBySerial.get(board.serialNumber) ?? null) : null;
       // The same board also heard as a recognised box: one row, by serial,
       // with the stronger of the two signals.
       const alsoRecognized = boardUuidOrNull(board.uuid) ? recognizedBoards.get(board.uuid) : undefined;
-      if (alsoRecognized) recognizedBoards.delete(board.uuid);
+      if (alsoRecognized) {
+        recognizedBoards.delete(board.uuid);
+      }
       rows.push({
         kind: 'board',
         key: `board:${boardKeys[boardIndex]}`,
@@ -281,8 +323,12 @@ export function buildQuickstartRows({
       });
     }
     for (const device of devices) {
-      if (device.kind !== 'serial' || !isAnswered(device.serial)) continue;
-      if (matchedSerials.has(device.serial) || !device.boardType) continue;
+      if (device.kind !== 'serial' || !isAnswered(device.serial)) {
+        continue;
+      }
+      if (matchedSerials.has(device.serial) || !device.boardType) {
+        continue;
+      }
       addToGroup('unknown_setup', device.boardType, device.rssi);
     }
   }
@@ -310,7 +356,13 @@ export function buildQuickstartRows({
 
   for (const [groupKey, group] of groupSignal) {
     if (group.kind === 'unknown_setup') {
-      rows.push({ kind: group.kind, key: groupKey, boardType: group.boardType, rssi: group.rssi });
+      rows.push({
+        kind: group.kind,
+        key: groupKey,
+        boardType: group.boardType,
+        rssi: group.rssi,
+        ...boxesOfType(devices, group.boardType, matchedSerials),
+      });
     } else {
       rows.push({
         kind: group.kind,
@@ -323,4 +375,60 @@ export function buildQuickstartRows({
   }
 
   return rows.sort(compareBySignal);
+}
+
+/**
+ * Every box of `boardType` heard that the unknown_setup row may stand for: the
+ * serials no saved board answers for (looked up or not; a Set, since a box
+ * heard twice is one box) and the bare-name boxes of that type, which say no
+ * serial at all.
+ */
+function boxesOfType(
+  devices: readonly QuickstartScanDevice[],
+  boardType: BoardName,
+  matchedSerials: ReadonlySet<string>,
+): { serials: string[]; serialLessBoxCount: number } {
+  const serials = new Set<string>();
+  const serialLessDeviceIds = new Set<string>();
+  for (const device of devices) {
+    if (device.boardType !== boardType) {
+      continue;
+    }
+    if (device.kind === 'serial') {
+      if (!matchedSerials.has(device.serial)) {
+        serials.add(device.serial);
+      }
+    } else if (device.kind === 'bare_name') {
+      serialLessDeviceIds.add(device.deviceId);
+    }
+  }
+  return { serials: [...serials], serialLessBoxCount: serialLessDeviceIds.size };
+}
+
+/**
+ * The serial the builder opens with when the climber says a box it heard but
+ * can't name is their own. Only:
+ * - an unknown_setup row (MoonBoards and bare-name boxes advertise none);
+ * - once the lookup has answered every serial heard (`resolved`): an
+ *   unanswered one may be a second unsaved box;
+ * - when exactly one box of that type was heard, counting every unsaved
+ *   serial and every bare-name box of the type;
+ * - when the scan listened long enough for "one" to mean one
+ *   (`listenedLongEnoughForSoleBox`).
+ * With two boxes of a type in range the signal can't say which one the
+ * climber stands at, so the field stays empty rather than guess. The
+ * builder's serial checks still run on what it fills.
+ */
+export function builderSerialForRow(
+  row: Extract<QuickstartRow, { kind: 'unknown_setup' | 'moonboard' | 'bare_name' }>,
+  soleBoxHeardLongEnough: boolean,
+  lookup: QuickstartLookupState,
+): string | null {
+  if (row.kind !== 'unknown_setup' || lookup !== 'resolved' || !soleBoxHeardLongEnough) {
+    return null;
+  }
+  if (row.serials.length !== 1 || row.serialLessBoxCount !== 0) {
+    return null;
+  }
+  return row.serials[0] ?? null;
 }

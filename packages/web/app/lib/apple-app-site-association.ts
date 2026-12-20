@@ -38,8 +38,22 @@ export const APPLE_APP_ID = '9L3HKPZBH3.com.boardsesh.app';
  * claimed consent link would land on Home and the partner's sign-in would never
  * finish. Phones pick up this file days after it changes (see the route), so
  * these entries have to be live at least a week before those pages ship.
+ *
+ * The last entry is a climber's shared month (`/profile/{id}/recap/{month}`).
+ * The app has the profile screen but no recap screen yet, so a claimed link would
+ * open the profile at best and Home at worst, and the visitor would never see the
+ * month they were sent. Apple's `*` crosses slashes, so the one wildcard in the
+ * entry stands for the id, and the exclusion it becomes leaves `/profile/{id}`
+ * claimed. Drop it in the release after the app gains the recap route.
  */
-export const WEB_ONLY_PATH_PREFIXES = ['/gym', '/poster', '/oauth', '/developers'] as const;
+export const WEB_ONLY_PATH_PREFIXES = [
+  '/gym',
+  '/poster',
+  '/oauth',
+  '/developers',
+  '/apps',
+  '/profile/*/recap',
+] as const;
 
 /**
  * Exact paths that are web-only, excluded at the root and under every locale
@@ -51,7 +65,13 @@ export const WEB_ONLY_PATH_PREFIXES = ['/gym', '/poster', '/oauth', '/developers
  * this page only: `/auth/login` stays claimed, because the verify-email redirect
  * goes there and has to keep opening the app.
  */
-export const WEB_ONLY_EXACT_PATHS = ['/developers', '/auth/error'] as const;
+export const WEB_ONLY_EXACT_PATHS = [
+  '/developers',
+  '/auth/error',
+  '/apps',
+  '/compare/spray-wall-apps',
+  '/compare/spray-wall-apps/',
+] as const;
 
 /** Non-page paths the OS or a build tool fetches. Never locale-prefixed. */
 const INFRASTRUCTURE_EXCLUSIONS = ['NOT /api/*', 'NOT /_next/*', 'NOT /monitoring', 'NOT /.well-known/*'] as const;

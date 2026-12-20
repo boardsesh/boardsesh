@@ -19,6 +19,8 @@ import {
   addBlock,
   canAddBlock,
   changeBlockType,
+  FIXED_ANGLE_BLOCK_TYPES,
+  WORKOUT_BLOCK_TYPES,
   coolDownSource,
   moveBlock,
   removeBlock,
@@ -38,6 +40,11 @@ const makeBlockId = () => randomUUID();
 
 export type WorkoutBlockListProps = {
   boardName: BoardName | null;
+  /**
+   * The board's angle when the climber can change it, else null: a new Set
+   * angle block starts there, and a board without one offers no Set angle chip.
+   */
+  adjustableAngle?: number | null;
   /** Which size filters the board offers. Keep its identity stable: the cards are memoised. */
   sizeFilters: SizeFilterAvailability;
   selection: GeneratorSelection;
@@ -59,6 +66,7 @@ export function WorkoutBlockList(props: WorkoutBlockListProps) {
 export function WorkoutBlockListView({
   presentation,
   boardName,
+  adjustableAngle = null,
   sizeFilters,
   selection,
   onChange,
@@ -67,6 +75,10 @@ export function WorkoutBlockListView({
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
   const railGrades = useMemo(() => toRailGrades(boardName), [boardName]);
+  const generatorGrades = useMemo(
+    () => railGrades.map((grade) => ({ difficulty_id: grade.difficultyId })),
+    [railGrades],
+  );
   // An initially supplied plan opens its first block.
   const [expandedBlockId, setExpandedBlockId] = useState<string | null>(() => selection.blocks[0]?.id ?? null);
   // The card to scroll into view on its next layout, once it has opened.
@@ -81,17 +93,24 @@ export function WorkoutBlockListView({
   expandedBlockIdRef.current = expandedBlockId;
   const fallbackGradeRef = useRef(getDefaultTargetGrade(boardName));
   fallbackGradeRef.current = getDefaultTargetGrade(boardName);
+  const adjustableAngleRef = useRef(adjustableAngle);
+  adjustableAngleRef.current = adjustableAngle;
+  const blockTypes = adjustableAngle === null ? FIXED_ANGLE_BLOCK_TYPES : WORKOUT_BLOCK_TYPES;
   const onRevealBlockRef = useRef(onRevealBlock);
   onRevealBlockRef.current = onRevealBlock;
 
   const handleToggle = useCallback((blockId: string) => {
     const opening = expandedBlockIdRef.current !== blockId;
-    if (opening) pendingRevealIdRef.current = blockId;
+    if (opening) {
+      pendingRevealIdRef.current = blockId;
+    }
     setExpandedBlockId(opening ? blockId : null);
   }, []);
   const handleTypeChange = useCallback(
     (blockId: string, type: WorkoutBlockType) =>
-      onChange(changeBlockType(selectionRef.current, blockId, type, fallbackGradeRef.current)),
+      onChange(
+        changeBlockType(selectionRef.current, blockId, type, fallbackGradeRef.current, adjustableAngleRef.current),
+      ),
     [onChange],
   );
   const handleBlockChange = useCallback(
@@ -115,13 +134,17 @@ export function WorkoutBlockListView({
     hapticSelection();
     const blockId = makeBlockId();
     const next = addBlock(selectionRef.current, () => blockId, fallbackGradeRef.current);
-    if (next === selectionRef.current) return;
+    if (next === selectionRef.current) {
+      return;
+    }
     pendingRevealIdRef.current = blockId;
     setExpandedBlockId(blockId);
     onChange(next);
   }, [onChange]);
   const handleCardLayout = useCallback((blockId: string, cardView: ViewInstance) => {
-    if (pendingRevealIdRef.current !== blockId) return;
+    if (pendingRevealIdRef.current !== blockId) {
+      return;
+    }
     pendingRevealIdRef.current = null;
     onRevealBlockRef.current?.(cardView);
   }, []);
@@ -144,7 +167,9 @@ export function WorkoutBlockListView({
         </Card>
       ) : (
         blocks.map((block, position) => {
-          const target = block.kind === 'warmUp' ? warmUpTarget(blocks, position) : null;
+          const target = block.kind === 'warmUp' ? warmUpTarget(blocks, position, generatorGrades) : null;
+          // A warm-up ramps to the grade the climber picked, else to where the next block starts.
+          const pickedGrade = block.kind === 'warmUp' ? block.targetGrade : undefined;
           const coolDownFrom = block.kind === 'warmUp' ? coolDownSource(blocks, position) : null;
           return (
             <WorkoutBlockCardView
@@ -155,12 +180,14 @@ export function WorkoutBlockListView({
               canMoveUp={position > 0}
               canMoveDown={position < blocks.length - 1}
               expanded={block.id === expandedBlockId}
-              warmUpTargetGrade={target?.targetGrade ?? null}
+              warmUpTargetGrade={target ? (pickedGrade ?? target.openingGrade) : null}
+              warmUpAutomaticGrade={target?.openingGrade ?? null}
               warmUpTargetBlockNumber={target?.blockNumber ?? null}
               coolDownFromGrade={coolDownFrom?.targetGrade ?? null}
               coolDownFromBlockNumber={coolDownFrom?.blockNumber ?? null}
               boardName={boardName}
               railGrades={railGrades}
+              blockTypes={blockTypes}
               sizeFilters={sizeFilters}
               onToggle={handleToggle}
               onTypeChange={handleTypeChange}

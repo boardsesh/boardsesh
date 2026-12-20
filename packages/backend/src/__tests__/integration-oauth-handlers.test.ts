@@ -14,6 +14,17 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 process.env.NEXTAUTH_SECRET = 'test-secret-for-oauth-handlers';
 process.env.BACKEND_PUBLIC_URL = 'https://backend.test';
 
+const getIntegrationAdmission = vi.fn();
+vi.mock('../integrations/availability', async () => {
+  const actual = await vi.importActual('../integrations/availability');
+  return {
+    IntegrationCapacityError: actual.IntegrationCapacityError,
+    getIntegrationAvailability: vi.fn(() => ({ available: true, unavailableReason: null })),
+    getIntegrationAdmission: (...args) => getIntegrationAdmission(...args),
+  };
+});
+const OPEN_ADMISSION = { available: true, unavailableReason: null, remainingSlots: 3 };
+
 // --- credentials mock ---------------------------------------------------------
 const upsertCredential = vi.fn();
 vi.mock('../integrations/credentials', () => ({
@@ -44,6 +55,7 @@ vi.mock('../redis/client', () => ({
 // Real registry (isSupportedProvider, enum maps) with only getProvider faked so
 // no test needs STRAVA_CLIENT_ID or live fetch.
 const exchangeCode = vi.fn();
+const revoke = vi.fn();
 vi.mock('../integrations/registry', async () => {
   const actual = await vi.importActual('../integrations/registry');
   return {
@@ -57,6 +69,7 @@ vi.mock('../integrations/registry', async () => {
                 redirectUri,
               )}&state=${encodeURIComponent(state)}`,
             exchangeCode: (...args) => exchangeCode(...args),
+            revoke: (...args) => revoke(...args),
             activityUrl: (id) => `https://www.strava.com/activities/${id}`,
           }
         : null,
@@ -103,6 +116,7 @@ const VALID_TOKENS = {
 describe('handleIntegrationOAuthStart', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getIntegrationAdmission.mockResolvedValue(OPEN_ADMISSION);
     redisState.connected = false;
     redisState.setResults = [];
   });
@@ -143,6 +157,15 @@ describe('handleIntegrationOAuthStart', () => {
     expect(location.searchParams.get('redirect_uri')).toBe('https://backend.test/integrations/strava/callback');
     const verifiedState = verifyIntegrationState(location.searchParams.get('state'));
     expect(verifiedState).toMatchObject({ userId: 'user-42', provider: 'strava' });
+  });
+
+  it('sends the climber back to the app when every slot is taken', async () => {
+    getIntegrationAdmission.mockResolvedValueOnce({ available: false, unavailableReason: 'full', remainingSlots: 0 });
+    const handoff = signIntegrationHandoff({ userId: 'user-42', provider: 'strava' });
+    const res = makeRes();
+    await handleIntegrationOAuthStart({}, res, 'strava', startUrl(`?handoff=${encodeURIComponent(handoff)}`));
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.Location).toBe('com.boardsesh.app://integrations/strava?status=error&reason=capacity_full');
   });
 
   it('rejects a replayed handoff when Redis enforces single-use', async () => {
@@ -275,6 +298,37 @@ describe('handleIntegrationOAuthCallback', () => {
     expectDeepLinkError(res, 'persist_failed');
   });
 
+  it('redirects capacity_full when Strava itself is at its athlete limit', async () => {
+    const { IntegrationHttpError } = await import('../integrations/strava');
+    const state = signIntegrationState({ userId: 'user-1', provider: 'strava' });
+    exchangeCode.mockRejectedValueOnce(new IntegrationHttpError('limit', 403, undefined, false, true));
+    const res = makeRes();
+    await handleIntegrationOAuthCallback(
+      {},
+      res,
+      'strava',
+      callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
+    );
+    expectDeepLinkError(res, 'capacity_full');
+    expect(upsertCredential).not.toHaveBeenCalled();
+  });
+
+  it('redirects capacity_full and hands the grant back when the last slot was taken mid-flow', async () => {
+    const { IntegrationCapacityError } = await import('../integrations/availability');
+    const state = signIntegrationState({ userId: 'user-1', provider: 'strava' });
+    exchangeCode.mockResolvedValueOnce(VALID_TOKENS);
+    upsertCredential.mockRejectedValueOnce(new IntegrationCapacityError());
+    const res = makeRes();
+    await handleIntegrationOAuthCallback(
+      {},
+      res,
+      'strava',
+      callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
+    );
+    expectDeepLinkError(res, 'capacity_full');
+    expect(revoke).toHaveBeenCalledWith(VALID_TOKENS.refreshToken);
+  });
+
   it('persists the credential for the state userId and deep-links connected', async () => {
     const state = signIntegrationState({ userId: 'user-42', provider: 'strava' });
     exchangeCode.mockResolvedValueOnce(VALID_TOKENS);
@@ -287,8 +341,26 @@ describe('handleIntegrationOAuthCallback', () => {
     );
 
     expect(exchangeCode).toHaveBeenCalledWith('abc', 'https://backend.test/integrations/strava/callback');
-    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS);
+    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS, { autoSyncOnConnect: false });
     expect(res.statusCode).toBe(302);
     expect(res.headers.Location).toBe('com.boardsesh.app://integrations/strava?status=connected');
+  });
+
+  it('carries the auto-upload disclosure from the handoff through the state to the credential', async () => {
+    const handoff = signIntegrationHandoff({ userId: 'user-42', provider: 'strava', autoSyncOnConnect: true });
+    const startRes = makeRes();
+    getIntegrationAdmission.mockResolvedValueOnce(OPEN_ADMISSION);
+    await handleIntegrationOAuthStart({}, startRes, 'strava', startUrl(`?handoff=${encodeURIComponent(handoff)}`));
+    const state = new URL(startRes.headers.Location).searchParams.get('state');
+    expect(verifyIntegrationState(state)).toMatchObject({ autoSyncOnConnect: true });
+    exchangeCode.mockResolvedValueOnce(VALID_TOKENS);
+    const res = makeRes();
+    await handleIntegrationOAuthCallback(
+      {},
+      res,
+      'strava',
+      callbackUrl(`?code=abc&scope=read,activity:write&state=${encodeURIComponent(state)}`),
+    );
+    expect(upsertCredential).toHaveBeenCalledWith('user-42', 'strava', VALID_TOKENS, { autoSyncOnConnect: true });
   });
 });

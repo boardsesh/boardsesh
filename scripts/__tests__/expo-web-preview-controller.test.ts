@@ -19,7 +19,9 @@ const TRUSTED = 'b'.repeat(40);
 const PREVIOUS = 'c'.repeat(40);
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function fixture() {
@@ -76,9 +78,15 @@ function fixture() {
   const comments: Array<{ id: number; user: { login: string }; body: string }> = [];
   const github = {
     paginate: vi.fn(async (_endpoint: unknown, options: Record<string, unknown>) => {
-      if ('pull_number' in options) return [{ filename: 'packages/mobile/app/index.tsx' }];
-      if ('issue_number' in options) return comments;
-      if ('run_id' in options) return [{ name: `expo-web-preview-42-${HEAD}`, expired: false }];
+      if ('pull_number' in options) {
+        return [{ filename: 'packages/mobile/app/index.tsx' }];
+      }
+      if ('issue_number' in options) {
+        return comments;
+      }
+      if ('run_id' in options) {
+        return [{ name: `expo-web-preview-42-${HEAD}`, expired: false }];
+      }
       return options.task === 'expo-web-preview-request' ? [request] : [];
     }),
     rest: {
@@ -410,8 +418,12 @@ describe('source and artifact provenance', () => {
   it('rejects publishing when the source artifact is missing', async () => {
     const options = fixture();
     options.github.paginate.mockImplementation(async (_endpoint, params) => {
-      if ('run_id' in params) return [];
-      if ('pull_number' in params) return [{ filename: 'packages/mobile/app/index.tsx' }];
+      if ('run_id' in params) {
+        return [];
+      }
+      if ('pull_number' in params) {
+        return [{ filename: 'packages/mobile/app/index.tsx' }];
+      }
       return [options.request] as never;
     });
     await expect(controller.inspectPublish(options)).rejects.toThrow('expected browser artifact');
@@ -517,9 +529,15 @@ describe('reuse and publication', () => {
       payload: { version: 1, prNumber: 42 },
     };
     options.github.paginate.mockImplementation(async (_endpoint, params) => {
-      if ('pull_number' in params) return [{ filename: 'packages/mobile/app/index.tsx' }];
-      if (params.task === 'expo-web-preview') return [previous] as never;
-      if (params.task === 'expo-web-preview-request') return [options.request] as never;
+      if ('pull_number' in params) {
+        return [{ filename: 'packages/mobile/app/index.tsx' }];
+      }
+      if (params.task === 'expo-web-preview') {
+        return [previous] as never;
+      }
+      if (params.task === 'expo-web-preview-request') {
+        return [options.request] as never;
+      }
       return [];
     });
     const fetchPreview = vi.fn(async () =>

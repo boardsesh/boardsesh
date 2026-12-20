@@ -28,6 +28,7 @@ import {
   type ClimbRowPlaylistChipsLeafProps,
 } from './ClimbPlaylistChips';
 import { ClimbRowReservedLine } from './ClimbRowReservedLine';
+import { DirectionStatusPair, formatDirectionPairLabel } from './DirectionStatusPair';
 import {
   CLIMB_ROW_DIRECTION_STATUS,
   CLIMB_ROW_LINE_GAP,
@@ -196,7 +197,6 @@ export type ClimbRowAscentStatusLeafProps = {
    * thumbnail, for the reason given at `reserveSetAngleLine`.
    */
   reserveLine: boolean;
-  allowLabelWrapping?: boolean;
 };
 
 export type ClimbRowFavoriteLeafProps = { climbUuid: string };
@@ -414,7 +414,6 @@ const AscentStatusGlyph = React.memo(function AscentStatusGlyph({
   holdsRevisionNumber,
   knownStatus = null,
   reserveLine,
-  allowLabelWrapping,
 }: ClimbRowAscentStatusLeafProps) {
   // Unconditional hooks keep capability changes safe. The nonmirrorable board
   // keeps its existing aggregate glyph; each mirrorable direction is independent.
@@ -435,7 +434,6 @@ const AscentStatusGlyph = React.memo(function AscentStatusGlyph({
       ascentStatus={shownStatus}
       mirrorStatus={mirrorStatus}
       reserveLine={reserveLine}
-      allowLabelWrapping={allowLabelWrapping}
     />
   );
 });
@@ -448,12 +446,11 @@ export type ClimbAscentStatusViewProps = {
   mirrorStatus: AscentStatusValue | null;
   /** See `ClimbRowAscentStatusLeafProps.reserveLine`. Changes nothing on a board that cannot mirror. */
   reserveLine: boolean;
-  allowLabelWrapping?: boolean;
 };
 
 /**
- * What `AscentStatusGlyph` draws: one glyph beside the grade, or a labelled
- * status per direction on a board that mirrors. Nothing when there is no
+ * What `AscentStatusGlyph` draws: one glyph beside the grade, or a glyph pair
+ * (original, then mirror) on a board that mirrors. Nothing when there is no
  * status, unless the line is reserved: then one line, filled or empty.
  */
 export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
@@ -461,77 +458,41 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
   ascentStatus,
   mirrorStatus,
   reserveLine,
-  allowLabelWrapping = true,
 }: ClimbAscentStatusViewProps) {
   const { t } = useTranslation('climbs');
   const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
-  const statusLabels = useMemo(
-    () => ({
-      flash: t('mobile.climbRow.ascentStatus.flash'),
-      send: t('mobile.climbRow.ascentStatus.send'),
-      attempt: t('mobile.climbRow.ascentStatus.attempt'),
-    }),
-    [t],
-  );
 
   if (!supportsMirroring) {
-    if (!ascentStatus) return null;
+    if (!ascentStatus) {
+      return null;
+    }
     return (
-      <View accessibilityRole="image" accessibilityLabel={statusLabels[ascentStatus]}>
+      <View accessibilityRole="image" accessibilityLabel={t(`mobile.climbRow.ascentStatus.${ascentStatus}`)}>
         <Icon name={ASCENT_STATUS_ICON[ascentStatus]} size={16} color={systemColors.secondaryLabel} />
       </View>
     );
   }
 
-  const hasStatus = !!ascentStatus || !!mirrorStatus;
-  if (!hasStatus && !reserveLine) return null;
-  const directions = [
-    { direction: 'original', status: ascentStatus, label: tSession('mobile.logbook.originalTag') },
-    { direction: 'mirror', status: mirrorStatus, label: tSession('mobile.logbook.mirroredTag') },
-  ];
-  const singleLineLabels = reserveLine || !allowLabelWrapping;
-  const directionStatuses = directions.map(({ direction, status, label }) =>
-    status ? (
-      <View
-        key={direction}
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={t('mobile.climbRow.directionStatus', {
-          direction: label,
-          status: statusLabels[status],
-        })}
-        style={singleLineLabels ? styles.directionStatusInline : styles.directionStatus}
-      >
-        <Icon
-          name={ASCENT_STATUS_ICON[status]}
-          size={CLIMB_ROW_DIRECTION_STATUS.iconSize}
-          color={systemColors.secondaryLabel}
-          textVariant="caption2"
-        />
-        <Text
-          variant="caption2"
-          color={systemColors.secondaryLabel}
-          // One line can only hold its height if neither label wraps.
-          numberOfLines={singleLineLabels ? 1 : undefined}
-          style={singleLineLabels ? styles.directionLabelInline : undefined}
-        >
-          {label}
-        </Text>
-      </View>
-    ) : null,
-  );
-
-  // One line, there from the row's first paint. Empty, it is as tall as a
-  // status: the same caption, and never shorter than the glyph.
-  if (reserveLine) {
-    return (
+  if (!ascentStatus && !mirrorStatus) {
+    // One line, there from the row's first paint, as tall as a filled one.
+    return reserveLine ? (
       <View style={styles.directionStatusLine} testID="climb-row-personal-line">
-        {hasStatus ? directionStatuses : <ClimbRowReservedLine variant="caption2" />}
+        <ClimbRowReservedLine variant="caption2" />
       </View>
-    );
+    ) : null;
   }
-  return <View style={styles.directionStatuses}>{directionStatuses}</View>;
+  return (
+    <View
+      style={styles.directionStatusLine}
+      testID={reserveLine ? 'climb-row-personal-line' : undefined}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={formatDirectionPairLabel(t, tSession, ascentStatus, mirrorStatus)}
+    >
+      <DirectionStatusPair originalStatus={ascentStatus} mirrorStatus={mirrorStatus} />
+    </View>
+  );
 });
 
 /**
@@ -572,14 +533,20 @@ const LiveClimbSubtitle = React.memo(function LiveClimbSubtitle(props: ClimbRowS
 
   // No grade of the climber's own can be in the column, so only a Boardsesh
   // grade there can differ from the community's. That needs no logbook.
-  if (showCommunityGrade && boardseshGradesActive) return <LiveCrowdGradeSubtitle {...props} />;
+  if (showCommunityGrade && boardseshGradesActive) {
+    return <LiveCrowdGradeSubtitle {...props} />;
+  }
 
   // Nothing here depends on a grade: the token is off or the column can only
   // show the community's own, and the marker stays under that grade. On the
   // name line, where the leaf is there for the token alone, that leaves nothing
   // to draw and nothing to subscribe to.
-  if (place === 'nameLine') return null;
-  if (showSends || showRating) return <LiveStatsSubtitle {...props} />;
+  if (place === 'nameLine') {
+    return null;
+  }
+  if (showSends || showRating) {
+    return <LiveStatsSubtitle {...props} />;
+  }
   // The setter alone, which the row already has: no store is read.
   return subtitleView(props, props, null, null);
 });
@@ -735,7 +702,9 @@ export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
   // The same token as in the detail line, in the same grey, after the name and
   // its glyphs. It is not a line: a climb without one draws nothing here.
   if (place === 'nameLine') {
-    if (!communityGrade) return null;
+    if (!communityGrade) {
+      return null;
+    }
     return (
       <Text
         tone="secondary"
@@ -788,12 +757,18 @@ export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
     tokens.push({ drawn: communityGrade, spoken: t('mobile.climbRow.communityGradeAria', { grade: communityGrade }) });
   }
   const stats = [showSends ? sends : null, showRating ? rating : null, showSetter ? setter : null];
-  for (const stat of stats) if (stat !== null) tokens.push({ drawn: stat });
+  for (const stat of stats) {
+    if (stat !== null) {
+      tokens.push({ drawn: stat });
+    }
+  }
 
   // Every token this climb has is switched off, or it has none of the ones
   // that are on. The line is part of the row's shape, not of this climb's data,
   // so it stays, empty: names line up down the list and every row is one height.
-  if (tokens.length === 0) return <ClimbRowReservedLine variant="footnote" />;
+  if (tokens.length === 0) {
+    return <ClimbRowReservedLine variant="footnote" />;
+  }
 
   return (
     <Text
@@ -896,6 +871,33 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
   const { systemColors } = useTheme();
   const { t } = useTranslation('climbs');
 
+  const resolveClimbGradeView = () => {
+    if (setAtAngle !== null) {
+      return (
+        <Text
+          variant="caption2"
+          numberOfLines={1}
+          accessibilityLabel={t('mobile.climbRow.setAngleMarkerAria', {
+            angle: setAtAngle,
+          })}
+          style={[
+            styles.setAngleMarker,
+            {
+              color: systemColors.secondaryLabel,
+            },
+          ]}
+        >
+          {t('mobile.climbRow.setAngleMarker', {
+            angle: setAtAngle,
+          })}
+        </Text>
+      );
+    }
+    if (reserveSetAngleLine) {
+      return <ClimbRowReservedLine variant="caption2" style={styles.setAngleMarker} />;
+    }
+    return null;
+  };
   return (
     <View style={styles.gradeColumn}>
       <View style={styles.iconGradeRow}>
@@ -919,18 +921,7 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
       {/* Say where the numbers came from next to the grade they qualify.
           Deliberately uncoloured: in this row colour carries grade and nothing
           else. */}
-      {setAtAngle !== null ? (
-        <Text
-          variant="caption2"
-          numberOfLines={1}
-          accessibilityLabel={t('mobile.climbRow.setAngleMarkerAria', { angle: setAtAngle })}
-          style={[styles.setAngleMarker, { color: systemColors.secondaryLabel }]}
-        >
-          {t('mobile.climbRow.setAngleMarker', { angle: setAtAngle })}
-        </Text>
-      ) : reserveSetAngleLine ? (
-        <ClimbRowReservedLine variant="caption2" style={styles.setAngleMarker} />
-      ) : null}
+      {resolveClimbGradeView()}
     </View>
   );
 });
@@ -1011,13 +1002,22 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // when the host can show it (a `show*` prop) AND the climber has it switched
   // on. Below, an element is mounted on one condition read off this answer, and
   // an element that is not mounted holds no subscription.
+  const resolveDetailLine = () => {
+    if (primarySubtitleOverride === undefined) {
+      return 'computed' as const;
+    }
+    if (primarySubtitleOverride) {
+      return 'replaced' as const;
+    }
+    return 'hidden' as const;
+  };
   const layout = climbRowLayout({
     display: rowDisplay,
     surface: {
       showAscentStatus,
       showPlaylistChips,
       showProgress,
-      detailLine: primarySubtitleOverride === undefined ? 'computed' : primarySubtitleOverride ? 'replaced' : 'hidden',
+      detailLine: resolveDetailLine(),
     },
     supportsMirroring,
     thumbnailSize,
@@ -1042,6 +1042,22 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // `!climb ||` is redundant with isClimbResolved at runtime but lets TypeScript
   // narrow `climb` to non-null for the resolved render below.
   if (!climb || !isClimbResolved(climb)) {
+    const resolveClimbListItemContentView = () => {
+      if (layout.reservesLateLines && layout.hasProgressLine) {
+        return (
+          <ClimbProgressView
+            progress={null}
+            supportsMirroring={supportsMirroring}
+            showDirectionStatuses={false}
+            reserveLine
+          />
+        );
+      }
+      if (layout.reservesLateLines && layout.hasPersonalLine) {
+        return <ClimbAscentStatusView supportsMirroring ascentStatus={null} mirrorStatus={null} reserveLine />;
+      }
+      return null;
+    };
     return (
       <>
         {layout.hasThumbnail ? <View style={thumbnailContainerStyle} /> : null}
@@ -1052,16 +1068,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
           {/* Without a thumbnail, hold the lines the resolved row will have, so
               the row does not change height when its climb lands. */}
           {layout.reservesLateLines && layout.hasDetailLine ? <ClimbRowReservedLine variant="footnote" /> : null}
-          {layout.reservesLateLines && layout.hasProgressLine ? (
-            <ClimbProgressView
-              progress={null}
-              supportsMirroring={supportsMirroring}
-              showDirectionStatuses={false}
-              reserveLine
-            />
-          ) : layout.reservesLateLines && layout.hasPersonalLine ? (
-            <ClimbAscentStatusView supportsMirroring ascentStatus={null} mirrorStatus={null} reserveLine />
-          ) : null}
+          {resolveClimbListItemContentView()}
           {layout.reservesLateLines && layout.hasTagsLine ? (
             <ClimbPlaylistChipsView chips={NO_PLAYLIST_CHIPS} reserveLine />
           ) : null}
@@ -1095,13 +1102,19 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // sends, rating and setter all off the name line, for the community grade
   // alone. A host that replaces or hides the line gets neither, on purpose: its
   // row is about one tick, and has no other line to carry the token.
-  const subtitlePlace: ClimbRowSubtitlePlace | null = !hasComputedDetailLine
-    ? null
-    : layout.hasDetailLine
-      ? 'detailLine'
-      : layout.communityGradePlace === 'nameLine'
-        ? 'nameLine'
-        : null;
+  const resolveSubtitlePlace = (): ClimbRowSubtitlePlace | null => {
+    if (!hasComputedDetailLine) {
+      return null;
+    }
+    if (layout.hasDetailLine) {
+      return 'detailLine' as const;
+    }
+    if (layout.communityGradePlace === 'nameLine') {
+      return 'nameLine' as const;
+    }
+    return null;
+  };
+  const subtitlePlace: ClimbRowSubtitlePlace | null = resolveSubtitlePlace();
   const hasLostHolds = missingHoldCount !== undefined;
   const separateAttributesLine = hasLostHolds && allowNameWrapping;
   const nameAttributes = (
@@ -1153,10 +1166,41 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
         knownStatus={knownAscentStatus}
         reserveLine={layout.reservesLateLines}
-        allowLabelWrapping={allowNameWrapping}
       />
     );
 
+  const resolveClimbListItemContentView2 = () => {
+    if (subtitlePlace === 'detailLine') {
+      return subtitle;
+    }
+    if (primarySubtitleOverride) {
+      return (
+        <Text tone="secondary" variant="footnote" numberOfLines={1}>
+          {primarySubtitleOverride}
+        </Text>
+      );
+    }
+    return null;
+  };
+  const resolveClimbListItemContentView3 = () => {
+    if (layout.hasProgressLine) {
+      return (
+        <Progress
+          boardName={boardName}
+          climbUuid={climb.uuid}
+          angle={angle}
+          holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
+          supportsMirroring={supportsMirroring}
+          showDirectionStatuses={layout.sentMarkPlace === 'personalLine'}
+          reserveLine={layout.reservesLateLines}
+        />
+      );
+    }
+    if (layout.sentMarkPlace === 'personalLine') {
+      return ascentStatus;
+    }
+    return null;
+  };
   return (
     <>
       {/* Left: portrait thumbnail with ascent badge */}
@@ -1186,31 +1230,13 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
           {subtitlePlace === 'nameLine' ? subtitle : null}
         </View>
         {separateAttributesLine ? <View style={styles.attributesRow}>{nameAttributes}</View> : null}
-        {subtitlePlace === 'detailLine' ? (
-          subtitle
-        ) : primarySubtitleOverride ? (
-          <Text tone="secondary" variant="footnote" numberOfLines={1}>
-            {primarySubtitleOverride}
-          </Text>
-        ) : null}
+        {resolveClimbListItemContentView2()}
         {subtitleDetailText ? (
           <Text tone="secondary" variant="caption1" numberOfLines={1}>
             {subtitleDetailText}
           </Text>
         ) : null}
-        {layout.hasProgressLine ? (
-          <Progress
-            boardName={boardName}
-            climbUuid={climb.uuid}
-            angle={angle}
-            holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
-            supportsMirroring={supportsMirroring}
-            showDirectionStatuses={layout.sentMarkPlace === 'personalLine'}
-            reserveLine={layout.reservesLateLines}
-          />
-        ) : layout.sentMarkPlace === 'personalLine' ? (
-          ascentStatus
-        ) : null}
+        {resolveClimbListItemContentView3()}
         {layout.hasTagsLine ? (
           <leaves.PlaylistChips climbUuid={climb.uuid} reserveLine={layout.reservesLateLines} />
         ) : null}
@@ -1280,34 +1306,11 @@ const styles = StyleSheet.create({
     marginStart: 6,
     flexShrink: 0,
   },
-  // Under the subtitle so explicit direction labels never widen the grade rail.
-  directionStatuses: {
-    gap: CLIMB_ROW_DIRECTION_STATUS.stackedGap,
-  },
-  directionStatus: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 3,
-  },
-  // The same two statuses on one line, for a row with no thumbnail. The floor is
-  // the glyph's size, so the line is one height with a status in it or without.
+  // A mirror board's glyph pair, on one line whether the row has a thumbnail or not.
   directionStatusLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: CLIMB_ROW_DIRECTION_STATUS.inlineGap,
     minHeight: CLIMB_ROW_DIRECTION_STATUS.iconSize,
-    overflow: 'hidden',
-  },
-  directionStatusInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  directionLabelInline: {
-    flexShrink: 1,
   },
   rightSection: {
     flexShrink: 0,

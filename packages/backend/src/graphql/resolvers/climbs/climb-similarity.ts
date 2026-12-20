@@ -92,7 +92,9 @@ const KNOWN_HOLD_STATES_SQL = sql`(${sql.join(
  * frames_count = 1.
  */
 export function buildHoldSignature(entries: ReadonlyArray<NormalizedHold>): string {
-  if (entries.length === 0) return '';
+  if (entries.length === 0) {
+    return '';
+  }
   // First-write-wins to match what the DB persists. board_climb_holds has a
   // PK on (board_type, climb_uuid, hold_id) and saveClimb/saveMoonBoardClimb
   // both INSERT ... ON CONFLICT DO NOTHING — so when malformed frames text
@@ -175,7 +177,9 @@ function ruleMatchSql(
  * sizes at once.
  */
 function sizeScopeSql(sizeId: number | undefined, compatibleSizeIds: SQLWrapper): SQL {
-  if (sizeId === undefined) return sql``;
+  if (sizeId === undefined) {
+    return sql``;
+  }
   return sql` AND COALESCE(${compatibleSizeIds}, '{}'::int[]) @> ARRAY[${sizeId}]::int[]`;
 }
 
@@ -227,7 +231,9 @@ export async function findExactDuplicateMatch({
   excludeUuid,
   executor,
 }: FindExactDuplicateArgs): Promise<ExactDuplicateMatch | null> {
-  if (!signature) return null;
+  if (!signature) {
+    return null;
+  }
 
   const rows = await executeRows<{
     uuid: string;
@@ -292,7 +298,9 @@ export async function findExactDuplicateMatch({
   );
 
   const match = rows[0];
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return {
     ...projectDuplicateIdentity({ ...match, canViewDetails: match.can_view_details }),
     setterUsername: match.can_view_details === true ? match.setter_username : null,
@@ -357,7 +365,9 @@ export async function findSimilarClimbs({
   // Reduce to unique hold positions on the target. State is intentionally
   // dropped — see the docblock above.
   const targetHoldIds = Array.from(new Set(holds.map(({ holdId }) => holdId)));
-  if (targetHoldIds.length === 0) return [];
+  if (targetHoldIds.length === 0) {
+    return [];
+  }
 
   const targetSize = targetHoldIds.length;
   const safeThreshold = Math.max(0, Math.min(1, threshold));
@@ -539,7 +549,9 @@ export async function acquireDuplicateGateLock(
   signature: string,
   options: { ruleSignature: string; sizeId?: number },
 ): Promise<void> {
-  if (!signature) return;
+  if (!signature) {
+    return;
+  }
   // Lock key composition mirrors the gate's WHERE clause: (board, layout, size,
   // rules, hold-set). It has to stay in lock-step with it — a key COARSER than
   // the query serialises unrelated publishes (correct but slower), while a key

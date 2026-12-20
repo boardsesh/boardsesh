@@ -35,6 +35,15 @@ describe('Duo startup observation', () => {
     const calls: string[] = [];
     const run: typeof command = (program, args, timeoutMs) => {
       calls.push(`${program} ${args.join(' ')}`);
+      const resolveStdout = () => {
+        if (args.includes('lstart=,comm=')) {
+          return 'Tue Nov 17 10:05:38 2026 /System/SpringBoard' as const;
+        }
+        if (args.includes('eww')) {
+          return 'SECRET=never-retain SIMULATOR_UDID=C898E3E4-5033-4085-B886-963EE2D0C478' as const;
+        }
+        return '' as const;
+      };
       return {
         status: 0,
         rawStatus: 0,
@@ -43,11 +52,7 @@ describe('Duo startup observation', () => {
         errorCode: null,
         signal: null,
         stderr: '',
-        stdout: args.includes('lstart=,comm=')
-          ? 'Tue Nov 17 10:05:38 2026 /System/SpringBoard'
-          : args.includes('eww')
-            ? 'SECRET=never-retain SIMULATOR_UDID=C898E3E4-5033-4085-B886-963EE2D0C478'
-            : '',
+        stdout: resolveStdout(),
       };
     };
     expect(sampleTargets(parseProcessRows(''), 10, new Set(), new Set())).toEqual([]);
@@ -130,15 +135,18 @@ describe('Duo startup observation', () => {
   });
   it('bounds native samples and the whole observer independently of historical deadlines', () => {
     expect(sampleArgs(123, '/tmp/sample.txt')).toEqual(['123', '1', '10', '-file', '/tmp/sample.txt']);
-    for (const pid of [0, 1, -10, 1.5, NaN]) expect(() => sampleArgs(pid, '/tmp/sample')).toThrow();
+    for (const pid of [0, 1, -10, 1.5, NaN]) {
+      expect(() => sampleArgs(pid, '/tmp/sample')).toThrow();
+    }
     expect(SAMPLE_TIMEOUT_MS).toBe(5_000);
     expect(MAX_SAMPLES).toBe(24);
     expect(WORKER_TIMEOUT_MS).toBe(30 * 60_000);
   });
   it('reuses the tested real-main ancestry guard and isolates immutable historical source', () => {
     expect(workflow.jobs['validate-source']).toEqual(recovery.jobs['validate-source']);
-    for (const job of Object.values(workflow.jobs))
+    for (const job of Object.values(workflow.jobs)) {
       expect(job.if).toBe("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'");
+    }
     const historical = workflow.jobs.diagnose.steps.find((step) => step.name === 'Checkout frozen source');
     expect(historical?.with).toEqual({
       ref: '${{ needs.validate-source.outputs.source-sha }}',
@@ -152,10 +160,12 @@ describe('Duo startup observation', () => {
     expect(step?.run).toContain('= 27.2');
     expect(step?.run).toContain('= 24B8118');
     // Parse the actual workflow's shell before macOS execution.
-    for (const job of Object.values(workflow.jobs))
-      for (const entry of job.steps)
+    for (const job of Object.values(workflow.jobs)) {
+      for (const entry of job.steps) {
         if (entry.run) {
           expect(spawnSync('bash', ['-n'], { input: entry.run, encoding: 'utf8' }).status).toBe(0);
         }
+      }
+    }
   });
 });

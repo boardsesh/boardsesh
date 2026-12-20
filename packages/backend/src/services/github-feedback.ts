@@ -69,18 +69,53 @@ export type CreatedIssue = {
 // move to the shared package.
 export { redactSensitiveText };
 
+// The public mirror has an explicit field allowlist. New private context fields
+// cannot become public merely by spreading or serializing a feedback context.
+type PublicFeedbackContext = Pick<
+  FeedbackContextInput,
+  'climbUuid' | 'climbName' | 'difficulty' | 'sessionId' | 'sessionName' | 'url' | 'userAgent'
+>;
+type PublicFeedbackIssuePayload = Omit<FeedbackIssuePayload, 'context'> & {
+  context?: PublicFeedbackContext | null;
+};
+
+function publicFeedbackContext(context: FeedbackContextInput | null | undefined): PublicFeedbackContext | null {
+  if (!context) {
+    return null;
+  }
+  return {
+    climbUuid: context.climbUuid,
+    climbName: context.climbName,
+    difficulty: context.difficulty,
+    sessionId: context.sessionId,
+    sessionName: context.sessionName,
+    url: context.url,
+    userAgent: context.userAgent,
+  };
+}
+
 function formatBoard(payload: FeedbackIssuePayload): string | null {
-  if (!payload.boardName) return null;
+  if (!payload.boardName) {
+    return null;
+  }
   const parts: string[] = [payload.boardName];
-  if (payload.layoutId != null) parts.push(`layout ${payload.layoutId}`);
-  if (payload.sizeId != null) parts.push(`size ${payload.sizeId}`);
-  if (payload.setIds && payload.setIds.length > 0) parts.push(`sets [${payload.setIds.join(',')}]`);
+  if (payload.layoutId != null) {
+    parts.push(`layout ${payload.layoutId}`);
+  }
+  if (payload.sizeId != null) {
+    parts.push(`size ${payload.sizeId}`);
+  }
+  if (payload.setIds && payload.setIds.length > 0) {
+    parts.push(`sets [${payload.setIds.join(',')}]`);
+  }
   const base = parts.join(' / ');
   return payload.angle != null ? `${base} @ ${payload.angle}°` : base;
 }
 
 function formatClimb(context: FeedbackContextInput | null | undefined): string | null {
-  if (!context?.climbName && !context?.climbUuid) return null;
+  if (!context?.climbName && !context?.climbUuid) {
+    return null;
+  }
   if (context.climbName) {
     return context.difficulty ? `${context.climbName} (${context.difficulty})` : context.climbName;
   }
@@ -88,7 +123,9 @@ function formatClimb(context: FeedbackContextInput | null | undefined): string |
 }
 
 function formatSession(context: FeedbackContextInput | null | undefined): string | null {
-  if (!context?.sessionId) return null;
+  if (!context?.sessionId) {
+    return null;
+  }
   return context.sessionName ? `${context.sessionName} (${context.sessionId})` : context.sessionId;
 }
 
@@ -102,7 +139,7 @@ function buildTitle(redactedComment: string): string {
   return base.length <= TITLE_LIMIT ? base : `${base.slice(0, TITLE_LIMIT - 3).trimEnd()}...`;
 }
 
-function buildMetadataTable(payload: FeedbackIssuePayload): string {
+function buildMetadataTable(payload: PublicFeedbackIssuePayload): string {
   const rows: Array<[string, string | null]> = [
     ['Platform', payload.platform],
     ['App version', payload.appVersion ?? null],
@@ -150,7 +187,9 @@ function buildContactLine(payload: FeedbackIssuePayload): string {
  * @internal exported for testing; resolver code should call createFeedbackGithubIssue.
  */
 export function buildFeedbackIssue(payload: FeedbackIssuePayload): FeedbackIssueDraft | null {
-  if (!BUG_SOURCES.has(payload.source)) return null;
+  if (!BUG_SOURCES.has(payload.source)) {
+    return null;
+  }
 
   const rawComment = payload.comment?.trim() ?? '';
   const redactedComment = rawComment ? redactSensitiveText(rawComment) : '';
@@ -167,7 +206,7 @@ export function buildFeedbackIssue(payload: FeedbackIssuePayload): FeedbackIssue
     '',
     'Collaborators with write access can put `/reply` alone on the first line of a comment and write their message on the following lines. Signed-in reporters receive the message in the app.',
     '',
-    buildMetadataTable(payload),
+    buildMetadataTable({ ...payload, context: publicFeedbackContext(payload.context) }),
     ...screenshotMarkdownSection(payload.screenshotUrls ?? []),
     '',
     buildContactLine(payload),
@@ -204,10 +243,14 @@ export type FeedbackIssueOutcome =
  */
 export async function createFeedbackGithubIssue(payload: FeedbackIssuePayload): Promise<FeedbackIssueOutcome> {
   const draft = buildFeedbackIssue(payload);
-  if (!draft) return { status: 'skipped' };
+  if (!draft) {
+    return { status: 'skipped' };
+  }
 
   const token = await resolveGithubToken();
-  if (!token) return { status: 'unconfigured' };
+  if (!token) {
+    return { status: 'unconfigured' };
+  }
 
   // Via the shared resolver, not `process.env.X ?? default`: a dashboard hands
   // back '' for a variable someone cleared, which `??` would honour and turn

@@ -218,6 +218,19 @@ describe('the driving bulb', () => {
     expect(resolveWallBulbLook(null, false, true, true)).toBe('off');
     expect(resolveWallBulbLook('crew', false, true, true)).toBe('ready');
   });
+
+  // #8510: Switch to {board} keeps the bulb on this phone's link, as Put on board does.
+  it('draws the pane bulb for Switch to {board} from the link as it is', () => {
+    const base = { holder: null, state: 'switch_board', ...colors, wallHeldColor: '#6D28D9' };
+    expect(getPaneWallControlVisual({ ...base, look: resolveWallBulbLook('switch_board', true) })).toMatchObject({
+      iconName: 'lightbulb.fill',
+      iconColor: '#FBBF24',
+    });
+    expect(getPaneWallControlVisual({ ...base, look: resolveWallBulbLook('switch_board', false) })).toEqual({
+      iconName: 'lightbulb',
+      iconColor: '#8E8898',
+    });
+  });
 });
 
 // A wall-device board is `ledless` (driven without Bluetooth) but has LEDs, and

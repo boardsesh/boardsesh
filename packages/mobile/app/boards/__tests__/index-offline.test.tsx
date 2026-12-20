@@ -44,6 +44,7 @@ const rememberDownloadedBoardsMock = vi.hoisted(() => vi.fn());
 const willFollowMock = vi.hoisted(() => vi.fn((): boolean => false));
 
 const state = vi.hoisted(() => ({
+  quantumEnabled: false,
   isOffline: false,
   // Which side is actually down. The notice reads differently for each, so the
   // reason travels alongside `isOffline` instead of being inferred from it.
@@ -131,8 +132,8 @@ vi.mock('../../../src/components/board-discovery/NearbyReservedSlot', () => ({
   NearbyReservedSlot: ({ searching, children }: { searching: boolean; children?: ReactNode }) =>
     searching ? createElement('div', { 'data-testid': 'near-you-placeholder' }) : children,
 }));
-vi.mock('../../../src/components/board-discovery/NearbyLocationBanner', () => ({
-  NearbyLocationBanner: ({ permission }: { permission: string }) =>
+vi.mock('../../../src/components/location/LocationAskCard', () => ({
+  LocationAskCard: ({ permission }: { permission: string }) =>
     createElement('div', { 'data-testid': 'location-banner', 'data-permission': permission }),
 }));
 vi.mock('../../../src/components/board-discovery/DiscoveryBoardArt', () => ({ DiscoveryBoardArt: () => null }));
@@ -184,13 +185,26 @@ vi.mock('@boardsesh/offline-sync', () => ({
     `${input.boardType}:${input.layoutId}:${input.sizeId}`,
 }));
 
+// Friends' boards: its sheet's graph is native, and its query is its own module.
+const friendsShelfState = vi.hoisted(() => ({ data: undefined as unknown }));
+const friendBoardPressMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/lib/boards/use-friend-board-action', () => ({
+  useFriendBoardAction: () => ({ onPress: friendBoardPressMock, sheet: null }),
+}));
+vi.mock('../../../src/lib/graphql/hooks/use-friends-boards', () => ({
+  useFriendsBoardsShelf: () => ({ data: friendsShelfState.data }),
+}));
+
 vi.mock('../../../src/lib/graphql/hooks', () => ({
+  useBoard: () => ({ data: undefined }),
   useMyBoards: () => ({ ...state.myBoards, refetch: vi.fn() }),
   useNearbyBoards: () => ({ data: undefined, isLoading: false }),
   useGymBoards: () => ({ data: undefined }),
   useProfile: () => ({ data: { id: 'me' } }),
   useDeleteBoard: () => ({ mutateAsync: vi.fn(), isPending: false, variables: undefined }),
   useUnfollowBoard: () => ({ mutateAsync: vi.fn(), isPending: false, variables: undefined }),
+  useLinkBoardToGym: () => ({ mutateAsync: vi.fn() }),
+  useDetachBoardFromGym: () => ({ mutateAsync: vi.fn() }),
   usePinBoard: () => ({ mutate: vi.fn() }),
 }));
 
@@ -199,6 +213,7 @@ vi.mock('../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: state.activeBoard }),
   useSetActiveBoard: () => setActiveBoardMock,
   useClearActiveBoardIfCurrentGeneration: () => vi.fn(),
+  useSetActiveBoardIfCurrentGeneration: () => vi.fn(),
 }));
 
 vi.mock('../../../src/hooks/use-current-user-id', () => ({
@@ -214,6 +229,7 @@ vi.mock('../../../src/lib/use-device-location', () => ({
   useDeviceLocation: () => ({
     status: 'idle',
     permission: 'granted',
+    permissionChecked: true,
     coords: undefined,
     request: vi.fn(),
     requestIfAllowed: vi.fn(async () => {}),
@@ -273,9 +289,12 @@ vi.mock('../../../src/offline/use-confirm-board-download', () => ({
   useConfirmBoardDownload: () => ({ confirmAndDownload: confirmAndDownloadMock, armWithoutConfirm: vi.fn() }),
 }));
 vi.mock('../../../src/providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => false,
+  useDirectoryReportsEnabled: () => false,
+  useFeatureFlagsResolved: () => true,
+  useFeatureFlag: () => state.quantumEnabled,
   useOfflineDownloadsEnabled: () => true,
   usePickerAutoScanEnabled: () => true,
+  useAddBoardWizardEnabled: () => false,
 }));
 vi.mock('../../../src/offline/use-downloaded-scope-keys', () => ({
   useDownloadedScopeKeys: () => ({ data: state.downloadedScopeKeys }),
@@ -309,6 +328,10 @@ vi.mock('../../../src/components/Button', () => ({
 vi.mock('../../../src/components/ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('div', { 'data-testid': 'spinner' }),
 }));
+vi.mock('../../../src/components/report-problem/use-report-problem', () => ({
+  useReportProblemHost: () => ({ openReport: vi.fn(), sheet: null }),
+}));
+vi.mock('../../../src/components/report-problem/ReportReviewSheet', () => ({ ReportReviewSheet: () => null }));
 vi.mock('../../../src/components/board-discovery/BoardDetailSheet', () => ({ BoardDetailSheet: () => null }));
 
 // The Velvet shelf pieces, as plain markup: a section, its title, and its action
@@ -397,6 +420,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   setActiveBoardMock.mockResolvedValue(undefined);
   willFollowMock.mockReturnValue(false);
+  state.quantumEnabled = false;
   state.isOffline = false;
   state.connectivityReason = null;
   state.offlineCards = [];
@@ -414,6 +438,32 @@ function headerPlusSet(): boolean {
 }
 
 describe('board picker with no usable network list', () => {
+  it('hides a cached Quantum board while disabled and restores it when enabled', () => {
+    const quantum = board({
+      uuid: 'q',
+      name: 'Quantum garage',
+      boardType: 'quantum',
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+    });
+    state.isOffline = true;
+    state.offlineCards = [downloadedBoard, quantum];
+    state.downloadedScopeKeys = ['kilter:8:17', 'quantum:9101:9201'];
+    state.activeBoard = quantum;
+    const view = render(createElement(BoardSelection));
+    expect(screen.queryByRole('button', { name: 'Quantum garage' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Marco garage' })).toBeTruthy();
+    state.quantumEnabled = true;
+    view.rerender(createElement(BoardSelection));
+    expect(screen.getByRole('button', { name: 'Quantum garage' })).toBeTruthy();
+    state.quantumEnabled = false;
+    view.rerender(createElement(BoardSelection));
+    expect(screen.queryByRole('button', { name: 'Quantum garage' })).toBeNull();
+    expect(state.offlineCards).toHaveLength(2);
+    expect(setActiveBoardMock).not.toHaveBeenCalled();
+  });
+
   it('lists the downloaded board and switches to it on tap', async () => {
     state.isOffline = true;
     state.connectivityReason = 'device_offline';

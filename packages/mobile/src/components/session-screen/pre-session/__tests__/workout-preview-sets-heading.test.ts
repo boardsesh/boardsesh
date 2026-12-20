@@ -25,7 +25,9 @@ function describeRows(items: PreviewItem[], stages: WorkoutStage[]): string[] {
         ? `STAGE ${row.stageKind}:${row.count}`
         : `STAGE ${row.stageKind}:${row.count} x${row.repsPerSet} reps`;
     }
-    if (row.kind === 'section') return `${row.section}:${row.count}`;
+    if (row.kind === 'section') {
+      return `${row.section}:${row.count}`;
+    }
     return row.preview.item.uuid;
   });
 }

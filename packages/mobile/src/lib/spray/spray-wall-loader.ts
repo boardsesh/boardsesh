@@ -31,6 +31,7 @@ import {
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
   REGISTERED_WALL_REVALIDATE_MS,
   getSprayWall,
+  isEditableSprayWallDraft,
   missingSprayArtVariant,
   type RegisteredSprayArt,
   refreshSprayWall,
@@ -59,6 +60,7 @@ import { artVariantForBackground, sprayWallBackgroundOf, type SprayWallBackgroun
 import type { SprayArtVariant } from './spray-photo-keys';
 import { ensureSprayPhotoCached } from './spray-photo-cache';
 import { sprayPrivacyGeneration } from './spray-privacy-generation';
+import { persistSprayLedRouteDenial, sprayLedRouteDenialKey } from './spray-led-route-denial';
 
 type SprayWallByLayoutResponse = { sprayWallByLayout: SprayWall | null };
 type SprayWallRenderDataResponse = { sprayWallRenderData: SprayWallRenderData | null };
@@ -83,6 +85,7 @@ const privateWallQueryFamilies = new Set([
   'sprayWallByLayout',
   'sprayWallRenderData',
   'sprayWallWithVersions',
+  'sprayWallThumbnail',
 ]);
 
 function recordFields(payload: unknown): Record<string, unknown> | undefined {
@@ -95,21 +98,39 @@ function eraseWithdrawnWallQueries(queryClient: QueryClient, layoutId?: number, 
   const wallUuids = new Set<string>(registeredUuid ? [registeredUuid] : []);
   if (layoutId != null) {
     for (const query of queries) {
-      if (!privateWallQueryFamilies.has(String(query.queryKey[0]))) continue;
+      if (!privateWallQueryFamilies.has(String(query.queryKey[0]))) {
+        continue;
+      }
       const response = recordFields(query.state.data);
       const render = recordFields(response?.sprayWallRenderData);
-      const wall = recordFields(response?.sprayWallByLayout ?? render?.wall ?? response);
-      if (wall?.layoutId !== layoutId && !(query.queryKey[0] === 'sprayWallByLayout' && query.queryKey[1] === layoutId))
+      const wall = recordFields(response?.sprayWallByLayout ?? response?.sprayWall ?? render?.wall ?? response);
+      if (
+        wall?.layoutId !== layoutId &&
+        !(query.queryKey[0] === 'sprayWallByLayout' && query.queryKey[1] === layoutId) &&
+        !(query.queryKey[0] === 'sprayWallThumbnail' && query.queryKey[2] === layoutId)
+      ) {
         continue;
-      if (typeof wall?.uuid === 'string') wallUuids.add(wall.uuid);
+      }
+      if (query.queryKey[0] === 'sprayWallThumbnail' && typeof query.queryKey[1] === 'string') {
+        wallUuids.add(query.queryKey[1]);
+      }
+      if (typeof wall?.uuid === 'string') {
+        wallUuids.add(wall.uuid);
+      }
     }
   }
   queryClient.removeQueries({
     predicate: (query) => {
       const [family, identity] = query.queryKey;
-      if (!privateWallQueryFamilies.has(String(family))) return false;
-      if (layoutId == null) return true;
-      if (family === 'sprayWallByLayout') return identity === layoutId;
+      if (!privateWallQueryFamilies.has(String(family))) {
+        return false;
+      }
+      if (layoutId == null) {
+        return true;
+      }
+      if (family === 'sprayWallByLayout') {
+        return identity === layoutId;
+      }
       return typeof identity === 'string' && wallUuids.has(identity);
     },
   });
@@ -193,8 +214,12 @@ export function photoDimensions(
   renderData: Pick<SprayWallRenderData, 'photo'>,
 ): { width: number; height: number } | null {
   const { width, height } = renderData.photo;
-  if (typeof width !== 'number' || typeof height !== 'number') return null;
-  if (!(width > 0) || !(height > 0)) return null;
+  if (typeof width !== 'number' || typeof height !== 'number') {
+    return null;
+  }
+  if (!(width > 0) || !(height > 0)) {
+    return null;
+  }
   return { width, height };
 }
 
@@ -221,8 +246,12 @@ const DROPPED_HOLD_REPORT_FRACTION = 0.05;
  */
 function reportDroppedHolds(renderData: SprayWallRenderData, expected: number, mapped: number): void {
   const dropped = expected - mapped;
-  if (dropped <= 0 || expected === 0) return;
-  if (dropped < expected * DROPPED_HOLD_REPORT_FRACTION) return;
+  if (dropped <= 0 || expected === 0) {
+    return;
+  }
+  if (dropped < expected * DROPPED_HOLD_REPORT_FRACTION) {
+    return;
+  }
 
   reportHandledError(new Error(`spray wall dropped ${dropped} of ${expected} holds while mapping into its photo`), {
     level: 'warning',
@@ -251,7 +280,9 @@ export function mapSprayWallRenderData(
   const dimensions = photoDimensions(renderData);
   const canonicalHolds = toCanonicalHolds(renderData);
   const holds = mapCanonicalHoldsToPhoto(renderData.homography, canonicalHolds);
-  if (!holds || !dimensions || !Number.isSafeInteger(versionId) || versionId <= 0) return null;
+  if (!holds || !dimensions || !Number.isSafeInteger(versionId) || versionId <= 0) {
+    return null;
+  }
   return {
     layoutId,
     wallUuid: renderData.wall.uuid,
@@ -304,19 +335,26 @@ export function registerRenderData(
   if (
     fetchedUnderRemovalGeneration !== undefined &&
     sprayWallRemovalGeneration(layoutId) !== fetchedUnderRemovalGeneration
-  )
+  ) {
     return false;
+  }
   const currentVersion = renderData.wall.currentVersion;
-  if (!currentVersion || currentVersion.number !== renderData.versionNumber) return false;
+  if (!currentVersion || currentVersion.number !== renderData.versionNumber) {
+    return false;
+  }
   const versionId = Number(currentVersion.id);
-  if (!Number.isSafeInteger(versionId) || versionId <= 0) return false;
+  if (!Number.isSafeInteger(versionId) || versionId <= 0) {
+    return false;
+  }
   const dimensions = photoDimensions(renderData);
   const canonicalHolds = toCanonicalHolds(renderData);
   const holds = mapCanonicalHoldsToPhoto(renderData.homography, canonicalHolds);
   // A wall we cannot map is a wall we must not draw: registering it with unmapped
   // holds would paint every one at its canonical coordinate on top of a
   // photograph it does not belong to — plausible-looking and wrong.
-  if (!holds || !dimensions) return false;
+  if (!holds || !dimensions) {
+    return false;
+  }
 
   reportDroppedHolds(renderData, canonicalHolds.length, holds.length);
 
@@ -339,6 +377,11 @@ export function registerRenderData(
             isUnlisted: renderData.wall.board.isUnlisted,
           }
         : null,
+    // Where the wall is, for a tick's session check. Left out with no board row,
+    // which reads as "not known" rather than "at no gym".
+    ...(renderData.wall.board
+      ? { whereabouts: { gymUuid: renderData.wall.board.gymUuid, ownerId: renderData.wall.board.ownerId } }
+      : {}),
     version: renderData.versionNumber,
     versionId,
     photoWidth: dimensions.width,
@@ -362,13 +405,17 @@ export function registerRenderData(
             generation: fetchedUnderViewerGeneration,
           },
   });
-  if (look === undefined) void loadSprayWallLook(layoutId, renderData.wall.uuid);
-  if (archive === undefined) void loadSprayWallArchive(layoutId, renderData.wall.uuid);
-  else if (
+  if (look === undefined) {
+    void loadSprayWallLook(layoutId, renderData.wall.uuid);
+  }
+  if (archive === undefined) {
+    void loadSprayWallArchive(layoutId, renderData.wall.uuid);
+  } else if (
     archive &&
     (fetchedUnderViewerGeneration === undefined || fetchedUnderViewerGeneration === sprayWallViewerGeneration())
-  )
+  ) {
     keepSprayWallArchiveOffline(renderData.wall.uuid, archive);
+  }
 
   // Authoring drafts belong to the wall, not its rendered version. Keep legacy
   // slots available for write-first migration when that editor next opens.
@@ -417,7 +464,9 @@ export function fetchSprayWallLookState(wallUuid: string): Promise<SprayWallLook
     return Promise.resolve({ look: known.look, background: known.background });
   }
   const pending = looksInFlight.get(wallUuid);
-  if (pending) return pending;
+  if (pending) {
+    return pending;
+  }
 
   const writesAtStart = lookWrites.get(wallUuid) ?? 0;
   const epochAtStart = lookEpoch;
@@ -448,7 +497,9 @@ export function fetchSprayWallLookState(wallUuid: string): Promise<SprayWallLook
       return { look, background };
     })
     .finally(() => {
-      if (looksInFlight.get(wallUuid) === request) looksInFlight.delete(wallUuid);
+      if (looksInFlight.get(wallUuid) === request) {
+        looksInFlight.delete(wallUuid);
+      }
     });
   looksInFlight.set(wallUuid, request);
   return request;
@@ -472,7 +523,9 @@ export async function loadSprayWallLook(layoutId: number, wallUuid: string): Pro
  * calls this; the screen that changed a live wall's background does.
  */
 export function requestMissingSprayArt(layoutId: number): void {
-  if (missingSprayArtVariant(layoutId)) refreshSprayWall(layoutId);
+  if (missingSprayArtVariant(layoutId)) {
+    refreshSprayWall(layoutId);
+  }
 }
 
 /**
@@ -564,9 +617,13 @@ export function fetchSprayWallArchive(
   { force = false }: { force?: boolean } = {},
 ): Promise<SprayWallArchiveState | null> {
   const known = archives.get(wallUuid);
-  if (!force && known && Date.now() - known.settledAtMs < known.freshForMs) return Promise.resolve(known.archive);
+  if (!force && known && Date.now() - known.settledAtMs < known.freshForMs) {
+    return Promise.resolve(known.archive);
+  }
   const pending = archivesInFlight.get(wallUuid);
-  if (pending && !force) return pending;
+  if (pending && !force) {
+    return pending;
+  }
 
   const epochAtStart = archiveEpoch;
   const writesAtStart = archiveWrites.get(wallUuid) ?? 0;
@@ -582,14 +639,20 @@ export function fetchSprayWallArchive(
     .then(({ archive, freshForMs }) => {
       // Asked under another account: whose answer it is cannot be said, so it
       // is "not known" rather than handed to the account that is here now.
-      if (archiveEpoch !== epochAtStart) return null;
+      if (archiveEpoch !== epochAtStart) {
+        return null;
+      }
       // Something this device knows better landed while the read was out.
-      if ((archiveWrites.get(wallUuid) ?? 0) !== writesAtStart) return archives.get(wallUuid)?.archive ?? null;
+      if ((archiveWrites.get(wallUuid) ?? 0) !== writesAtStart) {
+        return archives.get(wallUuid)?.archive ?? null;
+      }
       archives.set(wallUuid, { archive, settledAtMs: Date.now(), freshForMs });
       return archive;
     })
     .finally(() => {
-      if (archivesInFlight.get(wallUuid) === request) archivesInFlight.delete(wallUuid);
+      if (archivesInFlight.get(wallUuid) === request) {
+        archivesInFlight.delete(wallUuid);
+      }
     });
   archivesInFlight.set(wallUuid, request);
   return request;
@@ -619,7 +682,9 @@ export async function loadSprayWallArchive(
 ): Promise<void> {
   const viewerGeneration = sprayWallViewerGeneration();
   const archive = await fetchSprayWallArchive(wallUuid, options);
-  if (!archive || viewerGeneration !== sprayWallViewerGeneration()) return;
+  if (!archive || viewerGeneration !== sprayWallViewerGeneration()) {
+    return;
+  }
   setSprayWallArchiveState(layoutId, wallUuid, archive);
   keepSprayWallArchiveOffline(wallUuid, archive);
 }
@@ -659,6 +724,14 @@ export function fetchSprayWallUuid(queryClient: QueryClient, layoutId: number): 
     .then((response) => response.sprayWallByLayout?.uuid ?? null);
 }
 
+/** A fresh authority read without joining or cancelling another surface's cached request. */
+export async function requestSprayWallRenderData(wallUuid: string): Promise<SprayWallRenderData | null> {
+  const response = await getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, {
+    uuid: wallUuid,
+  });
+  return response.sprayWallRenderData ?? null;
+}
+
 /** The render payload for a wall uuid, through the same shared cache. */
 export function fetchSprayWallRenderData(
   queryClient: QueryClient,
@@ -673,8 +746,7 @@ export function fetchSprayWallRenderData(
   return queryClient
     .fetchQuery({
       queryKey: sprayWallPublishedRenderDataQueryKey(wallUuid, viewerGeneration),
-      queryFn: () =>
-        getHttpClient().request<SprayWallRenderDataResponse>(GET_SPRAY_WALL_RENDER_DATA, { uuid: wallUuid }),
+      queryFn: async () => ({ sprayWallRenderData: await requestSprayWallRenderData(wallUuid) }),
       staleTime: RENDER_DATA_STALE_TIME_MS,
     })
     .then((response) => response.sprayWallRenderData ?? null);
@@ -717,20 +789,30 @@ export function artForRenderData(
   variant: SprayArtVariant,
   versionId: number,
 ): RegisteredSprayArt | null {
-  if (!art || art.status !== 'READY' || art.versionNumber !== renderData.versionNumber) return null;
+  if (!art || art.status !== 'READY' || art.versionNumber !== renderData.versionNumber) {
+    return null;
+  }
   const file = variant === 'crop' ? art.crop : art.cutout;
-  if (!file?.url) return null;
+  if (!file?.url) {
+    return null;
+  }
   const width = art.width ?? file.width;
   const height = art.height ?? file.height;
-  if (typeof width !== 'number' || typeof height !== 'number' || !(width > 0) || !(height > 0)) return null;
+  if (typeof width !== 'number' || typeof height !== 'number' || !(width > 0) || !(height > 0)) {
+    return null;
+  }
   const { boardWidth, boardHeight } = renderData;
-  if (!(boardWidth > 0) || !(boardHeight > 0)) return null;
+  if (!(boardWidth > 0) || !(boardHeight > 0)) {
+    return null;
+  }
   if (Math.abs(width / height - boardWidth / boardHeight) > ART_ASPECT_TOLERANCE * (boardWidth / boardHeight)) {
     return null;
   }
   const scale = width / boardWidth;
   const holds = scaleCanonicalHoldsToArt(toCanonicalHolds(renderData), scale);
-  if (!holds) return null;
+  if (!holds) {
+    return null;
+  }
   return {
     variant,
     versionId,
@@ -762,11 +844,15 @@ const artFollowUps = new Map<string, { tries: number; timer: ReturnType<typeof s
 function scheduleArtFollowUp(layoutId: number, versionId: number): void {
   const key = `${layoutId}:${versionId}`;
   const entry = artFollowUps.get(key) ?? { tries: 0, timer: null };
-  if (entry.timer || entry.tries >= ART_FOLLOW_UP_MAX) return;
+  if (entry.timer || entry.tries >= ART_FOLLOW_UP_MAX) {
+    return;
+  }
   entry.tries += 1;
   entry.timer = setTimeout(() => {
     entry.timer = null;
-    if (getSprayWall(layoutId)?.versionId !== versionId) return;
+    if (getSprayWall(layoutId)?.versionId !== versionId) {
+      return;
+    }
     requestMissingSprayArt(layoutId);
   }, ART_FOLLOW_UP_MS);
   artFollowUps.set(key, entry);
@@ -774,7 +860,11 @@ function scheduleArtFollowUp(layoutId: number, versionId: number): void {
 
 /** Test seam: cancel and forget every scheduled art follow-up. */
 export function clearSprayArtFollowUps(): void {
-  for (const entry of artFollowUps.values()) if (entry.timer) clearTimeout(entry.timer);
+  for (const entry of artFollowUps.values()) {
+    if (entry.timer) {
+      clearTimeout(entry.timer);
+    }
+  }
   artFollowUps.clear();
 }
 
@@ -795,11 +885,15 @@ async function loadArtForRegistration(
 ): Promise<RegisteredSprayArt | null> {
   const variant = artVariantForBackground(background);
   const versionId = Number(renderData.wall.currentVersion?.id);
-  if (!variant || !Number.isSafeInteger(versionId) || versionId <= 0) return null;
+  if (!variant || !Number.isSafeInteger(versionId) || versionId <= 0) {
+    return null;
+  }
   const wallUuid = renderData.wall.uuid;
   let art: SprayWallArt | null;
   try {
-    if (force) await queryClient.invalidateQueries({ queryKey: ['sprayWallArt', wallUuid] });
+    if (force) {
+      await queryClient.invalidateQueries({ queryKey: ['sprayWallArt', wallUuid] });
+    }
     art = await fetchSprayWallArt(queryClient, wallUuid, renderData.versionNumber);
   } catch {
     const held = getSprayWall(layoutId)?.art;
@@ -841,11 +935,15 @@ async function loadSprayWallOnline(
     removalGeneration === sprayWallRemovalGeneration(layoutId);
   // A read that failed for a wall withdrawn meanwhile is not a failure to report.
   const settleStale = (error: unknown) => {
-    if (!isCurrent()) return null;
+    if (!isCurrent()) {
+      return null;
+    }
     throw error;
   };
   const wallUuid = await fetchSprayWallUuid(queryClient, layoutId).catch(settleStale);
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   if (!wallUuid) {
     settleSprayWallDiscoveryMiss(layoutId);
     return;
@@ -856,7 +954,9 @@ async function loadSprayWallOnline(
   // `fetchQuery` hands the dead URL straight back.
   if (options?.force) {
     await queryClient.invalidateQueries({ queryKey: sprayWallRenderDataQueryKey(wallUuid) });
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
   }
 
   // Noted before the request leaves. If the account changes while it is out,
@@ -873,12 +973,16 @@ async function loadSprayWallOnline(
   // one that follows a change (a publish, a refusal), so it asks again too.
   const archiveRead = fetchSprayWallArchive(wallUuid, { force: options?.force });
   let renderData = await renderDataRead;
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   if (viewerGeneration !== sprayWallViewerGeneration()) {
     viewerGeneration = sprayWallViewerGeneration();
     renderDataRead = fetchSprayWallRenderData(queryClient, wallUuid, viewerGeneration).catch(settleStale);
     renderData = await renderDataRead;
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
   }
   if (!renderData) {
     // The wall exists but has no published payload: deleted between the two
@@ -889,16 +993,41 @@ async function loadSprayWallOnline(
     // exception is the add-a-wall flow's own draft registration, which this
     // read cannot replace and must not erase while its editor may still see it
     // (`settleSprayWallRenderMiss`).
-    settleSprayWallRenderMiss(layoutId, wallUuid);
+    const stillThisViewer = () => isCurrent() && viewerGeneration === sprayWallViewerGeneration();
+    if (!stillThisViewer()) {
+      return;
+    }
+    if (isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid)) {
+      settleSprayWallRenderMiss(layoutId, wallUuid);
+      return;
+    }
+    try {
+      const { readLocalUserId } = await import('../local-user-id');
+      const userId = await readLocalUserId();
+      if (userId && stillThisViewer() && !isEditableSprayWallDraft(getSprayWall(layoutId), wallUuid)) {
+        await persistSprayLedRouteDenial(wallUuid, sprayLedRouteDenialKey(userId, wallUuid));
+      }
+    } catch (error) {
+      // Storage failure must not turn this authoritative miss into a transport
+      // failure that the caller could satisfy from the offline mirror.
+      reportHandledError(error, { level: 'warning', tags: { boardName: 'spray' } });
+    }
+    if (stillThisViewer()) {
+      settleSprayWallRenderMiss(layoutId, wallUuid);
+    }
     return;
   }
   const [{ look, background }, archive] = await Promise.all([lookRead, archiveRead]);
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   // Before registering, so the wall that lands is drawn on the right picture
   // once, and a switch to a generated look is one write: its image is on disk
   // and its holds are with it.
   const art = await loadArtForRegistration(queryClient, layoutId, renderData, background, options?.force === true);
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   registerRenderData(layoutId, renderData, look, viewerGeneration, removalGeneration, archive, { background, art });
 }
 
@@ -929,13 +1058,17 @@ export async function loadSprayWall(
     return hydrated;
   };
   if (getConnectivitySnapshot().effectiveOffline) {
-    if (!(await loadLocal())) throw new Error('Downloaded spray wall photo unavailable');
+    if (!(await loadLocal())) {
+      throw new Error('Downloaded spray wall photo unavailable');
+    }
     return;
   }
   try {
     await loadSprayWallOnline(queryClient, layoutId, options);
   } catch (error) {
-    if ((getConnectivitySnapshot().effectiveOffline || isNetworkError(error)) && (await loadLocal())) return;
+    if ((getConnectivitySnapshot().effectiveOffline || isNetworkError(error)) && (await loadLocal())) {
+      return;
+    }
     throw error;
   }
 }
@@ -962,7 +1095,9 @@ export async function invalidateSprayWallRenderData(
   const generation = sprayPrivacyGeneration(layoutId);
   const loaderEpoch = sprayWallLoaderGeneration();
   await queryClient.invalidateQueries({ queryKey: sprayWallRenderDataQueryKey(wallUuid) });
-  if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== sprayWallLoaderGeneration()) return;
+  if (generation !== sprayPrivacyGeneration(layoutId) || loaderEpoch !== sprayWallLoaderGeneration()) {
+    return;
+  }
   refreshSprayWall(layoutId);
 }
 
@@ -983,7 +1118,9 @@ export function refreshSprayWallViewerAccess(): void {
   // Who replaced a wall is only shown to a viewer who may see the replacement,
   // so the archive answers go with the account too.
   clearSprayWallArchiveAnswers();
-  for (const layoutId of resetSprayWallViewerAccess()) refreshSprayWall(layoutId);
+  for (const layoutId of resetSprayWallViewerAccess()) {
+    refreshSprayWall(layoutId);
+  }
 }
 
 /**
@@ -1023,13 +1160,16 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
       if (
         requestedUnder.viewerGeneration !== sprayWallViewerGeneration() ||
         requestedUnder.removalGeneration !== sprayWallRemovalGeneration(layoutId)
-      )
+      ) {
         requestedLayouts.delete(layoutId);
+      }
     }
   };
   const unsubscribeRegistry = subscribeToSprayWalls(pruneRemovedRequests);
   const loader = (layoutId: number, options?: { force?: boolean }) => {
-    if (!active) return Promise.resolve();
+    if (!active) {
+      return Promise.resolve();
+    }
     requestedLayouts.set(layoutId, {
       viewerGeneration: sprayWallViewerGeneration(),
       removalGeneration: sprayWallRemovalGeneration(layoutId),
@@ -1042,7 +1182,9 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
     const offline = getConnectivitySnapshot().effectiveOffline;
     const reconnected = wasOffline && !offline;
     wasOffline = offline;
-    if (!reconnected) return;
+    if (!reconnected) {
+      return;
+    }
     pruneRemovedRequests();
     for (const layoutId of requestedLayouts.keys()) {
       void queryClient.invalidateQueries({ queryKey: sprayWallByLayoutQueryKey(layoutId) });
@@ -1055,7 +1197,9 @@ export function installSprayWallLoader(queryClient: QueryClient): () => void {
     unsubscribeRegistry();
     requestedLayouts.clear();
     unsubscribeWithdrawal();
-    if (unsubscribeQueryWithdrawal === unsubscribeWithdrawal) unsubscribeQueryWithdrawal = undefined;
+    if (unsubscribeQueryWithdrawal === unsubscribeWithdrawal) {
+      unsubscribeQueryWithdrawal = undefined;
+    }
     unsetSprayWallLoader(loader);
   };
 }

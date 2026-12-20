@@ -103,7 +103,9 @@ describe('buildSprayLookModel', () => {
       fullBleed: true,
     });
     const dim = model.sections[1].rows[0];
-    if (dim.kind !== 'slider') throw new Error('not a slider');
+    if (dim.kind !== 'slider') {
+      throw new Error('not a slider');
+    }
     expect({ label: dim.label, value: dim.value, min: dim.min, max: dim.max, step: dim.step }).toEqual({
       label: 'sprayWizard.look.dimTitle',
       value: 0.4,
@@ -130,7 +132,9 @@ describe('buildSprayLookModel', () => {
     const rows = model.sections[0].rows;
     expect(rowOf(rows, 'saveError')).toMatchObject({ kind: 'info', body: "Couldn't save the look." });
     const button = rowOf(rows, 'confirmWithout');
-    if (button?.kind !== 'button') throw new Error('not a button');
+    if (button?.kind !== 'button') {
+      throw new Error('not a button');
+    }
     expect(button).toMatchObject({ label: 'Keep going anyway', emphasis: 'subtle', disabled: false });
     button.onPress();
     expect(onConfirmWithout).toHaveBeenCalledOnce();

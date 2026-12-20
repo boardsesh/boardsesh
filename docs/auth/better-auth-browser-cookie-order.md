@@ -64,7 +64,82 @@ response overwrote the later login for every tested response family:
 
 That was the NextAuth cookie slot, which every session read rewrites. The
 #7596 design answers it by writing the session cookie only from logins and
-sign-out.
+sign-out. NextAuth still serves every browser while `AUTH_BROWSER_SESSION_MODE`
+is unset or `legacy`, so the reads and races in this section describe that mode
+today.
+
+### NextAuth server reads and rolling renewal
+
+The pinned NextAuth is 4.24.15. Its public one-argument
+`getServerSession(authOptions)` gets the exact request cookie through
+`next/headers`, runs the session action, then passes the generated cookies to a
+response object with no-op setters. It removes `expires` from the returned
+session. API handlers that use this call form behave like server components; an
+API file does not select the three-argument API on its own.
+
+`app-router-session-publication.test.ts` calls that real function inside an
+owned request context, with the shipping options and the real public JWT codecs.
+Its codec observer records only token digests, fixture IDs, signed timestamps,
+maxAge and fixed booleans, never raw JWEs, passwords or error text, and it
+cannot change the encoder's result. The tests tell these paths apart:
+
+| Path | Generation and transport boundary |
+| --- | --- |
+| One-argument server read | Exact raw JWE reaches decode; a new JWE is encoded; no cookie is returned |
+| Repeated server reads | Each read generates a distinct JWE while the presented cookie stays the same |
+| Public GET session | A new JWE is sent in the actual auth cookie, with a full 30-day deadline |
+| Public POST session update | Actual JSON update input renews the cookie; client owner/SID fields do not replace the login |
+| Invalid cookie | Server read returns null without a cookie; the public route sends an auth-cookie deletion |
+
+Cookie-chunk tests compare the exact reassembled JWE digest at both decoders.
+Renewal tests use a real public-encoder one-day parent and record the clock at
+the start and end of each real GET or POST; they do not mock the clock or change
+the production lifetime. The previous parent stays valid until its own deadline:
+ordinary renewal does not revoke it.
+
+Two rules follow. A hook on every `jwt.encode` would record server-read JWEs
+that no browser ever received, so anything that tracks renewal must track what
+was actually sent, not what was generated. And a renewed token's `iat` or `jti`
+never supplies the original authentication age; the #7596 design keeps that
+rule.
+
+### The four Chromium race cases
+
+`app-router-session-browser.proof.ts` shows two races, each with same-origin
+pages and with same-site pages on different origins (one HTTPS host, two owned
+ports): a delayed renewal restores A after B's completed login, and a delayed
+expired-cookie cleanup deletes B's cookie. The proof holds A's completed
+response before its headers are sent, verifies B's real credentials callback,
+nonempty new SID and stored cookie, then releases A and reads the session again.
+Holding a body after the headers have arrived would not test this boundary.
+
+Cookies share the host, but origin-scoped Web Locks do not cross origins. Native
+form navigation and unwrapped requests are outside a fetch-only lock, and the
+shipping lock only exists once the Expo auth bridge is installed and covers only
+same-origin fetches, so a matching lock name does not coordinate `www` and
+`app`. A final database check can deny a stale credential but cannot restore B's
+cookie once a delayed response has overwritten or deleted it. These cases
+characterize the NextAuth cookie slot; they do not fix it.
+
+### Reproducing the NextAuth cases
+
+The normal cases use the standard backend infrastructure:
+
+```sh
+vp test run --project backend app-router-session-publication.test.ts --reporter=agent
+```
+
+The browser file is outside ordinary test discovery. With an owned local test
+cluster and installed Playwright Chromium, select its explicit config:
+
+```sh
+BOARDSESH_AUTH_PROOF_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:15478/boardsesh_backend_test \
+  vp test run --config packages/backend/auth-proofs/session-publication.vite.config.ts --reporter=agent
+```
+
+The separately owned PostgreSQL 15 service uses port 15475; the browser config
+owns the Redis destination on port 15476. These are local fixture contracts, not
+application or production connection settings.
 
 ## Retired backend selection design
 

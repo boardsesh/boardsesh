@@ -114,7 +114,9 @@ describe('WLED driver', () => {
     expect(call[0]).toBe('http://wled.local/json/state');
     expect(call[1]?.method).toBe('POST');
     const body = call[1]?.body;
-    if (typeof body !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof body !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     const command: unknown = JSON.parse(body);
     expect(command).toMatchObject({
       on: true,
@@ -140,7 +142,9 @@ describe('WLED driver', () => {
       .mockResolvedValueOnce(json({ success: true }));
     await createWledDriver({ fetch: fetchController }).lightAll('wled.local', undefined, { brightness: 128 });
     const body = fetchController.mock.calls[2][1]?.body;
-    if (typeof body !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof body !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     expect(JSON.parse(body)).toMatchObject({ bri: 128, nl: { on: false } });
   });
 
@@ -165,7 +169,9 @@ describe('WLED driver', () => {
     await createWledDriver({ fetch: fetchController }).turnOff('wled.local');
     expect(fetchController).toHaveBeenCalledTimes(1);
     const body = fetchController.mock.calls[0][1]?.body;
-    if (typeof body !== 'string') throw new Error('Expected a JSON request body');
+    if (typeof body !== 'string') {
+      throw new Error('Expected a JSON request body');
+    }
     expect(JSON.parse(body)).toEqual({
       on: false,
       tt: 0,

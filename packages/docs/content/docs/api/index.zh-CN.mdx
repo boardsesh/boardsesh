@@ -1,0 +1,33 @@
+---
+title: "公开线路 API 参考"
+description: "无需 Boardsesh 账号即可读取线路数据。连接攀岩者日志的应用使用独立的开发者 API。"
+---
+
+
+import { DeveloperAccess, PublishedDeveloperLink } from '@/components/developer-access';
+
+## 公开读取 API · 已上线 [#public]
+
+使用 /api/v1/ 查询公开线路、难度、训练板配置和网址简称。这些读取端点不使用登录 Cookie，也不注册用户或修改资料。
+
+[公开 REST 参考](/zh-CN/api/rest)
+
+## 已连接应用 [#partners]
+
+访问个人攀爬日志需使用 OAuth、攀岩者授权及其授予的权限。攀爬日志、攀爬活动、个人资料、Webhook 和训练均已开放。
+
+<DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} open={"任何已登录的 Boardsesh 账号在开发者管理台确认邮箱并接受开发者条款后，都可以注册应用。"} />
+
+<PublishedDeveloperLink href="/zh-CN/developers">阅读开发者指南</PublishedDeveloperLink>
+
+<PublishedDeveloperLink href="/zh-CN/api/partner">Boardsesh 合作应用 API 参考</PublishedDeveloperLink>
+
+## 内部协议 · 贡献者参考 [#graphql]
+
+GraphQL 和活动协议支撑 Boardsesh 应用。这些是内部接口，并非为其他应用后端提供支持的 API。派生项目需运行自己的服务。请参阅贡献者参考和托管服务政策。
+
+[内部 GraphQL 架构](/zh-CN/api/graphql)
+
+[阅读内部协议参考](https://github.com/boardsesh/boardsesh/blob/main/docs/backend/websocket-implementation.md)
+
+[阅读托管服务政策](https://www.boardsesh.com/zh-CN/legal)

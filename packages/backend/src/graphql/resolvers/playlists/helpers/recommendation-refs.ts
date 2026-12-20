@@ -3,7 +3,7 @@ import { gradeBandToDifficultyIds } from '@boardsesh/board-constants/grade-conve
 import {
   buildRecommendationRefsSql,
   buildRecommendationCountSql,
-  buildRecommendationSentOverlapSql,
+  buildRecommendationLoggedOverlapSql,
   buildUserSendGradesByBoardSql,
   computeUserMaxVGrade,
   rowsOf,
@@ -24,24 +24,36 @@ const FRESH_WINDOW_DAYS = 365;
 const GRADES_BELOW = 3;
 const GRADES_ABOVE = 1;
 
-/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
-async function resolveGradeBand(
-  userId: string,
-  executor: SerialPlanDb,
-): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
+/** The user's top V grade across every board they sent on, or null with no graded sends. */
+export async function resolveUserMaxVGrade(userId: string, executor: SerialPlanDb): Promise<number | null> {
   const rows = rowsOf<{ board_type: string; max_difficulty: number | null }>(
     await executor.execute(buildUserSendGradesByBoardSql(userId)),
   );
-  const maxV = computeUserMaxVGrade(rows);
-  if (maxV === null) return null;
+  return computeUserMaxVGrade(rows);
+}
+
+/** The "At your level" band for a top V grade: [max-3, max+1] as target-board difficulty ids. */
+export function atLevelGradeBand(maxV: number): { minDifficultyId: number; maxDifficultyId: number } | null {
   return gradeBandToDifficultyIds(maxV, GRADES_BELOW, GRADES_ABOVE);
+}
+
+/** The user's [max-3, max+1] V-band as target-board difficulty ids, or null. */
+export async function resolveGradeBand(
+  userId: string,
+  executor: SerialPlanDb,
+): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
+  const maxV = await resolveUserMaxVGrade(userId, executor);
+  if (maxV === null) {
+    return null;
+  }
+  return atLevelGradeBand(maxV);
 }
 
 /**
  * Assemble the query params for a recommendation variant. Returns null only when
  * AT_LEVEL is requested but the user has no graded sends (the card is hidden).
- * `excludeUserId` drops climbs the user has already sent; pass null for the
- * public cohort playlists.
+ * `excludeUserId` drops any personally logged climb, including attempts,
+ * aliases and other angles. Pass null for public cohort playlists.
  */
 async function buildParams(
   type: RecommendationType,
@@ -53,9 +65,13 @@ async function buildParams(
 
   let gradeBand: { minDifficultyId: number; maxDifficultyId: number } | null = null;
   if (type === 'RECOMMENDED_AT_LEVEL') {
-    if (!excludeUserId) return null; // no user => no level to target
+    if (!excludeUserId) {
+      return null;
+    } // no user => no level to target
     gradeBand = await resolveGradeBand(excludeUserId, executor);
-    if (!gradeBand) return null;
+    if (!gradeBand) {
+      return null;
+    }
   }
 
   return {
@@ -94,7 +110,9 @@ export async function selectRecommendationClimbRefs(
 ): Promise<ClimbRef[]> {
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, excludeUserId, tx);
-    if (!params) return [];
+    if (!params) {
+      return [];
+    }
     const rows = rowsOf<{ climb_uuid: string; board_type: string }>(
       await tx.execute(buildRecommendationRefsSql(params, page, pageSize)),
     );
@@ -110,7 +128,9 @@ export async function countRecommendationClimbRefs(
 ): Promise<number> {
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, excludeUserId, tx);
-    if (!params) return 0;
+    if (!params) {
+      return 0;
+    }
     const rows = rowsOf<{ count: number }>(await tx.execute(buildRecommendationCountSql(params)));
     return Number(rows[0]?.count ?? 0);
   });
@@ -133,22 +153,24 @@ export function recommendationCountCacheKey(params: RecommendationQueryParams): 
   const { boardType, layoutId, sizeId, angle, setIds } = params.target;
   const sets = setIds && setIds.length > 0 ? [...setIds].sort((left, right) => left - right).join(',') : 'all';
   const parts: Array<string | number> = ['rec-count', 'v1', params.type, boardType, layoutId, sizeId, sets, angle];
-  if (params.gradeBand) parts.push(`${params.gradeBand.minDifficultyId}-${params.gradeBand.maxDifficultyId}`);
+  if (params.gradeBand) {
+    parts.push(`${params.gradeBand.minDifficultyId}-${params.gradeBand.maxDifficultyId}`);
+  }
   return parts.join(':');
 }
 
 /**
- * The Discover card's "N climbs" label: candidates the viewer has not sent yet.
+ * The Discover card's "N climbs" label: candidates not excluded by personal history.
  *
  * The catalog half (every candidate, whoever asks) is the expensive part and is
  * the same for everyone on a board config, so it is cached in Redis for six
  * hours. A published, listed climb is public to everyone, so no account or item
  * audience makes it differ between viewers. The viewer half is how many of
- * those candidates they have already sent, read live from their own ticks.
- * Catalog minus sent equals the NOT EXISTS count exactly (checked on the
- * replica across 16 config x type cases), so the label stays exact per user;
- * only the catalog half can be up to six hours old, and a just-logged send
- * lowers the label straight away.
+ * those candidates their own ticks exclude, read live: any logged canonical
+ * climb across angles, statuses and origins.
+ * Catalog minus that overlap equals the page's NOT EXISTS count. Only the
+ * catalog half can be up to six hours old; a new attempt immediately lowers
+ * the label even when the catalog count is cached.
  *
  * A spray wall is the exception: who may see its climbs is a wall rule that
  * depends on the viewer, so its count is never shared and is read fresh.
@@ -166,10 +188,14 @@ export async function countRecommendationCardClimbs(
   userId: string,
   executor?: SerialPlanDb,
 ): Promise<number> {
-  if (target.boardType === 'spray') return countRecommendationClimbRefs(type, target, userId, executor);
+  if (target.boardType === 'spray') {
+    return countRecommendationClimbRefs(type, target, userId, executor);
+  }
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, userId, tx);
-    if (!params) return 0;
+    if (!params) {
+      return 0;
+    }
 
     const catalogCount = await readThroughRedis({
       key: recommendationCountCacheKey(params),
@@ -182,11 +208,15 @@ export async function countRecommendationCardClimbs(
         return Number(rows[0]?.count ?? 0);
       },
     });
-    if (catalogCount === 0) return 0;
+    if (catalogCount === 0) {
+      return 0;
+    }
 
-    const sentRows = rowsOf<{ count: number }>(await tx.execute(buildRecommendationSentOverlapSql(params, userId)));
+    const excludedRows = rowsOf<{ count: number }>(
+      await tx.execute(buildRecommendationLoggedOverlapSql(params, userId)),
+    );
     // Clamped: the catalog half can be hours old, so a climb that joined the
-    // candidates since could count as sent without being in the total.
-    return Math.max(0, catalogCount - Number(sentRows[0]?.count ?? 0));
+    // candidates since could be excluded without being in the total.
+    return Math.max(0, catalogCount - Number(excludedRows[0]?.count ?? 0));
   });
 }

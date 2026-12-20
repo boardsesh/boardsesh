@@ -1,20 +1,17 @@
 import { useNativeRootHeader } from '../../../src/hooks/use-native-root-header';
 import { NativeTabletContent } from '../../../src/components/navigation/NativeTabletContent';
 import { HIDDEN_HEADER_TITLE_STYLE } from '../../../src/components/chrome/hidden-header-title';
-import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useStackScreenOptions } from '../../../src/hooks/use-stack-screen-options';
 import { usePopToTopOnTabBlur } from '../../../src/hooks/use-pop-to-top-on-tab-blur';
 import { NativeTabContentInsetProbe } from '../../../src/components/navigation/NativeTabContentInsetProbe';
 import { BoardArtVisibilityProvider } from '../../../src/providers/board-art-visibility-provider';
-import { useTheme } from '../../../src/providers/theme-provider';
 
 export default function ClimbsLayout() {
   const { t } = useTranslation('common');
   const screenOptions = useStackScreenOptions();
   const nativeRootHeader = useNativeRootHeader();
-  const { systemColors } = useTheme();
   usePopToTopOnTabBlur('climbs');
 
   return (
@@ -36,6 +33,9 @@ export default function ClimbsLayout() {
               headerTransparent: nativeRootHeader,
             }}
           />
+          {/* Session detail lives in this stack too, so a Logbook opened here pushes it
+          without jumping tabs. It sets its own header title from the loaded session. */}
+          <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
           <Stack.Screen
             name="[climbUuid]"
             options={{
@@ -48,25 +48,11 @@ export default function ClimbsLayout() {
           <Stack.Screen
             name="create"
             options={{
-              // New climb is a focused, full-height modal task, like Mail's compose
-              // or a new reminder (HIG "Modality"). iOS: a pageSheet, with the list
-              // scaled behind it. Android: an M3 full-screen dialog sliding up. Not
-              // fullScreenModal on a phone: that snapshots the tab bar and doubles
-              // the iOS 26 accessory (docs/mobile/mobile-sheets-vs-routes.md, rule 2).
-              // iPad keeps a native editing card too; the board measures its host.
-              //
-              // Swipe-down is off: painting and pinching the board are drags, and
-              // a sheet's dismiss pan fights them (rule 3). The X leaves instead,
-              // and leaving loses nothing because the draft is kept.
+              // The old New climb path, kept only to redirect to the root-stack
+              // `/create-climb` route (app/create-climb.tsx). No header and no
+              // animation: it is never seen.
               headerShown: false,
-              presentation: 'modal',
-              gestureEnabled: false,
-              ...(Platform.OS === 'android'
-                ? {
-                    animation: 'slide_from_bottom' as const,
-                    contentStyle: { backgroundColor: systemColors.secondaryBackground },
-                  }
-                : null),
+              animation: 'none',
             }}
           />
           <Stack.Screen

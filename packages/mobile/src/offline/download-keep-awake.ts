@@ -63,14 +63,26 @@ export type DownloadProgressSubject = { kind: 'scope'; scopeKey: string } | { ki
  * first one is the separator).
  */
 export function downloadProgressSubject(progress: SyncProgress): DownloadProgressSubject {
-  if (progress.phase === 'idle') return { kind: 'idle' };
-  if (progress.download) return { kind: 'scope', scopeKey: progress.download.scopeKey };
-  if (progress.snapshot) return { kind: 'scope', scopeKey: progress.snapshot.scopeKey };
-  if (progress.currentTable === null) return { kind: 'shared' };
-  if (progress.phase === 'bootstrap') return { kind: 'scope', scopeKey: progress.currentTable };
+  if (progress.phase === 'idle') {
+    return { kind: 'idle' };
+  }
+  if (progress.download) {
+    return { kind: 'scope', scopeKey: progress.download.scopeKey };
+  }
+  if (progress.snapshot) {
+    return { kind: 'scope', scopeKey: progress.snapshot.scopeKey };
+  }
+  if (progress.currentTable === null) {
+    return { kind: 'shared' };
+  }
+  if (progress.phase === 'bootstrap') {
+    return { kind: 'scope', scopeKey: progress.currentTable };
+  }
   if (progress.phase === 'board_data') {
     const separatorIndex = progress.currentTable.indexOf(':');
-    if (separatorIndex >= 0) return { kind: 'scope', scopeKey: progress.currentTable.slice(separatorIndex + 1) };
+    if (separatorIndex >= 0) {
+      return { kind: 'scope', scopeKey: progress.currentTable.slice(separatorIndex + 1) };
+    }
   }
   return { kind: 'shared' };
 }
@@ -99,7 +111,9 @@ export function trackDownloadProgress(
   isUserStarted: (scopeKey: string) => boolean,
   now: number,
 ): KeepAwakeTracking {
-  if (subject.kind === 'idle') return IDLE_KEEP_AWAKE_TRACKING;
+  if (subject.kind === 'idle') {
+    return IDLE_KEEP_AWAKE_TRACKING;
+  }
   if (subject.kind === 'scope') {
     return isUserStarted(subject.scopeKey) ? { scopeKey: subject.scopeKey, lastProgressAt: now } : tracking;
   }
@@ -118,8 +132,12 @@ export type KeepAwakeDecisionInput = {
 
 /** Should the screen be held awake right now? Every condition has to hold. */
 export function shouldKeepScreenAwake(input: KeepAwakeDecisionInput): boolean {
-  if (!input.userStartedDownloadInFlight || !input.isForeground) return false;
-  if (input.msSinceProgress === null || input.msSinceProgress >= KEEP_AWAKE_PROGRESS_STALE_MS) return false;
+  if (!input.userStartedDownloadInFlight || !input.isForeground) {
+    return false;
+  }
+  if (input.msSinceProgress === null || input.msSinceProgress >= KEEP_AWAKE_PROGRESS_STALE_MS) {
+    return false;
+  }
   return input.heldMs < KEEP_AWAKE_MAX_HOLD_MS;
 }
 

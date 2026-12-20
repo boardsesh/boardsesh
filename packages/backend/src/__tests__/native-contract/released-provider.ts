@@ -42,10 +42,14 @@ export async function createReleasedProvider(
   const connectionSource = recordedSource(release, release.evidence.connectionPath);
   const tablesRange = release.evidence.clearTables;
   const functionRange = release.evidence.clearFunction;
-  if (!tablesRange || !functionRange) throw new Error('Frozen SQLite cleanup source missing');
+  if (!tablesRange || !functionRange) {
+    throw new Error('Frozen SQLite cleanup source missing');
+  }
   const checkpointPath = release.evidence.checkpointPath;
   const checkpointRange = release.evidence.clearCheckpointFunction;
-  if (!checkpointPath || !checkpointRange) throw new Error('Frozen checkpoint cleanup source missing');
+  if (!checkpointPath || !checkpointRange) {
+    throw new Error('Frozen checkpoint cleanup source missing');
+  }
   const checkpointCleanup = await client.load(checkpointPath);
   const cleanup = await client.evaluateFragment(
     `${connectionSource.slice(tablesRange.start, tablesRange.end)}\n${connectionSource.slice(functionRange.start, functionRange.end)}`,
@@ -58,8 +62,9 @@ export async function createReleasedProvider(
   if (
     !Array.isArray(configuredTables) ||
     configuredTables.some((table) => typeof table !== 'string' || !/^[a-z_]+$/.test(table))
-  )
+  ) {
     throw new Error('Recorded board tables invalid');
+  }
   const boardTables = configuredTables as string[];
   const database = new DatabaseSync(':memory:');
   for (const table of [...USER_TABLES, ...boardTables]) {
@@ -70,8 +75,9 @@ export async function createReleasedProvider(
   database.exec('CREATE TABLE sync_meta (key TEXT PRIMARY KEY, value TEXT)');
   const boardCheckpointKeys = boardTables.map((table) => `checkpoint:${table}:fixture`);
   const checkpointKeys = [...boardCheckpointKeys, 'checkpoint:boardsesh_ticks:fixture', 'checkpoint:deletions:fixture'];
-  for (const key of checkpointKeys)
+  for (const key of checkpointKeys) {
     database.prepare('INSERT INTO sync_meta VALUES (?, ?)').run(key, 'synthetic-checkpoint');
+  }
   const sqlite = {
     async withExclusiveTransactionAsync(
       callback: (transaction: {
@@ -111,7 +117,9 @@ export async function createReleasedProvider(
         statement.type === 'ExpressionStatement' &&
         providerSource.slice(statement.start, statement.end).includes('setOnForcedSignOut('),
     );
-    if (registrations.length !== 1) throw new Error('Recorded forced sign-out registration missing');
+    if (registrations.length !== 1) {
+      throw new Error('Recorded forced sign-out registration missing');
+    }
     effectSource = providerSource.slice(registrations[0].start, registrations[0].end);
   }
   const provider = await client.evaluateFragment(`${declarations}\n${effectSource}\nexport { checkAuth };`, {

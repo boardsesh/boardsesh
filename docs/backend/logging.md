@@ -1,5 +1,13 @@
 # Backend Logging
 
+Hosted gym MCP tools execute GraphQL directly, so they bypass Yoga's error
+reporting hook. Database failures use `maskDatabaseError()` to report the
+original driver exception to Sentry before masking it. Other unexpected tool
+failures are reported once with `source=gym-mcp` and the tool name. Railway
+warnings contain only the fixed operation and SQLSTATE, or the tool and error
+type; they exclude tool inputs, SQL text and exception messages. The client
+continues to receive the generic `INTERNAL_SERVER_ERROR` response.
+
 The backend uses [winston](https://github.com/winstonjs/winston) for structured logging. There is one singleton logger at `packages/backend/src/utils/logger.ts`; all backend code calls `logger.info` / `logger.warn` / `logger.error` rather than `console.*`. The lint rule `no-console` is set to `error` for `packages/backend/src/**/*.ts` (configured under `lint.overrides` in the root `vite.config.ts`), so reintroducing `console.*` fails CI. Test files keep the global allow list for `warn`/`error`/`info` since test infra uses console for orchestration.
 
 ## Output formats
@@ -186,16 +194,36 @@ anonymous-cap rejection and `[rate-limit] rejected` log lines carry it as
 version and transport (`http` from a Yoga plugin, `ws` from the graphql-ws
 per-operation `context` hook). Once a minute each replica logs one
 `[client-usage] per-minute summary` line with the 50 busiest buckets, a
-`droppedBuckets` count and `totalOperations`. In production it also sends one
-`Client Usage Summary` PostHog event per reported bucket (`client_name`,
-`client_version`, `transport`, `operations`). Every event uses the distinctId
-`system:client-usage` and sets `$process_person_profile=false`, so it creates no
-person profile. A minute with no operations emits nothing. The version is client-authored, so the counter map holds at most
+`droppedBuckets` count and `totalOperations`. These operational summaries go
+to structured logs only, not PostHog. A minute with no operations emits
+nothing. The version is client-authored, so the counter map holds at most
 1,000 buckets between flushes; new keys past that fold into a `(overflow)`
 bucket. The counters are per replica: sum across replicas for a fleet total.
 
 Known gap: Live Activity requests made from Swift or Kotlin send no identity,
 so their operations count as `unknown`.
+
+## Partner API diagnostics
+
+`services/public-api-usage.ts` logs `[public-api-usage] per-minute summary`
+for each app and surface, including request counts, 4xx/5xx/429 counts,
+connection-cap refusals, pending-auth address refusals and bounded p95 latency.
+`services/partner-webhooks/feed-health.ts` logs `[PartnerFeed] feed health`
+with the oldest running write's age and the change-log horizon distance.
+Neither routine diagnostic stream sends PostHog events.
+
+The partner alerts use `logger.error` with an `Error`, so the Sentry transport
+captures them in production: an app's error or 429 ratio over the last hour,
+connection-cap refusals, requests refused while the database, an admission
+queue or a gym MCP metadata fetch was busy (warn below its floor), gym MCP
+metadata sites refused after repeated timeouts, stored assistants whose metadata
+document turned invalid, webhook endpoints failing for over 48 hours, connection
+notices undelivered for over an hour or given up, and write transactions older
+than five minutes. Each has a cooldown so repeated failures do not flood Sentry. The table of
+messages, thresholds and what to do is
+[Partner alerts](../integrations/integration-platform.md#partner-alerts). Use
+structured logs for routine diagnostics and Sentry for these actionable
+failures; business events and aggregate growth snapshots remain in PostHog.
 
 ## Out of scope
 

@@ -10,6 +10,7 @@ export type ClimbSearchContext = {
   searchParams: ClimbSearchParams;
   userId: string | undefined;
   // Cached results to avoid duplicate queries when multiple fields are requested
+  _pendingClimbs?: Promise<Climb[]>;
   _cachedClimbs?: Climb[];
   _cachedHasMore?: boolean;
   _cachedTotalCount?: number;

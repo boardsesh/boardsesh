@@ -14,7 +14,9 @@ export const proposalReportReleaseContextQueries = {
     args: unknown,
     ctx: ConnectionContext,
   ): Promise<ProposalReportReleaseContext[]> => {
-    if (!ctx.isAuthenticated || !ctx.userId) return [];
+    if (!ctx.isAuthenticated || !ctx.userId) {
+      return [];
+    }
     await applyRateLimit(ctx, 30, 'proposalReportReleaseContexts');
     const { proposalUuid } = validateInput(ProposalReportReleaseContextsArgsSchema, args, 'proposalUuid');
     const [proposal] = await db
@@ -27,7 +29,9 @@ export const proposalReportReleaseContextQueries = {
         ),
       )
       .limit(1);
-    if (!proposal || !(await hasAdmin(ctx.userId, proposal.boardType))) return [];
+    if (!proposal || !(await hasAdmin(ctx.userId, proposal.boardType))) {
+      return [];
+    }
 
     const reports = await db
       .select({ commentUuid: dbSchema.comments.uuid, releaseContext: dbSchema.comments.releaseContext })

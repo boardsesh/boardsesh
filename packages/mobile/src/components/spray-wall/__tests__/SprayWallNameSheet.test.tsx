@@ -23,7 +23,9 @@ vi.mock('../../AccessibleBottomSheetTextInput', () => ({
       onChange: (event: { target: { value: string } }) => onChangeText?.(event.target.value),
       onFocus,
       onKeyDown: (event: { key: string }) => {
-        if (event.key === 'Enter') onSubmitEditing?.();
+        if (event.key === 'Enter') {
+          onSubmitEditing?.();
+        }
       },
     }),
 }));
@@ -44,7 +46,9 @@ vi.mock('react-native', () => ({
 vi.mock('../../Sheet', () => ({
   Sheet: (props: { children?: ReactNode; header?: ReactNode; visible: boolean; ref?: { current: unknown } }) => {
     sheetProps.last = props;
-    if (props.ref) props.ref.current = { expand };
+    if (props.ref) {
+      props.ref.current = { expand };
+    }
     return createElement(
       'div',
       { 'data-sheet': 'true', 'data-visible': String(props.visible) },

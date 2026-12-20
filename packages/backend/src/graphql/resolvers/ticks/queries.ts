@@ -36,11 +36,7 @@ import {
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
-import {
-  boardIdentityVisibleCondition,
-  canViewUserActivity,
-  climbDraftVisibilityCondition,
-} from '../../../services/privacy';
+import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
   toConfidenceTier,
   notAuroraTwinDuplicate,
@@ -72,6 +68,8 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
+import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
+
 import {
   GetTicksInputSchema,
   BoardNameSchema,
@@ -190,7 +188,7 @@ export function buildAscentTickConditions(validated: AscentFeedFilterInput, user
 }
 
 /** Conditions that need the canonical board_climbs join (layout + name search). */
-function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUserId: string | null | undefined) {
+export function buildAscentClimbConditions(validated: AscentFeedFilterInput, viewerUserId: string | null | undefined) {
   return [
     tickPrivacyCondition(viewerUserId),
     // These feeds are unauthenticated and take `boardTypes` / `layoutIds` from the
@@ -240,7 +238,9 @@ async function fetchUserBetaClimbKeys(
   tickUuids: string[],
   viewerId?: string | null,
 ): Promise<Set<string>> {
-  if (climbUuids.length === 0) return new Set();
+  if (climbUuids.length === 0) {
+    return new Set();
+  }
   const profileRows = await db
     .select({ instagramUrl: dbSchema.userProfiles.instagramUrl })
     .from(dbSchema.userProfiles)
@@ -484,26 +484,10 @@ export const tickQueries = {
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
 
     const conditions = [
-      eq(dbSchema.boardseshTicks.userId, userId),
+      // Aurora twins, private ticks and private spray walls: the logbook rules
+      // `profileSummary` counts with too (logbook-visibility.ts).
+      ...logbookTickRowConditions(userId, viewerUserId),
       eq(dbSchema.boardseshTicks.boardType, boardType),
-      // Aurora's own duplicate ascents count once (#3535). This resolver feeds
-      // the You page's send totals and grade charts via deriveProfileViewModel,
-      // so a twin left in here inflates every one of those numbers.
-      notAuroraTwinDuplicate(dbSchema.boardseshTicks),
-      // This is a stranger's logbook, read without signing in, and it carries the
-      // climb uuid, the tick's own comment and the climb's layout id. A spray
-      // climb is an ordinary `board_climbs` row, so without this a private wall's
-      // send log was public. Column form because `board_climbs` is LEFT JOINed
-      // below, and `IS DISTINCT FROM` keeps a tick whose climb row is missing.
-      sprayClimbVisibilityCondition(
-        { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-        viewerUserId,
-      ),
-      // That last part is right for the other boards ("Unknown Climb") and wrong
-      // for spray, where a missing climb means a hard-deleted one: only the
-      // climber who logged it keeps seeing the entry.
-      sprayTickClimbExistsCondition(viewerUserId),
-      tickPrivacyCondition(viewerUserId, dbSchema.boardseshTicks, true),
     ];
 
     // Fetch ticks with layoutId from unified board_climbs table. We surface
@@ -547,19 +531,7 @@ export const tickQueries = {
           and(
             sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
             eq(dbSchema.boardClimbs.boardType, boardType),
-            // A published climb is readable whoever set it; a draft by its owner alone.
-            climbDraftVisibilityCondition(
-              {
-                boardType: dbSchema.boardClimbs.boardType,
-                isDraft: dbSchema.boardClimbs.isDraft,
-                userId: dbSchema.boardClimbs.userId,
-              },
-              viewerUserId,
-            ),
-            sprayClimbVisibilityCondition(
-              { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-              viewerUserId,
-            ),
+            logbookClimbJoinVisibility(viewerUserId),
           ),
         )
         .leftJoin(
@@ -575,9 +547,13 @@ export const tickQueries = {
       // leaving one out never changes the row set — only the fields it feeds.
       // Boardsesh grade at the tick's OWN angle (aliases resolved above). LEFT JOIN
       // so an ungraded climb still returns; the grade fields come back NULL.
-      if (needsGrades) query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
+      if (needsGrades) {
+        query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
+      }
       // Synced-rating fallback for quality — see boardClimbRatingsJoinCondition.
-      if (needsRatings) query.leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition);
+      if (needsRatings) {
+        query.leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition);
+      }
       return query.where(and(...conditions)).orderBy(desc(dbSchema.boardseshTicks.climbedAt));
     });
 
@@ -629,7 +605,9 @@ export const tickQueries = {
     { userId }: { userId: string },
     ctx?: ConnectionContext,
   ): Promise<Array<{ boardType: string; count: number }>> => {
-    if (!userId || typeof userId !== 'string' || userId.trim() === '') return [];
+    if (!userId || typeof userId !== 'string' || userId.trim() === '') {
+      return [];
+    }
 
     const rows = await db
       .select({ boardType: dbSchema.boardseshTicks.boardType, tickCount: count() })
@@ -1065,7 +1043,9 @@ export const tickQueries = {
   ): Promise<AscentFeedRow[]> => {
     // Public resolver that fans out to DB queries — rate-limit it like the other
     // public reads (ctx is always present for a real request; tests pass none).
-    if (ctx) await applyRateLimit(ctx, 10, 'userAscentCaptionMatches');
+    if (ctx) {
+      await applyRateLimit(ctx, 10, 'userAscentCaptionMatches');
+    }
 
     // Cap the caption before any scanning so a multi-MB payload can't make
     // matchAll/extract walk the whole string. 2 KB is ample for a real reel.
@@ -1075,7 +1055,9 @@ export const tickQueries = {
 
     const safeCaption = caption.slice(0, MAX_CAPTION_LENGTH);
     const quotedNames = extractQuotedClimbNames(safeCaption);
-    if (quotedNames.length === 0) return [];
+    if (quotedNames.length === 0) {
+      return [];
+    }
 
     // statusMode 'send' = flash + send (beta attaches to ascents, not attempts,
     // so a flash-only climb is still included). The climbName filter is an
@@ -1400,7 +1382,9 @@ export const tickQueries = {
     } of tickRows) {
       const key = `${tick.climbUuid}-${day}`;
       // Skip ticks that fell inside the date window but belong to a different group.
-      if (!pageKeySet.has(key)) continue;
+      if (!pageKeySet.has(key)) {
+        continue;
+      }
 
       const isNoMatch = resolveClimbNoMatch(tick.boardType, climbCharacteristics, climbDescription);
 
@@ -1688,19 +1672,8 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone.
-                climbDraftVisibilityCondition(
-                  {
-                    boardType: dbSchema.boardClimbs.boardType,
-                    isDraft: dbSchema.boardClimbs.isDraft,
-                    userId: dbSchema.boardClimbs.userId,
-                  },
-                  viewerUserId,
-                ),
-                sprayClimbVisibilityCondition(
-                  { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-                  viewerUserId,
-                ),
+                // Published, own draft, hidden again on the viewer's own tick, visible wall.
+                logbookClimbJoinVisibility(viewerUserId),
               ),
             )
             .leftJoin(
@@ -1732,19 +1705,8 @@ export const tickQueries = {
               and(
                 sql`COALESCE(${dbSchema.boardClimbAliases.canonicalUuid}, ${dbSchema.boardseshTicks.climbUuid}) = ${dbSchema.boardClimbs.uuid}`,
                 eq(dbSchema.boardClimbs.boardType, boardType),
-                // A published climb is readable whoever set it; a draft by its owner alone.
-                climbDraftVisibilityCondition(
-                  {
-                    boardType: dbSchema.boardClimbs.boardType,
-                    isDraft: dbSchema.boardClimbs.isDraft,
-                    userId: dbSchema.boardClimbs.userId,
-                  },
-                  viewerUserId,
-                ),
-                sprayClimbVisibilityCondition(
-                  { boardType: dbSchema.boardClimbs.boardType, layoutId: dbSchema.boardClimbs.layoutId },
-                  viewerUserId,
-                ),
+                // Published, own draft, hidden again on the viewer's own tick, visible wall.
+                logbookClimbJoinVisibility(viewerUserId),
               ),
             )
             .where(baseConditions)

@@ -21,8 +21,8 @@
 //
 // One Host per field is intentional (these are one-per-row, like SwitchRow).
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type RefObject } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type RefObject } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Host } from '@expo/ui';
 // useNativeState comes from the platform module (not the @expo/ui root) so its
 // ObservableState type matches the field's `text` prop — the root re-export
@@ -47,6 +47,7 @@ import { useBoldText } from '../hooks/use-bold-text';
 import { useTheme } from '../providers/theme-provider';
 import { brandAccentColor } from '../theme/expo-ui-modifiers';
 import { Text } from './Text';
+import { createProfileTextSelectionDiagnostics } from './profile-text-selection-diagnostics';
 import {
   shouldPushValueToNative,
   toIosAutocapitalization,
@@ -78,6 +79,7 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
     onSubmitEditing,
     accessibilityLabel,
     testID,
+    profileDiagnosticField,
   },
   ref,
 ) {
@@ -86,18 +88,24 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
   const textState = useNativeState(value);
   const lastEmittedRef = useRef(value);
   const fieldRef = useRef<TextFieldRef | SecureFieldRef>(null);
+  const diagnosticField =
+    !secureTextEntry && Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) === 18
+      ? profileDiagnosticField
+      : undefined;
+  const diagnostics = useMemo(
+    () => (diagnosticField ? createProfileTextSelectionDiagnostics(diagnosticField) : undefined),
+    [diagnosticField],
+  );
 
-  // Push external value changes (e.g. EditProfile seeding the email once the
-  // profile resolves) into the native observable. Our own edits already echo
-  // back via onTextChange, so the guard stops a caret-jump/feedback loop.
-  // `textState` is a stable ref from useNativeState (captured once), so this
-  // effect runs only when `value` changes.
+  // Push external value changes (such as Edit Profile seeding the saved name)
+  // into the native observable. The guard keeps native edits from echoing back.
   useEffect(() => {
     if (shouldPushValueToNative(value, lastEmittedRef.current)) {
+      diagnostics?.externalWrite(lastEmittedRef.current, value);
       lastEmittedRef.current = value;
       textState.set(value);
     }
-  }, [value, textState]);
+  }, [value, textState, diagnostics]);
 
   useImperativeHandle(
     ref,
@@ -111,10 +119,11 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
 
   const handleTextChange = useCallback(
     (text: string) => {
+      diagnostics?.nativeTextChanged(lastEmittedRef.current, text);
       lastEmittedRef.current = text;
       onChangeText(text);
     },
-    [onChangeText],
+    [onChangeText, diagnostics],
   );
 
   const a11yLabel = accessibilityLabel ?? label;
@@ -155,6 +164,32 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
   // fields (reset-password, the read-only email) would render as blank boxes.
   const visiblePlaceholder = placeholder ?? label;
 
+  const resolveAuthTextInput = () => {
+    if (error) {
+      return (
+        <Text
+          variant="footnote"
+          style={[
+            styles.message,
+            {
+              color: systemColors.error,
+            },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
+          {error}
+        </Text>
+      );
+    }
+    if (hint) {
+      return (
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.message}>
+          {hint}
+        </Text>
+      );
+    }
+    return null;
+  };
   return (
     <View>
       <Host matchContents={{ vertical: true }} style={styles.host}>
@@ -172,23 +207,13 @@ export const AuthTextInput = forwardRef<AuthTextInputHandle, AuthTextInputProps>
             text={textState}
             placeholder={visiblePlaceholder}
             onTextChange={handleTextChange}
+            onFocusChange={diagnostics?.focusChanged}
+            onSelectionChange={diagnostics?.selectionChanged}
             modifiers={modifiers}
           />
         )}
       </Host>
-      {error ? (
-        <Text
-          variant="footnote"
-          style={[styles.message, { color: systemColors.error }]}
-          accessibilityLiveRegion="polite"
-        >
-          {error}
-        </Text>
-      ) : hint ? (
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.message}>
-          {hint}
-        </Text>
-      ) : null}
+      {resolveAuthTextInput()}
     </View>
   );
 });

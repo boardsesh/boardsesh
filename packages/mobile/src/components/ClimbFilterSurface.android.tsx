@@ -1,8 +1,16 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Column, Icon, IconButton, ModalBottomSheet, Row, Text, TextButton } from '@expo/ui/jetpack-compose';
 import type { ModalBottomSheetRef } from '@expo/ui/jetpack-compose';
-import { fillMaxWidth, height, padding, weight, onGloballyPositioned } from '@expo/ui/jetpack-compose/modifiers';
+import {
+  fillMaxWidth,
+  height,
+  imePadding,
+  padding,
+  weight,
+  onGloballyPositioned,
+} from '@expo/ui/jetpack-compose/modifiers';
 import { ComposeHost } from './ComposeHost.android';
 import { ClimbFilterForm, type ClimbFilterFormHandle } from './ClimbFilterForm.android';
 import { useTheme } from '../providers/theme-provider';
@@ -10,6 +18,9 @@ import { spacing } from '../theme/tokens';
 import type { ClimbFilterSurfaceHandle, ClimbFilterSurfaceProps } from './ClimbFilterSurface.types';
 
 const CLOSE_ICON = require('../../assets/material-icons/close.xml');
+// Material3's default handle occupies 48dp, including its vertical padding.
+const DRAG_HANDLE_HEIGHT = 48;
+const CONTENT_WINDOW_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** Native sheet and scroll owners stay in one composition, without an RN bridge. */
 export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilterSurfaceProps>(
@@ -30,6 +41,11 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
     ref,
   ) {
     const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const contentHeight = Math.max(0, Math.min(windowHeight * 0.9, windowHeight - insets.top - DRAG_HANDLE_HEIGHT));
+    // The native modal can shrink for IME without changing RN's window height.
+    // Reserve the top safe area outside those constraints as well as the column cap.
+    const sheetModifiers = useMemo(() => [padding(0, insets.top, 0, 0), imePadding()], [insets.top]);
     const { systemColors, brandColors, sheetSurface } = useTheme();
     const nativeRef = useRef<ModalBottomSheetRef>(null);
     const formRef = useRef<ClimbFilterFormHandle>(null);
@@ -50,14 +66,18 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
     }, []);
 
     const finishClose = useCallback((generation: number) => {
-      if (!mountedRef.current || generation !== generationRef.current || !openRef.current) return;
+      if (!mountedRef.current || generation !== generationRef.current || !openRef.current) {
+        return;
+      }
       openRef.current = false;
       closingRef.current = false;
       setPresentation(null);
       onChangeRef.current(-1);
     }, []);
     const dismiss = useCallback(() => {
-      if (!openRef.current || closingRef.current) return;
+      if (!openRef.current || closingRef.current) {
+        return;
+      }
       closingRef.current = true;
       const generation = generationRef.current;
       const nativeHandle = nativeRef.current;
@@ -65,7 +85,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
       void Promise.resolve()
         .then(() => nativeHandle?.hide())
         .catch((error: unknown) => {
-          if (__DEV__) console.warn('[filters] native hide unavailable', error);
+          if (__DEV__) {
+            console.warn('[filters] native hide unavailable', error);
+          }
         })
         .then(() => finishClose(generation));
     }, [finishClose]);
@@ -86,12 +108,20 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
           const generation = generationRef.current;
           void Promise.resolve()
             .then(() => {
-              if (!mountedRef.current || generation !== generationRef.current || !openRef.current || closingRef.current)
+              if (
+                !mountedRef.current ||
+                generation !== generationRef.current ||
+                !openRef.current ||
+                closingRef.current
+              ) {
                 return;
+              }
               return expanded ? nativeHandle?.expand() : nativeHandle?.partialExpand();
             })
             .catch((error: unknown) => {
-              if (__DEV__) console.warn('[filters] native snap unavailable', error);
+              if (__DEV__) {
+                console.warn('[filters] native snap unavailable', error);
+              }
             });
         }
         onChangeRef.current(expanded ? 1 : 0);
@@ -113,7 +143,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
       }),
       [dismiss, snapToIndex],
     );
-    if (!presentation) return null;
+    if (!presentation) {
+      return null;
+    }
     return (
       <ComposeHost style={[styles.host, { width: windowWidth }]}>
         <ModalBottomSheet
@@ -124,6 +156,11 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
           recoverSettledTouches
           sheetGesturesEnabled
           showDragHandle
+          // Material's offset-dependent top inset can resize this tall sheet
+          // and move its anchors during a handle drag (#8446). Keep system-bar
+          // padding inside the fixed column; imePadding still clears the keyboard.
+          contentWindowInsets={CONTENT_WINDOW_INSETS}
+          modifiers={sheetModifiers}
           onDismissRequest={() => finishClose(presentation.generation)}
           containerColor={sheetSurface}
           contentColor={systemColors.label}
@@ -135,10 +172,13 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
               ...(onPresented
                 ? [
                     onGloballyPositioned(({ width, height }) => {
-                      if (width <= 0 || height <= 0 || observedPresentationRef.current === presentation.generation)
+                      if (width <= 0 || height <= 0 || observedPresentationRef.current === presentation.generation) {
                         return;
+                      }
                       const handle = nativeRef.current;
-                      if (!handle) return;
+                      if (!handle) {
+                        return;
+                      }
                       observedPresentationRef.current = presentation.generation;
                       // Layout happens before Compose's entrance animation. Await
                       // the native command for the intended anchor before reporting it.
@@ -150,17 +190,21 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
                             openRef.current &&
                             !closingRef.current &&
                             presentation.generation === generationRef.current
-                          )
+                          ) {
                             onPresented();
+                          }
                         })
                         .catch((error: unknown) => {
-                          if (__DEV__) console.warn('[filters] native presentation unavailable', error);
+                          if (__DEV__) {
+                            console.warn('[filters] native presentation unavailable', error);
+                          }
                         });
                     }),
                   ]
                 : []),
               fillMaxWidth(),
-              height(windowHeight * 0.9),
+              height(contentHeight),
+              padding(insets.left, 0, insets.right, insets.bottom),
             ]}
           >
             <Row
@@ -194,8 +238,9 @@ export const ClimbFilterSurface = forwardRef<ClimbFilterSurfaceHandle, ClimbFilt
                   !openRef.current ||
                   closingRef.current ||
                   presentation.generation !== generationRef.current
-                )
+                ) {
                   return;
+                }
                 snapToIndex(1);
               }}
             />

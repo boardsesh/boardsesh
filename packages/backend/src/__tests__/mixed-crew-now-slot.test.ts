@@ -144,11 +144,17 @@ class OldPhone {
   }
 
   receive(event: QueueEvent) {
-    if (event.__typename === 'PlaybackStateChanged') return;
+    if (event.__typename === 'PlaybackStateChanged') {
+      return;
+    }
     if (event.__typename !== 'FullSync') {
       const decision = legacyEvaluateQueueEventSequence(this.lastSequence, event.sequence);
-      if (decision === 'ignore-stale') return;
-      if (decision === 'gap') throw new Error(`${this.clientId}: sequence gap at ${event.sequence}`);
+      if (decision === 'ignore-stale') {
+        return;
+      }
+      if (decision === 'gap') {
+        throw new Error(`${this.clientId}: sequence gap at ${event.sequence}`);
+      }
     }
     this.lastSequence = event.sequence;
     const legacyEvent =
@@ -156,7 +162,9 @@ class OldPhone {
         ? { __typename: 'ClimbMirrored' as const, mirrored: event.mirrored, mirroredUuid: event.uuid ?? null }
         : (event as unknown as LegacySyncQueueEvent);
     const mapping = legacyMapQueueEventToAction(legacyEvent, { myClientId: this.clientId });
-    if (mapping.kind === 'dispatch') this.state = legacyQueueReducer(this.state, mapping.action);
+    if (mapping.kind === 'dispatch') {
+      this.state = legacyQueueReducer(this.state, mapping.action);
+    }
   }
 }
 
@@ -170,7 +178,9 @@ class NewPhone {
   constructor(readonly clientId: string) {}
 
   receive(event: QueueEvent) {
-    if (event.__typename === 'PlaybackStateChanged') return;
+    if (event.__typename === 'PlaybackStateChanged') {
+      return;
+    }
     if (event.__typename === 'FullSync') {
       this.state = {
         queue: [...event.state.queue],
@@ -180,7 +190,9 @@ class NewPhone {
       this.lastSequence = event.sequence;
       return;
     }
-    if (this.lastSequence !== null && event.sequence <= this.lastSequence) return;
+    if (this.lastSequence !== null && event.sequence <= this.lastSequence) {
+      return;
+    }
     if (this.lastSequence !== null && event.sequence > this.lastSequence + 1) {
       throw new Error(`${this.clientId}: sequence gap at ${event.sequence}`);
     }
@@ -189,7 +201,9 @@ class NewPhone {
 
     switch (event.__typename) {
       case 'CurrentClimbChanged': {
-        if (event.clientId === this.clientId) return;
+        if (event.clientId === this.clientId) {
+          return;
+        }
         if (event.item === null) {
           this.state = {
             queue,
@@ -212,7 +226,9 @@ class NewPhone {
         return;
       }
       case 'QueueItemAdded': {
-        if (queue.some(({ uuid }) => uuid === event.item.uuid)) return;
+        if (queue.some(({ uuid }) => uuid === event.item.uuid)) {
+          return;
+        }
         const insertIndex = Math.min(Math.max(event.position ?? queue.length, 0), queue.length);
         this.state = {
           queue: [...queue.slice(0, insertIndex), event.item, ...queue.slice(insertIndex)],
@@ -222,7 +238,9 @@ class NewPhone {
         return;
       }
       case 'QueueItemRemoved': {
-        if (!queue.some(({ uuid }) => uuid === event.uuid)) return;
+        if (!queue.some(({ uuid }) => uuid === event.uuid)) {
+          return;
+        }
         this.state = {
           queue: queue.filter(({ uuid }) => uuid !== event.uuid),
           currentClimbQueueItem: currentClimbQueueItem?.uuid === event.uuid ? null : currentClimbQueueItem,
@@ -232,7 +250,9 @@ class NewPhone {
       }
       case 'QueueReordered': {
         const { oldIndex, newIndex } = event;
-        if (queue[oldIndex]?.uuid !== event.uuid || newIndex >= queue.length) return;
+        if (queue[oldIndex]?.uuid !== event.uuid || newIndex >= queue.length) {
+          return;
+        }
         const reordered = [...queue];
         const [moved] = reordered.splice(oldIndex, 1);
         reordered.splice(newIndex, 0, moved);
@@ -294,14 +314,20 @@ class NativeSocket {
 
   receive(event: QueueEvent) {
     const swiftEvent = toSwiftEvent(event);
-    if (!swiftEvent) return;
+    if (!swiftEvent) {
+      return;
+    }
     const decision = swiftSequenceDecision(swiftEvent, this.lastKnown);
-    if (decision.kind === 'resync') throw new Error(`native: resync at ${event.sequence}`);
+    if (decision.kind === 'resync') {
+      throw new Error(`native: resync at ${event.sequence}`);
+    }
     this.lastKnown = decision.newLastSequence;
     this.state = swiftApply(swiftEvent, this.state);
     if (swiftShouldRepaintBoard(swiftEvent)) {
       const current = this.state.items[this.state.currentIndex];
-      if (current) this.repaints.push(current.uuid);
+      if (current) {
+        this.repaints.push(current.uuid);
+      }
     }
   }
 
@@ -336,7 +362,9 @@ async function createCrew() {
     const calls = publishSpy.mock.calls as [string, QueueEvent, { buffer?: boolean }?][];
     for (; delivered < calls.length; delivered++) {
       const [eventSessionId, event, options] = calls[delivered];
-      if (eventSessionId !== sessionId) continue;
+      if (eventSessionId !== sessionId) {
+        continue;
+      }
       published.push({ event, buffered: options?.buffer !== false });
       old.receive(event);
       fresh.receive(event);
@@ -362,7 +390,9 @@ async function createCrew() {
       await roomManager.updateQueueState(sessionId, queue, current, undefined, historyCount);
       const state = await server();
       const fullSync: QueueEvent = { __typename: 'FullSync', sequence: state.sequence, state };
-      for (const client of [old, fresh, native]) client.receive(fullSync);
+      for (const client of [old, fresh, native]) {
+        client.receive(fullSync);
+      }
       delivered = publishSpy.mock.calls.length;
       published.length = 0;
     },
@@ -417,12 +447,16 @@ async function createCrew() {
     async nativeStep(offset: 1 | -1) {
       const target = native.state.items[native.state.currentIndex + offset];
       const item = (await server()).queue.find(({ uuid }) => uuid === target?.uuid) ?? null;
-      if (!item) throw new Error('native step has no target');
+      if (!item) {
+        throw new Error('native step has no target');
+      }
       await queueMutations.setCurrentClimb({}, { item, correlationId: 'native-1' }, ctxFor(NATIVE, sessionId));
       deliver();
     },
     async remove(connectionId: string, uuid: string) {
-      if (connectionId === OLD) old.dispatchLocal({ type: 'DELTA_REMOVE_QUEUE_ITEM', payload: { uuid } });
+      if (connectionId === OLD) {
+        old.dispatchLocal({ type: 'DELTA_REMOVE_QUEUE_ITEM', payload: { uuid } });
+      }
       await queueMutations.removeQueueItem({}, { uuid }, ctxFor(connectionId, sessionId));
       deliver();
     },
@@ -455,8 +489,11 @@ describe.skipIf(!redisAvailable)('F3 mixed crew against the real resolvers and R
     vi.restoreAllMocks();
     roomManager.reset();
     await redis.quit();
-    if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-    else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    if (previousPercent === undefined) {
+      delete process.env.QUEUE_NOW_SLOT_PERCENT;
+    } else {
+      process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    }
   });
 
   it('S1: N opens X from search: X takes the Now slot, one FullSync', async () => {

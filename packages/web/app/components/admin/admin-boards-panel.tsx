@@ -59,7 +59,9 @@ function AdminBoardEditor({
       mode="admin"
       board={initialBoard}
       onSuccess={async (updatedBoard) => {
-        if (mountedRef.current) await onSaved(updatedBoard);
+        if (mountedRef.current) {
+          await onSaved(updatedBoard);
+        }
       }}
       onCancel={onCancel}
     />
@@ -108,7 +110,9 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async () => {
-      if (!editingUuid) return null;
+      if (!editingUuid) {
+        return null;
+      }
       const client = createGraphQLHttpClient(token);
       const response = await client.request<AdminBoardQueryResponse, AdminBoardQueryVariables>(ADMIN_BOARD, {
         boardUuid: editingUuid,
@@ -135,13 +139,19 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
     const nextQuery = searchInput.trim();
     setPage(0);
     setQuery(nextQuery);
-    if (nextQuery === query && page === 0) void boardsQuery.refetch();
+    if (nextQuery === query && page === 0) {
+      void boardsQuery.refetch();
+    }
   };
 
-  if (!token || !isCurrentViewer) return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+  if (!token || !isCurrentViewer) {
+    return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+  }
 
   if (editingUuid) {
-    if (boardQuery.isPending) return <CircularProgress aria-label={t('boards.loading')} />;
+    if (boardQuery.isPending) {
+      return <CircularProgress aria-label={t('boards.loading')} />;
+    }
     if (boardQuery.isError || !boardQuery.data) {
       return (
         <Stack spacing={2}>
@@ -164,6 +174,129 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
   }
 
   const connection = boardsQuery.data;
+  const renderBoardsResult = () => {
+    if (boardsQuery.isPending) {
+      return (
+        <Box
+          sx={{
+            py: 3,
+          }}
+        >
+          <CircularProgress aria-label={t('boards.loading')} />
+        </Box>
+      );
+    }
+    if (boardsQuery.isError) {
+      return (
+        <Alert
+          severity="error"
+          action={<Button onClick={() => void boardsQuery.refetch()}>{t('boards.retry')}</Button>}
+        >
+          {t('boards.loadError')}
+        </Alert>
+      );
+    }
+    if (connection?.boards.length === 0) {
+      return <Typography color="text.secondary">{t('boards.empty')}</Typography>;
+    }
+    return (
+      <Stack
+        component="ul"
+        spacing={1}
+        sx={{
+          listStyle: 'none',
+          p: 0,
+          m: 0,
+        }}
+      >
+        {connection?.boards.map((board) => {
+          const resolveLabel = () => {
+            if (board.isUnlisted) {
+              return t('boards.visibility.unlisted');
+            }
+            if (board.isPublic) {
+              return t('boards.visibility.public');
+            }
+            return t('boards.visibility.private');
+          };
+          return (
+            <Paper
+              component="li"
+              key={board.uuid}
+              variant="outlined"
+              sx={{
+                p: 2,
+              }}
+            >
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 2,
+                }}
+              >
+                <Box
+                  sx={{
+                    minWidth: 0,
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontWeight: themeTokens.typography.fontWeight.semibold,
+                    }}
+                  >
+                    {board.name}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {boardTypeLabel(board.boardType)} · {board.angle}°
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('boards.owner', {
+                      name: board.ownerDisplayName || board.ownerId || t('boards.systemOwner'),
+                    })}
+                  </Typography>
+                  {board.gymSlug ? (
+                    <MuiLink component={LocaleLink} href={`/gym/${encodeURIComponent(board.gymSlug)}`}>
+                      {board.gymName}
+                    </MuiLink>
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      {board.gymName || t('boards.noGym')}
+                    </Typography>
+                  )}
+                  <Typography variant="caption" color="text.secondary">
+                    {board.slug}
+                  </Typography>
+                </Box>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    gap: 1,
+                  }}
+                >
+                  <Chip size="small" variant="outlined" label={resolveLabel()} />
+                  <Button
+                    size="small"
+                    startIcon={<EditOutlined />}
+                    onClick={() => setEditingUuid(board.uuid)}
+                    aria-label={t('boards.editNamed', {
+                      name: board.name,
+                    })}
+                  >
+                    {tBoards('boardEntity.actions.edit')}
+                  </Button>
+                </Box>
+              </Box>
+            </Paper>
+          );
+        })}
+      </Stack>
+    );
+  };
   return (
     <Stack spacing={2}>
       <MuiLink component={LocaleLink} href="/admin" underline="hover" sx={{ alignSelf: 'flex-start' }}>
@@ -202,71 +335,7 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
         </Button>
       </Box>
 
-      {boardsQuery.isPending ? (
-        <Box sx={{ py: 3 }}>
-          <CircularProgress aria-label={t('boards.loading')} />
-        </Box>
-      ) : boardsQuery.isError ? (
-        <Alert
-          severity="error"
-          action={<Button onClick={() => void boardsQuery.refetch()}>{t('boards.retry')}</Button>}
-        >
-          {t('boards.loadError')}
-        </Alert>
-      ) : connection?.boards.length === 0 ? (
-        <Typography color="text.secondary">{t('boards.empty')}</Typography>
-      ) : (
-        <Stack component="ul" spacing={1} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-          {connection?.boards.map((board) => (
-            <Paper component="li" key={board.uuid} variant="outlined" sx={{ p: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>
-                <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                  <Typography sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}>{board.name}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {boardTypeLabel(board.boardType)} · {board.angle}°
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('boards.owner', { name: board.ownerDisplayName || board.ownerId || t('boards.systemOwner') })}
-                  </Typography>
-                  {board.gymSlug ? (
-                    <MuiLink component={LocaleLink} href={`/gym/${encodeURIComponent(board.gymSlug)}`}>
-                      {board.gymName}
-                    </MuiLink>
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">
-                      {board.gymName || t('boards.noGym')}
-                    </Typography>
-                  )}
-                  <Typography variant="caption" color="text.secondary">
-                    {board.slug}
-                  </Typography>
-                </Box>
-                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={
-                      board.isUnlisted
-                        ? t('boards.visibility.unlisted')
-                        : board.isPublic
-                          ? t('boards.visibility.public')
-                          : t('boards.visibility.private')
-                    }
-                  />
-                  <Button
-                    size="small"
-                    startIcon={<EditOutlined />}
-                    onClick={() => setEditingUuid(board.uuid)}
-                    aria-label={t('boards.editNamed', { name: board.name })}
-                  >
-                    {tBoards('boardEntity.actions.edit')}
-                  </Button>
-                </Box>
-              </Box>
-            </Paper>
-          ))}
-        </Stack>
-      )}
+      {renderBoardsResult()}
 
       {connection && (
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>

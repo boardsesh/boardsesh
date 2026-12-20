@@ -17,13 +17,11 @@ type SyncLocationGeographyArgs = {
 /**
  * Populate (or clear) the PostGIS `location` column for a gym or board row.
  *
- * These columns are denormalizations used by proximity search. The write runs
- * outside the caller's transaction and never throws: inside a transaction a
- * PostGIS failure (the column is absent in the backend test DB, and the
- * extension can be missing on any self-hosted deployment) rolled the whole
- * thing back and silently cost the user their gym. Out here the worst case is
- * a null `location` that a backfill can repair — the row id is logged so that
- * backfill is a one-liner.
+ * These columns are denormalizations used by proximity search. Each attempt
+ * runs in its own transaction, or a savepoint inside a delegated MCP write.
+ * Catch outside that boundary so a missing column or PostGIS extension cannot
+ * abort the caller's board/gym mutation and receipt. The worst case is a null
+ * `location` that a backfill can repair; the row id is logged for that repair.
  *
  * On a migrated PostGIS database this write is a backstop anyway: migration
  * 0127 installs `gyms_set_location` / `user_boards_set_location` BEFORE INSERT
@@ -40,24 +38,26 @@ export async function syncLocationGeography({
   const hasCoordinates = latitude != null && longitude != null;
 
   try {
-    // The table name is never interpolated — each branch is a hard-coded
-    // statement so no caller can steer the SQL.
-    if (table === 'gyms') {
-      await db.execute(
-        hasCoordinates
-          ? sql`UPDATE gyms SET location = ST_MakePoint(${longitude}, ${latitude})::geography WHERE id = ${id}`
-          : sql`UPDATE gyms SET location = NULL WHERE id = ${id}`,
-      );
-    } else {
-      await db.execute(
-        // This runs after commit. Derive from the locked current row rather
-        // than resurrecting coordinates captured before a concurrent deletion.
-        sql`UPDATE user_boards SET location = CASE
+    await db.transaction(async (transaction) => {
+      // The table name is never interpolated — each branch is a hard-coded
+      // statement so no caller can steer the SQL.
+      if (table === 'gyms') {
+        await transaction.execute(
+          hasCoordinates
+            ? sql`UPDATE gyms SET location = ST_MakePoint(${longitude}, ${latitude})::geography WHERE id = ${id}`
+            : sql`UPDATE gyms SET location = NULL WHERE id = ${id}`,
+        );
+      } else {
+        await transaction.execute(
+          // Derive from the locked current row rather
+          // than resurrecting coordinates captured before a concurrent deletion.
+          sql`UPDATE user_boards SET location = CASE
           WHEN deleted_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL
           THEN ST_MakePoint(longitude, latitude)::geography
           ELSE NULL END WHERE id = ${id}`,
-      );
-    }
+        );
+      }
+    });
   } catch (error) {
     logger.warn('Failed to sync location geography; leaving the column as-is', {
       table,

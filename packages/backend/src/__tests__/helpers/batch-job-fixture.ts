@@ -353,6 +353,9 @@ export async function clearBatchJobFixture(db: JobDatabase): Promise<void> {
   await db
     .delete(dbSchema.boardClimbStatsHistory)
     .where(like(dbSchema.boardClimbStatsHistory.climbUuid, `${FIXTURE_PREFIX}%`));
+  await db
+    .delete(dbSchema.boardBenchmarkMarks)
+    .where(like(dbSchema.boardBenchmarkMarks.climbUuid, `${FIXTURE_PREFIX}%`));
   await db.delete(dbSchema.boardSharedSyncs).where(like(dbSchema.boardSharedSyncs.tableName, '__local_%'));
   await db.delete(dbSchema.boardClimbHolds).where(like(dbSchema.boardClimbHolds.climbUuid, `${FIXTURE_PREFIX}%`));
   await db.delete(dbSchema.boardClimbStats).where(like(dbSchema.boardClimbStats.climbUuid, `${FIXTURE_PREFIX}%`));

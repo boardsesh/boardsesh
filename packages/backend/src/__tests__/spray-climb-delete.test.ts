@@ -61,8 +61,8 @@ vi.mock('../pubsub/index', () => ({ pubsub: { publishCommentEvent: vi.fn() } }))
 
 // saveTick calls this inside its insert transaction, after the insert. Holding
 // it parks a tick that is inserted but not committed, with its climb lock held.
-vi.mock('../services/inferred-sessions/reconcile', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../services/inferred-sessions/reconcile')>();
+vi.mock('@boardsesh/db/queries/sessions/inferred', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@boardsesh/db/queries/sessions/inferred')>();
   return {
     ...actual,
     reconcileInferredSessions: async (...args: Parameters<typeof actual.reconcileInferredSessions>) => {
@@ -224,7 +224,9 @@ async function waitForLockWaiters(minimum: number, timeoutMs = 3000): Promise<bo
       SELECT count(*)::int AS n FROM pg_stat_activity
       WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
     `);
-    if (waiting >= minimum) return true;
+    if (waiting >= minimum) {
+      return true;
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   return false;

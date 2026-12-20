@@ -8,13 +8,21 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 /** Walk a drizzle `sql` chunk tree for the first numeric bound parameter. */
 function firstNumericParam(query: unknown): number | undefined {
-  if (typeof query === 'number') return query;
-  if (query === null || typeof query !== 'object') return undefined;
+  if (typeof query === 'number') {
+    return query;
+  }
+  if (query === null || typeof query !== 'object') {
+    return undefined;
+  }
   const node = query as { value?: unknown; queryChunks?: unknown[] };
-  if (typeof node.value === 'number') return node.value;
+  if (typeof node.value === 'number') {
+    return node.value;
+  }
   for (const chunk of node.queryChunks ?? []) {
     const found = firstNumericParam(chunk);
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      return found;
+    }
   }
   return undefined;
 }

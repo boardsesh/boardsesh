@@ -1,0 +1,35 @@
+---
+title: "Boardsesh-API-Referenz für Apps"
+description: "Erkunde die REST-API mit Scopes und lade ihren OpenAPI-3.1-Vertrag herunter."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+[Als Markdown lesen](/developers/reference.md)
+
+## Nutze den veröffentlichten Vertrag [#contract]
+
+Der Host ist https://api.boardsesh.com. /v1 verwendet ein undurchsichtiges Bearer-Token für die Resource https://api.boardsesh.com/v1. OAuth-Endpoints und Metadaten sind vom REST-Vertrag getrennt. Öffne die vollständige Partner-API-Referenz über den Link unten.
+
+Generiere einen Client oder starte die Prism-Simulation. Beispiele dienen der Veranschaulichung. Die Simulation autorisiert keine App, erneuert keine Tokens, pflegt keine Snapshots und prüft keine Eigentümerschaft. Teste diese Abläufe mit deinem Konto.
+
+<CodeSample id="mock" title={"Nutze den veröffentlichten Vertrag"} />
+
+[Boardsesh-API-Referenz für Apps](/de/api/partner)
+
+## Weiterlesen [#related]
+
+<a href={OPENAPI_URL}>OpenAPI 3.1 herunterladen</a>
+
+<a href={EXAMPLE_URL}>Logbuch-Sync-Beispiel herunterladen</a>
+
+- [Verbinde ein Kletterkonto mit OAuth](/de/developers/auth)
+- [Halte das ganze Logbuch synchron](/de/developers/sync)
+- [Behandle API-Fehler und Grenzen](/de/developers/errors)
+- [Boardsesh-API-Änderungsprotokoll](/de/developers/changelog)
+- [Entwicklerübersicht](/de/developers)

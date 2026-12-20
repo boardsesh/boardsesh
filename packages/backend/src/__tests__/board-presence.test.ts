@@ -120,7 +120,9 @@ async function waitForSessionBlockedBy(blockingPid: number): Promise<void> {
        WHERE ${blockingPid} = ANY(pg_blocking_pids(activity.pid))
        LIMIT 1
     `);
-    if (blockedSession) return;
+    if (blockedSession) {
+      return;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`timed out waiting for a PostgreSQL session blocked by pid ${blockingPid}`);
@@ -287,7 +289,9 @@ async function cleanup(): Promise<void> {
       do {
         const [nextCursor, bucketKeys] = await publisher.scan(cursor, 'MATCH', `ratelimit:${userId}:*`, 'COUNT', 100);
         cursor = nextCursor;
-        if (bucketKeys.length > 0) await publisher.del(...bucketKeys);
+        if (bucketKeys.length > 0) {
+          await publisher.del(...bucketKeys);
+        }
       } while (cursor !== '0');
     }
   }
@@ -398,6 +402,77 @@ describe('board-presence pubsub', () => {
     });
 
     await expect(store.nextBoardSeq('123')).rejects.toThrow('database unavailable');
+  });
+
+  it('keeps the newest sanitized layer snapshot in local-only mode', async () => {
+    const store = new BoardPresenceStore({
+      isRedisAvailable: () => false,
+      isRedisRequired: () => false,
+      logger: { error: vi.fn(), warn: vi.fn() },
+    });
+    const current = {
+      boardId: 123,
+      layers: [
+        {
+          color: '#00FF00',
+          remainingSeconds: 30,
+          climbUuid: null,
+          angle: null,
+          geometryKnown: false,
+          placementIds: [],
+        },
+      ],
+      observedAt: new Date().toISOString(),
+      stale: false,
+      seq: 8,
+    };
+
+    expect(await store.commitBoardLayers('123', current, 'reporter-a', 'claim-a')).toMatchObject({
+      snapshot: current,
+      accepted: true,
+    });
+    expect(await store.getBoardLayers('123')).toEqual(current);
+    expect(
+      await store.commitBoardLayers(
+        '123',
+        {
+          ...current,
+          layers: [],
+          observedAt: '2026-08-29T00:00:00.000Z',
+          seq: 7,
+        },
+        'reporter-a',
+        'claim-a',
+      ),
+    ).toMatchObject({ snapshot: current, accepted: false });
+  });
+
+  it('does not let an old reporter stale a newer local Quantum roster', async () => {
+    const store = new BoardPresenceStore({
+      isRedisAvailable: () => false,
+      isRedisRequired: () => false,
+      logger: { error: vi.fn(), warn: vi.fn() },
+    });
+    const oldSnapshot = {
+      boardId: 123,
+      layers: [],
+      observedAt: new Date().toISOString(),
+      stale: false,
+      seq: 8,
+    };
+    const newSnapshot = { ...oldSnapshot, seq: 9 };
+    await store.commitBoardLayers('123', oldSnapshot, 'shared-user', 'claim-a');
+    await store.commitBoardLayers('123', newSnapshot, 'shared-user', 'claim-b');
+    expect(await store.clearBoardWriterIf('123', 'shared-user', 'claim-a')).toBeNull();
+
+    const staleAttempt = await store.markBoardLayersStaleIfOwned('123', 'claim-a', {
+      ...oldSnapshot,
+      stale: true,
+      seq: 10,
+    });
+
+    expect(staleAttempt).toEqual({ snapshot: newSnapshot, changed: false });
+    expect(await store.getBoardLayers('123')).toEqual(newSnapshot);
   });
 
   it('evicts expired local proof-of-presence stamps without a membership read', async () => {
@@ -697,7 +772,9 @@ describe('board-presence resolvers', () => {
       const moonboard2010SetIds = MOONBOARD_SETS['moonboard-2010'].map(({ id }) => id);
       expect(moonboard2010SetIds).toHaveLength(1);
       const moonboard2010SetId = moonboard2010SetIds[0];
-      if (moonboard2010SetId === undefined) throw new Error('MoonBoard 2010 must define one hold set');
+      if (moonboard2010SetId === undefined) {
+        throw new Error('MoonBoard 2010 must define one hold set');
+      }
 
       const first = await boardPresenceMutations.resolveBoardForConfig(
         undefined,
@@ -2503,7 +2580,6 @@ describe('board-presence resolvers', () => {
           name: 'Real Catalog Climb',
           grade: 'V5',
           setter: 'setter-bob',
-          confirmedAt: new Date().toISOString(),
         },
         1,
       ).then(
@@ -2612,6 +2688,32 @@ describe('board-presence resolvers', () => {
       await expect(
         boardPresenceMutations.reportBoardClimb(undefined, { boardId, climb: bogus, angle: 40 }, authCtx()),
       ).rejects.toThrow('Unknown climb');
+    });
+
+    it('rejects single-climb presence reports for Quantum Board', async () => {
+      const [insertedBoard] = await db.execute(sql`
+        INSERT INTO user_boards
+          (uuid, slug, owner_id, board_type, layout_id, size_id, set_ids, name, serial_number, is_public)
+        VALUES
+          (${uuidv4()}, ${`presence-quantum-${Date.now()}`}, ${TEST_USER_ID}, 'quantum', 9101, 9201, '1',
+           'Quantum Wall', null, true)
+        RETURNING id
+      `);
+      const boardId = Number((insertedBoard as { id: number }).id);
+      await pubsub.stampBoardMembership(String(boardId), TEST_USER_ID);
+      const commitBoardClimb = vi.spyOn(pubsub, 'commitBoardClimb');
+
+      await expect(
+        boardPresenceMutations.reportBoardClimb(
+          undefined,
+          { boardId, climb: makeQueueItemInput(), angle: 40 },
+          authCtx(),
+        ),
+      ).rejects.toMatchObject({
+        message: 'Quantum Board presence must be reported with board layers',
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+      expect(commitBoardClimb).not.toHaveBeenCalled();
     });
 
     it('accepts a negative board angle (Aurora boards support negative tilt) and publishes it verbatim', async () => {
@@ -3524,7 +3626,9 @@ describe('board-presence resolvers', () => {
       const activeBoardScans = nodes.filter(
         (node) => node['Relation Name'] === 'user_boards' && node.Alias === 'active_board',
       );
-      if (activeBoardScans.length === 0) return false;
+      if (activeBoardScans.length === 0) {
+        return false;
+      }
       return activeBoardScans.every((scan) => {
         const usesPartialIndex = flattenPlan(scan).some(
           (node) => node['Index Name'] !== undefined && activeRowPartialIndexes.has(node['Index Name']),
@@ -4101,7 +4205,7 @@ describe('board-presence durable history (board_climb_events)', () => {
     // Five rows at the SAME confirmed_at second with distinct monotonic seq —
     // exactly the case a confirmedAt-only cursor would repeat or skip across
     // pages.
-    const sameTs = '2026-01-01 00:00:00';
+    const sameTs = new Date().toISOString();
     for (const seq of [10, 11, 12, 13, 14]) {
       await db.insert(dbSchema.boardClimbEvents).values({
         boardId: boardId,
@@ -4142,6 +4246,40 @@ describe('board-presence durable history (board_climb_events)', () => {
     expect((error as GraphQLError).extensions?.code).toBe('BAD_USER_INPUT');
   });
 
+  it('applies the same seven-day window to legacy sequence pages and recent cached history', async () => {
+    const boardId = await resolveBoardId(`WINDOW-${Date.now()}`);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-24T12:00:00.123Z'));
+    for (const [seq, confirmedAt, source] of [
+      [1, '2026-11-17 12:00:00.123000', 'boardsesh'],
+      [2, '2026-11-17 12:00:00.123001', 'boardsesh'],
+      [3, '2026-11-17 12:00:00.122999', 'boardsesh'],
+      [4, '2026-11-24 11:00:00', 'kilter'],
+      [5, '2026-01-01 12:00:00', 'boardsesh'],
+    ] as const) {
+      await db
+        .insert(dbSchema.boardClimbEvents)
+        .values({ boardId, boardType: 'kilter', climbUuid: TEST_CLIMB_UUID, angle: 40, seq, confirmedAt, source });
+    }
+    const first = await boardPresenceQueries.boardHistory(undefined, { boardId, limit: 1 }, authCtx());
+    expect(first.map((entry) => entry.seq)).toEqual([2]);
+    expect(
+      (await boardPresenceQueries.boardHistory(undefined, { boardId, before: '2' }, authCtx())).map(
+        (entry) => entry.seq,
+      ),
+    ).toEqual([1]);
+    expect(await boardPresenceQueries.boardHistory(undefined, { boardId, before: '1' }, authCtx())).toEqual([]);
+    const recent = { climbUuid: TEST_CLIMB_UUID, seq: 2, sentAt: '2026-11-17T12:00:00.123001Z' };
+    const expired = { ...recent, seq: 3, sentAt: '2026-11-17T12:00:00.122999Z' };
+    vi.spyOn(pubsub, 'getRecentBoardClimbs').mockResolvedValue([expired, recent]);
+    expect(
+      (await boardPresenceQueries.boardRecentClimbs(undefined, { boardId }, authCtx())).map((entry) => entry.seq),
+    ).toEqual([2]);
+    clock.mockReturnValue(Date.parse('2026-11-24T12:00:00.124Z'));
+    expect(await boardPresenceQueries.boardHistory(undefined, { boardId, before: '2' }, authCtx())).toEqual([]);
+    expect(await boardPresenceQueries.boardRecentClimbs(undefined, { boardId }, authCtx())).toEqual([]);
+    expect(await countEvents(boardId)).toBe(5);
+  });
+
   it('treats a whitespace-only cursor as no cursor (first page), never a silently empty page', async () => {
     const boardId = await resolveBoardId(`WS-${Date.now()}`);
     for (const seq of [1, 2]) {
@@ -4151,7 +4289,7 @@ describe('board-presence durable history (board_climb_events)', () => {
         climbUuid: TEST_CLIMB_UUID,
         angle: 40,
         seq: seq,
-        confirmedAt: '2026-01-01 00:00:00',
+        confirmedAt: new Date().toISOString(),
       });
     }
     // Number(' ') is 0, so without the trim guard this returned an empty page.
@@ -4282,7 +4420,9 @@ describe('board-presence connection holder', () => {
       "serves an unlisted board's live feed (%s) only to a caller presenting its uuid, never for the id alone",
       async (_shape, viaAudienceControl) => {
         const board = await makeOtherOwnersBoard('Unlisted Wall', { isPublic: true, isUnlisted: true });
-        if (viaAudienceControl) await chooseAudience(board.uuid, 'unlisted');
+        if (viaAudienceControl) {
+          await chooseAudience(board.uuid, 'unlisted');
+        }
         const boardId = board.id;
 
         // The numeric id is a sequential bigserial: holding it is not holding the link.
@@ -4378,7 +4518,7 @@ describe('board-presence connection holder', () => {
         climbUuid: TEST_CLIMB_UUID,
         angle: 40,
         seq: 1,
-        confirmedAt: '2026-01-01 00:00:00',
+        confirmedAt: new Date().toISOString(),
       });
 
       const history = await boardPresenceQueries.boardHistory(undefined, { boardId }, anon());
@@ -4568,16 +4708,26 @@ describe('board-presence connection holder', () => {
       const connectionId = `conn-backstop-${Date.now()}`;
       await roomManager.registerClient(connectionId);
       try {
-        // A disconnect with no recorded hold must not throw or broadcast.
-        await expect(roomManager.clearBoardWriterForConnection(connectionId)).resolves.toBeUndefined();
-
-        roomManager.noteBoardWriter(connectionId, 4242, TEST_USER_ID);
+        expect(roomManager.noteBoardWriter(connectionId, 4242, TEST_USER_ID)).toBe(true);
         expect(roomManager.getClient(connectionId)?.boardWriterEmitter).toEqual({
           boardId: 4242,
           emitterId: TEST_USER_ID,
+          layerClaimToken: undefined,
         });
       } finally {
         await roomManager.removeClient(connectionId);
+      }
+
+      const emptyConnectionId = `conn-backstop-empty-${Date.now()}`;
+      await roomManager.registerClient(emptyConnectionId);
+      try {
+        // A close with no recorded hold must not throw or broadcast, and its
+        // synchronous marker must reject a late post-close writer note.
+        await expect(roomManager.clearBoardWriterForConnection(emptyConnectionId)).resolves.toBeUndefined();
+        expect(roomManager.noteBoardWriter(emptyConnectionId, 4242, TEST_USER_ID)).toBe(false);
+        expect(roomManager.getClient(emptyConnectionId)?.boardWriterEmitter).toBeUndefined();
+      } finally {
+        await roomManager.removeClient(emptyConnectionId);
       }
     });
   });
@@ -4597,17 +4747,114 @@ describe('board-presence connection holder', () => {
     });
 
     afterAll(async () => {
-      if (redisOn) await redisClientManager.disconnect().catch(() => {});
+      if (redisOn) {
+        await redisClientManager.disconnect().catch(() => {});
+      }
+    });
+
+    it('rechecks the socket claim after a durable reservation and sequences a successful release', async () => {
+      if (!redisOn) {
+        return;
+      }
+      const boardKey = String(await makeHolderBoard(authCtx()));
+      const store = new BoardPresenceStore({
+        isRedisAvailable: () => true,
+        isRedisRequired: () => true,
+        logger: { error: vi.fn(), warn: vi.fn() },
+      });
+      const snapshot = {
+        boardId: Number(boardKey),
+        seq: 1,
+        layers: [],
+        stale: false,
+        observedAt: new Date().toISOString(),
+      };
+      await store.commitBoardLayers(boardKey, snapshot, TEST_USER_ID, 'old-socket');
+      const allocator = vi.fn(async () => {
+        await store.commitBoardLayers(boardKey, { ...snapshot, seq: 2 }, TEST_USER_ID, 'new-socket');
+        return 50;
+      });
+      store.setBoardSeqAllocator(allocator);
+      await expect(store.clearBoardWriterIf(boardKey, SECOND_USER_ID, 'other-socket')).resolves.toBeNull();
+      expect(allocator).not.toHaveBeenCalled();
+      await expect(store.clearBoardWriterIf(boardKey, TEST_USER_ID, 'old-socket')).resolves.toBeNull();
+      await expect(store.getBoardWriter(boardKey)).resolves.toBe(TEST_USER_ID);
+      allocator.mockImplementationOnce(async () => {
+        // The same socket refreshed after disconnect reserved its durable sequence.
+        await store.commitBoardLayers(boardKey, { ...snapshot, seq: 52 }, TEST_USER_ID, 'new-socket');
+        return 51;
+      });
+      await expect(store.clearBoardWriterIf(boardKey, TEST_USER_ID, 'new-socket')).resolves.toBeNull();
+      await expect(store.getBoardWriter(boardKey)).resolves.toBe(TEST_USER_ID);
+      allocator.mockResolvedValueOnce(53);
+      await expect(store.clearBoardWriterIf(boardKey, TEST_USER_ID, 'new-socket')).resolves.toBe(53);
+      await expect(store.getBoardWriter(boardKey)).resolves.toBeNull();
+      await expect(redisClientManager.getClients().publisher.get(`board:${boardKey}:seq`)).resolves.toBe('53');
+    });
+
+    it('allocates exactly one Redis disconnect sequence for two simultaneous releases', async () => {
+      if (!redisOn) {
+        return;
+      }
+      const boardKey = String(await makeHolderBoard(authCtx()));
+      const store = new BoardPresenceStore({
+        isRedisAvailable: () => true,
+        isRedisRequired: () => true,
+        logger: { error: vi.fn(), warn: vi.fn() },
+      });
+      const seq = await store.nextBoardSeq(boardKey);
+      const emptyRoster = {
+        boardId: Number(boardKey),
+        seq,
+        layers: [],
+        stale: false,
+        observedAt: new Date().toISOString(),
+      };
+      await expect(store.commitBoardLayers(boardKey, emptyRoster, TEST_USER_ID, 'socket')).resolves.toMatchObject({
+        accepted: true,
+        snapshot: { layers: [] },
+      });
+      await expect(store.commitBoardLayers(boardKey, emptyRoster, TEST_USER_ID, 'socket')).resolves.toMatchObject({
+        accepted: false,
+        snapshot: { layers: [] },
+      });
+      const unidentifiedLayer = {
+        color: '#00FF00',
+        remainingSeconds: 120,
+        climbUuid: null,
+        angle: null,
+        geometryKnown: false,
+        placementIds: [],
+      };
+      const latestSeq = await store.nextBoardSeq(boardKey);
+      const occupiedRoster = { ...emptyRoster, seq: latestSeq, layers: [unidentifiedLayer] };
+      for (const accepted of [true, false]) {
+        await expect(store.commitBoardLayers(boardKey, occupiedRoster, TEST_USER_ID, 'socket')).resolves.toMatchObject({
+          accepted,
+          snapshot: { layers: [{ geometryKnown: false, placementIds: [] }] },
+        });
+      }
+      const results = await Promise.all([
+        store.clearBoardWriterIf(boardKey, TEST_USER_ID, 'socket'),
+        store.clearBoardWriterIf(boardKey, TEST_USER_ID, 'socket'),
+      ]);
+      expect(results).toContain(latestSeq + 1);
+      expect(results).toContain(null);
+      expect(await store.nextBoardSeq(boardKey)).toBe(latestSeq + 2);
     });
 
     it('hands off to a new emitter and dedups same-emitter repeats', async () => {
-      if (!redisOn) return;
+      if (!redisOn) {
+        return;
+      }
       const boardId = await makeHolderBoard(authCtx());
       await pubsub.stampBoardMembership(String(boardId), SECOND_USER_ID);
 
       const changes: BoardConnectionChanged[] = [];
       const unsubscribe = await pubsub.subscribeBoardPresence(String(boardId), (event) => {
-        if (event.__typename === 'BoardConnectionChanged') changes.push(event);
+        if (event.__typename === 'BoardConnectionChanged') {
+          changes.push(event);
+        }
       });
 
       // First send takes the free board → one hand-off.
@@ -4643,7 +4890,9 @@ describe('board-presence connection holder', () => {
     });
 
     it('boardConnection reflects the current holder, null once cleared', async () => {
-      if (!redisOn) return;
+      if (!redisOn) {
+        return;
+      }
       const boardId = await makeHolderBoard(authCtx());
       await boardPresenceMutations.reportBoardClimb(
         undefined,
@@ -4662,7 +4911,9 @@ describe('board-presence connection holder', () => {
     });
 
     it('reportBoardDisconnect only clears when the caller still holds the board', async () => {
-      if (!redisOn) return;
+      if (!redisOn) {
+        return;
+      }
       const boardId = await makeHolderBoard(authCtx());
       await pubsub.stampBoardMembership(String(boardId), SECOND_USER_ID);
       await boardPresenceMutations.reportBoardClimb(
@@ -4680,7 +4931,9 @@ describe('board-presence connection holder', () => {
       // The holder's disconnect frees it and broadcasts holder: null.
       const changes: BoardConnectionChanged[] = [];
       const unsubscribe = await pubsub.subscribeBoardPresence(String(boardId), (event) => {
-        if (event.__typename === 'BoardConnectionChanged') changes.push(event);
+        if (event.__typename === 'BoardConnectionChanged') {
+          changes.push(event);
+        }
       });
       expect(await boardPresenceMutations.reportBoardDisconnect(undefined, { boardId }, authCtx())).toBe(true);
       expect(await pubsub.getBoardWriter(String(boardId))).toBeNull();
@@ -4690,7 +4943,9 @@ describe('board-presence connection holder', () => {
     });
 
     it('crash backstop frees the wall on the holder connection drop, not another connection', async () => {
-      if (!redisOn) return;
+      if (!redisOn) {
+        return;
+      }
       const boardId = await makeHolderBoard(authCtx());
       const holderConnectionId = `conn-holder-${Date.now()}`;
       const otherConnectionId = `conn-other-${Date.now()}`;
@@ -4712,7 +4967,9 @@ describe('board-presence connection holder', () => {
         // The holder connection dropping frees the wall + broadcasts holder: null.
         const changes: BoardConnectionChanged[] = [];
         const unsubscribe = await pubsub.subscribeBoardPresence(String(boardId), (event) => {
-          if (event.__typename === 'BoardConnectionChanged') changes.push(event);
+          if (event.__typename === 'BoardConnectionChanged') {
+            changes.push(event);
+          }
         });
         await roomManager.clearBoardWriterForConnection(holderConnectionId);
         expect(await pubsub.getBoardWriter(String(boardId))).toBeNull();
@@ -4748,13 +5005,22 @@ describe('board-presence connection holder', () => {
       }
 
       it("tells every viewer the holder's wall went dark, naming the climb, and keeps history and the holder", async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         const history = await pubsub.getRecentBoardClimbs(String(boardId));
         // A set that commits between the clear's seq and its history read is
         // numbered after the clear; the clear must name the climb below its own seq.
         vi.spyOn(pubsub, 'getRecentBoardClimbs').mockResolvedValueOnce([
           { ...history[0], climbUuid: OTHER_TEST_CLIMB_UUID, seq: history[0].seq + 1000 },
+          {
+            ...history[0],
+            climbUuid: OTHER_TEST_CLIMB_UUID,
+            source: 'future-provider',
+          } as unknown as BoardPresenceClimb,
+          { ...history[0], climbUuid: OTHER_TEST_CLIMB_UUID, source: 'aurora', angle: null },
+          { ...history[0], climbUuid: OTHER_TEST_CLIMB_UUID, source: 'kilter' },
           ...history,
         ]);
         const { events, unsubscribe } = await collectPresenceEvents(boardId);
@@ -4780,7 +5046,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('refuses a clear from a member while someone else holds the board', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         await pubsub.stampBoardMembership(String(boardId), SECOND_USER_ID);
         const { events, unsubscribe } = await collectPresenceEvents(boardId);
@@ -4796,7 +5064,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('accepts a member clear on a free board (the crash backstop freed it while BLE stayed up)', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         const { publisher } = redisClientManager.getClients();
         await publisher.del(`board:${boardId}:writer`);
@@ -4807,7 +5077,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('rejects a clear from a caller that never connected to the board', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         await expect(
           boardPresenceMutations.reportBoardClear(undefined, { boardId }, authCtx({ userId: SECOND_USER_ID })),
@@ -4815,7 +5087,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('publishes a fresh set when the same climb is re-lit inside the dedup window', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         await boardPresenceMutations.reportBoardClear(undefined, { boardId }, authCtx());
         const { events, unsubscribe } = await collectPresenceEvents(boardId);
@@ -4834,7 +5108,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('replays the clear to a late subscriber, and stops once a climb is lit again', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         await boardPresenceMutations.reportBoardClear(undefined, { boardId }, authCtx());
 
@@ -4870,7 +5146,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('keeps the newer of two racing clears', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         // The store alone: a fresh key, so no earlier run's clear can outrank these seqs.
         const boardId = `clear-race-${uuidv4()}`;
         const { publisher } = redisClientManager.getClients();
@@ -4885,7 +5163,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('treats a clear as stale once the seq counter went back below it', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = `clear-stale-${uuidv4()}`;
         const { publisher } = redisClientManager.getClients();
         try {
@@ -4902,7 +5182,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('does not let a set that loses the race to a clear leave its dedup marker behind', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = `clear-marker-${uuidv4()}`;
         const { publisher } = redisClientManager.getClients();
         const commitSet = (seq: number) =>
@@ -4934,7 +5216,9 @@ describe('board-presence connection holder', () => {
       });
 
       it('hides the discovery preview once the holder turned the lights off', async () => {
-        if (!redisOn) return;
+        if (!redisOn) {
+          return;
+        }
         const boardId = await boardLitByHolder();
         expect(await pubsub.getBoardDiscoveryClimb(String(boardId))).toEqual(
           expect.objectContaining({ uuid: TEST_CLIMB_UUID }),
@@ -4961,7 +5245,9 @@ describe('board-presence connection holder', () => {
 // ============================================================
 
 async function ensureRedisConnectedForTest(): Promise<boolean> {
-  if (redisClientManager.isRedisConnected()) return true;
+  if (redisClientManager.isRedisConnected()) {
+    return true;
+  }
   try {
     return await redisClientManager.connect();
   } catch {
@@ -4995,7 +5281,9 @@ describe('board-presence pipelined commit (Redis)', () => {
   });
 
   afterAll(async () => {
-    if (testRedis) await testRedis.quit().catch(() => {});
+    if (testRedis) {
+      await testRedis.quit().catch(() => {});
+    }
   });
 
   beforeEach(async () => {
@@ -5021,7 +5309,9 @@ describe('board-presence pipelined commit (Redis)', () => {
   }
 
   it('one report populates the history list and the writer key, both with a live TTL', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makePipelineBoard();
 
     await boardPresenceMutations.reportBoardClimb(
@@ -5063,7 +5353,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   afterAll(async () => {
-    if (testRedis) await testRedis.quit().catch(() => {});
+    if (testRedis) {
+      await testRedis.quit().catch(() => {});
+    }
   });
 
   beforeEach(async () => {
@@ -5109,7 +5401,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   // publisher client, which IS healthy after `ensureRedisConnectedForTest`.
 
   it('collapses an exact retry (same user/climb/angle) into a no-op: one history entry, one durable row, seq consumed once', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
     await stampSustainedFirstSeen(testRedis, boardId, TEST_USER_ID);
 
@@ -5137,7 +5431,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('does not suppress a different climb, angle, or user (and a user change still hands off the writer)', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
     await pubsub.stampBoardMembership(String(boardId), SECOND_USER_ID);
     const writerKey = `board:${boardId}:writer`;
@@ -5177,7 +5473,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('does not suppress a flip of the same climb, and records the orientation on the presence climb (#5238)', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
 
     await boardPresenceMutations.reportBoardClimb(
@@ -5207,7 +5505,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('accepts a flip back to the first orientation inside the dedup window (#5238)', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
 
     // Each accepted send overwrites the dedup marker, so flipping back to the
@@ -5225,7 +5525,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('stores an unknown orientation as null when an older reporter leaves mirrored out', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
 
     await boardPresenceMutations.reportBoardClimb(
@@ -5239,7 +5541,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('re-accepts a retry once the dedup window has expired', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeIdemBoard();
 
     await boardPresenceMutations.reportBoardClimb(
@@ -5263,7 +5567,9 @@ describe('board-presence write-side idempotency (Redis)', () => {
   });
 
   it('falls through (re-takes the writer) when the wall was freed between the send and its retry', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     // The canonical A2 retry cause is a socket drop right after the send — and
     // that same drop fires the WS-close backstop, which DELETEs the writer key
     // and broadcasts holder:null while the 10s lastReport marker survives. The
@@ -5330,7 +5636,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
     // inherit an allocator/floor provider that hits Postgres.
     pubsub.setBoardSeqAllocator(null);
     pubsub.setBoardSeqFloorProvider(async () => 0);
-    if (testRedis) await testRedis.quit().catch(() => {});
+    if (testRedis) {
+      await testRedis.quit().catch(() => {});
+    }
   });
 
   beforeEach(async () => {
@@ -5365,7 +5673,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   }
 
   it('reseeds past the durable floor after the Redis seq counter is lost, keeping boardHistory newest-first intact', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeSeqBoard();
     await stampSustainedFirstSeen(testRedis, boardId, TEST_USER_ID);
 
@@ -5396,14 +5706,18 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   });
 
   it('starts a brand-new board at seq 1 even right after a DEL with no durable rows', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeSeqBoard();
     await testRedis.del(`board:${boardId}:seq`); // no-op: the board never sent, so this key never existed
     expect(await pubsub.nextBoardSeq(String(boardId))).toBe(1);
   });
 
   it('keeps reservations monotonic after Redis loss when no climb was persisted', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeSeqBoard();
     const first = await pubsub.nextBoardSeq(String(boardId));
     const second = await pubsub.nextBoardSeq(String(boardId));
@@ -5415,7 +5729,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   });
 
   it('allocates distinct seqs above the durable floor under concurrent reports issued right after a reset', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeSeqBoard();
     await stampSustainedFirstSeen(testRedis, boardId, TEST_USER_ID);
     await pubsub.stampBoardMembership(String(boardId), SECOND_USER_ID);
@@ -5458,7 +5774,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   });
 
   it('the Lua allocator (allocateBoardSeqAtLeast) advances monotonically above a given floor', async () => {
-    if (!redisOn) return;
+    if (!redisOn) {
+      return;
+    }
     const boardId = `lua-floor-test-${Date.now()}`;
     const first = await pubsub.allocateBoardSeqAtLeast(boardId, 500);
     const second = await pubsub.allocateBoardSeqAtLeast(boardId, 500);
@@ -5467,7 +5785,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   });
 
   it('memoizes the floor check: one provider call while the counter grows, re-consulted after a counter loss', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     let providerCalls = 0;
     pubsub.setBoardSeqAllocator(null);
     pubsub.setBoardSeqFloorProvider(async () => {
@@ -5499,7 +5819,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
   });
 
   it('keeps retrying a failed floor consultation past the reseed threshold, then jumps the floor once it recovers', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     // The hazard: a fresh counter (post-dormancy) on a board whose durable
     // floor is high, while the floor lookup fails transiently for the whole
     // <= threshold window. Without a sticky retry, the counter would cross
@@ -5511,7 +5833,9 @@ describe('board-presence seq continuity across dormancy (Redis)', () => {
     pubsub.setBoardSeqAllocator(null);
     pubsub.setBoardSeqFloorProvider(async () => {
       providerCalls += 1;
-      if (!providerHealthy) throw new Error('simulated transient Postgres blip');
+      if (!providerHealthy) {
+        throw new Error('simulated transient Postgres blip');
+      }
       return 500;
     });
     try {
@@ -5560,7 +5884,9 @@ describe('board-presence stats cache (Redis)', () => {
   });
 
   afterAll(async () => {
-    if (testRedis) await testRedis.quit().catch(() => {});
+    if (testRedis) {
+      await testRedis.quit().catch(() => {});
+    }
   });
 
   beforeEach(async () => {
@@ -5656,14 +5982,20 @@ describe('board-presence stats cache (Redis)', () => {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const cachedRaw = await testRedisClient.get(statsCacheKey(boardId));
-      if (cachedRaw !== null) return cachedRaw;
-      if (Date.now() >= deadline) return null;
+      if (cachedRaw !== null) {
+        return cachedRaw;
+      }
+      if (Date.now() >= deadline) {
+        return null;
+      }
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   }
 
   it('populates the cache on a miss and serves the same snapshot on a subsequent read', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
     await insertSendTick(boardId, TEST_CLIMB_UUID, 17);
 
@@ -5678,7 +6010,9 @@ describe('board-presence stats cache (Redis)', () => {
   });
 
   it('serves the cached snapshot even after a fresh tick lands directly in Postgres', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
     await insertSendTick(boardId, TEST_CLIMB_UUID, 17);
 
@@ -5710,7 +6044,9 @@ describe('board-presence stats cache (Redis)', () => {
       const cachedRaw = await testRedisClient.get(statsCacheKey(boardId));
       if (cachedRaw) {
         const stats = JSON.parse(cachedRaw) as BoardPresenceStats;
-        if (predicate(stats)) return stats;
+        if (predicate(stats)) {
+          return stats;
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -5718,7 +6054,9 @@ describe('board-presence stats cache (Redis)', () => {
   }
 
   it('saveTick refreshes the cache after the debounce window, matching a cold query', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
 
     await tickMutations.saveTick(undefined, { input: baseSaveTickInput(boardId) }, authCtx());
@@ -5734,7 +6072,9 @@ describe('board-presence stats cache (Redis)', () => {
   });
 
   it('deleteTick refreshes the cache after the debounce window', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
 
     const saved = (await tickMutations.saveTick(undefined, { input: baseSaveTickInput(boardId) }, authCtx())) as {
@@ -5751,7 +6091,9 @@ describe('board-presence stats cache (Redis)', () => {
   });
 
   it('updateTick refreshes the cache after the debounce window (attempt -> send)', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
 
     // Log an ATTEMPT: counts toward distinct climbers but not sends.
@@ -5777,7 +6119,9 @@ describe('board-presence stats cache (Redis)', () => {
   });
 
   it('a late query-miss cache write (SET NX) never rolls back a fresher publish-path snapshot', async () => {
-    if (!redisOn || !testRedis) return;
+    if (!redisOn || !testRedis) {
+      return;
+    }
     const boardId = await makeStatsBoard();
     const emptyStats: BoardPresenceStats = {
       climbsSentCount: 0,

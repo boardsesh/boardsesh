@@ -63,7 +63,11 @@ const WATERMARK = { updatedAt: '2026-05-02T00:00:00Z', syncSeq: '20' };
 function buildArtifact(filePath: string): void {
   const artifact = new DatabaseSync(filePath);
   try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
+    for (const migration of MIGRATIONS) {
+      for (const statement of migration.statements) {
+        artifact.exec(statement);
+      }
+    }
     artifact.exec(SNAPSHOT_META_DDL);
     artifact
       .prepare(
@@ -158,7 +162,9 @@ function purgeLatch() {
   const latch: { release: (() => void) | null } = { release: null };
   return {
     begin: () => {
-      if (!latch.release) latch.release = beginScopePurge(NAMESPACE);
+      if (!latch.release) {
+        latch.release = beginScopePurge(NAMESPACE);
+      }
     },
     release: () => latch.release?.(),
   };
@@ -210,7 +216,9 @@ describe('a board removed mid-crawl (issue #4406)', () => {
     const removal = purgeLatch();
     const fetch = makeFetch({
       onQuery: (queryName) => {
-        if (queryName === 'syncClimbGrades') removal.begin();
+        if (queryName === 'syncClimbGrades') {
+          removal.begin();
+        }
       },
     });
 
@@ -309,7 +317,9 @@ describe('re-enabling a board while its removal is still running (issue #4406)',
       noopQueryClient(),
       makeFetch({
         onQuery: (queryName) => {
-          if (queryName === 'syncClimbGrades') removal.begin();
+          if (queryName === 'syncClimbGrades') {
+            removal.begin();
+          }
         },
       }),
       {

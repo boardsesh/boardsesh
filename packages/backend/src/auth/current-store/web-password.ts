@@ -1,3 +1,8 @@
+import {
+  currentStoreWebPasswordSnapshot,
+  sameCredentialMembers,
+  type WebPasswordCandidate,
+} from './web-password-snapshot';
 import { issueWebCredentialProof } from './web-credential-proof';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
@@ -14,20 +19,19 @@ import {
   resolveAccountEmail,
 } from '@boardsesh/auth-protocol/account-email';
 import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
-import { authSubjectCutoffs, userCredentials, users } from '@boardsesh/db/schema/auth';
+import { authSubjectCutoffs, users } from '@boardsesh/db/schema/auth';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { CurrentStoreFoundationError } from './foundation-context';
 import {
   compareStoredPassword,
   matchCurrentStorePasswordCandidate,
-  MAX_CURRENT_STORE_PASSWORD_CANDIDATES,
   prepareCurrentStorePasswordRegistration,
 } from './password-identity';
 
 // Preserve the legacy WEB schema. Native retains its separate parser; password
 // login deliberately does not inherit these registration bounds or trimming.
-const registrationSchema = z.object({
+export const webRegistrationSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z
     .string()
@@ -57,7 +61,7 @@ import { bindIdentityAuthority } from '../authority/identity-authority';
 import { verifyAuthorityPassword } from '../authority/authority';
 import { issueWebSession, lockWebSessionAccounts, readPresentedWebSession } from '../authority/web-session';
 
-function validationMessage(message: string): (typeof REGISTRATION_VALIDATION_MESSAGES)[number] {
+export function registrationValidationMessage(message: string): (typeof REGISTRATION_VALIDATION_MESSAGES)[number] {
   return (
     REGISTRATION_VALIDATION_MESSAGES.find((allowed) => allowed === message) ??
     'Invalid input: expected object, received undefined'
@@ -72,12 +76,14 @@ export async function registerWebPassword(
 ): Promise<RegisterReply> {
   const configuredAuthority = captureAuthority(authorityInput);
   const { requestId, issuedAt } = input;
-  const validation = registrationSchema.safeParse(input.payload);
+  const validation = webRegistrationSchema.safeParse(input.payload);
   // Stored in the one normalized form (BA-02), as native registration stores it.
   const registration = validation.success
     ? { ...validation.data, email: normalizeAccountEmail(validation.data.email) }
     : undefined;
-  const invalidMessage = validation.success ? undefined : validationMessage(validation.error.issues[0].message);
+  const invalidMessage = validation.success
+    ? undefined
+    : registrationValidationMessage(validation.error.issues[0].message);
   const receipt = await database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     return captureIdentityAuthority(transaction, configuredAuthority);
@@ -91,7 +97,7 @@ export async function registerWebPassword(
     await revalidateIdentityAuthority(transaction, receipt);
     const claimed = await claimCommand(transaction, { requestId, issuedAt, operation: 'register' });
     assertFresh(issuedAt);
-    if (!claimed)
+    if (!claimed) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'register',
@@ -99,7 +105,8 @@ export async function registerWebPassword(
         outcome: 'error',
         code: 'replayed',
       };
-    if (!registration || invalidMessage)
+    }
+    if (!registration || invalidMessage) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'register',
@@ -108,6 +115,7 @@ export async function registerWebPassword(
         code: 'validation_error',
         message: invalidMessage ?? 'Invalid input: expected object, received undefined',
       };
+    }
     const inserted = await insertReservedPasswordIdentity(
       transaction,
       authority,
@@ -121,7 +129,7 @@ export async function registerWebPassword(
     assertFresh(issuedAt);
     // Every occupied normalized key is unavailable to a newly generated ID;
     // there is no existing-user takeover or collision-owner selection.
-    if (inserted.outcome === 'exists')
+    if (inserted.outcome === 'exists') {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'register',
@@ -129,11 +137,12 @@ export async function registerWebPassword(
         outcome: 'error',
         code: 'exists',
       };
+    }
     const { identity } = inserted;
     const { userId } = identity;
     assertFresh(issuedAt);
     await revalidateIdentityAuthority(transaction, receipt);
-    if (!authority.emailVerificationEnabled)
+    if (!authority.emailVerificationEnabled) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'register',
@@ -143,8 +152,11 @@ export async function registerWebPassword(
         createdAt: identity.createdAt.toISOString(),
         requiresVerification: false,
       };
+    }
     const mailPlan = await issueEmailVerification(transaction, authority, userId);
-    if (!mailPlan) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (!mailPlan) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     assertFresh(issuedAt);
     await revalidateIdentityAuthority(transaction, receipt);
     return {
@@ -160,18 +172,6 @@ export async function registerWebPassword(
   });
 }
 
-interface WebPasswordCandidate {
-  readonly userId: string;
-  readonly email: string;
-  readonly name: string | null;
-  readonly image: string | null;
-  readonly createdAt: Date;
-  readonly emailVerified: Date | null;
-  readonly passwordHash: string | null;
-  readonly generation: number;
-  readonly deleted: boolean;
-}
-
 /**
  * The accounts a typed address names: rows storing it exactly, else the one
  * row storing it in other capitals. Several such rows name nobody.
@@ -182,6 +182,9 @@ async function addressSnapshot(
   receipt: IdentityAuthorityReceipt,
   lockedIds?: readonly string[],
 ): Promise<WebPasswordCandidate[]> {
+  if (receipt.authority === 'current-store') {
+    return currentStoreWebPasswordSnapshot(transaction, email, lockedIds);
+  }
   const fields = {
     userId: users.id,
     email: users.email,
@@ -197,59 +200,33 @@ async function addressSnapshot(
     : accountEmailCandidates(email);
   // Legacy takes hash+generation in one SELECT. Canonical takes both from the
   // actual adapter account SELECT below; the legacy table is never its source.
-  const rows =
-    receipt.authority === 'current-store'
-      ? await transaction
-          .select({ ...fields, passwordHash: userCredentials.passwordHash })
-          .from(users)
-          .leftJoin(userCredentials, eq(userCredentials.userId, users.id))
-          .leftJoin(authSubjectCutoffs, eq(authSubjectCutoffs.userId, users.id))
-          .where(predicate)
-          .orderBy(users.id)
-          .limit(ACCOUNT_EMAIL_CANDIDATE_LIMIT + 1)
-      : await transaction
-          .select({ ...fields, passwordHash: sql<string | null>`NULL` })
-          .from(users)
-          .leftJoin(authSubjectCutoffs, eq(authSubjectCutoffs.userId, users.id))
-          .where(predicate)
-          .orderBy(users.id)
-          .limit(ACCOUNT_EMAIL_CANDIDATE_LIMIT + 1);
-  if (
-    receipt.authority === 'better-auth' &&
-    rows.some((candidate) => candidate.email !== normalizeAccountEmail(candidate.email))
-  )
+  const rows = await transaction
+    .select({ ...fields, passwordHash: sql<string | null>`NULL` })
+    .from(users)
+    .leftJoin(authSubjectCutoffs, eq(authSubjectCutoffs.userId, users.id))
+    .where(predicate)
+    .orderBy(users.id)
+    .limit(ACCOUNT_EMAIL_CANDIDATE_LIMIT + 1);
+  if (rows.some((candidate) => candidate.email !== normalizeAccountEmail(candidate.email))) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   const resolved = resolveAccountEmail(email, rows).rows;
   const snapshot: WebPasswordCandidate[] = [];
   const identity = bindIdentityAuthority(transaction, receipt);
   for (const candidate of resolved) {
-    const credential = receipt.authority === 'better-auth' ? await identity.readPassword(candidate.userId) : undefined;
-    if (credential && credential.generation !== (candidate.generation ?? 0))
+    const credential = await identity.readPassword(candidate.userId);
+    if (credential && credential.generation !== (candidate.generation ?? 0)) {
       throw new CurrentStoreFoundationError('STALE_GENERATION');
+    }
     snapshot.push({
       ...candidate,
       createdAt: new Date(candidate.createdAt.getTime()),
-      passwordHash: receipt.authority === 'better-auth' ? (credential?.passwordHash ?? null) : candidate.passwordHash,
+      passwordHash: credential?.passwordHash ?? null,
       generation: credential?.generation ?? candidate.generation ?? 0,
       deleted: candidate.deletedAt !== null,
     });
   }
   return snapshot;
-}
-
-function sameCredentialMembers(before: readonly WebPasswordCandidate[], after: readonly WebPasswordCandidate[]) {
-  if (before.length !== after.length || before.length > MAX_CURRENT_STORE_PASSWORD_CANDIDATES) return false;
-  const previousById = new Map(before.map((candidate) => [candidate.userId, candidate]));
-  return after.every((candidate) => {
-    const previous = previousById.get(candidate.userId);
-    return (
-      previous &&
-      previous.email === candidate.email &&
-      previous.passwordHash === candidate.passwordHash &&
-      previous.generation === candidate.generation &&
-      previous.deleted === candidate.deleted
-    );
-  });
 }
 
 /** Private verifier state; never serialize the candidate hashes or password. */
@@ -322,20 +299,23 @@ async function lockWebPasswordAuthentication(
   prepared: PreparedWebPasswordAuthentication,
   presentedUserId?: string,
 ): Promise<WebPasswordCandidate | null> {
-  if (prepared.matchedUserId === null) return null;
+  if (prepared.matchedUserId === null) {
+    return null;
+  }
   await boundSignInLockWaits(transaction);
   // A login that revokes a presented session also holds that account FOR
   // UPDATE. Take every row in users.id order with its final strength now, so
   // no row is upgraded later and two crossed logins queue instead of
   // deadlocking. The statement below then only re-takes rows already held,
   // plus any candidate that appeared since this read.
-  if (presentedUserId !== undefined)
+  if (presentedUserId !== undefined) {
     await lockWebSessionAccounts(
       transaction,
       accountEmailCandidates(prepared.email),
       presentedUserId,
       ACCOUNT_EMAIL_CANDIDATE_LIMIT + 1,
     );
+  }
   const lockedUsers = await transaction
     .select({ id: users.id })
     .from(users)
@@ -367,14 +347,17 @@ export async function authenticateWebPassword(
   input: PasswordCommand,
   compareSlot?: PasswordCompareSlot,
 ): Promise<PasswordReply> {
-  if (process.env.DEBUG_SQL === 'true') throw new Error('Web authentication unavailable');
+  if (process.env.DEBUG_SQL === 'true') {
+    throw new Error('Web authentication unavailable');
+  }
   const configuredAuthority = captureAuthority(authorityInput);
   const { requestId, issuedAt, credentialProofVersion } = input;
   const { email, password } = input.payload;
   // A session is never issued without the proof that gives its legacy rollback
   // cookie the same session id. The transport refuses this as 400 first.
-  if (input.webSession && credentialProofVersion === undefined)
+  if (input.webSession && credentialProofVersion === undefined) {
     throw new Error('A web session needs a credential proof');
+  }
   const prepared = await prepareWebPasswordAuthentication(database, configuredAuthority, email, password, compareSlot);
   const { receipt } = prepared;
   const authority = { ...configuredAuthority, expectedWriterEpoch: receipt.epoch };
@@ -383,7 +366,7 @@ export async function authenticateWebPassword(
     await revalidateIdentityAuthority(transaction, receipt);
     const claimed = await claimCommand(transaction, { requestId, issuedAt, operation: 'password' });
     assertFresh(issuedAt);
-    if (!claimed)
+    if (!claimed) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'password',
@@ -391,6 +374,7 @@ export async function authenticateWebPassword(
         outcome: 'error',
         code: 'replayed',
       };
+    }
     // A password that matched no one is wrong whatever the rows say now, so it
     // takes no user lock: a burst of wrong guesses naming a held account never
     // waits or holds a pool connection behind it.
@@ -421,13 +405,14 @@ export async function authenticateWebPassword(
       : undefined;
     const selected = await lockWebPasswordAuthentication(transaction, prepared, presented?.userId);
     assertFresh(issuedAt);
-    if (!selected)
+    if (!selected) {
       return {
         protocolVersion: AUTH_PROTOCOL_VERSION,
         operation: 'password',
         requestId,
         outcome: 'invalid_credentials',
       };
+    }
     // The web refuses a sign-in that still needs email verification, so no
     // session is issued for it and the presented one stays.
     const webSession =
@@ -455,11 +440,14 @@ export async function authenticateWebPassword(
       webSession &&
       credentialProof &&
       (credentialProof.generation !== webSession.generation || credentialProof.authSessionId !== webSession.sessionId)
-    )
+    ) {
       throw new Error('Web credential proof and web session disagree');
+    }
     await revalidateIdentityAuthority(transaction, receipt);
     // Past the command's age limit nobody waits for the token: roll the new session back.
-    if (webSession) assertFresh(issuedAt);
+    if (webSession) {
+      assertFresh(issuedAt);
+    }
     return {
       protocolVersion: AUTH_PROTOCOL_VERSION,
       operation: 'password',

@@ -29,8 +29,9 @@ export async function identityInvariant(database: OwnedDatabase): Promise<Identi
     if (
       !/^[A-Za-z_][A-Za-z_0-9]*$/.test(reference.table_name) ||
       !/^[A-Za-z_][A-Za-z_0-9]*$/.test(reference.column_name)
-    )
+    ) {
       throw new RehearsalSafetyError('OWNED_REFERENCE_CATALOG_REFUSED');
+    }
     const rows = await database.client.unsafe<{ count: number }[]>(
       `SELECT count(*)::integer AS count FROM "${reference.table_name}" WHERE "${reference.column_name}" IS NOT NULL`,
     );

@@ -23,7 +23,9 @@ const KNOWN_AUTH_ERRORS: ReadonlySet<string> = new Set([
 ]);
 
 export function safeAuthError(value: string | null | undefined): string {
-  if (!value) return 'unknown';
+  if (!value) {
+    return 'unknown';
+  }
   return KNOWN_AUTH_ERRORS.has(value) ? value : 'unknown';
 }
 

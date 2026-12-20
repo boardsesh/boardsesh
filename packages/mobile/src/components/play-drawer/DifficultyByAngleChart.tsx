@@ -86,7 +86,9 @@ export const DifficultyByAngleChart = memo(function DifficultyByAngleChart({
   // memoize so a parent re-render doesn't rebuild them (and their top-label
   // closures) every time.
   const model = useMemo(() => {
-    if (data.length === 0) return null;
+    if (data.length === 0) {
+      return null;
+    }
     const scale = buildAscentChartScale(data.map((bar) => bar.sends));
     // The single hardest angle (first max wins on ties) gets the redundant cue.
     const hardestAngle = data.reduce((peak, bar) => (bar.difficulty > peak.difficulty ? bar : peak)).angle;
@@ -139,7 +141,9 @@ export const DifficultyByAngleChart = memo(function DifficultyByAngleChart({
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
 
-  if (!model) return null;
+  if (!model) {
+    return null;
+  }
   // Flag the log axis in the caption + a11y label so a bar twice as tall isn't
   // misread as twice the ascents (it's 10× per section on a log scale).
   const showLogScale = model.isLog && !!logScaleLabel;

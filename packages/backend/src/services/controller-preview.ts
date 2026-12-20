@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getLedPlacements } from '@boardsesh/board-constants/led-placements';
 import { getSetsForLayoutAndSize } from '@boardsesh/board-constants/product-sizes';
+import { isReleasedQuantumConfig } from '@boardsesh/board-constants/quantum';
 import { getMoonboardSerialPosition } from '@boardsesh/ble-protocol/moonboard';
 import {
   getMoonBoardGeometryByLayoutId,
@@ -20,7 +21,7 @@ export const CONTROLLER_PREVIEW_MAX_POSITIONS = 1024;
 const MAX_DIMENSION = 330;
 const PREVIEW_PATH = '/render/controller-preview';
 export type ControllerPreviewConfig = {
-  boardName: 'kilter' | 'tension' | 'moonboard';
+  boardName: 'kilter' | 'tension' | 'moonboard' | 'quantum';
   layoutId: number;
   sizeId: number;
   setIds: string;
@@ -53,7 +54,8 @@ export function normalizeControllerPreviewConfig(input: {
 }): ControllerPreviewConfig {
   const { boardName, layoutId, sizeId, setIds } = input;
   if (
-    !['kilter', 'tension', 'moonboard'].includes(boardName) ||
+    !['kilter', 'tension', 'moonboard', 'quantum'].includes(boardName) ||
+    (boardName === 'quantum' && !isReleasedQuantumConfig(layoutId, sizeId)) ||
     !Number.isSafeInteger(layoutId) ||
     layoutId <= 0 ||
     !Number.isSafeInteger(sizeId) ||
@@ -71,12 +73,16 @@ export function normalizeControllerPreviewConfig(input: {
   let availableIds: Set<number>;
   if (supportedName === 'moonboard') {
     const layout = Object.entries(MOONBOARD_LAYOUTS).find(([, entry]) => entry.id === layoutId);
-    if (!layout || sizeId !== MOONBOARD_SIZE.id) throw new Error('Unknown MoonBoard preview configuration');
+    if (!layout || sizeId !== MOONBOARD_SIZE.id) {
+      throw new Error('Unknown MoonBoard preview configuration');
+    }
     availableIds = new Set(MOONBOARD_SETS[layout[0] as keyof typeof MOONBOARD_SETS].map((set) => set.id));
   } else {
     availableIds = new Set(getSetsForLayoutAndSize(supportedName, layoutId, sizeId).map((set) => set.id));
   }
-  if (selectedIds.some((setId) => !availableIds.has(setId))) throw new Error('Unknown controller preview hold set');
+  if (selectedIds.some((setId) => !availableIds.has(setId))) {
+    throw new Error('Unknown controller preview hold set');
+  }
   return { boardName: supportedName, layoutId, sizeId, setIds: selectedIds.join(',') };
 }
 
@@ -94,8 +100,9 @@ export function encodeControllerGeometry(
     height > MAX_DIMENSION ||
     positions.length === 0 ||
     positions.length > CONTROLLER_PREVIEW_MAX_POSITIONS
-  )
+  ) {
     throw new Error('Invalid controller geometry dimensions');
+  }
   const sorted = [...positions].sort((left, right) => left.wirePosition - right.wirePosition);
   const geometry = Buffer.alloc(12 + sorted.length * 8);
   geometry.write('BSGM', 0, 'ascii');
@@ -116,8 +123,9 @@ export function encodeControllerGeometry(
       radius < 1 ||
       radius > MAX_DIMENSION ||
       (index > 0 && sorted[index - 1].wirePosition === wirePosition)
-    )
+    ) {
       throw new Error('Invalid controller geometry position');
+    }
     const offset = 12 + index * 8;
     geometry.writeUInt16LE(wirePosition, offset);
     geometry.writeUInt16LE(x, offset + 2);
@@ -144,7 +152,9 @@ export function controllerPreviewGeometry(config: ControllerPreviewConfig) {
   for (const hold of details.holdsData) {
     const wirePosition =
       config.boardName === 'moonboard' ? getMoonboardSerialPosition(hold.id, numRows) : placements?.[hold.id];
-    if (wirePosition === undefined) continue;
+    if (wirePosition === undefined) {
+      continue;
+    }
     const position = {
       wirePosition,
       x: Math.min(width - 1, Math.max(0, Math.round((hold.cx * width) / details.boardWidth))),
@@ -152,8 +162,9 @@ export function controllerPreviewGeometry(config: ControllerPreviewConfig) {
       radius: Math.max(2, Math.round((hold.r * width) / details.boardWidth)),
     };
     const previous = byPosition.get(wirePosition);
-    if (previous && (previous.x !== position.x || previous.y !== position.y))
+    if (previous && (previous.x !== position.x || previous.y !== position.y)) {
       throw new Error('Ambiguous controller LED geometry');
+    }
     byPosition.set(wirePosition, position);
   }
   const positions = [...byPosition.values()];
@@ -175,17 +186,22 @@ async function generateControllerPreview(config: ControllerPreviewConfig): Promi
     dimBackground: 0,
     resolveImagePath: (path) => resolve(imagesRoot, path),
   });
-  if (!base) throw new Error('Controller preview catalog art could not be decoded');
+  if (!base) {
+    throw new Error('Controller preview catalog art could not be decoded');
+  }
   let image: Buffer | undefined;
   for (const quality of [85, 70, 55, 40, 25]) {
     image = await sharp(base, { raw: { width, height, channels: 4 } })
       .flatten({ background: '#181225' })
       .jpeg({ quality, progressive: false, chromaSubsampling: '4:2:0' })
       .toBuffer();
-    if (image.length <= CONTROLLER_PREVIEW_MAX_IMAGE_BYTES) break;
+    if (image.length <= CONTROLLER_PREVIEW_MAX_IMAGE_BYTES) {
+      break;
+    }
   }
-  if (!image || image.length > CONTROLLER_PREVIEW_MAX_IMAGE_BYTES)
+  if (!image || image.length > CONTROLLER_PREVIEW_MAX_IMAGE_BYTES) {
     throw new Error('Controller preview exceeds image budget');
+  }
   return {
     image,
     geometry,
@@ -201,10 +217,16 @@ export function getControllerPreview(configInput: ControllerPreviewConfig): Prom
   const config = normalizeControllerPreviewConfig(configInput);
   const key = `${config.boardName}/${config.layoutId}/${config.sizeId}/${config.setIds}`;
   const cached = assets.get(key);
-  if (cached) return Promise.resolve(cached);
+  if (cached) {
+    return Promise.resolve(cached);
+  }
   const pending = inFlight.get(key);
-  if (pending) return pending;
-  if (inFlight.size >= 12) return Promise.reject(new Error('Controller preview queue is full'));
+  if (pending) {
+    return pending;
+  }
+  if (inFlight.size >= 12) {
+    return Promise.reject(new Error('Controller preview queue is full'));
+  }
   const requested = generation
     .run(async () => {
       const preview = await generateControllerPreview(config);

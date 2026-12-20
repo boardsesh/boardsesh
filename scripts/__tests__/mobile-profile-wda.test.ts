@@ -18,7 +18,9 @@ import { IOS_UI_RUNNER_ID, IOS_UI_SOURCE_COMMIT } from '../mobile-profile-ios-dr
 const temporaryDirectories: string[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function status() {
   return {
@@ -144,22 +146,36 @@ describe('owned physical iPhone UI driver', () => {
     const request = async (path: string, method?: string, body?: unknown): Promise<unknown> => {
       requests.push({ path, method, body });
       events.push(path);
-      if (path === '/status') return { ...status(), sessionId: attached ? 'owned-session' : null };
+      if (path === '/status') {
+        return { ...status(), sessionId: attached ? 'owned-session' : null };
+      }
       if (path === '/session') {
         attached = true;
         return { value: { sessionId: 'owned-session' } };
       }
-      if (path.endsWith('/elements')) return { value: [{ ELEMENT: 'row' }] };
-      if (path.endsWith('/rect')) return { value: { x: 20, y: 60, width: 100, height: 40 } };
-      if (path.endsWith('/window/size')) return { value: { width: 390, height: 844 } };
-      if (path === '/screenshot') return { value: Buffer.from('test-image').toString('base64') };
-      if (path.endsWith('/source?format=json')) return { value: { rawIdentifier: 'climb-row' } };
+      if (path.endsWith('/elements')) {
+        return { value: [{ ELEMENT: 'row' }] };
+      }
+      if (path.endsWith('/rect')) {
+        return { value: { x: 20, y: 60, width: 100, height: 40 } };
+      }
+      if (path.endsWith('/window/size')) {
+        return { value: { width: 390, height: 844 } };
+      }
+      if (path === '/screenshot') {
+        return { value: Buffer.from('test-image').toString('base64') };
+      }
+      if (path.endsWith('/source?format=json')) {
+        return { value: { rawIdentifier: 'climb-row' } };
+      }
       return { value: {} };
     };
     const marks: unknown[] = [];
     const server = createServer(async (incoming, outgoing) => {
       const chunks: Buffer[] = [];
-      for await (const chunk of incoming) chunks.push(Buffer.from(chunk as Uint8Array));
+      for await (const chunk of incoming) {
+        chunks.push(Buffer.from(chunk as Uint8Array));
+      }
       const body = chunks.length ? (JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown) : undefined;
       if (incoming.url === '/mark') {
         const name = '/mark:' + String((body as { segment: string }).segment);
@@ -178,7 +194,9 @@ describe('owned physical iPhone UI driver', () => {
       server.listen(0, '127.0.0.1', ready);
     });
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Expected loopback HTTP test address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected loopback HTTP test address');
+    }
     const origin = `http://127.0.0.1:${address.port}`;
     const flow = new PhysicalIosFlow(wdaRequest(origin), `${origin}/mark`, 'ephemeral-token', directory);
     try {

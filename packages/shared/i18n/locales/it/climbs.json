@@ -25,24 +25,31 @@
   "sends_other": "{{formattedCount}} ripetizioni",
   "metadata": {
     "list": {
-      "title": "Blocchi {{boardName}} a {{angle}}°",
-      "description": "Sfoglia i blocchi su {{boardName}} a {{angle}}°",
+      "title": "Blocchi su {{boardName}} a {{angle}}°",
+      "description": "I blocchi più ripetuti su {{boardName}} a {{angle}}°. Scegline uno e illuminalo in parete con Boardsesh.",
       "fallbackTitle": "Blocchi",
       "fallbackDescription": "Sfoglia i blocchi",
-      "paginatedTitle": "Blocchi {{boardName}} a {{angle}}° — Pagina {{page}}",
+      "paginatedTitle": "Blocchi su {{boardName}} a {{angle}}° — Pagina {{page}}",
       "ogTitle": "Blocchi su {{name}} a {{angle}}°",
       "ogDescription": "Scegline uno, illuminalo in parete e registra la ripetizione."
     },
     "view": {
       "title": "{{climbName}}, {{grade}} su {{boardName}} a {{angle}}°",
-      "description": "{{climbName}} è un {{grade}} su {{layoutName}} a {{angle}}°, tracciato da {{setter}}. {{ascents}} ripetizioni, valutazione {{quality}} su 5. Illuminalo sul tuo pannello con Boardsesh.",
+      "titleUngraded": "{{climbName}}, blocco su {{boardName}} a {{angle}}°",
+      "descriptionLead": "{{climbName}} è un {{grade}} su {{layoutName}} a {{angle}}°, tracciato da {{setter}}.",
+      "descriptionLeadNoSetter": "{{climbName}} è un {{grade}} su {{layoutName}} a {{angle}}°.",
+      "descriptionLeadUngraded": "{{climbName}} è un blocco su {{layoutName}} a {{angle}}°, tracciato da {{setter}}.",
+      "descriptionLeadUngradedNoSetter": "{{climbName}} è un blocco su {{layoutName}} a {{angle}}°.",
+      "descriptionSendsRated_one": "{{ascents}} ripetizione, valutazione {{quality}} su 5.",
+      "descriptionSendsRated_other": "{{ascents}} ripetizioni, valutazione {{quality}} su 5.",
+      "descriptionSends_one": "{{ascents}} ripetizione.",
+      "descriptionSends_other": "{{ascents}} ripetizioni.",
+      "descriptionRated": "Valutazione {{quality}} su 5.",
+      "descriptionCta": "Illuminalo in parete con Boardsesh.",
       "imageAlt": "{{climbName}} - {{grade}} sul pannello {{boardName}}",
+      "imageAltUngraded": "{{climbName}} sul pannello {{boardName}}",
       "fallbackTitle": "Blocco",
-      "fallbackDescription": "Guarda i dettagli del blocco e i video della beta",
-      "seoHeading": "{{climbName}} — {{grade}}",
-      "seoSummary": "Blocco su {{layoutName}} a {{angle}}°",
-      "seoSetterSuffix": " tracciato da {{setter}}",
-      "seoAscentsSuffix": ". {{ascents}} ripetizioni registrate"
+      "fallbackDescription": "Guarda i dettagli del blocco e i video della beta"
     }
   },
   "list": {
@@ -51,17 +58,31 @@
       "heading": "Blocchi {{boardName}} a {{angle}}°",
       "intro": "Tutti i blocchi tracciati su questa configurazione {{boardName}} a {{angle}}°, a partire dai più saliti. Toccane uno per vedere il pannello, il grado a ogni inclinazione e la beta.",
       "empty": "Ancora nessun blocco su questo pannello.",
-      "cta": "Scala su questo pannello",
+      "cta": {
+        "getAppHelper": "Illumina uno di questi blocchi sul tuo pannello {{board}}.",
+        "openInBrowser": "Apri nel browser",
+        "openInBrowserMobile": "Oppure apri la lista nel browser"
+      },
       "pagination": {
         "aria": "Paginazione",
         "previous": "Pagina precedente",
         "next": "Pagina successiva",
         "pageLabel": "Pagina {{page}}"
       },
-      "install": {
-        "helper": "Non hai ancora l'app? Scaricala e illumina questi blocchi sul tuo pannello."
+      "climbsHeading": "I più scalati a {{angle}}°",
+      "stage": {
+        "caption": "Primo della lista: {{climb}}",
+        "captionLaterPage": "Primo di questa pagina: {{climb}}"
       },
-      "climbsHeading": "I più scalati a {{angle}}°"
+      "qr": {
+        "title": "Inquadra il codice per aprire questa lista sul telefono",
+        "imageLabel": "Codice QR che apre i blocchi {{boardName}} a {{angle}}° sul telefono"
+      },
+      "angles": {
+        "label": "Stesso pannello, altre inclinazioni",
+        "stop": "{{angle}}°",
+        "linkAria": "{{angle}}°, blocchi {{boardName}}"
+      }
     }
   },
   "header": {},
@@ -193,8 +214,6 @@
     }
   },
   "similarClimbs": {
-    "loadError": "Impossibile caricare i blocchi simili.",
-    "emptyDefault": "Ancora nessun blocco simile.",
     "emptyOnLayout": "Nessun blocco simile su questo layout.",
     "untitledClimb": "Blocco senza titolo"
   },
@@ -207,7 +226,6 @@
   },
   "createClimbForm": {
     "draftBadge": "Bozza",
-    "descriptionPlaceholder": "Aggiungi beta o note sul tuo blocco...",
     "dismiss": "Chiudi",
     "cannotOpen": {
       "boardCannotAuthor": "Non puoi ancora tracciare blocchi su questo pannello.",
@@ -225,26 +243,8 @@
       "editNotAllowed": "Non puoi modificare questo blocco. Solo chi l'ha tracciato può farlo.",
       "editWindowExpired": "Questo blocco è stato pubblicato più di 24 ore fa, quindi ora non si può modificare.",
       "editNotEditable": "Questo blocco non si può più modificare.",
-      "localRefreshFailed": "Blocco salvato, ma non è stato possibile aggiornare la tua lista scaricata. Riconnettiti per aggiornarla."
-    },
-    "fields": {
-      "description": "Descrizione (facoltativa)"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} bozza",
-    "count_other": "{{count}} bozze",
-    "loadError": "Impossibile caricare le tue bozze. Riprova.",
-    "empty": {
-      "title": "Ancora nessuna bozza"
-    },
-    "delete": {
-      "tooltip": "Elimina la bozza",
-      "title": "Eliminare questa bozza?",
-      "description": "Rimuove la bozza salvata. I blocchi pubblicati non vengono toccati.",
-      "confirm": "Elimina",
-      "success": "Bozza eliminata.",
-      "error": "Impossibile eliminare quella bozza. Riprova."
+      "localRefreshFailed": "Blocco salvato, ma non è stato possibile aggiornare la tua lista scaricata. Riconnettiti per aggiornarla.",
+      "localDraftUpdateFailed": "Blocco salvato nel tuo account. Non è stato possibile aggiornare la bozza su questo dispositivo."
     }
   },
   "mobile": {
@@ -254,7 +254,8 @@
       "history": "Cronologia del pannello, {{board}}",
       "historyTitle": "Cronologia del pannello",
       "historyHint": "Guarda cosa è stato illuminato su questo pannello",
-      "myClimbs": "I miei blocchi"
+      "myClimbs": "I miei blocchi",
+      "myDrafts": "Le mie bozze ({{count}})"
     },
     "moderation": {
       "title": "Moderazione",
@@ -404,7 +405,8 @@
       "setTriesAria_one": "Imposta {{count}} tentativo",
       "setTriesAria_other": "Imposta {{count}} tentativi",
       "moreTriesAria": "Un altro tentativo",
-      "firstAscent": "Prima salita: imposta il grado del blocco per registrare la ripetizione."
+      "firstAscent": "Prima salita: imposta il grado del blocco per registrare la ripetizione.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {
@@ -548,7 +550,25 @@
       "nameToken": "“{{name}}”",
       "drafts": "Le mie bozze",
       "popularityUnrepeated": "Mai ripetuti",
-      "wallDrafts": "Bozze"
+      "wallDrafts": "Bozze",
+      "layerOverlap": {
+        "label": "Sovrapposizione con prese illuminate",
+        "description": "Nascondi i blocchi che usano prese già illuminate sul pannello.",
+        "unavailable": "Leggi i livelli attivi del QuantumBoard per filtrare le prese illuminate.",
+        "off": "Disattivato",
+        "none": "0 prese",
+        "atMostOne": "≤1 presa",
+        "noneToken": "Nessuna presa illuminata in comune",
+        "atMostOneToken": "≤1 presa illuminata in comune"
+      },
+      "rules": {
+        "label": "Regole",
+        "description": "Blocchi con una qualsiasi delle regole scelte. Senza piedi include i blocchi in campus.",
+        "footless": "Senza piedi",
+        "footlessKickboard": "Senza piedi + kickboard",
+        "noKickboard": "Niente kickboard",
+        "noMatch": "Vietato accoppiare"
+      }
     },
     "search": {
       "recentFilters": "Recenti",
@@ -611,7 +631,8 @@
       "ascentStatus": {
         "flash": "Flash",
         "send": "Chiuso",
-        "attempt": "Provato"
+        "attempt": "Provato",
+        "none": "Non chiuso"
       },
       "noMatch": "Vietato accoppiare",
       "campus": "Campus",
@@ -637,7 +658,8 @@
         "tries_other": "{{count}} tentativi",
         "today": "oggi",
         "daysAgo": "{{count}}g"
-      }
+      },
+      "directionStatusPair": "{{original}}. {{mirror}}."
     },
     "climbRules": {
       "matchingAllowed": "Accoppiare consentito",
@@ -719,6 +741,17 @@
         "archived": "Questa Spraywall è archiviata, quindi i suoi blocchi restano come sono.",
         "offline": "Sei offline. Per eliminare un blocco serve una connessione.",
         "error": "Impossibile eliminare il blocco. Riprova."
+      },
+      "deleteDraft": {
+        "row": "Elimina la bozza",
+        "title": "Eliminare questa bozza?",
+        "message": "Potevi vederla solo tu e non si può recuperare.",
+        "confirm": "Elimina",
+        "cancel": "Tienila",
+        "success": "Bozza eliminata.",
+        "error": "Impossibile eliminare la bozza. Riprova.",
+        "wasPublished": "Questo blocco è stato pubblico, quindi resta. Puoi tenerlo nascosto.",
+        "offline": "Sei offline. Per eliminare una bozza serve una connessione."
       }
     },
     "create": {
@@ -729,17 +762,10 @@
         "foot": "Piede",
         "erase": "Cancella"
       },
-      "counts": {
-        "start": "Partenza: {{count}}/2",
-        "finish": "Arrivo: {{count}}/2"
-      },
       "actions": {
         "clear": "Cancella le prese",
-        "setActive": "Illumina il blocco",
-        "setActiveHint": "Aggiungi prima una presa di partenza e una di arrivo",
         "undo": "Annulla",
         "redo": "Ripeti",
-        "newClimb": "Inizia un nuovo blocco",
         "close": "Chiudi",
         "closeHint": "La tua bozza resta su questo telefono."
       },
@@ -759,26 +785,16 @@
         "clear": "Cancella"
       },
       "settings": {
-        "draftLabel": "Salva come bozza",
-        "draftDescription": "Le bozze restano private finché non le pubblichi.",
         "draftDescriptionApps": "Le bozze restano non in elenco finché non le pubblichi. Le app collegate da chi ne registra una possono comunque vederla.",
         "noMatchLabel": "Vietato accoppiare",
-        "noMatchDescription": "Non puoi accoppiare le mani sulla stessa presa",
         "noKickboardLabel": "Niente kickboard",
-        "noKickboardDescription": "I piedi non possono usare il kickboard",
         "campusLabel": "Campus (senza piedi)",
-        "campusDescription": "Solo mani: niente piedi",
         "anyFeetLabel": "Piedi liberi",
-        "anyFeetDescription": "I piedi possono usare qualsiasi presa, non solo quelle segnate",
-        "wallDraftDescription": "Chiunque abbia accesso a questa Spraywall può provare le bozze che hai salvato.",
         "wallDraftDescriptionApps": "Chiunque abbia accesso a questa Spraywall può provare le bozze che hai salvato. Anche le app collegate da chi ne registra una possono vederla."
       },
       "drafts": {
         "holds_one": "{{count}} presa",
-        "holds_other": "{{count}} prese",
-        "sectionTitle": "Bozze aperte",
-        "frames_one": "{{count}} frame",
-        "frames_other": "{{count}} frame"
+        "holds_other": "{{count}} prese"
       },
       "unavailable": {
         "title": "Qui non puoi ancora tracciare",
@@ -789,14 +805,10 @@
         "ariaLabel": "Crea un blocco"
       },
       "header": {
-        "newClimb": "Nuovo blocco",
-        "nameRequired": "Dagli un nome per salvarlo"
+        "newClimb": "Nuovo blocco"
       },
       "save": {
-        "idle": "Salva",
         "login": "Accedi per salvare",
-        "saving": "Salvataggio…",
-        "done": "Salvato",
         "draftToast": "Bozza salvata",
         "publishedToast": "Blocco pubblicato",
         "needsHold": "Disegna una presa per salvare",
@@ -812,13 +824,6 @@
         "saveFailed": "Impossibile salvare sul tuo account. Tocca Salva per riprovare.",
         "keptToast": "Bozza tenuta su questo telefono. Riapri l'editor per finirla.",
         "waitingToSync": "Salvato su questo dispositivo · In attesa di sincronizzazione"
-      },
-      "newClimb": {
-        "confirm": {
-          "title": "Ricominciare?",
-          "message": "Questo blocco non è ancora nelle tue bozze. Iniziandone uno nuovo lo perdi.",
-          "action": "Ricomincia"
-        }
       },
       "publish": {
         "blocked": "Aggiungi una presa di partenza e una di arrivo per pubblicare"
@@ -838,6 +843,75 @@
         "missing_one": "{{count}} presa selezionata non è più su questa Spraywall. Il tuo blocco è conservato.",
         "missing_other": "{{count}} prese selezionate non sono più su questa Spraywall. Il tuo blocco è conservato.",
         "removeMissing": "Rimuovi le prese mancanti"
+      },
+      "wizard": {
+        "next": "Avanti",
+        "nextHint": "Aggiungi prima una presa di partenza e una di arrivo",
+        "detailsTitle": "Dettagli",
+        "back": "Torna al pannello",
+        "save": "Salva",
+        "nameRequired": "Dagli un nome prima di renderlo pubblico",
+        "autoName": "Bozza {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "Nome",
+          "placeholder": "Dai un nome al tuo blocco"
+        },
+        "description": {
+          "label": "Descrizione",
+          "placeholder": "Beta o note, facoltativo"
+        },
+        "rules": {
+          "title": "Regole",
+          "noMatch": "Le mani non condividono una presa",
+          "noKickboard": "I piedi stanno lontani dal kickboard",
+          "anyFeet": "I piedi possono usare qualsiasi presa",
+          "campus": "Solo mani, niente piedi"
+        },
+        "footer": "Le bozze si salvano da sole. Con Salva scegli chi lo vede.",
+        "saveSheet": {
+          "title": "Salva blocco",
+          "editableFor_one": "Modificabile ancora per {{count}} ora",
+          "editableFor_other": "Modificabile ancora per {{count}} ore",
+          "public": "Pubblico",
+          "publicDescription": "Chiunque su questo pannello può trovarlo e scalarlo.",
+          "publicWallDescription": "Chiunque veda questa parete può trovarlo e scalarlo.",
+          "feedback": "Chiedi un parere",
+          "feedbackDescription": "Pubblico e ancora modificabile. Gli scalatori lo provano e ti dicono cosa ne pensano.",
+          "soon": "Presto",
+          "draft": "Bozza",
+          "draftDescription": "Lo vedi solo tu. Riprendilo più tardi da I miei blocchi.",
+          "draftWallDescription": "Lo vedono solo gli scalatori di questa parete.",
+          "hide": "Nascondilo di nuovo",
+          "hideDescription": "Torna una bozza. Lo vedi solo tu."
+        },
+        "toasts": {
+          "savedToDrafts": "Salvato nelle tue bozze",
+          "keptOnPhone": "Tenuto su questo telefono",
+          "open": "Apri"
+        },
+        "myClimbs": {
+          "title": "I miei blocchi",
+          "titleWithDrafts_one": "I miei blocchi · {{count}} bozza",
+          "titleWithDrafts_other": "I miei blocchi · {{count}} bozze",
+          "empty": "Ancora nessuna bozza. Ogni blocco che inizi ti aspetta qui.",
+          "loading": "Caricamento delle tue bozze",
+          "offline": "Nessun segnale. Le tue bozze compaiono qui appena torni online.",
+          "offlineMode": "La modalità offline è attiva. Disattivala per vedere le tue bozze.",
+          "serverDown": "Boardsesh non è raggiungibile in questo momento. Le tue bozze sono al sicuro.",
+          "loadFailed": "Impossibile caricare le tue bozze. Riapri l’elenco per riprovare.",
+          "onPhone": "Su questo telefono",
+          "seeAll": "Tutte le bozze in I miei blocchi"
+        },
+        "discard": {
+          "menu": "Scarta e ricomincia",
+          "confirmTitle": "Scartare questo blocco?",
+          "confirmMessage": "Le sue prese e i suoi dettagli spariscono, insieme alla bozza. Non puoi annullare.",
+          "confirmMessagePublished": "Le tue modifiche spariscono. Il blocco pubblicato resta com'è.",
+          "confirmAction": "Scarta"
+        }
       }
     },
     "holdFilter": {
@@ -946,56 +1020,128 @@
     }
   },
   "frontDoor": {
+    "loading": "Caricamento…",
     "breadcrumb": {
       "aria": "Breadcrumb",
       "home": "Boardsesh",
       "board": "{{boardName}}",
       "list": "Blocchi a {{angle}}°"
     },
+    "hero": {
+      "gradeForSearch": ", {{grade}}",
+      "unnamedClimb": "Blocco {{board}} senza nome",
+      "qualityAria": "Valutazione {{quality}} su 5",
+      "setBy": "tracciato da {{setter}}",
+      "boardAtAngle": "{{board}} a {{angle}}°"
+    },
     "boardImageAlt": "{{climbName}} illuminato sul {{boardName}} {{layoutName}} a {{angle}}°",
+    "legend": {
+      "aria": "Prese di questo blocco",
+      "start_one": "{{formattedCount}} di partenza",
+      "start_other": "{{formattedCount}} di partenza",
+      "hand_one": "{{formattedCount}} appiglio",
+      "hand_other": "{{formattedCount}} appigli",
+      "finish_one": "{{formattedCount}} di arrivo",
+      "finish_other": "{{formattedCount}} di arrivo",
+      "foot_one": "{{formattedCount}} appoggio",
+      "foot_other": "{{formattedCount}} appoggi"
+    },
     "setterLink": "Altri blocchi di {{setter}}",
     "facts": {
-      "grade": "Grado",
       "setter": "Tracciatore",
-      "ascents": "Ripetizioni",
-      "quality": "Qualità",
-      "angle": "Inclinazione",
       "board": "Pannello",
-      "firstAscent": "Prima salita",
+      "firstAscent": "Prima salita a {{angle}}°",
       "firstAscentUnknown": "Non registrata",
       "unknown": "Sconosciuto",
       "angleValue": "{{angle}}°",
-      "qualityValue": "{{quality}} su 5",
-      "firstAscentValue": "{{setter}}, {{date}}"
+      "firstAscentValue": "{{setter}}, {{date}}",
+      "qualityAtAngle": "Qualità a {{angle}}°"
     },
     "setterNotes": {
       "heading": "Note del tracciatore"
     },
+    "about": {
+      "heading": "Su questo blocco",
+      "intro": "{{climbName}} è un {{grade}} sul pannello {{board}} a {{angle}}°.",
+      "introWithSetter": "{{climbName}} è un {{grade}} sul pannello {{board}} a {{angle}}°, tracciato da {{setter}}.",
+      "introUngraded": "{{climbName}} è un blocco sul pannello {{board}} a {{angle}}°.",
+      "introUngradedWithSetter": "{{climbName}} è un blocco sul pannello {{board}} a {{angle}}°, tracciato da {{setter}}.",
+      "firstAscent": "{{climber}} ha fatto la prima salita a {{angle}}° il {{date}}.",
+      "gradeRange": "Vale {{easiest}} a {{easiestAngle}}° e {{hardest}} a {{hardestAngle}}°.",
+      "sendsHere_one": "{{formattedCount}} ripetizione registrata a questa inclinazione.",
+      "sendsHere_other": "{{formattedCount}} ripetizioni registrate a questa inclinazione."
+    },
     "angles": {
-      "heading": "Stesso blocco, altre inclinazioni",
-      "link": "{{angle}}° · {{grade}}",
-      "current": "{{angle}}° · {{grade}} — sei qui",
-      "all": "Tutte le inclinazioni"
+      "heading": "Gradi a ogni inclinazione",
+      "colAngle": "Inclinazione",
+      "colGrade": "Grado",
+      "colSends": "Ripetizioni",
+      "colQuality": "Qualità",
+      "thisPage": "questa pagina",
+      "linkName": "{{climbName}} a {{angle}}°",
+      "notRated": "Non valutato",
+      "total_one": "{{formattedCount}} ripetizione registrata su {{angleCount}} inclinazioni",
+      "total_other": "{{formattedCount}} ripetizioni registrate su {{angleCount}} inclinazioni"
     },
     "beta": {
       "heading": "Video della beta",
       "empty": "Ancora nessuna beta filmata.",
-      "unavailable": "Questa volta la beta non si è caricata. Ricarica la pagina per riprovare."
+      "unavailable": "Questa volta la beta non si è caricata. Ricarica la pagina per riprovare.",
+      "headingCount_one": "Beta · {{count}} video",
+      "headingCount_other": "Beta · {{count}} video"
     },
-    "community": {
-      "heading": "Community"
+    "app": {
+      "heading": "Cosa trovi nell’app",
+      "lead": "Gratis su iPhone e Android. Funziona tutto sul tuo pannello già stasera.",
+      "beta": {
+        "title": "Beta all’istante",
+        "body": "Quando qualcuno collega un video della beta, compare subito sul blocco per tutti."
+      },
+      "wall": {
+        "title": "Guarda cosa c’è sul pannello",
+        "body": "Chi è al pannello vede in diretta quale blocco è illuminato in parete ora e quali lo erano prima.",
+        "alt": "Boardsesh che mostra il blocco illuminato in parete sopra l’elenco dei blocchi"
+      },
+      "boards": {
+        "title": "Ogni pannello, una sola app",
+        "body": "Un’app per tutti i tuoi pannelli. Funziona con Kilter, Tension, MoonBoard e altri.",
+        "alt": "Boardsesh su un Kilter Board, una Spraywall e un Tension Board"
+      },
+      "logbook": {
+        "title": "Un solo diario",
+        "body": "Ogni ripetizione di ogni pannello in un unico posto.",
+        "link": "Porta il tuo diario",
+        "alt": "Ripetizioni e progressi su tutti i pannelli nel profilo Boardsesh"
+      },
+      "workouts": {
+        "title": "Allenamenti",
+        "body": "4×4 e sessioni di volume al tuo grado, con timer integrato.",
+        "alt": "Impostazione di un allenamento di volume a V2 in Boardsesh"
+      }
     },
     "similar": {
+      "nearbyHeading": "Altri blocchi su {{layout}} di grado intorno a {{grade}} a {{angle}}°",
+      "nearbyUnavailable": "Questi blocchi non si sono caricati.",
       "heading": "Blocchi come questo",
-      "unavailable": "I blocchi come questo non si sono caricati. Nuovo caricamento in corso…"
+      "unavailable": "I blocchi come questo non si sono caricati. Nuovo caricamento in corso…",
+      "allAtAngle": "Tutti i blocchi {{board}} a {{angle}}°"
     },
     "cta": {
-      "climbThis": "Apri il blocco nell’app",
-      "ariaLabel": "Apri {{climbName}} nell'app Boardsesh",
-      "helper": "Lo apre nell’app, pronto da illuminare sul tuo pannello."
+      "getAppHelper": "Illumina questo blocco sul tuo pannello {{board}} e registra la ripetizione.",
+      "openInBrowser": "Apri nel browser",
+      "openInBrowserMobile": "Oppure aprilo nel browser"
     },
-    "install": {
-      "helper": "Non hai ancora l'app? Scaricala e illumina questo blocco sul tuo pannello."
+    "qr": {
+      "title": "Inquadra il codice per aprire questo blocco sul telefono",
+      "body": "Gratis su iPhone e Android.",
+      "imageLabel": "Codice QR che apre {{climbName}} sul telefono"
+    },
+    "stickyBar": {
+      "free": "Gratis",
+      "cta": "Scarica l’app",
+      "dismiss": "Nascondi questa barra",
+      "ctaAriaIos": "Scarica l’app dall’App Store",
+      "ctaAriaAndroid": "Scarica l’app da Google Play"
     }
   },
   "spray": {

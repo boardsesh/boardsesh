@@ -91,6 +91,9 @@ function createMockChain(resolveValue: unknown = [], onValues?: (values: unknown
     'from',
     'where',
     'leftJoin',
+    'innerJoin',
+    'groupBy',
+    'having',
     'orderBy',
     'limit',
     'for',
@@ -182,6 +185,71 @@ describe('climb mutations', () => {
       angle: 40,
       ascensionistCount: 0,
     });
+  });
+
+  it('creates and returns a stable canonical controller route UUID for a Quantum climb', async () => {
+    mockDb.select
+      .mockReturnValueOnce(
+        createMockChain([{ name: 'Alice', displayName: 'Alice Setter', image: null, avatarUrl: null }]),
+      )
+      .mockReturnValueOnce(createMockChain([{ sizeId: 9201 }]));
+    mockDb.insert.mockImplementation((table: unknown) =>
+      createMockChain(undefined, (values) => insertCalls.push({ table, values })),
+    );
+
+    const result = await climbMutations.saveClimb(
+      {},
+      {
+        input: {
+          boardType: 'quantum',
+          layoutId: 9101,
+          name: 'User Quantum climb',
+          description: '',
+          isDraft: true,
+          frames: 'p1000001r12p1000002r14',
+          angle: 40,
+        },
+      },
+      makeCtx(),
+    );
+
+    expect(result.controllerRouteUuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(insertCalls[0].values).toMatchObject({
+      boardType: 'quantum',
+      controllerRouteUuid: result.controllerRouteUuid,
+      synced: true,
+    });
+    expect(result.synced).toBe(true);
+  });
+
+  it('rejects a Quantum climb when any hold is absent from its exact layout', async () => {
+    mockDb.select
+      .mockReturnValueOnce(
+        createMockChain([{ name: 'Alice', displayName: 'Alice Setter', image: null, avatarUrl: null }]),
+      )
+      .mockReturnValueOnce(createMockChain([]));
+    mockDb.insert.mockImplementation((table: unknown) =>
+      createMockChain(undefined, (values) => insertCalls.push({ table, values })),
+    );
+
+    await expect(
+      climbMutations.saveClimb(
+        {},
+        {
+          input: {
+            boardType: 'quantum',
+            layoutId: 9101,
+            name: 'Invalid Quantum climb',
+            description: '',
+            isDraft: true,
+            frames: 'p1000001r12p1000002r14',
+            angle: 40,
+          },
+        },
+        makeCtx(),
+      ),
+    ).rejects.toThrow('One or more holds are not on this Quantum Board layout');
+    expect(insertCalls).toHaveLength(0);
   });
 
   it('skips the duplicate gate for multi-frame Aurora climbs', async () => {
@@ -1235,6 +1303,65 @@ describe('climb mutations', () => {
       expect(mockDb.update).not.toHaveBeenCalled();
     });
 
+    /** The `set` of the one UPDATE the resolver ran on board_climbs. */
+    function climbUpdateSet(): Record<string, unknown> {
+      const chain = vi.mocked(mockDb.update).mock.results[0]?.value as { set: ReturnType<typeof vi.fn> };
+      return chain.set.mock.calls[0][0] as Record<string, unknown>;
+    }
+
+    const hide = () =>
+      climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: true } }, makeCtx());
+
+    it('hides a published climb again inside the 24 hour window, keeping its first publish time', async () => {
+      const publishedAt = new Date(Date.now() - HOUR_MS).toISOString();
+      scriptPublishedClimb({ publishedAt });
+
+      await expect(hide()).resolves.toMatchObject({ uuid: 'climb-1', isDraft: true, publishedAt });
+
+      // Out of search and lists, the first publish time kept, nobody told.
+      expect(climbUpdateSet()).toMatchObject({ isDraft: true, isListed: false, publishedAt });
+      expect(mockPublishSocialEvent).not.toHaveBeenCalled();
+    });
+
+    it('refuses to hide a published climb once the 24 hour window has passed', async () => {
+      scriptPublishedClimb({ publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+
+      await expect(hide()).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+      expect(mockDb.update).not.toHaveBeenCalled();
+    });
+
+    it('re-publishes a climb hidden again without restarting its window or announcing it twice', async () => {
+      const firstPublishedAt = new Date(Date.now() - 2 * HOUR_MS).toISOString();
+      scriptPublishedClimb({ isDraft: true, publishedAt: firstPublishedAt });
+      // The duplicate gate runs on a publish, and finds nothing.
+      mockDb.execute.mockResolvedValueOnce([]);
+
+      await expect(
+        climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: false } }, makeCtx()),
+      ).resolves.toMatchObject({ isDraft: false, publishedAt: firstPublishedAt });
+
+      expect(climbUpdateSet()).toMatchObject({ isDraft: false, isListed: true, publishedAt: firstPublishedAt });
+      expect(mockPublishSocialEvent).not.toHaveBeenCalled();
+    });
+
+    it('keeps a climb hidden again inside the 24 hour window of its first publish', async () => {
+      // Hidden again after it was public: others may have logged it, so it can
+      // not be reworked for ever and re-published under their ticks.
+      scriptPublishedClimb({ isDraft: true, publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+      await expect(rename()).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+
+      scriptPublishedClimb({ isDraft: true, publishedAt: new Date(Date.now() - 25 * HOUR_MS).toISOString() });
+      await expect(
+        climbMutations.updateClimb({}, { input: { boardType: 'kilter', uuid: 'climb-1', isDraft: false } }, makeCtx()),
+      ).rejects.toMatchObject({ extensions: { code: 'CLIMB_EDIT_WINDOW_EXPIRED' } });
+      expect(mockDb.update).not.toHaveBeenCalled();
+    });
+
+    it('still lets the setter edit a never-published draft at any age', async () => {
+      scriptPublishedClimb({ isDraft: true, publishedAt: null });
+      await expect(rename()).resolves.toMatchObject({ uuid: 'climb-1' });
+    });
+
     const conflict = { extensions: { code: 'CLIMB_EDIT_CONFLICT' } };
 
     it('refuses an edit when the climb was published or deleted while it was being edited', async () => {
@@ -2094,8 +2221,9 @@ describe('climb mutations', () => {
   });
 
   it('deletes an owned draft climb', async () => {
-    const draftRead = createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true }]);
-    mockDb.select.mockReturnValueOnce(draftRead);
+    const draftRead = createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true, publishedAt: null }]);
+    // The climb row, then the tick check: nobody logged it.
+    mockDb.select.mockReturnValueOnce(draftRead).mockReturnValueOnce(createMockChain([]));
     mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'draft-1' }]));
 
     const result = await climbMutations.deleteDraftClimb(
@@ -2127,6 +2255,32 @@ describe('climb mutations', () => {
       ),
     ).rejects.toThrow('You can only delete your own draft climbs');
 
+    expect(mockDb.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete a climb hidden again after it was public', async () => {
+    mockDb.select.mockReturnValueOnce(
+      createMockChain([
+        { uuid: 'hidden-1', userId: 'user-123', isDraft: true, publishedAt: '2026-07-01T10:00:00.000Z' },
+      ]),
+    );
+    mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'hidden-1' }]));
+
+    await expect(
+      climbMutations.deleteDraftClimb({}, { uuid: 'hidden-1', boardType: 'kilter' }, makeCtx()),
+    ).rejects.toMatchObject({ extensions: { code: 'CLIMB_WAS_PUBLISHED' } });
+    expect(mockDb.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete a catalogue draft somebody logged, so their ticks are not orphaned', async () => {
+    mockDb.select
+      .mockReturnValueOnce(createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true, publishedAt: null }]))
+      .mockReturnValueOnce(createMockChain([{ uuid: 'tick-1' }]));
+    mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'draft-1' }]));
+
+    await expect(
+      climbMutations.deleteDraftClimb({}, { uuid: 'draft-1', boardType: 'kilter' }, makeCtx()),
+    ).rejects.toMatchObject({ extensions: { code: 'CLIMB_HAS_TICKS' } });
     expect(mockDb.delete).not.toHaveBeenCalled();
   });
 

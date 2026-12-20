@@ -1,3 +1,4 @@
+import { getBoardLaunchFlags } from '@boardsesh/board-config/visibility';
 import { PARTNER_DEVELOPER_CONSOLE_FLAG } from '@boardsesh/auth-protocol/partner-oauth';
 
 // A flat bag of runtime feature flags. `Record<string, boolean | undefined>` (rather than
@@ -9,12 +10,6 @@ import { PARTNER_DEVELOPER_CONSOLE_FLAG } from '@boardsesh/auth-protocol/partner
 export type FeatureFlags = Record<string, boolean | undefined>;
 
 export const EMPTY_FEATURE_FLAGS: FeatureFlags = {};
-
-// Gates the gym-kiosk MANAGE entry points (gym manage tab, kiosk editor —
-// landing in a later PR). The public `/kiosk/{gym-slug}` TV pages themselves
-// ship flagless: a 24/7 TV can't be expected to resolve PostHog flags, and the
-// page is only reachable via a URL the gym owner configured on purpose.
-export const GYM_KIOSK_FLAG = 'gym-kiosk';
 
 // Gates offering MoonBoard's full 0-70° angle range in angle pickers (angle
 // drawer, board selector, playlist generator, log-ascent form, propose-change
@@ -28,7 +23,9 @@ export const MOONBOARD_WIDE_ANGLES_FLAG = 'moonboard-wide-angles';
 
 // Keys read from PostHog by FeatureFlagsProvider. Each must have a matching
 // PostHog feature flag; values stay `undefined` (OFF) until that flag resolves.
-export const FEATURE_FLAG_KEYS = [GYM_KIOSK_FLAG, MOONBOARD_WIDE_ANGLES_FLAG] as const;
+// Board launch flags come from the capability table's `launchFlag`
+// (@boardsesh/board-config), so a newly flagged board is read here without an edit.
+export const FEATURE_FLAG_KEYS = [MOONBOARD_WIDE_ANGLES_FLAG, ...getBoardLaunchFlags()] as const;
 
 // Gates the developer console at /developers/apps, where a developer registers
 // partner OAuth apps (docs/integrations/integration-platform.md, milestone 1.6). Server-side
@@ -38,21 +35,45 @@ export const FEATURE_FLAG_KEYS = [GYM_KIOSK_FLAG, MOONBOARD_WIDE_ANGLES_FLAG] as
 // the page and the operations cannot disagree on who is invited.
 export const DEVELOPER_CONSOLE_FLAG = PARTNER_DEVELOPER_CONSOLE_FLAG;
 
-// Gates `/build-plans` — the paid CNC build-pack configurator, the orders
-// pages, and the footer link into them. Server-resolved rather than client,
-// because this gate has to make an unreachable surface 404 rather than hide a
-// button: the manufacturing licence ships marked DRAFT until an Australian IP
-// lawyer has reviewed it and the Kilter-derived engrave layer, so the pages
-// must not be reachable — or indexable — before then.
+// Gates the free `/build-plans` configurator and new-generation links. This is
+// the sole release switch for the storefront and new backend generation work.
+// Owned orders and the final licence remain readable independently of rollout.
 //
-// Resolved with `allowAnonymous: true`. Build plans are bought by people who
-// have never signed in, so a gate that only evaluates for a session would keep
-// the page signed-in-only however the dashboard is configured.
-// `FEATURE_FLAG_OVERRIDES=cnc-packs` is how you reach it locally.
+// Resolved with `allowAnonymous: true` so signed-out visitors can read the
+// storefront. Signed-in evaluations use the same users.id as the backend.
+// `FEATURE_FLAG_OVERRIDES=cnc-packs` enables it locally.
 export const CNC_PACKS_FLAG = 'cnc-packs';
+
+// Report a problem on boards and gyms (docs/product/directory-reports.md). The
+// backend's switch for the whole service: it gates `reportBoard` / `reportGym`
+// and every report notice. www reads the same answer, for the same fixed id
+// (`DIRECTORY_REPORTS_FLAG_DISTINCT_ID`), to decide whether the entry points
+// render at all, so a page never offers a report the server would refuse.
+// Fails closed like every server flag. See `isDirectoryReportsEnabled`.
+export const DIRECTORY_REPORTS_FLAG = 'directory-reports';
+
+/** The fixed id PostHog evaluates `directory-reports` for, on the backend and here. Not a person. */
+export const DIRECTORY_REPORTS_FLAG_DISTINCT_ID = 'system:directory-reports';
+
+// The setup fields on "Set up wrong" (docs/product/directory-reports.md, "The
+// `directory-setup-suggestions` flag"). The backend's switch for a suggestion
+// changing a board at a gym nobody runs; www reads the same answer, for the same
+// fixed id, to decide whether the report dialog shows the fields. Off, the
+// dialog is the note-only one. Fails closed like every server flag. See
+// `isDirectorySetupSuggestionsEnabled`.
+export const DIRECTORY_SETUP_SUGGESTIONS_FLAG = 'directory-setup-suggestions';
+
+/** The fixed id PostHog evaluates `directory-setup-suggestions` for, on the backend and here. Not a person. */
+export const DIRECTORY_SETUP_SUGGESTIONS_FLAG_DISTINCT_ID = 'system:directory-setup-suggestions';
 
 // Keys resolved server-side by `getServerFeatureFlag`, which gate whether a
 // route renders at all — a different gate from the client keys above (see
 // docs/operations/feature-flags.md). Deliberately kept out of FEATURE_FLAG_KEYS: the
 // browser provider would fetch a flag no client component reads.
-export const SERVER_FEATURE_FLAG_KEYS = [DEVELOPER_CONSOLE_FLAG, CNC_PACKS_FLAG] as const;
+export const SERVER_FEATURE_FLAG_KEYS = [
+  DEVELOPER_CONSOLE_FLAG,
+  CNC_PACKS_FLAG,
+  DIRECTORY_REPORTS_FLAG,
+  DIRECTORY_SETUP_SUGGESTIONS_FLAG,
+  ...getBoardLaunchFlags(),
+] as const;

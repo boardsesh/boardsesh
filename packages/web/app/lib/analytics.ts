@@ -1,6 +1,7 @@
+import { isBoardLaunchFlag } from '@boardsesh/board-config/visibility';
 import * as Sentry from '@sentry/nextjs';
 import { PostHog } from 'posthog-js-lite';
-import { createAnalytics } from '@boardsesh/analytics';
+import { createAnalytics, createFeatureFlagRequestDeduplicator } from '@boardsesh/analytics';
 import { isAdminAnalyticsUrl, isProductAnalyticsFreeUrl } from './analytics-paths';
 import { searchCarriesBoardInvite } from './board-invite';
 import { redactShareCapabilities, scrubShareCapabilitiesFromEvent } from './share-capability';
@@ -40,11 +41,17 @@ type PersistedKey = Parameters<PostHog['setPersistedProperty']>[0];
 const QUEUE_KEYS = ['queue', 'ai_queue', 'ai_capture_queue', 'logs_queue'] as const;
 
 function clearPosthogStorage(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   try {
     // oxlint-disable-next-line no-restricted-globals -- remove legacy third-party analytics identifiers on withdrawal
     const storage = localStorage;
-    for (const key of Object.keys(storage)) if (key.startsWith('ph_')) storage.removeItem(key);
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith('ph_')) {
+        storage.removeItem(key);
+      }
+    }
   } catch {
     /* Storage can be unavailable; the SDK still switches to memory. */
   }
@@ -54,10 +61,14 @@ function retirePosthog(client: PostHog): void {
   activeRequests.get(client)?.forEach((controller) => controller.abort());
   void client.optOut().catch(() => {});
   // reset([]) preserves all four SDK queues, and shutdown flushes even after optOut.
-  for (const key of QUEUE_KEYS) client.setPersistedProperty(key as PersistedKey, null);
+  for (const key of QUEUE_KEYS) {
+    client.setPersistedProperty(key as PersistedKey, null);
+  }
   client.reset([]);
   void client.optOut().catch(() => {});
-  for (const key of QUEUE_KEYS) client.setPersistedProperty(key as PersistedKey, null);
+  for (const key of QUEUE_KEYS) {
+    client.setPersistedProperty(key as PersistedKey, null);
+  }
   // An old in-flight flush can otherwise recreate its localStorage blob after cleanup.
   client.setPersistedProperty = () => {};
   void client.shutdown(100).catch(() => {});
@@ -71,7 +82,9 @@ const BACKEND_POSTHOG_PROXY_PATH = '/api/posthog';
  * mistyped proxy path, gets no header and capture simply keeps no location.
  */
 export function isBackendPosthogProxy(host: string, backendUrl: string | null): boolean {
-  if (!backendUrl) return false;
+  if (!backendUrl) {
+    return false;
+  }
   try {
     const target = new URL(host);
     // Built exactly as getPosthog() builds the default host.
@@ -85,6 +98,7 @@ export function isBackendPosthogProxy(host: string, backendUrl: string | null): 
 
 function installConsentTransport(client: PostHog, backendProxyHost: string | null): void {
   const sdkFetch = client.fetch.bind(client);
+  const requestFlags = createFeatureFlagRequestDeduplicator();
   const requests = new Set<AbortController>();
   activeRequests.set(client, requests);
   client.fetch = async (url, options) => {
@@ -104,7 +118,9 @@ function installConsentTransport(client: PostHog, backendProxyHost: string | nul
       // Signed in, the request already carries the account id.
       const distinctId = await getFlagsBrowserDistinctId();
       // No secure random source: fail closed, flags keep their defaults.
-      if (distinctId === null) throw new Error('No secure random source for the flags id');
+      if (distinctId === null) {
+        throw new Error('No secure random source for the flags id');
+      }
       options = { ...options, body: withAnonymousFlagsIdentity(options.body, distinctId) };
       if (retiredClients.has(client) || suspendedClients.has(client)) {
         throw new Error('Analytics consent does not permit this request');
@@ -113,7 +129,9 @@ function installConsentTransport(client: PostHog, backendProxyHost: string | nul
     const controller = new AbortController();
     const abort = () => controller.abort();
     options.signal?.addEventListener('abort', abort, { once: true });
-    if (options.signal?.aborted) controller.abort();
+    if (options.signal?.aborted) {
+      controller.abort();
+    }
     requests.add(controller);
     // Consented capture tells our proxy it may forward the visitor IP for GeoIP.
     // Only capture paths carry it: never flags or the SDK config request. A
@@ -124,7 +142,24 @@ function installConsentTransport(client: PostHog, backendProxyHost: string | nul
         ? { ...options.headers, [ANALYTICS_CONSENT_HEADER]: ANALYTICS_CONSENT_HEADER_GRANTED }
         : options.headers;
     try {
-      return await sdkFetch(url, { ...options, headers, signal: controller.signal });
+      const send = () => sdkFetch(url, { ...options, headers, signal: controller.signal });
+      // The SDK queues a second reload when subscriptions arrive during init.
+      // Reuse only identical targeting inputs in that burst, on this client.
+      if (flagsRequest && typeof options.body === 'string') {
+        if (controller.signal.aborted) {
+          throw new Error('Feature flag request was aborted');
+        }
+        const response = await requestFlags(
+          JSON.stringify([url, options.method, flagAccountId, hasAnalyticsConsent(), options.body]),
+          send,
+          () => controller.signal.aborted,
+        );
+        if (controller.signal.aborted) {
+          throw new Error('Feature flag request was aborted');
+        }
+        return response;
+      }
+      return await send();
     } finally {
       requests.delete(controller);
       options.signal?.removeEventListener('abort', abort);
@@ -145,7 +180,9 @@ function refreshAnalyticsConsent(): void {
     }
     clearPosthogStorage();
   }
-  if (!posthogClient) return;
+  if (!posthogClient) {
+    return;
+  }
   if (posthogPersisted !== hasAnalyticsConsent()) {
     const oldClient = posthogClient;
     posthogClient = null;
@@ -159,7 +196,9 @@ function refreshAnalyticsConsent(): void {
     } else {
       retirePosthog(oldClient);
     }
-    if (!isAnalyticsGranted(getWebConsentRecord())) clearPosthogStorage();
+    if (!isAnalyticsGranted(getWebConsentRecord())) {
+      clearPosthogStorage();
+    }
     posthogInitAttempted = false;
     if (hasAnalyticsConsent() && suspendedPosthogClient) {
       posthogClient = suspendedPosthogClient;
@@ -176,7 +215,9 @@ function refreshAnalyticsConsent(): void {
 }
 subscribeWebConsent(refreshAnalyticsConsent);
 export function setAnalyticsFlagAccountId(accountId: string | null): void {
-  if (flagAccountId === accountId) return;
+  if (flagAccountId === accountId) {
+    return;
+  }
   // Only anonymous → signed-in may retain acquisition history. A sign-out or
   // account switch must never resume the previous account's queued events.
   if (flagAccountId !== null && suspendedPosthogClient) {
@@ -184,7 +225,9 @@ export function setAnalyticsFlagAccountId(accountId: string | null): void {
     suspendedPosthogClient = null;
   }
   flagAccountId = accountId;
-  if (!posthogClient || posthogPersisted) return;
+  if (!posthogClient || posthogPersisted) {
+    return;
+  }
   const oldClient = posthogClient;
   posthogClient = null;
   retirePosthog(oldClient);
@@ -194,8 +237,12 @@ export function setAnalyticsFlagAccountId(accountId: string | null): void {
 const shouldDebugAnalytics = process.env.NEXT_PUBLIC_ANALYTICS_DEBUG === '1';
 
 function getPosthog(): PostHog | null {
-  if (typeof window === 'undefined') return null;
-  if (isProductAnalyticsFreeUrl(window.location.pathname)) return null;
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  if (isProductAnalyticsFreeUrl(window.location.pathname)) {
+    return null;
+  }
   // A home board's share link, or the sign-in page carrying it back: the SDK
   // stamps `location.href` on every event, and that URL holds a membership token.
   // `before_send` below scrubs the token from every event anyway; this stays as
@@ -203,9 +250,15 @@ function getPosthog(): PostHog | null {
   // has nothing to measure that is worth the risk of a scrub that misses.
   // A wall's `?wall=` capability has no such switch: its pages are ordinary
   // board pages people browse, so they keep analytics and rely on the scrub.
-  if (searchCarriesBoardInvite(window.location.search)) return null;
-  if (posthogClient) return posthogClient;
-  if (posthogInitAttempted) return null;
+  if (searchCarriesBoardInvite(window.location.search)) {
+    return null;
+  }
+  if (posthogClient) {
+    return posthogClient;
+  }
+  if (posthogInitAttempted) {
+    return null;
+  }
   posthogInitAttempted = true;
 
   // Hostname-gate to production, mirroring Sentry (instrumentation-client.ts).
@@ -213,12 +266,16 @@ function getPosthog(): PostHog | null {
   // run at `<pr>.preview.boardsesh.com`, which contains "boardsesh.com" and
   // would pass a naive `.includes()` check, leaking preview sessions into the
   // prod PostHog project (#3814).
-  if (!isProductionHost(window.location.hostname)) return null;
+  if (!isProductionHost(window.location.hostname)) {
+    return null;
+  }
 
   // Crawlers that execute our JS boot this SDK and, holding no cookies, mint a
   // fresh person per page load: Applebot was 917 of the 946 web "users" on 2026-09-10.
   // Not isCrawlerUserAgent — that one counts real YandexSearch users as bots. docs/operations/feature-flags.md.
-  if (isAutomatedCrawlerUserAgent(navigator.userAgent)) return null;
+  if (isAutomatedCrawlerUserAgent(navigator.userAgent)) {
+    return null;
+  }
 
   const apiKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!apiKey) {
@@ -248,7 +305,9 @@ function getPosthog(): PostHog | null {
     Sentry.captureMessage(message, 'warning');
   }
 
-  if (!isAnalyticsGranted(getWebConsentRecord())) clearPosthogStorage();
+  if (!isAnalyticsGranted(getWebConsentRecord())) {
+    clearPosthogStorage();
+  }
   posthogClient = new PostHog(apiKey, {
     host,
     autocapture: false,
@@ -271,8 +330,11 @@ function getPosthog(): PostHog | null {
 
   posthogPersisted = hasAnalyticsConsent();
   installConsentTransport(posthogClient, isBackendPosthogProxy(host, backendUrl) ? host : null);
-  if (posthogPersisted) void posthogClient.optIn().catch(() => {});
-  else void posthogClient.optOut().catch(() => {});
+  if (posthogPersisted) {
+    void posthogClient.optIn().catch(() => {});
+  } else {
+    void posthogClient.optOut().catch(() => {});
+  }
   registerWebSuperProperties(posthogClient);
   bindFeatureFlags(posthogClient);
   posthogClient.reloadFeatureFlags();
@@ -287,7 +349,9 @@ const MAX_RAW_USER_AGENT_LENGTH = 1000;
 // browser always has one.
 function webSuperProperties(userAgent: string): Record<string, string> {
   const properties: Record<string, string> = { environment: 'production' };
-  if (userAgent) properties.$raw_user_agent = userAgent.slice(0, MAX_RAW_USER_AGENT_LENGTH);
+  if (userAgent) {
+    properties.$raw_user_agent = userAgent.slice(0, MAX_RAW_USER_AGENT_LENGTH);
+  }
   return properties;
 }
 
@@ -335,7 +399,9 @@ function registerWebSuperProperties(client: PostHog): void {
 }
 
 function warnSuperPropertyRegistrationFailed(error: unknown): void {
-  if (shouldDebugAnalytics) console.warn('[analytics] failed to register web super properties', error);
+  if (shouldDebugAnalytics) {
+    console.warn('[analytics] failed to register web super properties', error);
+  }
 }
 
 type PosthogProperties = Record<string, string | number | boolean | null>;
@@ -367,7 +433,9 @@ function shouldSkipProductAnalytics(): boolean {
 const core = createAnalytics(getPosthog, { shouldSkip: shouldSkipProductAnalytics });
 
 export function track(name: string, properties?: EventProperties): void {
-  if (shouldSkipProductAnalytics()) return;
+  if (shouldSkipProductAnalytics()) {
+    return;
+  }
 
   if (process.env.NODE_ENV !== 'production' && shouldDebugAnalytics) {
     console.info('[analytics] track', name, properties);
@@ -404,7 +472,9 @@ function withInboundCampaign(): InboundCampaign | undefined;
 function withInboundCampaign(properties: EventProperties | undefined): EventProperties | undefined;
 function withInboundCampaign(properties?: EventProperties): EventProperties | undefined {
   const inboundCampaign = getSessionInboundCampaign();
-  if (!inboundCampaign) return properties;
+  if (!inboundCampaign) {
+    return properties;
+  }
   return { ...inboundCampaign, ...properties };
 }
 
@@ -436,11 +506,15 @@ const NAVIGATION_FLUSH_BUDGET_MS = 250;
  * unaffected.
  */
 export async function trackBeforeNavigation(name: string, properties?: EventProperties): Promise<void> {
-  if (shouldSkipProductAnalytics()) return;
+  if (shouldSkipProductAnalytics()) {
+    return;
+  }
   track(name, properties);
 
   const posthog = getPosthog();
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
 
   const budget = new Promise<void>((resolve) => {
     window.setTimeout(resolve, NAVIGATION_FLUSH_BUDGET_MS);
@@ -470,7 +544,9 @@ export function identify(distinctId: string, properties?: PosthogProperties): bo
  */
 export function getAnalyticsDistinctId(): string | null {
   const posthog = getPosthog();
-  if (!posthog) return null;
+  if (!posthog) {
+    return null;
+  }
   return posthog.getDistinctId() || null;
 }
 
@@ -494,7 +570,9 @@ export function getAnalyticsDistinctId(): string | null {
  */
 export function getAnalyticsAnonymousId(): string | null {
   const posthog = getPosthog();
-  if (!posthog) return null;
+  if (!posthog) {
+    return null;
+  }
   return posthog.getAnonymousId() || null;
 }
 
@@ -521,8 +599,11 @@ export function reset(): boolean {
   if (didReset) {
     const posthog = getPosthog();
     if (posthog) {
-      if (hasAnalyticsConsent()) void posthog.optIn().catch(() => {});
-      else void posthog.optOut().catch(() => {});
+      if (hasAnalyticsConsent()) {
+        void posthog.optIn().catch(() => {});
+      } else {
+        void posthog.optOut().catch(() => {});
+      }
       registerWebSuperProperties(posthog);
     }
   }
@@ -530,10 +611,14 @@ export function reset(): boolean {
 }
 
 export function pageview(url: string): void {
-  if (shouldSkipProductAnalytics() || isAdminAnalyticsUrl(url)) return;
+  if (shouldSkipProductAnalytics() || isAdminAnalyticsUrl(url)) {
+    return;
+  }
 
   const posthog = getPosthog();
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
   // No `$current_url` here. The SDK stamps the full `location.href` on every
   // event and spreads its own properties AFTER the caller's (@posthog/core
   // `enrichProperties`), so a pathname passed in was always overwritten.
@@ -541,9 +626,15 @@ export function pageview(url: string): void {
 }
 
 function coerceFeatureFlagBoolean(value: unknown): boolean | undefined {
-  if (typeof value === 'boolean') return value;
-  if (value === 'true') return true;
-  if (value === 'false') return false;
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
   return undefined;
 }
 
@@ -561,7 +652,9 @@ const READ_WITHOUT_EXPOSURE_EVENT: FeatureFlagReadOptions = { sendEvent: false }
 
 export function readPosthogFeatureFlags(keys: readonly string[]): Record<string, boolean> {
   const posthog = getPosthog();
-  if (!posthog) return {};
+  if (!posthog) {
+    return {};
+  }
   const featureFlagClient = asFeatureFlagClient(posthog);
   const flags: Record<string, boolean> = {};
 
@@ -569,10 +662,19 @@ export function readPosthogFeatureFlags(keys: readonly string[]): Record<string,
     let rawFlagValue: unknown;
     if (typeof featureFlagClient.getFeatureFlag === 'function') {
       rawFlagValue = featureFlagClient.getFeatureFlag(key, READ_WITHOUT_EXPOSURE_EVENT);
-    } else if (typeof featureFlagClient.isFeatureEnabled === 'function') {
+    } else if (typeof featureFlagClient.isFeatureEnabled === 'function' && !isBoardLaunchFlag(key)) {
       rawFlagValue = featureFlagClient.isFeatureEnabled(key, READ_WITHOUT_EXPOSURE_EVENT);
     }
-    const flagValue = coerceFeatureFlagBoolean(rawFlagValue);
+    const resolveFlagValue = () => {
+      if (isBoardLaunchFlag(key)) {
+        if (typeof rawFlagValue === 'boolean') {
+          return rawFlagValue;
+        }
+        return undefined;
+      }
+      return coerceFeatureFlagBoolean(rawFlagValue);
+    };
+    const flagValue = resolveFlagValue();
     if (flagValue !== undefined) {
       flags[key] = flagValue;
     }

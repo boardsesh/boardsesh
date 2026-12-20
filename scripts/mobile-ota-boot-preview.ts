@@ -19,8 +19,9 @@ export interface PreviewProof {
   defaultBranch?: string;
 }
 function positiveId(input: unknown): number {
-  if (typeof input !== 'number' || !Number.isSafeInteger(input) || input <= 0)
+  if (typeof input !== 'number' || !Number.isSafeInteger(input) || input <= 0) {
     throw new Error('Invalid GitHub provenance ID.');
+  }
   return input;
 }
 
@@ -48,8 +49,9 @@ export function validatePreviewRun(input: unknown, proof: PreviewProof): Record<
       (typeof run.head_branch === 'string' && sandboxBranch.test(run.head_branch))) &&
     typeof run.head_sha === 'string' &&
     /^[0-9a-f]{40}$/.test(run.head_sha);
-  if (run.path !== PREVIEW_WORKFLOW || !sameRepository || (!pinnedPull && !trustedDispatch))
+  if (run.path !== PREVIEW_WORKFLOW || !sameRepository || (!pinnedPull && !trustedDispatch)) {
     throw new Error('Preview run is not the trusted workflow for the pinned PR head.');
+  }
   positiveId(run.id);
   return run;
 }
@@ -73,8 +75,9 @@ export function validatePreviewArtifact(
     typeof artifact.size_in_bytes !== 'number' ||
     artifact.size_in_bytes <= 0 ||
     artifact.size_in_bytes > 1024 * 1024
-  )
+  ) {
     throw new Error('Preview receipt is expired, oversized or belongs to another commit/run.');
+  }
   return positiveId(artifact.id);
 }
 
@@ -85,11 +88,32 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
     receipt.commitHash !== proof.headSha ||
     receipt.branch !== `pr-${proof.pullRequest}` ||
     receipt.previewRunId !== runId
-  )
+  ) {
     throw new Error('Preview receipt does not attest the pinned PR head/run.');
+  }
   positiveId(receipt.deploymentId);
   const platforms = object(receipt.platforms, 'Preview platforms');
-  for (const platform of ['ios', 'android']) {
+  const hasReleaseAnchor = ['releaseTag', 'releaseSha', 'releaseRuntime'].some((key) => Object.hasOwn(receipt, key));
+  const releaseMatch =
+    typeof receipt.releaseTag === 'string'
+      ? /^release\/ios-v\d+\.\d+\.\d+-([0-9a-f]{12})$/.exec(receipt.releaseTag)
+      : null;
+  if (
+    hasReleaseAnchor &&
+    (receipt.version !== 2 ||
+      !releaseMatch ||
+      typeof receipt.releaseSha !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(receipt.releaseSha) ||
+      typeof receipt.releaseRuntime !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(receipt.releaseRuntime) ||
+      !receipt.releaseRuntime.startsWith(releaseMatch[1]!) ||
+      Object.keys(platforms).length !== 1 ||
+      !Object.hasOwn(platforms, 'ios'))
+  ) {
+    throw new Error('Invalid pinned iOS release preview provenance.');
+  }
+  const selectedPlatforms = hasReleaseAnchor ? ['ios'] : ['ios', 'android'];
+  for (const platform of selectedPlatforms) {
     const fields = object(platforms[platform], `${platform} preview`);
     if (
       typeof fields.runtimeVersion !== 'string' ||
@@ -98,8 +122,9 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
       !/^[0-9a-f]{64}$/.test(fields.bundleSha256) ||
       typeof fields.updateId !== 'string' ||
       !UPDATE_ID.test(fields.updateId)
-    )
+    ) {
       throw new Error(`Invalid ${platform} preview identity.`);
+    }
   }
   if (receipt.version === 2) {
     if (
@@ -108,20 +133,45 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
       typeof receipt.sourceBaseRef !== 'string' ||
       receipt.sourceArtifact !== 'mobile-ota-preview-source' ||
       !Array.isArray(receipt.candidates)
-    )
+    ) {
       throw new Error('Invalid generated preview provenance.');
-    for (const platform of ['ios', 'android']) {
-      const fields = object(platforms[platform], 'Generated platform');
-      for (const key of ['candidateCommit', 'candidateTree', 'targetSha'])
-        if (typeof fields[key] !== 'string' || !/^[0-9a-f]{40}$/.test(fields[key]))
-          throw new Error('Invalid generated source SHA.');
+    }
+    if (hasReleaseAnchor) {
+      if (receipt.candidates.length !== 1) {
+        throw new Error('Release preview must contain only its pinned candidate.');
+      }
+      const candidate = object(receipt.candidates[0], 'Release candidate');
+      const candidatePlatforms = object(candidate.platforms, 'Release candidate platforms');
       if (
-        !['main', 'release/next'].includes(String(fields.targetRef)) ||
-        fields.sourceBundle !== (fields.targetRef === 'main' ? 'main.bundle' : 'train.bundle') ||
+        candidate.targetRef !== receipt.releaseTag ||
+        candidate.targetSha !== receipt.releaseSha ||
+        candidate.status !== 'ready' ||
+        Object.keys(candidatePlatforms).length !== 1 ||
+        !Object.hasOwn(candidatePlatforms, 'ios')
+      ) {
+        throw new Error('Release preview contains an unpinned or mixed candidate.');
+      }
+    }
+    for (const platform of selectedPlatforms) {
+      const fields = object(platforms[platform], 'Generated platform');
+      for (const key of ['candidateCommit', 'candidateTree', 'targetSha']) {
+        if (typeof fields[key] !== 'string' || !/^[0-9a-f]{40}$/.test(fields[key])) {
+          throw new Error('Invalid generated source SHA.');
+        }
+      }
+      if (
+        (hasReleaseAnchor
+          ? fields.targetRef !== receipt.releaseTag ||
+            fields.targetSha !== receipt.releaseSha ||
+            fields.runtimeVersion !== receipt.releaseRuntime ||
+            fields.sourceBundle !== 'main.bundle'
+          : !['main', 'release/next'].includes(String(fields.targetRef)) ||
+            fields.sourceBundle !== (fields.targetRef === 'main' ? 'main.bundle' : 'train.bundle')) ||
         typeof fields.sourceBundleSha256 !== 'string' ||
         !/^[0-9a-f]{64}$/.test(fields.sourceBundleSha256)
-      )
+      ) {
         throw new Error('Invalid generated source bundle.');
+      }
       const candidate = receipt.candidates
         .map((entry) => object(entry, 'Candidate'))
         .find(
@@ -133,7 +183,9 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
             entry.sourceBundle === fields.sourceBundle &&
             entry.sourceBundleSha256 === fields.sourceBundleSha256,
         );
-      if (!candidate) throw new Error('Generated platform has no matching candidate.');
+      if (!candidate) {
+        throw new Error('Generated platform has no matching candidate.');
+      }
       const published = object(object(candidate.platforms, 'Candidate platforms')[platform], 'Candidate platform');
       const identity = object(published.receipt, 'Candidate publish receipt');
       if (
@@ -141,8 +193,9 @@ export function validatePreviewReceipt(input: unknown, proof: PreviewProof, runI
         identity.commitHash !== fields.candidateCommit ||
         identity.branch !== receipt.branch ||
         ['runtimeVersion', 'bundleSha256', 'updateId'].some((key) => identity[key] !== fields[key])
-      )
+      ) {
         throw new Error('Generated candidate identity differs from selected platform.');
+      }
     }
   }
   return receipt;
@@ -165,8 +218,9 @@ export function validatePreviewDeployment(
     deployment.description !== `OTA preview pr-${proof.pullRequest}` ||
     !Array.isArray(statusesInput) ||
     object(statusesInput[0], 'Latest deployment status').state !== 'success'
-  )
+  ) {
     throw new Error('Preview deployment does not prove successful publication of the pinned PR head.');
+  }
 }
 
 const READ_RECEIPT_ZIP = `import sys, zipfile, stat
@@ -208,8 +262,9 @@ export async function resolvePreviewReceipt(
     waitMs?: number;
   },
 ): Promise<Record<string, unknown>> {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(proof.repository) || !/^[0-9a-f]{40}$/.test(proof.headSha))
+  if (!/^[\w.-]+\/[\w.-]+$/.test(proof.repository) || !/^[0-9a-f]{40}$/.test(proof.headSha)) {
     throw new Error('Invalid pinned preview source.');
+  }
   positiveId(proof.pullRequest);
   const fetchImpl = options.fetchImpl ?? fetch;
   const nowMs = options.nowMs ?? Date.now;
@@ -235,17 +290,24 @@ export async function resolvePreviewReceipt(
       });
       if (binary && authenticated && response.status === 302) {
         const location = response.headers.get('location');
-        if (!location) throw new Error('Missing signed preview artifact URL.');
+        if (!location) {
+          throw new Error('Missing signed preview artifact URL.');
+        }
         const signed = new URL(location);
-        if (signed.protocol !== 'https:' || signed.username || signed.password)
+        if (signed.protocol !== 'https:' || signed.username || signed.password) {
           throw new Error('Unsafe signed preview artifact URL.');
+        }
         // Never send the GitHub credential to artifact storage. The signed read has its own bounded body deadline.
         return await request(location, false, true);
       }
-      if (!response.ok) throw new Error(`Preview evidence request returned HTTP ${response.status}.`);
+      if (!response.ok) {
+        throw new Error(`Preview evidence request returned HTTP ${response.status}.`);
+      }
       if (binary) {
         const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.byteLength > 1024 * 1024) throw new Error('Preview artifact exceeds 1 MiB.');
+        if (bytes.byteLength > 1024 * 1024) {
+          throw new Error('Preview artifact exceeds 1 MiB.');
+        }
         return bytes;
       }
       return (await response.json()) as unknown;
@@ -260,8 +322,9 @@ export async function resolvePreviewReceipt(
       pr.state !== 'open' ||
       head.sha !== proof.headSha ||
       object(head.repo, 'PR head repository').full_name !== proof.repository
-    )
+    ) {
       throw new Error('PR head moved, closed or belongs to another repository.');
+    }
   };
   while (nowMs() < finishBy) {
     await requirePinnedHead();
@@ -271,12 +334,16 @@ export async function resolvePreviewReceipt(
       ),
       'Preview runs',
     );
-    if (!Array.isArray(response.workflow_runs)) throw new Error('Missing preview workflow runs.');
+    if (!Array.isArray(response.workflow_runs)) {
+      throw new Error('Missing preview workflow runs.');
+    }
     const dispatchResponse = object(
       await request(`${baseUrl}/actions/workflows/mobile-ota-preview.yml/runs?event=workflow_dispatch&per_page=100`),
       'Dispatch runs',
     );
-    if (!Array.isArray(dispatchResponse.workflow_runs)) throw new Error('Missing dispatch workflow runs.');
+    if (!Array.isArray(dispatchResponse.workflow_runs)) {
+      throw new Error('Missing dispatch workflow runs.');
+    }
     const matchingRuns = [...response.workflow_runs, ...dispatchResponse.workflow_runs]
       .flatMap((input) => {
         try {
@@ -288,19 +355,30 @@ export async function resolvePreviewReceipt(
       .filter((entry, index, runs) => runs.findIndex((other) => other.id === entry.id) === index)
       .sort((left, right) => Number(right.id) - Number(left.id));
     for (const run of matchingRuns) {
-      if (run.status !== 'completed') continue;
-      if (run.event === 'pull_request' && run.conclusion !== 'success')
+      if (run.status !== 'completed') {
+        // A newer pinned PR attempt must finish before older evidence can fail or prove this boot.
+        if (run.event === 'pull_request') {
+          break;
+        }
+        continue;
+      }
+      if (run.event === 'pull_request' && run.conclusion !== 'success') {
         throw new Error(
           `Pinned preview run ${String(run.id)} completed with ${String(run.conclusion)}; no boot proof can be made.`,
         );
+      }
       const artifacts = object(
         await request(`${baseUrl}/actions/runs/${String(run.id)}/artifacts?per_page=100`),
         'Preview artifacts',
       );
-      if (!Array.isArray(artifacts.artifacts)) throw new Error('Missing preview artifact list.');
+      if (!Array.isArray(artifacts.artifacts)) {
+        throw new Error('Missing preview artifact list.');
+      }
       const receipts = artifacts.artifacts.filter((input) => object(input, 'Artifact').name === PREVIEW_ARTIFACT);
       if (receipts.length !== 1) {
-        if (run.event === 'workflow_dispatch') continue;
+        if (run.event === 'workflow_dispatch') {
+          continue;
+        }
         throw new Error(`Pinned preview run ${String(run.id)} has no unique receipt for both platforms.`);
       }
       const artifactId = validatePreviewArtifact(receipts[0], run, proof, nowMs());
@@ -314,10 +392,12 @@ export async function resolvePreviewReceipt(
       if (
         run.event === 'workflow_dispatch' &&
         (rawReceipt.commitHash !== proof.headSha || rawReceipt.branch !== `pr-${proof.pullRequest}`)
-      )
+      ) {
         continue;
-      if (run.conclusion !== 'success')
+      }
+      if (run.conclusion !== 'success') {
         throw new Error(`Pinned preview run ${String(run.id)} completed with ${String(run.conclusion)}.`);
+      }
       const receipt = validatePreviewReceipt(rawReceipt, proof, Number(run.id));
       validatePreviewDeployment(
         await request(`${baseUrl}/deployments/${String(receipt.deploymentId)}`),
@@ -329,7 +409,9 @@ export async function resolvePreviewReceipt(
         const sources = artifacts.artifacts.filter(
           (input) => object(input, 'Artifact').name === receipt.sourceArtifact,
         );
-        if (sources.length !== 1) throw new Error('No unique generated preview source artifact.');
+        if (sources.length !== 1) {
+          throw new Error('No unique generated preview source artifact.');
+        }
         const artifact = object(sources[0], 'Generated source artifact');
         const provenance = object(artifact.workflow_run, 'Source workflow run');
         if (
@@ -342,8 +424,9 @@ export async function resolvePreviewReceipt(
           typeof artifact.size_in_bytes !== 'number' ||
           artifact.size_in_bytes <= 0 ||
           artifact.size_in_bytes > 512 * 1024 * 1024
-        )
+        ) {
           throw new Error('Generated source artifact does not match the attested preview run.');
+        }
         receipt.sourceArtifactId = positiveId(artifact.id);
       }
       await requirePinnedHead();
@@ -356,8 +439,9 @@ export async function resolvePreviewReceipt(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [headSha, prNumber, outPath] = process.argv.slice(2);
-  if (!outPath || !process.env.GITHUB_REPOSITORY || !process.env.GH_TOKEN)
+  if (!outPath || !process.env.GITHUB_REPOSITORY || !process.env.GH_TOKEN) {
     throw new Error('Expected pinned SHA, PR number, output path and GitHub credentials.');
+  }
   const receipt = await resolvePreviewReceipt(
     { repository: process.env.GITHUB_REPOSITORY, headSha, pullRequest: Number(prNumber) },
     { token: process.env.GH_TOKEN },

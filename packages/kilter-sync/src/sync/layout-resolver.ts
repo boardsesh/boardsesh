@@ -49,7 +49,9 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<LayoutResolver
   ]);
 
   const productNameById = new Map<number, string>();
-  for (const product of productRows) productNameById.set(product.id, product.name ?? '');
+  for (const product of productRows) {
+    productNameById.set(product.id, product.name ?? '');
+  }
 
   const layoutsByProductName = new Map<string, number[]>();
   for (const layout of layoutRows) {
@@ -61,7 +63,9 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<LayoutResolver
   }
 
   const persisted = new Map<string, number>();
-  for (const alias of aliasRows) persisted.set(alias.layoutUuid, alias.layoutId);
+  for (const alias of aliasRows) {
+    persisted.set(alias.layoutUuid, alias.layoutId);
+  }
 
   const cache = new Map<string, number | null>();
   const newAliases = new Map<string, NewBoardLayoutAlias>();
@@ -69,7 +73,9 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<LayoutResolver
 
   function resolve(productLayoutUuid: string, productName: string): number | null {
     const cached = cache.get(productLayoutUuid);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
 
     const persistedId = persisted.get(productLayoutUuid);
     if (persistedId !== undefined) {

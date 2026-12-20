@@ -24,7 +24,9 @@ export function resolvePartnerGrade(
   request: RequestedGrade,
   grades: readonly BoulderGrade[],
 ): { grade: number; band: number[]; clamped: boolean } {
-  if (grades.length === 0) throw new Error('No board grades');
+  if (grades.length === 0) {
+    throw new Error('No board grades');
+  }
   const matches = (grade: BoulderGrade) =>
     request.scale === 'v'
       ? grade.v_grade === `V${request.value}`
@@ -75,8 +77,11 @@ function rangeForBlock(
     // grades do not crowd out V1's two. A Font range ramps over Font grades.
     for (const [position, grade] of inRange.entries()) {
       const sameBand = block.gradeRange.scale === 'v' && inRange[position - 1]?.v_grade === grade.v_grade;
-      if (sameBand) bands.at(-1)!.push(grade.difficulty_id);
-      else bands.push([grade.difficulty_id]);
+      if (sameBand) {
+        bands.at(-1)!.push(grade.difficulty_id);
+      } else {
+        bands.push([grade.difficulty_id]);
+      }
     }
     return { bands: bands.length > 0 ? bands : [[to.grade]], target: to.grade, clamped: from.clamped || to.clamped };
   }
@@ -108,10 +113,16 @@ export function buildPartnerWorkoutPlan(
   const slots: PartnerSlot[] = [];
   const clampedBlocks: number[] = [];
   for (const [index, block] of spec.blocks.entries()) {
-    if (!partnerBlockRunsNatively(block) || !('climbCount' in block)) continue;
+    if (!partnerBlockRunsNatively(block) || !('climbCount' in block)) {
+      continue;
+    }
     const range = rangeForBlock(block, grades);
-    if (!range) continue;
-    if (range.clamped) clampedBlocks.push(index);
+    if (!range) {
+      continue;
+    }
+    if (range.clamped) {
+      clampedBlocks.push(index);
+    }
     const id = `${workoutId}:${index}`;
     let stage: WorkoutStage;
     switch (block.type) {

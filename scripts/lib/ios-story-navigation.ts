@@ -1,16 +1,17 @@
 const OPEN_PROMPT = '.*Open in.*Boardsesh.*';
+type Orientation = 'PORTRAIT' | 'LANDSCAPE_LEFT' | 'LANDSCAPE_RIGHT';
+
+export function orientedStoryUrl(url: string, orientation: Orientation) {
+  return `${url}&captureOrientation=${orientation === 'PORTRAIT' ? 'portrait' : 'landscape'}`;
+}
 
 /** iPad landscape accessibility bounds can remain rotated for system alerts. */
-export function iosStoryNavigationFlow(
-  appId: string,
-  url: string,
-  orientation: 'PORTRAIT' | 'LANDSCAPE_LEFT' | 'LANDSCAPE_RIGHT',
-): string {
+export function iosStoryNavigationFlow(appId: string, url: string, orientation: Orientation): string {
   return [
     `appId: ${appId}`,
     '---',
     '- setOrientation: PORTRAIT',
-    `- openLink: ${url}&captureOrientation=${orientation === 'PORTRAIT' ? 'portrait' : 'landscape'}`,
+    `- openLink: ${orientedStoryUrl(url, orientation)}`,
     '- tapOn:',
     '    text: "^Open$"',
     '    optional: true',

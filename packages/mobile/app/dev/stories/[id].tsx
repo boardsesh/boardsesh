@@ -5,6 +5,8 @@ import { loadStoryScreens } from '../../../src/dev/stories/load';
 // (docs/mobile/mobile-stories.md). A production bundle has no story screens.
 export default function StoryRoute() {
   const screens = loadStoryScreens();
-  if (!screens) return <Redirect href="/" />;
+  if (!screens) {
+    return <Redirect href="/" />;
+  }
   return <screens.StoryScreen />;
 }

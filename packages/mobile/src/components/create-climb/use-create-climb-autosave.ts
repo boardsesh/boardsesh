@@ -19,9 +19,13 @@ import { getCurrentUserStorageOwner, type UserStorageOwner } from '../../lib/use
 
 export const AUTOSAVE_DEBOUNCE_MS = 500;
 
-function assertCurrentDraftOwner(owner: UserStorageOwner | null) {
+function isCurrentDraftOwner(owner: UserStorageOwner | null): boolean {
   const current = getCurrentUserStorageOwner();
-  if (current?.userId !== owner?.userId || current?.authSessionId !== owner?.authSessionId) {
+  return current?.userId === owner?.userId && current?.authSessionId === owner?.authSessionId;
+}
+
+function assertCurrentDraftOwner(owner: UserStorageOwner | null) {
+  if (!isCurrentDraftOwner(owner)) {
     throw new Error('The climb draft login changed');
   }
 }
@@ -65,7 +69,7 @@ export function useCreateClimbAutosave({
 }: UseCreateClimbAutosaveArgs): {
   flush: () => void;
   discard: () => Promise<void>;
-  persist: (draft: CreateClimbDraft) => Promise<void>;
+  persist: (draft: CreateClimbDraft, options?: { retryOnFlush?: boolean }) => Promise<void>;
 } {
   // The most recent payload, kept current by the debounced effect so a flush can
   // persist it synchronously without waiting for the (suspended-when-backgrounded)
@@ -76,8 +80,8 @@ export function useCreateClimbAutosave({
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const storageOperationRef = useRef<Promise<void> | null>(null);
   // Read through refs so the effect can key on the SIGNATURE alone.
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const draftRef = useRef({ draft, slotKey, hasContent });
+  draftRef.current = { draft, slotKey, hasContent };
 
   // Capture the login with the editor callback. A queued save can run after a
   // sign-out, and a handoff can call persist again after another edit.
@@ -94,10 +98,14 @@ export function useCreateClimbAutosave({
       storageOperationRef.current = nextOperation;
       void nextOperation.then(
         () => {
-          if (storageOperationRef.current === nextOperation) storageOperationRef.current = null;
+          if (storageOperationRef.current === nextOperation) {
+            storageOperationRef.current = null;
+          }
         },
         () => {
-          if (storageOperationRef.current === nextOperation) storageOperationRef.current = null;
+          if (storageOperationRef.current === nextOperation) {
+            storageOperationRef.current = null;
+          }
         },
       );
       return nextOperation;
@@ -107,24 +115,31 @@ export function useCreateClimbAutosave({
 
   const executePendingOperation = useCallback(() => {
     const pendingOperation = pendingOperationRef.current;
+    if (pendingOperation.type === 'none') {
+      return;
+    }
     pendingOperationRef.current = { type: 'none' };
     if (pendingOperation.type === 'save') {
-      const pendingDraft = draftRef.current;
+      const pendingDraft = draftRef.current.draft;
       void enqueueStorageOperation((owner) => saveDraft(pendingOperation.key, pendingDraft, owner));
-    } else if (pendingOperation.type === 'clear') {
+    } else {
       void enqueueStorageOperation((owner) => clearDraft(pendingOperation.key, owner));
     }
   }, [enqueueStorageOperation]);
 
   useEffect(() => {
-    if (!restoredRef.current) return;
+    if (!restoredRef.current) {
+      return;
+    }
     pendingOperationRef.current = hasContent ? { type: 'save', key: slotKey } : { type: 'clear', key: slotKey };
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
       executePendingOperation();
     }, AUTOSAVE_DEBOUNCE_MS);
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
       debounceTimerRef.current = null;
     };
     // `draftSignature` stands in for the payload contents; `draftRef` carries the
@@ -138,16 +153,24 @@ export function useCreateClimbAutosave({
   // the debounce window — so persist the latest payload immediately on both.
   // `restoredRef` is a ref object, stable for the hook's lifetime.
   const flush = useCallback(() => {
-    if (!restoredRef.current) return;
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (!restoredRef.current) {
+      return;
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     debounceTimerRef.current = null;
     executePendingOperation();
   }, [restoredRef, executePendingOperation]);
 
   const cancelPending = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     debounceTimerRef.current = null;
-    pendingOperationRef.current = { type: 'none' };
+    const clearedOperation = { type: 'none' } as const;
+    pendingOperationRef.current = clearedOperation;
+    return clearedOperation;
   }, []);
 
   // Deliberate abandonment is different from the form naturally becoming
@@ -163,7 +186,7 @@ export function useCreateClimbAutosave({
       // Re-persist the latest working copy before reporting failure so cancelling
       // the confirmation and then dismissing cannot lose a never-written edit.
       if (hasContent) {
-        await enqueueStorageOperation((owner) => saveDraft(slotKey, draftRef.current, owner));
+        await enqueueStorageOperation((owner) => saveDraft(slotKey, draftRef.current.draft, owner));
       }
       throw error;
     });
@@ -173,21 +196,40 @@ export function useCreateClimbAutosave({
   // with the server-row link and saved payload baseline. Cancelling a timer alone
   // cannot stop a storage write that has already started.
   const persist = useCallback(
-    async (nextDraft: CreateClimbDraft) => {
+    async (nextDraft: CreateClimbDraft, options?: { retryOnFlush?: boolean }) => {
       assertCurrentDraftOwner(expectedOwner);
-      cancelPending();
-      return enqueueStorageOperation((owner) => saveDraft(slotKey, nextDraft, owner));
+      const clearedOperation = cancelPending();
+      try {
+        await enqueueStorageOperation((owner) => saveDraft(slotKey, nextDraft, owner));
+      } catch (error) {
+        // A newer edit already has its own pending write. Restore a flush only
+        // while this save still owns the live slot and no discard superseded it.
+        if (
+          options?.retryOnFlush &&
+          pendingOperationRef.current === clearedOperation &&
+          restoredRef.current &&
+          draftRef.current.slotKey === slotKey &&
+          draftRef.current.hasContent &&
+          isCurrentDraftOwner(expectedOwner)
+        ) {
+          pendingOperationRef.current = { type: 'save', key: slotKey };
+        }
+        throw error;
+      }
     },
-    [cancelPending, enqueueStorageOperation, expectedOwner, slotKey],
+    [cancelPending, enqueueStorageOperation, expectedOwner, restoredRef, slotKey],
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'background' || state === 'inactive') flush();
+      if (state === 'background' || state === 'inactive') {
+        flush();
+      }
     });
     return () => {
       subscription.remove();
       flush();
+      pendingOperationRef.current = { type: 'none' };
     };
   }, [flush]);
 

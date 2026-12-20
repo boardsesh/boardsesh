@@ -23,6 +23,30 @@ vi.mock('../CreateAddHoldsRow', () => ({
       failed ? createElement('span', null, 'mobile.create.holds.openFailed') : null,
     ),
 }));
+const sheetHost = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock('../../ble/BleControlSheetHost', () => ({
+  BleControlSheetHost: (props: Record<string, unknown>) => {
+    sheetHost.props = props;
+    return null;
+  },
+}));
+vi.mock('../CreateWallButton', () => ({
+  CreateWallButton: ({
+    input,
+    onTap,
+    onLongPress,
+  }: {
+    input: unknown;
+    onTap: (action: string) => void;
+    onLongPress: () => void;
+  }) =>
+    createElement('button', {
+      'data-node': 'wall-button',
+      'data-input': JSON.stringify(input),
+      onClick: () => onTap('put_on_wall'),
+      onContextMenu: onLongPress,
+    }),
+}));
 vi.mock('../AccessibleHoldList', () => ({
   AccessibleHoldList: ({ roles, onPaint }: { roles: unknown; onPaint: (id: number) => void }) =>
     createElement(
@@ -45,15 +69,15 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import type { LitUpHoldsMap } from '@boardsesh/shared-schema';
 
 // New climb is a full-height modal route now, not a bottom sheet with a peek.
-// What these cases pin: the top bar (X, name, Save) is pinned ABOVE the scroll,
+// What these cases pin: the top bar (X, title, Next) is pinned ABOVE the scroll,
 // so it never moves with the content or the keyboard; everything else scrolls
-// under it; and the editor pads for the status bar only where the modal draws
-// under it (Android), never inside an iOS pageSheet.
+// under it; Details is laid over the board; and the editor pads for the status
+// bar wherever it runs full screen, never inside an iPad card.
 
 const platform = vi.hoisted(() => ({ OS: 'ios' as 'ios' | 'android', isPad: false }));
 const keyboard = vi.hoisted(() => ({ height: 0 }));
@@ -66,13 +90,19 @@ vi.mock('react-native', () => ({
     onPress,
     disabled,
     accessibilityLabel,
+    testID,
   }: {
     children?: ReactNode;
     onPress?: () => void;
     disabled?: boolean;
     accessibilityLabel?: string;
+    testID?: string;
   }) =>
-    createElement('button', { onClick: disabled ? undefined : onPress, 'aria-label': accessibilityLabel }, children),
+    createElement(
+      'button',
+      { onClick: disabled ? undefined : onPress, 'aria-label': accessibilityLabel, 'data-testid': testID },
+      children,
+    ),
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   View: ({ children, testID, style }: ViewMockProps) =>
     createElement(
@@ -174,23 +204,26 @@ vi.mock('../InteractiveCreateBoard', () => ({
       createElement('button', { 'data-paint': 'board', onClick: () => onPaint(1) }),
     ),
 }));
-const header = vi.hoisted(() => ({ onClose: null as (() => void) | null }));
+const header = vi.hoisted(() => ({ onClose: null as (() => void) | null, onNext: null as (() => void) | null }));
 vi.mock('../CreateDrawerHeader', () => ({
   CreateDrawerHeader: ({
     onClose,
     overflow,
     onSelectOverflowAction,
-    name,
+    title,
+    onNext,
   }: {
     onClose: () => void;
     overflow: { holdListVisible: boolean };
     onSelectOverflowAction: (action: string) => void;
-    name: string;
+    title: string;
+    onNext: () => void;
   }) => {
     header.onClose = onClose;
+    header.onNext = onNext;
     return createElement(
       'div',
-      { 'data-node': 'header', 'data-name': name },
+      { 'data-node': 'header', 'data-name': title },
       createElement('button', {
         'data-toggle-hold-list': true,
         'aria-label': overflow.holdListVisible
@@ -202,20 +235,16 @@ vi.mock('../CreateDrawerHeader', () => ({
   },
 }));
 vi.mock('../CreateDrawerActionBar', () => ({
-  CreateDrawerActionBar: () => createElement('div', { 'data-node': 'action-bar' }),
+  CreateDrawerActionBar: ({ line, wallButton }: { line?: ReactNode; wallButton?: ReactNode }) =>
+    createElement('div', { 'data-node': 'action-bar' }, wallButton, line),
 }));
 // The lost-hold ring layer draws through react-native-svg and has its own suite.
 vi.mock('../LostHoldGhostLayer', () => ({ LostHoldGhostLayer: () => null }));
-vi.mock('../CreateDrawerForm', () => ({ CreateDrawerForm: () => createElement('div', { 'data-node': 'form' }) }));
-vi.mock('../OpenDraftsSection', () => ({ OpenDraftsSection: () => createElement('div', { 'data-node': 'drafts' }) }));
 vi.mock('../InlineConfirmBanner', () => ({
   InlineConfirmBanner: () => createElement('div', { 'data-node': 'confirm-banner' }),
 }));
 vi.mock('../DuplicateBanner', () => ({
   DuplicateBanner: () => createElement('div', { 'data-node': 'duplicate-banner' }),
-}));
-vi.mock('../NameRequiredHint', () => ({
-  NameRequiredHint: () => createElement('div', { 'data-node': 'name-required-hint' }),
 }));
 // The real slot mounts PlaybackControls at 2+ frames, which drags Reanimated and
 // a GestureDetector into jsdom. What matters here is only WHERE it sits.
@@ -223,7 +252,47 @@ vi.mock('../CreateRoutePlaybackSlot', () => ({
   CreateRoutePlaybackSlot: () => createElement('div', { 'data-node': 'route-slot' }),
 }));
 
+const wizard = vi.hoisted(() => ({
+  details: null as null | Record<string, unknown>,
+  saveSheet: null as null | Record<string, unknown>,
+  myClimbsShelf: null as null | { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void },
+}));
+vi.mock('../CreateDetailsStep', () => ({
+  CreateDetailsStep: (props: Record<string, unknown>) => {
+    wizard.details = props;
+    return createElement('div', { 'data-node': 'details' });
+  },
+}));
+vi.mock('../CreateSaveSheet', () => ({
+  CreateSaveSheet: (props: Record<string, unknown>) => {
+    wizard.saveSheet = props;
+    return null;
+  },
+}));
+vi.mock('../CreateMyClimbsShelf', () => ({
+  CreateMyClimbsShelf: (props: { onOpenDraft: (entry: unknown) => void; onSeeAll: () => void }) => {
+    wizard.myClimbsShelf = props;
+    return createElement('button', {
+      'data-node': 'my-climbs',
+      'data-load-draft': 'true',
+      onClick: () => props.onOpenDraft({ kind: 'account', key: 'account:draft-1', climb: { uuid: 'draft-1' } }),
+    });
+  },
+  CreateMyClimbsStatusLine: ({ draftCount, onPress }: { draftCount: number | null; onPress: () => void }) =>
+    createElement('button', { 'data-node': 'my-climbs-status-line', onClick: onPress }, `my climbs ${draftCount}`),
+}));
+vi.mock('../../../lib/spray/use-spray-wall-is-public', () => ({ useSprayWallIsPublic: () => false }));
+
 import { CreateDrawer } from '../CreateDrawer';
+
+const myClimbs = {
+  visible: true,
+  draftCount: 2,
+  entries: [],
+  body: { kind: 'empty' as const },
+  expanded: false,
+  toggle: vi.fn(),
+};
 
 const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const boardHolds = { holdTargets: [], boardWidth: 650, boardHeight: 1000 };
@@ -237,9 +306,20 @@ function makeController(overrides: Record<string, unknown>): Controller {
     startingCount: 0,
     finishCount: 0,
     focusNameSignal: 0,
-    bleConnected: false,
-    bleConnecting: false,
-    handleToggleBle: vi.fn(),
+    wallControl: {
+      available: false,
+      connected: false,
+      pending: false,
+      pressAction: 'connect',
+      explicitSlots: false,
+      hasClimb: false,
+      onPress: vi.fn(),
+      openControls: vi.fn(),
+      controlsVisible: false,
+      closeControls: vi.fn(),
+      controlClimbTarget: null,
+      relight: vi.fn(),
+    },
     litUpHoldsMap: {},
     handlePaint: vi.fn(),
     selectedBrush: 'HAND',
@@ -265,7 +345,8 @@ function makeController(overrides: Record<string, unknown>): Controller {
       seek: vi.fn(),
       setSpeed: vi.fn(),
     },
-    canSetActive: false,
+    putOnWallPending: false,
+    handleWallTap: vi.fn(),
     handleSetActive: vi.fn(),
     saveState: 'ready',
     handleSave: vi.fn(),
@@ -287,16 +368,28 @@ function makeController(overrides: Record<string, unknown>): Controller {
   } as unknown as Controller;
 }
 
-function renderDrawer(overrides: Record<string, unknown>, onClose: () => void = vi.fn()) {
+type DrawerProps = Parameters<typeof CreateDrawer>[0];
+
+function renderDrawer(
+  overrides: Record<string, unknown>,
+  onClose: () => void = vi.fn(),
+  props: Partial<DrawerProps> = {},
+) {
   const { container } = render(
     createElement(CreateDrawer, {
       board,
       controller: makeController(overrides),
       boardHolds,
       onLongPressHold: vi.fn(),
-      onLoadDraft: vi.fn(),
+      presentation: 'fullScreen',
+      step: 'board',
+      onChangeStep: vi.fn(),
+      myClimbs,
+      onOpenDraft: vi.fn(),
+      onSeeAllDrafts: vi.fn(),
       onClose,
       onViewDuplicate: vi.fn(),
+      ...props,
     }),
   );
   const scroll = container.querySelector('[data-scroll="true"]');
@@ -333,13 +426,110 @@ describe('CreateDrawer as a full-height modal', () => {
     keyboard.height = 0;
   });
 
-  it('pins the top bar above the scroll, and scrolls the board, tools, form and drafts under it', () => {
+  it('pins the top bar above the scroll, and scrolls the board and tools under it', () => {
     const result = renderDrawer({});
     expect(result.node('header')).toBeTruthy();
     expect(result.scrolls('header')).toBe(false);
-    for (const name of ['board', 'route-slot', 'action-bar', 'form', 'drafts']) {
+    for (const name of ['board', 'route-slot', 'action-bar']) {
       expect(result.scrolls(name), name).toBe(true);
     }
+    // Step 1 is the board and nothing else: no form under it.
+    expect(result.node('details')).toBeNull();
+  });
+
+  it('steps to Details through Next, and lays Details over the board outside its scroll', () => {
+    const onChangeStep = vi.fn();
+    renderDrawer({}, vi.fn(), { onChangeStep });
+    header.onNext?.();
+    expect(onChangeStep).toHaveBeenCalledWith('details');
+
+    const details = renderDrawer({}, vi.fn(), { step: 'details' });
+    expect(details.node('details')).not.toBeNull();
+    expect(details.scrolls('details')).toBe(false);
+    // The board stays mounted under it, so Back finds the same climb.
+    expect(details.node('board')).not.toBeNull();
+    (wizard.details?.onBack as () => void)();
+  });
+
+  it('opens the Save sheet from Details, and sends a pick to the save', () => {
+    const handleSave = vi.fn();
+    renderDrawer({ handleSave }, vi.fn(), { step: 'details' });
+    expect(wizard.saveSheet?.visible).toBe(false);
+    act(() => (wizard.details?.onSave as () => void)());
+    expect(wizard.saveSheet?.visible).toBe(true);
+    act(() => (wizard.saveSheet?.onPick as (target: string) => void)('draft'));
+    expect(handleSave).toHaveBeenCalledWith('draft');
+  });
+
+  it('sends a signed-out Save straight to sign-in, with no sheet', () => {
+    const handleSave = vi.fn();
+    renderDrawer({ handleSave, saveState: 'login' }, vi.fn(), { step: 'details' });
+    act(() => (wizard.details?.onSave as () => void)());
+    expect(wizard.saveSheet?.visible).toBe(false);
+    expect(handleSave).toHaveBeenCalledWith();
+  });
+
+  // A small phone's placement and a pick's zoom reset have their own suites (placement hook, auto-reset-zoom).
+  it('shows My climbs under the tools on a painted board, and hands the board the row back signed out', () => {
+    const painted = { litUpHoldsMap: { 1: { state: 'HAND', color: '#0f0', displayColor: '#0f0' } } };
+    const shown = renderDrawer(painted);
+    expect(shown.scrolls('my-climbs')).toBe(true);
+    const hidden = renderDrawer(painted, vi.fn(), { myClimbs: { ...myClimbs, visible: false } });
+    expect(hidden.node('my-climbs')).toBeNull();
+    const shownHeight = Number(shown.node('board')?.getAttribute('data-render-height'));
+    const hiddenHeight = Number(hidden.node('board')?.getAttribute('data-render-height'));
+    // The closed row's 44 plus its 8 of padding, whenever the board is height-bound.
+    expect(hiddenHeight - shownHeight).toBe(52);
+  });
+
+  it('passes "See all in My climbs" through', () => {
+    const onSeeAllDrafts = vi.fn();
+    renderDrawer({}, vi.fn(), { onSeeAllDrafts });
+    act(() => wizard.myClimbsShelf?.onSeeAll());
+    expect(onSeeAllDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws Put on board under the brushes, fed from the authoring wall control', () => {
+    const handleWallTap = vi.fn();
+    const openControls = vi.fn();
+    const relight = vi.fn();
+    const { node } = renderDrawer({
+      handedOff: true,
+      putOnWallPending: true,
+      handleWallTap,
+      wallControl: {
+        available: true,
+        connected: true,
+        pending: false,
+        pressAction: 'disconnect',
+        explicitSlots: false,
+        hasClimb: true,
+        onPress: vi.fn(),
+        openControls,
+        controlsVisible: false,
+        closeControls: vi.fn(),
+        controlClimbTarget: null,
+        relight,
+      },
+    });
+    // The board sheet lights only the editor's target, and Re-light is the editor's.
+    expect(sheetHost.props).toMatchObject({ targetOnly: true, onRelight: relight });
+    const button = node('wall-button') as HTMLElement;
+    expect(node('action-bar')?.contains(button)).toBe(true);
+    expect(JSON.parse(button.getAttribute('data-input') ?? '{}')).toEqual({
+      lights: true,
+      explicitSlots: false,
+      connected: true,
+      pending: false,
+      puttingUp: true,
+      pressAction: 'disconnect',
+      onWall: true,
+      hasClimb: true,
+    });
+    fireEvent.click(button);
+    expect(handleWallTap).toHaveBeenCalledWith('put_on_wall');
+    fireEvent.contextMenu(button);
+    expect(openControls).toHaveBeenCalledOnce();
   });
 
   it('hands the header X the route close, so leaving goes through the screen', () => {
@@ -366,7 +556,12 @@ describe('CreateDrawer as a full-height modal', () => {
         boardHolds,
         controller,
         onLongPressHold: vi.fn(),
-        onLoadDraft: vi.fn(),
+        presentation: 'fullScreen',
+        step: 'board',
+        onChangeStep: vi.fn(),
+        myClimbs,
+        onOpenDraft: vi.fn(),
+        onSeeAllDrafts: vi.fn(),
         onClose: vi.fn(),
         onViewDuplicate: vi.fn(),
       });
@@ -399,8 +594,6 @@ describe('CreateDrawer as a full-height modal', () => {
       publishDuplicateError: { existingClimbUuid: 'x', existingClimbName: 'Other climb' },
     });
     expect(duplicate.scrolls('duplicate-banner')).toBe(true);
-    const hint = renderDrawer({ nameMissingHint: true });
-    expect(hint.scrolls('name-required-hint')).toBe(true);
   });
 
   it('lets iOS lift the scroll over the keyboard', () => {
@@ -409,7 +602,7 @@ describe('CreateDrawer as a full-height modal', () => {
 
   it('starts inside the iPad editing card below the status bar', () => {
     platform.isPad = true;
-    const { container } = renderDrawer({});
+    const { container } = renderDrawer({}, vi.fn(), { presentation: 'card' });
     expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('0');
   });
 
@@ -425,14 +618,14 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(renderDrawer({}).scroll?.getAttribute('data-padding-bottom')).toBe('64');
   });
 
-  it('adds no status-bar inset inside an iPhone pageSheet, which already starts below it', () => {
+  it('clears the status bar full screen on an iPhone', () => {
     const { container } = renderDrawer({});
-    expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('0');
+    expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('24');
   });
 
   it('clears the status bar on Android, where the full-screen dialog draws under it', () => {
     platform.OS = 'android';
-    const { container } = renderDrawer({});
+    const { container } = renderDrawer({}, vi.fn(), { presentation: 'androidDialog' });
     expect(container.firstElementChild?.getAttribute('data-padding-top')).toBe('24');
   });
 
@@ -457,7 +650,7 @@ describe('CreateDrawer as a full-height modal', () => {
     expect(namespaceFor('playView.wallState.onWall')).toBe('session');
     // ...and the keys that DO live in climbs must not drift the other way.
     expect(namespaceFor('createClimbForm.dismiss')).toBe('climbs');
-    expect(namespaceFor('mobile.create.newClimb.confirm.title')).toBe('climbs');
+    expect(namespaceFor('mobile.create.wizard.discard.confirmTitle')).toBe('climbs');
   });
 
   it('renders no wall-state chip while the creator still drives the wall', () => {

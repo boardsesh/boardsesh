@@ -41,6 +41,7 @@ import {
   background,
   font,
   foregroundColor,
+  foregroundStyle,
   frame,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
@@ -62,6 +63,10 @@ import type {
 // The rail chevron, in points. Small beside a `controlSize('small')` label; it
 // needs an explicit size because @expo/ui gives an Image without one a 24pt font.
 const CHEVRON_SIZE = 12;
+// A menu capsule's chevron: a step smaller, a menu's down-pointing hint.
+const MENU_CHEVRON_SIZE = 11;
+// A resting chevron menu's label and chevron: the label colour, not a filter's off grey.
+const RESTING_LABEL = [foregroundStyle({ type: 'hierarchical', style: 'primary' })];
 const FILTER_ICON_SIZE = 20;
 const COUNT_BADGE_SIZE = 18;
 
@@ -95,7 +100,9 @@ function ActionButton({ action }: { action: CapsuleMenuAction }) {
 }
 
 function MenuActions({ actions }: { actions: readonly CapsuleMenuAction[] | undefined }) {
-  if (!actions || actions.length === 0) return null;
+  if (!actions || actions.length === 0) {
+    return null;
+  }
   return (
     <>
       <Divider />
@@ -108,9 +115,19 @@ function MenuActions({ actions }: { actions: readonly CapsuleMenuAction[] | unde
 
 function MenuControl({ capsule, look }: { capsule: MenuCapsule; look: CapsuleStyleContext }) {
   const { options, selected, onSelect } = capsule;
+  // With a chevron the label is a node: @expo/ui 58 draws it as the trigger.
+  // The chevron takes the label's colour; VoiceOver reads the label alone.
+  const label = capsule.chevron ? (
+    <HStack spacing={spacing[1]} modifiers={capsule.active ? undefined : RESTING_LABEL}>
+      <Text>{capsule.label}</Text>
+      <Image systemName="chevron.down" size={MENU_CHEVRON_SIZE} modifiers={[accessibilityHidden()]} />
+    </HStack>
+  ) : (
+    capsule.label
+  );
   return (
     <Menu
-      label={capsule.label}
+      label={label}
       systemImage={capsule.icon ? SF_SYMBOL[capsule.icon] : undefined}
       modifiers={capsuleModifiers(capsule.active, look)}
     >
@@ -130,7 +147,9 @@ function MenuControl({ capsule, look }: { capsule: MenuCapsule; look: CapsuleSty
             // The Picker hands back its selection as an untyped tag; ours are
             // always strings, so guard rather than blind-cast. The caller narrows
             // the string to its own value type.
-            if (typeof value !== 'string') return;
+            if (typeof value !== 'string') {
+              return;
+            }
             onSelect(value);
           }}
         >
@@ -169,14 +188,18 @@ function RailControl({ capsule, look }: { capsule: RailCapsule; look: CapsuleSty
       </HStack>
     </Button>
   );
-  if (!popover) return chip;
+  if (!popover) {
+    return chip;
+  }
   return (
     <Popover
       isPresented={capsule.expanded}
       attachmentAnchor="bottom"
       arrowEdge="top"
       onIsPresentedChange={(presented) => {
-        if (!presented) popover.onDismiss();
+        if (!presented) {
+          popover.onDismiss();
+        }
       }}
     >
       <Popover.Trigger>{chip}</Popover.Trigger>

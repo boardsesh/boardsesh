@@ -47,9 +47,13 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
   // dialog as an accept: it inflates the funnel, and it starts the 30-day
   // post-acceptance quiet period for someone who just said no.
   const handleDownload = useCallback(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     void confirmAndDownload(board).then((confirmed) => {
-      if (confirmed) nudge.accept('download');
+      if (confirmed) {
+        nudge.accept('download');
+      }
     });
   }, [board, nudge, confirmAndDownload]);
 
@@ -64,20 +68,28 @@ export function PostSessionOfflineNudge({ storeReviewWillPrompt, style }: PostSe
   // scoped to the More screen, so without this a user with three boards would
   // get one — and the other two whenever they next happened to open Settings.
   const handleDownloadAll = useCallback(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     void confirmAndDownload(board).then((confirmed) => {
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       nudge.accept('download');
       setSetting('autoOfflineBoards', true);
       // Read the setting rather than close over it: confirmAndDownload has just
       // enabled this board, and re-enabling it here would kick a second cycle.
       const alreadyEnabled = new Set(getSetting('syncEnabledBoards'));
       const missing = myBoards.filter((owned) => !alreadyEnabled.has(offlineBoardKeyForBoard(owned)));
-      if (missing.length > 0) enableBoardsOffline(missing);
+      if (missing.length > 0) {
+        enableBoardsOffline(missing);
+      }
     });
   }, [board, nudge, confirmAndDownload, myBoards, enableBoardsOffline]);
 
-  if (!nudge.visible || !board) return null;
+  if (!nudge.visible || !board) {
+    return null;
+  }
 
   // Offered to someone who has downloaded nothing yet: the bulk switch is a fair
   // ask on a first download, but a user already curating individual boards has

@@ -130,24 +130,6 @@ describe('mobile publish argument routing', () => {
     expect(receiptArgs).not.toContain('--disableRepositoryCheck');
   });
 
-  it('keeps the EAS preview command arguments unchanged', () => {
-    const args = buildEasUpdateArgs('fix-branch', 'preview message', 'all');
-
-    expect(args).toEqual([
-      'eas-cli@16',
-      'update',
-      '--branch',
-      'fix-branch',
-      '--message',
-      'preview message',
-      '--platform',
-      'all',
-      '--non-interactive',
-    ]);
-    // `eas update` has no --upload-rate; passing one would abort the EAS path.
-    expect(args).not.toContain('--upload-rate');
-  });
-
   // An update's title used to be `git log --oneline`-shaped, `<short sha> <subject>`.
   // eoas already stores commitHash as its own field, so the sha rendered twice on
   // every dashboard row and stole width from the part a human actually reads. This
@@ -328,7 +310,9 @@ describe('resolving the runtimeVersion a publish targeted', () => {
         .fn()
         .mockReturnValueOnce(fingerprint)
         .mockImplementationOnce(() => {
-          if (confirmation === 'failed') throw new Error('resolver timed out');
+          if (confirmation === 'failed') {
+            throw new Error('resolver timed out');
+          }
           return confirmation === 'missing' ? 'no result' : 'fbc79fa47dc82e393350702a3a3b0d7fe869b164';
         });
       const runtimeVersion = resolvePublishedRuntimeVersion('ios', env, runner as unknown as typeof execFileSync);

@@ -108,7 +108,9 @@ function readTokenLifetime(expiresIn: unknown): number | null {
 }
 
 function clearAccessTokenRefreshTimer(): void {
-  if (accessTokenRefreshTimer === null) return;
+  if (accessTokenRefreshTimer === null) {
+    return;
+  }
   clearTimeout(accessTokenRefreshTimer);
   accessTokenRefreshTimer = null;
 }
@@ -129,13 +131,14 @@ function setBackendToken(token: string | null, lifetimeMs: number | null = null)
     clearAccessTokenRefreshTimer();
     accessTokenRefreshWhenVisible = false;
   }
-  if (token !== null && lifetimeMs !== null && accessTokenRefreshTimer === null)
+  if (token !== null && lifetimeMs !== null && accessTokenRefreshTimer === null) {
     scheduleAccessTokenRefresh(
       Math.max(
         MIN_ACCESS_TOKEN_REFRESH_DELAY_MS,
         lifetimeMs - ACCESS_TOKEN_REFRESH_LEAD_MS - Math.random() * ACCESS_TOKEN_REFRESH_JITTER_MS,
       ),
     );
+  }
 }
 
 function pageHidden(): boolean {
@@ -158,7 +161,9 @@ function scheduleAccessTokenRefresh(delayMs: number): void {
   const generation = sessionGeneration;
   accessTokenRefreshTimer = setTimeout(() => {
     accessTokenRefreshTimer = null;
-    if (backendToken !== token || generation !== sessionGeneration) return;
+    if (backendToken !== token || generation !== sessionGeneration) {
+      return;
+    }
     refreshAccessTokenNow();
   }, delayMs);
 }
@@ -174,7 +179,9 @@ function noteAccessTokenRefreshOutcome(result: AuthSessionResult): void {
     accessTokenRetryNotBefore = 0;
     return;
   }
-  if (result.status !== 'unavailable') return;
+  if (result.status !== 'unavailable') {
+    return;
+  }
   accessTokenRefreshFailures += 1;
   const backoff = Math.min(
     MIN_ACCESS_TOKEN_REFRESH_DELAY_MS * 2 ** (accessTokenRefreshFailures - 1),
@@ -201,7 +208,9 @@ function accessTokenExpired(now = Date.now()): boolean {
 
 function createAuthSignalSourceId(): string {
   try {
-    if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+    if (typeof globalThis.crypto?.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
   } catch {
     // Fall through for restricted browser contexts with a partial crypto API.
   }
@@ -211,17 +220,27 @@ function createAuthSignalSourceId(): string {
 const authSignalSourceId = createAuthSignalSourceId();
 
 function readWebAuthIdentity(identity: unknown): WebAuthIdentity | null {
-  if (typeof identity !== 'object' || identity === null || Array.isArray(identity)) return null;
+  if (typeof identity !== 'object' || identity === null || Array.isArray(identity)) {
+    return null;
+  }
   const candidate = identity as Record<string, unknown>;
-  if (typeof candidate.userId !== 'string' || !candidate.userId) return null;
-  if (typeof candidate.authSessionId !== 'string' || !candidate.authSessionId) return null;
+  if (typeof candidate.userId !== 'string' || !candidate.userId) {
+    return null;
+  }
+  if (typeof candidate.authSessionId !== 'string' || !candidate.authSessionId) {
+    return null;
+  }
   return { userId: candidate.userId, authSessionId: candidate.authSessionId };
 }
 
 function parseAuthTokenClearedMessage(message: unknown): AuthTokenClearedMessage | null {
-  if (typeof message !== 'object' || message === null || Array.isArray(message)) return null;
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+    return null;
+  }
   const candidate = message as Record<string, unknown>;
-  if (candidate.type !== 'auth-token-cleared' || typeof candidate.sourceId !== 'string') return null;
+  if (candidate.type !== 'auth-token-cleared' || typeof candidate.sourceId !== 'string') {
+    return null;
+  }
 
   if (candidate.reason === undefined || candidate.reason === 'credential-rotation') {
     return {
@@ -230,7 +249,9 @@ function parseAuthTokenClearedMessage(message: unknown): AuthTokenClearedMessage
       reason: 'credential-rotation',
     };
   }
-  if (candidate.reason !== 'signout-started' && candidate.reason !== 'confirmed-signout') return null;
+  if (candidate.reason !== 'signout-started' && candidate.reason !== 'confirmed-signout') {
+    return null;
+  }
 
   const identity = readWebAuthIdentity(candidate.identity);
   if (identity === null) {
@@ -272,14 +293,18 @@ function clearInMemoryTokens(source: AuthTokenChangeSource): void {
 }
 
 function createAuthTokenChannel(): BroadcastChannel | null {
-  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null;
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
 
   try {
     const channel = new BroadcastChannel(AUTH_TOKEN_CHANNEL_NAME);
     channel.addEventListener('message', (event: MessageEvent<unknown>) => {
       try {
         const message = parseAuthTokenClearedMessage(event.data);
-        if (message === null || message.sourceId === authSignalSourceId) return;
+        if (message === null || message.sourceId === authSignalSourceId) {
+          return;
+        }
         // Remote invalidation is intentionally not broadcast again. Every tab
         // receives the original channel message directly, so rebroadcasting here
         // would create a logout loop and duplicate generation/listener updates.
@@ -320,16 +345,26 @@ function createAuthTokenChannel(): BroadcastChannel | null {
 const authTokenChannel = createAuthTokenChannel();
 
 function createNextAuthStorageListener(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
 
   window.addEventListener('storage', (event) => {
-    if (event.key !== NEXT_AUTH_STORAGE_KEY || typeof event.newValue !== 'string') return;
+    if (event.key !== NEXT_AUTH_STORAGE_KEY || typeof event.newValue !== 'string') {
+      return;
+    }
     try {
       const message: unknown = JSON.parse(event.newValue);
-      if (typeof message !== 'object' || message === null || Array.isArray(message)) return;
+      if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+        return;
+      }
       const candidate = message as Record<string, unknown>;
-      if (candidate.event !== 'session') return;
-      if (typeof candidate.data !== 'object' || candidate.data === null || Array.isArray(candidate.data)) return;
+      if (candidate.event !== 'session') {
+        return;
+      }
+      if (typeof candidate.data !== 'object' || candidate.data === null || Array.isArray(candidate.data)) {
+        return;
+      }
       // NextAuth's storage payload is only a hint. Never adopt identity or token
       // data from it or treat an identity-less sign-out as authoritative. Every
       // trigger first re-reads the HttpOnly cookie, and that response rotates or
@@ -359,15 +394,27 @@ async function readCookieIdentityWithoutCookieWrite(): Promise<
     });
     // A 401 (only under `better-auth`, #7596 B3b): the cookie's session ended.
     // That is a change for the full session read to confirm, never a sign-out by itself.
-    if (response.status === 401) return { identity: null };
-    if (!response.ok) return undefined;
+    if (response.status === 401) {
+      return { identity: null };
+    }
+    if (!response.ok) {
+      return undefined;
+    }
     const payload: unknown = await response.json();
-    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return undefined;
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+      return undefined;
+    }
     const candidate = payload as WsAuthResponse;
-    if (candidate.authenticated === false) return { identity: null };
-    if (candidate.authenticated !== true) return undefined;
+    if (candidate.authenticated === false) {
+      return { identity: null };
+    }
+    if (candidate.authenticated !== true) {
+      return undefined;
+    }
     const identity = readWebAuthIdentity(candidate);
-    if (identity === null) return undefined;
+    if (identity === null) {
+      return undefined;
+    }
     const lifetimeMs = readTokenLifetime(candidate.expiresIn);
     return typeof candidate.token === 'string' && candidate.token && lifetimeMs !== null
       ? { identity, accessToken: { token: candidate.token, lifetimeMs } }
@@ -387,17 +434,22 @@ async function recheckSessionIdentity(): Promise<void> {
   lastSessionReadAt = Date.now();
   const generation = sessionGeneration;
   const observed = await readCookieIdentityWithoutCookieWrite();
-  if (observed === undefined || generation !== sessionGeneration) return;
+  if (observed === undefined || generation !== sessionGeneration) {
+    return;
+  }
   if (confirmedSessionIdentity !== undefined && sameIdentity(confirmedSessionIdentity, observed.identity)) {
-    if (observed.accessToken && backendToken !== null)
+    if (observed.accessToken && backendToken !== null) {
       setBackendToken(observed.accessToken.token, observed.accessToken.lifetimeMs);
+    }
     return;
   }
   notifyAuthTokenChange(backendToken, 'hint');
 }
 
 function createSessionRecheckListeners(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   // app.boardsesh.com and www are different origins, so a login or sign-out on
   // www reaches this page only through these re-reads (visibilitychange is
   // already an AppState re-read in the provider).
@@ -405,13 +457,17 @@ function createSessionRecheckListeners(): void {
     // A browser access token with under three minutes left is refreshed now,
     // throttle or not, unless a failed refresh is still backing off.
     const tokenDue = accessTokenNearExpiry() && accessTokenRefreshAllowed();
-    if (Date.now() - lastSessionReadAt < FOCUS_SESSION_RECHECK_INTERVAL_MS && !tokenDue) return;
+    if (Date.now() - lastSessionReadAt < FOCUS_SESSION_RECHECK_INTERVAL_MS && !tokenDue) {
+      return;
+    }
     void recheckSessionIdentity();
   });
   window.addEventListener('pageshow', (event: PageTransitionEvent) => {
     // Back/forward cache restored this document with its old account tree and
     // memory token. A retired page reloads; a live one re-reads at once.
-    if (!event.persisted || !hasBrowserPageIdentity()) return;
+    if (!event.persisted || !hasBrowserPageIdentity()) {
+      return;
+    }
     if (isBrowserPageRetired()) {
       reloadRetiredBrowserPage();
       return;
@@ -419,9 +475,13 @@ function createSessionRecheckListeners(): void {
     void recheckSessionIdentity();
   });
   // A timer that came due while the page was hidden refreshes when it is shown.
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') {
+    return;
+  }
   document.addEventListener('visibilitychange', () => {
-    if (pageHidden() || !accessTokenRefreshWhenVisible) return;
+    if (pageHidden() || !accessTokenRefreshWhenVisible) {
+      return;
+    }
     refreshAccessTokenNow();
   });
 }
@@ -442,7 +502,9 @@ function unavailable(
 }
 
 function sameIdentity(left: WebAuthIdentity | null, right: WebAuthIdentity | null): boolean {
-  if (left === null || right === null) return left === right;
+  if (left === null || right === null) {
+    return left === right;
+  }
   return left.userId === right.userId && left.authSessionId === right.authSessionId;
 }
 
@@ -455,27 +517,37 @@ function rotateForConfirmedIdentity(
   expectViewerMarkerOf(identity);
   if (confirmedSessionIdentity === undefined) {
     confirmedSessionIdentity = identity;
-    if (identity === null) setBackendToken(null);
+    if (identity === null) {
+      setBackendToken(null);
+    }
     return { generation, changed: false };
   }
-  if (sameIdentity(confirmedSessionIdentity, identity)) return { generation, changed: false };
+  if (sameIdentity(confirmedSessionIdentity, identity)) {
+    return { generation, changed: false };
+  }
 
   confirmedSessionIdentity = identity;
   setBackendToken(null);
   sessionGeneration += 1;
   invalidateCredentialSnapshots();
-  if (synchronization?.generation === generation) synchronization.generation = sessionGeneration;
+  if (synchronization?.generation === generation) {
+    synchronization.generation = sessionGeneration;
+  }
   notifyAuthTokenChange(null, 'session');
   return { generation: sessionGeneration, changed: true };
 }
 
 function invalidateUnscopedAuthenticatedIdentity(generation: number): number {
-  if (confirmedSessionIdentity === undefined && backendToken === null) return generation;
+  if (confirmedSessionIdentity === undefined && backendToken === null) {
+    return generation;
+  }
   confirmedSessionIdentity = undefined;
   setBackendToken(null);
   sessionGeneration += 1;
   invalidateCredentialSnapshots();
-  if (synchronization?.generation === generation) synchronization.generation = sessionGeneration;
+  if (synchronization?.generation === generation) {
+    synchronization.generation = sessionGeneration;
+  }
   notifyAuthTokenChange(null, 'session');
   return sessionGeneration;
 }
@@ -526,7 +598,9 @@ type ExpectedViewerMarker = { authSessionId: string; marker: string | undefined;
 let expectedViewerMarker: ExpectedViewerMarker | null = null;
 
 function browserHoldsViewerMarker(marker: string): boolean {
-  if (typeof document === 'undefined') return false;
+  if (typeof document === 'undefined') {
+    return false;
+  }
   const secure = typeof location !== 'undefined' && location.protocol === 'https:';
   const reading = readViewerMarker(document.cookie, secure);
   return reading.kind === 'present' && reading.value === marker;
@@ -537,7 +611,9 @@ function expectViewerMarkerOf(identity: WebAuthIdentity | null | undefined): voi
     expectedViewerMarker = null;
     return;
   }
-  if (expectedViewerMarker?.authSessionId === identity.authSessionId) return;
+  if (expectedViewerMarker?.authSessionId === identity.authSessionId) {
+    return;
+  }
   const entry: ExpectedViewerMarker = {
     authSessionId: identity.authSessionId,
     marker: undefined,
@@ -552,7 +628,9 @@ function expectViewerMarkerOf(identity: WebAuthIdentity | null | undefined): voi
 
 export function captureExpectedViewerMarker(): string | undefined {
   const identity = confirmedSessionIdentity;
-  if (!identity) return undefined;
+  if (!identity) {
+    return undefined;
+  }
   expectViewerMarkerOf(identity);
   return expectedViewerMarker?.authSessionId === identity.authSessionId ? expectedViewerMarker.marker : undefined;
 }
@@ -566,7 +644,9 @@ export function viewerMarkerSeenAtConfirmation(): boolean {
 }
 
 export function captureConfirmedWebAuthIdentity(): WebAuthIdentity | null {
-  if (confirmedSessionIdentity === undefined || confirmedSessionIdentity === null) return null;
+  if (confirmedSessionIdentity === undefined || confirmedSessionIdentity === null) {
+    return null;
+  }
   return { ...confirmedSessionIdentity };
 }
 
@@ -593,7 +673,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
         },
         signal,
       );
-      if (!isAuthCredentialGenerationCurrent(activeGeneration)) return { status: 'superseded' };
+      if (!isAuthCredentialGenerationCurrent(activeGeneration)) {
+        return { status: 'superseded' };
+      }
       if (!sessionResponse.ok) {
         return unavailable(
           new Error(`Session endpoint failed: HTTP ${sessionResponse.status}`),
@@ -603,7 +685,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
       }
 
       const session = (await readJsonObject(sessionResponse, signal)) as NextAuthSession;
-      if (!isAuthCredentialGenerationCurrent(activeGeneration)) return { status: 'superseded' };
+      if (!isAuthCredentialGenerationCurrent(activeGeneration)) {
+        return { status: 'superseded' };
+      }
       if (!session.user) {
         const confirmedAnonymous = rotateForConfirmedIdentity(null, activeGeneration);
         activeGeneration = confirmedAnonymous.generation;
@@ -632,10 +716,14 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
         },
         signal,
       );
-      if (!isAuthCredentialGenerationCurrent(activeGeneration)) return { status: 'superseded' };
+      if (!isAuthCredentialGenerationCurrent(activeGeneration)) {
+        return { status: 'superseded' };
+      }
       // A 401 (only under `better-auth`, #7596 B3b): the session ended between
       // the two reads. Read the session again; it answers who the cookie is now.
-      if (tokenResponse.status === 401 && attempt < MAX_IDENTITY_PAIR_ATTEMPTS) continue;
+      if (tokenResponse.status === 401 && attempt < MAX_IDENTITY_PAIR_ATTEMPTS) {
+        continue;
+      }
       if (!tokenResponse.ok) {
         return unavailable(
           new Error(`WebSocket auth endpoint failed: HTTP ${tokenResponse.status}`),
@@ -645,7 +733,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
       }
 
       const tokenPayload = (await readJsonObject(tokenResponse, signal)) as WsAuthResponse;
-      if (!isAuthCredentialGenerationCurrent(activeGeneration)) return { status: 'superseded' };
+      if (!isAuthCredentialGenerationCurrent(activeGeneration)) {
+        return { status: 'superseded' };
+      }
       if (tokenPayload.authenticated === false) {
         const confirmedAnonymous = rotateForConfirmedIdentity(null, activeGeneration);
         activeGeneration = confirmedAnonymous.generation;
@@ -682,7 +772,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
         const confirmedTokenIdentity = rotateForConfirmedIdentity(tokenIdentity, activeGeneration);
         activeGeneration = confirmedTokenIdentity.generation;
         identityChangedDuringSynchronization = true;
-        if (attempt < MAX_IDENTITY_PAIR_ATTEMPTS) continue;
+        if (attempt < MAX_IDENTITY_PAIR_ATTEMPTS) {
+          continue;
+        }
         return unavailable(
           new Error('Authentication identity kept changing during synchronization'),
           tokenIdentity,
@@ -702,7 +794,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
   } catch (error) {
     // A newer logout/login generation owns the current state. Returning a
     // distinct result prevents this stale request from signing out that session.
-    if (!isAuthCredentialGenerationCurrent(activeGeneration)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(activeGeneration)) {
+      return { status: 'superseded' };
+    }
     return unavailable(error, lastConfirmedIdentity, identityChangedDuringSynchronization);
   }
 }
@@ -712,7 +806,9 @@ async function fetchWebSession(generation: number, signal: AbortSignal): Promise
  * share one request pair so they cannot create a refresh/reconnect storm.
  */
 export function synchronizeWebSession(): Promise<AuthSessionResult> {
-  if (synchronization?.generation === sessionGeneration) return synchronization.promise;
+  if (synchronization?.generation === sessionGeneration) {
+    return synchronization.promise;
+  }
 
   const generation = sessionGeneration;
   lastSessionReadAt = Date.now();
@@ -722,22 +818,30 @@ export function synchronizeWebSession(): Promise<AuthSessionResult> {
     SESSION_SYNCHRONIZATION_TIMEOUT_MS,
   );
   const read = async (): Promise<AuthSessionResult> => {
-    if (!isAuthCredentialGenerationCurrent(generation)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(generation)) {
+      return { status: 'superseded' };
+    }
     return fetchWebSession(generation, controller.signal);
   };
   const promise = withAuthCookieLock(read, controller.signal)
     .catch((error: unknown): AuthSessionResult => {
-      if (!isAuthCredentialGenerationCurrent(generation)) return { status: 'superseded' };
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return { status: 'superseded' };
+      }
       return unavailable(error);
     })
     .then((result) => {
       // The timer, a request and a socket all share this backoff (#7596 B3b).
-      if (isAuthCredentialGenerationCurrent(generation)) noteAccessTokenRefreshOutcome(result);
+      if (isAuthCredentialGenerationCurrent(generation)) {
+        noteAccessTokenRefreshOutcome(result);
+      }
       return result;
     })
     .finally(() => {
       clearTimeout(timeout);
-      if (synchronization?.promise === promise) synchronization = null;
+      if (synchronization?.promise === promise) {
+        synchronization = null;
+      }
     });
   synchronization = { generation, controller, promise };
   return promise;

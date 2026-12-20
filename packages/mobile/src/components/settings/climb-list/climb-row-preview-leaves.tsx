@@ -37,7 +37,9 @@ export function stagedGrades(difficulty: string, boardName: string, gradeFormat:
     candidates.find((grade) => {
       // Show the next V band, including when a Font-plus entry would add only
       // a plus suffix to the same V number in the column.
-      if (gradeFormat !== 'font' && grade.v_grade === grades[index].v_grade) return false;
+      if (gradeFormat !== 'font' && grade.v_grade === grades[index].v_grade) {
+        return false;
+      }
       return (
         deriveClimbRowGrade({
           personalLabel: formatGrade(grade.difficulty_name, gradeFormat, boardName),
@@ -137,13 +139,14 @@ const PreviewPlaylists = memo(function PreviewPlaylists({ reserveLine }: ClimbRo
 const PreviewThumbnail = memo(function PreviewThumbnail(props: ClimbRowThumbnailLeafProps) {
   const { systemColors } = useTheme();
   const thumbnailSize = useClimbListThumbnailSize();
-  if (props.layoutId === 0)
+  if (props.layoutId === 0) {
     return (
       <View
         testID="climb-preview-neutral-picture"
         style={[styles.neutralPicture, thumbnailSize, { backgroundColor: systemColors.fill }]}
       />
     );
+  }
   return <ClimbListThumbnail {...props} />;
 });
 const PlainGrade = memo(function PlainGrade({ climb, boardName }: ClimbRowGradeLeafProps) {

@@ -38,10 +38,18 @@ const BASE_DRAFT = {
   isDraft: true,
 };
 
-function useAutosaveHarness({ hasContent, signature }: { hasContent: boolean; signature: string }) {
+function useAutosaveHarness({
+  hasContent,
+  signature,
+  slotKey = 'draft-key',
+}: {
+  hasContent: boolean;
+  signature: string;
+  slotKey?: string;
+}) {
   const restoredRef = useRef(true);
   return useCreateClimbAutosave({
-    slotKey: 'draft-key',
+    slotKey,
     draft: { ...BASE_DRAFT, name: signature },
     draftSignature: signature,
     hasContent,
@@ -150,6 +158,40 @@ describe('useCreateClimbAutosave', () => {
     expect(draftStore.saveDraft).toHaveBeenCalledTimes(2);
     expect(draftStore.saveDraft).toHaveBeenLastCalledWith('draft-key', linkedDraft, null);
   });
+
+  it.each(['discarded', 'replaced'] as const)(
+    'keeps a %s slot retired after an in-flight draft write fails',
+    async (outcome) => {
+      let rejectPersist: (error: Error) => void = () => {};
+      draftStore.saveDraft.mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectPersist = reject;
+          }),
+      );
+      const { result, rerender } = renderHook(useAutosaveHarness, {
+        initialProps: { hasContent: true, signature: 'older draft', slotKey: 'draft-key' },
+      });
+      const failedPersist = expect(
+        result.current.persist({ ...BASE_DRAFT, name: 'explicit save' }, { retryOnFlush: true }),
+      ).rejects.toThrow('storage unavailable');
+      const discard = outcome === 'discarded' ? result.current.discard() : undefined;
+      if (outcome === 'replaced') {
+        rerender({ hasContent: true, signature: 'new draft', slotKey: 'new-key' });
+      }
+
+      await act(async () => {
+        rejectPersist(new Error('storage unavailable'));
+        await failedPersist;
+        await discard;
+        appState.emit('background');
+      });
+
+      expect(draftStore.saveDraft.mock.calls.map(([key]) => key)).toEqual(
+        outcome === 'discarded' ? ['draft-key'] : ['draft-key', 'new-key'],
+      );
+    },
+  );
 
   it('re-persists the latest draft when a deliberate clear fails', async () => {
     draftStore.clearDraft.mockRejectedValueOnce(new Error('storage unavailable'));

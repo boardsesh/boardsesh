@@ -1,3 +1,4 @@
+import type { SheetPresentationOptions } from '../lib/sheet-presentation-policy';
 import { useSheetPresented } from './use-sheet-presented';
 import {
   forwardRef,
@@ -19,11 +20,7 @@ import { Platform, StyleSheet, View, type LayoutChangeEvent, type StyleProp, typ
 // Present/dismiss route through the SheetPresentationProvider coordinator so two
 // native sheet transitions never overlap (the iOS UIKit deadlock / app freeze —
 // see sheet-presentation-provider.tsx).
-import BottomSheet, {
-  BottomSheetScrollView,
-  BottomSheetView,
-  type BottomSheetMethods,
-} from '@expo/ui/community/bottom-sheet';
+import BottomSheet, { BottomSheetScrollView, BottomSheetView, type BottomSheetMethods } from './sheet-presentation';
 import { spacing } from '../theme/tokens';
 import { useTheme } from '../providers/theme-provider';
 import { androidSafeSnapPoints } from './sheet-snap-points';
@@ -48,7 +45,7 @@ import {
   type PresenterGroup,
 } from '../providers/sheet-presentation-provider';
 
-type SheetProps = {
+type SheetProps = SheetPresentationOptions & {
   children: ReactNode;
   /** Controlled open state. Leave undefined for purely imperative consumers that
    * drive the sheet through the forwarded ref. */
@@ -119,8 +116,12 @@ type SheetProps = {
  * at once, since there is no settle signal to wait for.
  */
 export function dismissSheetAndWait(sheet: BottomSheetMethods | null | undefined): Promise<DismissAndWaitResult> {
-  if (!sheet) return Promise.resolve({ status: 'dismissed' });
-  if (canWaitForDismissal(sheet)) return sheet.dismissAndWait();
+  if (!sheet) {
+    return Promise.resolve({ status: 'dismissed' });
+  }
+  if (canWaitForDismissal(sheet)) {
+    return sheet.dismissAndWait();
+  }
   sheet.close();
   return Promise.resolve({ status: 'dismissed' });
 }
@@ -134,6 +135,9 @@ function canWaitForDismissal(
 export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   {
     children,
+    surfaceSize,
+    accessibilityLabel,
+    onRequestClose,
     visible,
     snapPoints: customSnapPoints,
     enableDynamicSizing = false,
@@ -184,7 +188,15 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // keyboard (see the keyboard block below).
   const [isOpen, setIsOpen] = useState(false);
   const observeContentLayout = useSheetPresented(isOpen, managed.waitForPresentation, onPresented);
-  const columnStyle = useSheetColumnStyle(snapPoints, { enableDynamicSizing, activeIndex, contentSizedOnAndroid });
+  // A header-only sheet has no footer to keep on screen, so its column fills
+  // the sheet and follows a drag (#8382).
+  const fillsDetent = Boolean(header) && !footer;
+  const columnStyle = useSheetColumnStyle(snapPoints, {
+    enableDynamicSizing,
+    activeIndex,
+    contentSizedOnAndroid,
+    fillsDetent,
+  });
   // Dev-only observers for #3922 — they feed a log line, never layout.
   const { probeProps, sentinelProps, onColumnLayout } = useSheetDetentProbe(columnStyle, 'Sheet');
   // QA-only keyboard calibration readout (#5964), off unless its flag is on.
@@ -230,7 +242,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   activeIndexRef.current = activeIndex;
   const raiseToKeyboardDetent = useCallback(() => {
     const next = keyboardDetentIndex(activeIndexRef.current, lastDetentIndex);
-    if (next != null) snapWithoutHaptic(next);
+    if (next != null) {
+      snapWithoutHaptic(next);
+    }
   }, [lastDetentIndex, snapWithoutHaptic]);
   const {
     keyboardOverlap,
@@ -246,7 +260,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // A detent change while the keyboard is up (the raise above included) moves
   // the column without a layout event once the native animation ends.
   useEffect(() => {
-    if (isOpen) measureAfterDetentChange();
+    if (isOpen) {
+      measureAfterDetentChange();
+    }
   }, [activeIndex, isOpen, measureAfterDetentChange]);
   const handleColumnLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -267,7 +283,16 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   // so the body can't `flex: 1` into it — it takes its content height at rest
   // (this is what closes the void) and `flexShrink: 1` so it shrinks and scrolls
   // once a keyboard-up long note pushes the column into that ceiling.
-  const bodyStyle = hasChrome ? (contentSizedOnAndroid ? styles.contentShrink : styles.content) : columnStyle;
+  const resolveBodyStyle = () => {
+    if (hasChrome) {
+      if (contentSizedOnAndroid) {
+        return styles.contentShrink;
+      }
+      return styles.content;
+    }
+    return columnStyle;
+  };
+  const bodyStyle = resolveBodyStyle();
   // Without a pinned footer the body sits against the bottom edge, so it has to
   // clear the Android edge-to-edge navigation bar itself — the native sheet does
   // not pad content for it. With a footer the body scrolls above the footer, which
@@ -283,7 +308,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
   const handleBodyLayout = useCallback(
     (event: LayoutChangeEvent) => {
       observeContentLayout(event);
-      if (!hasChrome) onColumnLayout?.(event);
+      if (!hasChrome) {
+        onColumnLayout?.(event);
+      }
     },
     [observeContentLayout, hasChrome, onColumnLayout],
   );
@@ -296,28 +323,37 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
     activeIndex,
     snapToIndex: snapWithoutHaptic,
   });
-  const body = scrollable ? (
-    <BottomSheetScrollView
-      {...scrollProps}
-      style={bodyStyle}
-      contentContainerStyle={bodyContentContainerStyle}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      <SheetScrollIntoViewProvider value={scrollIntoView}>{children}</SheetScrollIntoViewProvider>
-    </BottomSheetScrollView>
-  ) : useContentFitting && !hasChrome && Platform.OS === 'web' ? (
-    // Web + dynamic sizing only, where the column is never bounded and the
-    // #3922 probe stays idle — so there is nothing to measure here.
-    <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>
-      {onPresented ? <View onLayout={handleBodyLayout}>{children}</View> : children}
-    </BottomSheetView>
-  ) : (
-    <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
-      {children}
-    </View>
-  );
+  const resolveBody = () => {
+    if (scrollable) {
+      return (
+        <BottomSheetScrollView
+          {...scrollProps}
+          style={bodyStyle}
+          contentContainerStyle={bodyContentContainerStyle}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <SheetScrollIntoViewProvider value={scrollIntoView}>{children}</SheetScrollIntoViewProvider>
+        </BottomSheetScrollView>
+      );
+    }
+    if (useContentFitting && !hasChrome && Platform.OS === 'web') {
+      return (
+        // Web + dynamic sizing only, where the column is never bounded and the
+        // #3922 probe stays idle — so there is nothing to measure here.
+        <BottomSheetView style={[bodyStyle, bodyContentContainerStyle]}>
+          {onPresented ? <View onLayout={handleBodyLayout}>{children}</View> : children}
+        </BottomSheetView>
+      );
+    }
+    return (
+      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
+        {children}
+      </View>
+    );
+  };
+  const body = resolveBody();
 
   const footerBar = footer ? (
     <View
@@ -339,6 +375,9 @@ export const Sheet = forwardRef<BottomSheetMethods, SheetProps>(function Sheet(
 
   return (
     <BottomSheet
+      surfaceSize={surfaceSize}
+      accessibilityLabel={accessibilityLabel}
+      onRequestClose={onRequestClose}
       ref={sheetRef}
       index={-1}
       snapPoints={useContentFitting ? undefined : effectiveSnapPoints}

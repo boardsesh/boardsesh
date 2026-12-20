@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { communityRoles } from '@boardsesh/db/schema';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -14,6 +14,9 @@ import {
   oauthGrants,
   oauthRefreshToken,
   oauthVerification,
+  partnerAppRegistrations,
+  partnerDeveloperBans,
+  partnerDeveloperEmails,
   userCredentials,
   users,
 } from '@boardsesh/db/schema/auth';
@@ -26,8 +29,12 @@ import { disconnectPartnerConnection } from '../connection';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../authority';
 import { PARTNER_SCOPES } from '../configuration';
 import { logger } from '../../../utils/logger';
+import { banPartnerDeveloper, type PartnerModerationDatabase } from '../moderation';
 import { managedClientProblem, type PartnerAppChangeNotice, type PartnerAppChangeNotifier } from '../registration';
+import { createPartnerOriginDirectory } from '../registered-origins';
 import {
+  PARTNER_APP_REGISTRATION_WINDOW_DAYS,
+  PARTNER_APP_REGISTRATIONS_PER_WINDOW,
   PARTNER_APPS_PER_DEVELOPER,
   PARTNER_LAUNCH_MAX_ACTIVE_CONNECTIONS,
   PARTNER_LAUNCH_MAX_NEW_CONNECTIONS_PER_DAY,
@@ -88,8 +95,9 @@ async function refusal(promise: Promise<unknown>): Promise<PartnerRegistrationEr
     () => undefined,
     (rejected: unknown) => rejected,
   );
-  if (!(error instanceof PartnerRegistrationError))
+  if (!(error instanceof PartnerRegistrationError)) {
     throw new Error(`Expected a registration refusal, got ${String(error)}`);
+  }
   return error;
 }
 
@@ -160,8 +168,12 @@ describe('partner app registration', () => {
   /** The token endpoint authenticates the client before it looks at the token. */
   async function clientAuthenticates(client: TestClient): Promise<boolean> {
     const { body } = await environment.refresh(client, `unknown-${randomUUID()}`, environment.instance);
-    if (body.error === 'invalid_grant') return true;
-    if (body.error === 'invalid_client') return false;
+    if (body.error === 'invalid_grant') {
+      return true;
+    }
+    if (body.error === 'invalid_client') {
+      return false;
+    }
     throw new Error(`Unexpected token response ${JSON.stringify(body)}`);
   }
 
@@ -235,16 +247,17 @@ describe('partner app registration', () => {
             ),
           )
         ).reason,
-      ).toBe('invalid_input');
+      ).toBe('name_reserved');
     });
 
     it('ignores forged privilege fields and board-scoped admin or community-leader roles', async () => {
       for (const role of [null, 'admin', 'community_leader'] as const) {
         const developerId = await createDeveloper();
-        if (role)
+        if (role) {
           await db
             .insert(communityRoles)
             .values({ userId: developerId, role, boardType: role === 'admin' ? 'kilter' : null });
+        }
         const privilege = {
           isAdmin: true,
           allowBoardseshBranding: true,
@@ -260,9 +273,11 @@ describe('partner app registration', () => {
           { redirectUris: ['com.boardsesh.app:/oauth/boardsesh'] },
           { redirectUris: ['boardsesh://oauth/callback'] },
         ]) {
+          // A name too close to Boardsesh is `name_reserved`; a Boardsesh URL or scheme, `invalid_input`.
+          const named = 'name' in patch || 'publisherName' in patch;
           expect(
             (await refusal(register(developerId, { ...NATIVE_PUBLIC_INPUT, ...privilege, ...patch }))).reason,
-          ).toBe('invalid_input');
+          ).toBe(named ? 'name_reserved' : 'invalid_input');
         }
         const created = await register(developerId, NATIVE_PUBLIC_INPUT);
         expect(
@@ -280,7 +295,7 @@ describe('partner app registration', () => {
               ),
             )
           ).reason,
-        ).toBe('invalid_input');
+        ).toBe('name_reserved');
       }
     });
 
@@ -295,7 +310,10 @@ describe('partner app registration', () => {
         { redirectUris: ['boardsesh://oauth/callback'] },
         { homepageUrl: 'https://user:password@boardsesh.com/' },
       ]) {
-        expect((await refusal(register(developerId, { ...brandedInput, ...patch }))).reason).toBe('invalid_input');
+        const named = 'name' in patch || 'publisherName' in patch;
+        expect((await refusal(register(developerId, { ...brandedInput, ...patch }))).reason).toBe(
+          named ? 'name_reserved' : 'invalid_input',
+        );
       }
       expect((await refusal(register(await createAdmin(false), brandedInput))).reason).toBe('email_not_verified');
       const created = await register(developerId, brandedInput);
@@ -392,8 +410,8 @@ describe('partner app registration', () => {
       );
       for (const publisherName of ['Boardsesh Team', 'Aurora Climbing', 'Moon Climbing', 'K1lter Grips']) {
         const refused = await refusal(register(developerId, { ...APP_INPUT, publisherName }));
-        expect(refused.reason).toBe('invalid_input');
-        expect(refused.message).toMatch(/publisher name cannot use or imitate/);
+        expect(refused).toMatchObject({ reason: 'name_reserved', field: 'publisherName' });
+        expect(refused.message).toMatch(/publisher name is too close to a name Boardsesh protects/);
       }
       expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
     });
@@ -508,6 +526,11 @@ describe('partner app registration', () => {
       );
       expect(managedClientProblem({ ...base, tokenEndpointAuthMethod: 'none' }, 'developer')).toBe('client_secret');
       expect(managedClientProblem({ ...base, clientSecret: null }, 'developer')).toBe('client_secret');
+      // No list means every scope the provider serves; the gym assistants' are never an app's.
+      expect(managedClientProblem({ ...base, scopes: null }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: [] }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: [...PARTNER_SCOPES, 'gyms:read'] }, 'developer')).toBe('scopes');
+      expect(managedClientProblem({ ...base, scopes: ['profile:read', 'offline_access'] }, 'developer')).toBeNull();
     });
   });
 
@@ -624,6 +647,112 @@ describe('partner app registration', () => {
       await register(developerId, { ...APP_INPUT, redirectUris: [`${origin}/callback`] });
       expect(await runtime.registeredOrigins.isRegisteredOrigin(origin)).toBe(true);
     });
+
+    it('gives CORS to the origins of live developer apps only, never an assistant metadata identity', async () => {
+      const developerId = await createDeveloper();
+      const origin = `https://${randomUUID()}.example.test:8443`;
+      const created = await register(developerId, {
+        ...APP_INPUT,
+        redirectUris: [`${origin}/callback?tab=connect`, `${origin}/other`],
+      });
+      const otherDeveloperOrigin = `https://${randomUUID()}.example.test`;
+      await register(await createDeveloper(), { ...APP_INPUT, redirectUris: [`${otherDeveloperOrigin}/callback`] });
+      // Anyone can publish a client metadata document; it never earns CORS.
+      const assistantOrigin = `https://${randomUUID()}.example.test`;
+      await db.insert(oauthClient).values({
+        id: randomUUID(),
+        clientId: `${assistantOrigin}/oauth/client.json`,
+        clientDiscoveryId: 'cimd',
+        redirectUris: [`${assistantOrigin}/callback`],
+      });
+      runtime.registeredOrigins.invalidate();
+      expect(await runtime.registeredOrigins.clientOwnsOrigin(created.app.clientId, origin)).toBe(true);
+      expect(await runtime.registeredOrigins.clientOwnsOrigin(created.app.clientId, otherDeveloperOrigin)).toBe(false);
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(assistantOrigin)).toBe(false);
+
+      // Suspended on the policy row alone is suspended.
+      await db
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: new Date(), suspensionReason: 'Policy row only' })
+        .where(eq(oauthAppPolicy.clientId, created.app.clientId));
+      runtime.registeredOrigins.invalidate();
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(origin)).toBe(false);
+      expect(await runtime.registeredOrigins.isRegisteredOrigin(otherDeveloperOrigin)).toBe(true);
+    });
+
+    it('keeps the apps climbers use in a full origin snapshot, and looks the rest up one at a time', async () => {
+      const connectedOrigin = `https://${randomUUID()}.example.test`;
+      const connectedApp = await register(await createDeveloper(), {
+        ...APP_INPUT,
+        redirectUris: [`${connectedOrigin}/callback`],
+      });
+      expect((await connect(testClient(connectedApp, await environment.createClimber()))).response.status).toBe(200);
+      const newOrigin = `https://${randomUUID()}.example.test`;
+      const newApp = await register(await createDeveloper(), { ...APP_INPUT, redirectUris: [`${newOrigin}/callback`] });
+
+      // Room for exactly the origins of apps with a climber connected: the snapshot is full, and the new app is left out.
+      const [{ pairs }] = await db.execute<{ pairs: number }>(sql`
+        select count(*)::int as pairs
+        from oauth_client as client
+        cross join lateral unnest(public.partner_https_redirect_origins(client.redirect_uris))
+        where client.disabled is not true
+          and client.client_discovery_id is null
+          and not exists (select 1 from oauth_app_policy as policy where policy.client_id = client.client_id and policy.suspended_at is not null)
+          and exists (
+            select 1 from oauth_connections as connection
+            where connection.client_id = client.client_id and connection.connected_at is not null and connection.revoked_at is null
+          )`);
+      const directory = createPartnerOriginDirectory(consoleDatabase, { snapshotLimit: pairs });
+      const execute = vi.spyOn(consoleDatabase, 'execute');
+      const error = vi.spyOn(logger, 'error');
+      try {
+        expect(await directory.isRegisteredOrigin(connectedOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(1);
+        expect(loggedFields(error.mock.calls, 'exceed the cache limit')).toEqual([{ limit: pairs }]);
+        // Left out of the snapshot, so looked up, and the answer kept for a minute.
+        expect(await directory.isRegisteredOrigin(newOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(await directory.isRegisteredOrigin(newOrigin)).toBe(true);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(await directory.clientOwnsOrigin(newApp.app.clientId, newOrigin)).toBe(true);
+        expect(await directory.clientOwnsOrigin(connectedApp.app.clientId, newOrigin)).toBe(false);
+        const unknown = `https://${randomUUID()}.example.test`;
+        expect(await directory.isRegisteredOrigin(unknown)).toBe(false);
+        const lookups = execute.mock.calls.length;
+        expect(await directory.isRegisteredOrigin(unknown)).toBe(false);
+        expect(execute).toHaveBeenCalledTimes(lookups);
+      } finally {
+        execute.mockRestore();
+        error.mockRestore();
+      }
+    });
+
+    it('reads an origin stored before the URL rule as a browser sends it, in the snapshot and in a lookup', async () => {
+      const host = `${randomUUID()}.example.test`;
+      const created = await register(await createDeveloper(), {
+        ...APP_INPUT,
+        redirectUris: [`https://${host}/callback`],
+      });
+      // A row from before registration stored URIs as a URL parser prints them.
+      await db
+        .update(oauthClient)
+        .set({ redirectUris: [`HTTPS://${host.toUpperCase()}:443/callback`] })
+        .where(eq(oauthClient.clientId, created.app.clientId));
+      const origin = `https://${host}`;
+      expect(await createPartnerOriginDirectory(consoleDatabase).clientOwnsOrigin(created.app.clientId, origin)).toBe(
+        true,
+      );
+      // A snapshot with no room: every answer is an indexed lookup.
+      const error = vi.spyOn(logger, 'error');
+      try {
+        const lookups = createPartnerOriginDirectory(consoleDatabase, { snapshotLimit: 0 });
+        expect(await lookups.clientOwnsOrigin(created.app.clientId, origin)).toBe(true);
+        expect(await lookups.isRegisteredOrigin(`${origin}:443`)).toBe(true);
+        expect(await lookups.isRegisteredOrigin(`http://${host}`)).toBe(false);
+      } finally {
+        error.mockRestore();
+      }
+    });
   });
 
   describe('caps', () => {
@@ -656,6 +785,114 @@ describe('partner app registration', () => {
       expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.ownerUserId, developerId))).toBe(
         PARTNER_APPS_PER_DEVELOPER,
       );
+    });
+
+    it(`refuses app ${PARTNER_APP_REGISTRATIONS_PER_WINDOW + 1} in ${PARTNER_APP_REGISTRATION_WINDOW_DAYS} days, counting deleted apps`, async () => {
+      const developerId = await createDeveloper();
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      // Registered and since deleted: inside the window, and older than it.
+      await db.insert(partnerAppRegistrations).values([
+        ...Array.from({ length: PARTNER_APP_REGISTRATIONS_PER_WINDOW - 2 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS - 1),
+        })),
+        ...Array.from({ length: 5 }, () => ({
+          clientId: `deleted-${randomUUID()}`,
+          developerUserId: developerId,
+          registeredAt: daysAgo(PARTNER_APP_REGISTRATION_WINDOW_DAYS + 1),
+        })),
+      ]);
+      // A real delete-and-recreate: the deleted app's row stays and still counts.
+      const first = await register(developerId);
+      expect(
+        await runtime.registration.deleteApp(consoleDatabase, developerId, first.app.clientId, freshSignIn()),
+      ).toBe(true);
+      const [kept] = await db
+        .select()
+        .from(partnerAppRegistrations)
+        .where(eq(partnerAppRegistrations.clientId, first.app.clientId));
+      expect(kept).toMatchObject({ developerUserId: developerId });
+      await register(developerId);
+      expect((await refusal(register(developerId))).reason).toBe('registration_limit_reached');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(1);
+      expect(await db.$count(partnerAppRegistrations, eq(partnerAppRegistrations.developerUserId, developerId))).toBe(
+        PARTNER_APP_REGISTRATIONS_PER_WINDOW + 5,
+      );
+    });
+
+    it('refuses a banned developer inside the registration transaction, whatever the caller checked', async () => {
+      const developerId = await createDeveloper();
+      await db.insert(partnerDeveloperBans).values({ userId: developerId, reason: 'Spam apps', bannedBy: 'admin' });
+      expect((await refusal(register(developerId))).reason).toBe('developer_banned');
+      expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      await db
+        .update(partnerDeveloperBans)
+        .set({ liftedAt: new Date(), liftedBy: 'admin', liftReason: 'Appeal upheld' })
+        .where(eq(partnerDeveloperBans.userId, developerId));
+      expect((await register(developerId)).app.clientId).toBeTruthy();
+    });
+
+    it('refuses a registration that waited on the developer lock while a ban committed', async () => {
+      const developerId = await createDeveloper();
+      const adminId = await createDeveloper();
+      await db.insert(communityRoles).values({ userId: adminId, role: 'admin' });
+      const raw = postgres(getWorkerDatabaseUrl(), { max: 1, onnotice: () => {} });
+      let banWritten!: () => void;
+      const banHoldsLock = new Promise<void>((resolve) => {
+        banWritten = resolve;
+      });
+      let commitBan!: () => void;
+      const banMayCommit = new Promise<void>((resolve) => {
+        commitBan = resolve;
+      });
+      // The real ban, held open after its writes, still holding the developer's lock.
+      const holdingDatabase: PartnerModerationDatabase = {
+        transaction: (work, config) =>
+          db.transaction(async (transaction) => {
+            const result = await work(transaction);
+            banWritten();
+            await banMayCommit;
+            return result;
+          }, config),
+      };
+      try {
+        const ban = banPartnerDeveloper(holdingDatabase, {
+          developerUserId: developerId,
+          actorUserId: adminId,
+          reason: 'Spam apps',
+          apply: true,
+          keyring: TEST_CONFIGURATION.secrets,
+        });
+        await banHoldsLock;
+        const registering = register(developerId).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        // A barrier on what the database says: the registration waits on the developer lock.
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const [row] = await raw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`;
+          if (row.waiting >= 1) {
+            break;
+          }
+          if (Date.now() > deadline) {
+            throw new Error('The registration never waited on the developer lock');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        commitBan();
+        await ban;
+        const refused = await registering;
+        expect(refused).toBeInstanceOf(PartnerRegistrationError);
+        expect((refused as PartnerRegistrationError).reason).toBe('developer_banned');
+        expect(await db.$count(oauthClient, eq(oauthClient.userId, developerId))).toBe(0);
+      } finally {
+        commitBan();
+        await raw.end({ timeout: 5 });
+      }
     });
 
     it(`refuses more than ${PARTNER_REDIRECT_URIS_PER_APP} redirect URIs`, async () => {
@@ -724,11 +961,15 @@ describe('partner app registration', () => {
       const [policy] = await db.select().from(oauthAppPolicy).where(eq(oauthAppPolicy.clientId, clientId));
       expect(policy.publisherName).toBe('Planner Labs Ltd');
 
-      for (const publisherName of ['Boardsesh', '', 'x']) {
+      for (const [publisherName, reason] of [
+        ['Boardsesh', 'name_reserved'],
+        ['', 'invalid_input'],
+        ['x', 'invalid_input'],
+      ]) {
         const refused = await refusal(
           runtime.registration.updateApp(consoleDatabase, developerId, clientId, { publisherName }, undefined),
         );
-        expect(refused.reason).toBe('invalid_input');
+        expect(refused.reason).toBe(reason);
       }
       // A null publisher means "keep it": with nothing else, there is nothing to change.
       expect(
@@ -912,6 +1153,232 @@ describe('partner app registration', () => {
     });
   });
 
+  describe('accepting the current developer terms', () => {
+    const OLD_TERMS = '2026-01-01';
+    const OLD_ACCEPTED_AT = new Date('2026-01-01T12:00:00.000Z');
+
+    /** An app whose policy row records older terms (or none, like an app registered before terms were recorded). */
+    async function appOnOldTerms(developerId: string, termsVersion: string | null = OLD_TERMS) {
+      const created = await register(developerId);
+      await db
+        .update(oauthAppPolicy)
+        .set({ termsVersion, termsAcceptedAt: termsVersion === null ? null : OLD_ACCEPTED_AT })
+        .where(eq(oauthAppPolicy.clientId, created.app.clientId));
+      return created.app.clientId;
+    }
+
+    async function storedTerms(clientId: string) {
+      const [policy] = await db
+        .select({ termsVersion: oauthAppPolicy.termsVersion, termsAcceptedAt: oauthAppPolicy.termsAcceptedAt })
+        .from(oauthAppPolicy)
+        .where(eq(oauthAppPolicy.clientId, clientId));
+      return policy;
+    }
+
+    /** The version argument is explicit: a refused `undefined` must not fall back to the current one. */
+    function accept(developerId: string, clientId: string, ...version: [unknown] | []) {
+      return runtime.registration.acceptTerms(
+        consoleDatabase,
+        developerId,
+        clientId,
+        version.length === 0 ? TEST_DEVELOPER_TERMS_VERSION : version[0],
+      );
+    }
+
+    it('shows a new app as on the current terms', async () => {
+      const created = await register(await createDeveloper());
+      expect(created.app).toMatchObject({
+        acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION,
+        acceptedTermsCurrent: true,
+        canAcceptTerms: true,
+      });
+    });
+
+    it('records the current version and the time for an app on older terms, or none', async () => {
+      const developerId = await createDeveloper();
+      for (const startingVersion of [OLD_TERMS, null]) {
+        const clientId = await appOnOldTerms(developerId, startingVersion);
+        const listed = (await runtime.registration.listApps(consoleDatabase, developerId)).find(
+          (app) => app.clientId === clientId,
+        );
+        expect(listed).toMatchObject({
+          acceptedTermsVersion: startingVersion,
+          acceptedTermsCurrent: false,
+          canAcceptTerms: true,
+        });
+
+        const accepted = await accept(developerId, clientId);
+        expect(accepted).toMatchObject({
+          clientId,
+          acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION,
+          acceptedTermsCurrent: true,
+          suspendedAt: null,
+        });
+        const stored = await storedTerms(clientId);
+        expect(stored.termsVersion).toBe(TEST_DEVELOPER_TERMS_VERSION);
+        expect(Math.abs(Date.now() - (stored.termsAcceptedAt as Date).getTime())).toBeLessThan(60_000);
+      }
+    });
+
+    it('accepts again without writing, keeping the time of the first acceptance', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await accept(developerId, clientId);
+      const first = await storedTerms(clientId);
+      const again = await accept(developerId, clientId);
+      expect(again).toMatchObject({ acceptedTermsVersion: TEST_DEVELOPER_TERMS_VERSION, acceptedTermsCurrent: true });
+      expect(await storedTerms(clientId)).toEqual(first);
+    });
+
+    it('counts a later version as current, and never moves an app back from it', async () => {
+      const developerId = await createDeveloper();
+      // Versions are ISO dates; this one sorts after TEST_DEVELOPER_TERMS_VERSION.
+      const laterTerms = 'test-terms-2026-12-31';
+      const clientId = await appOnOldTerms(developerId, laterTerms);
+      const listed = (await runtime.registration.listApps(consoleDatabase, developerId)).find(
+        (app) => app.clientId === clientId,
+      );
+      expect(listed).toMatchObject({ acceptedTermsVersion: laterTerms, acceptedTermsCurrent: true });
+      expect(await accept(developerId, clientId)).toMatchObject({
+        acceptedTermsVersion: laterTerms,
+        acceptedTermsCurrent: true,
+      });
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: laterTerms, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses any version but the current one, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      for (const version of [undefined, null, '', OLD_TERMS, `${TEST_DEVELOPER_TERMS_VERSION} `, 42]) {
+        const refused = await refusal(accept(developerId, clientId, version));
+        expect(refused.reason).toBe('invalid_input');
+        expect(refused.message).toMatch(/not the current Boardsesh developer terms/);
+      }
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it("refuses while the deployment's developer terms are a draft", async () => {
+      const draftDatabase = createAuthorityDatabase('partner-registration-draft-accept');
+      try {
+        const draftRuntime = await createPartnerAuthorityRuntime(
+          draftDatabase.database,
+          { ...TEST_CONFIGURATION, developerTermsVersion: '2026-11-10-draft' },
+          { logbook: { feed: db, snapshots: db }, close: () => draftDatabase.close() },
+        );
+        const developerId = await createDeveloper();
+        const clientId = await appOnOldTerms(developerId);
+        // The console hides the button: there is nothing to accept yet.
+        expect((await draftRuntime.registration.listApps(consoleDatabase, developerId))[0]).toMatchObject({
+          acceptedTermsCurrent: false,
+          canAcceptTerms: false,
+        });
+        const refused = await refusal(
+          draftRuntime.registration.acceptTerms(consoleDatabase, developerId, clientId, '2026-11-10-draft'),
+        );
+        expect(refused.reason).toBe('terms_unpublished');
+        expect(refused.message).toMatch(/^Developer terms are not published yet/);
+        expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+      } finally {
+        await draftDatabase.close();
+      }
+    });
+
+    it("answers someone else's app as missing, and writes nothing", async () => {
+      const ownerId = await createDeveloper();
+      const clientId = await appOnOldTerms(ownerId);
+      const refused = await refusal(accept(await createDeveloper(), clientId));
+      expect(refused.reason).toBe('not_found');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses a suspended app, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, clientId));
+      await db
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: new Date(), suspensionReason: 'Phishing reports' })
+        .where(eq(oauthAppPolicy.clientId, clientId));
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('suspended');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app disabled without a suspension time, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.update(oauthClient).set({ disabled: true }).where(eq(oauthClient.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0].canAcceptTerms).toBe(false);
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('suspended');
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses, and writes nothing, when the app is suspended between its read and its write', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      const raw = postgres(getWorkerDatabaseUrl(), { max: 2, onnotice: () => {} });
+      const suspension = await raw.reserve();
+      try {
+        // An admin's suspension, written but not committed: the acceptance still
+        // reads the app as active, then its UPDATE queues on the policy row.
+        await suspension`BEGIN`;
+        const [{ pid }] = await suspension<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
+        await suspension`
+          UPDATE oauth_app_policy SET suspended_at = now(), suspension_reason = 'Phishing reports'
+          WHERE client_id = ${clientId}`;
+        const accepting = accept(developerId, clientId).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        // A barrier on what the database says: the acceptance waits behind the suspension.
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const [row] = await raw<Array<{ waiting: number }>>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
+          if (row.waiting >= 1) {
+            break;
+          }
+          if (Date.now() > deadline) {
+            throw new Error('The acceptance never waited on the suspension');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await suspension`COMMIT`;
+        const refused = await accepting;
+        expect(refused).toBeInstanceOf(PartnerRegistrationError);
+        expect((refused as PartnerRegistrationError).reason).toBe('suspended');
+      } finally {
+        await suspension`ROLLBACK`.catch(() => undefined);
+        suspension.release();
+        await raw.end({ timeout: 5 });
+      }
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app the managed policy does not describe, as an edit does, and writes nothing', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      // Set up by Boardsesh: consent skipped, which the console never allows.
+      await db.update(oauthClient).set({ skipConsent: true }).where(eq(oauthClient.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0].canAcceptTerms).toBe(false);
+      const refused = await refusal(accept(developerId, clientId));
+      expect(refused.reason).toBe('app_not_managed');
+      expect(refused.message).toMatch(/^Boardsesh manages this app's settings/);
+      expect(await storedTerms(clientId)).toEqual({ termsVersion: OLD_TERMS, termsAcceptedAt: OLD_ACCEPTED_AT });
+    });
+
+    it('refuses an app with no policy row instead of creating one', async () => {
+      const developerId = await createDeveloper();
+      const clientId = await appOnOldTerms(developerId);
+      await db.delete(oauthAppPolicy).where(eq(oauthAppPolicy.clientId, clientId));
+      expect((await runtime.registration.listApps(consoleDatabase, developerId))[0]).toMatchObject({
+        acceptedTermsVersion: null,
+        canAcceptTerms: false,
+      });
+      expect((await refusal(accept(developerId, clientId))).reason).toBe('app_not_managed');
+      expect(await db.$count(oauthAppPolicy, eq(oauthAppPolicy.clientId, clientId))).toBe(0);
+    });
+  });
+
   describe('deleting', () => {
     it('ends every connection, token and pending code of that app only', async () => {
       const developerId = await createDeveloper();
@@ -1006,7 +1473,9 @@ describe('partner app registration', () => {
         const [row] = await raw<Array<{ waiting: number }>>`
           SELECT count(*)::int AS waiting FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-        if (row.waiting >= minimum) return;
+        if (row.waiting >= minimum) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       throw new Error(`Fewer than ${minimum} sessions ever waited on a lock`);
@@ -1052,7 +1521,17 @@ describe('partner app registration', () => {
         .select({ id: oauthConnections.id, userId: oauthConnections.userId })
         .from(oauthConnections)
         .where(eq(oauthConnections.clientId, clientId));
-      rows.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      rows.sort((left, right) => {
+        if (left.id < right.id) {
+          return -1;
+        } else {
+          if (left.id > right.id) {
+            return 1;
+          } else {
+            return 0;
+          }
+        }
+      });
       // The delete locks connections in id order, so it parks on the first.
       const [held, target] = rows;
       await db.insert(oauthConsentInteractions).values({
@@ -1314,9 +1793,10 @@ describe('partner app registration', () => {
       expect(rotated.clientSecret).toMatch(/^[A-Za-z]{32}$/);
     });
 
-    it('lets edits that send nothing anywhere new through on an old session, and sends no email', async () => {
+    it('lets edits that send nothing anywhere new through on an old session, and tells the developer', async () => {
       const { developerId, created, client } = await connectedApp();
       const { clientId } = created.app;
+      const [developer] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
       const edited = await runtime.registration.updateApp(
         consoleDatabase,
         developerId,
@@ -1340,9 +1820,103 @@ describe('partner app registration', () => {
         await runtime.registration.updateApp(consoleDatabase, developerId, clientId, { name: 'No sign-in' }, undefined),
       ).toMatchObject({ name: 'No sign-in' });
       expect(await db.$count(oauthConsent, eq(oauthConsent.clientId, clientId))).toBe(1);
-      // Only the registration's own email: no edit here sends one.
-      expect(noticesFor(clientId).map((notice) => notice.change)).toEqual(['app_registered']);
+      // Each edit to what climbers read is told, by field and never by value.
+      // Sending a value back unchanged is not a change.
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'No sign-in', publisherName: 'Planner Labs Ltd' },
+        undefined,
+      );
+      const common = { developerEmail: developer.email, clientId, changedAt: expect.any(Date) };
+      expect(noticesFor(clientId)).toEqual([
+        { ...common, appName: APP_INPUT.name, change: 'app_registered' },
+        {
+          ...common,
+          appName: 'Hangboard Planner Pro',
+          change: 'details_changed',
+          details: ['name', 'publisher', 'homepage', 'privacy_policy'],
+        },
+        { ...common, appName: 'No sign-in', change: 'details_changed', details: ['name'] },
+      ]);
+      expect(JSON.stringify(noticesFor(clientId))).not.toContain('planner.example.test');
       expect(await clientAuthenticates(client)).toBe(true);
+    });
+
+    it('tells a redirect change and a details change made together in one email', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId);
+      const { clientId } = created.app;
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'Planner Two', redirectUris: ['https://planner.example.test/two'] },
+        freshSignIn(),
+      );
+      expect(noticesFor(clientId).slice(1)).toEqual([
+        expect.objectContaining({
+          change: 'redirect_uris_changed',
+          added: 1,
+          removed: 1,
+          details: ['name'],
+          appName: 'Planner Two',
+        }),
+      ]);
+    });
+
+    it('keeps a name or redirect URI an older rule accepted when an edit sends it back unchanged', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId, {
+        ...NATIVE_PUBLIC_INPUT,
+        redirectUris: ['com.example.cli:/oauth/boardsesh'],
+      });
+      const { clientId } = created.app;
+      // As an app registered under older rules would have them.
+      const legacyName = 'Fingerboard ᏟLI';
+      const legacyRedirect = 'com.example.cli://legacy.example.test/cb';
+      await db
+        .update(oauthClient)
+        .set({ name: legacyName, redirectUris: [legacyRedirect] })
+        .where(eq(oauthClient.clientId, clientId));
+      const edited = await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        {
+          name: legacyName,
+          redirectUris: [legacyRedirect, 'com.example.cli:/oauth/new'],
+          privacyPolicyUrl: 'https://cli.example.test/privacy-2',
+        },
+        freshSignIn(),
+      );
+      expect(edited).toMatchObject({
+        name: legacyName,
+        redirectUris: [legacyRedirect, 'com.example.cli:/oauth/new'],
+        privacyPolicyUrl: 'https://cli.example.test/privacy-2',
+      });
+      // A new URI still meets today's rules, and so does a new name.
+      const refusedUri = await refusal(
+        runtime.registration.updateApp(
+          consoleDatabase,
+          developerId,
+          clientId,
+          { redirectUris: [legacyRedirect, 'com.example.cli://another.example.test/cb'] },
+          freshSignIn(),
+        ),
+      );
+      expect(refusedUri.message).toMatch(/has no host/);
+      const refusedName = await refusal(
+        runtime.registration.updateApp(
+          consoleDatabase,
+          developerId,
+          clientId,
+          { name: 'Fingerboard ᏟLI 2' },
+          undefined,
+        ),
+      );
+      expect(refusedName.message).toMatch(/cannot use "Ꮯ"/);
     });
 
     it('lets a developer who has just signed in make each change, and tells them by email after commit', async () => {
@@ -1456,6 +2030,72 @@ describe('partner app registration', () => {
       } finally {
         warn.mockRestore();
       }
+    });
+
+    it('refuses an edit to an app the managed policy does not describe before writing anything', async () => {
+      const developerId = await createDeveloper();
+      const created = await register(developerId);
+      const { clientId } = created.app;
+      // As a row set up outside registration could be: no scope list, so every provider scope.
+      await db.update(oauthClient).set({ scopes: null }).where(eq(oauthClient.clientId, clientId));
+      const refused = await refusal(
+        runtime.registration.updateApp(consoleDatabase, developerId, clientId, { name: 'Renamed' }, freshSignIn()),
+      );
+      expect(refused.reason).toBe('app_not_managed');
+      expect(refused.message).toContain('support@boardsesh.com');
+      const [row] = await db
+        .select({ name: oauthClient.name })
+        .from(oauthClient)
+        .where(eq(oauthClient.clientId, clientId));
+      expect(row.name).toBe(APP_INPUT.name);
+    });
+
+    it('never lists or edits an assistant known by a client metadata document, whoever it names', async () => {
+      const developerId = await createDeveloper();
+      const assistantId = `https://${randomUUID()}.example.test/oauth/client.json`;
+      await db.insert(oauthClient).values({
+        id: randomUUID(),
+        clientId: assistantId,
+        clientDiscoveryId: 'cimd',
+        userId: developerId,
+        redirectUris: ['http://127.0.0.1/callback'],
+      });
+      expect(await runtime.registration.listApps(consoleDatabase, developerId)).toEqual([]);
+      expect(
+        (
+          await refusal(
+            runtime.registration.updateApp(consoleDatabase, developerId, assistantId, { name: 'Mine' }, freshSignIn()),
+          )
+        ).reason,
+      ).toBe('not_found');
+    });
+
+    it('tells a developer whose only proof is the developer email open registration asks for', async () => {
+      const developerId = await createDeveloper({ verified: false });
+      const [developer] = await db.select({ email: users.email }).from(users).where(eq(users.id, developerId));
+      await db.insert(partnerDeveloperEmails).values({
+        userId: developerId,
+        email: developer.email,
+        requestedAt: new Date(),
+        verifiedAt: new Date(),
+      });
+      const created = await runtime.registration.createApp(consoleDatabase, developerId, APP_INPUT, {
+        requireEmailProof: true,
+      });
+      const { clientId } = created.app;
+      await runtime.registration.updateApp(
+        consoleDatabase,
+        developerId,
+        clientId,
+        { name: 'Proven Planner' },
+        undefined,
+      );
+      await runtime.registration.rotateSecret(consoleDatabase, developerId, clientId, freshSignIn());
+      expect(noticesFor(clientId).map((notice) => notice.change)).toEqual([
+        'app_registered',
+        'details_changed',
+        'secret_rotated',
+      ]);
     });
   });
 

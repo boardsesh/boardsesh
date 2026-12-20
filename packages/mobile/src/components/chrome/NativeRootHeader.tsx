@@ -85,11 +85,16 @@ export function NativeRootHeader({
   const frameWidth = useFrameSize((frame) => frame.width);
   const insets = useSafeAreaInsets();
   // The title view gets the free space between the two groups (see nativeTitleMaxWidth).
-  const centerMaxWidth = centerItemSides
-    ? nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides)
-    : centerActionWidths
-      ? nativeTitleMaxWidth(frameWidth, insets, centerActionWidths)
-      : undefined;
+  const resolveCenterMaxWidth = () => {
+    if (centerItemSides) {
+      return nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides);
+    }
+    if (centerActionWidths) {
+      return nativeTitleMaxWidth(frameWidth, insets, centerActionWidths);
+    }
+    return undefined;
+  };
+  const centerMaxWidth = resolveCenterMaxWidth();
   // Stable renderer identity across re-renders that change neither input: one
   // fewer header option that changes on every render of the screen (#6619).
   const hasCenterContent = centerContent != null;
@@ -111,7 +116,9 @@ export function NativeRootHeader({
   const controlsHeight = useRef(0);
   const hasControls = children != null;
   useLayoutEffect(() => {
-    if (!hasControls) controlsHeight.current = 0;
+    if (!hasControls) {
+      controlsHeight.current = 0;
+    }
     onHeightChange(controlsHeight.current);
   }, [onHeightChange, hasControls]);
   const measureControls = useCallback(

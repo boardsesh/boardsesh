@@ -95,8 +95,17 @@ export function SessionClimbsStoryItem({ row }: { row: WorkoutClimbsRow }) {
       return <WorkoutListSectionLabel kind="crew" count={row.count} />;
   }
 }
-export const sessionRowAssetId = (row: WorkoutClimbsRow) =>
-  row.type === 'tick' ? row.tick.climbUuid : row.type === 'set' ? row.climb.climbUuid : null;
+export const sessionRowAssetId = (row: WorkoutClimbsRow) => {
+  if (row.type === 'tick') {
+    return row.tick.climbUuid;
+  } else {
+    if (row.type === 'set') {
+      return row.climb.climbUuid;
+    } else {
+      return null;
+    }
+  }
+};
 export function SessionDetailStory({
   session,
   workout,
@@ -112,7 +121,9 @@ export function SessionDetailStory({
   const { rows } = useMemo(() => buildWorkoutClimbRows(session.ticks, workout), [session.ticks, workout]);
   const listRef = useRef<FlashListRef<WorkoutClimbsRow>>(null);
   const onLoad = useCallback(() => {
-    if (listRef.current) onInitialViewport(readFlashListViewport(listRef.current, rows));
+    if (listRef.current) {
+      onInitialViewport(readFlashListViewport(listRef.current, rows));
+    }
   }, [rows, onInitialViewport]);
   const renderItem = useCallback(({ item }: { item: WorkoutClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
   return (

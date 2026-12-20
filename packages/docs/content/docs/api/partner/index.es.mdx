@@ -1,0 +1,25 @@
+---
+title: "Referencia de la API para aplicaciones"
+description: "Explora la API REST con alcances y descarga su contrato OpenAPI 3.1."
+---
+
+
+import { CodeSample } from '@/components/code-sample';
+import { ApiOperationIndex } from '@/components/api-page';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"El registro es por invitación. Escribe a support@boardsesh.com para solicitar acceso."} />
+
+El host es https://api.boardsesh.com. /v1 usa un token Bearer opaco para el recurso https://api.boardsesh.com/v1. Los endpoints OAuth y sus metadatos son independientes del contrato REST. Esta referencia usa el mismo documento OpenAPI versionado que el backend.
+
+Genera un cliente o ejecuta la simulación Prism. Los ejemplos son ilustrativos. La simulación no autoriza aplicaciones, renueva tokens, mantiene instantáneas ni comprueba propietarios. Prueba esos flujos con tu cuenta.
+
+<a href="/openapi-partner.json" download>Descargar OpenAPI 3.1</a>
+
+<CodeSample id="mock" title={"Usa el contrato publicado"} />
+
+<ApiOperationIndex document="partner" lang="es" />
+
+[Resumen para desarrolladores](/es/developers)
+
+[Resumen](/es/api)

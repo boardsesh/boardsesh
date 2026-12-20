@@ -23,6 +23,8 @@ export const climbTypeDefs = /* GraphQL */ `
     description: String
     "Encoded hold positions and colors for lighting up the board"
     frames: String!
+    "External route identifier understood by the physical board controller. Null for boards that use the Boardsesh climb UUID directly."
+    controllerRouteUuid: ID
     "The angle the climber is browsing at. Named for the set angle historically, but every producer stamps the browsed angle here, and ticks, the queue and the BLE spill guard all key on that. See statsAngle for where the numbers below came from."
     angle: Int!
     "The angle the grade, ascents and quality on this climb were actually read from. Equals angle normally; differs when the browsed angle had no stats row and the climb own set angle supplied them: in a search that set ClimbSearchInput.crossAngleStats (issue #5405), in a by-name search on Woods, and on the Woods climb detail read (issue #5642). Null when the climb has no stats at any angle, i.e. a genuine project. Display only: show it beside the grade when it differs, never key on it. Deliberately absent from ClimbInput, so a queued climb carries no set-angle marker, because adding a field there means changing four lists at once (see queue-climb-field-contract.test.ts) and the marker is not worth that."
@@ -59,6 +61,8 @@ export const climbTypeDefs = /* GraphQL */ `
     published_at: String
     "ISO timestamp of when this climb row was created"
     created_at: String
+    "ISO timestamp of the climb's last edit. Set on the owner's drafts list (userClimbs with visibility DRAFT); null elsewhere."
+    updated_at: String
     "Number of animation frames encoded in the frames string. 1 for static climbs; >1 for variable-speed Aurora routes/circuits."
     framesCount: Int
     "Animation pace between frames, in Aurora's native unit (treated as milliseconds). 0 when not set."
@@ -168,6 +172,8 @@ export const climbTypeDefs = /* GraphQL */ `
     name: String!
     description: String
     frames: String!
+    "External route identifier understood by the physical board controller."
+    controllerRouteUuid: ID
     angle: Int!
     ascensionist_count: Int!
     difficulty: String!
@@ -286,6 +292,8 @@ export const climbTypeDefs = /* GraphQL */ `
     onlyWideClimbs: Boolean
     "Only show climbs that have a beta video"
     onlyWithBetaVideos: Boolean
+    "Only climbs carrying any of these rule tokens (method_footless, campus, no_match, ...)"
+    characteristicsAny: [String!]
     "Hold filter object: { holdId: 'ANY' | 'NOT', ... }"
     holdsFilter: JSON
     "Hide climbs the user has attempted (requires auth)"
@@ -324,6 +332,10 @@ export const climbTypeDefs = /* GraphQL */ `
     zoneBox: ZoneBoxInput
     "How the zone should match climb holds. Defaults to allHolds when omitted."
     zoneMode: ZoneMatchMode
+    "Occupied placement IDs from a confirmed Quantum controller roster. Controller identities are never sent."
+    occupiedPlacementIds: [Int!]
+    "Maximum occupied holds a climb may share: 0 for none, 1 for at most one. Omit to disable."
+    maxOccupiedOverlap: Int
   }
 
   """

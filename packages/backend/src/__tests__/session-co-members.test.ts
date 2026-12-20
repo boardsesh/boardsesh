@@ -482,7 +482,8 @@ describe('a fellow member of the session', () => {
       identityPolicyVersion: 1,
       seq: 1,
       name: 'Co-members climb',
-      confirmedAt: IN_SESSION,
+      // Keep wall history inside its window while older session ticks stay readable.
+      confirmedAt: new Date().toISOString(),
     });
     // A fellow member, so the session itself names the climber to them…
     expect(await rosterName(MEMBER, sessionId)).toBe(CLIMBER);
@@ -618,7 +619,9 @@ function summaryGraphSchema() {
   const graphSchema = buildSchema(typeDefs.join('\n'));
   const query = graphSchema.getQueryType();
   const participant = graphSchema.getType('SessionParticipant');
-  if (!query || !isObjectType(participant)) throw new Error('Session summary GraphQL types missing');
+  if (!query || !isObjectType(participant)) {
+    throw new Error('Session summary GraphQL types missing');
+  }
   query.getFields().sessionSummary.resolve = sessionQueries.sessionSummary;
   for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers.SessionParticipant)) {
     participant.getFields()[fieldName].resolve = resolver;

@@ -56,7 +56,9 @@ function declaredScreens(source: string): DeclaredScreen[] {
     const end = openings[position + 1] ?? code.indexOf('</Stack>', start);
     const element = code.slice(start, end === -1 ? undefined : end);
     const name = /\bname="([^"]+)"/.exec(element)?.[1];
-    if (!name) return;
+    if (!name) {
+      return;
+    }
     // A conditional presentation (`cond ? 'fullScreenModal' : 'modal'`) is read
     // by its first branch: every branch the app writes is a modal kind.
     const presentation = /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(element)?.[1] ?? null;
@@ -78,7 +80,9 @@ function resolveRouteFile(layoutDirectory: URL, routeName: string): URL | null {
     // Route names carry literal brackets (`join/[sessionId]`), which a URL
     // would percent-encode: resolve on the filesystem path instead.
     const path = `${fileURLToPath(layoutDirectory)}${candidate}`;
-    if (existsSync(path)) return new URL(`file://${path}`);
+    if (existsSync(path)) {
+      return new URL(`file://${path}`);
+    }
   }
   return null;
 }
@@ -98,12 +102,17 @@ describe('root modal routes and the launch update gate', () => {
     expect(rootModalRoutes.map(({ name }) => name).toSorted()).toEqual([
       'account',
       'boards',
+      'create-climb',
+      'import-logbook',
       'join/[sessionId]',
+      'logbook-arrival',
       'moderation',
       'moderation/spray-walls',
+      'moonboard-import',
       'onboarding',
       'play',
       'privacy-consent',
+      'profile-recap',
       'qa/brief',
       'qa/pick',
       'send-recovery',
@@ -127,7 +136,9 @@ describe('root modal routes and the launch update gate', () => {
       routeFile,
       `app/_layout.tsx declares the modal route "${name}" but no app/${name}.tsx, app/${name}/_layout.tsx or app/${name}/index.tsx exists; update this guard's route resolution`,
     ).not.toBeNull();
-    if (routeFile === null) return;
+    if (routeFile === null) {
+      return;
+    }
 
     expect(
       isHeldUntilLaunchReady(routeFile),
@@ -180,10 +191,10 @@ describe('root modal routes and the launch update gate', () => {
 
 // Nested stacks. A modal declared inside a tab's own stack is presented the
 // same way, so it has the same exposure, but only a hand-typed custom-scheme
-// URL reaches these two on a cold start and neither is wrapped today. They are
+// URL reaches this one on a cold start and it is not wrapped today. It is
 // pinned so that a NEW nested modal shows up here and gets a decision, rather
 // than being added unseen.
-const KNOWN_UNHELD_NESTED_MODALS = ['(tabs)/climbs/create', '(tabs)/record/summary'];
+const KNOWN_UNHELD_NESTED_MODALS = ['(tabs)/record/summary'];
 
 /** Every `_layout.tsx` under app/ except the root one, as a path relative to app/. */
 const NESTED_LAYOUTS = readdirSync(fileURLToPath(APP_DIR), { recursive: true, encoding: 'utf8' })
@@ -207,7 +218,9 @@ describe('modal routes declared in nested layouts', () => {
       const source = readFileSync(`${fileURLToPath(APP_DIR)}${layout}`, 'utf8');
       for (const { name } of modalScreens(source)) {
         const routeFile = resolveRouteFile(layoutDirectory, name);
-        if (routeFile === null || !isHeldUntilLaunchReady(routeFile)) unheld.push(`${directory}${name}`);
+        if (routeFile === null || !isHeldUntilLaunchReady(routeFile)) {
+          unheld.push(`${directory}${name}`);
+        }
       }
     }
     expect(

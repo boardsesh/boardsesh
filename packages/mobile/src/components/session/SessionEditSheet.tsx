@@ -3,7 +3,7 @@ import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typog
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { ResourcePrivacyControl } from '../privacy/ResourcePrivacyControl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, type TextInputInstance } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 import { SESSION_NAME_MAX_LENGTH, SESSION_NOTES_MAX_LENGTH } from '@boardsesh/shared-schema';
@@ -30,6 +30,8 @@ type SessionEditSheetProps = {
   currentName?: string | null;
   /** Current server recap (seeds the recap field). */
   currentNotes?: string | null;
+  /** Open with the keyboard on the name field (the Logbook's Rename). */
+  focusName?: boolean;
   onClose: () => void;
 };
 
@@ -48,7 +50,14 @@ function normalize(value: string): string | null {
  * toast would render behind the native sheet. The mutation hook invalidates the
  * session's detail + feeds, so the screen refreshes on its own.
  */
-export function SessionEditSheet({ visible, sessionId, currentName, currentNotes, onClose }: SessionEditSheetProps) {
+export function SessionEditSheet({
+  visible,
+  sessionId,
+  currentName,
+  currentNotes,
+  focusName = false,
+  onClose,
+}: SessionEditSheetProps) {
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
@@ -80,9 +89,19 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
+  // autoFocus would fire while the sheet is still off screen, so focus once it has presented.
+  const nameInputRef = useRef<TextInputInstance | null>(null);
+  const handlePresented = useCallback(() => {
+    if (focusName) {
+      nameInputRef.current?.focus();
+    }
+  }, [focusName]);
+
   const handleChangeName = useCallback(
     (text: string) => {
-      if (updateSession.isError) updateSession.reset();
+      if (updateSession.isError) {
+        updateSession.reset();
+      }
       setName(text);
     },
     [updateSession],
@@ -90,14 +109,18 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
 
   const handleChangeRecap = useCallback(
     (text: string) => {
-      if (updateSession.isError) updateSession.reset();
+      if (updateSession.isError) {
+        updateSession.reset();
+      }
       setRecap(text);
     },
     [updateSession],
   );
 
   const handleSave = useCallback(() => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      return;
+    }
     const nextName = normalize(name);
     const nextNotes = normalize(recap);
     const nameChanged = nextName !== normalize(currentName ?? '');
@@ -112,8 +135,12 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
     // Only send the fields that changed: an omitted field is left untouched
     // server-side, while an explicit null clears it.
     const input: { sessionId: string; name?: string | null; notes?: string | null } = { sessionId };
-    if (nameChanged) input.name = nextName;
-    if (notesChanged) input.notes = nextNotes;
+    if (nameChanged) {
+      input.name = nextName;
+    }
+    if (notesChanged) {
+      input.notes = nextNotes;
+    }
 
     updateSession.mutate(
       { input },
@@ -152,8 +179,32 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
     />
   );
 
+  const renderSaveFeedback = () => {
+    if (justSaved) {
+      return (
+        <Text variant="footnote" color={brandColors.success} style={styles.feedback}>
+          {t('detail.editSaved')}
+        </Text>
+      );
+    }
+    if (updateSession.isError) {
+      return (
+        <Text variant="footnote" color={brandColors.error} style={styles.feedback}>
+          {t('detail.editSaveFailed')}
+        </Text>
+      );
+    }
+    return null;
+  };
   return (
-    <Sheet visible={visible} snapPoints={MEDIUM_LARGE_SNAP_POINTS} scrollable onClose={onClose} header={header}>
+    <Sheet
+      visible={visible}
+      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      scrollable
+      onClose={onClose}
+      onPresented={handlePresented}
+      header={header}
+    >
       <View style={styles.body}>
         {sessionId ? <ResourcePrivacyControl kind="session" resourceId={sessionId} /> : null}
         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>
@@ -167,6 +218,7 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
           maxLength={SESSION_NAME_MAX_LENGTH}
           style={[styles.input, { backgroundColor: systemColors.fill, color: systemColors.label }]}
           returnKeyType="done"
+          ref={nameInputRef}
         />
 
         <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>
@@ -185,15 +237,7 @@ export function SessionEditSheet({ visible, sessionId, currentName, currentNotes
           {t('summary.commentHelper', { count: recap.length, max: SESSION_NOTES_MAX_LENGTH })}
         </Text>
 
-        {justSaved ? (
-          <Text variant="footnote" color={brandColors.success} style={styles.feedback}>
-            {t('detail.editSaved')}
-          </Text>
-        ) : updateSession.isError ? (
-          <Text variant="footnote" color={brandColors.error} style={styles.feedback}>
-            {t('detail.editSaveFailed')}
-          </Text>
-        ) : null}
+        {renderSaveFeedback()}
       </View>
     </Sheet>
   );

@@ -1,5 +1,5 @@
 import { getGradeColor } from '@boardsesh/board-constants';
-import { and, desc, eq, gte, lt, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { boardClimbEvents, users, userProfiles } from '@boardsesh/db/schema';
 import type { BoardHistoryPage, BoardPresenceClimb } from '@boardsesh/shared-schema';
@@ -7,10 +7,16 @@ import { db } from '../db/client';
 import { pubsub } from '../pubsub';
 import { redisClientManager } from '../redis/client';
 import { parsePostgresUtcTimestamp } from '../utils/postgres-timestamps';
-import { mergeBoardHistory } from '@boardsesh/board-presence';
+import {
+  BOARD_HISTORY_WINDOW_MS,
+  boardHistoryExpiresAt,
+  filterRecentBoardHistory,
+  isSupportedBoardClimb,
+  mergeBoardHistory,
+} from '@boardsesh/board-presence';
 import { logger } from '../utils/logger';
 
-export const HISTORY_TTL_SECONDS = 604_800;
+export const HISTORY_TTL_SECONDS = BOARD_HISTORY_WINDOW_MS / 1000;
 const selectedHistory = {
   climbUuid: boardClimbEvents.climbUuid,
   name: boardClimbEvents.name,
@@ -33,7 +39,7 @@ type HistoryRow = {
   name: string | null;
   grade: string | null;
   frames: string | null;
-  angle: number;
+  angle: number | null;
   setter: string | null;
   source: string;
   confirmedAt: string;
@@ -47,12 +53,21 @@ type HistoryRow = {
 };
 
 export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
-  const imported = row.source === 'kilter';
+  const imported = row.source === 'kilter' || row.source === 'aurora';
   // Postgres timestamps are UTC by convention; retain sub-millisecond ordering.
   const timestamp = row.confirmedAt.replace(' ', 'T');
   const sentAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(timestamp)
     ? `${timestamp}Z`
     : (parsePostgresUtcTimestamp(row.confirmedAt) ?? row.confirmedAt);
+  const resolveSource = () => {
+    if (row.source === 'aurora') {
+      return 'aurora' as const;
+    }
+    if (imported) {
+      return 'kilter' as const;
+    }
+    return 'boardsesh' as const;
+  };
   return {
     climbUuid: row.climbUuid,
     name: row.name,
@@ -61,7 +76,7 @@ export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
     frames: row.frames,
     angle: row.angle,
     setter: row.setter,
-    source: imported ? 'kilter' : 'boardsesh',
+    source: resolveSource(),
     seq: Number(row.seq),
     sentAt,
     sentByUserId: imported ? null : row.userId,
@@ -72,7 +87,9 @@ export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
 
 export function parseHistoryPageCursor(cursor: string, boardId: number): { timestamp: string; seq: number } {
   try {
-    if (cursor.length > 512) throw new Error('Too long');
+    if (cursor.length > 512) {
+      throw new Error('Too long');
+    }
     const decoded: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
     if (
       !Array.isArray(decoded) ||
@@ -83,8 +100,9 @@ export function parseHistoryPageCursor(cursor: string, boardId: number): { times
       !Number.isFinite(Date.parse(`${decoded[1].replace(' ', 'T')}Z`)) ||
       !Number.isSafeInteger(decoded[2]) ||
       decoded[2] < 1
-    )
+    ) {
       throw new Error('Invalid cursor');
+    }
     return { timestamp: decoded[1], seq: decoded[2] };
   } catch {
     throw new GraphQLError('Invalid history cursor', { extensions: { code: 'BAD_USER_INPUT' } });
@@ -95,6 +113,7 @@ export async function readBoardHistoryPage(
   boardId: number,
   limit = 50,
   before?: string | null,
+  includeAurora = false,
 ): Promise<BoardHistoryPage> {
   const pageSize = Math.min(100, Math.max(1, limit));
   const cursor = before ? parseHistoryPageCursor(before, boardId) : null;
@@ -106,6 +125,8 @@ export async function readBoardHistoryPage(
     .where(
       and(
         eq(boardClimbEvents.boardId, boardId),
+        inArray(boardClimbEvents.source, includeAurora ? ['boardsesh', 'kilter', 'aurora'] : ['boardsesh', 'kilter']),
+        gte(boardClimbEvents.confirmedAt, new Date(Date.now() - BOARD_HISTORY_WINDOW_MS).toISOString()),
         cursor
           ? or(
               lt(boardClimbEvents.confirmedAt, cursor.timestamp),
@@ -127,7 +148,10 @@ export async function readBoardHistoryPage(
   };
 }
 
-export async function readImportedRecentClimbs(boardId: number): Promise<BoardPresenceClimb[]> {
+export async function readImportedRecentClimbs(
+  boardId: number,
+  source: 'kilter' | 'aurora' = 'kilter',
+): Promise<BoardPresenceClimb[]> {
   const rows = await db
     .select(selectedHistory)
     .from(boardClimbEvents)
@@ -136,7 +160,7 @@ export async function readImportedRecentClimbs(boardId: number): Promise<BoardPr
     .where(
       and(
         eq(boardClimbEvents.boardId, boardId),
-        eq(boardClimbEvents.source, 'kilter'),
+        eq(boardClimbEvents.source, source),
         gte(boardClimbEvents.confirmedAt, new Date(Date.now() - HISTORY_TTL_SECONDS * 1000).toISOString()),
       ),
     )
@@ -145,8 +169,10 @@ export async function readImportedRecentClimbs(boardId: number): Promise<BoardPr
   return rows.map(historyRowToClimb);
 }
 
-function isImportedHistoryEntry(entry: unknown): entry is BoardPresenceClimb {
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+function isImportedHistoryEntry(entry: unknown, source: 'kilter' | 'aurora'): entry is BoardPresenceClimb {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    return false;
+  }
   const cachedEntry = entry as Record<string, unknown>;
   const nullableStringFields = [
     'queueItemUuid',
@@ -160,7 +186,7 @@ function isImportedHistoryEntry(entry: unknown): entry is BoardPresenceClimb {
     'sentByUserId',
   ];
   return (
-    cachedEntry.source === 'kilter' &&
+    cachedEntry.source === source &&
     typeof cachedEntry.climbUuid === 'string' &&
     typeof cachedEntry.sentAt === 'string' &&
     Number.isFinite(Date.parse(cachedEntry.sentAt)) &&
@@ -172,37 +198,39 @@ function isImportedHistoryEntry(entry: unknown): entry is BoardPresenceClimb {
   );
 }
 
-export async function readMergedRecentHistory(boardId: number): Promise<BoardPresenceClimb[]> {
-  const native = await pubsub.getRecentBoardClimbs(String(boardId));
-  let imported: BoardPresenceClimb[] | null = null;
+async function readImportedHistoryCache(boardId: number, source: 'kilter' | 'aurora'): Promise<BoardPresenceClimb[]> {
   if (redisClientManager.isRedisConnected()) {
     try {
-      const cached = await redisClientManager.getClients().publisher.get(`board:${boardId}:kilter-history`);
+      const cached = await redisClientManager.getClients().publisher.get(`board:${boardId}:${source}-history`);
       const parsed: unknown = cached ? JSON.parse(cached) : null;
-      if (Array.isArray(parsed) && parsed.every(isImportedHistoryEntry)) {
-        imported = parsed;
-      } else if (cached !== null) {
-        logger.warn('[BoardHistory] Invalid imported history cache; reading durable history', { boardId });
+      if (Array.isArray(parsed) && parsed.every((entry) => isImportedHistoryEntry(entry, source))) {
+        return parsed;
+      }
+      if (cached !== null) {
+        logger.warn('[BoardHistory] Invalid imported history cache; reading durable history', { boardId, source });
       }
     } catch {
       /* Durable history remains readable when Redis is unavailable. */
     }
   }
-  // Only the importer writes the cache, so a racing query cannot suppress its
-  // history-change broadcast or overwrite a newer committed cache snapshot.
-  imported ??= await readImportedRecentClimbs(boardId);
-  const cutoff = Date.now() - HISTORY_TTL_SECONDS * 1000;
-  let invalidTimestampCount = 0;
-  const recent = mergeBoardHistory(native, imported).filter((climb) => {
-    const timestamp = Date.parse(climb.sentAt);
-    if (!Number.isFinite(timestamp)) {
-      invalidTimestampCount++;
-      return false;
-    }
-    return timestamp >= cutoff;
-  });
+  // Only importers write caches, so racing reads cannot replace newer snapshots.
+  return readImportedRecentClimbs(boardId, source);
+}
+
+export async function readMergedRecentHistory(boardId: number, includeAurora = false): Promise<BoardPresenceClimb[]> {
+  const [native, kilter, aurora] = await Promise.all([
+    pubsub.getRecentBoardClimbs(String(boardId)),
+    readImportedHistoryCache(boardId, 'kilter'),
+    includeAurora ? readImportedHistoryCache(boardId, 'aurora') : Promise.resolve([]),
+  ]);
+  const imported = [...kilter, ...aurora];
+  const merged = mergeBoardHistory(
+    native.filter((climb) => isSupportedBoardClimb(climb) && (includeAurora || climb.source !== 'aurora')),
+    imported,
+  );
+  const invalidTimestampCount = merged.filter((climb) => boardHistoryExpiresAt(climb.sentAt) === null).length;
   if (invalidTimestampCount) {
     logger.warn('[BoardHistory] Skipped history with invalid timestamps', { boardId, invalidTimestampCount });
   }
-  return recent.slice(0, 50);
+  return filterRecentBoardHistory(merged, Date.now()).slice(0, 50);
 }

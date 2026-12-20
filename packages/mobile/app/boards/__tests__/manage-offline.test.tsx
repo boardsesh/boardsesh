@@ -68,6 +68,8 @@ const state = vi.hoisted(() => ({
   snapshotSourceAvailable: true,
   /** `offline-download-progress`. Defaults ON, like the real flag. */
   downloadProgressEnabled: true,
+  /** `add-board-wizard`. */
+  wizard: false,
   syncStatus: {
     isSyncing: false,
     progress: null as {
@@ -185,9 +187,15 @@ vi.mock('../../../src/components/board-discovery/AddBoardMenu', () => ({
       ),
     ),
 }));
+vi.mock('../../../src/components/board-discovery/AddBoardButton', () => ({
+  AddBoardButton: ({ onPress }: { onPress: () => void }) =>
+    createElement('button', { type: 'button', onClick: onPress }, 'add wizard'),
+}));
 const trackAddSelectedMock = vi.hoisted(() => vi.fn());
+const trackKindChosenMock = vi.hoisted(() => vi.fn());
 vi.mock('../../../src/lib/boards/board-picker-add-analytics', () => ({
   trackBoardPickerAddSelected: trackAddSelectedMock,
+  trackBoardKindChosen: trackKindChosenMock,
 }));
 
 /** The header's trailing item as the screen last set it, or null. */
@@ -238,11 +246,15 @@ vi.mock('@tanstack/react-query', async () => {
       const [asyncResult, setAsyncResult] = React.useState<{ key: string; data: unknown } | null>(null);
 
       React.useEffect(() => {
-        if (!isBootstrapQuery || !state.bootstrapQueryAsync || !enabled) return;
+        if (!isBootstrapQuery || !state.bootstrapQueryAsync || !enabled) {
+          return;
+        }
         let active = true;
         void Promise.resolve(queryFnRef.current()).then(
           (data) => {
-            if (active) setAsyncResult({ key: serializedKey, data });
+            if (active) {
+              setAsyncResult({ key: serializedKey, data });
+            }
           },
           () => {
             // Match React Query's failed new-key read: keep any prior-key cache,
@@ -341,8 +353,10 @@ vi.mock('../../../src/providers/theme-provider', () => ({
   }),
 }));
 vi.mock('../../../src/providers/feature-flags-provider', () => ({
+  useFeatureFlag: () => false,
   useOfflineDownloadsEnabled: () => true,
   useOfflineDownloadProgressEnabled: () => state.downloadProgressEnabled,
+  useAddBoardWizardEnabled: () => state.wizard,
 }));
 vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),
@@ -357,7 +371,9 @@ vi.mock('../../../src/lib/connectivity/use-connectivity', () => ({
 vi.mock('../../../src/hooks/use-current-user-id', () => ({
   useStoredUserId: (enabled: boolean) => {
     storedUserIdEnabledMock(enabled);
-    if (!enabled) return { userId: undefined, isLoading: false };
+    if (!enabled) {
+      return { userId: undefined, isLoading: false };
+    }
     return { userId: state.storedUserId, isLoading: state.isStoredUserIdLoading };
   },
 }));
@@ -503,6 +519,7 @@ beforeEach(() => {
   state.bootstrapMetadataRead = undefined;
   state.snapshotSourceAvailable = true;
   state.downloadProgressEnabled = true;
+  state.wizard = false;
   state.syncStatus = {
     isSyncing: false,
     progress: null,
@@ -1230,7 +1247,9 @@ describe('My Boards with no usable network list', () => {
 
     const plus = headerPlus();
     expect(plus).not.toBeNull();
-    if (!plus) return;
+    if (!plus) {
+      return;
+    }
     render(createElement(plus));
     fireEvent.click(screen.getByRole('button', { name: 'add spraywall' }));
     expect(trackAddSelectedMock).toHaveBeenCalledWith({ kind: 'spraywall', surface: 'manage' });
@@ -1239,7 +1258,33 @@ describe('My Boards with no usable network list', () => {
     // The gym map from here counts its own opening: no `from: 'picker'`.
     fireEvent.click(screen.getByRole('button', { name: 'add gym_map' }));
     expect(trackAddSelectedMock).toHaveBeenCalledWith({ kind: 'gym_map', surface: 'manage' });
-    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms', params: {} });
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/boards/gyms', params: {} });
+  });
+
+  // With the add-a-board wizard on, the + is one button to its step 1.
+  it('opens the wizard from a single + when the flag is on', () => {
+    state.wizard = true;
+    state.profileId = 'me';
+    state.myBoards = {
+      data: { boards: [board({ uuid: 'net-1', name: 'Network board' })] },
+      isLoading: false,
+      isError: false,
+      isRefetching: false,
+    };
+
+    render(createElement(ManageBoards));
+    const plus = headerPlus();
+    expect(plus).not.toBeNull();
+    if (!plus) {
+      return;
+    }
+    render(createElement(plus));
+    expect(screen.queryByRole('button', { name: 'add gym_map' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'add wizard' }));
+    expect(trackAddSelectedMock).toHaveBeenCalledWith({ kind: 'board', surface: 'manage' });
+    expect(trackKindChosenMock).not.toHaveBeenCalled();
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/boards/add', params: { entry: 'manage' } });
   });
 
   it('degrades to the downloaded list, not the error state, when the profile fails online', () => {
@@ -1546,8 +1591,11 @@ describe('My Boards: retrying the fast download (#4313)', () => {
       await act(async () => {
         confirmation.resolve(true);
       });
-      if (shouldRetry) await waitFor(() => expect(retryFastDownloadMock).toHaveBeenCalledTimes(1));
-      else expect(retryFastDownloadMock).not.toHaveBeenCalled();
+      if (shouldRetry) {
+        await waitFor(() => expect(retryFastDownloadMock).toHaveBeenCalledTimes(1));
+      } else {
+        expect(retryFastDownloadMock).not.toHaveBeenCalled();
+      }
     },
   );
 
@@ -1636,7 +1684,9 @@ describe('My Boards archived walls', () => {
     ];
     render(createElement(ManageBoards));
     const row = archived.rows.at(-1);
-    if (!row) throw new Error('archived row not rendered');
+    if (!row) {
+      throw new Error('archived row not rendered');
+    }
     return row;
   }
 
@@ -1720,7 +1770,9 @@ describe('unfinished spray walls in Manage', () => {
     state.profileId = 'me';
     render(createElement(ManageBoards));
     expect(state.myBoardsInputs.length).toBeGreaterThan(0);
-    for (const input of state.myBoardsInputs) expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    for (const input of state.myBoardsInputs) {
+      expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    }
   });
 
   it('opens the wizard instead of a download for a wall the list called unfinished once its live progress is gone', async () => {

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgTable, text, timestamp, jsonb, integer, boolean, index, uniqueIndex, primaryKey } from 'drizzle-orm/pg-core';
 import { oauthClient, oauthConnections } from '../auth/partner-oauth';
 import { users } from '../auth/users';
@@ -28,8 +29,18 @@ export const appWorkouts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     openedAt: timestamp('opened_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }),
+    /**
+     * When it finished: ended or auto-closed, or, for a workout that never ran
+     * (cancelled, expired, unstarted revoked), when it stopped. Retention
+     * scrubs those 7 days after this (`expireAppWorkoutBatch`).
+     */
     completedAt: timestamp('completed_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /**
+     * When retention removed the workout's text (notes and each block's label,
+     * instructions and reference). The row, its status and externalRef stay.
+     */
+    scrubbedAt: timestamp('scrubbed_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('app_workouts_external_ref_idx').on(table.clientId, table.userId, table.externalRef),
@@ -37,6 +48,12 @@ export const appWorkouts = pgTable(
     index('app_workouts_connection_status_idx').on(table.connectionId, table.status),
     index('app_workouts_app_user_status_idx').on(table.clientId, table.userId, table.status),
     index('app_workouts_expiry_idx').on(table.status, table.expiresAt),
+    // Only workouts retention may still scrub: it leaves the index once scrubbed.
+    index('app_workouts_retention_idx')
+      .on(table.completedAt)
+      .where(
+        sql`${table.scrubbedAt} IS NULL AND ${table.sessionId} IS NULL AND ${table.startedAt} IS NULL AND ${table.status} IN ('cancelled', 'expired', 'revoked')`,
+      ),
   ],
 );
 

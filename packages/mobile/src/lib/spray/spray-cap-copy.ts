@@ -67,7 +67,9 @@ export function sprayCapMessage(kind: SprayCapKind, t: SprayCapTranslator): stri
  * silently stops recognising the cap the first time somebody rewords an error.
  */
 export function sprayCapFromErrorCode(code: string | null | undefined): SprayCapKind | null {
-  if (!code) return null;
+  if (!code) {
+    return null;
+  }
   const entry = (Object.entries(SPRAY_CAP_CODES) as [SprayCapKind, string][]).find(([, value]) => value === code);
   return entry?.[0] ?? null;
 }

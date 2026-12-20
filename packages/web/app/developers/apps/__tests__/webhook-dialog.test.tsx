@@ -43,8 +43,10 @@ beforeEach(() => {
   configured = settings;
   onClose.mockReset();
   mocks.request.mockReset().mockImplementation(async (operation: string) => {
-    if (operation === 'SETTINGS') return { partnerWebhookSettings: configured };
-    if (operation === 'DELIVERIES')
+    if (operation === 'SETTINGS') {
+      return { partnerWebhookSettings: configured };
+    }
+    if (operation === 'DELIVERIES') {
       return {
         partnerWebhookDeliveries: [
           {
@@ -59,8 +61,13 @@ beforeEach(() => {
           },
         ],
       };
-    if (operation === 'TEST') return { testPartnerWebhook: 'event-test' };
-    if (operation === 'ROTATE') return { rotatePartnerWebhookSecret: { settings, secret: 'new-signing-secret' } };
+    }
+    if (operation === 'TEST') {
+      return { testPartnerWebhook: 'event-test' };
+    }
+    if (operation === 'ROTATE') {
+      return { rotatePartnerWebhookSecret: { settings, secret: 'new-signing-secret' } };
+    }
     return { updatePartnerWebhook: { settings, secret: null } };
   });
 });
@@ -77,6 +84,27 @@ describe('developer webhook settings', () => {
     expect(screen.queryByRole('textbox', { name: 'Webhook signing secret' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send test delivery' }));
     expect(await screen.findByText('Test delivery queued. Refresh the delivery list to see its result.')).toBeTruthy();
+    expect(mocks.request).toHaveBeenCalledWith('TEST', { clientId: 'app' });
+  });
+
+  it('asks a saved endpoint for its verification before deliveries start', async () => {
+    configured = { ...settings, enabled: false, disabledReason: 'verification_pending' };
+    show();
+    await ready();
+    expect(
+      screen.getByText(
+        'Deliveries start once this endpoint passes verification. Add the signing secret to your receiver, then send a verification delivery. Your endpoint must answer it with any 2xx within 5 seconds.',
+      ),
+    ).toBeTruthy();
+    expect((screen.getByRole('switch', { name: 'Enable deliveries' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Send test delivery' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Disable deliveries' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification delivery' }));
+    expect(
+      await screen.findByText(
+        'Verification delivery queued. Refresh the delivery list to see its result. Deliveries start after a 2xx.',
+      ),
+    ).toBeTruthy();
     expect(mocks.request).toHaveBeenCalledWith('TEST', { clientId: 'app' });
   });
 

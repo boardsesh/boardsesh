@@ -7,12 +7,12 @@ type FakeClient = Client & {
   emit: (payload: Parameters<NonNullable<Sink['next']>>[0]) => void;
   emitError: (err: unknown) => void;
   emitComplete: () => void;
-  unsubscribe: ReturnType<typeof vi.fn>;
+  unsubscribe: ReturnType<typeof vi.fn<() => void>>;
 };
 
 function makeFakeClient(): FakeClient {
   let currentSink: Sink | null = null;
-  const unsubscribe = vi.fn();
+  const unsubscribe = vi.fn<() => void>();
   const client = {
     subscribe: (_op: unknown, sink: Sink) => {
       currentSink = sink;
@@ -48,6 +48,49 @@ describe('execute', () => {
     client.emitComplete();
     await expect(promise).resolves.toEqual({ ok: true });
     expect(client.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('uses a one-shot result even if the server never sends complete', async () => {
+    const client = makeFakeClient();
+    const promise = execute<{ ok: boolean }>(
+      client,
+      { query: 'mutation Foo { ok }' },
+      {
+        timeoutMs: 100,
+        resolveOnNext: true,
+      },
+    );
+    const result = expect(promise).resolves.toEqual({ ok: true });
+
+    client.emit({ data: { ok: true } });
+    vi.advanceTimersByTime(100);
+
+    await result;
+    expect(client.unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a one-shot result with both data and GraphQL errors', async () => {
+    const client = makeFakeClient();
+    const promise = execute(client, { query: 'mutation Foo { ok }' }, { resolveOnNext: true });
+
+    client.emit({ data: { ok: true }, errors: [{ message: 'bad', extensions: { code: 'X' } }] });
+
+    await expect(promise).rejects.toMatchObject({ extensions: { code: 'X' } });
+  });
+
+  it('cleans up when a one-shot result arrives during subscribe', async () => {
+    const client = makeFakeClient();
+    vi.spyOn(client, 'subscribe').mockImplementation((_operation, sink) => {
+      sink.next({ data: { ok: true } });
+      return client.unsubscribe;
+    });
+
+    const promise = execute(client, { query: 'mutation Foo { ok }' }, { timeoutMs: 100, resolveOnNext: true });
+    const result = expect(promise).resolves.toEqual({ ok: true });
+    vi.advanceTimersByTime(100);
+
+    await result;
+    expect(client.unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('rejects with GraphQLOperationError when next() carries errors', async () => {
@@ -185,6 +228,35 @@ describe('execute — rate-limit retry (#2655)', () => {
       retryAfterMs: 1000,
       operationName: 'Foo',
     });
+  });
+
+  it('clears the retry timer when the client getter rejects a retired transport', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, subscribeSpy } = makeScriptedClient([rateLimited(1)]);
+      let isCurrent = true;
+      const promise = execute(
+        () => {
+          if (!isCurrent) {
+            throw new Error('Connection retired');
+          }
+          return client;
+        },
+        { query: 'mutation Foo { ok }' },
+        {
+          sleep: async () => {
+            isCurrent = false;
+          },
+          rateLimitJitterMs: 0,
+        },
+      );
+
+      await expect(promise).rejects.toThrow('Connection retired');
+      expect(subscribeSpy).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('caps the retry wait at maxRateLimitDelayMs', async () => {

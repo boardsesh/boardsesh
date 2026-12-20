@@ -22,6 +22,11 @@ import { startBatchSchedules } from './services/batch-schedules';
 import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
+import { startDirectoryReportSweep } from './services/directory-report-sweep';
+import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
+import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
+import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
+import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
 import { startPartnerOAuthSweep } from './services/partner-oauth-sweep';
 import { startPartnerConnectionNotices } from './services/partner-connection-notices';
@@ -48,13 +53,15 @@ async function main() {
   // otherwise throws one fixed code and the process exits; after an authority
   // switch it boots inert instead (docs/auth/better-auth-identity-mirror.md).
   const identityMirror = await qualifyIdentityMirrorAtStartup();
-  if (identityMirror?.state === 'qualified')
+  if (identityMirror?.state === 'qualified') {
     logger.info(`[IdentityMirror] Qualified at writer epoch ${identityMirror.authority.epoch}`);
-  else if (identityMirror?.state === 'inert')
-    // An error, so Sentry records every boot in this state.
+  } else if (identityMirror?.state === 'inert')
+  // An error, so Sentry records every boot in this state.
+  {
     logger.error(
       `[IdentityMirror] Inert (${identityMirror.reason}): mirrored credential writes refuse until a redeploy with AUTH_IDENTITY_MIRROR=off or the current CURRENT_STORE_AUTH_WRITER_EPOCH`,
     );
+  }
 
   // The durable job queue (docs/integrations/partner-workouts-internal.md, "The job queue").
   //
@@ -70,6 +77,13 @@ async function main() {
   // erasure) must never find the queue missing. A missed erasure enqueue
   // cannot be recovered once the user row is gone.
   const jobQueue = await startJobQueue();
+  // The `directory-reports` flag's first answer, before anything that reads it
+  // without waiting starts: the server's mutations and the push worker
+  // (services/directory-reports-flag.ts). Kept warm from here on. Never throws.
+  await startDirectoryReportsFlagRefresh();
+  // One line saying whether new partner app registration starts open or
+  // paused, and why (services/partner-registration-flag.ts). Never throws.
+  await logPartnerRegistrationStateAtBoot();
   const { wss, httpServer, cleanupIntervals, shutdownServices } = await startServer();
   await startSprayDetectionMaintenance(jobQueue);
   await startSprayDetectionNotifications(jobQueue);
@@ -89,6 +103,20 @@ async function main() {
   // table as last refreshed, or the old aggregation for a board never built.
   await startClimbPopularityRefresh(jobQueue).catch((error: unknown) => {
     logger.error('[ClimbPopularity] Could not register the refresh job', { error });
+  });
+  // Not fatal: without the sweep, reports wait for the next replica that
+  // registers it: no reminders, no hand-off to the admin queue, no digest.
+  await startDirectoryReportSweep(jobQueue).catch((error: unknown) => {
+    logger.error('[DirectoryReports] Could not register the sweep job', { error });
+  });
+  // Not fatal: without the sweep, finished logbook imports send no "logbook is in"
+  // push until a replica registers it. The imports themselves are unaffected.
+  await startLogbookArrivalSweep(jobQueue).catch((error: unknown) => {
+    logger.error('[LogbookArrival] Could not register the sweep job', { error });
+  });
+  // Not fatal: without it no year recap push goes out until a replica registers it.
+  await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {
+    logger.error('[YearRecapPush] Could not register the sweep job', { error });
   });
   // Not fatal: without the job, summaries still follow every climb added or
   // removed through the app; only upstream grade drift and synced circuits wait.
@@ -130,7 +158,9 @@ async function main() {
   let shuttingDown = false;
 
   async function shutdown() {
-    if (shuttingDown) return;
+    if (shuttingDown) {
+      return;
+    }
     shuttingDown = true;
 
     logger.info('\nShutting down Boardsesh Daemon...');
@@ -166,8 +196,11 @@ async function main() {
         // argument rather than by throwing. Log it, but resolve either way:
         // everything after the await — Redis disconnect, DB pool close, Sentry
         // flush — has to run regardless, and rejecting would skip all of it.
-        if (closeError) logger.warn('HTTP server close reported an error:', closeError);
-        else logger.info('HTTP server closed');
+        if (closeError) {
+          logger.warn('HTTP server close reported an error:', closeError);
+        } else {
+          logger.info('HTTP server closed');
+        }
         resolve();
       });
     });
@@ -200,8 +233,11 @@ async function main() {
     await new Promise<void>((resolve) => {
       wss.close((closeError) => {
         // Same contract as the HTTP close above: surface the error, keep going.
-        if (closeError) logger.warn('WebSocket server close reported an error:', closeError);
-        else logger.info('WebSocket server closed');
+        if (closeError) {
+          logger.warn('WebSocket server close reported an error:', closeError);
+        } else {
+          logger.info('WebSocket server closed');
+        }
         resolve();
       });
     });

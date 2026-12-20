@@ -83,7 +83,9 @@ export function assertAngleForType(type: ProposalTypeName, angle: number | null 
  * send their current view and drops it here rather than rejecting the report.
  */
 export function normalizeAngleForType(type: ProposalTypeName, angle: number | null | undefined): number | null {
-  if (type === 'classic' || type === 'hide') return null;
+  if (type === 'classic' || type === 'hide') {
+    return null;
+  }
   return angle ?? null;
 }
 
@@ -179,7 +181,9 @@ export async function assertSprayProposalAllowed(
   executor: ProposalExecutor = db,
 ): Promise<void> {
   const { climbUuid, boardType, type, proposedValue } = params;
-  if (boardType !== 'spray' || type === 'hide') return;
+  if (boardType !== 'spray' || type === 'hide') {
+    return;
+  }
 
   const [wall] = await executor
     .select({ archivedAt: dbSchema.sprayWalls.archivedAt })
@@ -191,7 +195,9 @@ export async function assertSprayProposalAllowed(
     throw new GraphQLError(SPRAY_WALL_ARCHIVED_MESSAGE, { extensions: { code: SPRAY_WALL_ARCHIVED_CODE } });
   }
 
-  if (type !== 'grade') return;
+  if (type !== 'grade') {
+    return;
+  }
   const [onScale] = await executor
     .select({ difficulty: dbSchema.boardDifficultyGrades.difficulty })
     .from(dbSchema.boardDifficultyGrades)
@@ -525,7 +531,9 @@ async function ownerFiledSprayGrade(
   filedByActor: boolean,
   executor: ProposalExecutor,
 ): Promise<boolean> {
-  if (!filedByActor || proposal.type !== 'grade' || proposal.boardType !== 'spray') return false;
+  if (!filedByActor || proposal.type !== 'grade' || proposal.boardType !== 'spray') {
+    return false;
+  }
   return isSprayWallOwnerOfClimb(proposal.climbUuid, actorId, executor);
 }
 
@@ -548,7 +556,9 @@ export async function runAutoApproval(
     const shouldApprove =
       (await ownerFiledSprayGrade(proposal, actorId, options.filedByActor === true, tx)) ||
       (await checkAutoApproval(proposal.id, required, tx));
-    if (!shouldApprove) return null;
+    if (!shouldApprove) {
+      return null;
+    }
 
     const [row] = await tx
       .update(dbSchema.climbProposals)
@@ -556,13 +566,17 @@ export async function runAutoApproval(
       .where(and(eq(dbSchema.climbProposals.id, proposal.id), eq(dbSchema.climbProposals.status, 'open')))
       .returning();
 
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
 
     await applyProposalEffect(proposal, tx);
     return row;
   });
 
-  if (!approved) return proposal;
+  if (!approved) {
+    return proposal;
+  }
 
   proposal.status = 'approved';
   proposal.resolvedAt = approved.resolvedAt;

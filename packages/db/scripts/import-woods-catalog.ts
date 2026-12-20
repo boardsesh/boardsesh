@@ -76,11 +76,16 @@ async function importWoodsCatalog() {
   // into packages/db. Falls back to process.cwd() when the script is run
   // directly (plain tsx), where the two are the same directory.
   const invocationCwd = process.env.INIT_CWD ?? process.cwd();
-  const catalogDir = positional
-    ? path.resolve(invocationCwd, positional)
-    : envDir
-      ? path.resolve(invocationCwd, envDir)
-      : DEFAULT_DIR;
+  const resolveCatalogDir = () => {
+    if (positional) {
+      return path.resolve(invocationCwd, positional);
+    }
+    if (envDir) {
+      return path.resolve(invocationCwd, envDir);
+    }
+    return DEFAULT_DIR;
+  };
+  const catalogDir = resolveCatalogDir();
 
   if (!fs.existsSync(catalogDir) || !fs.statSync(catalogDir).isDirectory()) {
     console.error(`❌ Catalog directory not found: ${catalogDir}`);
@@ -178,15 +183,21 @@ async function importWoodsCatalog() {
           continue;
         }
         mappedCount++;
-        if (mapped.difficultyClamped) clampedGrades++;
-        if (mapped.difficulty === null) unmappedGrades++;
+        if (mapped.difficultyClamped) {
+          clampedGrades++;
+        }
+        if (mapped.difficulty === null) {
+          unmappedGrades++;
+        }
 
         const statsKey = `${mapped.uuid}:${mapped.angle}`;
         // Two catalog problems that agree on name|author|holds AND angle are the
         // same climb listed twice — they collapse onto one row here (last wins).
         // Counted so the "problems in the files" vs "climbs in the database" gap
         // is visible in the summary instead of looking like dropped data.
-        if (statsByKey.has(statsKey)) duplicateProblems++;
+        if (statsByKey.has(statsKey)) {
+          duplicateProblems++;
+        }
 
         climbByUuid.set(mapped.uuid, {
           uuid: mapped.uuid,

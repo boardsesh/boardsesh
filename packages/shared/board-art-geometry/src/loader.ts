@@ -24,10 +24,10 @@ import { BOARD_ART_GEOMETRY_SHARDS_ASYNC } from './shards-async';
  *
  * ## Web is asynchronous
  *
- * Metro's `require` is synchronous, so those literal `require` calls put all 51
+ * Metro's `require` is synchronous, so those literal `require` calls put all 55
  * shards in the bundle even though each thunk around them is lazy. That is
- * tolerable in a binary the user already installed; it is 4.4 MB of a browser
- * app's first load, for polygons of fifty boards the reader is not on. So the
+ * tolerable in a binary the user already installed; on web it adds every board's
+ * polygons to the first load while the reader is looking at just one wall. So the
  * web build resolves `./generated/shards` to `shards.web.ts`, which leaves
  * `BOARD_ART_GEOMETRY_SHARDS` empty and fills `BOARD_ART_GEOMETRY_SHARDS_ASYNC`
  * with `import()` thunks that Metro emits as one chunk per board.
@@ -131,10 +131,14 @@ export function loadBoardArtGeometry(query: BoardArtGeometryQuery): BoardArtGeom
   // Runtime geometry outranks everything, including a memoised `null` — see
   // `runtimeGeometry`.
   const runtime = runtimeGeometry.get(key);
-  if (runtime) return runtime;
+  if (runtime) {
+    return runtime;
+  }
 
   const cached = shardCache.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const shard = BOARD_ART_GEOMETRY_SHARDS[key];
   if (shard) {
@@ -146,7 +150,9 @@ export function loadBoardArtGeometry(query: BoardArtGeometryQuery): BoardArtGeom
   // No synchronous shard. On web that is the normal case for a key the async
   // map does cover — the chunk is still downloading, so answer "not yet" WITHOUT
   // caching, and let `prefetchBoardArtGeometry` fill the cache when it lands.
-  if (BOARD_ART_GEOMETRY_SHARDS_ASYNC?.[key]) return null;
+  if (BOARD_ART_GEOMETRY_SHARDS_ASYNC?.[key]) {
+    return null;
+  }
 
   // Unknown keys can come from public URL parameters. The catalogue lookup is
   // already O(1); caching misses would retain one entry per arbitrary ID forever.
@@ -165,8 +171,12 @@ export function loadBoardArtGeometry(query: BoardArtGeometryQuery): BoardArtGeom
 export function boardArtGeometryPending(query: BoardArtGeometryQuery): boolean {
   const key = boardArtGeometryKey(query);
   // Registered runtime geometry is already in hand, so nothing is in flight.
-  if (runtimeGeometry.has(key)) return false;
-  if (shardCache.has(key)) return false;
+  if (runtimeGeometry.has(key)) {
+    return false;
+  }
+  if (shardCache.has(key)) {
+    return false;
+  }
   return Boolean(BOARD_ART_GEOMETRY_SHARDS_ASYNC?.[key]);
 }
 
@@ -187,16 +197,24 @@ export function boardArtGeometryPending(query: BoardArtGeometryQuery): boolean {
 export async function prefetchBoardArtGeometry(query: BoardArtGeometryQuery): Promise<BoardArtGeometry | null> {
   const key = boardArtGeometryKey(query);
   const runtime = runtimeGeometry.get(key);
-  if (runtime) return runtime;
+  if (runtime) {
+    return runtime;
+  }
 
   const cached = shardCache.get(key);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const inFlight = pendingShards.get(key);
-  if (inFlight) return inFlight;
+  if (inFlight) {
+    return inFlight;
+  }
 
   const asyncShard = BOARD_ART_GEOMETRY_SHARDS_ASYNC?.[key];
-  if (!asyncShard) return loadBoardArtGeometry(query);
+  if (!asyncShard) {
+    return loadBoardArtGeometry(query);
+  }
 
   const loading = asyncShard()
     .then((geometry) => {
@@ -232,7 +250,7 @@ export async function prefetchBoardArtGeometry(query: BoardArtGeometryQuery): Pr
 
 /**
  * How bright one board config's wall is, for `veilOpacityFor`. Eager: the whole
- * table is 51 rows of two numbers, and the veil decision is made before any
+ * table is 55 rows of two numbers, and the veil decision is made before any
  * shard is needed.
  */
 export function getWallLightness(query: BoardArtGeometryQuery): WallLightness | null {

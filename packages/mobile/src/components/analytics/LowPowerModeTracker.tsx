@@ -24,7 +24,9 @@ export function LowPowerModeTracker(): null {
     let heardFromListener = false;
     isLowPowerModeEnabledAsync()
       .then((lowPowerMode) => {
-        if (!cancelled && !heardFromListener) registerLowPowerMode(lowPowerMode);
+        if (!cancelled && !heardFromListener) {
+          registerLowPowerMode(lowPowerMode);
+        }
       })
       .catch(() => {
         // No power-state API on this platform: leave the property unset rather

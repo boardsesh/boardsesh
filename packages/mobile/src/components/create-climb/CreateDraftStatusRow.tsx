@@ -31,21 +31,16 @@ export const RESERVED_LINE_HEIGHT = 16;
  * working. Reserving the height keeps the chrome constant, which also stops the
  * content below shifting as the line comes and goes.
  */
-export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
-  status,
-  announce,
-}: CreateDraftStatusRowProps) {
-  const { systemColors, brandColors } = useTheme();
-
-  const color =
-    status?.tone === 'error'
-      ? brandColors.error
-      : status?.tone === 'warning'
-        ? brandColors.warning
-        : systemColors.secondaryLabel;
-
-  // Speak only on a TRANSITION into an announce-worthy state, and never on first
-  // paint (opening an already-saved draft should not narrate itself).
+/**
+ * Speak a status line only on a TRANSITION into an announce-worthy state, and
+ * never on first paint (opening an already-saved draft should not narrate
+ * itself). Returns the line's text. Shared by this row and the editor's top bar,
+ * whose subtitle now carries the line.
+ */
+export function useDraftStatusAnnouncement(
+  status: DraftStatusView | null,
+  announce: (text: string) => void,
+): string | null {
   const lastTextRef = useRef<string | null>(null);
   const statusText = status?.text ?? null;
   const shouldAnnounce = status?.announce ?? false;
@@ -58,9 +53,29 @@ export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
       announce('');
       return;
     }
-    if (previousText === null || previousText === statusText) return;
+    if (previousText === null || previousText === statusText) {
+      return;
+    }
     announce(statusText);
   }, [statusText, shouldAnnounce, announce]);
+  return statusText;
+}
+
+export const CreateDraftStatusRow = memo(function CreateDraftStatusRow({
+  status,
+  announce,
+}: CreateDraftStatusRowProps) {
+  const { systemColors, brandColors } = useTheme();
+
+  const resolveColor = () => {
+    if (status?.tone === 'error') {
+      return brandColors.error;
+    }
+    return status?.tone === 'warning' ? brandColors.warning : systemColors.secondaryLabel;
+  };
+  const color = resolveColor();
+
+  const statusText = useDraftStatusAnnouncement(status, announce);
 
   return (
     <View style={statusRowStyles.row} testID="create-draft-status-row">

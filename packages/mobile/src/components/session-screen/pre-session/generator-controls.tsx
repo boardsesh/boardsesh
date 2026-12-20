@@ -19,6 +19,7 @@ import { Stepper } from '../../Stepper';
 import { SwitchRow } from '../../SwitchRow';
 import { RestLengthPicker } from '../../queue-control/RestLengthPicker';
 import { Text } from '../../Text';
+import { MaterialDesignIcon } from '../../MaterialDesignIcon';
 import { useTheme } from '../../../providers/theme-provider';
 import { createVariantComponent, selectByVariant } from '../../../theme/variants';
 import { hapticSelection } from '../../../lib/haptics';
@@ -32,16 +33,22 @@ import { iosSystemColors } from '../../../theme/ios-colors';
 type Translate = (key: string) => string;
 
 export function getDefaultTargetGrade(boardName: BoardName | null): number {
-  if (!boardName) return 15;
+  if (!boardName) {
+    return 15;
+  }
   const grades = getGradesForBoard(boardName);
-  if (grades.length === 0) return 15;
+  if (grades.length === 0) {
+    return 15;
+  }
   return grades[Math.floor(grades.length / 2)].difficulty_id;
 }
 
 // Map the board-config grade table (snake_case BoulderGrade) onto the GraphQL
 // Grade shape GradeSingleSelectRail consumes.
 export function toRailGrades(boardName: BoardName | null): Grade[] {
-  if (!boardName) return [];
+  if (!boardName) {
+    return [];
+  }
   return getGradesForBoard(boardName).map((grade) => ({
     difficultyId: grade.difficulty_id,
     name: grade.difficulty_name,
@@ -71,11 +78,27 @@ type ChipProps = {
 export const Chip = createVariantComponent('Chip', { liquidGlass: ChipGlass, material: ChipMaterial });
 
 function ChipMaterial({ label, selected, onPress, accessibilityLabel, hitSlop, disabled = false }: ChipProps) {
+  const { m3 } = useTheme();
   return (
     <PaperChip
       mode="flat"
       selected={selected}
-      showSelectedCheck
+      // Paper's automatic selected check bypasses its configured icon renderer.
+      showSelectedCheck={false}
+      icon={
+        selected
+          ? ({ size }) => (
+              <MaterialDesignIcon
+                name="check"
+                size={size}
+                color={disabled ? m3.onSurfaceDisabled : m3.onSecondaryContainer}
+                aria-hidden
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            )
+          : undefined
+      }
       disabled={disabled}
       hitSlop={hitSlop}
       onPress={() => {

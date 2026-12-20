@@ -33,6 +33,10 @@
       "title": "L'enregistrement d'apps est en pause",
       "body": "Boardsesh a mis les apps partenaires en pause un instant. Réessaie dans une minute."
     },
+    "banned": {
+      "title": "Ce compte ne peut pas utiliser la console",
+      "body": "Boardsesh a banni ce compte de la console développeur et suspendu ses apps. Si tu penses que c'est une erreur, écris à {{email}}."
+    },
     "failed": {
       "title": "Tes apps ne se sont pas chargées",
       "body": "Vérifie ta connexion et réessaie.",
@@ -63,6 +67,18 @@
     "connections_other": "{{count}} grimpeurs connectés sur {{max}}",
     "newPerDay": "Jusqu'à {{count}} nouveaux grimpeurs par jour",
     "registeredTerm": "Enregistrée",
+    "terms": {
+      "term": "Conditions pour les développeurs",
+      "accepted": "Version {{version}}",
+      "none": "Aucune acceptée pour l'instant",
+      "outdated": {
+        "title": "Nouvelles conditions pour les développeurs",
+        "body": "Cette app n'a pas accepté les conditions pour les développeurs actuelles. Certaines fonctions de l'API en ont besoin."
+      },
+      "read": "Lis les conditions (s'ouvrent dans un nouvel onglet)",
+      "accept": "Accepter les conditions actuelles",
+      "accepting": "Acceptation…"
+    },
     "suspended": {
       "title": "Suspendue par Boardsesh",
       "body": "Cette app ne reçoit aucun token et ne peut être ni modifiée ni supprimée. Raison : {{reason}}",
@@ -143,7 +159,8 @@
   },
   "toasts": {
     "saved": "Modifications enregistrées",
-    "deleted": "{{app}} supprimée"
+    "deleted": "{{app}} supprimée",
+    "termsAccepted": "Conditions actuelles acceptées pour {{app}}"
   },
   "errors": {
     "busy": "Boardsesh est occupé. Réessaie dans quelques secondes.",
@@ -151,6 +168,11 @@
     "gone": "Cette app n'existe plus. La liste a été actualisée.",
     "suspended": "Boardsesh a suspendu cette app, elle ne peut donc pas être modifiée.",
     "emailNotVerified": "Vérifie ton adresse e-mail avant d'enregistrer une app.",
+    "registrationPaused": "L'enregistrement de nouvelles apps est en pause pour le moment. Tes apps continuent de fonctionner et tu peux toujours les modifier. Réessaie plus tard.",
+    "registrationLimitReached": "Ce compte a enregistré {{apps}} apps au cours des {{days}} derniers jours, soit la limite. Les apps supprimées comptent aussi, alors réessaie plus tard.",
+    "appNameReserved": "Ce nom d'app est trop proche d'un nom que Boardsesh protège. Si tu as le droit de l'utiliser, écris à {{email}}.",
+    "publisherNameReserved": "Ce nom d'éditeur est trop proche d'un nom que Boardsesh protège. Si tu as le droit de l'utiliser, écris à {{email}}.",
+    "appNotManaged": "Boardsesh gère les réglages de cette app, ils ne peuvent donc pas être modifiés ici. Écris à {{email}}.",
     "generic": "Une erreur est survenue. Réessaie."
   },
   "signInAgain": {
@@ -173,7 +195,7 @@
       "items": {
         "purpose": "Use what a climber shares only for the features they connected your app for.",
         "noSale": "Don’t sell or rent it, and don’t share it with anyone for advertising, profiling or data brokering.",
-        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it.",
+        "setterClimbs": "A tick comes with the climb it is on, including a draft or an unlisted climb someone else set. That detail is there so the climber can see their own logbook. Don’t publish it, show it to other people or build a list of climbs from it. The one exception is the climb image of a tick the climber shares. “Climb images” says what counts as sharing.",
         "delete": "Delete a climber’s Boardsesh data when they disconnect your app or ask you to, unless they ask you to keep it.",
         "privacyPolicy": "Have a privacy policy that says what you do with Boardsesh data, and register its link with your app. Climbers see it before they approve.",
         "security": "Keep tokens and client secrets on your server or in the device’s secure storage, never in a URL or a log. If you learn that one leaked, or that someone reached climbers’ data without permission, tell us at legal@boardsesh.com within 72 hours."
@@ -188,6 +210,15 @@
         "service": "Board control, sessions and the climb catalogue are not part of the API. An app whose accounts, climbing, board control or sessions run on Boardsesh’s servers needs our written permission, which we don’t currently give."
       }
     },
+    "images": {
+      "title": "Climb images",
+      "items": {
+        "mark": "Climb images from the Boardsesh image API carry the Boardsesh mark. Show each image whole, and don’t crop, cover, blur or remove the mark. If you draw climb images yourself from data you got from Boardsesh, through the API or the nightly snapshots, show the Boardsesh mark or the words “Climb data from Boardsesh” with each image.",
+        "source": "Get climb images only from the image API. Don’t use Boardsesh’s other image addresses in your app or service.",
+        "sharing": "You may show a climb image to other people only when the climber shares that tick. Sharing means the climber chooses to share each tick with an action in your app, such as a share button. A feed that is public by default is not sharing. Don’t collect the climb images you show to other people into a list, gallery or catalogue of climbs. You may show climbers their own climb images in your app, for example as thumbnails in their logbook.",
+        "expiry": "Fetch an image again after its expiry time. When the API stops returning an image, stop showing the copies your app or service hosts or serves. This doesn’t cover copies the climber already shared outside your app."
+      }
+    },
     "names": {
       "title": "Names and trademarks",
       "items": {
@@ -200,7 +231,7 @@
       "title": "What Boardsesh may do",
       "items": {
         "suspend": "Suspend or delete an app that breaks these terms, puts climbers at risk or overloads the service. When we suspend an app, the console shows you the reason.",
-        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. The console shows the new version, and the next app you register accepts it.",
+        "changes": "Change the API under the versioning rules in the developer docs, and change these terms. Some API features need the current version of these terms. The console asks you to accept it.",
         "asIs": "The API is provided as it is, with no promise that it is always available or free of errors."
       }
     },
@@ -210,120 +241,6 @@
     },
     "contact": "Questions about these terms: legal@boardsesh.com"
   },
-  "docs": {
-    "metadata": {
-      "title": "Lis le carnet d'un grimpeur avec l'API Boardsesh",
-      "description": "Enregistre une app, envoie le grimpeur l'approuver, puis lis son carnet : un téléchargement complet d'abord, ensuite seulement ce qui a changé. Scopes, limites et erreurs sur une page."
-    },
-    "title": "Connecte une app au carnet d'un grimpeur",
-    "lead": "Laisse un planificateur d'entraînement, un carnet ou ton propre script lire les entrées du carnet Boardsesh d'un grimpeur une fois qu'il a approuvé. Il peut la déconnecter à tout moment.",
-    "access": {
-      "invitation": {
-        "title": "L'inscription se fait sur invitation",
-        "body": "L’inscription est sur invitation pendant les tests. Chaque application commence avec {{live}} grimpeurs connectés à la fois et {{perDay}} nouveaux par jour. Pour demander l’accès, écris à :"
-      },
-      "open": {
-        "title": "Enregistre ton app",
-        "body": "Connecte-toi, vérifie ton adresse de développement et accepte les conditions pour créer une application dans la console. Tu reçois un client ID et, si ton serveur échange le code, un client secret. Aucune invitation n’est nécessaire.",
-        "action": "Ouvre la console développeur"
-      }
-    },
-    "can": {
-      "title": "Ce que peut faire une app",
-      "items": {
-        "read": "Lire chaque entrée que le grimpeur a enregistrée, sur toutes les boards, y compris celles qu'il garde privées sur Boardsesh.",
-        "sync": "Télécharger tout le carnet une fois, puis ne récupérer que ce qui a changé. Un changement apparaît en général en moins d'une seconde.",
-        "profile": "Lire son nom affiché et son avatar, si tu demandes ce scope.",
-        "disconnect": "Le grimpeur peut déconnecter ton app à tout moment dans Réglages, Apps connectées. Ton prochain appel échoue alors, et tu supprimes ce que tu avais stocké.",
-        "notYet": "La synchronisation complète des séances et entraînements nécessite sessions:read. Les vidéos de beta et le contrôle de la board sont exclus."
-      }
-    },
-    "steps": {
-      "title": "Comment ça marche",
-      "items": {
-        "register": "Enregistre une app dans la console développeur et garde le client ID.",
-        "approve": "Envoie le grimpeur vers l'URL d'autorisation dans le navigateur du système. Il se connecte et touche Autoriser.",
-        "exchange": "Échange le code que reçoit ton redirect URI contre un access token et un refresh token.",
-        "snapshot": "Appelle l'endpoint des changements sans curseur et suis chaque page jusqu'à ce que hasMore vaille false. C'est le carnet complet.",
-        "feed": "Ensuite, appelle-le avec ton dernier curseur pour obtenir les entrées nouvelles, modifiées et supprimées."
-      }
-    },
-    "scopes": {
-      "title": "Scopes",
-      "lead": "Demande le plus petit ensemble dont tu as besoin. L'écran de consentement liste chacun en termes simples.",
-      "items": {
-        "logbook": "Chaque entrée sur toutes les boards, y compris celles que le grimpeur garde privées.",
-        "profile": "Nom affiché et avatar.",
-        "offline": "Un refresh token, pour continuer à lire pendant que le grimpeur est absent. Il n'ouvre aucune donnée à lui seul.",
-        "sessions": "Séances terminées, notes de bilan privées, durée enregistrée et entraînements complets, y compris ceux d’autres applications. Nécessite logbook:read."
-      }
-    },
-    "rules": {
-      "title": "Les règles qui piègent les développeurs",
-      "items": {
-        "consent": "Une app sans client secret, et toute app native, affiche l'écran de consentement à chaque autorisation. prompt=none ne renvoie jamais de code ; il renvoie error=consent_required. Garde le refresh token plutôt que d'autoriser de nouveau. Seule une app web confidentielle avec une redirection https est mémorisée.",
-        "redirect": "Les redirect URI sont comparés comme des chaînes exactes, {{max}} par app au plus. Utilise https, une adresse loopback (http://127.0.0.1 ou http://[::1], port ignoré) ou un schéma privé contenant un point. http://localhost et les jokers sont refusés.",
-        "redirectChange": "Ajouter ou remplacer un redirect URI oblige chaque grimpeur qui a approuvé ton app à l'approuver de nouveau. En retirer un, ou modifier le nom ou les liens, non. Les tokens que tu as déjà continuent de marcher jusqu'à ce que le grimpeur soit sollicité de nouveau.",
-        "recentSignIn": "Ajouter, remplacer ou retirer un redirect URI, renouveler le client secret et supprimer une app exigent chacun une connexion datant de moins de {{minutes}} minutes. Si la tienne est plus ancienne, la console te demande de te reconnecter.",
-        "notice": "Tu reçois un e-mail quand les redirect URI changent, quand le secret est renouvelé, quand une app est supprimée ou quand une nouvelle app est enregistrée sur ton compte.",
-        "pkce": "PKCE avec S256 est obligatoire pour toute app. Envoie resource=https://api.boardsesh.com/v1 pour autoriser, échanger un code et renouveler. L'API refuse les tokens émis sans lui.",
-        "code": "Un code dure {{seconds}} secondes et ne sert qu'une fois. L'envoyer deux fois met aussi fin aux tokens qu'il a émis : relance l'autorisation au lieu de réessayer.",
-        "tokens": "Un access token dure 1 heure. Un refresh token dure {{days}} jours et change à chaque usage : stocke le nouveau avant d'utiliser le nouvel access token, et ne renouvelle jamais en parallèle pour un même grimpeur.",
-        "signin": "Un grimpeur dont la dernière connexion remonte à plus de 30 jours, ou précède son dernier changement de mot de passe, se reconnecte avant l'écran de consentement.",
-        "disconnect": "Si un grimpeur déconnecte ton app, réinitialise son mot de passe ou supprime son compte, l'API répond 401 invalid_token et un renouvellement répond invalid_grant. Affiche un état Reconnecter Boardsesh, arrête d'appeler pour ce grimpeur et supprime ce que tu avais stocké."
-      }
-    },
-    "requests": {
-      "title": "Une première connexion",
-      "lead": "Ouvre l'URL d'autorisation dans le navigateur du système, jamais dans une webview intégrée. Remplace par ton client ID, ton redirect URI, ton state et ton code.",
-      "authorize": "Envoie le grimpeur ici :",
-      "authorizeLabel": "Requête d'autorisation",
-      "exchange": "Ton redirect URI reçoit un code. Échange-le :",
-      "exchangeLabel": "Requête de token",
-      "exchangeResponseLabel": "Réponse de token",
-      "sync": "Lis ensuite le carnet. La première fois, omets cursor et suis le curseur de chaque réponse. Synchronise quand le grimpeur ouvre ton app, et en arrière-plan au plus toutes les 15 minutes par grimpeur.",
-      "syncLabel": "Requête et réponse des changements du carnet",
-      "confidential": "Une app confidentielle, qui garde un client secret sur son serveur, envoie aussi client_secret dans le corps (client_secret_post) ou en HTTP Basic (client_secret_basic), selon ce qu'elle a enregistré. Une app publique n'envoie que client_id."
-    },
-    "limits": {
-      "title": "Limites",
-      "items": {
-        "api": "API : {{climber}} requêtes par minute par grimpeur et {{app}} par minute par app.",
-        "token": "Endpoint de tokens : {{refresh}} renouvellements par minute par grimpeur, et {{exchange}} échanges de code ou révocations par minute par app et par IP cliente.",
-        "fullSync": "Lancer un téléchargement complet : 2 par minute par grimpeur. Un 503 avec Retry-After sur un téléchargement veut dire d'attendre au moins ce délai.",
-        "page": "limit va de 1 à 200 et vaut 100 par défaut. Une page peut être vide et avoir quand même hasMore: true.",
-        "history": "Les changements sont gardés 90 jours. Un curseur plus ancien répond 410 cursor_expired ; relance un téléchargement complet sans curseur.",
-        "body": "Un corps de requête de plus de 64 Ko répond 413.",
-        "caps": "Accès anticipé : {{apps}} apps par compte développeur et, par app, {{live}} grimpeurs connectés en même temps et {{perDay}} nouveaux en 24 heures.",
-        "headers": "Chaque réponse porte Boardsesh-Request-Id et les en-têtes RateLimit. Un 429 porte Retry-After en secondes."
-      }
-    },
-    "errors": {
-      "title": "Erreurs",
-      "lead": "Les erreurs sont du JSON avec error, message et requestId. Décide d'abord d'après le statut HTTP ; de nouveaux codes peuvent apparaître.",
-      "items": {
-        "invalidToken": "L'access token a expiré ou a été révoqué. Renouvelle une fois et réessaie. Si le renouvellement échoue, demande au grimpeur de se reconnecter.",
-        "insufficientScope": "Le token ne porte pas le scope que cet appel exige.",
-        "cursorExpired": "Le curseur est trop ancien ou n'est plus valide. Relance un téléchargement complet sans curseur.",
-        "rateLimited": "Une limite est dépassée. Attends le nombre de secondes de Retry-After.",
-        "busy": "Boardsesh est occupé ou a mis l'accès des apps en pause un instant. Attends Retry-After et réessaie. Cela ne veut jamais dire que le grimpeur s'est déconnecté."
-      }
-    },
-    "versioning": {
-      "title": "Versions",
-      "body": "La version est dans le chemin, /v1. Les nouveaux champs, routes, scopes et valeurs d'énumération arrivent sur v1 sans préavis : lis ce que tu connais et ignore le reste. Retirer ou renommer un champ devient v2, et v1 continue de tourner au moins six mois avec un en-tête Sunset sur chaque réponse.",
-      "openapi": "La description OpenAPI 3.1 de chaque route :"
-    },
-    "related": {
-      "title": "Pour aller plus loin",
-      "items": {
-        "docs": "L'API publique de lecture des blocs et des cotations",
-        "privacy": "Comment Boardsesh traite tes données",
-        "legal": "Conditions et usage des marques",
-        "support": "Pose ta question à l'équipe Boardsesh"
-      }
-    }
-  },
   "emailVerification": {
     "title": "Vérifie ton adresse de développement",
     "lead": "Confirme ton adresse avant d’enregistrer une application.",
@@ -331,7 +248,13 @@
     "send": "Recevoir l’e-mail de confirmation",
     "sending": "Envoi…",
     "sent": "Consulte ta boîte de réception. Le lien expire dans 30 minutes.",
+    "sentHelp": "Pas d'e-mail après quelques minutes ? Vérifie tes spams, puis écris à {{email}}.",
+    "paused": "Les e-mails de confirmation sont en pause pour le moment. Réessaie dans une heure.",
+    "inboxLimit": "Cette boîte de réception a déjà reçu les e-mails de confirmation du jour. Écris à {{email}} et nous confirmerons ton adresse.",
+    "unavailable": "Les e-mails de confirmation ne sont pas disponibles pour le moment. Réessaie plus tard ou écris à {{email}}.",
+    "alreadyVerified": "Ton adresse e-mail de développeur est confirmée. Chargement de tes applications…",
     "failed": "L’e-mail n’a pas pu être envoyé. Attends une minute, puis réessaie.",
+    "registrationPaused": "L'inscription de nouveaux développeurs est en pause pour le moment, l'e-mail de confirmation ne peut donc pas être envoyé. Réessaie plus tard.",
     "confirmDescription": "Confirme uniquement si tu as demandé cet e-mail pour le compte actuellement connecté.",
     "signInHelp": "Connecte-toi dans un nouvel onglet, puis reviens ici. Utilise le compte qui a demandé cet e-mail.",
     "signIn": "Se connecter",
@@ -340,97 +263,6 @@
     "verified": "Ton adresse est vérifiée. Tu peux enregistrer une application.",
     "invalid": "Ce lien a expiré, a été remplacé ou appartient à un autre compte. Demande un nouvel e-mail dans la console.",
     "back": "Ouvrir les applications"
-  },
-  "guides": {
-    "labels": {
-      "home": "Présentation développeur",
-      "related": "Pour aller plus loin",
-      "markdown": "Lire en Markdown",
-      "openapi": "Télécharger OpenAPI 3.1",
-      "example": "Télécharger l’exemple de synchronisation",
-      "loading": "Chargement de la référence…",
-      "invitation": "L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."
-    },
-    "auth": {
-      "title": "Connecte un compte avec OAuth",
-      "description": "Enregistre une application, autorise avec PKCE et conserve les identifiants renouvelés en sécurité.",
-      "registration": {
-        "title": "Enregistre ton application",
-        "body": "Connecte-toi sur /developers/apps et vérifie ton adresse de développement. Choisis une application publique native pour un outil en ligne de commande, mobile ou de bureau ; publique web pour le navigateur ; confidentielle si ton serveur échange le code. Garde le secret uniquement sur ce serveur.\n\nEnregistre l’URI de retour exacte. Une application native peut utiliser http://127.0.0.1:8765/oauth/boardsesh ou http://[::1]:8765/oauth/boardsesh : le port de bouclage est ignoré. https et les schémas privés contenant un point sont acceptés. localhost, jokers, fragments, hôtes et schémas Boardsesh sont refusés. Limites : 10 applications par compte, 10 retours par application, 25 personnes connectées et 20 nouvelles connexions en 24 heures. Pour les augmenter, contacte support@boardsesh.com."
-      },
-      "authorize": {
-        "title": "Autorise dans le navigateur du système",
-        "body": "Découvre les endpoints sur https://api.boardsesh.com/.well-known/oauth-authorization-server/api/auth. L’émetteur est https://api.boardsesh.com/api/auth et la ressource exactement https://api.boardsesh.com/v1. Envoie resource lors de l’autorisation, de l’échange et du renouvellement.\n\nGénère un vérificateur PKCE aléatoire, son défi S256 et au moins 128 bits aléatoires pour state. Demande logbook:read et offline_access ; ajoute profile:read seulement pour le nom et l’avatar. Ouvre le navigateur du système. Vérifie state et iss au retour. Les codes durent 60 secondes et ne servent qu’une fois. Recommence l’autorisation si le résultat d’un échange est incertain."
-      },
-      "credentials": {
-        "title": "Enregistre chaque jeton renouvelé avant de l’utiliser",
-        "body": "Les jetons d’accès durent une heure, ceux de renouvellement 90 jours. Chaque renouvellement remplace le précédent. Sérialise les renouvellements par personne et enregistre durablement la nouvelle paire avant de l’utiliser. Réutiliser un jeton consommé invalide sa famille. Après un échec réseau au résultat inconnu, reconnecte le compte au lieu de rejouer le jeton.\n\nSur 401, renouvelle une fois puis réessaie. invalid_grant exige une reconnexion : cesse d’utiliser cet identifiant. Conserve la méthode enregistrée : none, client_secret_post ou client_secret_basic. CORS accepte les origines https de retour enregistrées. Ne stocke pas les identifiants dans les préférences du navigateur."
-      },
-      "disconnect": {
-        "title": "Révoque toute la connexion",
-        "body": "DELETE /v1/connection ne demande aucun scope supplémentaire. Un 204 confirme la déconnexion : supprime les identifiants et la copie du carnet, sauf demande de conservation. Un 401 seul ne confirme pas un DELETE précédent. Renouvelle une fois et réessaie ; si les identifiants ne fonctionnent plus, demande de vérifier les applications connectées dans Boardsesh. Révoquer un jeton OAuth ne déconnecte pas toutes les familles. Un changement de mot de passe ou une suppression de compte déconnecte aussi les applications."
-      }
-    },
-    "sync": {
-      "title": "Synchronise le carnet complet",
-      "description": "Télécharge un instantané complet, enregistre modifications et curseurs ensemble, et reprends après expiration.",
-      "snapshot": {
-        "title": "Prépare d’abord une copie de remplacement",
-        "body": "GET /v1/logbook/changes sans curseur lance un instantané complet, y compris les anciennes croix inchangées et les entrées antérieures à cette API. Suis tous les curseurs jusqu’à hasMore: false. La dernière page d’instantané passe au rattrapage incrémental avec hasMore: true. Une page vide peut aussi avoir hasMore: true. limit va de 1 à 200, avec 100 par défaut.\n\nPrépare une copie séparée. Publie-la avec son curseur final dans une transaction durable, en gardant l’ancienne jusque-là. Après un arrêt pendant le téléchargement initial, abandonne la copie partielle et recommence sans curseur. N’applique jamais les pages d’instantané comme des modifications de l’ancienne copie."
-      },
-      "changes": {
-        "title": "Enregistre chaque page et son curseur ensemble",
-        "body": "Avec logbook:read, ajoute ou remplace les entrées tick par tick.id et supprime tick.deleted par id, même si cette entrée n’était pas connue. Applique les entrées dans l’ordre, ignore les types inconnus et enregistre les modifications avec leur curseur atomiquement. Sérialise la synchronisation par personne.\n\nUne entrée contient ses essais, sa cotation, ses étoiles et son commentaire. La cotation du catalogue peut changer sans modifier l’entrée. Une page incrémentale vide ne signale pas de suppression. GET /v1/me fournit un ID stable pour ton application, différent dans les autres. Sépare les copies par application et compte."
-      },
-      "recovery": {
-        "title": "Reprends après un 410 sans perdre l’ancienne copie",
-        "body": "410 cursor_expired impose un remplacement complet, pas seulement une remise à zéro du curseur. Enregistre d’abord durablement qu’une synchronisation complète est nécessaire. Les curseurs d’instantané expirent après une heure et appartiennent à une connexion. La rétention incrémentale dépend du seuil de purge ; n’expire pas un curseur selon son âge seul.\n\nL’exemple conserve identifiants, entrées, curseur et indicateur dans un fichier JSON privé. Chaque commande verrouille le fichier, remplace par renommage atomique, sérialise les renouvellements et réessaie les erreurs réseau, 429 et 5xx avec attente croissante. Après un arrêt brutal, vérifie que la commande est terminée avant de supprimer son fichier .lock."
-      },
-      "poll": {
-        "title": "Synchronise au bon moment",
-        "body": "Synchronise quand la personne ouvre ton application. En arrière-plan, au plus une fois toutes les 15 minutes par personne. Respecte Retry-After sur 429 et les 503 temporaires. Les webhooks facultatifs logbook.changed demandent cette même synchronisation ; ils ne remplacent pas le flux.\n\nGarde les entrées privées confidentielles. Sur le Spraywall non public d’une autre personne, le nom du bloc et l’identité du Spraywall sont masqués. Ne crée pas de catalogue et ne publie pas les brouillons ou blocs non répertoriés d’autres ouvreurs à partir du carnet."
-      },
-      "sessions": {
-        "title": "Synchroniser les séances terminées et les entraînements",
-        "body": "Demande logbook:read sessions:read offline_access pour importer les séances personnelles, déduites et partagées rejointes par le grimpeur, une fois terminées. Les séances actives et les séances permanentes de salle sont exclues. Les données comprennent le bilan, les heures de début et de fin enregistrées, durationSeconds et le plan et les résultats complets de l’entraînement, y compris ceux d’autres applications. Si les heures enregistrées sont absentes ou inversées, la durée vaut null ; ne l’estime jamais à partir des entrées du carnet. Le bilan et les libellés privés d’un autre créateur ne sont pas transmis. Les liens de beta et les positions des prises sont exclus.\n\nCrée ou mets à jour les entrées session par session.id, supprime les entrées session.deleted par id et utilise tick.sessionId pour regrouper les blocs. Les références peuvent arriver sur des pages différentes. GET /v1/logbook/sessions/{id} renvoie une séance autorisée. Conserve les deux types d’entités dans la même copie de remplacement et enregistre-les avec leur curseur.\n\nLes tokens existants limités aux entrées du carnet ne reçoivent pas cet accès. Demande un nouveau consentement avec sessions:read, remplace la paire de tokens enregistrée et lance une importation complète de remplacement sans l’ancien curseur. Un curseur du niveau d’accès précédent renvoie 410. Le remplacement inclut les séances antérieures à l’intégration ; les plans d’entraînement ou horaires historiques manquants ne peuvent pas être reconstitués."
-      },
-      "attribution": {
-        "title": "Mentionner Boardsesh et proposer un lien vers la séance",
-        "body": "La vue principale de chaque séance importée doit mentionner Boardsesh de façon visible. “Boardsesh” ou “Enregistré avec Boardsesh” dans un petit pied de page ou une note suffit. Une mention cachée dans un menu à points de suspension ne suffit pas.\n\nNous recommandons aussi une action “Ouvrir dans Boardsesh” utilisant url ou appUrl de la séance. Elle peut se trouver dans un menu à points de suspension et n’a pas besoin d’être l’action principale. Les liens d’historique exigent une connexion avec un compte ayant enregistré ou rejoint la séance ; ils ouvrent le détail en lecture seule et ne rejoignent jamais une séance. La solution HTTPS doit rester utilisable sans l’application."
-      }
-    },
-    "errors": {
-      "title": "Gère les erreurs et limites de l’API",
-      "description": "Sache quand renouveler, reconstruire le carnet, attendre ou reconnecter le compte.",
-      "status": {
-        "title": "Vérifie d’abord le statut HTTP",
-        "body": "400 indique une requête ou un curseur incorrect. Sur 401 invalid_token, renouvelle une fois ; invalid_grant au renouvellement exige une reconnexion. 403 insufficient_scope nécessite ce scope. 404 masque les ressources d’une autre application ou personne. 409 indique un conflit, dont externalRef déjà utilisé ou l’annulation d’un entraînement commencé. 410 cursor_expired impose un téléchargement complet. 413 indique plus de 64 Ko ; 422, une validation ou une idempotence incorrecte.\n\nRéessaie 429 et 5xx avec Retry-After et une attente exponentielle bornée. Un échec réseau ne prouve pas une révocation. Tolère de nouveaux codes et champs en v1. Les erreurs contiennent error, message et requestId, parfois field. OAuth utilise error et error_description."
-      },
-      "limits": {
-        "title": "Lis les en-têtes de réponse",
-        "body": "L’API accepte 120 requêtes par minute et application/personne, et 6 000 par application. Renouvellement : 10 par minute et connexion. Échange et révocation : 60 par minute et application/IP. Une nouvelle application admet 25 personnes connectées et 20 nouvelles connexions en 24 heures. Un administrateur peut modifier ces plafonds.\n\nRateLimit-Limit, RateLimit-Remaining et RateLimit-Reset décrivent la limite la plus stricte. Retry-After donne l’attente en secondes. Boardsesh-Request-Id identifie la requête pour l’assistance. N’envoie jamais de jetons, codes ou secrets à l’assistance."
-      },
-      "versions": {
-        "title": "Prévois les ajouts",
-        "body": "v1 peut ajouter champs, routes, scopes, événements et valeurs d’énumération. Ignore ce que tu ne connais pas. Supprimer ou renommer un champ impose v2 ; v1 reste disponible au moins six mois avec un en-tête Sunset. Chaque changement figure dans l’historique.\n\nGénère un client ou simule l’API avec OpenAPI 3.1. La simulation montre les formats, pas la sécurité OAuth ni les vrais curseurs. Teste autorisation et synchronisation avec ton compte avant publication."
-      }
-    },
-    "reference": {
-      "title": "Référence de l’API pour applications",
-      "description": "Explore l’API REST avec scopes et télécharge son contrat OpenAPI 3.1.",
-      "contract": {
-        "title": "Utilise le contrat publié",
-        "body": "L’hôte est https://api.boardsesh.com. /v1 utilise un jeton Bearer opaque pour la ressource https://api.boardsesh.com/v1. Les endpoints OAuth et leurs métadonnées sont distincts du contrat REST. Cette référence utilise le même document OpenAPI versionné que le serveur.\n\nGénère un client ou lance la simulation Prism. Les exemples sont illustratifs. La simulation n’autorise pas d’application, ne renouvelle pas de jeton, ne maintient pas d’instantané et ne contrôle pas la propriété. Teste ces parcours avec ton compte."
-      }
-    },
-    "changelog": {
-      "title": "Historique de l’API Boardsesh",
-      "description": "Consulte les changements du contrat, du plus récent au plus ancien.",
-      "contract": {
-        "title": "Changements du contrat",
-        "body": "Ces entrées viennent de l’historique versionné que CI vérifie avec le document OpenAPI généré. Les nouveaux champs et routes restent en v1 ; suppressions et renommages imposent une nouvelle version majeure. Consulte cette page lorsque tu mets ton client à jour."
-      }
-    }
   },
   "webhooks": {
     "open": "Webhooks",
@@ -447,11 +279,13 @@
     "saving": "Enregistrement…",
     "saved": "Webhook enregistré.",
     "testQueued": "Envoi de test en attente. Actualise la liste pour voir son résultat.",
+    "verificationQueued": "Livraison de vérification en attente. Actualise la liste pour voir son résultat. Les livraisons commencent après un 2xx.",
     "secretOnce": "Copie ce secret maintenant. Il ne sera plus affiché.",
     "secret": "Secret de signature du webhook",
     "rotationHelp": "Après rotation, les requêtes portent les signatures des deux secrets pendant 24 heures. Mets ton récepteur à jour avant l’expiration de l’ancien.",
     "rotate": "Changer le secret de signature",
     "test": "Envoyer un test",
+    "verify": "Envoyer une vérification",
     "disable": "Désactiver les livraisons",
     "enable": "Réactiver les livraisons",
     "deliveries": "Livraisons récentes",
@@ -462,6 +296,7 @@
     "close": "Fermer",
     "endpointGone": "Cette URL a répondu HTTP 410. Corrige-la, puis réactive les livraisons.",
     "failuresDisabled": "Les livraisons ont été désactivées après des échecs répétés. Corrige le destinataire, puis réactive-les.",
+    "verificationPending": "Les livraisons commencent quand ce destinataire a réussi la vérification. Ajoute le secret de signature à ton récepteur, puis envoie une livraison de vérification. Ton destinataire doit y répondre avec un 2xx en moins de 5 secondes.",
     "reauthBody": "Modifier les réglages ou changer le secret nécessite une connexion datant de moins de {{minutes}} minutes. Reconnecte-toi pour protéger la destination des avis.",
     "reauthForm": "Te reconnecter quitte cette page et efface les modifications non enregistrées. Copie l’URL avant de continuer.",
     "deliveryStatus": {
@@ -472,5 +307,50 @@
       "pending": "En attente"
     },
     "rotationAvailableAfter": "Tu pourras renouveler le secret après {{time}}."
+  },
+  "gymMcp": {
+    "title": "Gère tes salles avec un assistant IA",
+    "lead": "Connecte ChatGPT ou Claude à Boardsesh pour consulter l’activité et gérer ta salle depuis une conversation.",
+    "availability": "L’accès est ouvert par étapes. Si ton compte ne peut pas encore se connecter, continue avec Gérer la salle et réessaie quand tu auras accès.",
+    "links": {
+      "gyms": "Trouver ta salle",
+      "connections": "Gérer les applications connectées",
+      "support": "Obtenir de l’aide pour la connexion"
+    },
+    "setup": {
+      "title": "Connecte ton assistant",
+      "endpoint": "URL du serveur MCP hébergé",
+      "copy": "Copier l’URL du serveur",
+      "copied": "URL du serveur copiée",
+      "copyFailed": "La copie a échoué. Sélectionne l’URL ci-dessus et copie-la.",
+      "steps": {
+        "add": "Ajoute un serveur MCP distant personnalisé dans les plugins ChatGPT ou les connecteurs Claude.",
+        "paste": "Colle l’URL. Choisis OAuth et l’option d’identité publiée du client.",
+        "signIn": "Connecte-toi à Boardsesh et vérifie les autorisations avant d’accepter l’accès.",
+        "try": "Ouvre une conversation avec le connecteur et demande quelles salles tu peux gérer."
+      },
+      "requirements": "Tu n’installes rien et tu n’enregistres pas d’application développeur. Ton compte et ton espace de travail doivent autoriser les connexions MCP personnalisées. Les réglages et offres disponibles varient selon le fournisseur.",
+      "chatgptGuide": "Guide de connexion ChatGPT",
+      "claudeGuide": "Guide de connexion Claude"
+    },
+    "access": {
+      "title": "Ce que ton assistant peut faire",
+      "gyms": "Une connexion couvre toutes les salles que ton compte Boardsesh peut gérer, y compris celles auxquelles tu accéderas plus tard. Ton rôle actuel limite chaque action.",
+      "actions": "Lire les rapports d’activité, modifier le profil et l’identité visuelle de la salle, gérer les boards et écrans, répondre aux commentaires et gérer les accès autorisés de l’équipe.",
+      "approvals": "Vérifie les demandes de modification avant de les approuver dans ton assistant. L’assistant décide quand demander une approbation ; Boardsesh vérifie tes autorisations actuelles pour chaque opération.",
+      "privacy": "Les résultats des outils sont partagés avec l’assistant que tu choisis. Saisis ton mot de passe Boardsesh uniquement sur la page de connexion Boardsesh."
+    },
+    "examples": {
+      "title": "Essaie une demande",
+      "activity": "« Montre l’activité de ma salle sur les 30 derniers jours, avec les limites de couverture. »",
+      "tv": "« Crée un affichage TV avec nos boards Kilter et Tension. »",
+      "profile": "« Mets à jour la description de la salle : nous ouvrons à 8 h le samedi. »",
+      "photos": "Pour une photo ou un logo, fournis une URL d’image HTTPS publique. Tu peux aussi importer un fichier depuis l’onglet profil ou identité visuelle de la salle."
+    },
+    "disconnect": {
+      "title": "Arrêter l’accès de l’assistant",
+      "body": "Ouvre les paramètres, trouve l’assistant dans Applications connectées et choisis Déconnecter. Les prochaines demandes ne fonctionneront plus. Les informations déjà partagées restent chez l’assistant."
+    },
+    "pilotAvailability": "Ce connecteur est en phase pilote sur invitation. Seuls les comptes Boardsesh invités peuvent se connecter. Attends ton invitation avant de suivre les étapes de connexion ci-dessous."
   }
 }

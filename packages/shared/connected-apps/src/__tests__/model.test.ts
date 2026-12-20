@@ -71,12 +71,40 @@ describe('the section', () => {
       t: echo,
       formatters,
     });
-    if (section.kind !== 'list') throw new Error(`expected a list, got ${section.kind}`);
+    if (section.kind !== 'list') {
+      throw new Error(`expected a list, got ${section.kind}`);
+    }
     expect(section.rows.map((row) => row.connectionId)).toEqual(['newer', 'older']);
   });
 });
 
 describe('a row', () => {
+  it('labels administrative gym access separately from ordinary gym permissions', () => {
+    const row = buildConnectedAppRow(
+      app({ scopes: ['gyms:admin:write', 'gyms:read', 'gyms:admin:read'] }),
+      echo,
+      formatters,
+    );
+    expect(row.scopes.map((scope) => scope.label)).toEqual([
+      'settings:integrations.partnerApps.scopes.gymsRead',
+      'settings:integrations.partnerApps.scopes.gymsAdminRead',
+      'settings:integrations.partnerApps.scopes.gymsAdminWrite',
+    ]);
+  });
+  it('separates gym reads, writes and staff access and explains future gym access', () => {
+    const row = buildConnectedAppRow(
+      app({ scopes: ['gyms:access:write', 'gyms:write', 'gyms:read', 'offline_access'] }),
+      echo,
+      formatters,
+    );
+    expect(row.scopes.map((scope) => scope.label)).toEqual([
+      'settings:integrations.partnerApps.scopes.gymsRead',
+      'settings:integrations.partnerApps.scopes.gymsWrite',
+      'settings:integrations.partnerApps.scopes.gymsAccessWrite',
+      'settings:integrations.partnerApps.scopes.offlineAccess',
+    ]);
+    expect(row.scopes[0].notes).toEqual(['settings:integrations.partnerApps.scopes.gymAccess']);
+  });
   it('describes session access separately from tick and app-owned workout access', () => {
     const row = buildConnectedAppRow(
       app({ scopes: ['offline_access', 'sessions:read', 'logbook:read'] }),
@@ -245,7 +273,9 @@ describe('the detail', () => {
 
   it('shows the app the row named, with what it can see and what Disconnect does', () => {
     const detail = buildConnectedAppDetail({ signedIn: true, data, connectionId: 'b', t: echo, formatters });
-    if (detail.kind !== 'app') throw new Error(`expected the app, got ${detail.kind}`);
+    if (detail.kind !== 'app') {
+      throw new Error(`expected the app, got ${detail.kind}`);
+    }
     expect(detail.row.name).toBe('DivePeaks');
     expect(detail.scopesHeading).toBe('settings:integrations.partnerApps.scopesHeading {"app":"DivePeaks"}');
     expect(detail.footer).toBe('settings:integrations.partnerApps.footer');

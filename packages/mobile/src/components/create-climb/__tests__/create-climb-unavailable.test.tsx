@@ -3,7 +3,15 @@ import { createElement, type ReactNode } from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ loading: false, canGoBack: true, back: vi.fn(), replace: vi.fn(), notify: vi.fn() }));
+const state = vi.hoisted(() => ({
+  loading: false,
+  canGoBack: true,
+  back: vi.fn(),
+  replace: vi.fn(),
+  prepareClose: vi.fn(() => ({ outcome: 'empty', holdCount: 0, climbUuid: null, notice: null })),
+  showToast: vi.fn(),
+  track: vi.fn(),
+}));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
@@ -17,6 +25,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('expo-router', () => ({
   useIsFocused: () => true,
+  useNavigation: () => ({ getState: () => undefined }),
   useRouter: () => ({ canGoBack: () => state.canGoBack, back: state.back, replace: state.replace }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -41,9 +50,32 @@ vi.mock('../use-create-climb-screen', () => ({
   useCreateClimbScreen: () => ({
     selectedBrush: 'HAND',
     setSelectedBrush: vi.fn(),
-    notifyDraftKeptOnDismiss: state.notify,
+    litUpHoldsMap: {},
+    prepareClose: state.prepareClose,
   }),
 }));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
+vi.mock('@boardsesh/board-react', () => ({ useBoardActions: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../lib/analytics', () => ({ track: state.track }));
+vi.mock('../use-create-climb-drafts', () => ({
+  useCreateClimbDrafts: () => ({
+    phoneDrafts: [],
+    ownDraftCount: 2,
+    settled: true,
+    refreshPhoneDrafts: vi.fn(),
+    deleteServerDraftByUuid: vi.fn(),
+  }),
+}));
+vi.mock('../use-creator-my-climbs', () => ({
+  useCreatorMyClimbs: () => ({
+    visible: true,
+    draftCount: null,
+    entries: [],
+    body: { kind: 'empty' },
+    expanded: false,
+  }),
+}));
+vi.mock('../creator-draft-board', () => ({ creatorDraftEditBoard: (_climb: unknown, board: unknown) => board }));
 vi.mock('../../../lib/graphql/hooks/use-hold-heatmap', () => ({
   useHoldHeatmap: () => ({ statsByHoldId: new Map() }),
 }));
@@ -78,7 +110,7 @@ describe('closing the spray climb editor without geometry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'actions.close' }));
     expect(state.back).toHaveBeenCalledOnce();
     expect(state.replace).not.toHaveBeenCalled();
-    expect(state.notify).toHaveBeenCalledOnce();
+    expect(state.prepareClose).toHaveBeenCalledOnce();
   });
 
   it.each([false, true])('returns a cold route to climbs while loading=%s', (loading) => {
@@ -92,6 +124,6 @@ describe('closing the spray climb editor without geometry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'actions.close' }));
     expect(state.replace).toHaveBeenCalledWith('/(tabs)/climbs');
     expect(state.back).not.toHaveBeenCalled();
-    expect(state.notify).toHaveBeenCalledOnce();
+    expect(state.prepareClose).toHaveBeenCalledOnce();
   });
 });

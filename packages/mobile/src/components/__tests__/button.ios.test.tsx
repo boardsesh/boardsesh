@@ -87,7 +87,9 @@ const theme = useTheme();
 
 function lastHostProps(): Record<string, unknown> {
   const props = hostCalls.props.at(-1);
-  if (!props) throw new Error('Host was never rendered');
+  if (!props) {
+    throw new Error('Host was never rendered');
+  }
   return props;
 }
 
@@ -95,7 +97,9 @@ type Modifier = { kind: string; args: unknown[] };
 
 function lastModifiers(): Modifier[] {
   const props = buttonCalls.props.at(-1);
-  if (!props) throw new Error('SwiftUI Button was never rendered');
+  if (!props) {
+    throw new Error('SwiftUI Button was never rendered');
+  }
   return props.modifiers as Modifier[];
 }
 

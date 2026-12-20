@@ -38,7 +38,9 @@ export type SequencedSwapFrame =
  */
 export function sequencedSwapFrame(frame: BoardSwapFrame, sequence: number): SequencedSwapFrame {
   'worklet';
-  if (frame.length === 4) return [frame[0], frame[1], frame[2], frame[3], sequence];
+  if (frame.length === 4) {
+    return [frame[0], frame[1], frame[2], frame[3], sequence];
+  }
   return [frame[0], frame[1], frame[2], frame[3], sequence, frame[4], frame[5]];
 }
 
@@ -83,12 +85,16 @@ export function useSwapFrameCommand<Target extends Component | ElementType>(
   useAnimatedReaction(
     () => (enabled && swapFrame ? swapFrame.value : null),
     (frame) => {
-      if (frame === null) return;
+      if (frame === null) {
+        return;
+      }
       const next = sequence.value + 1;
       sequence.value = next;
       const sequenced = sequencedSwapFrame(look ? frame : shippedSwapFrame(frame), next);
       latest.value = sequenced;
-      if (targetMounted.value) dispatchCommand(target, SWAP_FRAME_COMMAND, sequenced);
+      if (targetMounted.value) {
+        dispatchCommand(target, SWAP_FRAME_COMMAND, sequenced);
+      }
     },
     [enabled, swapFrame, look],
   );

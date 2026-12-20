@@ -119,12 +119,16 @@ function getGraphqlWsUrl(): string {
 // Never rejects: a missing/partial bundle yields fewer (or zero) layers and the
 // widget falls back to overlay-only.
 async function resolveBoardBackgroundPaths(board: BoardConfig): Promise<string[]> {
-  if (Platform.OS !== 'ios') return [];
+  if (Platform.OS !== 'ios') {
+    return [];
+  }
   // Validate the loose board string against the BoardName union instead of an
   // unchecked cast — an unknown board (or empty config) skips compositing and
   // the widget falls back to the holds-only overlay.
   const boardName = toBoardName(board.boardName);
-  if (!boardName) return [];
+  if (!boardName) {
+    return [];
+  }
   const setIds = parseSetIds(board.setIds);
   try {
     // Imported lazily so module load doesn't pull in expo-asset + the bundled
@@ -328,10 +332,14 @@ export function useLiveActivity({
 
   // Check availability once on mount.
   useEffect(() => {
-    if (!supportsSessionPresence) return;
+    if (!supportsSessionPresence) {
+      return;
+    }
     let cancelled = false;
     void isLiveActivityAvailable().then((result) => {
-      if (!cancelled) setAvailable(result);
+      if (!cancelled) {
+        setAvailable(result);
+      }
     });
     return () => {
       cancelled = true;
@@ -342,10 +350,14 @@ export function useLiveActivity({
   // read). The result is paired with the sessionId it answers for; see
   // loadedAuthToken above.
   useEffect(() => {
-    if (!supportsSessionPresence) return;
+    if (!supportsSessionPresence) {
+      return;
+    }
     let cancelled = false;
     void getAuthToken().then((token) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setLoadedAuthToken({ forSessionId: sessionId, token });
     });
     return () => {
@@ -375,7 +387,9 @@ export function useLiveActivity({
   };
 
   useEffect(() => {
-    if (!supportsSessionPresence || available !== true) return;
+    if (!supportsSessionPresence || available !== true) {
+      return;
+    }
 
     if (shouldBeActive && !isActiveRef.current && stableBoard) {
       isActiveRef.current = true;
@@ -386,7 +400,9 @@ export function useLiveActivity({
           // A teardown or board/session change during background resolution
           // supersedes this start — bail before requesting the activity so we
           // don't leave a dangling one the cleanup already tried to end.
-          if (!isActiveRef.current || generationRef.current !== startGeneration) return undefined;
+          if (!isActiveRef.current || generationRef.current !== startGeneration) {
+            return undefined;
+          }
           return startLiveActivitySession({
             sessionId: sessionIdRef.current ?? `local-${Date.now()}`,
             serverUrl: BACKEND_URL,
@@ -408,15 +424,21 @@ export function useLiveActivity({
           });
         })
         .then(() => {
-          if (!isActiveRef.current || generationRef.current !== startGeneration) return;
+          if (!isActiveRef.current || generationRef.current !== startGeneration) {
+            return;
+          }
           startFailureCountRef.current = 0;
           setActivityStartCount((count) => count + 1);
           // Send an initial update so the widget doesn't stay on "Loading...".
           const q = queueRef.current;
           const displayItem = currentClimbRef.current ?? (q.length > 0 ? q[0] : null);
-          if (!displayItem) return;
+          if (!displayItem) {
+            return;
+          }
           const idx = q.findIndex((item) => item.uuid === displayItem.uuid);
-          if (idx === -1) return;
+          if (idx === -1) {
+            return;
+          }
           sendUpdate({
             method: 'full',
             options: {
@@ -450,12 +472,16 @@ export function useLiveActivity({
         .catch((error) => {
           // A newer start superseded this one — its own .then/.catch owns the
           // state, so stay silent.
-          if (generationRef.current !== startGeneration) return;
+          if (generationRef.current !== startGeneration) {
+            return;
+          }
           // Log first so a real start failure is never swallowed, even if the
           // session was torn down (isActiveRef false) while the start was in
           // flight — only the state reset below is conditional on still being active.
           console.warn('[LiveActivity] startSession failed:', error);
-          if (!isActiveRef.current) return;
+          if (!isActiveRef.current) {
+            return;
+          }
           isActiveRef.current = false;
           // Native startSession connects the WebSocket and writes the shared
           // keychain/App-Group state BEFORE the Activity.request that threw, so
@@ -510,13 +536,19 @@ export function useLiveActivity({
 
   // Effect 1: Queue sync — sends the full queue when items change.
   useEffect(() => {
-    if (!isActiveRef.current || !stableBoard) return;
+    if (!isActiveRef.current || !stableBoard) {
+      return;
+    }
 
     const displayItem = currentClimbRef.current ?? (queueRef.current.length > 0 ? queueRef.current[0] : null);
-    if (!displayItem) return;
+    if (!displayItem) {
+      return;
+    }
 
     const currentIndex = queueRef.current.findIndex((q) => q.uuid === displayItem.uuid);
-    if (currentIndex === -1) return;
+    if (currentIndex === -1) {
+      return;
+    }
 
     queueSyncedRef.current = true;
     // Reset on the next microtask so Effect 2 (climb-nav) sees true during
@@ -588,14 +620,22 @@ export function useLiveActivity({
 
   // Effect 2: Climb navigation — lightweight update with only scalar data.
   useEffect(() => {
-    if (!isActiveRef.current || !stableBoard) return;
-    if (queueSyncedRef.current) return;
+    if (!isActiveRef.current || !stableBoard) {
+      return;
+    }
+    if (queueSyncedRef.current) {
+      return;
+    }
 
     const displayItem = currentClimbQueueItem ?? (queue.length > 0 ? queue[0] : null);
-    if (!displayItem) return;
+    if (!displayItem) {
+      return;
+    }
 
     const currentIndex = queue.findIndex((q) => q.uuid === displayItem.uuid);
-    if (currentIndex === -1) return;
+    if (currentIndex === -1) {
+      return;
+    }
 
     sendUpdate({
       method: 'climb',

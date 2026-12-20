@@ -24,6 +24,7 @@ import {
   populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   foreignPlaylistOwnerGuard,
+  lockUserTicksForImport,
   type ClimbStatsKey,
 } from '@boardsesh/db/queries';
 import {
@@ -32,14 +33,17 @@ import {
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
 import { normalizeTimestamp } from './normalize-timestamp';
+import { correctFlashStatusForUser } from './flash-status-correction';
+import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 // Re-exported so existing importers (`@boardsesh/aurora-sync/json-import`, and
 // the `./sync` barrel) keep resolving `normalizeTimestamp` from here. The
 // canonical definition now lives in ./normalize-timestamp so the live Aurora
 // pull can share it without pulling in this module's heavy board-config deps.
 export { normalizeTimestamp };
+export { correctFlashStatusForUser };
 
-const BATCH_SIZE = 100;
 const FALLBACK_NAME_CHUNK_SIZE = 50;
 const MIN_FALLBACK_NAME_KEY_LENGTH = 3;
 
@@ -280,7 +284,9 @@ export function resolveCircuitClimbUuids(climbNames: string[], nameToUuid: Map<s
   const seen = new Set<string>();
   for (const name of climbNames) {
     const uuid = nameToUuid.get(name);
-    if (uuid == null || seen.has(uuid)) continue;
+    if (uuid == null || seen.has(uuid)) {
+      continue;
+    }
     seen.add(uuid);
     resolved.push(uuid);
   }
@@ -405,11 +411,15 @@ function buildQuestionPlaceholderRegExp(name: string): RegExp {
 }
 
 export function doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName: string, boardClimbName: string): boolean {
-  if (!boardClimbNameHasEmojiForAuroraExportResolution(boardClimbName)) return false;
+  if (!boardClimbNameHasEmojiForAuroraExportResolution(boardClimbName)) {
+    return false;
+  }
 
   const exportKey = normalizeAuroraExportClimbNameForResolution(exportName);
   const boardClimbKey = normalizeBoardClimbNameForAuroraExportResolution(boardClimbName);
-  if (exportKey !== boardClimbKey) return false;
+  if (exportKey !== boardClimbKey) {
+    return false;
+  }
 
   return buildQuestionPlaceholderRegExp(exportName.normalize('NFKC')).test(boardClimbName.normalize('NFKC'));
 }
@@ -422,7 +432,9 @@ function escapeLikePattern(value: string): string {
 
 function buildQuestionPlaceholderLikePattern(name: string): string | null {
   const normalizedKey = normalizeAuroraExportClimbNameForResolution(name);
-  if (normalizedKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) return null;
+  if (normalizedKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) {
+    return null;
+  }
 
   const pattern = escapeLikePattern(name).replace(/\?+/g, '%');
   return pattern.includes('%') ? pattern : null;
@@ -440,9 +452,15 @@ export function isClimbNameResolutionCandidateAllowed(
 
 function getClimbNameResolutionCandidateTier(candidate: ClimbNameResolutionCandidate, userId?: string): number {
   const isNonDraft = candidate.isDraft !== true;
-  if (isNonDraft && candidate.isListed === true) return 3;
-  if (userId != null && candidate.userId === userId) return 2;
-  if (isNonDraft && candidate.userId == null) return 1;
+  if (isNonDraft && candidate.isListed === true) {
+    return 3;
+  }
+  if (userId != null && candidate.userId === userId) {
+    return 2;
+  }
+  if (isNonDraft && candidate.userId == null) {
+    return 1;
+  }
   return 0;
 }
 
@@ -451,9 +469,15 @@ function isBetterClimbNameResolutionCandidate(
   candidateMatch: ClimbNameResolutionMatch,
   existingMatch?: ClimbNameResolutionMatch,
 ): boolean {
-  if (!existingMatch) return true;
-  if (candidateMatch.tier !== existingMatch.tier) return candidateMatch.tier > existingMatch.tier;
-  if (candidateMatch.count !== existingMatch.count) return candidateMatch.count > existingMatch.count;
+  if (!existingMatch) {
+    return true;
+  }
+  if (candidateMatch.tier !== existingMatch.tier) {
+    return candidateMatch.tier > existingMatch.tier;
+  }
+  if (candidateMatch.count !== existingMatch.count) {
+    return candidateMatch.count > existingMatch.count;
+  }
   return candidate.uuid < existingMatch.uuid;
 }
 
@@ -463,7 +487,9 @@ function addClimbNameResolutionCandidate(
   candidate: ClimbNameResolutionCandidate,
   userId?: string,
 ): void {
-  if (!candidate.name || !isClimbNameResolutionCandidateAllowed(candidate, userId)) return;
+  if (!candidate.name || !isClimbNameResolutionCandidateAllowed(candidate, userId)) {
+    return;
+  }
 
   const candidateMatch: ClimbNameResolutionMatch = {
     uuid: candidate.uuid,
@@ -483,12 +509,18 @@ export function resolveQuestionPlaceholderClimbNameForCandidates(
   userId?: string,
 ): string | null {
   const exportKey = normalizeAuroraExportClimbNameForResolution(exportName);
-  if (exportKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) return null;
+  if (exportKey.length < MIN_FALLBACK_NAME_KEY_LENGTH) {
+    return null;
+  }
 
   const nameToMatch = new Map<string, ClimbNameResolutionMatch>();
   for (const candidate of candidates) {
-    if (!candidate.name) continue;
-    if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName, candidate.name)) continue;
+    if (!candidate.name) {
+      continue;
+    }
+    if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(exportName, candidate.name)) {
+      continue;
+    }
     addClimbNameResolutionCandidate(nameToMatch, exportName, candidate, userId);
   }
 
@@ -512,9 +544,13 @@ const ROLE_TO_CODE: Partial<Record<AuroraBoardName, Record<string, number>>> = {
 /** Resolve a layout name (e.g. "Kilter Board Original") to a layout ID. */
 export function resolveLayoutName(boardType: BoardType, layoutName: string): number | null {
   const layouts = LAYOUTS[boardType as keyof typeof LAYOUTS];
-  if (!layouts) return null;
+  if (!layouts) {
+    return null;
+  }
   for (const layout of Object.values(layouts)) {
-    if (layout.name === layoutName) return layout.id;
+    if (layout.name === layoutName) {
+      return layout.id;
+    }
   }
   return null;
 }
@@ -528,7 +564,9 @@ const coordinateMapCache = new Map<string, Map<string, number>>();
 export function buildCoordinateMap(boardType: BoardType, layoutId: number): Map<string, number> {
   const cacheKey = `${boardType}:${layoutId}`;
   const cached = coordinateMapCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const coordMap = new Map<string, number>();
   const boardPlacements = HOLE_PLACEMENTS[boardType as keyof typeof HOLE_PLACEMENTS];
@@ -540,7 +578,9 @@ export function buildCoordinateMap(boardType: BoardType, layoutId: number): Map<
 
   for (const key of Object.keys(boardPlacements)) {
     // Keys are "layoutId-setId"
-    if (!key.startsWith(`${layoutId}-`)) continue;
+    if (!key.startsWith(`${layoutId}-`)) {
+      continue;
+    }
 
     for (const [placementId, , x, y] of boardPlacements[key]) {
       coordMap.set(`${x},${y}`, placementId);
@@ -558,15 +598,21 @@ export function convertHoldsToFrames(
   boardType: BoardType,
 ): string | null {
   const roleCodes = ROLE_TO_CODE[boardType];
-  if (!roleCodes) return null; // Board doesn't support climb draft import
+  if (!roleCodes) {
+    return null;
+  } // Board doesn't support climb draft import
   const parts: string[] = [];
 
   for (const hold of holds) {
     const placementId = coordMap.get(`${hold.x},${hold.y}`);
-    if (placementId == null) continue;
+    if (placementId == null) {
+      continue;
+    }
 
     const roleCode = roleCodes[hold.role];
-    if (roleCode == null) continue;
+    if (roleCode == null) {
+      continue;
+    }
 
     parts.push(`p${placementId}r${roleCode}`);
   }
@@ -581,16 +627,26 @@ export function computeEdgesFromHolds(holds: { x: number; y: number }[]): {
   edgeBottom: number;
   edgeTop: number;
 } | null {
-  if (holds.length === 0) return null;
+  if (holds.length === 0) {
+    return null;
+  }
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
     maxY = -Infinity;
   for (const hold of holds) {
-    if (hold.x < minX) minX = hold.x;
-    if (hold.x > maxX) maxX = hold.x;
-    if (hold.y < minY) minY = hold.y;
-    if (hold.y > maxY) maxY = hold.y;
+    if (hold.x < minX) {
+      minX = hold.x;
+    }
+    if (hold.x > maxX) {
+      maxX = hold.x;
+    }
+    if (hold.y < minY) {
+      minY = hold.y;
+    }
+    if (hold.y > maxY) {
+      maxY = hold.y;
+    }
   }
   return { edgeLeft: minX, edgeRight: maxX, edgeBottom: minY, edgeTop: maxY };
 }
@@ -697,7 +753,9 @@ async function resolveClimbNames(
   climbNames: string[],
   userId?: string,
 ): Promise<Map<string, string>> {
-  if (climbNames.length === 0) return new Map();
+  if (climbNames.length === 0) {
+    return new Map();
+  }
 
   // Track best match across all chunks.
   const nameToMatch = new Map<string, ClimbNameResolutionMatch>();
@@ -747,7 +805,9 @@ async function resolveClimbNames(
       .where(whereClause);
 
     for (const row of results) {
-      if (!row.name) continue;
+      if (!row.name) {
+        continue;
+      }
       addClimbNameResolutionCandidate(nameToMatch, row.name, row, userId);
     }
   }
@@ -823,160 +883,18 @@ async function resolveQuestionPlaceholderClimbNames(
       .where(and(eq(boardClimbs.boardType, boardType), eligibilityFilter, or(...namePatternFilters)));
 
     for (const row of results) {
-      if (!row.name) continue;
+      if (!row.name) {
+        continue;
+      }
 
       for (const request of chunk) {
-        if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(request.name, row.name)) continue;
+        if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(request.name, row.name)) {
+          continue;
+        }
         addClimbNameResolutionCandidate(nameToMatch, request.name, row, userId);
       }
     }
   }
-}
-
-// ---------------------------------------------------------------------------
-// Cross-source dedup: fetch existing tick keys for this user + board
-// ---------------------------------------------------------------------------
-
-async function getExistingTickKeys(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<Set<string>> {
-  const existing = await db
-    .select({
-      climbUuid: boardseshTicks.climbUuid,
-      angle: boardseshTicks.angle,
-      climbedAt: boardseshTicks.climbedAt,
-    })
-    .from(boardseshTicks)
-    .where(and(eq(boardseshTicks.userId, userId), eq(boardseshTicks.boardType, boardType)));
-
-  return new Set(
-    existing.map((row) => {
-      const normalized = normalizeTimestamp(row.climbedAt);
-      return `${row.climbUuid}:${row.angle}:${normalized}`;
-    }),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Flash-status correction
-// ---------------------------------------------------------------------------
-
-/** Seconds within which two ticks count as the same first ascent (see below). */
-const FLASH_CORRECTION_TOLERANCE_SECONDS = 60;
-
-/**
- * Correct flash/send labels for one user on ONE board.
- *
- * A "flash" is the first-ever tick of a (climb_uuid, angle) pair, sent in a
- * single attempt. The Aurora export only gives us per-session attempt counts,
- * not first-ever-ness, so the importer writes everything as 'send' and we fix
- * things here once all their history is in the DB.
- *
- * Scoping (§work-item 8):
- *  - Board-scoped: a Kilter import must not touch the user's Tension flashes.
- *    The first-tick MIN is computed within the imported board only.
- *  - Origin guard: only native/json_import rows are relabelled. aurora_pull /
- *    kilter_pull ticks carry an upstream-authoritative status (Aurora's
- *    attempt_id / Kilter's flashed flag) — never demote or promote those. They
- *    still participate in the MIN so they can be the true first ascent that
- *    demotes a later json_import "flash".
- *  - Timestamp tolerance: only demote a flash that is more than a minute after
- *    the first ascent, so a near-duplicate log of the same session (or clock
- *    jitter) doesn't get spuriously demoted.
- *
- * Two statements because PostgreSQL's UPDATE doesn't see its own mid-statement
- * changes — the promotion must commit before the demotion's prior-tick check
- * can rely on it.
- */
-export async function correctFlashStatusForUser(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  userId: string,
-  boardType: BoardType,
-): Promise<void> {
-  // Materialize per-(climb_uuid, angle) MIN(climbed_at) once, then drive both
-  // updates off it. Cheaper than the correlated NOT EXISTS / EXISTS variant on
-  // users with thousands of ticks. Same shape as migration 0108.
-  await db.execute(sql`
-    WITH first_ticks AS (
-      SELECT climb_uuid, angle, MIN(climbed_at) AS first_climbed_at
-      FROM boardsesh_ticks
-      WHERE user_id = ${userId}
-        AND board_type = ${boardType}
-      GROUP BY climb_uuid, angle
-    )
-    UPDATE boardsesh_ticks t
-    SET status = 'flash'
-    FROM first_ticks f
-    WHERE t.user_id = ${userId}
-      AND t.board_type = ${boardType}
-      AND t.climb_uuid = f.climb_uuid
-      AND t.angle = f.angle
-      AND t.climbed_at = f.first_climbed_at
-      AND t.attempt_count = 1
-      AND t.status = 'send'
-      AND t.origin IN ('native','json_import')
-  `);
-
-  await db.execute(sql`
-    WITH first_ticks AS (
-      SELECT climb_uuid, angle, MIN(climbed_at) AS first_climbed_at
-      FROM boardsesh_ticks
-      WHERE user_id = ${userId}
-        AND board_type = ${boardType}
-      GROUP BY climb_uuid, angle
-    )
-    UPDATE boardsesh_ticks t
-    SET status = 'send'
-    FROM first_ticks f
-    WHERE t.user_id = ${userId}
-      AND t.board_type = ${boardType}
-      AND t.climb_uuid = f.climb_uuid
-      AND t.angle = f.angle
-      AND t.climbed_at::timestamptz > f.first_climbed_at::timestamptz
-                                      + make_interval(secs => ${FLASH_CORRECTION_TOLERANCE_SECONDS})
-      AND t.status = 'flash'
-      AND t.origin IN ('native','json_import')
-  `);
-}
-
-// ---------------------------------------------------------------------------
-// Batch insert helper
-// ---------------------------------------------------------------------------
-
-async function batchInsertTicks(
-  db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
-  rows: (typeof boardseshTicks.$inferInsert)[],
-  conflictSet: Record<string, ReturnType<typeof sql>>,
-  step: 'ascents' | 'attempts',
-  fallbackTotal: number,
-  onProgress?: (event: ImportProgressEvent) => void,
-): Promise<number> {
-  if (rows.length === 0) {
-    onProgress?.({ type: 'progress', step, current: fallbackTotal, total: fallbackTotal });
-    return 0;
-  }
-
-  let imported = 0;
-  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
-    const batch = rows.slice(i, i + BATCH_SIZE);
-
-    await db.insert(boardseshTicks).values(batch).onConflictDoUpdate({
-      target: boardseshTicks.auroraId,
-      set: conflictSet,
-    });
-
-    imported += batch.length;
-    onProgress?.({
-      type: 'progress',
-      step,
-      current: Math.min(i + BATCH_SIZE, rows.length),
-      total: rows.length,
-    });
-  }
-
-  return imported;
 }
 
 // ---------------------------------------------------------------------------
@@ -1013,7 +931,9 @@ async function healMislabeledJsonImportAttempts(
   keys: MislabeledAttemptKey[],
   now: string,
 ): Promise<number> {
-  if (keys.length === 0) return 0;
+  if (keys.length === 0) {
+    return 0;
+  }
 
   let healed = 0;
   for (let i = 0; i < keys.length; i += BATCH_SIZE) {
@@ -1092,9 +1012,9 @@ type MirroredTickKey = {
  *  - Only ever flips false → true, and only from records the export marks
  *    mirrored. An export that carries no mirror field produces an empty key
  *    list and this never runs, so the change is inert on files that lack it.
- *  - Skips locally-edited rows (updated_at > aurora_synced_at), the same test
- *    the live pull uses, so a user who fixed the orientation by hand in
- *    Boardsesh doesn't get overwritten by a stale re-import.
+ *  - Skips locally-edited rows (COALESCE(edited_at, updated_at) >
+ *    aurora_synced_at, the live pull's test), so a user who fixed the
+ *    orientation by hand in Boardsesh isn't overwritten by a stale re-import.
  *
  * Returns the number of rows healed.
  */
@@ -1105,7 +1025,9 @@ async function healJsonImportMirrorFlags(
   keys: MirroredTickKey[],
   now: string,
 ): Promise<number> {
-  if (keys.length === 0) return 0;
+  if (keys.length === 0) {
+    return 0;
+  }
 
   let healed = 0;
   for (let i = 0; i < keys.length; i += BATCH_SIZE) {
@@ -1132,7 +1054,7 @@ async function healJsonImportMirrorFlags(
         AND t.board_type = ${boardType}
         AND t.origin = 'json_import'
         AND t.is_mirror IS DISTINCT FROM true
-        AND (t.aurora_synced_at IS NULL OR t.updated_at <= t.aurora_synced_at)
+        AND (t.aurora_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.aurora_synced_at)
         AND t.climb_uuid = u.climb_uuid
         AND t.angle = u.angle
         AND t.climbed_at = u.climbed_at::timestamp
@@ -1418,14 +1340,20 @@ export async function importJsonExportData(
   const unresolvedAttemptSet = new Set<string>();
   const unresolvedCircuitSet = new Set<string>();
   for (const ascent of trueAscents) {
-    if (!nameToUuid.has(ascent.climb)) unresolvedAscentSet.add(ascent.climb);
+    if (!nameToUuid.has(ascent.climb)) {
+      unresolvedAscentSet.add(ascent.climb);
+    }
   }
   for (const attempt of allAttempts) {
-    if (!nameToUuid.has(attempt.climb)) unresolvedAttemptSet.add(attempt.climb);
+    if (!nameToUuid.has(attempt.climb)) {
+      unresolvedAttemptSet.add(attempt.climb);
+    }
   }
   for (const circuit of data.circuits) {
     for (const climbName of circuit.climbs) {
-      if (!nameToUuid.has(climbName)) unresolvedCircuitSet.add(climbName);
+      if (!nameToUuid.has(climbName)) {
+        unresolvedCircuitSet.add(climbName);
+      }
     }
   }
   result.unresolvedAscentClimbs = [...unresolvedAscentSet].sort();
@@ -1435,6 +1363,9 @@ export async function importJsonExportData(
 
   // Step 4: Get existing tick keys for cross-source dedup
   onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
+  // Read before the tick lock on purpose: holding it while every row is built would make
+  // the climber's live saves wait for that work too. A tick written between this read and
+  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
   const existingKeys = await getExistingTickKeys(db, userId, boardType);
 
   // Natural keys of the merged-shape attempts, used to heal any send an earlier
@@ -1442,7 +1373,9 @@ export async function importJsonExportData(
   const reclassifiedAttemptKeys: MislabeledAttemptKey[] = [];
   for (const attempt of reclassifiedAttempts) {
     const climbUuid = nameToUuid.get(attempt.climb);
-    if (!climbUuid) continue;
+    if (!climbUuid) {
+      continue;
+    }
     reclassifiedAttemptKeys.push({
       climbUuid,
       angle: attempt.angle,
@@ -1456,9 +1389,13 @@ export async function importJsonExportData(
   // the export carries no mirror field, which makes the heal a no-op there.
   const mirroredTickKeys: MirroredTickKey[] = [];
   for (const record of [...trueAscents, ...allAttempts]) {
-    if (!readExportBool(record.is_mirror)) continue;
+    if (!readExportBool(record.is_mirror)) {
+      continue;
+    }
     const climbUuid = nameToUuid.get(record.climb);
-    if (!climbUuid) continue;
+    if (!climbUuid) {
+      continue;
+    }
     mirroredTickKeys.push({
       climbUuid,
       angle: record.angle,
@@ -1544,6 +1481,10 @@ export async function importJsonExportData(
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
+    // First, before any tick row: the climber's tick lock, which live saves, edits and
+    // the pull appliers take too, then the first-import stamp the upserts below could
+    // otherwise move (docs/data/inferred-sessions.md, "Locking").
+    await lockUserTicksForImport(tx, userId, boardType);
     result.ascents.imported = await batchInsertTicks(
       tx,
       ascentRows,
@@ -1597,6 +1538,14 @@ export async function importJsonExportData(
     // non-mirrored. Same reason as above — the dedup skips these keys, so the
     // upsert never reaches them and this UPDATE is the only correction channel.
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
+
+    // Group the written ticks into sessions, once per window, in this transaction. An
+    // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
+    await reconcileImportedTicks(
+      tx,
+      userId,
+      [...ascentRows, ...attemptRows].map((row) => row.climbedAt),
+    );
   });
 
   // Structured breadcrumb (info-level, not an error) so we can measure how often
@@ -1728,7 +1677,9 @@ export async function importJsonExportData(
         // Empty when the ON CONFLICT guard suppressed the DO UPDATE (a
         // concurrent claim won the race). Same outcome as the decision gate
         // above, so it lands in the same bucket.
-        if (!playlist) return 'refused';
+        if (!playlist) {
+          return 'refused';
+        }
 
         await tx
           .insert(playlistOwnership)

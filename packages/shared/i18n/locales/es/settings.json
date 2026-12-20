@@ -58,6 +58,7 @@
     }
   },
   "title": "Ajustes",
+  "signOut": "Cerrar sesión",
   "loading": {
     "profileError": "No se pudo cargar el perfil"
   },
@@ -267,6 +268,10 @@
       "rateLimited": "Demasiados intentos. Inténtalo más tarde.",
       "requestFailed": "No se pudo guardar el vínculo. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar tus cuentas de plafón.",
+      "importPreparingTitle": "Preparar la importación de Aurora",
+      "importSelecting": "Elige tu exportación JSON de Aurora.",
+      "importPreparing": "Leyendo tu exportación...",
+      "importChooseAnother": "Elegir otro archivo",
       "importMissingUser": "Elige un archivo de exportación JSON de Aurora.",
       "importNotJson": "Ese archivo no es una exportación JSON. Elige la exportación de Aurora que termina en .json.",
       "importBoardWarning": "Esto parece {{layoutName}}. Importa a {{boardName}} solo si es correcto.",
@@ -394,6 +399,94 @@
         "attemptsSummary": "{{imported}} importados, {{skipped}} omitidos (ya existían), {{failed}} sin emparejar",
         "unresolvedTitle": "{{count}} problemas de MoonBoard no se pudieron emparejar",
         "partialBody": "Es posible que algunos datos de MoonBoard no se hayan importado. Volver a importar el mismo archivo es seguro y completará lo que falte."
+      },
+      "logbookImport": {
+        "title": "Trae tu logbook, favoritos y listas de MoonBoard",
+        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Los favoritos siguen siendo favoritos y las listas pasan a ser listas de Boardsesh.",
+        "points": {
+          "login": "Guardamos tu cuenta cifrada, no la usamos para nada más y borramos la contraseña en cuanto esté todo copiado.",
+          "once": "Copiamos una sola vez. Puede tardar unas horas y todo aparece solo cuando termina.",
+          "unlink": "Desvincula cuando quieras en Ajustes › Aplicaciones conectadas. Lo que ya copiamos se queda."
+        },
+        "fields": {
+          "username": "Correo o usuario de MoonBoard",
+          "password": "Contraseña de MoonBoard",
+          "showPassword": "Mostrar contraseña",
+          "hidePassword": "Ocultar contraseña"
+        },
+        "connect": "Conectar",
+        "notNow": "Ahora no",
+        "close": "Cerrar",
+        "disclaimer": "Compatible con MoonBoard. Boardsesh no está hecho ni respaldado por Moon Climbing.",
+        "loading": "Comprobando tu vínculo con MoonBoard",
+        "loadFailed": "No pudimos comprobar tu vínculo con MoonBoard.",
+        "retry": "Reintentar",
+        "ready": {
+          "title": "MoonBoard conectado",
+          "body": "Copia tu logbook, favoritos y listas cuando quieras. Lo hacemos una sola vez, así que registra antes en MoonBoard tus últimas sesiones.",
+          "stopped": "La última copia se detuvo antes de terminar. Vuelve a intentarlo.",
+          "request": "Copiarlo todo"
+        },
+        "relink": {
+          "title": "Vuelve a iniciar sesión en MoonBoard",
+          "body": "MoonBoard no aceptó tu contraseña guardada. Escríbela de nuevo para copiar tus bloques.",
+          "submit": "Conectar y copiar"
+        },
+        "inProgress": {
+          "title": "Tus bloques de MoonBoard están en camino",
+          "queued": "Esperando su turno",
+          "copying": "Copiando ahora",
+          "retrying": "Hubo un problema, lo intentamos de nuevo",
+          "body": "Puede tardar un rato. Tu logbook, favoritos y listas se completan cuando termina, y puedes cerrar esta pantalla."
+        },
+        "done": {
+          "title": "Tus bloques de MoonBoard ya están aquí",
+          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
+          "close": "Listo",
+          "copied": {
+            "logbook": "Logbook",
+            "logbookDetail": "Tus encadenes, grados y notas",
+            "favorites": "Favoritos",
+            "favoritesDetail": "Siguen siendo favoritos",
+            "lists": "Listas",
+            "listsDetail": "Ahora son listas de Boardsesh"
+          }
+        },
+        "unlink": "Desvincular MoonBoard",
+        "unlinkFootnote": "Los bloques ya copiados se quedan en tu logbook.",
+        "unlinkConfirm": {
+          "title": "¿Desvincular MoonBoard?",
+          "message": "Borramos tu cuenta de MoonBoard y paramos una copia que no haya terminado. Lo que ya copiamos se queda en Boardsesh.",
+          "confirm": "Desvincular",
+          "cancel": "Cancelar"
+        },
+        "unlinked": "MoonBoard desvinculado",
+        "errors": {
+          "wrongLogin": "MoonBoard no aceptó ese correo o usuario y contraseña. Revísalos y vuelve a intentarlo en un minuto.",
+          "rateLimited_one": "Demasiados intentos. Vuelve a probar en {{count}} minuto.",
+          "rateLimited_other": "Demasiados intentos. Vuelve a probar en {{count}} minutos.",
+          "moonboardUnavailable_one": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minuto.",
+          "moonboardUnavailable_other": "Ahora mismo no podemos conectar con MoonBoard. Vuelve a probar en {{count}} minutos.",
+          "notOpen": "Traer tus bloques de MoonBoard aún no está activado. Vuelve pronto.",
+          "notLinked": "Conecta antes tu cuenta de MoonBoard.",
+          "signedOut": "Vuelve a iniciar sesión en Boardsesh y prueba otra vez.",
+          "network": "Sin conexión. Revisa tu señal y vuelve a intentarlo.",
+          "failed": "No funcionó. Vuelve a intentarlo."
+        },
+        "card": {
+          "copy": "Trae tu logbook, favoritos y listas de MoonBoard con tu cuenta de MoonBoard. ¿Ya tienes una exportación CSV de MoonBoard? Importa el archivo aquí.",
+          "start": "Traerlo todo",
+          "request": "Copiarlo todo",
+          "progress": "Ver progreso",
+          "manage": "Gestionar vínculo",
+          "status": {
+            "connected": "Conectado",
+            "copying": "Copiando",
+            "copied": "Copiado",
+            "stopped": "Detenido"
+          }
+        }
       }
     }
   },
@@ -583,18 +676,24 @@
       "connectedAs": "Conectado como {{name}}",
       "connected": "Conectado",
       "autoSync": "Subir sesiones automáticamente",
-      "autoSyncDescription": "Las sesiones terminadas aparecen en tu feed de Strava como actividades de escalada.",
+      "autoSyncDescription": "Tus sesiones grabadas terminadas se suben como actividades de escalada. Se activa al conectar y puedes desactivarlo aquí. Tu privacidad en Strava decide quién puede verlas.",
       "disconnect": "Desconectar",
       "disconnectConfirmTitle": "¿Desconectar Strava?",
       "disconnectConfirmBody": "Las nuevas sesiones dejarán de subirse a Strava. Las actividades ya subidas se quedan en Strava.",
       "reconnect": "Reconectar",
-      "expired": "La conexión caducó. Reconecta para seguir subiendo."
+      "expired": "La conexión caducó. Reconecta para seguir subiendo.",
+      "connectDescription": "Conecta tu cuenta para compartir tus sesiones grabadas. Al conectar, las sesiones nuevas se suben solas y puedes desactivarlo aquí. Tu privacidad en Strava decide quién puede verlas.",
+      "unavailable": "La conexión con Strava aún no está disponible. Puedes guardar una tarjeta de tu sesión.",
+      "loadFailed": "No se pudo comprobar tu conexión con Strava. Inténtalo de nuevo.",
+      "full": "Por ahora todas las plazas de Strava están ocupadas. Estamos pidiendo más a Strava. Puedes guardar una tarjeta de tu sesión."
     },
     "toast": {
       "connected": "Strava conectado",
       "connectFailed": "No se pudo conectar con Strava",
-      "disconnected": "Strava desconectado",
-      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo."
+      "disconnected": "Desconectado. Se han eliminado tus datos guardados de Strava.",
+      "disconnectFailed": "No se pudo desconectar Strava. Inténtalo de nuevo.",
+      "autoSyncFailed": "No se pudieron cambiar las cargas automáticas. Inténtalo de nuevo.",
+      "full": "Todas las plazas de Strava están ocupadas. Estamos pidiendo más a Strava."
     },
     "garmin": {
       "title": "Garmin"
@@ -602,7 +701,7 @@
     "partnerApps": {
       "title": "Apps con acceso",
       "empty": "Aún no hay apps conectadas. Las apps que conectes a tu cuenta de Boardsesh aparecen aquí.",
-      "footer": "Una app desconectada deja de leer nada nuevo. Lo que ya copió se queda en esa app.",
+      "footer": "Desconectar una aplicación detiene su acceso. Lo que ya haya copiado permanece en la aplicación.",
       "gone": "Esta app ya no está conectada.",
       "loadFailed": "No se pudo cargar esta app. Revisa tu conexión e inténtalo de nuevo.",
       "retry": "Reintentar",
@@ -613,7 +712,7 @@
       "lastUsed": "Último uso {{time}}",
       "lastUsedRecently": "Usada en la última hora",
       "notUsedYet": "Aún sin usar",
-      "suspended": "Boardsesh pausó esta app. Ahora mismo no puede leer nada.",
+      "suspended": "Boardsesh ha pausado esta aplicación. Ahora no puede acceder a tu cuenta.",
       "suspendedShort": "Pausada por Boardsesh",
       "scopes": {
         "logbookRead": "Ve todos los registros de tu logbook, en todos los plafones",
@@ -625,7 +724,13 @@
         "other": "Otro acceso: {{scope}}",
         "workoutsRead": "Leer los resultados de los entrenamientos de esta app",
         "workoutsWrite": "Planificar y cancelar tus entrenamientos",
-        "sessionsRead": "Lee tus sesiones completadas, notas privadas del resumen y entrenamientos completos, incluidos los de otras aplicaciones"
+        "sessionsRead": "Lee tus sesiones completadas, notas privadas del resumen y entrenamientos completos, incluidos los de otras aplicaciones",
+        "gymsRead": "Leer los rocódromos que puedes gestionar, incluidos sus plafones, miembros e informes de actividad",
+        "gymsWrite": "Actualizar tus rocódromos, plafones, pantallas y conversaciones según tus permisos actuales",
+        "gymsAccessWrite": "Cambiar el acceso del personal donde tu rol actual lo permita",
+        "gymAccess": "El acceso incluye todos los rocódromos que puedes gestionar ahora y los que gestiones más adelante. Si pierdes un rol, pierdes ese acceso.",
+        "gymsAdminRead": "Revisar registros duplicados de rocódromos y plafones de Boardsesh como administrador global",
+        "gymsAdminWrite": "Corregir y fusionar registros de rocódromos y plafones, incluida la publicación de sus ubicaciones, como administrador global"
       },
       "disconnect": "Desconectar",
       "disconnectA11y": "Desconectar {{app}}",
@@ -709,6 +814,9 @@
     "postAudience": "¿Quién puede ver esto?",
     "revisionChanged": "Tus ajustes de privacidad han cambiado. Elige el público de nuevo.",
     "allowFollowers": "Permitir seguidores aprobados",
+    "listedToFollowers": "Mostrar a amigos",
+    "listedToFollowersUnlistedHint": "Tus amigos (personas que sigues y te siguen) lo ven en Plafones de amigos y pueden escalar en él.",
+    "listedToFollowersInviteHint": "Tus amigos lo ven en Plafones de amigos y pueden pedir escalar. Tú apruebas cada solicitud.",
     "manageAccess": "Gestionar acceso",
     "removeAccess": "Quitar acceso",
     "invite": "Invitar",
@@ -807,5 +915,137 @@
     "pending": "Pendiente de publicación…",
     "failed": "Esta respuesta aún no ha llegado al seguimiento de errores.",
     "retrySend": "Volver a enviar"
+  },
+  "importLogbook": {
+    "title": "Trae tu logbook",
+    "close": "Cerrar",
+    "intro": {
+      "fresh": "Trae los encadenes que registraste antes de Boardsesh. Elige el plafón en el que registrabas.",
+      "underWay": "La mayoría de las copias llegan en unos minutos. Las de MoonBoard esperan su turno y pueden tardar unas horas. Te avisamos cuando lleguen.",
+      "done": "Toca un plafón que ya está dentro para ver lo que llegó."
+    },
+    "footer": "Compatible con Kilter, MoonBoard y Tension. Boardsesh no está hecho ni respaldado por Aurora Climbing, Moon Climbing ni Tension Climbing.",
+    "rows": {
+      "keepsComing": "Inicia sesión · los encadenes nuevos siguen llegando",
+      "linkedKeepsComing": "Vinculado · los encadenes nuevos siguen llegando",
+      "copiedOnce": "Inicia sesión · se copia una vez",
+      "other": "Otros plafones Aurora",
+      "otherBrands": "Decoy, Touchstone, Grasshopper, Soill",
+      "signInOrFile": "Inicia sesión o usa un archivo"
+    },
+    "status": {
+      "queued": "Esperando turno",
+      "copying": "Copiando",
+      "doneCount_one": "Dentro · {{count}} registro",
+      "doneCount_other": "Dentro · {{count}} registros",
+      "done": "Dentro",
+      "signInAgain": "Vuelve a iniciar sesión"
+    },
+    "other": {
+      "title": "Otros plafones Aurora",
+      "body": "Elige el plafón en el que registrabas."
+    },
+    "kilterFork": {
+      "heading": "¿Cómo inicias sesión en Kilter?",
+      "body": "Kilter tiene dos apps. Elige la que usabas para registrar tus bloques.",
+      "email": "Con mi correo",
+      "emailDetail": "La app de Kilter · los encadenes nuevos siguen llegando",
+      "username": "Con un nombre de usuario",
+      "usernameDetail": "La app antigua de Kilter · trae un archivo una vez",
+      "footer": "¿No lo sabes? Abre Kilter y mira la pantalla de inicio de sesión. Si te pide el correo, es la app nueva."
+    },
+    "signIn": {
+      "copy": "Copiar",
+      "heading": "Inicia sesión en {{boardName}}",
+      "bodyKeepsComing": "Tus encadenes e intentos se copian y los nuevos llegan solos.",
+      "bodyMoonBoard": "Tu logbook, favoritos y listas se copian una vez.",
+      "email": "Correo de {{boardName}}",
+      "username": "Usuario de {{boardName}}",
+      "emailOrUsername": "Correo o usuario de {{boardName}}",
+      "password": "Contraseña de {{boardName}}",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "trust": {
+        "kilter": "Cambiamos tu contraseña por una clave de acceso y no guardamos la contraseña.",
+        "aurora": "Guardamos tu contraseña cifrada para que sigan llegando tus encadenes nuevos. Si desvinculas, se borra.",
+        "moonboard": "Guardamos tu contraseña cifrada hasta que termine la copia y luego la borramos."
+      },
+      "worksWith": {
+        "kilter": "Compatible con Kilter. Boardsesh no está hecho ni respaldado por Aurora Climbing ni Kilter.",
+        "tension": "Compatible con Tension. Boardsesh no está hecho ni respaldado por Aurora Climbing ni Tension Climbing.",
+        "moonboard": "Compatible con MoonBoard. Boardsesh no está hecho ni respaldado por Moon Climbing.",
+        "aurora": "Compatible con {{boardName}}. Boardsesh no está hecho ni respaldado por Aurora Climbing ni por el fabricante del plafón."
+      },
+      "useFile": "Usa un archivo",
+      "useFileDetail": "Importa el archivo de exportación que te envía {{boardName}}",
+      "errors": {
+        "wrongLogin": "{{boardName}} no aceptó esos datos. Revísalos y vuelve a probar.",
+        "wrongLoginUsername": "{{boardName}} no lo aceptó. Pide tu nombre de usuario, no tu correo.",
+        "rateLimited": "Demasiadas pruebas de inicio de sesión. Vuelve a probar en {{time}}.",
+        "unreachable": "{{boardName}} no responde. Vuelve a probar en {{time}}.",
+        "notOpen": "La copia de MoonBoard aún no está activada. Tus datos de acceso no se enviaron a ningún sitio.",
+        "kilterNotAllowed": "El inicio de sesión de Kilter aún no está abierto para ti. Trae tu archivo.",
+        "alreadyLinked": "Esa cuenta de {{boardName}} está vinculada a otra cuenta de Boardsesh.",
+        "signedOut": "Vuelve a iniciar sesión en Boardsesh y prueba otra vez.",
+        "network": "No hubo respuesta. Revisa tu conexión y vuelve a probar.",
+        "failed": "No salió. Vuelve a probar."
+      }
+    },
+    "file": {
+      "heading": "Trae tu archivo de {{boardName}}",
+      "body": "Aurora te envía por correo un archivo con tu logbook. Pídelo y ábrelo aquí.",
+      "bodyNoRequest": "¿Tienes un archivo de logbook de {{boardName}}? Ábrelo aquí.",
+      "ask": "Pide tu archivo a Aurora",
+      "askDetail": "Abre un correo listo para enviar",
+      "open": "¿Te llegó el correo? Abre el archivo aquí",
+      "pickAnother": "Abrir otro archivo",
+      "openDetail": "El archivo .json del correo",
+      "sends_one": "{{count}} encadene",
+      "sends_other": "{{count}} encadenes",
+      "attempts_one": "{{count}} intento",
+      "attempts_other": "{{count}} intentos",
+      "circuits_one": "{{count}} circuito",
+      "circuits_other": "{{count}} circuitos",
+      "draftClimbs_one": "{{count}} bloque en borrador",
+      "draftClimbs_other": "{{count}} bloques en borrador",
+      "import": "Importar",
+      "keepOpen": "Deja esta pantalla abierta hasta que termine. Repetirlo nunca duplica nada.",
+      "starting": "Empezando",
+      "completeTitle": "Tus bloques de {{boardName}} ya están dentro",
+      "completeBody_one": "Llegó {{count}} elemento.",
+      "completeBody_other": "Llegaron {{count}} elementos.",
+      "partial": "Llegó una parte. Vuelve a importar el mismo archivo para traer el resto; nada se duplica."
+    },
+    "onTheirWay": {
+      "heading": "Tus bloques de {{boardName}} están en camino",
+      "body": "La mayoría llegan en unos minutos. Sigue escalando, se completan solos.",
+      "bodyMoonBoard": "Las copias de MoonBoard esperan su turno, así que la tuya puede tardar unas horas. Te avisamos cuando llegue.",
+      "startedNow": "Empezó ahora mismo",
+      "notify": "Avísame cuando llegue",
+      "notifyDetail": "Una notificación cuando lleguen tus bloques",
+      "addAnother": "Añadir otro plafón",
+      "addAnotherDetail": "Kilter, MoonBoard, Tension y otros plafones Aurora",
+      "done": "Listo"
+    },
+    "settingsRow": {
+      "title": "Trae tu logbook",
+      "detail": "Kilter, MoonBoard, Tension y otros plafones Aurora"
+    },
+    "offer": {
+      "titleNewAccount": "¿Ya tienes un logbook de {{boardName}}?",
+      "titleFewSends_one": "{{count}} encadene aquí. Trae el resto.",
+      "titleFewSends_other": "{{count}} encadenes aquí. Trae el resto.",
+      "titleSendsSince_one": "{{count}} encadene desde {{since}}. ¿Y lo de antes?",
+      "titleSendsSince_other": "{{count}} encadenes desde {{since}}. ¿Y lo de antes?",
+      "titleClimbingSince": "Escalando aquí desde {{since}}. ¿Y lo de antes?",
+      "body": "Tus encadenes, intentos y circuitos se vienen contigo, así tu pirámide empieza donde de verdad estás.",
+      "bodyMoonBoard": "Tu logbook, favoritos y listas se vienen contigo, así tu pirámide empieza donde de verdad estás.",
+      "differentBoard": "¿Otro plafón?",
+      "differentBoardDetail": "Mira todos los plafones desde los que podemos copiar",
+      "bring": "Traer mi logbook de {{boardName}}",
+      "notNow": "Ahora no",
+      "titlePick": "¿En qué app registrabas?",
+      "bodyPick": "Trae los encadenes que registrabas antes de Boardsesh, así tu pirámide empieza donde de verdad estás."
+    }
   }
 }

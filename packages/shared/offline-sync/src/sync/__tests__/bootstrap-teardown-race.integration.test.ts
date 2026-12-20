@@ -42,7 +42,11 @@ const NOW = 1_800_000_000_000;
 function buildArtifact(filePath: string): void {
   const artifact = new DatabaseSync(filePath);
   try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
+    for (const migration of MIGRATIONS) {
+      for (const statement of migration.statements) {
+        artifact.exec(statement);
+      }
+    }
     artifact.exec(`CREATE TABLE IF NOT EXISTS snapshot_meta (table_name TEXT PRIMARY KEY, watermark_updated_at TEXT,
       watermark_sync_seq TEXT, row_count INTEGER, built_at TEXT, schema_version INTEGER, format_version INTEGER);`);
     artifact
@@ -103,7 +107,9 @@ function makeSnapshotSource(config: {
     fetchManifest: vi.fn(async () => manifest),
     downloadArtifact: vi.fn(async () => {
       config.onDownloadSettled?.();
-      if (config.downloadError) throw config.downloadError;
+      if (config.downloadError) {
+        throw config.downloadError;
+      }
       return { filePath: config.filePath };
     }),
     deleteArtifact: vi.fn(async () => {}),
@@ -114,7 +120,9 @@ function makeSnapshotSource(config: {
 const fetchEmpty = vi.fn(async (query: string, variables?: Record<string, unknown>) => {
   const match = query.match(/\{\s*\n?\s*(sync[A-Za-z]+)\(/);
   const queryName = match ? match[1] : 'unknown';
-  if (queryName === 'syncDeletions') return { syncDeletions: { deletions: [], cursor: EMPTY_CURSOR, hasMore: false } };
+  if (queryName === 'syncDeletions') {
+    return { syncDeletions: { deletions: [], cursor: EMPTY_CURSOR, hasMore: false } };
+  }
   return { [queryName]: { documents: [], cursor: variables?.cursor ?? EMPTY_CURSOR, hasMore: false } };
 }) as unknown as <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
 
@@ -141,7 +149,9 @@ function interceptBeginImmediate(
           index += 1;
           await beforeBeginImmediate(index, importDone);
         }
-        if (/^\s*ATTACH/i.test(sql)) seen.attach = true;
+        if (/^\s*ATTACH/i.test(sql)) {
+          seen.attach = true;
+        }
         return txn.execAsync(sql);
       },
       // Variadic, exactly as called: a statement with no binds must reach the
@@ -158,7 +168,9 @@ function interceptBeginImmediate(
     withExclusiveTransactionAsync: async (task: (txn: SqlExecutor) => Promise<void>) => {
       const seen = { attach: false };
       await raw.withExclusiveTransactionAsync((txn) => task(wrapTransaction(txn, seen)));
-      if (seen.attach) importDone = true;
+      if (seen.attach) {
+        importDone = true;
+      }
     },
   } as unknown as OfflineDatabase;
 }
@@ -204,7 +216,9 @@ describe('bootstrap metadata writes racing a board removal for the write lock (#
   it('does not write bootstrap-done back after a removal that lands once the import committed', async () => {
     let removed = false;
     const db = interceptBeginImmediate(raw, async (_index, importDone) => {
-      if (!importDone || removed) return;
+      if (!importDone || removed) {
+        return;
+      }
       removed = true;
       await removeBoard(raw);
     });
@@ -223,7 +237,9 @@ describe('bootstrap metadata writes racing a board removal for the write lock (#
     let removed = false;
     // Transaction 1 of the cycle is the start stamp; the Started marker follows.
     const db = interceptBeginImmediate(raw, async (index) => {
-      if (index !== 1 || removed) return;
+      if (index !== 1 || removed) {
+        return;
+      }
       removed = true;
       await removeBoard(raw);
     });
@@ -246,7 +262,9 @@ describe('bootstrap metadata writes racing a board removal for the write lock (#
     let removed = false;
     // The first transaction after the download rejected is the settle.
     const db = interceptBeginImmediate(raw, async () => {
-      if (!downloadSettled || removed) return;
+      if (!downloadSettled || removed) {
+        return;
+      }
       removed = true;
       await removeBoard(raw);
     });
@@ -288,7 +306,9 @@ describe('bootstrap metadata writes racing a board removal for the write lock (#
     let downloadSettled = false;
     let removed = false;
     const db = interceptBeginImmediate(raw, async () => {
-      if (!downloadSettled || removed) return;
+      if (!downloadSettled || removed) {
+        return;
+      }
       removed = true;
       await removeBoard(raw);
     });

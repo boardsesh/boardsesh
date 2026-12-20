@@ -1,7 +1,5 @@
-Neu in 2.8.0:
-Jetzt auf vereinfachtem Chinesisch.
-- 4x4, Am Limit, Im Minutentakt. Start: deine Woche und Projekte.
-- WLED-Spraywall mit WLAN-Abschaltautomatik. Bluetooth-Installation als freiwillige Beta für passende Controller.
-- Einfachere Android-Oberfläche, schlankere Navigation, neue Sperrbildschirmsteuerung.
-- Flüssigeres GPU-Rendering, wo unterstützt.
-- Workouts kompatibler Apps öffnen, ihnen das Lesen deines Routenbuchs erlauben: https://www.boardsesh.com/developers/
+Neu in 2.9.0
+
+- Leg einen Sticker über dein Beta-Video in Instagram Reels. „Board“ zeigt die Griffe, „Text“ den Namen des Boulders, den Grad und den Winkel. Verschieb den Sticker, damit jeder Zug zu sehen ist.
+- Teile Boulder, öffentliche Playlists und öffentliche Profile in Instagram-Storys und Reels.
+- Teile nach der Session deine eigenen Ergebnisse oder die deiner Crew. Auch deine Monats- und Jahresrückblicke kannst du teilen.

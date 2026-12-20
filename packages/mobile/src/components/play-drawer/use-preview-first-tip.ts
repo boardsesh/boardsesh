@@ -53,7 +53,7 @@ export type PreviewFirstTipPlayerState = {
   busyWallUp: boolean;
   /** Fell / Sent is up. */
   workoutOutcomeUp: boolean;
-  /** The switch-board gate is over the board. */
+  /** The climb is drawn on a board elsewhere: the wall button says Switch to {board}. */
   boardMismatchUp: boolean;
   /** The end-of-list card is over the board. */
   trackEndCardUp: boolean;
@@ -147,7 +147,9 @@ export function usePreviewFirstTip({
     state.status === 'unknown' && shouldShowPreviewFirstTip({ ...gate, state: UNSEEN, claimedThisOpen: false });
 
   useEffect(() => {
-    if (!visible || openClaim !== 'idle') return;
+    if (!visible || openClaim !== 'idle') {
+      return;
+    }
     setClaim({ openKey, status: claimPreviewFirstTipOpen() ? 'claimed' : 'refused' });
   }, [visible, openClaim, openKey]);
 

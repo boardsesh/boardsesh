@@ -74,11 +74,17 @@ const API_LEVEL_SUFFIX = /@\d+$/;
  * the device also advertises the Aurora service.
  */
 function bareNameBoardType(name: string, serviceUuids: string[]): BoardName | null {
-  if (!isKilterBuiltBox(name)) return null;
+  if (!isKilterBuiltBox(name)) {
+    return null;
+  }
   const boardType = toBoardName(parseBoardTypeFromDeviceName(name));
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
   const displayName = name.trim().replace(API_LEVEL_SUFFIX, '').toLowerCase().replace(/[\s-]/g, '');
-  if (displayName === `${boardType}board`) return boardType;
+  if (displayName === `${boardType}board`) {
+    return boardType;
+  }
   const advertisesAuroraService = serviceUuids.some((serviceUuid) => serviceUuid.toLowerCase() === AURORA_SERVICE_UUID);
   return displayName === boardType && advertisesAuroraService ? boardType : null;
 }
@@ -107,7 +113,9 @@ export function classifyQuickstartDevice({
   serviceUuids: string[];
   rssi: number | null | undefined;
 }): QuickstartScanDevice | null {
-  if (!name) return null;
+  if (!name) {
+    return null;
+  }
   const signal = isUsableRssi(rssi) ? rssi : null;
 
   if (isMoonboardDeviceName(name)) {
@@ -134,7 +142,9 @@ export function classifyQuickstartDevice({
     };
   }
 
-  if (!isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) return null;
+  if (!isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) {
+    return null;
+  }
 
   const serial = parseSerialNumber(name);
   if (serial) {
@@ -150,7 +160,9 @@ export function classifyQuickstartDevice({
   }
 
   const boardType = bareNameBoardType(name, serviceUuids);
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
   return { key: `device:${deviceId}`, deviceId, name, kind: 'bare_name', boardType, serial: null, rssi: signal };
 }
 
@@ -159,8 +171,14 @@ export function classifyQuickstartDevice({
  * reading goes last, and ties keep the order they were heard in.
  */
 export function compareBySignal(first: { rssi: number | null }, second: { rssi: number | null }): number {
-  if (first.rssi === second.rssi) return 0;
-  if (first.rssi === null) return 1;
-  if (second.rssi === null) return -1;
+  if (first.rssi === second.rssi) {
+    return 0;
+  }
+  if (first.rssi === null) {
+    return 1;
+  }
+  if (second.rssi === null) {
+    return -1;
+  }
   return second.rssi - first.rssi;
 }

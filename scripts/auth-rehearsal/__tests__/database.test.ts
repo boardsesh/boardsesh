@@ -8,10 +8,14 @@ let tampered = false;
 const client = vi.fn(async (template: TemplateStringsArray, ...parameters: unknown[]) => {
   const statement = template.join('');
   if (statement.includes('INSERT INTO auth_rehearsal_marker')) {
-    if (typeof parameters[0] !== 'string') throw new Error('MARKER_STRING_REQUIRED');
+    if (typeof parameters[0] !== 'string') {
+      throw new Error('MARKER_STRING_REQUIRED');
+    }
     marker = parameters[0];
   }
-  if (statement.includes('SELECT proof')) return [{ proof: tampered ? '0'.repeat(64) : marker }];
+  if (statement.includes('SELECT proof')) {
+    return [{ proof: tampered ? '0'.repeat(64) : marker }];
+  }
   return [];
 });
 const clientUnsafe = vi.fn(async () => []);

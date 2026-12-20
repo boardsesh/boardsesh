@@ -15,12 +15,12 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
-import { buildEasUpdateArgs, buildSelfHostedEoasArgs } from './mobile-publish';
+import { readRepositoryFile, workflowStep } from './__tests__/helpers/ota-sourcemap-workflow';
 import {
   createSentryUploadEnvironment,
+  hashSourceMapExport,
+  assertSourceMapExportHashes,
   parseUploadArgs,
   resolveInstalledSentryUploader,
   SOURCE_MAP_UPLOAD_ATTEMPT_TIMEOUT_MS,
@@ -59,7 +59,7 @@ function createMobileFixture(platform: MobilePlatform = 'ios', bundleExtension: 
   const sourceMapPath = `${bundlePath}.map`;
   mkdirSync(dirname(bundlePath), { recursive: true });
   writeFileSync(join(mobileDir, 'package.json'), '{"name":"fixture"}\n');
-  writeFileSync(bundlePath, 'hermes bytecode');
+  writeFileSync(bundlePath, `bytecode ${VALID_DEBUG_ID}`);
   writeFileSync(
     sourceMapPath,
     JSON.stringify({ version: 3, sources: ['../../src/example.ts'], mappings: '', debugId: VALID_DEBUG_ID }),
@@ -91,10 +91,6 @@ function installFixtureSentryUploader(fixture: MobileFixture, version: string): 
   return uploaderPath;
 }
 
-function readRepositoryFile(relativePath: string): string {
-  return readFileSync(resolve(REPO_ROOT, relativePath), 'utf8');
-}
-
 function listRelativeFiles(directoryPath: string, relativeDirectory = ''): string[] {
   return readdirSync(join(directoryPath, relativeDirectory), { withFileTypes: true }).flatMap((entry) => {
     const relativePath = join(relativeDirectory, entry.name);
@@ -102,21 +98,41 @@ function listRelativeFiles(directoryPath: string, relativeDirectory = ''): strin
   });
 }
 
-function workflowStep(workflow: string, name: string): string {
-  const stepStart = workflow.indexOf(`      - name: ${name}`);
-  expect(stepStart, `Missing workflow step: ${name}`).toBeGreaterThanOrEqual(0);
-  const nextStep = workflow.indexOf('\n      - ', stepStart + 1);
-  return workflow.slice(stepStart, nextStep === -1 ? undefined : nextStep);
-}
-
 afterEach(() => {
   while (createdDirectories.length > 0) {
     const directoryPath = createdDirectories.pop();
-    if (directoryPath) rmSync(directoryPath, { recursive: true, force: true });
+    if (directoryPath) {
+      rmSync(directoryPath, { recursive: true, force: true });
+    }
   }
 });
 
 describe('OTA source-map artifact validation', () => {
+  it('rejects altered maps with identical IDs, altered assets and extra or missing files', () => {
+    const fixture = createMobileFixture();
+    const assetPath = join(fixture.outputDir, 'asset.png');
+    writeFileSync(assetPath, 'original asset');
+    const hashes = hashSourceMapExport(fixture.outputDir);
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, hashes)).not.toThrow();
+    writeFileSync(assetPath, 'altered asset');
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, hashes)).toThrow('files differ');
+    writeFileSync(assetPath, 'original asset');
+    const originalMap = readFileSync(fixture.sourceMapPath);
+    writeFileSync(
+      fixture.sourceMapPath,
+      JSON.stringify({ version: 3, sources: ['wrong.ts'], mappings: '', debugId: VALID_DEBUG_ID }),
+    );
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, hashes)).toThrow('files differ');
+    writeFileSync(fixture.sourceMapPath, originalMap);
+    const extraPath = join(fixture.outputDir, 'extra.js');
+    writeFileSync(extraPath, 'extra executable');
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, hashes)).toThrow('files differ');
+    rmSync(extraPath);
+    rmSync(assetPath);
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, hashes)).toThrow('files differ');
+    expect(() => assertSourceMapExportHashes(fixture.outputDir, {})).toThrow('complete export hash manifest');
+  });
+
   it.each(['hbc', 'js'] as const)('accepts a complete requested-platform %s bundle with a Debug ID', (extension) => {
     const fixture = createMobileFixture('ios', extension);
     expect(validateSourceMapOutput(fixture.mobileDir, fixture.outputDir, 'ios')).toEqual([
@@ -173,7 +189,7 @@ describe('OTA source-map artifact validation', () => {
   it('rejects metadata whose primary bundle is not executable', () => {
     const fixture = createMobileFixture('ios');
     const otherBundlePath = join(dirname(fixture.bundlePath), 'other.hbc');
-    writeFileSync(otherBundlePath, 'other bytecode');
+    writeFileSync(otherBundlePath, `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(
       `${otherBundlePath}.map`,
       JSON.stringify({ version: 3, sources: [], mappings: '', debugId: VALID_DEBUG_ID }),
@@ -202,7 +218,7 @@ describe('OTA source-map artifact validation', () => {
     const relativeDomBundlePath = 'www.bundle/1234567890abcdef.js';
     const domBundlePath = join(fixture.outputDir, relativeDomBundlePath);
     mkdirSync(dirname(domBundlePath), { recursive: true });
-    writeFileSync(domBundlePath, 'dom component bundle');
+    writeFileSync(domBundlePath, `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(
       `${domBundlePath}.map`,
       JSON.stringify({ version: 3, sources: [], mappings: '', debugId: VALID_DEBUG_ID }),
@@ -230,7 +246,7 @@ describe('OTA source-map artifact validation', () => {
     const relativeDomBundlePath = 'www.bundle/11111111111111111111111111111111.js';
     const relativeDomMapPath = 'www.bundle/22222222222222222222222222222222.map';
     mkdirSync(join(fixture.outputDir, 'www.bundle'), { recursive: true });
-    writeFileSync(join(fixture.outputDir, relativeDomBundlePath), 'dom component bundle');
+    writeFileSync(join(fixture.outputDir, relativeDomBundlePath), `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(
       join(fixture.outputDir, relativeDomMapPath),
       JSON.stringify({ version: 3, sources: [], mappings: '', debugId: VALID_DEBUG_ID }),
@@ -277,7 +293,7 @@ describe('OTA source-map artifact validation', () => {
     const relativeEmptyMapBundlePath = 'www.bundle/empty-map.js';
     const emptyMapBundlePath = join(emptyMapFixture.outputDir, relativeEmptyMapBundlePath);
     mkdirSync(dirname(emptyMapBundlePath), { recursive: true });
-    writeFileSync(emptyMapBundlePath, 'dom component bundle');
+    writeFileSync(emptyMapBundlePath, `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(`${emptyMapBundlePath}.map`, '');
     rewriteMetadata(emptyMapFixture, {
       ios: {
@@ -314,7 +330,7 @@ describe('OTA source-map artifact validation', () => {
     const relativeDomBundlePath = 'www.bundle/invalid.js';
     const domBundlePath = join(fixture.outputDir, relativeDomBundlePath);
     mkdirSync(dirname(domBundlePath), { recursive: true });
-    writeFileSync(domBundlePath, 'dom component bundle');
+    writeFileSync(domBundlePath, `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(`${domBundlePath}.map`, JSON.stringify({ version: 3, debugId: 'invalid' }));
     rewriteMetadata(fixture, {
       ios: {
@@ -419,12 +435,19 @@ describe('OTA source-map artifact validation', () => {
 });
 
 describe('official Sentry uploader invocation', () => {
-  it.each(['7.11.0', '8.24.0', '8.32.0', '8.33.0', '8.35.0'])(
+  it.each(['7.11.0', '8.24.0', '8.28.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'])(
     'accepts the audited Sentry React Native uploader %s',
     (version) => {
       const fixture = createMobileFixture();
       const uploaderPath = installFixtureSentryUploader(fixture, version);
-      if (version === '8.24.0' || version === '8.32.0' || version === '8.33.0' || version === '8.35.0') {
+      if (
+        version === '8.24.0' ||
+        version === '8.28.0' ||
+        version === '8.32.0' ||
+        version === '8.33.0' ||
+        version === '8.35.0' ||
+        version === '8.37.0'
+      ) {
         // Only the SDK owns this dependency; resolving from mobile would fail
         // under pnpm's isolated linker even though the real uploader can load it.
         const delegatedUploaderPath = join(
@@ -445,11 +468,11 @@ describe('official Sentry uploader invocation', () => {
     const fixture = createMobileFixture();
     installFixtureSentryUploader(fixture, version);
     expect(() => resolveInstalledSentryUploader(fixture.mobileDir)).toThrow(
-      `Unsupported @sentry/react-native version ${version}; audited versions: 7.11.0, 8.24.0, 8.32.0, 8.33.0, 8.35.0.`,
+      `Unsupported @sentry/react-native version ${version}; audited versions: 7.11.0, 8.24.0, 8.28.0, 8.32.0, 8.33.0, 8.35.0, 8.37.0.`,
     );
   });
 
-  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0'])(
+  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'])(
     'rejects SDK %s when its delegated uploader is missing',
     (version) => {
       const fixture = createMobileFixture();
@@ -479,14 +502,14 @@ describe('official Sentry uploader invocation', () => {
   });
 
   it.each(['ios', 'android'] as const)(
-    'runs the installed official uploader for every %s pair and propagates CLI failures',
+    'runs the validated CLI for every %s pair and propagates CLI failures',
     (platform) => {
       const fixture = createMobileFixture(platform);
       const originalSourceMap = readFileSync(fixture.sourceMapPath, 'utf8');
       const relativeJsBundlePath = 'www.bundle/component.js';
       const jsBundlePath = join(fixture.outputDir, relativeJsBundlePath);
       mkdirSync(dirname(jsBundlePath), { recursive: true });
-      writeFileSync(jsBundlePath, 'component bundle');
+      writeFileSync(jsBundlePath, `component bundle\n//# debugId=${VALID_DEBUG_ID}`);
       writeFileSync(`${jsBundlePath}.map`, originalSourceMap);
       rewriteMetadata(fixture, {
         [platform]: {
@@ -513,15 +536,15 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
         resolveUploader: () => uploaderPath,
         // One real subprocess per call; the retry policy has its own tests.
         retryDelaysMs: [],
+        resolveCli: () => fakeCliPath,
         spawnUploader: (executable, args, options) => {
-          // Inject the fake only at the test subprocess boundary. Production
-          // still strips SENTRY_CLI_EXECUTABLE and never receives real credentials.
+          // Only the injected test CLI writes these offline invocation receipts.
+          // Production retains its installed binary resolver and fixed environment.
           return spawnSync(executable, args, {
             ...options,
             stdio: 'pipe',
             env: {
               ...options.env,
-              SENTRY_CLI_EXECUTABLE: fakeCliPath,
               SENTRY_TEST_INVOCATIONS_PATH: invocationLogPath,
               SENTRY_TEST_EXIT_CODE: String(cliExitCode),
             },
@@ -557,7 +580,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
         );
       expect(invocations).toHaveLength(2);
       for (const invocation of invocations) {
-        expect(invocation.args.slice(0, 2)).toEqual(['sourcemaps', 'upload']);
+        expect(invocation.args.slice(0, 4)).toEqual(['sourcemaps', 'upload', '--wait', '--strict']);
         expect(invocation.sourceMaps).toEqual([expect.objectContaining({ debug_id: VALID_DEBUG_ID })]);
         expect(invocation).toMatchObject({ org: 'boardsesh', project: 'boardsesh', url: 'https://sentry.io/' });
         expect(invocation.release).toBeUndefined();
@@ -570,7 +593,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
       }
       cliExitCode = 17;
       expect(() => uploadMobileSourceMaps(options, dependencies)).toThrow(
-        /Official Sentry uploader failed with exit code (1|17)/,
+        /Sentry CLI uploader failed with exit code 17/,
       );
       expect(readFileSync(fixture.sourceMapPath, 'utf8')).toBe(originalSourceMap);
       expect(readFileSync(`${jsBundlePath}.map`, 'utf8')).toBe(originalSourceMap);
@@ -636,6 +659,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
         },
         {
+          resolveCli: () => '/fake/sentry-cli',
           resolveUploader: () => {
             resolverCalled = true;
             return join(fixture.mobileDir, 'fake-uploader.js');
@@ -665,15 +689,16 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
         },
         {
+          resolveCli: () => '/fake/sentry-cli',
           resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
           spawnUploader: (_executable, args, options) => {
             temporaryWorkingDirectory = options.cwd;
-            stagingDirectory = args[1];
+            stagingDirectory = join(dirname(options.cwd), 'artifacts');
             return { status: null, error: new Error('spawn EACCES') };
           },
         },
       ),
-    ).toThrow('Could not start the official Sentry uploader: spawn EACCES');
+    ).toThrow('Could not start the Sentry CLI uploader: spawn EACCES');
     expect(existsSync(temporaryWorkingDirectory ?? '')).toBe(false);
     expect(existsSync(stagingDirectory ?? '')).toBe(false);
   });
@@ -692,16 +717,17 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
         },
         {
+          resolveCli: () => '/fake/sentry-cli',
           resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
           retryDelaysMs: [],
           spawnUploader: (_executable, args, options) => {
             temporaryWorkingDirectory = options.cwd;
-            stagingDirectory = args[1];
+            stagingDirectory = join(dirname(options.cwd), 'artifacts');
             return { status: 17 };
           },
         },
       ),
-    ).toThrow('Official Sentry uploader failed with exit code 17');
+    ).toThrow('Sentry CLI uploader failed with exit code 17');
     expect(existsSync(temporaryWorkingDirectory ?? '')).toBe(false);
     expect(existsSync(stagingDirectory ?? '')).toBe(false);
   });
@@ -721,10 +747,11 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
         },
         {
+          resolveCli: () => '/fake/sentry-cli',
           resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
           sleepSync: (milliseconds) => waits.push(milliseconds),
           spawnUploader: (_executable, args) => {
-            const stagingDirectory = args[1]!;
+            const stagingDirectory = dirname(args[args.length - 1]!);
             expect(readdirSync(stagingDirectory, { recursive: true }).length).toBeGreaterThan(0);
             stagingDirectories.push(stagingDirectory);
             return { status: exitCodes.shift() ?? 99 };
@@ -755,6 +782,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
         environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
       },
       {
+        resolveCli: () => '/fake/sentry-cli',
         resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
         sleepSync: (milliseconds) => waits.push(milliseconds),
         spawnUploader: (_executable, _args, options) => {
@@ -777,6 +805,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           environment: processEnv({ SENTRY_AUTH_TOKEN: 'secret-token' }),
         },
         {
+          resolveCli: () => '/fake/sentry-cli',
           resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
           sleepSync: () => {},
           spawnUploader: () => ({
@@ -785,7 +814,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           }),
         },
       ),
-    ).toThrow('Official Sentry uploader timed out after 8 minutes.');
+    ).toThrow('Sentry CLI uploader timed out after 8 minutes.');
   });
 
   it('gives up after three nonzero exits and does not retry an uploader that cannot start', () => {
@@ -799,6 +828,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
     let exits = 0;
     expect(() =>
       uploadMobileSourceMaps(uploadOptions, {
+        resolveCli: () => '/fake/sentry-cli',
         resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
         sleepSync: () => {},
         spawnUploader: () => {
@@ -806,12 +836,13 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           return { status: 1 };
         },
       }),
-    ).toThrow('Official Sentry uploader failed with exit code 1');
+    ).toThrow('Sentry CLI uploader failed with exit code 1');
     expect(exits).toBe(3);
 
     let starts = 0;
     expect(() =>
       uploadMobileSourceMaps(uploadOptions, {
+        resolveCli: () => '/fake/sentry-cli',
         resolveUploader: () => join(fixture.mobileDir, 'fake-uploader.js'),
         sleepSync: () => {},
         spawnUploader: () => {
@@ -819,7 +850,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
           return { status: null, error: new Error('spawn node ENOENT') };
         },
       }),
-    ).toThrow('Could not start the official Sentry uploader: spawn node ENOENT');
+    ).toThrow('Could not start the Sentry CLI uploader: spawn node ENOENT');
     expect(starts).toBe(1);
   });
 
@@ -831,7 +862,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
     const publicWorkerPath = join(fixture.outputDir, 'wasm', 'board-render.worker.js');
     mkdirSync(dirname(domBundlePath), { recursive: true });
     mkdirSync(dirname(publicWorkerPath), { recursive: true });
-    writeFileSync(domBundlePath, 'dom component bundle');
+    writeFileSync(domBundlePath, `bytecode ${VALID_DEBUG_ID}`);
     writeFileSync(
       `${domBundlePath}.map`,
       JSON.stringify({ version: 3, sources: [], mappings: '', debugId: VALID_DEBUG_ID }),
@@ -867,6 +898,7 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
         }),
       },
       {
+        resolveCli: () => '/fake/sentry-cli',
         resolveUploader: () => fakeUploaderPath,
         spawnUploader: (executable, args, options) => {
           invocationCount += 1;
@@ -876,9 +908,9 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
             cwd: options.cwd,
             environment: options.env,
             cwdEntries: readdirSync(options.cwd),
-            stagedFiles: listRelativeFiles(args[1]).sort(),
+            stagedFiles: listRelativeFiles(join(dirname(options.cwd), 'artifacts')).sort(),
           };
-          writeFileSync(join(args[1], `${fixture.relativeBundlePath}.map`), 'mutated staged map');
+          writeFileSync(args.at(-1) ?? '', 'mutated staged map');
           return { status: 0 };
         },
       },
@@ -887,11 +919,11 @@ process.exit(Number(process.env.SENTRY_TEST_EXIT_CODE));
     // The official uploader accepts one staging directory. One invocation must
     // therefore contain every pair validation accepted, rather than silently
     // dropping a pair or launching a partially independent upload.
-    expect(invocationCount).toBe(1);
+    expect(invocationCount).toBe(2);
     expect(validatedArtifacts).toHaveLength(2);
     expect(invocation).toBeDefined();
-    expect(invocation?.executable).toBe('node');
-    expect(invocation?.args[0]).toBe(fakeUploaderPath);
+    expect(invocation?.executable).toBe('/fake/sentry-cli');
+    expect(invocation?.args.slice(0, 4)).toEqual(['sourcemaps', 'upload', '--wait', '--strict']);
     expect(invocation?.args[1]).not.toBe(fixture.outputDir);
     expect(invocation?.cwdEntries).toEqual([]);
     expect(invocation?.stagedFiles).toEqual(
@@ -922,236 +954,5 @@ describe('source-map CLI arguments', () => {
     expect(() => parseUploadArgs([])).toThrow('--platform is required');
     expect(() => parseUploadArgs(['--platform', 'all'])).toThrow('--platform is required');
     expect(() => parseUploadArgs(['--other'])).toThrow('Unknown argument');
-  });
-});
-
-describe('self-hosted OTA publisher and workflow contracts', () => {
-  it('blocks both publishes on failed preflight and limits preflight to supported platforms', () => {
-    const workflow = parse(readRepositoryFile('.github/workflows/mobile-ota-production.yml')) as {
-      jobs: { publish: { steps: { id?: string; if?: string }[] } };
-    };
-    const evaluateCondition = (
-      stepId: string,
-      preflightOutcome: string,
-      inputPlatform = 'all',
-      publishContext: {
-        unlockOutcome?: string;
-        stageForProductionDeploy?: boolean;
-        baselineOutcome?: string;
-      } = {},
-    ) => {
-      const step = workflow.jobs.publish.steps.find((candidate) => candidate.id === stepId);
-      expect(step?.if).toBeDefined();
-      return runInNewContext(
-        step?.if ?? 'false',
-        {
-          always: () => true,
-          steps: {
-            gate: { outputs: { configured: 'true' } },
-            generate: { outcome: 'success' },
-            baseline: { outcome: publishContext.baselineOutcome ?? 'success' },
-            unlock: { outcome: publishContext.unlockOutcome ?? 'success' },
-            expect: { outputs: { mismatch: 'false' } },
-            sentry_uploader: { outcome: preflightOutcome },
-          },
-          inputs: { stage_for_production_deploy: publishContext.stageForProductionDeploy ?? false },
-          env: { INPUT_PLATFORM: inputPlatform },
-        },
-        { timeout: 100 },
-      ) as boolean;
-    };
-    for (const outcome of ['failure', 'skipped']) {
-      expect(evaluateCondition('publish_ios', outcome)).toBe(false);
-      expect(evaluateCondition('publish_android', outcome)).toBe(false);
-    }
-    expect(evaluateCondition('publish_ios', 'success')).toBe(true);
-    expect(evaluateCondition('publish_android', 'success')).toBe(true);
-    expect(evaluateCondition('sentry_uploader', 'skipped', 'invalid')).toBe(false);
-    expect(evaluateCondition('sentry_uploader', 'skipped', 'ios')).toBe(true);
-    expect(evaluateCondition('sentry_uploader', 'skipped', 'android')).toBe(true);
-    for (const stepId of ['sentry_uploader', 'publish_ios', 'publish_android']) {
-      for (const unlockOutcome of ['failure', 'skipped', 'cancelled', '']) {
-        expect(
-          evaluateCondition(stepId, 'success', 'all', { unlockOutcome }),
-          `${stepId} must refuse direct publication after unlock ${unlockOutcome || 'missing'}`,
-        ).toBe(false);
-      }
-      expect(
-        evaluateCondition(stepId, 'success', 'all', {
-          stageForProductionDeploy: true,
-          unlockOutcome: 'skipped',
-        }),
-        `${stepId} must allow staging without production unlock`,
-      ).toBe(true);
-      expect(
-        evaluateCondition(stepId, 'success', 'all', {
-          stageForProductionDeploy: true,
-          unlockOutcome: 'skipped',
-          baselineOutcome: 'failure',
-        }),
-        `${stepId} must refuse staging without a captured baseline`,
-      ).toBe(false);
-    }
-  });
-
-  it('retains production EOAS source maps without adding export work to either preview path', () => {
-    const productionArgs = buildSelfHostedEoasArgs('production', 'ios', 'source-map contract');
-    const selfHostedPreviewArgs = buildSelfHostedEoasArgs('pr-4134', 'ios', 'preview contract');
-    const easArgs = buildEasUpdateArgs('preview', 'preview contract', 'ios');
-
-    expect(productionArgs.filter((argument) => argument === '--dumpSourcemap')).toEqual(['--dumpSourcemap']);
-    expect(
-      productionArgs.slice(productionArgs.indexOf('--outputDir'), productionArgs.indexOf('--outputDir') + 2),
-    ).toEqual(['--outputDir', 'dist']);
-    expect(selfHostedPreviewArgs).not.toContain('--dumpSourcemap');
-    expect(selfHostedPreviewArgs).not.toContain('--outputDir');
-    expect(easArgs).not.toContain('--dumpSourcemap');
-    expect(easArgs).not.toContain('--outputDir');
-  });
-
-  it('publishes and uploads each production platform before the next export cleans dist', () => {
-    const workflow = readRepositoryFile('.github/workflows/mobile-ota-production.yml');
-    const orderedSteps = [
-      'Validate Sentry uploader support before publishing',
-      'Publish iOS OTA',
-      'Upload iOS OTA source maps to Sentry',
-      'Publish Android OTA',
-      'Upload Android OTA source maps to Sentry',
-      'Push changelog to main',
-      'Notify deployments channel',
-      'OTA health check (non-blocking)',
-      'Notify OTA health to Discord',
-      'Warn that published OTA source maps are missing',
-      'Require every published OTA source-map upload',
-      'Notify deployments channel of failure',
-    ];
-    const positions = orderedSteps.map((stepName) => workflow.indexOf(`- name: ${stepName}`));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((left, right) => left - right));
-
-    const preflight = workflowStep(workflow, 'Validate Sentry uploader support before publishing');
-    expect(preflight).toContain('resolveInstalledSentryUploader("packages/mobile")');
-    expect(preflight).not.toContain('SENTRY_AUTH_TOKEN');
-    expect(preflight).not.toContain('continue-on-error');
-    for (const platform of ['ios', 'android']) {
-      expect(preflight).not.toContain('train_guard');
-      expect(preflight).toContain(`env.INPUT_PLATFORM == '${platform}'`);
-      expect(workflowStep(workflow, `Publish ${platform === 'ios' ? 'iOS' : 'Android'} OTA`)).toContain(
-        "steps.sentry_uploader.outcome == 'success'",
-      );
-    }
-
-    for (const stepName of ['Upload iOS OTA source maps to Sentry', 'Upload Android OTA source maps to Sentry']) {
-      const step = workflowStep(workflow, stepName);
-      expect(step).toContain('continue-on-error: true');
-      // Three 8-minute attempts plus the 15 s and 45 s waits fit inside 30 minutes.
-      expect(step).toContain('timeout-minutes: 30');
-      expect(step).toMatch(/^\s+SENTRY_AUTH_TOKEN:\s*\$\{\{ secrets\.SENTRY_AUTH_TOKEN \}\}$/m);
-      expect(step).toContain('vp run mobile:upload-sourcemaps');
-    }
-    expect((workflow.match(/^\s+SENTRY_AUTH_TOKEN:/gm) ?? []).length).toBe(2);
-    for (const gateStepName of [
-      'Warn that published OTA source maps are missing',
-      'Require every published OTA source-map upload',
-    ]) {
-      const sourceMapGate = workflowStep(workflow, gateStepName);
-      for (const platform of ['ios', 'android']) {
-        expect(sourceMapGate).toContain(`steps.publish_${platform}.outcome == 'success'`);
-        expect(sourceMapGate).toContain(`steps.upload_sourcemaps_${platform}.outcome != 'success'`);
-      }
-    }
-    const failureNotification = workflowStep(workflow, 'Notify deployments channel of failure');
-    expect(failureNotification).toContain('Production OTA workflow failed');
-    expect(failureNotification).not.toContain('Production OTA publish failed');
-    expect(failureNotification).toContain('IOS_MAP_OUTCOME: ${{ steps.upload_sourcemaps_ios.outcome }}');
-    expect(failureNotification).toContain('ANDROID_MAP_OUTCOME: ${{ steps.upload_sourcemaps_android.outcome }}');
-    expect(failureNotification).toContain('iOS publish: %s · source maps: %s');
-    expect(failureNotification).toContain('Android publish: %s · source maps: %s');
-    expect(workflowStep(workflow, 'Warn that published OTA source maps are missing')).not.toContain(
-      'DISCORD_DEPLOY_WEBHOOK',
-    );
-  });
-
-  it('overlays trusted tooling before authoritative backport verification and never uploads on dry-run', () => {
-    const workflow = readRepositoryFile('.github/workflows/mobile-ota-backport.yml');
-    const orderedSteps = [
-      'Snapshot trusted OTA publish tooling',
-      'Locate the release anchor and prepare the hotfix tree',
-      'Overlay trusted OTA publish tooling',
-      'Validate anchored Sentry uploader support',
-      'Resolve fingerprint and verify it matches the approved anchor',
-      'Publish OTA to the approved release',
-      'Upload backport OTA source maps to Sentry',
-      'Warn that the published backport source maps are missing',
-      'Require the published backport source-map upload',
-    ];
-    const positions = orderedSteps.map((stepName) => workflow.indexOf(`- name: ${stepName}`));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((left, right) => left - right));
-
-    const snapshotStep = workflowStep(workflow, 'Snapshot trusted OTA publish tooling');
-    expect(snapshotStep).toContain('git show "$GITHUB_SHA:$source_path"');
-    expect(snapshotStep).toContain('scripts/mobile-publish.ts');
-    expect(snapshotStep).toContain('scripts/lib/eoas.ts');
-    expect(snapshotStep).toContain('scripts/lib/mobile-publish-retry.ts');
-    expect(snapshotStep).toContain('scripts/lib/ota-branch-probe.ts');
-    expect(snapshotStep).toContain('scripts/mobile-upload-sourcemaps.ts');
-    const trustedPublisher = readRepositoryFile('scripts/mobile-publish.ts');
-    expect(trustedPublisher).toContain("'vp exec'");
-    expect(trustedPublisher).toContain("spawnSync('vp', ['exec', 'expo', '--version']");
-    expect(trustedPublisher).not.toContain("'pnpm exec'");
-    expect(trustedPublisher).not.toContain("spawnSync('pnpm'");
-    const overlayStep = workflowStep(workflow, 'Overlay trusted OTA publish tooling');
-    expect(overlayStep).toContain(
-      'cp "$tooling_root/scripts/lib/mobile-publish-retry.ts" scripts/lib/mobile-publish-retry.ts',
-    );
-    expect(overlayStep).toContain('cp "$tooling_root/scripts/lib/ota-branch-probe.ts" scripts/lib/ota-branch-probe.ts');
-    expect(overlayStep).toContain(
-      'git add scripts/mobile-publish.ts scripts/lib/eoas.ts scripts/lib/mobile-publish-retry.ts',
-    );
-    const overlayCommitGuardPosition = overlayStep.indexOf('if ! git diff --cached --quiet; then');
-    const overlayNamePosition = overlayStep.indexOf('git config user.name "github-actions[bot]"');
-    const overlayEmailPosition = overlayStep.indexOf(
-      'git config user.email "github-actions[bot]@users.noreply.github.com"',
-    );
-    const overlayCommitPosition = overlayStep.indexOf('git commit -m "chore(ota): overlay trusted publish tooling"');
-    expect(overlayCommitGuardPosition).toBeGreaterThanOrEqual(0);
-    expect(overlayNamePosition).toBeGreaterThan(overlayCommitGuardPosition);
-    expect(overlayEmailPosition).toBeGreaterThan(overlayCommitGuardPosition);
-    expect(overlayNamePosition).toBeLessThan(overlayCommitPosition);
-    expect(overlayEmailPosition).toBeLessThan(overlayCommitPosition);
-    expect(overlayStep).toContain('git status --porcelain');
-    expect(workflowStep(workflow, 'Snapshot trusted OTA publish tooling')).toContain(
-      "Could not snapshot trusted OTA tooling file '$source_path'",
-    );
-    const anchoredPreflight = workflowStep(workflow, 'Validate anchored Sentry uploader support');
-    expect(anchoredPreflight).toContain('resolveInstalledSentryUploader("packages/mobile")');
-    expect(anchoredPreflight).not.toContain('7.11.0');
-    expect(anchoredPreflight).not.toContain('SENTRY_AUTH_TOKEN');
-
-    const uploadStep = workflowStep(workflow, 'Upload backport OTA source maps to Sentry');
-    expect(uploadStep).toContain("!inputs.dry_run && steps.publish.outcome == 'success'");
-    expect(uploadStep).toContain('continue-on-error: true');
-    expect(uploadStep).toContain('timeout-minutes: 30');
-    expect(uploadStep).toContain('run: node --import tsx scripts/mobile-upload-sourcemaps.ts');
-    expect((workflow.match(/^\s+SENTRY_AUTH_TOKEN:/gm) ?? []).length).toBe(1);
-    const backportGate = workflowStep(workflow, 'Require the published backport source-map upload');
-    expect(backportGate).toContain('!inputs.dry_run');
-    expect(backportGate).toContain("steps.publish.outcome == 'success'");
-    expect(backportGate).toContain("steps.upload_sourcemaps.outcome != 'success'");
-  });
-
-  it('never uploads source maps or exposes a Sentry token in PR previews', () => {
-    const previewWorkflow = readRepositoryFile('.github/workflows/mobile-ota-preview.yml');
-    const previewPublisher = readRepositoryFile('scripts/mobile-ota-preview-candidates.ts');
-    expect(workflowStep(previewWorkflow, 'Publish compatible preview runtime variants')).toContain(
-      'tooling/scripts/mobile-ota-preview-candidates.ts publish',
-    );
-    expect(previewPublisher).toContain("['run', 'mobile:publish'");
-    expect(previewPublisher).not.toContain('mobile:upload-sourcemaps');
-    expect(previewPublisher).not.toContain('mobile-upload-sourcemaps.ts');
-    expect(previewWorkflow).not.toContain('mobile:upload-sourcemaps');
-    expect(previewWorkflow).not.toContain('mobile-upload-sourcemaps.ts');
-    expect(previewWorkflow).not.toMatch(/^\s+SENTRY_AUTH_TOKEN:/gm);
   });
 });

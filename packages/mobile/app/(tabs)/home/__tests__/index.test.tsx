@@ -11,9 +11,12 @@ const recorded = vi.hoisted(() => ({
   sessionFeedEnabled: [] as boolean[],
   railProps: [] as Array<{ enabled: boolean; showStartPrompt?: boolean }>,
   betaProps: [] as Array<{ boardType: string | null; layoutId: number | null; enabled: boolean }>,
+  newBenchmarksProps: [] as Array<{ boardUuid: string | null; enabled: boolean }>,
   chrome: [] as Array<{ showScopeMenu: boolean; scopeTitle: string; scopeActions: unknown[] }>,
   customizeSheet: [] as boolean[],
   selectScopeIndex: null as ((index: number) => void) | null,
+  crewFeedItems: [] as Array<{ id: string; __typename: 'CrewClimbItem' }>,
+  renderTarget: 'Cell' as 'Cell' | 'Measurement',
 }));
 const focus = vi.hoisted(() => ({ hasBeenFocused: true }));
 const homeBoardState = vi.hoisted(() => ({
@@ -44,7 +47,9 @@ vi.mock('../../../../src/settings/hooks', () => ({
   getSetting: (key: string) => settings.values.get(key) ?? null,
   setSetting: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 vi.mock('react-native', () => ({
@@ -66,12 +71,24 @@ vi.mock('@shopify/flash-list', () => ({
     ListHeaderComponent,
     ListEmptyComponent,
     refreshControl,
+    renderItem,
   }: {
     data: unknown[];
     ListHeaderComponent?: ReactNode;
     ListEmptyComponent?: ReactNode;
     refreshControl?: ReactNode;
-  }) => createElement('div', null, refreshControl, ListHeaderComponent, data.length === 0 ? ListEmptyComponent : null),
+    renderItem: (entry: { item: unknown; target: 'Cell' | 'Measurement' }) => ReactNode;
+  }) =>
+    createElement(
+      'div',
+      null,
+      refreshControl,
+      ListHeaderComponent,
+      data.length === 0 ? ListEmptyComponent : null,
+      ...data.map((item, index) =>
+        createElement('div', { key: index }, renderItem({ item, target: recorded.renderTarget })),
+      ),
+    ),
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -105,8 +122,7 @@ vi.mock('../../../../src/components/Button', () => ({
   Button: ({ title, onPress, testID }: { title: string; onPress: () => void; testID?: string }) =>
     createElement('button', { onClick: onPress, 'data-testid': testID }, title),
 }));
-vi.mock('../../../../src/components/AppStorePrompt', () => ({ AppStorePrompt: () => null }));
-vi.mock('../../../../src/components/home/HomeSupportCard', () => ({ HomeSupportCard: () => null }));
+vi.mock('../../../../src/components/home/HomeNotices', () => ({ HomeNotices: () => null }));
 vi.mock('../../../../src/components/you/SessionFeedCard', () => ({ SessionFeedCard: () => null }));
 vi.mock('../../../../src/components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
 vi.mock('../../../../src/components/you/CommentSheet', () => ({ CommentSheet: () => null }));
@@ -148,6 +164,12 @@ vi.mock('../../../../src/components/home/HomeSessionSection', () => ({
 vi.mock('../../../../src/components/home/HomeProjectsSection', () => ({
   HomeProjectsSection: () => createElement('div', { 'data-testid': 'section-projects' }),
 }));
+vi.mock('../../../../src/components/home/HomeNewBenchmarksSection', () => ({
+  HomeNewBenchmarksSection: (props: { boardUuid: string | null; enabled: boolean }) => {
+    recorded.newBenchmarksProps.push(props);
+    return createElement('div', { 'data-testid': 'section-newBenchmarks' });
+  },
+}));
 vi.mock('../../../../src/components/home/HomePlaylistsSection', () => ({
   HomePlaylistsSection: () => createElement('div', { 'data-testid': 'section-playlists' }),
 }));
@@ -179,7 +201,7 @@ function feedQuery() {
 vi.mock('../../../../src/lib/graphql/hooks/use-crew-feed', () => ({
   useCrewFeed: (enabled: boolean) => {
     recorded.crewFeedEnabled.push(enabled);
-    return feedQuery();
+    return { ...feedQuery(), data: { pages: [{ crewFeed: { items: recorded.crewFeedItems } }] } };
   },
 }));
 vi.mock('../../../../src/lib/graphql/hooks', () => ({
@@ -193,6 +215,7 @@ vi.mock('../../../../src/lib/graphql/query-keys', () => ({
   FOLLOWED_LIVE_SESSIONS_QUERY_KEY: ['followed'],
   SESSION_SUMMARY_QUERY_KEY: 'sessionSummary',
   RECENT_BETA_LINKS_QUERY_KEY: 'recentBetaLinks',
+  NEW_BENCHMARKS_FOR_ME_QUERY_KEY: 'newBenchmarksForMe',
 }));
 vi.mock('@boardsesh/playlists-react', () => ({ SMART_PLAYLIST_COUNTS_QUERY_KEY: 'mySmartPlaylistCounts' }));
 vi.mock('../../../../src/lib/graphql/hooks/use-home-board', () => ({
@@ -243,9 +266,12 @@ beforeEach(() => {
   recorded.sessionFeedEnabled = [];
   recorded.railProps = [];
   recorded.betaProps = [];
+  recorded.newBenchmarksProps = [];
   recorded.chrome = [];
   recorded.customizeSheet = [];
   recorded.selectScopeIndex = null;
+  recorded.crewFeedItems = [];
+  recorded.renderTarget = 'Cell';
   refresh.onRefresh = null;
   refresh.refreshing = false;
   refresh.invalidateQueries.mockClear();
@@ -257,6 +283,23 @@ afterEach(() => {
 });
 
 describe('Home sections', () => {
+  it('exposes a rendered new-climb card to the smoke without requiring a session', () => {
+    recorded.crewFeedItems = [{ id: 'new-climb', __typename: 'CrewClimbItem' }];
+    render(createElement(HomeTab));
+    expect(screen.getByTestId('home-feed-item')).toBeTruthy();
+    expect(screen.queryByTestId('session-feed-card')).toBeNull();
+  });
+
+  it('does not pass the feed smoke while empty or only measuring a row', () => {
+    const { unmount } = render(createElement(HomeTab));
+    expect(screen.queryByTestId('home-feed-item')).toBeNull();
+    unmount();
+    recorded.crewFeedItems = [{ id: 'measured-climb', __typename: 'CrewClimbItem' }];
+    recorded.renderTarget = 'Measurement';
+    render(createElement(HomeTab));
+    expect(screen.queryByTestId('home-feed-item')).toBeNull();
+  });
+
   it('draws This week, Session, Climbing now, Back to your projects, At your level, then the feed by default', () => {
     render(createElement(HomeTab));
     expect(sectionOrder()).toEqual([
@@ -264,6 +307,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
     ]);
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(false);
@@ -282,6 +326,7 @@ describe('Home sections', () => {
       'section-week',
       'section-session',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -304,6 +349,7 @@ describe('Home sections', () => {
       'section-playlists',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-board',
       'section-session',
     ]);
@@ -315,7 +361,13 @@ describe('Home sections', () => {
     cleanup();
     homeSectionsStore.setVisible('session', false);
     render(createElement(HomeTab));
-    expect(sectionOrder()).toEqual(['section-week', 'section-climbingNow', 'section-projects', 'section-playlists']);
+    expect(sectionOrder()).toEqual([
+      'section-week',
+      'section-climbingNow',
+      'section-projects',
+      'section-newBenchmarks',
+      'section-playlists',
+    ]);
     expect(recorded.railProps.at(-1)?.showStartPrompt).toBe(true);
   });
 
@@ -330,6 +382,7 @@ describe('Home sections', () => {
       'section-week',
       'section-session',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -362,6 +415,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-board',
     ]);
@@ -374,6 +428,7 @@ describe('Home sections', () => {
       { queryKey: ['followed'] },
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['newBenchmarksForMe'] },
     ]);
     unmount();
 
@@ -384,6 +439,7 @@ describe('Home sections', () => {
     expect(refresh.invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual([
       { queryKey: ['sessionSummary'] },
       { queryKey: ['mySmartPlaylistCounts'] },
+      { queryKey: ['newBenchmarksForMe'] },
     ]);
   });
 
@@ -397,7 +453,14 @@ describe('Home sections', () => {
     );
     homeSectionsStore.apply({
       ...HOME_SECTIONS.defaults,
-      visible: { ...HOME_SECTIONS.defaults.visible, session: true, playlists: false, climbingNow: false, feed: false },
+      visible: {
+        ...HOME_SECTIONS.defaults.visible,
+        session: true,
+        playlists: false,
+        newBenchmarks: false,
+        climbingNow: false,
+        feed: false,
+      },
     });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());
@@ -416,6 +479,7 @@ describe('Home sections', () => {
         board: true,
         session: false,
         playlists: false,
+        newBenchmarks: false,
         climbingNow: false,
         feed: false,
       },
@@ -424,6 +488,12 @@ describe('Home sections', () => {
     act(() => refresh.onRefresh?.());
     expect(refresh.invalidateQueries).not.toHaveBeenCalled();
     expect(refresh.refreshing).toBe(false);
+  });
+
+  it('scopes New benchmarks to every board in crew mode, once the scope settles', () => {
+    render(createElement(HomeTab));
+    expect(sectionOrder()).toContain('section-newBenchmarks');
+    expect(recorded.newBenchmarksProps.at(-1)).toEqual({ boardUuid: null, enabled: true });
   });
 
   it('mounts Fresh beta only when it is switched on, scoped to the selected board', () => {
@@ -437,6 +507,7 @@ describe('Home sections', () => {
       'section-session',
       'section-climbingNow',
       'section-projects',
+      'section-newBenchmarks',
       'section-playlists',
       'section-beta',
     ]);
@@ -495,7 +566,14 @@ describe('Home sections', () => {
     );
     homeSectionsStore.apply({
       ...HOME_SECTIONS.defaults,
-      visible: { ...HOME_SECTIONS.defaults.visible, session: true, playlists: false, climbingNow: false, feed: false },
+      visible: {
+        ...HOME_SECTIONS.defaults.visible,
+        session: true,
+        playlists: false,
+        newBenchmarks: false,
+        climbingNow: false,
+        feed: false,
+      },
     });
     render(createElement(HomeTab));
     act(() => refresh.onRefresh?.());

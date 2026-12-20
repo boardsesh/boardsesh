@@ -35,10 +35,14 @@ export default function PosterFitText({ text, className, lineBudgets, initialSte
 
   useLayoutEffect(() => {
     const element = elementRef.current;
-    if (!element) return undefined;
+    if (!element) {
+      return undefined;
+    }
     const budgets = parseLineBudgets(budgetKey);
     // A malformed key keeps the server's step rather than measuring nothing.
-    if (!budgets) return undefined;
+    if (!budgets) {
+      return undefined;
+    }
     const fit = () => {
       fitToBudget(element, budgets);
     };
@@ -48,7 +52,9 @@ export default function PosterFitText({ text, className, lineBudgets, initialSte
     // more as the print dialog opens.
     let cancelled = false;
     void document.fonts?.ready.then(() => {
-      if (!cancelled) fit();
+      if (!cancelled) {
+        fit();
+      }
     });
     window.addEventListener('beforeprint', fit);
     return () => {

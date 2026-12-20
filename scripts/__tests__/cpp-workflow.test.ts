@@ -13,9 +13,12 @@ interface WorkflowStep {
   uses?: string;
   run?: string;
   env?: Record<string, string>;
+  with?: Record<string, string>;
   if?: string;
 }
 interface WorkflowJob {
+  'runs-on': string;
+  'timeout-minutes': number;
   steps: WorkflowStep[];
   needs?: string | string[];
   environment?: string;
@@ -23,10 +26,18 @@ interface WorkflowJob {
   strategy?: { 'max-parallel'?: number | string };
 }
 const workflow = parse(readFileSync('.github/workflows/mobile-screenshots-ios.yml', 'utf8')) as {
+  on: { workflow_dispatch: { inputs: Record<string, { default: unknown }> } };
   jobs: Record<string, WorkflowJob>;
   concurrency: { group: string };
 };
 const directories: string[] = [];
+// Resolve the runner-compatible Bash before the discovery fixture replaces PATH.
+// macOS's /bin/bash predates mapfile; local runs can select modern Bash via PATH.
+const bashLookup = spawnSync('bash', ['-c', 'printf "%s" "$BASH"'], { encoding: 'utf8' });
+if (bashLookup.status !== 0 || !bashLookup.stdout) {
+  throw new Error(`Workflow Bash is unavailable: ${bashLookup.stderr}`);
+}
+const workflowBash = bashLookup.stdout;
 afterEach(() => directories.splice(0).forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
 function compute(overrides: NodeJS.ProcessEnv = {}) {
@@ -36,13 +47,20 @@ function compute(overrides: NodeJS.ProcessEnv = {}) {
   const script = workflow.jobs.setup.steps.find(
     ({ name }) => name === 'Validate CPP selection and compute matrix',
   )?.run;
-  if (!script) throw new Error('CPP matrix step is missing');
+  if (!script) {
+    throw new Error('CPP matrix step is missing');
+  }
   const result = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
     env: {
       ...process.env,
       CPP_TARGET: 'all',
       CPP_ACTION: 'capture',
+      CPP_IPAD_XLARGE: 'false',
+      CPP_APPROVED_VERSIONS: '',
+      CPP_KEYWORD_IDS: '',
+      DEVICE_SELECTION: 'common',
+      CONTENT_BASELINE: 'compare',
       FIXTURES_MODE: 'replay',
       LOCALES: '',
       UPLOAD_DEFAULT: 'false',
@@ -92,16 +110,18 @@ describe('CPP workflow isolation and matrix', () => {
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(readFileSync(result.output, 'utf8').trim().slice('matrix='.length)).include).toHaveLength(4);
-    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture'])
+    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture']) {
       expect(workflow.jobs[name].if).toContain("(inputs.cpp_record_run_id || '') == ''");
+    }
     const steps = workflow.jobs['cpp-prepare-record'].steps;
     const credentialIndex = steps.findIndex((step) => step.env?.SCREENSHOT_USER_PASSWORD !== undefined);
     for (const name of [
       'Verify and download retained native records before credentials',
       'Merge immutable CPP recording shards',
       'Validate retained newest merged source before credentials',
-    ])
+    ]) {
       expect(steps.findIndex((step) => step.name === name)).toBeLessThan(credentialIndex);
+    }
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("needs.setup.result == 'success'");
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("(inputs.cpp_record_run_id || '') != ''");
     expect(workflow.jobs['cpp-finalize'].if).toContain("needs.cpp-capture.result == 'success'");
@@ -141,6 +161,28 @@ describe('CPP workflow isolation and matrix', () => {
     });
     expect(result.status).not.toBe(0);
   });
+  it('limits paid capture capacity to explicit main dispatches for iPads', () => {
+    expect(compute({ CPP_IPAD_XLARGE: 'true', GITHUB_REF: 'refs/heads/MAIN' }).status).not.toBe(0);
+    expect(compute({ CPP_IPAD_XLARGE: 'true' }).status).toBe(0);
+    expect(workflow.on.workflow_dispatch.inputs.cpp_ipad_xlarge.default).toBe(false);
+    const capture = workflow.jobs['cpp-capture'];
+    expect(capture['timeout-minutes']).toBe(90);
+    const runner = (slug: string, enabled: boolean, ref = 'refs/heads/main', event = 'workflow_dispatch') =>
+      runInNewContext(capture['runs-on'].slice(3, -2), {
+        matrix: { device: { slug } },
+        github: { ref, event_name: event },
+        inputs: { cpp_ipad_xlarge: enabled },
+        startsWith: (name: string, prefix: string) => name.startsWith(prefix),
+      });
+    for (const slug of ['ipad-pro-11-inch-m5', 'ipad-pro-13-inch-m5']) {
+      expect(runner(slug, false)).toBe('xcode-27');
+      expect(runner(slug, true)).toBe('xcode-27-xlarge');
+      expect(runner(slug, true, 'refs/heads/feature')).toBe('xcode-27');
+      expect(runner(slug, true, 'refs/heads/main', 'workflow_run')).toBe('xcode-27');
+    }
+    expect(runner('iphone-16-pro-max', true)).toBe('xcode-27');
+    expect(runner('iphone-16-pro', true)).toBe('xcode-27');
+  });
   it('serializes only CPP record shards sharing an owned session and preserves eight parallel replay shards', () => {
     expect(workflow.jobs['cpp-capture'].strategy?.['max-parallel']).toBe(
       "${{ inputs.fixtures == 'record' && 1 || 8 }}",
@@ -154,8 +196,10 @@ describe('CPP workflow isolation and matrix', () => {
     mkdirSync(binaries);
     mkdirSync(recordings);
     for (const name of ['find', 'sort', 'jq', 'mkdir']) {
-      const binary = spawnSync('/bin/bash', ['-c', `command -v ${name}`], { encoding: 'utf8' });
-      if (binary.status !== 0) throw new Error(`Required discovery test dependency missing: ${name}`);
+      const binary = spawnSync(workflowBash, ['-c', `command -v ${name}`], { encoding: 'utf8' });
+      if (binary.status !== 0) {
+        throw new Error(`Required discovery test dependency missing: ${name}`);
+      }
       symlinkSync(binary.stdout.trim(), join(binaries, name));
     }
     const callsFile = join(directory, 'producer-calls');
@@ -177,7 +221,9 @@ describe('CPP workflow isolation and matrix', () => {
     const script = workflow.jobs['cpp-prepare-record'].steps.find(
       ({ name }) => name === 'Merge immutable CPP recording shards',
     )?.run;
-    if (!script) throw new Error('CPP preparation step missing');
+    if (!script) {
+      throw new Error('CPP preparation step missing');
+    }
     const env = {
       ...process.env,
       PATH: binaries,
@@ -187,8 +233,8 @@ describe('CPP workflow isolation and matrix', () => {
       GITHUB_STEP_SUMMARY: join(directory, 'summary'),
       CPP_TEST_CALLS: callsFile,
     };
-    expect(spawnSync('/bin/bash', ['-c', 'command -v rg'], { env }).status).toBe(1);
-    const result = spawnSync('/bin/bash', ['-c', script], { encoding: 'utf8', env });
+    expect(spawnSync(workflowBash, ['-c', 'command -v rg'], { env }).status).toBe(1);
+    const result = spawnSync(workflowBash, ['-c', script], { encoding: 'utf8', env });
     if (count !== 4) {
       expect(result.status).not.toBe(0);
       expect(result.stdout).toContain('Recorded CPP artifacts do not cover every requested shard.');
@@ -248,6 +294,102 @@ describe('CPP workflow isolation and matrix', () => {
     expect(new Set(matrix.include.map(({ target, locale, device }) => `${target}/${locale}/${device.slug}`)).size).toBe(
       64,
     );
+  });
+
+  const approved = { kilter: 'k-1', tension: 't-2', moonboard: 'm-3', spray: 's-4' };
+  const stage = { CPP_ACTION: 'stage-assets', CPP_APPROVED_VERSIONS: JSON.stringify(approved) };
+  it.each(['all', ...Object.keys(approved)])('binds approved versions to exactly the %s replay targets', (target) => {
+    const versions = target === 'all' ? approved : { [target]: approved[target as keyof typeof approved] };
+    const result = compute({ ...stage, CPP_TARGET: target, CPP_APPROVED_VERSIONS: JSON.stringify(versions) });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    const { include } = JSON.parse(readFileSync(result.output, 'utf8').trim().slice('matrix='.length)) as {
+      include: { target: string }[];
+    };
+    expect(new Set(include.map((row) => row.target))).toEqual(new Set(Object.keys(versions)));
+    expect(include).toHaveLength(Object.keys(versions).length * 16);
+  });
+
+  it.each([
+    { CPP_ACTION: 'plan' },
+    { CPP_ACTION: 'create' },
+    { CPP_ACTION: 'capture' },
+    { CPP_ACTION: 'upload' },
+    { CPP_ACTION: 'submit' },
+    { CPP_ACTION: 'capture', CPP_TARGET: 'none' },
+    { CPP_TARGET: 'none' },
+    { CPP_TARGET: 'kilter' },
+    { CPP_APPROVED_VERSIONS: '{"kilter":"k-1"}' },
+    { EVENT_NAME: 'workflow_run' },
+    { GITHUB_REF: 'refs/heads/topic' },
+    { FIXTURES_MODE: 'record' },
+    { LOCALES: 'en-US' },
+    { FLOW: 'onboarding' },
+    { GATE: 'probe' },
+    { DEVICE_SELECTION: 'phones' },
+    { CONTENT_BASELINE: 'floor-only' },
+    { RENDER_MODE: 'aura' },
+    { BOARDS: 'kilter' },
+    { FROZEN_NOW: '2026-12-13' },
+    { CPP_KEYWORD_IDS: '{}' },
+    { CPP_SCENARIO: '{}' },
+    { CPP_RECORD_RUN_ID: '42' },
+    { FIXTURE_SNAPSHOT: 'https://example.test' },
+    { UPLOAD_DEFAULT: 'true' },
+    { PUBLISH_BASELINE: 'true' },
+  ])('rejects approved version staging outside the full manual replay contract %j', (overrides) => {
+    expect(compute({ ...stage, ...overrides }).status).not.toBe(0);
+  });
+
+  it.each([
+    ' ',
+    'invalid',
+    '[]',
+    '{}',
+    'null',
+    '{"kilter":"k-1","kilter":"k-2"}',
+    '{"kilter":"k-1"} {"kilter":"k-2"}',
+    '{"kilter":"k-1","other":"o-2"}',
+    '{"kilter":42}',
+    '{"kilter":""}',
+    '{"kilter":["k-1"]}',
+    '{"kilter":{"id":"k-1"}}',
+    '{"kilter":"$(exit 0)"}',
+  ])('rejects malformed or ambiguous approved version input %s', (versions) => {
+    expect(compute({ ...stage, CPP_TARGET: 'kilter', CPP_APPROVED_VERSIONS: versions }).status).not.toBe(0);
+  });
+
+  it('rejects an approved resource reused across pages', () => {
+    const versions = JSON.stringify({ ...approved, moonboard: approved.kilter });
+    expect(compute({ ...stage, CPP_APPROVED_VERSIONS: versions }).status).not.toBe(0);
+  });
+
+  it('passes approval data through environment variables to the finalizer only and suppresses keyword defaults', () => {
+    const selection = workflow.jobs.setup.steps.find(
+      ({ name }) => name === 'Validate CPP selection and compute matrix',
+    );
+    const writers = Object.values(workflow.jobs).flatMap((job) =>
+      job.steps.filter((step) => step.with?.['approved-versions']),
+    );
+    const writer = workflow.jobs['cpp-finalize'].steps.find(({ uses }) => uses === './.github/actions/asc-cpp');
+    expect(writers).toEqual([writer]);
+    expect(selection?.env?.CPP_APPROVED_VERSIONS).toBe("${{ inputs.cpp_approved_versions || '' }}");
+    expect(writer?.with?.['approved-versions']).toBe(selection?.env?.CPP_APPROVED_VERSIONS);
+    const keywordInput = writer!.with!['keyword-ids'].replace(/^\$\{\{\s*|\s*\}\}$/g, '');
+    const vars = { ASC_CPP_KEYWORD_IDS_JSON: 'repository-default' };
+    expect(runInNewContext(keywordInput, { inputs: {}, vars })).toBe('repository-default');
+    expect(
+      runInNewContext(keywordInput, { inputs: { cpp_approved_versions: stage.CPP_APPROVED_VERSIONS }, vars }),
+    ).toBe('');
+    const action = parse(readFileSync('.github/actions/asc-cpp/action.yml', 'utf8')) as {
+      inputs: Record<string, { default: string }>;
+      runs: { steps: WorkflowStep[] };
+    };
+    const lane = action.runs.steps.find(({ name }) => name === 'Run CPP lane');
+    expect(action.inputs['approved-versions'].default).toBe('');
+    expect(lane?.env?.ASC_CPP_APPROVED_VERSIONS_JSON).toBe('${{ inputs.approved-versions }}');
+    for (const script of [selection?.run, lane?.run]) {
+      expect(script).not.toContain('${{ inputs.');
+    }
   });
 
   it.each([

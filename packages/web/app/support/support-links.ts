@@ -47,15 +47,21 @@ export function parseStripeUrl(
   rawValue: string | undefined,
   hosts: ReadonlySet<string> = PAYMENT_LINK_HOSTS,
 ): string | undefined {
-  if (!rawValue) return undefined;
+  if (!rawValue) {
+    return undefined;
+  }
   let url: URL;
   try {
     url = new URL(rawValue.trim());
   } catch {
     return undefined;
   }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port) return undefined;
-  if (!hosts.has(url.hostname)) return undefined;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) {
+    return undefined;
+  }
+  if (!hosts.has(url.hostname)) {
+    return undefined;
+  }
   return url.toString();
 }
 
@@ -74,7 +80,9 @@ const monthlyLinkSchema = z
  * the wrong shape, or carries any URL that is not a Stripe Payment Link.
  */
 export function parseMonthlyLinks(rawValue: string | undefined): SupportLink[] | undefined {
-  if (!rawValue?.trim()) return undefined;
+  if (!rawValue?.trim()) {
+    return undefined;
+  }
   let json: unknown;
   try {
     json = JSON.parse(rawValue);
@@ -82,11 +90,15 @@ export function parseMonthlyLinks(rawValue: string | undefined): SupportLink[] |
     return undefined;
   }
   const parsed = monthlyLinkSchema.safeParse(json);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
   const links: SupportLink[] = [];
   for (const entry of parsed.data) {
     const url = parseStripeUrl(entry.url);
-    if (!url) return undefined;
+    if (!url) {
+      return undefined;
+    }
     links.push({ label: entry.label, url });
   }
   return links;
@@ -187,7 +199,9 @@ export function buildSupportPageOptions({
       monthly[currency] = monthlyLinks.map((link) => ({ label: link.label, url: withSupportSource(link.url, src) }));
     }
     const onceUrl = config.once[currency];
-    if (onceUrl) once[currency] = withSupportSource(onceUrl, src);
+    if (onceUrl) {
+      once[currency] = withSupportSource(onceUrl, src);
+    }
   }
   const currencies = SUPPORT_CURRENCIES.filter((currency) => monthly[currency] || once[currency]);
   const defaultCurrency =

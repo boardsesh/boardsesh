@@ -22,7 +22,7 @@ import {
   withNudgeShown,
 } from './nudge-policy';
 import type { NudgeSurface, OfflineNudgeState } from './nudge-policy';
-import { loadNudgeState, saveNudgeState } from './nudge-storage';
+import { loadNudgeState, updateNudgeState } from './nudge-storage';
 import { trackNudgeAccepted, trackNudgeDismissed, trackNudgeShown } from './nudge-analytics';
 import type { NudgeAcceptAction, NudgeEventContext } from './nudge-analytics';
 
@@ -60,24 +60,22 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
   // can't flash on screen and then retract when the cap turns out to be spent.
   const [nudgeState, setNudgeState] = useState<OfflineNudgeState | null>(null);
 
-  // What is actually ON DISK, which after an impression is no longer what
-  // `nudgeState` holds. Two values because they answer different questions:
-  // `nudgeState` decides visibility and must NOT absorb the shown transition
-  // (an incremented shownCount / fresh lastShownAtMs fails the very cooldown
-  // checks that just passed, retracting the card mid-mount), while accept and
-  // dismiss are writes and have to build on the last write — otherwise they
-  // save a pre-impression state back over it, resetting shownCount and
-  // lastPromptAtMs. That reset is how an accepted spotlight got its "New" pill
-  // back, and how an accepted prompt stopped counting against the lifetime cap.
-  const persistedStateRef = useRef<OfflineNudgeState | null>(null);
-
+  // `nudgeState` is the mount-time snapshot and decides visibility only. It must
+  // NOT absorb the shown transition (an incremented shownCount / fresh
+  // lastShownAtMs fails the very cooldown checks that just passed, retracting
+  // the card mid-mount). Writes never build on it: every one goes through
+  // `updateNudgeState`, which applies the transition to the latest stored
+  // state. A host mounted for a long time (a spotlight, the player's similar
+  // climbs) would otherwise save its stale copy back over everything written
+  // since — another surface's dismiss-forever, the Strava offer's counts, the
+  // cross-prompt cooldown.
   useEffect(() => {
     let cancelled = false;
     loadNudgeState()
       .then((loaded) => {
-        if (cancelled) return;
-        persistedStateRef.current = loaded;
-        setNudgeState(loaded);
+        if (!cancelled) {
+          setNudgeState(loaded);
+        }
       })
       // loadNudgeState resolves a read failure to the suppress-everything state,
       // so this only catches a genuinely unexpected throw. Stay silent either way.
@@ -87,11 +85,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
     };
   }, []);
 
-  // Persist a transition and remember it, so the next writer builds on it.
-  const persist = useCallback((next: OfflineNudgeState) => {
-    persistedStateRef.current = next;
-    void saveNudgeState(next);
-    return next;
+  // Persist a transition on top of whatever is stored now.
+  const persist = useCallback((transition: (current: OfflineNudgeState) => OfflineNudgeState) => {
+    void updateNudgeState(transition).catch(() => undefined);
   }, []);
 
   const scopeKey = board ? offlineBoardKeyForBoard(board) : null;
@@ -151,13 +147,18 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
   // on a live screen still counts, but a re-render never double-counts.
   const shownScopeKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!visible || !eventContext || nudgeState === null) return;
-    if (shownScopeKeyRef.current === eventContext.scopeKey) return;
+    if (!visible || !eventContext || nudgeState === null) {
+      return;
+    }
+    if (shownScopeKeyRef.current === eventContext.scopeKey) {
+      return;
+    }
     shownScopeKeyRef.current = eventContext.scopeKey;
     trackNudgeShown(eventContext);
-    // Into the ref only: see persistedStateRef. `nudgeState` keeps driving
-    // visibility, so this can't retract the card it just counted.
-    persist(withNudgeShown(persistedStateRef.current ?? nudgeState, surface, Date.now()));
+    // Stored only: `nudgeState` keeps driving visibility, so this can't retract
+    // the card it just counted.
+    const shownAtMs = Date.now();
+    persist((current) => withNudgeShown(current, surface, shownAtMs));
     // Deliberately not re-running on `nudgeState`: recording the show writes it
     // back, and depending on it would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,30 +166,31 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
 
   const accept = useCallback(
     (action: NudgeAcceptAction) => {
-      if (eventContext) trackNudgeAccepted(eventContext, action);
-      const next = persist(
-        withNudgeAccepted(persistedStateRef.current ?? nudgeState ?? emptyNudgeState(), surface, Date.now()),
-      );
-      setNudgeState(next);
+      if (eventContext) {
+        trackNudgeAccepted(eventContext, action);
+      }
+      const acceptedAtMs = Date.now();
+      const transition = (current: OfflineNudgeState) => withNudgeAccepted(current, surface, acceptedAtMs);
+      persist(transition);
+      // The snapshot takes the accept too, so the post-accept quiet hides the card.
+      setNudgeState((current) => transition(current ?? emptyNudgeState()));
     },
-    [eventContext, nudgeState, surface, persist],
+    [eventContext, surface, persist],
   );
 
   const dismiss = useCallback(
     (dismissKind: 'once' | 'forever') => {
-      if (eventContext) trackNudgeDismissed(eventContext, dismissKind);
-      const next = persist(
-        withNudgeDismissed(
-          persistedStateRef.current ?? nudgeState ?? emptyNudgeState(),
-          surface,
-          dismissKind,
-          Date.now(),
-        ),
-      );
-      setNudgeState(next);
+      if (eventContext) {
+        trackNudgeDismissed(eventContext, dismissKind);
+      }
+      const dismissedAtMs = Date.now();
+      const transition = (current: OfflineNudgeState) =>
+        withNudgeDismissed(current, surface, dismissKind, dismissedAtMs);
+      persist(transition);
+      setNudgeState((current) => transition(current ?? emptyNudgeState()));
       setDismissedThisMount(true);
     },
-    [eventContext, nudgeState, surface, persist],
+    [eventContext, surface, persist],
   );
 
   return { visible, accept, dismiss } satisfies OfflineNudgeController;

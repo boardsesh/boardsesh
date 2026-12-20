@@ -32,17 +32,25 @@ function causeChain(cause: unknown): unknown[] {
   let current = cause;
   for (let depth = 0; depth <= 3; depth += 1) {
     causes.push(current);
-    if (current === null || typeof current !== 'object' || !('cause' in current)) break;
+    if (current === null || typeof current !== 'object' || !('cause' in current)) {
+      break;
+    }
     const nested = current.cause;
-    if (nested === current) break;
+    if (nested === current) {
+      break;
+    }
     current = nested;
   }
   return causes;
 }
 
 function errorMessage(cause: unknown): string {
-  if (typeof cause === 'string') return cause;
-  if (cause === null || typeof cause !== 'object' || !('message' in cause)) return '';
+  if (typeof cause === 'string') {
+    return cause;
+  }
+  if (cause === null || typeof cause !== 'object' || !('message' in cause)) {
+    return '';
+  }
   return typeof cause.message === 'string' ? cause.message : '';
 }
 
@@ -59,12 +67,23 @@ export function isSnapshotBackgroundDecodeError(cause: unknown): boolean {
   return causeChain(cause).some((entry) => {
     if (entry !== null && typeof entry === 'object') {
       const fields = entry as Record<string, unknown>;
-      if (fields.code === 'NSURLErrorCannotDecodeRawData') return true;
-      if (fields.domain === 'NSURLErrorDomain' && fields.code === -1015) return true;
+      if (fields.code === 'NSURLErrorCannotDecodeRawData') {
+        return true;
+      }
+      if (fields.domain === 'NSURLErrorDomain' && fields.code === -1015) {
+        return true;
+      }
     }
-    // Expo currently forwards localized Foundation prose without its NSError code.
-    // These are the exact English, Chinese and German signatures observed in #7987.
-    return /cannot decode raw data|无法解码原始数据|Decodieren der Rohdaten nicht möglich/i.test(errorMessage(entry));
+    // Binaries predating the expo-file-system patch forward only localized Foundation prose.
+    // Match the observed descriptions from #7987 and BOARDSESH-13P.
+    // Anchor the Portuguese description to the whole message, allowing only
+    // the known wrappers. A longer manifest decode error can contain the same
+    // phrase and must not count as a background transfer interruption.
+    const message = errorMessage(entry);
+    return (
+      /cannot decode raw data|无法解码原始数据|Decodieren der Rohdaten nicht möglich/i.test(message) ||
+      /^(?:Error: )?(?:Unable to download a file: )?não foi possível decodificar os dados brutos$/i.test(message)
+    );
   });
 }
 
@@ -72,10 +91,16 @@ export function isSnapshotBackgroundDecodeError(cause: unknown): boolean {
 export function classifySnapshotTransferFailure(cause: unknown): SnapshotTransferFailure | null {
   const causes = causeChain(cause);
   for (const entry of causes) {
-    if (entry === null || typeof entry !== 'object') continue;
+    if (entry === null || typeof entry !== 'object') {
+      continue;
+    }
     const fields = entry as Record<string, unknown>;
-    if (fields.name === 'SnapshotBackgroundTransferInterruptedError') return failure('background-transfer-decode');
-    if (fields.name === 'SnapshotArtifactTruncatedError') return failure('artifact-truncated');
+    if (fields.name === 'SnapshotBackgroundTransferInterruptedError') {
+      return failure('background-transfer-decode');
+    }
+    if (fields.name === 'SnapshotArtifactTruncatedError') {
+      return failure('artifact-truncated');
+    }
     if (
       fields.name === 'SnapshotTransferError' &&
       (fields.reason === 'network' || fields.reason === 'http-range' || fields.reason === 'artifact-missing')
@@ -88,7 +113,9 @@ export function classifySnapshotTransferFailure(cause: unknown): SnapshotTransfe
     causes.some((entry) => {
       if (entry !== null && typeof entry === 'object') {
         const fields = entry as Record<string, unknown>;
-        if (fields.status === 416 || fields.statusCode === 416) return true;
+        if (fields.status === 416 || fields.statusCode === 416) {
+          return true;
+        }
       }
       return /\bserver returned HTTP 416\b/i.test(errorMessage(entry));
     })

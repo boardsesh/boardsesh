@@ -37,13 +37,19 @@ export function offlineBoardRows(input: OfflineBoardRowsInput): UserBoard[] {
   const byUuid = new Map<string, UserBoard>();
   // Staler sources first so the fresher ones overwrite them.
   for (const board of input.cards) {
-    if (isOfflineBoardCard(board)) byUuid.set(board.uuid, board);
+    if (isOfflineBoardCard(board)) {
+      byUuid.set(board.uuid, board);
+    }
   }
   for (const board of input.cachedMyBoards) {
-    if (isOfflineBoardCard(board)) byUuid.set(board.uuid, board);
+    if (isOfflineBoardCard(board)) {
+      byUuid.set(board.uuid, board);
+    }
   }
   const activeUuid = input.activeBoard && isOfflineBoardCard(input.activeBoard) ? input.activeBoard.uuid : undefined;
-  if (input.activeBoard && activeUuid !== undefined) byUuid.set(activeUuid, input.activeBoard);
+  if (input.activeBoard && activeUuid !== undefined) {
+    byUuid.set(activeUuid, input.activeBoard);
+  }
 
   const downloaded = new Set(input.downloadedScopeKeys);
   const rows = [...byUuid.values()].filter(
@@ -51,8 +57,12 @@ export function offlineBoardRows(input: OfflineBoardRowsInput): UserBoard[] {
   );
 
   rows.sort((left, right) => {
-    if (left.uuid === activeUuid) return -1;
-    if (right.uuid === activeUuid) return 1;
+    if (left.uuid === activeUuid) {
+      return -1;
+    }
+    if (right.uuid === activeUuid) {
+      return 1;
+    }
     // Device locale on purpose — a Spanish user should get Spanish collation for their
     // own board names. `sensitivity: 'base'` keeps "gym wall" and "Gym Wall" adjacent
     // instead of splitting the list by capitalisation.

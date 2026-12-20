@@ -29,8 +29,12 @@ export function hasValidForgetAfter(candidate: Record<string, unknown>): boolean
 export function soonestForgetAfter(boards: ReadonlyArray<StoredLastConnectedBoard | null>): number | null {
   let soonest: number | null = null;
   for (const board of boards) {
-    if (board?.forgetAfter === undefined) continue;
-    if (soonest === null || board.forgetAfter < soonest) soonest = board.forgetAfter;
+    if (board?.forgetAfter === undefined) {
+      continue;
+    }
+    if (soonest === null || board.forgetAfter < soonest) {
+      soonest = board.forgetAfter;
+    }
   }
   return soonest;
 }

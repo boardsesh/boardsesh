@@ -59,7 +59,9 @@ export function buildCalendarRamp(accent: string, surface: string, colorScheme: 
 
 /** Index into the step ramp for a day's count; -1 for an empty day. */
 export function stepIndexForCount(count: number, maxCount: number): number {
-  if (count <= 0 || maxCount <= 0) return -1;
+  if (count <= 0 || maxCount <= 0) {
+    return -1;
+  }
   const ratio = count / maxCount;
   return Math.min(CALENDAR_STEP_COUNT - 1, Math.max(0, Math.ceil(ratio * CALENDAR_STEP_COUNT) - 1));
 }
@@ -85,11 +87,15 @@ export function monthLabelColumns(weeks: readonly RawActivityDay[][]): number[] 
   for (let columnIndex = 0; columnIndex < weeks.length; columnIndex += 1) {
     const monthKey = weeks[columnIndex][0]?.date.slice(0, 7);
     const previousMonthKey = columnIndex > 0 ? weeks[columnIndex - 1][0]?.date.slice(0, 7) : undefined;
-    if (monthKey && monthKey !== previousMonthKey) columns.push(columnIndex);
+    if (monthKey && monthKey !== previousMonthKey) {
+      columns.push(columnIndex);
+    }
   }
   const lastRoomyColumn = weeks.length - MIN_MONTH_LABEL_GAP + 1;
   const roomy = columns.filter((columnIndex) => columnIndex === 0 || columnIndex < lastRoomyColumn);
-  if (roomy.length > 1 && roomy[1] - roomy[0] < MIN_MONTH_LABEL_GAP) roomy.shift();
+  if (roomy.length > 1 && roomy[1] - roomy[0] < MIN_MONTH_LABEL_GAP) {
+    roomy.shift();
+  }
   return roomy;
 }
 

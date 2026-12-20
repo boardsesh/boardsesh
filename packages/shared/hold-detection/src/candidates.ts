@@ -33,7 +33,9 @@ export function toHoldCandidates(detections: readonly Detection[]): HoldCandidat
       r: Math.sqrt((width * height) / Math.PI),
       score: detection.score,
     };
-    if (detection.outline) candidate.outline = detection.outline;
+    if (detection.outline) {
+      candidate.outline = detection.outline;
+    }
     return candidate;
   });
 }

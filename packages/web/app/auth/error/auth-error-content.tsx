@@ -35,15 +35,43 @@ export default function AuthErrorContent({ reauthenticationReturnTo }: AuthError
   // A sign-in that would have made a second account while signed in (#7596 B5e1).
   const linkRequired = error === 'OAuthLinkRequired';
   const reauthenticating = linkRequired && reauthenticationReturnTo !== undefined;
-  const message = reauthenticating
-    ? t('error.linkRequiredReauthenticating')
-    : linkRequired && signedInEmail
-      ? t('error.linkRequiredSignedInAs', { email: signedInEmail })
-      : getAuthErrorMessage(error, t);
+  const resolveMessage = () => {
+    if (reauthenticating) {
+      return t('error.linkRequiredReauthenticating');
+    }
+    if (linkRequired && signedInEmail) {
+      return t('error.linkRequiredSignedInAs', {
+        email: signedInEmail,
+      });
+    }
+    return getAuthErrorMessage(error, t);
+  };
+  const message = resolveMessage();
   const retryHref = reauthenticating
     ? `/auth/reauthenticate?${new URLSearchParams({ callbackUrl: reauthenticationReturnTo }).toString()}`
     : undefined;
 
+  const renderRecoveryAction = () => {
+    if (retryHref) {
+      return (
+        <Button variant="contained" component={LocaleLink} href={retryHref} fullWidth size="large">
+          {t('error.tryAgain')}
+        </Button>
+      );
+    }
+    if (linkRequired && signedInEmail) {
+      return (
+        <Button variant="contained" component={LocaleLink} href="/settings" fullWidth size="large">
+          {t('error.openSettings')}
+        </Button>
+      );
+    }
+    return (
+      <Button variant="contained" href="/auth/login" fullWidth size="large">
+        {t('error.back')}
+      </Button>
+    );
+  };
   return (
     <Box sx={{ minHeight: '100vh', background: 'var(--semantic-background)' }}>
       <Box
@@ -81,19 +109,7 @@ export default function AuthErrorContent({ reauthenticationReturnTo }: AuthError
               <CancelOutlined sx={{ fontSize: 48, color: 'var(--color-error)', mx: 'auto' }} />
               <Typography variant="h3">{t('error.title')}</Typography>
               <MuiAlert severity="error">{message}</MuiAlert>
-              {retryHref ? (
-                <Button variant="contained" component={LocaleLink} href={retryHref} fullWidth size="large">
-                  {t('error.tryAgain')}
-                </Button>
-              ) : linkRequired && signedInEmail ? (
-                <Button variant="contained" component={LocaleLink} href="/settings" fullWidth size="large">
-                  {t('error.openSettings')}
-                </Button>
-              ) : (
-                <Button variant="contained" href="/auth/login" fullWidth size="large">
-                  {t('error.back')}
-                </Button>
-              )}
+              {renderRecoveryAction()}
             </Stack>
           </CardContent>
         </Card>

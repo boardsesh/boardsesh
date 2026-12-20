@@ -218,7 +218,9 @@ export function composeSurfaceColorOverrides(
   const overrides: Partial<Record<ComposeSurfaceRole, ComposeRgbaHex>> = {};
   for (const [role, color] of Object.entries(themeColors) as [ComposeSurfaceRole, string][]) {
     const composeColor = toComposeRgbaHex(color);
-    if (composeColor) overrides[role] = composeColor;
+    if (composeColor) {
+      overrides[role] = composeColor;
+    }
   }
   return overrides;
 }

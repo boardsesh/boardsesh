@@ -82,7 +82,9 @@ function gpuBokehBlobs(layer: FrostedBokehLayer, withIdentity: boolean): GpuBoke
   const scale = layer.opacityScale ?? 1;
   return layer.blobs.map((blob) => {
     const gpuBlob: GpuBokehBlob = { x: blob.x, y: blob.y, r: blob.r, peak: blob.peak * scale, color: blob.color };
-    if (!withIdentity) return gpuBlob;
+    if (!withIdentity) {
+      return gpuBlob;
+    }
     return { ...gpuBlob, ...(blob.id !== undefined ? { id: blob.id } : {}), seed: bokehSeed(blob) };
   });
 }
@@ -205,18 +207,16 @@ function FrostedBokehComponent({
     fadeIn.setValue(0);
     const animation = Animated.timing(fadeIn, { toValue: 1, duration: CROSS_FADE_MS, useNativeDriver: true });
     animation.start(({ finished }) => {
-      if (finished) setPrevious(null);
+      if (finished) {
+        setPrevious(null);
+      }
     });
     return () => animation.stop();
   }, [layer, reduceMotion, fadeIn, GpuView]);
 
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.fill, styles.isolate, { backgroundColor: layer.surface.base }]}
-      testID={testID}
-    >
-      {SwapGpuView ? (
+  const renderBokehRenderer = () => {
+    if (SwapGpuView) {
+      return (
         <SwapGpuView
           ref={swapTarget}
           style={styles.fill}
@@ -236,7 +236,10 @@ function FrostedBokehComponent({
           onRenderError={handleRenderError}
           testID={`${testID}-gpu`}
         />
-      ) : GpuView ? (
+      );
+    }
+    if (GpuView) {
+      return (
         <GpuView
           style={styles.fill}
           blobs={gpuBlobs}
@@ -250,12 +253,22 @@ function FrostedBokehComponent({
           onRenderError={handleRenderError}
           testID={`${testID}-gpu`}
         />
-      ) : (
-        <>
-          {previous ? <BokehBlobs layer={previous} testID={testID} /> : null}
-          <BokehBlobs layer={layer} opacity={previous ? fadeIn : undefined} testID={testID} />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        {previous ? <BokehBlobs layer={previous} testID={testID} /> : null}
+        <BokehBlobs layer={layer} opacity={previous ? fadeIn : undefined} testID={testID} />
+      </>
+    );
+  };
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.fill, styles.isolate, { backgroundColor: layer.surface.base }]}
+      testID={testID}
+    >
+      {renderBokehRenderer()}
       {beforeFrost}
       {layer.surface.frost ? <View style={[styles.fill, styles.frost]} testID={`${testID}-frost`} /> : null}
       <Image source={grainSource} resizeMode="repeat" style={[styles.fill, styles.grain]} />

@@ -170,7 +170,9 @@ function advance(ms: number) {
  * `advance` moves the clock first, so a cue it flushes reads as late.
  */
 function advanceInSteps(ms: number, stepMs = 50) {
-  for (let elapsedMs = 0; elapsedMs < ms; elapsedMs += stepMs) advance(Math.min(stepMs, ms - elapsedMs));
+  for (let elapsedMs = 0; elapsedMs < ms; elapsedMs += stepMs) {
+    advance(Math.min(stepMs, ms - elapsedMs));
+  }
 }
 
 /** Every cue played so far, in order, with the countdown's seconds spelled out. */

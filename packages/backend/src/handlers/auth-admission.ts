@@ -10,7 +10,9 @@ export async function validateHttpAuthToken(token: string, response: ServerRespo
   try {
     return { available: true, auth: await validateToken(token) };
   } catch (error) {
-    if (!isAuthAdmissionUnavailable(error)) throw error;
+    if (!isAuthAdmissionUnavailable(error)) {
+      throw error;
+    }
     sendJson(response, 503, { error: 'Authentication is temporarily unavailable' }, { 'Retry-After': '1' });
     return { available: false };
   }

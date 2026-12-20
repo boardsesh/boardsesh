@@ -30,7 +30,9 @@ describe('selfHealStaleClimbStats (real DB)', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

@@ -26,7 +26,7 @@
   "metadata": {
     "list": {
       "title": "{{angle}}° 下的 {{boardName}} 线路",
-      "description": "浏览 {{angle}}° 下的 {{boardName}} 线路",
+      "description": "{{angle}}° 下 {{boardName}} 上完攀次数最多的线路。选一条，使用 Boardsesh 在训练板上点亮。",
       "fallbackTitle": "线路",
       "fallbackDescription": "浏览线路",
       "paginatedTitle": "{{angle}}° 下的 {{boardName}} 线路，第 {{page}} 页",
@@ -35,33 +35,54 @@
     },
     "view": {
       "title": "{{climbName}}，{{angle}}° 下的 {{grade}} {{boardName}} 线路",
-      "description": "{{climbName}} 是 {{layoutName}} 上 {{angle}}° 的 {{grade}} 线路，由 {{setter}} 设定。已有 {{ascents}} 次完攀，评分 {{quality}}/5。使用 Boardsesh 在训练板上点亮。",
+      "titleUngraded": "{{climbName}}，{{angle}}° 下的 {{boardName}} 线路",
+      "descriptionLead": "{{climbName}} 是 {{layoutName}} 上 {{angle}}° 的 {{grade}} 线路，由 {{setter}} 设定。",
+      "descriptionLeadNoSetter": "{{climbName}} 是 {{layoutName}} 上 {{angle}}° 的 {{grade}} 线路。",
+      "descriptionLeadUngraded": "{{climbName}} 是 {{layoutName}} 上 {{angle}}° 的线路，由 {{setter}} 设定。",
+      "descriptionLeadUngradedNoSetter": "{{climbName}} 是 {{layoutName}} 上 {{angle}}° 的线路。",
+      "descriptionSendsRated_one": "已有 {{ascents}} 次完攀，评分 {{quality}}/5。",
+      "descriptionSendsRated_other": "已有 {{ascents}} 次完攀，评分 {{quality}}/5。",
+      "descriptionSends_one": "已有 {{ascents}} 次完攀。",
+      "descriptionSends_other": "已有 {{ascents}} 次完攀。",
+      "descriptionRated": "评分 {{quality}}/5。",
+      "descriptionCta": "使用 Boardsesh 在训练板上点亮。",
       "imageAlt": "{{climbName}}，{{boardName}} 训练板上的 {{grade}} 线路",
+      "imageAltUngraded": "{{climbName}}，{{boardName}} 训练板上的线路",
       "fallbackTitle": "线路",
-      "fallbackDescription": "查看线路详情与攀爬方法视频",
-      "seoHeading": "{{climbName}} — {{grade}}",
-      "seoSummary": "{{angle}}° 下的 {{layoutName}} 线路",
-      "seoSetterSuffix": "，由 {{setter}} 设定",
-      "seoAscentsSuffix": "。已记录 {{ascents}} 次完攀"
+      "fallbackDescription": "查看线路详情与 Beta 视频"
     }
   },
   "list": {
     "noMore": "没有更多线路",
     "frontDoor": {
       "heading": "{{angle}}° 下的 {{boardName}} 线路",
-      "intro": "此 {{boardName}} 配置在 {{angle}}° 下的全部线路，按攀爬次数排序。点按任意线路，查看训练板示意图、各角度难度和攀爬方法。",
+      "intro": "此 {{boardName}} 配置在 {{angle}}° 下的全部线路，按攀爬次数排序。点按任意线路，查看训练板示意图、各角度难度和 Beta。",
       "empty": "此训练板还没有线路。",
-      "cta": "在此训练板上攀爬",
+      "cta": {
+        "getAppHelper": "在你的 {{board}} 上点亮其中任意一条。",
+        "openInBrowser": "在浏览器中打开",
+        "openInBrowserMobile": "或在浏览器中打开此列表"
+      },
       "pagination": {
         "aria": "分页",
         "previous": "上一页",
         "next": "下一页",
         "pageLabel": "第 {{page}} 页"
       },
-      "install": {
-        "helper": "还没有应用？下载后即可在训练板上点亮这些线路。"
+      "climbsHeading": "{{angle}}° 下攀爬最多的线路",
+      "stage": {
+        "caption": "列表第一条：{{climb}}",
+        "captionLaterPage": "本页第一条：{{climb}}"
       },
-      "climbsHeading": "{{angle}}° 下攀爬最多的线路"
+      "qr": {
+        "title": "扫码在手机上打开这个列表",
+        "imageLabel": "在手机上打开 {{angle}}° 下 {{boardName}} 线路的二维码"
+      },
+      "angles": {
+        "label": "同一训练板，其他角度",
+        "stop": "{{angle}}°",
+        "linkAria": "{{angle}}°，{{boardName}} 线路"
+      }
     }
   },
   "header": {},
@@ -84,25 +105,25 @@
   "actions": {
     "playlist": {
       "toast": {
-        "added": "已添加到线路集",
-        "removed": "已从线路集移除",
-        "addFailed": "添加到线路集失败",
-        "removeFailed": "从线路集移除失败",
+        "added": "已添加到线路清单",
+        "removed": "已从线路清单移除",
+        "addFailed": "添加到线路清单失败",
+        "removeFailed": "从线路清单移除失败",
         "addFailedNamed": "无法添加到“{{playlist}}”",
         "removeFailedNamed": "无法从“{{playlist}}”移除",
-        "createFailed": "创建线路集失败"
+        "createFailed": "创建线路清单失败"
       },
       "validation": {
-        "nameRequired": "请输入线路集名称"
+        "nameRequired": "请输入线路清单名称"
       },
       "popover": {
-        "title": "添加到线路集",
-        "empty": "还没有线路集",
-        "createNew": "新建线路集",
-        "signInBlurb": "登录后即可创建和管理线路集"
+        "title": "添加到线路清单",
+        "empty": "还没有线路清单",
+        "createNew": "新建线路清单",
+        "signInBlurb": "登录后即可创建和管理线路清单"
       },
       "create": {
-        "namePlaceholder": "例如：高难度抠点",
+        "namePlaceholder": "例如：高难度 Crimp",
         "submit": "创建"
       }
     }
@@ -110,8 +131,8 @@
   "card": {
     "title": {
       "noClimbSelected": "未选择线路",
-      "project": "攻克目标",
-      "projectAtAngle": "{{angle}}° 下的攻克目标",
+      "project": "磕线中",
+      "projectAtAngle": "{{angle}}° 下磕线中",
       "setBy": "由 {{setter}} 设定",
       "setByWithSends": "由 {{setter}} 设定 - {{sends}}",
       "draftBy": "{{setter}} 的草稿"
@@ -127,7 +148,7 @@
     "title": "Boardsesh 难度",
     "moonboardBody": "我们暂时没有 MoonBoard 的社区难度数据。在 Boardsesh 上记录 MoonBoard 完攀，帮助积累数据。",
     "woodsBody": "我们暂时没有 Woods Board 的社区难度数据。在 Boardsesh 上记录 Woods 完攀，帮助积累数据。",
-    "sprayBody": "喷点墙的每条线路由伙伴共同评定难度。首次完攀者设定初始难度，此后每位攀爬者的评定都会影响它。",
+    "sprayBody": "Spraywall 的每条线路由岩友共同评定难度。首次完攀者设定初始难度，此后每位攀爬者的评定都会影响它。",
     "loadError": "暂时无法加载难度。",
     "byAngle": "不同角度的攀爬难度",
     "summaryLocal": "本地",
@@ -193,8 +214,6 @@
     }
   },
   "similarClimbs": {
-    "loadError": "无法加载相似线路。",
-    "emptyDefault": "暂时没有相似线路。",
     "emptyOnLayout": "此布局暂无相似线路。",
     "untitledClimb": "未命名线路"
   },
@@ -207,14 +226,13 @@
   },
   "createClimbForm": {
     "draftBadge": "草稿",
-    "descriptionPlaceholder": "添加线路的攀爬方法或备注…",
     "dismiss": "忽略",
     "cannotOpen": {
       "boardCannotAuthor": "暂时无法在此训练板上定线。",
       "boardConfigIncomplete": "训练板信息缺失或无效。请重新选择训练板后定线。",
       "noUsableBoard": "请先选择训练板，再设置线路。",
       "boardTypeUnsupported": "此应用版本暂不支持在该训练板上定线，请选择其他训练板。",
-      "wallArchived": "此喷点墙已归档。线路和完攀记录会保留，但不能新增线路。"
+      "wallArchived": "此 Spraywall 已归档。线路和完攀记录会保留，但不能新增线路。"
     },
     "alerts": {
       "publishDuplicateNamed": "此岩点组合与“{{name}}”一致。开启草稿可保存而不发布，也可以修改岩点。",
@@ -225,26 +243,8 @@
       "editNotAllowed": "你无法编辑此线路，只有定线员可以编辑。",
       "editWindowExpired": "此线路已发布超过 24 小时，无法再编辑。",
       "editNotEditable": "此线路已无法编辑。",
-      "localRefreshFailed": "线路已保存，但无法刷新下载的列表。请联网后刷新。"
-    },
-    "fields": {
-      "description": "描述（选填）"
-    }
-  },
-  "draftsDrawer": {
-    "count_one": "{{count}} 份草稿",
-    "count_other": "{{count}} 份草稿",
-    "loadError": "无法加载你的草稿，请重试。",
-    "empty": {
-      "title": "还没有草稿"
-    },
-    "delete": {
-      "tooltip": "删除草稿",
-      "title": "删除此草稿？",
-      "description": "将移除保存的草稿，已发布线路不受影响。",
-      "confirm": "删除",
-      "success": "草稿已删除。",
-      "error": "无法删除此草稿，请重试。"
+      "localRefreshFailed": "线路已保存，但无法刷新下载的列表。请联网后刷新。",
+      "localDraftUpdateFailed": "线路已保存到你的账号，但未能更新此设备上的草稿。"
     }
   },
   "mobile": {
@@ -254,7 +254,8 @@
       "history": "训练板历史，{{board}}",
       "historyTitle": "训练板历史",
       "historyHint": "查看这面墙点亮过哪些线路",
-      "myClimbs": "我的线路"
+      "myClimbs": "我的线路",
+      "myDrafts": "我的草稿（{{count}}）"
     },
     "moderation": {
       "title": "内容审核",
@@ -275,7 +276,7 @@
       "reporters_other": "{{count}} 位举报者",
       "empty": {
         "title": "没有待审核内容",
-        "subtitle": "伙伴的举报和难度提议会显示在这里。长按线路即可举报。"
+        "subtitle": "岩友的举报和难度提议会显示在这里。长按线路即可举报。"
       },
       "unavailable": {
         "title": "内容审核目前已关闭",
@@ -294,7 +295,7 @@
         "unhide": "恢复显示线路",
         "grade": "难度 {{from}} → {{to}}",
         "classic": "经典线路：{{value}}",
-        "benchmark": "基准线路：{{value}}",
+        "benchmark": "Benchmark：{{value}}",
         "unknown": "社区提议"
       },
       "confirm": {
@@ -322,8 +323,8 @@
         "subtitle": "试试调整训练板设置"
       },
       "unsetWall": {
-        "title": "还没有人在此喷点墙上定线",
-        "subtitle": "选择岩点并命名，就能创建此喷点墙的第一条线路。",
+        "title": "还没有人在此 Spraywall 上定线",
+        "subtitle": "选择岩点并命名，就能创建此 Spraywall 的第一条线路。",
         "cta": "设置第一条线路"
       },
       "noMatches": {
@@ -334,7 +335,7 @@
         "title": "此筛选需要信号",
         "titleServer": "此筛选需要连接服务器",
         "titleOfflineMode": "此筛选需要联网",
-        "subtitle": "草稿、攀爬方法、区域和岩点筛选仅支持在线使用。清除此筛选，即可继续浏览已下载训练板。",
+        "subtitle": "草稿、Beta、区域和岩点筛选仅支持在线使用。清除此筛选，即可继续浏览已下载训练板。",
         "cta": "清除筛选"
       },
       "offlineNoCatalog": {
@@ -392,11 +393,11 @@
       "deleteRow": "删除这条完攀记录",
       "closeAria": "关闭",
       "futureTimeAdjusted": "未来时间已调整为现在。",
-      "consensusMeta": "{{grade}} 共识难度 · {{angle}}°",
+      "consensusMeta": "{{grade}} 公认难度 · {{angle}}°",
       "angleMeta": "{{angle}}°",
       "fallbackTitle": "记录攀爬",
       "status": {
-        "flash": "一次完攀",
+        "flash": "Flash",
         "send": "完攀",
         "attempt": "尝试"
       },
@@ -404,7 +405,8 @@
       "setTriesAria_one": "设为 {{count}} 次尝试",
       "setTriesAria_other": "设为 {{count}} 次尝试",
       "moreTriesAria": "再试一次",
-      "firstAscent": "首次完攀：请设置线路难度，再记录完攀。"
+      "firstAscent": "首次完攀：请设置线路难度，再记录完攀。",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {
@@ -446,10 +448,10 @@
       "quickFiltersLink": "快捷筛选",
       "quickFiltersFooter": "选择顶行显示的筛选项及其顺序。",
       "established2plus": "至少 2 次完攀",
-      "benchmark": "基准线路",
+      "benchmark": "Benchmark",
       "verified": "已认证",
       "verifiedDescription": "已认证线路由 Kilter 联合攀爬者和定线员挑选。",
-      "onlyBenchmarks": "仅基准线路",
+      "onlyBenchmarks": "仅 Benchmark",
       "onlyVerified": "仅已认证线路",
       "showCount_one": "显示 {{count}} 条线路",
       "showCount_other": "显示 {{count}} 条线路",
@@ -457,7 +459,7 @@
       "matchingCount_one": "{{count, number}} 条线路",
       "matchingCount_other": "{{count, number}} 条线路",
       "sort": {
-        "position": "线路集顺序",
+        "position": "线路清单顺序",
         "added": "最近添加",
         "ascents": "完攀次数",
         "quality": "质量",
@@ -518,23 +520,23 @@
         "label": "进展",
         "all": "全部",
         "untried": "未尝试",
-        "projects": "攻克目标",
+        "projects": "磕线中",
         "sent": "已完攀",
         "unsent": "未完攀"
       },
       "setters": "定线员",
       "none": "无",
-      "tall": "仅高线路",
-      "tallClimbs": "高线路",
-      "tallDescription": "攀至墙面顶部",
-      "tallLockedHint": "已锁定，长按高线路标签即可解锁。",
+      "tall": "仅含高处岩点",
+      "tallClimbs": "含高处岩点",
+      "tallDescription": "使用同一布局矮款训练板上没有的高处岩点",
+      "tallLockedHint": "已锁定，长按“含高处岩点”标签即可解锁。",
       "wide": "仅宽线路",
       "wideClimbs": "宽线路",
       "wideDescription": "使用 10x10 侧面扩展区",
       "wideLockedHint": "已锁定，长按宽线路标签即可解锁。",
-      "betaVideos": "仅有攀爬方法视频的线路",
-      "betaVideosShort": "🎥 攀爬方法",
-      "betaVideosDescription": "仅显示有攀爬方法视频的线路",
+      "betaVideos": "仅有 Beta 视频的线路",
+      "betaVideosShort": "🎥 Beta",
+      "betaVideosDescription": "仅显示有 Beta 视频的线路",
       "boardFit": {
         "label": "适合我的训练板",
         "switch": "仅显示适合我训练板的线路",
@@ -548,7 +550,25 @@
       "nameToken": "“{{name}}”",
       "drafts": "我的草稿",
       "popularityUnrepeated": "暂无完攀记录",
-      "wallDrafts": "草稿"
+      "wallDrafts": "草稿",
+      "layerOverlap": {
+        "label": "已亮岩点重叠",
+        "description": "隐藏使用墙上已亮岩点的线路。",
+        "unavailable": "读取 QuantumBoard 的当前使用状态后，即可按已亮岩点筛选。",
+        "off": "关闭",
+        "none": "0 个岩点",
+        "atMostOne": "≤1 个岩点",
+        "noneToken": "无已亮岩点重叠",
+        "atMostOneToken": "≤1 个已亮岩点重叠"
+      },
+      "rules": {
+        "label": "规则",
+        "description": "显示符合任一所选规则的线路。不用脚包括无脚攀爬线路。",
+        "footless": "不用脚",
+        "footlessKickboard": "不用脚 + 踢脚板",
+        "noKickboard": "不用踢脚板",
+        "noMatch": "禁止并手"
+      }
     },
     "search": {
       "recentFilters": "最近",
@@ -574,7 +594,7 @@
       "clearRecentSearches": "清除最近搜索",
       "chips": {
         "filtersWithCount": "筛选 · {{count}}",
-        "tall": "高线路",
+        "tall": "含高处岩点",
         "wide": "宽线路",
         "lock": "锁定",
         "unlock": "解锁"
@@ -590,7 +610,7 @@
       "rangeHoldHint": "长按，以所选难度划定范围",
       "setLogGradeAria": "将记录难度设为 {{grade}}",
       "selectedLogGradeAria": "已选择记录难度 {{grade}}",
-      "consensusGradeAria": "{{grade}}，共识难度"
+      "consensusGradeAria": "{{grade}}，公认难度"
     },
     "angleRail": {
       "any": "不限",
@@ -606,38 +626,40 @@
       "favorited": "已收藏",
       "share": "分享线路",
       "moreActions": "更多操作",
-      "projectFallback": "攻克目标",
+      "projectFallback": "磕线中",
       "directionStatus": "{{direction}}：{{status}}",
       "ascentStatus": {
-        "flash": "已一次完攀",
+        "flash": "已 Flash",
         "send": "已完攀",
-        "attempt": "已尝试"
+        "attempt": "已尝试",
+        "none": "未完攀"
       },
       "noMatch": "禁止并手",
       "campus": "无脚攀爬",
       "anyFeet": "任意脚点",
       "noKickboard": "不用踢脚板",
-      "benchmark": "基准线路",
+      "benchmark": "Benchmark",
       "verified": "已认证线路",
       "method": {
         "footless": "不用脚",
         "footlessKickboard": "不用脚 + 踢脚板",
         "noKickboard": "不用踢脚板"
       },
-      "setAngleMarker": "设置角度 {{angle}}°",
+      "setAngleMarker": "设定角度 {{angle}}°",
       "setAngleMarkerAria": "难度与完攀次数来自 {{angle}} 度",
       "communityGradeAria": "社区难度 {{grade}}",
       "frameCount_one": "{{count}} 帧",
       "frameCount_other": "{{count}} 帧",
       "progress": {
-        "flashed": "已一次完攀",
+        "flashed": "已 Flash",
         "sent": "已完攀",
         "sentTimes": "已完攀 ×{{count}}",
         "tries_one": "{{count}} 次尝试",
         "tries_other": "{{count}} 次尝试",
         "today": "今天",
         "daysAgo": "{{count}} 天"
-      }
+      },
+      "directionStatusPair": "{{original}}。{{mirror}}。"
     },
     "climbRules": {
       "matchingAllowed": "允许并手",
@@ -659,7 +681,7 @@
         "gradeHint": "选择你认为合适的难度。"
       },
       "sameGrade": "这已经是当前难度",
-      "reasonPlaceholder": "告诉伙伴原因（至少 10 个字符）",
+      "reasonPlaceholder": "告诉岩友原因（至少 10 个字符）",
       "reasonAria": "举报理由",
       "reasonRemaining_one": "再输入 1 个字符即可发送",
       "reasonRemaining_other": "再输入 {{count}} 个字符即可发送",
@@ -668,7 +690,7 @@
       "submitError": "无法发送你的举报",
       "toast": {
         "reported": "已举报。已获 {{current}}/{{required}} 票，达到票数后为所有人隐藏",
-        "reportedGrade": "难度更改已提议，等待伙伴投票",
+        "reportedGrade": "难度更改已提议，等待岩友投票",
         "alreadyReported": "你已经举报过此线路",
         "gradeChanged": "难度已更改"
       }
@@ -697,7 +719,7 @@
       "copyNameHint": "长按可复制名称",
       "copyName": "复制名称",
       "tick": "记录攀爬",
-      "addBetaVideo": "添加攀爬方法视频",
+      "addBetaVideo": "添加 Beta 视频",
       "openInApp": "在 Aurora 应用中打开",
       "fork": "改编此线路",
       "edit": "编辑线路",
@@ -708,17 +730,28 @@
       "deleteClimb": {
         "row": "删除线路",
         "title": "删除此线路？",
-        "message": "此线路及其评论将从所有人的喷点墙上移除，无法撤销。",
+        "message": "此线路及其评论将从所有人的 Spraywall 上移除，无法撤销。",
         "confirm": "删除",
         "cancel": "保留",
         "success": "线路已删除。",
         "hasTicks": "已经有人记录过此线路，因此会保留在墙上。",
         "pendingTick": "你在此线路上有待同步的完攀，因此会保留。",
         "notFound": "此线路已不存在。",
-        "notAllowed": "只能删除喷点墙线路。",
-        "archived": "此喷点墙已归档，线路将保持原样。",
+        "notAllowed": "只能删除 Spraywall 线路。",
+        "archived": "此 Spraywall 已归档，线路将保持原样。",
         "offline": "你处于离线状态，删除线路需要网络连接。",
         "error": "无法删除线路，请重试。"
+      },
+      "deleteDraft": {
+        "row": "删除草稿",
+        "title": "删除此草稿？",
+        "message": "只有你能看到它，删除后无法恢复。",
+        "confirm": "删除",
+        "cancel": "保留",
+        "success": "草稿已删除。",
+        "error": "无法删除草稿，请重试。",
+        "wasPublished": "这条线路曾经公开过，所以会保留。你可以继续隐藏它。",
+        "offline": "你处于离线状态，删除草稿需要网络连接。"
       }
     },
     "create": {
@@ -729,17 +762,10 @@
         "foot": "脚点",
         "erase": "擦除"
       },
-      "counts": {
-        "start": "起步：{{count}}/2",
-        "finish": "终点：{{count}}/2"
-      },
       "actions": {
         "clear": "清除岩点",
-        "setActive": "放上墙面",
-        "setActiveHint": "请先添加起步点和终点",
         "undo": "撤销",
         "redo": "重做",
-        "newClimb": "开始新线路",
         "close": "关闭",
         "closeHint": "你的草稿会保留在此手机上。"
       },
@@ -759,26 +785,16 @@
         "clear": "清除"
       },
       "settings": {
-        "draftLabel": "保存为草稿",
-        "draftDescription": "发布前，草稿仅你可见。",
         "draftDescriptionApps": "发布前，草稿不会公开列出。记录过此线路的攀爬者所连接的应用仍可查看。",
         "noMatchLabel": "禁止并手",
-        "noMatchDescription": "双手不能使用同一岩点",
         "noKickboardLabel": "不用踢脚板",
-        "noKickboardDescription": "脚不能使用踢脚板",
         "campusLabel": "无脚攀爬",
-        "campusDescription": "仅用手，禁止用脚",
         "anyFeetLabel": "任意脚点",
-        "anyFeetDescription": "脚可以使用任意岩点，不限于已标记岩点",
-        "wallDraftDescription": "有权访问此喷点墙的所有人，都可以攀爬你保存的草稿。",
-        "wallDraftDescriptionApps": "有权访问此喷点墙的所有人，都可以攀爬你保存的草稿。记录过此线路的攀爬者所连接的应用也可查看。"
+        "wallDraftDescriptionApps": "有权访问此 Spraywall 的所有人，都可以攀爬你保存的草稿。记录过此线路的攀爬者所连接的应用也可查看。"
       },
       "drafts": {
         "holds_one": "{{count}} 个岩点",
-        "holds_other": "{{count}} 个岩点",
-        "sectionTitle": "打开草稿",
-        "frames_one": "{{count}} 帧",
-        "frames_other": "{{count}} 帧"
+        "holds_other": "{{count}} 个岩点"
       },
       "unavailable": {
         "title": "暂时无法在这里定线",
@@ -789,14 +805,10 @@
         "ariaLabel": "创建线路"
       },
       "header": {
-        "newClimb": "新线路",
-        "nameRequired": "命名后保存"
+        "newClimb": "新线路"
       },
       "save": {
-        "idle": "保存",
         "login": "登录后保存",
-        "saving": "正在保存…",
-        "done": "已保存",
         "draftToast": "草稿已保存",
         "publishedToast": "线路已发布",
         "needsHold": "标记一个岩点后保存",
@@ -813,13 +825,6 @@
         "keptToast": "草稿已保留在此手机，重新打开定线器即可继续。",
         "waitingToSync": "已保存到此设备 · 等待同步"
       },
-      "newClimb": {
-        "confirm": {
-          "title": "重新开始？",
-          "message": "此线路尚未存入草稿。开始新线路将丢弃当前内容。",
-          "action": "重新开始"
-        }
-      },
       "publish": {
         "blocked": "添加起步点和终点后发布"
       },
@@ -835,9 +840,78 @@
         "hint": "缺少岩点？添加后可返回继续编辑这条线路。",
         "opening": "正在打开岩点编辑器…",
         "openFailed": "无法在此设备上保存线路。添加岩点前请重试。",
-        "missing_one": "{{count}} 个已选岩点已不在这面喷点墙上。你的线路仍然保留。",
-        "missing_other": "{{count}} 个已选岩点已不在这面喷点墙上。你的线路仍然保留。",
+        "missing_one": "{{count}} 个已选岩点已不在这面 Spraywall 上。你的线路仍然保留。",
+        "missing_other": "{{count}} 个已选岩点已不在这面 Spraywall 上。你的线路仍然保留。",
         "removeMissing": "移除缺失岩点"
+      },
+      "wizard": {
+        "next": "下一步",
+        "nextHint": "请先添加起步点和终点",
+        "detailsTitle": "详情",
+        "back": "返回训练板",
+        "save": "保存",
+        "nameRequired": "公开前请先命名",
+        "autoName": "草稿 {{number}}",
+        "subtitle": {
+          "angle": "{{angle}}°"
+        },
+        "name": {
+          "label": "名称",
+          "placeholder": "给你的线路起个名字"
+        },
+        "description": {
+          "label": "描述",
+          "placeholder": "Beta 或备注，选填"
+        },
+        "rules": {
+          "title": "规则",
+          "noMatch": "双手不能共用一个岩点",
+          "noKickboard": "双脚不能踩踢脚板",
+          "anyFeet": "双脚可以用任意岩点",
+          "campus": "只用双手，不用脚"
+        },
+        "footer": "草稿会自动保存。点保存可选择谁能看到。",
+        "saveSheet": {
+          "title": "保存线路",
+          "editableFor_one": "还可编辑 {{count}} 小时",
+          "editableFor_other": "还可编辑 {{count}} 小时",
+          "public": "公开",
+          "publicDescription": "这块训练板上的所有人都能找到并攀爬。",
+          "publicWallDescription": "所有能看到这面岩壁的人都能找到并攀爬。",
+          "feedback": "征求反馈",
+          "feedbackDescription": "公开且仍可编辑。岩友试攀后告诉你他们的想法。",
+          "soon": "即将推出",
+          "draft": "草稿",
+          "draftDescription": "只有你能看到。稍后可从我的线路继续。",
+          "draftWallDescription": "只有这面岩壁上的岩友能看到。",
+          "hide": "再次隐藏",
+          "hideDescription": "变回草稿，只有你能看到。"
+        },
+        "toasts": {
+          "savedToDrafts": "已保存到你的草稿",
+          "keptOnPhone": "已保留在此手机",
+          "open": "打开"
+        },
+        "myClimbs": {
+          "title": "我的线路",
+          "titleWithDrafts_one": "我的线路 · {{count}} 份草稿",
+          "titleWithDrafts_other": "我的线路 · {{count}} 份草稿",
+          "empty": "还没有草稿。你开始设置的每条线路都会在这里等你。",
+          "loading": "正在加载你的草稿",
+          "offline": "无信号。恢复联网后，你的草稿会显示在这里。",
+          "offlineMode": "已开启离线模式。关闭后即可查看你的草稿。",
+          "serverDown": "目前无法连接 Boardsesh。你的草稿很安全。",
+          "loadFailed": "无法加载你的草稿。重新展开即可重试。",
+          "onPhone": "在此手机上",
+          "seeAll": "在“我的线路”中查看全部"
+        },
+        "discard": {
+          "menu": "放弃并重新开始",
+          "confirmTitle": "放弃这条线路？",
+          "confirmMessage": "它的岩点和详情都会丢失，草稿也会删除。无法撤销。",
+          "confirmMessagePublished": "你的更改会丢失。已发布的线路保持原样。",
+          "confirmAction": "放弃"
+        }
       }
     },
     "holdFilter": {
@@ -925,7 +999,7 @@
       "unavailable": "热力图暂时不可用。"
     },
     "project": {
-      "chip": "攻克目标"
+      "chip": "磕线中"
     },
     "boardAccessibility": {
       "summary": "训练板：{{starting}} 个起步点，{{hand}} 个手点，{{finish}} 个终点，{{foot}} 个脚点。",
@@ -946,63 +1020,135 @@
     }
   },
   "frontDoor": {
+    "loading": "正在加载…",
     "breadcrumb": {
       "aria": "面包屑导航",
       "home": "Boardsesh",
       "board": "{{boardName}}",
       "list": "{{angle}}° 下的线路"
     },
+    "hero": {
+      "gradeForSearch": "，{{grade}}",
+      "unnamedClimb": "未命名的 {{board}} 线路",
+      "qualityAria": "评分 {{quality}}/5",
+      "setBy": "由 {{setter}} 设定",
+      "boardAtAngle": "{{angle}}° 下的 {{board}}"
+    },
     "boardImageAlt": "{{climbName}} 在 {{angle}}° 的 {{boardName}} {{layoutName}} 上亮起",
+    "legend": {
+      "aria": "这条线路的岩点",
+      "start_one": "{{formattedCount}} 个起步点",
+      "start_other": "{{formattedCount}} 个起步点",
+      "hand_one": "{{formattedCount}} 个手点",
+      "hand_other": "{{formattedCount}} 个手点",
+      "finish_one": "{{formattedCount}} 个终点",
+      "finish_other": "{{formattedCount}} 个终点",
+      "foot_one": "{{formattedCount}} 个脚点",
+      "foot_other": "{{formattedCount}} 个脚点"
+    },
     "setterLink": "{{setter}} 的更多线路",
     "facts": {
-      "grade": "难度",
       "setter": "定线员",
-      "ascents": "完攀",
-      "quality": "质量",
-      "angle": "角度",
       "board": "训练板",
-      "firstAscent": "首次完攀",
+      "firstAscent": "{{angle}}° 首次完攀",
       "firstAscentUnknown": "未记录",
       "unknown": "未知",
       "angleValue": "{{angle}}°",
-      "qualityValue": "{{quality}} 分，满分 5 分",
-      "firstAscentValue": "{{setter}}，{{date}}"
+      "firstAscentValue": "{{setter}}，{{date}}",
+      "qualityAtAngle": "{{angle}}° 时的质量"
     },
     "setterNotes": {
       "heading": "定线员备注"
     },
+    "about": {
+      "heading": "关于这条线路",
+      "intro": "{{climbName}} 是 {{board}} 上 {{angle}}° 的一条 {{grade}} 线路。",
+      "introWithSetter": "{{climbName}} 是 {{board}} 上 {{angle}}° 的一条 {{grade}} 线路，由 {{setter}} 设定。",
+      "introUngraded": "{{climbName}} 是 {{board}} 上 {{angle}}° 的一条线路。",
+      "introUngradedWithSetter": "{{climbName}} 是 {{board}} 上 {{angle}}° 的一条线路，由 {{setter}} 设定。",
+      "firstAscent": "{{climber}} 于 {{date}} 在 {{angle}}° 首次完攀。",
+      "gradeRange": "它在 {{easiestAngle}}° 时为 {{easiest}}，在 {{hardestAngle}}° 时为 {{hardest}}。",
+      "sendsHere_one": "此角度已记录 {{formattedCount}} 次完攀。",
+      "sendsHere_other": "此角度已记录 {{formattedCount}} 次完攀。"
+    },
     "angles": {
-      "heading": "同一线路，其他角度",
-      "link": "{{angle}}° · {{grade}}",
-      "current": "{{angle}}° · {{grade}}，当前位置",
-      "all": "所有角度"
+      "heading": "各角度难度",
+      "colAngle": "角度",
+      "colGrade": "难度",
+      "colSends": "完攀",
+      "colQuality": "质量",
+      "thisPage": "当前页面",
+      "linkName": "{{angle}}° 下的 {{climbName}}",
+      "notRated": "暂无评分",
+      "total_one": "{{angleCount}} 个角度共记录 {{formattedCount}} 次完攀",
+      "total_other": "{{angleCount}} 个角度共记录 {{formattedCount}} 次完攀"
     },
     "beta": {
-      "heading": "攀爬方法视频",
-      "empty": "还没有拍摄攀爬方法视频。",
-      "unavailable": "此次未能加载攀爬方法，请刷新页面重试。"
+      "heading": "Beta 视频",
+      "empty": "还没有拍摄 Beta 视频。",
+      "unavailable": "此次未能加载 Beta，请刷新页面重试。",
+      "headingCount_one": "Beta · {{count}} 个视频",
+      "headingCount_other": "Beta · {{count}} 个视频"
     },
-    "community": {
-      "heading": "社区"
+    "app": {
+      "heading": "应用里有什么",
+      "lead": "iPhone 和 Android 均可免费使用。今晚就能在你的训练板上用起来。",
+      "beta": {
+        "title": "Beta 即时可见",
+        "body": "有人链接 Beta 视频后，所有人马上就能在这条线路上看到。"
+      },
+      "wall": {
+        "title": "训练板上正亮着什么",
+        "body": "训练板前的每个人都能实时看到现在点亮的线路，以及之前点亮过的线路。",
+        "alt": "Boardsesh 在线路列表上方显示训练板上正在点亮的线路"
+      },
+      "boards": {
+        "title": "所有训练板，一个应用",
+        "body": "一个应用用于你所有的训练板。支持 Kilter、Tension、MoonBoard 等。",
+        "alt": "Boardsesh 用在 Kilter 训练板、Spraywall 和 Tension 训练板上"
+      },
+      "logbook": {
+        "title": "一份攀爬记录",
+        "body": "每块训练板上的每次完攀，都在同一个地方。",
+        "link": "导入攀爬记录",
+        "alt": "Boardsesh 个人资料中各训练板的完攀和进步"
+      },
+      "workouts": {
+        "title": "训练计划",
+        "body": "按你的难度安排 4×4 和攀爬量训练，自带计时器。",
+        "alt": "在 Boardsesh 中设置 V2 的攀爬量训练"
+      }
     },
     "similar": {
+      "nearbyHeading": "更多 {{layout}} 在 {{angle}}° 时难度接近 {{grade}} 的线路",
+      "nearbyUnavailable": "这些线路加载失败。",
       "heading": "类似线路",
-      "unavailable": "类似线路加载失败，正在重试…"
+      "unavailable": "类似线路加载失败，正在重试…",
+      "allAtAngle": "{{angle}}° 的所有 {{board}} 线路"
     },
     "cta": {
-      "climbThis": "点亮此线路",
-      "ariaLabel": "在 Boardsesh 应用中打开 {{climbName}}",
-      "helper": "在应用中打开，随时可以点亮训练板。"
+      "getAppHelper": "在你的 {{board}} 上点亮这条线路，并记录完攀。",
+      "openInBrowser": "在浏览器中打开",
+      "openInBrowserMobile": "或在浏览器中打开"
     },
-    "install": {
-      "helper": "还没有应用？下载后即可在训练板上点亮此线路。"
+    "qr": {
+      "title": "扫码在手机上打开这条线路",
+      "body": "iPhone 和 Android 均可免费使用。",
+      "imageLabel": "在手机上打开 {{climbName}} 的二维码"
+    },
+    "stickyBar": {
+      "free": "免费",
+      "cta": "下载应用",
+      "dismiss": "隐藏此栏",
+      "ctaAriaIos": "下载应用（App Store）",
+      "ctaAriaAndroid": "下载应用（Google Play）"
     }
   },
   "spray": {
     "unknownGrade": "未定级",
     "unknownSetter": "未知定线员",
     "heading": "{{climbName}} — {{grade}}",
-    "summary": "位于 {{wallName}}，这是一面 {{angle}}°、有 {{holdCount}} 个岩点的喷点墙。",
+    "summary": "位于 {{wallName}}，这是一面 {{angle}}°、有 {{holdCount}} 个岩点的 Spraywall。",
     "setterLine": "由 {{setter}} 设定。{{senders}}",
     "sendersLine_one": "完攀记录人数：{{formattedCount}}。",
     "sendersLine_many": "完攀记录人数：{{formattedCount}}。",
@@ -1012,33 +1158,33 @@
     "setterLink": "{{setter}} 的更多线路",
     "gymsLink": "查找有训练板的岩馆",
     "homeLink": "Boardsesh 首页",
-    "photoAlt": "{{climbName}}，{{grade}}，在 {{wallName}} 喷点墙上亮起",
-    "noPhoto": "此喷点墙暂无照片。",
+    "photoAlt": "{{climbName}}，{{grade}}，在 {{wallName}} Spraywall 上亮起",
+    "noPhoto": "此 Spraywall 暂无照片。",
     "metadata": {
-      "title": "{{wallName}} 上的 {{climbName}} {{grade}} | 喷点墙",
-      "description": "{{climbName}}，{{grade}}，位于 {{angle}}° 的 {{wallName}} 喷点墙，由 {{setter}} 设定。在喷点墙照片上查看岩点。"
+      "title": "{{wallName}} 上的 {{climbName}} {{grade}} | Spraywall",
+      "description": "{{climbName}}，{{grade}}，位于 {{angle}}° 的 {{wallName}} Spraywall，由 {{setter}} 设定。在 Spraywall 照片上查看岩点。"
     },
     "wall": {
-      "summary": "一面 {{angle}}°、有 {{holdCount}} 个岩点的喷点墙。",
-      "photoAlt": "{{wallName}} 喷点墙",
-      "openInApp": "在 Boardsesh 应用中打开此喷点墙，浏览线路、自己定线并记录完攀。",
+      "summary": "一面 {{angle}}°、有 {{holdCount}} 个岩点的 Spraywall。",
+      "photoAlt": "{{wallName}} Spraywall",
+      "openInApp": "在 Boardsesh 应用中打开此 Spraywall，浏览线路、自己定线并记录完攀。",
       "openButton": "在应用中打开",
       "haveApp": "已经有 Boardsesh？",
       "install": {
-        "helper": "还没有应用？下载后即可在此喷点墙上攀爬。",
-        "scanAgain": "刚安装？再次扫码即可打开此喷点墙。"
+        "helper": "还没有应用？下载后即可在此 Spraywall 上攀爬。",
+        "scanAgain": "刚安装？再次扫码即可打开此 Spraywall。"
       },
       "metadata": {
-        "title": "{{wallName}} | 喷点墙",
-        "description": "{{wallName}}，一面 {{angle}}° 的喷点墙。查看喷点墙，并在 Boardsesh 应用中打开。",
-        "ogTitle": "{{wallName}} · 喷点墙",
-        "ogDescription_one": "一面 {{angle}}°、有 {{count}} 个岩点的喷点墙。看看墙面，试试已有线路。",
-        "ogDescription_other": "一面 {{angle}}°、有 {{count}} 个岩点的喷点墙。看看墙面，试试已有线路。"
+        "title": "{{wallName}} | Spraywall",
+        "description": "{{wallName}}，一面 {{angle}}° 的 Spraywall。查看 Spraywall，并在 Boardsesh 应用中打开。",
+        "ogTitle": "{{wallName}} · Spraywall",
+        "ogDescription_one": "一面 {{angle}}°、有 {{count}} 个岩点的 Spraywall。看看墙面，试试已有线路。",
+        "ogDescription_other": "一面 {{angle}}°、有 {{count}} 个岩点的 Spraywall。看看墙面，试试已有线路。"
       }
     },
     "install": {
       "heading": "下载应用",
-      "body": "在此喷点墙上记录完攀，也可以设置自己的线路。"
+      "body": "在此 Spraywall 上记录完攀，也可以设置自己的线路。"
     }
   }
 }

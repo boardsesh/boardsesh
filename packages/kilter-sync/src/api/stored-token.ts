@@ -83,7 +83,9 @@ export async function getStoredKilterAccessToken(
     }
     // Keep the cache bounded even if many one-off viewers connect.
     for (const [cachedUserId, cachedToken] of cachedTokens) {
-      if (cachedToken.expiresAt <= Date.now()) cachedTokens.delete(cachedUserId);
+      if (cachedToken.expiresAt <= Date.now()) {
+        cachedTokens.delete(cachedUserId);
+      }
     }
     cachedTokens.set(userId, {
       ciphertext,

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import * as appBuildInputs from './lib/app-build-inputs.mjs';
 import {
   affectsMobilePreview,
   appConfigDigest,
@@ -89,10 +90,31 @@ const heads = (): { recorded: BaseHeads; current: BaseHeads } => ({
 });
 
 describe('decidePreviewRefresh', () => {
+  it.each(['success', 'failure', 'in_progress'])(
+    'keeps an explicit release preview pinned after main changes (%s)',
+    (status) => {
+      const { current, recorded } = heads();
+      current.main = snap(MAIN_NEW, '2.8.2', { 'packages/mobile/package.json': 'new-native-dependencies' });
+      const preview = found(status);
+      if (preview.kind !== 'found') {
+        throw new Error('Expected found preview');
+      }
+      preview.bases = {
+        ...preview.bases,
+        version: 3,
+        releaseTag: 'release/ios-v2.8.1-137b88c15bce',
+        releaseSha: sha('b'),
+        releaseRuntime: '137b88c15bce367d3b4ecd906fce65a775b07bfa',
+      };
+      expect(decidePreviewRefresh(preview, current, recorded).dispatch).toBe(false);
+    },
+  );
   it('refreshes historical dual-base records once before serving main-only previews', () => {
     const { recorded, current } = heads();
     const legacy = found();
-    if (legacy.kind !== 'found') throw new Error('Expected a preview record');
+    if (legacy.kind !== 'found') {
+      throw new Error('Expected a preview record');
+    }
     legacy.bases = { ...legacy.bases, version: 1, trainSha: TRAIN_OLD };
     expect(decidePreviewRefresh(legacy, current, recorded)).toEqual({
       dispatch: true,
@@ -345,7 +367,9 @@ describe('runtime inputs', () => {
       'packages/shared/queue/src/index.ts',
       'packages/web/package.json',
     ];
-    for (const path of samples) expect(covered(path), path).toBe(gate(path));
+    for (const path of samples) {
+      expect(covered(path), path).toBe(gate(path));
+    }
     // Extra inputs beyond the gate: react-native.config.js and the publisher env.
     const extras = RUNTIME_INPUTS.filter((input) => !gate(input.path) && !gate(`${input.path}/file`)).map(
       (input) => input.path,
@@ -356,21 +380,12 @@ describe('runtime inputs', () => {
       'scripts/lib/eoas.ts',
     ]);
   });
-  it('treats exactly the files the publisher gate publishes for as mobile changes', () => {
-    const body = /const affectsMobilePreview = \(path\) =>([\s\S]*?);\n\n/.exec(decideScript)?.[1];
-    expect(body).toBeTruthy();
-    // oxlint-disable-next-line no-implied-eval
-    const gate = new Function('path', `return (${body});`) as (path: string) => boolean;
-    const literals = [...String(body).matchAll(/'([^']+)'/g)].map((match) => match[1]);
-    expect(literals.length).toBeGreaterThan(10);
-    const samples = [
-      ...literals,
-      ...literals.map((literal) => `${literal}x`),
-      'packages/web/app/page.tsx',
-      '.github/workflows/mobile-ota-production.yml',
-      'scripts/mobile-ota-preview-refresh.ts',
-    ];
-    for (const path of samples) expect(affectsMobilePreview(path), path).toBe(gate(path));
+  it('loads the shared path policy in the publisher gate', () => {
+    expect(decideScript).toContain('nativeAppAffectingPaths');
+    expect(decideScript).toContain('scripts/lib/app-build-inputs.mjs');
+    expect(affectsMobilePreview('packages/backend/src/server.ts')).toBe(false);
+    expect(affectsMobilePreview('packages/shared/queue/src/__tests__/reducer.test.ts')).toBe(false);
+    expect(affectsMobilePreview('packages/shared-schema/src/schema.ts')).toBe(true);
   });
 
   it('covers the repo-local sources the fingerprint hashes, on the platforms that hash them', () => {
@@ -399,27 +414,45 @@ describe('runtime inputs', () => {
         'packages/mobile/modules/install-referrer/android',
       ],
     };
-    for (const platform of ['ios', 'android'] as const)
-      for (const path of sources[platform])
+    for (const platform of ['ios', 'android'] as const) {
+      for (const path of sources[platform]) {
         expect(
           RUNTIME_INPUTS.some(
             (input) => (path === input.path || path.startsWith(`${input.path}/`)) && input.platforms.includes(platform),
           ),
           `${platform} ${path}`,
         ).toBe(true);
+      }
+    }
     // Any production icon or splash the app config names is a hashed file too.
     const appConfig = readFileSync(resolve(import.meta.dirname, '../packages/mobile/app.config.ts'), 'utf8');
     const assets = [...appConfig.matchAll(/'\.\/(assets\/[^']+\.png)'/g)].map((match) => `packages/mobile/${match[1]}`);
     expect(assets.length).toBeGreaterThan(0);
-    for (const asset of assets)
+    for (const asset of assets) {
       expect(
         RUNTIME_INPUTS.map((input) => input.path),
         asset,
       ).toContain(asset);
+    }
   });
 });
 
 describe('parsePreviewBases', () => {
+  it('reads the complete approved-release identity and rejects a mismatched runtime', () => {
+    const bases = {
+      version: 3,
+      mainSha: MAIN_OLD,
+      sourceBaseRef: 'main',
+      sourceBaseSha: MAIN_OLD,
+      releaseTag: 'release/ios-v2.8.1-137b88c15bce',
+      releaseSha: sha('b'),
+      releaseRuntime: '137b88c15bce367d3b4ecd906fce65a775b07bfa',
+    };
+    expect(parsePreviewBases({ otaPreviewBases: bases })).toEqual(bases);
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseRuntime: sha('c') } })).toBeNull();
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseSha: 'short' } })).toBeNull();
+    expect(parsePreviewBases({ otaPreviewBases: { ...bases, releaseTag: 'main' } })).toBeNull();
+  });
   const bases = { version: 1, mainSha: MAIN_OLD, trainSha: '', sourceBaseRef: 'main', sourceBaseSha: MAIN_OLD };
 
   it('uses the same keys the publisher pin step validates', () => {
@@ -443,6 +476,34 @@ describe('parsePreviewBases', () => {
     { otaPreviewBases: { ...bases, sourceBaseRef: '' } },
   ])('rejects %j', (payload) => {
     expect(parsePreviewBases(payload)).toBeNull();
+  });
+});
+
+describe('refresh changed-path inventory', () => {
+  it('includes both filenames of a rename', async () => {
+    const api = createGitHubRefreshApi({
+      token: 'test',
+      repository: 'boardsesh/boardsesh',
+      fetchImpl: vi.fn(async () =>
+        Response.json([{ filename: 'docs/retired.ts', previous_filename: 'packages/mobile/src/app.tsx' }]),
+      ),
+    });
+    expect(await api.pullFiles(7)).toEqual(['docs/retired.ts', 'packages/mobile/src/app.tsx']);
+  });
+
+  it('rejects an API listing that reaches the 3000-file cap', async () => {
+    const api = createGitHubRefreshApi({
+      token: 'test',
+      repository: 'boardsesh/boardsesh',
+      fetchImpl: vi.fn(async (url) =>
+        Response.json(
+          Number(new URL(String(url)).searchParams.get('page')) <= 30
+            ? Array.from({ length: 100 }, () => ({ filename: 'docs/readme.md' }))
+            : [],
+        ),
+      ),
+    });
+    await expect(api.pullFiles(7)).rejects.toThrow('exceeded 30 pages');
   });
 });
 
@@ -472,9 +533,17 @@ function fakeApi(options: {
   const api = {
     openPulls: vi.fn(async () => options.pulls ?? [pull(7)]),
     pullFiles: vi.fn(async (number: number) => options.files?.[number] ?? ['packages/mobile/app/index.tsx']),
-    branchHead: vi.fn(async (branch: string) =>
-      branch === 'main' ? MAIN_NEW : options.trainHead === undefined ? TRAIN_NEW : options.trainHead,
-    ),
+    branchHead: vi.fn(async (branch: string) => {
+      if (branch === 'main') {
+        return MAIN_NEW;
+      } else {
+        if (options.trainHead === undefined) {
+          return TRAIN_NEW;
+        } else {
+          return options.trainHead;
+        }
+      }
+    }),
     latestPreview: vi.fn(async (number: number) => options.records?.[number] ?? found()),
     hasLivePreview: vi.fn(async (number: number) => options.live?.[number] ?? false),
     snapshots: vi.fn(
@@ -661,10 +730,16 @@ describe('createGitHubRefreshApi', () => {
       ['/deployments/302/statuses?per_page=1', status('failure')],
     ]);
     const fetchImpl = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
-      const path = (typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).replace(
-        'https://api.github.com/repos/boardsesh/boardsesh',
-        '',
-      );
+      const resolvePath = () => {
+        if (typeof url === 'string') {
+          return url;
+        }
+        if (url instanceof URL) {
+          return url.href;
+        }
+        return url.url;
+      };
+      const path = resolvePath().replace('https://api.github.com/repos/boardsesh/boardsesh', '');
       return routes.has(path) ? jsonResponse(routes.get(path)) : jsonResponse({}, 404);
     });
     const api = createGitHubRefreshApi({ token: 't', repository: 'boardsesh/boardsesh', fetchImpl });
@@ -728,7 +803,9 @@ describe('createGitHubRefreshApi', () => {
 
 async function runDispatch(dispatch: string) {
   const script = refresh.jobs.dispatch.steps[0].with?.script;
-  if (!script) throw new Error('Dispatch script missing');
+  if (!script) {
+    throw new Error('Dispatch script missing');
+  }
   const actions = { createWorkflowDispatch: vi.fn(async (_request: unknown) => ({})) };
   const core = { info: vi.fn() };
   const previous = process.env.DISPATCH;
@@ -747,8 +824,11 @@ async function runDispatch(dispatch: string) {
       core,
     );
   } finally {
-    if (previous === undefined) delete process.env.DISPATCH;
-    else process.env.DISPATCH = previous;
+    if (previous === undefined) {
+      delete process.env.DISPATCH;
+    } else {
+      process.env.DISPATCH = previous;
+    }
   }
   return actions.createWorkflowDispatch;
 }
@@ -816,7 +896,7 @@ describe('refresh workflow shape', () => {
       'success',
       'success',
       '14',
-      're-dispatched 14 PRs whose last preview record is missing, unreadable, failed or stuck',
+      'PR preview records need attention**: the refresh on `release/next` at `abcdef1` re-dispatched 14 PRs',
     ],
   ])('posts the right notice for plan=%s dispatch=%s', (planResult, dispatchResult, conservativeCount, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'refresh-notify-'));
@@ -842,6 +922,9 @@ describe('refresh workflow shape', () => {
         allowed_mentions: unknown;
       };
       expect(body.content).toContain(expected);
+      if (conservativeCount) {
+        expect(body.content).toContain('Check the associated preview runs for GitHub API or publish errors.');
+      }
       expect(body.allowed_mentions).toEqual({ parse: [] });
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -882,12 +965,18 @@ describe('refresh workflow shape', () => {
       notice: vi.fn(),
       setOutput: (key: string, result: unknown) => outputs.set(key, result),
     };
+    const executable = decideScript.replace(
+      /await import\(`\$\{process.env.GITHUB_WORKSPACE\}\/scripts\/lib\/app-build-inputs.mjs`\)/g,
+      'appBuildInputs',
+    );
     // oxlint-disable-next-line no-implied-eval
-    const run = new Function('github', 'context', 'core', `return (async () => {\n${decideScript}\n})();`) as (
-      github: unknown,
-      context: unknown,
-      core: unknown,
-    ) => Promise<void>;
+    const run = new Function(
+      'github',
+      'context',
+      'core',
+      'appBuildInputs',
+      `return (async () => {\n${executable}\n})();`,
+    ) as (github: unknown, context: unknown, core: unknown, appBuildInputs: unknown) => Promise<void>;
     await run(
       github,
       {
@@ -897,6 +986,7 @@ describe('refresh workflow shape', () => {
         payload: { repository: { default_branch: 'main' }, inputs: { pr: '7' } },
       },
       core,
+      appBuildInputs,
     );
     expect(outputs.get('action')).toBe('cleanup');
     expect(outputs.get('cleanup_reason')).toBe('no-mobile');
@@ -912,35 +1002,39 @@ describe('publisher reset marks the record it is about to invalidate', () => {
   it('runs before the delete with deployments:write and no checkout', () => {
     // Only the API-token mint (#7659) may run first; it touches no preview state.
     expect(reset.steps.slice(0, markIndex).map((step) => step.name)).toEqual(['Mint API token']);
-    expect(reset.steps[markIndex + 1].name).toBe('Reset preview branch before publish');
+    expect(reset.steps.slice(markIndex + 1).map((step) => step.name)).toEqual([
+      'Reject a stale reset',
+      'Reset preview branch before publish',
+    ]);
     expect(reset.permissions).toEqual({ contents: 'read', deployments: 'write', 'pull-requests': 'read' });
     expect(reset.steps.some((step) => step.uses?.startsWith('actions/checkout@'))).toBe(false);
   });
 
-  async function runMark(deployments: unknown[]) {
+  async function runMark(deployments: unknown[], currentHead = HEAD) {
     const repos = {
       listDeployments: vi.fn(async (_request: unknown) => ({ data: deployments })),
       createDeploymentStatus: vi.fn(async (_request: unknown) => ({})),
     };
-    const previous = process.env.PR_NUMBER;
-    process.env.PR_NUMBER = '7';
-    try {
-      // oxlint-disable-next-line no-implied-eval
-      const run = new Function('github', 'context', 'core', `return (async () => {\n${markScript}\n})();`) as (
-        github: unknown,
-        context: unknown,
-        core: unknown,
-      ) => Promise<void>;
-      await run({ rest: { repos } }, { repo: { owner: 'boardsesh', repo: 'boardsesh' } }, { info: vi.fn() });
-    } finally {
-      if (previous === undefined) delete process.env.PR_NUMBER;
-      else process.env.PR_NUMBER = previous;
-    }
-    return repos;
+    const pulls = { get: vi.fn(async () => ({ data: { state: 'open', head: { sha: currentHead } } })) };
+    const core = { info: vi.fn(), setFailed: vi.fn() };
+    // oxlint-disable-next-line no-implied-eval
+    const run = new Function('github', 'context', 'core', 'process', `return (async () => {\n${markScript}\n})();`) as (
+      github: unknown,
+      context: unknown,
+      core: unknown,
+      process: unknown,
+    ) => Promise<void>;
+    await run(
+      { rest: { repos, pulls } },
+      { repo: { owner: 'boardsesh', repo: 'boardsesh' }, serverUrl: 'https://github.com', runId: 99 },
+      core,
+      { env: { PR_NUMBER: '7', HEAD_SHA: HEAD, METADATA_OPERATION: reset.steps[markIndex].env?.METADATA_OPERATION } },
+    );
+    return { repos, core };
   }
 
   it('turns the latest success into an error the refresh planner re-dispatches', async () => {
-    const repos = await runMark([{ id: 123 }]);
+    const { repos } = await runMark([{ id: 123 }]);
     expect(repos.listDeployments).toHaveBeenCalledWith({
       owner: 'boardsesh',
       repo: 'boardsesh',
@@ -954,6 +1048,7 @@ describe('publisher reset marks the record it is about to invalidate', () => {
       deployment_id: 123,
       state: 'error',
       description: 'Reset, republish pending',
+      log_url: 'https://github.com/boardsesh/boardsesh/actions/runs/99',
     });
     const { recorded, current } = heads();
     const marked = (hours: number) =>
@@ -968,7 +1063,14 @@ describe('publisher reset marks the record it is about to invalidate', () => {
   });
 
   it('leaves a first publish alone', async () => {
-    const repos = await runMark([]);
+    const { repos } = await runMark([]);
+    expect(repos.createDeploymentStatus).not.toHaveBeenCalled();
+  });
+
+  it('leaves the latest preview alone when the reset queued for a superseded head', async () => {
+    const { repos, core } = await runMark([{ id: 123 }], sha('f'));
+    expect(core.setFailed).toHaveBeenCalledWith(expect.stringContaining('Preview publish is stale'));
+    expect(repos.listDeployments).not.toHaveBeenCalled();
     expect(repos.createDeploymentStatus).not.toHaveBeenCalled();
   });
 });

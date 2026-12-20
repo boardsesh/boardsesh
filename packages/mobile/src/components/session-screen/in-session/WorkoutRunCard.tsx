@@ -59,8 +59,12 @@ type WorkoutRunCardProps = {
 export const WorkoutRunCard = memo(function WorkoutRunCard({ onAddBlock }: WorkoutRunCardProps) {
   const { sessionId } = useQueueSessionId();
   const run = useWorkoutRun(sessionId);
-  if (sessionId === null) return null;
-  if (run) return <WorkoutRunCardContent sessionId={sessionId} run={run} onAddBlock={onAddBlock} />;
+  if (sessionId === null) {
+    return null;
+  }
+  if (run) {
+    return <WorkoutRunCardContent sessionId={sessionId} run={run} onAddBlock={onAddBlock} />;
+  }
   return onAddBlock ? <AddWorkoutPrompt onPress={onAddBlock} /> : null;
 });
 
@@ -98,9 +102,15 @@ const SPOKEN_SEPARATOR = '. ';
 /** "3 sent · 1 tried · 1 skipped", leaving out what is zero. Null when nothing was sent, tried or skipped. */
 function tallyLabel(tally: WorkoutClimbTally, t: TranslateWorkoutStage): string | null {
   const parts: string[] = [];
-  if (tally.sent > 0) parts.push(t('mobile.workoutRunner.tallySent', { count: tally.sent }));
-  if (tally.tried > 0) parts.push(t('mobile.workoutRunner.tallyTried', { count: tally.tried }));
-  if (tally.skipped > 0) parts.push(t('mobile.workoutRunner.tallySkipped', { count: tally.skipped }));
+  if (tally.sent > 0) {
+    parts.push(t('mobile.workoutRunner.tallySent', { count: tally.sent }));
+  }
+  if (tally.tried > 0) {
+    parts.push(t('mobile.workoutRunner.tallyTried', { count: tally.tried }));
+  }
+  if (tally.skipped > 0) {
+    parts.push(t('mobile.workoutRunner.tallySkipped', { count: tally.skipped }));
+  }
   return parts.length > 0 ? parts.join(TALLY_SEPARATOR) : null;
 }
 
@@ -112,9 +122,15 @@ function tallyLabel(tally: WorkoutClimbTally, t: TranslateWorkoutStage): string 
  */
 function stageStatus(stage: WorkoutRunnerStageReadout, t: TranslateWorkoutStage): string {
   const tally = stage.finished && stage.logged ? tallyLabel(stage.tally, t) : null;
-  if (tally !== null) return tally;
-  if (stage.remainingAfterCurrent === null) return t('mobile.session.workoutStageClimbs', { count: stage.size });
-  if (stage.remainingAfterCurrent === 0) return t('mobile.session.workoutStageLastClimb');
+  if (tally !== null) {
+    return tally;
+  }
+  if (stage.remainingAfterCurrent === null) {
+    return t('mobile.session.workoutStageClimbs', { count: stage.size });
+  }
+  if (stage.remainingAfterCurrent === 0) {
+    return t('mobile.session.workoutStageLastClimb');
+  }
   return t('mobile.session.workoutStageToGo', { count: stage.remainingAfterCurrent });
 }
 
@@ -133,7 +149,9 @@ function WorkoutRunCardContent({
   const { pending, firstItem, startWorkout } = useStartWorkout();
 
   // Every workout climb has left the queue: offer a fresh block instead.
-  if (!readout) return onAddBlock ? <AddWorkoutPrompt onPress={onAddBlock} /> : null;
+  if (!readout) {
+    return onAddBlock ? <AddWorkoutPrompt onPress={onAddBlock} /> : null;
+  }
 
   const inProgress = !pending && readout.phase !== 'done';
   return (
@@ -290,7 +308,9 @@ function CurrentClimbRow({ readout, item }: { readout: WorkoutRunnerReadout; ite
   const { openPlayDrawer, boardConfig } = useDrawerHost();
   const { resolveGrade } = useDisplayGrade();
   const { position, current } = readout;
-  if (!position) return null;
+  if (!position) {
+    return null;
+  }
 
   const climb = item.climb;
   const grade = resolveGrade(climb, boardConfig?.boardName).label;
@@ -383,11 +403,16 @@ function ResumeWorkoutRow({ readout, item }: { readout: WorkoutRunnerReadout; it
 
 /** Which rest is counting down, as a word beside the clock. */
 function restLabel(rest: WorkoutRunnerRest, t: TranslateWorkoutStage): string {
-  if (rest.paused) return t('mobile.workoutRunner.timerPausedLabel');
+  if (rest.paused) {
+    return t('mobile.workoutRunner.timerPausedLabel');
+  }
   if (rest.mode === 'onTheMinute') {
     return rest.endsWorkout ? t('mobile.workoutRunner.workoutEndsLabel') : t('mobile.workoutRunner.nextBeatLabel');
   }
-  return rest.closesSet ? t('mobile.workoutRunner.setRestLabel') : t('mobile.workoutRunner.restLabel');
+  if (rest.closesSet) {
+    return t('mobile.workoutRunner.setRestLabel');
+  }
+  return rest.closesRound ? t('mobile.workoutRunner.roundRestLabel') : t('mobile.workoutRunner.restLabel');
 }
 
 /**
@@ -407,18 +432,32 @@ function RestLine({ rest, nextItem }: { rest: WorkoutRunnerRest; nextItem: Climb
   const { systemColors } = useTheme();
   const display = useRestTimerDisplay();
   const nextName = nextItem?.climb.name ?? null;
-  const caption = rest.nextRep
-    ? t('mobile.workoutRunner.thenRep', { number: rest.nextRep.number, total: rest.nextRep.total })
-    : rest.staysOnClimb
-      ? t('mobile.workoutRunner.thenTryAgain')
-      : !rest.drivesWall
-        ? t('mobile.restTimer.autoAdvanceBlocked')
-        : nextName
-          ? t('mobile.workoutRunner.thenNext', { name: nextName })
-          : null;
+  const resolveCaption = () => {
+    if (rest.nextRep) {
+      return t('mobile.workoutRunner.thenRep', {
+        number: rest.nextRep.number,
+        total: rest.nextRep.total,
+      });
+    }
+    if (rest.staysOnClimb) {
+      return t('mobile.workoutRunner.thenTryAgain');
+    }
+    if (!rest.drivesWall) {
+      return t('mobile.restTimer.autoAdvanceBlocked');
+    }
+    if (nextName) {
+      return t('mobile.workoutRunner.thenNext', {
+        name: nextName,
+      });
+    }
+    return null;
+  };
+  const caption = resolveCaption();
   const label = restLabel(rest, t);
   const spokenParts = [label, restTimerClockAccessibilityLabel(display, t)];
-  if (caption) spokenParts.push(caption);
+  if (caption) {
+    spokenParts.push(caption);
+  }
   return (
     <View
       style={styles.restLine}

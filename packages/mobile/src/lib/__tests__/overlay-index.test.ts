@@ -35,7 +35,9 @@ describe('getRecentlyUsedCacheKeys', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     // The warm-up shape: 150 prior-session PNGs inserted in directory order.
-    for (let index = 0; index < 150; index += 1) cacheRenderedOverlay(`warm-${index}`, `file:///warm-${index}.png`);
+    for (let index = 0; index < 150; index += 1) {
+      cacheRenderedOverlay(`warm-${index}`, `file:///warm-${index}.png`);
+    }
 
     // Five minutes of browsing later, three of them are actually on screen.
     vi.setSystemTime(5 * 60 * 1000);
@@ -95,17 +97,23 @@ describe('write odometer', () => {
   it('notifies once per threshold and starts counting again', () => {
     const listener = vi.fn();
     const unsubscribe = onOverlayWriteThreshold(4, listener);
-    for (let index = 0; index < 3; index += 1) cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    for (let index = 0; index < 3; index += 1) {
+      cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    }
     expect(listener).not.toHaveBeenCalled();
 
     cacheRenderedOverlay('k-3', 'file:///k-3.png');
     expect(listener).toHaveBeenCalledTimes(1);
 
-    for (let index = 4; index < 8; index += 1) cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    for (let index = 4; index < 8; index += 1) {
+      cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    }
     expect(listener).toHaveBeenCalledTimes(2);
 
     unsubscribe();
-    for (let index = 8; index < 20; index += 1) cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    for (let index = 8; index < 20; index += 1) {
+      cacheRenderedOverlay(`k-${index}`, `file:///k-${index}.png`);
+    }
     expect(listener).toHaveBeenCalledTimes(2);
   });
 

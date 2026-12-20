@@ -13,8 +13,11 @@ import { useWindowBottomInset } from '../../hooks/use-window-bottom-inset';
 import { useTheme } from '../../providers/theme-provider';
 import { CreateAddHoldsRow } from './CreateAddHoldsRow';
 import { CreateDrawerActionBar } from './CreateDrawerActionBar';
-import { CreateDrawerFormView } from './CreateDrawerFormView';
+import { CreateDetailsStep } from './CreateDetailsStep';
 import { CreateDrawerHeader } from './CreateDrawerHeader';
+import { WallControlButton } from '../play-drawer/WallControlButton';
+import { resolveCreateWallControl } from './create-wall-control';
+import { spacing as tokenSpacing } from '../../theme/tokens';
 import { computeBoardMaxHeight } from './create-drawer-layout';
 import { deriveDraftStatusView, draftStatusWithHoldEditorFailure } from './draft-status-view';
 import type { BrushRole } from './brush-roles';
@@ -30,7 +33,9 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const activeFixture = useStoryBoardFixture();
   const fixture = activeFixture.spray ? activeFixture : STORY_BOARDS['spray-liz'];
   const geometry = fixture.spray;
-  if (!geometry) throw new Error('Create climb story requires a spray wall photo fixture');
+  if (!geometry) {
+    throw new Error('Create climb story requires a spray wall photo fixture');
+  }
 
   const { systemColors, spacing } = useTheme();
   const { t } = useTranslation('climbs');
@@ -42,13 +47,16 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const windowDimensions = useWindowDimensions();
   const initialClimb = fixture.climbs[0];
   const initialFrames = state === 'empty' ? '' : initialClimb.frames;
-  const [name, setName] = useState(
-    state === 'empty'
-      ? ''
-      : state === 'longTitle'
-        ? 'The very long traverse past the blue pinch and all the way back home'
-        : initialClimb.name,
-  );
+  const resolveFixtureClimbName = () => {
+    if (state === 'empty') {
+      return '' as const;
+    }
+    if (state === 'longTitle') {
+      return 'The very long traverse past the blue pinch and all the way back home' as const;
+    }
+    return initialClimb.name;
+  };
+  const [name, setName] = useState(resolveFixtureClimbName());
   const [description, setDescription] = useState(
     state === 'empty' ? '' : 'Keep the left heel high, then match the pinch.',
   );
@@ -62,10 +70,17 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const [anyFeet, setAnyFeet] = useState(
     () => !parseFramesToHoldRows('spray', initialFrames).some((hold) => hold.holdState === 'FOOT'),
   );
-  const [isDraft, setIsDraft] = useState(false);
-  const [holdEditorState, setHoldEditorState] = useState<HoldEditorState>(
-    state === 'loading' ? 'opening' : state === 'error' ? 'failed' : 'idle',
-  );
+  const [step, setStep] = useState<'board' | 'details'>('board');
+  const resolveFixtureEditorState = () => {
+    if (state === 'loading') {
+      return 'opening' as const;
+    }
+    if (state === 'error') {
+      return 'failed' as const;
+    }
+    return 'idle' as const;
+  };
+  const [holdEditorState, setHoldEditorState] = useState<HoldEditorState>(resolveFixtureEditorState());
   const [host, setHost] = useState({ width: windowDimensions.width, height: windowDimensions.height });
   const [actionBarHeight, setActionBarHeight] = useState<number | undefined>(undefined);
   const frames = cleared ? '' : initialFrames;
@@ -73,7 +88,7 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const startingCount = paintedHolds.filter((hold) => hold.holdState === 'STARTING').length;
   const finishCount = paintedHolds.filter((hold) => hold.holdState === 'FINISH').length;
   const hasHolds = paintedHolds.length > 0;
-  const climbReady = hasHolds && (isDraft || (startingCount > 0 && finishCount > 0));
+  const climbReady = hasHolds && startingCount > 0 && finishCount > 0;
   const boardMaxHeight = computeBoardMaxHeight({
     windowHeight: host.height,
     insetTop: insets.top,
@@ -89,15 +104,17 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
       hasSavedClimb: saved,
       hasUnsavedEdits: !saved,
       saveFailed: false,
-      publishBlocked: !isDraft && !(startingCount > 0 && finishCount > 0),
+      publishBlocked: hasHolds && !(startingCount > 0 && finishCount > 0),
       noHolds: !hasHolds,
-      isDraft,
+      isDraft: true,
     },
     t,
   );
 
   const measureHost = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    if (layout.width <= 0 || layout.height <= 0) return;
+    if (layout.width <= 0 || layout.height <= 0) {
+      return;
+    }
     setHost((previous) =>
       previous.width === layout.width && previous.height === layout.height
         ? previous
@@ -111,15 +128,22 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   }, []);
   const changeAnyFeet = useCallback((next: boolean) => {
     setAnyFeet(next);
-    if (next) setCampus(false);
+    if (next) {
+      setCampus(false);
+    }
   }, []);
   const changeCampus = useCallback((next: boolean) => {
     setCampus(next);
-    if (next) setAnyFeet(false);
+    if (next) {
+      setAnyFeet(false);
+    }
   }, []);
   const handleClose = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/dev/stories');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/dev/stories');
+    }
   }, [router]);
   const toggleHeatmap = useCallback(() => setHeatmapActive((active) => !active), []);
   const handleOverflow = useCallback((action: CreateOverflowAction) => {
@@ -139,16 +163,13 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
     >
       <Stack.Screen options={{ headerShown: false, presentation: 'modal', gestureEnabled: true }} />
       <CreateDrawerHeader
-        name={name}
-        onChangeName={setName}
-        startingCount={startingCount}
-        finishCount={finishCount}
-        focusSignal={0}
+        title={name.trim() || t('mobile.create.header.newClimb')}
+        status={draftStatusWithHoldEditorFailure(draftStatus, holdEditorState === 'failed')}
         onClose={handleClose}
         overflow={{ supportsMultiFrame: true, routeMode: false, frameCount: 1, holdListVisible: false }}
         onSelectOverflowAction={handleOverflow}
         saveState={saved ? 'justSaved' : 'ready'}
-        onSave={() => setSaved(true)}
+        onNext={() => setStep('details')}
         climbReady={climbReady}
       />
       <ScrollView
@@ -183,12 +204,30 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
               setCleared(true);
               setRedoAvailable(false);
             }}
+            canClear={hasHolds}
             frameCount={1}
             frameDeletions={0}
             currentFrameIndex={0}
-            canSetActive={hasHolds}
-            onSetActive={noop}
-            draftStatus={draftStatusWithHoldEditorFailure(draftStatus, holdEditorState === 'failed')}
+            wallButton={
+              // A spray wall with no lights: the button makes the climb the current one.
+              <View style={styles.wallButton}>
+                <WallControlButton
+                  model={resolveCreateWallControl({
+                    lights: false,
+                    explicitSlots: false,
+                    connected: false,
+                    pending: false,
+                    puttingUp: false,
+                    pressAction: 'connect',
+                    onWall: false,
+                    hasClimb: hasHolds,
+                    driving: false,
+                  })}
+                  onPress={noop}
+                  onLongPress={noop}
+                />
+              </View>
+            }
             onToggleHeatmap={toggleHeatmap}
             heatmapActive={heatmapActive}
           />
@@ -198,27 +237,36 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
           opening={holdEditorState === 'opening'}
           failed={holdEditorState === 'failed'}
         />
-        <View style={{ paddingHorizontal: spacing[4], paddingTop: spacing[4] }}>
-          <CreateDrawerFormView
-            partnerAppsEnabled={false}
-            boardName="spray"
-            sprayWallPublic
-            description={description}
-            onChangeDescription={setDescription}
-            noMatch={noMatch}
-            onChangeNoMatch={setNoMatch}
-            noKickboard={false}
-            onChangeNoKickboard={noop}
-            campus={campus}
-            onChangeCampus={changeCampus}
-            anyFeet={anyFeet}
-            onChangeAnyFeet={changeAnyFeet}
-            anyFeetAvailable
-            isDraft={isDraft}
-            onChangeIsDraft={setIsDraft}
-          />
-        </View>
       </ScrollView>
+      {step === 'details' ? (
+        <CreateDetailsStep
+          board={{ ...fixture.board, boardName: 'spray' }}
+          frames={frames}
+          holdCount={paintedHolds.length}
+          name={name}
+          onChangeName={setName}
+          focusNameSignal={0}
+          nameMissingHint={false}
+          nameMissingTick={0}
+          description={description}
+          onChangeDescription={setDescription}
+          noMatch={noMatch}
+          onChangeNoMatch={setNoMatch}
+          noKickboard={false}
+          onChangeNoKickboard={noop}
+          campus={campus}
+          onChangeCampus={changeCampus}
+          anyFeet={anyFeet}
+          onChangeAnyFeet={changeAnyFeet}
+          anyFeetAvailable
+          onBack={() => setStep('board')}
+          onSave={() => setSaved(true)}
+          saveDisabled={false}
+          saving={false}
+          topInset={topInset}
+          bottomInset={windowInsetBottom}
+        />
+      ) : null}
     </View>
   );
 }
@@ -262,4 +310,6 @@ export default {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1 },
+  // The brush row's inset, as `CreateWallButton` draws it.
+  wallButton: { paddingHorizontal: tokenSpacing[4], paddingTop: tokenSpacing[2] },
 });

@@ -62,6 +62,8 @@ export function resolveCurrentClimbSurface({
   ) {
     return { sidebarShell, home: 'detailPane' };
   }
-  if (nativeAccessory || phoneSplit) return { sidebarShell, home: 'nativeAccessory' };
+  if (nativeAccessory || phoneSplit) {
+    return { sidebarShell, home: 'nativeAccessory' };
+  }
   return { sidebarShell, home: 'floatingBar' };
 }

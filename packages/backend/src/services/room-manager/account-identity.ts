@@ -36,7 +36,9 @@ export async function loadAccountSessionIdentity(userId: string): Promise<Accoun
       .leftJoin(userProfiles, eq(users.id, userProfiles.userId))
       .where(eq(users.id, userId))
       .limit(1);
-    if (!row) return { username: undefined, avatarUrl: undefined };
+    if (!row) {
+      return { username: undefined, avatarUrl: undefined };
+    }
 
     const username = row.displayName?.trim() || row.name?.trim() || undefined;
     const avatarUrl = row.profileAvatarUrl || row.image || undefined;

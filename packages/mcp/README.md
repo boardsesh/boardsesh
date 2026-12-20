@@ -4,11 +4,12 @@ Search your Boardsesh logbook in Claude Desktop or Codex, turn a workout screens
 
 ## Connect
 
-This proof of concept includes the Boardsesh MCP **public/native** OAuth client ID. Climbers sign in with their Boardsesh account; they never need a client secret or their own app registration.
+Sign in with your Boardsesh account. The server includes the Boardsesh MCP public OAuth client ID, so you won’t need a client secret or an app registration.
 
-Requires Node 22.18 or newer. Download the archive, its `.sha256` checksum, and `INSTALL.md` from [GitHub Releases](https://github.com/boardsesh/boardsesh/releases?q=mcp-v). MCP releases are named `mcp-v<VERSION>` and the initial proof-of-concept releases are marked prerelease. After verifying the checksum, install the archive using your package manager. To build from source, run `vp run package:mcp`; the archive is written to `packages/mcp/artifacts/`. Then:
+Install Node.js 22.18 or newer, then run
 
 ```sh
+npm install -g @boardsesh/mcp
 boardsesh-mcp login
 boardsesh-mcp sync
 boardsesh-mcp status
@@ -16,18 +17,20 @@ boardsesh-mcp status
 
 Login opens your system browser. `--no-browser` prints a URL instead. The callback listens only on `127.0.0.1` for five minutes. Your password is never entered in the terminal or chat. Sign-in asks for logbook reading, workout reading/writing and continued access through refresh tokens.
 
+Prefer a downloaded archive? Find `mcp-v<VERSION>` on [GitHub Releases](https://github.com/boardsesh/boardsesh/releases?q=mcp-v), download the archive and its `.sha256` file, verify the checksum, then run `npm install -g ./boardsesh-mcp-<VERSION>.tgz`. Initial GitHub releases are marked as prereleases. The npm and GitHub archives for a version contain identical bytes.
+
 Developers can use `--client-id` or `BOARDSESH_MCP_CLIENT_ID` to select another public/native registration. Explicit selections are remembered. A normal `login` uses the client ID bundled with the installed release, so a replacement official registration takes effect at the next login. Existing tokens keep their original registration until then. Profiles from the first build with a custom ID retain it as an override.
 
 ## Claude Desktop and Codex
 
-Configure a **local stdio server**, not a remote connector. Use the installed executable's absolute path. For a source build:
+Configure a **local stdio server**. Find your installed executable with `command -v boardsesh-mcp` on macOS or Linux, or `where.exe boardsesh-mcp` on Windows. In Claude Desktop, use its absolute path.
 
 ```json
 {
   "mcpServers": {
     "boardsesh": {
-      "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/boardsesh/packages/mcp/dist/cli.js", "serve"]
+      "command": "/absolute/path/to/boardsesh-mcp",
+      "args": ["serve"]
     }
   }
 }
@@ -75,6 +78,8 @@ The built-in client is registered through the normal developer console as **publ
 
 The public client ID is safe to distribute. The standard build includes it; set `BOARDSESH_MCP_PUBLIC_CLIENT_ID` when running `vp run package:mcp` to package a different registration. Never set a client secret. Follow the partner platform rollout gates and connection limits before inviting climbers.
 
-After an MCP change merges into `main`, the `Local MCP` workflow builds and tests the archive on Linux, macOS and Windows, verifies Windows credential permissions, then publishes a GitHub prerelease with the archive, SHA-256 checksum and this installation guide. Pull requests and manual validation runs never publish. Release assets come from that same tested workflow artifact. Bump `packages/mcp/package.json` for each new public version; an already-published version is left unchanged. Failed uploads leave a draft that a rerun for the same commit can finish. This does not publish to npm or activate partner access.
+Use a Conventional Commit PR title such as `fix(mcp): keep workout drafts across restarts`. The release planner calculates the next package version. After the desktop checks pass on `main`, the tested archive goes to npm and GitHub Releases. The GitHub prerelease includes a SHA-256 checksum and this installation guide. A retry can finish a draft for the same commit and matching assets. Publishing a package does not activate partner access.
+
+For a source build, run `vp run package:mcp` and find the archive under `packages/mcp/artifacts/`. Use `node /absolute/path/to/boardsesh/packages/mcp/dist/cli.js serve` to run the source build without installing it.
 
 Validate with `vp run typecheck:mcp`, `vp test run --project mcp --reporter=agent`, `vp run package:mcp`, and `vp exec node packages/mcp/scripts/smoke.mjs`. Loopback-login tests require permission to listen locally. The desktop CI matrix checks the installed archive on Linux, macOS and Windows. Live consent and phone workout handoff still require an enabled partner environment and a test account.

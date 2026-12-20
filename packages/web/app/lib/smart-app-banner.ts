@@ -39,6 +39,19 @@ function isUnder(pathname: string, prefixes: readonly string[]): boolean {
 }
 
 /**
+ * A climber's shared month (`/profile/{id}/recap/{month}`). The app has their
+ * profile screen but no recap screen yet, and an unmatched route drops the
+ * climber on Home, so "Open" hands it the profile the month belongs to. The
+ * page's query (the zone, the owner's signature) never reaches the argument.
+ */
+const PROFILE_RECAP_PATH = /^(\/profile\/[^/]+)\/recap(?:\/|$)/;
+
+/** The path "Open" hands the app: the page itself, or the nearest screen the app has. */
+function appArgumentPath(pathname: string): string {
+  return PROFILE_RECAP_PATH.exec(pathname)?.[1] ?? pathname;
+}
+
+/**
  * The tag's `content` for a request, or `null` for a page that gets no banner.
  *
  * `pathname` is the one middleware forwards: locale prefix stripped, no query
@@ -56,16 +69,50 @@ function isUnder(pathname: string, prefixes: readonly string[]): boolean {
  *    reset token) must not be written into HTML the next visitor is handed.
  */
 export function smartAppBannerContent(pathname: string | null, locale: Locale): string | null {
-  if (pathname && isUnder(pathname, NO_BANNER_PATH_PREFIXES)) return null;
+  if (pathname && isUnder(pathname, NO_BANNER_PATH_PREFIXES)) {
+    return null;
+  }
 
   const campaign = new URLSearchParams();
   const providerId = appStoreProviderId();
-  if (providerId) campaign.set('pt', providerId);
+  if (providerId) {
+    campaign.set('pt', providerId);
+  }
   campaign.set('ct', appStoreCampaignToken({ placement: 'site-banner' }));
 
   const parts = [`app-id=${IOS_APP_STORE_ID}`, `affiliate-data=${campaign.toString()}`];
   if (pathname && !isUnder(pathname, NO_ARGUMENT_PATH_PREFIXES)) {
-    parts.push(`app-argument=${SITE_URL}${localeHref(pathname, locale)}`);
+    parts.push(`app-argument=${SITE_URL}${localeHref(appArgumentPath(pathname), locale)}`);
   }
   return parts.join(', ');
+}
+
+/**
+ * iOS browsers that are not Safari, and in-app browsers, by the token each puts
+ * in its user agent. None of them reads the `apple-itunes-app` tag. Chrome,
+ * Firefox, Edge and Opera on iOS run WebKit and still say `Safari/`, so the
+ * token is the only way to tell them apart; an in-app browser (Instagram,
+ * Facebook, the Google app) is a web view that never shows Safari's banner.
+ */
+const NOT_SAFARI_TOKENS =
+  /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|YaBrowser|DuckDuckGo\/|Ddg\/|FBAN|FBAV|FBIOS|Instagram|Line\/|Snapchat|TikTok|musical_ly|LinkedInApp|Pinterest|Twitter/i;
+
+/**
+ * Whether Safari's own Smart App Banner shows for this browser: Safari on an
+ * iPhone, iPod or iPad, and nowhere else. A page that offers its own install
+ * bar asks this first, so an iPhone reader never gets two.
+ *
+ * `maxTouchPoints` tells an iPad from a Mac: iPadOS Safari asks for desktop
+ * pages by default and says `Macintosh`, like a Mac, which shows no banner.
+ *
+ * A user agent can lie, and Brave on iOS sends Safari's exactly. Both errors are
+ * cheap: the reader gets either Safari's banner or ours, never a broken page.
+ */
+export function smartAppBannerShows(userAgent: string, maxTouchPoints = 0): boolean {
+  const appleMobile = /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
+  if (!appleMobile) {
+    return false;
+  }
+  const safari = /Version\/\d/.test(userAgent) && /Safari\//.test(userAgent);
+  return safari && !NOT_SAFARI_TOKENS.test(userAgent);
 }

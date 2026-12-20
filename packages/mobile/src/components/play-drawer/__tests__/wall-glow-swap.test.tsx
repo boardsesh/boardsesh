@@ -59,8 +59,17 @@ vi.mock('react-native-reanimated', async () => {
 });
 
 type Style = Record<string, unknown> | null | undefined | false | Style[];
-const flatten = (style: Style): Record<string, unknown> =>
-  Array.isArray(style) ? Object.assign({}, ...style.map(flatten)) : style ? style : {};
+const flatten = (style: Style): Record<string, unknown> => {
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  } else {
+    if (style) {
+      return style;
+    } else {
+      return {};
+    }
+  }
+};
 vi.mock('react-native', () => {
   const view = ({ testID, style, children }: { testID?: string; style?: Style; children?: ReactNode }) =>
     createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(flatten(style)) }, children);
@@ -122,7 +131,9 @@ function swapWith(frame: BoardSwapFrame | null, next: WallGlowLayer | null): Wal
 
 /** Run every UI-thread reaction once, as the frame changes. */
 function runReactions() {
-  for (const reaction of animation.reactions) reaction();
+  for (const reaction of animation.reactions) {
+    reaction();
+  }
 }
 
 describe('the frost following the board swap', () => {

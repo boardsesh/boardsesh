@@ -8,13 +8,19 @@
 
 /** Parse `1.2.3` into comparable parts. Non-numeric or long versions answer null. */
 function parseVersion(value: string | null | undefined): [number, number, number] | null {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   // No `length === 0` guard: `String.split` never returns an empty array. A
   // non-numeric segment is what the NaN check below catches.
   const parts = value.trim().split('.');
-  if (parts.length > 3) return null;
+  if (parts.length > 3) {
+    return null;
+  }
   const numbers = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
-  if (numbers.some(Number.isNaN)) return null;
+  if (numbers.some(Number.isNaN)) {
+    return null;
+  }
   return [numbers[0] ?? 0, numbers[1] ?? 0, numbers[2] ?? 0];
 }
 
@@ -26,10 +32,16 @@ function parseVersion(value: string | null | undefined): [number, number, number
 export function isNativeVersionAtLeast(nativeVersion: string | null | undefined, minimum: string): boolean {
   const version = parseVersion(nativeVersion);
   const floor = parseVersion(minimum);
-  if (!version || !floor) return false;
+  if (!version || !floor) {
+    return false;
+  }
   for (let index = 0; index < 3; index += 1) {
-    if (version[index] > floor[index]) return true;
-    if (version[index] < floor[index]) return false;
+    if (version[index] > floor[index]) {
+      return true;
+    }
+    if (version[index] < floor[index]) {
+      return false;
+    }
   }
   return true;
 }

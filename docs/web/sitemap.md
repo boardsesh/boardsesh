@@ -16,7 +16,7 @@ Two kinds of shard:
 
 |                   | fixed (`SHARD_REGISTRY`)                           | paged (`PAGED_SHARD_REGISTRY`)                   |
 | ----------------- | -------------------------------------------------- | ------------------------------------------------ |
-| members           | `static`, `boards`, `gyms`, `playlists`, `build-plans`            | `setters`, and `climbs` when enabled             |
+| members           | `static`, `boards`, `gyms`, `playlists`, `build-plans`, `app-guides` | `setters`, and `climbs` when enabled             |
 | file              | one `/sitemaps/<id>.xml`                           | `/sitemaps/<id>/1.xml.gz … N.xml.gz`             |
 | index asks it for | the whole item list                                | `summary()` only — count + newest timestamp      |
 | N comes from      | —                                                  | `ceil(itemCount / urlsPerShard)` at request time |
@@ -64,6 +64,13 @@ The shard is declared `expectsUrls: false`, so an empty pre-launch answer is val
 A launch follow-up must change page indexability and sitemap publication together,
 after licence approval. Public marketing and licence pages can then join the
 all-locales hreflang expansion. Per-buyer order pages remain excluded permanently.
+
+## The app-guides shard
+
+`/sitemaps/app-guides.xml` lists the English `/apps` hub, its board app guides,
+and `/compare/spray-wall-apps`. It uses the editorial update date from each
+guide's registry entry. Locale-prefixed aliases redirect to the English URL,
+and the shard publishes only canonical URLs.
 
 ## The climb sitemap switch
 
@@ -230,6 +237,30 @@ recomputed from the rows it actually holds. A board type that must NOT move the
 existing ordinals needs an explicit rank in that sort — `boardCount` and
 `isBetterConfig` cannot deliver it, since neither is consulted across groups.
 
+## Catalogue board aliases
+
+Catalogue `/b/{slug}/{angle}/view/...` and `/list` aliases emit `noindex, follow`.
+Public aliases keep the catalogue canonical; private, unlisted and hidden content
+keeps its existing canonical exclusions. Share links and app handoff still work.
+Spray climb views keep their own visibility and indexation policy because their
+`/b/` URL is their only canonical surface.
+
+Applebot gets a separate `robots.txt` group discouraging `/b/*/*/view/` in
+each locale. Longer allow patterns preserve the canonical climbs of published
+spray walls using the sitemap visibility checks and a fresh slug lookup. Unlisted boards and boards attached
+to undiscoverable gyms stay out of that list. If the lookup takes over one
+second, fails, or cannot produce a safe, bounded list, Applebot follows the
+default group. This guidance leaves direct requests and link previews intact.
+After deployment, check the Applebot group on `/robots.txt` and compare Railway
+Applebot requests to board aliases and catalogue URLs separately.
+
+No current sitemap builder publishes catalogue climb aliases. The climb source
+sets `boardSlug` only for spray groups; catalogue groups build config-tuple URLs,
+and the boards shard does the same for list pages. Search Console's historical
+“Submitted” status does not identify a current shard. After deployment, inspect a
+known catalogue alias again after Google recrawls it to confirm exclusion by
+`noindex`; the code change alone cannot confirm recrawl or index removal.
+
 ## Public spray walls
 
 A spray wall is a climber's own wall, so SW-03 kept the whole board type out of
@@ -280,6 +311,44 @@ in the shard, and a home wall rarely has ten people logging the same problem.
 That is the tier-2 rule working, not a bug in this source — the walls that do
 clear it are gym spray walls with real traffic.
 
+## Canonical climb configuration
+
+A catalogue climb's URL uses the existing default board for its layout when
+the climb fits. Otherwise it uses the tallest compatible catalogue size, with
+width and then size ID as tie-breakers. The chosen size carries all its
+available hold sets and must have a readable URL that resolves to the same
+tuple. Original and Homewall have separate layouts and coordinate frames.
+Woods keeps its physical size and spray keeps its public wall slug.
+
+Climb metadata, structured data, setter links and sitemap URL generation share
+this size and hold-set rule. Board browsing and app handoff use the user's board
+context. The sitemap still uses the popular group for eligibility, including
+its size and hold-set filters. It then uses each eligible climb's own
+compatibility to build the published URL.
+
+## Physical board climb links
+
+A physical board link preserves the gym, board and angle for the person
+opening it. On catalogue climbs those URLs are alternate copies. List rows,
+captions, angle links, gym previews and similar climbs retain the physical
+href with `rel="nofollow"` and prefetch disabled. Crawlers can ignore the
+hint. Canonical catalogue links and spray-wall climb links remain discoverable.
+See [Cloudflare cache eligibility](../operations/cloudflare.md#public-catalogue-climb-html).
+
+## Translated climb views
+
+Catalogue climb views in both the config-tuple and `/b` route trees, including
+spray climbs, emit `noindex, follow` for every non-default locale. They keep the
+English canonical URL and share-card metadata. Climb names are user content,
+so these translated views remain shareable without adding another indexed page
+for each language. English views keep their existing indexing rules; private,
+unlisted, and hidden content keeps its stricter visibility metadata.
+
+The climb sitemap remains default-locale-only and advertises no translated
+copies. Climb views emit no `hreflang` alternates. After deployment, inspect a
+translated climb URL in Search Console to confirm Google has recrawled the
+`noindex`; a local metadata test cannot establish Google's indexing state.
+
 ## One rule picks the published angle
 
 The angle is a path segment (`/{board}/{layout}/{size}/{sets}/{angle}/view/…`),
@@ -324,8 +393,8 @@ caught (#5200, #5206, #5207):
   records profile *creation* and the clock never moves for the exact edit it
   exists to catch.
 - **`board_username` needs its own index.** The lateral runs once per eligible
-  setter (~31k per refresh) inside the summary scan already closest to
-  `SHARD_DEADLINE_MS`. `user_board_mappings`' other indexes all lead with
+  setter (~31k per refresh) inside the expensive catalogue scan.
+  `user_board_mappings`' other indexes all lead with
   `user_id` or `board_type`, so before `board_user_mapping_username_idx` this
   was a sequential scan each time.
 - **`linked_at` is aggregated per user, not read off a row.** It has to be in
@@ -340,6 +409,42 @@ caught (#5200, #5206, #5207):
 
 The page resolves the same identity in `fetchSetterIdentity`, with the same
 `ORDER BY`, so the clock describes what a reader actually sees.
+
+### Persisted setter summary and cold starts
+
+The index reads `sitemap_shard_refreshes` on the primary, keyed by `setters`.
+It no longer computes the full setter list on a cold Next Data Cache miss:
+that scan averaged 13.4 seconds and peaked at 33.7 seconds, exceeding the
+index's three-second budget. Configuration grouping, setter selection, identity
+clocks, routable angles and row validation now live in
+`@boardsesh/db/queries/sitemap`, shared by the web page builders and backend.
+
+The backend's HTTP cron-only `refreshSetterSitemapSummary(force: Boolean = false)`
+computes and validates the complete list before atomically replacing the count
+and newest content timestamp. A primary transaction holds an advisory lock,
+uses a serial plan and bounds SQL statements at 45 seconds. Empty lists,
+unencodable usernames, invalid dates and query failures retain the previous row.
+Concurrent refreshes return a benign `locked` result. `force` bypasses the
+six-hour freshness check only; validation and locking always apply.
+
+The scheduler calls the mutation with `force: true` at `10 */6 * * *` UTC,
+offset from the climb refresh. Forced scheduling avoids skipping the next tick
+because the previous scan finished several seconds after its scheduled minute.
+Stale summaries remain readable. Missing or corrupt summaries degrade the index
+under its existing 60-second cache policy without running a foreground scan.
+The index schedules backend recovery with `after()`, using a single in-flight
+call per web process, a 60-second retry floor and a 90-second HTTP timeout.
+
+Deploy the backend and scheduler first, invoke the authenticated mutation once
+and confirm a positive count, then deploy web. Restarting web should retain
+setter pages in `/sitemap.xml` without `X-Sitemap-Degraded: setters`. The direct
+setter pages keep their six-hour item cache, primary privacy rechecks,
+`private, no-store` responses and fail-closed handling of summary/page mismatch.
+If the summary row is lost later, the next index crawl triggers recovery.
+
+Build-plans remains intentionally absent while its pages are `noindex`,
+including when access is enabled. Its registry entry opts out of empty-result
+warnings; unexpected failures still log and degrade normally.
 
 ## Degrade at the index, fail closed at the shard
 
@@ -789,9 +894,28 @@ way climbs has one — is #5073.
   `sitemap_climb_urls.path` is rendered at refresh time, so new URL logic keeps
   serving the old shape until the next scheduled run, the self-heal's staleness
   threshold, or someone runs the curl above. The old URLs still resolve and point at
-  the climb's selected canonical angle, so this is a staleness window, not an outage.
+  the climb's selected canonical angle and board configuration. Run the refresh
+  after deploying a canonical configuration change to replace the old paths promptly.
 - **`scripts/production-smoke.ts` pins the published state.** It fails if the index
   stops listing climb pages, if the shard stops answering 200 XML, or if either
   drops its source header. Withdrawing the surface therefore takes a smoke change
   as well as the environment variable — the same tripwire that used to point the
   other way.
+
+## Setter structured data
+
+Setter pages emit a `ProfilePage` whose sole `mainEntity` is the named `Person`,
+plus a sibling `ItemList` for crawlable climb links. The list's `url` names the
+current document, including `?page=N`; its positions remain global. Empty lists
+and climbs without canonical links are omitted.
+
+Do not connect that list using `mainEntityOfPage`. Schema.org defines it as the
+inverse of `mainEntity`, which adds the list as another main entity of the
+profile. Google's ProfilePage feature accepts only `Person` or `Organization`
+there. See [Google's ProfilePage requirements](https://developers.google.com/search/docs/appearance/structured-data/profile-page)
+and [Schema.org's inverse-property definition](https://schema.org/mainEntityOfPage).
+
+After deployment, run populated and empty-list markup through Google's Rich
+Results Test, then check `/setter/kk88` and `/setter/Panda11` in URL mode.
+Search Console's URL Inspection reflects Google's last crawl; confirm the
+error clears after recrawling rather than treating local tests as crawl evidence.

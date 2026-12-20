@@ -95,18 +95,24 @@ async function* readNdjsonLines(response: Response): AsyncIterable<string> {
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
       let nl;
       while ((nl = buffer.indexOf('\n')) !== -1) {
         const line = buffer.slice(0, nl).trim();
         buffer = buffer.slice(nl + 1);
-        if (line) yield line;
+        if (line) {
+          yield line;
+        }
       }
     }
     buffer += decoder.decode();
     const tail = buffer.trim();
-    if (tail) yield tail;
+    if (tail) {
+      yield tail;
+    }
   } finally {
     reader.releaseLock();
   }
@@ -308,7 +314,9 @@ export async function streamKilterPowerSync(args: {
 
       if ('data' in parsed && parsed.data && Array.isArray(parsed.data.data)) {
         for (const op of parsed.data.data) {
-          if (op.op !== 'PUT' && op.op !== 'REMOVE') continue;
+          if (op.op !== 'PUT' && op.op !== 'REMOVE') {
+            continue;
+          }
           // Intentional: any throw from `onOp` propagates up and exits
           // the read loop for this cycle (the `finally` below then aborts
           // the underlying fetch so we don't leak the HTTP stream). The
@@ -362,12 +370,16 @@ export async function streamKilterPowerSync(args: {
       // Name the reason: "stalled" and "ran too long" call for different
       // responses, and the old single message made a size problem look like an
       // upstream outage.
-      const detail =
-        timeoutReason === 'max-duration'
-          ? `exceeded the ${Math.round(STREAM_MAX_DURATION_MS / 1000)}s ceiling`
-          : timeoutReason === 'idle'
-            ? `no progress for ${Math.round(STREAM_IDLE_TIMEOUT_MS / 1000)}s`
-            : 'aborted';
+      const resolveDetail = () => {
+        if (timeoutReason === 'max-duration') {
+          return `exceeded the ${Math.round(STREAM_MAX_DURATION_MS / 1000)}s ceiling`;
+        }
+        if (timeoutReason === 'idle') {
+          return `no progress for ${Math.round(STREAM_IDLE_TIMEOUT_MS / 1000)}s`;
+        }
+        return 'aborted' as const;
+      };
+      const detail = resolveDetail();
       throw new KilterApiError('timeout', `PowerSync stream ${detail} after ${elapsedSeconds}s`);
     }
     throw err;

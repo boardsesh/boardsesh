@@ -117,7 +117,9 @@ describe('climb revisions on the device (#6023)', () => {
 
     it('reads more climbs than one statement binds, in chunks', async () => {
       const uuids = Array.from({ length: 950 }, (_, index) => `climb-${index}`);
-      for (const uuid of uuids) await insertClimb(db, uuid, 2, 1);
+      for (const uuid of uuids) {
+        await insertClimb(db, uuid, 2, 1);
+      }
 
       const numbers = await readClimbRevisionNumbersLocal(db, 'kilter', uuids);
 
@@ -262,7 +264,9 @@ describe('climb revisions on the device (#6023)', () => {
 
     it('reads a whole page in one statement', async () => {
       const uuids = Array.from({ length: 40 }, (_, index) => `page-${index}`);
-      for (const uuid of uuids) await insertClimb(db, uuid, 2, 2);
+      for (const uuid of uuids) {
+        await insertClimb(db, uuid, 2, 2);
+      }
       let reads = 0;
       const countingDb: Pick<TestSqliteDb, 'getAllAsync'> = {
         getAllAsync: (async (sql: string, params?: unknown[]) => {

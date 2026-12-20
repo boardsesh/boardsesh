@@ -48,7 +48,9 @@ export function SegmentedControl<K extends string = string>({
     />
   );
 
-  if (!accessibilityLabel) return control;
+  if (!accessibilityLabel) {
+    return control;
+  }
   return createElement('div', { role: 'radiogroup', 'aria-label': accessibilityLabel }, control);
 }
 

@@ -98,9 +98,26 @@ export type CrewConfigFields = Pick<
   'mode' | 'targetSeconds' | 'autoAdvance' | 'autoAdvanceOnce' | 'advanceOn' | 'source'
 >;
 
+/** Field by field, so a freshly built config compares equal to the one held. */
+export function sameCrewConfig(left: CrewConfigFields | null, right: CrewConfigFields | null): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+  return (
+    left.mode === right.mode &&
+    left.targetSeconds === right.targetSeconds &&
+    left.autoAdvance === right.autoAdvance &&
+    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
+    left.advanceOn === right.advanceOn &&
+    left.source === right.source
+  );
+}
+
 /** A local move spends a once-only clock's advance, as the server's FIRE does. */
 export function spendAdvanceOnce(config: CrewConfigFields): CrewConfigFields {
-  if (config.autoAdvanceOnce !== true) return config;
+  if (config.autoAdvanceOnce !== true) {
+    return config;
+  }
   return {
     mode: config.mode,
     targetSeconds: config.targetSeconds,
@@ -225,14 +242,24 @@ export function restAdvanceAllowed({
   stage?: RestTimerStagePacing | null;
   advancedFromQueueItemUuid?: string | null;
 }): boolean {
-  if (advanceOn === 'deadline') return true;
-  if (lastTick === null || currentQueueItemUuid === null) return false;
-  if (lastTick.queueItemUuid !== currentQueueItemUuid) return false;
-  if (lastTick.queueItemUuid === advancedFromQueueItemUuid) return false;
+  if (advanceOn === 'deadline') {
+    return true;
+  }
+  if (lastTick === null || currentQueueItemUuid === null) {
+    return false;
+  }
+  if (lastTick.queueItemUuid !== currentQueueItemUuid) {
+    return false;
+  }
+  if (lastTick.queueItemUuid === advancedFromQueueItemUuid) {
+    return false;
+  }
   if (stage?.reps !== undefined && (stage.queueItemUuid !== currentQueueItemUuid || stageHasRepsLeft(stage))) {
     return false;
   }
-  if (advanceOn === 'tick') return true;
+  if (advanceOn === 'tick') {
+    return true;
+  }
   return lastTick.status === 'flash' || lastTick.status === 'send';
 }
 
@@ -246,7 +273,9 @@ export function anchorAfterFire({
   mode,
   advanceOn,
 }: Pick<EffectiveRestPacing, 'mode' | 'advanceOn'>): 'now' | 'keep' | 'clear' {
-  if (mode === 'onTheMinute') return 'keep';
+  if (mode === 'onTheMinute') {
+    return 'keep';
+  }
   return advanceOn === 'deadline' ? 'now' : 'clear';
 }
 
@@ -279,10 +308,14 @@ export function resolveStageRestPacing({
   queueItemUuid: string | null;
   repsLogged: number;
 }): RestTimerStagePacing | null {
-  if (position === null || queueItemUuid === null) return null;
+  if (position === null || queueItemUuid === null) {
+    return null;
+  }
   const stage = run.stages.find((runStage) => runStage.id === position.stageId);
   const stagePacing = stage?.pacing;
-  if (!stage || !stagePacing) return null;
+  if (!stage || !stagePacing) {
+    return null;
+  }
   const sets = stagePacing.mode === 'afterTick' ? stagePacing.sets : undefined;
   const closesSet = sets !== undefined && repsLogged >= sets.repsPerSet;
   const rounds = stagePacing.mode === 'afterTick' && stagePacing.advanceOn === 'round' ? stagePacing.rounds : undefined;
@@ -297,14 +330,19 @@ export function resolveStageRestPacing({
         }
       : undefined;
   const closesRound = round !== undefined && round.climbIndex === round.climbCount - 1;
-  const restSeconds =
-    rounds && round
-      ? closesRound
-        ? round.index + 1 < round.count
-          ? rounds.restBetweenRoundsSeconds
-          : 0
-        : stagePacing.restSeconds
-      : stageRestSeconds(stagePacing, closesSet);
+  const resolveRestSeconds = () => {
+    if (rounds && round) {
+      if (closesRound) {
+        if (round.index + 1 < round.count) {
+          return rounds.restBetweenRoundsSeconds;
+        }
+        return 0 as const;
+      }
+      return stagePacing.restSeconds;
+    }
+    return stageRestSeconds(stagePacing, closesSet);
+  };
+  const restSeconds = resolveRestSeconds();
   return {
     sessionId,
     stageId: stage.id,
@@ -332,7 +370,9 @@ export function resolveStageRestPacing({
  * last rep is its `reps` (`stageHasRepsLeft`), not the rule.
  */
 function restAdvanceRuleForStage(stagePacing: WorkoutStagePacing): RestAdvanceRule {
-  if (stagePacing.mode === 'onTheMinute') return 'deadline';
+  if (stagePacing.mode === 'onTheMinute') {
+    return 'deadline';
+  }
   return stagePacing.advanceOn === 'set' || stagePacing.advanceOn === 'round' ? 'tick' : stagePacing.advanceOn;
 }
 
@@ -354,8 +394,12 @@ function sameWorkoutStagePacing(left: WorkoutStagePacing, right: WorkoutStagePac
  * pacing too: the rep that closes a set turns the rest into the set rest.
  */
 export function sameStagePacing(left: RestTimerStagePacing | null, right: RestTimerStagePacing | null): boolean {
-  if (left === right) return true;
-  if (left === null || right === null) return false;
+  if (left === right) {
+    return true;
+  }
+  if (left === null || right === null) {
+    return false;
+  }
   return (
     left.sessionId === right.sessionId &&
     left.stageId === right.stageId &&
@@ -401,11 +445,15 @@ export function planRestTimerPacingTransition(
   previous: EffectiveRestPacing,
   next: EffectiveRestPacing,
 ): RestTimerPacingTransition {
-  if (previous.stage === null && next.stage === null) return 'none';
+  if (previous.stage === null && next.stage === null) {
+    return 'none';
+  }
   if (next.mode === 'onTheMinute') {
     return previous.mode === 'onTheMinute' && previous.targetSeconds === next.targetSeconds ? 'none' : 'anchorNow';
   }
-  if (previous.mode === 'onTheMinute') return 'waitForTick';
+  if (previous.mode === 'onTheMinute') {
+    return 'waitForTick';
+  }
   const newClimbOnTheWall = next.stage !== null && next.stage.queueItemUuid !== previous.stage?.queueItemUuid;
   return newClimbOnTheWall && next.advanceOn !== 'deadline' ? 'waitForTick' : 'none';
 }

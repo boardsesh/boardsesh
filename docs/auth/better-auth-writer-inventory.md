@@ -45,7 +45,7 @@ The order is gate, then `users`, then the climber's other rows.
 | Writer | Where | Before | After |
 | --- | --- | --- | --- |
 | Native registration, legacy mode | `native-auth.ts:1056` preflight; write transaction `password-identity.ts:224` | Gated. The preflight before bcrypt only fails fast; the write transaction checks again before its first lock or write | Unchanged, comment added. Two-connection proof: `native-register-writer-gate.test.ts` |
-| Native Google/Apple sign-in, legacy mode | `native-auth.ts:1399` | Gated before the link read | Unchanged |
+| Native Google/Apple sign-in, legacy mode | `current-store/legacy-native-oauth-identity.ts` | Shared gate, then provider subject before reading its owner. A new subject locks the normalized email before linking or creating. | Existing links retain their UID even if the provider omits email. Password registration takes the same email lock. Older replicas and default web OAuth still need fencing. |
 | Native issuance, refresh, sign-out, refresh cleanup | `native-auth.ts:690`, `:1763`; `authority/native-revocation.ts:36`; `authority/native-refresh-retention.ts:45` | Shared gate, then `users`; no manifest refusal, by design: refresh is the long-lived native facade under either writer, and cutoff generations decide admission | Unchanged (session family) |
 | Account deletion, legacy mode | `users/mutations.ts:347`, delete at `:427` | Gate at the first statement; refuses once any manifest exists | Unchanged |
 | System board owner, legacy mode | `board-presence/shared.ts:1105`, insert at `:1107` | Gated | Unchanged |

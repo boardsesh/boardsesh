@@ -95,8 +95,12 @@ describe('buildWorkoutClimbRows with the tick map', () => {
       stages: STORY_WORKOUT.stages.map((stage) => ({
         ...stage,
         climbs: stage.climbs.map((climb) => {
-          if (climb.queueItemUuid === 'q-w4') return { ...climb, tickUuids: [] };
-          if (climb.queueItemUuid === 'q-c1') return { ...climb, tickUuids: ['t-q-w4-0', 't-q-c1-0'] };
+          if (climb.queueItemUuid === 'q-w4') {
+            return { ...climb, tickUuids: [] };
+          }
+          if (climb.queueItemUuid === 'q-c1') {
+            return { ...climb, tickUuids: ['t-q-w4-0', 't-q-c1-0'] };
+          }
           return climb;
         }),
       })),

@@ -31,6 +31,8 @@ export type WorkoutRestCardHeading =
   | { kind: 'paused' }
   /** A 4x4 set's every rep is logged. `set` is its number in the block. */
   | { kind: 'setDone'; set: number }
+  /** The last visit of a partner 4x4 round is logged. */
+  | { kind: 'roundDone'; round: number }
   /** The rest ends the block: Next lands on another stage. */
   | { kind: 'stageDone'; stage: WorkoutStageKind; isCoolDown: boolean };
 
@@ -92,7 +94,9 @@ export function resolveWorkoutRestCard({
   skipAllowed,
 }: WorkoutRestCardInput): WorkoutRestCardModel | null {
   const { phase, rest, current, position, next } = readout;
-  if (phase !== 'resting' || rest === null || current === null || position === null) return null;
+  if (phase !== 'resting' || rest === null || current === null || position === null) {
+    return null;
+  }
 
   const key = workoutRestCardKey(current.queueItemUuid, current.attempts);
   // Next lands on another workout block: this rest ends the current one.
@@ -101,12 +105,21 @@ export function resolveWorkoutRestCard({
     nextStage !== null && readout.stages.some((stage) => stage.id === nextStage.stageId && stage.isCoolDown);
 
   const heading = ((): WorkoutRestCardHeading => {
-    if (rest.paused) return { kind: 'paused' };
-    if (rest.staysOnClimb) return { kind: 'rest' };
+    if (rest.paused) {
+      return { kind: 'paused' };
+    }
+    if (rest.staysOnClimb) {
+      return { kind: 'rest' };
+    }
     if (nextStage !== null) {
       return { kind: 'stageDone', stage: position.kind, isCoolDown: position.isCoolDown === true };
     }
-    if (rest.closesSet) return { kind: 'setDone', set: position.positionInStage };
+    if (rest.closesSet) {
+      return { kind: 'setDone', set: position.positionInStage };
+    }
+    if (rest.closesRound && current.go?.kind === 'round') {
+      return { kind: 'roundDone', round: current.go.number };
+    }
     return rest.mode === 'onTheMinute' ? { kind: 'nextBeat' } : { kind: 'rest' };
   })();
 
@@ -124,17 +137,25 @@ export function resolveWorkoutRestCard({
       return current.go?.kind === 'try' ? { kind: 'tryAgain', tryNumber: current.go.number } : null;
     }
     // The rest moves the wall, but not from here: never promise where it lands.
-    if (!rest.drivesWall) return { kind: 'movedByHolder' };
-    if (nextStage !== null) return { kind: 'nextStage', stage: nextStage.kind, isCoolDown: nextStageIsCoolDown };
+    if (!rest.drivesWall) {
+      return { kind: 'movedByHolder' };
+    }
+    if (nextStage !== null) {
+      return { kind: 'nextStage', stage: nextStage.kind, isCoolDown: nextStageIsCoolDown };
+    }
     return nextItem ? { kind: 'nextClimb', item: nextItem } : null;
   })();
 
   const action = ((): WorkoutRestCardAction | null => {
-    if (rest.staysOnClimb) return 'goNow';
+    if (rest.staysOnClimb) {
+      return 'goNow';
+    }
     // `advances` already holds the crew rule (`canAdvanceQueue`) and the
     // stage's own. On the minute the beat is the block's clock: no skipping it.
     // `skipAllowed` is the tap's own answer, so the button never does nothing.
-    if (!rest.advances || rest.mode !== 'afterTick' || nextItem === null || !skipAllowed) return null;
+    if (!rest.advances || rest.mode !== 'afterTick' || nextItem === null || !skipAllowed) {
+      return null;
+    }
     return 'skipRest';
   })();
 

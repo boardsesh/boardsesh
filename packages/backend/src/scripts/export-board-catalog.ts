@@ -52,6 +52,7 @@ import {
   type SnapshotExportDependencies,
   type SnapshotExportLogger,
 } from './export-board-snapshots';
+import { snapshotCatalogEligibility } from './catalog-snapshot-eligibility';
 
 export const DEFAULT_CATALOG_KEY_PREFIX = 'board-snapshots/v1-catalog';
 const SAFE_KEY_PREFIX = /^[a-z0-9]+(?:[/-][a-z0-9]+)*$/;
@@ -146,11 +147,21 @@ CREATE TABLE IF NOT EXISTS snapshot_meta (
 `;
 
 function toSqliteValue(value: unknown): string | number | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'boolean') return value ? 1 : 0;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'object') return JSON.stringify(value);
-  if (typeof value === 'bigint') return value.toString();
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
   return value as string | number;
 }
 
@@ -187,9 +198,9 @@ async function streamTableIntoSqlite(
   // Immutable public artifacts contain published manufacturer catalog data only:
   // no beta or alias row points at a draft. Personal beta remains revocable
   // through the authenticated API, including its URL.
-  const catalogueScope =
-    tableName === 'board_beta_links'
-      ? ` WHERE created_by_user_id IS NULL AND tick_uuid IS NULL AND board_id IS NULL
+  const resolveCatalogueScope = () => {
+    if (tableName === 'board_beta_links') {
+      return ` WHERE created_by_user_id IS NULL AND tick_uuid IS NULL AND board_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM content_privacy snapshot_beta_privacy
           WHERE snapshot_beta_privacy.entity_type = 'beta'
             AND snapshot_beta_privacy.entity_id = board_beta_links.board_type || ':' || board_beta_links.climb_uuid || ':' || board_beta_links.link)
@@ -198,26 +209,36 @@ async function streamTableIntoSqlite(
             AND snapshot_beta_climb.uuid = board_beta_links.climb_uuid
             AND snapshot_beta_climb.user_id IS NULL AND NOT snapshot_beta_climb.is_boardsesh_authored
             AND snapshot_beta_climb.is_draft IS NOT TRUE
-            AND snapshot_beta_climb.board_type <> 'spray')`
-      : tableName === 'board_climb_aliases'
-        ? ` WHERE EXISTS (SELECT 1 FROM board_climbs snapshot_alias_climb
+            AND snapshot_beta_climb.board_type <> 'spray'
+            AND ${snapshotCatalogEligibility('snapshot_beta_climb.')})`;
+    }
+    if (tableName === 'board_climb_aliases') {
+      return ` WHERE EXISTS (SELECT 1 FROM board_climbs snapshot_alias_climb
           WHERE snapshot_alias_climb.board_type = board_climb_aliases.board_type
             AND snapshot_alias_climb.uuid = board_climb_aliases.canonical_uuid
             AND snapshot_alias_climb.user_id IS NULL AND NOT snapshot_alias_climb.is_boardsesh_authored
             AND snapshot_alias_climb.is_draft IS NOT TRUE
-            AND snapshot_alias_climb.board_type <> 'spray')`
-        : '';
+            AND snapshot_alias_climb.board_type <> 'spray'
+            AND ${snapshotCatalogEligibility('snapshot_alias_climb.')})`;
+    }
+    return '' as const;
+  };
+  const catalogueScope = resolveCatalogueScope();
   // Spray walls are private, runtime-created catalogue rows (a wall's name, its
   // marked holds). No table publishes them. See CATALOG_SNAPSHOT_EXCLUDED_BOARD_TYPES.
   const boardTypeFilter = columnNames.includes('board_type')
     ? catalogSnapshotBoardTypeFilter(`${tableName}.board_type`)
     : null;
-  const rowScope =
-    boardTypeFilter === null
-      ? catalogueScope
-      : catalogueScope === ''
-        ? ` WHERE ${boardTypeFilter}`
-        : `${catalogueScope}\n        AND ${boardTypeFilter}`;
+  const resolveRowScope = () => {
+    if (boardTypeFilter === null) {
+      return catalogueScope;
+    }
+    if (catalogueScope === '') {
+      return ` WHERE ${boardTypeFilter}`;
+    }
+    return `${catalogueScope}\n        AND ${boardTypeFilter}`;
+  };
+  const rowScope = resolveRowScope();
   const selectSql = `SELECT ${selectList} FROM ${tableName}${rowScope}`;
   for await (const batch of tx.unsafe(selectSql).cursor(2000)) {
     for (const row of batch as RawRow[]) {
@@ -288,7 +309,9 @@ export function parseArgs(argv: string[]): CatalogExportOptions {
   const options: CatalogExportOptions = { dryRun: false, keyPrefix: DEFAULT_CATALOG_KEY_PREFIX };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--') continue;
+    if (arg === '--') {
+      continue;
+    }
     if (arg === '--dry-run') {
       options.dryRun = true;
     } else if (arg === '--no-prune') {
@@ -324,8 +347,12 @@ async function pruneStaleArtifacts(
     const objects = await listS3Objects('snapshots', `${keyPrefix}/`);
     let prunedCount = 0;
     for (const object of objects) {
-      if (referencedKeys.has(object.key)) continue;
-      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) continue;
+      if (referencedKeys.has(object.key)) {
+        continue;
+      }
+      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) {
+        continue;
+      }
       try {
         await deleteFromS3('snapshots', object.key);
         prunedCount += 1;
@@ -433,9 +460,13 @@ export async function runCatalogExportWithOptions(
       durationMs: Date.now() - startedAt,
     });
 
-    if (!options.skipPrune) await pruneStaleArtifacts(manifest, Date.now(), options.keyPrefix, log);
+    if (!options.skipPrune) {
+      await pruneStaleArtifacts(manifest, Date.now(), options.keyPrefix, log);
+    }
   } finally {
-    if (!options.dryRun) rmSync(workDir, { recursive: true, force: true });
+    if (!options.dryRun) {
+      rmSync(workDir, { recursive: true, force: true });
+    }
   }
 }
 

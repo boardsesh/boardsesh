@@ -90,9 +90,10 @@ describe('owned full-schema dedicated credential LOGIN qualification', () => {
       'GRANT boardsesh_identity_writer TO boardsesh_retired_runtime',
       'REVOKE boardsesh_identity_writer FROM boardsesh_retired_runtime',
     ],
-  ])
+  ]) {
     it(`refuses membership in either direction: ${membership[0]}`, async () =>
       drift(membership[0]!, membership[1]!, 'UNSAFE_CREDENTIAL_WRITER_ROLE'));
+  }
   it('refuses database TEMP and schema CREATE privilege', async () => {
     await drift(
       `GRANT TEMP ON DATABASE "${environment.databaseName}" TO boardsesh_identity_writer`,
@@ -348,7 +349,9 @@ describe('owned full-schema dedicated credential LOGIN qualification', () => {
     const [version] = await environment.owner<
       { version: number }[]
     >`SELECT current_setting('server_version_num')::integer AS version`;
-    if (version!.version < 170000) return;
+    if (version!.version < 170000) {
+      return;
+    }
     await environment.owner.unsafe(fencePlan(await readFenceCatalog(environment.owner)).sql);
     await environment.owner`GRANT MAINTAIN ON public.user_profiles TO boardsesh_web`;
     try {
@@ -382,7 +385,8 @@ describe('owned full-schema dedicated credential LOGIN qualification', () => {
       'postgresql://postgres:password@127.0.0.1:5432/boardsesh_dev',
       'postgresql://postgres:password@remote.example:55480/epic6975_credential_20261113',
       `${process.env.CREDENTIAL_WRITER_PROOF_DATABASE_URL}?options=-crole=postgres`,
-    ])
+    ]) {
       expect(() => ownedCredentialProofUrl(target)).toThrow();
+    }
   });
 });

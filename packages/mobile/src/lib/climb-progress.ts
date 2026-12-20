@@ -74,7 +74,9 @@ export function deriveClimbProgress(
   entries: readonly ClimbProgressEntry[] | undefined,
   parseClimbedAtMs: (climbedAt: string) => number,
 ): ClimbProgress | null {
-  if (!entries || entries.length === 0) return null;
+  if (!entries || entries.length === 0) {
+    return null;
+  }
 
   const statuses: AscentStatusValue[] = [];
   let sendCount = 0;
@@ -97,13 +99,19 @@ export function deriveClimbProgress(
 
     if (isTopped(status)) {
       sendCount += 1;
-      if (mirrored) sentMirrored = true;
-      else sentOriginal = true;
+      if (mirrored) {
+        sentMirrored = true;
+      } else {
+        sentOriginal = true;
+      }
     } else {
       // `tries` is the tick's attemptCount; a null/0 count still means one go.
       attemptTries += Number.isFinite(entry.tries) ? Math.max(1, entry.tries ?? 1) : 1;
-      if (mirrored) triedMirrored = true;
-      else triedOriginal = true;
+      if (mirrored) {
+        triedMirrored = true;
+      } else {
+        triedOriginal = true;
+      }
     }
 
     if (entry.climbed_at) {
@@ -115,19 +123,42 @@ export function deriveClimbProgress(
   }
 
   const status = pickHighestAscentStatus(statuses);
-  if (status === null) return null;
+  if (status === null) {
+    return null;
+  }
 
   const hasMirrored = sentMirrored || triedMirrored;
   const hasOriginal = sentOriginal || triedOriginal;
-  const mirror: ClimbProgressMirror =
-    hasMirrored && hasOriginal ? 'both' : hasMirrored ? 'mirror' : ('original' as const);
+  const resolveMirror = (): ClimbProgressMirror => {
+    if (hasMirrored && hasOriginal) {
+      return 'both' as const;
+    }
+    if (hasMirrored) {
+      return 'mirror' as const;
+    }
+    return 'original' as const;
+  };
+  const mirror: ClimbProgressMirror = resolveMirror();
 
-  const outcome: ClimbProgressOutcome =
-    status === 'flash'
-      ? { kind: 'flash', sendCount }
-      : status === 'send'
-        ? { kind: 'send', sendCount }
-        : { kind: 'attempt', tries: attemptTries };
+  const resolveOutcome = (): ClimbProgressOutcome => {
+    if (status === 'flash') {
+      return {
+        kind: 'flash',
+        sendCount,
+      };
+    }
+    if (status === 'send') {
+      return {
+        kind: 'send',
+        sendCount,
+      };
+    }
+    return {
+      kind: 'attempt',
+      tries: attemptTries,
+    };
+  };
+  const outcome: ClimbProgressOutcome = resolveOutcome();
 
   return {
     status,
@@ -148,8 +179,12 @@ export function describeClimbProgressRecency(ms: number, nowMs: number): ClimbPr
   const tickDay = startOfLocalDay(ms);
   const today = startOfLocalDay(nowMs);
   const dayDiff = Math.round((today - tickDay) / MS_PER_DAY);
-  if (dayDiff <= 0) return { kind: 'today' };
-  if (dayDiff < RELATIVE_DAY_LIMIT) return { kind: 'days', count: dayDiff };
+  if (dayDiff <= 0) {
+    return { kind: 'today' };
+  }
+  if (dayDiff < RELATIVE_DAY_LIMIT) {
+    return { kind: 'days', count: dayDiff };
+  }
   return { kind: 'date', ms };
 }
 
@@ -174,7 +209,11 @@ export const PROGRESS_MAX_FONT_SCALE = 1.3;
  * rest of the row.
  */
 export function climbProgressTokenBudget(fontScale: number): number {
-  if (!Number.isFinite(fontScale) || fontScale < 1.15) return 3;
-  if (fontScale < 1.3) return 2;
+  if (!Number.isFinite(fontScale) || fontScale < 1.15) {
+    return 3;
+  }
+  if (fontScale < 1.3) {
+    return 2;
+  }
   return 1;
 }

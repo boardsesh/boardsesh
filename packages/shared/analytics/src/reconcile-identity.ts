@@ -71,7 +71,9 @@ export function reconcileAnalyticsIdentity(input: ReconcileAnalyticsIdentityInpu
 
   const distinctId = client.getDistinctId();
   const anonymousId = client.getAnonymousId();
-  if (!distinctId || !anonymousId) return 'hold';
+  if (!distinctId || !anonymousId) {
+    return 'hold';
+  }
 
   // True for a signed-in user, and also for an install upgraded from the old
   // routine, whose SDK is pinned to its party UUID while signed out. Both get
@@ -79,21 +81,27 @@ export function reconcileAnalyticsIdentity(input: ReconcileAnalyticsIdentityInpu
   const isPinnedToAPerson = distinctId !== anonymousId;
 
   if (!isAuthenticated) {
-    if (!isPinnedToAPerson) return 'none';
+    if (!isPinnedToAPerson) {
+      return 'none';
+    }
     client.reset();
     return 'reset';
   }
 
   // Authenticated but the user id hasn't resolved yet. Hold the current
   // identity until it arrives (the caller runs this again when it does).
-  if (!authUserId) return 'hold';
+  if (!authUserId) {
+    return 'hold';
+  }
 
   // Already this user: a cold start on a signed-in device, or a later render.
   // The trade: `identify(authUserId, {email})` is skipped too, so an email
   // changed after the first login is not re-sent until the next identity
   // switch. Person traits that do change are written by the cohort
   // person-properties effect instead.
-  if (distinctId === authUserId) return 'none';
+  if (distinctId === authUserId) {
+    return 'none';
+  }
 
   const properties = authEmail ? { email: authEmail } : undefined;
 

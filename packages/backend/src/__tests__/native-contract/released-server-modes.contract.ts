@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
 import { decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT, type JWK } from 'jose';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import {
@@ -8,10 +8,15 @@ import {
   authAccount,
   authEmailProjection,
   authEmailReservations,
+  authEmailReservationMembers,
+  authEmailVerificationTokens,
+  authEmailVerificationState,
   authSession,
   authSubjectCutoffs,
   mobileRefreshTokens,
   userCredentials,
+  userProfiles,
+  verificationTokens,
   users,
 } from '@boardsesh/db/schema';
 import { NATIVE_V1_PATHS } from '@boardsesh/auth-protocol/native-v1';
@@ -46,8 +51,9 @@ vi.mock('jose', async (importOriginal) => {
             !['https://appleid.apple.com/auth/keys', 'https://www.googleapis.com/oauth2/v3/certs'].includes(
               url.toString(),
             )
-          )
+          ) {
             throw new Error('Unrecorded provider network refused');
+          }
           return Response.json({ keys: providerJwks.keys });
         },
       }),
@@ -119,7 +125,9 @@ function observedNetwork() {
     network,
     replies,
     async settle() {
-      while (inFlight.size) await Promise.allSettled(inFlight);
+      while (inFlight.size) {
+        await Promise.allSettled(inFlight);
+      }
     },
   };
 }
@@ -137,8 +145,9 @@ async function storedPair(client: Client): Promise<Pair> {
   const jwt = await callRecorded(client.store, 'getAuthToken');
   const refreshToken = await callRecorded(client.store, 'getRefreshToken');
   const expiresAt = await callRecorded(client.store, 'getTokenExpiresAt');
-  if (typeof jwt !== 'string' || typeof refreshToken !== 'string' || !(expiresAt instanceof Date))
+  if (typeof jwt !== 'string' || typeof refreshToken !== 'string' || !(expiresAt instanceof Date)) {
     throw new Error('Released keychain holds no complete pair');
+  }
   return { jwt, refreshToken, expiresAt: expiresAt.toISOString() };
 }
 
@@ -180,7 +189,9 @@ async function releasedPairingCode(client: Client) {
 }
 
 async function pairWatches(client: Client, owner: string, step: string) {
-  if (!g2Recording || !preG2Recording) throw new Error('Garmin recordings missing');
+  if (!g2Recording || !preG2Recording) {
+    throw new Error('Garmin recordings missing');
+  }
   const g2 = createG2Watch(g2Recording);
   const preG2 = createPreG2Watch(preG2Recording);
   const issuedKinds = new Set<StageEvidence['pairing']>();
@@ -190,9 +201,13 @@ async function pairWatches(client: Client, owner: string, step: string) {
     expect(Date.parse(issued.expiresAt), step).toBeGreaterThan(Date.now());
     // A bare user id is the legacy code; v2 is the source-bound capability.
     const contents = await fixture.redis.getClients().publisher.get(`boardsesh:watch:pair:${issued.code}`);
-    if (contents === owner) issuedKinds.add('uid');
-    else if (contents && parseWatchPairCapability(contents)?.userId === owner) issuedKinds.add('v2');
-    else throw new Error(`${step}: unrecognised pairing code contents`);
+    if (contents === owner) {
+      issuedKinds.add('uid');
+    } else if (contents && parseWatchPairCapability(contents)?.userId === owner) {
+      issuedKinds.add('v2');
+    } else {
+      throw new Error(`${step}: unrecognised pairing code contents`);
+    }
     const paired = await watch.pair(issued.code, watchPost);
     expect(paired.status, step).toBe(200);
     expect(paired.refused, step).toBe(false);
@@ -201,7 +216,9 @@ async function pairWatches(client: Client, owner: string, step: string) {
     expect(watch.paths.refresh).toBe(NATIVE_V1_PATHS.refresh);
     expect((await watchPost(watch.paths.pair, { code: issued.code })).status, `${step}: replayed code`).toBe(401);
   }
-  if (issuedKinds.size !== 1) throw new Error(`${step}: one phone issued two kinds of pairing code`);
+  if (issuedKinds.size !== 1) {
+    throw new Error(`${step}: one phone issued two kinds of pairing code`);
+  }
   return { g2, preG2, pairing: [...issuedKinds][0] };
 }
 
@@ -217,6 +234,31 @@ async function expectWatchRefreshes(watches: Omit<Carried, 'phone'>, owner: stri
   expect((await watches.preG2.refresh(watchPost)).status, `${step}: pre-G2 refresh`).toBe(200);
   expect(watches.preG2.effects.slice(preG2Before), step).toEqual(['tick-0:resent']);
   expect((await validateToken(watches.preG2.accessJwt() ?? ''))?.userId, step).toBe(owner);
+}
+
+/** Fingerprint selected registration tables without disclosing synthetic credentials. */
+async function registrationState() {
+  return Promise.all(
+    [
+      users,
+      userCredentials,
+      authAccount,
+      userProfiles,
+      mobileRefreshTokens,
+      authEmailReservations,
+      authEmailReservationMembers,
+      authEmailVerificationTokens,
+      authEmailVerificationState,
+      verificationTokens,
+    ].map(async (table) => {
+      const [record] = await fixture.db
+        .select({
+          digest: sql<string>`md5(coalesce(string_agg(to_jsonb(${table})::text, ',' order by to_jsonb(${table})::text), ''))`,
+        })
+        .from(table);
+      return record.digest;
+    }),
+  );
 }
 
 /** Every flow a released client has, against one server mode. */
@@ -333,7 +375,33 @@ async function runCell(mode: ServerMode, release: ReleasedClient) {
     expect(googleReturning, cell).toMatchObject({ success: true });
   }
 
-  // 5. Email registration, then the duplicate refused through the released parser.
+  // 5. An enforced manifest requires explicit reserved registration. The released
+  // client keeps its signed-in pair when an old/default server selector refuses;
+  // then every original success/token assertion runs with the qualified writer.
+  if (mode.manifest !== 'none') {
+    const pairBefore = await storedPair(passwordPhone);
+    const stateBefore = await registrationState();
+    vi.stubEnv('CURRENT_STORE_NATIVE_REGISTRATION_MODE', '');
+    try {
+      reset();
+      expect(
+        await callRecorded(
+          passwordPhone.auth,
+          'registerWithCredentials',
+          `unqualified-${randomUUID()}@example.test`,
+          password,
+        ),
+        `${cell}: omitted registration prerequisite`,
+      ).toMatchObject({ success: false, status: 503 });
+      expect(await storedPair(passwordPhone), `${cell}: refused registration preserves keychain`).toEqual(pairBefore);
+      expect(await registrationState(), `${cell}: refused registration commits no mutation`).toEqual(stateBefore);
+      await assertPair(pairBefore, ownerId, `${cell}: preserved credentials remain usable`);
+    } finally {
+      vi.stubEnv('CURRENT_STORE_NATIVE_REGISTRATION_MODE', mode.selectors.CURRENT_STORE_NATIVE_REGISTRATION_MODE ?? '');
+    }
+  }
+
+  // Email registration, then the duplicate refused through the released parser.
   reset();
   const registeredEmail = `registration-${randomUUID()}@example.test`;
   const registrationPhone = await releasedClient(release, observed.network);
@@ -389,10 +457,11 @@ async function runCell(mode: ServerMode, release: ReleasedClient) {
   const localData = release.version.startsWith('2.2.')
     ? await createReleasedProvider(secondPhone, release, true, { forcedSignOut: true })
     : undefined;
-  if (!localData)
+  if (!localData) {
     await callRecorded(secondPhone.interceptor, 'setOnForcedSignOut', () => {
       forcedSignOuts += 1;
     });
+  }
   try {
     const firstPair = await storedPair(firstPhone);
     reset();
@@ -436,8 +505,9 @@ async function runCell(mode: ServerMode, release: ReleasedClient) {
       // issued access JWTs alone: the other phone keeps working until its next
       // refresh, which is refused.
       expect(probe, `${cell}: other phone`).toMatchObject({ issued: { code: expect.any(String) } });
-      if ('issued' in probe)
+      if ('issued' in probe) {
         await fixture.redis.getClients().publisher.del(`boardsesh:watch:pair:${probe.issued.code}`);
+      }
       expect(
         probeReplies.map((reply) => `${reply.path} ${reply.status}`),
         cell,
@@ -449,12 +519,16 @@ async function runCell(mode: ServerMode, release: ReleasedClient) {
     }
     if (localData) {
       // 2.2.x: the provider's own forced sign-out handler ran its full cleanup.
-      for (let attempt = 0; attempt < 200 && localData.state.authenticated && mode.generation; attempt += 1)
+      for (let attempt = 0; attempt < 200 && localData.state.authenticated && mode.generation; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 5));
+      }
       expect(localData.state.authenticated, cell).toBe(!mode.generation);
-      for (const table of USER_TABLES)
+      for (const table of USER_TABLES) {
         expect(localData.rowCount(table), `${cell}: ${table}`).toBe(mode.generation ? 0 : 1);
-      for (const table of localData.boardTables) expect(localData.rowCount(table), cell).toBe(1);
+      }
+      for (const table of localData.boardTables) {
+        expect(localData.rowCount(table), cell).toBe(1);
+      }
       expect(localData.effects.includes('track:Logout'), cell).toBe(mode.generation);
     } else {
       expect(forcedSignOuts, cell).toBe(mode.generation ? 1 : 0);
@@ -495,9 +569,13 @@ async function runCell(mode: ServerMode, release: ReleasedClient) {
   );
 
   // Every request the frozen clients made named a documented native path.
-  for (const reply of observed.replies) expect(nativePaths.has(reply.path), `${cell}: ${reply.path}`).toBe(true);
+  for (const reply of observed.replies) {
+    expect(nativePaths.has(reply.path), `${cell}: ${reply.path}`).toBe(true);
+  }
   // The account the phones kept signed in is unaffected by the other account's sign-out.
-  if (!carriedPhone) throw new Error('Carried phone missing');
+  if (!carriedPhone) {
+    throw new Error('Carried phone missing');
+  }
   await assertPair(await storedPair(carriedPhone), ownerId, `${cell}: owner`);
 }
 
@@ -528,11 +606,19 @@ afterAll(async () => {
 for (const mode of SERVER_MODES) {
   describe(`released clients against server mode: ${mode.name}`, () => {
     beforeAll(async () => {
-      for (const name of MODE_SELECTORS) vi.stubEnv(name, '');
-      for (const [name, selected] of Object.entries(mode.selectors)) vi.stubEnv(name, selected);
+      for (const name of MODE_SELECTORS) {
+        vi.stubEnv(name, '');
+      }
+      for (const [name, selected] of Object.entries(mode.selectors)) {
+        vi.stubEnv(name, selected);
+      }
       const epoch = await reachManifest(fixture, mode.manifest);
-      if (epoch !== undefined) vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', String(epoch));
-      if (mode.generation) vi.spyOn(revocation, 'currentNativeRevocationMode').mockReturnValue('generation');
+      if (epoch !== undefined) {
+        vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', String(epoch));
+      }
+      if (mode.generation) {
+        vi.spyOn(revocation, 'currentNativeRevocationMode').mockReturnValue('generation');
+      }
     });
     afterAll(() => {
       vi.restoreAllMocks();
@@ -591,8 +677,9 @@ for (const mode of SERVER_MODES) {
             expect(await fixture.db.select().from(users).where(eq(users.email, email)), release.tag).toHaveLength(0);
           }
         } finally {
-          for (const name of ['CURRENT_STORE_NATIVE_REGISTRATION_MODE', 'CURRENT_STORE_NATIVE_OAUTH_MODE'])
+          for (const name of ['CURRENT_STORE_NATIVE_REGISTRATION_MODE', 'CURRENT_STORE_NATIVE_OAUTH_MODE']) {
             vi.stubEnv(name, mode.selectors[name] ?? '');
+          }
         }
       });
     }
@@ -616,7 +703,9 @@ describe('forced sign-out reaches the unsynced-row wipe in every release', () =>
       });
       const connection = recordedSource(release, release.evidence.connectionPath);
       const tables = release.evidence.clearTables;
-      if (!tables) throw new Error('Recorded table list missing');
+      if (!tables) {
+        throw new Error('Recorded table list missing');
+      }
       const listed = await client.evaluateFragment(
         `${connection.slice(tables.start, tables.end)}\nexport { USER_DATA_TABLES_TO_CLEAR };`,
         {},

@@ -38,7 +38,9 @@ vi.mock('react-native', () => ({
         remove: () => {
           hardwareBack.remove();
           const index = hardwareBack.listeners.indexOf(listener);
-          if (index >= 0) hardwareBack.listeners.splice(index, 1);
+          if (index >= 0) {
+            hardwareBack.listeners.splice(index, 1);
+          }
         },
       };
     },
@@ -58,7 +60,9 @@ vi.mock('react-native-reanimated', async () => {
     useSharedValue: (initial: unknown) => useRef({ value: initial }).current,
     useAnimatedStyle: (factory: () => unknown) => factory(),
     withSpring: (target: number, _config?: unknown, complete?: (finished: boolean) => void) => {
-      if (complete) bridge.springs.push(complete);
+      if (complete) {
+        bridge.springs.push(complete);
+      }
       return target;
     },
     cancelAnimation: bridge.cancelAnimation,
@@ -80,8 +84,9 @@ vi.mock('react-native-gesture-handler', () => ({
       const builder: Record<string, (...args: unknown[]) => unknown> = {};
       const proxy = new Proxy(builder, {
         get: (_target, property: string) => (handler: unknown) => {
-          if (property.startsWith('on') && typeof handler === 'function')
+          if (property.startsWith('on') && typeof handler === 'function') {
             handlers[property] = handler as (...args: unknown[]) => void;
+          }
           return proxy;
         },
       });
@@ -92,7 +97,6 @@ vi.mock('react-native-gesture-handler', () => ({
 
 import { useDrawerDismissGesture } from '../use-drawer-dismiss-gesture';
 import { usePlaySwipeDismiss } from '../use-play-swipe-dismiss';
-import { clearPlayerZoomOpen, notePlayerZoomOpen } from '../../../lib/player-zoom-presentation';
 
 const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 0;
@@ -107,7 +111,9 @@ function flushBridge() {
 }
 function releaseGesture() {
   const handlers = bridge.gestures.at(-1);
-  if (!handlers) throw new Error('dismiss gesture was not mounted');
+  if (!handlers) {
+    throw new Error('dismiss gesture was not mounted');
+  }
   act(() => {
     handlers.onBegin();
     handlers.onUpdate({ translationY: 180 });
@@ -133,7 +139,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  clearPlayerZoomOpen();
 });
 
 describe('play swipe dismissal target ownership', () => {
@@ -148,7 +153,9 @@ describe('play swipe dismissal target ownership', () => {
       { initialProps: { nonce: 1 } },
     );
     const oldDrag = bridge.gestures.at(-1);
-    if (!oldDrag) throw new Error('dismiss gesture was not mounted');
+    if (!oldDrag) {
+      throw new Error('dismiss gesture was not mounted');
+    }
     act(() => {
       oldDrag.onBegin();
       oldDrag.onUpdate({ translationY: 80 });
@@ -448,58 +455,16 @@ it('registers Android Back after the navigator effects on a cold mount', async (
   expect(bridge.timings.at(-1)?.target).toBe(900);
 });
 
-// #7733: UIKit's zoom from the tab accessory shrinks the list behind the player,
-// and only its own animated dismiss grows it back. A swipe that slid the player
-// away and then dismissed without animation snapped the list to full size.
-describe('swipe close after the accessory zoom', () => {
-  function renderPlayer() {
-    const scrollY = { value: 0 } as SharedValue<number>;
-    return renderHook(() => {
-      const motion = usePlaySwipeDismiss(1);
-      useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV: scrollY });
-      return motion;
-    });
-  }
-
-  it('hands a committed swipe to the animated native dismiss at once', () => {
-    notePlayerZoomOpen();
-    const { result } = renderPlayer();
-    releaseGesture();
-    // No offscreen slide waits on a completion: the card settles while UIKit zooms.
-    expect(bridge.springs).toHaveLength(0);
-    expect(result.current.swipeDismiss.translateY.value).toBe(0);
-    flushBridge();
-    expect(router.dismiss).toHaveBeenCalledTimes(1);
-    expect(navigation.setOptions).not.toHaveBeenCalledWith({ animation: 'none' });
+// #8126: every open slides, including the mini-player's, so every swipe close
+// slides offscreen first and then removes the route.
+it('slides a swiped player offscreen before removing it', () => {
+  const scrollY = { value: 0 } as SharedValue<number>;
+  const { result } = renderHook(() => {
+    const motion = usePlaySwipeDismiss(1);
+    useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV: scrollY });
+    return motion;
   });
-
-  it('ignores a chevron tap after the swipe handed off', () => {
-    notePlayerZoomOpen();
-    const { result } = renderPlayer();
-    releaseGesture();
-    act(() => result.current.close());
-    flushBridge();
-    expect(router.dismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the slide-then-remove close for a player opened from a climb row', () => {
-    const { result } = renderPlayer();
-    releaseGesture();
-    expect(bridge.springs).toHaveLength(1);
-    expect(result.current.swipeDismiss.onNativeDismiss).toBeUndefined();
-  });
-
-  it('keeps the slide-then-remove close on Android', () => {
-    platform.OS = 'android';
-    notePlayerZoomOpen();
-    const { result } = renderPlayer();
-    expect(result.current.swipeDismiss.onNativeDismiss).toBeUndefined();
-  });
-
-  it('leaves the next open to say how it was presented once the player unmounts', () => {
-    notePlayerZoomOpen();
-    renderPlayer().unmount();
-    const { result } = renderPlayer();
-    expect(result.current.swipeDismiss.onNativeDismiss).toBeUndefined();
-  });
+  releaseGesture();
+  expect(bridge.springs).toHaveLength(1);
+  expect(result.current.swipeDismiss).not.toHaveProperty('onNativeDismiss');
 });

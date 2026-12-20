@@ -49,7 +49,9 @@ function displayGrade(
   boardType: string | null | undefined,
   format: FormatGradeLabel,
 ) {
-  if (!label) return null;
+  if (!label) {
+    return null;
+  }
   return format(label, boardType) ?? label;
 }
 
@@ -68,8 +70,12 @@ function serverClimbView(climb: SessionWorkoutClimbResult, format: FormatGradeLa
     frames: climb.frames,
     renderBoard: climb.renderBoard,
   };
-  if (typeof climb.isMirror === 'boolean') view.isMirror = climb.isMirror;
-  if (climb.tickUuids) view.tickUuids = climb.tickUuids;
+  if (typeof climb.isMirror === 'boolean') {
+    view.isMirror = climb.isMirror;
+  }
+  if (climb.tickUuids) {
+    view.tickUuids = climb.tickUuids;
+  }
   return view;
 }
 
@@ -96,7 +102,9 @@ export function serverWorkoutView(workout: SessionWorkoutResult, format: FormatG
     stages: workout.stages.map((stage) => serverStageView(stage, format)),
     offPlan: workout.offPlan,
   };
-  if (workout.offPlanTickUuids) view.offPlanTickUuids = workout.offPlanTickUuids;
+  if (workout.offPlanTickUuids) {
+    view.offPlanTickUuids = workout.offPlanTickUuids;
+  }
   return view;
 }
 
@@ -115,7 +123,9 @@ export function localWorkoutView(
   format: FormatGradeLabel,
 ): SessionWorkoutView | null {
   const plan = buildSessionWorkoutPlan(record);
-  if (!plan) return null;
+  if (!plan) {
+    return null;
+  }
   const climbs = record.climbs ?? {};
   const tickMap: SessionWorkoutTickMapEntry[] = buildSessionWorkoutTickMap(record, plan);
   const mappedTicks = new Set(tickMap.map((entry) => entry.tickUuid));
@@ -123,11 +133,17 @@ export function localWorkoutView(
   const placed = new Set<string>();
   (record.log ?? []).forEach((entry, index) => {
     const climb = climbs[entry.queueItemUuid];
-    if (!climb) return;
+    if (!climb) {
+      return;
+    }
     const uuid = entry.tickUuid ?? `local-tick:${index}`;
-    if (!entry.tickUuid) tickMap.push({ tickUuid: uuid, queueItemUuid: entry.queueItemUuid });
+    if (!entry.tickUuid) {
+      tickMap.push({ tickUuid: uuid, queueItemUuid: entry.queueItemUuid });
+    }
     // Off the plan (its item was left out over a cap), or a second copy of one tick.
-    else if (!mappedTicks.has(uuid) || placed.has(uuid)) return;
+    else if (!mappedTicks.has(uuid) || placed.has(uuid)) {
+      return;
+    }
     placed.add(uuid);
     ticks.push({
       uuid,
@@ -169,7 +185,9 @@ export function localWorkoutView(
           difficulty: getDifficultyIdForGradeName(captured?.difficulty),
           boardType: captured?.boardType ?? null,
         };
-        if (climb.isMirror !== undefined) view.isMirror = climb.isMirror;
+        if (climb.isMirror !== undefined) {
+          view.isMirror = climb.isMirror;
+        }
         return view;
       }),
     };
@@ -205,9 +223,15 @@ export function chooseSessionWorkout({
   scope: SessionWorkoutScope;
 }): SessionWorkoutChoice {
   const own = viewerUserId ? workouts.find((workout) => workout.userId === viewerUserId) : undefined;
-  if (localAvailable && (phoneAhead || !own)) return { source: 'local' };
-  if (own) return { source: 'server', workout: own };
-  if (scope === 'viewer') return null;
+  if (localAvailable && (phoneAhead || !own)) {
+    return { source: 'local' };
+  }
+  if (own) {
+    return { source: 'server', workout: own };
+  }
+  if (scope === 'viewer') {
+    return null;
+  }
   const owners = sessionOwnerUserId ? workouts.find((workout) => workout.userId === sessionOwnerUserId) : undefined;
   const shown = owners ?? workouts.at(0);
   return shown ? { source: 'server', workout: shown } : null;
@@ -239,8 +263,12 @@ export function headlineRequests(pages: readonly (readonly string[])[], maxIds: 
   const requests: string[][] = [];
   for (const page of pages) {
     const ids = page.filter((sessionId) => !sessionId.startsWith('daily:') && !asked.has(sessionId));
-    for (const sessionId of ids) asked.add(sessionId);
-    for (let start = 0; start < ids.length; start += maxIds) requests.push(ids.slice(start, start + maxIds));
+    for (const sessionId of ids) {
+      asked.add(sessionId);
+    }
+    for (let start = 0; start < ids.length; start += maxIds) {
+      requests.push(ids.slice(start, start + maxIds));
+    }
   }
   return requests;
 }

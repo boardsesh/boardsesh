@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import { PLAYLIST_ACTIVE_BOARD_ONLY_FILTERS } from '@boardsesh/climb-filters';
+import { createClimbFilters } from '../create-climb-filters';
 import {
   PLAYLIST_FILTER_SCOPE,
-  createClimbFilters,
   createPlaylistClimbFilters,
   onPlaylistActiveBoardSql,
   playlistBoardScopeConditions,
   type PlaylistActiveBoard,
   type PlaylistFilterParamKey,
   type PlaylistFilterParams,
-} from '../create-climb-filters';
+} from '../playlist-climb-filters';
 
 const dialect = new PgDialect();
 const render = (fragment: SQL) => dialect.sqlToQuery(fragment).sql;
@@ -53,6 +53,7 @@ const SAMPLE_VALUES: { [Key in PlaylistFilterParamKey]: PlaylistFilterParams[Key
   onlyTallClimbs: true,
   onlyWideClimbs: true,
   onlyWithBetaVideos: true,
+  characteristicsAny: ['method_footless'],
   holdsFilter: { hold_12: { ANY: 'include' } },
   hideAttempted: true,
   hideCompleted: true,
@@ -67,6 +68,8 @@ const SAMPLE_VALUES: { [Key in PlaylistFilterParamKey]: PlaylistFilterParams[Key
   projectsOnly: true,
   holdIntegrity: 'intact',
   crossAngleStats: true,
+  occupiedPlacementIds: [1000001],
+  maxOccupiedOverlap: 0,
   gradeSource: 'boardsesh',
   boulders: true,
   routes: true,

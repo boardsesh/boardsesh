@@ -19,6 +19,7 @@ import type { AuroraGymUser } from '../api/gym-walls-api';
 import { isAuroraRequestError } from '../api/errors';
 import { findCrawledGymSourceKeys, markGymWallsCrawled } from '@boardsesh/db/queries';
 import type { Wall } from '../api/sync-api-types';
+import { syncAuroraWallSources } from './aurora-wall-sources';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 export type AuroraLocationBoardName = Exclude<AuroraBoardName, 'kilter'>;
@@ -75,7 +76,9 @@ function dedupeSkipped(
     // Newline can't appear in a source key or a reason, so it's an unambiguous
     // composite separator.
     const key = `${entry.sourceKey}\n${entry.reason}`;
-    if (seen.has(key)) return false;
+    if (seen.has(key)) {
+      return false;
+    }
     seen.add(key);
     return true;
   });
@@ -274,7 +277,9 @@ export async function syncAuroraBoardLocations(args: {
       try {
         user = await args.fetchGymUser(pin, args.signal);
       } catch (error) {
-        if (!isAuroraRequestError(error) || error.code !== 'rate_limited') throw error;
+        if (!isAuroraRequestError(error) || error.code !== 'rate_limited') {
+          throw error;
+        }
         rateLimitedError = error;
         break;
       }
@@ -309,6 +314,12 @@ export async function syncAuroraBoardLocations(args: {
         batchWriter: args.batchWriter,
       });
 
+  if (args.transaction) {
+    await args.transaction((transaction) => syncAuroraWallSources(transaction, args.board, pinsWithUsers, records));
+  } else {
+    await syncAuroraWallSources(args.db, args.board, pinsWithUsers, records);
+  }
+
   // Stamped AFTER the upsert, so a gym is only marked once its data is actually
   // written. Stamping first meant a transient upsert failure left the gym
   // looking enriched while still holding the guess, and the "don't re-guess a
@@ -321,8 +332,11 @@ export async function syncAuroraBoardLocations(args: {
     .filter(({ user }) => user !== undefined)
     .map(({ pin }) => `${args.board}:${pin.id}`);
   if (readGymSourceKeys.length > 0) {
-    if (args.transaction) await args.transaction((transaction) => markGymWallsCrawled(transaction, readGymSourceKeys));
-    else await markGymWallsCrawled(args.db, readGymSourceKeys);
+    if (args.transaction) {
+      await args.transaction((transaction) => markGymWallsCrawled(transaction, readGymSourceKeys));
+    } else {
+      await markGymWallsCrawled(args.db, readGymSourceKeys);
+    }
   }
   // Without credentials EVERY gym reports "walls unavailable", which buries the
   // real skips (unsupported configs) under thousands of identical lines. Collapse
@@ -345,7 +359,9 @@ export async function syncAuroraBoardLocations(args: {
   let reportedSkips = skipped;
   for (const { match, summarise } of collapsible) {
     const matching = reportedSkips.filter((entry) => entry.reason === match);
-    if (matching.length <= 1) continue;
+    if (matching.length <= 1) {
+      continue;
+    }
     reportedSkips = [
       ...reportedSkips.filter((entry) => entry.reason !== match),
       { sourceKey: `${args.board}:*`, reason: summarise(matching.length) },
@@ -367,7 +383,9 @@ export async function syncAuroraBoardLocations(args: {
   // Now that everything read so far is flushed, let the rate limit stop the
   // caller (and, for `syncAllAuroraBoardLocations`, the remaining boards) —
   // it just costs nothing already read.
-  if (rateLimitedError !== undefined) throw rateLimitedError;
+  if (rateLimitedError !== undefined) {
+    throw rateLimitedError;
+  }
   return mergedSummary;
 }
 
@@ -413,7 +431,9 @@ export async function crawlGymWallsForSourceKeys(args: {
 }): Promise<number> {
   assertLocationBatchWriter(args.batchWriter);
   args.batchWriter?.prepare?.();
-  if (args.sourceKeys.length === 0) return 0;
+  if (args.sourceKeys.length === 0) {
+    return 0;
+  }
 
   // One pins request for the whole slice: the crawl works from source keys, but
   // a published record still needs the gym's name and coordinates, and the pin
@@ -424,6 +444,7 @@ export async function crawlGymWallsForSourceKeys(args: {
 
   const wanted = new Set(args.sourceKeys);
   const crawledSourceKeys: string[] = [];
+  const missingGymIds: number[] = [];
   const pinsWithUsers: AuroraPinWithUser[] = [];
   // Set when a rate limit stops the slice early: rethrown AFTER the flush
   // below (same reasoning as syncAuroraBoardLocations), so it costs nothing
@@ -439,6 +460,9 @@ export async function crawlGymWallsForSourceKeys(args: {
       // closed, unlisted itself, or was renumbered. Stamp it so the crawl moves
       // on instead of re-attempting a gym that will never resolve.
       crawledSourceKeys.push(sourceKey);
+      if (Number.isInteger(pinId) && pinId > 0) {
+        missingGymIds.push(pinId);
+      }
       continue;
     }
 
@@ -447,20 +471,24 @@ export async function crawlGymWallsForSourceKeys(args: {
     try {
       user = await args.fetchGymUser(pin, args.signal);
     } catch (error) {
-      if (!isAuroraRequestError(error) || error.code !== 'rate_limited') throw error;
+      if (!isAuroraRequestError(error) || error.code !== 'rate_limited') {
+        throw error;
+      }
       rateLimitedError = error;
       break;
     }
-    if (!user) continue; // Unstamped: retried next cycle.
+    if (!user) {
+      continue;
+    } // Unstamped: retried next cycle.
     pinsWithUsers.push({ pin, user });
     crawledSourceKeys.push(sourceKey);
   }
 
+  const { records } = buildAuroraLocationRecords(args.board, pinsWithUsers, wanted);
   if (pinsWithUsers.length > 0) {
     // Every gym here was just read, so no default-config fallback can apply —
     // pass the wanted set so a gym whose walls came back empty keeps whatever
     // it already had rather than reverting to the guess.
-    const { records } = buildAuroraLocationRecords(args.board, pinsWithUsers, wanted);
     if (args.transaction) {
       await upsertPublicBoardLocationsInBatches(args.transaction, records, {
         logger: toLocationSyncLogger(args.log),
@@ -475,10 +503,25 @@ export async function crawlGymWallsForSourceKeys(args: {
     }
   }
 
-  if (args.transaction) await args.transaction((transaction) => markGymWallsCrawled(transaction, crawledSourceKeys));
-  else await markGymWallsCrawled(args.db, crawledSourceKeys);
+  // A successful pins response also revokes live bindings for gyms that vanished.
+  // Keep this outside the fetched-profile branch for slices of only missing gyms.
+  if (args.transaction) {
+    await args.transaction((transaction) =>
+      syncAuroraWallSources(transaction, args.board, pinsWithUsers, records, missingGymIds),
+    );
+  } else {
+    await syncAuroraWallSources(args.db, args.board, pinsWithUsers, records, missingGymIds);
+  }
+
+  if (args.transaction) {
+    await args.transaction((transaction) => markGymWallsCrawled(transaction, crawledSourceKeys));
+  } else {
+    await markGymWallsCrawled(args.db, crawledSourceKeys);
+  }
   // Now that everything read so far is flushed and stamped, let the rate
   // limit stop the caller — it costs nothing already read in this slice.
-  if (rateLimitedError !== undefined) throw rateLimitedError;
+  if (rateLimitedError !== undefined) {
+    throw rateLimitedError;
+  }
   return crawledSourceKeys.length;
 }

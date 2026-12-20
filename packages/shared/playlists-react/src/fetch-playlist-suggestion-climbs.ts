@@ -119,7 +119,9 @@ export type DrainPlaylistPagesArgs = {
 };
 
 export function isAbortError(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null) return false;
+  if (typeof err !== 'object' || err === null) {
+    return false;
+  }
   const abortCandidate = err as { name?: unknown; code?: unknown };
   return abortCandidate.name === 'AbortError' || abortCandidate.code === 20;
 }
@@ -150,7 +152,9 @@ function defaultAbortableSleep(ms: number, signal: AbortSignal): Promise<void> {
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onAbort = () => {
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
       reject(createAbortError());
     };
     timer = setTimeout(() => {
@@ -217,7 +221,9 @@ export async function drainPlaylistPages({
         // would happily classify as a retryable transport blip. Trusting the
         // shape alone turns a cancellation the climber asked for into a red
         // toast plus a Sentry event.
-        if (signal.aborted || isAbortError(error)) throw createAbortError();
+        if (signal.aborted || isAbortError(error)) {
+          throw createAbortError();
+        }
         const retryAfterSeconds = parseRetryAfterSeconds(error);
         if (retryAfterSeconds !== null) {
           const waitMs = retryAfterSeconds * 1000;
@@ -229,7 +235,9 @@ export async function drainPlaylistPages({
           continue;
         }
 
-        if (!isRetryable(error) || transportRetries >= PLAYLIST_PAGE_MAX_ATTEMPTS - 1) throw error;
+        if (!isRetryable(error) || transportRetries >= PLAYLIST_PAGE_MAX_ATTEMPTS - 1) {
+          throw error;
+        }
         transportRetries += 1;
         await sleep(PLAYLIST_PAGE_RETRY_DELAY_MS + random() * PLAYLIST_PAGE_RETRY_JITTER_MS, signal);
       }
@@ -248,7 +256,9 @@ export async function drainPlaylistPages({
 
     const pageResult = await fetchPageWithRetry(page);
     page += 1;
-    if (totalCount === undefined && typeof pageResult.totalCount === 'number') totalCount = pageResult.totalCount;
+    if (totalCount === undefined && typeof pageResult.totalCount === 'number') {
+      totalCount = pageResult.totalCount;
+    }
 
     // Marking as we go, so a uuid repeated INSIDE one page is dropped too — a
     // filter-then-mark pass would let both copies through.
@@ -356,7 +366,9 @@ export async function fetchPlaylistSuggestionClimbs({
   // Only a stop this function asked for leaves more to load: the server said
   // there was more, and the bound has not been reached.
   const nextPage = stopReason === 'caller-stop' && pagesFetched < maxPages ? pagesFetched : null;
-  if (droppedDuplicates) return { climbs, nextPage, droppedDuplicates };
+  if (droppedDuplicates) {
+    return { climbs, nextPage, droppedDuplicates };
+  }
   return { climbs, nextPage, ...(totalCount === undefined ? {} : { total: totalCount }) };
 }
 
@@ -399,7 +411,9 @@ export async function fetchPlaylistTrackPage({
   DrainPlaylistPagesArgs,
   'isRetryable' | 'parseRetryAfterSeconds' | 'sleep' | 'random'
 >): Promise<PlaylistTrackPageLoad> {
-  if (page >= MAX_PLAYLIST_TRACK_PAGES) return { climbs: [], nextPage: null, cappedBeforeListEnd: true };
+  if (page >= MAX_PLAYLIST_TRACK_PAGES) {
+    return { climbs: [], nextPage: null, cappedBeforeListEnd: true };
+  }
   const { climbs, stopReason, totalCount } = await drainPlaylistPages({
     fetchPage,
     signal,
@@ -411,7 +425,9 @@ export async function fetchPlaylistTrackPage({
     sleep,
     random,
   });
-  if (stopReason === 'aborted') throw createAbortError();
+  if (stopReason === 'aborted') {
+    throw createAbortError();
+  }
   // `page-cap` here means "the server has more after this one page".
   const serverHasMore = stopReason === 'page-cap';
   const nextPage = serverHasMore && page + 1 < MAX_PLAYLIST_TRACK_PAGES ? page + 1 : null;

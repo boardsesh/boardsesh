@@ -71,15 +71,11 @@ const SELECTABLE_TEXT = textSelection(true);
  */
 export type SettingsRowTints = { control: string; fill: string };
 
-// The SFSymbol union the Image `systemName` prop accepts. The model carries a
-// semantic `MoreIconName`; map it to the SF Symbol here (the symbol union isn't
-// resolvable from the shared types module), then narrow at the single call site.
+// Check settings glyph names against the SF Symbol union accepted by SwiftUI.
 type SystemImageName = NonNullable<ComponentProps<typeof Image>['systemName']>;
 
-// Semantic icon → SF Symbol. Kept as plain strings + cast at the call site (the
-// prior `sfSymbol` field was a string too) so an SF Symbol name that isn't in the
-// `sf-symbols-typescript` union doesn't fail the type-check.
-const IOS_SF_SYMBOL: Record<MoreIconName, string> = {
+// Semantic icon → SF Symbol, validated without a call-site cast.
+const IOS_SF_SYMBOL: Record<MoreIconName, SystemImageName> = {
   // Matches the Home chrome's bell, so the two ways into notifications read as
   // the same destination.
   // A shield with a check — "the crew vets this", rather than a gavel's
@@ -110,9 +106,10 @@ const IOS_SF_SYMBOL: Record<MoreIconName, string> = {
   climbs: 'figure.climbing',
   // The Home tab's own glyph.
   home: 'house',
+  // The Discover tab's own glyph.
+  discover: 'bookmark',
   timers: 'timer',
-  // Sparkles for features not everyone has yet. `testtube.2` drew filled
-  // liquid, and `flask` needs iOS 17 (the app's floor is 16.4).
+  // Sparkles for features not everyone has yet.
   earlyAccess: 'sparkles',
   // `hammer` drew larger than the other glyphs in the column.
   developer: 'wrench.and.screwdriver',
@@ -142,7 +139,7 @@ function NavRow({ row }: { row: MoreNavRow }) {
         <Label
           icon={
             row.icon ? (
-              <Image systemName={IOS_SF_SYMBOL[row.icon] as SystemImageName} modifiers={[ROW_ICON, SECONDARY_LABEL]} />
+              <Image systemName={IOS_SF_SYMBOL[row.icon]} modifiers={[ROW_ICON, SECONDARY_LABEL]} />
             ) : undefined
           }
         >
@@ -153,7 +150,7 @@ function NavRow({ row }: { row: MoreNavRow }) {
         </Label>
         <Spacer />
         {row.value ? <Text modifiers={[SECONDARY_LABEL]}>{row.value}</Text> : null}
-        <Image systemName={row.external ? 'arrow.up.right' : 'chevron.right'} modifiers={[CHEVRON, TERTIARY_LABEL]} />
+        <Image systemName={row.external ? 'arrow.up.right' : 'chevron.forward'} modifiers={[CHEVRON, TERTIARY_LABEL]} />
       </HStack>
     </Button>
   );
@@ -208,7 +205,9 @@ function ToggleRow({ row, controlTint }: { row: MoreToggleRow; controlTint: stri
     <Toggle
       isOn={row.value}
       onIsOnChange={(next) => {
-        if (!row.disabled) row.onValueChange(next);
+        if (!row.disabled) {
+          row.onValueChange(next);
+        }
       }}
       modifiers={[
         tint(controlTint),
@@ -223,7 +222,9 @@ function ToggleRow({ row, controlTint }: { row: MoreToggleRow; controlTint: stri
       {subtitle.text && !subtitle.isReason ? <Text>{subtitle.text}</Text> : null}
     </Toggle>
   );
-  if (!subtitle.isReason) return toggle;
+  if (!subtitle.isReason) {
+    return toggle;
+  }
   return (
     <VStack alignment="leading" spacing={spacing[1]}>
       {toggle}
@@ -280,7 +281,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           key={row.key}
           selection={row.selectedKey}
           onSelectionChange={(value) => {
-            if (typeof value !== 'string' || row.disabled) return;
+            if (typeof value !== 'string' || row.disabled) {
+              return;
+            }
             // A SwiftUI segmented Picker cannot grey out one segment, so a
             // disabled key is enforced by ignoring the tap — same degrade, and
             // the same helper, as SegmentedControl.ios.
@@ -310,7 +313,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           label={row.label}
           selection={row.selectedKey}
           onSelectionChange={(value) => {
-            if (typeof value === 'string' && !row.disabled) row.onSelect(value);
+            if (typeof value === 'string' && !row.disabled) {
+              row.onSelect(value);
+            }
           }}
           modifiers={[
             pickerStyle('menu'),
@@ -326,7 +331,9 @@ export function renderSettingsRow(row: MoreRow, tints: SettingsRowTints) {
           ))}
         </Picker>
       );
-      if (!row.subtitle) return picker;
+      if (!row.subtitle) {
+        return picker;
+      }
       // The explanation sits under the picker, in the same row, in the secondary style.
       return (
         <VStack key={row.key} alignment="leading" spacing={spacing[1]}>

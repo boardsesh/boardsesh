@@ -405,7 +405,11 @@ describe('spray-wall-art', () => {
       [2300, 1700],
       [100, 1700],
     ]);
-    for (const key of objects.keys()) if (key.startsWith(`spray-walls/${wall.uuid}/`)) objects.delete(key);
+    for (const key of objects.keys()) {
+      if (key.startsWith(`spray-walls/${wall.uuid}/`)) {
+        objects.delete(key);
+      }
+    }
     const [job] = await workerBoss.fetch<BackgroundJobPayload>(queue, { includeMetadata: true, batchSize: 1 });
     await executeBackgroundJob(
       workerDatabase,
@@ -716,7 +720,9 @@ async function waitUntilHeld(held: Promise<void>, settled: Promise<unknown>): Pr
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -735,18 +741,28 @@ function postgresCodes(inputs: unknown[]): Set<string> {
   const codes = new Set<string>();
   const visited = new Set<object>();
   function inspect(input: unknown, depth: number): void {
-    if (typeof input !== 'object' || input === null || visited.has(input) || depth > 6) return;
+    if (typeof input !== 'object' || input === null || visited.has(input) || depth > 6) {
+      return;
+    }
     visited.add(input);
     if ('code' in input && typeof input.code === 'string' && /^[A-Z0-9]{5}$/.test(input.code)) {
       codes.add(input.code);
     }
     if (Array.isArray(input)) {
-      for (const member of input) inspect(member, depth + 1);
+      for (const member of input) {
+        inspect(member, depth + 1);
+      }
     }
-    if ('cause' in input) inspect(input.cause, depth + 1);
-    if ('error' in input) inspect(input.error, depth + 1);
+    if ('cause' in input) {
+      inspect(input.cause, depth + 1);
+    }
+    if ('error' in input) {
+      inspect(input.error, depth + 1);
+    }
   }
-  for (const input of inputs) inspect(input, 0);
+  for (const input of inputs) {
+    inspect(input, 0);
+  }
   return codes;
 }
 
@@ -779,7 +795,9 @@ describe('cooperative fixed-owner publication with real art enqueue and a separa
   async function batchInput() {
     const authority = await proof.prepare();
     const { job, token } = await proof.active('refresh-recommendations');
-    if (!token) throw new Error('Owned batch attempt did not have an active fence');
+    if (!token) {
+      throw new Error('Owned batch attempt did not have an active fence');
+    }
     return { authority, command: proof.command(job.id, token) };
   }
 
@@ -848,7 +866,9 @@ describe('cooperative fixed-owner publication with real art enqueue and a separa
               AND activity.datname = current_database() AND activity.wait_event_type = 'Lock'
           `;
           publisherPid = Number(held?.pid ?? 0);
-          if (!publisherPid) await new Promise((resolve) => setTimeout(resolve, 20));
+          if (!publisherPid) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
         }
         expect(publisherPid).toBeGreaterThan(0);
         actor = startFixedSystemOwnerBatchActor({ ...input, holdBeforeCommit: false });

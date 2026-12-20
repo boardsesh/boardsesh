@@ -32,7 +32,9 @@ const actions = createElement('em', null, 'Approve Decline');
 /** The column that holds the title: the title's own parent. */
 function titleColumn(): HTMLElement {
   const column = screen.getByText('Ada Lovelace').parentElement;
-  if (!column) throw new Error('title has no column');
+  if (!column) {
+    throw new Error('title has no column');
+  }
   return column;
 }
 

@@ -1,12 +1,20 @@
 import { describe, it, expect } from 'vite-plus/test';
-import { readFileSync } from 'fs';
-import { buildSchema, parse, validate, visit, type DocumentNode, type GraphQLSchema } from 'graphql';
+import { readFileSync, readdirSync } from 'fs';
+import { buildSchema, parse, visit, type DocumentNode, type GraphQLSchema } from 'graphql';
+import { validateOperation as validate } from '../graphql/query-validation';
 import { typeDefs } from '@boardsesh/shared-schema';
 import * as publicOperations from '@boardsesh/graphql/operations';
 import * as accountOperations from '@boardsesh/graphql/operations/account';
 import * as analyticsConsentOperations from '@boardsesh/graphql/operations/analytics-consent';
 import * as proposalOperations from '@boardsesh/graphql/operations/proposals';
 import * as queueSessionOperations from '@boardsesh/graphql/operations/queue-session';
+import * as appWorkoutOperations from '@boardsesh/graphql/operations/app-workouts';
+import * as connectedAppOperations from '@boardsesh/graphql/operations/connected-apps';
+import * as partnerSessionHistoryOperations from '@boardsesh/graphql/operations/partner-session-history';
+import * as privacyOperations from '@boardsesh/graphql/operations/privacy';
+import * as sprayDetectionOperations from '@boardsesh/graphql/operations/spray-detection';
+import * as userDataExportOperations from '@boardsesh/graphql/operations/user-data-export';
+import * as generatedOperations from '@boardsesh/graphql/generated/graphql';
 
 // Build a fresh schema from the raw typeDefs inside this test's `graphql`
 // instance. Importing the backend's `schema` object crosses the boundary
@@ -83,9 +91,13 @@ function climbFieldNames(operationSource: string): Set<string> {
   const fields = new Set<string>();
   visit(parse(operationSource), {
     Field(node) {
-      if (node.name.value !== 'climb' || !node.selectionSet) return;
+      if (node.name.value !== 'climb' || !node.selectionSet) {
+        return;
+      }
       for (const selection of node.selectionSet.selections) {
-        if (selection.kind === 'Field') fields.add(selection.name.value);
+        if (selection.kind === 'Field') {
+          fields.add(selection.name.value);
+        }
       }
     },
   });
@@ -118,12 +130,22 @@ describe('shared-schema operations validate against the executable schema', () =
     ['operations/analytics-consent', analyticsConsentOperations],
     ['operations/proposals', proposalOperations],
     ['operations/queue-session', queueSessionOperations],
+    ['operations/app-workouts', appWorkoutOperations],
+    ['operations/connected-apps', connectedAppOperations],
+    ['operations/partner-session-history', partnerSessionHistoryOperations],
+    ['operations/privacy', privacyOperations],
+    ['operations/spray-detection', sprayDetectionOperations],
+    ['operations/user-data-export', userDataExportOperations],
   ] as const;
 
   for (const [moduleName, moduleOperations] of operationModules) {
     for (const [name, value] of Object.entries(moduleOperations)) {
-      if (typeof value !== 'string') continue;
-      if (!/^\s*(query|mutation|subscription)\b/i.test(value)) continue;
+      if (typeof value !== 'string') {
+        continue;
+      }
+      if (!/^\s*(query|mutation|subscription)\b/i.test(value)) {
+        continue;
+      }
       operationEntries.push([`${moduleName}.${name}`, value]);
     }
   }
@@ -146,6 +168,149 @@ describe('shared-schema operations validate against the executable schema', () =
         const detail = errors.map((e, i) => `  ${i + 1}. ${e.message}`).join('\n');
         throw new Error(`Operation ${name} has GraphQL validation errors:\n${detail}`);
       }
+    });
+  }
+});
+
+describe('generated web documents satisfy the shared transport limits', () => {
+  for (const [name, document] of Object.entries(generatedOperations)) {
+    if (!document.definitions.some((definition) => definition.kind === 'OperationDefinition')) {
+      continue;
+    }
+    it(`${name} validates with depth and cost limits`, () => {
+      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
+    });
+  }
+});
+
+describe('all mobile operation strings satisfy the shared transport limits', () => {
+  const source = readMobileOperationsSource();
+  const templates = new Map(
+    [...source.matchAll(/(?:export\s+)?const\s+(\w+)\s*=\s*(?:gql)?`([\s\S]*?)`/g)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  );
+  templates.set('PLAYLIST_FIELDS', publicOperations.PLAYLIST_FIELDS);
+  for (const [, name, literal] of source.matchAll(/export const (\w+) = (\d+);/g)) {
+    templates.set(name, literal);
+  }
+
+  function resolveTemplate(template: string, resolving: Set<string> = new Set()): string {
+    return template.replace(/\$\{(\w+)\}/g, (_placeholder, name: string) => {
+      const replacement = templates.get(name);
+      if (!replacement || resolving.has(name)) {
+        throw new Error(`Unresolved mobile operation template: ${name}`);
+      }
+      return resolveTemplate(replacement, new Set([...resolving, name]));
+    });
+  }
+
+  const operations = [...templates].filter(([, template]) => /^\s*(query|mutation|subscription)\b/m.test(template));
+  it('finds mobile-only operations including subscriptions and fragment-prefixed queries', () => {
+    // Re-exported documents are checked in publicOperations above.
+    expect(operations.length).toBeGreaterThan(20);
+    expect(operations.map(([name]) => name)).toEqual(
+      expect.arrayContaining([
+        'GET_PROFILE',
+        'CREATE_PARTNER_WORKOUT_SESSION',
+        'QUEUE_UPDATES_SUBSCRIPTION',
+        'GET_LIBRARY_PLAYLISTS_WITH_COVER',
+      ]),
+    );
+  });
+  for (const [name, template] of operations) {
+    it(`${name} validates with depth and cost limits`, () => {
+      expect(validate(schema, parse(resolveTemplate(template))).map((error) => error.message)).toEqual([]);
+    });
+  }
+});
+
+describe('raw web and mobile fetch documents satisfy the shared transport limits', () => {
+  function readOperationStrings(directory: URL): Array<[string, string]> {
+    return readdirSync(directory, { withFileTypes: true }).flatMap((entry): Array<[string, string]> => {
+      if (entry.name === '__tests__' || entry.name.includes('.test.')) {
+        return [];
+      }
+      const sourceUrl = new URL(entry.name, directory);
+      if (entry.isDirectory()) {
+        return readOperationStrings(new URL(`${entry.name}/`, directory));
+      }
+      if (!/\.tsx?$/.test(entry.name)) {
+        return [];
+      }
+      const source = readFileSync(sourceUrl, 'utf-8');
+      return [...source.matchAll(/(['`])\s*((?:query|mutation|subscription)\s+[A-Z][\s\S]*?)\1/g)].map((match) => {
+        const operation = match[2].replace(/\$\{(\w+)\}/g, (_placeholder, name: string) =>
+          extractTemplateConst(source, name),
+        );
+        return [sourceUrl.pathname, operation];
+      });
+    });
+  }
+  // Codegen does not collect plain fetch documents. Include the SSR readers and
+  // native device registration as well as the generated web documents above.
+  const documents = [
+    ...readOperationStrings(new URL('../../../../packages/web/app/', import.meta.url)),
+    ...readOperationStrings(new URL('../../../../packages/mobile/src/notifications/', import.meta.url)),
+  ];
+  it('finds the raw fetch operation corpus', () => {
+    // Public climb related content now uses the shared generated operation,
+    // covered above, instead of an inline web fetch document.
+    expect(documents.length).toBeGreaterThanOrEqual(18);
+  });
+  for (const [sourcePath, source] of documents) {
+    const document = parse(source);
+    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
+    it(`${name} in ${sourcePath} validates with depth and cost limits`, () => {
+      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
+    });
+  }
+});
+
+describe('controller operation strings satisfy the shared transport limits', () => {
+  const sourcePaths = [
+    '../../../../embedded/projects/board-controller/src/main.cpp',
+    '../../../../embedded/projects/board-controller/src/gym/client.h',
+    '../../../../embedded/libs/graphql-ws-client/src/graphql_ws_client.cpp',
+  ];
+  const documents = sourcePaths.flatMap((sourcePath) => {
+    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf-8');
+    // C++ concatenates adjacent string literals. Read the actual firmware
+    // documents so expanding a controller selection cannot silently break it.
+    return [...source.matchAll(/"(?:query|mutation|subscription) [A-Z][^"\n]*(?:"\s*"[^"\n]*)*"/g)].map(([literal]) =>
+      literal.replace(/"\s*"/g, '').slice(1, -1),
+    );
+  });
+  it('finds every current controller operation', () => {
+    expect(documents).toHaveLength(4);
+  });
+  for (const source of documents) {
+    const document = parse(source);
+    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
+    it(`${name} validates with depth and cost limits`, () => {
+      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
+    });
+  }
+});
+
+describe('native iOS operations satisfy the shared transport limits', () => {
+  const sourcePaths = [
+    '../../../../packages/mobile/modules/live-activity/ios/SessionWebSocketManager.swift',
+    '../../../../packages/mobile/modules/live-activity/ios/LiveActivityModule.swift',
+  ];
+  const documents = sourcePaths.flatMap((sourcePath) => {
+    const source = readFileSync(new URL(sourcePath, import.meta.url), 'utf-8');
+    return [...source.matchAll(/"""\s*((?:query|mutation|subscription) [\s\S]*?)"""/g)].map((match) => match[1]);
+  });
+  it('finds every current native iOS operation', () => {
+    expect(documents).toHaveLength(5);
+  });
+  for (const source of documents) {
+    const document = parse(source);
+    const name = document.definitions.find((definition) => definition.kind === 'OperationDefinition')?.name?.value;
+    it(`${name} validates with depth and cost limits`, () => {
+      expect(validate(schema, document).map((error) => error.message)).toEqual([]);
     });
   }
 });
@@ -183,11 +348,7 @@ describe('mobile plain-string subscription documents validate against the execut
     );
   }
 
-  const mobilePlainOperationNames = [
-    'SESSION_UPDATES_SUBSCRIPTION',
-    'QUEUE_UPDATES_SUBSCRIPTION',
-    'NOTIFICATION_RECEIVED_SUBSCRIPTION',
-  ] as const;
+  const mobilePlainOperationNames = ['SESSION_UPDATES_SUBSCRIPTION', 'QUEUE_UPDATES_SUBSCRIPTION'] as const;
 
   const operationEntries: Array<[string, string]> = mobilePlainOperationNames.map((constName) => [
     constName,
@@ -216,49 +377,6 @@ describe('mobile plain-string subscription documents validate against the execut
   }
 });
 
-// Regression guard for #4494. `CLIMB_SEARCH_FIELDS` — the selection set behind
-// SEARCH_CLIMBS, which is how every climb reaches the Climbs list and, through
-// it, the play drawer — deliberately omitted `description` on the premise that
-// "no list UI renders them". The play drawer DOES render it now (setter notes),
-// so re-slimming the list would silently blank that section for every climb
-// opened from search while leaving deep-linked climbs fine. Same technique as
-// queue-climb-field-contract.test.ts: read the hand-maintained template out of
-// mobile's source and assert on the parsed field set.
-describe('CLIMB_SEARCH_FIELDS carries the fields the play drawer renders', () => {
-  // The shared document nests the list under `searchClimbs { climbs { ... } }`,
-  // so collect by the `climbs` parent rather than the `climb` one climbFieldNames uses.
-  function searchResultClimbFields(operationSource: string): Set<string> {
-    const fields = new Set<string>();
-    visit(parse(operationSource), {
-      Field(node) {
-        if (node.name.value !== 'climbs' || !node.selectionSet) return;
-        for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
-        }
-      },
-    });
-    return fields;
-  }
-
-  const mobileSearchFields = climbFieldNames(
-    `{ climb { ${extractTemplateConst(readMobileOperationsSource(), 'CLIMB_SEARCH_FIELDS')} } }`,
-  );
-  const sharedSearchFields = searchResultClimbFields(publicOperations.SEARCH_CLIMBS);
-
-  it('both copies select a non-empty field set', () => {
-    expect(mobileSearchFields.size).toBeGreaterThan(0);
-    expect(sharedSearchFields.size).toBeGreaterThan(0);
-  });
-
-  it('mobile selects description, so the play drawer can show the setter notes (#4494)', () => {
-    expect(mobileSearchFields.has('description')).toBe(true);
-  });
-
-  it('the shared search operation selects description too, so a future web caller starts correct', () => {
-    expect(sharedSearchFields.has('description')).toBe(true);
-  });
-});
-
 // The server half of this contract is guarded by resolver-climb-fields.test.ts.
 // This is the client half, and it is the half the user sees: a resolver can
 // project `characteristics` perfectly and the play drawer still prints "Matching
@@ -270,13 +388,24 @@ describe('CLIMB_SEARCH_FIELDS carries the fields the play drawer renders', () =>
 // description convention — a no-op on Woods and MoonBoard — whenever the parent
 // did not select `characteristics`.
 describe('climb-list documents select the rule fields the play drawer renders', () => {
+  // #4494: Search results populate setter notes in the play drawer without a second query.
+  it('selects the setter notes and controller route for every search result', () => {
+    const fields = climbsSelectionFields(publicOperations.SEARCH_CLIMBS);
+    expect(fields.has('description')).toBe(true);
+    expect(fields.has('controllerRouteUuid')).toBe(true);
+  });
+
   function climbsSelectionFields(operationSource: string): Set<string> {
     const fields = new Set<string>();
     visit(parse(operationSource), {
       Field(node) {
-        if (node.name.value !== 'climbs' || !node.selectionSet) return;
+        if (node.name.value !== 'climbs' || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });
@@ -286,6 +415,7 @@ describe('climb-list documents select the rule fields the play drawer renders', 
   // Every document that returns a full Climb list a client opens the play drawer
   // from without refetching. Add new ones here.
   const documents: [string, string][] = [
+    ['SEARCH_CLIMBS', publicOperations.SEARCH_CLIMBS],
     ['GET_USER_FAVORITE_CLIMBS', publicOperations.GET_USER_FAVORITE_CLIMBS],
     ['GET_PLAYLIST_CLIMBS', publicOperations.GET_PLAYLIST_CLIMBS],
     ['GET_SMART_PLAYLIST', publicOperations.GET_SMART_PLAYLIST],
@@ -307,9 +437,13 @@ describe('climb-list documents select the rule fields the play drawer renders', 
     const fields = new Set<string>();
     visit(parse(publicOperations.SIMILAR_CLIMBS_QUERY), {
       Field(node) {
-        if (node.name.value !== 'similarClimbs' || !node.selectionSet) return;
+        if (node.name.value !== 'similarClimbs' || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });
@@ -396,9 +530,13 @@ describe('mobile QUEUE_UPDATES_SUBSCRIPTION selects the same PlaybackStateChange
     const fields = new Set<string>();
     visit(parse(operationSource), {
       InlineFragment(node) {
-        if (node.typeCondition?.name.value !== typeName || !node.selectionSet) return;
+        if (node.typeCondition?.name.value !== typeName || !node.selectionSet) {
+          return;
+        }
         for (const selection of node.selectionSet.selections) {
-          if (selection.kind === 'Field') fields.add(selection.name.value);
+          if (selection.kind === 'Field') {
+            fields.add(selection.name.value);
+          }
         }
       },
     });

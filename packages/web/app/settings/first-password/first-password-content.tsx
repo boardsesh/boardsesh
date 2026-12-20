@@ -30,9 +30,13 @@ export default function FirstPasswordContent({ email }: { email: string }) {
     try {
       const answer = await postAccountSecurity(`${FIRST_PASSWORD_PATH}/request`);
       const refusal = refusalOf(answer);
-      if (answerStatus(answer) === 'sent') setPhase('sent');
-      else if (refusal?.code === 'not_eligible' || refusal?.code === 'already_set') setPhase('notEligible');
-      else setPhase('tryAgainSoon');
+      if (answerStatus(answer) === 'sent') {
+        setPhase('sent');
+      } else if (refusal?.code === 'not_eligible' || refusal?.code === 'already_set') {
+        setPhase('notEligible');
+      } else {
+        setPhase('tryAgainSoon');
+      }
     } catch {
       setPhase('tryAgainSoon');
     } finally {

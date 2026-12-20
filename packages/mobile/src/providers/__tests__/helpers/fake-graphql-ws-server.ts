@@ -15,7 +15,7 @@ export function createFakeGraphqlWsServer() {
   type OperationRecord = {
     connectionId: string;
     operationName: string;
-    outcome: 'ok' | 'not_in_session' | 'subscribed' | 'held';
+    outcome: 'ok' | 'not_in_session' | 'subscribed' | 'held' | 'rate_limited';
   };
   type WireQueueItem = { uuid: string; climb: Record<string, unknown> };
   type ClientFrame = {
@@ -64,6 +64,10 @@ export function createFakeGraphqlWsServer() {
     holdNextSetCurrentClimb: null as null | 'unapplied' | 'applied',
     /** How long a JoinSession takes to bind its connection; 0 binds it at once. */
     joinLatencyMs: 0,
+    dropNextConfirmedJoinReply: false,
+    holdNextJoinReply: null as ((variables: Record<string, unknown>, reply: () => void) => void) | null,
+    holdNextJoin: null as ((complete: () => void) => void) | null,
+    rateLimitNextJoin: false,
   };
 
   function lowerFirst(name: string): string {
@@ -101,7 +105,9 @@ export function createFakeGraphqlWsServer() {
       this.url = url.toString();
       sockets.push(this);
       setTimeout(() => {
-        if (this.readyState !== 0) return;
+        if (this.readyState !== 0) {
+          return;
+        }
         this.readyState = 1;
         this.onopen?.({} as Event);
       }, 0);
@@ -121,11 +127,15 @@ export function createFakeGraphqlWsServer() {
         this.liveSubscriptions.delete(frame.id);
         return;
       }
-      if (frame.type === 'subscribe' && frame.id) this.handleOperation(frame.id, frame.payload ?? {});
+      if (frame.type === 'subscribe' && frame.id) {
+        this.handleOperation(frame.id, frame.payload ?? {});
+      }
     }
 
     close(code = 1000, reason = ''): void {
-      if (this.readyState >= 2) return;
+      if (this.readyState >= 2) {
+        return;
+      }
       this.readyState = 2;
       setTimeout(() => {
         this.readyState = 3;
@@ -137,10 +147,11 @@ export function createFakeGraphqlWsServer() {
     addEventListener(): void {}
     removeEventListener(): void {}
 
-    completeJoin(id: string, variables: Record<string, unknown>): void {
+    completeJoin(id: string, variables: Record<string, unknown>, operationName = 'JoinSession'): void {
       this.joinedSessionId = typeof variables.sessionId === 'string' ? variables.sessionId : null;
-      operations.push({ connectionId: this.connectionId, operationName: 'JoinSession', outcome: 'ok' });
-      this.deliverLater([
+      operations.push({ connectionId: this.connectionId, operationName, outcome: 'ok' });
+      const holdReply = operationName === 'JoinSession' ? queueFeed.holdNextJoinReply : null;
+      const replies = [
         {
           id,
           type: 'next',
@@ -152,27 +163,63 @@ export function createFakeGraphqlWsServer() {
                 clientId: 'client-self',
                 isLeader: true,
                 lastConnectedBoardSerial: null,
-                boardPath: '/kilter/1/10/1,2/40/list',
+                boardPath: holdReply ? variables.boardPath : '/kilter/1/10/1,2/40/list',
                 users: [],
               },
             },
           },
         },
         { id, type: 'complete' },
-      ]);
+      ];
+      if (holdReply) {
+        queueFeed.holdNextJoinReply = null;
+        holdReply(variables, () => this.deliverLater(replies));
+      } else {
+        this.deliverLater(replies);
+      }
     }
 
     private handleOperation(id: string, payload: { query?: string; variables?: Record<string, unknown> }): void {
       const operationName = /\b(?:mutation|subscription|query)\s+(\w+)/.exec(payload.query ?? '')?.[1] ?? 'Anonymous';
       const variables = payload.variables ?? {};
+      if (operationName === 'JoinConfirmedSession') {
+        if (queueFeed.dropNextConfirmedJoinReply) {
+          queueFeed.dropNextConfirmedJoinReply = false;
+          this.joinedSessionId = typeof variables.sessionId === 'string' ? variables.sessionId : null;
+          operations.push({ connectionId: this.connectionId, operationName, outcome: 'held' });
+          return;
+        }
+        this.completeJoin(id, variables, operationName);
+        return;
+      }
       if (operationName === 'JoinSession') {
+        if (queueFeed.rateLimitNextJoin) {
+          queueFeed.rateLimitNextJoin = false;
+          operations.push({ connectionId: this.connectionId, operationName, outcome: 'rate_limited' });
+          this.deliverLater([
+            {
+              id,
+              type: 'error',
+              payload: [{ message: 'Rate limit exceeded', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 2 } }],
+            },
+          ]);
+          return;
+        }
+        if (queueFeed.holdNextJoin) {
+          const hold = queueFeed.holdNextJoin;
+          queueFeed.holdNextJoin = null;
+          hold(() => this.completeJoin(id, variables));
+          return;
+        }
         if (queueFeed.joinLatencyMs > 0) {
           // A slow JOIN: the connection is bound only once it completes, so a
           // mutation that arrives first is refused, as on the real backend once
           // its ~350 ms reconnect grace runs out.
           const latencyMs = queueFeed.joinLatencyMs;
           setTimeout(() => {
-            if (this.readyState !== 1) return;
+            if (this.readyState !== 1) {
+              return;
+            }
             this.completeJoin(id, variables);
           }, latencyMs);
           return;
@@ -237,9 +284,13 @@ export function createFakeGraphqlWsServer() {
         queueFeed.sequence += 1;
         const { sequence } = queueFeed;
         for (const socket of sockets) {
-          if (socket.readyState !== 1) continue;
+          if (socket.readyState !== 1) {
+            continue;
+          }
           for (const [subscriptionId, name] of socket.liveSubscriptions) {
-            if (name !== 'QueueUpdates') continue;
+            if (name !== 'QueueUpdates') {
+              continue;
+            }
             socket.deliverLater([
               {
                 id: subscriptionId,
@@ -271,7 +322,9 @@ export function createFakeGraphqlWsServer() {
     deliverLater(messages: Array<Record<string, unknown>>): void {
       setTimeout(() => {
         for (const message of messages) {
-          if (this.readyState !== 1) return;
+          if (this.readyState !== 1) {
+            return;
+          }
           this.onmessage?.({ data: JSON.stringify(message) } as MessageEvent);
         }
       }, 0);
@@ -308,6 +361,10 @@ export function createFakeGraphqlWsServer() {
       queueFeed.current = null;
       queueFeed.holdNextSetCurrentClimb = null;
       queueFeed.joinLatencyMs = 0;
+      queueFeed.dropNextConfirmedJoinReply = false;
+      queueFeed.holdNextJoinReply = null;
+      queueFeed.holdNextJoin = null;
+      queueFeed.rateLimitNextJoin = false;
     },
   };
 }

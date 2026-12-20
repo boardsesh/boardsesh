@@ -162,20 +162,28 @@ export function watchAccountCreatedAt(
   let rereadTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-    if (!isProfileQueryKey(event.query.queryKey)) return;
+    if (!isProfileQueryKey(event.query.queryKey)) {
+      return;
+    }
     if (event.type === 'removed') {
       finish(null);
       return;
     }
-    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    if (event.type !== 'updated' || event.action.type !== 'success') {
+      return;
+    }
     const cachedProfile: GetProfileQueryResponse | undefined = event.query.state.data;
     const createdAt = cachedProfile?.profile?.createdAt;
-    if (createdAt) finish(createdAt);
+    if (createdAt) {
+      finish(createdAt);
+    }
   });
   const lateTimeoutId = setTimeout(() => finish(null), lateMs);
 
   function finish(createdAt: string | null): void {
-    if (finished) return;
+    if (finished) {
+      return;
+    }
     finished = true;
     unsubscribe();
     clearTimeout(lateTimeoutId);
@@ -197,9 +205,13 @@ export function watchAccountCreatedAt(
           rereadTimeoutId = setTimeout(resolve, rereadDelayMs);
         });
       }
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       const read = await readProfileOnce(queryClient);
-      if (finished) return;
+      if (finished) {
+        return;
+      }
       // A fresh cached profile is reused without a fetch, so no cache event
       // fires for it: take the answer straight from the entry.
       if (read === 'ok') {
@@ -216,7 +228,9 @@ export function watchAccountCreatedAt(
   });
   const quick = Promise.race([settled, quickDeadline]).then((createdAt) => {
     clearTimeout(quickTimeoutId);
-    if (createdAt) return { createdAt, read: 'ok' as const };
+    if (createdAt) {
+      return { createdAt, read: 'ok' as const };
+    }
     return { createdAt: null, read: lastMiss ?? ('timeout' as const) };
   });
 
@@ -249,9 +263,13 @@ export function trackLoginSucceeded(
         { timestamp: signedInAt },
       ),
     );
-    if (createdAt) return;
+    if (createdAt) {
+      return;
+    }
     void watch.settled.then((lateCreatedAt) => {
-      if (!lateCreatedAt) return;
+      if (!lateCreatedAt) {
+        return;
+      }
       captureWhenReady(() =>
         track(
           SHARED_EVENTS.LoginAccountAgeResolved,

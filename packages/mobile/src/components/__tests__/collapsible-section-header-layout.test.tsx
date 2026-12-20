@@ -23,8 +23,12 @@ import { createElement, type ReactNode } from 'react';
 type StyleProp = Record<string, unknown> | Array<Record<string, unknown> | undefined | false> | undefined;
 
 function flattenStyle(style: StyleProp): Record<string, unknown> {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map((entry) => (entry ? flattenStyle(entry) : {})));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map((entry) => (entry ? flattenStyle(entry) : {})));
+  }
   return style;
 }
 
@@ -90,7 +94,9 @@ async function renderHeader() {
   const spans = Array.from(container.querySelectorAll('span'));
   const styleOf = (text: string) => {
     const node = spans.find((span) => span.textContent === text);
-    if (!node) throw new Error(`No <span> rendered for ${JSON.stringify(text)}`);
+    if (!node) {
+      throw new Error(`No <span> rendered for ${JSON.stringify(text)}`);
+    }
     return JSON.parse(node.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
   };
   const chevron = container.querySelector('i[data-icon="chevron.down"]');

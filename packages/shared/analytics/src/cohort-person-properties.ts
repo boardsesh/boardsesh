@@ -21,9 +21,18 @@ export type CohortPersonProperties = {
 
 // setOnce here is an immutable fact (account-created date) that must survive later runs unchanged.
 export function buildCohortPersonProperties(input: CohortProfileInput): CohortPersonProperties {
+  const resolveRole = () => {
+    if (input.isTester === null) {
+      return undefined;
+    }
+    if (input.isTester) {
+      return 'tester' as const;
+    }
+    return 'user' as const;
+  };
   return {
     set: {
-      role: input.isTester === null ? undefined : input.isTester ? 'tester' : 'user',
+      role: resolveRole(),
       email: input.email ?? undefined,
       primary_board: input.primaryBoard ?? undefined,
       favorite_count: input.favoriteCount ?? undefined,

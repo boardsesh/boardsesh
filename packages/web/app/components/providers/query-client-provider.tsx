@@ -5,7 +5,7 @@ import { hydrate, QueryClient, type Query, useQueryClient } from '@tanstack/reac
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useSession } from 'next-auth/react';
 import { revokeWebPrivacySnapshots } from '@/app/lib/privacy-client';
-import { CNC_CONFIGURATOR_DRAFT_KEY } from '@/app/build-plans/configurator/configurator-state';
+import { CNC_CONFIGURATOR_DRAFT_KEY } from '@/app/build-plans/configurator/draft-key';
 import { createIdbPersister, PERSIST_MAX_AGE_MS } from '@/app/lib/react-query-idb-persister';
 import { removePreference } from '@/app/lib/user-preferences-db';
 import { browserSessionGuard, shouldRetryQuery } from '@/app/lib/auth/session-guard';
@@ -37,8 +37,12 @@ export default function QueryClientProvider({ children }: QueryClientProviderPro
     createIdbPersister({
       // The checks persistQueryClientRestore makes before it hydrates.
       restoreLate: (persisted) => {
-        if (!persisted.timestamp || Date.now() - persisted.timestamp > PERSIST_MAX_AGE_MS) return;
-        if (persisted.buster !== PERSIST_BUSTER) return;
+        if (!persisted.timestamp || Date.now() - persisted.timestamp > PERSIST_MAX_AGE_MS) {
+          return;
+        }
+        if (persisted.buster !== PERSIST_BUSTER) {
+          return;
+        }
         hydrate(queryClient, persisted.clientState);
       },
     }),
@@ -117,9 +121,15 @@ export function SessionCacheBuster({ persister, sessionUserId }: SessionCacheBus
     const previous = lastUserIdRef.current;
     lastUserIdRef.current = sessionUserId;
 
-    if (previous === undefined) return;
-    if (previous === sessionUserId) return;
-    if (previous === null) return;
+    if (previous === undefined) {
+      return;
+    }
+    if (previous === sessionUserId) {
+      return;
+    }
+    if (previous === null) {
+      return;
+    }
 
     void clearViewerState(queryClient, persister);
   }, [queryClient, persister, sessionUserId]);

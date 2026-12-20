@@ -29,11 +29,15 @@ import { Keyboard, LayoutAnimation, Platform, type KeyboardEvent } from 'react-n
 export function useKeyboardHeight(enabled = true): number {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) {
+      return undefined;
+    }
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const animate = (event: KeyboardEvent | undefined) => {
-      if (Platform.OS !== 'ios' || !event) return;
+      if (Platform.OS !== 'ios' || !event) {
+        return;
+      }
       // RCTLayoutAnimation's minimum accepted duration is 10ms.
       const duration = Math.max(event.duration ?? 0, 10);
       LayoutAnimation.configureNext({ duration, update: { duration, type: 'keyboard' } });

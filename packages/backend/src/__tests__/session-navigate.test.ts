@@ -79,7 +79,9 @@ function makeRequest(opts: { method: string; body?: unknown; authHeader?: string
   emitter.method = opts.method;
   emitter.url = '/api/session/navigate';
   emitter.headers = {};
-  if (opts.authHeader) emitter.headers.authorization = opts.authHeader;
+  if (opts.authHeader) {
+    emitter.headers.authorization = opts.authHeader;
+  }
   emitter.destroy = vi.fn();
   setImmediate(() => {
     if (opts.body !== undefined) {
@@ -106,10 +108,14 @@ function makeResponse(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;

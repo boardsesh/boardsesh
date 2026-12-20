@@ -42,6 +42,8 @@ export function makeAutoOfflineBoardsToggle(deps: AutoOfflineBoardsToggleDeps): 
     deps.rememberDownloadAllTap();
     deps.trackDownloadAllTapped({ boardCount, offlineEngineEnabled: deps.isOfflineEngineEnabled() });
     // Nothing to say when every board is already on the phone.
-    if (boardCount > 0) deps.showToast(deps.downloadingMessage(boardCount));
+    if (boardCount > 0) {
+      deps.showToast(deps.downloadingMessage(boardCount));
+    }
   };
 }

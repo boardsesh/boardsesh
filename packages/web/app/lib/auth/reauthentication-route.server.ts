@@ -34,12 +34,18 @@ function redirect(publicOrigin: string, path: string, setCookie: string): Respon
  */
 export async function routeReauthentication(request: NextRequest, action: string): Promise<Response> {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'legacy') return json(404, { error: 'not_found' });
-  if (mode.kind === 'unavailable') return json(503, { status: 'unavailable' });
+  if (mode.kind === 'legacy') {
+    return json(404, { error: 'not_found' });
+  }
+  if (mode.kind === 'unavailable') {
+    return json(503, { status: 'unavailable' });
+  }
   const publicOrigin = resolvePublicAuthOrigin() ?? request.nextUrl.origin;
   // The raw Cookie header, never bridging and never writing a session cookie.
   const resolution = await resolveBrowserSession(request, mode.cookies, { bridges: false, bucket: 'session-read' });
-  if (resolution.kind === 'unavailable') return json(503, { status: 'unavailable' });
+  if (resolution.kind === 'unavailable') {
+    return json(503, { status: 'unavailable' });
+  }
   const session =
     resolution.kind === 'active'
       ? { user: { id: resolution.session.userId }, authSessionId: resolution.session.authSessionId }
@@ -48,16 +54,22 @@ export async function routeReauthentication(request: NextRequest, action: string
 
   if (action === 'start' && request.method === 'POST') {
     const site = request.headers.get('sec-fetch-site');
-    if (request.headers.get('origin') !== publicOrigin || (site !== null && site !== 'same-origin'))
+    if (request.headers.get('origin') !== publicOrigin || (site !== null && site !== 'same-origin')) {
       return json(403, { error: 'origin_refused' });
+    }
     const viewerChanged = requireExpectedViewer(request, session, {
       route: '/api/auth/reauthenticate/start',
       missing: 'reject',
     });
-    if (viewerChanged) return viewerChanged;
-    if (resolution.kind === 'legacy-answer')
+    if (viewerChanged) {
+      return viewerChanged;
+    }
+    if (resolution.kind === 'legacy-answer') {
       return json(403, { status: 'refused', outcome: 'canonical_session_required' });
-    if (!userId) return json(401, { status: 'signed_out' });
+    }
+    if (!userId) {
+      return json(401, { status: 'signed_out' });
+    }
     let body: unknown;
     try {
       body = await request.json();
@@ -81,10 +93,13 @@ export async function routeReauthentication(request: NextRequest, action: string
   if (action === 'return' && request.method === 'GET') {
     const record = readReauthenticationCookie(request.headers.get('cookie'), mode.cookies);
     const clear = clearReauthenticationCookie(mode.cookies);
-    if (!record) return redirect(publicOrigin, '/auth/reauthenticate?outcome=expired', clear);
+    if (!record) {
+      return redirect(publicOrigin, '/auth/reauthenticate?outcome=expired', clear);
+    }
     // Another account came back (Google offered a different one): never forward.
-    if (!userId || userId !== record.startedAs)
+    if (!userId || userId !== record.startedAs) {
       return redirect(publicOrigin, '/auth/reauthenticate?outcome=other_account', clear);
+    }
     return redirect(publicOrigin, record.returnTo, clear);
   }
   return json(404, { error: 'not_found' });

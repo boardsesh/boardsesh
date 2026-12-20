@@ -19,8 +19,12 @@
  * the whole aggregate.
  */
 export function parsePostgresUtcTimestamp(timestamp: string | Date | null | undefined): string | null {
-  if (!timestamp) return null;
-  if (timestamp instanceof Date) return Number.isNaN(timestamp.getTime()) ? null : timestamp.toISOString();
+  if (!timestamp) {
+    return null;
+  }
+  if (timestamp instanceof Date) {
+    return Number.isNaN(timestamp.getTime()) ? null : timestamp.toISOString();
+  }
   const isoLikeTimestamp = timestamp.includes('T') ? timestamp : timestamp.replace(' ', 'T');
   const zonedTimestamp = /(?:Z|[+-]\d{2}:?\d{2})$/.test(isoLikeTimestamp) ? isoLikeTimestamp : `${isoLikeTimestamp}Z`;
   const parsed = new Date(zonedTimestamp);

@@ -73,7 +73,9 @@ export function buildEarlyUpdatesSection(
           hapticSelection();
           void setEarlyUpdatesChoice(next, environment)
             .then((outcome) => {
-              if (outcome === 'deferred' || outcome === 'blocked') onDeferred(next);
+              if (outcome === 'deferred' || outcome === 'blocked') {
+                onDeferred(next);
+              }
             })
             .catch((error: unknown) => onError?.(error))
             .finally(() => onBusyChange?.(false));

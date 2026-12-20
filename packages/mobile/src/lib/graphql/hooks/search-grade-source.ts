@@ -31,8 +31,12 @@ export function withGradeSource<TInput extends ClimbSearchInput>(
   boardseshGradesActive: boolean,
 ): TInput {
   const gradeSourceMatters = !!input.minGrade || !!input.maxGrade || input.sortBy === 'difficulty';
-  if (boardseshGradesActive && gradeSourceMatters) return { ...input, gradeSource: 'BOARDSESH' };
-  if (input.gradeSource === undefined) return input;
+  if (boardseshGradesActive && gradeSourceMatters) {
+    return { ...input, gradeSource: 'BOARDSESH' };
+  }
+  if (input.gradeSource === undefined) {
+    return input;
+  }
   const { gradeSource: _ignoredGradeSource, ...inputWithoutGradeSource } = input;
   return inputWithoutGradeSource as TInput;
 }

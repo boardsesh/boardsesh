@@ -82,18 +82,26 @@ export async function newerLegacyLogin(
   active: ActiveWebSession,
   cookieKind: BrowserSessionCookieKind,
 ): Promise<LegacyPresented | undefined> {
-  if (cookieKind === 'login' && active.authenticatedAt === null) return undefined;
+  if (cookieKind === 'login' && active.authenticatedAt === null) {
+    return undefined;
+  }
   const legacy = await readRequestLegacyCookie(request);
-  if (legacy.kind !== 'legacy' || legacy.cookieName !== sessionCookieName()) return undefined;
+  if (legacy.kind !== 'legacy' || legacy.cookieName !== sessionCookieName()) {
+    return undefined;
+  }
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return undefined;
+  if (!secret) {
+    return undefined;
+  }
   let claims: Awaited<ReturnType<typeof decode>>;
   try {
     claims = await decode({ token: legacy.presented.credential, secret });
   } catch {
     return undefined;
   }
-  if (!claims) return undefined;
+  if (!claims) {
+    return undefined;
+  }
   return legacyClaimsWin(claims, active, cookieKind) ? legacy.presented : undefined;
 }
 
@@ -129,7 +137,9 @@ async function bridgeLegacyLogin(
   const clientKey = trustedClientRateLimitKey(request);
   const limitKey = `${BRIDGE_LIMIT_PREFIXES[bucket]}${writesNoCookie ? '-cookieless' : ''}:${clientKey}`;
   const limit = writesNoCookie ? COOKIELESS_BRIDGES_PER_CLIENT : BRIDGES_PER_CLIENT;
-  if (checkRateLimit(limitKey, limit, BRIDGE_WINDOW_MS).limited) return { kind: 'failed' };
+  if (checkRateLimit(limitKey, limit, BRIDGE_WINDOW_MS).limited) {
+    return { kind: 'failed' };
+  }
   const client = createWebSessionCommandClient();
   let bridged: Awaited<ReturnType<typeof client.bridge>>;
   try {
@@ -137,7 +147,9 @@ async function bridgeLegacyLogin(
   } catch {
     return { kind: 'failed' };
   }
-  if (bridged.status === 'denied') return { kind: 'denied' };
+  if (bridged.status === 'denied') {
+    return { kind: 'denied' };
+  }
   // The answer comes from the backend's own read of the bridged session, so it
   // is exactly what every later read of the bridged cookie answers.
   let read: Awaited<ReturnType<typeof client.read>>;
@@ -146,7 +158,9 @@ async function bridgeLegacyLogin(
   } catch {
     return { kind: 'failed' };
   }
-  if (read.status !== 'active' || read.session.authSessionId !== bridged.session.sessionId) return { kind: 'mismatch' };
+  if (read.status !== 'active' || read.session.authSessionId !== bridged.session.sessionId) {
+    return { kind: 'mismatch' };
+  }
   return { kind: 'bridged', session: read.session, token: bridged.session.token };
 }
 
@@ -215,60 +229,86 @@ export async function resolveBrowserSession(
     return { kind: 'unavailable' };
   }
   // A conflicted cookie, or a legacy cookie no command accepts, is signed out.
-  if (session.kind === 'conflicted') return { kind: 'signed-out', reason: 'conflicted', clears: 'none' };
-  if (session.kind === 'oversized-legacy') return { kind: 'signed-out', reason: 'oversized', clears: 'none' };
-  if (session.kind === 'none') return { kind: 'signed-out', reason: 'no-cookie', clears: 'none' };
+  if (session.kind === 'conflicted') {
+    return { kind: 'signed-out', reason: 'conflicted', clears: 'none' };
+  }
+  if (session.kind === 'oversized-legacy') {
+    return { kind: 'signed-out', reason: 'oversized', clears: 'none' };
+  }
+  if (session.kind === 'none') {
+    return { kind: 'signed-out', reason: 'no-cookie', clears: 'none' };
+  }
   if (session.kind === 'legacy') {
     // A legacy cookie under a name this deployment does not write (the plain
     // name in a secure context) is signed out everywhere, as NextAuth reads
     // only the `__Secure-` name in production today (#7792 review, M4a).
-    if (session.cookieName !== sessionCookieName()) return { kind: 'signed-out', reason: 'no-cookie', clears: 'none' };
-    if (!bridges) return { kind: 'legacy-answer' };
+    if (session.cookieName !== sessionCookieName()) {
+      return { kind: 'signed-out', reason: 'no-cookie', clears: 'none' };
+    }
+    if (!bridges) {
+      return { kind: 'legacy-answer' };
+    }
     // A first-party cookie that does not verify (another secret, a bad
     // signature) beside a valid legacy cookie: a legacy-only browser that may
     // never get a cookie written (M4b). It is bridged without one; a denial is
     // signed out with nothing cleared, and an outage is an outage.
     const writesNoCookie = carriesFirstPartyCookie(request);
     const outcome = await bridgeLegacyLogin(request, session.presented, bucket, writesNoCookie);
-    if (outcome.kind === 'bridged')
+    if (outcome.kind === 'bridged') {
       return writesNoCookie
         ? { kind: 'active', session: outcome.session, token: outcome.token }
         : { kind: 'active', session: outcome.session, token: outcome.token, bridged: { replaces: 'nothing' } };
-    if (outcome.kind === 'denied')
+    }
+    if (outcome.kind === 'denied') {
       return { kind: 'signed-out', reason: 'bridge-denied', clears: writesNoCookie ? 'none' : 'legacy' };
-    if (outcome.kind === 'mismatch') return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+    }
+    if (outcome.kind === 'mismatch') {
+      return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+    }
     return writesNoCookie ? { kind: 'unavailable' } : { kind: 'legacy-answer' };
   }
   let active: ActiveWebSession;
   try {
     const read = await createWebSessionCommandClient().read(session.presented);
-    if (read.status === 'signed-out') return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+    if (read.status === 'signed-out') {
+      return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+    }
     active = read.session;
-    if (active.user.id !== active.userId) return { kind: 'unavailable' };
+    if (active.user.id !== active.userId) {
+      return { kind: 'unavailable' };
+    }
   } catch {
     return { kind: 'unavailable' };
   }
   const fromCookie: BrowserSessionResolution = { kind: 'active', session: active, token: session.presented.token };
-  if (!bridges) return fromCookie;
+  if (!bridges) {
+    return fromCookie;
+  }
   let newer: Awaited<ReturnType<typeof newerLegacyLogin>>;
   try {
     newer = await newerLegacyLogin(request, active, session.cookieKind);
   } catch {
     newer = undefined;
   }
-  if (!newer) return fromCookie;
+  if (!newer) {
+    return fromCookie;
+  }
   const outcome = await bridgeLegacyLogin(request, newer, bucket);
-  if (outcome.kind === 'bridged')
+  if (outcome.kind === 'bridged') {
     return {
       kind: 'active',
       session: outcome.session,
       token: outcome.token,
       bridged: { replaces: session.cookieKind },
     };
+  }
   // The newer login ended: signed out, never back to the stale session.
-  if (outcome.kind === 'denied')
+  if (outcome.kind === 'denied') {
     return { kind: 'signed-out', reason: 'bridge-denied', clears: 'first-party-and-legacy' };
-  if (outcome.kind === 'mismatch') return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+  }
+  if (outcome.kind === 'mismatch') {
+    return { kind: 'signed-out', reason: 'session-ended', clears: 'none' };
+  }
   // A failed bridge keeps this request's answer; the next read retries.
   return { kind: 'active', session: active, token: session.presented.token, newerLegacyLoginUnresolved: true };
 }
@@ -289,8 +329,12 @@ export async function sessionReadAnswer(
   resolution: BrowserSessionResolution,
   legacyRoute: () => Promise<Response>,
 ): Promise<Response> {
-  if (resolution.kind === 'unavailable') return unavailableCredentialResponse();
-  if (resolution.kind === 'legacy-answer') return withoutSessionSetCookies(await legacyRoute());
+  if (resolution.kind === 'unavailable') {
+    return unavailableCredentialResponse();
+  }
+  if (resolution.kind === 'legacy-answer') {
+    return withoutSessionSetCookies(await legacyRoute());
+  }
   if (resolution.kind === 'signed-out') {
     const ended = resolution.reason === 'session-ended';
     const answer = NextResponse.json(
@@ -298,17 +342,23 @@ export async function sessionReadAnswer(
       { headers: ended ? { ...PRIVATE, [CREDENTIAL_AUTHORITY_HEADER]: 'denied' } : PRIVATE },
     );
     const carriedNames = request.cookies.getAll().map((requestCookie) => requestCookie.name);
-    if (resolution.clears === 'first-party-and-legacy')
-      for (const clear of signOutBrowserSessionCookieClears(cookies, carriedNames))
+    if (resolution.clears === 'first-party-and-legacy') {
+      for (const clear of signOutBrowserSessionCookieClears(cookies, carriedNames)) {
         answer.headers.append('Set-Cookie', clear);
-    if (resolution.clears !== 'none') appendSignOutSessionCookieClears(answer, carriedNames);
+      }
+    }
+    if (resolution.clears !== 'none') {
+      appendSignOutSessionCookieClears(answer, carriedNames);
+    }
     return answer;
   }
   const answer = NextResponse.json(sessionJson(resolution.session), { headers: PRIVATE });
-  if (resolution.bridged)
+  if (resolution.bridged) {
     for (const setCookie of bridgedSessionCookies(cookies, resolution.token, resolution.session.authSessionId, {
       replacesLoginCookie: resolution.bridged.replaces === 'login',
-    }))
+    })) {
       answer.headers.append('Set-Cookie', setCookie);
+    }
+  }
   return answer;
 }

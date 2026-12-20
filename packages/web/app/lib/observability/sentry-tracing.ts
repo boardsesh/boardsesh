@@ -126,7 +126,9 @@ export type TraceSamplingRequest = {
  */
 export function resolveSampledRequestPath({ name, url }: TraceSamplingRequest): string {
   const candidatePath = url ?? stripLeadingMethod(name);
-  if (!candidatePath) return '';
+  if (!candidatePath) {
+    return '';
+  }
 
   // `new URL` with a base handles absolute and relative alike, and strips the
   // query and fragment for us. An unparseable value falls through to a manual
@@ -141,14 +143,18 @@ export function resolveSampledRequestPath({ name, url }: TraceSamplingRequest): 
 
 /** Uppercased HTTP method, preferring an explicit one over the span name's prefix. */
 export function resolveSampledRequestMethod({ name, method }: TraceSamplingRequest): string {
-  if (method) return method.toUpperCase();
+  if (method) {
+    return method.toUpperCase();
+  }
 
   const firstToken = name?.split(' ')[0]?.toUpperCase();
   return firstToken && HTTP_METHODS.has(firstToken) ? firstToken : '';
 }
 
 function stripLeadingMethod(name: string | undefined): string {
-  if (!name) return '';
+  if (!name) {
+    return '';
+  }
 
   const [firstToken, ...rest] = name.split(' ');
   return HTTP_METHODS.has(firstToken.toUpperCase()) ? rest.join(' ') : name;
@@ -173,10 +179,16 @@ export function resolveWebTracesSampleRate(request: TraceSamplingRequest): numbe
   const path = resolveSampledRequestPath(request);
   const method = resolveSampledRequestMethod(request);
 
-  if (path === SENTRY_TUNNEL_PATH && (method === 'POST' || method === '')) return 0;
-  if (path === HEALTH_PATH || path.startsWith(`${HEALTH_PATH}/`)) return 0;
+  if (path === SENTRY_TUNNEL_PATH && (method === 'POST' || method === '')) {
+    return 0;
+  }
+  if (path === HEALTH_PATH || path.startsWith(`${HEALTH_PATH}/`)) {
+    return 0;
+  }
 
-  if (CLIMB_VIEW_PATH.test(path)) return CLIMB_VIEW_TRACES_SAMPLE_RATE;
+  if (CLIMB_VIEW_PATH.test(path)) {
+    return CLIMB_VIEW_TRACES_SAMPLE_RATE;
+  }
 
   return WEB_SERVER_TRACES_SAMPLE_RATE;
 }
@@ -267,7 +279,9 @@ export type RedactableSpan = {
 export function stripSensitiveQueryString(rawUrl: string): string {
   const recoverySafe = redactPasswordRecoveryUrls(rawUrl);
   const queryStart = recoverySafe.indexOf('?');
-  if (queryStart === -1) return recoverySafe;
+  if (queryStart === -1) {
+    return recoverySafe;
+  }
 
   let parsedUrl: URL;
   try {
@@ -299,7 +313,9 @@ export function redactSensitiveSpanUrls<TSpan extends RedactableSpan>(span: TSpa
   const recoverySafe = scrubPasswordRecoveryEvent(span);
   for (const attributeKey of SENSITIVE_URL_SPAN_ATTRIBUTE_KEYS) {
     const rawUrl = recoverySafe.data[attributeKey];
-    if (typeof rawUrl !== 'string') continue;
+    if (typeof rawUrl !== 'string') {
+      continue;
+    }
 
     const strippedUrl = stripSensitiveQueryString(rawUrl);
     if (strippedUrl !== rawUrl) {
@@ -345,7 +361,9 @@ export type RailwayTaggableEvent = {
  */
 export function tagRailwayRequestId<TEvent extends RailwayTaggableEvent>(event: TEvent): TEvent {
   const requestId = event.request?.headers?.[RAILWAY_REQUEST_ID_HEADER];
-  if (typeof requestId !== 'string' || requestId.length === 0) return event;
+  if (typeof requestId !== 'string' || requestId.length === 0) {
+    return event;
+  }
 
   event.tags = { ...event.tags, [RAILWAY_REQUEST_ID_TAG]: requestId };
   return event;

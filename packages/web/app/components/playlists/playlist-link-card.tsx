@@ -23,6 +23,8 @@ export type PlaylistLinkCardProps = {
   layoutId?: number | null;
   color?: string;
   icon?: string;
+  /** Who made it, printed as "by {name}". Leave out for generated lists. */
+  creatorName?: string | null;
   href: string;
   index?: number;
   fetchPriority?: 'high' | 'low' | 'auto';
@@ -35,6 +37,7 @@ function PlaylistLinkCard({
   layoutId,
   color,
   icon,
+  creatorName,
   href,
   index = 0,
   fetchPriority,
@@ -59,7 +62,12 @@ function PlaylistLinkCard({
       </div>
       <div className={styles.cardCompactInfo}>
         <div className={styles.cardCompactName}>{name}</div>
-        <div className={styles.cardMeta}>{t('detail.climbCount', { count: climbCount })}</div>
+        <div className={styles.cardMeta}>
+          {t('detail.climbCount', { count: climbCount })}
+          {creatorName ? (
+            <span className={styles.cardMetaCreator}>{t('save.byCreator', { name: creatorName })}</span>
+          ) : null}
+        </div>
       </div>
     </LocaleLink>
   );

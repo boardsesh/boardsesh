@@ -17,6 +17,7 @@ import {
 import { SHARED_EVENTS, blePickerSessionProps, type BlePickerSessionInput } from '@boardsesh/analytics';
 import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import { useBoardPresenceCurrent } from '@boardsesh/board-presence-react';
+import { resolveBoardPresenceAngle } from '@boardsesh/board-presence-react/presentation';
 import type { BoardPresenceClimb, ClimbQueueItemInput } from '@boardsesh/shared-schema';
 import { emitWallConfirm } from '@boardsesh/play-view';
 import {
@@ -30,7 +31,7 @@ import {
   type SendFramesToBoard,
 } from '../lib/ble/use-board-bluetooth';
 import { getBleEncodingSignature } from '../lib/ble/encoding-signature';
-import { unambiguousQueueMirror } from '../lib/queue-mirror-orientation';
+import { createQueueMirrorReader } from '../lib/queue-mirror-orientation';
 import { hasRenderableFrames } from '../lib/ble/renderable-frames';
 import { drivesWithoutBluetooth } from '../lib/boards/board-lighting';
 import {
@@ -82,7 +83,8 @@ import { DevicePickerSheet } from '../components/ble/DevicePickerSheet';
 import { visibleWallHeldByOtherUser } from '../components/play-drawer/lightbulb-control';
 import type { DevicePickerSeen } from '../lib/ble/picker-seen';
 import { BlePickerHostContext, type BlePickerHostValue } from './ble-picker-host';
-import { track } from '../lib/analytics';
+import { capture, track } from '../lib/analytics';
+import { bleEvidenceProperties, evidenceBatchFromDevices } from '../lib/ble/controller-evidence';
 import { getBluetoothColorOverrides, useHoldColorOverrides } from '../lib/hold-color-overrides';
 import { useSetting } from '../settings';
 import { createBleWriteActivityStore } from '../lib/ble/write-activity-store';
@@ -295,10 +297,14 @@ function settleVirtualWallWrite(
   holdSignal: AbortSignal,
 ): Promise<boolean> {
   const signals = signal ? [signal, holdSignal] : [holdSignal];
-  if (signals.some((abortSignal) => abortSignal.aborted)) return Promise.resolve(false);
+  if (signals.some((abortSignal) => abortSignal.aborted)) {
+    return Promise.resolve(false);
+  }
   return new Promise<boolean>((resolve) => {
     const removeListeners = () => {
-      for (const abortSignal of signals) abortSignal.removeEventListener('abort', onAbort);
+      for (const abortSignal of signals) {
+        abortSignal.removeEventListener('abort', onAbort);
+      }
     };
     const timeoutId = setTimeout(() => {
       removeListeners();
@@ -312,7 +318,9 @@ function settleVirtualWallWrite(
       clearTimeout(timeoutId);
       resolve(false);
     }
-    for (const abortSignal of signals) abortSignal.addEventListener('abort', onAbort, { once: true });
+    for (const abortSignal of signals) {
+      abortSignal.addEventListener('abort', onAbort, { once: true });
+    }
   });
 }
 
@@ -366,7 +374,9 @@ function updatePickerSessionWatch(
   picker: PickerState,
   resolvedBoards: ReadonlyMap<string, ResolvedBoardEntry>,
 ): void {
-  if (picker.showAllBoards) watch.searchedAnyBoard = true;
+  if (picker.showAllBoards) {
+    watch.searchedAnyBoard = true;
+  }
   const target = picker.targetBoard;
   const filtering = Boolean(target?.boardUuid) && !picker.showAllBoards;
   if (filtering && target) {
@@ -408,7 +418,9 @@ function presenceClimbReportSignature(
   climb: BoardPresenceClimb | null,
   mirrored: boolean | null = climb?.mirrored ?? null,
 ): string | null {
-  if (!climb) return null;
+  if (!climb) {
+    return null;
+  }
   return `${climb.climbUuid}:${climb.frames ?? ''}:${climb.angle ?? ''}:${mirrored === true ? 1 : 0}`;
 }
 
@@ -418,7 +430,11 @@ function physicalFramesSignature(frames: string, mirrored: boolean): string {
   return `${frames}::${mirrored ? 1 : 0}`;
 }
 
-function presenceClimbToQueueInput(climb: BoardPresenceClimb, mirrored: boolean): ClimbQueueItemInput {
+function presenceClimbToQueueInput(
+  climb: BoardPresenceClimb,
+  mirrored: boolean,
+  selectedAngle = 0,
+): ClimbQueueItemInput {
   return {
     uuid: climb.queueItemUuid ?? `undo:${climb.climbUuid}:${climb.seq}`,
     climb: {
@@ -426,7 +442,7 @@ function presenceClimbToQueueInput(climb: BoardPresenceClimb, mirrored: boolean)
       setter_username: climb.setter ?? '',
       name: climb.name ?? '',
       frames: climb.frames ?? '',
-      angle: climb.angle ?? 0,
+      angle: resolveBoardPresenceAngle(climb, selectedAngle),
       ascensionist_count: 0,
       difficulty: climb.grade ?? '',
       quality_average: '',
@@ -657,7 +673,9 @@ function BluetoothAutoSender({
   const takeCarriedReassertRef = useRef(takeCarriedReassert);
   takeCarriedReassertRef.current = takeCarriedReassert;
   useEffect(() => {
-    if (physicalLink && takeCarriedReassertRef.current()) reassertPendingRef.current = true;
+    if (physicalLink && takeCarriedReassertRef.current()) {
+      reassertPendingRef.current = true;
+    }
   }, [physicalLink]);
 
   useEffect(() => {
@@ -667,7 +685,9 @@ function BluetoothAutoSender({
       return;
     }
     const signal = abortControllerRef.current?.signal;
-    if (signal?.aborted) return;
+    if (signal?.aborted) {
+      return;
+    }
 
     // A reassert request (lightbulb re-take) forces a fresh write of the current
     // climb even when the pixels are byte-identical. Flag it; the drain loop
@@ -706,7 +726,9 @@ function BluetoothAutoSender({
       let toSend: AutoSendRequest | null = sendRequest;
       try {
         while (toSend) {
-          if (signal?.aborted) return;
+          if (signal?.aborted) {
+            return;
+          }
           const {
             item,
             sendFramesToBoard: requestSendFramesToBoard,
@@ -892,7 +914,9 @@ function BluetoothAutoSender({
 
             // After the await, the AutoSender may have unmounted — skip
             // post-send side effects.
-            if (signal?.aborted) return;
+            if (signal?.aborted) {
+              return;
+            }
 
             if (result === true) {
               lastSentSignatureRef.current = sendSignature;
@@ -917,7 +941,9 @@ function BluetoothAutoSender({
               }
             }
           } catch (error) {
-            if (signal?.aborted) return;
+            if (signal?.aborted) {
+              return;
+            }
             console.error('Error sending climb to board:', error);
             // Distinct from the manual lightbulb send (`ble-send`) so PostHog can
             // tell auto-sender failures (climb-change drain loop) apart.
@@ -1014,6 +1040,8 @@ function VirtualWallHolderWatch({
 }
 
 type BluetoothProviderProps = {
+  /** Viewer-selected angle for explicit actions on angle-less Aurora display records. */
+  angle?: number;
   boardName?: string;
   layoutId?: number;
   sizeId?: number;
@@ -1042,6 +1070,7 @@ type BluetoothProviderProps = {
 };
 
 export function BluetoothProvider({
+  angle,
   boardName,
   layoutId,
   sizeId,
@@ -1106,6 +1135,7 @@ export function BluetoothProvider({
   const { setCurrentClimb, getQueueSnapshot } = useQueueActions();
   const { showToast } = useToast();
   const [moonboardLightAdjacentHolds, setMoonboardLightAdjacentHolds] = useSetting('moonboardLightAdjacentHolds');
+  const [spraywallLightAdjacentHolds] = useSetting('spraywallLightAdjacentHolds');
   const encodingSignature = getBleEncodingSignature(boardName, moonboardLightAdjacentHolds);
   const { overrides: holdColorOverrides, signature: holdColorSignature } = useHoldColorOverrides();
   const bluetoothColorOverrides = useMemo(
@@ -1119,6 +1149,8 @@ export function BluetoothProvider({
   // Mirror the rendered board config for identity-stable send/skip analytics.
   // Connection resolution uses BleConnectionHandle.config instead (the exact
   // adapter-generation snapshot), never these mutable route refs.
+  const selectedAngleRef = useRef(angle);
+  selectedAngleRef.current = angle;
   const boardNameRef = useRef(boardName);
   boardNameRef.current = boardName;
   const layoutIdRef = useRef(layoutId);
@@ -1178,7 +1210,9 @@ export function BluetoothProvider({
   const sendFencedClimbReport = useCallback(
     async (isCurrentOperation: () => boolean, send: () => Promise<boolean>): Promise<boolean> => {
       await clearReportInFlightRef.current;
-      if (!isCurrentOperation()) return false;
+      if (!isCurrentOperation()) {
+        return false;
+      }
       const report = send();
       climbReportsInFlightRef.current.add(report);
       void report.finally(() => climbReportsInFlightRef.current.delete(report));
@@ -1200,10 +1234,7 @@ export function BluetoothProvider({
   // its dedup-report branch never confirms a queue climb the wall isn't showing.
   const lastPhysicalFramesRef = useRef<string | null>(null);
   const [reassertNonce, setReassertNonce] = useState(0);
-  const queueMirrorFor = useCallback(
-    (climbUuid: string | undefined) => unambiguousQueueMirror(getQueueSnapshot(), climbUuid),
-    [getQueueSnapshot],
-  );
+  const queueMirrorFor = useMemo(() => createQueueMirrorReader(getQueueSnapshot), [getQueueSnapshot]);
   // Monotonic id of the physical BLE link the auto-sender is writing over, fed
   // from BleConnectionHandle.generation. The auto-sender is mounted on the
   // rendered `isConnected` flag, which a connect that starts while the app
@@ -1336,7 +1367,9 @@ export function BluetoothProvider({
       const isCurrentOperation = () =>
         operationEpoch === wallOperationEpochRef.current && reportBoardUuid === boardUuidRef.current;
       const virtualHold = virtualWallHoldRef.current;
-      if (virtualHold && virtualHold.boardId === null) virtualHold.boardId = boardId;
+      if (virtualHold && virtualHold.boardId === null) {
+        virtualHold.boardId = boardId;
+      }
       const reportSignature = queueItemReportSignature(item, mirrored);
       // A flip of the climb this phone already reported is not a new wall
       // change to undo: the wall still shows our last accepted report, only the
@@ -1379,7 +1412,9 @@ export function BluetoothProvider({
 
       pendingReportSignatureRef.current = reportSignature;
       let accepted = await sendReport();
-      if (!isCurrentOperation()) return false;
+      if (!isCurrentOperation()) {
+        return false;
+      }
       // The backend rejects a report from a client whose board membership has
       // lapsed. Under BLE that never showed, because every reconnect re-resolved
       // the board; a wall held with no radio has no such event. Re-stamp
@@ -1389,10 +1424,16 @@ export function BluetoothProvider({
         const stillTheSameBoard = await restampBoardMembershipByUuidRef
           .current({ boardUuid: reportBoardUuid })
           .catch(() => false);
-        if (!isCurrentOperation()) return false;
-        if (stillTheSameBoard) accepted = await sendReport();
+        if (!isCurrentOperation()) {
+          return false;
+        }
+        if (stillTheSameBoard) {
+          accepted = await sendReport();
+        }
       }
-      if (!isCurrentOperation()) return false;
+      if (!isCurrentOperation()) {
+        return false;
+      }
       if (pendingReportSignatureRef.current === reportSignature) {
         pendingReportSignatureRef.current = null;
       }
@@ -1404,7 +1445,9 @@ export function BluetoothProvider({
 
       lastAcceptedReportSignatureRef.current = reportSignature;
       lastAcceptedWallSignatureRef.current = presenceClimbReportSignature(wallCurrentClimbRef.current);
-      if (!isOrientationOnlyChange) undoWallChangeTargetRef.current = undoTarget;
+      if (!isOrientationOnlyChange) {
+        undoWallChangeTargetRef.current = undoTarget;
+      }
       const showUndoToast = consumeUndoWallChangeToastArm(undoToastArmId);
       if (showUndoToast && !isOrientationOnlyChange && undoTarget?.frames) {
         showUndoWallChangeSnackbarRef.current();
@@ -1417,7 +1460,9 @@ export function BluetoothProvider({
   const replayPendingWallReport = useCallback(
     (boardId: number) => {
       const pendingReport = pendingWallReportRef.current;
-      if (!pendingReport) return;
+      if (!pendingReport) {
+        return;
+      }
       pendingWallReportRef.current = null;
       void reportWallClimb(
         pendingReport.item,
@@ -1440,7 +1485,9 @@ export function BluetoothProvider({
       // Report the lit climb to the board-presence channel regardless of
       // session. Dedup is feed/signature-aware and only arms after an accepted
       // report, so failed reports and two-phone relights can retry.
-      if (!presenceEnabledRef.current) return;
+      if (!presenceEnabledRef.current) {
+        return;
+      }
       const boardId = pendingPresenceResolveRef.current
         ? null
         : (presenceBoardIdRef.current ?? resolvedPresenceBoardIdRef.current);
@@ -1505,28 +1552,43 @@ export function BluetoothProvider({
       if (presenceEnabledRef.current && boardType && layoutId != null && layoutId > 0 && sizeId != null && sizeId > 0) {
         pendingPresenceResolveRef.current = true;
         pendingPresenceResolveConnectionRef.current = connection;
-        const resolvePromise =
-          serial && serial.length > 0
-            ? resolveAndBindBoard({
-                serial,
-                boardType,
-                layoutId,
-                sizeId,
-                setIds,
-                advertisedBoardType,
-                selectedBoardUuid: selectedBoardUuid || null,
-              })
-            : selectedBoardUuid
-              ? resolveAndBindBoardByUuid({ boardUuid: selectedBoardUuid })
-              : resolveAndBindBoardByConfig({ boardType, layoutId, sizeId, setIds });
+        const resolveBoardBinding = () => {
+          if (serial && serial.length > 0) {
+            return resolveAndBindBoard({
+              serial,
+              boardType,
+              layoutId,
+              sizeId,
+              setIds,
+              advertisedBoardType,
+              selectedBoardUuid: selectedBoardUuid || null,
+            });
+          }
+          if (selectedBoardUuid) {
+            return resolveAndBindBoardByUuid({
+              boardUuid: selectedBoardUuid,
+            });
+          }
+          return resolveAndBindBoardByConfig({
+            boardType,
+            layoutId,
+            sizeId,
+            setIds,
+          });
+        };
+        const resolvePromise = resolveBoardBinding();
         void resolvePromise
           .then((resolved) => {
-            if (!resolved) return;
+            if (!resolved) {
+              return;
+            }
             // The resolver belongs to the generation that initiated it. An old
             // controller can resolve after a replacement connection with the
             // same layout/size; its guarded handle rejects the stale ID without
             // occupying the new generation's still-empty attribution slot.
-            if (!connection.setAnalyticsBoardId(resolved.boardId)) return;
+            if (!connection.setAnalyticsBoardId(resolved.boardId)) {
+              return;
+            }
             resolvedPresenceBoardIdRef.current = resolved.boardId;
             // Consume the pending-resolve marker BEFORE replaying: a wall
             // confirm landing in the microtask gap between this .then and the
@@ -1550,9 +1612,13 @@ export function BluetoothProvider({
           });
       }
 
-      if (!serial || !sessionIdRef.current) return;
+      if (!serial || !sessionIdRef.current) {
+        return;
+      }
       const previousSerial = lastConnectedBoardSerialRef.current;
-      if (previousSerial === serial) return;
+      if (previousSerial === serial) {
+        return;
+      }
       lastConnectedBoardSerialRef.current = serial;
       void setSessionBoardSerial(serial);
       track('Session Board Serial Set', {
@@ -1577,7 +1643,9 @@ export function BluetoothProvider({
   // getBoardRenderData is pure + memoised by board-config key, so this is a
   // cache lookup on re-render.
   const holdsData = useMemo(() => {
-    if (!boardName || layoutId === undefined || sizeId === undefined || !setIds) return undefined;
+    if (!boardName || layoutId === undefined || sizeId === undefined || !setIds) {
+      return undefined;
+    }
     const parsedSetIds = setIds
       .split(',')
       .map((setId) => Number(setId.trim()))
@@ -1585,7 +1653,9 @@ export function BluetoothProvider({
       // into the render-data lookup — real set IDs are positive. Keep in
       // lockstep with DeviceCard's parseSetIds.
       .filter((setId) => Number.isInteger(setId) && setId > 0);
-    if (parsedSetIds.length === 0) return undefined;
+    if (parsedSetIds.length === 0) {
+      return undefined;
+    }
     return (
       getBoardRenderData({ boardName: boardName as BoardName, layoutId, sizeId, setIds: parsedSetIds })?.holdsData ??
       undefined
@@ -1633,11 +1703,12 @@ export function BluetoothProvider({
         disconnectTrigger: connection.disconnectTrigger,
         inSession: connection.inSession,
         connectionDurationSec: connection.connectionDurationSec,
+        ...(connection.controllerEvidence ? bleEvidenceProperties(connection.controllerEvidence) : {}),
       };
 
       if (connection.reason === 'unexpected') {
         const disconnectInfo = connection.disconnectInfo;
-        track(SHARED_EVENTS.BluetoothDisconnected, {
+        capture(SHARED_EVENTS.BluetoothDisconnected, {
           ...commonProperties,
           disconnectSource: disconnectInfo?.source,
           disconnectReason: disconnectInfo?.description,
@@ -1651,7 +1722,7 @@ export function BluetoothProvider({
         return;
       }
 
-      track(SHARED_EVENTS.BluetoothDisconnected, commonProperties);
+      capture(SHARED_EVENTS.BluetoothDisconnected, commonProperties);
     },
     [clearPendingWallReportAndUndoToastArm],
   );
@@ -1697,7 +1768,9 @@ export function BluetoothProvider({
 
   const invalidateSprayLedFrames = useCallback((retry = false) => {
     lastPhysicalFramesRef.current = null;
-    if (retry) setReassertNonce((nonce) => nonce + 1);
+    if (retry) {
+      setReassertNonce((nonce) => nonce + 1);
+    }
   }, []);
   const reportSprayLedFailure = useCallback(() => {
     showToast(sprayTranslationRef.current('sprayLed.lightFailed'), 'error');
@@ -1706,6 +1779,7 @@ export function BluetoothProvider({
     boardName,
     layoutId,
     colorOverrides: bluetoothColorOverrides,
+    lightAboveHolds: spraywallLightAdjacentHolds === true,
     onInvalidated: invalidateSprayLedFrames,
     onFailure: reportSprayLedFailure,
   });
@@ -1725,7 +1799,9 @@ export function BluetoothProvider({
    */
   const commitWallFrames = useCallback<SendFramesToBoard>(
     (frames, mirrored, signal, sendContext) => {
-      if (isConnected) return sendFramesToBoard(frames, mirrored, signal, sendContext);
+      if (isConnected) {
+        return sendFramesToBoard(frames, mirrored, signal, sendContext);
+      }
       // A wall with no lights: nothing to write. Wait out a stand-in for the
       // write latency so the drain loop coalesces a fast swipe the same way a
       // physical write does, then report the climb as up.
@@ -1736,8 +1812,12 @@ export function BluetoothProvider({
           boardUuidRef.current === virtualHold.boardUuid &&
           !bleConnectedRef.current;
         return sendSprayLedFrames(frames, mirrored, signal).then(async (written) => {
-          if (!stillHeld()) return false;
-          if (written !== null) return written;
+          if (!stillHeld()) {
+            return false;
+          }
+          if (written !== null) {
+            return written;
+          }
           const settled = await settleVirtualWallWrite(VIRTUAL_WALL_SETTLE_MS, signal, virtualHold.controller.signal);
           return settled && stillHeld();
         });
@@ -1757,7 +1837,9 @@ export function BluetoothProvider({
    * is decided here.
    */
   const takeVirtualWall = useCallback(() => {
-    if (isConnected || virtualWallHeldRef.current) return;
+    if (isConnected || virtualWallHeldRef.current) {
+      return;
+    }
     wallOperationEpochRef.current += 1;
     // Same reset a fresh BLE connect does, so the climb already on screen is
     // reported rather than deduped away as "already sent".
@@ -1798,7 +1880,9 @@ export function BluetoothProvider({
   const releaseVirtualWall = useCallback(
     (reason: 'user' | 'ble_connected' | 'board_changed' | 'taken_by_peer' | 'unmount' = 'user') => {
       const virtualHold = virtualWallHoldRef.current;
-      if (!virtualHold) return;
+      if (!virtualHold) {
+        return;
+      }
       // A transport handoff keeps this phone on the wall: no link ended. Only a
       // later holder taking it ends one this phone didn't choose
       // (`use-board-lets-go.ts` says so if a drive was on).
@@ -1835,7 +1919,9 @@ export function BluetoothProvider({
       const boardId = virtualHold.boardId;
       if (reason !== 'ble_connected') {
         void reportWallDisconnectRef.current();
-        if (boardId !== null) void reportDisconnectForBoardRef.current(boardId);
+        if (boardId !== null) {
+          void reportDisconnectForBoardRef.current(boardId);
+        }
       }
       track(SHARED_EVENTS.WallReleased, {
         boardName: boardNameRef.current,
@@ -1857,7 +1943,9 @@ export function BluetoothProvider({
   // the two can never both be driving. (commitWallFrames' BLE-first ordering
   // covers the window before this effect runs.)
   useEffect(() => {
-    if (isConnected) releaseVirtualWall('ble_connected');
+    if (isConnected) {
+      releaseVirtualWall('ble_connected');
+    }
   }, [isConnected, releaseVirtualWall]);
 
   // The initial holder is someone we deliberately take over from. Only a later
@@ -1920,15 +2008,21 @@ export function BluetoothProvider({
     }, SHEET_SETTLE_MS);
   }, [cancelPendingPickerTake]);
   useEffect(() => {
-    if (isConnected) cancelPendingPickerTake();
+    if (isConnected) {
+      cancelPendingPickerTake();
+    }
     return cancelPendingPickerTake;
   }, [boardUuid, isConnected, cancelPendingPickerTake]);
 
   const resolvedPickerBoards = useResolvedBleDeviceBoards(pickerState?.devices ?? EMPTY_PICKER_DEVICES);
   const currentBoardConfig = useMemo(() => {
-    if (!boardName || layoutId === undefined || sizeId === undefined || !setIds) return undefined;
+    if (!boardName || layoutId === undefined || sizeId === undefined || !setIds) {
+      return undefined;
+    }
     const typedBoardName = toBoardName(boardName);
-    if (!typedBoardName) return undefined;
+    if (!typedBoardName) {
+      return undefined;
+    }
     return {
       boardName: typedBoardName,
       layoutId,
@@ -2013,6 +2107,9 @@ export function BluetoothProvider({
   // Monotonic id for the open picker session. A `check` that resolves after its
   // own session was flushed must not write into the next session's answer.
   const pickerSessionIdRef = useRef(0);
+  const pickerEvidenceDevicesRef = useRef<PickerState['devices'] | undefined>(undefined);
+  const pickerEvidenceContextRef = useRef<PickerState['getEvidenceContext']>(undefined);
+  const pickerEvidenceSessionRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     // Only a picker that showed its list counts (#5658). One still searching for
     // the saved board lists nothing, so a session that found it (or was
@@ -2023,11 +2120,19 @@ export function BluetoothProvider({
         pickerSessionIdRef.current = sessionId;
         pickerLocationPermissionRef.current = null;
         void getAndroidLocationPermissionState().then((granted) => {
-          if (pickerSessionIdRef.current !== sessionId) return;
+          if (pickerSessionIdRef.current !== sessionId) {
+            return;
+          }
           pickerLocationPermissionRef.current = granted;
         });
         pickerSessionWatchRef.current = openPickerSessionWatch(pickerState);
       }
+      // The UI session identifies this partial cache, not the adapter's radio scan.
+      // The cache enriches these device objects between React updates. Build
+      // the partial evidence batch only when the existing summary is emitted.
+      pickerEvidenceDevicesRef.current = pickerState.devices;
+      pickerEvidenceContextRef.current = pickerState.getEvidenceContext;
+      pickerEvidenceSessionRef.current = pickerState.sessionId;
       pickerResolutionStatsRef.current = summarizePickerResolution(
         pickerState.devices,
         resolvedPickerBoards,
@@ -2040,6 +2145,12 @@ export function BluetoothProvider({
       return;
     }
     const finalStats = pickerResolutionStatsRef.current;
+    const finalEvidenceDevices = pickerEvidenceDevicesRef.current;
+    const finalEvidenceContext = pickerEvidenceContextRef.current?.();
+    const finalPickerSessionId = pickerEvidenceSessionRef.current;
+    pickerEvidenceDevicesRef.current = undefined;
+    pickerEvidenceContextRef.current = undefined;
+    pickerEvidenceSessionRef.current = undefined;
     if (!finalStats) {
       // No list showed this session: nothing the sheet saw belongs to the next.
       pickerSeenRef.current = emptyPickerSeen();
@@ -2055,7 +2166,19 @@ export function BluetoothProvider({
     const seen = pickerSeenRef.current;
     pickerSessionWatchRef.current = null;
     pickerSeenRef.current = emptyPickerSeen();
-    track(SHARED_EVENTS.BlePickerDevicesResolved, {
+    const finalEvidenceBatch = finalEvidenceDevices
+      ? evidenceBatchFromDevices(finalEvidenceDevices, 'connection_picker_cache', '', finalEvidenceContext)
+      : undefined;
+    const finalEvidenceProperties = bleEvidenceProperties(
+      finalEvidenceBatch
+        ? { scan: finalEvidenceBatch, selectedDeviceId: finalEvidenceContext?.selectedDeviceId }
+        : undefined,
+    );
+    // A picker cache has no authoritative radio scan token.
+    delete finalEvidenceProperties.bleScanId;
+    capture(SHARED_EVENTS.BlePickerDevicesResolved, {
+      ...finalEvidenceProperties,
+      blePickerSessionId: finalPickerSessionId,
       ...finalStats,
       boardName,
       androidLocationPermissionGranted,
@@ -2129,14 +2252,18 @@ export function BluetoothProvider({
   // (null) state.
   const pendingConfigKey = pendingAutoConnect?.configKey;
   useEffect(() => {
-    if (!pendingConfigKey) return;
+    if (!pendingConfigKey) {
+      return;
+    }
     const expiryTimeoutId = setTimeout(() => {
       setPendingAutoConnect(null);
       // A connect that followed the climb and never saw its board arrive. It
       // never reached a scan, so without this it would leave no outcome at all.
       const expiredTarget = pendingConnectWaiterRef.current?.board;
       if (expiredTarget) {
-        track(SHARED_EVENTS.BluetoothConnectionFailed, {
+        capture(SHARED_EVENTS.BluetoothConnectionFailed, {
+          ...bleEvidenceProperties(),
+          bleEvidenceStatus: 'no_scan',
           boardName: expiredTarget.boardType,
           layoutId: expiredTarget.layoutId,
           sizeId: expiredTarget.sizeId,
@@ -2149,21 +2276,30 @@ export function BluetoothProvider({
   }, [pendingConfigKey, settlePendingConnectWaiter]);
 
   useEffect(() => {
-    if (!pendingAutoConnect) return;
+    if (!pendingAutoConnect) {
+      return;
+    }
     // Still on the old config — setActiveBoard's cache write hasn't propagated
     // new board props into this provider yet. Wait for the matching config so we
     // don't auto-connect against the LED placement map we're switching away from.
-    if (!boardName || layoutId === undefined || sizeId === undefined) return;
-    if (boardConfigKey(boardName, layoutId, sizeId, boardUuid) !== pendingAutoConnect.configKey) return;
+    if (!boardName || layoutId === undefined || sizeId === undefined) {
+      return;
+    }
+    if (boardConfigKey(boardName, layoutId, sizeId, boardUuid) !== pendingAutoConnect.configKey) {
+      return;
+    }
     if (
       pendingAutoConnect.setIds !== undefined &&
       normaliseSetIds(setIds ?? '') !== normaliseSetIds(pendingAutoConnect.setIds)
-    )
+    ) {
       return;
+    }
     // The old cancelled connect may still be settling. connect() bails while
     // connectInFlightRef is set (which tracks `loading`), so a new connect fired
     // now would be silently swallowed — wait for it to clear first.
-    if (loading) return;
+    if (loading) {
+      return;
+    }
     const { serial, armUndoToast, useRememberedBoard, afterBoardSwitch } = pendingAutoConnect;
     setPendingAutoConnect(null);
     const waiter = pendingConnectWaiterRef.current;
@@ -2247,8 +2383,12 @@ export function BluetoothProvider({
   // not queue a connect nobody asked for.
   const handlePickerScanAgain = useCallback(() => {
     const activePickerState = pickerStateRef.current;
-    if (!activePickerState) return;
-    if (!boardName || layoutId === undefined || sizeId === undefined) return;
+    if (!activePickerState) {
+      return;
+    }
+    if (!boardName || layoutId === undefined || sizeId === undefined) {
+      return;
+    }
     const armUndoToastAfterRescan = undoWallChangeToastArmIdRef.current !== null;
     trackBoardConnectTapped({ surface: 'picker_scan_again', boardName, reconnect: false });
     activePickerState.handleCancel();
@@ -2263,7 +2403,9 @@ export function BluetoothProvider({
 
   const handleMismatchSwitch = useCallback(
     async (decision: Extract<PickerSelectionDecision, { kind: 'mismatch' }>, intent: PickerSelectionIntent) => {
-      if (!intent.isCurrent()) return;
+      if (!intent.isCurrent()) {
+        return;
+      }
       const armUndoToastAfterSwitch = undoWallChangeToastArmIdRef.current !== null;
       try {
         let board: UserBoard;
@@ -2282,12 +2424,16 @@ export function BluetoothProvider({
           }
           board = response.board;
         }
-        if (!intent.isCurrent()) return;
+        if (!intent.isCurrent()) {
+          return;
+        }
         const accepted = await setActiveBoard(board, intent.isCurrent);
         // A rejected/superseded storage intent must not cancel this picker or
         // connect later. The successful write itself may have changed the
         // board props, so only the picker/auth intent is checked afterward.
-        if (!accepted || !intent.isPickerCurrent()) return;
+        if (!accepted || !intent.isPickerCurrent()) {
+          return;
+        }
         // Only cancel the picker once the switch actually went through: a failed
         // board fetch above leaves the picker open so the user can still pick a
         // device or use Connect anyway. The cancel rejects the old connect's
@@ -2306,7 +2452,9 @@ export function BluetoothProvider({
           afterBoardSwitch: true,
         });
       } catch (error) {
-        if (!intent.isPickerCurrent()) return;
+        if (!intent.isPickerCurrent()) {
+          return;
+        }
         console.error('Failed to switch to correct board config:', error);
         reportHandledError(error, { tags: { source: 'board-config', op: 'switch' } });
         track(SHARED_EVENTS.BleBoardConfigMismatchResolved, {
@@ -2329,7 +2477,9 @@ export function BluetoothProvider({
   const handlePickerSelect = useCallback(
     (deviceId: string) => {
       const activePickerState = pickerStateRef.current;
-      if (!activePickerState) return;
+      if (!activePickerState) {
+        return;
+      }
       const activeBoardConfig = currentBoardConfigRef.current;
       const selectionGeneration = ++pickerSelectionGenerationRef.current;
       const credentialGeneration = getCredentialGeneration();
@@ -2350,7 +2500,9 @@ export function BluetoothProvider({
         );
       };
       const isCurrent = () => {
-        if (!isPickerCurrent() || currentBoardConfigRef.current !== activeBoardConfig) return false;
+        if (!isPickerCurrent() || currentBoardConfigRef.current !== activeBoardConfig) {
+          return false;
+        }
         const currentDevice = pickerStateRef.current?.devices.find((device) => device.deviceId === deviceId);
         return (
           currentDevice !== undefined &&
@@ -2361,13 +2513,17 @@ export function BluetoothProvider({
       };
       const intent = { isCurrent, isPickerCurrent };
       const completeSelection = (freshEntry?: ResolvedBoardEntry) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const resolvedBoards = new Map(resolvedPickerBoardsRef.current);
         // Preserve an already-known recorded/private-geometry mismatch when a
         // refresh is empty or offline instead of silently connecting through it.
         const selectedEntry =
           freshEntry ?? (selectedSerial ? resolvedBoards.get(selectedSerial) : undefined) ?? existingEntry;
-        if (selectedSerial && selectedEntry) resolvedBoards.set(selectedSerial, selectedEntry);
+        if (selectedSerial && selectedEntry) {
+          resolvedBoards.set(selectedSerial, selectedEntry);
+        }
         const decision = decideBlePickerSelection({
           deviceId,
           devices: activePickerState.devices,
@@ -2388,11 +2544,18 @@ export function BluetoothProvider({
           decision.config.boardUuid &&
           activeBoardConfig.boardUuid !== decision.config.boardUuid,
         );
-        const mismatchWarning = differentSavedBoard
-          ? decision.entry.kind === 'saved' && decision.entry.board.name.trim().length > 0
-            ? t('boardConfigMismatch.mobileDifferentBoardNamedWarning', { name: decision.entry.board.name })
-            : t('boardConfigMismatch.mobileDifferentBoardWarning')
-          : t('boardConfigMismatch.mobileConnectAnywayWarning');
+        const resolveMismatchWarning = () => {
+          if (differentSavedBoard) {
+            if (decision.entry.kind === 'saved' && decision.entry.board.name.trim().length > 0) {
+              return t('boardConfigMismatch.mobileDifferentBoardNamedWarning', {
+                name: decision.entry.board.name,
+              });
+            }
+            return t('boardConfigMismatch.mobileDifferentBoardWarning');
+          }
+          return t('boardConfigMismatch.mobileConnectAnywayWarning');
+        };
+        const mismatchWarning = resolveMismatchWarning();
         const canSwitch =
           decision.entry.kind === 'saved' ||
           (decision.entry.kind === 'recorded' && decision.entry.config.boardUuid != null);
@@ -2417,13 +2580,17 @@ export function BluetoothProvider({
             text: t('boardConfigMismatch.cancel'),
             style: 'cancel' as const,
             onPress: () => {
-              if (isCurrent()) trackResolved('cancel');
+              if (isCurrent()) {
+                trackResolved('cancel');
+              }
             },
           },
           {
             text: t('boardConfigMismatch.mobileConnectAnyway'),
             onPress: () => {
-              if (!isCurrent()) return;
+              if (!isCurrent()) {
+                return;
+              }
               trackResolved('connect_anyway');
               connectedViaMismatchOverrideRef.current = true;
               activePickerState.handleSelect(deviceId);
@@ -2437,7 +2604,9 @@ export function BluetoothProvider({
                       ? t('boardConfigMismatch.mobileSwitchSetup')
                       : t('boardConfigMismatch.mobileUseRecordedSetup'),
                   onPress: () => {
-                    if (!isCurrent()) return;
+                    if (!isCurrent()) {
+                      return;
+                    }
                     trackResolved('switch_setup');
                     void handleMismatchSwitch(decision, intent);
                   },
@@ -2477,7 +2646,9 @@ export function BluetoothProvider({
           // Unknown/offline controllers retain the manual-connect behavior.
           completeSelection();
         } finally {
-          if (timeoutId !== undefined) clearTimeout(timeoutId);
+          if (timeoutId !== undefined) {
+            clearTimeout(timeoutId);
+          }
         }
       })();
     },
@@ -2496,10 +2667,13 @@ export function BluetoothProvider({
       return false;
     }
 
+    const undoAngle = undoTarget.source === 'aurora' ? selectedAngleRef.current : undoTarget.angle;
+    if (undoTarget.source === 'aurora' && undoAngle == null) {
+      return false;
+    }
     lastAcceptedReportSignatureRef.current = null;
-    // Undo restores what was lit, so the orientation the feed recorded wins
-    // (#5238). An unambiguous queue occurrence only fills in for an older
-    // build that reported no orientation.
+    // Aurora and older native records have no orientation. Only a unique
+    // occurrence of the target climb can supply a local mirror choice.
     const undoMirrored = undoTarget.mirrored ?? queueMirrorFor(undoTarget.climbUuid) ?? false;
     const writeSucceeded = await commitWallFrames(frames, undoMirrored, undefined, {
       sendSource: 'undo',
@@ -2515,7 +2689,15 @@ export function BluetoothProvider({
 
     const accepted = await sendFencedClimbReport(isCurrentOperation, () =>
       reportClimbForBoardRef
-        .current(boardId, presenceClimbToQueueInput(undoTarget, undoMirrored), undoTarget.angle ?? null)
+        .current(
+          boardId,
+          presenceClimbToQueueInput(
+            undoTarget,
+            undoMirrored,
+            undoTarget.source === 'aurora' ? (undoAngle ?? undefined) : undefined,
+          ),
+          undoAngle ?? null,
+        )
         .catch((error: unknown) => {
           console.warn('[board-presence] undo report failed', error);
           return false;
@@ -2525,7 +2707,10 @@ export function BluetoothProvider({
       return false;
     }
 
-    lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(undoTarget, undoMirrored);
+    lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(
+      { ...undoTarget, angle: undoAngle },
+      undoMirrored,
+    );
     undoWallChangeTargetRef.current = null;
     return true;
   }, [commitWallFrames, queueMirrorFor, sendFencedClimbReport]);
@@ -2552,9 +2737,13 @@ export function BluetoothProvider({
         return false;
       }
 
+      const relightAngle = climb.source === 'aurora' ? selectedAngleRef.current : climb.angle;
+      if (climb.source === 'aurora' && relightAngle == null) {
+        return false;
+      }
       lastAcceptedReportSignatureRef.current = null;
       // Restore the recorded orientation, including an explicit unmirror.
-      // Older records can borrow an unambiguous queue occurrence's orientation.
+      // When it is unknown, consult only this climb's unique queue occurrence.
       const relightMirrored = climb.mirrored ?? queueMirrorFor(climb.climbUuid) ?? false;
       const writeSucceeded = await commitWallFrames(frames, relightMirrored, undefined, {
         sendSource: 'wall-relight',
@@ -2570,7 +2759,15 @@ export function BluetoothProvider({
 
       const accepted = await sendFencedClimbReport(isCurrentOperation, () =>
         reportClimbForBoardRef
-          .current(boardId, presenceClimbToQueueInput(climb, relightMirrored), climb.angle ?? null)
+          .current(
+            boardId,
+            presenceClimbToQueueInput(
+              climb,
+              relightMirrored,
+              climb.source === 'aurora' ? (relightAngle ?? undefined) : undefined,
+            ),
+            relightAngle ?? null,
+          )
           .catch((error: unknown) => {
             console.warn('[board-presence] kiosk relight report failed', error);
             return false;
@@ -2580,7 +2777,10 @@ export function BluetoothProvider({
         return false;
       }
 
-      lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(climb, relightMirrored);
+      lastAcceptedReportSignatureRef.current = presenceClimbReportSignature(
+        { ...climb, angle: relightAngle },
+        relightMirrored,
+      );
       return true;
     },
     [commitWallFrames, queueMirrorFor, sendFencedClimbReport],
@@ -2607,10 +2807,14 @@ export function BluetoothProvider({
     const isCurrentOperation = () =>
       operationEpoch === wallOperationEpochRef.current && operationBoardUuid === boardUuidRef.current;
     const cleared = await write();
-    if (cleared !== true) return false;
+    if (cleared !== true) {
+      return false;
+    }
     // A reconnect, board switch or virtual take during the write owns the refs
     // now; resetting them or reporting would act on the wrong wall.
-    if (!isCurrentOperation()) return false;
+    if (!isCurrentOperation()) {
+      return false;
+    }
     // The auto-sender's dedup still names the cleared climb. Any drain re-run that
     // doesn't write (a crew FullSync with a new item object, the clock moving)
     // would confirm and re-report it as lit over a dark board. Same as
@@ -2622,14 +2826,20 @@ export function BluetoothProvider({
     lastAcceptedReportSignatureRef.current = null;
     lastAcceptedWallSignatureRef.current = null;
     pendingReportSignatureRef.current = null;
-    if (!presenceEnabledRef.current) return true;
+    if (!presenceEnabledRef.current) {
+      return true;
+    }
     const boardId = presenceBoardIdRef.current ?? resolvedPresenceBoardIdRef.current;
-    if (boardId === null) return true;
+    if (boardId === null) {
+      return true;
+    }
 
     const reportClear = async () => {
       // Waits for any set report in flight (see `climbReportsInFlightRef`).
       await Promise.all(climbReportsInFlightRef.current);
-      if (!isCurrentOperation()) return;
+      if (!isCurrentOperation()) {
+        return;
+      }
       let accepted = await reportClearForBoardRef.current(boardId);
       // Same one re-stamp and retry as a climb report: an anonymous holder loses
       // membership on every socket reconnect.
@@ -2637,11 +2847,15 @@ export function BluetoothProvider({
         const stillTheSameBoard = await restampBoardMembershipByUuidRef
           .current({ boardUuid: operationBoardUuid })
           .catch(() => false);
-        if (stillTheSameBoard && isCurrentOperation()) accepted = await reportClearForBoardRef.current(boardId);
+        if (stillTheSameBoard && isCurrentOperation()) {
+          accepted = await reportClearForBoardRef.current(boardId);
+        }
       }
       // Refused: another emitter holds the board (a half-open old socket can still
       // hold it), or the backend predates the mutation. Viewers keep the climb lit.
-      if (!accepted) console.warn('[board-presence] reportBoardClear was not accepted', { boardId });
+      if (!accepted) {
+        console.warn('[board-presence] reportBoardClear was not accepted', { boardId });
+      }
     };
     // Registered as soon as the write lands. The next climb's write queues
     // behind this clear in the hook's write chain, so its report always finds
@@ -2649,7 +2863,9 @@ export function BluetoothProvider({
     const clearReport = reportClear()
       .catch((error: unknown) => console.warn('[board-presence] reportBoardClear failed', error))
       .finally(() => {
-        if (clearReportInFlightRef.current === clearReport) clearReportInFlightRef.current = null;
+        if (clearReportInFlightRef.current === clearReport) {
+          clearReportInFlightRef.current = null;
+        }
       });
     clearReportInFlightRef.current = clearReport;
     return true;
@@ -2699,7 +2915,9 @@ export function BluetoothProvider({
       // {board} for it; blanking first would leave two dark walls if that board
       // doesn't answer, and the box keeps its LEDs after the move's disconnect
       // anyway.
-      if (isClimbOnReachableBoard(skipped.climb, reachableBoardKeysRef.current)) return;
+      if (isClimbOnReachableBoard(skipped.climb, reachableBoardKeysRef.current)) {
+        return;
+      }
 
       // The wall is cleared (rather than advanced to a compatible climb) in a
       // party session — never hijack shared state — or when nothing compatible
@@ -2789,7 +3007,9 @@ export function BluetoothProvider({
   const staleCurrentHoldRef = useRef<{ hold: StaleCurrentHold; heldAt: number } | null>(null);
   const releaseStaleCurrentHold = useCallback((reason: StaleCurrentHoldReleaseReason) => {
     const held = staleCurrentHoldRef.current;
-    if (!held) return;
+    if (!held) {
+      return;
+    }
     staleCurrentHoldRef.current = null;
     setStaleCurrentHold(null);
     track(SHARED_EVENTS.BoardStaleCurrentReleased, {
@@ -2801,15 +3021,21 @@ export function BluetoothProvider({
   const handleStaleCurrentHeld = useCallback(
     (item: ClimbQueueItem, lastCurrentChangeAt: number) => {
       const held = staleCurrentHoldRef.current;
-      if (held?.hold.queueItemUuid === item.uuid && held.hold.lastCurrentChangeAt === lastCurrentChangeAt) return;
+      if (held?.hold.queueItemUuid === item.uuid && held.hold.lastCurrentChangeAt === lastCurrentChangeAt) {
+        return;
+      }
       const sameClimb = held?.hold.queueItemUuid === item.uuid;
       // Another stale climb replaced the held one (a FullSync swapping in a
       // climb that is just as old): that hold is over, this one starts.
-      if (held && !sameClimb) releaseStaleCurrentHold('new-current');
+      if (held && !sameClimb) {
+        releaseStaleCurrentHold('new-current');
+      }
       const hold: StaleCurrentHold = { queueItemUuid: item.uuid, lastCurrentChangeAt };
       staleCurrentHoldRef.current = { hold, heldAt: sameClimb && held ? held.heldAt : nowMs() };
       setStaleCurrentHold(hold);
-      if (sameClimb) return;
+      if (sameClimb) {
+        return;
+      }
       track(SHARED_EVENTS.BoardStaleCurrentHeld, {
         ageHours: holdAgeHours(lastCurrentChangeAt, nowMs()),
         scope: sessionIdRef.current ? 'session' : 'solo',
@@ -2820,7 +3046,9 @@ export function BluetoothProvider({
   const handleStaleCurrentPassed = useCallback(
     (item: ClimbQueueItem | null) => {
       const held = staleCurrentHoldRef.current;
-      if (!held) return;
+      if (!held) {
+        return;
+      }
       // The same climb on the wall without a relight means its clock moved for
       // the same uuid, which only a re-open does (a FullSync keeps the older
       // time); anything else, `null` included, is a new current climb.
@@ -2830,7 +3058,9 @@ export function BluetoothProvider({
   );
   // The board went away: nothing is held any more.
   useEffect(() => {
-    if (!isConnected) releaseStaleCurrentHold('disconnect');
+    if (!isConnected) {
+      releaseStaleCurrentHold('disconnect');
+    }
   }, [isConnected, releaseStaleCurrentHold]);
   // Read at the tap by the queue sheet and Replay from here, so a pick of the
   // climb up while it is held reopens it instead of releasing the hold.
@@ -2851,7 +3081,9 @@ export function BluetoothProvider({
   const carriedReassertAtRef = useRef<number | null>(null);
   const reassertWall = useCallback(
     (options?: ReassertWallOptions) => {
-      if (options?.carryToConnect && !bleConnectedRef.current) carriedReassertAtRef.current = nowMs();
+      if (options?.carryToConnect && !bleConnectedRef.current) {
+        carriedReassertAtRef.current = nowMs();
+      }
       releaseStaleCurrentHold('relight');
       setReassertNonce((nonce) => nonce + 1);
     },
@@ -2866,7 +3098,9 @@ export function BluetoothProvider({
   // kept dark goes on the wall now, as it would have without the hold. The
   // drain does not list the flag as a dep, so the nonce is what re-runs it.
   useEffect(() => {
-    if (staleCurrentHoldFlagEnabled || !staleCurrentHoldRef.current) return;
+    if (staleCurrentHoldFlagEnabled || !staleCurrentHoldRef.current) {
+      return;
+    }
     releaseStaleCurrentHold('kill-switch');
     setReassertNonce((nonce) => nonce + 1);
   }, [staleCurrentHoldFlagEnabled, releaseStaleCurrentHold]);
@@ -2918,7 +3152,9 @@ export function BluetoothProvider({
   // `wrappedDisconnect` so a force-disconnect is still tracked as user-initiated
   // (not mis-tagged as an unexpected drop). The store expects () => void.
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isConnected) {
+      return;
+    }
     const release = registerBluetoothConnection(() => {
       void wrappedDisconnect();
     });

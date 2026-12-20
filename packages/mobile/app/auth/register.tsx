@@ -72,7 +72,9 @@ export default function RegisterScreen() {
   const canSubmit = !submitting && trimmedEmail.length > 0 && values.password.length > 0;
 
   async function onSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     setOAuthError(null);
 
     const errorKeys = validateRegisterFields(values);
@@ -129,16 +131,17 @@ export default function RegisterScreen() {
         // Native responses without a valid receipt leave creation unknown.
         const hasCreationReceipt = 'accountCreation' in result && result.accountCreation !== undefined;
         const useLegacyWebSignup = Platform.OS === 'web' && !hasCreationReceipt;
-        if (useLegacyWebSignup)
+        if (useLegacyWebSignup) {
           captureWhenReady(() => {
             setPersonProperties(undefined, {
               signup_at: signedUpAt.toISOString(),
               signup_auth_method: 'credentials',
             });
           });
+        }
 
         if (result.authenticated === false) {
-          if (useLegacyWebSignup)
+          if (useLegacyWebSignup) {
             captureWhenReady(() =>
               track(
                 SHARED_EVENTS.SignupCompleted,
@@ -150,26 +153,31 @@ export default function RegisterScreen() {
                 { timestamp: signedUpAt },
               ),
             );
+          }
           const verificationEmailNeedsResend =
             Platform.OS === 'web' && result.requiresVerification && 'emailSent' in result && result.emailSent === false;
-          setRegistrationNextStep(
-            result.requiresVerification
-              ? verificationEmailNeedsResend
-                ? 'verify_email_resend'
-                : 'verify_email_sent'
-              : 'sign_in',
-          );
+          const resolveRegistrationNextStep = () => {
+            if (result.requiresVerification) {
+              if (verificationEmailNeedsResend) {
+                return 'verify_email_resend' as const;
+              }
+              return 'verify_email_sent' as const;
+            }
+            return 'sign_in' as const;
+          };
+          setRegistrationNextStep(resolveRegistrationNextStep());
           return;
         }
 
-        if (Platform.OS === 'web')
+        if (Platform.OS === 'web') {
           trackLoginSucceeded({
             ...loginProviderProperties('credentials'),
             flow: authFlow,
             is_registration: true,
             screen: 'register',
           });
-        if (useLegacyWebSignup)
+        }
+        if (useLegacyWebSignup) {
           captureWhenReady(() =>
             track(
               SHARED_EVENTS.SignupCompleted,
@@ -177,6 +185,7 @@ export default function RegisterScreen() {
               { timestamp: signedUpAt },
             ),
           );
+        }
         // AuthProvider flips isAuthenticated and the auth-group Redirect lands the
         // new user in the app — same auto-login path as signInWithCredentials.
         return;
@@ -222,7 +231,9 @@ export default function RegisterScreen() {
   }
 
   async function onResendVerification() {
-    if (Platform.OS !== 'web' || registrationNextStep !== 'verify_email_resend' || resendingVerification) return;
+    if (Platform.OS !== 'web' || registrationNextStep !== 'verify_email_resend' || resendingVerification) {
+      return;
+    }
 
     setResendError(null);
     setResendingVerification(true);
@@ -254,6 +265,15 @@ export default function RegisterScreen() {
   const showSocialSignIn =
     oauthProviders.loading || oauthProviders.error || oauthProviders.apple || oauthProviders.google;
 
+  const resolveRegistrationSuccessMessage = () => {
+    if (registrationNextStep === 'verify_email_sent') {
+      return t('login.toasts.checkEmail');
+    }
+    if (registrationNextStep === 'verify_email_resend') {
+      return t('login.signUp.verificationEmailNotSent');
+    }
+    return t('login.toasts.loginAfterCreate');
+  };
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: t('login.tabs.signUp') }} />
@@ -273,11 +293,7 @@ export default function RegisterScreen() {
           {registrationNextStep ? (
             <View style={styles.successContainer} accessibilityLiveRegion="polite">
               <Text style={[styles.successText, { color: theme.systemColors.label }]}>
-                {registrationNextStep === 'verify_email_sent'
-                  ? t('login.toasts.checkEmail')
-                  : registrationNextStep === 'verify_email_resend'
-                    ? t('login.signUp.verificationEmailNotSent')
-                    : t('login.toasts.loginAfterCreate')}
+                {resolveRegistrationSuccessMessage()}
               </Text>
               {registrationNextStep === 'verify_email_resend' ? (
                 <>

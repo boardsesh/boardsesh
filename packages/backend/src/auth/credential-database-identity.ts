@@ -23,7 +23,9 @@ async function readTarget(pool: PoolInstance): Promise<DatabaseTarget> {
       pg_catalog.pg_is_in_recovery() AS recovery,
       pg_catalog.current_setting('transaction_read_only') AS "readOnly"
     FROM pg_catalog.pg_database database WHERE database.datname=pg_catalog.current_database()`;
-  if (!target) throw new Error('CREDENTIAL_DATABASE_TARGET_UNAVAILABLE');
+  if (!target) {
+    throw new Error('CREDENTIAL_DATABASE_TARGET_UNAVAILABLE');
+  }
   return target;
 }
 
@@ -60,8 +62,9 @@ export async function assertSameCredentialDatabaseTarget(
       actualContent.recovery ||
       actualWriter.readOnly !== 'off' ||
       actualContent.readOnly !== 'off'
-    )
+    ) {
       throw new Error('CREDENTIAL_DATABASE_TARGET_MISMATCH');
+    }
   } finally {
     await content.end({ timeout: 3 });
   }

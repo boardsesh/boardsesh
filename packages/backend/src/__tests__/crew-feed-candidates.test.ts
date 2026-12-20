@@ -76,20 +76,28 @@ async function originalGroups(timeZone = 'UTC') {
     const existing = byGroup.get(groupId);
     if (existing) {
       existing.climbCount += 1;
-      if (climb.occurredAt > existing.occurredAt) existing.occurredAt = climb.occurredAt;
+      if (climb.occurredAt > existing.occurredAt) {
+        existing.occurredAt = climb.occurredAt;
+      }
     } else {
       byGroup.set(groupId, { groupId, occurredAt: climb.occurredAt, climbCount: 1 });
     }
   }
-  return [...byGroup.values()].sort((left, right) =>
-    left.occurredAt !== right.occurredAt
-      ? left.occurredAt < right.occurredAt
-        ? 1
-        : -1
-      : left.groupId < right.groupId
-        ? 1
-        : -1,
-  );
+  return [...byGroup.values()].sort((left, right) => {
+    if (left.occurredAt !== right.occurredAt) {
+      if (left.occurredAt < right.occurredAt) {
+        return 1;
+      } else {
+        return -1;
+      }
+    } else {
+      if (left.groupId < right.groupId) {
+        return 1;
+      } else {
+        return -1;
+      }
+    }
+  });
 }
 
 function summarise(rows: CrewClimbCandidateRow[]) {
@@ -212,7 +220,9 @@ describe('author-first Crew candidates', () => {
       const page = await candidatePage(2, before);
       expect(summarise(page)).toEqual(await originalGroups().then((all) => all.slice(seen.length, seen.length + 3)));
       seen.push(...summarise(page).slice(0, 2));
-      if (page.length <= 2) break;
+      if (page.length <= 2) {
+        break;
+      }
       const last = page[1];
       before = { occurredAt: last.occurredAt, id: last.groupId };
     }

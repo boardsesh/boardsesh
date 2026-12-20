@@ -23,6 +23,7 @@ a production rollout or a physical-device result.
 | [Ascents and Attempts](ascents-and-attempts.md) | `ascents-and-attempts.md` |
 | [Aurora gym location sync](aurora-location-sync.md) | `aurora-location-sync.md` |
 | [Aurora Sync](aurora-sync.md) | `aurora-sync.md` |
+| [Benchmark completion](benchmark-completion.md) | `benchmark-completion.md` |
 | [Board snapshots as a downloadable dataset](board-snapshots-dataset.md) | `board-snapshots-dataset.md` |
 | [Board Snapshots](board-snapshots.md) | `board-snapshots.md` |
 | [Boardsesh grade](boardsesh-grade.md) | `boardsesh-grade.md` |
@@ -35,11 +36,17 @@ a production rollout or a physical-device result.
 | [Kilter Sync](kilter-sync.md) | `kilter-sync.md` |
 | [MoonBoard catalog import](moonboard-catalog-import.md) | `moonboard-catalog-import.md` |
 | [MoonBoard Sync](moonboard-sync.md) | `moonboard-sync.md` |
+| [Automatic offline downloads: release validation](offline-bulk-validation.md) | `offline-bulk-validation.md` |
 | [Offline mode fleet health and default decision](offline-mode-health-2026-11-21.md) | `offline-mode-health-2026-11-21.md` |
 | [Offline download request outcomes](offline-download-outcomes-2026-11-21.md) | `offline-download-outcomes-2026-11-21.md` |
 | [Offline reads: where a screen's data comes from](offline-reads.md) | `offline-reads.md` |
+| [Offline write delivery evidence](offline-write-delivery.md) | `offline-write-delivery.md` |
 | [Offline sync architecture](offline-sync.md) | `offline-sync.md` |
 | [Playlist grade summaries](playlist-grade-summaries.md) | `playlist-grade-summaries.md` |
+| [Recommendation and generated-playlist research](recommendation-research-2026-12-11.md) | `recommendation-research-2026-12-11.md` |
+| [First-log discovery evaluation](recommendation-discovery-followup-2026-12-12.md) | `recommendation-discovery-followup-2026-12-12.md` |
+| [Boardsesh-made cohort playlists](cohort-playlists.md) | `cohort-playlists.md` |
+| [New benchmarks ledger](new-benchmarks.md) | `new-benchmarks.md` |
 | [Similar climbs: the materialised neighbour index](similar-climbs.md) | `similar-climbs.md` |
 | [SQLite locks across runtime reloads](sqlite-runtime-reload.md) | `sqlite-runtime-reload.md` |
 | [Deletion sync cutoff (historical)](sync-deletions-cutoff.md) | `sync-deletions-cutoff.md` |

@@ -20,6 +20,8 @@ const ble = vi.hoisted(() => ({
     sendFramesToBoard: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
     disconnect: ReturnType<typeof vi.fn>;
+    reassertWall?: ReturnType<typeof vi.fn>;
+    armUndoWallChangeToast?: ReturnType<typeof vi.fn>;
   },
 }));
 
@@ -67,8 +69,12 @@ vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,
@@ -531,16 +537,290 @@ describe('Woods preview wall size', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });
-      if (sizeId === 2) expect(sendFramesToBoard).toHaveBeenCalled();
-      else {
+      if (sizeId === 2) {
+        expect(sendFramesToBoard).toHaveBeenCalled();
+      } else {
+        expect(sendFramesToBoard).not.toHaveBeenCalled();
+        // Re-light writes nothing to a wall of another size, and says it didn't.
+        let relit = true;
+        act(() => {
+          relit = result.current.wallControl.relight();
+        });
+        expect(relit).toBe(false);
         expect(sendFramesToBoard).not.toHaveBeenCalled();
         ble.context.isConnected = false;
-        act(() => result.current.handleToggleBle());
+        act(() => result.current.wallControl.onPress());
         expect(connect).not.toHaveBeenCalled();
       }
       unmount();
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Put on board connects first, then puts the climb up (Fable review)', () => {
+  function unlinkedKilter() {
+    ble.context = {
+      boardName: 'kilter',
+      layoutId: 8,
+      sizeId: 17,
+      isConnected: false,
+      loading: false,
+      sendFramesToBoard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    return ble.context;
+  }
+
+  // A crewmate may still hold the board while this phone's connect runs:
+  // putting the climb up at the tap would set the crew's current climb too.
+  it('puts nothing up at the tap, only once this phone holds the link', async () => {
+    const context = unlinkedKilter();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('connect'));
+    expect(context.connect).toHaveBeenCalledOnce();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+
+    context.loading = true;
+    rerender();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+
+    context.loading = false;
+    context.isConnected = true;
+    rerender();
+    await waitFor(() => expect(queue.setCurrentClimb).toHaveBeenCalledOnce());
+    // Saved as a draft first, so the queue carries the real climb.
+    expect(boardActions.saveClimb).toHaveBeenCalledOnce();
+  });
+
+  it('puts nothing up when the connect ends without a link, nor after a later link elsewhere', async () => {
+    const context = unlinkedKilter();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('connect'));
+    context.loading = true;
+    rerender();
+    context.loading = false;
+    rerender();
+    context.isConnected = true;
+    rerender();
+    await act(async () => {});
+
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+  });
+});
+
+describe('Put on board forces the wall write (Fable re-review)', () => {
+  function linkedKilter() {
+    ble.context = {
+      boardName: 'kilter',
+      layoutId: 8,
+      sizeId: 17,
+      isConnected: true,
+      loading: false,
+      sendFramesToBoard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      reassertWall: vi.fn(),
+    };
+    return ble.context;
+  }
+
+  // The preview wrote the wall outside the auto-sender. A press whose climb
+  // matches the last one sent (Undo back to it, paint then unpaint, Play or
+  // Seek) would otherwise hit the auto-sender's dedup and leave the preview up.
+  it('re-asserts the wall on every press, identical frames included', async () => {
+    const context = linkedKilter();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+
+    // Undo/Play/Seek take the wall back for the preview; the frames don't change.
+    act(() => result.current.undo());
+    expect(result.current.handedOff).toBe(false);
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(context.reassertWall).toHaveBeenCalledTimes(2);
+    expect(result.current.handedOff).toBe(true);
+  });
+
+  // reassertWall re-pushes the QUEUE's current climb: the auto-sender is not
+  // paused for the editor's preview. So the sheet's Re-light re-sends the
+  // preview while the editor holds the wall, and re-asserts only once the
+  // climb was handed off (then the queue's climb is the editor's).
+  it("re-lights the editor's preview, not the queue's climb, until Put on board hands it off", async () => {
+    const context = linkedKilter();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    await act(async () => {
+      await result.current.handleSave('draft', { silent: true });
+    });
+
+    context.armUndoWallChangeToast = vi.fn();
+    context.sendFramesToBoard.mockClear();
+    let relit = false;
+    act(() => {
+      relit = result.current.wallControl.relight();
+    });
+    expect(relit).toBe(true);
+    expect(context.sendFramesToBoard).toHaveBeenCalledExactlyOnceWith('p1r4p2r2p3r3');
+    expect(context.reassertWall).not.toHaveBeenCalled();
+    expect(context.armUndoWallChangeToast).not.toHaveBeenCalled();
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.handedOff).toBe(true);
+    context.reassertWall?.mockClear();
+    context.sendFramesToBoard.mockClear();
+    act(() => {
+      relit = result.current.wallControl.relight();
+    });
+    expect(relit).toBe(true);
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+    // The queue's write, so its undo toast, as the app-wide sheet arms it.
+    expect(context.armUndoWallChangeToast).toHaveBeenCalledOnce();
+    expect(context.sendFramesToBoard).not.toHaveBeenCalled();
+  });
+
+  it('forces no write with no link: the press only makes the climb current', () => {
+    const context = linkedKilter();
+    context.isConnected = false;
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+    act(() => result.current.handleSetActive());
+    expect(queue.setCurrentClimb).toHaveBeenCalledOnce();
+    expect(context.reassertWall).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Put on board waiting on the first save (review)', () => {
+  function linkedKilter() {
+    ble.context = {
+      boardName: 'kilter',
+      layoutId: 8,
+      sizeId: 17,
+      isConnected: true,
+      loading: false,
+      sendFramesToBoard: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      reassertWall: vi.fn(),
+    };
+    return ble.context;
+  }
+  type SavedClimb = { uuid: string; createdAt: null; publishedAt: null; isDraft: boolean };
+  function deferSave() {
+    let resolve: (saved: SavedClimb) => void = () => {};
+    boardActions.saveClimb.mockImplementation(
+      () =>
+        new Promise<SavedClimb>((done) => {
+          resolve = done;
+        }),
+    );
+    // Lands the save once it has reached the wire (it starts a tick after the tap).
+    return async () => {
+      await waitFor(() => expect(boardActions.saveClimb).toHaveBeenCalledOnce());
+      await act(async () => resolve({ uuid: 'saved-1', createdAt: null, publishedAt: null, isDraft: true }));
+    };
+  }
+
+  it('is dropped when the link it was lighting drops before the save lands (4902582547)', async () => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.putOnWallPending).toBe(true);
+    context.isConnected = false;
+    rerender();
+    await finishSave();
+
+    expect(boardActions.saveClimb).toHaveBeenCalledOnce();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(result.current.putOnWallPending).toBe(false);
+  });
+
+  it('stays dropped when the link comes back before the save lands', async () => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    context.isConnected = false;
+    rerender();
+    context.isConnected = true;
+    rerender();
+    await finishSave();
+
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(result.current.putOnWallPending).toBe(false);
+  });
+
+  it('puts the climb up for a second tap after a reclaim, once the first save lands', async () => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    act(() => result.current.handlePaint(2));
+    act(() => result.current.handleWallTap('put_on_wall'));
+    expect(result.current.putOnWallPending).toBe(true);
+    await finishSave();
+
+    await waitFor(() => expect(queue.setCurrentClimb).toHaveBeenCalledOnce());
+    expect(context.reassertWall).toHaveBeenCalledOnce();
+    expect(result.current.handedOff).toBe(true);
+  });
+
+  it('still makes the climb current after the save with no wall in reach', async () => {
+    const finishSave = deferSave();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    await finishSave();
+
+    await waitFor(() => expect(queue.setCurrentClimb).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    ['a paint', (controller: ReturnType<typeof useCreateClimbScreen>) => controller.handlePaint(2)],
+    ['a seek', (controller: ReturnType<typeof useCreateClimbScreen>) => controller.playback.seek(0)],
+  ])('is dropped by %s after it, which keeps the live preview (4902582549)', async (_label, reclaim) => {
+    const context = linkedKilter();
+    const finishSave = deferSave();
+    const { result } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('put_on_wall'));
+    act(() => reclaim(result.current));
+    expect(result.current.putOnWallPending).toBe(false);
+    await finishSave();
+
+    // The draft still saves; the wall stays the editor's.
+    expect(boardActions.saveClimb).toHaveBeenCalledOnce();
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(context.reassertWall).not.toHaveBeenCalled();
+    expect(result.current.handedOff).toBe(false);
+  });
+
+  it('drops a connect still waiting to put the climb up when an edit lands (4902582549)', async () => {
+    const context = linkedKilter();
+    context.isConnected = false;
+    const { result, rerender } = renderHook(() => useCreateClimbScreen({ board: KILTER_BOARD }));
+
+    act(() => result.current.handleWallTap('connect'));
+    context.loading = true;
+    rerender();
+    act(() => result.current.handlePaint(2));
+    context.loading = false;
+    context.isConnected = true;
+    rerender();
+    await act(async () => {});
+
+    expect(queue.setCurrentClimb).not.toHaveBeenCalled();
+    expect(result.current.handedOff).toBe(false);
   });
 });

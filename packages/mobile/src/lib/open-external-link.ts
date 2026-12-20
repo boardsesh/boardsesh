@@ -14,7 +14,9 @@ import { Linking } from 'react-native';
  * genuine failure. Mirrors `src/lib/instagram.ts`.
  */
 export async function openValidatedUrl(url: string, isValid: (url: string) => boolean): Promise<boolean> {
-  if (!isValid(url)) return false;
+  if (!isValid(url)) {
+    return false;
+  }
   try {
     await Linking.openURL(url);
     return true;

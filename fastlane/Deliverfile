@@ -3,3 +3,7 @@
 # configuration-file options: a nil action argument falls back to false, and the
 # Deliverfile DSL drops `reset_ratings nil`. Use its exposed options hash instead.
 options[:reset_ratings] = nil
+
+# Cover direct Deliver invocations as well as the metadata lane.
+require File.expand_path("lib/app_store_name", File.dirname(configfile_path))
+BoardseshStoreName.lock_deliver!

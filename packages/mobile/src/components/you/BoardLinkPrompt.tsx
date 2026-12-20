@@ -4,7 +4,7 @@ import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
 import { useTranslation } from 'react-i18next';
 import { ONBOARDING_LINK_EMPTY_DISMISSED_KEY } from '@boardsesh/key-value-storage';
 import { boardTypeLabel } from '@boardsesh/board-constants';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -13,6 +13,8 @@ import { reportError } from '../../lib/error-reporting';
 import { dismissLinkEmptyPrompt, hasSeenTip } from '../../lib/onboarding/onboarding-storage';
 import { hasNoLinkedBoardAccount, isLinkableBoard } from '../../lib/integrations/board-link-eligibility';
 import { useBoardAccountCredentials } from '../../lib/integrations/use-board-account-credentials';
+import { boardLinkPromptHref } from '../../lib/logbook-import/logbook-import-entry';
+import { useLogbookImportOnboardingEnabled } from '../../lib/logbook-import/logbook-import-flag';
 import { borderRadius, spacing } from '../../theme/tokens';
 
 type BoardLinkPromptProps = {
@@ -25,20 +27,24 @@ type BoardLinkPromptProps = {
 /** Owner-only wayfinding; credentials and dismissal must be known before showing it. */
 function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPromptProps) {
   const { t } = useTranslation('you');
-  const { systemColors, brandColors } = useTheme();
 
   // Public profiles must not fetch the viewer's account credentials.
   const eligible = viewerIsOwner && hasNoSends;
 
   const { data: credentials } = useBoardAccountCredentials(eligible);
   const { data: activeBoard } = useActiveBoard();
+  const logbookImportEnabled = useLogbookImportOnboardingEnabled();
 
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => {
-    if (!eligible) return;
+    if (!eligible) {
+      return;
+    }
     let cancelled = false;
     void hasSeenTip(ONBOARDING_LINK_EMPTY_DISMISSED_KEY).then((seen) => {
-      if (!cancelled) setDismissed(seen);
+      if (!cancelled) {
+        setDismissed(seen);
+      }
     });
     return () => {
       cancelled = true;
@@ -54,39 +60,96 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
     });
   }, []);
 
+  const activeBoardType = activeBoard?.boardType;
   const openConnectedApps = useCallback(() => {
-    router.push('/settings/integrations');
-  }, []);
+    router.push(boardLinkPromptHref(logbookImportEnabled, activeBoardType));
+  }, [activeBoardType, logbookImportEnabled]);
 
   const unlinked = hasNoLinkedBoardAccount(credentials);
   // `undefined` on either read means "not known yet". Rendering optimistically
   // would flash a card at a climber who linked months ago.
-  if (!eligible || dismissed !== false || unlinked !== true) return null;
+  if (!eligible || dismissed !== false || unlinked !== true) {
+    return null;
+  }
 
-  const boardType = activeBoard?.boardType;
+  const boardType = activeBoardType;
   const isMoonBoard = boardType === 'moonboard';
   const linkable = isLinkableBoard(boardType);
-  if (boardType && !isMoonBoard && !linkable) return null;
+  if (boardType && !isMoonBoard && !linkable) {
+    return null;
+  }
   const boardName = linkable ? boardTypeLabel(boardType) : '';
 
   // Static `t()` literals only — the linter hard-fails on `t(variable)` and the
   // orphan checker only sees literals, so each branch spells its own keys out.
-  const title = isMoonBoard
-    ? t('mobile.boardLink.moonboardTitle')
-    : linkable
-      ? t('mobile.boardLink.title', { boardName })
-      : t('mobile.boardLink.titleGeneric');
-  const body = isMoonBoard
-    ? t('mobile.boardLink.moonboardBody')
-    : linkable
-      ? t('mobile.boardLink.body', { boardName })
-      : t('mobile.boardLink.bodyGeneric');
-  const cta = isMoonBoard
-    ? t('mobile.boardLink.moonboardCta')
-    : linkable
-      ? t('mobile.boardLink.cta', { boardName })
-      : t('mobile.boardLink.ctaGeneric');
+  const resolveTitle = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardTitle');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.title', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.titleGeneric');
+  };
+  const title = resolveTitle();
+  const resolveBody = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardBody');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.body', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.bodyGeneric');
+  };
+  const body = resolveBody();
+  const resolveCta = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardCta');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.cta', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.ctaGeneric');
+  };
+  const cta = resolveCta();
 
+  return (
+    <BoardLinkPromptView
+      title={title}
+      body={body}
+      cta={cta}
+      dismissLabel={t('mobile.boardLink.dismiss')}
+      onOpen={openConnectedApps}
+      onDismiss={dismiss}
+    />
+  );
+}
+
+export type BoardLinkPromptViewProps = {
+  title: string;
+  body: string;
+  cta: string;
+  dismissLabel: string;
+  onOpen: () => void;
+  onDismiss: () => void;
+};
+
+/** The card itself, with its words decided: the prompt above picks them, stories pass them. */
+export const BoardLinkPromptView = memo(function BoardLinkPromptView({
+  title,
+  body,
+  cta,
+  dismissLabel,
+  onOpen,
+  onDismiss,
+}: BoardLinkPromptViewProps) {
+  const { systemColors, brandColors } = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
       <View style={styles.heading}>
@@ -98,13 +161,14 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {body}
       </Text>
-      <View style={styles.actions}>
-        <Button title={cta} onPress={openConnectedApps} />
-        <Button title={t('mobile.boardLink.dismiss')} variant="text" onPress={dismiss} />
-      </View>
+      <CardActionRow
+        primary={{ title: cta, onPress: onOpen }}
+        secondary={{ title: dismissLabel, variant: 'text', onPress: onDismiss }}
+        style={styles.actions}
+      />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -116,7 +180,7 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   title: { flexShrink: 1 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2], marginTop: spacing[2] },
+  actions: { marginTop: spacing[2] },
 });
 
 export const BoardLinkPrompt = memo(BoardLinkPromptComponent);

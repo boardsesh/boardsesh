@@ -13,12 +13,16 @@ export type LiveBrowserSessions = ReadonlyMap<string, FirstPartySession>;
 export async function readLiveBrowserSessions(sessionIds: readonly string[]): Promise<LiveBrowserSessions> {
   const unique = [...new Set(sessionIds)];
   const chunks: string[][] = [];
-  for (let offset = 0; offset < unique.length; offset += AUTH_ADMISSION_BATCH_SIZE)
+  for (let offset = 0; offset < unique.length; offset += AUTH_ADMISSION_BATCH_SIZE) {
     chunks.push(unique.slice(offset, offset + AUTH_ADMISSION_BATCH_SIZE));
+  }
   // One chunk at a time: a round never holds more than one runner slot for this read.
   const live = new Map<string, FirstPartySession>();
-  for (const chunk of chunks)
-    for (const [sessionId, session] of await readLiveSessions(chunk)) live.set(sessionId, session);
+  for (const chunk of chunks) {
+    for (const [sessionId, session] of await readLiveSessions(chunk)) {
+      live.set(sessionId, session);
+    }
+  }
   return live;
 }
 
@@ -30,7 +34,9 @@ export function isBrowserSessionStillLive(
   },
   live: LiveBrowserSessions,
 ): boolean {
-  if (!binding.browserSession) return true;
+  if (!binding.browserSession) {
+    return true;
+  }
   const session = live.get(binding.browserSession.sessionId);
   return (
     session !== undefined &&

@@ -96,8 +96,12 @@ describe('buildCommunityPlaylistsInput', () => {
     const input = buildCommunityPlaylistsInput(filtersWith({ size }), { viewerId: null });
     expect(input.minClimbs).toBe(minClimbs);
     expect(input.maxClimbs).toBe(maxClimbs);
-    if (minClimbs === undefined) expect(input).not.toHaveProperty('minClimbs');
-    if (maxClimbs === undefined) expect(input).not.toHaveProperty('maxClimbs');
+    if (minClimbs === undefined) {
+      expect(input).not.toHaveProperty('minClimbs');
+    }
+    if (maxClimbs === undefined) {
+      expect(input).not.toHaveProperty('maxClimbs');
+    }
   });
 
   it('leaves out board fields the context does not carry', () => {

@@ -22,8 +22,9 @@ import {
   REDBEARLAB_SERVICE_UUID,
   REDBEARLAB_WRITE_CHARACTERISTIC_UUID,
   splitMessages,
+  writeChunkSeries,
 } from './transport';
-import { MOONBOARD_DEVICE_NAME_PREFIXES } from '@boardsesh/board-constants/moonboard';
+import { MOONBOARD_DEVICE_NAME_PREFIXES } from '@boardsesh/moonboard-ble-protocol';
 
 // --- Minimal Web Bluetooth type surface -------------------------------------
 // Only the members these helpers touch — a structural subset of the W3C spec so
@@ -33,6 +34,7 @@ import { MOONBOARD_DEVICE_NAME_PREFIXES } from '@boardsesh/board-constants/moonb
 
 export interface WebBluetoothCharacteristicProperties {
   readonly writeWithoutResponse: boolean;
+  readonly write?: boolean;
 }
 
 export interface WebBluetoothRemoteGATTCharacteristic {
@@ -100,12 +102,16 @@ async function connectWebBluetoothGattServer(
   device: WebBluetoothDevice,
 ): Promise<WebBluetoothRemoteGATTServer | undefined> {
   const gatt = device.gatt;
-  if (!gatt || gatt.connected) return gatt;
+  if (!gatt || gatt.connected) {
+    return gatt;
+  }
 
   try {
     return await gatt.connect();
   } catch (error) {
-    if (!isRetryableGattConnectError(error)) throw error;
+    if (!isRetryableGattConnectError(error)) {
+      throw error;
+    }
   }
 
   await delay(GATT_CONNECT_RETRY_DELAY_MS);
@@ -203,16 +209,22 @@ export async function getMoonboardWriteCharacteristic(
   device: WebBluetoothDevice,
 ): Promise<WebBluetoothRemoteGATTCharacteristic | undefined> {
   const server = await connectWebBluetoothGattServer(device);
-  if (!server) return undefined;
+  if (!server) {
+    return undefined;
+  }
   const uart = await tryGetWriteCharacteristic(server, UART_SERVICE_UUID, UART_WRITE_CHARACTERISTIC_UUID);
-  if (uart) return uart;
+  if (uart) {
+    return uart;
+  }
   return tryGetWriteCharacteristic(server, REDBEARLAB_SERVICE_UUID, REDBEARLAB_WRITE_CHARACTERISTIC_UUID);
 }
 
 // --- Chunked write series ---------------------------------------------------
 
 const isWithoutResponseUnsupportedError = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null || !('name' in error)) return false;
+  if (typeof error !== 'object' || error === null || !('name' in error)) {
+    return false;
+  }
   return (error as { name?: unknown }).name === 'NotSupportedError';
 };
 
@@ -254,21 +266,23 @@ export async function writeCharacteristicSeries(
     (options?.forceWithResponse ?? false) ||
     ((options?.allowWithResponseFallback ?? false) && characteristic.properties?.writeWithoutResponse === false);
 
-  const writeChunks = async (chunks: Uint8Array[], writeWithResponse: boolean) => {
-    for (let messageIndex = 0; messageIndex < chunks.length; messageIndex++) {
-      if (signal?.aborted) throw new DOMException('Write aborted', 'AbortError');
-      if (messageIndex > 0) {
-        await delay(INTER_CHUNK_DELAY_MS);
-        if (signal?.aborted) throw new DOMException('Write aborted', 'AbortError');
-      }
-      const chunk = new Uint8Array(chunks[messageIndex]);
-      if (writeWithResponse) {
-        await characteristic.writeValueWithResponse(chunk);
-      } else {
-        await characteristic.writeValueWithoutResponse(chunk);
-      }
-    }
-  };
+  const writeChunks = (chunks: Uint8Array[], writeWithResponse: boolean) =>
+    writeChunkSeries(
+      chunks,
+      async (message) => {
+        const chunk = new Uint8Array(message);
+        if (writeWithResponse) {
+          await characteristic.writeValueWithResponse(chunk);
+        } else {
+          await characteristic.writeValueWithoutResponse(chunk);
+        }
+      },
+      {
+        signal,
+        delayMs: INTER_CHUNK_DELAY_MS,
+        abortError: () => new DOMException('Write aborted', 'AbortError'),
+      },
+    );
 
   try {
     await writeChunks(messages, useWithResponse);

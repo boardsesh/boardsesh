@@ -11,7 +11,9 @@ import { db } from '../../../../db/client';
 const RECOMMENDABLE_BOARDS = new Set(['kilter', 'tension']);
 
 function parseSetIds(csv: string | null | undefined): number[] | null {
-  if (!csv) return null;
+  if (!csv) {
+    return null;
+  }
   const ids = csv
     .split(',')
     .map((part) => Number(part.trim()))
@@ -38,7 +40,9 @@ async function resolveRegisteredTarget(userId: string, executor: SerialPlanDb): 
     .orderBy(dbSchema.userBoards.id);
 
   const recommendable = boards.filter((board) => RECOMMENDABLE_BOARDS.has(board.boardType));
-  if (recommendable.length === 0) return null;
+  if (recommendable.length === 0) {
+    return null;
+  }
 
   let best = recommendable[0];
   let bestRank = sizeRank(best.boardType, Number(best.sizeId));
@@ -75,7 +79,9 @@ async function resolveInferredTarget(userId: string, executor: SerialPlanDb): Pr
     `),
   );
   const boardType = boardRows[0]?.board_type;
-  if (!boardType) return null;
+  if (!boardType) {
+    return null;
+  }
 
   // Angle and dominant layout are independent given the board type — run together.
   const [angleRows, layoutRows] = await Promise.all([
@@ -93,10 +99,14 @@ async function resolveInferredTarget(userId: string, executor: SerialPlanDb): Pr
   ]);
   const angle = Number(rowsOf<{ angle: number }>(angleRows)[0]?.angle ?? 40);
   const layoutId = Number(rowsOf<{ layout_id: number }>(layoutRows)[0]?.layout_id);
-  if (!Number.isInteger(layoutId)) return null;
+  if (!Number.isInteger(layoutId)) {
+    return null;
+  }
 
   const sizeId = getDefaultSizeForLayout(boardType as BoardName, layoutId);
-  if (sizeId == null) return null;
+  if (sizeId == null) {
+    return null;
+  }
   const setIds = getSetsForLayoutAndSize(boardType as BoardName, layoutId, sizeId).map((set) => set.id);
 
   return { boardType, layoutId, sizeId, angle, setIds: setIds.length > 0 ? setIds : null };
@@ -127,7 +137,9 @@ async function resolveOwnedBoardByUuid(
     )
     .limit(1);
 
-  if (!board || !RECOMMENDABLE_BOARDS.has(board.boardType)) return null;
+  if (!board || !RECOMMENDABLE_BOARDS.has(board.boardType)) {
+    return null;
+  }
   return {
     boardType: board.boardType,
     layoutId: Number(board.layoutId),
@@ -170,7 +182,9 @@ export async function resolveRecommendationBoardTarget(
       (override?.boardUuid ? await resolveOwnedBoardByUuid(userId, override.boardUuid, tx) : null) ??
       (await resolveRegisteredTarget(userId, tx)) ??
       (await resolveInferredTarget(userId, tx));
-    if (!base) return null;
+    if (!base) {
+      return null;
+    }
 
     return {
       ...base,

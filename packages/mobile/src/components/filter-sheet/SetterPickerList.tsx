@@ -187,13 +187,17 @@ export function SetterPickerList({
 
   useEffect(() => {
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
     };
   }, []);
 
   const handleSearchChange = useCallback((text: string) => {
     setSearchInput(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
     debounceRef.current = setTimeout(() => {
       setDebouncedSearch(text);
       onSearchChangeRef.current(text);

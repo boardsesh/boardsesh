@@ -25,7 +25,9 @@ async function main() {
   const catalog = buildWoodsRuleCatalog(catalogs);
   const databaseUrl = getScriptDatabaseUrl();
   console.info(`Woods rules ${apply ? 'apply' : 'dry-run'}: ${describeDatabaseHost(databaseUrl)}`);
-  if (apply) assertWoodsImportAllowed(databaseUrl, 'repair-woods-rules.ts');
+  if (apply) {
+    assertWoodsImportAllowed(databaseUrl, 'repair-woods-rules.ts');
+  }
   const client = postgres(databaseUrl, { max: 1, connect_timeout: 15 });
   const db = drizzle(client);
   try {
@@ -51,7 +53,9 @@ async function main() {
             updates: updates.length,
           }),
         );
-        if (!apply) return;
+        if (!apply) {
+          return;
+        }
         await applyWoodsRuleUpdates(transaction, updates);
       },
       { accessMode: apply ? 'read write' : 'read only', isolationLevel: 'repeatable read' },

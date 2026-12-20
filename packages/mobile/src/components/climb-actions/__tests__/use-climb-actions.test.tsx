@@ -146,6 +146,7 @@ const kilterBoard = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2
 const tensionBoard = { ...kilterBoard, boardName: 'tension' };
 const sprayBoard = { ...kilterBoard, boardName: 'spray', layoutId: 4200, sizeId: 4200, setIds: '1' };
 const woodsBoard = { ...kilterBoard, boardName: 'woods', layoutId: 1, sizeId: 2, setIds: '1' };
+const quantumBoard = { ...kilterBoard, boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' };
 
 // `onSelectPlaylist` is required on the hook — it MUST host the playlist picker
 // inline (no root AddToPlaylistSheet, no flash-close over a modal route; see
@@ -410,6 +411,10 @@ describe('useClimbActions gating', () => {
     expect(ids({ climb, boardConfig: woodsBoard, isAuthenticated: false })).not.toContain('openInApp');
   });
 
+  it('offers public sharing for released Quantum geometry', () => {
+    expect(ids({ climb, boardConfig: quantumBoard, isAuthenticated: false })).toContain('share');
+  });
+
   it('adds owner-only "Edit" only when the climb is editable by the current user', () => {
     expect(
       ids({ climb: ownerClimb, boardConfig: kilterBoard, isAuthenticated: false, currentUserId: 'user-1' }),
@@ -472,14 +477,27 @@ describe('useClimbActions gating', () => {
       }
     });
 
-    it('offers Delete to nobody else, never on a draft, and never on an archived wall', () => {
+    it('offers Delete to nobody else, and never on a published climb on an archived wall', () => {
       expect(asViewer(publishedHoursAgo(2), 'wall-owner')).not.toContain('delete');
-      expect(asViewer(draftClimb, 'setter-1')).not.toContain('delete');
+      expect(asViewer(draftClimb, 'wall-owner')).not.toContain('delete');
       ctrl.wallArchived = true;
       expect(asViewer(publishedHoursAgo(2), 'setter-1')).not.toContain('delete');
     });
 
-    it('never offers Delete off a spray wall', () => {
+    it('offers the setter Delete on their own draft, archived wall included', () => {
+      expect(asViewer(draftClimb, 'setter-1')).toContain('delete');
+      ctrl.wallArchived = true;
+      expect(asViewer(draftClimb, 'setter-1')).toContain('delete');
+    });
+
+    it('offers Delete on an own draft on any board, and on a published climb only on a spray wall', () => {
+      const asKilterViewer = (viewedClimb: Climb, currentUserId: string) =>
+        ids({ climb: viewedClimb, boardConfig: kilterBoard, isAuthenticated: true, currentUserId });
+      expect(asKilterViewer(draftClimb, 'setter-1')).toContain('delete');
+      expect(asKilterViewer(draftClimb, 'someone-else')).not.toContain('delete');
+    });
+
+    it('never offers Delete on a published climb off a spray wall', () => {
       expect(
         ids({
           climb: publishedHoursAgo(2),
@@ -999,7 +1017,7 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
 
     expect(onAfterAction).toHaveBeenCalledTimes(1);
     expect(openers.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         forkFrames: 'p1r12',
         forkName: 'Test Climb',
@@ -1007,6 +1025,7 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
         // No grade: a remix is graded by its own first ascent (#5971).
         // The parent, so the editor can draw the holds it lost.
         forkParentUuid: climb.uuid,
+        source: 'remix',
         boardName: 'kilter',
         layoutId: '1',
         sizeId: '10',
@@ -1026,9 +1045,10 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
     result.current.find((action) => action.id === 'edit')?.run();
 
     expect(openers.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         editClimbUuid: 'climb-1',
+        source: 'edit',
         boardName: 'kilter',
         layoutId: '1',
         sizeId: '10',
@@ -1172,7 +1192,9 @@ describe('native menu favorite resolution', () => {
     resolveFavoriteOnAction: true,
   };
   const client = () => {
-    if (!favoriteReads.queryClient) throw new Error('Favorite query client was not initialized');
+    if (!favoriteReads.queryClient) {
+      throw new Error('Favorite query client was not initialized');
+    }
     return favoriteReads.queryClient;
   };
 

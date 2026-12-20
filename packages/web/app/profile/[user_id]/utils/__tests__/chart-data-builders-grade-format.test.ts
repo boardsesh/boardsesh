@@ -20,7 +20,9 @@ vi.mock('@/app/lib/grade-colors', () => ({
   V_GRADE_COLORS: { V3: '#FF7043', V6: '#E53935' } as Record<string, string>,
   FONT_GRADE_COLORS: { '6a': '#FF7043', '6a+': '#FF7043', '7a': '#E53935' } as Record<string, string>,
   getGradeColor: (grade: string | null | undefined) => {
-    if (!grade) return undefined;
+    if (!grade) {
+      return undefined;
+    }
     const vGradeMatch = grade.match(/V\d+/i);
     if (vGradeMatch) {
       return ({ V3: '#FF7043', V6: '#E53935' } as Record<string, string>)[vGradeMatch[0].toUpperCase()];

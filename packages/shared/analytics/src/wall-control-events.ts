@@ -30,7 +30,11 @@ export function wallControlPreviewReason({
   otherBoard,
   inSession,
 }: WallControlPreviewReasonInput): WallControlPreviewReason | null {
-  if (!isPreview) return null;
-  if (otherBoard) return 'other_board';
+  if (!isPreview) {
+    return null;
+  }
+  if (otherBoard) {
+    return 'other_board';
+  }
   return inSession ? 'session' : 'default';
 }

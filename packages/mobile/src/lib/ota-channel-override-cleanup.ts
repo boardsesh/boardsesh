@@ -17,10 +17,16 @@ type BranchSurfingBuildInput = {
 };
 
 function readBakedRequestHeaders(updatesConfig: unknown): Record<string, unknown> | null {
-  if (typeof updatesConfig !== 'object' || updatesConfig === null) return null;
+  if (typeof updatesConfig !== 'object' || updatesConfig === null) {
+    return null;
+  }
   const config = updatesConfig as Record<string, unknown>;
-  if (typeof config.url !== 'string' || config.url.length === 0) return null;
-  if (typeof config.requestHeaders !== 'object' || config.requestHeaders === null) return null;
+  if (typeof config.url !== 'string' || config.url.length === 0) {
+    return null;
+  }
+  if (typeof config.requestHeaders !== 'object' || config.requestHeaders === null) {
+    return null;
+  }
   return config.requestHeaders as Record<string, unknown>;
 }
 
@@ -33,10 +39,14 @@ function readBakedRequestHeaders(updatesConfig: unknown): Record<string, unknown
  * preview channel can report preview-N at launch.
  */
 export function isBranchSurfingBuild({ development, updatesEnabled, updatesConfig }: BranchSurfingBuildInput): boolean {
-  if (development || !updatesEnabled) return false;
+  if (development || !updatesEnabled) {
+    return false;
+  }
 
   const requestHeaders = readBakedRequestHeaders(updatesConfig);
-  if (requestHeaders === null) return false;
+  if (requestHeaders === null) {
+    return false;
+  }
   return REQUIRED_BRANCH_SURFING_HEADERS.every((header) => typeof requestHeaders[header] === 'string');
 }
 
@@ -83,10 +93,14 @@ export async function clearRetiredChannelOverride({
   removeLegacyMirror,
   markMigrationComplete,
 }: ChannelOverrideCleanupDependencies): Promise<ChannelOverrideCleanupResult> {
-  if (!branchSurfingBuild) return 'skipped';
+  if (!branchSurfingBuild) {
+    return 'skipped';
+  }
 
   const migrationComplete = await readMigrationComplete(OTA_BRANCH_SURFING_MIGRATION_KEY);
-  if (migrationComplete === true) return 'already_clean';
+  if (migrationComplete === true) {
+    return 'already_clean';
+  }
 
   await clearRequestHeadersOverride();
   await removeLegacyMirror(OTA_CHANNEL_OVERRIDE_KEY);
@@ -108,7 +122,11 @@ type StaleOverrideInput = {
  * override, so its launch channel equals the baked one and this is false.
  */
 export function wasStaleOverrideActive({ cleanup, launchChannel, bakedChannel }: StaleOverrideInput): boolean {
-  if (cleanup !== 'cleared') return false;
-  if (bakedChannel === null || launchChannel === null || launchChannel === undefined) return false;
+  if (cleanup !== 'cleared') {
+    return false;
+  }
+  if (bakedChannel === null || launchChannel === null || launchChannel === undefined) {
+    return false;
+  }
   return launchChannel !== bakedChannel;
 }

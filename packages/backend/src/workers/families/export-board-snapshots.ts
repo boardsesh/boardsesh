@@ -197,7 +197,9 @@ export const exportBoardSnapshotsFamily: BackgroundJobFamilyModule<ExportRequest
         // scan and succeeds quietly. A retry that old follows a failed attempt:
         // succeeding would make a scan that keeps failing read green, so it
         // fails the run instead.
-        if (age.attemptNumber > 0) throw new BackgroundJobError('LIVE_SCAN_STALE', { retryable: false });
+        if (age.attemptNumber > 0) {
+          throw new BackgroundJobError('LIVE_SCAN_STALE', { retryable: false });
+        }
         log.info('[export-snapshots] live scan skipped: it waited too long to start', {
           code: 'LIVE_SCAN_STALE',
           ageSeconds: Math.round(age.ageSeconds),
@@ -211,7 +213,9 @@ export const exportBoardSnapshotsFamily: BackgroundJobFamilyModule<ExportRequest
       // Two exporters on one prefix each merge an older manifest, and the later
       // write drops the other's entries. A scan yields (the next one is at most
       // 15 minutes away); the nightly retries after retryDelay.
-      if (request.mode === 'nightly') throw new BackgroundJobError('SNAPSHOT_RUN_ACTIVE');
+      if (request.mode === 'nightly') {
+        throw new BackgroundJobError('SNAPSHOT_RUN_ACTIVE');
+      }
       log.info('[export-snapshots] live scan skipped: another snapshot run is running', {
         code: 'SNAPSHOT_RUN_ACTIVE',
       });
@@ -269,12 +273,16 @@ export const exportBoardSnapshotsFamily: BackgroundJobFamilyModule<ExportRequest
       try {
         await run();
       } catch (error) {
-        if (context.signal.aborted || attemptLost) throw error;
+        if (context.signal.aborted || attemptLost) {
+          throw error;
+        }
         log.error(`[export-snapshots] ${pass} pass failed${fatal ? '' : '; the run continues'}`, {
           pass,
           error: error instanceof Error ? error.message : String(error),
         });
-        if (fatal) failedPasses.push(pass);
+        if (fatal) {
+          failedPasses.push(pass);
+        }
       }
     };
 
@@ -307,6 +315,8 @@ export const exportBoardSnapshotsFamily: BackgroundJobFamilyModule<ExportRequest
         ),
       );
     }
-    if (failedPasses.length > 0) throw new BackgroundJobError('SNAPSHOT_PASS_FAILED');
+    if (failedPasses.length > 0) {
+      throw new BackgroundJobError('SNAPSHOT_PASS_FAILED');
+    }
   },
 };

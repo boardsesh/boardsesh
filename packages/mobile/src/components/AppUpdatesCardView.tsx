@@ -58,25 +58,65 @@ export function AppUpdatesCardView({
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
   const [optionsExpanded, setOptionsExpanded] = useState(false);
-  return (
-    <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
-      <Text variant="body">{translateAppReleaseLabel(releaseLabel, t)}</Text>
-      {buildDetails}
-      {context.automaticCanary === true ? (
+  const renderReleaseQualificationNotice = () => {
+    if (context.automaticCanary === true) {
+      return (
         <View style={styles.canaryNote}>
           <Icon name="info" size={16} color={systemColors.secondaryLabel} />
           <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.releaseLabel}>
             {t('mobile.changelog.updates.canaryBody')}
           </Text>
         </View>
-      ) : !isPending &&
-        context.automaticCanary === null &&
-        context.channel === 'production' &&
-        otaBranchKind(context.branch ?? null) === 'default' ? (
+      );
+    }
+    if (
+      !isPending &&
+      context.automaticCanary === null &&
+      context.channel === 'production' &&
+      otaBranchKind(context.branch ?? null) === 'default'
+    ) {
+      return (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('mobile.changelog.updates.statusUnknown')}
         </Text>
-      ) : null}
+      );
+    }
+    return null;
+  };
+  const renderEarlyUpdatesRow = (row: MoreRow) => {
+    if (row.kind === 'toggle') {
+      return (
+        <SwitchRow
+          label={row.label}
+          description={earlyState === 'off' ? undefined : row.subtitle}
+          wrapDescription
+          value={row.value}
+          disabled={busy}
+          onValueChange={(next) => {
+            onEarlyUpdatesChange(next);
+          }}
+        />
+      );
+    } else {
+      if (row.kind === 'info') {
+        return (
+          <>
+            <Text variant="subheadline">{row.label}</Text>
+            <Text variant="footnote" color={systemColors.secondaryLabel}>
+              {row.body}
+            </Text>
+          </>
+        );
+      } else {
+        return null;
+      }
+    }
+  };
+  return (
+    <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
+      <Text variant="body">{translateAppReleaseLabel(releaseLabel, t)}</Text>
+      {buildDetails}
+      {renderReleaseQualificationNotice()}
       <PressableSurface
         feedback="opacity"
         onPress={() => setOptionsExpanded((expanded) => !expanded)}
@@ -105,25 +145,7 @@ export function AppUpdatesCardView({
           </View>
           {showEarlyUpdates && earlyRow ? (
             <View style={[styles.section, { borderTopColor: systemColors.separator }]}>
-              {earlyRow.kind === 'toggle' ? (
-                <SwitchRow
-                  label={earlyRow.label}
-                  description={earlyState === 'off' ? undefined : earlyRow.subtitle}
-                  wrapDescription
-                  value={earlyRow.value}
-                  disabled={busy}
-                  onValueChange={(next) => {
-                    onEarlyUpdatesChange(next);
-                  }}
-                />
-              ) : earlyRow.kind === 'info' ? (
-                <>
-                  <Text variant="subheadline">{earlyRow.label}</Text>
-                  <Text variant="footnote" color={systemColors.secondaryLabel}>
-                    {earlyRow.body}
-                  </Text>
-                </>
-              ) : null}
+              {renderEarlyUpdatesRow(earlyRow)}
               {earlyRow.kind === 'toggle' ? (
                 <Text variant="caption1" color={systemColors.secondaryLabel}>
                   {t('mobile.changelog.updates.earlyUpdatesHelp')}

@@ -3,6 +3,7 @@ import { gzip } from 'node:zlib';
 import { filterPublicSitemapItems } from './privacy-filter';
 import 'server-only';
 import { absoluteUrl } from '@/app/lib/seo/base-url';
+import { buildAppGuideEntries } from './app-guide-entries';
 import { getBoardsShardConfigsOrThrow } from './board-config-source';
 import { boardConfigsToItems } from './board-entries';
 import { buildBuildPlansEntries } from './build-plans-entries';
@@ -32,7 +33,7 @@ import {
   type SitemapUrlEntry,
 } from './sitemap-xml';
 
-export type ShardId = 'static' | 'boards' | 'gyms' | 'playlists' | 'build-plans';
+export type ShardId = 'static' | 'boards' | 'gyms' | 'playlists' | 'build-plans' | 'app-guides';
 
 export type SitemapShard = {
   id: ShardId;
@@ -51,14 +52,18 @@ export type SitemapShard = {
    */
   expectsUrls: boolean;
   /**
+   * Warn when an otherwise valid build is empty. Defaults to true; disable
+   * only for surfaces deliberately withheld from the index.
+   */
+  warnWhenEmpty?: boolean;
+  /**
    * How this shard's items become `<url>` entries. Defaults to `all-locales`,
-   * which is W-22's original behaviour and stays right for `static`: `/about`,
-   * `/legal` and `/docs` are genuinely translated content, so each locale is its
+   * which is W-22's original behaviour and stays right for `static`: `/about`
+   * and `/legal` are genuinely translated content, so each locale is its
    * own indexable page and belongs in the sitemap.
    *
-   * `default-locale-only` is for shards whose pages cross-canonicalise to the
-   * default locale via `createBoardContentPageMetadata` — board content is
-   * translated chrome over identical data, so the twins are not separate pages.
+   * `default-locale-only` is for content published in the default locale only,
+   * and for board content whose locale variants point to the default canonical.
    * Listing a URL whose own canonical points elsewhere is a contradiction:
    * the sitemap says "index `/de/…`" while the page says "the canonical is
    * `/…`". Keep the two in step.
@@ -67,12 +72,19 @@ export type SitemapShard = {
 };
 
 /**
- * Single source of truth: the index and the five route files both read this, so
+ * Single source of truth: the index and the route files both read this, so
  * a shard can never exist in one and not the other (pinned by a unit test that
  * walks `app/sitemaps/` on disk in both directions).
  */
 export const SHARD_REGISTRY: readonly SitemapShard[] = [
   { id: 'static', path: '/sitemaps/static.xml', expectsUrls: true, build: async () => buildStaticEntries() },
+  {
+    id: 'app-guides',
+    path: '/sitemaps/app-guides.xml',
+    expectsUrls: true,
+    expansion: 'default-locale-only',
+    build: async () => buildAppGuideEntries(),
+  },
   {
     id: 'boards',
     path: '/sitemaps/boards.xml',
@@ -93,13 +105,11 @@ export const SHARD_REGISTRY: readonly SitemapShard[] = [
   {
     id: 'build-plans',
     path: '/sitemaps/build-plans.xml',
-    // Empty while the `cnc-packs` flag is off, which is the state this shard
-    // ships in: there is no shop to advertise until the manufacturing licence
-    // clears its legal review. That is a declared-empty shard like gyms and
-    // setters, not a builder that broke, so it must answer an empty
-    // `<urlset>` rather than 503. It starts publishing on the flag flip, with
-    // no deploy — see `build-plans-entries.ts`.
+    // Both public CNC routes remain noindex pending the manufacturing licence
+    // review, even when their access flag is enabled. Their intentionally empty
+    // shard answers an empty `<urlset>` and stays out of the index quietly.
     expectsUrls: false,
+    warnWhenEmpty: false,
     build: () => buildBuildPlansEntries(),
   },
 ];
@@ -315,7 +325,7 @@ export async function shardRouteHandler(id: ShardId): Promise<Response> {
     return unavailableResponse();
   }
 
-  return xmlResponse(body, id === 'playlists' ? 'private, no-store' : undefined);
+  return xmlResponse(body, id === 'playlists' || id === 'gyms' ? 'private, no-store' : undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -665,7 +675,9 @@ async function withDeadline<T>(work: Promise<T>, ms: number, label: string): Pro
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -830,7 +842,9 @@ export async function buildSitemapIndexXml(): Promise<SitemapIndexResult> {
       return;
     }
     if (outcome.value === null) {
-      emptyShards.push(shard.id);
+      if (shard.warnWhenEmpty !== false) {
+        emptyShards.push(shard.id);
+      }
       return;
     }
     entries.push(outcome.value);

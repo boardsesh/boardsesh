@@ -19,7 +19,9 @@ export default function BoardMotionLabRoute() {
 
   const LabScreen = useMemo(() => (showDevTools ? loadBoardMotionLabScreen() : null), [showDevTools]);
 
-  if (LabScreen) return <LabScreen />;
+  if (LabScreen) {
+    return <LabScreen />;
+  }
   if (devToolsLoading) {
     return (
       <View style={[styles.loading, { backgroundColor: systemColors.groupedBackground }]}>

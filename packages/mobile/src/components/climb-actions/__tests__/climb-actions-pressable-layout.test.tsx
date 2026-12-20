@@ -58,7 +58,9 @@ vi.mock('../ClimbActionsMenu', () => ({
 import { ClimbActionsPressable } from '../ClimbActionsPressable';
 
 function flattenStyle(style: unknown): ViewStyle {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
   return style && typeof style === 'object' ? (style as ViewStyle) : {};
 }
 
@@ -83,11 +85,21 @@ function measureHero(hostWidth: number, hosted: boolean, climbName = 'Amber') {
   host.setWidth(hostWidth);
   host.setFlexDirection(hosted ? Yoga.FLEX_DIRECTION_ROW : Yoga.FLEX_DIRECTION_COLUMN);
   const body = Yoga.Node.create();
-  if (bodyStyle.flexGrow !== undefined) body.setFlexGrow(bodyStyle.flexGrow);
-  if (bodyStyle.flexShrink !== undefined) body.setFlexShrink(bodyStyle.flexShrink);
-  if (typeof bodyStyle.width === 'number') body.setWidth(bodyStyle.width);
-  if (typeof bodyStyle.margin === 'number') body.setMargin(Yoga.EDGE_ALL, bodyStyle.margin);
-  if (typeof bodyStyle.padding === 'number') body.setPadding(Yoga.EDGE_ALL, bodyStyle.padding);
+  if (bodyStyle.flexGrow !== undefined) {
+    body.setFlexGrow(bodyStyle.flexGrow);
+  }
+  if (bodyStyle.flexShrink !== undefined) {
+    body.setFlexShrink(bodyStyle.flexShrink);
+  }
+  if (typeof bodyStyle.width === 'number') {
+    body.setWidth(bodyStyle.width);
+  }
+  if (typeof bodyStyle.margin === 'number') {
+    body.setMargin(Yoga.EDGE_ALL, bodyStyle.margin);
+  }
+  if (typeof bodyStyle.padding === 'number') {
+    body.setPadding(Yoga.EDGE_ALL, bodyStyle.padding);
+  }
 
   const hero = Yoga.Node.create();
   hero.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);

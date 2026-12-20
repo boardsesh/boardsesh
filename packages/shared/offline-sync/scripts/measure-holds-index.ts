@@ -73,30 +73,40 @@ function megabytes(bytes: number): string {
 async function isGzip(path: string): Promise<boolean> {
   const stream = createReadStream(path, { start: 0, end: 1 });
   const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  for await (const chunk of stream) {
+    chunks.push(chunk as Buffer);
+  }
   const head = Buffer.concat(chunks);
   return head[0] === 0x1f && head[1] === 0x8b;
 }
 
 async function resolveArtifactPath(workDir: string): Promise<string> {
-  if (args.artifact) return args.artifact;
+  if (args.artifact) {
+    return args.artifact;
+  }
   const manifestUrl = args['manifest-url'];
   if (!manifestUrl || !args.board || !args.layout) {
     throw new Error('Pass --artifact <path>, or --manifest-url with --board and --layout.');
   }
   const manifest = parseSnapshotManifest(await (await fetch(manifestUrl)).json());
-  if (!manifest) throw new Error(`Unreadable manifest at ${manifestUrl}`);
+  if (!manifest) {
+    throw new Error(`Unreadable manifest at ${manifestUrl}`);
+  }
   const entry = manifest.entries.find(
     (candidate) => candidate.boardType === args.board && candidate.layoutId === Number(args.layout),
   );
-  if (!entry) throw new Error(`No manifest entry for ${args.board}:${args.layout}`);
+  if (!entry) {
+    throw new Error(`No manifest entry for ${args.board}:${args.layout}`);
+  }
   const downloadDir = args['download-dir'] ?? workDir;
   mkdirSync(downloadDir, { recursive: true });
   const target = join(downloadDir, basename(entry.key));
   if (!existsSync(target)) {
     console.log(`Downloading ${entry.url} (${megabytes(entry.bytes)})`);
     const response = await fetch(entry.url);
-    if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`Download failed: HTTP ${response.status}`);
+    }
     // Buffered, not streamed: a few hundred MB at most, and it keeps DOM and
     // Node stream typings out of each other's way.
     writeFileSync(target, Buffer.from(await response.arrayBuffer()));
@@ -105,7 +115,9 @@ async function resolveArtifactPath(workDir: string): Promise<string> {
 }
 
 async function decodedArtifact(path: string, workDir: string): Promise<string> {
-  if (!(await isGzip(path))) return path;
+  if (!(await isGzip(path))) {
+    return path;
+  }
   const target = join(workDir, 'artifact.db');
   await pipeline(createReadStream(path), createGunzip(), createWriteStream(target));
   return target;
@@ -149,7 +161,9 @@ async function main(): Promise<void> {
     const layout = await db.getFirstAsync<{ board_type: string; layout_id: number; climbs: number }>(
       'SELECT board_type, layout_id, COUNT(*) AS climbs FROM board_climbs GROUP BY board_type, layout_id ORDER BY climbs DESC LIMIT 1',
     );
-    if (!layout) throw new Error('The artifact has no climbs.');
+    if (!layout) {
+      throw new Error('The artifact has no climbs.');
+    }
     const listed = await db.getFirstAsync<{ n: number }>(
       'SELECT COUNT(*) AS n FROM board_climbs WHERE is_listed = 1 AND is_draft = 0 AND COALESCE(is_hidden, 0) = 0',
     );
@@ -162,10 +176,15 @@ async function main(): Promise<void> {
     );
     const sizeScoped = layout.board_type !== 'moonboard';
     let sizeIds: number[];
-    if (!sizeScoped) sizeIds = [1];
-    else if (args.size) sizeIds = [Number(args.size)];
-    else if (args['all-sizes']) sizeIds = sizeCounts.map((row) => row.size_id);
-    else sizeIds = sizeCounts.length > 0 ? [sizeCounts[0].size_id] : [];
+    if (!sizeScoped) {
+      sizeIds = [1];
+    } else if (args.size) {
+      sizeIds = [Number(args.size)];
+    } else if (args['all-sizes']) {
+      sizeIds = sizeCounts.map((row) => row.size_id);
+    } else {
+      sizeIds = sizeCounts.length > 0 ? [sizeCounts[0].size_id] : [];
+    }
 
     console.log(
       `Layout ${layout.board_type}:${layout.layout_id}: ${layout.climbs} climbs, ${listed?.n ?? 0} listed + published + visible`,
@@ -259,7 +278,9 @@ async function main(): Promise<void> {
          WHERE length(hs.holds) >= ? ORDER BY length(hs.holds), hs.climb_id LIMIT 1`,
         [holdCount * HOLD_SET_ENTRY_BYTES],
       );
-      if (!target) continue;
+      if (!target) {
+        continue;
+      }
       const targetHoldIds = [...decodeHoldSetIds(target.holds)];
       const looser = await findSimilarClimbCandidates(db, {
         boardType: layout.board_type,

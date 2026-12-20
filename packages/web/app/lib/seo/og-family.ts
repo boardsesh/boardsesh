@@ -3,10 +3,10 @@ import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 
 /**
  * The share cards the backend draws for everything that is not a climb
- * (`/og/playlist`, `/og/profile`, `/og/setter`, `/og/session`, `/og/place`).
- * See "The share-card family" in docs/web/og-climb.md.
+ * (`/og/playlist`, `/og/profile`, `/og/setter`, `/og/session`, `/og/place`,
+ * `/og/profile-recap`). See "The share-card family" in docs/web/og-climb.md.
  */
-export type OgFamilySurface = 'playlist' | 'profile' | 'setter' | 'session' | 'place';
+export type OgFamilySurface = 'playlist' | 'profile' | 'setter' | 'session' | 'place' | 'profile-recap';
 
 /**
  * Absolute URL of a family card on the backend origin, or `null` when this
@@ -20,7 +20,10 @@ export type OgFamilySurface = 'playlist' | 'profile' | 'setter' | 'session' | 'p
  * the build and the content, so the token is stable between requests.
  *
  * Every parameter is a public id or slug. Never pass a capability (`?wall=`,
- * `?invite=`) here: an og:image URL is published in the page's HTML.
+ * `?invite=`) here: an og:image URL is published in the page's HTML. The one
+ * exception is a recap's owner signature (`recapShareImageUrl`): the image
+ * exists only for that link, the signature is already in the page's own URL,
+ * and without it a private profile's card is the 404.
  */
 export function buildOgFamilyImageUrl(
   surface: OgFamilySurface,
@@ -28,7 +31,9 @@ export function buildOgFamilyImageUrl(
   version: string,
 ): string | null {
   const origin = getPublicBackendHttpUrl();
-  if (!origin) return null;
+  if (!origin) {
+    return null;
+  }
   const query = new URLSearchParams(params);
   query.set('v', buildOgFamilyVersion(version));
   return `${origin}/og/${surface}?${query}`;

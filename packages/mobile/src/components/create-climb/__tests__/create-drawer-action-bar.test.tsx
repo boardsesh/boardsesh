@@ -57,7 +57,9 @@ vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
     checked,
     activeColor,
     accessibilityValueText,
+    disabled,
   }: {
+    disabled?: boolean;
     iconName?: string;
     accessibilityLabel?: string;
     checked?: boolean;
@@ -70,26 +72,10 @@ vi.mock('../../drawer-action-bar/DrawerActionBar', () => ({
       'data-checked': checked == null ? undefined : String(checked),
       'data-active-color': activeColor,
       'data-value': accessibilityValueText,
+      'data-disabled': disabled ? 'true' : undefined,
     }),
   SIZES: { lg: { dim: 56, icon: 28 }, sm: { dim: 44, icon: 22 } },
   drawerActionBarStyles: { container: {}, rowSecondary: { gap: 8 }, spacer: {} },
-}));
-vi.mock('../../ble/BleLightbulbButton', () => ({
-  BleLightbulbButton: ({
-    isConnected,
-    containerSize,
-    accessibilityLabel,
-  }: {
-    isConnected: boolean;
-    containerSize?: number;
-    accessibilityLabel: string;
-  }) =>
-    createElement('button', {
-      'data-action': 'lightbulb',
-      'data-connected': String(isConnected),
-      'data-size': containerSize,
-      'data-label': accessibilityLabel,
-    }),
 }));
 vi.mock('../brush-roles', () => ({
   brushRoleColor: () => '#00FF00',
@@ -97,15 +83,6 @@ vi.mock('../brush-roles', () => ({
   useBrushRoleLabels: () => ({ STARTING: 'Start', HAND: 'Hand', FINISH: 'Finish', FOOT: 'Foot' }),
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticMedium: vi.fn(), hapticLight: vi.fn() }));
-// The bulb's drive reading; its taps are create-bulb-stops-drive.test.tsx's.
-vi.mock('../../ble/use-board-connection-state', () => ({
-  useBoardConnectionState: () => ({ inAppBoardConnection: 'disconnected', localConnected: false, ledless: false }),
-}));
-vi.mock('../../../lib/analytics-wall-control', () => ({
-  trackDriveModeStarted: vi.fn(),
-  trackDriveModeEnded: vi.fn(),
-  trackWallControlTapped: vi.fn(),
-}));
 vi.mock('../../../lib/hold-color-overrides', () => ({ useHoldColorOverrides: () => ({ overrides: {} }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
@@ -124,7 +101,6 @@ vi.mock('../../../theme/tokens', () => ({
 
 import { CreateDrawerActionBar } from '../CreateDrawerActionBar';
 import { ANNOUNCE_MIN_INTERVAL_MS } from '../use-rate-limited-announcer';
-import type { DraftStatusView } from '../draft-status-view';
 
 const baseProps = {
   boardName: 'kilter' as const,
@@ -138,9 +114,6 @@ const baseProps = {
   frameCount: 1,
   frameDeletions: 0,
   currentFrameIndex: 0,
-  canSetActive: true,
-  onSetActive: vi.fn(),
-  draftStatus: null as DraftStatusView | null,
 };
 
 function renderBar(frameCount: number, overrides: Partial<Parameters<typeof CreateDrawerActionBar>[0]> = {}) {
@@ -160,36 +133,36 @@ describe('CreateDrawerActionBar', () => {
   it('carries the editing tools and no Save, which is the header confirm', () => {
     // Save moved to the trailing end of the header (top bar everywhere); this
     // row is tools only, spread evenly with no scroller.
-    const { toolRow, container } = renderBar(1, {
-      onToggleHeatmap: vi.fn(),
-      lightbulb: { connected: false, connecting: false, onToggle: vi.fn() },
-    });
+    const { toolRow, container } = renderBar(1, { onToggleHeatmap: vi.fn() });
     const actions = Array.from(toolRow.querySelectorAll('[data-action]')).map((node) =>
       node.getAttribute('data-action'),
     );
-    expect(actions).toEqual(['undo', 'redo', 'delete', 'flame', 'queue', 'lightbulb']);
+    expect(actions).toEqual(['undo', 'redo', 'delete', 'flame']);
     expect(container.textContent).not.toContain('mobile.create.save');
   });
 
-  // #5960: the creator's bulb only starts a Bluetooth connect, and a spray wall
-  // has no lights, so the drawer passes no `lightbulb` there.
-  it('draws the bulb as a 44dp tool beside Set Active on a board with lights', () => {
-    const { toolRow } = renderBar(1, { lightbulb: { connected: true, connecting: false, onToggle: vi.fn() } });
-    const bulb = toolRow.querySelector('[data-action="lightbulb"]');
-    expect(bulb?.getAttribute('data-size')).toBe('44');
-    expect(bulb?.getAttribute('data-connected')).toBe('true');
-    expect(bulb?.previousElementSibling?.getAttribute('data-action')).toBe('queue');
+  // The bulb and the unlabelled "Put it on the wall" queue glyph went into the
+  // full-width Put on board button (CreateWallButton).
+  it('has no bulb and no queue glyph in the tool row', () => {
+    const { toolRow } = renderBar(3, { onToggleHeatmap: vi.fn() });
+    expect(toolRow.querySelector('[data-action="lightbulb"]')).toBeNull();
+    expect(toolRow.querySelector('[data-action="queue"]')).toBeNull();
+    expect(document.querySelector('[data-action="play.circle"]')).toBeNull();
   });
 
-  it('drops the shared 8dp gap so six tools fit 320pt', () => {
-    // 6 x 44 + 32 padding = 296dp; the inherited gap would add 40 and clip the bulb.
+  it('draws Put on board between the brush chips and the tools', () => {
+    const { container, toolRow } = renderBar(1, {
+      wallButton: createElement('div', { 'data-testid': 'wall-button-slot' }),
+    });
+    const slot = container.querySelector('[data-testid="wall-button-slot"]');
+    expect(slot).toBeTruthy();
+    // The tool row follows the button.
+    expect((slot?.compareDocumentPosition(toolRow) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('drops the shared 8dp gap and lets space-between spread the tools', () => {
     const { toolRow } = renderBar(1);
     expect(toolRow.getAttribute('data-gap')).toBe('0');
-  });
-
-  it('leaves the bulb out when the board has nothing to light', () => {
-    const { toolRow } = renderBar(1);
-    expect(toolRow.querySelector('[data-action="lightbulb"]')).toBeNull();
   });
 
   it('holds no frame controls at all — the route slot under the board owns those', () => {
@@ -228,7 +201,7 @@ describe('CreateDrawerActionBar', () => {
   it('renders the reason a remix holds Save back in the status line', () => {
     const { container } = renderBar(1, {
       saveBlockedLine: createElement('span', null, 'mobile.lostHolds.editorHint'),
-      draftStatus: { text: 'mobile.create.publish.blocked', tone: 'warning', announce: true },
+      line: createElement('span', null, 'my climbs'),
     });
 
     // A disabled Save (in the header) must never be mute.
@@ -250,16 +223,21 @@ describe('CreateDrawerActionBar', () => {
     expect(statusRow).toBeTruthy();
   });
 
-  it('holds the same status row whether or not there is anything to say', () => {
-    // The chrome height must not depend on content — see above.
+  it('holds one line box whether or not there is anything to say', () => {
+    // The chrome height must not depend on content, see above.
     const empty = renderBar(1);
-    const withStatus = renderBar(1, {
-      draftStatus: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false },
-    });
+    const withLine = renderBar(1, { line: createElement('span', null, 'my climbs') });
 
     expect(empty.statusRow).toBeTruthy();
-    expect(withStatus.statusRow).toBeTruthy();
-    expect(withStatus.statusRow.textContent).toContain('mobile.create.autosave.onDevice');
+    const editorLine = withLine.container.querySelector('[data-testid="create-editor-line"]');
+    expect(editorLine?.textContent).toBe('my climbs');
+  });
+
+  it('turns Clear off when there is nothing to clear', () => {
+    const off = renderBar(1, { canClear: false });
+    expect(off.container.querySelector('[data-action="delete"]')?.getAttribute('data-disabled')).toBe('true');
+    const on = renderBar(1, { canClear: true });
+    expect(on.container.querySelector('[data-action="delete"]')?.getAttribute('data-disabled')).toBeNull();
   });
 
   it('speaks the new count when a frame is ADDED, and stays silent on navigation', () => {
@@ -320,14 +298,6 @@ describe('CreateDrawerActionBar', () => {
     }
   });
 
-  it('labels Set Active with a queue glyph, not a play glyph', () => {
-    // A play glyph on a button that does not play is half of "the play button
-    // doesn't work"; `flash` is the flashed-ascent glyph elsewhere in the app.
-    const { toolRow } = renderBar(3);
-    expect(toolRow.querySelector('[data-action="queue"]')).toBeTruthy();
-    expect(document.querySelector('[data-action="play.circle"]')).toBeNull();
-  });
-
   it('reads the flame as a "Heatmap" toggle, tinted with the brand violet and filled while on', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, { ...baseProps, onToggleHeatmap: vi.fn(), heatmapActive: true }),
@@ -340,62 +310,29 @@ describe('CreateDrawerActionBar', () => {
     expect(flame?.getAttribute('data-value')).toBe('Hand');
   });
 
-  it('puts the heat line where the autosave note sits while heat is on', () => {
+  it('puts the heat line in the line box while heat is on', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, {
         ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false },
+        line: createElement('span', null, 'my climbs'),
         heatmapLine: createElement('span', null, 'heat legend'),
       }),
     );
-    const heatLine = container.querySelector('[data-testid="create-heatmap-line"]');
-    expect(heatLine?.textContent).toBe('heat legend');
-    // The autosave row stays mounted (for its announcements), outside the heat line's box.
-    expect(heatLine?.querySelector('[data-testid="create-draft-status-row"]')).toBeNull();
+    expect(container.querySelector('[data-testid="create-heatmap-line"]')?.textContent).toBe('heat legend');
+    expect(container.querySelector('[data-testid="create-editor-line"]')).toBeNull();
   });
 
-  it('keeps the heat line up while the status only says what a publish still needs', () => {
-    // On a spray wall Save publishes by default, so this hint is up from the
-    // first hold until the climb has a start and a finish (#5954 review).
-    for (const text of ['mobile.create.publish.blocked']) {
-      const { container, unmount } = render(
-        createElement(CreateDrawerActionBar, {
-          ...baseProps,
-          draftStatus: { text, tone: 'warning', announce: true, yieldsToHeatmap: true },
-          heatmapLine: createElement('span', null, 'heat legend'),
-        }),
-      );
-      const heatLine = container.querySelector('[data-testid="create-heatmap-line"]');
-      expect(heatLine?.textContent).toBe('heat legend');
-      // Still mounted, outside the heat line's box, so the hint is announced.
-      expect(container.querySelector('[data-testid="create-draft-status-row"]')?.textContent).toContain(text);
-      expect(heatLine?.querySelector('[data-testid="create-draft-status-row"]')).toBeNull();
-      unmount();
-    }
-  });
-
-  it('still lets a warning that is not a publish hint win over the heat line', () => {
+  it('lets the reason Save is held back win over the heat line', () => {
     const { container } = render(
       createElement(CreateDrawerActionBar, {
         ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.notStored', tone: 'warning', announce: true },
+        saveBlockedLine: createElement('span', null, 'mobile.lostHolds.editorHint'),
         heatmapLine: createElement('span', null, 'heat legend'),
       }),
     );
     expect(container.querySelector('[data-testid="create-heatmap-line"]')).toBeNull();
-  });
-
-  it('lets an urgent draft status win over the heat line', () => {
-    const { container } = render(
-      createElement(CreateDrawerActionBar, {
-        ...baseProps,
-        draftStatus: { text: 'mobile.create.autosave.saveFailed', tone: 'error', announce: true },
-        heatmapLine: createElement('span', null, 'heat legend'),
-      }),
-    );
-    expect(container.querySelector('[data-testid="create-heatmap-line"]')).toBeNull();
-    expect(container.querySelector('[data-testid="create-draft-status-row"]')?.textContent).toContain(
-      'mobile.create.autosave.saveFailed',
+    expect(container.querySelector('[data-testid="create-save-blocked-line"]')?.textContent).toBe(
+      'mobile.lostHolds.editorHint',
     );
   });
 });

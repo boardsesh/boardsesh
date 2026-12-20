@@ -1,4 +1,6 @@
+import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
+import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
 import {
   privacyQueries,
@@ -22,6 +24,9 @@ import { sprayDetectionMutations, sprayDetectionQueries } from './board/spray-de
 import { sprayWallModerationMutations, sprayWallModerationQueries } from './board/spray-wall-moderation';
 import { sprayTrainingMutations, sprayTrainingQueries } from './board/spray-training';
 import { tickQueries } from './ticks/queries';
+import { profileSummaryQueries } from './ticks/profile-summary/queries';
+import { profileBenchmarksQueries } from './ticks/profile-benchmarks/queries';
+import { profileRecapShareMutations } from './ticks/profile-summary/share-link';
 import { tickBoardQueries } from './ticks/board-options';
 import { tickMutations } from './ticks/mutations';
 import { climbStatsSubscriptions } from './ticks/climb-stats-subscriptions';
@@ -29,6 +34,7 @@ import { userQueries } from './users/queries';
 import { userMutations } from './users/mutations';
 import { userDataExportQueries, userDataExportMutations } from './users/data-export';
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
+import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -38,7 +44,7 @@ import { climbFieldResolvers } from './climbs/field-resolvers';
 import { favoriteQueries } from './favorites/queries';
 import { favoriteClimbsQuery } from './favorites/favorite-climbs-query';
 import { favoriteMutations } from './favorites/mutations';
-import { playlistFieldResolvers, playlistQueries } from './playlists/queries';
+import { discoverablePlaylistFieldResolvers, playlistFieldResolvers, playlistQueries } from './playlists/queries';
 import { playlistMutations } from './playlists/mutations';
 import { sessionQueries } from './sessions/queries';
 import { partnerSessionHistoryQueries } from './sessions/partner-session-history';
@@ -60,6 +66,7 @@ import { socialFeedQueries } from './social/feed';
 import { climbLogsQueries } from './social/climb-logs';
 import { activityFeedQueries } from './social/activity-feed';
 import { sessionFeedQueries } from './social/session-feed';
+import { logbookSessionFeedQueries } from './social/session-summaries';
 import { followedAuthorQueries } from './social/followed-authors';
 import { crewFeedQueries } from './social/crew-feed';
 import { sessionEditMutations } from './social/session-mutations';
@@ -67,20 +74,29 @@ import { sessionWorkoutMutations, sessionWorkoutQueries } from './sessions/sessi
 import { socialCommentQueries, socialCommentMutations } from './social/comments';
 import { socialVoteQueries, socialVoteMutations } from './social/votes';
 import { socialBoardQueries, socialBoardMutations } from './social/boards';
+import { friendsBoardsQueries } from './social/friends-boards';
 import { boardDiscoveryQueries } from './social/board-discovery';
 import { communityStatsQueries } from './social/community-stats';
 import { socialGymQueries, socialGymMutations } from './social/gyms';
 import { placeQueries } from './social/places';
+import { gymAddressLookupQueries } from './social/gym-address-lookup';
 import { gymActivityStatsMutations } from './social/gym-activity-stats';
+import { setterSitemapMutations } from './social/setter-sitemap';
 import { socialGymMatchQueries } from './social/gym-matching';
 import { socialGymStrayBoardQueries, socialGymStrayBoardMutations } from './social/gym-stray-boards';
+import { socialBoardWallCandidateQueries } from './social/board-wall-candidates';
 import { socialGymKioskQueries, socialGymKioskMutations } from './social/gym-kiosks';
 import { socialGymInsightsQueries } from './social/gym-insights';
+import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
+import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
 import { socialGymClaimQueries, socialGymClaimMutations, gymClaimFieldResolvers } from './social/gym-claims';
+import { gymDeleteFieldResolvers } from './social/gym-delete';
 import { socialGymDuplicateQueries, socialGymDuplicateMutations } from './social/gym-duplicates';
 import { socialLocationSyncFreezeQueries, socialLocationSyncFreezeMutations } from './social/location-sync-freezes';
 import { socialGymOwnerReassignQueries, socialGymOwnerReassignMutations } from './social/gym-owner-reassign';
+import { socialGymClaimRevertMutations } from './social/gym-claim-revert';
 import { socialGymReportMutations } from './social/gym-reports';
+import { directoryReportQueries, directoryReportMutations } from './social/directory-reports';
 import {
   socialNotificationQueries,
   socialNotificationMutations,
@@ -105,6 +121,10 @@ import { integrationQueries } from './integrations/queries';
 import { integrationMutations } from './integrations/mutations';
 import { oauthClientMutations, oauthClientQueries } from './oauth-clients/partner-registration';
 import { adminPartnerAppMutations, adminPartnerAppQueries } from './oauth-clients/admin-partner-apps';
+import {
+  adminPartnerModerationMutations,
+  adminPartnerModerationQueries,
+} from './oauth-clients/admin-partner-moderation';
 import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/partner-webhooks';
 import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
 import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
@@ -121,6 +141,7 @@ import { cncPackMutations } from './cnc-packs/mutations';
 export const resolvers = {
   // Scalar types
   JSON: GraphQLJSON,
+  SessionDetail: { artworkScope: sessionArtworkScope },
 
   // Root operation types
   Query: {
@@ -139,10 +160,15 @@ export const resolvers = {
     ...sprayTrainingQueries,
     ...climbQueries,
     ...tickQueries,
+    // Must follow tickQueries: wraps userAscentsFeed + userGroupedAscentsFeed with session ids and summaries.
+    ...logbookSessionFeedQueries,
+    ...profileSummaryQueries,
+    ...profileBenchmarksQueries,
     ...tickBoardQueries,
     ...userQueries,
     ...userDataExportQueries,
     ...analyticsConsentQueries,
+    ...logbookImportQueries,
     ...favoriteQueries,
     ...favoriteClimbsQuery,
     ...playlistQueries,
@@ -155,15 +181,19 @@ export const resolvers = {
     ...socialCommentQueries,
     ...socialVoteQueries,
     ...socialBoardQueries,
+    ...friendsBoardsQueries,
     ...adminBoardQueries,
     ...boardDiscoveryQueries,
     ...communityStatsQueries,
     ...socialGymQueries,
     ...placeQueries,
+    ...gymAddressLookupQueries,
     ...socialGymMatchQueries,
     ...socialGymStrayBoardQueries,
+    ...socialBoardWallCandidateQueries,
     ...socialGymKioskQueries,
     ...socialGymInsightsQueries,
+    ...gymGradeComparisonQueries,
     ...socialGymClaimQueries,
     ...socialGymDuplicateQueries,
     ...socialLocationSyncFreezeQueries,
@@ -174,6 +204,7 @@ export const resolvers = {
     ...followedAuthorQueries,
     ...crewFeedQueries,
     ...socialNotificationQueries,
+    ...directoryReportQueries,
     ...socialProposalQueries,
     ...proposalReportReleaseContextQueries,
     ...socialRoleQueries,
@@ -185,6 +216,7 @@ export const resolvers = {
     ...integrationQueries,
     ...oauthClientQueries,
     ...adminPartnerAppQueries,
+    ...adminPartnerModerationQueries,
     ...partnerWebhookQueries,
     ...appWorkoutQueries,
     ...connectedAppsQueries,
@@ -197,6 +229,7 @@ export const resolvers = {
   },
 
   Mutation: {
+    ...offlineWriteDeliveryMutations,
     ...privacyMutations,
     ...boardShareLinkMutations,
     ...sessionMutations,
@@ -214,6 +247,7 @@ export const resolvers = {
     ...userMutations,
     ...userDataExportMutations,
     ...analyticsConsentMutations,
+    ...logbookImportMutations,
     ...appleAdsAttributionMutations,
     ...activeUsersMutations,
     ...favoriteMutations,
@@ -226,14 +260,19 @@ export const resolvers = {
     ...socialBoardMutations,
     ...adminBoardMutations,
     ...socialGymMutations,
+    ...gymReportingSettingsMutations,
+    ...gymGradeComparisonMutations,
     ...gymActivityStatsMutations,
+    ...setterSitemapMutations,
     ...socialGymStrayBoardMutations,
     ...socialGymKioskMutations,
     ...socialGymClaimMutations,
     ...socialGymDuplicateMutations,
     ...socialLocationSyncFreezeMutations,
     ...socialGymOwnerReassignMutations,
+    ...socialGymClaimRevertMutations,
     ...socialGymReportMutations,
+    ...directoryReportMutations,
     ...socialNotificationMutations,
     ...notificationDeviceMutations,
     ...socialProposalMutations,
@@ -249,10 +288,13 @@ export const resolvers = {
     ...integrationMutations,
     ...oauthClientMutations,
     ...adminPartnerAppMutations,
+    ...adminPartnerModerationMutations,
     ...partnerWebhookMutations,
     ...appWorkoutMutations,
     ...connectedAppsMutations,
     ...cncPackMutations,
+    ...profileRecapShareMutations,
+    createInstagramArtwork,
     ...cncComputationMutations,
   },
 
@@ -273,14 +315,16 @@ export const resolvers = {
   PublicUserProfile: privacyProfileFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
+  DiscoverablePlaylist: discoverablePlaylistFieldResolvers,
   PrivacySettings: privacySettingsFields,
 
   // Field-level resolvers
   ClimbSearchResult: climbFieldResolvers,
 
-  // `Gym.myPendingClaim` only — every other Gym field comes off the enriched
-  // object the queries return, via the default resolver.
-  Gym: gymClaimFieldResolvers,
+  // `Gym.myPendingClaim`, `canDelete` and `deleteBlocker` only — every other
+  // Gym field comes off the enriched object the queries return, via the
+  // default resolver.
+  Gym: { ...gymClaimFieldResolvers, ...gymDeleteFieldResolvers },
 
   // Climb type resolvers (derived fields)
   Climb: {

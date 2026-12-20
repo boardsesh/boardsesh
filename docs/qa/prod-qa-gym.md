@@ -2,7 +2,7 @@
 
 `embedded/scripts/provision-qa-gym.mjs` provisions a shared, unlisted **Boardsesh QA gym** through the normal authenticated GraphQL API. It does not deploy software, connect to Postgres, create accounts, or flash hardware.
 
-The shared production fixture is [Boardsesh QA gym](https://www.boardsesh.com/gym/boardsesh-qa), UUID `ef8b823e-8d2e-4840-8218-761369f9c059`. This UUID is the firmware startup default. Its three boards use the configurations and serials below. All three BLE identities have been observed on a phone; connection routing, payload handling, and display QA remain to be verified on the device.
+The shared production fixture is [Boardsesh QA gym](https://www.boardsesh.com/gym/boardsesh-qa), UUID `ef8b823e-8d2e-4840-8218-761369f9c059`. This UUID is the firmware startup default. The original three BLE identities have been observed on a phone. Quantum XL is the proposed fourth board. Verify the four-board build on the ESP32 before adding it to the shared gym.
 
 The gym is public by direct link and has `isListed: false`. Its description identifies it as simulated QA hardware, not a climbing venue. No address, location name, latitude, or longitude is invented. The linked boards remain public and listed individually so maintainers opening the gym link can enumerate them; inherited gym listing keeps them off global discovery and indexing. Listing is about discovery only: a party session on one of these walls still hands every joiner the wall's named `/b/{slug}` path, so the crew lands on the same wall and its history (#7013).
 
@@ -11,18 +11,27 @@ The gym is public by direct link and has `isListed: false`. Its description iden
 | Kilter Homewall Full | 8 | 25 | 26,27,28,29 | 40° | 99000001 |
 | Tension 2 Mirror | 10 | 6 | 12,13 | 40° | 99000002 |
 | MoonBoard 2024 Standard | 3 | 1 | 5,6,7,8,9,10 | 40° | 99000003 |
+| Quantum XL | 9101 | 9201 | 1 | 40° | 020099000004 |
 
 MoonBoard's Standard size is `1`; its 2024 hold sets are `5` through `10`, as defined in `packages/shared/board-config/src/moonboard-config.ts`. Stock MoonBoard controllers still work without a serial. This fixture intentionally advertises its optional serial after the stock `MoonBoard A` prefix.
 
 ## Release order and hardware gate
 
-1. Prove three independent connectable advertisements, connection routing, and payload handling on the USB-connected ESP32. Keep production provisioning blocked until this passes.
-2. Deploy the database migration and backend change that add `Gym.isListed`, inherited discovery filtering, `controllerGymManifest`, `observedBoardSerialMatches`, and `/render/controller-preview`.
+1. Back up the flash. Use `waveshare-amoled-gym-proof` to verify four independent connectable advertisements, four links and distinct echo indices on the USB-connected ESP32. Keep production provisioning blocked until this passes.
+2. Deploy the four-board `controllerGymManifest` resolver and Quantum support for `/render/controller-preview`. Confirm gym ownership and preserve the existing key.
 3. Review a provisioning dry run, then apply it using the normal account that will own the QA gym and controller.
-4. Build the fixture firmware with the returned gym UUID, configure its private controller key locally, and capture the display while exercising all three boards.
+4. Build the fixture firmware with the returned gym UUID, configure its private controller key locally, and capture the display while exercising all four boards.
 5. Ship the mobile observed-serial client change with its required Astra/Fable BLE review before relying on fixture serial resolution in mobile.
 
-The cloud/schema change can be reviewed separately from fixture firmware and mobile changes. Its PR notes must say that provisioning waits for the hardware gate. Fixture/mobile PR notes must name the deployed backend dependency and require the three-board connection and screenshot QA. Reuse the production fixture above rather than creating another gym for routine QA.
+The cloud/schema change can be reviewed separately from fixture firmware and mobile changes. Its PR notes must say that provisioning waits for the hardware gate. Fixture/mobile PR notes must name the deployed backend dependency and require the four-board connection and screenshot QA. Reuse the production fixture above rather than creating another gym for routine QA.
+
+## Quantum acceptance on the MacBook
+
+1. Generate the board headers and build the gym firmware following [the firmware guide](../../embedded/README.md). Retain the gym partition layout, settings and key. Inspect `fixture-status` for four distinct active advertisements.
+2. Connect two phones with separate player identities to Quantum XL. Choose different colours and non-overlapping climbs. Check the two patterns, colour dots and player count on the AMOLED against `fixture-qa {"action":"status","requestId":"colors"}`.
+3. Advance one phone's queue. Verify the other layer stays unchanged. Race for the same free colour and verify only one player gets it. Stop driving, then reuse the freed colour.
+4. Disconnect and reconnect. Verify driving needs an explicit choice. Exercise four layers and expiry, then check for zero unexpected writes on the other boards. Capture the preview for each family.
+5. Repeat the colour checks with the `waveshare-amoled-gym-qbb` build. Restore the standard build afterward. Record firmware version, radio capacity, phone models and any failed steps.
 
 ## Normal account credentials
 
@@ -51,7 +60,7 @@ Or use an existing private token file:
 vp exec node embedded/scripts/provision-qa-gym.mjs --token-file /private/tmp/boardsesh-user-token
 ```
 
-The default is read-only: no mutations, credential files, result files, or generated headers. Before planning writes, the script checks live GraphQL fields for the unlisted gym and controller manifest contract, validates the three catalog preview geometries, reads owned gyms/boards/controllers, and checks serial collisions across Kilter, Tension, and MoonBoard. A backend missing the new schema causes an immediate abort; the script never creates a public placeholder gym.
+The default is read-only: no mutations, credential files, result files, or generated headers. Before planning writes, the script checks live GraphQL fields for the unlisted gym and controller manifest contract, validates the four catalog preview geometries, reads owned gyms/boards/controllers, and checks serial collisions across Kilter, Tension, MoonBoard and Quantum. A backend missing the new schema causes an immediate abort; the script never creates a public placeholder gym.
 
 Review the printed plan. Apply it only after the hardware gate and backend deployment:
 
@@ -70,7 +79,7 @@ The default files are:
 
 The console prints only the nonsecret fixture result. The public result JSON and generated header contain no controller key. `--out` and `--result-file` override the paths. Back up the private controller file in your normal credential store: the API returns a controller key only once, at registration. A local lock prevents two applies sharing that credential path; after an interrupted process, inspect the fixture and confirm no provisioning process is running before removing its leftover `.lock` file.
 
-Rerun the same command and file paths to reuse the gym, all three boards, and controller. The fixture is identified by its owner, stable names, marker description, and saved gym UUID. `--gym-uuid UUID` selects an existing owned QA gym explicitly when its identity is ambiguous. A conflicting `boardsesh-qa` slug, unrelated linked board, unexpected existing fixture configuration, or serial shared with another wall aborts instead of modifying those records.
+Rerun the same command and file paths to reuse the gym, all four boards, and controller. The fixture is identified by its owner, stable names, marker description, and saved gym UUID. `--gym-uuid UUID` selects an existing owned QA gym explicitly when its identity is ambiguous. A conflicting `boardsesh-qa` slug, unrelated linked board, unexpected existing fixture configuration, or serial shared with another wall aborts instead of modifying those records.
 
 If a preferred serial is occupied, even by a private board visible only as geometry, the script selects an unused `990000xx` serial. It preserves other boards' available preferred serials. If another writer claims a serial between the lookup and mutation, the backend rejects creation; rerun the dry run to choose from the new inventory. Partial applies are resumable and do not roll back by deleting records.
 
@@ -90,7 +99,7 @@ Open the device's existing local configuration page after connecting it to WiFi.
 
 The device connects over GraphQL WebSocket with `connectionParams.controllerApiKey`. That key does not create a normal signed-in user context and cannot authenticate the HTTP GraphQL transport. `controllerGymManifest` looks up the controller's registered user and requires that user to own or administer the selected gym. Maintainers can open the shareable gym URL without credentials; the gym owner must add an existing account as a gym admin for it to administer the gym or use its own registered controller. `UserBoard.serialNumber` remains owner-only. Mobile correlates an already observed serial through `observedBoardSerialMatches` instead of widening that field.
 
-The status page shows the gym name, refresh/cache status, and up to three board names, serials, advertised names, advertising state, and last payload LED counts. Confirm each board independently accepts a climb and appears in a captured display. Also test an offline restart, changed gym/key settings, and a revoked controller registration: explicit authentication/permission denial must stop advertising cached identities.
+The status page shows the gym name, refresh/cache status, and up to four board names, serials, advertised names, advertising state, and last payload LED counts. Confirm each board independently accepts a climb and appears in a captured display. Also test an offline restart, changed gym/key settings, and a revoked controller registration: explicit authentication/permission denial must stop advertising cached identities.
 
 ## Local verification
 

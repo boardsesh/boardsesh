@@ -20,12 +20,14 @@
  *     than a record-type change.
  *   - Redirect: one rule in the http_request_dynamic_redirect phase sending the
  *     apex to www with a 301, preserving path and query.
- *   - Cache: one rule in the http_request_cache_settings phase that makes
- *     ws.boardsesh.com/og/* eligible for cache and respects the origin TTL. Any OTHER
- *     rule already in that phase is preserved verbatim.
+ *   - Cache: declares the rules in the http_request_cache_settings phase,
+ *     including share cards and partner images that honor origin cache headers.
+ *     Dashboard rules are preserved and count toward the live plan's quota.
  *   - SSL: asserts the zone SSL/TLS mode is `strict` (Full (strict)). If the zone-wide
  *     mode is weaker it is REPORTED, never silently changed — the setting affects every
  *     hostname on the zone. Pass --allow-zone-ssl to opt into setting it.
+ *   - Plan: reads the zone's plan and compares it with CLOUDFLARE_ZONE_PLAN. Rules the
+ *     declared plan has no room for (MINIMUM_PLAN_BY_RULE) are listed, never written.
  *
  * Modes:
  *   (default)          Dry-run. Fetch live state, print the diff, exit non-zero if any
@@ -47,7 +49,13 @@
  */
 
 import { pathToFileURL } from 'node:url';
-import { ZONE_NAME, desiredCloudflareState, desiredR2Buckets } from '../infra/cloudflare/config';
+import {
+  CLOUDFLARE_ZONE_PLAN,
+  ZONE_NAME,
+  desiredCloudflareState,
+  desiredR2Buckets,
+  withheldCloudflareRules,
+} from '../infra/cloudflare/config';
 import type {
   DnsRecordDesired,
   FullyManagedDnsRecordDesired,
@@ -55,11 +63,14 @@ import type {
   R2Cors,
   R2LifecycleRule,
   SslMode,
+  ZonePlan,
 } from '../infra/cloudflare/config';
 import {
   MANAGED_RULE_PHASES,
   R2LifecyclePolicyBlockedError,
   buildPlan,
+  checkZonePlan,
+  ruleQuotaProblems,
   diffR2Bucket,
   r2CorsHasUnmanagedRules,
   r2CorsMatches,
@@ -75,12 +86,13 @@ const CF_API_BASE = 'https://api.cloudflare.com/client/v4';
 // The exact Cloudflare API token scopes this tool needs, printed when the token is
 // missing so a maintainer can create one with the right (minimal) permissions.
 const TOKEN_SCOPES = [
-  'Zone.Zone Read             — resolve the zone id by name + read zone list',
+  'Zone.Zone Read             — resolve the zone id by name + read zone list and the zone plan',
   'Zone.DNS Edit              — manage DNS records + read zone CNAME-flattening settings',
-  'Zone.Cache Rules Edit      — create/update the /og/ cache rule',
-  'Zone.Zone WAF Edit         — create/update crawler rules and the climb-view rate-limit rule\n                               (http_request_firewall_custom and http_ratelimit phases)',
+  'Zone.Cache Rules Edit      — create/update the managed cache rules',
+  'Zone.Zone WAF Edit         — create/update crawler rules and the climb-view and partner API rate-limit rules\n                               (http_request_firewall_custom and http_ratelimit phases)',
   'Zone.Single Redirect Edit  — create/update the apex → www redirect (http_request_dynamic_redirect phase)',
   'Zone.Transform Rules Edit  — create/update the Observe country request-header rule and assets CORS\n                               response-header rule (request/response transform phases)',
+  'Zone.Config Rules Edit     — create/update scoped marketing email settings (http_config_settings);\n                               optional during permission bootstrap, required to apply those settings',
   'Zone.Response Compression Edit — create/update the OTA assets compression rule (http_response_compression\n                               phase)',
   'Zone.Zone Settings Read    — read the SSL/TLS mode',
   'Zone.Zone Settings Edit    — ONLY needed with --allow-zone-ssl (to set the zone SSL mode)',
@@ -107,14 +119,22 @@ export function parseArgs(argv: string[]): CliOptions {
   let help = false;
 
   for (const argument of argv) {
-    if (argument === '--') continue;
-    else if (argument === '--apply') apply = true;
-    else if (argument === '--dry-run') apply = false;
-    else if (argument === '--allow-zone-ssl') allowZoneSsl = true;
-    else if (argument === '--help' || argument === '-h') help = true;
+    if (argument === '--') {
+      continue;
+    } else if (argument === '--apply') {
+      apply = true;
+    } else if (argument === '--dry-run') {
+      apply = false;
+    } else if (argument === '--allow-zone-ssl') {
+      allowZoneSsl = true;
+    } else if (argument === '--help' || argument === '-h') {
+      help = true;
+    }
     // Reject typos loudly — a silently ignored --appply would dry-run when the
     // operator believed they applied.
-    else throw new Error(`Unknown flag: ${argument} (see --help)`);
+    else {
+      throw new Error(`Unknown flag: ${argument} (see --help)`);
+    }
   }
 
   return { apply, allowZoneSsl, help };
@@ -178,7 +198,9 @@ async function cfRequest<TResult>(token: string, method: string, path: string, b
 
 async function resolveZoneId(token: string, zoneName: string): Promise<string> {
   const fromEnv = process.env.CLOUDFLARE_ZONE_ID?.trim();
-  if (fromEnv) return fromEnv;
+  if (fromEnv) {
+    return fromEnv;
+  }
 
   const zones = await cfRequest<Array<{ id: string; name: string }>>(
     token,
@@ -308,7 +330,9 @@ async function fetchR2State(
   try {
     listing = await cfRequest<R2BucketListing>(token, 'GET', `/accounts/${accountId}/r2/buckets`);
   } catch (error) {
-    if (!isAuthorizationError(error)) throw error;
+    if (!isAuthorizationError(error)) {
+      throw error;
+    }
     console.warn(
       '[cf-apply] Token lacks Account.Workers R2 Storage — skipping R2 buckets. Zone config was still applied. ' +
         'Grant that scope (keeping every existing one: editing a token REPLACES all its policies) to manage R2 here.',
@@ -372,7 +396,9 @@ async function fetchR2Cors(
       `/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/cors`,
     );
     const rule = response.rules?.[0];
-    if (!rule) return { cors: null, ruleCount: 0 };
+    if (!rule) {
+      return { cors: null, ruleCount: 0 };
+    }
     return {
       cors: {
         allowedOrigins: rule.allowed?.origins ?? [],
@@ -384,7 +410,9 @@ async function fetchR2Cors(
       ruleCount: response.rules?.length ?? 0,
     };
   } catch (error) {
-    if (isNotFoundError(error) || isAuthorizationError(error)) return { cors: null, ruleCount: 0 };
+    if (isNotFoundError(error) || isAuthorizationError(error)) {
+      return { cors: null, ruleCount: 0 };
+    }
     throw error;
   }
 }
@@ -417,7 +445,9 @@ async function fetchR2LifecycleRules(
     );
     // Cloudflare's lifecycle GET schema makes `rules` optional. An omitted list
     // is an empty policy; explicit null or malformed rules are still unreadable.
-    if (response.rules === undefined) return [];
+    if (response.rules === undefined) {
+      return [];
+    }
     if (!Array.isArray(response.rules)) {
       console.warn(`[cf-apply] R2 lifecycle GET for ${bucketName} returned a non-array rules value`);
       return null;
@@ -444,7 +474,9 @@ async function fetchR2LifecycleRules(
     }
     return rules;
   } catch (error) {
-    if (isNotFoundError(error)) return [];
+    if (isNotFoundError(error)) {
+      return [];
+    }
     if (isAuthorizationError(error)) {
       console.warn(`[cf-apply] R2 lifecycle GET for ${bucketName} was denied by Cloudflare`);
       return null;
@@ -455,15 +487,25 @@ async function fetchR2LifecycleRules(
 
 /** Older bucket-wide rules can omit the prefix; Cloudflare treats that as all keys. */
 function normalizeR2LifecycleRule(rule: unknown): R2LifecycleRule | null {
-  if (typeof rule !== 'object' || rule === null) return null;
-  if (!('id' in rule) || typeof rule.id !== 'string' || !rule.id) return null;
-  if (!('enabled' in rule) || typeof rule.enabled !== 'boolean') return null;
+  if (typeof rule !== 'object' || rule === null) {
+    return null;
+  }
+  if (!('id' in rule) || typeof rule.id !== 'string' || !rule.id) {
+    return null;
+  }
+  if (!('enabled' in rule) || typeof rule.enabled !== 'boolean') {
+    return null;
+  }
 
   const rawConditions = 'conditions' in rule ? rule.conditions : undefined;
-  if (rawConditions !== undefined && (typeof rawConditions !== 'object' || rawConditions === null)) return null;
+  if (rawConditions !== undefined && (typeof rawConditions !== 'object' || rawConditions === null)) {
+    return null;
+  }
   const conditions = rawConditions ?? {};
   const prefix = 'prefix' in conditions ? conditions.prefix : '';
-  if (typeof prefix !== 'string') return null;
+  if (typeof prefix !== 'string') {
+    return null;
+  }
 
   return { ...rule, id: rule.id, enabled: rule.enabled, conditions: { ...conditions, prefix } };
 }
@@ -480,7 +522,9 @@ export async function applyR2LifecycleRule(
     throw new R2LifecyclePolicyBlockedError(`Cannot read lifecycle rules on ${bucketName}; refusing to replace them`);
   }
   const merged = mergeR2LifecycleRule(existing, desired);
-  if (r2LifecycleRuleMatches(existing, desired)) return;
+  if (r2LifecycleRuleMatches(existing, desired)) {
+    return;
+  }
   await cfRequest(token, 'PUT', `/accounts/${accountId}/r2/buckets/${encodeURIComponent(bucketName)}/lifecycle`, {
     rules: merged,
   });
@@ -518,7 +562,9 @@ async function applyR2Bucket(
       mergeR2LifecycleRule(live.lifecycleRules, desired.lifecycleRule);
       await applyR2LifecycleRule(token, accountId, desired.name, desired.lifecycleRule);
     } catch (error) {
-      if (!(error instanceof R2LifecyclePolicyBlockedError)) throw error;
+      if (!(error instanceof R2LifecyclePolicyBlockedError)) {
+        throw error;
+      }
       lifecycleBlocked = true;
       console.warn(`[cf-apply] SKIPPED lifecycle on ${desired.name}: ${error.message}`);
     }
@@ -594,11 +640,33 @@ async function fetchPhaseRules(
     return ruleset.rules ?? [];
   } catch (error) {
     // A phase with no ruleset 404s on the entrypoint — that's an empty rule set, not a failure.
-    if (error instanceof CloudflareApiRequestError && error.status === 404) return [];
+    if (error instanceof CloudflareApiRequestError && error.status === 404) {
+      return [];
+    }
     // `null` = "could not read", which is NOT the same as "empty" and must not
     // be diffed as if it were. Only phases the registry marks optional get this;
     // everything else still fails loudly on a lost scope.
-    if (optional && isAuthorizationError(error)) return null;
+    if (optional && isAuthorizationError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * The zone's plan as Cloudflare names it (`free`, `pro`, `business`,
+ * `enterprise`), or null when the token may not read the zone itself.
+ * Zone.Zone Read covers it; CLOUDFLARE_ZONE_ID skips the by-name lookup that
+ * would otherwise prove the scope, so a 403 here is a warning, not a stop.
+ */
+async function fetchZonePlanId(token: string, zoneId: string): Promise<string | null> {
+  try {
+    const zone = await cfRequest<{ plan?: { legacy_id?: unknown } }>(token, 'GET', `/zones/${zoneId}`);
+    return typeof zone.plan?.legacy_id === 'string' ? zone.plan.legacy_id : null;
+  } catch (error) {
+    if (isAuthorizationError(error)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -658,7 +726,7 @@ async function fetchLiveState(
     const phase = MANAGED_RULE_PHASES.find((candidate) => candidate.resource === resource);
     console.warn(
       `[cf-apply] Token cannot read the ${phase?.phase ?? resource} phase — skipping ${resource}. ` +
-        'Zone config for every other phase was still applied. Grant the matching scope (keeping every existing ' +
+        'Continuing with the other phases. Grant the matching scope (keeping every existing ' +
         'one: editing a token REPLACES all its policies) to manage it here.',
     );
   }
@@ -729,16 +797,22 @@ function printPlan(changes: PlannedChange[]): void {
     const marker = change.blocked ? '[blocked]' : '[change] ';
     console.log(`  ${marker} (${change.resource}) ${change.summary}`);
     if (change.detail) {
-      for (const line of change.detail.split('\n')) console.log(`             ${line}`);
+      for (const line of change.detail.split('\n')) {
+        console.log(`             ${line}`);
+      }
     }
   }
 }
 
 function printTokenScopes(): void {
   console.error('[cf-apply] CLOUDFLARE_API_TOKEN is required. Create a token with these scopes on the zone:');
-  for (const scope of TOKEN_SCOPES) console.error(`             ${scope}`);
+  for (const scope of TOKEN_SCOPES) {
+    console.error(`             ${scope}`);
+  }
   console.error('           The same token is shared with other jobs. Keep their scopes on it too:');
-  for (const scope of SHARED_TOKEN_SCOPES) console.error(`             ${scope}`);
+  for (const scope of SHARED_TOKEN_SCOPES) {
+    console.error(`             ${scope}`);
+  }
   console.error('           https://dash.cloudflare.com/profile/api-tokens');
 }
 
@@ -748,8 +822,15 @@ function printTokenScopes(): void {
  * assert which requests it actually makes — the apply loop routes every rule
  * phase through one branch, and "the loop quietly skipped a phase" is a bug no
  * amount of pure-function testing can see.
+ *
+ * `declaredZonePlan` exists for that test too: the only way to see the
+ * "declared plan dearer than the zone's" stop end to end while the real
+ * constant is the cheapest plan.
  */
-export async function runCloudflareApply(argv: string[] = process.argv.slice(2)): Promise<number> {
+export async function runCloudflareApply(
+  argv: string[] = process.argv.slice(2),
+  declaredZonePlan: ZonePlan = CLOUDFLARE_ZONE_PLAN,
+): Promise<number> {
   const options = parseArgs(argv);
 
   if (options.help) {
@@ -780,7 +861,31 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   console.log('');
 
   const zoneId = await resolveZoneId(token, desired.zoneName);
+  // Before any other read or write: a zone on a cheaper plan than the config
+  // declares would refuse a phase write halfway through the apply.
+  const zonePlan = checkZonePlan(declaredZonePlan, await fetchZonePlanId(token, zoneId), withheldCloudflareRules);
+  if (zonePlan.level === 'error') {
+    throw new Error(zonePlan.lines.join('\n'));
+  }
+  for (const line of zonePlan.lines) {
+    if (zonePlan.level === 'warn') {
+      console.warn(line);
+    } else {
+      console.log(line);
+    }
+  }
+
   const live = await fetchLiveState(token, zoneId, desired.dnsRecords);
+  // Rules added in the dashboard count against the same quota as ours. A phase
+  // write over the quota is refused, and phases are written one at a time, so
+  // check every capped phase before the first write rather than fail halfway.
+  const quotaProblems = ruleQuotaProblems(desired, live, zonePlan.effectivePlan);
+  if (quotaProblems.length > 0) {
+    throw new Error(quotaProblems.join('\n'));
+  }
+  const pendingOptionalPhases = new Set(
+    [...(live.unavailableRulePhases ?? [])].map((resource) => resolveRulePhase(resource).phase),
+  );
   const changes = buildPlan(desired, live, { allowZoneSsl: options.allowZoneSsl });
 
   // R2 is ACCOUNT-scoped, unlike everything else here. It is skipped rather
@@ -800,6 +905,13 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   }
 
   if (changes.length === 0) {
+    if (pendingOptionalPhases.size > 0) {
+      console.warn(
+        `[cf-apply] Available resources are in sync; optional phases remain unreadable and unapplied: ` +
+          [...pendingOptionalPhases].join(', '),
+      );
+      return options.apply ? 0 : 1;
+    }
     console.log('[cf-apply] In sync — nothing to do.');
     return 0;
   }
@@ -826,14 +938,18 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
   for (const change of changes) {
     if (change.blocked) {
       console.warn(`[cf-apply] SKIPPED (blocked): ${change.summary}`);
-      if (change.detail) console.warn(`             ${change.detail.split('\n')[0]}`);
+      if (change.detail) {
+        console.warn(`             ${change.detail.split('\n')[0]}`);
+      }
       blockedRemaining += 1;
       continue;
     }
 
     if (change.resource === 'r2-bucket') {
       const bucket = desiredR2Buckets.find((candidate) => candidate.name === change.r2BucketName);
-      if (!bucket || !accountId || !r2State) throw new Error(`Unresolvable R2 change: ${change.summary}`);
+      if (!bucket || !accountId || !r2State) {
+        throw new Error(`Unresolvable R2 change: ${change.summary}`);
+      }
       if (appliedR2Buckets.has(bucket.name)) {
         console.log(`[cf-apply] skipped: ${change.summary} (${bucket.name} already converged)`);
         continue;
@@ -851,7 +967,9 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
 
     if (change.resource === 'dns') {
       const desiredRecord = desired.dnsRecords.find((record) => record.name === change.dnsName);
-      if (!desiredRecord) throw new Error(`No desired DNS record found for planned change "${change.dnsName}"`);
+      if (!desiredRecord) {
+        throw new Error(`No desired DNS record found for planned change "${change.dnsName}"`);
+      }
       await applyDnsRecord(token, zoneId, desiredRecord, live.dnsRecords[desiredRecord.name] ?? null);
       console.log(`[cf-apply] applied: ${change.summary}`);
     } else if (change.resource === 'ssl') {
@@ -880,11 +998,18 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
           // a rule nothing depends on yet. Phases that are not optional still
           // throw.
           const refused = error instanceof CloudflareApiRequestError && error.status >= 400 && error.status < 500;
-          if (!phase.optional || !refused) throw error;
+          if (
+            !phase.optional ||
+            !refused ||
+            (phase.resource === 'configuration-rule' && !isAuthorizationError(error))
+          ) {
+            throw error;
+          }
           refusedPhases.add(phase.phase);
+          pendingOptionalPhases.add(phase.phase);
           console.warn(
             `[cf-apply] Cloudflare refused the write to the ${phase.phase} phase (HTTP ${error.status}: ` +
-              `${error.message}). Skipping ${phase.resource}; everything else was still applied. Grant the ` +
+              `${error.message}). Skipping ${phase.resource}; continuing with the remaining resources. Grant the ` +
               'matching scope (keeping every existing one: editing a token REPLACES all its policies) and re-run.',
           );
         }
@@ -906,6 +1031,13 @@ export async function runCloudflareApply(argv: string[] = process.argv.slice(2))
     return 1;
   }
 
+  if (pendingOptionalPhases.size > 0) {
+    console.warn(
+      `[cf-apply] Done — available resources converged; optional phases left unapplied: ` +
+        [...pendingOptionalPhases].join(', '),
+    );
+    return 0;
+  }
   console.log('[cf-apply] Done — zone converged to desired state.');
   return 0;
 }

@@ -194,8 +194,11 @@ describe('job queue diagnostics', () => {
     const failReporting = () => {
       throw new Error('private SDK error');
     };
-    if (operation === 'scope') vi.mocked(Sentry.withScope).mockImplementation(failReporting);
-    else vi.mocked(Sentry.captureException).mockImplementation(failReporting);
+    if (operation === 'scope') {
+      vi.mocked(Sentry.withScope).mockImplementation(failReporting);
+    } else {
+      vi.mocked(Sentry.captureException).mockImplementation(failReporting);
+    }
     expect(() => client.emit('error', new Error('private driver error'))).not.toThrow();
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[job-queue] Sentry diagnostic capture failed');

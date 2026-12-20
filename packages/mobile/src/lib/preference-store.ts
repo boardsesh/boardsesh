@@ -30,15 +30,21 @@ export async function getPreference<T>(
   { strictParsing = false }: { strictParsing?: boolean } = {},
 ): Promise<T | null> {
   const raw = await AsyncStorage.getItem(key);
-  if (raw === null) return null;
+  if (raw === null) {
+    return null;
+  }
   try {
     const parsedPreference = JSON.parse(raw) as T | null;
-    if (strictParsing && parsedPreference === null) throw new SyntaxError('Stored preference record was null');
+    if (strictParsing && parsedPreference === null) {
+      throw new SyntaxError('Stored preference record was null');
+    }
     return parsedPreference;
   } catch (parseError) {
     // Ownership records must distinguish corruption from a missing key.
     // Their callers own rejection handling and must fail closed.
-    if (strictParsing) throw parseError;
+    if (strictParsing) {
+      throw parseError;
+    }
     return null;
   }
 }
@@ -53,9 +59,16 @@ export async function removePreference(key: string): Promise<void> {
   await AsyncStorage.removeItem(key);
 }
 
+/** Every stored preference key the predicate accepts. */
+export async function listPreferenceKeys(matchesKey: (key: string) => boolean): Promise<string[]> {
+  return (await AsyncStorage.getAllKeys()).filter(matchesKey);
+}
+
 /** Remove every preference whose key matches the supplied predicate. */
 export async function removePreferencesMatching(matchesKey: (key: string) => boolean): Promise<void> {
   const matchingKeys = (await AsyncStorage.getAllKeys()).filter(matchesKey);
-  if (matchingKeys.length === 0) return;
+  if (matchingKeys.length === 0) {
+    return;
+  }
   await AsyncStorage.removeMany(matchingKeys);
 }

@@ -29,7 +29,16 @@ function BadgeMaterial({ count, visible = true, color, size = 'medium' }: BadgeP
 
   // Paper renders a dot when it has no children; pass the count otherwise.
   // `size` is a numeric diameter in Paper — mirror the glass dot/count sizing.
-  const badgeSize = size === 'small' ? 8 : isDot ? 10 : 18;
+  const resolveBadgeSize = () => {
+    if (size === 'small') {
+      return 8 as const;
+    }
+    if (isDot) {
+      return 10 as const;
+    }
+    return 18 as const;
+  };
+  const badgeSize = resolveBadgeSize();
 
   return (
     <PaperBadge visible={visible} size={badgeSize} style={{ backgroundColor: badgeColor }}>
@@ -42,13 +51,24 @@ function BadgeMaterial({ count, visible = true, color, size = 'medium' }: BadgeP
 function BadgeGlass({ count, visible = true, color, size = 'medium' }: BadgeProps) {
   const styles = useTypographyStyles(createStyles);
   const { systemColors } = useTheme();
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
   const badgeColor = color ?? systemColors.error;
 
   const isDot = count === undefined || count === 0;
   const displayCount = count && count > 99 ? '99+' : String(count ?? '');
 
-  const badgeSize = size === 'small' ? 8 : isDot ? 10 : 18;
+  const resolveBadgeSize2 = () => {
+    if (size === 'small') {
+      return 8 as const;
+    }
+    if (isDot) {
+      return 10 as const;
+    }
+    return 18 as const;
+  };
+  const badgeSize = resolveBadgeSize2();
   const minWidth = isDot ? badgeSize : Math.max(badgeSize, displayCount.length * 8 + 10);
 
   const accessibilityLabel = isDot ? undefined : `${displayCount}`;

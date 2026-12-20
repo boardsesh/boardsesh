@@ -41,6 +41,7 @@ export type MoreIconName =
   | 'general'
   | 'climbs'
   | 'home'
+  | 'discover'
   | 'timers'
   | 'earlyAccess'
   | 'developer'

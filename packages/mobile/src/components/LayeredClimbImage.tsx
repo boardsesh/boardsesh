@@ -8,12 +8,13 @@ import React, {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Platform, View, StyleSheet, type ColorValue } from 'react-native';
+import { View, StyleSheet, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import type { ImageErrorEventData } from 'expo-image';
 import { useIsAppBackgrounded } from '../lib/app-visibility';
 import { useBoardArtVisible } from './board-art-visibility-context';
 import { noteBoardArtInMemory } from '../lib/board-render/warm-board-art-memory';
+import { backgroundImageUri } from '../lib/board-art-uri';
 
 type LayeredClimbImageProps = {
   overlayUri: string | null;
@@ -72,6 +73,13 @@ type LayeredClimbImageProps = {
    * View-layer only — not baked into the cached PNG, so no cache-key impact.
    */
   dimBackground?: boolean;
+  /**
+   * The board photo's opacity under the holds overlay, 0–1. A playlist cover
+   * draws its unlit holds at 0.4 so the lit climb stands out on its gradient;
+   * every other surface leaves it unset and the photo draws at full strength.
+   * View-layer only — not baked into the cached PNG, so no cache-key impact.
+   */
+  backgroundOpacity?: number;
   /**
    * Drop the holds overlay's 150ms cross-fade for this render. The play-drawer
    * carousel sets this while committing a swipe: the incoming climb's overlay is
@@ -157,11 +165,6 @@ type LayeredClimbImageProps = {
  */
 const OVERLAY_REVEAL_TIMEOUT_MS = 600;
 
-export function backgroundImageUri(path: string): string {
-  if (Platform.OS === 'web' || path.includes('://')) return path;
-  return `file://${path}`;
-}
-
 type NativeImageToken = { displayed: boolean };
 
 type NativeImageLayerProps = ComponentProps<typeof Image> & {
@@ -182,15 +185,18 @@ const NativeImageLayer = React.memo(function NativeImageLayer({
   // not repeat, so keep the displayed bit with the instance's exact token.
   // A ref also survives Fast Refresh invalidating memo caches.
   const tokenRef = useRef({ identity: nativeDisplayIdentity, token: { displayed: false } });
-  if (tokenRef.current.identity !== nativeDisplayIdentity)
+  if (tokenRef.current.identity !== nativeDisplayIdentity) {
     tokenRef.current = { identity: nativeDisplayIdentity, token: { displayed: false } };
+  }
   const { token } = tokenRef.current;
   useLayoutEffect(() => onNativeMounted(nativeDisplayIdentity, token), [nativeDisplayIdentity, onNativeMounted, token]);
   return (
     <Image
       {...imageProps}
       onDisplay={() => {
-        if (onNativeDisplayed(nativeDisplayIdentity, token)) onDisplay?.();
+        if (onNativeDisplayed(nativeDisplayIdentity, token)) {
+          onDisplay?.();
+        }
       }}
     />
   );
@@ -227,6 +233,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
   missingBackgroundCount = 0,
   mirrored,
   dimBackground,
+  backgroundOpacity,
   suppressOverlayTransition,
   recyclingKey,
   revealWithOverlay,
@@ -261,8 +268,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
   const boardArtVisible = useBoardArtVisible();
   const hidden = isBackgrounded || !boardArtVisible;
   const visibilityEpochRef = useRef({ hidden, epoch: 0 });
-  if (visibilityEpochRef.current.hidden !== hidden)
+  if (visibilityEpochRef.current.hidden !== hidden) {
     visibilityEpochRef.current = { hidden, epoch: visibilityEpochRef.current.epoch + 1 };
+  }
   const visibilityEpoch = visibilityEpochRef.current.epoch;
   const displayAttempt = JSON.stringify(
     paintedTestID === undefined
@@ -331,14 +339,18 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     mountedNativeLayersRef.current.set(identity, { token, displayed: token.displayed });
     displayedAttemptRef.current.reported = false;
     return () => {
-      if (mountedNativeLayersRef.current.get(identity)?.token !== token) return;
+      if (mountedNativeLayersRef.current.get(identity)?.token !== token) {
+        return;
+      }
       mountedNativeLayersRef.current.delete(identity);
       displayedAttemptRef.current.reported = false;
     };
   }, []);
   const onNativeDisplayed = useCallback((identity: string, token: NativeImageToken) => {
     const layer = mountedNativeLayersRef.current.get(identity);
-    if (visibilityEpochRef.current.hidden || layer?.token !== token) return false;
+    if (visibilityEpochRef.current.hidden || layer?.token !== token) {
+      return false;
+    }
     layer.displayed = true;
     token.displayed = true;
     return true;
@@ -362,10 +374,13 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
       current.reported ||
       missingBackgroundCount > 0 ||
       !actualLayersDisplayed()
-    )
+    ) {
       return;
+    }
     current.reported = true;
-    if (paintedTestID) setPaintedAttempt({ identity: displayAttempt });
+    if (paintedTestID) {
+      setPaintedAttempt({ identity: displayAttempt });
+    }
     onArtDisplayed?.(overlayLoadKey ?? null);
   };
   const reportArtDisplayedRef = useRef(reportArtDisplayed);
@@ -385,7 +400,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
   } | null>(null);
   // Hidden surfaces release their native images; returning needs a new display.
   useEffect(() => {
-    if (!hidden) return;
+    if (!hidden) {
+      return;
+    }
     setPaintedOverlayIdentity(null);
     // A retained frame must not survive the surface being hidden: coming back
     // would paint the stale holds under a render that has not happened yet.
@@ -445,7 +462,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     revealWithOverlay === 'each-climb'
       ? revealed === null || revealed.key !== revealIdentity
       : revealWithOverlay === 'first-paint' && revealed === null && !everShownRef.current;
-  if (!awaitingOverlay && !hidden) everShownRef.current = true;
+  if (!awaitingOverlay && !hidden) {
+    everShownRef.current = true;
+  }
   const hasBackgrounds = backgroundPaths.length > 0;
   artReadinessRef.current = () =>
     !hidden &&
@@ -480,7 +499,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     reportArtDisplayedRef.current();
   }, [liveOverlay?.displayed, revealWithOverlay, revealIdentity, awaitingOverlay]);
   useEffect(() => {
-    if (!awaitingOverlay) return;
+    if (!awaitingOverlay) {
+      return;
+    }
     const timer = setTimeout(() => setRevealed({ key: revealIdentity }), OVERLAY_REVEAL_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [awaitingOverlay, revealIdentity]);
@@ -498,14 +519,33 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     retainedOverlay.uri !== overlayUri
       ? retainedOverlay.uri
       : null);
+  const backgroundOpacityStyle = useMemo(
+    () => (backgroundOpacity != null ? { opacity: backgroundOpacity } : null),
+    [backgroundOpacity],
+  );
   const baseLayerStyle = useMemo(
-    () => (baseColor ? [styles.layer, { backgroundColor: baseColor }] : null),
-    [baseColor],
+    () => (baseColor ? [styles.layer, { backgroundColor: baseColor }, backgroundOpacityStyle] : null),
+    [baseColor, backgroundOpacityStyle],
+  );
+  const backgroundLayerStyle = useMemo(
+    () => (backgroundOpacityStyle ? [styles.layer, backgroundOpacityStyle] : styles.layer),
+    [backgroundOpacityStyle],
   );
   if (hidden) {
     return <View style={[styles.stack, mirrored && styles.mirrored]} />;
   }
 
+  const resolveTransition = () => {
+    if (
+      suppressOverlayTransition ||
+      retainPreviousOverlayFor != null ||
+      retainDisplayedOverlayFor != null ||
+      awaitingOverlay
+    ) {
+      return 0 as const;
+    }
+    return 150 as const;
+  };
   return (
     <View style={[styles.stack, mirrored && styles.mirrored]}>
       {baseLayerStyle && backgroundPaths.length > 0 && (
@@ -525,7 +565,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
           onNativeMounted={onNativeMounted}
           onNativeDisplayed={onNativeDisplayed}
           source={{ uri: backgroundImageUri(path) }}
-          style={concealed ? [styles.layer, concealed] : styles.layer}
+          style={concealed ? [backgroundLayerStyle, concealed] : backgroundLayerStyle}
           contentFit="contain"
           // `memory`, not `memory-disk`: every layer in this stack is already a
           // file on disk that we own (bundled board photos, the renderer's
@@ -607,14 +647,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
           // ...and instant while the stack is held back: the reveal is the
           // transition, and a fade starting at `onLoad` would put the bare
           // board on screen after all.
-          transition={
-            suppressOverlayTransition ||
-            retainPreviousOverlayFor != null ||
-            retainDisplayedOverlayFor != null ||
-            awaitingOverlay
-              ? 0
-              : 150
-          }
+          transition={resolveTransition()}
           // Overlay PNG is rasterized at the surface size (small for the
           // list/accessory, native for play) so no main-thread downscale
           // is needed — skip expo-image's resample.
@@ -647,8 +680,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
               hidden ||
               displayedAttemptRef.current.nativeOverlayIdentity !== nativeOverlayIdentity ||
               latestAttempt !== overlayAttempt
-            )
+            ) {
               return;
+            }
             noteBoardArtInMemory(overlayUri, emittingLoadKey?.split(':')[0]);
             if (retainDisplayedOverlayFor != null) {
               setDisplayedOverlay((previous) =>
@@ -657,7 +691,9 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
                   : { uri: overlayUri, identity: retainDisplayedOverlayFor, nativeIdentity: nativeOverlayIdentity },
               );
             }
-            if (overlayTestID) setPaintedOverlayIdentity(nativeOverlayIdentity);
+            if (overlayTestID) {
+              setPaintedOverlayIdentity(nativeOverlayIdentity);
+            }
             onOverlayDisplay?.(emittingLoadKey);
             reportArtDisplayedRef.current();
           }}

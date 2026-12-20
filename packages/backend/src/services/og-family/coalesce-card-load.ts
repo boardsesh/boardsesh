@@ -12,7 +12,9 @@ export function coalesceCardLoad(
   load: () => Promise<LoadedOgFamilyCard | null>,
 ): Promise<LoadedOgFamilyCard | null> {
   const running = cardLoadsInFlight.get(key);
-  if (running) return running;
+  if (running) {
+    return running;
+  }
   const started = load().finally(() => {
     cardLoadsInFlight.delete(key);
   });

@@ -22,7 +22,9 @@ const pid = 12345;
 const roots: string[] = [];
 
 afterEach(() => {
-  for (const directory of roots.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of roots.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function fixture() {
@@ -52,7 +54,9 @@ function fixture() {
   const result = (stdout = ''): SmokeCommandResult => ({ status: 0, stdout, stderr: '' });
   const release = vi.fn(() => {
     events.push('release');
-    if (controls.leaseReleaseError) throw new Error('lease release fixture failure');
+    if (controls.leaseReleaseError) {
+      throw new Error('lease release fixture failure');
+    }
   });
   const dependencies: ReleaseLaunchDependencies = {
     run: vi.fn((command, args, timeoutMs) => {
@@ -65,12 +69,21 @@ function fixture() {
           `preserved-${JSON.parse(readFileSync(join(evidenceDir, 'summary.json'), 'utf8')).status as string}`,
         );
       }
-      if (action === controls.timeoutAction) return { ...result(), status: 1, error: 'spawnSync ETIMEDOUT' };
-      if (action === controls.failAction) return { ...result(), status: 1, stderr: `${action} fixture failure` };
-      if (command === 'plutil') return result(bundleIdentifier);
-      if (action === 'list')
+      if (action === controls.timeoutAction) {
+        return { ...result(), status: 1, error: 'spawnSync ETIMEDOUT' };
+      }
+      if (action === controls.failAction) {
+        return { ...result(), status: 1, stderr: `${action} fixture failure` };
+      }
+      if (command === 'plutil') {
+        return result(bundleIdentifier);
+      }
+      if (action === 'list') {
         return result(JSON.stringify({ devices: { runtime: [{ udid: device, state: controls.simulatorState }] } }));
-      if (action === 'launch') return result(controls.launchOutput);
+      }
+      if (action === 'launch') {
+        return result(controls.launchOutput);
+      }
       return result();
     }),
     now: () => clock,
@@ -79,7 +92,9 @@ function fixture() {
     }),
     isProcessAlive: vi.fn((candidate) => candidate === pid && clock < controls.deadAt),
     acquireLease: vi.fn(() => {
-      if (controls.leaseError) throw new Error('simulator already leased');
+      if (controls.leaseError) {
+        throw new Error('simulator already leased');
+      }
       return { release };
     }),
     reportDirectories: () => [
@@ -89,12 +104,16 @@ function fixture() {
     snapshotReports: vi.fn(() => (snapshotCount++ === 0 ? controls.baseline : controls.currentReports())),
     readReport: (path) => {
       const contents = controls.reportContents.get(path);
-      if (contents === undefined) throw new Error(`Fixture report missing: ${path}`);
+      if (contents === undefined) {
+        throw new Error(`Fixture report missing: ${path}`);
+      }
       return contents;
     },
     preserveDiagnostics: vi.fn((input) => {
       events.push('preserve');
-      if (controls.preserveError) throw new Error('diagnostic fixture failure');
+      if (controls.preserveError) {
+        throw new Error('diagnostic fixture failure');
+      }
       input.runCommand(['simctl', 'spawn', device, 'launchctl', 'list']);
       return join(evidenceDir, 'native-evidence');
     }),
@@ -146,8 +165,9 @@ describe('Release launch CLI and PID parsing', () => {
       ['--app', '/app', '--device', 'a'.repeat(36), '--evidence-dir', '/evidence'],
       ['--app', '/app', '--app', '/other'],
       ['--unknown', 'option'],
-    ])
+    ]) {
       expect(() => parseReleaseLaunchArgs(args)).toThrow();
+    }
   });
 
   it('only accepts one positive PID belonging to the requested bundle', () => {
@@ -161,8 +181,9 @@ describe('Release launch CLI and PID parsing', () => {
       `${bundleIdentifier}: 9007199254740992`,
       `other.app: ${pid}`,
       `${bundleIdentifier}: ${pid}\n${bundleIdentifier}: 1`,
-    ])
+    ]) {
       expect(() => parseLaunchedPid(output, bundleIdentifier)).toThrow();
+    }
   });
 });
 
@@ -252,7 +273,7 @@ describe('Release simulator launch smoke', () => {
       bundleIdentifier,
     ]);
     expect(smoke.events.slice(-6)).toEqual(['preserve', 'spawn', 'spawn', 'terminate', 'preserved-passed', 'release']);
-    expect(smoke.commandCalls.every((call) => call.timeoutMs > 0 && call.timeoutMs <= 300_000)).toBe(true);
+    expect(smoke.commandCalls.every((call) => call.timeoutMs > 0 && call.timeoutMs <= 600_000)).toBe(true);
     expect(smoke.summary().diagnosticWarnings).toBeUndefined();
     expect(smoke.commandCalls.find((call) => call.args[1] === 'install')?.args).toEqual([
       'simctl',
@@ -267,12 +288,12 @@ describe('Release simulator launch smoke', () => {
     ).toBe(false);
   });
 
-  it('does not boot a simulator already booted', async () => {
+  it('allows 600 s for boot status without booting an already booted simulator', async () => {
     const smoke = fixture();
     smoke.controls.simulatorState = 'Booted';
     await smoke.run();
     expect(smoke.events).not.toContain('boot');
-    expect(smoke.events).toContain('bootstatus');
+    expect(smoke.commandCalls.find((call) => call.args[1] === 'bootstatus')?.timeoutMs).toBe(600_000);
   });
 
   for (const deathAt of [0, 19_000, 19_999, 20_000]) {
@@ -445,7 +466,7 @@ describe('Release simulator launch smoke', () => {
       (candidate) => candidate.name === 'Launch the Release app and watch for crashes',
     );
     const worstCaseMs = smoke.commandCalls.reduce((total, call) => total + call.timeoutMs, 20_000);
-    // A cancelled step loses its summary, so keep a few minutes for tsx startup and polling overhead.
+    // Command bounds plus survival total 23 min 20 s; reserve 3 min for startup and polling overhead.
     expect(worstCaseMs + 3 * 60_000).toBeLessThanOrEqual((step?.['timeout-minutes'] ?? 0) * 60_000);
   });
 
@@ -455,7 +476,9 @@ describe('Release simulator launch smoke', () => {
   ] as const)('still fails when the PID %s and diagnostics also time out', async (_label, failure, message) => {
     const smoke = fixture();
     smoke.controls.timeoutAction = 'spawn';
-    if ('deadAt' in failure) smoke.controls.deadAt = failure.deadAt;
+    if ('deadAt' in failure) {
+      smoke.controls.deadAt = failure.deadAt;
+    }
     if ('crash' in failure) {
       const report = { path: '/host/DiagnosticReports/Boardsesh-new.ips', modifiedMs: 1, bytes: 100 };
       smoke.controls.currentReports = () => [report];
@@ -474,8 +497,12 @@ describe('Release simulator launch smoke', () => {
     let commandTimeMs = 0;
     smoke.dependencies.now = () => now() + commandTimeMs;
     smoke.dependencies.run = (command, args, timeoutMs) => {
-      if (args[1] === 'install') commandTimeMs += 90_000;
-      if (args[3] === 'launchctl') commandTimeMs += 45_000;
+      if (args[1] === 'install') {
+        commandTimeMs += 90_000;
+      }
+      if (args[3] === 'launchctl') {
+        commandTimeMs += 45_000;
+      }
       return run(command, args, timeoutMs);
     };
     await smoke.run();

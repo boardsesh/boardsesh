@@ -1,6 +1,7 @@
 import type { Grade } from '@boardsesh/shared-schema';
 import { getGradeName } from './grade-lookup';
 import { flagsToProgress, type ProgressFilter } from './progress-filter';
+import { selectedClimbRules } from './climb-rule-filter';
 
 export type FilterSummaryLabels = {
   gradeRange: (min: string, max: string) => string;
@@ -17,6 +18,8 @@ export type FilterSummaryLabels = {
   tallOnly?: () => string;
   wideOnly?: () => string;
   betaOnly?: () => string;
+  // The selected climb rules (already in display order and known), e.g. "Footless".
+  climbRules?: (rules: string[]) => string;
   otherAngles?: () => string;
   status?: (kind: 'drafts' | 'established' | 'projects') => string;
   hideAttempted?: () => string;
@@ -49,6 +52,7 @@ export type BaseFilters = {
   onlyTallClimbs?: boolean;
   onlyWideClimbs?: boolean;
   onlyWithBetaVideos?: boolean;
+  climbRules?: readonly string[];
   includeOtherAngles?: boolean;
   status?: 'any' | 'drafts' | 'established' | 'projects';
   hideAttempted?: boolean;
@@ -70,7 +74,9 @@ export function getBaseFilterParts(
   sortLabel?: (sortBy: string) => string | undefined,
 ): string[] {
   const parts: string[] = [];
-  if (filters.onlyFollowedAuthors && labels.onlyFollowedAuthors) parts.push(labels.onlyFollowedAuthors());
+  if (filters.onlyFollowedAuthors && labels.onlyFollowedAuthors) {
+    parts.push(labels.onlyFollowedAuthors());
+  }
 
   if (filters.name && filters.name.length > 0) {
     parts.push(`"${filters.name}"`);
@@ -133,6 +139,11 @@ export function getBaseFilterParts(
     parts.push(labels.betaOnly());
   }
 
+  const climbRules = selectedClimbRules(filters);
+  if (climbRules.length > 0 && labels.climbRules) {
+    parts.push(labels.climbRules(climbRules));
+  }
+
   if (filters.includeOtherAngles && labels.otherAngles) {
     parts.push(labels.otherAngles());
   }
@@ -183,7 +194,9 @@ export function formatFilterSummary(
   maxParts: number | null = 2,
   maxChars?: number | null,
 ): string | null {
-  if (parts.length === 0) return null;
+  if (parts.length === 0) {
+    return null;
+  }
 
   // Character-budget mode (takes precedence over maxParts): include whole parts
   // until the next one would push the joined string past maxChars, then summarise
@@ -198,12 +211,16 @@ export function formatFilterSummary(
     let length = 0;
     for (const part of parts) {
       const nextLength = included.length === 0 ? part.length : length + SUMMARY_SEPARATOR.length + part.length;
-      if (included.length > 0 && nextLength > maxChars) break;
+      if (included.length > 0 && nextLength > maxChars) {
+        break;
+      }
       included.push(part);
       length = nextLength;
     }
     const remaining = parts.length - included.length;
-    if (remaining <= 1) return parts.join(SUMMARY_SEPARATOR);
+    if (remaining <= 1) {
+      return parts.join(SUMMARY_SEPARATOR);
+    }
     return `${included.join(SUMMARY_SEPARATOR)}${SUMMARY_SEPARATOR}${labels.more(remaining)}`;
   }
 

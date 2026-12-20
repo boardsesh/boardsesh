@@ -8,6 +8,8 @@ import {
   GATE_NO_SHOCK_MAX_MOVE,
   GATE_NO_SHOCK_MIN_ASCENTS,
   GRADE_BANDS,
+  OBSERVED_ANGLE_PRIOR_FLOOR_BOARDS,
+  OBSERVED_ANGLE_PRIOR_VARIANCE_FLOOR,
   PROVISIONAL_MIN_ASCENTS,
   PUBLISH_HYSTERESIS_GRADE,
   TAU_SQUARED_CLAMP,
@@ -18,9 +20,14 @@ import {
 import type { ClimbAngleObservation, GradeCoefficients, PosteriorGrade } from './types';
 
 export function gradeBandForDifficulty(difficulty: number | null): GradeBandKey {
-  if (difficulty === null || !Number.isFinite(difficulty)) return 'v3-5';
-  for (const band of GRADE_BANDS) {
-    if (difficulty >= band.min && difficulty <= band.max) return band.key;
+  if (difficulty === null || !Number.isFinite(difficulty)) {
+    return 'v3-5';
+  }
+  for (let bandIndex = GRADE_BANDS.length - 1; bandIndex >= 0; bandIndex--) {
+    const band = GRADE_BANDS[bandIndex];
+    if (difficulty >= band.min) {
+      return band.key;
+    }
   }
   return 'v9+';
 }
@@ -37,7 +44,9 @@ export function lookupAngleOffset(
   angle: number,
 ): number {
   const surface = coefficients.angleOffset[boardType];
-  if (!surface) return 0;
+  if (!surface) {
+    return 0;
+  }
   return surface[band]?.[angle] ?? surface.all?.[angle] ?? 0;
 }
 
@@ -72,7 +81,9 @@ export function echoFractionFor(coefficients: GradeCoefficients, boardType: stri
  * standard error is really built on. Never below 1 when any ascent exists.
  */
 export function effectiveN(ascensionistCount: number, echoFraction: number): number {
-  if (ascensionistCount <= 0) return 0;
+  if (ascensionistCount <= 0) {
+    return 0;
+  }
   return Math.max(1, ascensionistCount * (1 - echoFraction));
 }
 
@@ -96,8 +107,12 @@ export function crossAnglePriorDetailed(
   let weightedSum = 0;
   let weightTotal = 0;
   for (const sibling of siblings) {
-    if (sibling.angle === target.angle) continue;
-    if (sibling.difficultyAverage === null || sibling.ascensionistCount <= 0) continue;
+    if (sibling.angle === target.angle) {
+      continue;
+    }
+    if (sibling.difficultyAverage === null || sibling.ascensionistCount <= 0) {
+      continue;
+    }
     const band = gradeBandForDifficulty(sibling.displayDifficulty ?? sibling.difficultyAverage);
     // Measured rows retain the historical zero-offset fallback. A projected
     // row must only transport evidence through cells the surface actually fit;
@@ -111,7 +126,9 @@ export function crossAnglePriorDetailed(
     weightedSum += reference * weight;
     weightTotal += weight;
   }
-  if (weightTotal <= 0) return null;
+  if (weightTotal <= 0) {
+    return null;
+  }
   const referenceMean = weightedSum / weightTotal;
   const targetBand = gradeBandForDifficulty(target.displayDifficulty ?? referenceMean);
   if (target.projectedAngle === true && !hasAngleOffset(coefficients, target.boardType, targetBand, target.angle)) {
@@ -132,7 +149,9 @@ export function crossAnglePrior(
 }
 
 export function assignTier(ascensionistCount: number, postSd: number | null): ConfidenceTier {
-  if (ascensionistCount < PROVISIONAL_MIN_ASCENTS) return CONFIDENCE.setterOnly;
+  if (ascensionistCount < PROVISIONAL_MIN_ASCENTS) {
+    return CONFIDENCE.setterOnly;
+  }
   if (ascensionistCount >= CONFIRMED_MIN_ASCENTS && postSd !== null && postSd <= CONFIRMED_MAX_POST_SD) {
     return CONFIDENCE.confirmed;
   }
@@ -168,8 +187,13 @@ export function computePosteriorGrade(
   const band = gradeBandForDifficulty(target.displayDifficulty ?? target.difficultyAverage);
   const echo = echoFractionFor(coefficients, target.boardType);
   const sigma = sigmaWithinFor(coefficients, target.boardType, band);
-  const tau2 = tauSquaredFor(coefficients, target.boardType, band);
   const nEff = effectiveN(target.ascensionistCount, echo);
+  const fittedTau2 = tauSquaredFor(coefficients, target.boardType, band);
+  const preserveObservedPooling =
+    target.difficultyAverage !== null &&
+    nEff > 0 &&
+    (OBSERVED_ANGLE_PRIOR_FLOOR_BOARDS as readonly string[]).includes(target.boardType);
+  const tau2 = preserveObservedPooling ? Math.max(fittedTau2, OBSERVED_ANGLE_PRIOR_VARIANCE_FLOOR) : fittedTau2;
   const prior = crossAnglePriorDetailed(target, siblings, coefficients);
   const priorVariance = prior === null ? null : tau2 + (sigma * sigma) / prior.effectiveNTotal;
 
@@ -232,12 +256,16 @@ export function computePosteriorGrade(
   // A projected angle that somehow did NOT come out of the prior regime has no
   // business publishing at all; `buildProjectedAngleObservations` drops any such
   // observation by checking for this tier.
-  const confidence =
-    target.projectedAngle === true && priorDriven
-      ? CONFIDENCE.crossAngleEstimate
-      : contentDriven
-        ? CONFIDENCE.provisional
-        : assignTier(target.ascensionistCount, postSd);
+  const resolveConfidence = () => {
+    if (target.projectedAngle === true && priorDriven) {
+      return CONFIDENCE.crossAngleEstimate;
+    }
+    if (contentDriven) {
+      return CONFIDENCE.provisional;
+    }
+    return assignTier(target.ascensionistCount, postSd);
+  };
+  const confidence = resolveConfidence();
   const offsetEntry = coefficients.boardOffset[target.boardType];
   const isUniversalBoard = (UNIVERSAL_BOARDS as readonly string[]).includes(target.boardType);
   const universalGrade = isUniversalBoard && offsetEntry ? localGrade + offsetEntry.offset : null;
@@ -261,10 +289,16 @@ export function shouldPublish(
   previous: { localGrade: number | null; universalGrade: number | null; confidence: string } | undefined,
   next: PosteriorGrade,
 ): boolean {
-  if (!previous) return true;
-  if (previous.confidence !== next.confidence) return true;
+  if (!previous) {
+    return true;
+  }
+  if (previous.confidence !== next.confidence) {
+    return true;
+  }
   const previousSurfaced = previous.universalGrade ?? previous.localGrade;
   const nextSurfaced = next.universalGrade ?? next.localGrade;
-  if (previousSurfaced === null || nextSurfaced === null) return previousSurfaced !== nextSurfaced;
+  if (previousSurfaced === null || nextSurfaced === null) {
+    return previousSurfaced !== nextSurfaced;
+  }
   return Math.abs(nextSurfaced - previousSurfaced) >= PUBLISH_HYSTERESIS_GRADE;
 }

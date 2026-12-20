@@ -24,7 +24,17 @@ export function fakeAccountEmailLookup(stored: () => readonly StoredAccount[]) {
         passwordHash: null,
         ...account,
       }))
-      .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+      .sort((left, right) => {
+        if (left.id < right.id) {
+          return -1;
+        } else {
+          if (left.id > right.id) {
+            return 1;
+          } else {
+            return 0;
+          }
+        }
+      })
       .slice(0, ACCOUNT_EMAIL_CANDIDATE_LIMIT + 1);
     return resolveAccountEmail(typedEmail, rows);
   });

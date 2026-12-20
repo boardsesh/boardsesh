@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MoreForm } from '../../MoreForm';
 import { TimerPairingSheet } from '../../ble/TimerPairingSheet';
+import { usePersonalRestTimer } from '../../../hooks/use-personal-rest-timer';
 import { useSessionTimerDriver } from '../../../hooks/use-session-timer-driver';
 import { useViewerUserId } from '../../../hooks/use-viewer-user-id';
 import { fetchAllMyBoards, useUpdateBoard } from '../../../lib/graphql/hooks';
@@ -32,6 +33,7 @@ import { buildTimersModel, rogueTimerBoards } from './timers-model';
  */
 export function TimersSettingsScreen() {
   const { t } = useTranslation('common');
+  const { label, description, value: personal, onValueChange: onPersonalChange } = usePersonalRestTimer();
   const [targetSeconds, setTargetSeconds] = useSetting('restTimerTargetSeconds');
   const [mode] = useSetting('restTimerMode');
   const [autoAdvance, setAutoAdvance] = useSetting('restTimerAutoAdvance');
@@ -53,7 +55,9 @@ export function TimersSettingsScreen() {
   );
   const onModeChange = useCallback(
     (nextMode: 'afterTick' | 'onTheMinute') => {
-      if (changeRestTimerMode(nextMode, sessionId)) hapticSelection();
+      if (changeRestTimerMode(nextMode, sessionId)) {
+        hapticSelection();
+      }
     },
     [sessionId],
   );
@@ -72,6 +76,7 @@ export function TimersSettingsScreen() {
         buildTimersModel({
           t,
           rest: {
+            personal: { label, description, enabled: personal, onChange: onToggle(onPersonalChange) },
             targetSeconds,
             mode,
             autoAdvance,
@@ -94,6 +99,10 @@ export function TimersSettingsScreen() {
       ),
     [
       t,
+      label,
+      description,
+      personal,
+      onPersonalChange,
       targetSeconds,
       mode,
       autoAdvance,
@@ -195,7 +204,9 @@ function useRogueTimerPairing() {
       const boardUuid = pairingBoardUuid;
       setPairingBoardUuid(null);
       const timerName = pickedTimerName.trim();
-      if (boardUuid && timerName) void saveTimerName(boardUuid, timerName);
+      if (boardUuid && timerName) {
+        void saveTimerName(boardUuid, timerName);
+      }
     },
     [pairingBoardUuid, saveTimerName],
   );

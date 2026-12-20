@@ -140,7 +140,9 @@ function axisWeights(
  */
 export function letterbox(image: RgbaImage, rect: TileRect, options: LetterboxOptions): LetterboxResult {
   const { size, fit = 'stretch', mean = IMAGENET_MEAN, std = IMAGENET_STD, padValue = 114 } = options;
-  if (!Number.isInteger(size) || size <= 0) throw new Error(`letterbox needs a positive integer size, got ${size}`);
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error(`letterbox needs a positive integer size, got ${size}`);
+  }
 
   const clippedX0 = Math.max(0, Math.min(rect.x0, image.width - 1));
   const clippedY0 = Math.max(0, Math.min(rect.y0, image.height - 1));
@@ -178,7 +180,9 @@ export function letterbox(image: RgbaImage, rect: TileRect, options: LetterboxOp
 
   const resampleRow = (sourceRow: number): Float32Array => {
     const cached = resampledRows.get(sourceRow);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const row = new Float32Array(contentWidth * 3);
     const rowOffset = ((baseY + sourceRow) * image.width + baseX) * 4;
     for (let out = 0; out < contentWidth; out += 1) {
@@ -217,7 +221,11 @@ export function letterbox(image: RgbaImage, rect: TileRect, options: LetterboxOp
     // simply skips what has gone — and the vertical windows only ever advance, so
     // nothing removed here is wanted again.
     const nextFrom = out + 1 < contentHeight ? vertical.start[out + 1] : Number.POSITIVE_INFINITY;
-    for (const cachedRow of resampledRows.keys()) if (cachedRow < nextFrom) resampledRows.delete(cachedRow);
+    for (const cachedRow of resampledRows.keys()) {
+      if (cachedRow < nextFrom) {
+        resampledRows.delete(cachedRow);
+      }
+    }
 
     const target = (offsetY + out) * size + offsetX;
     for (let column = 0; column < contentWidth; column += 1) {

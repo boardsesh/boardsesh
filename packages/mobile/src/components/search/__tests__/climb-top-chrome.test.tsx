@@ -2,6 +2,7 @@
 vi.mock('../../../hooks/use-native-root-bar-items', () => ({ useNativeRootBarItems: () => false }));
 vi.mock('../../chrome/use-root-bar-items', () => import('../../../../test/use-root-bar-items-stub'));
 // Screenshot mode only; this suite covers the glass capsules.
+vi.mock('../../chrome/use-my-drafts-menu-row', () => ({ useMyDraftsMenuRow: () => null }));
 vi.mock('../../chrome/NativeTrailingItemShowcaseAnchor', () => ({ NativeTrailingItemShowcaseAnchor: () => null }));
 // The native bar header reads the stack frame; this suite never reaches it.
 vi.mock('expo-router/react-navigation', () => ({ useFrameSize: () => 402 }));
@@ -202,14 +203,28 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { board?: string; count?: number; age?: string }) =>
-      key === 'mobile.listOptions.history'
-        ? `Board history, ${options?.board}`
-        : options?.age !== undefined
-          ? `${key}(${options.age})`
-          : options?.count === undefined
-            ? key
-            : `${key}:${options.count}`,
+    t: (
+      key: string,
+      options?: {
+        board?: string;
+        count?: number;
+        age?: string;
+      },
+    ) => {
+      if (key === 'mobile.listOptions.history') {
+        return `Board history, ${options?.board}`;
+      } else {
+        if (options?.age !== undefined) {
+          return `${key}(${options.age})`;
+        } else {
+          if (options?.count === undefined) {
+            return key;
+          } else {
+            return `${key}:${options.count}`;
+          }
+        }
+      }
+    },
   }),
 }));
 
@@ -336,6 +351,11 @@ vi.mock('../../../lib/boards/use-set-board-angle', () => ({
 vi.mock('../../../providers/bluetooth-provider', () => ({
   useOptionalBluetoothContext: () => ctrl.bluetooth,
 }));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => null,
+  useOptionalQuantumBluetoothActions: () => null,
+}));
+vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../providers/ble-control-sheet-provider', () => ({
   useBleControlSheet: () => ({ open: vi.fn(), close: vi.fn() }),
 }));
@@ -1537,7 +1557,9 @@ describe('ClimbTopChrome', () => {
 
         const loseFocus = ctrl.focusEffects.at(-1)?.();
         expect(onDismissGradePopover).not.toHaveBeenCalled();
-        if (typeof loseFocus === 'function') loseFocus();
+        if (typeof loseFocus === 'function') {
+          loseFocus();
+        }
 
         expect(onDismissGradePopover).toHaveBeenCalledTimes(1);
         expect(onCloseGrade).not.toHaveBeenCalled();

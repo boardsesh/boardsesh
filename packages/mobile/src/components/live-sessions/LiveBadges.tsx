@@ -43,7 +43,9 @@ export const LiveStatusDot = memo(function LiveStatusDot({
   quiet: boolean;
   size?: number;
 }) {
-  if (!quiet) return <LiveDot color={color} size={size} />;
+  if (!quiet) {
+    return <LiveDot color={color} size={size} />;
+  }
   return (
     <View
       testID="live-status-dot-static"

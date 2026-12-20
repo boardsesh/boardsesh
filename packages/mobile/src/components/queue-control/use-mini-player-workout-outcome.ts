@@ -87,8 +87,12 @@ export function useMiniPlayerWorkoutOutcome({
   const isMirror = wallClimb?.mirrored === true;
 
   const live = useMemo<WorkoutOutcomeTarget | null>(() => {
-    if (!showLive || wallClimb === null || committedQueueItemUuid === null || sessionId === null) return null;
-    if (renderBoard === null) return null;
+    if (!showLive || wallClimb === null || committedQueueItemUuid === null || sessionId === null) {
+      return null;
+    }
+    if (renderBoard === null) {
+      return null;
+    }
     return {
       climb: wallClimb,
       queueItemUuid: committedQueueItemUuid,

@@ -23,7 +23,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -37,7 +39,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
 function mappingLine(source: string, key: string, indentation: number): string {
   const prefix = `${' '.repeat(indentation)}${key}:`;
   const line = source.split('\n').find((candidate) => candidate.startsWith(prefix));
-  if (!line) throw new Error(`missing ${key} line at indentation ${indentation}`);
+  if (!line) {
+    throw new Error(`missing ${key} line at indentation ${indentation}`);
+  }
   return line.trim();
 }
 

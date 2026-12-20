@@ -97,12 +97,18 @@ export function buildAggregatedStackedBars(
 
     filteredTicks.forEach((entry) => {
       const gradeId = gradeIdForEntry(entry);
-      if (gradeId == null || entry.status === 'attempt' || !entry.climbUuid) return;
+      if (gradeId == null || entry.status === 'attempt' || !entry.climbUuid) {
+        return;
+      }
       const grade = mapping[gradeId];
       if (grade) {
         const layoutKey = getLayoutKey(boardType, entry.layoutId);
-        if (!layoutGradeClimbs[layoutKey]) layoutGradeClimbs[layoutKey] = {};
-        if (!layoutGradeClimbs[layoutKey][grade]) layoutGradeClimbs[layoutKey][grade] = new Set();
+        if (!layoutGradeClimbs[layoutKey]) {
+          layoutGradeClimbs[layoutKey] = {};
+        }
+        if (!layoutGradeClimbs[layoutKey][grade]) {
+          layoutGradeClimbs[layoutKey][grade] = new Set();
+        }
         layoutGradeClimbs[layoutKey][grade].add(entry.climbUuid);
         allGrades.add(grade);
         allLayouts.add(layoutKey);
@@ -110,7 +116,9 @@ export function buildAggregatedStackedBars(
     });
   });
 
-  if (allGrades.size === 0) return null;
+  if (allGrades.size === 0) {
+    return null;
+  }
 
   const sortedGrades = sortGrades(Array.from(allGrades), gradeFormat);
   const sortedLayouts = sortLayoutKeys(Array.from(allLayouts));
@@ -144,19 +152,27 @@ export function buildWeeklyBars(
   toDate?: string,
   gradeFormat: GradeDisplayFormat = 'v-grade',
 ): RawBar[] | null {
-  if (filteredLogbook.length === 0) return null;
+  if (filteredLogbook.length === 0) {
+    return null;
+  }
 
   const entries =
     fromDate || toDate
       ? filteredLogbook.filter((entry) => {
           const d = parseTickTime(entry.climbed_at);
-          if (fromDate && d.isBefore(dayjs(fromDate), 'day')) return false;
-          if (toDate && d.isAfter(dayjs(toDate), 'day')) return false;
+          if (fromDate && d.isBefore(dayjs(fromDate), 'day')) {
+            return false;
+          }
+          if (toDate && d.isAfter(dayjs(toDate), 'day')) {
+            return false;
+          }
           return true;
         })
       : filteredLogbook;
 
-  if (entries.length === 0) return null;
+  if (entries.length === 0) {
+    return null;
+  }
 
   const DEFAULT_MAX_WEEKS = 52;
   const allWeekKeys: string[] = [];
@@ -170,8 +186,12 @@ export function buildWeeklyBars(
   let newestMs = oldestMs;
   for (const entry of entries) {
     const ms = tickTimeMs(entry.climbed_at);
-    if (ms < oldestMs) oldestMs = ms;
-    if (ms > newestMs) newestMs = ms;
+    if (ms < oldestMs) {
+      oldestMs = ms;
+    }
+    if (ms > newestMs) {
+      newestMs = ms;
+    }
   }
   // `dayjs(ms)` is in local time (matching `parseTickTime`), so the isoWeek
   // bounds line up with the per-entry week keys computed below.
@@ -187,12 +207,18 @@ export function buildWeeklyBars(
   const weeklyData: Record<string, Record<string, number>> = {};
   entries.forEach((entry) => {
     const gradeId = gradeIdForEntry(entry);
-    if (gradeId == null) return;
+    if (gradeId == null) {
+      return;
+    }
     const grade = getDifficultyMapping(gradeFormat, entry.boardType)[gradeId];
-    if (!grade) return;
+    if (!grade) {
+      return;
+    }
     const d = parseTickTime(entry.climbed_at);
     const weekKey = `${d.isoWeekYear()}-W${d.isoWeek()}`;
-    if (!weeklyData[weekKey]) weeklyData[weekKey] = {};
+    if (!weeklyData[weekKey]) {
+      weeklyData[weekKey] = {};
+    }
     weeklyData[weekKey][grade] = (weeklyData[weekKey][grade] || 0) + 1;
   });
 
@@ -205,7 +231,9 @@ export function buildWeeklyBars(
     gradeFormat,
   );
 
-  if (activeGrades.length === 0) return null;
+  if (activeGrades.length === 0) {
+    return null;
+  }
 
   const spansYears = weekKeys.length > 1 && weekKeys[0].split('-')[0] !== weekKeys[weekKeys.length - 1].split('-')[0];
 
@@ -230,16 +258,22 @@ export function buildFlashRedpointBars(
   filteredLogbook: LogbookEntry[],
   gradeFormat: GradeDisplayFormat = 'v-grade',
 ): RawGroupedBar[] | null {
-  if (filteredLogbook.length === 0) return null;
+  if (filteredLogbook.length === 0) {
+    return null;
+  }
 
   const flash: Record<string, number> = {};
   const redpoint: Record<string, number> = {};
 
   filteredLogbook.forEach((entry) => {
     const gradeId = gradeIdForEntry(entry);
-    if (gradeId == null) return;
+    if (gradeId == null) {
+      return;
+    }
     const difficulty = getDifficultyMapping(gradeFormat, entry.boardType)[gradeId];
-    if (!difficulty) return;
+    if (!difficulty) {
+      return;
+    }
     // Prefer the canonical status field when available. Fall back to the old
     // tries-based heuristic for legacy rows that don't have status set.
     const isFlash = entry.status === 'flash' || (entry.status == null && entry.tries === 1);
@@ -254,7 +288,9 @@ export function buildFlashRedpointBars(
   const allGrades = new Set([...Object.keys(flash), ...Object.keys(redpoint)]);
   const sortedGrades = sortGrades(Array.from(allGrades), gradeFormat);
 
-  if (sortedGrades.length === 0) return null;
+  if (sortedGrades.length === 0) {
+    return null;
+  }
 
   return sortedGrades.map((grade) => ({
     key: grade,
@@ -290,7 +326,9 @@ export function buildAggregatedFlashRedpointBars(
  */
 function vGradeToPoints(vGrade: string): number {
   const match = vGrade.match(/^V(\d+)$/);
-  if (!match) return 0;
+  if (!match) {
+    return 0;
+  }
   const num = parseInt(match[1], 10);
   return Math.max(num, 1);
 }
@@ -314,13 +352,17 @@ export function buildVPointsTimeline(
 
     for (const entry of filtered) {
       const layoutKey = getLayoutKey(boardType, entry.layoutId);
-      if (!entriesByLayout[layoutKey]) entriesByLayout[layoutKey] = [];
+      if (!entriesByLayout[layoutKey]) {
+        entriesByLayout[layoutKey] = [];
+      }
       entriesByLayout[layoutKey].push(entry);
     }
   });
 
   const activeLayouts = Object.keys(entriesByLayout);
-  if (activeLayouts.length === 0) return null;
+  if (activeLayouts.length === 0) {
+    return null;
+  }
 
   // Collect all entries to find the overall time range
   const allEntries = activeLayouts.flatMap((lk) => entriesByLayout[lk]);
@@ -336,7 +378,9 @@ export function buildVPointsTimeline(
     current = current.add(1, 'week');
   }
 
-  if (allWeekKeys.length === 0) return null;
+  if (allWeekKeys.length === 0) {
+    return null;
+  }
 
   // Cap at 104 weeks
   const cappedKeys = allWeekKeys.length > 104 ? allWeekKeys.slice(-104) : allWeekKeys;
@@ -349,9 +393,13 @@ export function buildVPointsTimeline(
     const weekPoints: Record<string, number> = {};
     for (const entry of entriesByLayout[layoutKey]) {
       const gradeId = gradeIdForEntry(entry);
-      if (gradeId == null) continue;
+      if (gradeId == null) {
+        continue;
+      }
       const grade = getDifficultyMapping('v-grade', entry.boardType)[gradeId];
-      if (!grade) continue;
+      if (!grade) {
+        continue;
+      }
       const d = parseTickTime(entry.climbed_at);
       const wk = `${d.isoWeekYear()}-W${d.isoWeek()}`;
       weekPoints[wk] = (weekPoints[wk] || 0) + vGradeToPoints(grade);
@@ -395,7 +443,9 @@ export function buildVPointsTimeline(
 
   // Only keep series that have at least 1 point
   const nonEmptySeries = series.filter((s) => s.data[s.data.length - 1] > 0);
-  if (nonEmptySeries.length === 0) return null;
+  if (nonEmptySeries.length === 0) {
+    return null;
+  }
 
   // Total = sum of each *displayed* series' final cumulative value. Computed
   // from nonEmptySeries (not the raw map) so dropped/empty layouts can never
@@ -429,7 +479,9 @@ export function buildStatisticsSummary(
           const gradeName = mapping[difficultyNum];
           if (gradeName) {
             grades[gradeName] = (grades[gradeName] || 0) + count;
-            if (hardestDifficulty == null || difficultyNum > hardestDifficulty) hardestDifficulty = difficultyNum;
+            if (hardestDifficulty == null || difficultyNum > hardestDifficulty) {
+              hardestDifficulty = difficultyNum;
+            }
           }
         }
       });
@@ -492,7 +544,9 @@ export function buildActivityHeatmap(
   weeksWindow: number = HEATMAP_WEEKS,
   today: dayjs.Dayjs = dayjs(),
 ): RawActivityHeatmap | null {
-  if (filteredLogbook.length === 0) return null;
+  if (filteredLogbook.length === 0) {
+    return null;
+  }
 
   const countsByDay = new Map<string, number>();
   for (const entry of filteredLogbook) {
@@ -513,14 +567,18 @@ export function buildActivityHeatmap(
   while (cursor.isBefore(gridEnd) || cursor.isSame(gridEnd, 'day')) {
     const key = cursor.format('YYYY-MM-DD');
     const count = countsByDay.get(key) ?? 0;
-    if (count > maxCount) maxCount = count;
+    if (count > maxCount) {
+      maxCount = count;
+    }
     days.push({ date: key, count });
     cursor = cursor.add(1, 'day');
   }
 
   // Every day in range was empty (e.g. an all-time logbook whose climbs predate
   // the window) — nothing to draw.
-  if (maxCount === 0) return null;
+  if (maxCount === 0) {
+    return null;
+  }
 
   return {
     days,
@@ -598,10 +656,16 @@ function periodSnapshot(entries: LogbookEntry[], start: dayjs.Dayjs, end: dayjs.
   for (const entry of entries) {
     // Mirrors buildAggregatedStackedBars's exclusion: attempts and entries
     // without a climbUuid don't count toward a distinct-climb tally.
-    if (entry.status === 'attempt' || !entry.climbUuid) continue;
+    if (entry.status === 'attempt' || !entry.climbUuid) {
+      continue;
+    }
     const climbedAt = parseTickTime(entry.climbed_at);
-    if (!climbedAt.isAfter(start)) continue;
-    if (!climbedAt.isSameOrBefore(end)) continue;
+    if (!climbedAt.isAfter(start)) {
+      continue;
+    }
+    if (!climbedAt.isSameOrBefore(end)) {
+      continue;
+    }
     sends.add(entry.climbUuid);
   }
   return {
@@ -624,7 +688,9 @@ export function buildPeriodComparison(
   mode: PeriodComparisonMode,
   now: dayjs.Dayjs = dayjs(),
 ): RawPeriodComparison | null {
-  if (timeframe !== 'lastWeek' && timeframe !== 'lastMonth' && timeframe !== 'lastYear') return null;
+  if (timeframe !== 'lastWeek' && timeframe !== 'lastMonth' && timeframe !== 'lastYear') {
+    return null;
+  }
 
   const allEntries = Object.values(allBoardsTicks).flat();
   const { current, previous } = getComparisonWindows(timeframe, mode, now);

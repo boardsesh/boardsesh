@@ -43,7 +43,9 @@ export const PressableAvatar = memo(function PressableAvatar({
   const { t } = useTranslation('common');
 
   const handlePress = useCallback(() => {
-    if (!userId) return;
+    if (!userId) {
+      return;
+    }
     hapticLight();
     router.push({ pathname: '/users/[userId]', params: { userId } });
   }, [router, userId]);

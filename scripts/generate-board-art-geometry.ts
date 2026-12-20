@@ -56,8 +56,17 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import path from 'node:path';
 import process from 'node:process';
 import sharp from 'sharp';
-import { listCatalogueEntries } from '../packages/shared/board-render/src/render-version-projection';
-import { getBoardDetailsForBoard } from '../packages/shared/board-render/src/board-details';
+import {
+  listArtGeometryEntries as listCatalogueEntries,
+  getArtGeometryDetails as getBoardDetailsForBoard,
+  resolveArtPath,
+} from './quantum-art-geometry-source';
+import { getQuantumArtworkContactSeams } from '../packages/shared/board-config/src/quantum-art-projection';
+import {
+  placementsWithoutOwnPhotoBody,
+  cutPhotoContactSeams,
+} from '../packages/shared/board-art-geometry/src/segmentation/photo-ownership';
+import { GROUND_CEILING, buildDarkKeyMask } from '../packages/shared/board-art-geometry/src/segmentation/dark-key';
 import { WOODS_OCCUPIED_HOLD_IDS } from '../packages/board-constants/src/woods';
 import { woodsSizeIdToDimension } from '../packages/shared/board-config/src/woods-config';
 import { getBackgroundRelPaths } from '../packages/shared/board-render/src/background';
@@ -93,12 +102,9 @@ import {
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 /**
- * The board art. Same directory `scripts/generate-dark-board-art.ts` reads:
- * `getBackgroundRelPaths` returns `public/`-relative paths, so the art lives at
- * `packages/web/public/images/...` even though the files are also served from
- * object storage since #4776.
+ * Generated geometry is shared by native and server renderers. Art paths resolve
+ * through the offline source adapter: web public layers plus bundled Quantum WebPs.
  */
-const PUBLIC_DIR = path.join(ROOT_DIR, 'packages/web/public');
 const PACKAGE_DIR = path.join(ROOT_DIR, 'packages/shared/board-art-geometry');
 const GENERATED_DIR = path.join(PACKAGE_DIR, 'src/generated');
 
@@ -497,8 +503,12 @@ function discOffsets(radius: number): { erosion: Point[]; dilation: Point[] } {
   for (let dy = -radius; dy <= radius; dy += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
       const squared = dx * dx + dy * dy;
-      if (squared < radius * radius) erosion.push([dx, dy]);
-      if (squared <= radius * radius) dilation.push([dx, dy]);
+      if (squared < radius * radius) {
+        erosion.push([dx, dy]);
+      }
+      if (squared <= radius * radius) {
+        dilation.push([dx, dy]);
+      }
     }
   }
   return { erosion, dilation };
@@ -529,14 +539,20 @@ function traceBorder(filled: Uint8Array, width: number, height: number, start: P
     for (let turn = 1; turn <= 8; turn += 1) {
       const index = (backtrackIndex + turn) % 8;
       const candidate: Point = [current[0] + offsets[index][0], current[1] + offsets[index][1]];
-      if (!at(candidate[0], candidate[1])) continue;
+      if (!at(candidate[0], candidate[1])) {
+        continue;
+      }
       backtrackIndex = (index + 5) % 8;
       current = candidate;
       moved = true;
       break;
     }
-    if (!moved) break;
-    if (current[0] === start[0] && current[1] === start[1] && border.length > 2) break;
+    if (!moved) {
+      break;
+    }
+    if (current[0] === start[0] && current[1] === start[1] && border.length > 2) {
+      break;
+    }
   }
   return border;
 }
@@ -545,14 +561,18 @@ function perpendicularDistance(point: Point, lineStart: Point, lineEnd: Point): 
   const deltaX = lineEnd[0] - lineStart[0];
   const deltaY = lineEnd[1] - lineStart[1];
   const length = Math.hypot(deltaX, deltaY);
-  if (length === 0) return Math.hypot(point[0] - lineStart[0], point[1] - lineStart[1]);
+  if (length === 0) {
+    return Math.hypot(point[0] - lineStart[0], point[1] - lineStart[1]);
+  }
   return (
     Math.abs(deltaY * point[0] - deltaX * point[1] + lineEnd[0] * lineStart[1] - lineEnd[1] * lineStart[0]) / length
   );
 }
 
 function simplify(points: Point[], epsilon: number): Point[] {
-  if (points.length < 3) return points;
+  if (points.length < 3) {
+    return points;
+  }
   let worstIndex = 0;
   let worstDistance = 0;
   for (let index = 1; index < points.length - 1; index += 1) {
@@ -562,7 +582,9 @@ function simplify(points: Point[], epsilon: number): Point[] {
       worstIndex = index;
     }
   }
-  if (worstDistance <= epsilon) return [points[0], points[points.length - 1]];
+  if (worstDistance <= epsilon) {
+    return [points[0], points[points.length - 1]];
+  }
   return [
     ...simplify(points.slice(0, worstIndex + 1), epsilon).slice(0, -1),
     ...simplify(points.slice(worstIndex), epsilon),
@@ -590,7 +612,9 @@ function simplify(points: Point[], epsilon: number): Point[] {
  * the border follower's direction.
  */
 function simplifyInwardOnly(points: Point[], epsilonIn: number, epsilonOut: number): Point[] {
-  if (points.length < 3) return points;
+  if (points.length < 3) {
+    return points;
+  }
   // Shoelace over the implicitly-closed ring. In y-down pixel coordinates a
   // clockwise ring sums positive, and for a clockwise ring a point on the
   // POSITIVE cross side of a chord lies towards the interior.
@@ -603,7 +627,9 @@ function simplifyInwardOnly(points: Point[], epsilonIn: number, epsilonOut: numb
   const inwardSign = doubledArea >= 0 ? 1 : -1;
 
   const segment = (slice: Point[]): Point[] => {
-    if (slice.length < 3) return slice;
+    if (slice.length < 3) {
+      return slice;
+    }
     const [ax, ay] = slice[0];
     const [bx, by] = slice[slice.length - 1];
     const chordX = bx - ax;
@@ -631,7 +657,9 @@ function simplifyInwardOnly(points: Point[], epsilonIn: number, epsilonOut: numb
         worstIndex = index;
       }
     }
-    if (worstRatio <= 1) return [slice[0], slice[slice.length - 1]];
+    if (worstRatio <= 1) {
+      return [slice[0], slice[slice.length - 1]];
+    }
     return [...segment(slice.slice(0, worstIndex + 1)).slice(0, -1), ...segment(slice.slice(worstIndex))];
   };
   return segment(points);
@@ -778,10 +806,14 @@ function buildLabelMap(
   for (const [index, placement] of placements.entries()) {
     const x = Math.round(placement.cx);
     const y = Math.round(placement.cy);
-    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    if (x < 0 || y < 0 || x >= width || y >= height) {
+      continue;
+    }
     // Lowest placement index keeps a shared pixel, so two placements rounding to
     // the same board pixel is a stable outcome rather than a load-order one.
-    if (seedLabel[y * width + x] === UNLABELLED) seedLabel[y * width + x] = index;
+    if (seedLabel[y * width + x] === UNLABELLED) {
+      seedLabel[y * width + x] = index;
+    }
   }
 
   // Pass 1, down each column: the squared distance to the nearest seed IN THAT
@@ -794,7 +826,9 @@ function buildLabelMap(
     let seedAbove = -1;
     for (let y = 0; y < height; y += 1) {
       const here = y * width + x;
-      if (seedLabel[here] !== UNLABELLED) seedAbove = y;
+      if (seedLabel[here] !== UNLABELLED) {
+        seedAbove = y;
+      }
       if (seedAbove < 0) {
         columnDistance[here] = NO_SEED_IN_COLUMN;
         continue;
@@ -805,10 +839,16 @@ function buildLabelMap(
     let seedBelow = -1;
     for (let y = height - 1; y >= 0; y -= 1) {
       const here = y * width + x;
-      if (seedLabel[here] !== UNLABELLED) seedBelow = y;
-      if (seedBelow < 0) continue;
+      if (seedLabel[here] !== UNLABELLED) {
+        seedBelow = y;
+      }
+      if (seedBelow < 0) {
+        continue;
+      }
       const distance = (seedBelow - y) * (seedBelow - y);
-      if (distance >= columnDistance[here]) continue;
+      if (distance >= columnDistance[here]) {
+        continue;
+      }
       columnDistance[here] = distance;
       columnLabel[here] = seedLabel[seedBelow * width + x];
     }
@@ -831,7 +871,9 @@ function buildLabelMap(
       const apexDistance = columnDistance[rowOffset + column];
       // A column holding no seed can never win, and carrying its infinity into
       // the intersection arithmetic would poison the exact comparison.
-      if (apexDistance === NO_SEED_IN_COLUMN) continue;
+      if (apexDistance === NO_SEED_IN_COLUMN) {
+        continue;
+      }
       if (top < 0) {
         top = 0;
         envelopeColumn[0] = column;
@@ -864,10 +906,14 @@ function buildLabelMap(
     }
     // A row with no seeded column anywhere on the board leaves every pixel
     // unowned, which the field contract allows.
-    if (top < 0) continue;
+    if (top < 0) {
+      continue;
+    }
     let entry = 0;
     for (let column = 0; column < width; column += 1) {
-      while (boundaryNumerator[entry + 1] < column * boundaryDenominator[entry + 1]) entry += 1;
+      while (boundaryNumerator[entry + 1] < column * boundaryDenominator[entry + 1]) {
+        entry += 1;
+      }
       label[rowOffset + column] = columnLabel[rowOffset + envelopeColumn[entry]];
     }
   }
@@ -896,9 +942,13 @@ function floodComponent(
     for (const [stepX, stepY] of ORTHOGONAL) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
       const neighbour = nextY * width + nextX;
-      if (visited[neighbour] === 1 || filled[neighbour] !== 1) continue;
+      if (visited[neighbour] === 1 || filled[neighbour] !== 1) {
+        continue;
+      }
       visited[neighbour] = 1;
       component.push(neighbour);
       stack.push(neighbour);
@@ -916,17 +966,25 @@ function floodComponent(
  */
 function fillMaskHoles(mask: Uint8Array, width: number, height: number): Uint8Array {
   const background = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) background[index] = mask[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    background[index] = mask[index] === 1 ? 0 : 1;
+  }
   const outside = new Uint8Array(mask.length);
   for (let index = 0; index < mask.length; index += 1) {
     const x = index % width;
     const y = (index - x) / width;
-    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) continue;
-    if (background[index] !== 1 || outside[index] === 1) continue;
+    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) {
+      continue;
+    }
+    if (background[index] !== 1 || outside[index] === 1) {
+      continue;
+    }
     floodComponent(background, width, height, index, outside);
   }
   const solid = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) solid[index] = outside[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    solid[index] = outside[index] === 1 ? 0 : 1;
+  }
   return solid;
 }
 
@@ -968,22 +1026,32 @@ function trimThinNecks(
   discs: { erosion: Point[]; dilation: Point[] },
 ): Uint8Array {
   const background = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) background[index] = mask[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    background[index] = mask[index] === 1 ? 0 : 1;
+  }
   const outside = new Uint8Array(mask.length);
   for (let index = 0; index < mask.length; index += 1) {
     const x = index % width;
     const y = (index - x) / width;
-    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) continue;
-    if (background[index] !== 1 || outside[index] === 1) continue;
+    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) {
+      continue;
+    }
+    if (background[index] !== 1 || outside[index] === 1) {
+      continue;
+    }
     floodComponent(background, width, height, index, outside);
   }
   const solid = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) solid[index] = outside[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    solid[index] = outside[index] === 1 ? 0 : 1;
+  }
 
   const core = new Uint8Array(solid.length);
   let hasCore = false;
   for (let index = 0; index < solid.length; index += 1) {
-    if (solid[index] !== 1) continue;
+    if (solid[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     let clear = true;
@@ -997,11 +1065,15 @@ function trimThinNecks(
         break;
       }
     }
-    if (!clear) continue;
+    if (!clear) {
+      continue;
+    }
     core[index] = 1;
     hasCore = true;
   }
-  if (!hasCore) return mask;
+  if (!hasCore) {
+    return mask;
+  }
 
   // The hold's body is the core the bolt sits on. Where the bolt sits on a bolt
   // hole's rim, or on art thinner than the radius, it is on no core at all and
@@ -1013,9 +1085,13 @@ function trimThinNecks(
     body = floodComponent(core, width, height, seedIndex, coreVisited);
   } else {
     for (let index = 0; index < core.length; index += 1) {
-      if (core[index] !== 1 || coreVisited[index] === 1) continue;
+      if (core[index] !== 1 || coreVisited[index] === 1) {
+        continue;
+      }
       const component = floodComponent(core, width, height, index, coreVisited);
-      if (component.length > body.length) body = component;
+      if (component.length > body.length) {
+        body = component;
+      }
     }
   }
 
@@ -1026,14 +1102,20 @@ function trimThinNecks(
     for (const [stepX, stepY] of discs.dilation) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
       const neighbour = nextY * width + nextX;
-      if (solid[neighbour] === 1) grown[neighbour] = 1;
+      if (solid[neighbour] === 1) {
+        grown[neighbour] = 1;
+      }
     }
   }
   // A body that grows back without reaching the bolt is not this hold's body, so
   // nothing is trimmed rather than trimming towards whichever lobe is biggest.
-  if (grown[seedIndex] !== 1) return mask;
+  if (grown[seedIndex] !== 1) {
+    return mask;
+  }
 
   const trimmed = new Uint8Array(grown.length);
   floodComponent(grown, width, height, seedIndex, trimmed);
@@ -1068,7 +1150,9 @@ function pullBackFromCuts(
 ): { mask: Uint8Array; contacted: boolean } {
   const contact: number[] = [];
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1) continue;
+    if (mask[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     let touches = false;
@@ -1076,16 +1160,22 @@ function pullBackFromCuts(
       for (let stepX = -1; stepX <= 1; stepX += 1) {
         const nextX = x + stepX;
         const nextY = y + stepY;
-        if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+        if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+          continue;
+        }
         if (neighbourArt[nextY * width + nextX] === 1) {
           touches = true;
           break;
         }
       }
     }
-    if (touches) contact.push(index);
+    if (touches) {
+      contact.push(index);
+    }
   }
-  if (contact.length === 0) return { mask, contacted: false };
+  if (contact.length === 0) {
+    return { mask, contacted: false };
+  }
 
   const kept = new Uint8Array(mask);
   for (const index of contact) {
@@ -1094,13 +1184,17 @@ function pullBackFromCuts(
     for (const [stepX, stepY] of clearanceOffsets) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
       kept[nextY * width + nextX] = 0;
     }
   }
   // A hold small enough that the clearance swallows its bolt keeps its untouched
   // mask rather than collapsing.
-  if (kept[seedIndex] !== 1) return { mask, contacted: true };
+  if (kept[seedIndex] !== 1) {
+    return { mask, contacted: true };
+  }
 
   const pulled = new Uint8Array(kept.length);
   floodComponent(kept, width, height, seedIndex, pulled);
@@ -1112,9 +1206,13 @@ function nearestPitch(placements: ReadonlyArray<{ cx: number; cy: number }>): nu
   return placements.map((placement, index) => {
     let best = Infinity;
     for (const [otherIndex, other] of placements.entries()) {
-      if (otherIndex === index) continue;
+      if (otherIndex === index) {
+        continue;
+      }
       const distance = (other.cx - placement.cx) ** 2 + (other.cy - placement.cy) ** 2;
-      if (distance < best) best = distance;
+      if (distance < best) {
+        best = distance;
+      }
     }
     return Number.isFinite(best) ? Math.sqrt(best) : 0;
   });
@@ -1135,7 +1233,9 @@ function boxEdgeShare(flat: number[], box: number): number {
     const onVertical = Math.abs(Math.abs(flat[index]) - box) <= 1 && Math.abs(Math.abs(flat[next]) - box) <= 1;
     const onHorizontal =
       Math.abs(Math.abs(flat[index + 1]) - box) <= 1 && Math.abs(Math.abs(flat[next + 1]) - box) <= 1;
-    if (onVertical || onHorizontal) onEdge += length;
+    if (onVertical || onHorizontal) {
+      onEdge += length;
+    }
   }
   return perimeter === 0 ? 1 : onEdge / perimeter;
 }
@@ -1171,11 +1271,15 @@ function accumulateLightness(art: BoardArt): { add: (x: number, y: number) => vo
   let weight = 0;
   return {
     add(x, y) {
-      if (x < 0 || y < 0 || x >= art.width || y >= art.height) return;
+      if (x < 0 || y < 0 || x >= art.width || y >= art.height) {
+        return;
+      }
       const offset = (y * art.width + x) * 4;
       // Alpha-weighted: a transparent gap is play field, not black art.
       const alpha = art.pixels[offset + 3] / 255;
-      if (alpha === 0) return;
+      if (alpha === 0) {
+        return;
+      }
       weighted += oklabLightness(art.pixels[offset], art.pixels[offset + 1], art.pixels[offset + 2]) * alpha;
       weight += alpha;
     },
@@ -1197,7 +1301,9 @@ function measureAnnulus(art: BoardArt, centreX: number, centreY: number, radius:
   for (let stepY = -bound; stepY <= bound; stepY += 1) {
     for (let stepX = -bound; stepX <= bound; stepX += 1) {
       const distance = stepX * stepX + stepY * stepY;
-      if (distance < inner || distance > outer) continue;
+      if (distance < inner || distance > outer) {
+        continue;
+      }
       accumulator.add(Math.round(centreX + stepX), Math.round(centreY + stepY));
     }
   }
@@ -1233,7 +1339,9 @@ function measureSilhouette(art: BoardArt, centreX: number, centreY: number, outl
       // Half-open in y, so a vertex counts once and a horizontal edge drops out.
       const startsAbove = startY <= y;
       const endsAbove = endY <= y;
-      if (startsAbove === endsAbove) continue;
+      if (startsAbove === endsAbove) {
+        continue;
+      }
       crossings.push(startX + ((y - startY) * (endX - startX)) / (endY - startY));
     }
     crossings.sort((left, right) => left - right);
@@ -1276,15 +1384,21 @@ function findPaintedLedBlob(
   let seedLuma = LED_BLOB_LUMA_THRESHOLD;
   for (let stepY = -LED_BLOB_SEED_RADIUS; stepY <= LED_BLOB_SEED_RADIUS; stepY += 1) {
     for (let stepX = -LED_BLOB_SEED_RADIUS; stepX <= LED_BLOB_SEED_RADIUS; stepX += 1) {
-      if (stepX * stepX + stepY * stepY > LED_BLOB_SEED_RADIUS * LED_BLOB_SEED_RADIUS) continue;
+      if (stepX * stepX + stepY * stepY > LED_BLOB_SEED_RADIUS * LED_BLOB_SEED_RADIUS) {
+        continue;
+      }
       const value = lumaAt(anchorX + stepX, anchorY + stepY);
-      if (value === null || value < seedLuma) continue;
+      if (value === null || value < seedLuma) {
+        continue;
+      }
       seedLuma = value;
       seedX = anchorX + stepX;
       seedY = anchorY + stepY;
     }
   }
-  if (seedX < 0) return null;
+  if (seedX < 0) {
+    return null;
+  }
 
   const seedIndex = seedY * art.width + seedX;
   const visited = new Set<number>([seedIndex]);
@@ -1294,7 +1408,9 @@ function findPaintedLedBlob(
   let count = 0;
   while (pending.length > 0) {
     const index = pending.pop();
-    if (index === undefined) break;
+    if (index === undefined) {
+      break;
+    }
     const x = index % art.width;
     const y = (index - x) / art.width;
     sumX += x;
@@ -1303,16 +1419,24 @@ function findPaintedLedBlob(
     for (const [stepX, stepY] of ORTHOGONAL) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (Math.abs(nextX - seedX) > LED_BLOB_MAX_RADIUS || Math.abs(nextY - seedY) > LED_BLOB_MAX_RADIUS) continue;
+      if (Math.abs(nextX - seedX) > LED_BLOB_MAX_RADIUS || Math.abs(nextY - seedY) > LED_BLOB_MAX_RADIUS) {
+        continue;
+      }
       const nextIndex = nextY * art.width + nextX;
-      if (visited.has(nextIndex)) continue;
+      if (visited.has(nextIndex)) {
+        continue;
+      }
       const value = lumaAt(nextX, nextY);
-      if (value === null || value < LED_BLOB_LUMA_THRESHOLD) continue;
+      if (value === null || value < LED_BLOB_LUMA_THRESHOLD) {
+        continue;
+      }
       visited.add(nextIndex);
       pending.push(nextIndex);
     }
   }
-  if (count === 0) return null;
+  if (count === 0) {
+    return null;
+  }
   const blobX = sumX / count;
   const blobY = sumY / count;
   return {
@@ -1332,7 +1456,9 @@ function findPaintedLedBlob(
  * (Grasshopper, Tension, Woods) or is the bolt hole itself (Kilter).
  */
 function ledOffsetYFor(boardName: string, placements: ReadonlyArray<{ cy: number }>): number {
-  if (boardName !== 'moonboard') return 0;
+  if (boardName !== 'moonboard') {
+    return 0;
+  }
   const rows = [...new Set(placements.map((placement) => Math.round(placement.cy)))].sort((a, b) => a - b);
   const gaps = rows.slice(1).map((row, index) => row - rows[index]);
   gaps.sort((a, b) => a - b);
@@ -1397,7 +1523,7 @@ type DecodedLayer = { relativePath: string; art: BoardArt };
 async function decodeLayers(relativePaths: string[], width: number, height: number): Promise<DecodedLayer[]> {
   const layers: DecodedLayer[] = [];
   for (const relativePath of relativePaths) {
-    const pixels = await sharp(path.join(PUBLIC_DIR, relativePath))
+    const pixels = await sharp(resolveArtPath(relativePath))
       .resize(width, height, { fit: 'fill' })
       .ensureAlpha()
       .raw()
@@ -1420,7 +1546,9 @@ async function compositeLayers(layers: DecodedLayer[], width: number, height: nu
             .raw()
             .toBuffer();
   }
-  if (composite === null) throw new Error('no layers');
+  if (composite === null) {
+    throw new Error('no layers');
+  }
   return { pixels: composite, width, height };
 }
 
@@ -1535,22 +1663,30 @@ function placementFieldIndex(details: BoardRenderDetails): Map<number, number> {
 
   if (details.board_name === 'woods') {
     const dimension = woodsSizeIdToDimension(details.size_id);
-    if (!dimension || imageKeys.length !== 1) throw new Error('Woods tracing requires one calibrated board image');
+    if (!dimension || imageKeys.length !== 1) {
+      throw new Error('Woods tracing requires one calibrated board image');
+    }
     const occupied = new Set(WOODS_OCCUPIED_HOLD_IDS[dimension]);
-    for (const placement of details.holdsData) fieldOf.set(placement.id, occupied.has(placement.id) ? 0 : -1);
+    for (const placement of details.holdsData) {
+      fieldOf.set(placement.id, occupied.has(placement.id) ? 0 : -1);
+    }
     return fieldOf;
   }
 
   if (details.board_name === 'moonboard') {
     const layoutEntry = Object.entries(MOONBOARD_LAYOUTS).find(([, layout]) => layout.id === details.layout_id);
-    if (layoutEntry === undefined) throw new Error(`moonboard layout ${details.layout_id} has no entry`);
+    if (layoutEntry === undefined) {
+      throw new Error(`moonboard layout ${details.layout_id} has no entry`);
+    }
     const sets = MOONBOARD_SETS[layoutEntry[0] as keyof typeof MOONBOARD_SETS] ?? [];
     const layerOfSet = new Map<number, number>();
     for (const set of sets) {
       const index = imageKeys.indexOf(`${details.layoutFolder}/${set.imageFile}`);
       // A set the config did not mount has no layer, which is not an error: the
       // shard is traced with every set of the layout, but the lookup is by name.
-      if (index >= 0) layerOfSet.set(set.id, index);
+      if (index >= 0) {
+        layerOfSet.set(set.id, index);
+      }
     }
     const cells = MOONBOARD_CELL_SETS[details.layout_id] ?? {};
     for (const placement of details.holdsData) {
@@ -1573,11 +1709,15 @@ function placementFieldIndex(details: BoardRenderDetails): Map<number, number> {
   // With no explicit routing, a sole image unambiguously owns all placements.
   // Woods uses the calibrated occupancy routing above instead.
   if (fieldOf.size === 0 && imageKeys.length === 1) {
-    for (const placement of details.holdsData) fieldOf.set(placement.id, 0);
+    for (const placement of details.holdsData) {
+      fieldOf.set(placement.id, 0);
+    }
     return fieldOf;
   }
   for (const placement of details.holdsData) {
-    if (!fieldOf.has(placement.id)) fieldOf.set(placement.id, -1);
+    if (!fieldOf.has(placement.id)) {
+      fieldOf.set(placement.id, -1);
+    }
   }
   return fieldOf;
 }
@@ -1606,7 +1746,9 @@ const perImageMaskProvider: MaskProvider = (details, layers) => {
   const perLayer: RenderableHold[][] = layers.map(() => []);
   for (const placement of details.holdsData) {
     const index = fieldOf.get(placement.id) ?? -1;
-    if (index >= 0) perLayer[index].push(placement);
+    if (index >= 0) {
+      perLayer[index].push(placement);
+    }
   }
 
   const fields: TraceField[] = [];
@@ -1614,7 +1756,9 @@ const perImageMaskProvider: MaskProvider = (details, layers) => {
     const placements = perLayer[index];
     // A layer nothing is placed on — MoonBoard's wall photograph — is not a
     // field. There is no partition to build and nothing to trace.
-    if (placements.length === 0) continue;
+    if (placements.length === 0) {
+      continue;
+    }
     fields.push({
       sourceKey: layer.relativePath,
       width: layer.art.width,
@@ -1667,14 +1811,30 @@ function photoMaskProvider(keyedLayers: KeyedPhotoLayer[]): MaskProvider {
     const perLayer: RenderableHold[][] = layers.map(() => []);
     for (const placement of details.holdsData) {
       const index = fieldOf.get(placement.id) ?? -1;
-      if (index >= 0) perLayer[index].push(placement);
+      if (index >= 0) {
+        perLayer[index].push(placement);
+      }
     }
 
     const fields: TraceField[] = [];
     for (const [index, layer] of layers.entries()) {
-      const drawn = perLayer[index];
-      if (drawn.length === 0) continue;
       const keyed = keyedLayers[index];
+      if (details.board_name === 'quantum') {
+        cutPhotoContactSeams(
+          keyed.mask,
+          layer.art.width,
+          layer.art.height,
+          getQuantumArtworkContactSeams(details.layout_id, details.size_id),
+        );
+      }
+      const withoutOwnBody =
+        details.board_name === 'quantum'
+          ? placementsWithoutOwnPhotoBody(keyed.mask, layer.art.width, layer.art.height, perLayer[index])
+          : new Set<number>();
+      const drawn = perLayer[index].filter((placement) => !withoutOwnBody.has(placement.id));
+      if (drawn.length === 0) {
+        continue;
+      }
 
       const groups = mergeCoincidentPlacements(drawn);
       const byId = new Map(drawn.map((placement) => [placement.id, placement]));
@@ -1684,7 +1844,9 @@ function photoMaskProvider(keyedLayers: KeyedPhotoLayer[]): MaskProvider {
       // ship `undefined` into the label map and fail somewhere unrecognisable.
       const placementFor = (id: number): RenderableHold => {
         const placement = byId.get(id);
-        if (placement === undefined) throw new Error(`coincident group names ${id}, which this layer does not draw`);
+        if (placement === undefined) {
+          throw new Error(`coincident group names ${id}, which this layer does not draw`);
+        }
         return placement;
       };
 
@@ -1696,7 +1858,9 @@ function photoMaskProvider(keyedLayers: KeyedPhotoLayer[]): MaskProvider {
       const aliasesOf = new Map<number, RenderableHold[]>();
       for (const placement of drawn) {
         const memberIds = groups.membersOf.get(placement.id);
-        if (memberIds === undefined) continue;
+        if (memberIds === undefined) {
+          continue;
+        }
         canonicals.push(placement);
         if (memberIds.length > 1) {
           aliasesOf.set(placement.id, memberIds.filter((id) => id !== placement.id).map(placementFor));
@@ -1719,10 +1883,10 @@ function photoMaskProvider(keyedLayers: KeyedPhotoLayer[]): MaskProvider {
         // disconnected piece owns its entire body even across a Voronoi edge.
         // Only genuinely touching holds need the partition and contact trim.
         profile:
-          details.board_name === 'woods'
+          details.board_name === 'woods' || details.board_name === 'quantum'
             ? { ...DEFAULT_TRACER_PROFILE, contestedCutsOnly: true }
             : DEFAULT_TRACER_PROFILE,
-        uncontestedMustFit: details.board_name === 'woods',
+        uncontestedMustFit: details.board_name === 'woods' || details.board_name === 'quantum',
       });
     }
     return fields;
@@ -1807,7 +1971,9 @@ function traceOutlines(field: TraceField): {
   const discsFor = (placementRadius: number) => {
     const radius = radiusForPlacement(placementRadius);
     const cached = discCache.get(radius);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     const built = discOffsets(radius);
     discCache.set(radius, built);
     return built;
@@ -1847,7 +2013,9 @@ function traceOutlines(field: TraceField): {
     // Guarded on the outline table, not on `stats`: a board can list the same
     // placement under two sets, and where the first attempt fell back the second
     // is retried exactly as it always was. `stats` is overwritten to match.
-    if (outlines.has(placement.id)) continue;
+    if (outlines.has(placement.id)) {
+      continue;
+    }
     const aliases = aliasesOf.get(placement.id) ?? [];
     const groupIds = [placement.id, ...aliases.map((alias) => alias.id)];
     // Counted per PLACEMENT, not per attempt. A duplicate id whose first attempt
@@ -1855,7 +2023,9 @@ function traceOutlines(field: TraceField): {
     // denominator larger than the board has placements. An alias counts as its
     // own placement, because the board has one.
     for (const holdId of groupIds) {
-      if (attemptedIds.has(holdId)) continue;
+      if (attemptedIds.has(holdId)) {
+        continue;
+      }
       attemptedIds.add(holdId);
       attempted += 1;
     }
@@ -1884,9 +2054,14 @@ function traceOutlines(field: TraceField): {
     for (let y = 0; y < localHeight; y += 1) {
       for (let x = 0; x < localWidth; x += 1) {
         const global = (top + y) * boardWidth + (left + x);
-        if (opaque[global] !== 1) continue;
-        if (label[global] === placementIndex) local[y * localWidth + x] = 1;
-        else neighbourArt[y * localWidth + x] = 1;
+        if (opaque[global] !== 1) {
+          continue;
+        }
+        if (label[global] === placementIndex) {
+          local[y * localWidth + x] = 1;
+        } else {
+          neighbourArt[y * localWidth + x] = 1;
+        }
       }
     }
     // Seed strictly near the placement, never "nearest filled pixel in the box",
@@ -1903,11 +2078,17 @@ function traceOutlines(field: TraceField): {
     for (let stepY = -seedBound; stepY <= seedBound; stepY += 1) {
       for (let stepX = -seedBound; stepX <= seedBound; stepX += 1) {
         const distance = stepX * stepX + stepY * stepY;
-        if (distance > seedRadius * seedRadius || distance >= bestDistance) continue;
+        if (distance > seedRadius * seedRadius || distance >= bestDistance) {
+          continue;
+        }
         const x = localCentre[0] + stepX;
         const y = localCentre[1] + stepY;
-        if (x < 0 || y < 0 || x >= localWidth || y >= localHeight) continue;
-        if (local[y * localWidth + x] !== 1) continue;
+        if (x < 0 || y < 0 || x >= localWidth || y >= localHeight) {
+          continue;
+        }
+        if (local[y * localWidth + x] !== 1) {
+          continue;
+        }
         bestDistance = distance;
         seed = [x, y];
       }
@@ -1936,7 +2117,9 @@ function traceOutlines(field: TraceField): {
       const boxArt = new Uint8Array(localWidth * localHeight);
       for (let y = 0; y < localHeight; y += 1) {
         for (let x = 0; x < localWidth; x += 1) {
-          if (opaque[(top + y) * boardWidth + (left + x)] === 1) boxArt[y * localWidth + x] = 1;
+          if (opaque[(top + y) * boardWidth + (left + x)] === 1) {
+            boxArt[y * localWidth + x] = 1;
+          }
         }
       }
       const sprite = new Uint8Array(localWidth * localHeight);
@@ -1962,17 +2145,23 @@ function traceOutlines(field: TraceField): {
               index % localWidth === localWidth - 1),
         );
       for (const other of placements) {
-        if (groupIds.includes(other.id)) continue;
+        if (groupIds.includes(other.id)) {
+          continue;
+        }
         const otherX = Math.round(other.cx) - left;
         const otherY = Math.round(other.cy) - top;
-        if (otherX < 0 || otherY < 0 || otherX >= localWidth || otherY >= localHeight) continue;
+        if (otherX < 0 || otherY < 0 || otherX >= localWidth || otherY >= localHeight) {
+          continue;
+        }
         if (filledSprite[otherY * localWidth + otherX] === 1) {
           contested = true;
           break;
         }
       }
       if (!contested) {
-        for (let index = 0; index < sprite.length; index += 1) uncontestedArea += sprite[index];
+        for (let index = 0; index < sprite.length; index += 1) {
+          uncontestedArea += sprite[index];
+        }
         uncontestedSprite = filledSprite;
       } else if (profile.separateTouchingSprites) {
         // TB2's large 594 hold touches a small neighbour at one tip. Cutting
@@ -1987,7 +2176,9 @@ function traceOutlines(field: TraceField): {
           const separated = trimThinNecks(sprite, localWidth, localHeight, seedIndex, discOffsets(trimRadius));
           const filledSeparated = fillMaskHoles(separated, localWidth, localHeight);
           const containsNeighbour = placements.some((other) => {
-            if (groupIds.includes(other.id)) return false;
+            if (groupIds.includes(other.id)) {
+              return false;
+            }
             const otherX = Math.round(other.cx) - left;
             const otherY = Math.round(other.cy) - top;
             return (
@@ -2027,7 +2218,9 @@ function traceOutlines(field: TraceField): {
       // catalogue-wide holds the tracer had removed nothing from at all
       // (grasshopper/1-4's 293 read 0.250 with a droppedArea of zero).
       cellAlphaArea = 0;
-      for (let index = 0; index < region.length; index += 1) cellAlphaArea += region[index];
+      for (let index = 0; index < region.length; index += 1) {
+        cellAlphaArea += region[index];
+      }
 
       const discs = discsFor(placement.r);
       const trimmed = trimThinNecks(region, localWidth, localHeight, seedIndex, discs);
@@ -2041,17 +2234,23 @@ function traceOutlines(field: TraceField): {
       contacted = pulled.contacted;
 
       for (let index = 0; index < region.length; index += 1) {
-        if (region[index] === 1 && traced[index] !== 1) droppedArea += 1;
+        if (region[index] === 1 && traced[index] !== 1) {
+          droppedArea += 1;
+        }
       }
     }
     let tracedArea = 0;
-    for (let index = 0; index < traced.length; index += 1) tracedArea += traced[index];
+    for (let index = 0; index < traced.length; index += 1) {
+      tracedArea += traced[index];
+    }
 
     // Row-major, so the first filled pixel is the topmost-leftmost one — where
     // the Moore follower has to start.
     let topmost = seed;
     for (let index = 0; index < traced.length; index += 1) {
-      if (traced[index] !== 1) continue;
+      if (traced[index] !== 1) {
+        continue;
+      }
       const x = index % localWidth;
       topmost = [x, (index - x) / localWidth];
       break;
@@ -2099,7 +2298,9 @@ function traceOutlines(field: TraceField): {
         for (let index = 0; index < candidateFlat.length; index += 2) {
           candidateRing.push([candidateFlat[index], candidateFlat[index + 1]]);
         }
-        if (!isSimpleRing(candidateRing)) continue;
+        if (!isSimpleRing(candidateRing)) {
+          continue;
+        }
         chosen = candidateFlat;
         break;
       }
@@ -2139,7 +2340,9 @@ function traceOutlines(field: TraceField): {
       //
       // Reject an invalid ring instead of shipping a hole in a solid hold.
       const ring: Point[] = [];
-      for (let index = 0; index < flat.length; index += 2) ring.push([flat[index], flat[index + 1]]);
+      for (let index = 0; index < flat.length; index += 2) {
+        ring.push([flat[index], flat[index + 1]]);
+      }
       if (!isSimpleRing(ring)) {
         rejectedCrossing += 1;
         recordFallback(groupIds, 'self-intersecting', cellAlphaArea);
@@ -2148,8 +2351,12 @@ function traceOutlines(field: TraceField): {
     }
     // Counted here, not where it was measured: an outline that then fell back is
     // not in the table, and the gates measure the table.
-    if (droppedArea > NOTABLE_TRIM_AREA) neckTrimmed += 1;
-    if (contacted) pulledBack += 1;
+    if (droppedArea > NOTABLE_TRIM_AREA) {
+      neckTrimmed += 1;
+    }
+    if (contacted) {
+      pulledBack += 1;
+    }
     outlines.set(placement.id, flat);
     stats.set(placement.id, {
       holdId: placement.id,
@@ -2207,10 +2414,14 @@ function mergeFieldTraces(
   for (const field of fields) {
     const traced = traceOutlines(field);
     for (const [holdId, flat] of traced.outlines) {
-      if (outlines.has(holdId)) throw new Error(`placement ${holdId} traced by two fields (${field.sourceKey})`);
+      if (outlines.has(holdId)) {
+        throw new Error(`placement ${holdId} traced by two fields (${field.sourceKey})`);
+      }
       outlines.set(holdId, flat);
     }
-    for (const [holdId, entry] of traced.stats) stats.set(holdId, entry);
+    for (const [holdId, entry] of traced.stats) {
+      stats.set(holdId, entry);
+    }
     totals.attempted += traced.counts.attempted;
     totals.rejectedBox += traced.counts.rejectedBox;
     totals.rejectedCrossing += traced.counts.rejectedCrossing;
@@ -2219,7 +2430,9 @@ function mergeFieldTraces(
   }
 
   for (const placement of allPlacements) {
-    if (stats.has(placement.id)) continue;
+    if (stats.has(placement.id)) {
+      continue;
+    }
     totals.attempted += 1;
     stats.set(placement.id, {
       holdId: placement.id,
@@ -2238,7 +2451,7 @@ function mergeFieldTraces(
     `${outlines.size}/${totals.attempted} traced ` +
     `(${missing} fell back: ${totals.rejectedBox} hit the search box, ` +
     // Only mentioned where it happened. This line is the header comment on every
-    // shard, so an unconditional "0 crossed themselves" would rewrite all 51
+    // shard, so an unconditional "0 crossed themselves" would rewrite all 55
     // files to say nothing had gone wrong on any of them.
     (totals.rejectedCrossing > 0 ? `${totals.rejectedCrossing} crossed themselves, ` : '') +
     `${missing - totals.rejectedBox - totals.rejectedCrossing} had no art of their own; ` +
@@ -2323,7 +2536,9 @@ async function writeConfigReport(
   const shapes: string[] = [];
   const seen = new Set<number>();
   for (const placement of placements) {
-    if (seen.has(placement.id)) continue;
+    if (seen.has(placement.id)) {
+      continue;
+    }
     seen.add(placement.id);
     const flat = outlines.get(placement.id);
     if (flat === undefined) {
@@ -2334,12 +2549,16 @@ async function writeConfigReport(
       continue;
     }
     const holdStats = stats.get(placement.id);
-    const stroke =
-      holdStats !== undefined && holdStats.areaRecovery < MIN_AREA_RECOVERY
-        ? REPORT_STROKE_CHOPPED
-        : holdStats !== undefined && holdStats.pulledBack
-          ? REPORT_STROKE_PULLED_BACK
-          : REPORT_STROKE_TRACED;
+    const resolveStroke = () => {
+      if (holdStats !== undefined && holdStats.areaRecovery < MIN_AREA_RECOVERY) {
+        return REPORT_STROKE_CHOPPED;
+      }
+      if (holdStats !== undefined && holdStats.pulledBack) {
+        return REPORT_STROKE_PULLED_BACK;
+      }
+      return REPORT_STROKE_TRACED;
+    };
+    const stroke = resolveStroke();
     const centreX = Math.round(placement.cx);
     const centreY = Math.round(placement.cy);
     const points: string[] = [];
@@ -2352,7 +2571,9 @@ async function writeConfigReport(
     // on a hold whose plate is a hairline along the lit top edge, that is the
     // only place the pair is distinguishable at sheet scale.
     const ledInner = ledInnerBoardPx.get(placement.id);
-    if (ledInner === undefined) continue;
+    if (ledInner === undefined) {
+      continue;
+    }
     const ledPoints: string[] = [];
     for (let index = 0; index < ledInner.length; index += 2) {
       ledPoints.push(`${centreX + ledInner[index]},${centreY + ledInner[index + 1]}`);
@@ -2468,7 +2689,9 @@ function assertLosslessMatchesShipped(
     }
   }
   const meanDifference = absoluteDifference / (pixelCount * 3);
-  if (meanDifference <= LOSSLESS_MEAN_DIFF_CEILING) return;
+  if (meanDifference <= LOSSLESS_MEAN_DIFF_CEILING) {
+    return;
+  }
   throw new Error(
     `${lossless.relativePath} and the shipped ${shipped.relativePath} differ by a mean of ` +
       `${meanDifference.toFixed(2)} levels per channel, over a ceiling of ${LOSSLESS_MEAN_DIFF_CEILING}. ` +
@@ -2500,11 +2723,14 @@ async function keyPhotographicLayers(
 ): Promise<{ layers: KeyedPhotoLayer[] } | { reason: string }> {
   const keyed: KeyedPhotoLayer[] = [];
   for (const layer of layers) {
-    const losslessPath = layer.relativePath.replace(/\.(webp|jpg|jpeg)$/i, '.png');
-    if (!existsSync(path.join(PUBLIC_DIR, losslessPath))) {
+    const bundledLossless = layer.relativePath.startsWith('quantum/');
+    const losslessPath = bundledLossless
+      ? layer.relativePath
+      : layer.relativePath.replace(/\.(webp|jpg|jpeg)$/i, '.png');
+    if (!existsSync(resolveArtPath(losslessPath))) {
       return { reason: `no lossless source beside ${layer.relativePath} — expected ${losslessPath}` };
     }
-    const { data, info } = await sharp(path.join(PUBLIC_DIR, losslessPath)).raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(resolveArtPath(losslessPath)).raw().toBuffer({ resolveWithObject: true });
     if (info.width !== boardWidth || info.height !== boardHeight) {
       throw new Error(
         `${losslessPath} is ${info.width}x${info.height} but the board is ${boardWidth}x${boardHeight}; ` +
@@ -2512,11 +2738,22 @@ async function keyPhotographicLayers(
       );
     }
     assertLosslessMatchesShipped(layer, { pixels: data, channels: info.channels, relativePath: losslessPath });
-    const mask = buildWhiteKeyMask(data, info.width, info.height, info.channels, { erodePx: WHITE_KEY_ERODE_PX });
+    const corners = [0, info.width - 1, (info.height - 1) * info.width, info.width * info.height - 1];
+    const cornersAreDark = corners.every(
+      (pixel) =>
+        Math.max(data[pixel * info.channels], data[pixel * info.channels + 1], data[pixel * info.channels + 2]) <=
+        GROUND_CEILING,
+    );
+    const keyMask = cornersAreDark ? buildDarkKeyMask : buildWhiteKeyMask;
+    // S Fitness has a faint enclosing frame: (20,20) is measured white ground inside it.
+    const mask = keyMask(data, info.width, info.height, info.channels, {
+      erodePx: WHITE_KEY_ERODE_PX,
+      ...(layer.relativePath === 'quantum/s-fitness' ? { extraSeeds: [20 * info.width + 20] } : {}),
+    });
     if (mask.maskShare >= OPAQUE_ART_CEILING) {
       return {
         reason:
-          `keying the white ground out of ${losslessPath} left ${(mask.maskShare * 100).toFixed(1)}% of it opaque ` +
+          `keying the board ground out of ${losslessPath} left ${(mask.maskShare * 100).toFixed(1)}% of it opaque ` +
           `(only ${(mask.groundShare * 100).toFixed(1)}% flooded from the corners) — its corners are not board ground`,
       };
     }
@@ -2573,7 +2810,9 @@ function applyRecoveredAlpha(art: BoardArt, keyedLayers: KeyedPhotoLayer[]): voi
         break;
       }
     }
-    if (!substance) art.pixels[pixel * 4 + 3] = 0;
+    if (!substance) {
+      art.pixels[pixel * 4 + 3] = 0;
+    }
   }
 }
 
@@ -2624,7 +2863,9 @@ const canonicalLayoutCache = new Map<string, Promise<CanonicalLayout | null>>();
 async function canonicalLayoutFor(boardName: string, layoutId: number): Promise<CanonicalLayout | null> {
   const cacheKey = `${boardName}/${layoutId}`;
   const cached = canonicalLayoutCache.get(cacheKey);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   const built = buildCanonicalLayout(boardName, layoutId);
   canonicalLayoutCache.set(cacheKey, built);
   return built;
@@ -2634,7 +2875,9 @@ async function buildCanonicalLayout(boardName: string, layoutId: number): Promis
   const configs = listCatalogueEntries().filter(
     (entry) => entry.boardName === boardName && entry.layoutId === layoutId,
   );
-  if (configs.length < 2) return null;
+  if (configs.length < 2) {
+    return null;
+  }
 
   type SourceConfig = {
     key: string;
@@ -2664,7 +2907,9 @@ async function buildCanonicalLayout(boardName: string, layoutId: number): Promis
       sizeId: config.sizeId,
     });
   }
-  if (sources.length < 2) return null;
+  if (sources.length < 2) {
+    return null;
+  }
 
   const byResolution = [...sources].sort(
     (left, right) =>
@@ -2688,13 +2933,17 @@ async function buildCanonicalLayout(boardName: string, layoutId: number): Promis
 
   for (const source of canonicalSources) {
     const relativePaths = getBackgroundRelPaths(source.details, false);
-    if (relativePaths.some((relativePath) => !existsSync(path.join(PUBLIC_DIR, relativePath)))) continue;
+    if (relativePaths.some((relativePath) => !existsSync(resolveArtPath(relativePath)))) {
+      continue;
+    }
     const layers = await decodeLayers(relativePaths, source.details.boardWidth, source.details.boardHeight);
     const fields = perImageMaskProvider(source.details, layers);
     for (const field of fields) {
       const { outlines } = traceOutlines(field);
       const layer = layers.find((candidate) => candidate.relativePath === field.sourceKey);
-      if (layer === undefined) throw new Error(`${source.key}: field ${field.sourceKey} has no decoded layer`);
+      if (layer === undefined) {
+        throw new Error(`${source.key}: field ${field.sourceKey} has no decoded layer`);
+      }
       if (!layout.layerAlpha.has(field.sourceKey)) {
         layout.layerAlpha.set(
           field.sourceKey,
@@ -2706,13 +2955,19 @@ async function buildCanonicalLayout(boardName: string, layoutId: number): Promis
       const centres = layout.centresByImage.get(field.sourceKey) ?? new Map<number, [number, number]>();
       layout.centresByImage.set(field.sourceKey, centres);
       for (const placement of field.placements) {
-        if (!centres.has(placement.id)) centres.set(placement.id, [placement.cx, placement.cy]);
-        if (!layout.radiusByImage.has(field.sourceKey)) layout.radiusByImage.set(field.sourceKey, placement.r);
+        if (!centres.has(placement.id)) {
+          centres.set(placement.id, [placement.cx, placement.cy]);
+        }
+        if (!layout.radiusByImage.has(field.sourceKey)) {
+          layout.radiusByImage.set(field.sourceKey, placement.r);
+        }
       }
       for (const [placementId, flat] of outlines) {
         const centre = centres.get(placementId);
         const radius = field.placements.find((placement) => placement.id === placementId)?.r;
-        if (centre === undefined || radius === undefined) continue;
+        if (centre === undefined || radius === undefined) {
+          continue;
+        }
         // The exact inverse of the emission maths, WITHOUT the final rounding:
         // the projection into each target adds its offset first and rounds once,
         // so configs sharing the canonical image emit byte-identical rows.
@@ -2748,7 +3003,9 @@ function registrationFor(
   samples: () => RegistrationSample[],
   canonicalPerTargetPx: number,
 ): { dx: number; dy: number } | null {
-  if (sourceImage === targetImage) return { dx: 0, dy: 0 };
+  if (sourceImage === targetImage) {
+    return { dx: 0, dy: 0 };
+  }
   const pairKey = `${sourceImage}->${targetImage}`;
   let registration = layout.registrationByPair.get(pairKey);
   if (registration === undefined) {
@@ -2801,10 +3058,15 @@ async function measureConfig(
     return { skipped: `${key}: board details threw — ${error instanceof Error ? error.message : String(error)}` };
   }
 
-  const relativePaths = getBackgroundRelPaths(details, false);
-  const missingArt = relativePaths.filter((relativePath) => !existsSync(path.join(PUBLIC_DIR, relativePath)));
-  if (relativePaths.length === 0) return { skipped: `${key}: no board art layers` };
-  if (missingArt.length > 0) return { skipped: `${key}: missing art — ${missingArt.join(', ')}` };
+  const relativePaths =
+    details.board_name === 'quantum' ? Object.keys(details.images_to_holds) : getBackgroundRelPaths(details, false);
+  const missingArt = relativePaths.filter((relativePath) => !existsSync(resolveArtPath(relativePath)));
+  if (relativePaths.length === 0) {
+    return { skipped: `${key}: no board art layers` };
+  }
+  if (missingArt.length > 0) {
+    return { skipped: `${key}: missing art — ${missingArt.join(', ')}` };
+  }
 
   const layers = await decodeLayers(relativePaths, details.boardWidth, details.boardHeight);
   const art = await compositeLayers(layers, details.boardWidth, details.boardHeight);
@@ -2813,7 +3075,9 @@ async function measureConfig(
   // the tracer partitions it.
   const opaque = buildOpaqueMask(art);
   let opaqueCount = 0;
-  for (let index = 0; index < opaque.length; index += 1) opaqueCount += opaque[index];
+  for (let index = 0; index < opaque.length; index += 1) {
+    opaqueCount += opaque[index];
+  }
   const opaqueShare = opaqueCount / opaque.length;
   let provider = maskProvider;
   if (opaqueShare >= OPAQUE_ART_CEILING) {
@@ -2850,7 +3114,9 @@ async function measureConfig(
   const radiusById = new Map<number, number>();
   const centreById = new Map<number, [number, number]>();
   for (const placement of placements) {
-    if (radiusById.has(placement.id)) continue;
+    if (radiusById.has(placement.id)) {
+      continue;
+    }
     radiusById.set(placement.id, placement.r);
     centreById.set(placement.id, [placement.cx, placement.cy]);
   }
@@ -2886,14 +3152,22 @@ async function measureConfig(
       const samplesFor = (sourceImage: string, layerIndex: number): (() => RegistrationSample[]) => {
         return () => {
           const canonicalCentres = layout.centresByImage.get(sourceImage);
-          if (canonicalCentres === undefined) return [];
+          if (canonicalCentres === undefined) {
+            return [];
+          }
           const sharedIds: number[] = [];
           const seenSampleIds = new Set<number>();
           for (const placement of placements) {
-            if (seenSampleIds.has(placement.id)) continue;
+            if (seenSampleIds.has(placement.id)) {
+              continue;
+            }
             seenSampleIds.add(placement.id);
-            if ((fieldOf.get(placement.id) ?? -1) !== layerIndex) continue;
-            if (!canonicalCentres.has(placement.id)) continue;
+            if ((fieldOf.get(placement.id) ?? -1) !== layerIndex) {
+              continue;
+            }
+            if (!canonicalCentres.has(placement.id)) {
+              continue;
+            }
             sharedIds.push(placement.id);
           }
           sharedIds.sort((left, right) => left - right);
@@ -2918,12 +3192,18 @@ async function measureConfig(
       const routedIds = new Set<number>();
       const rejectedAgreements: number[] = [];
       for (const placement of placements) {
-        if (routedIds.has(placement.id)) continue;
+        if (routedIds.has(placement.id)) {
+          continue;
+        }
         routedIds.add(placement.id);
         const tiers = layout.entriesById.get(placement.id);
-        if (tiers === undefined) continue;
+        if (tiers === undefined) {
+          continue;
+        }
         const layerIndex = fieldOf.get(placement.id) ?? -1;
-        if (layerIndex < 0) continue;
+        if (layerIndex < 0) {
+          continue;
+        }
         const targetImage = layers[layerIndex].relativePath;
         const directFlat = outlines.get(placement.id);
         const radius = placement.r;
@@ -2932,7 +3212,9 @@ async function measureConfig(
         let accepted = false;
         for (const tier of tiers) {
           const canonicalRadius = layout.radiusByImage.get(tier.sourceImage);
-          if (canonicalRadius === undefined) continue;
+          if (canonicalRadius === undefined) {
+            continue;
+          }
           const offset = registrationFor(
             layout,
             tier.sourceImage,
@@ -2941,7 +3223,9 @@ async function measureConfig(
             samplesFor(tier.sourceImage, layerIndex),
             canonicalRadius / radius,
           );
-          if (offset === null) continue;
+          if (offset === null) {
+            continue;
+          }
           const projectedUnits = projectRingUnits(tier.ringUnits, offset, radius);
           const projectedFlat: number[] = [];
           for (let index = 0; index < projectedUnits.length; index += 2) {
@@ -2963,7 +3247,9 @@ async function measureConfig(
           accepted = true;
           break;
         }
-        if (!accepted && directFlat !== undefined) canonicalFallbacks += 1;
+        if (!accepted && directFlat !== undefined) {
+          canonicalFallbacks += 1;
+        }
       }
       if (rejectedAgreements.length > 0) {
         rejectedAgreements.sort((left, right) => left - right);
@@ -3003,16 +3289,24 @@ async function measureConfig(
     ): Map<number, string> => {
       const imageByPlacement = new Map<number, string>();
       for (const [placementId, layerIndex] of placementFieldIndex(configDetails)) {
-        if (layerIndex >= 0) imageByPlacement.set(placementId, configRelativePaths[layerIndex]);
+        if (layerIndex >= 0) {
+          imageByPlacement.set(placementId, configRelativePaths[layerIndex]);
+        }
       }
       return imageByPlacement;
     };
     let ownImageByPlacement: Map<number, string> | null = null;
     for (const sibling of listCatalogueEntries()) {
-      if (sibling.boardName !== entry.boardName || sibling.layoutId !== entry.layoutId) continue;
-      if (sibling.sizeId === entry.sizeId) continue;
+      if (sibling.boardName !== entry.boardName || sibling.layoutId !== entry.layoutId) {
+        continue;
+      }
+      if (sibling.sizeId === entry.sizeId) {
+        continue;
+      }
       const siblingKey = `${sibling.boardName}/${sibling.layoutId}-${sibling.sizeId}`;
-      if (!existsSync(path.join(OVERRIDES_DIR, `${siblingKey}.json`))) continue;
+      if (!existsSync(path.join(OVERRIDES_DIR, `${siblingKey}.json`))) {
+        continue;
+      }
       const siblingDetails = getBoardDetailsForBoard({
         board_name: sibling.boardName,
         layout_id: sibling.layoutId,
@@ -3083,9 +3377,13 @@ async function measureConfig(
 
   const ledOffsetY = ledOffsetYFor(entry.boardName, placements);
   const lumaAt = (x: number, y: number): number | null => {
-    if (x < 0 || y < 0 || x >= art.width || y >= art.height) return null;
+    if (x < 0 || y < 0 || x >= art.width || y >= art.height) {
+      return null;
+    }
     const offset = (y * art.width + x) * 4;
-    if (art.pixels[offset + 3] < 128) return null;
+    if (art.pixels[offset + 3] < 128) {
+      return null;
+    }
     return linearLuma(art.pixels[offset], art.pixels[offset + 1], art.pixels[offset + 2]);
   };
   const sampleDisc = (centreX: number, centreY: number, outer: number, inner = 0): number | null => {
@@ -3095,9 +3393,13 @@ async function measureConfig(
     for (let stepY = -bound; stepY <= bound; stepY += 1) {
       for (let stepX = -bound; stepX <= bound; stepX += 1) {
         const distance = stepX * stepX + stepY * stepY;
-        if (distance > outer * outer || distance < inner * inner) continue;
+        if (distance > outer * outer || distance < inner * inner) {
+          continue;
+        }
         const value = lumaAt(Math.round(centreX + stepX), Math.round(centreY + stepY));
-        if (value === null) continue;
+        if (value === null) {
+          continue;
+        }
         total += value;
         count += 1;
       }
@@ -3107,7 +3409,9 @@ async function measureConfig(
 
   const seen = new Set<number>();
   for (const placement of placements) {
-    if (seen.has(placement.id)) continue;
+    if (seen.has(placement.id)) {
+      continue;
+    }
     seen.add(placement.id);
     annulusPlacements += 1;
 
@@ -3120,7 +3424,9 @@ async function measureConfig(
     const outline = outlines.get(placement.id);
     if (outline !== undefined && outline.length >= 6) {
       const inside = measureSilhouette(art, Math.round(placement.cx), Math.round(placement.cy), outline);
-      if (inside !== null) silhouetteLightness.set(placement.id, inside);
+      if (inside !== null) {
+        silhouetteLightness.set(placement.id, inside);
+      }
     }
 
     // Measure where the dot is drawn, not where the placement is. On MoonBoard
@@ -3128,10 +3434,16 @@ async function measureConfig(
     const ledY = placement.cy + ledOffsetY;
     const centre = sampleDisc(placement.cx, ledY, LED_SAMPLE_RADIUS);
     const surround = sampleDisc(placement.cx, ledY, placement.r * 0.55, placement.r * 0.3);
-    if (centre === null || surround === null) continue;
-    if (centre / Math.max(1e-4, surround) <= LED_BRIGHT_RATIO) continue;
+    if (centre === null || surround === null) {
+      continue;
+    }
+    if (centre / Math.max(1e-4, surround) <= LED_BRIGHT_RATIO) {
+      continue;
+    }
     const blob = findPaintedLedBlob(art, lumaAt, sampleDisc, placement.cx, ledY);
-    if (blob === null || blob.luma < LED_BRIGHT_LUMA_FLOOR) continue;
+    if (blob === null || blob.luma < LED_BRIGHT_LUMA_FLOOR) {
+      continue;
+    }
     // Folded into radius units from the PLACEMENT centre, `ledOffsetY` included,
     // so the shard needs no second table to place the dot.
     ledBright.set(placement.id, [
@@ -3161,7 +3473,9 @@ async function measureConfig(
       // A canonical ring is already in radius units relative to the exact
       // centre; it rounds here ONCE, so two configs sharing the canonical image
       // emit byte-identical rows — the property the cross-size dedup promises.
-      for (const value of projected) converted.push(roundTo(value, COORDINATE_DECIMALS));
+      for (const value of projected) {
+        converted.push(roundTo(value, COORDINATE_DECIMALS));
+      }
     } else {
       const radius = radiusById.get(holdId) as number;
       const [exactX, exactY] = centreById.get(holdId) as [number, number];
@@ -3427,10 +3741,10 @@ export function loadOutlineCounts(): OutlineCountsTable {
  * `import()` instead of `require()`.
  *
  * Metro's `require` is synchronous, so the literal `require('./kilter/1-7.cjs')`
- * calls in `shards.ts` put all 51 shards in the entry chunk even though the
- * thunks around them are lazy. That is 4.4 MB of the browser app's 15.4 MB
- * bundle for polygons the reader will never look at — a climber is on one wall,
- * not fifty-one. `import()` makes Metro emit each shard as its own async chunk
+ * calls in `shards.ts` put all 55 shards in the entry chunk even though the
+ * thunks around them are lazy. The original 51-shard measurement attributed
+ * 4.4 MB of a 15.4 MB browser bundle to these polygons. A climber is on one wall,
+ * not fifty-five. `import()` makes Metro emit each shard as its own async chunk
  * (`expo export --platform web` turns on `splitChunks`), so the browser fetches
  * exactly the board it is drawing.
  *
@@ -3509,12 +3823,18 @@ function argumentValue(flag: string): string | null {
 
 /** Every `.cjs` shard currently on disk, as `<board>/<layout>-<size>` keys. */
 function existingShardKeys(): string[] {
-  if (!existsSync(GENERATED_DIR)) return [];
+  if (!existsSync(GENERATED_DIR)) {
+    return [];
+  }
   const keys: string[] = [];
   for (const boardEntry of readdirSync(GENERATED_DIR, { withFileTypes: true })) {
-    if (!boardEntry.isDirectory()) continue;
+    if (!boardEntry.isDirectory()) {
+      continue;
+    }
     for (const shardEntry of readdirSync(path.join(GENERATED_DIR, boardEntry.name), { withFileTypes: true })) {
-      if (!shardEntry.isFile() || !shardEntry.name.endsWith('.cjs')) continue;
+      if (!shardEntry.isFile() || !shardEntry.name.endsWith('.cjs')) {
+        continue;
+      }
       keys.push(`${boardEntry.name}/${shardEntry.name.slice(0, -'.cjs'.length)}`);
     }
   }
@@ -3529,7 +3849,9 @@ function writeOrCompare(
 ): 'written' | 'unchanged' | 'stale' {
   const absolutePath = path.join(GENERATED_DIR, relativePath);
   const existing = existsSync(absolutePath) ? readFileSync(absolutePath, 'utf8') : null;
-  if (existing === contents) return 'unchanged';
+  if (existing === contents) {
+    return 'unchanged';
+  }
   if (checkOnly) {
     stale.push(relativePath);
     return 'stale';
@@ -3571,13 +3893,17 @@ async function main(): Promise<number> {
   const entries = listCatalogueEntries()
     .filter((entry) => boardFilter === null || entry.boardName === boardFilter)
     .filter((entry) => configFilter === null || `${entry.layoutId}-${entry.sizeId}` === configFilter)
-    .sort((left, right) =>
-      left.boardName === right.boardName
-        ? left.layoutId - right.layoutId || left.sizeId - right.sizeId
-        : left.boardName < right.boardName
-          ? -1
-          : 1,
-    );
+    .sort((left, right) => {
+      if (left.boardName === right.boardName) {
+        return left.layoutId - right.layoutId || left.sizeId - right.sizeId;
+      } else {
+        if (left.boardName < right.boardName) {
+          return -1;
+        } else {
+          return 1;
+        }
+      }
+    });
 
   if (entries.length === 0) {
     console.error(`[board-art-geometry] no catalogue entries matched ${boardFilter ?? ''} ${configFilter ?? ''}`);
@@ -3648,7 +3974,9 @@ async function main(): Promise<number> {
     // stale tree, which is the one thing `--check` exists to prevent. Without
     // `--check` the writes below are ordinary generation and a report run is
     // meant to touch nothing, so it stops here.
-    if (!checkOnly) return 0;
+    if (!checkOnly) {
+      return 0;
+    }
   }
 
   const stale: string[] = [];
@@ -3658,7 +3986,9 @@ async function main(): Promise<number> {
   for (const result of results) {
     const contents = renderShard(result);
     shardBytes += Buffer.byteLength(contents);
-    if (writeOrCompare(`${result.key}.cjs`, contents, checkOnly, stale) === 'written') written += 1;
+    if (writeOrCompare(`${result.key}.cjs`, contents, checkOnly, stale) === 'written') {
+      written += 1;
+    }
   }
 
   if (filtered) {
@@ -3672,7 +4002,9 @@ async function main(): Promise<number> {
     if (writeOrCompare('outline-counts.cjs', renderOutlineCounts(results), checkOnly, stale) === 'written') {
       written += 1;
     }
-    if (writeOrCompare('shards.ts', renderShardIndex(results), checkOnly, stale) === 'written') written += 1;
+    if (writeOrCompare('shards.ts', renderShardIndex(results), checkOnly, stale) === 'written') {
+      written += 1;
+    }
     if (writeOrCompare('shards.web.ts', renderShardIndexWeb(results), checkOnly, stale) === 'written') {
       written += 1;
     }
@@ -3683,8 +4015,9 @@ async function main(): Promise<number> {
     const expected = new Set(results.map((result) => result.key));
     const orphaned = existingShardKeys().filter((key) => !expected.has(key));
     for (const key of orphaned) {
-      if (checkOnly) stale.push(`${key}.cjs (orphaned — no catalogue entry)`);
-      else {
+      if (checkOnly) {
+        stale.push(`${key}.cjs (orphaned — no catalogue entry)`);
+      } else {
         rmSync(path.join(GENERATED_DIR, `${key}.cjs`));
         console.log(`[board-art-geometry] removed orphaned ${key}.cjs`);
       }
@@ -3693,9 +4026,13 @@ async function main(): Promise<number> {
     // git does not track but a later `existingShardKeys()` walk still visits.
     if (!checkOnly) {
       for (const boardEntry of readdirSync(GENERATED_DIR, { withFileTypes: true })) {
-        if (!boardEntry.isDirectory()) continue;
+        if (!boardEntry.isDirectory()) {
+          continue;
+        }
         const boardDir = path.join(GENERATED_DIR, boardEntry.name);
-        if (readdirSync(boardDir).length === 0) rmSync(boardDir, { recursive: true });
+        if (readdirSync(boardDir).length === 0) {
+          rmSync(boardDir, { recursive: true });
+        }
       }
     }
   }

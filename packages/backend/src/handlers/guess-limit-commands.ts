@@ -47,14 +47,19 @@ export async function handleGuessLimitCommand(
     return;
   }
   const path = new URL(request.url ?? '/', 'http://private.invalid').pathname;
-  const schema =
-    path === GUESS_LIMIT_PATHS.reserve
-      ? guessReserveCommandSchema
-      : path === GUESS_LIMIT_PATHS['give-back']
-        ? guessGiveBackCommandSchema
-        : path === GUESS_LIMIT_PATHS.clear
-          ? guessClearCommandSchema
-          : undefined;
+  const resolveSchema = () => {
+    if (path === GUESS_LIMIT_PATHS.reserve) {
+      return guessReserveCommandSchema;
+    }
+    if (path === GUESS_LIMIT_PATHS['give-back']) {
+      return guessGiveBackCommandSchema;
+    }
+    if (path === GUESS_LIMIT_PATHS.clear) {
+      return guessClearCommandSchema;
+    }
+    return undefined;
+  };
+  const schema = resolveSchema();
   if (!schema) {
     sendJson(response, 404, { error: 'disabled' });
     return;
@@ -63,7 +68,9 @@ export async function handleGuessLimitCommand(
   try {
     body = await readPrivateAuthCommand(request, GUESS_LIMIT_REQUEST_BYTES);
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   const parsed = schema.safeParse(body);
@@ -95,14 +102,16 @@ export async function handleGuessLimitCommand(
       sendJson(response, 200, reply);
       return;
     }
-    if (command.operation === 'give-back')
+    if (command.operation === 'give-back') {
       await limiter.settleCounted(
         command.email,
         command.reservation ? fromWire(command.reservation) : undefined,
         command.verdict,
         command.wouldRefuse === true,
       );
-    else await limiter.clearEmail(command.email);
+    } else {
+      await limiter.clearEmail(command.email);
+    }
     sendJson(response, 200, { outcome: 'done' });
   } catch {
     // The limiter fails open by itself; nothing about the command is logged.

@@ -107,7 +107,9 @@ describe('watchBoardImportCompletion', () => {
     ];
     const queryFn = vi.fn(async () => {
       const next = reads.shift() as BoardImportState[] | Error;
-      if (next instanceof Error) throw next;
+      if (next instanceof Error) {
+        throw next;
+      }
       return { credentials: next };
     });
     const observer = new QueryObserver(queryClient, {

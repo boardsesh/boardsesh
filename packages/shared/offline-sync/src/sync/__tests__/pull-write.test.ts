@@ -1,6 +1,8 @@
 // runPullWrite's ladder sizing, guard placement and telemetry (issue #5851).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { OfflineDatabase, SqlExecutor } from '../../database';
+import { WriteQueueTimeoutError } from '../../db/lock-errors';
+import { runCoordinatedWrite } from '../../db/write-coordinator';
 import { getSqliteWriteSite, runGuardedPullWrite, runPullWrite, setPullWriteSettledReporter } from '../pull-write';
 
 function lockError(): Error {
@@ -13,11 +15,14 @@ function lockError(): Error {
  * A database whose first `lockedAttempts` transactions lose the lock at
  * `BEGIN IMMEDIATE`. Records each transaction's statements.
  */
-function scriptedDatabase(lockedAttempts: number) {
+function scriptedDatabase(lockedAttempts: number, openDelayMs = 0) {
   const transactions: string[][] = [];
   let remainingLocks = lockedAttempts;
   const db = {
     withExclusiveTransactionAsync: vi.fn(async (task: (txn: SqlExecutor) => Promise<void>) => {
+      if (openDelayMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, openDelayMs));
+      }
       const statements: string[] = [];
       transactions.push(statements);
       const txn = {
@@ -43,9 +48,77 @@ function scriptedDatabase(lockedAttempts: number) {
 
 afterEach(() => {
   setPullWriteSettledReporter(() => {})();
+  vi.useRealTimers();
 });
 
 describe('runPullWrite (#5851)', () => {
+  it('deducts private connection setup time before arming the native lock wait', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(0, 1_250);
+    const write = runPullWrite(db, async () => {}, { site: 'pull-page' });
+    await vi.advanceTimersByTimeAsync(1_250);
+    await write;
+    expect(transactions).toEqual([['PRAGMA busy_timeout = 3750', 'COMMIT', 'BEGIN IMMEDIATE']]);
+  });
+
+  it('never starts a native lock wait after setup exhausts the available time', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(0, 9_000);
+    const task = vi.fn(async () => {});
+    const expired = expect(runPullWrite(db, task, { site: 'restore', sizing: 'foreground' })).rejects.toBeInstanceOf(
+      WriteQueueTimeoutError,
+    );
+    await vi.advanceTimersByTimeAsync(9_000);
+    await expired;
+    expect(transactions).toEqual([[]]);
+    expect(task).not.toHaveBeenCalled();
+  });
+
+  it('admits a tick between pages and rechecks the queued marker guard under BEGIN IMMEDIATE', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(0);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const page = runPullWrite(db, () => pending, { site: 'pull-page' });
+    let writable = true;
+    const marker = vi.fn(async () => {});
+    const canWrite = vi.fn(() => {
+      expect(transactions.at(-1)).toEqual(['PRAGMA busy_timeout = 4500', 'COMMIT', 'BEGIN IMMEDIATE']);
+      return writable;
+    });
+    const coverage = runGuardedPullWrite(db, { site: 'deletions-coverage', canWrite }, marker);
+    const tick = runCoordinatedWrite(
+      db,
+      { site: 'tick', priority: 'foreground', deadlineMs: Date.now() + 2500 },
+      async () => {
+        expect(transactions).toHaveLength(1);
+        writable = false;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(500);
+    expect(transactions).toHaveLength(1);
+    expect(canWrite).not.toHaveBeenCalled();
+    finish();
+    await Promise.all([page, tick]);
+    await expect(coverage).resolves.toBe(false);
+    expect(marker).not.toHaveBeenCalled();
+  });
+
+  it('lets another write commit during a deletion page retry delay', async () => {
+    vi.useFakeTimers();
+    const { db, transactions } = scriptedDatabase(1);
+    const deletions = runPullWrite(db, async () => {}, { site: 'deletions-page' });
+    await vi.advanceTimersByTimeAsync(0);
+    await runPullWrite(db, async () => {}, { site: 'bootstrap-retry-restore', sizing: 'foreground' });
+    expect(transactions).toHaveLength(2);
+    expect(transactions[1][0]).toBe('PRAGMA busy_timeout = 2500');
+    await vi.advanceTimersByTimeAsync(250);
+    await deletions;
+    expect(transactions).toHaveLength(3);
+  });
+
   it('returns the task result and stays silent when the first attempt commits', async () => {
     const reporter = vi.fn();
     setPullWriteSettledReporter(reporter);
@@ -144,11 +217,14 @@ describe('runPullWrite (#5851)', () => {
   });
 
   it('sizes a foreground write for the tap: two attempts, 2.5 s then 1.5 s', async () => {
+    vi.useFakeTimers();
     const { db, transactions } = scriptedDatabase(99);
 
-    await expect(
+    const failure = expect(
       runPullWrite(db, async () => {}, { site: 'bootstrap-retry-restore', sizing: 'foreground' }),
     ).rejects.toThrow('database is locked');
+    await vi.advanceTimersByTimeAsync(150);
+    await failure;
 
     expect(transactions.map((statements) => statements[0])).toEqual([
       'PRAGMA busy_timeout = 2500',
@@ -159,13 +235,16 @@ describe('runPullWrite (#5851)', () => {
 
 describe('runGuardedPullWrite (#5851)', () => {
   it('runs the guard after BEGIN IMMEDIATE, on every attempt, and writes nothing once it refuses', async () => {
+    vi.useFakeTimers();
     const { db, transactions } = scriptedDatabase(1);
     const canWrite = vi.fn(() => true);
     // The teardown lands while attempt 1 is waiting for the lock it then loses.
     canWrite.mockImplementationOnce(() => false);
     const task = vi.fn(async (txn: SqlExecutor) => void (await txn.runAsync('INSERT marker', [])));
 
-    const wrote = await runGuardedPullWrite(db, { site: 'scope-complete', canWrite: () => canWrite() }, task);
+    const write = runGuardedPullWrite(db, { site: 'scope-complete', canWrite: () => canWrite() }, task);
+    await vi.advanceTimersByTimeAsync(250);
+    const wrote = await write;
 
     // Attempt 1 lost the lock before the guard ran; attempt 2 took it, asked, and was refused.
     expect(transactions).toHaveLength(2);

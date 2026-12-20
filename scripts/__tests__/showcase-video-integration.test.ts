@@ -4,12 +4,15 @@ import { integrationVideoLink, integrationVideoWaitSteps } from '../lib/showcase
 import { SHOWCASE_TAKES } from '../lib/showcase-video/takes';
 describe('video setup stays at the dev integration boundary', () => {
   it('translates every historical prime recipe without passing screenshot params into live screens', () => {
-    for (const take of SHOWCASE_TAKES)
+    for (const take of SHOWCASE_TAKES) {
       for (const link of take.primeLinks) {
         const translated = integrationVideoLink(link, 'request-one');
         expect(translated).not.toMatch(/[?&]screenshot/);
-        if (link.includes('screenshot')) expect(translated).toContain('dev/integration/video?');
+        if (link.includes('screenshot')) {
+          expect(translated).toContain('dev/integration/video?');
+        }
       }
+    }
   });
   it('preserves exact board slot and first-climb intent', () => {
     expect(integrationVideoLink('climbs?screenshotOpenFirst=1&screenshotBoardIndex=6', 'request-one')).toBe(

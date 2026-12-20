@@ -34,8 +34,12 @@ describe('frozen 2.2 provider cleanup distinguishes a warm session from initial 
           expect(local.clearedTables.filter((sql) => !sql.includes('sync_meta'))).toEqual(
             initiallyAuthenticated ? USER_TABLES.map((table) => `DELETE FROM ${table}`) : [],
           );
-          for (const table of USER_TABLES) expect(local.rowCount(table)).toBe(initiallyAuthenticated ? 0 : 1);
-          for (const table of local.boardTables) expect(local.rowCount(table)).toBe(1);
+          for (const table of USER_TABLES) {
+            expect(local.rowCount(table)).toBe(initiallyAuthenticated ? 0 : 1);
+          }
+          for (const table of local.boardTables) {
+            expect(local.rowCount(table)).toBe(1);
+          }
           expect(local.syncMetaKeys()).toEqual(
             [...(initiallyAuthenticated ? local.boardCheckpointKeys : local.checkpointKeys)].sort(),
           );

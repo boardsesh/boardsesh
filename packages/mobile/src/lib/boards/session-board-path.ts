@@ -42,6 +42,8 @@ export type SessionBoardPathSource = {
  */
 export function buildSessionBoardPath(board: SessionBoardPathSource, angleOverride?: number): string {
   const angle = angleOverride ?? board.angle;
-  if ((board.gymId != null || drivesWithoutBluetooth(board)) && board.slug) return `/b/${board.slug}/${angle}`;
+  if ((board.gymId != null || drivesWithoutBluetooth(board)) && board.slug) {
+    return `/b/${board.slug}/${angle}`;
+  }
   return buildBoardPath(board.boardType, board.layoutId, board.sizeId, board.setIds, angle);
 }

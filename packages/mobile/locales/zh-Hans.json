@@ -6,8 +6,8 @@
     "NSBluetoothPeripheralUsageDescription": "Boardsesh 使用蓝牙连接你的训练板并控制岩点的 LED 灯。",
     "NSLocalNetworkUsageDescription": "Boardsesh 会连接你网络中的 LED 控制器，点亮你的喷点墙上的岩点。",
     "NSLocationWhenInUseUsageDescription": "Boardsesh 使用你的位置信息来显示附近的训练板和岩馆，并将你添加的训练板标在地图上。",
-    "NSLocationAlwaysAndWhenInUseUsageDescription": "Boardsesh 使用你的位置信息来显示附近的训练板和岩馆，并将你添加的训练板标在地图上。",
-    "NSCameraUsageDescription": "Boardsesh 使用相机拍摄岩壁照片，让你在照片上定线。",
-    "NSPhotoLibraryUsageDescription": "Boardsesh 使用照片图库，让你选择头像、岩壁照片或反馈中附带的截图。"
+    "NSCameraUsageDescription": "Boardsesh 使用相机扫描训练板二维码，以及拍摄岩壁照片，让你在照片上定线。",
+    "NSPhotoLibraryUsageDescription": "Boardsesh 让你从图库中选择头像、岩壁照片、反馈截图或用于制作 Reel 的视频。",
+    "NSPhotoLibraryAddUsageDescription": "Boardsesh 会将你选择的卡片和贴纸保存到照片图库中。"
   }
 }

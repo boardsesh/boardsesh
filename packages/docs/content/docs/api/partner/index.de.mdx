@@ -1,0 +1,25 @@
+---
+title: "Boardsesh-API-Referenz für Apps"
+description: "Erkunde die REST-API mit Scopes und lade ihren OpenAPI-3.1-Vertrag herunter."
+---
+
+
+import { CodeSample } from '@/components/code-sample';
+import { ApiOperationIndex } from '@/components/api-page';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"Die Registrierung erfolgt auf Einladung. Frag unter support@boardsesh.com nach Zugang."} />
+
+Der Host ist https://api.boardsesh.com. /v1 verwendet ein undurchsichtiges Bearer-Token für die Resource https://api.boardsesh.com/v1. OAuth-Endpoints und Metadaten sind vom REST-Vertrag getrennt. Diese Referenz verwendet dasselbe versionierte OpenAPI-Dokument wie das Backend.
+
+Generiere einen Client oder starte die Prism-Simulation. Beispiele dienen der Veranschaulichung. Die Simulation autorisiert keine App, erneuert keine Tokens, pflegt keine Snapshots und prüft keine Eigentümerschaft. Teste diese Abläufe mit deinem Konto.
+
+<a href="/openapi-partner.json" download>OpenAPI 3.1 herunterladen</a>
+
+<CodeSample id="mock" title={"Nutze den veröffentlichten Vertrag"} />
+
+<ApiOperationIndex document="partner" lang="de" />
+
+[Entwicklerübersicht](/de/developers)
+
+[Übersicht](/de/api)

@@ -108,9 +108,20 @@ describe('authorized multiwall campaign preparation', () => {
       ),
     );
     const download = vi.fn<typeof fetch>(async (request) => {
-      const url = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+      const resolveUrl = () => {
+        if (typeof request === 'string') {
+          return request;
+        }
+        if (request instanceof URL) {
+          return request.href;
+        }
+        return request.url;
+      };
+      const url = resolveUrl();
       const wallIndex = authorizedWalls.findIndex(({ wallUuid }) => url.includes(wallUuid));
-      if (wallIndex < 0) throw new Error('Unexpected photograph URL');
+      if (wallIndex < 0) {
+        throw new Error('Unexpected photograph URL');
+      }
       return new Response(new Uint8Array(photographs[wallIndex]), { status: 200 });
     });
     await prepareIosCampaignFixturesForWalls(input, output, authorizedWalls, download);
@@ -202,7 +213,9 @@ describe('authorized multiwall campaign preparation', () => {
         boards: ['Liz', 'Kilter'],
         cpp: { target: 'spray', boardReadyText: { 'spray-liz': 'Liz' }, scenes: {} },
       };
-      if (reverse) manifest.graphql.reverse();
+      if (reverse) {
+        manifest.graphql.reverse();
+      }
       writeFileSync(join(input, 'manifest.json'), JSON.stringify(manifest));
       const originalFiles = new Map(manifest.graphql.map(({ file }) => [file, readFileSync(join(input, file))]));
       const colors = { current: '#112233', old: '#445566', full: '#778899', thumb: '#abcdef' };
@@ -217,12 +230,21 @@ describe('authorized multiwall campaign preparation', () => {
         ),
       );
       const download = vi.fn<typeof fetch>(async (request) => {
-        const url = new URL(
-          typeof request === 'string' ? request : request instanceof URL ? request.href : request.url,
-        );
+        const resolveUrl2 = () => {
+          if (typeof request === 'string') {
+            return request;
+          }
+          if (request instanceof URL) {
+            return request.href;
+          }
+          return request.url;
+        };
+        const url = new URL(resolveUrl2());
         const kind = url.pathname.split('/').at(-1)!.replace('.jpg', '');
         const bytes = photographs[kind === 'wall' ? 'current' : kind];
-        if (!bytes) throw new Error('Unexpected photo');
+        if (!bytes) {
+          throw new Error('Unexpected photo');
+        }
         return new Response(new Uint8Array(bytes), { status: 200 });
       });
       await prepareIosCampaignFixturesForWalls(input, output, [authorized], download);
@@ -230,7 +252,9 @@ describe('authorized multiwall campaign preparation', () => {
       const hero = prepared.capture!.cpp!.boardPhotoAssets!['spray-liz'];
       expect(readFileSync(join(output, hero.file))).toEqual(photographs.current);
       expect(hero.sha256).toBe(createHash('sha256').update(photographs.current).digest('hex'));
-      for (const [file, original] of originalFiles) expect(readFileSync(join(input, file))).toEqual(original);
+      for (const [file, original] of originalFiles) {
+        expect(readFileSync(join(input, file))).toEqual(original);
+      }
       const versions = JSON.parse(readFileSync(join(output, 'graphql/GetSprayWallWithVersions.json'), 'utf8')).response
         .data.sprayWall;
       expect(versions.currentVersion.id).toBe('current-version');
@@ -250,8 +274,9 @@ describe('authorized multiwall campaign preparation', () => {
       expect(render.photoFullUrl).not.toBe(render.photo.url);
       const fullEntry = prepared.static.find(({ path }) => path === new URL(render.photoFullUrl).pathname)!;
       expect(readFileSync(join(output, fullEntry.file))).toEqual(photographs.full);
-      for (const { file } of prepared.graphql)
+      for (const { file } of prepared.graphql) {
         expect(readFileSync(join(output, file), 'utf8')).not.toContain('X-Amz-Signature');
+      }
     },
   );
 
@@ -321,7 +346,16 @@ describe('authorized multiwall campaign preparation', () => {
         .jpeg()
         .toBuffer();
       const download = vi.fn<typeof fetch>(async (request) => {
-        const url = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+        const resolveUrl3 = () => {
+          if (typeof request === 'string') {
+            return request;
+          }
+          if (request instanceof URL) {
+            return request.href;
+          }
+          return request.url;
+        };
+        const url = resolveUrl3();
         return new Response(new Uint8Array(url.includes('historical') ? old : current), { status: 200 });
       });
       const original = readFileSync(join(input, `graphql/${operationName}.json`));

@@ -69,6 +69,7 @@ export {
   setSigningOut,
   isSigningOut,
   getWipeEpoch,
+  getAccountWipeEpoch,
   capturePurgeToken,
   hasPurgeLanded,
   beginScopePurge,
@@ -139,6 +140,8 @@ export type {
   ScopeDownloadCompleteReporter,
   ScopeDownloadStartInfo,
   ScopeDownloadStartReporter,
+  ScopeDownloadObservedInfo,
+  ScopeDownloadObservedReporter,
   ScopeDownloadPhaseBreakdown,
   CoverageResetInfo,
   CoverageResetReporter,
@@ -218,6 +221,7 @@ export type {
   SnapshotSource,
   SnapshotArtifactHandle,
   SnapshotDownloadOptions,
+  DownloadRequestCorrelation,
   SnapshotDownloadProgress,
   SnapshotBootstrapResult,
   SnapshotImportBatchProgress,
@@ -381,6 +385,11 @@ export {
   OFFLINE_BACKGROUND_WRITE_BUDGET_MS,
 } from './db/write-retry';
 export type { LocalWriteRetryOptions, LocalWriteRetryOutcome } from './db/write-retry';
+export {
+  runCoordinatedImmediateWrite,
+  setWriteContentionReporter,
+  type WriteContentionReport,
+} from './db/write-coordinator';
 // The background ladder's telemetry (issue #5851): the platform registers one
 // sink for contended background writes, and reads the losing write's site off a
 // lock error that escaped a sync cycle.
@@ -390,7 +399,12 @@ export type { PullWriteOutcome, PullWriteSettledReport, PullWriteSizing } from '
 // the sqlite-init retry loop (#4314) can never disagree about which failures
 // count. `classifySqliteLockError` is the same verdict plus the SQLite result
 // code, for callers that tag telemetry with it.
-export { isDatabaseLockedError, classifySqliteLockError } from './db/lock-errors';
+export {
+  isDatabaseLockedError,
+  getWriteLockSource,
+  classifySqliteLockError,
+  WriteQueueTimeoutError,
+} from './db/lock-errors';
 export type { SqliteLockClassification } from './db/lock-errors';
 
 // The other way a SQLite call fails: the native handle behind it is gone, not
@@ -406,6 +420,16 @@ export type { SqliteHandleFailure } from './db/handle-errors';
 // runtime deps and never imports an analytics client — mobile binds it in
 // packages/mobile/src/offline/offline-usage-signal.ts.
 export { createOfflineUsageSignal } from './telemetry/offline-usage-signal';
+export { createDownloadRequestTracker } from './telemetry/download-request-tracker';
+export type {
+  DownloadRequestContext,
+  DownloadRequestEvent,
+  DownloadRequestLedger,
+  DownloadRequestOutcome,
+  DownloadRequestState,
+  DownloadRequestTracker,
+  DownloadRequestTrackerOptions,
+} from './telemetry/download-request-tracker';
 export type {
   OfflineConnectivityReason,
   OfflineReadLane,
@@ -429,3 +453,19 @@ export type { OfflineBoardScope, OfflineBoardLike } from './offline-board-key';
 
 export { mirrorSavedClimb } from './sync/saved-climb-mirror';
 export { removeDeletedClimbLocally } from './sync/deleted-climb-local';
+
+// --- Durable write-delivery evidence (private first-party receipts) ------------
+export {
+  ensureOfflineWriteDeliveryJournal,
+  readOfflineWriteObservations,
+  acknowledgeOfflineWriteObservations,
+  touchOfflineWriteObservations,
+  readOfflineWriteReconciliationCandidates,
+  reconcileOfflineWrite,
+  observeOfflineWriteServerResponse,
+  markOfflineWritesSuperseded,
+} from './mutation-queue/delivery-journal';
+export type {
+  OfflineWriteEnqueueContext,
+  OfflineWriteReconciliationCandidate,
+} from './mutation-queue/delivery-journal';

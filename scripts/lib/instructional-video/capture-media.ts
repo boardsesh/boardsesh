@@ -28,11 +28,13 @@ export function extractTutorialFrames(
       rawPath,
     ]),
   ) as { streams?: { width: number; height: number }[]; format?: { duration?: string } };
-  if (encoded.streams?.[0]?.width !== geometry.width || encoded.streams?.[0]?.height !== geometry.height)
+  if (encoded.streams?.[0]?.width !== geometry.width || encoded.streams?.[0]?.height !== geometry.height) {
     throw new Error(`Capture ${takeId} encoded dimensions differ from measured screen.`);
+  }
   const rawSeconds = Number(encoded.format?.duration);
-  if (!Number.isFinite(rawSeconds) || rawSeconds <= trim)
+  if (!Number.isFinite(rawSeconds) || rawSeconds <= trim) {
     throw new Error(`Capture ${takeId} has invalid or truncated raw recording.`);
+  }
   const seconds = Math.min(rawSeconds - trim, recordedSeconds);
   command(
     env.FFMPEG_BIN ?? 'ffmpeg',

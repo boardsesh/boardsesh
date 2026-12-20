@@ -74,7 +74,9 @@ function fail(message: string): never {
 
 function nextArgument(argv: string[], index: number, flag: string): string {
   const argumentValue = argv[index + 1];
-  if (argumentValue === undefined || argumentValue.startsWith('--')) fail(`${flag} needs a value\n\n${USAGE}`);
+  if (argumentValue === undefined || argumentValue.startsWith('--')) {
+    fail(`${flag} needs a value\n\n${USAGE}`);
+  }
   return argumentValue;
 }
 
@@ -101,7 +103,9 @@ export function parseCliArguments(argv: string[]): CliOptions {
         break;
       case '--mode': {
         const requested = nextArgument(argv, index, flag);
-        if (requested !== 'replay' && requested !== 'record') fail(`--mode must be replay or record\n\n${USAGE}`);
+        if (requested !== 'replay' && requested !== 'record') {
+          fail(`--mode must be replay or record\n\n${USAGE}`);
+        }
         mode = requested;
         index += 1;
         break;
@@ -112,7 +116,9 @@ export function parseCliArguments(argv: string[]): CliOptions {
         break;
       case '--host': {
         const address = nextArgument(argv, index, flag);
-        if (address !== '127.0.0.1' && address !== '0.0.0.0') fail('--host must be 127.0.0.1 or 0.0.0.0');
+        if (address !== '127.0.0.1' && address !== '0.0.0.0') {
+          fail('--host must be 127.0.0.1 or 0.0.0.0');
+        }
         host = address;
         index += 1;
         break;
@@ -149,16 +155,24 @@ export function parseCliArguments(argv: string[]): CliOptions {
     }
   }
 
-  if (!mode) fail(`--mode is required\n\n${USAGE}`);
+  if (!mode) {
+    fail(`--mode is required\n\n${USAGE}`);
+  }
   const resolvedPort = port ?? resolveScreenshotBackendPort(process.env.BOARDSESH_SCREENSHOT_BACKEND_PORT);
   if (!Number.isInteger(resolvedPort) || resolvedPort < 0 || resolvedPort > 65535) {
     fail(`--port must be a port number, got ${resolvedPort}`);
   }
-  if (mode === 'replay' && upstream) fail('--upstream is record-only: replay never makes an outbound request');
-  if (mode === 'replay' && fresh) fail('--fresh is record-only');
+  if (mode === 'replay' && upstream) {
+    fail('--upstream is record-only: replay never makes an outbound request');
+  }
+  if (mode === 'replay' && fresh) {
+    fail('--fresh is record-only');
+  }
   // Replay writes nothing, so opting out of a rewrite there is a no-op the
   // caller would read as "the set now has real names in it".
-  if (mode === 'replay' && !pseudonymise) fail('--no-pseudonymise is record-only: replay writes no fixtures');
+  if (mode === 'replay' && !pseudonymise) {
+    fail('--no-pseudonymise is record-only: replay writes no fixtures');
+  }
 
   const fixturesArgument = fixtures ?? DEFAULT_FIXTURES_DIR;
   return {
@@ -186,8 +200,9 @@ async function main(): Promise<void> {
 
   let frozenNow = options.frozenNow;
   if (!frozenNow) {
-    if (options.mode === 'record') frozenNow = startOfSecondIso(new Date());
-    else {
+    if (options.mode === 'record') {
+      frozenNow = startOfSecondIso(new Date());
+    } else {
       // Replay reproduces the recorded run, so its frozen instant is whatever
       // the recording froze — not today.
       let manifest: ReturnType<typeof readScreenshotFixtureManifest>;
@@ -196,7 +211,9 @@ async function main(): Promise<void> {
       } catch (manifestError) {
         fail(manifestError instanceof Error ? manifestError.message : String(manifestError));
       }
-      if (!manifest) fail(`no recorded fixture set under ${options.fixturesDir} — record one first`);
+      if (!manifest) {
+        fail(`no recorded fixture set under ${options.fixturesDir} — record one first`);
+      }
       frozenNow = manifest.frozenNow;
     }
   }
@@ -231,7 +248,9 @@ async function main(): Promise<void> {
 
   let shuttingDown = false;
   const shutdown = (): void => {
-    if (shuttingDown) return;
+    if (shuttingDown) {
+      return;
+    }
     shuttingDown = true;
     void backend.close().then(() => {
       const finalStats = backend.stats();

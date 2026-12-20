@@ -52,9 +52,15 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { time?: string }) => {
-      if (key === 'devicePicker.lastConnectedAt') return `Last connected ${options?.time ?? ''}`;
-      if (key === 'devicePicker.lastConnected') return 'Last connected board';
-      if (key === 'devicePicker.unknownDevice') return 'Unknown device';
+      if (key === 'devicePicker.lastConnectedAt') {
+        return `Last connected ${options?.time ?? ''}`;
+      }
+      if (key === 'devicePicker.lastConnected') {
+        return 'Last connected board';
+      }
+      if (key === 'devicePicker.unknownDevice') {
+        return 'Unknown device';
+      }
       return key;
     },
   }),
@@ -232,6 +238,19 @@ describe('DeviceCard', () => {
     expect(getByText('Tension')).not.toBeNull();
     expect(container.querySelector('[data-board-image="kilter"]')).toBeNull();
     expect(container.querySelector('[data-icon="boards"]')).not.toBeNull();
+  });
+
+  it.each(['QB_020099000004', 'QBB_020099000004'])('shows %s as Quantum while Kilter is selected', (name) => {
+    const { container, getByText } = render(
+      <DeviceCard
+        device={{ deviceId: 'quantum-controller', name, rssi: -50 }}
+        onSelect={vi.fn()}
+        currentBoardConfig={{ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' }}
+      />,
+    );
+
+    expect(getByText('Quantum Board')).not.toBeNull();
+    expect(container.querySelector('[data-board-image="kilter"]')).toBeNull();
   });
 
   it('drops empty set-ID segments instead of rendering with a bogus set 0', async () => {

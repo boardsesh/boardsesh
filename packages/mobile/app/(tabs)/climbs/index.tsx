@@ -12,6 +12,7 @@ import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { View, StyleSheet, RefreshControl, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { type FlashListRef } from '@shopify/flash-list';
+import type { SearchBarCommands } from 'react-native-screens';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -20,6 +21,8 @@ import type { Climb, BoardName } from '@boardsesh/shared-schema';
 import { isNetworkError, isServerUnavailableError } from '@boardsesh/offline-sync/error-classification';
 import { toClimbSearchInput, mergeBoardFilters } from '@boardsesh/climb-filters';
 import { boardSupportsMirroring, getBoardCapabilities } from '@boardsesh/board-config';
+import { buildOccupiedPlacementIndexFromSnapshot } from '@boardsesh/board-layers';
+import { useBoardPresenceLayers } from '@boardsesh/board-presence-react';
 import { ClimbProgressProvider, type ClimbProgressTarget } from '../../../src/providers/climb-progress-provider';
 import { ActiveAwareClimbListRow } from '../../../src/components/ActiveAwareClimbListRow';
 import { ClimbListRowSkeleton } from '../../../src/components/ClimbListRowSkeleton';
@@ -80,6 +83,8 @@ import { useClimbsOnboarding } from '../../../src/hooks/climbs/use-climbs-onboar
 import { useClimbBoardPrewarming } from '../../../src/hooks/climbs/use-climb-board-prewarming';
 import { useClimbSearchAnalytics } from '../../../src/hooks/climbs/use-climb-search-analytics';
 import { useClimbSearchActivation } from '../../../src/hooks/climbs/use-climb-search-activation';
+import { useClimbsTabBarSearchField } from '../../../src/hooks/climbs/use-climbs-tab-bar-search-field';
+import { useClimbsTabBarSearch } from '../../../src/hooks/use-climbs-tab-bar-search';
 
 const PAGE_SIZE = 30;
 // Any part of a row on screen counts: this feeds pagination and thumbnail
@@ -136,7 +141,14 @@ function ClimbListInner() {
     () => (hasBoardConfig ? { boardName, layoutId, sizeId, setIds, angle } : null),
     [hasBoardConfig, boardName, layoutId, sizeId, setIds, angle],
   );
-  const searchSession = useClimbsSearchSession(boardConfig);
+  const tabBarSearch = useClimbsTabBarSearch();
+  // The bar's native search field, once it mounts. A second tap on the tab focuses it.
+  const tabBarFieldRef = useRef<SearchBarCommands>(null);
+  const focusTabBarField = useCallback(() => tabBarFieldRef.current?.focus(), []);
+  const searchSession = useClimbsSearchSession(boardConfig, {
+    tabBarSearch,
+    onTabBarSearchReselect: focusTabBarField,
+  });
   const {
     filters,
     boardFilters,
@@ -154,6 +166,10 @@ function ClimbListInner() {
     handleLiveFilterSelectionChange,
     handleSheetNameChange,
     handleSheetClearName,
+    handleClearName,
+    handleBarNameChange,
+    handleBarNameSubmit,
+    readPendingName,
     handleOpenFilters,
     handleOpenFiltersFromEmpty,
     recentFilters,
@@ -231,6 +247,8 @@ function ClimbListInner() {
   // difficulty sort is active — `toClimbSearchInput` owns that scoping — so an
   // unfiltered browse is unaffected and stays Redis-cacheable.
   const personalGrades = usePersonalGradesActive();
+  const boardLayers = useBoardPresenceLayers();
+  const occupiedPlacements = useMemo(() => buildOccupiedPlacementIndexFromSnapshot(boardLayers), [boardLayers]);
   const searchInput = useMemo(
     () =>
       mergeBoardFilters(
@@ -241,8 +259,20 @@ function ClimbListInner() {
           { name, personalGrades },
         ),
         queryBoardFilters,
+        occupiedPlacements,
       ),
-    [boardName, layoutId, sizeId, setIds, angle, name, queryFilters, queryBoardFilters, personalGrades],
+    [
+      boardName,
+      layoutId,
+      sizeId,
+      setIds,
+      angle,
+      name,
+      queryFilters,
+      queryBoardFilters,
+      personalGrades,
+      occupiedPlacements,
+    ],
   );
   const {
     data: searchPages,
@@ -298,7 +328,9 @@ function ClimbListInner() {
     const climbs: Climb[] = [];
     for (const page of searchPages?.pages ?? []) {
       for (const climb of page.climbs) {
-        if (seenUuids.has(climb.uuid)) continue;
+        if (seenUuids.has(climb.uuid)) {
+          continue;
+        }
         seenUuids.add(climb.uuid);
         climbs.push(climb);
       }
@@ -344,6 +376,7 @@ function ClimbListInner() {
   });
   const { handleClimbPress, handlePlayNext, handleOpenClimbActions, handleOpenAddToPlaylist } =
     useClimbSearchActivation({
+      occupiedPlacements,
       filters,
       boardFilters,
       name,
@@ -382,8 +415,15 @@ function ClimbListInner() {
 
   const handleCreateClimb = useCallback(() => {
     router.push({
-      pathname: '/(tabs)/climbs/create',
-      params: { boardName, layoutId: String(layoutId), sizeId: String(sizeId), setIds, angle: String(angle) },
+      pathname: '/create-climb',
+      params: {
+        boardName,
+        layoutId: String(layoutId),
+        sizeId: String(sizeId),
+        setIds,
+        angle: String(angle),
+        source: 'climbs_menu',
+      },
     });
   }, [router, boardName, layoutId, sizeId, setIds, angle]);
 
@@ -468,12 +508,27 @@ function ClimbListInner() {
     [isFetchingNextPage, listBottomSpacerStyle, rowsTrackDirections, listColumns],
   );
 
+  // When Climbs is the bar's search tab, iOS moves this screen's search
+  // controller into the tab bar: the climb-name field the climber types in there.
+  const tabBarSearchField = useClimbsTabBarSearchField({
+    enabled: tabBarSearch,
+    fieldRef: tabBarFieldRef,
+    placeholder: t('search.placeholders.climbs'),
+    name,
+    searchReady,
+    readPendingName,
+    onChangeText: handleBarNameChange,
+    onSubmit: handleBarNameSubmit,
+    onClear: handleClearName,
+    onFocus: handleDismissGradePopover,
+  });
   // NativeRootHeader owns the native header; Material hides it for its own app bar.
-  const stackOptions = useMemo(
-    () =>
-      nativeRootHeader ? {} : { headerShown: false, headerLargeTitle: false, title: tCommon('mobile.nav.climbs') },
-    [nativeRootHeader, tCommon],
-  );
+  const stackOptions = useMemo(() => {
+    if (!nativeRootHeader) {
+      return { headerShown: false, headerLargeTitle: false, title: tCommon('mobile.nav.climbs') };
+    }
+    return tabBarSearchField ? { headerSearchBarOptions: tabBarSearchField } : {};
+  }, [nativeRootHeader, tCommon, tabBarSearchField]);
 
   const renderClimbItem = useCallback(
     ({ item: climb }: { item: Climb }) => (
@@ -646,6 +701,33 @@ function ClimbListInner() {
   const offlineCatalogMissing = offlineNoCatalog && offlineCatalog === 'missing';
   const offlineCatalogQueued = offlineNoCatalog && offlineCatalog === 'queued';
 
+  const resolveStatus = () => {
+    if (showInitialSkeletons) {
+      return 'loading' as const;
+    }
+    if (climbSearchError instanceof FollowedAuthorsUnavailableError) {
+      return 'authors-sync' as const;
+    }
+    if (isClimbsError && !noUsableConnection) {
+      return 'error' as const;
+    }
+    if (offlineFilterUnavailable) {
+      return 'offline-filter' as const;
+    }
+    if (offlineCatalogMissing) {
+      return 'offline-missing' as const;
+    }
+    if (offlineCatalogQueued) {
+      return 'offline-queued' as const;
+    }
+    if (isUnsetWall) {
+      return 'unset-wall' as const;
+    }
+    if (isEmpty) {
+      return 'empty' as const;
+    }
+    return null;
+  };
   return (
     <>
       <Stack.Screen options={stackOptions} />
@@ -692,25 +774,7 @@ function ClimbListInner() {
               ListFooterComponent: listFooter,
               ListEmptyComponent: (
                 <ClimbsEmptyState
-                  status={
-                    showInitialSkeletons
-                      ? 'loading'
-                      : climbSearchError instanceof FollowedAuthorsUnavailableError
-                        ? 'authors-sync'
-                        : isClimbsError && !noUsableConnection
-                          ? 'error'
-                          : offlineFilterUnavailable
-                            ? 'offline-filter'
-                            : offlineCatalogMissing
-                              ? 'offline-missing'
-                              : offlineCatalogQueued
-                                ? 'offline-queued'
-                                : isUnsetWall
-                                  ? 'unset-wall'
-                                  : isEmpty
-                                    ? 'empty'
-                                    : null
-                  }
+                  status={resolveStatus()}
                   loadingContent={
                     <ClimbListSkeletonRows
                       count={INITIAL_SKELETON_ROW_COUNT}
@@ -788,6 +852,7 @@ function ClimbListInner() {
                   boardConfig={boardConfig}
                   currentFilters={filters}
                   currentBoardFilters={boardFilters}
+                  occupiedPlacements={occupiedPlacements}
                   searchName={name}
                   lastUsedGradeId={lastUsedGrade}
                   onSelectionChange={handleLiveFilterSelectionChange}

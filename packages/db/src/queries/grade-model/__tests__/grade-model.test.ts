@@ -13,6 +13,7 @@ import {
 import {
   buildEchoRatesSql,
   buildSigmaWithinSql,
+  coefficientModelMatches,
   estimateAngleSurface,
   estimateBoardOffsets,
   estimateEchoFractions,
@@ -107,6 +108,28 @@ void describe('gradeBandForDifficulty', () => {
     assert.equal(gradeBandForDifficulty(25), 'v9+');
     assert.equal(gradeBandForDifficulty(null), 'v3-5');
   });
+  void test('keeps fractional crowd means below the next band boundary', () => {
+    assert.equal(gradeBandForDifficulty(15.5), 'v0-2');
+    assert.equal(gradeBandForDifficulty(15.999), 'v0-2');
+    assert.equal(gradeBandForDifficulty(20.5), 'v3-5');
+    assert.equal(gradeBandForDifficulty(20.999), 'v3-5');
+    assert.equal(gradeBandForDifficulty(24.5), 'v6-8');
+    assert.equal(gradeBandForDifficulty(24.999), 'v6-8');
+    assert.equal(gradeBandForDifficulty(25), 'v9+');
+    assert.equal(gradeBandForDifficulty(Number.NaN), 'v3-5');
+    assert.equal(gradeBandForDifficulty(Number.POSITIVE_INFINITY), 'v3-5');
+    assert.equal(gradeBandForDifficulty(Number.NEGATIVE_INFINITY), 'v3-5');
+  });
+});
+
+void describe('coefficientModelMatches', () => {
+  void test('requires an explicit matching model version before reusing frozen coefficients', () => {
+    assert.equal(coefficientModelMatches({ modelVersion: 'v2.2' }, 'v2.2'), true);
+    assert.equal(coefficientModelMatches({ modelVersion: 'v2.1' }, 'v2.2'), false);
+    assert.equal(coefficientModelMatches({}, 'v2.2'), false);
+    assert.equal(coefficientModelMatches(null, 'v2.2'), false);
+    assert.equal(coefficientModelMatches('v2.2', 'v2.2'), false);
+  });
 });
 
 void describe('effectiveN', () => {
@@ -118,6 +141,24 @@ void describe('effectiveN', () => {
 });
 
 void describe('crossAnglePrior', () => {
+  void test('uses the neighboring grade band for fractional pooled display grades', () => {
+    const coefficients = makeCoefficients({
+      angleOffset: {
+        kilter: {
+          'v3-5': { 20: -1, 40: 0 },
+          'v9+': { 20: -4, 40: 0 },
+        },
+      },
+    });
+    const target = observation({ angle: 40, displayDifficulty: 20.5 });
+    const sibling = observation({
+      angle: 20,
+      difficultyAverage: 19.5,
+      displayDifficulty: 20.5,
+      ascensionistCount: 100,
+    });
+    assert.equal(crossAnglePrior(target, [sibling], coefficients), 20.5);
+  });
   void test('transports sibling means through the angle surface', () => {
     const coefficients = makeCoefficients();
     // Sibling at 20° reads 18.0; surface says 20° sits −1 from climb mean and
@@ -148,6 +189,63 @@ void describe('crossAnglePrior', () => {
 });
 
 void describe('computePosteriorGrade', () => {
+  void test('preserves observed-angle pooling strength without inflating missing-angle intervals', () => {
+    const coefficients = makeCoefficients();
+    const sibling = observation({ angle: 20, difficultyAverage: 18, displayDifficulty: 18, ascensionistCount: 1000 });
+    const target = observation({ angle: 50, difficultyAverage: 22, displayDifficulty: 22, ascensionistCount: 5 });
+    const observed = computePosteriorGrade(target, [sibling], coefficients);
+    const samplingVariance = 0.8 ** 2 / effectiveN(1000, 0.8);
+    const priorVariance = 4 + samplingVariance;
+    const observationVariance = 0.8 ** 2 / effectiveN(5, 0.8);
+    assert.ok(
+      Math.abs(
+        observed.localGrade! - (priorVariance * 22 + observationVariance * 20) / (priorVariance + observationVariance),
+      ) < 1e-9,
+    );
+    assert.ok(
+      Math.abs(observed.postSd! ** 2 - (priorVariance * observationVariance) / (priorVariance + observationVariance)) <
+        1e-9,
+    );
+
+    const projected = computePosteriorGrade(
+      { ...target, difficultyAverage: null, ascensionistCount: 0 },
+      [sibling],
+      coefficients,
+    );
+    assert.equal(projected.localGrade, 20);
+    assert.ok(Math.abs(projected.postSd! ** 2 - (0.25 + samplingVariance)) < 1e-9);
+  });
+
+  void test('leaves observed-angle pooling on other boards at its fitted variance', () => {
+    const coefficients = makeCoefficients();
+    coefficients.sigmaWithin.moonboard = coefficients.sigmaWithin.kilter;
+    coefficients.tauSquared.moonboard = coefficients.tauSquared.kilter;
+    coefficients.angleOffset.moonboard = coefficients.angleOffset.kilter;
+    coefficients.echoFraction.moonboard = coefficients.echoFraction.kilter;
+    const target = observation({
+      boardType: 'moonboard',
+      angle: 50,
+      difficultyAverage: 22,
+      displayDifficulty: 22,
+      ascensionistCount: 5,
+    });
+    const sibling = observation({
+      boardType: 'moonboard',
+      angle: 20,
+      difficultyAverage: 18,
+      displayDifficulty: 18,
+      ascensionistCount: 1000,
+    });
+    const result = computePosteriorGrade(target, [sibling], coefficients);
+    const priorVariance = 0.25 + 0.8 ** 2 / effectiveN(1000, 0.8);
+    const observationVariance = 0.8 ** 2 / effectiveN(5, 0.8);
+    assert.ok(
+      Math.abs(
+        result.localGrade! - (priorVariance * 22 + observationVariance * 20) / (priorVariance + observationVariance),
+      ) < 1e-9,
+    );
+  });
+
   void test('regime 1: blends crowd mean with cross-angle prior', () => {
     const coefficients = makeCoefficients();
     const target = observation({
@@ -481,6 +579,31 @@ void describe('estimateAngleSurface', () => {
 });
 
 void describe('estimateTauSquared', () => {
+  void test('normalizes bigint counts and uses the fractional band when pooling multiple siblings', () => {
+    const rows: TauSampleRow[] = [];
+    for (let climbIndex = 0; climbIndex < 40; climbIndex++) {
+      const noise = climbIndex % 2 === 0 ? 0.1 : -0.1;
+      for (const angle of [20, 40, 50]) {
+        rows.push({
+          board_type: 'kilter',
+          climb_uuid: `climb-${climbIndex}`,
+          angle,
+          difficulty_average: 20.5 + (angle - 40) / 10 + noise * (angle === 40 ? 1 : -1),
+          display_difficulty: 20.5,
+          ascensionist_count: angle === 40 ? 50 : 100,
+        });
+      }
+    }
+    const surface = { kilter: { 'v3-5': { 20: -2, 40: 0, 50: 1 } } };
+    const numeric = estimateTauSquared(rows, surface);
+    const fromPostgres = estimateTauSquared(
+      rows.map((row) => ({ ...row, ascensionist_count: String(row.ascensionist_count) })),
+      surface,
+    );
+    assert.deepEqual(fromPostgres, numeric);
+    assert.ok(numeric.kilter['v3-5'] < 0.2);
+  });
+
   void test('measures leave-one-angle-out residual variance', () => {
     // Two-angle climbs where 40° and 50° agree through a zero surface, plus
     // controlled residual spread.

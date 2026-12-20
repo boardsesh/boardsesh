@@ -76,7 +76,9 @@ const INPUT_SCHEMAS = {
 };
 function validateActualInput(name: string, variables: Record<string, unknown>): void {
   const schema = INPUT_SCHEMAS[name as keyof typeof INPUT_SCHEMAS];
-  if (schema) expect(schema.safeParse(variables.input)).toMatchObject({ success: true });
+  if (schema) {
+    expect(schema.safeParse(variables.input)).toMatchObject({ success: true });
+  }
 }
 function testUuid(index: number): string {
   return `cccccccc-cccc-4ccc-8ccc-${String(index).padStart(12, '0')}`;
@@ -378,8 +380,12 @@ function sprayRenameHarness(variantIndex = 0) {
     const name = getOperationAST(parse(query))?.name?.value ?? '';
     validateActualInput(name, variables);
     calls.push({ name, variables });
-    if (name === 'GetBoardBySlug') return { boardBySlug: variables.slug === board.slug ? board : null } as T;
-    if (name === 'GetSprayWallWithVersions') return { sprayWall: wall } as T;
+    if (name === 'GetBoardBySlug') {
+      return { boardBySlug: variables.slug === board.slug ? board : null } as T;
+    }
+    if (name === 'GetSprayWallWithVersions') {
+      return { sprayWall: wall } as T;
+    }
     if (name === 'GetMyBoards') {
       if (behavior.failAfterSprayRename) {
         behavior.failAfterSprayRename = false;
@@ -446,14 +452,30 @@ describe('genuine marketing climb and account coverage', () => {
     const board = manufacturerHarness().owned[0];
     const wall = genuineClimb(board);
     const candidate = { ...wall, uuid: testUuid(7900), name: 'Different problem' };
-    if (failure === 'same-id') candidate.uuid = wall.uuid;
-    if (failure === 'foreign-layout') candidate.layoutId = board.layoutId + 1;
-    if (failure === 'foreign-family') candidate.boardType = 'tension';
-    if (failure === 'wrong-angle') candidate.angle += 10;
-    if (failure === 'incompatible-size') candidate.compatibleSizeIds = [board.sizeId + 1];
-    if (failure === 'missing-holds') candidate.missingHoldCount = 1;
-    if (failure === 'no-frames') candidate.frames = '';
-    if (failure === 'invalid-id') candidate.uuid = 'invented-id';
+    if (failure === 'same-id') {
+      candidate.uuid = wall.uuid;
+    }
+    if (failure === 'foreign-layout') {
+      candidate.layoutId = board.layoutId + 1;
+    }
+    if (failure === 'foreign-family') {
+      candidate.boardType = 'tension';
+    }
+    if (failure === 'wrong-angle') {
+      candidate.angle += 10;
+    }
+    if (failure === 'incompatible-size') {
+      candidate.compatibleSizeIds = [board.sizeId + 1];
+    }
+    if (failure === 'missing-holds') {
+      candidate.missingHoldCount = 1;
+    }
+    if (failure === 'no-frames') {
+      candidate.frames = '';
+    }
+    if (failure === 'invalid-id') {
+      candidate.uuid = 'invented-id';
+    }
     expect(selectCppAccessoryClimb(board, [wall, candidate], wall.uuid)).toBeUndefined();
   });
 
@@ -487,8 +509,9 @@ describe('genuine marketing climb and account coverage', () => {
         if (
           (variables.input as { boardName: string; sizeId: number }).boardName === 'kilter' &&
           (variables.input as { sizeId: number }).sizeId === harness.owned[0].sizeId
-        )
+        ) {
           result.searchClimbs.climbs = result.searchClimbs.climbs.slice(0, 1);
+        }
       }
       return response;
     };
@@ -618,10 +641,15 @@ describe('genuine marketing climb and account coverage', () => {
       harness.options.apply = true;
       const variant = readCppPage('kilter').primaryBoard;
       const boundId = testUuid(991);
-      if (kind === 'explicit') harness.options.bindings = { [variant.id]: boundId };
-      else harness.options.checkpoint.boards[variant.id] = { uuid: boundId };
+      if (kind === 'explicit') {
+        harness.options.bindings = { [variant.id]: boundId };
+      } else {
+        harness.options.checkpoint.boards[variant.id] = { uuid: boundId };
+      }
       for (const row of [undefined, { ...harness.owned[0], uuid: boundId, sizeId: 999 }]) {
-        if (row) harness.owned.push(row);
+        if (row) {
+          harness.owned.push(row);
+        }
         const result = await bootstrapCppScenario(harness.options);
         expect(result.blockers).toContainEqual(
           expect.stringContaining('unavailable or has another owner/configuration'),
@@ -694,8 +722,9 @@ describe('genuine marketing climb and account coverage', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'CreateBoard')
+      if (getOperationAST(parse(query))?.name?.value === 'CreateBoard') {
         harness.owned.at(-1)!.name = 'Unrelated private resource';
+      }
       return response;
     };
     await expect(bootstrapCppScenario(harness.options)).rejects.toThrow('nameMatchesExpected=false');
@@ -772,7 +801,9 @@ describe('genuine marketing climb and account coverage', () => {
           ({ board }) =>
             board.boardType === input.boardName && board.layoutId === input.layoutId && board.sizeId === input.sizeId,
         );
-        if (source) return { searchClimbs: { climbs: source.climbs } } as T;
+        if (source) {
+          return { searchClimbs: { climbs: source.climbs } } as T;
+        }
       }
       return request<T>(query, variables);
     };
@@ -837,10 +868,11 @@ describe('genuine marketing climb and account coverage', () => {
       { compatibleSizeIds: [999] },
       { missingHoldCount: 1 },
       { uuid: 'fabricated' },
-    ])
+    ]) {
       expect(
         selectCppHeroClimbs([{ variantId: 'moon', board, climbs: [{ ...candidate, ...invalid }] }]),
       ).toBeUndefined();
+    }
     const invalidRows = Array.from({ length: 10 }, () => ({ ...candidate, frames: '' }));
     expect(selectCppHeroClimbs([{ variantId: 'moon', board, climbs: [...invalidRows, candidate] }])).toBeUndefined();
     expect(() =>
@@ -860,7 +892,9 @@ describe('genuine marketing climb and account coverage', () => {
       expect(validate(API_SCHEMA, parse(query))).toEqual([]);
       const name = getOperationAST(parse(query))?.name?.value ?? '';
       calls.push({ name, variables });
-      if (name === 'CppBootstrapProfile') return { profile: { ...profile } } as T;
+      if (name === 'CppBootstrapProfile') {
+        return { profile: { ...profile } } as T;
+      }
       validateActualInput(name, variables);
       expect(variables.input).toEqual({ displayName: 'Liz' });
       profile.displayName = 'Liz';
@@ -975,11 +1009,21 @@ describe('verified spray wall names', () => {
       const harness = sprayRenameHarness();
       harness.originalBoard.name = harness.variant.selector;
       harness.originalWall.board = { ...harness.originalBoard };
-      if (failure === 'board-public') harness.originalBoard.isPublic = true;
-      if (failure === 'wall-public') harness.originalWall.board.isPublic = true;
-      if (failure === 'board-uneditable') harness.originalBoard.canEdit = false;
-      if (failure === 'wall-uneditable') harness.originalWall.board.canEdit = false;
-      if (failure === 'foreign-owner') harness.originalWall.board.ownerId = testUuid(900);
+      if (failure === 'board-public') {
+        harness.originalBoard.isPublic = true;
+      }
+      if (failure === 'wall-public') {
+        harness.originalWall.board.isPublic = true;
+      }
+      if (failure === 'board-uneditable') {
+        harness.originalBoard.canEdit = false;
+      }
+      if (failure === 'wall-uneditable') {
+        harness.originalWall.board.canEdit = false;
+      }
+      if (failure === 'foreign-owner') {
+        harness.originalWall.board.ownerId = testUuid(900);
+      }
       const result = await ensureSprayBoardName(
         harness.options,
         harness.variant,
@@ -1086,9 +1130,15 @@ describe('verified spray wall names', () => {
     'refuses metadata writes when %s verification fails',
     async (failure) => {
       const harness = sprayRenameHarness();
-      if (failure === 'owner') harness.originalWall.board.ownerId = testUuid(900);
-      if (failure === 'public') harness.originalWall.board.isPublic = true;
-      if (failure === 'holds') harness.originalWall.holdCount = 0;
+      if (failure === 'owner') {
+        harness.originalWall.board.ownerId = testUuid(900);
+      }
+      if (failure === 'public') {
+        harness.originalWall.board.isPublic = true;
+      }
+      if (failure === 'holds') {
+        harness.originalWall.holdCount = 0;
+      }
       const result = await ensureSprayBoardName(
         harness.options,
         harness.variant,
@@ -1139,13 +1189,15 @@ describe('CPP account/bootstrap safety', () => {
       expect(validate(API_SCHEMA, parse(query))).toEqual([]);
       const name = getOperationAST(parse(query))?.name?.value ?? '';
       calls.push(name);
-      if (name === 'GetMyBoards')
+      if (name === 'GetMyBoards') {
         return { myBoards: { boards: [...harness.owned, ...sprayBoards], hasMore: false } } as T;
-      if (name === 'GetMySprayWalls')
+      }
+      if (name === 'GetMySprayWalls') {
         return {
           mySprayWalls: sprayBoards.map((board) => ({ uuid: board.uuid, board, currentVersion: null, holdCount: 0 })),
         } as T;
-      if (name === 'GetMySprayWallLifecycle')
+      }
+      if (name === 'GetMySprayWallLifecycle') {
         return {
           mySprayWalls: sprayBoards.map((board) => ({
             uuid: board.uuid,
@@ -1153,6 +1205,7 @@ describe('CPP account/bootstrap safety', () => {
             board: { uuid: board.uuid, name: board.name },
           })),
         } as T;
+      }
       throw new Error(`Unexpected action after capacity preflight: ${name}`);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1190,11 +1243,16 @@ describe('CPP account/bootstrap safety', () => {
     harness.options.transport.bytes = async () => original;
     harness.options.transport.request = async <T>(query: string): Promise<T> => {
       const name = getOperationAST(parse(query))?.name?.value ?? '';
-      if (name === 'GetMyBoards')
+      if (name === 'GetMyBoards') {
         return { myBoards: { boards: [...harness.owned, ...sprayBoards], hasMore: false } } as T;
-      if (name === 'GetMySprayWalls') return { mySprayWalls: walls } as T;
-      if (name === 'GetBoardBySlug') return { boardBySlug: sprayBoards[0] } as T;
-      if (name === 'GetMySprayWallLifecycle')
+      }
+      if (name === 'GetMySprayWalls') {
+        return { mySprayWalls: walls } as T;
+      }
+      if (name === 'GetBoardBySlug') {
+        return { boardBySlug: sprayBoards[0] } as T;
+      }
+      if (name === 'GetMySprayWallLifecycle') {
         return {
           mySprayWalls: sprayBoards.map((board, index) => ({
             uuid: board.uuid,
@@ -1202,9 +1260,16 @@ describe('CPP account/bootstrap safety', () => {
             board: { uuid: board.uuid, name: board.name },
           })),
         } as T;
-      if (name === 'GetSprayWallWithVersions') return { sprayWall: walls[0] } as T;
-      if (name === 'CppBootstrapProfile') return { profile: { id: ACCOUNT, displayName: 'Liz', avatarUrl: null } } as T;
-      if (name === 'SearchClimbs') return { searchClimbs: { climbs: [] } } as T;
+      }
+      if (name === 'GetSprayWallWithVersions') {
+        return { sprayWall: walls[0] } as T;
+      }
+      if (name === 'CppBootstrapProfile') {
+        return { profile: { id: ACCOUNT, displayName: 'Liz', avatarUrl: null } } as T;
+      }
+      if (name === 'SearchClimbs') {
+        return { searchClimbs: { climbs: [] } } as T;
+      }
       throw new Error(`Unexpected action ${name}`);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1249,7 +1314,7 @@ describe('CPP account/bootstrap safety', () => {
         const input = variables.input as { limit: number; offset: number };
         offsets.push(input.offset);
         expect(input.limit).toBe(50);
-        if (input.offset === 0)
+        if (input.offset === 0) {
           return {
             myBoards: {
               boards: Array.from({ length: 50 }, (_, index) => ({
@@ -1260,6 +1325,7 @@ describe('CPP account/bootstrap safety', () => {
               hasMore: true,
             },
           } as T;
+        }
       }
       return originalRequest<T>(query, variables);
     };
@@ -1278,7 +1344,9 @@ describe('CPP account/bootstrap safety', () => {
       query: string,
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
-      if (getOperationAST(parse(query))?.name?.value === 'BoardLiveSessions') return { boardLiveSessions: [] } as T;
+      if (getOperationAST(parse(query))?.name?.value === 'BoardLiveSessions') {
+        return { boardLiveSessions: [] } as T;
+      }
       return originalRequest<T>(query, variables);
     };
     // The new primary goes last in the roster; return its genuine history and queue.
@@ -1296,8 +1364,9 @@ describe('CPP account/bootstrap safety', () => {
       return previousRequest<T>(query, variables);
     };
     harness.join.mockImplementation(async (variables: { initialQueue: Array<{ uuid: string; climb: ClimbInput }> }) => {
-      for (const item of variables.initialQueue)
+      for (const item of variables.initialQueue) {
         expect(ClimbQueueItemSchema.safeParse(item)).toMatchObject({ success: true });
+      }
       return { queue: variables.initialQueue };
     });
     const result = await bootstrapCppScenario(harness.options);
@@ -1556,7 +1625,9 @@ describe('CPP account/bootstrap safety', () => {
       const harness = manufacturerHarness();
       harness.options.apply = true;
       const primary = harness.owned[0];
-      if (failure === 'missing-slug') primary.slug = undefined;
+      if (failure === 'missing-slug') {
+        primary.slug = undefined;
+      }
       const request = harness.options.transport.request;
       harness.options.transport.request = async <T>(
         query: string,
@@ -1564,10 +1635,18 @@ describe('CPP account/bootstrap safety', () => {
       ): Promise<T> => {
         if (getOperationAST(parse(query))?.name?.value === 'GetBoardBySlug') {
           const namedBoard = { ...primary };
-          if (failure === 'other-uuid') namedBoard.uuid = testUuid(989);
-          if (failure === 'foreign-owner') namedBoard.ownerId = testUuid(989);
-          if (failure === 'public') namedBoard.isPublic = true;
-          if (failure === 'geometry') namedBoard.sizeId += 1;
+          if (failure === 'other-uuid') {
+            namedBoard.uuid = testUuid(989);
+          }
+          if (failure === 'foreign-owner') {
+            namedBoard.ownerId = testUuid(989);
+          }
+          if (failure === 'public') {
+            namedBoard.isPublic = true;
+          }
+          if (failure === 'geometry') {
+            namedBoard.sizeId += 1;
+          }
           return { boardBySlug: namedBoard } as T;
         }
         return request<T>(query, variables);
@@ -1612,8 +1691,12 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const operation = getOperationAST(parse(query))?.name?.value;
-      if (operation === 'GetMySprayWallLifecycle') return { mySprayWalls: [] } as T;
-      if (operation === 'GetBoardBySlug') return { boardBySlug: { ...primary, sizeId: 48 } } as T;
+      if (operation === 'GetMySprayWallLifecycle') {
+        return { mySprayWalls: [] } as T;
+      }
+      if (operation === 'GetBoardBySlug') {
+        return { boardBySlug: { ...primary, sizeId: 48 } } as T;
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1634,8 +1717,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'CreateSession')
+      if (getOperationAST(parse(query))?.name?.value === 'CreateSession') {
         harness.session.boardPath = '/b/owned-primary/0';
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1654,11 +1738,21 @@ describe('CPP account/bootstrap safety', () => {
     async (failure) => {
       const harness = manufacturerHarness();
       harness.options.apply = true;
-      if (failure === 'missing') harness.session.listed = false;
-      if (failure === 'foreign') harness.session.createdByUserId = testUuid(900);
-      if (failure === 'configuration') harness.session.boardPath = '/kilter/1/10/1,20/0';
-      if (failure === 'public') harness.session.isPublic = true;
-      if (failure === 'unavailable') harness.session.status = null;
+      if (failure === 'missing') {
+        harness.session.listed = false;
+      }
+      if (failure === 'foreign') {
+        harness.session.createdByUserId = testUuid(900);
+      }
+      if (failure === 'configuration') {
+        harness.session.boardPath = '/kilter/1/10/1,20/0';
+      }
+      if (failure === 'public') {
+        harness.session.isPublic = true;
+      }
+      if (failure === 'unavailable') {
+        harness.session.status = null;
+      }
       const result = await bootstrapCppScenario(harness.options);
       expect(result.scenario).toBeUndefined();
       expect(result.blockers).toContainEqual(expect.stringContaining('saved session binding rejected (reason='));
@@ -1801,7 +1895,7 @@ describe('CPP account/bootstrap safety', () => {
         input?.boardName === actualPrimary.boardType &&
         input.layoutId === actualPrimary.layoutId &&
         input.sizeId === actualPrimary.sizeId
-      )
+      ) {
         return {
           searchClimbs: {
             climbs: [
@@ -1810,6 +1904,7 @@ describe('CPP account/bootstrap safety', () => {
             ],
           },
         } as T;
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1876,8 +1971,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'PrivacySettings')
+      if (getOperationAST(parse(query))?.name?.value === 'PrivacySettings') {
         return { privacySettings: { enabled: false, privacyRevision: 0 } } as T;
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1907,8 +2003,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'PrivacySettings')
+      if (getOperationAST(parse(query))?.name?.value === 'PrivacySettings') {
         return { privacySettings: { enabled: false, privacyRevision } } as T;
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1936,7 +2033,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') return { contentAudience } as T;
+      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') {
+        return { contentAudience } as T;
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1957,7 +2056,9 @@ describe('CPP account/bootstrap safety', () => {
       query: string,
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
-      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') throw new Error('Policy read unavailable');
+      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') {
+        throw new Error('Policy read unavailable');
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -1978,8 +2079,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience')
+      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') {
         return { contentAudience: { audience: 'public', isExplicit: true, canEdit: true } } as T;
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -2004,8 +2106,9 @@ describe('CPP account/bootstrap safety', () => {
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
       const response = await request<T>(query, variables);
-      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience')
+      if (getOperationAST(parse(query))?.name?.value === 'ContentAudience') {
         return { contentAudience: { audience: 'public', isExplicit: true, canEdit: true } } as T;
+      }
       return response;
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -2158,8 +2261,9 @@ describe('genuine grouped logbook coverage', () => {
       query: string,
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
-      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed')
+      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed') {
         return { userGroupedAscentsFeed: { groups: [{ items: [primaryAttempt, otherSizeFlash] }] } } as T;
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -2190,8 +2294,9 @@ describe('genuine grouped logbook coverage', () => {
       query: string,
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
-      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed')
+      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed') {
         return { userGroupedAscentsFeed: { groups: [] } } as T;
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);
@@ -2213,12 +2318,13 @@ describe('genuine grouped logbook coverage', () => {
       query: string,
       variables: Record<string, unknown> = {},
     ): Promise<T> => {
-      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed')
+      if (getOperationAST(parse(query))?.name?.value === 'GetUserGroupedAscentsFeed') {
         return {
           userGroupedAscentsFeed: {
             groups: [{ items: [genuineAscent(harness.owned[0], { renderBoard: { sizeId: 999, setIds: [1, 20] } })] }],
           },
         } as T;
+      }
       return request<T>(query, variables);
     };
     const result = await bootstrapCppScenario(harness.options);

@@ -43,8 +43,12 @@ export type RouteCall = {
 export async function callRoute(route: AuthRoute, path: string, call: RouteCall = {}): Promise<Response> {
   const method = call.method ?? (call.form ? 'POST' : 'GET');
   const headers = new Headers(call.headers);
-  if (call.cookie) headers.set('cookie', call.cookie);
-  if (call.form) headers.set('content-type', 'application/x-www-form-urlencoded');
+  if (call.cookie) {
+    headers.set('cookie', call.cookie);
+  }
+  if (call.form) {
+    headers.set('content-type', 'application/x-www-form-urlencoded');
+  }
   const request = new NextRequest(new URL(path, ORIGIN), {
     method,
     headers,
@@ -101,8 +105,11 @@ export class CookieJar {
       const domain = /;\s*Domain=([^;]+)/i.exec(header)?.[1]?.trim().toLowerCase() ?? '';
       const path = /;\s*Path=([^;]+)/i.exec(header)?.[1]?.trim() ?? '/';
       const sameSite = /;\s*SameSite=([^;]+)/i.exec(header)?.[1]?.trim().toLowerCase() ?? 'lax';
-      if (!value || /;\s*Max-Age=0(?:;|$)/i.test(header)) this.values.delete(`${name}|${domain}`);
-      else this.set(name, value, domain, { path, sameSite });
+      if (!value || /;\s*Max-Age=0(?:;|$)/i.test(header)) {
+        this.values.delete(`${name}|${domain}`);
+      } else {
+        this.set(name, value, domain, { path, sameSite });
+      }
     }
   }
 
@@ -145,10 +152,18 @@ export function normalizedSetCookie(header: string): string {
 
 function normalizedBody(body: unknown): unknown {
   return JSON.parse(JSON.stringify(body), (key, field: unknown) => {
-    if (typeof field !== 'string') return field;
-    if (key === 'csrfToken') return '<csrf>';
-    if (ISO_DATE.test(field)) return '<date>';
-    if (UUID.test(field)) return '<uuid>';
+    if (typeof field !== 'string') {
+      return field;
+    }
+    if (key === 'csrfToken') {
+      return '<csrf>';
+    }
+    if (ISO_DATE.test(field)) {
+      return '<date>';
+    }
+    if (UUID.test(field)) {
+      return '<uuid>';
+    }
     return field;
   });
 }

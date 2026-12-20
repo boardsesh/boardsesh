@@ -56,6 +56,20 @@ The `@boardsesh/aurora-sync` package provides the shared sync implementation. It
   - `bids` → `kilter_bids` + `boardsesh_ticks`
   - `circuits` → `kilter_circuits` + `playlists` + `playlist_climbs`
 
+Background workers commit each Aurora page in small transactions: up to 100
+distinct log IDs or ordinary rows, or one circuit including its full playlist.
+This releases the job locks between writes so its heartbeat can renew (#8001).
+The standalone daemon retains one transaction per page. Workers save the page
+checkpoint only after every write unit and stats flush succeeds; an interrupted
+page replays from the old checkpoint without inserting duplicate sends. Stats
+repair markers commit with their ticks and survive interruption.
+
+All ascent tombstones run before the page's live ascents. Duplicate log IDs stay
+together, and circuit UUIDs are normalized across the whole page before slicing,
+preserving last-row-wins behavior and ownership checks. An individual circuit
+still replaces its playlist atomically; an exceptionally large circuit remains a
+possible heartbeat limit rather than being partially published.
+
 Circuit playlist writes are arbitrated per `(board_type, circuit_uuid)` with a
 transaction-scoped PostgreSQL advisory lock. After taking the lock, the daemon
 reads the current owner edges and either refuses a foreign/ambiguous claim or
@@ -142,8 +156,18 @@ and the web cron `packages/web/app/lib/data-sync/aurora/user-sync.ts`) route
   a pull-owned row is deleted; a claimed `native`/`json_import` row keeps the tick
   and just drops its aurora markers.
 - **Edit-clobber guard.** A by-`aurora_id` re-sync skips a row edited locally
-  since the last sync (`updated_at > aurora_synced_at`) and any no-op (unchanged
-  payload).
+  since the last sync (`COALESCE(edited_at, updated_at) > aurora_synced_at`) and
+  any no-op (unchanged payload). It reads `edited_at`, not `updated_at`, because
+  a session regroup moves `updated_at` without being an edit; see
+  [Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor).
+  The write-time SQL re-check, the claim, the JSON-import mirror heal and the
+  twin rule (`aurora-twin-dedup.ts`) use the same expression (`tickEditedAt`).
+- **Sessions.** After the page is written, in the same transaction, the ticks it
+  inserted, moved or deleted are grouped into inferred sessions
+  (`reconcileImportedTicks`, one call per run of climbing, never per tick). The
+  JSON import does the same over the whole file in its write transaction. Both
+  need `INFERRED_SESSIONS_ENABLED=true`, and a grouping failure is logged without
+  losing the page. See [inferred-sessions.md](inferred-sessions.md#rollout).
 
 ### Tables Synced
 
@@ -463,6 +487,11 @@ before with one deliberate exception, the first bullet:
   deadlock. One order for every writer removes it; the cost is that a page
   with no ascents also waits for the climber's own tick edits, for as long as
   one of those takes.
+- The ascents and bids appliers take that lock through `lockUserTicksForImport`,
+  which then stores when the brand's first imported tick landed
+  (`user_logbook_imports.first_imported_at`) if it is not stored yet. A claim or
+  an upstream edit rewrites `aurora_synced_at`, so the stamp comes before the
+  first write; see [logbook-import-onboarding.md](../product/logbook-import-onboarding.md#when-the-first-imported-tick-landed).
 
 - `SyncRunnerConfig` takes `db` (the worker's pool; the runner then opens none of
   its own and `close()` leaves it alone), `transaction` (a batch runner) and
@@ -777,6 +806,14 @@ The old Aurora-operated Kilter app stopped working in March 2026. Climbers can i
   Web has no board-accounts settings section any more (W-21, #4440) — full
   credential management is mobile-only.
 - **Mobile UI**: `packages/mobile/src/components/integrations/BoardAccountsSection.tsx`
+
+The mobile Aurora import opens its dialog before presenting the native file picker,
+and starts the picker only after the dialog's `onShow`. The same dialog stays
+visible while reading the file, previewing, importing, and reporting results.
+This avoids presenting a new iOS modal while Files is still dismissing (#8099).
+Read, JSON, and size errors stay inside the dialog with a **Choose another file**
+action; board mismatch warnings stay beside the preview. The browser starts its
+file chooser directly from the tap so it retains user activation.
 
 Web and mobile credential management use backend REST endpoints instead of
 Backend REST routes: `GET/POST/DELETE /api/aurora-credentials` for

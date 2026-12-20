@@ -4,10 +4,10 @@ require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
 require_relative "../lib/custom_product_pages"
-
+require_relative "cpp_capture_provenance_tests"
+require_relative "cpp_approved_refresh_tests"
 class RetainedCppSourceTest < Minitest::Test
   MANIFEST_PATH = "app-stores/apple/custom-product-pages.json"
-
   def git(*args)
     output, status = Open3.capture2e("git", "-C", @root, *args)
     raise output unless status.success?
@@ -227,6 +227,7 @@ class RetainedCppSourceTest < Minitest::Test
 end
 
 class CustomProductPagesTest < Minitest::Test
+  include CppCaptureProvenanceTests, CppApprovedRefreshTests
   class FakeTransport
     attr_accessor :use_ssl, :open_timeout, :read_timeout
     attr_reader :requests
@@ -246,7 +247,6 @@ class CustomProductPagesTest < Minitest::Test
 
   class FakeApple
     attr_reader :writes, :uploads, :resources, :reads
-
     def initialize
       @writes, @uploads, @reads = [], [], []
       @resources = Hash.new { |hash, key| hash[key] = {} }
@@ -266,7 +266,7 @@ class CustomProductPagesTest < Minitest::Test
     def list(path)
       @reads << path
       route = path.split("?").first.split("/").reject(&:empty?)
-      _, owner_type, owner_id, related = route
+      _, owner_type, owner_id, related = route.reject { |part| part == "relationships" }
       if related == "searchKeywords"
         ids = owner_type == "appStoreVersionLocalizations" ? @keyword_ids : @resources.fetch(owner_type).fetch(owner_id).fetch("keywords", [])
         return ids.map { |id| { "type" => "appKeywords", "id" => id } }
@@ -795,6 +795,53 @@ class CustomProductPagesTest < Minitest::Test
     assert_empty client.list("/v1/apps")
     assert_equal [5, 10], delays
     assert_equal 3, transport.requests.length
+  end
+
+  def test_unauthorized_read_refreshes_once_and_sends_the_new_token
+    rejected = FakeTransport::Response.new("401", "secret response body")
+    success = FakeTransport::Response.new("200", '{"data":[]}')
+    transport = FakeTransport.new([rejected, success])
+    token = "old"
+    refreshes = 0
+    client = BoardseshASC::Client.new(token: -> { token }, transport: ->(_uri) { transport },
+      refresh_token: -> { refreshes += 1; token = "new" })
+    assert_empty client.list("/v1/apps")
+    assert_equal 1, refreshes
+    assert_equal ["Bearer old", "Bearer new"], transport.requests.map { |request| request["Authorization"] }
+  end
+
+  def test_repeated_unauthorized_read_fails_closed_and_redacts_the_response
+    rejected = FakeTransport::Response.new("401", '{"errors":[{"code":"NOT_AUTHORIZED","detail":"Bearer secret"}]}')
+    transport = FakeTransport.new([rejected, rejected])
+    refreshes = 0
+    client = BoardseshASC::Client.new(token: -> { "private-token" }, transport: ->(_uri) { transport },
+      refresh_token: -> { refreshes += 1 })
+    error = assert_raises(BoardseshASC::Unauthorized) { client.list("/v1/apps") }
+    assert_equal 1, refreshes
+    assert_equal 2, transport.requests.size
+    assert_match(/HTTP 401; NOT_AUTHORIZED/, error.message)
+    refute_match(/Bearer|secret|private-token/, error.message)
+  end
+
+  def test_unauthorized_reads_without_refresh_and_writes_are_not_replayed
+    %w[GET POST PATCH].each do |method|
+      transport = FakeTransport.new([FakeTransport::Response.new("401", "")])
+      refresh = method == "GET" ? nil : -> { flunk "write attempted to refresh" }
+      client = BoardseshASC::Client.new(token: -> { "private-token" }, refresh_token: refresh, transport: ->(_uri) { transport })
+      assert_raises(BoardseshASC::Unauthorized) { client.request(method, "/v1/apps") }
+      assert_equal 1, transport.requests.size
+    end
+  end
+
+  def test_signed_upload_rejection_never_refreshes_or_attaches_apple_credentials
+    transport = FakeTransport.new([FakeTransport::Response.new("401", "signed-url")])
+    client = BoardseshASC::Client.new(token: -> { flunk "upload accessed API token" },
+      refresh_token: -> { flunk "upload refreshed API token" }, transport: ->(_uri) { transport })
+    operation = { "url" => "https://assets.example.com/upload?signature=secret", "offset" => 0, "length" => 1, "method" => "PUT" }
+    error = assert_raises(BoardseshASC::Unauthorized) { client.upload(operation, __FILE__) }
+    assert_equal 1, transport.requests.size
+    assert_nil transport.requests.first["Authorization"]
+    refute_match(/signed-url|signature|secret/, error.message)
   end
 
   def test_client_never_retries_ambiguous_post_creation

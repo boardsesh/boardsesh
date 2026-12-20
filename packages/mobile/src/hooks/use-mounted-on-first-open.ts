@@ -12,6 +12,8 @@ import { useState } from 'react';
  */
 export function useMountedOnFirstOpen(visible: boolean): boolean {
   const [hasOpened, setHasOpened] = useState(visible);
-  if (visible && !hasOpened) setHasOpened(true);
+  if (visible && !hasOpened) {
+    setHasOpened(true);
+  }
   return hasOpened;
 }

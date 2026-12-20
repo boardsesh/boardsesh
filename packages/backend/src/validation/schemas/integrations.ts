@@ -9,6 +9,10 @@ export const IntegrationProviderArgsSchema = z.object({
   provider: IntegrationProviderSchema,
 });
 
+export const CreateIntegrationOAuthHandoffSchema = IntegrationProviderArgsSchema.extend({
+  autoSyncOnConnect: z.boolean().nullish(),
+});
+
 export const DisconnectIntegrationSchema = IntegrationProviderArgsSchema;
 
 export const SetIntegrationAutoSyncSchema = z.object({
@@ -19,4 +23,12 @@ export const SetIntegrationAutoSyncSchema = z.object({
 export const SyncSessionToIntegrationSchema = z.object({
   provider: IntegrationProviderSchema,
   sessionId: SessionIdSchema,
+});
+
+/** GraphQL SessionCardFormat enum values; an omitted format is the square card. */
+export const SessionCardFormatSchema = z.enum(['SQUARE', 'STORY']).default('SQUARE');
+
+export const IntegrationSessionPreviewSchema = z.object({
+  sessionId: SessionIdSchema,
+  format: SessionCardFormatSchema,
 });

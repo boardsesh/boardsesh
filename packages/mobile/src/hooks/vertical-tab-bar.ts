@@ -48,8 +48,14 @@ export function resolveVerticalTabBar({
   windowInsets,
   tabContentSideInsetReached,
 }: VerticalTabBarInputs): boolean {
-  if (platformOS !== 'ios' || isPad) return false;
-  if (windowWidth > windowHeight) return true;
-  if (tabContentSideInsetReached) return true;
+  if (platformOS !== 'ios' || isPad) {
+    return false;
+  }
+  if (windowWidth > windowHeight) {
+    return true;
+  }
+  if (tabContentSideInsetReached) {
+    return true;
+  }
   return Math.max(windowInsets.left, windowInsets.right) >= VERTICAL_TAB_BAR_MIN_SIDE_INSET;
 }

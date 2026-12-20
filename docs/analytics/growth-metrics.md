@@ -104,11 +104,17 @@ observations labelled separately.
 
 ## Populations
 
+Mobile samples `Play Drawer Actions Shown` and `Wall Control Shown` at 10% of
+SDK sessions. Product outcomes and growth events keep their existing collection
+rules. Exposure/action comparisons must use the same observed, sampled sessions;
+see [Product event sampling](event-sampling.md) for the metadata, rollout and
+weighting rules. Never compare full-traffic actions to sampled impressions.
+
 A PostHog event says who sent it through two properties: `$lib` (which SDK) and
 `environment` (which build). Neither one is enough alone. `environment =
-production` covers native, www and backend events at once, and one www event
-(`Climb Handoff Clicked`) sets `environment = production-web` by hand. So every
-population filters on both.
+production` covers native, www and backend events at once, and two www events
+(`Climb Handoff Clicked`, `Playlist Handoff Clicked`) set `environment =
+production-web` by hand. So every population filters on both.
 
 | Population         | Filter                                                           | Notes                                                                                                                                  |
 | ------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -122,6 +128,13 @@ population filters on both.
 
 The internal cohort held one person at the 2026-09-20 audit. Excluding it does
 not prove every test identity is excluded.
+
+Routine backend diagnostics belong in structured logs and Sentry, not PostHog.
+The client-usage, public-API usage and partner-feed health reporters no longer
+send PostHog events. Historical events remain available, but their volume
+measures reporting buckets or health probes, not people or product adoption.
+Client/version operation counts remain in the per-minute logs; threshold
+failures still reach Sentry. See [Backend logging](../backend/logging.md).
 
 ### www page groups
 
@@ -461,6 +474,24 @@ excluded.
 
 Baseline from the 2026-09-20 audit (2026-08-23 to 2026-09-19 UTC): search to
 send 1,808/2,361 (76.6%); queue adoption 323/2,361 (13.7%).
+
+### www hand-offs to the app
+
+Two www buttons send a reader to the same page on app.boardsesh.com. Both are
+real links: the click handler only adds the event, and a same-tab click waits
+up to 250 ms for it to send before leaving.
+
+| Event | Where | Properties | Arrival event |
+| --- | --- | --- | --- |
+| `Climb Handoff Clicked` | Climb and board-list pages ("Climb this") | `environment: production-web`, `surface` (`climb_front_door`, `list_front_door`), `tree`, `boardName`, `layoutId`, `angle`, `climbUuid`, `locale`, `campaign: front_door` | `Board Route Handoff` |
+| `Playlist Handoff Clicked` | `/playlists/{uuid}` ("Open in your browser"; on a phone the text link "Or open the playlist in your browser" under the store button) | `environment: production-web`, `surface: playlist_front_door`, `boardName` (the playlist's board), `layoutId` (null for a synced circuit), `isPublic`, `playlistUuid` (public playlists only), `locale`, `campaign: front_door` | None |
+
+The playlist hand-off opens the app's `/discover/{uuid}`, which fires no
+arrival event, so it has no completion rate. That is why it is its own event
+and not a third `surface` on `Climb Handoff Clicked`: in there it would lower
+the climb hand-off's `Board Route Handoff` ÷ `Climb Handoff Clicked` rate with
+clicks that can never arrive. It first fires with the deploy of the playlist
+page redesign; there is no earlier playlist hand-off data.
 
 ### Connect release watch (2.7)
 
@@ -1253,7 +1284,7 @@ an Instagram bio).
 `utm_campaign`, `utm_content`, `utm_term`, `gclid` (Google Ads), `fbclid` (Meta) and `rdt_cid` (Reddit Ads) off the landing URL, and
 `analytics.ts` sends whichever were present as plain event properties on
 `$pageview` and on every `track()` event (`App Install Click`, `Climb Handoff
-Clicked`, the gym funnel). PostHog derives the session's `$entry_utm_source`
+Clicked`, `Playlist Handoff Clicked`, the gym funnel). PostHog derives the session's `$entry_utm_source`
 from those; we do not set it ourselves.
 
 **Break www traffic down by the session property `$entry_utm_source` or by the
@@ -1332,7 +1363,10 @@ the `/b/{slug}` tree), `climb-list` (a board's climb list), `spray-climb` (a
 climb on a spray wall) and `gyms-directory` (`/gyms` and its three board
 pages). Since #4415, `spray-wall` (a Spraywall's own page, where its share link
 and printed QR land), and on the `/b/{slug}` list pages a scan adds the medium:
-`spray-wall.board`, `climb-list.kiosk` ("Wall posters" above). `help` covers the /help index and its seven sub-pages; tell them apart
+`spray-wall.board`, `climb-list.kiosk` ("Wall posters" above). Since #8682,
+`recap-share` (a climber's shared month, `/profile/{id}/recap/{month}`), whose links
+also carry the campaign `recap_share` unless the visitor arrived with their own
+`utm_campaign`. `help` covers the /help index and its seven sub-pages; tell them apart
 by `$pathname` on the click. `site-banner` is the iOS Smart App
 Banner, which has a campaign token and no click event (below). Reserved for a
 button still to come (`AppInstallPlacement` in
@@ -1477,6 +1511,14 @@ finished the period shown as final. Mark the current, unfinished period.
 | #6940 OTA (fill in the date when it ships) | Mobile starts firing `Queue Navigation` (Next and Previous in the player and the MiniPlayer, with `method`, `surface` and `outcome`) and `Queue Sheet Opened`. www's `Queue Navigation` stopped with W-16; read mobile's on `surface`, which www never sent |
 | Picker At {gym} OTA (picker/velvet-v2, fill in the date when it ships) | The picker's In range rows and Also at {gym} become one At {gym} section. `Board Picker Selection Completed` gains `section` (`at_gym`, `hero`, `your_boards`, `near_you`, `offline`, `map`) and `position` (0-based in that section); `pickSource = gym_walls` now means a wall At {gym} that came from the board you're on, and `bluetooth` one the scan put there. `Board Picker Selection Completed` and `First Board Picker Skipped` gain `nearbyResultCount` (boards Near you had found by then, `null` before it answered), so Near you empty vs results reads per pick and per skip. `Board Picker Opened` gains `locationStatus` as known at the opening, mostly `idle`. |
 | Picker Near you first OTA (picker/near-you-first, fill in the date when it ships) | With location allowed, Near you moves above Your boards; without it, Near you is gone and a banner at the foot of the picker asks for location (Allow location, or Open Settings once refused for good). Expect more `section: near_you` picks from climbers with location and none from those without; no new event, so read it from `section` and the opening's `locationStatus`. |
+| #8026 web deploy (fill in the date when it ships) | The climb page's second hand-off and store block (the copy under the facts) goes. `Climb Handoff Clicked` with `surface = 'climb_front_door'` and `App Install Click` with `placement = 'climb-view'` keep their names and properties but lose the clicks that block took, so both step down from this date. It is a layout change, not lost interest; read climb-page click-through across it as a new series |
+| #8032 web deploy (fill in the date when it ships) | On a phone the climb page's filled button becomes the store ("Get the free app", one store per phone) and the hand-off to the browser app drops to a text link, so `App Install Click` with `placement = 'climb-view'` should step up and `Climb Handoff Clicked` with `surface = 'climb_front_door'` step down from phones. On a laptop the hand-off stays the filled button and a QR code carries the climb to a phone; the store buttons beside the code send `placement = 'climb-qr-card'` (link id `climb-qr-card`), so `climb-view` stays the phone's button. `Climb QR Scanned` starts (`medium = 'desktop'`, one per landing, after consent), and store clicks after a scan carry `qrMedium = 'desktop'` and the link id `climb-view.desktop` (`utm_medium=qr`). Android and non-Safari iOS phones get a sticky install bar once the hero button scrolls away: `App Install Click` with `placement = 'sticky-bar'` starts on climb pages (link id `sticky-bar`, or `sticky-bar.desktop` after a scan). Read climb-page installs as the sum of `climb-view`, `sticky-bar` and `climb-qr-card`, and compare four weeks before and after: there is too little traffic for an A/B test |
+| Climb page app module web deploy (seo-pages/a5, fill in the date when it ships) | A climb page gains "What you get in the app" near its end, with its own store pair: `App Install Click` with `placement = 'climb-app-module'` starts (link id `climb-app-module`, or `climb-app-module.desktop` after a scan). Read climb-page installs as the sum of `climb-view`, `climb-qr-card`, `sticky-bar` and `climb-app-module`. The comments section no longer loads for signed-out readers until they tap Show comments, so comment and vote queries from climb pages drop; that is the change, not an outage |
+| Location re-ask OTA (add-board wizard PR 2, fill in the date when it ships) | The gym map stops showing the location prompt on every open, and the picker's onboarding handoff stops showing it on arrival: expect fewer system prompts and, at first, fewer climbers with location allowed. `Location Ask Shown` and `Location Ask Answered` start (the "See gyms near you" card on the picker and the gym map; a "Not now" quiets both for 14 days). `Board Picker Opened` now waits for the permission read, so `locationStatus` stops reading `idle` for everyone (allowed climbers read `loading` or `granted`) and gains `locationPermission`. Compare `locationStatus` only from this date on |
+| Board-list hero web deploy (B4, fill in the date when it ships) | On a phone the board list's filled button becomes the store ("Get the free app") and the hand-off to the browser app drops to a text link; the second hand-off and store block at the end of the list goes. Expect `App Install Click` with `placement = 'climb-list'` to step up and `Climb Handoff Clicked` with `surface = 'list_front_door'` to step down from phones. On a laptop a QR code carries the list to a phone; the store buttons beside it send `placement = 'climb-list-qr-card'`, so `climb-list` stays the phone's button. `List QR Scanned` starts (`medium = 'desktop'`), and on the config-tuple list store clicks after a scan carry the link id `climb-list.desktop`. Read board-list installs as the sum of `climb-list` and `climb-list-qr-card`. The list's preload moves from the first row's thumbnail to the first climb's full board render, the new hero |
+| Store badges web deploy (fill in the date when it ships) | Every www store link becomes the official App Store or Google Play badge (a text button stays only for the retired Capacitor app's "Update the app"). The home hero changes most: on a phone the filled "Get the free app" button becomes the badge for that phone's store (`placement = 'hero'`, unchanged), and from 1100px the App Store / Google Play button pair becomes a QR code card with both badges (`placement = 'home-qr-card'`, new), so `hero` clicks become phone-only and step down while laptop clicks move to `home-qr-card`. `Home QR Scanned` starts (`medium = 'desktop'`), and a phone's store click after a scan carries the link id `hero.desktop`. Read home installs as `hero` + `home-qr-card`, and compare four weeks before and after |
+| Setter, playlist and list integration web deploy (B5, fill in the date when it ships) | On a laptop a setter page and a public playlist show a QR code that carries the page to a phone. `Setter QR Scanned` and `Playlist QR Scanned` start (`medium = 'desktop'`), and store clicks after a scan carry the link ids `setter.desktop` and `playlist.desktop`. The QR cards' store buttons send `placement = 'setter-qr-card'` and `'playlist-qr-card'`. From md the setter page's own store pair (`placement = 'setter'`) is replaced by the card, so `setter` clicks become phone-only and step down. On a phone the playlist's filled button becomes the store ("Get the free app", `placement = 'playlist'`) and the hand-off drops to a text link, so `App Install Click` with `placement = 'playlist'` should step up from phones and `Playlist Handoff Clicked` step down; on a laptop the hand-off stays the filled button. Read setter installs as `setter` + `setter-qr-card` and playlist installs as `playlist` + `playlist-qr-card` |
+| Front-door store badges web deploy (fill in the date when it ships) | The last text store buttons become the official badges. On a phone the climb page, board list and playlist's filled "Get the free app" button becomes the badge for that phone's store (`placement = 'climb-view'`, `'climb-list'`, `'playlist'`), and the gym page's App Store / Google Play buttons become the two badges (`placement = 'gym-page'`). Placements, link ids, `qrMedium` and the click payloads do not change, so a step in those placements' `App Install Click` is the look alone. The sticky install bar keeps its "Get the app" button. Compare four weeks before and after |
 
 None of these repairs past data. Annotate them; do not backfill.
 
@@ -1742,6 +1784,7 @@ visitor sends none of them. There is no new consent-answer counter.
 | Compatibility | `Compatibility Board Selected {board, source}` | Store clicks by the selected board |
 | Import | `Import Path Chosen {source}` (`account-link` or `aurora-export`) | `Board Account Linked` |
 | Spray wall | `Spraywall Path Clicked {placement}` | `Board Created {boardType: spray}`, then `Climb Created` |
+| Build plans | `Build Plans Path Clicked {placement}` (`home`) | `Build Plans Page Viewed`, then `Build Plans Preview Requested` |
 | Navigation | `Nav Link Clicked {area, target}` | The bounded destination chosen in header, menu or footer |
 | Support | Existing `Support CTA Clicked {cadence, currency, src, option, placement}` | A donation completion, only when a payment provider confirms it |
 

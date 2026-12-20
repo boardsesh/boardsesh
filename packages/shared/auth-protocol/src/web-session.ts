@@ -25,8 +25,12 @@ export const WEB_SESSION_MODE_ENV = 'CURRENT_STORE_WEB_SESSION_MODE';
 export type WebSessionMode = 'legacy' | 'backend-staging';
 export function webSessionMode(environment: Readonly<Record<string, string | undefined>> = {}): WebSessionMode {
   const mode = environment[WEB_SESSION_MODE_ENV];
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode === 'backend-staging') return mode;
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'backend-staging') {
+    return mode;
+  }
   throw new Error('Invalid web session mode');
 }
 
@@ -286,8 +290,14 @@ export type WebSessionAccessReply = z.infer<typeof webSessionAccessReplySchema>;
 export function webSessionReplyStatus(
   reply: WebSessionReadReply | WebSessionSignOutReply | WebSessionBridgeReply | WebSessionAccessReply,
 ): number {
-  if (reply.outcome === 'identity_changed') return 409;
-  if (reply.outcome === 'unauthenticated' || reply.outcome === 'denied') return 401;
-  if (reply.outcome === 'error') return 503;
+  if (reply.outcome === 'identity_changed') {
+    return 409;
+  }
+  if (reply.outcome === 'unauthenticated' || reply.outcome === 'denied') {
+    return 401;
+  }
+  if (reply.outcome === 'error') {
+    return 503;
+  }
   return 200;
 }

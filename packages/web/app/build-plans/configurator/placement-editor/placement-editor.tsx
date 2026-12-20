@@ -90,7 +90,9 @@ function panelLabel(panel: CncLayoutPanel, kickerLabel: string): string {
  * not asked for a width of zero.
  */
 function readNumberField(raw: string): number | null {
-  if (raw.trim().length === 0) return null;
+  if (raw.trim().length === 0) {
+    return null;
+  }
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -188,7 +190,9 @@ export default function PlacementEditor({
   const emittedRef = useRef('');
   useEffect(() => {
     const key = JSON.stringify(state.placement);
-    if (key === emittedRef.current) return;
+    if (key === emittedRef.current) {
+      return;
+    }
     emittedRef.current = key;
     onChange(state.placement);
   }, [state.placement, onChange]);
@@ -211,11 +215,16 @@ export default function PlacementEditor({
   // What the rectangle says when there is no drawing in it: the buyer's own
   // words, the placeholder before they have typed any, or — for an upload whose
   // preview URL died with the tab — the name the artwork step gives it.
-  const artworkLabel = isUpload
-    ? t('configurator.artwork.upload.stored')
-    : item.text.length > 0
-      ? item.text
-      : t('configurator.artwork.editor.placeholder');
+  const resolveArtworkLabel = () => {
+    if (isUpload) {
+      return t('configurator.artwork.upload.stored');
+    }
+    if (item.text.length > 0) {
+      return item.text;
+    }
+    return t('configurator.artwork.editor.placeholder');
+  };
+  const artworkLabel = resolveArtworkLabel();
 
   const shapes: WallPanelShape[] = useMemo(
     () =>
@@ -301,7 +310,9 @@ export default function PlacementEditor({
           value={String(Math.round(state.placement.widthMm))}
           onChange={(event) => {
             const value = readNumberField(event.target.value);
-            if (value !== null) dispatch({ type: 'setWidth', widthMm: value });
+            if (value !== null) {
+              dispatch({ type: 'setWidth', widthMm: value });
+            }
           }}
           slotProps={{ htmlInput: { min: rules.minWidthMm, max: rules.maxWidthMm, step: 10 } }}
         />
@@ -314,7 +325,9 @@ export default function PlacementEditor({
           value={String(Math.round(state.placement.rotationDeg))}
           onChange={(event) => {
             const value = readNumberField(event.target.value);
-            if (value !== null) dispatch({ type: 'setRotation', rotationDeg: value });
+            if (value !== null) {
+              dispatch({ type: 'setRotation', rotationDeg: value });
+            }
           }}
           slotProps={{ htmlInput: { min: -180, max: 180, step: 5 } }}
         />

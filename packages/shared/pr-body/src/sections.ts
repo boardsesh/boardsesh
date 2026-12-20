@@ -57,7 +57,9 @@ function findHeadingOutsideFences(lines: readonly string[], heading: RegExp): nu
       insideFence = !insideFence;
       continue;
     }
-    if (!insideFence && heading.test(line)) return index;
+    if (!insideFence && heading.test(line)) {
+      return index;
+    }
   }
   return -1;
 }
@@ -75,7 +77,9 @@ export function linesOutsideFences(body: string): string[] {
       insideFence = !insideFence;
       continue;
     }
-    if (!insideFence) kept.push(line);
+    if (!insideFence) {
+      kept.push(line);
+    }
   }
   return kept;
 }
@@ -89,11 +93,15 @@ export function linesOutsideFences(body: string): string[] {
  * guide can't be mistaken for a boundary. Returns null when the heading is absent.
  */
 export function extractSection(body: string | null | undefined, heading: RegExp): string[] | null {
-  if (!body) return null;
+  if (!body) {
+    return null;
+  }
 
   const lines = stripHtmlComments(body).split(/\r?\n/);
   const headingIndex = findHeadingOutsideFences(lines, heading);
-  if (headingIndex === -1) return null;
+  if (headingIndex === -1) {
+    return null;
+  }
 
   const sectionLines: string[] = [];
   let insideFence = false;
@@ -104,7 +112,9 @@ export function extractSection(body: string | null | undefined, heading: RegExp)
       sectionLines.push(line);
       continue;
     }
-    if (!insideFence && (ANY_HEADING.test(line) || SECTION_BREAK.test(line))) break;
+    if (!insideFence && (ANY_HEADING.test(line) || SECTION_BREAK.test(line))) {
+      break;
+    }
     sectionLines.push(line);
   }
   return sectionLines;

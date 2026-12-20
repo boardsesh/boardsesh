@@ -14,7 +14,8 @@
 // finishing meanwhile still shows its card on the way back). A solo swipe is
 // not a preview: it moves the wall, and the rest ends with the move, as on Next,
 // so swiping back finds no rest card until the next go. They also wait while
-// something else owns the board: the end-of-list card or the switch-board gate.
+// something else owns the board (the end-of-list card), and for a climb drawn
+// on a board elsewhere, which isn't the climb on the wall.
 //
 // "Workout done" opens when the workout finishes while the player is up, never
 // because the player opened on a workout that was already done (the Record
@@ -62,7 +63,9 @@ export const WorkoutRunnerOverlay = memo(function WorkoutRunnerOverlay({
   run,
   ...props
 }: WorkoutRunnerOverlayProps) {
-  if (sessionId === null || run === null) return null;
+  if (sessionId === null || run === null) {
+    return null;
+  }
   return <WorkoutRunnerOverlayContent sessionId={sessionId} run={run} {...props} />;
 });
 
@@ -80,7 +83,7 @@ function WorkoutRunnerOverlayContent({
   onSeeWorkout,
 }: WorkoutRunnerOverlayContentProps) {
   const { readout, currentItem, nextItem } = useWorkoutRunner(sessionId, run);
-  const { role, pacerDisplayName } = useSessionTimerDriver();
+  const { role, pacerDisplayName, blockedReason } = useSessionTimerDriver();
   // What the timer really runs on (a crew clock wins over the stage), so Skip
   // rest shows only where the tap, which reads the same, would move the wall.
   const effectivePacing = useEffectiveRestPacing();
@@ -93,7 +96,9 @@ function WorkoutRunnerOverlayContent({
   const [hiddenRestKey, setHiddenRestKey] = useState<string | null>(null);
   const wallQueueItemUuid = currentItem?.uuid ?? null;
   const restCard = useMemo(() => {
-    if (!readout) return null;
+    if (!readout) {
+      return null;
+    }
     const skipAllowed =
       readout.current !== null &&
       restSkipAllowed(
@@ -106,7 +111,9 @@ function WorkoutRunnerOverlayContent({
   const restCardKey = restCard?.key ?? null;
 
   const handleSkipRest = useCallback(() => {
-    if (restCardQueueItemUuid === null) return;
+    if (restCardQueueItemUuid === null) {
+      return;
+    }
     skipRestOnWall({
       queueItemUuid: restCardQueueItemUuid,
       wallQueueItemUuid: getQueueSnapshot().currentClimbQueueItem?.uuid ?? null,
@@ -127,17 +134,22 @@ function WorkoutRunnerOverlayContent({
   const visible = readout !== null && onTheWall && !suppressed;
   const showDoneCard = visible && doneCardOpen && phase === 'done';
   const showRestCard = visible && !showDoneCard && restCard !== null && restCard.key !== hiddenRestKey;
-  if (readout === null || !visible) return null;
+  if (readout === null || !visible) {
+    return null;
+  }
 
   if (showDoneCard) {
     return <WorkoutDoneCard totals={readout.totals} onSeeWorkout={handleSeeWorkout} onDismiss={closeWorkoutDoneCard} />;
   }
-  if (!showRestCard || restCard === null) return null;
+  if (!showRestCard || restCard === null) {
+    return null;
+  }
   return (
     <WorkoutRestCard
       model={restCard}
       boardName={boardName}
       role={role}
+      personal={blockedReason === 'personal'}
       pacerDisplayName={pacerDisplayName}
       onSkipRest={handleSkipRest}
       onGoNow={handleGoNow}
@@ -163,7 +175,9 @@ function useWorkoutDoneCard(run: WorkoutRun, phase: WorkoutRunnerPhase | null): 
     previousPhaseRef.current = phase;
     // A readout that appeared already done (null before: no staged climb was
     // queued) is not the workout finishing.
-    if (phase !== 'done' || previousPhase === 'done' || previousPhase === null) return;
+    if (phase !== 'done' || previousPhase === 'done' || previousPhase === null) {
+      return;
+    }
     announceWorkoutDone(run);
   }, [run, phase]);
 

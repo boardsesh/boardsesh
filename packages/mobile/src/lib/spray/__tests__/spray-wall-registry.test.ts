@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { clearBoardArtGeometryCache, loadBoardArtGeometry } from '@boardsesh/board-art-geometry';
 import {
   activeSprayArt,
+  authoringAngle,
   clearSprayWallRegistry,
   findRegisteredSprayWallByUuid,
   getSprayWall,
@@ -17,7 +18,9 @@ import {
   sprayIdentityToken,
   sprayGeometryKey,
   sprayWallViewerCanEdit,
+  sprayWallUuidFor,
   sprayWallViewerGeneration,
+  sprayWallWhereabouts,
   subscribeToSprayWalls,
   unregisterSprayWall,
 } from '../spray-wall-registry';
@@ -504,5 +507,85 @@ describe('activeSprayArt on a local mirror', () => {
 
   it('never draws art made for another published version', () => {
     expect(activeSprayArt(localWall(4))).toBeNull();
+  });
+});
+
+describe('the wall is the angle', () => {
+  it('takes the registered wall angle over the caller', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), angle: 25 });
+    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(25);
+  });
+
+  it('falls back to the caller while the wall is unknown', () => {
+    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(40);
+  });
+
+  it('falls back to the caller for a wall whose payload carried no angle', () => {
+    // The registry keeps `null` rather than fabricating a number for such a
+    // payload, precisely so this stays a fallback and not a failed publish.
+    registerSprayWall(LAYOUT_ID, { ...wall(1), angle: null });
+    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(40);
+  });
+
+  it('never touches a catalogue board', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), angle: 25 });
+    expect(authoringAngle('kilter', LAYOUT_ID, 40)).toBe(40);
+  });
+});
+
+describe('the wall uuid rides every spray write', () => {
+  it('is the registered wall uuid', () => {
+    registerSprayWall(LAYOUT_ID, wall(1));
+    expect(sprayWallUuidFor('spray', LAYOUT_ID)).toBe('wall-uuid');
+  });
+
+  it('is absent for an unregistered wall and for a catalogue board', () => {
+    expect(sprayWallUuidFor('spray', LAYOUT_ID)).toBeUndefined();
+    registerSprayWall(LAYOUT_ID, wall(1));
+    expect(sprayWallUuidFor('kilter', LAYOUT_ID)).toBeUndefined();
+  });
+});
+
+// Where the wall is, for a tick's session check (#8510).
+describe('where the wall is', () => {
+  const AT_GYM_B = { gymUuid: 'gym-b', ownerId: 'gym-b-owner' };
+  const fetchedNow = () => ({ canEdit: false, generation: sprayWallViewerGeneration() });
+
+  it('is what the registration said, and nothing for a catalogue board', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toEqual(AT_GYM_B);
+    expect(sprayWallWhereabouts('kilter', LAYOUT_ID)).toBeUndefined();
+  });
+
+  it('is not known for an unregistered wall or a registration that did not say', () => {
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+    registerSprayWall(LAYOUT_ID, wall(1));
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+  });
+
+  it('survives a re-registration of the same wall that does not say, like a stored offline copy', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B });
+    registerSprayWall(LAYOUT_ID, wall(2));
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toEqual(AT_GYM_B);
+
+    registerSprayWall(LAYOUT_ID, { ...wall(2), wallUuid: 'reset-wall' });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+  });
+
+  // A missing gym reads as "at no gym" for the wall's owner, and that answer was
+  // projected for the account that fetched it.
+  it('goes with the account it was fetched for', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B, viewerAccess: fetchedNow() });
+    resetSprayWallViewerAccess();
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+
+    const fetchedUnder = sprayWallViewerGeneration();
+    resetSprayWallViewerAccess();
+    registerSprayWall(LAYOUT_ID, {
+      ...wall(1),
+      whereabouts: AT_GYM_B,
+      viewerAccess: { canEdit: false, generation: fetchedUnder },
+    });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
   });
 });

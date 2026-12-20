@@ -1,3 +1,5 @@
+import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
+import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 import { useQuery, useMutation, useQueryClient, keepPreviousData, onlineManager } from '@tanstack/react-query';
 import type {
   BoardName,
@@ -31,6 +33,7 @@ import {
   type UpdateSessionVariables,
   type UpdateSessionResponse,
 } from '@boardsesh/graphql/operations';
+import { retireGymReportingReceiptsForGym } from '@boardsesh/graphql';
 import { GET_FAVORITES, type FavoritesQueryResponse } from '@boardsesh/graphql/operations/favorites';
 import { getGradesForBoard, toBoardName } from '@boardsesh/board-config';
 import { useBoardAdapter } from '@boardsesh/board-react';
@@ -64,6 +67,10 @@ import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 import {
   SEARCH_GYMS,
   GET_GYM,
+  GET_GYM_DELETE_STATE,
+  DELETE_GYM,
+  type GetGymDeleteStateQueryResponse,
+  type DeleteGymMutationResponse,
   GET_MY_GYMS,
   UPDATE_GYM,
   GET_GYM_MEMBERS,
@@ -71,11 +78,13 @@ import {
   REVOKE_GYM_WRITE_ACCESS,
   REQUEST_GYM_CLAIM,
   LINK_BOARD_TO_GYM,
+  DETACH_BOARD_FROM_GYM,
   type SearchGymsQueryResponse,
   type GetGymQueryResponse,
   type GetMyGymsQueryResponse,
   type UpdateGymMutationResponse,
   type LinkBoardToGymMutationResponse,
+  type DetachBoardFromGymMutationResponse,
   type GetGymMembersQueryResponse,
   type GrantGymWriteAccessMutationResponse,
   type RevokeGymWriteAccessMutationResponse,
@@ -252,7 +261,7 @@ function setFavoriteStatusCache(
 }
 
 function graphqlFetchFromClient(): GraphQLFetch {
-  return (query, variables) => getHttpClient().request(query, variables);
+  return offlineWriteFetch;
 }
 
 function scheduleDrain(
@@ -328,12 +337,18 @@ export function useMyBoards(input?: MyBoardsInput, options?: { enabled?: boolean
   });
 }
 
-export function useBoard(boardUuid: string | null) {
+/**
+ * One board by uuid. `staleTime: 0` makes this read refetch on arrival even
+ * when the cache holds a fresh copy: a deep link must not act on a board a
+ * staff removal changed a minute ago.
+ */
+export function useBoard(boardUuid: string | null, options?: { staleTime?: number }) {
   return useQuery({
     queryKey: ['board', boardUuid],
     queryFn: () => getHttpClient().request<GetBoardQueryResponse>(GET_BOARD, { boardUuid }),
     select: (data) => data.board,
     enabled: !!boardUuid,
+    ...(options?.staleTime !== undefined ? { staleTime: options.staleTime } : {}),
   });
 }
 
@@ -346,6 +361,7 @@ export function useBoard(boardUuid: string | null) {
  * merged-away uuid resolves to the surviving canonical board (a *different*
  * uuid) while a plain-deleted board resolves to `null`.
  */
+export { useManagedMyGyms } from './use-managed-my-gyms';
 export { fetchBoardByUuid } from './fetch-board-by-uuid';
 
 // `fetchAllMyBoards` — the paginated companion to `fetchBoardByUuid` — lives in
@@ -358,6 +374,11 @@ export { fetchAllMyBoards } from './fetch-all-my-boards';
 // `useGymBoards` is split out for that same reason — it has its own suite —
 // and re-exported here so gym callers keep one import path.
 export { useGymBoards } from './use-gym-boards';
+export {
+  useExistingWallCandidates,
+  fetchExistingWallCandidates,
+  EXISTING_WALL_CANDIDATES_QUERY_KEY,
+} from './use-existing-wall-candidates';
 
 /**
  * A single gym by uuid, including the viewer's `canEdit` flag. Backs the
@@ -448,7 +469,15 @@ export function fetchBoardsBySerialNumbers(serialNumbers: string[]): Promise<Use
  * Correlate typed BLE observations through a batch wrapper because stored
  * serial fields are owner-only. Untyped form lookups retain the legacy query.
  */
-export function useBoardsBySerialNumbers(serialNumbers: string[], advertisedTypes: AdvertisedBoardTypes = new Map()) {
+/** The serial lookup's query key prefix: an ask to climb reads it again, so a request card says Requested. */
+export const BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY = 'boardsBySerialNumbers';
+
+export function useBoardsBySerialNumbers(
+  serialNumbers: string[],
+  advertisedTypes: AdvertisedBoardTypes = new Map(),
+  /** Also ask for request cards (`fetchBoardsForObservedSerials`): the In range slot only. */
+  { requestCards = false }: { requestCards?: boolean } = {},
+) {
   // Sorted entries, not the map, so the key hashes stably across renders while
   // still changing when a late-arriving device name reveals a type. Memoized to
   // match useResolvedBleDeviceBoards: React Query's structural hashing already
@@ -459,8 +488,8 @@ export function useBoardsBySerialNumbers(serialNumbers: string[], advertisedType
     [advertisedTypes],
   );
   return useQuery({
-    queryKey: ['boardsBySerialNumbers', serialNumbers, advertisedTypeEntries],
-    queryFn: () => fetchBoardsForObservedSerials(serialNumbers, advertisedTypes),
+    queryKey: [BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY, serialNumbers, advertisedTypeEntries, requestCards],
+    queryFn: () => fetchBoardsForObservedSerials(serialNumbers, advertisedTypes, { requestCards }),
     enabled: serialNumbers.length > 0,
   });
 }
@@ -602,14 +631,22 @@ export function useNearbyGyms(
 
 export function useCreateBoard() {
   const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boardVisibilityRef = useRef(isBoardConfigVisible);
+  boardVisibilityRef.current = isBoardConfigVisible;
   return useMutation({
     mutationFn: async (input: CreateBoardInput) => {
+      if (!boardVisibilityRef.current(input)) {
+        throw new Error('Board unavailable');
+      }
       const response = await getHttpClient().request<CreateBoardMutationResponse>(CREATE_BOARD, { input });
       return response.createBoard;
     },
     onSuccess: () => {
-      // A freshly created board should appear in the user's board list.
+      // A freshly created board should appear in the user's board list, and in
+      // its gym's wall list the next time someone looks for it there.
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['existingWallCandidates'] });
     },
   });
 }
@@ -697,6 +734,46 @@ export function useUpdateGym() {
     },
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['gym', updated.uuid] });
+      void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
+    },
+  });
+}
+
+/**
+ * Whether the viewer may delete this gym themselves (`canDelete`) and, if not,
+ * why (`deleteBlocker`). Its own query so a backend that doesn't know the
+ * fields yet only costs the delete row (GET_GYM_DELETE_STATE). No retries: a
+ * failure just leaves the row out.
+ */
+export function useGymDeleteState(gymUuid: string | null) {
+  return useQuery({
+    queryKey: ['gymDeleteState', gymUuid],
+    queryFn: () => getHttpClient().request<GetGymDeleteStateQueryResponse>(GET_GYM_DELETE_STATE, { gymUuid }),
+    select: (data) => (data.gym ? { canDelete: data.gym.canDelete, deleteBlocker: data.gym.deleteBlocker } : null),
+    enabled: !!gymUuid,
+    retry: false,
+  });
+}
+
+/**
+ * Delete a gym the viewer added (the server re-checks that nobody else is
+ * affected). Every list that can show the gym, or a board's gym name, refreshes.
+ */
+export function useDeleteGym() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (gymUuid: string) => {
+      const response = await getHttpClient().request<DeleteGymMutationResponse>(DELETE_GYM, { gymUuid });
+      return response.deleteGym;
+    },
+    onSuccess: (_deleted, gymUuid) => {
+      queryClient.removeQueries({ queryKey: ['gym', gymUuid] });
+      queryClient.removeQueries({ queryKey: ['gymDeleteState', gymUuid] });
+      void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
@@ -723,6 +800,36 @@ export function useLinkBoardToGym() {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
+    },
+  });
+}
+
+/**
+ * Gym staff taking a board someone else added off their gym's listing. The
+ * board stays with its creator; the server also holds it off this gym, so the
+ * creator can't link it straight back. The board's own creator removes it with
+ * `useLinkBoardToGym` and a null gym instead. A synced board is refused with
+ * `SYSTEM_BOARD_DELETE_INSTEAD` (see `isSystemBoardDeleteInsteadError`).
+ */
+export function useDetachBoardFromGym() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { boardUuid: string; gymUuid: string }) => {
+      const response = await getHttpClient().request<DetachBoardFromGymMutationResponse>(DETACH_BOARD_FROM_GYM, {
+        input,
+      });
+      return response.detachBoardFromGym;
+    },
+    onSuccess: (removed, variables) => {
+      if (removed) {
+        void retireGymReportingReceiptsForGym(queryClient, variables.gymUuid);
+      }
+      void queryClient.invalidateQueries({ queryKey: ['board', variables.boardUuid] });
+      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: ['gym', variables.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
     },
   });
@@ -804,9 +911,14 @@ export function useRequestGymClaim() {
       return response.requestGymClaim;
     },
     onSuccess: (result, input) => {
-      if (result.status !== 'approved') return;
+      if (result.status !== 'approved') {
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['gym', input.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: ['gymMembers', input.gymUuid] });
+      // The new owner's board roster carries staff-only actions the cached
+      // 5-minute copy was read without.
+      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
     },
@@ -864,6 +976,8 @@ export function useFollowBoard(options?: {
     },
     onSuccess: (_followed, board) => {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      // A gym's wall list badges the walls the climber follows.
+      void queryClient.invalidateQueries({ queryKey: ['existingWallCandidates'] });
       options?.onFollowed?.(board);
     },
     // Config-level (survives unmount, like onSuccess). A rejected follow otherwise
@@ -974,7 +1088,9 @@ const offlineGradesByBoard = new Map<string, { grades: Grade[] }>();
 
 function getOfflineGrades(boardName: string): { grades: Grade[] } {
   const cached = offlineGradesByBoard.get(boardName);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   // An unrecognised board falls back to Kilter's full scale — the same list the
   // pre-board-aware code handed everyone, so an unknown board is never worse off.
   const grades = getGradesForBoard(toBoardName(boardName) ?? 'kilter').map((grade) => ({
@@ -993,7 +1109,9 @@ export function useGrades(boardName: string, enabled = true) {
     queryFn: () => {
       // Grades are the same static data online/offline, so (unlike search) the
       // offline flag stays OUT of the key — no cache miss / refetch on every flip.
-      if (!onlineManager.isOnline()) return offlineGrades;
+      if (!onlineManager.isOnline()) {
+        return offlineGrades;
+      }
       return getHttpClient().request<GetGradesQueryResponse>(GET_GRADES, { boardName });
     },
     select: (data) => data.grades,
@@ -1005,12 +1123,13 @@ export function useGrades(boardName: string, enabled = true) {
   });
 }
 
-export function useAngles(boardName: string, layoutId: number) {
+export function useAngles(boardName: string, layoutId: number, enabled = true) {
   return useQuery({
     queryKey: ['angles', boardName, layoutId],
     queryFn: () => getHttpClient().request<GetAnglesQueryResponse>(GET_ANGLES, { boardName, layoutId }),
     select: (data) => data.angles,
     staleTime: 24 * 60 * 60 * 1000,
+    enabled: enabled && boardName.length > 0 && layoutId > 0,
   });
 }
 
@@ -1071,11 +1190,19 @@ export function useSetterStats(input: SetterStatsInput, enabled = true) {
   });
 }
 
+/** The setter row's photos, network only; see the module. */
+export { useSetterAvatars } from './use-setter-avatars';
+
 export function useClimb(variables: GetClimbQueryVariables | null) {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const eligibleVariables = variables && isBoardConfigVisible(variables) ? variables : null;
   const scopedVariables =
-    variables?.boardName === 'spray'
-      ? { ...variables, sprayWallUuid: variables.sprayWallUuid ?? getSprayWall(variables.layoutId)?.wallUuid }
-      : variables;
+    eligibleVariables?.boardName === 'spray'
+      ? {
+          ...eligibleVariables,
+          sprayWallUuid: eligibleVariables.sprayWallUuid ?? getSprayWall(eligibleVariables.layoutId)?.wallUuid,
+        }
+      : eligibleVariables;
   return useQuery({
     queryKey: [...CLIMB_QUERY_KEY, scopedVariables],
     queryFn: () =>
@@ -1084,7 +1211,7 @@ export function useClimb(variables: GetClimbQueryVariables | null) {
         scopedVariables!,
       ),
     select: (data) => data.climb,
-    enabled: !!variables,
+    enabled: !!scopedVariables,
   });
 }
 
@@ -1138,15 +1265,14 @@ export function useEndSession() {
 }
 
 /**
- * Edit a session's name and/or notes (the creator-only `updateSession`
- * mutation). Omitting a field leaves it unchanged; an empty/whitespace value
- * clears it — the server enforces both. Works on active and ended sessions.
+ * Edit a session's name and/or notes (the creator-only `updateSession` mutation). Omitting a
+ * field leaves it unchanged; an empty/whitespace value clears it — the server enforces both.
+ * Works on active and ended sessions.
  *
- * Invalidation lives on the config-level `onSuccess` (not a per-call callback):
- * the summary route can navigate away before the mutation resolves, and an
- * observer-gated `mutate(_, { onSuccess })` would be dropped after unmount.
- * Refreshes this session's detail + summary caches plus the grouped/activity
- * feeds, whose rows carry the session's notes.
+ * Invalidation lives on the config-level `onSuccess` (not a per-call callback): the summary route can
+ * navigate away before the mutation resolves, and an observer-gated `mutate(_, { onSuccess })` would be
+ * dropped after unmount. Refreshes this session's detail + summary caches, the grouped/activity feeds
+ * (their rows carry its notes) and the Logbook feeds (their session headers carry its name).
  */
 export function useUpdateSession() {
   const queryClient = useQueryClient();
@@ -1158,8 +1284,9 @@ export function useUpdateSession() {
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['sessionDetail', updated.sessionId] });
       void queryClient.invalidateQueries({ queryKey: sessionSummaryQueryKey(updated.sessionId) });
-      void queryClient.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
-      void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
+      for (const feed of ['sessionGroupedFeed', 'activityFeed', 'userAscentsFeed', 'userGroupedAscentsFeed']) {
+        void queryClient.invalidateQueries({ queryKey: [feed] });
+      }
     },
   });
 }
@@ -1252,13 +1379,17 @@ export function useToggleFavorite() {
       return { token, contextEpoch, statusToken };
     },
     onError: (_error, variables, context) => {
-      if (typeof variables.currentlyFavorited !== 'boolean') return;
+      if (typeof variables.currentlyFavorited !== 'boolean') {
+        return;
+      }
       // The heart's cache entry goes back unless a newer tap on it has moved it since.
       if (context && isNewestFavoriteStatusToggle(variables, context.statusToken)) {
         setFavoriteStatusCache(queryClient, variables.input, variables.currentlyFavorited);
       }
       // A newer toggle for this climb owns both the list store and the Liked rows.
-      if (!context || !favoriteToggleOrder.isLatest(variables.input.climbUuid, context.token)) return;
+      if (!context || !favoriteToggleOrder.isLatest(variables.input.climbUuid, context.token)) {
+        return;
+      }
       // The heart store is scoped to one board+angle+user, so only roll it back
       // while it is still scoped to where this toggle started.
       if (ownsFavoriteWrite(variables.input.climbUuid, context)) {
@@ -1277,7 +1408,9 @@ export function useToggleFavorite() {
       }
     },
     onSettled: (data, _error, variables, context) => {
-      if (!context) return;
+      if (!context) {
+        return;
+      }
       favoriteToggleOrder.settle(variables.input.climbUuid, context.token);
       const orderKey = favoriteStatusOrderKey(variables.input);
       favoriteStatusToggleOrder.settle(orderKey, context.statusToken);
@@ -1340,7 +1473,9 @@ export function useToggleFavorite() {
   // so the very next call already reads it.
   const withCurrentFavorite = useCallback(
     (variables: ToggleFavoriteVariables): ToggleFavoriteVariables => {
-      if (typeof variables.currentlyFavorited !== 'boolean') return variables;
+      if (typeof variables.currentlyFavorited !== 'boolean') {
+        return variables;
+      }
       const cached = readFavoriteStatusCache(queryClient, variables.input);
       return cached === undefined || cached === variables.currentlyFavorited
         ? variables
@@ -1478,10 +1613,15 @@ export function useUserBetaLinks(
 
   const fetchPage = useCallback(
     async (offset: number, isInitial: boolean, generation: number) => {
-      if (!userId) return;
+      if (!userId) {
+        return;
+      }
       isFetchingRef.current = true;
-      if (isInitial) setIsLoading(true);
-      else setIsLoadingMore(true);
+      if (isInitial) {
+        setIsLoading(true);
+      } else {
+        setIsLoadingMore(true);
+      }
 
       try {
         const response = await getHttpClient().request<GetUserBetaLinksQueryResponse, GetUserBetaLinksQueryVariables>(
@@ -1489,15 +1629,21 @@ export function useUserBetaLinks(
           { userId, limit: pageSize, offset },
         );
         // A newer reset/refetch superseded this request while it was in flight.
-        if (generation !== generationRef.current) return;
+        if (generation !== generationRef.current) {
+          return;
+        }
 
         const rows = response.userBetaLinks;
         const fresh: RecentBetaVideo[] = [];
         for (const betaRow of rows) {
           const betaLink = mapBetaLink(betaRow.betaLink);
-          if (!isBetaVideoUrl(betaLink.link)) continue;
+          if (!isBetaVideoUrl(betaLink.link)) {
+            continue;
+          }
           const identity = betaLinkIdentity(betaLink.link);
-          if (seenIdentitiesRef.current.has(identity)) continue;
+          if (seenIdentitiesRef.current.has(identity)) {
+            continue;
+          }
           seenIdentitiesRef.current.add(identity);
           fresh.push({ ...betaRow, betaLink });
         }
@@ -1513,15 +1659,22 @@ export function useUserBetaLinks(
         hasMoreRef.current = more;
         setHasError(false);
       } catch (err: unknown) {
-        if (generation !== generationRef.current) return;
+        if (generation !== generationRef.current) {
+          return;
+        }
         console.error('Failed to fetch user beta links:', err);
-        if (isInitial) setHasError(true);
+        if (isInitial) {
+          setHasError(true);
+        }
       } finally {
         // Only the current generation owns the shared loading/fetching flags; a
         // superseded request must not clear them out from under the new one.
         if (generation === generationRef.current) {
-          if (isInitial) setIsLoading(false);
-          else setIsLoadingMore(false);
+          if (isInitial) {
+            setIsLoading(false);
+          } else {
+            setIsLoadingMore(false);
+          }
           isFetchingRef.current = false;
         }
       }
@@ -1692,6 +1845,8 @@ export {
   useSearchUsers,
   useToggleUserFollow,
   useUserClimbs,
+  useMyDraftClimbs,
+  fetchMyDraftClimbsPage,
   useVote,
   useBulkVoteSummaries,
   useComments,
@@ -1704,12 +1859,8 @@ export { useSessionDetail, useSessionPreview, useSessionOwnerUserId } from './us
 // any new native reach makes Rolldown's scan hit react-native's Flow source and
 // fail the whole file. Its three consumers import it by path instead.
 export { useDeleteAccountInfo, useDeleteAccount } from './use-delete-account';
-export {
-  useIntegrationStatuses,
-  useDisconnectIntegration,
-  useSetIntegrationAutoSync,
-  useSyncSessionToIntegration,
-} from './use-integrations';
+// Integration hooks bind private results to the credential generation and read
+// the native outbox. Import them directly to keep native I/O out of this barrel.
 
 // ============================================
 // Hold Outline Overrides (admin outline editor)

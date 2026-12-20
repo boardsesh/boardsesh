@@ -51,7 +51,9 @@ export async function executeGraphQLInternal<T = unknown, V extends Variables = 
  * Recursively sorts all object keys to ensure consistent key generation
  */
 function createCacheKeyFromVariables(variables: Variables | undefined): string[] {
-  if (!variables) return ['no-variables'];
+  if (!variables) {
+    return ['no-variables'];
+  }
 
   // Recursively sort all keys for stable JSON representation
   const sortedVariables = sortObjectKeys(variables);
@@ -146,7 +148,9 @@ export async function cachedCommunityStats(): Promise<{
     const { climbersLast30Days, litLast30Days } = result.communityStats;
     // A zero is not a number worth printing: it reads as "nobody uses this"
     // rather than "we could not ask", which is what it actually means.
-    if (climbersLast30Days <= 0 || litLast30Days <= 0) return null;
+    if (climbersLast30Days <= 0 || litLast30Days <= 0) {
+      return null;
+    }
     return { climbersLast30Days, litLast30Days };
   } catch {
     return null;
@@ -236,7 +240,9 @@ export async function serverUserProfileStats(
     );
     return result.userProfileStats;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) throw error;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      throw error;
+    }
     return null;
   }
 }
@@ -256,7 +262,9 @@ export async function cachedUserClimbPercentile(
     );
     return result.userClimbPercentile;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) throw error;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      throw error;
+    }
     return null;
   }
 }
@@ -288,7 +296,9 @@ export async function serverUserTicks(
     );
     return result.userTicks;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) throw error;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      throw error;
+    }
     return null;
   }
 }

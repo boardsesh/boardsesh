@@ -42,6 +42,8 @@ export type WallControlRunners = {
    * nothing went up: the busy-wall question took the press instead.
    */
   light: () => boolean;
+  /** Layered controllers cancel their exact color/connection intent here. */
+  stopDriving?: () => void;
   /** The bulb's own path: relay to a crewmate, take or release a wall with no lights. */
   toggle: () => void;
   /** Let go of the board, as the board sheet's Disconnect does. */
@@ -60,6 +62,12 @@ export type WallControlRunners = {
    * crew session moves too), connect, and light it. A preview is put up first.
    */
   moveToBoard: () => void;
+  /**
+   * The climb on screen is drawn on a board the climber isn't at (#8510): make
+   * that board theirs, or open their boards, the way the model's `switchBoard`
+   * names it. The climb stays on screen.
+   */
+  switchBoard: () => void;
   /**
    * Start driving the wall (#7113): commit the climb on screen without the
    * busy-wall question, connect if needed, light it, and every change of
@@ -195,20 +203,30 @@ export function useWallControl({
   useEffect(() => {
     const previous = lightingModeRef.current;
     lightingModeRef.current = lightingMode;
-    if (previous === lightingMode) return;
+    if (previous === lightingMode) {
+      return;
+    }
     const drive = getDriveMode();
     if (lightingMode === 'window') {
-      if (!drive || drive.expiresAt === null) return;
+      if (!drive || drive.expiresAt === null) {
+        return;
+      }
       windowStartedAtRef.current = drive.startedAt;
-      if (!playerOpen || !claimDriveAnnouncement(drive.startedAt, 'window_started')) return;
+      if (!playerOpen || !claimDriveAnnouncement(drive.startedAt, 'window_started')) {
+        return;
+      }
       announceQueued(windowStartedAnnouncement(drive.windowMs ?? Math.max(0, drive.expiresAt - Date.now()), t));
       return;
     }
-    if (previous !== 'window') return;
+    if (previous !== 'window') {
+      return;
+    }
     const windowStartedAt = windowStartedAtRef.current;
     windowStartedAtRef.current = null;
     if (lightingMode === 'driving') {
-      if (!drive || !playerOpen || !claimDriveAnnouncement(drive.startedAt, 'window_opened_up')) return;
+      if (!drive || !playerOpen || !claimDriveAnnouncement(drive.startedAt, 'window_opened_up')) {
+        return;
+      }
       hapticSuccess();
       announceQueued(t('playView.wallControl.sheetStatusDriving'));
       return;
@@ -224,8 +242,12 @@ export function useWallControl({
         ended !== null &&
         shouldDisconnectWhenDrivingEnds(ended, getSetting('disconnectWhenDrivingEnds') === true);
       windowEndLetGoRef.current = letsGo;
-      if (letsGo) announceDropRef.current = true;
-      if (!playerOpen || windowStartedAt === null || !claimDriveAnnouncement(windowStartedAt, 'window_ended')) return;
+      if (letsGo) {
+        announceDropRef.current = true;
+      }
+      if (!playerOpen || windowStartedAt === null || !claimDriveAnnouncement(windowStartedAt, 'window_ended')) {
+        return;
+      }
       announceQueued(t('playView.wallControl.stoppedDriving'));
     }
   }, [lightingMode, playerOpen, t]);
@@ -236,7 +258,9 @@ export function useWallControl({
   useEffect(() => {
     const dropped = wasLinkedRef.current && !linked;
     wasLinkedRef.current = linked;
-    if (!dropped || !announceDropRef.current) return;
+    if (!dropped || !announceDropRef.current) {
+      return;
+    }
     announceDropRef.current = false;
     announceQueued(tSettings('ble.barControl.disconnectedLabel'));
   }, [linked, tSettings]);
@@ -244,12 +268,16 @@ export function useWallControl({
   const press = useCallback((control: WallControlSurface) => {
     const { model: current, runners: run } = latest.current;
     // A connect in flight: the spinner says so, and a second tap waits.
-    if (current.pending) return;
+    if (current.pending) {
+      return;
+    }
     // The second tap of a double tap on Disconnect board (the link already
     // reads down, but the adapter is still letting go) or on You are driving
     // the wall (it now reads Disconnect board). Drop it.
     const tappedAt = guardedTapAtRef.current;
-    if (tappedAt !== null && Date.now() - tappedAt < DISCONNECT_TAP_GUARD_MS) return;
+    if (tappedAt !== null && Date.now() - tappedAt < DISCONNECT_TAP_GUARD_MS) {
+      return;
+    }
     // Every view runs the one tap (owner, 2026-11-03: "Yes, every bulb"):
     // during a drive the first-row bulb and the MiniPlayer's bulb standing in
     // for it stop driving and keep the link, as the button does.
@@ -260,7 +288,9 @@ export function useWallControl({
     // another climb still goes up.
     const windowEndedAt = windowEndedAtRef.current;
     if (windowEndedAt !== null && Date.now() - windowEndedAt < WINDOW_END_TAP_GRACE_MS) {
-      if (action === 'disconnect' || (windowEndLetGoRef.current && isPutUpAction(action))) return;
+      if (action === 'disconnect' || (windowEndLetGoRef.current && isPutUpAction(action))) {
+        return;
+      }
     }
     trackWallControlTapped({
       state: current.state,
@@ -268,27 +298,39 @@ export function useWallControl({
       control,
       ...(latest.current.previewReason ? { previewReason: latest.current.previewReason } : {}),
       ...(latest.current.analyticsContext ? { analyticsContext: latest.current.analyticsContext } : {}),
+      ...(current.state === 'switch_board' && current.switchBoard ? { via: current.switchBoard.via } : {}),
     });
     // A fresh press that does something: whatever an earlier one left waiting
     // on the question goes. A noop (a bulb while the question holds the second
     // row) leaves it, so Put mine up still keeps lighting.
-    if (action !== 'noop') pendingKeepLightingRef.current = null;
+    if (action !== 'noop') {
+      pendingKeepLightingRef.current = null;
+    }
     const putsUp = isPutUpAction(action);
     // The swipe peek's replay: a third Put on board within 5 minutes (spec B3).
-    if (putsUp && control === 'button') noteWallPutOnBoardPress();
+    if (putsUp && control === 'button') {
+      noteWallPutOnBoardPress();
+    }
     // Where Always drive the wall drives, a press drops a stop and its
     // open-ended drive comes back to light the next climbs. Otherwise, with
     // Stop driving after set to a time or Until I stop (2.7), the press puts
     // the climb up the ordinary way and, once it went up, arms the drive.
-    if (current.tapDrive === 'resume' && putsUp) clearDrivingStopped();
+    if (current.tapDrive === 'resume' && putsUp) {
+      clearDrivingStopped();
+    }
     const keepLighting =
       putsUp && (current.tapDrive === 'window' || current.tapDrive === 'drive') ? current.tapKeepLighting : null;
     const putUp = (put: () => boolean) => {
       hapticMedium();
       const wentUp = put();
-      if (!keepLighting) return;
-      if (wentUp) run.keepLighting(keepLighting);
-      else pendingKeepLightingRef.current = { plan: keepLighting, climbUuid: latest.current.climbUuid };
+      if (!keepLighting) {
+        return;
+      }
+      if (wentUp) {
+        run.keepLighting(keepLighting);
+      } else {
+        pendingKeepLightingRef.current = { plan: keepLighting, climbUuid: latest.current.climbUuid };
+      }
     };
     if (current.state === 'on_wall_unlinked' && action !== 'noop') {
       putUp(run.lightAgain);
@@ -313,9 +355,15 @@ export function useWallControl({
         // disconnects. With Disconnect Bluetooth when driving ends on, the
         // board is let go too (`DriveModeWatcher`), and said when it drops.
         guardedTapAtRef.current = Date.now();
-        if (wasLinkedRef.current && getSetting('disconnectWhenDrivingEnds')) announceDropRef.current = true;
+        if (wasLinkedRef.current && getSetting('disconnectWhenDrivingEnds')) {
+          announceDropRef.current = true;
+        }
         hapticLight();
-        stopDrivingForLink();
+        if (run.stopDriving) {
+          run.stopDriving();
+        } else {
+          stopDrivingForLink();
+        }
         announceQueued(latest.current.stoppedDrivingLabel);
         return;
       case 'connect':
@@ -333,6 +381,11 @@ export function useWallControl({
         hapticMedium();
         run.moveToBoard();
         return;
+      case 'switch_board':
+        // No buzz here: the switch itself gives the one selection tick
+        // (`useSwitchBoard`), so the tap doesn't buzz twice.
+        run.switchBoard();
+        return;
       case 'noop':
         return;
     }
@@ -340,7 +393,9 @@ export function useWallControl({
 
   const longPress = useCallback((control: WallControlSurface) => {
     const { model: current, runners: run } = latest.current;
-    if (current.longPress !== 'sheet') return;
+    if (current.longPress !== 'sheet') {
+      return;
+    }
     hapticMedium();
     trackBoardControlsOpened({ surface: 'play_drawer', source: control });
     run.openSheet();
@@ -352,7 +407,9 @@ export function useWallControl({
     const { model: current, runners: run } = latest.current;
     // `swipeAction` is the one rule for where a drive can start: never while a
     // connect is in flight, the busy-wall question is up, or already driving.
-    if (current.swipeAction !== 'drive') return 'unavailable';
+    if (current.swipeAction !== 'drive') {
+      return 'unavailable';
+    }
     return run.drive(startedBy);
   }, []);
   // The screen-reader action and the board sheet's row.
@@ -379,7 +436,9 @@ export function useWallControl({
     const pending = pendingKeepLightingRef.current;
     pendingKeepLightingRef.current = null;
     const wentUp = run.light();
-    if (wentUp && pending) run.keepLighting(pending.plan);
+    if (wentUp && pending) {
+      run.keepLighting(pending.plan);
+    }
   }, []);
   const cancelPut = useCallback(() => {
     pendingKeepLightingRef.current = null;

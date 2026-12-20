@@ -59,8 +59,11 @@ describe('registerMobileUserAgent', () => {
 describe('registerAppEnvironment', () => {
   const previous = process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
   afterEach(() => {
-    if (previous === undefined) delete process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
-    else process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = previous;
+    if (previous === undefined) {
+      delete process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
+    } else {
+      process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = previous;
+    }
   });
 
   it("registers 'production' as the environment super property when unset", () => {

@@ -228,7 +228,9 @@ describe('spray-wall visibility for a signed-out reader', () => {
         for (const capability of [null, wallUuids.get(wall.name) ?? null]) {
           const current = await visible(sprayLayoutVisibilitySql(layoutId, viewer, capability));
           const full = await visible(fullRuleVisibilitySql(layoutId, viewer, capability));
-          if (current !== full) mismatches.push(`${wall.name} viewer=${viewer} capability=${capability !== null}`);
+          if (current !== full) {
+            mismatches.push(`${wall.name} viewer=${viewer} capability=${capability !== null}`);
+          }
         }
       }
     }
@@ -240,7 +242,9 @@ describe('spray-wall visibility for a signed-out reader', () => {
       const names: string[] = [];
       for (const [index, wall] of WALLS.entries()) {
         const link = capability ? (wallUuids.get(wall.name) ?? null) : null;
-        if (await visible(sprayLayoutVisibilitySql(FIRST_LAYOUT + index, null, link))) names.push(wall.name);
+        if (await visible(sprayLayoutVisibilitySql(FIRST_LAYOUT + index, null, link))) {
+          names.push(wall.name);
+        }
       }
       return names;
     };
@@ -262,13 +266,17 @@ describe('spray-wall visibility for a signed-out reader', () => {
       for (const viewer of VIEWERS) {
         const current = await visible(referenceSql(climbUuid, viewer));
         const full = await visible(fullRuleReferenceSql(climbUuid, viewer));
-        if (current !== full) mismatches.push(`${climbUuid} viewer=${viewer}`);
+        if (current !== full) {
+          mismatches.push(`${climbUuid} viewer=${viewer}`);
+        }
       }
     }
     expect(mismatches).toEqual([]);
     const readable: string[] = [];
     for (const wall of WALLS) {
-      if (await visible(referenceSql(climbOf(wall.name), null))) readable.push(wall.name);
+      if (await visible(referenceSql(climbOf(wall.name), null))) {
+        readable.push(wall.name);
+      }
     }
     expect(readable).toEqual(['explicit-public', 'explicit-public-revoked', 'legacy-public']);
   });

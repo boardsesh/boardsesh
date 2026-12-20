@@ -9,7 +9,9 @@ import { initialStableState, parseStableState } from './lib/ota-stable';
 const temporaryPaths: string[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of temporaryPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function eventPath(): string {
   const root = mkdtempSync(join(tmpdir(), 'ota-notify-test-'));

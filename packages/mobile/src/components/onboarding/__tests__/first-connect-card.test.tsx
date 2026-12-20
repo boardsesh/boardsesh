@@ -70,6 +70,8 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
   },
   AccessibilityInfo: { announceForAccessibility: announceMock },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 
 // Resolves against the real en-US catalog, with {{placeholder}} interpolation.
@@ -82,7 +84,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           boardsCatalog,
         );
-      if (typeof found !== 'string') return key;
+      if (typeof found !== 'string') {
+        return key;
+      }
       return found.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => values?.[name] ?? '');
     },
   }),
@@ -147,8 +151,12 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 }));
 vi.mock('../../../settings', () => ({
   useSetting: (key: string) => {
-    if (key === 'alwaysDrive') return [settingsCtrl.alwaysDrive, vi.fn()];
-    if (key === 'putOnBoardDrivesInSession') return [settingsCtrl.drivesInSession, vi.fn()];
+    if (key === 'alwaysDrive') {
+      return [settingsCtrl.alwaysDrive, vi.fn()];
+    }
+    if (key === 'putOnBoardDrivesInSession') {
+      return [settingsCtrl.drivesInSession, vi.fn()];
+    }
     throw new Error(`unexpected setting ${key}`);
   },
 }));

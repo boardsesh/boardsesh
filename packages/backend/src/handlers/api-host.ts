@@ -32,7 +32,9 @@ function hostnameFromHostHeader(hostHeader: string): string {
  * mappings. Matching too much only refuses a request no real client sends.
  */
 export function isApiHost(hostHeader: string | undefined): boolean {
-  if (hostHeader === undefined) return false;
+  if (hostHeader === undefined) {
+    return false;
+  }
   const parsedHostname = parseRequestTarget('/', hostHeader)?.hostname.replace(/\.+$/, '');
   return parsedHostname === API_HOSTNAME || hostnameFromHostHeader(hostHeader) === API_HOSTNAME;
 }
@@ -50,7 +52,9 @@ function isApiHostRoute(method: string | undefined, pathname: string): boolean {
  * refuses them separately, using `isApiHost`.
  */
 export function rejectApiHostRequest(req: IncomingMessage, res: ServerResponse, pathname: string): boolean {
-  if (!isApiHost(req.headers.host) || isApiHostRoute(req.method, pathname)) return false;
+  if (!isApiHost(req.headers.host) || isApiHostRoute(req.method, pathname)) {
+    return false;
+  }
   res.writeHead(404, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: 'Not found' }));
   return true;

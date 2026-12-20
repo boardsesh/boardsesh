@@ -25,12 +25,16 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
  */
 export async function admitPresentedWebCredential(credential: string): Promise<string | null> {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new CredentialAuthorityUnavailable();
+  if (!secret) {
+    throw new CredentialAuthorityUnavailable();
+  }
 
   let subject: string;
   try {
     const token = await decode({ token: credential, secret });
-    if (!token || typeof token.sub !== 'string' || !token.sub.trim()) return null;
+    if (!token || typeof token.sub !== 'string' || !token.sub.trim()) {
+      return null;
+    }
     subject = token.sub;
   } catch {
     return null;

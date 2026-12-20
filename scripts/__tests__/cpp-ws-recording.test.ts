@@ -125,15 +125,25 @@ describe('genuine scoped CPP WS recording', () => {
       peers.add(socket);
       socket.on('close', () => peers.delete(socket));
       socket.on('message', (bytes) => {
-        const text = Array.isArray(bytes) ? Buffer.concat(bytes) : Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+        const resolveText = () => {
+          if (Array.isArray(bytes)) {
+            return Buffer.concat(bytes);
+          }
+          if (Buffer.isBuffer(bytes)) {
+            return bytes;
+          }
+          return Buffer.from(bytes);
+        };
+        const text = resolveText();
         const frame = JSON.parse(text.toString('utf8')) as {
           id?: string;
           type: string;
           payload?: { query?: string; variables?: Record<string, unknown>; authToken?: string };
         };
         received.push(frame);
-        if (frame.type === 'connection_init') socket.send(JSON.stringify({ type: 'connection_ack' }));
-        else if (frame.type === 'subscribe') {
+        if (frame.type === 'connection_init') {
+          socket.send(JSON.stringify({ type: 'connection_ack' }));
+        } else if (frame.type === 'subscribe') {
           if (frame.id === 'presence' && presenceFailure === 'error') {
             socket.send(
               JSON.stringify({
@@ -150,9 +160,9 @@ describe('genuine scoped CPP WS recording', () => {
             return;
           }
           let data: unknown;
-          if (frame.payload?.query === NATIVE_CAMPAIGN_JOIN_QUERY)
+          if (frame.payload?.query === NATIVE_CAMPAIGN_JOIN_QUERY) {
             data = { joinSession: { id: SESSION, clientId: 'actual-client' } };
-          else if (frame.payload?.query === JOIN_SESSION)
+          } else if (frame.payload?.query === JOIN_SESSION) {
             data = {
               joinSession: {
                 id: SESSION,
@@ -165,41 +175,59 @@ describe('genuine scoped CPP WS recording', () => {
                 ...(frame.id === 'presence' && presenceFailure === 'public' ? { isPublic: true } : {}),
               },
             };
-          else if ([QUEUE_UPDATES_SUBSCRIPTION, NATIVE_IOS_QUEUE_UPDATES].includes(frame.payload?.query ?? ''))
+          } else if ([QUEUE_UPDATES_SUBSCRIPTION, NATIVE_IOS_QUEUE_UPDATES].includes(frame.payload?.query ?? '')) {
             data = { queueUpdates: queueSnapshot };
-          else
+          } else {
             data = {
               sessionUpdates: {
                 __typename: 'SessionRosterSnapshot',
                 users: [{ id: ACCOUNT, username: owner.profile.displayName }],
               },
             };
+          }
           socket.send(JSON.stringify({ id: frame.id, type: 'next', payload: { data } }));
-          if ([JOIN_SESSION, NATIVE_CAMPAIGN_JOIN_QUERY].includes(frame.payload?.query ?? ''))
+          if ([JOIN_SESSION, NATIVE_CAMPAIGN_JOIN_QUERY].includes(frame.payload?.query ?? '')) {
             socket.send(JSON.stringify({ id: frame.id, type: 'complete' }));
+          }
         }
       });
     });
     http.on('request', (incoming, outgoing) => {
       void (async () => {
         const chunks: Buffer[] = [];
-        for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+        for await (const chunk of incoming) {
+          chunks.push(Buffer.from(chunk));
+        }
         const operation = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { query: string };
-        const data =
-          operation.query === CPP_RECORDING_OWNER_QUERY
-            ? owner
-            : operation.query === GET_PROFILE
-              ? { profile: { ...owner.profile, email: 'shots@example.test' } }
-              : {
-                  session: peers.size
-                    ? {
-                        id: SESSION,
-                        boardPath: PATH,
-                        isPublic: false,
-                        users: [{ id: ACCOUNT, username: owner.profile.displayName }],
-                      }
-                    : null,
-                };
+        const resolveData = () => {
+          if (operation.query === CPP_RECORDING_OWNER_QUERY) {
+            return owner;
+          }
+          if (operation.query === GET_PROFILE) {
+            return {
+              profile: {
+                ...owner.profile,
+                email: 'shots@example.test',
+              },
+            };
+          }
+          return {
+            session: peers.size
+              ? {
+                  id: SESSION,
+                  boardPath: PATH,
+                  isPublic: false,
+                  users: [
+                    {
+                      id: ACCOUNT,
+                      username: owner.profile.displayName,
+                    },
+                  ],
+                }
+              : null,
+          };
+        };
+        const data = resolveData();
         outgoing.writeHead(200, { 'content-type': 'application/json' });
         outgoing.end(JSON.stringify({ data }));
       })();
@@ -207,7 +235,9 @@ describe('genuine scoped CPP WS recording', () => {
     http.listen(0, '127.0.0.1');
     await once(http, 'listening');
     const address = http.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test upstream');
+    if (!address || typeof address === 'string') {
+      throw new Error('Missing test upstream');
+    }
     origin = `http://127.0.0.1:${address.port}`;
     bridge = createCppWsRecording({
       upstreamUrl: origin,
@@ -222,12 +252,16 @@ describe('genuine scoped CPP WS recording', () => {
     await recorder?.close();
     recorder = undefined;
     bridge?.close();
-    for (const socket of peers) socket.terminate();
+    for (const socket of peers) {
+      socket.terminate();
+    }
     await vi.waitFor(() => expect(peers.size).toBe(0));
     sockets.removeAllListeners('connection');
     http.removeAllListeners('request');
     await new Promise<void>((resolve) => http.close(() => resolve()));
-    if (recordingDir) rmSync(recordingDir, { recursive: true, force: true });
+    if (recordingDir) {
+      rmSync(recordingDir, { recursive: true, force: true });
+    }
     recordingDir = undefined;
     vi.unstubAllEnvs();
   });
@@ -305,12 +339,24 @@ describe('genuine scoped CPP WS recording', () => {
   it.each(['owner', 'private', 'board', 'geometry', 'ended', 'profile'])(
     'refuses %s scope changes before joining',
     async (changed) => {
-      if (changed === 'owner') owner.mySessions[0].createdByUserId = 'other-account';
-      if (changed === 'private') owner.mySessions[0].isPublic = true;
-      if (changed === 'board') owner.board.uuid = 'other-board';
-      if (changed === 'geometry') owner.board.sizeId = 19;
-      if (changed === 'ended') owner.sessionStatus = 'ended';
-      if (changed === 'profile') owner.profile.id = 'other-account';
+      if (changed === 'owner') {
+        owner.mySessions[0].createdByUserId = 'other-account';
+      }
+      if (changed === 'private') {
+        owner.mySessions[0].isPublic = true;
+      }
+      if (changed === 'board') {
+        owner.board.uuid = 'other-board';
+      }
+      if (changed === 'geometry') {
+        owner.board.sizeId = 19;
+      }
+      if (changed === 'ended') {
+        owner.sessionStatus = 'ended';
+      }
+      if (changed === 'profile') {
+        owner.profile.id = 'other-account';
+      }
       await expect(
         bridge!.preparePreview({ query: GET_SESSION, variables: { sessionId: SESSION } }, TOKEN),
       ).rejects.toThrow('validation failed');
@@ -342,8 +388,9 @@ describe('genuine scoped CPP WS recording', () => {
     expect(text).toContain('operation=CppRecordingOwner phase=fetch-error');
     expect(text).toContain('codes=ETIMEDOUT');
     expect(text).not.toContain(secret);
-    for (const forbidden of [TOKEN, ACCOUNT, SESSION, PATH, origin, CPP_RECORDING_OWNER_QUERY, 'UNSAFE_'])
+    for (const forbidden of [TOKEN, ACCOUNT, SESSION, PATH, origin, CPP_RECORDING_OWNER_QUERY, 'UNSAFE_']) {
       expect(text).not.toContain(forbidden);
+    }
     expect(received).toEqual([]);
     expect(persist).not.toHaveBeenCalled();
   });
@@ -433,7 +480,9 @@ describe('genuine scoped CPP WS recording', () => {
       bridge!.close();
       destroyUpgrade();
       http.removeAllListeners('upgrade');
-      for (const listener of upgradeListeners) http.on('upgrade', listener);
+      for (const listener of upgradeListeners) {
+        http.on('upgrade', listener);
+      }
     }
   });
 
@@ -448,8 +497,9 @@ describe('genuine scoped CPP WS recording', () => {
         `[screenshot-backend] CPP-WS stage=presence predicate=${failure === 'error' ? 'upstream-errors' : 'join-private'}`,
       );
       const text = diagnosticLog.mock.calls.map(([line]) => line).join('\n');
-      for (const forbidden of ['SECRET', TOKEN, ACCOUNT, SESSION, origin, PATH, owner.profile.displayName])
+      for (const forbidden of ['SECRET', TOKEN, ACCOUNT, SESSION, origin, PATH, owner.profile.displayName]) {
         expect(text).not.toContain(forbidden);
+      }
       expect(persist).not.toHaveBeenCalled();
     },
   );
@@ -464,10 +514,11 @@ describe('genuine scoped CPP WS recording', () => {
       { sessionId: SESSION, boardPath: PATH, initialQueue: [] },
       { sessionId: SESSION, boardPath: PATH, participantId: ACCOUNT },
       { sessionId: SESSION, boardPath: PATH, sessionName: 'replacement' },
-    ])
+    ]) {
       await expect(bridge!.subscribe('forbidden', { query: JOIN_SESSION, variables }, TOKEN, () => {})).rejects.toThrow(
         'validation failed',
       );
+    }
     expect(request).not.toHaveBeenCalled();
     expect(received).toEqual([]);
   });
@@ -617,10 +668,11 @@ describe('genuine scoped CPP WS recording', () => {
       { sessionId: SESSION, boardPath: '/kilter/1/19/1,20/0' },
       { sessionId: SESSION, boardPath: '/kilter/1/10/1,20/40' },
       { sessionId: SESSION, boardPath: '/kilter/1/10/1,20/0', username: owner.profile.displayName },
-    ])
+    ]) {
       await expect(
         bridge!.subscribe('wrong-native', { query: NATIVE_CAMPAIGN_JOIN_QUERY, variables }, TOKEN, () => {}),
       ).rejects.toThrow('validation failed');
+    }
     Object.assign(owner.board, { slug: 'actual-private-board' });
     await expect(
       bridge!.subscribe(
@@ -679,7 +731,16 @@ describe('genuine scoped CPP WS recording', () => {
     await once(native, 'open');
     const frames: Array<{ id?: string; type: string }> = [];
     native.on('message', (raw) => {
-      const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+      const resolveBytes = () => {
+        if (Array.isArray(raw)) {
+          return Buffer.concat(raw);
+        }
+        if (Buffer.isBuffer(raw)) {
+          return raw;
+        }
+        return Buffer.from(raw);
+      };
+      const bytes = resolveBytes();
       frames.push(JSON.parse(bytes.toString('utf8')));
     });
     native.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } }));
@@ -708,8 +769,9 @@ describe('genuine scoped CPP WS recording', () => {
       '[screenshot-backend] CPP-WS stage=presence predicate=snapshot-accepted',
     );
     expect(diagnosticLog).toHaveBeenCalledWith('[screenshot-backend] CPP-WS stage=operation predicate=first-snapshot');
-    for (const file of listFixtureFiles(recordingDir))
+    for (const file of listFixtureFiles(recordingDir)) {
       expect(readFileSync(join(recordingDir, file), 'utf8')).not.toContain(jwt);
+    }
     native.close();
     await once(native, 'close');
     expect(peers.size).toBe(1);

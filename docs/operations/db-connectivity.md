@@ -1011,6 +1011,21 @@ attempt with its own claim if the family has retries left; that uses one. A
 family with `retryLimit: 0` loses that run outright. `provider-routine-cycle` is
 one; its next cycle, five minutes later, covers it.
 
+The hold detector is the exception: its pg-boss pool also runs `complete`,
+`fail`, `touch` and `getQueue`. Only the completion `send` goes through Drizzle.
+A `complete` the deadline cancels costs one retry: the heartbeat expires, pg-boss
+retries the job, and the claim returns null because the detection is already
+`done`.
+
+**The hold detector takes both deadlines too.** `packages/hold-detector` builds
+its own pg-boss client (`detectorJobQueueOptions`) and reaches the primary
+through the same proxy. It shipped without them: from about 07:04 UTC on
+2026-11-21 one fetch sat on a dead proxy leg, the detector claimed no job for
+four days, and every spray-wall import expired after 24 h. Its health check
+stayed green because its other two pool connections and its Drizzle pool still
+answered. The options now live in `@boardsesh/db/background-jobs`
+(`WORKER_JOB_QUEUE_POOL_OPTIONS`), and both clients spread them.
+
 **The backend's pool has neither deadline.** Its supervision and maintenance
 passes, such as the queue-stats pass that seq-scans `pgboss.job_common`, can
 legitimately run longer than 30 s.
@@ -1023,7 +1038,7 @@ legitimately run longer than 30 s.
   `wait-on http-get://localhost:8080/health` in
   `.github/workflows/e2e-tests.yml` (lines 336 and 584), by the dev orchestrator
   (`scripts/dev-orchestrator.ts:424`) and by the branch-deploy compose
-  healthcheck (`docs/operations/branch-deploys.md:442`). Gating it on Postgres would strand
+  healthcheck (`docs/operations/branch-deploys.md`, "2.5 Docker Compose Template"). Gating it on Postgres would strand
   all three on a blip, and party sessions over WebSocket keep working without
   the database.
 - **`GET /health/db`** — 503 when Postgres does not answer. This is the

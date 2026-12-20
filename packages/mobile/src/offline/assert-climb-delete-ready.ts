@@ -3,9 +3,13 @@ import { getDatabaseHandle } from '../db';
 
 /** A direct server delete must not strand this device's unsent climb edits or ticks. */
 export async function assertClimbDeleteReady(climb: { uuid: string; boardType: string }): Promise<void> {
-  if (climb.boardType !== 'spray') return;
+  if (climb.boardType !== 'spray') {
+    return;
+  }
   const db = getDatabaseHandle();
-  if (!db) return;
+  if (!db) {
+    return;
+  }
   if (await getLatestClimbMutationKey(db, climb.boardType, climb.uuid)) {
     throw new Error('Sync your saved climb before deleting it');
   }

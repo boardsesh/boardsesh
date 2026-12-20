@@ -100,7 +100,7 @@ islands of the same 38pt slots (a 4pt hit slop takes each to 46pt, past the 44pt
 ```
 Climbs    (@ 40°)   [ Mid Range Game  ]   ((h) ...)
                     [ V6 · 683 sends  ]
-Discover  (@ 40° +)                       ((board) (*))
+Discover  (@ 40° +)                       ((search) (board) (*))
 ```
 
 - The leading island is the avatar, then the glass "40°", then + where it stays. The angle sits in the
@@ -109,7 +109,10 @@ Discover  (@ 40° +)                       ((board) (*))
   the slot. A regular-width iPad keeps + in the island. Discover keeps +: it
   has no capsule and no ⋯.
 - The trailing island is history and ⋯ on Climbs (`ClimbListBoardActions` with `showAngle` off), the
-  board and the bulb on Discover. Equal islands centre the capsule: 151pt at 375pt, 178pt at 402pt,
+  search magnifier, the board and the bulb on Discover. Discover's search is a glyph that pushes
+  `discover/search` (`searchAction`, #8387), never a second search field in the bar: Climbs owns the
+  tab bar's search role. The magnifier comes first so the board and the bulb keep their places; it
+  is a native item on an iPad and the Duo rail, and an app-bar action on Material. Equal islands centre the capsule: 151pt at 375pt, 178pt at 402pt,
   216pt at 440pt (`nativeItemsTitleMaxWidth`).
 - Why not native items for the angle: a title-only item ("40°") got a capsule of its own, even with
   `sharesBackground` (#7281 QA, iOS 27), and an icon would hide the number. Why not native items on
@@ -119,9 +122,13 @@ Discover  (@ 40° +)                       ((board) (*))
 
 - On the Duo rail every action is a native item: account (`person.crop.circle.badge.ellipsis`, not
   the Profile tab's `person.crop.circle`) and + leading; the angle as a title item (it stays in the
-  bar), history and ⋯ or the board switcher, and the bulb, trailing. A bar item's image is not
+  bar), history and ⋯ or the board switcher, and the bulb, trailing. On Climbs + is the first row of
+  ⋯ on the rail too: UIKit does not keep the rail's bar items clear of the tab bar, and account, +,
+  history and ⋯ ran into it on the closed Duo. A bar item's image is not
   clipped (a photo shows square), react-native-screens loads any image source after it makes the
   item, and a bar item cannot draw initials, so the horizontal bar keeps the glass avatar.
+  The title-only angle stays in the horizontal header, including when unfolded;
+  the current-climb capsule reserves its native title-item width beside the rail.
 - On an iPad the trailing group stays native items (history and ⋯, or the board switcher) with the
   glass bulb after them as a custom view: react-native-screens has no item with both a tap and a
   long-press menu, and the long press opens Board controls. A compact-width iPad also moves + into
@@ -289,10 +296,13 @@ pinned on a fresh install), its store `logbookPinnedChipsStore` on the key `pinn
 its builder `src/components/you/logbook-capsules.ts` (`buildLogbookCapsules`, plus
 `buildLogbookFilterTokens` for the token row), locked by `logbook-capsules.test.ts`. Grade and Angle
 are `rail`s; Status, Stars, When, Board and Sort are `menu`s (When's "Custom…" command opens the
-sheet on the Custom window, scrolled to When; Board shows only with two or more logged boards); Setter is a `sheet`
+sheet on the Custom window, scrolled to When, and a Custom window of exactly one month or year reads
+"December 2026" or "2026"; Board shows only with two or more logged boards); Setter is a `sheet`
 capsule that pushes the setter picker; Benchmarks is a `toggle`. The Sort menu switches the key, and
 each option names what it gives ("Latest", "Name A–Z", "Most tries"); the order itself is in the
-sheet. The Logbook's own climb-name search is never a capsule, only a token.
+sheet. The Logbook's own climb-name search is never a capsule, only a token. On the Logbook screen
+the search is in the bar instead, so it is not a token there either, and a route scope's Board and
+When capsules join the row for that visit (`logbook-scope-pins.ts`) without touching the saved pins.
 
 **A new surface adds three things:** a catalog (the pinnable kinds, their order and the default
 pins), a store on its own storage key, and a pure builder that turns its filter state into
@@ -504,6 +514,8 @@ older iPhone is the variant with the chrome degraded, not Material.
   math matches the bar actually on screen:
   - `nativeTabBar` (`useNativeTabBar()`): Liquid Glass on any iPhone or iPad, iOS 18 included, gets
     the system UIKit tab bar through `NativeTabs` (HIG, Tab bars); on iPad it adapts to a sidebar.
+    Keep `disableTransparentOnScrollEdge` enabled so Home content stays behind the system
+    backdrop on iOS 17 and 18. On iOS 26 and later, UIKit draws its own background.
     Material, Android and the JS tablet shell keep the JS `Tabs` + `MaterialTabBar` / rail.
   - **Android phones hide the bar on scroll** (M3 hide-on-scroll, the counterpart of iOS 26's
     minimize). On a top-level tab root the bar is drawn over the content, and scrolling down 24dp
@@ -548,8 +560,10 @@ older iPhone is the variant with the chrome degraded, not Material.
     lit LEDs. The collapsed platter's climb link also speaks the connection as its accessibility
     value, plus "Driving the wall" while this phone drives; the open one doesn't, because its bulb
     already does.
-    Wherever it is false, including the native bar on iOS 18, the floating JS `PersistentQueueBar`
-    carries the same climb, positioned above whichever bar is on screen.
+    On classic iPhones (iOS 17 and 18), `PersistentQueueBar` floats that same regular row
+    above the tabs in a 56pt frosted pill, 16pt from each edge. It stays expanded. During a
+    live session, the shortcut back to Session takes the leading slot outside the Session tab.
+    Other fallbacks keep the floating climb capsule or Material card.
 - Surfaces degrade in `GlassSurface` via `useEffectiveSurfaceMode()`: `glass` (iOS 26) → `blur`
   (iOS < 26 frosted) → `material`/`solid` (Android, Reduce Transparency). `Button` uses native
   SwiftUI on iOS, native Compose on Android, and Paper on web; the iOS outlined/tonal tier explicitly

@@ -69,7 +69,9 @@ type GlassIconButtonProps = {
 };
 
 function formatBadgeCount(badgeCount: number | undefined): string | null {
-  if (badgeCount == null || badgeCount <= 0) return null;
+  if (badgeCount == null || badgeCount <= 0) {
+    return null;
+  }
   return formatCountBadge(badgeCount);
 }
 
@@ -191,7 +193,9 @@ function GlassIconButtonGlass({
 
   useEffect(
     () => () => {
-      if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+      if (releaseTimerRef.current) {
+        clearTimeout(releaseTimerRef.current);
+      }
     },
     [],
   );
@@ -210,7 +214,9 @@ function GlassIconButtonGlass({
     onPress();
   }, [onPress]);
   const handleLongPress = useCallback(() => {
-    if (!onLongPress) return;
+    if (!onLongPress) {
+      return;
+    }
     suppressPressRef.current = true;
     if (releaseTimerRef.current) {
       clearTimeout(releaseTimerRef.current);
@@ -219,14 +225,45 @@ function GlassIconButtonGlass({
     onLongPress();
   }, [onLongPress]);
   const handlePressOut = useCallback(() => {
-    if (!suppressPressRef.current) return;
-    if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
+    if (!suppressPressRef.current) {
+      return;
+    }
+    if (releaseTimerRef.current) {
+      clearTimeout(releaseTimerRef.current);
+    }
     releaseTimerRef.current = setTimeout(() => {
       suppressPressRef.current = false;
       releaseTimerRef.current = null;
     }, 0);
   }, []);
 
+  const renderButtonGlyph = () => {
+    if (secondaryIconName) {
+      return (
+        <>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.center, primaryIconStyle]} pointerEvents="none">
+            <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />
+          </Animated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.center, secondaryIconStyle]} pointerEvents="none">
+            <Icon maxFontSizeMultiplier={1} name={secondaryIconName} size={iconSize} color={iconColor as string} />
+          </Animated.View>
+        </>
+      );
+    }
+    if (onLongPress) {
+      return <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />;
+    }
+    return (
+      <LargeContentViewer
+        title={accessibilityLabel}
+        systemImage={iconMap[iconName]?.ios}
+        onActivate={disabled ? undefined : handlePress}
+        style={styles.center}
+      >
+        <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />
+      </LargeContentViewer>
+    );
+  };
   return (
     <View style={[styles.wrapper, { width: size, height: size }]}>
       <PressableSurface
@@ -254,27 +291,7 @@ function GlassIconButtonGlass({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        {secondaryIconName ? (
-          <>
-            <Animated.View style={[StyleSheet.absoluteFill, styles.center, primaryIconStyle]} pointerEvents="none">
-              <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />
-            </Animated.View>
-            <Animated.View style={[StyleSheet.absoluteFill, styles.center, secondaryIconStyle]} pointerEvents="none">
-              <Icon maxFontSizeMultiplier={1} name={secondaryIconName} size={iconSize} color={iconColor as string} />
-            </Animated.View>
-          </>
-        ) : onLongPress ? (
-          <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />
-        ) : (
-          <LargeContentViewer
-            title={accessibilityLabel}
-            systemImage={iconMap[iconName]?.ios}
-            onActivate={disabled ? undefined : handlePress}
-            style={styles.center}
-          >
-            <Icon maxFontSizeMultiplier={1} name={iconName} size={iconSize} color={iconColor as string} />
-          </LargeContentViewer>
-        )}
+        {renderButtonGlyph()}
       </PressableSurface>
 
       {badgeLabel ? (

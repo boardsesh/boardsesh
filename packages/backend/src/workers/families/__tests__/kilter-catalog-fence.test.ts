@@ -75,12 +75,23 @@ function stubKilter() {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const resolveUrl = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.toString();
+        }
+        return input.url;
+      };
+      const url = resolveUrl();
       const { pathname } = new URL(url);
       if (pathname.endsWith('/sync/stream')) {
         return new Response(reference, { status: 200, headers: { 'content-type': 'application/x-ndjson' } });
       }
-      if (pathname === '/api/climbs/delteduuids') return json([]);
+      if (pathname === '/api/climbs/delteduuids') {
+        return json([]);
+      }
       if (pathname === `/api/climbs/all/${PLU}`) {
         return json([
           {
@@ -143,7 +154,9 @@ function fencedContext(validBatches: number) {
     database,
     transaction: (callback) => {
       batches += 1;
-      if (batches > validBatches) return Promise.reject(new BackgroundJobAttemptLostError());
+      if (batches > validBatches) {
+        return Promise.reject(new BackgroundJobAttemptLostError());
+      }
       return database.transaction(callback);
     },
     enqueue: async () => {
@@ -303,7 +316,9 @@ describe("the catalog donor's token, pinned to the link it was borrowed under", 
       boardType: 'kilter',
       candidateFilter: eq(auroraCredentials.userId, DONOR),
     });
-    if (!donor) throw new Error('expected the fixture donor');
+    if (!donor) {
+      throw new Error('expected the fixture donor');
+    }
     return { credentialId: donor.id, linkGeneration: donor.linkGeneration };
   };
 

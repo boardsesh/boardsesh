@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hashSourceMapExport } from './lib/mobile-sourcemap-artifacts';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +16,9 @@ import { candidateFixture } from './__tests__/helpers/ota-stable-fixtures';
 const temporaryPaths: string[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of temporaryPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function fixture() {
   const stage = mkdtempSync(join(tmpdir(), 'ota-staged-'));
@@ -42,6 +45,8 @@ function fixture() {
         updates: { requestHeaders: { 'expo-app-id': 'a1111111-1111-4111-8111-111111111111' } },
       }),
     );
+    writeFileSync(join(root, 'bundle.js.map'), 'staged source map');
+    receipt.platforms[platform].fileHashes = hashSourceMapExport(root);
   }
   writeFileSync(join(stage, 'receipt.json'), JSON.stringify(receipt));
   return { stage, receipt };
@@ -53,6 +58,17 @@ it('validates both archived hashes and preserves the original receipt and baseli
   expect(readFileSync(join(stage, 'receipt.json'), 'utf8')).toBe(original);
   writeFileSync(join(stage, 'android', 'bundle.js'), 'corrupt');
   expect(() => preflightStagedPromotion(stage, receipt.commitHash)).toThrow(/SHA-256/);
+});
+it.each(['ios', 'android'] as const)('rejects a missing %s hash manifest before unlocking', (platform) => {
+  const { stage, receipt } = fixture();
+  delete receipt.platforms[platform].fileHashes;
+  writeFileSync(join(stage, 'receipt.json'), JSON.stringify(receipt));
+  expect(() => preflightStagedPromotion(stage, receipt.commitHash)).toThrow('complete export hash manifest');
+});
+it.each(['ios', 'android'] as const)('rejects a changed %s map before unlocking', (platform) => {
+  const { stage, receipt } = fixture();
+  writeFileSync(join(stage, platform, 'bundle.js.map'), 'tampered map');
+  expect(() => preflightStagedPromotion(stage, receipt.commitHash)).toThrow('files differ');
 });
 it('rejects source mismatches and a runtime differing from the archived config', () => {
   const { stage, receipt } = fixture();
@@ -68,7 +84,9 @@ it('accepts the fingerprint policy saved by real Expo exports while using resolv
     const configPath = join(stage, platform, 'expoConfig.json');
     const config = JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
     writeFileSync(configPath, JSON.stringify({ ...config, runtimeVersion: { policy: 'fingerprint' } }));
+    receipt.platforms[platform].fileHashes = hashSourceMapExport(join(stage, platform));
   }
+  writeFileSync(join(stage, 'receipt.json'), JSON.stringify(receipt));
   expect(preflightStagedPromotion(stage, receipt.commitHash).receipt.platforms).toEqual(receipt.platforms);
 });
 it.each([

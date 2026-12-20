@@ -12,7 +12,6 @@ export {
 } from './PlaylistDetailView';
 export { PlaylistStateHeader } from './PlaylistStateHeader';
 export { PlaylistFormSheet, type PlaylistFormValues } from './PlaylistFormSheet';
-export { PlaylistPinButton } from './PlaylistPinButton';
 export { PlaylistEditDoneButton } from './PlaylistEditDoneButton';
 export { PlaylistOwnerToolbar } from './PlaylistOwnerToolbar';
 export { PlaylistActionsMenu } from './PlaylistActionsMenu';
@@ -21,3 +20,9 @@ export { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
 export { PLAYLIST_COLORS, isValidPlaylistColor, normalizePlaylistColor } from './playlist-colors';
 export { PlaylistFilterBar, type PlaylistFilterStatus } from './PlaylistFilterBar';
 export { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
+export { PlaylistSaveButton } from './PlaylistSaveButton';
+export { PlaylistCreatorRow } from './PlaylistCreatorRow';
+export { PlaylistMoreByShelf } from './PlaylistMoreByShelf';
+export { PlaylistShareButton } from './PlaylistShareButton';
+export { PlaylistPublishNudgeCard } from './PlaylistPublishNudgeCard';
+export { PublicPlaylistsShelf, type PublicPlaylistsShelfProps } from './PublicPlaylistsShelf';

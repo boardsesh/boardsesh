@@ -269,7 +269,9 @@ describe('getHoldHeatmapLocal', () => {
     await insertManyClimbs(1001);
     let inserted = false;
     observePages(async () => {
-      if (inserted) return;
+      if (inserted) {
+        return;
+      }
       inserted = true;
       await insertClimb(db, { uuid: 'later', seq: 9999, frames: 'p99r13' });
       await ensureHoldIndex(db, SCOPE, { parseHoldRows });

@@ -50,15 +50,21 @@ export function LookOptionSlider({
 
   const changeIndex = useCallback((index: number) => {
     const latest = latestRef.current;
-    if (latest.disabled) return;
+    if (latest.disabled) {
+      return;
+    }
     const option = latest.options[Math.max(0, Math.min(latest.options.length - 1, Math.round(index)))];
-    if (!option || option.id === lastLiveIdRef.current) return;
+    if (!option || option.id === lastLiveIdRef.current) {
+      return;
+    }
     lastLiveIdRef.current = option.id;
     latest.onChange(option.id);
   }, []);
   const commitIndex = useCallback(
     (index: number) => {
-      if (latestRef.current.disabled) return;
+      if (latestRef.current.disabled) {
+        return;
+      }
       setCommittedIndex(index);
       changeIndex(index);
     },

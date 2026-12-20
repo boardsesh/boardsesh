@@ -57,15 +57,23 @@ export interface GateVerdict {
 }
 
 export function gateJobState(result: string | undefined): GateJobState {
-  if (result === 'success') return 'pass';
-  if (result === 'failure') return 'fail';
-  if (result === 'cancelled') return 'cancelled';
+  if (result === 'success') {
+    return 'pass';
+  }
+  if (result === 'failure') {
+    return 'fail';
+  }
+  if (result === 'cancelled') {
+    return 'cancelled';
+  }
   // `skipped`, or a job missing from `needs` altogether.
   return 'not run';
 }
 
 export function formatDuration(seconds: number | null): string {
-  if (seconds === null) return 'n/a';
+  if (seconds === null) {
+    return 'n/a';
+  }
   const minutes = Math.floor(seconds / 60);
   return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
 }
@@ -127,7 +135,9 @@ export function gateJobDurationSeconds(id: string, runJobs: readonly RunJob[]): 
   const spans = runJobs
     .filter((job) => job.name.split(' / ').includes(id) && job.started_at && job.completed_at)
     .map((job) => ({ start: Date.parse(job.started_at as string), end: Date.parse(job.completed_at as string) }));
-  if (spans.length === 0) return null;
+  if (spans.length === 0) {
+    return null;
+  }
   const start = Math.min(...spans.map((span) => span.start));
   const end = Math.max(...spans.map((span) => span.end));
   return Math.max(0, Math.round((end - start) / 1000));
@@ -140,7 +150,9 @@ export function gateJobDurationSeconds(id: string, runJobs: readonly RunJob[]): 
  */
 export function smokeDetail(outputs: Record<string, string>): string {
   const parts: string[] = [];
-  if (outputs.failure_label) parts.push(outputs.failure_label);
+  if (outputs.failure_label) {
+    parts.push(outputs.failure_label);
+  }
   const launchCrashes = Number.parseInt(outputs.native_crash_at_launch_count ?? '0', 10) || 0;
   if (launchCrashes > 0 && outputs.failure_class !== 'native-crash-at-launch') {
     parts.push(`native crash at launch x${launchCrashes}, recovered by the fresh-boot retry`);
@@ -173,13 +185,17 @@ export function buildGateJobInputs(
 
 function requireEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`${name} is required`);
+  if (!value) {
+    throw new Error(`${name} is required`);
+  }
   return value;
 }
 
 function writeOutput(name: string, value: string): void {
   const outputPath = process.env.GITHUB_OUTPUT;
-  if (!outputPath) return;
+  if (!outputPath) {
+    return;
+  }
   // The delimiter form, so a multi-line value (the table) survives.
   const delimiter = `GATE_${randomUUID()}`;
   appendFileSync(outputPath, `${name}<<${delimiter}\n${value}\n${delimiter}\n`);
@@ -195,7 +211,9 @@ function evaluateGate(): number {
   if (runJobsFile && existsSync(runJobsFile)) {
     try {
       const parsed = JSON.parse(readFileSync(runJobsFile, 'utf8')) as { jobs: RunJob[] };
-      if (!Array.isArray(parsed.jobs)) throw new Error('jobs must be an array');
+      if (!Array.isArray(parsed.jobs)) {
+        throw new Error('jobs must be an array');
+      }
       runJobs = parsed.jobs;
     } catch {
       console.warn('::warning::Cannot read optional run-job durations; reporting n/a.');
@@ -204,7 +222,9 @@ function evaluateGate(): number {
 
   const verdict = computeGateVerdict(buildGateJobInputs(modes, needs, runJobs, notes), sha);
   console.log(verdict.line);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${verdict.table}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${verdict.table}\n`);
+  }
   writeOutput('passed', String(verdict.passed));
   writeOutput('any_red', String(verdict.anyRed));
   writeOutput('line', verdict.line);

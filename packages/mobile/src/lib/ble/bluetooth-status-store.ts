@@ -37,7 +37,9 @@ export function registerBluetoothConnection(disconnect: () => void): () => void 
   }
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     connectedCount = Math.max(0, connectedCount - 1);
     activeDisconnects.delete(disconnect);

@@ -104,7 +104,9 @@ export function getWoodsHoldGridPosition(
   size: WoodsBoardSize,
 ): { x: number; y: number } | undefined {
   const position = WOODS_HOLD_POSITIONS[size][baseHoldLocation];
-  if (!position) return undefined;
+  if (!position) {
+    return undefined;
+  }
   return { x: position[0], y: position[1] };
 }
 
@@ -123,7 +125,9 @@ export function getWoodsHoldImagePosition(
   size: WoodsBoardSize,
 ): { cx: number; cy: number } | undefined {
   const grid = getWoodsHoldGridPosition(baseHoldLocation, size);
-  if (!grid) return undefined;
+  if (!grid) {
+    return undefined;
+  }
   const geometry = WOODS_GEOMETRY[size];
   return { cx: grid.x * geometry.width, cy: grid.y * geometry.height };
 }
@@ -150,7 +154,9 @@ export function getWoodsHoldZonePosition(
   size: WoodsBoardSize,
 ): { x: number; y: number } | undefined {
   const position = getWoodsHoldGridPosition(baseHoldLocation, size);
-  if (!position) return undefined;
+  if (!position) {
+    return undefined;
+  }
   const geometry = WOODS_GEOMETRY[size];
   return { x: position.x * geometry.maxColumns, y: (1 - position.y) * geometry.numRows };
 }
@@ -183,13 +189,17 @@ export type WoodsZoneBox = {
  */
 export function woodsHoldIdsInZone(sizeId: number, box: WoodsZoneBox): number[] | null {
   const dimension = woodsSizeIdToDimension(sizeId);
-  if (!dimension) return null;
+  if (!dimension) {
+    return null;
+  }
 
   const inside: number[] = [];
   for (const holdKey of Object.keys(WOODS_HOLD_POSITIONS[dimension])) {
     const baseHoldLocation = Number(holdKey);
     const position = getWoodsHoldZonePosition(baseHoldLocation, dimension);
-    if (!position) continue;
+    if (!position) {
+      continue;
+    }
     if (
       position.x >= box.edgeLeft &&
       position.x <= box.edgeRight &&
@@ -214,7 +224,9 @@ export function woodsHoldIdsInZone(sizeId: number, box: WoodsZoneBox): number[] 
  */
 export function getWoodsMirroredHoldLocation(baseHoldLocation: number, size: WoodsBoardSize): number | undefined {
   const rowColumn = getWoodsHoldRowColumn(baseHoldLocation, size);
-  if (!rowColumn) return undefined;
+  if (!rowColumn) {
+    return undefined;
+  }
   const rowLength = WOODS_ROW_LENGTHS[size][rowColumn.row];
   return getWoodsHoldPosition(rowColumn.row, rowLength - 1 - rowColumn.column, size);
 }

@@ -38,7 +38,9 @@ export async function GET(request: NextRequest) {
     return new NextResponse('Disabled', { status: 410 });
   }
   const target = request.nextUrl.searchParams.get('url');
-  if (!target) return new NextResponse('Missing url', { status: 400 });
+  if (!target) {
+    return new NextResponse('Missing url', { status: 400 });
+  }
 
   let parsed: URL;
   try {
@@ -46,9 +48,13 @@ export async function GET(request: NextRequest) {
   } catch {
     return new NextResponse('Invalid url', { status: 400 });
   }
-  if (parsed.protocol !== 'https:') return new NextResponse('Invalid protocol', { status: 400 });
+  if (parsed.protocol !== 'https:') {
+    return new NextResponse('Invalid protocol', { status: 400 });
+  }
   const hostAllowed = ALLOWED_HOST_SUFFIXES.some((suffix) => parsed.hostname.endsWith(suffix));
-  if (!hostAllowed) return new NextResponse('Host not allowed', { status: 400 });
+  if (!hostAllowed) {
+    return new NextResponse('Host not allowed', { status: 400 });
+  }
 
   try {
     const upstream = await fetch(target, {

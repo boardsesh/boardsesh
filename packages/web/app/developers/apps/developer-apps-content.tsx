@@ -1,5 +1,15 @@
 'use client';
 
+import { PARTNER_DEVELOPER_TERMS_VERSION } from '@boardsesh/auth-protocol/partner-oauth';
+import {
+  APP_REGISTRATION_WINDOW_DAYS,
+  APP_REGISTRATIONS_PER_WINDOW,
+  APPS_PER_DEVELOPER,
+  EARLY_ACCESS_LIVE_CLIMBERS,
+  EARLY_ACCESS_NEW_PER_DAY,
+  SUPPORT_EMAIL,
+} from '@boardsesh/developer-docs';
+
 import React, { useCallback, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -8,6 +18,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
 import LockOutlined from '@mui/icons-material/LockOutlined';
 import PauseCircleOutlined from '@mui/icons-material/PauseCircleOutlined';
 import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
@@ -15,11 +26,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import {
+  ACCEPT_OAUTH_CLIENT_TERMS,
   CREATE_OAUTH_CLIENT,
   DELETE_OAUTH_CLIENT,
   GET_MY_OAUTH_CLIENTS,
   ROTATE_OAUTH_CLIENT_SECRET,
   UPDATE_OAUTH_CLIENT,
+  type AcceptOAuthClientTermsMutationResponse,
+  type AcceptOAuthClientTermsMutationVariables,
   type CreateOAuthClientMutationResponse,
   type CreateOAuthClientMutationVariables,
   type DeleteOAuthClientMutationResponse,
@@ -44,11 +58,6 @@ import ConfirmActionDialog from './confirm-action-dialog';
 import SecretDialog, { type RevealedCredentials } from './secret-dialog';
 import SignInAgainDialog from './sign-in-again-dialog';
 
-/** Decision 22's launch caps and the per-developer cap, as the backend applies them. */
-const APPS_PER_DEVELOPER = 10;
-const LAUNCH_ACTIVE_CONNECTIONS = 25;
-const LAUNCH_NEW_CONNECTIONS_PER_DAY = 20;
-
 type FormTarget = { kind: 'create' } | { kind: 'edit'; app: OAuthClient };
 type PendingAction = { kind: 'rotate' | 'delete'; app: OAuthClient };
 
@@ -58,7 +67,8 @@ function developerAppsKey(viewerId: string) {
 
 /**
  * The developer console: list, register, edit, rotate and delete partner apps,
- * all through the backend's GraphQL operations.
+ * and accept new developer terms for an app registered under older ones, all
+ * through the backend's GraphQL operations.
  *
  * A client secret never enters React Query, a URL or a log. Create and rotate
  * run as plain requests whose result goes straight into `revealed`, which only
@@ -78,6 +88,8 @@ export default function DeveloperAppsContent() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [working, setWorking] = useState(false);
   const [revealed, setRevealed] = useState<RevealedCredentials | null>(null);
+  /** The client ID whose terms acceptance is in flight. */
+  const [acceptingTermsFor, setAcceptingTermsFor] = useState<string | null>(null);
   /**
    * The backend wants a sign-in from the last five minutes before this change.
    * `form`: refused from the edit form, which stays open with what was typed.
@@ -92,6 +104,9 @@ export default function DeveloperAppsContent() {
     // Only a transport failure is worth retrying; a refusal says the same thing twice.
     retry: (failureCount, error) => classifyConsoleError(error).kind === 'failed' && failureCount < 2,
   });
+
+  /** The developer email reads as proven: list the apps instead of the proof panel. */
+  const reloadApps = useCallback(() => void queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const replaceApp = useCallback(
     (app: OAuthClient) =>
@@ -126,6 +141,27 @@ export default function DeveloperAppsContent() {
           return t('states.paused.body');
         case 'invite-check-failed':
           return t('states.inviteCheckFailed.body');
+        case 'registration-paused':
+          return t('errors.registrationPaused');
+        case 'registration-limit':
+          return t('errors.registrationLimitReached', {
+            apps: APP_REGISTRATIONS_PER_WINDOW,
+            days: APP_REGISTRATION_WINDOW_DAYS,
+          });
+        case 'banned':
+          return t('states.banned.body', { email: SUPPORT_EMAIL });
+        case 'name-reserved':
+          return problem.field === 'publisherName'
+            ? t('errors.publisherNameReserved', { email: SUPPORT_EMAIL })
+            : t('errors.appNameReserved', { email: SUPPORT_EMAIL });
+        case 'app-not-managed':
+          return t('errors.appNotManaged', { email: SUPPORT_EMAIL });
+        case 'email-proof-paused':
+          return t('emailVerification.paused');
+        case 'email-inbox-limit':
+          return t('emailVerification.inboxLimit', { email: SUPPORT_EMAIL });
+        case 'email-proof-unavailable':
+          return t('emailVerification.unavailable', { email: SUPPORT_EMAIL });
         default:
           return t('errors.generic');
       }
@@ -137,7 +173,9 @@ export default function DeveloperAppsContent() {
 
   /** Resolves with the text to show in the form, or null once saved. */
   const submitForm = async (state: AppFormState): Promise<string | null> => {
-    if (!formTarget) return null;
+    if (!formTarget) {
+      return null;
+    }
     const client = createGraphQLHttpClient(token);
     try {
       if (formTarget.kind === 'create') {
@@ -168,7 +206,7 @@ export default function DeveloperAppsContent() {
         setSignInAgain('form');
         return null;
       }
-      if (problem.kind === 'gone' || problem.kind === 'suspended') {
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
         setFormTarget(null);
         showMessage(problemMessage(problem), 'error');
         void queryClient.invalidateQueries({ queryKey });
@@ -179,7 +217,9 @@ export default function DeveloperAppsContent() {
   };
 
   const confirmPending = async () => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const client = createGraphQLHttpClient(token);
     setWorking(true);
     try {
@@ -209,7 +249,7 @@ export default function DeveloperAppsContent() {
         return;
       }
       showMessage(problemMessage(problem), 'error');
-      if (problem.kind === 'gone' || problem.kind === 'suspended') {
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
         setPending(null);
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -218,14 +258,42 @@ export default function DeveloperAppsContent() {
     }
   };
 
+  /** Accepts the version the terms page shows; the backend refuses any other, so a stale page asks for a reload. */
+  const acceptTerms = async (app: OAuthClient) => {
+    setAcceptingTermsFor(app.clientId);
+    try {
+      const { acceptOAuthClientTerms: updated } = await createGraphQLHttpClient(token).request<
+        AcceptOAuthClientTermsMutationResponse,
+        AcceptOAuthClientTermsMutationVariables
+      >(ACCEPT_OAUTH_CLIENT_TERMS, { clientId: app.clientId, acceptedTermsVersion: PARTNER_DEVELOPER_TERMS_VERSION });
+      replaceApp(updated);
+      showMessage(t('toasts.termsAccepted', { app: updated.name }), 'success');
+    } catch (error) {
+      const problem = classifyConsoleError(error);
+      showMessage(problemMessage(problem), 'error');
+      if (problem.kind === 'gone' || problem.kind === 'suspended' || problem.kind === 'banned') {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    } finally {
+      setAcceptingTermsFor(null);
+    }
+  };
+
   const apps = appsQuery.data;
   const loading = tokenLoading || (Boolean(token) && appsQuery.isPending);
   // No token once loading is over: the sign-in could not be turned into one. A retry may help.
-  const listProblem: ConsoleProblem | null = appsQuery.error
-    ? classifyConsoleError(appsQuery.error)
-    : !loading && !token
-      ? { kind: 'failed' }
-      : null;
+  const resolveListProblem = (): ConsoleProblem | null => {
+    if (appsQuery.error) {
+      return classifyConsoleError(appsQuery.error);
+    }
+    if (!loading && !token) {
+      return {
+        kind: 'failed',
+      };
+    }
+    return null;
+  };
+  const listProblem: ConsoleProblem | null = resolveListProblem();
   // The count the delete dialog states, from the list a delete request has just refreshed.
   const pendingApp = pending ? (apps?.find((app) => app.clientId === pending.app.clientId) ?? pending.app) : null;
   const atAppLimit = (apps?.length ?? 0) >= APPS_PER_DEVELOPER;
@@ -242,7 +310,20 @@ export default function DeveloperAppsContent() {
         </Box>
       );
     }
-    if (listProblem?.kind === 'email-not-verified') return <DeveloperEmailPanel />;
+    if (listProblem?.kind === 'email-not-verified') {
+      return <DeveloperEmailPanel onVerified={reloadApps} />;
+    }
+    if (listProblem?.kind === 'banned') {
+      return (
+        <StatePanel
+          tone="brand"
+          icon={<BlockOutlined />}
+          title={t('states.banned.title')}
+          body={t('states.banned.body', { email: SUPPORT_EMAIL })}
+          actions={null}
+        />
+      );
+    }
     if (listProblem) {
       const gate = {
         'not-available': { icon: <LockOutlined />, key: 'notAvailable' },
@@ -311,6 +392,8 @@ export default function DeveloperAppsContent() {
               setPending({ kind: 'delete', app: target });
               void appsQuery.refetch();
             }}
+            onAcceptTerms={(target) => void acceptTerms(target)}
+            acceptingTerms={acceptingTermsFor === app.clientId}
             onCopyFailed={onCopyFailed}
           />
         ))}
@@ -333,8 +416,8 @@ export default function DeveloperAppsContent() {
         <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 18rem' }}>
           {t('page.limits', {
             apps: APPS_PER_DEVELOPER,
-            connections: LAUNCH_ACTIVE_CONNECTIONS,
-            perDay: LAUNCH_NEW_CONNECTIONS_PER_DAY,
+            connections: EARLY_ACCESS_LIVE_CLIMBERS,
+            perDay: EARLY_ACCESS_NEW_PER_DAY,
           })}
         </Typography>
         {apps && apps.length > 0 ? (

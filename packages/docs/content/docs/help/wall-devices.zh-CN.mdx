@@ -1,0 +1,262 @@
+---
+title: "在你自己的硬件上点亮线路"
+description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 灯带或显示屏：获取控制器密钥、建立连接、跟随训练板的实时数据流，并保持连接。"
+---
+
+本指南面向制作设备的人，这类设备会显示攀岩者放到岩墙上的线路，例如激光投影仪、自制 LED 灯带或显示屏。设备通过 WebSocket 连接 Boardsesh，并跟随一块训练板的实时数据流。要把每条线路变成点亮的岩点，请接着阅读[把岩点对应到你的 LED](/zh-CN/help/wall-device-holds)。
+
+## 设备可以使用什么 [#contract]
+
+设备会用到两个端点：
+
+- `wss://ws.boardsesh.com/graphql`：实时数据流和下面的查询。
+- `https://ws.boardsesh.com/render/controller-preview`：Kilter、Tension 和 MoonBoard 训练板的岩点位置。
+
+只能基于这些操作开发：
+
+| 操作 | 提供什么 |
+| --- | --- |
+| `controllerBoards` | 密钥所有者拥有的训练板，用于你的设置界面。 |
+| `boardNowPlaying` | 一块训练板岩墙上情况的实时数据流。 |
+| `boardRecentClimbs` | 该训练板最近点亮的线路，用作起点。 |
+| `sprayWallRenderData` | Spraywall（喷点墙）的岩点和照片。见[Spraywall](/zh-CN/help/wall-device-holds#spray-coordinates)。 |
+| `/render/controller-preview` | Kilter、Tension 或 MoonBoard 配置的岩点位置。见 [Kilter、Tension 和 MoonBoard](/zh-CN/help/wall-device-holds#board-coordinates)。 |
+
+GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随时变化，请不要基于它们开发。
+
+## 线路从哪里来 [#source]
+
+有人在 Boardsesh 应用里把线路放到岩墙上，这条线路才会进入数据流。通过蓝牙连接训练板的手机会上报它点亮的每条线路。
+
+你的岩墙没有蓝牙？训练板的所有者，或任何能编辑这块训练板的人，可以在应用里打开这个开关：
+
+<Steps>
+<Step>点击你的头像，再点击更换训练板。</Step>
+<Step>点击训练板上的 ⋯，再点击编辑训练板。Spraywall 显示为编辑 Spraywall。</Step>
+<Step>打开更多选项。</Step>
+<Step>在灯光下，打开由墙上设备点亮。除 Spraywall 外，必须先打开训练板装有 LED 灯，这个开关才会出现。</Step>
+</Steps>
+
+这块训练板上的攀岩者就可以点击取得岩壁控制权，不用再连接蓝牙，他们放上去的每条线路都会到达你的设备。训练板装有 LED 灯开关处于关闭状态时，用法也一样。
+
+## 获取控制器密钥 [#key]
+
+设备不会以个人身份登录。它使用训练板所有者在网站上生成的控制器密钥。
+
+<Steps>
+<Step>在 [boardsesh.com/settings](https://www.boardsesh.com/settings) 登录。</Step>
+<Step>在 ESP32 控制器下，点击添加控制器。</Step>
+<Step>在训练板类型中，选择 Kilter、Tension 或 Spraywall。</Step>
+<Step>点击注册控制器，再点击复制 API 密钥。</Step>
+</Steps>
+
+- 密钥只显示一次。丢失后，点击删除控制器，再点击确认删除，然后重新注册一个。
+- 训练板类型不限制密钥的用途。选择 Spraywall 不需要再填别的内容。Kilter 和 Tension 需要填写布局、尺寸和岩点套装，任何有效的选择都可以。设备跟随哪块训练板，由它订阅时使用的训练板 ID 决定。
+- 密钥属于创建它的账号。在这个账号自己的训练板上，它能读取所有者能读取的内容，包括私密的 Spraywall。其他任何训练板，只按未登录访客的权限读取，即使所有者关注了它，或通过岩馆能访问它也一样。
+- 密钥不能记录线路、编辑训练板，也不能读取所有者的账号。
+- 请像对待密码一样对待它。在设置中点击删除控制器即可吊销。已经打开的 socket 会在 30 秒内失去所有者的训练板。使用该密钥的新 socket 仍然能连上，但只是未登录访客。
+
+## 连接 [#connect]
+
+| 设置 | 值 |
+| --- | --- |
+| URL | `wss://ws.boardsesh.com/graphql` |
+| 子协议 | `graphql-transport-ws`（即 graphql-ws 协议） |
+| 连接参数 | `{ "controllerApiKey": "<your key>" }` |
+
+不要发送 `Origin` 头。服务器接受没有该头的连接，并拒绝它不认识的来源。Node 的 `ws` 包不会发送它。
+
+### 检查你的 User-Agent [#user-agent]
+
+打开 socket 就是一次 HTTP GET。如果 GET 请求的 User-Agent 表明它是自动化程序，Boardsesh 会在读取你的密钥之前，直接返回 HTTP 403。User-Agent 中只要出现下面这些词（不区分大小写）就会触发：`bot`、`crawler`、`spider`、`scraper`、`headless`、`python`、`go-http-client`、`java/`、`libwww`、`wget/`、`curl/`、`scrapy`、`httpclient`。下载岩点位置的请求适用同样的规则。这个 403 响应带有 `Server: cloudflare` 头。
+
+Node 的 `ws` 不发送 User-Agent，所以能通过。Python 的 `websockets` 会发送类似 `Python/3.12 websockets/13.1` 的内容，会被拒绝。
+
+- 最好的做法：发送一个写明你设备名称、且不含上述任何词的 User-Agent，例如 `myprojector/1.0`。
+- 如果你的库自动加了一个删不掉的 User-Agent，请把设备名称放在最前面，例如 `myprojector/1.0 Python/3.12 websockets/13.1`，并请我们放行你的设备名称。请发邮件到 support@boardsesh.com，附上名称和设备发送的完整 User-Agent。
+
+### 密钥错误也能连上 [#bad-key]
+
+密钥错误或已删除，不会导致连接失败。检查密钥时服务器出错，也不会。你会得到一个能用的 socket，但身份是未登录访客：`controllerBoards` 返回 `UNAUTHENTICATED`，私密训练板返回 `Board not found`，公开训练板仍可使用。
+
+这个 socket 会一直保持这种状态，直到重新连接。遇到这两种返回，都应该用退避策略重新连接。
+
+### 一个可用的客户端 [#example]
+
+下面是一个使用 graphql-ws 6 和 `ws` 的简短 Node 示例。它跟随一面岩墙，每次连接后都会补读已有的线路，服务器结束数据流时会重试。
+
+```js title="跟随一面岩墙（Node）"
+import { createClient } from 'graphql-ws';
+import WebSocket from 'ws';
+
+// 来自 controllerBoards（见「找到训练板」）。
+const BOARD = { boardId: 1234, boardUuid: 'the-board-uuid' };
+
+const NOW_PLAYING = /* GraphQL */ `
+  subscription NowPlaying($boardId: Int!, $boardUuid: ID) {
+    boardNowPlaying(boardId: $boardId, boardUuid: $boardUuid) {
+      __typename
+      ... on BoardClimbSet {
+        climb { climbUuid name grade frames angle mirrored seq sentAt }
+      }
+      ... on BoardClimbCleared { clearedAt seq climbUuid }
+    }
+  }
+`;
+
+const RECENT = /* GraphQL */ `
+  query Recent($boardId: Int!, $boardUuid: ID) {
+    boardRecentClimbs(boardId: $boardId, boardUuid: $boardUuid) {
+      climbUuid name grade frames angle mirrored seq sentAt
+    }
+  }
+`;
+
+const client = createClient({
+  url: 'wss://ws.boardsesh.com/graphql',
+  webSocketImpl: WebSocket,
+  connectionParams: { controllerApiKey: process.env.BOARDSESH_CONTROLLER_KEY },
+  retryAttempts: Infinity,
+  // 1 秒、2 秒、4 秒……上限 60 秒，并加入随机抖动。
+  retryWait: async (retries) => {
+    const base = Math.min(60_000, 1_000 * 2 ** retries);
+    await new Promise((resolve) => setTimeout(resolve, base / 2 + Math.random() * (base / 2)));
+  },
+  shouldRetry: () => true,
+  // 每次连接和重连之后，读取岩墙上已有的线路。
+  on: { connected: () => catchUp().catch(console.error) },
+});
+
+let lastSeq = 0;
+
+function show(seq, climb) {
+  if (seq <= lastSeq) return; // 过期或重复
+  lastSeq = seq;
+  if (climb?.frames) light(climb); // 你的代码：见「把岩点对应到你的 LED」
+  else clearWall(); // 你的代码
+}
+
+async function catchUp() {
+  for await (const { data } of client.iterate({ query: RECENT, variables: BOARD })) {
+    const newest = data?.boardRecentClimbs?.[0];
+    if (newest) show(newest.seq, newest);
+    return;
+  }
+}
+
+function followWall() {
+  // retryAttempts 负责 socket 断开的情况。
+  // 服务器结束这个订阅时，不会有任何东西替你重试。
+  const tryAgainSoon = () => setTimeout(followWall, 30_000);
+  client.subscribe(
+    { query: NOW_PLAYING, variables: BOARD },
+    {
+      next: ({ data, errors }) => {
+        if (errors) return console.error(errors);
+        const event = data.boardNowPlaying;
+        if (event.__typename === 'BoardClimbSet') show(event.climb.seq, event.climb);
+        if (event.__typename === 'BoardClimbCleared') show(event.seq, null);
+        // 其他事件类型只带有 __typename，忽略即可。
+      },
+      error: (error) => {
+        console.error('subscription failed', error);
+        tryAgainSoon();
+      },
+      complete: () => {
+        console.warn('server ended the feed');
+        tryAgainSoon();
+      },
+    },
+  );
+}
+
+followWall();
+```
+
+订阅和查询共用一个 socket，因此设备不需要第二个连接。
+
+## 找到训练板 [#find-board]
+
+设备自己列出所有者的训练板，所以没有人需要手动复制 ID。socket 连接好之后，在你的设置界面里运行下面的查询，显示名称，让所有者选一个。
+
+```graphql title="所有者的训练板"
+query MyBoards {
+  controllerBoards {
+    boardId
+    uuid
+    name
+    boardType
+    layoutId
+    sizeId
+    setIds
+    angle
+    hasLeds
+  }
+}
+```
+
+- 它会返回密钥所有者拥有的每块训练板，包括私密的。
+- 已删除的训练板和已归档的 Spraywall（重置后的旧墙）不在其中。所有者只是关注或受邀使用的训练板也不在其中。
+- 重置 Spraywall 会生成一面新的 Spraywall，带有新的 `boardId` 和 `uuid`；新 Spraywall 发布后，旧的会被归档。旧 Spraywall 的数据流里没有任何内容指向新的。每次设备启动时都运行这个查询，如果保存的 `boardId` 不在结果里，请所有者重新选择。新 Spraywall 沿用旧 Spraywall 的名称。
+- 只有用有效控制器密钥连接的 socket 才能使用。其他情况会得到 `UNAUTHENTICATED`，密钥已删除时也一样，即使 socket 仍然打开。
+- 应用里不会显示训练板的数字 `boardId`，所以设备要靠这个查询拿到它。
+
+保存所选训练板的 `boardId` 和 `uuid`，并把两者都传给 `boardNowPlaying` 和 `boardRecentClimbs`。Spraywall 的 `boardType` 是 `"spray"`，它的 `uuid` 是 `sprayWallRenderData` 的键。对其他训练板，[下载岩点位置](/zh-CN/help/wall-device-holds#board-coordinates)需要 `boardType`、`layoutId`、`sizeId` 和 `setIds`。`setIds` 是以逗号分隔的字符串。
+
+## 跟随岩墙 [#follow]
+
+`boardNowPlaying` 推送的是一个联合类型 `BoardPresenceEvent`。每个事件都带有 `seq`，这是每块训练板各自的计数器，只增不减，所有事件类型共用。用它给事件排序并丢弃重复项。它不一定每次只加一。
+
+设备需要两种事件：
+
+| 事件 | 何时发生 | 字段 |
+| --- | --- | --- |
+| `BoardClimbSet` | 有人把线路放到了岩墙上。 | `climb`，其中带有 `seq` |
+| `BoardClimbCleared` | 控制岩墙的手机关闭了所有灯。 | `clearedAt`、`seq`、`climbUuid`（未知时为 null） |
+
+这个联合类型还有其他成员，用于统计、谁在控制岩墙、历史记录等。只选择你要用的：没有选择的事件类型只会带着 `__typename` 到达。手机断开连接不会清除岩墙。最后一条线路会一直亮着，直到出现新的 `BoardClimbSet` 或 `BoardClimbCleared`。
+
+### 线路 [#climb]
+
+| 字段 | 含义 |
+| --- | --- |
+| `climbUuid` | 这条线路。 |
+| `name`、`grade`、`gradeColor`、`setter` | 用于显示的字段。密钥无权查看该线路时为 null，例如别人的草稿。 |
+| `frames` | 岩点。见[读取岩点](/zh-CN/help/wall-device-holds#frames)。密钥无权查看该线路时为 null：没有可画的内容，按清除处理。 |
+| `angle` | 训练板角度，单位为度。null 表示未知；0 是一个真实的角度。 |
+| `mirrored` | 线路以镜像方式点亮时为 `true`。null 表示发送方没有说明，按未镜像处理。见[镜像线路](/zh-CN/help/wall-device-holds#mirrored)。 |
+| `queueItemUuid` | 点亮它的队列条目（如果有）。 |
+| `source` | `boardsesh`，或缺失，表示在 Boardsesh 中放上的线路。其他值表示由别的应用点亮。 |
+| `sentByUserId`、`sentByDisplayName`、`sentByAvatarUrl` | 谁点亮的。密钥没有登录，所以这些字段遵循每位攀岩者对未登录查看者的隐私设置，经常是 null。 |
+| `sentAt` | ISO 8601 格式，服务器时间。 |
+| `seq` | 排序用，如上所述。 |
+
+### 订阅的时候 [#on-subscribe]
+
+订阅不会回放岩墙上已有的线路。订阅之后它最多会立刻发送一件事：如果岩墙已被清除且之后没有点亮过任何线路，就发送一个 `BoardClimbCleared`。此后只有实时事件。
+
+要立刻显示当前线路，请用同一个密钥和同样的参数读取 `boardRecentClimbs(boardId, boardUuid)`。它最多返回过去七天内通过 Boardsesh 点亮的 50 条线路，最新的排在最前。除非之后有 `BoardClimbCleared`，最新的一条就是岩墙上的线路。先订阅，再获取，并按 `seq` 顺序处理两者，这样中间设置的线路就不会丢失。上面的示例在每次连接后都会获取一次。
+
+### 数据流结束时 [#feed-ends]
+
+- `Board not found`（代码 `NOT_FOUND`）表示密钥无权读取这块训练板，或训练板不存在。请用 `controllerBoards` 核对 `boardId`：训练板可能已被删除。socket 也可能处于未登录状态（见[密钥错误也能连上](#bad-key)），所以先重新连接，再下结论。
+- 如果订阅期间密钥失去了访问权限，例如训练板换了所有者，数据流会在下一个事件时结束。结束时会返回 `Board not found`，或者没有任何错误（`complete`）。不要在紧密循环里重连。先等待，再用退避策略重试。
+
+没有可监听的内容时，graphql-ws 会关闭 socket，所以重试会打开一个新的 socket，并重新检查密钥。如果你的客户端让 socket 一直开着，请先自己关闭它。
+
+## 保持连接 [#stay-connected]
+
+- 用退避策略重连。无限重试，从大约 1 秒开始，翻倍增长到约一分钟，并加入随机抖动。graphql-ws 在重连后会自动重新订阅；不会自动订阅的客户端必须重新订阅。无论哪种情况，都要重新获取 `boardRecentClimbs`。
+- 回应 ping。服务器每 12 秒向每个 socket 发送 ping，12 秒内没有回应 pong 的 socket 会被断开。Node 的 `ws` 会自动回应。
+- 遵守限额。密钥没有登录，所以它的限额按公网 IP 地址计算，与该地址后所有未登录客户端共享。以下每一项每分钟允许 60 次：订阅 `boardNowPlaying`、`controllerBoards`、`boardRecentClimbs`、`sprayWallRenderData` 和 `/render/controller-preview`。
+- 超出限额时，GraphQL 会返回代码 `RATE_LIMITED` 和 `extensions.retryAfterSeconds`，下载请求会返回 `429` 和 `Retry-After`。请等待那么长时间。
+- 每块训练板只保持一个长期订阅。不要定时重新订阅。
+- 轮询只作为备用方案。如果 socket 无法保持连接，可以每 10 到 30 秒轮询一次 `boardRecentClimbs`，但它更慢，并且计入同一个限额。
+- 服务器会拒绝嵌套超过 10 层的文档。这里的文档都远低于这个限制。
+
+## 继续了解 [#next]
+
+- [把岩点对应到你的 LED](/zh-CN/help/wall-device-holds)
+- [设置你的 Spraywall](/zh-CN/help/spray-walls)
+- [在训练板上显示线路](/zh-CN/help/board-and-bluetooth)
+- [家用岩墙的建造图纸](/zh-CN/help/build-plans)

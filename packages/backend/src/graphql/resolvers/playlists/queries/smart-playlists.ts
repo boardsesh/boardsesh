@@ -1,6 +1,6 @@
 import { tickPrivacyCondition } from '../../shared/activity-privacy';
 import { canViewUserActivity } from '../../../../services/privacy';
-import { eq, and, desc, sql, max, type SQL } from 'drizzle-orm';
+import { eq, and, desc, not, sql, max, type SQL } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { GraphQLError } from 'graphql';
 import { type ConnectionContext, type Climb, type PlaylistClimbViewInput } from '@boardsesh/shared-schema';
@@ -10,6 +10,8 @@ import {
   isRecommendationType,
   RECOMMENDATION_TYPES,
   sprayClimbVisibilityCondition,
+  unavailableCatalogClimbBoardCondition,
+  unavailableCatalogClimbCondition,
   withSerialPlan,
   type RecommendationType,
 } from '@boardsesh/db/queries';
@@ -128,6 +130,15 @@ function smartBaseConditions(
   const conditions: SQL[] = [
     eq(dbSchema.boardseshTicks.userId, userId),
     tickPrivacyCondition(viewerUserId, dbSchema.boardseshTicks),
+    // On a board whose climbs can be unavailable (withdrawn, or on an unreleased
+    // model), a tick also needs its climb readable.
+    sql`(NOT (${unavailableCatalogClimbBoardCondition(dbSchema.boardseshTicks.boardType)}) OR ${climbReferenceReadableCondition(
+      {
+        boardType: dbSchema.boardseshTicks.boardType,
+        climbUuid: canonicalTickClimbUuid,
+      },
+      viewerUserId,
+    )})`,
   ];
   if (boardName) {
     conditions.push(eq(dbSchema.boardseshTicks.boardType, boardName));
@@ -483,6 +494,7 @@ export function logbookViewSource(
       eq(climbs.uuid, smartRowsColumn('climb_uuid')),
     )!,
     where: and(
+      not(unavailableCatalogClimbCondition()),
       climbDraftVisibilityCondition(
         { boardType: climbs.boardType, userId: climbs.userId, isDraft: climbs.isDraft },
         viewerUserId,
@@ -540,7 +552,9 @@ async function fetchUserMeta(userId: string): Promise<{ userName: string; userAv
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id))
     .where(eq(dbSchema.users.id, userId))
     .limit(1);
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
   return {
     userName: user.displayName || user.name || 'Climber',
     userAvatar: user.avatarUrl || user.image || null,
@@ -578,7 +592,9 @@ export const smartPlaylist = async (
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
   // doesn't double it, before any database work. Every request has already paid
   // the 60/min `smartPlaylist` limit, so a smart list's views are capped at 60/min.
-  if (view) await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  if (view) {
+    await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
   const page = input.page ?? 0;
@@ -652,7 +668,9 @@ export const smartPlaylist = async (
         { boardUuid: input.boardUuid, sizeId: input.sizeId, angle: input.angle },
         tx,
       );
-      if (!target) return null;
+      if (!target) {
+        return null;
+      }
       const [pageRefs, totalCount] = await Promise.all([
         selectRecommendationClimbRefs(recommendationType, target, input.userId, recPage, pageSize, tx),
         countRecommendationClimbRefs(recommendationType, target, input.userId, tx),
@@ -663,8 +681,9 @@ export const smartPlaylist = async (
       return { meta: emptyMeta, climbs: [], totalCount: 0, hasMore: false };
     }
     const { target, pageRefs, totalCount } = recommendation;
-    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId)))
+    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId))) {
       throw new Error('Playlist not found');
+    }
     const owner = await fetchUserMeta(input.userId);
     // Hydrate at the board's angle, not the most-ascended angle.
     const angleOverrides = new Map<string, number>(
@@ -692,8 +711,9 @@ export const smartPlaylist = async (
   }
 
   // Logbook smart playlists follow the owner's current activity audience.
-  if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId)))
+  if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId))) {
     throw new Error('Playlist not found');
+  }
   const owner = await fetchUserMeta(input.userId);
   if (!owner) {
     throw new Error('User not found');
@@ -859,7 +879,9 @@ export const mySmartPlaylistCounts = async (
     const rows = (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows) as
       | Array<{ type: SmartPlaylistType; count: number }>
       | undefined;
-    if (!rows) return [];
+    if (!rows) {
+      return [];
+    }
 
     const byType = new Map<SmartPlaylistType, number>();
     for (const row of rows) {
@@ -878,7 +900,8 @@ export const mySmartPlaylistCounts = async (
     // when no board can be determined. The transaction handle goes down so the
     // four counts share this connection and its guard rather than opening four
     // more. Each card count checks current authorization and excludes the
-    // user's own sends, just like the playlist page.
+    // user's own history, just like the playlist page: any logged canonical
+    // climb across angles, including attempts and imported ticks.
     const target = await resolveRecommendationBoardTarget(userId, undefined, tx);
     if (target) {
       const recCounts = await Promise.all(

@@ -1,3 +1,4 @@
+import { androidConnectError, prepareSelectedDevice } from './android-connect-device';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { BleAdapterOptions, DevicePickerFn, DevicePickerTargetSearch, BoardScanFamily } from '../types';
 import { recordingTargetPicker } from './recording-target-picker';
@@ -105,52 +106,8 @@ function createMockDevicePicker(): DevicePickerFn {
   return vi.fn();
 }
 
-function androidConnectError(errorCode = 201, androidErrorCode?: number): Error {
-  const error = new Error('Android GATT connect failed') as Error & {
-    errorCode: number;
-    androidErrorCode: number | null;
-    iosErrorCode: null;
-  };
-  error.name = 'BleError';
-  error.errorCode = errorCode;
-  error.androidErrorCode = androidErrorCode ?? null;
-  error.iosErrorCode = null;
-  return error;
-}
-
-function setupSelectedDevice(deviceId = 'retry-device') {
-  const devicePicker = vi.fn<DevicePickerFn>(() => Promise.resolve(deviceId));
-  mockBleManager.startDeviceScan.mockImplementation(
-    (_uuids: unknown, _opts: unknown, callback: (error: unknown, device: unknown) => void) => {
-      callback(null, {
-        id: deviceId,
-        localName: 'Kilter Board#RETRY@3',
-        name: 'Kilter Board#RETRY@3',
-        rssi: -40,
-        serviceUUIDs: ['aurora-uuid'],
-      });
-    },
-  );
-  mockBleManager.onDeviceDisconnected.mockReturnValue({ remove: vi.fn() });
-
-  const characteristic = {
-    uuid: 'uart-write-uuid',
-    isWritableWithoutResponse: true,
-    writeWithoutResponse: vi.fn().mockResolvedValue(undefined),
-    writeWithResponse: vi.fn().mockResolvedValue(undefined),
-  };
-  const deviceWithServices = {
-    id: deviceId,
-    characteristicsForService: vi.fn().mockResolvedValue([characteristic]),
-    discoverAllServicesAndCharacteristics: vi.fn().mockReturnThis(),
-  };
-  const connectedDevice = {
-    id: deviceId,
-    mtu: 23,
-    requestMTU: vi.fn().mockResolvedValue({ mtu: 247 }),
-    discoverAllServicesAndCharacteristics: vi.fn().mockResolvedValue(deviceWithServices),
-  };
-  return { devicePicker, connectedDevice, deviceWithServices };
+function setupSelectedDevice(deviceId?: string) {
+  return prepareSelectedDevice(mockBleManager, deviceId);
 }
 
 // Wires up the scan → auto-pick → connect → discover flow for a single board so
@@ -254,6 +211,38 @@ describe('RNBleAdapter', () => {
     mockRuntime.platformOs = 'ios';
     mockRuntime.appState = 'active';
     mockNativeModules.sessionPresenceNative = null;
+  });
+
+  it('captures Android connection transport before the first write and clears on disconnect', async () => {
+    const { adapter } = setupWriteDiagnosticsAdapter('aurora', vi.fn().mockResolvedValue({ mtu: 247 }));
+    expect(await adapter.getConnectionDiagnostics()).toBeNull();
+    await adapter.requestAndConnect();
+    expect(await adapter.getConnectionDiagnostics()).toMatchObject({
+      chosenWriteType: 'withoutResponse',
+      supportsWriteWithoutResponse: true,
+      negotiatedMtu: 247,
+      chunkSize: 244,
+    });
+    await adapter.disconnect();
+    expect(await adapter.getConnectionDiagnostics()).toBeNull();
+  });
+
+  it('reports acknowledged board preference and survives a throwing diagnostic callback', async () => {
+    const { adapter, writeWithResponseFn } = setupWriteDiagnosticsAdapter(
+      'aurora',
+      vi.fn().mockResolvedValue({ mtu: 247 }),
+      undefined,
+      {
+        preferWriteWithResponse: true,
+        onDiagnosticPhase: () => {
+          throw new Error('telemetry unavailable');
+        },
+      },
+    );
+    await adapter.requestAndConnect();
+    expect(await adapter.getConnectionDiagnostics()).toMatchObject({ chosenWriteType: 'withResponse' });
+    await adapter.write(new Uint8Array([1, 2]));
+    expect(writeWithResponseFn).toHaveBeenCalledOnce();
   });
 
   describe('isAvailable', () => {
@@ -780,6 +769,71 @@ describe('RNBleAdapter', () => {
   });
 
   describe('requestAndConnect — scan filtering', () => {
+    it.each([false, true])(
+      'retains an evicted selected Android advertisement after timeout, failure=%s',
+      async (fails) => {
+        vi.useFakeTimers();
+        try {
+          mockRuntime.platformOs = 'android';
+          mockBleManager.state.mockResolvedValue(State.PoweredOn);
+          setupConnectableAdapter(
+            'moonboard',
+            'board-0',
+            vi.fn().mockResolvedValue([{ uuid: 'uart-write-uuid', writeWithoutResponse: vi.fn() }]),
+          );
+          mockBleManager.startDeviceScan.mockImplementation(
+            (_uuids: unknown, _options: unknown, callback: (error: unknown, device: unknown) => void) => {
+              for (let index = 0; index < 31; index += 1) {
+                callback(null, {
+                  id: `board-${index}`,
+                  localName: 'MoonBoard',
+                  name: 'MoonBoard',
+                  rssi: -40,
+                  manufacturerData: index === 0 ? 'AAAB' : undefined,
+                  rawScanRecord: index === 0 ? 'AAIDBA==' : undefined,
+                });
+              }
+            },
+          );
+          if (fails) {
+            mockBleManager.connectToDevice.mockRejectedValueOnce(new Error('selected connect failed'));
+          }
+          let selectDevice!: (deviceId: string) => void;
+          const adapter = new RNBleAdapter(
+            () =>
+              new Promise<string>((resolve) => {
+                selectDevice = resolve;
+              }),
+            'moonboard',
+            { enableAndroidConnectRetry: true },
+          );
+          const connecting = adapter.requestAndConnect();
+          const settled = connecting.then(
+            () => 'connected',
+            () => 'failed',
+          );
+          await vi.advanceTimersByTimeAsync(SCAN_TIMEOUT_MS);
+          expect(mockBleManager.stopDeviceScan).toHaveBeenCalled();
+          selectDevice('board-0');
+          expect(await settled).toBe(fails ? 'failed' : 'connected');
+          const evidence = adapter.getControllerEvidence();
+          expect(evidence?.selectedDeviceId).toBe('board-0');
+          expect(evidence?.scan.devices[0]).toMatchObject({
+            deviceId: 'board-0',
+            manufacturerData: '000001',
+            rawScanRecords: ['00020304'],
+            handleKind: 'android_address',
+          });
+          expect(evidence?.scan.devices).toHaveLength(30);
+          if (!fails) {
+            expect((await connecting).evidence).toEqual(evidence);
+          }
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
+
     it('scans unfiltered and filters results in JS so MoonBoards surface', async () => {
       mockBleManager.onDeviceDisconnected.mockReturnValue({ remove: vi.fn() });
       mockBleManager.startDeviceScan.mockImplementation(
@@ -1477,7 +1531,9 @@ describe('RNBleAdapter', () => {
         await flushMicrotasks();
         expect(available).toBe('pending');
 
-        for (const pending of pendingDelays) pending.resolve();
+        for (const pending of pendingDelays) {
+          pending.resolve();
+        }
         await flushMicrotasks();
         expect(available).toBe(false);
       });
@@ -2116,7 +2172,9 @@ describe('RNBleAdapter', () => {
         expect(mockBleManager.connectToDevice).toHaveBeenCalledTimes(2);
 
         // Every native deadline still pending fires; the JS clock stays put.
-        for (const pending of pendingDelays) pending.resolve();
+        for (const pending of pendingDelays) {
+          pending.resolve();
+        }
         await flushMicrotasks();
 
         const error = await settled;
@@ -2246,8 +2304,12 @@ describe('RNBleAdapter', () => {
       };
       // UART service is present but carries no matching write characteristic.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.resolve([]);
-        if (serviceUuid === 'redbearlab-uuid') return Promise.resolve([redbearCharacteristic]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.resolve([]);
+        }
+        if (serviceUuid === 'redbearlab-uuid') {
+          return Promise.resolve([redbearCharacteristic]);
+        }
         return Promise.resolve([]);
       });
 
@@ -2275,8 +2337,12 @@ describe('RNBleAdapter', () => {
       };
       // react-native-ble-plx throws when the UART service isn't present at all.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.reject(new Error('Service not found'));
-        if (serviceUuid === 'redbearlab-uuid') return Promise.resolve([redbearCharacteristic]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.reject(new Error('Service not found'));
+        }
+        if (serviceUuid === 'redbearlab-uuid') {
+          return Promise.resolve([redbearCharacteristic]);
+        }
         return Promise.resolve([]);
       });
 
@@ -2301,7 +2367,9 @@ describe('RNBleAdapter', () => {
       };
       // The RedBearLab service WOULD match if queried — proving aurora never asks.
       const characteristicsForService = vi.fn().mockImplementation((serviceUuid: string) => {
-        if (serviceUuid === 'uart-uuid') return Promise.resolve([]);
+        if (serviceUuid === 'uart-uuid') {
+          return Promise.resolve([]);
+        }
         return Promise.resolve([redbearCharacteristic]);
       });
 

@@ -25,16 +25,15 @@ The **React Native layer** (`packages/mobile/src/lib/ble/`) owns BLE for the Exp
 - Tapping the widget lightbulb POSTs `/api/widget/take-control` with the registered Live Activity bearer token. The endpoint requires the token row to have a bound `userId` and re-asserts (re-broadcasts `CurrentClimbChanged` for) the current climb; it returns 200.
 - All queue delta events (FullSync, ItemAdded, ItemRemoved, CurrentClimbChanged, Reordered) are processed natively and persisted to App Group
 - Message buffering when webview is backgrounded, with flush or resync on foreground
-- Rust board renderer (`packages/board-renderer-wasm/`) compiles to WASM, used in both Node.js backend (server-rendered thumbnails) and web frontend (Web Worker). Already has `HoldData` types, frame string parsing (`p<hold_id>r<state_code>`), and Aurora hold state color mapping
+- Rust board renderer (`packages/board-renderer/`: `core`, `wasm` and `ffi` crates) compiles to WASM for the backend's server-rendered images and the Expo browser app, and to a C library for the native renderer module (`packages/mobile/modules/board-renderer/`). Already has `HoldData` types, frame string parsing (`p<hold_id>r<state_code>`), and Aurora hold state color mapping
 - Native iOS `BoardBle` owns the CoreBluetooth connection for Aurora boards, writes UART packets from Swift, and stays additive so old app shells without the plugin keep using the existing Capacitor BLE adapter
 - The native BLE manager reads queue state from App Group, stores the board configuration in App Group, and uses generated Swift placement data for LED lookup and mirroring
 
 **What's still missing for full lock-screen board control:**
 
 1. Widget has no add, remove, or reorder controls from the lock screen
-2. Rust board renderer has no Swift/iOS bindings -- only targets WASM today
-3. MoonBoard remains on the existing Capacitor BLE path; the native background BLE path currently targets Aurora boards only
-4. Cross-device repaint when _another_ user navigates: if your phone is suspended, your board stays stale until you unlock the phone. Tracked in issue #2174 (presence/ack design) and ultimately solved by the planned WS-enabled board controller.
+2. The Rust renderer's C bindings (`packages/board-renderer/ffi/`) only draw the board; they have no BLE encoding, so the Swift layer keeps its own encoder (Phase 1, Option A)
+3. Cross-device repaint when _another_ user navigates: if your phone is suspended, your board stays stale until you unlock the phone. Tracked in issue #2174 (presence/ack design) and ultimately solved by the planned WS-enabled board controller.
 
 ## Android notification queue navigation
 
@@ -344,17 +343,17 @@ Move BLE from JS-only to a native Swift layer that can run when the webview is s
 **Key work:**
 
 - Implement CoreBluetooth scan, connect, service/characteristic discovery for Aurora boards
-- Port the UART packet encoding from `packages/web/app/lib/ble/` (Aurora protocol: placement data → LED bytes)
+- Port the UART packet encoding from the TypeScript BLE layer, now `packages/shared/aurora-ble-protocol/` (Aurora protocol: placement data → LED bytes)
 - Declare `bluetooth-central` in `Info.plist` background modes
 - Keep the existing JS Capacitor BLE adapter as a fallback for non-iOS or when native BLE is unavailable
 - `BoardBleManager` is a singleton like `SessionWebSocketManager`, owns the `CBCentralManager` and `CBPeripheral` connection
 
 **UART encoding approach -- Rust vs Swift:**
 
-The UART packet encoding (frame string → LED bytes) already exists in the TypeScript BLE layer (`packages/web/app/lib/ble/`). Two options for the native side:
+The UART packet encoding (frame string → LED bytes) already exists in the TypeScript BLE layer (now `packages/shared/aurora-ble-protocol/`). Two options for the native side:
 
 - **Option A: Rewrite in Swift.** The encoding is ~100-150 lines. Simple byte packing, no complex logic. Easiest to debug and maintain alongside the existing Swift codebase. No new build dependencies.
-- **Option B: Add UniFFI bindings to the Rust board-renderer crate.** The crate (`packages/board-renderer-wasm/`) already has `HoldData` types and frame string parsing. Adding a `ble_encode(frame_string, holds) -> Vec<u8>` function plus UniFFI `.udl` definition would generate Swift bindings automatically. This shares the frame parsing logic with the WASM build and creates a single source of truth for the Aurora protocol.
+- **Option B: Add UniFFI bindings to the Rust board-renderer crate.** The crate (`packages/board-renderer/`) already has `HoldData` types and frame string parsing. Adding a `ble_encode(frame_string, holds) -> Vec<u8>` function plus UniFFI `.udl` definition would generate Swift bindings automatically. This shares the frame parsing logic with the WASM build and creates a single source of truth for the Aurora protocol.
 
 Recommend **Option A** for Phase 1 -- keep it simple, ship fast. Revisit Option B if we add more shared logic to the Rust crate (see Phase 3b).
 
@@ -392,7 +391,7 @@ The native layer needs hold positions and LED mappings to illuminate the board. 
 - `packages/board-constants/scripts/generate-board-constants.ts` produces the committed TypeScript board constants:
   - `packages/board-constants/src/generated/product-sizes-data.ts` -- hold placements as `HoldTuple[]` (`[placementId, mirroredPlacementId, x, y]`), indexed by `boardName` → `"layoutId-setId"`
   - `packages/board-constants/src/generated/led-placements-data.ts` -- LED strip positions as `Record<placementId, ledIndex>`, indexed by `boardName` → `"layoutId-sizeId"`
-- `packages/board-constants/scripts/generate-ios-board-placement-data.ts` reads those committed constants and writes `mobile/ios/App/App/BoardPlacementData.swift`
+- The Capacitor-era `generate-ios-board-placement-data.ts` read those committed constants and wrote the Swift file. It was deleted with the Capacitor app (#3175), so nothing in the repo regenerates `packages/mobile/modules/live-activity/ios/BoardPlacementData.swift` today, even though its header still names the script
 - `packages/board-controller/esp32/scripts/generate-led-mapping.js` reads the TS LED data and generates a C++ header (`led_placement_map.h`) for the embedded controller
 
 **Key work:**
@@ -408,13 +407,13 @@ The native layer needs hold positions and LED mappings to illuminate the board. 
 packages/board-constants/scripts/generate-board-constants.ts
   -> packages/board-constants/src/generated/product-sizes-data.ts (existing, TypeScript)
   -> packages/board-constants/src/generated/led-placements-data.ts (existing, TypeScript)
-packages/board-constants/scripts/generate-ios-board-placement-data.ts
-  -> mobile/ios/App/App/BoardPlacementData.swift (new, Swift)
+(removed) generate-ios-board-placement-data.ts
+  -> packages/mobile/modules/live-activity/ios/BoardPlacementData.swift (committed, Swift)
 packages/board-controller/esp32/scripts/generate-led-mapping.js
   -> packages/board-controller/esp32/src/config/led_placement_map.h (existing, C++)
 ```
 
-**Trade-off:** Board data changes require regenerating and recompiling the app. This is fine -- board hardware configurations are static and change at most once per board revision (years). Run the board-constants generator or its iOS-only generator script to refresh the Swift output after board-constant changes.
+**Trade-off:** Board data changes require regenerating and recompiling the app. This is fine -- board hardware configurations are static and change at most once per board revision (years). The TypeScript constants still come from the board-constants generator; the Swift copy needs a restored or rewritten generator before it can follow a board-constant change.
 
 **Definition of done:** The native layer can look up LED positions for any hold placement without the webview, using data compiled into the app binary. `BoardBleManager` can encode a UART packet from a frames string alone.
 
@@ -447,22 +446,25 @@ The workout state lives server-side and arrives via the same WebSocket subscript
 - Each action follows the same pattern: optimistic App Group update → `LiveActivityIntent.perform()` in main app → BLE write (if owner) + HTTP POST to backend → server confirms → all clients update
 - Lock Screen expanded view has ~160pt height -- plan layouts for queue mode and workout mode
 
-### Phase 5: Android Parity (Future)
+### Phase 5: Android Parity [IMPLEMENTED WITHOUT NATIVE BLE]
 
-If/when the Android app needs the same capabilities:
+Android reached lock-screen control without a native BLE layer:
 
-- Kotlin `BluetoothGattCallback` for BLE (mirrors `BoardBleManager`)
-- Android foreground service for background BLE persistence
-- Media notification or custom notification for lock-screen controls (Android doesn't have Live Activities)
-- Same WebSocket consolidation pattern as iOS (native WS → Capacitor bridge)
+- `BoardSessionService` is a `connectedDevice` foreground service that keeps the `react-native-ble-plx` connection alive while the app is backgrounded
+- Its ongoing notification is Android's Live Activity: the climb render, queue position, lightbulb, Previous/Next, Mirror and the drive countdown (see "Android notification queue navigation" and the sections after it)
+- The notification's buttons hand off to JavaScript, which writes to the board and publishes the queue change
+
+Not built: a Kotlin `BluetoothGattCallback` layer mirroring `BoardBleManager`, or a native WebSocket feeding the notification the way `SessionWebSocketManager` feeds the iOS widget.
 
 ## Pre-Phase 1: Golden Test Fixtures for Queue State Machine
 
 Before reimplementing the queue state machine in Swift, establish a shared test suite that both implementations run against. This catches drift between platforms without shared code.
 
+Status (2026-12-07): not built. The Swift queue handling shipped without shared fixtures, and the TypeScript tests still use inline data.
+
 ### What to test
 
-The pure `queueReducer(state, action) => state` in `packages/web/app/components/queue-control/reducer.ts` is the primary target. It handles all delta event types:
+The pure `queueReducer(state, action) => state` in `packages/shared/queue/src/reducer.ts` (`@boardsesh/queue`) is the primary target. It handles all delta event types:
 
 | Action                       | Reducer case                                  | Behavior |
 | ---------------------------- | --------------------------------------------- | -------- |
@@ -475,7 +477,7 @@ The pure `queueReducer(state, action) => state` in `packages/web/app/components/
 
 Secondary targets:
 
-- `insertQueueItemIdempotent(queue, item, position?)` in `persistent-session/event-utils.ts`
+- `insertQueueItemIdempotent(queue, item, position?)` in `packages/shared/queue/src/event-utils.ts`
 - `evaluateQueueEventSequence(lastSequence, eventSequence)` returning `'apply' | 'ignore-stale' | 'gap'`
 
 ### Fixture format
@@ -498,12 +500,12 @@ A JSON file with an array of test cases:
 - **TypeScript (Vitest):** Load JSON, loop through cases, call `queueReducer(initialState, action)`, deep-equal against `expectedState`
 - **Swift (XCTest):** Load same JSON from test bundle, decode into Swift types, apply the equivalent Swift state machine function, assert equality
 
-The fixture file lives in `packages/shared-schema/test-fixtures/queue-state-machine.json` (or similar shared location accessible to both test targets).
+The fixture file would live next to the reducer in `packages/shared/queue/`, or another shared location both test targets can read. It does not exist yet.
 
 ### Existing test coverage
 
-- `packages/web/app/components/queue-control/__tests__/reducer.test.ts` -- existing Vitest tests for the reducer
-- `packages/web/app/components/persistent-session/__tests__/event-utils.test.ts` -- tests for utility functions
+- `packages/shared/queue/src/__tests__/reducer.test.ts` -- existing Vitest tests for the reducer
+- `packages/shared/queue/src/__tests__/event-utils.test.ts` -- tests for utility functions
 - These should be refactored to load from the golden fixtures instead of inline test data
 
 ## Technical Notes
@@ -512,8 +514,8 @@ The fixture file lives in `packages/shared-schema/test-fixtures/queue-state-mach
 
 The board BLE communication uses a UART service. Key characteristics:
 
-- Service UUID and characteristic UUIDs are in `packages/web/app/lib/ble/uuid.ts`
-- Packet format is in `packages/web/app/lib/ble/` -- holds are encoded as placement data with position, color, and role bytes
+- Service UUID and characteristic UUIDs are in `packages/shared/aurora-ble-protocol/src/protocol.ts`
+- Packet format is in `packages/shared/aurora-ble-protocol/src/codec.ts` -- holds are encoded as placement data with position, color, and role bytes
 - The native Swift implementation needs to replicate this encoding exactly
 
 ### Background Execution Budget
@@ -530,10 +532,10 @@ The App Group UserDefaults is the shared state layer between the main app, widge
 
 ### Existing Rust Crate
 
-The board renderer at `packages/board-renderer-wasm/` is a production Rust → WASM pipeline:
+The board renderer at `packages/board-renderer/` is a production Rust workspace:
 
-- **Crate:** `board-renderer-wasm`, edition 2024, `tiny-skia` for 2D rendering
-- **Build:** `wasm-pack build --target web`, output in `pkg/` (~465KB WASM binary)
+- **Crates:** `core` (`board-renderer-core`, `tiny-skia` for 2D rendering), `wasm` (`board-renderer-wasm`, published in-repo as `@boardsesh/board-renderer-wasm`) and `ffi` (`board-renderer-ffi`, C bindings for the native renderer module), all edition 2024
+- **Build:** the `wasm` crate builds with `wasm-pack` into `packages/board-renderer/wasm/pkg/` (~465KB WASM binary)
 - **Backend:** `packages/backend/src/handlers/board-render.ts` serves the Railway renderer; `packages/backend/src/services/board-render.ts` loads WASM, renders hold overlays, and composites with `sharp` to WebP
 - **Next.js website:** `BoardImageLayers` requests versioned images from the backend renderer; Cloudflare caches them. Browser WASM rendering remains in the Expo browser app.
 - **Types:** `HoldData { id, mirrored_hold_id, cx, cy, r }`, `HoldStateInfo { color }`, frame string parser

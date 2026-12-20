@@ -1,5 +1,6 @@
 'use client';
 
+import { buildDocsUrl } from '@boardsesh/docs-links';
 import React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -9,7 +10,8 @@ import { useTranslation } from 'react-i18next';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { PageShell, PageSection, Prose } from '@/app/components/ui/page-shell';
 import TrustFaq from '@/app/components/marketing/trust-faq';
-import { MarketingScreenshot, MarketingPreviewSwitch } from '@/app/components/marketing/marketing-screenshot';
+import { MarketingScreenshot } from '@/app/components/marketing/marketing-screenshot';
+import { MarketingPreviewSwitch } from '@/app/components/marketing/marketing-preview-switch';
 import styles from './about.module.css';
 import type { DeveloperDocsState } from '@/app/lib/developer-apps/docs-access';
 
@@ -18,7 +20,7 @@ export default function AboutContent({
 }: {
   developerDocsState?: DeveloperDocsState;
 }) {
-  const { t } = useTranslation('marketing');
+  const { t, i18n } = useTranslation('marketing');
   return (
     <PageShell title={t('about.hero.title')} lead={t('about.hero.subtitle')} width="wide">
       <Box className={styles.story}>
@@ -95,7 +97,7 @@ export default function AboutContent({
           <Prose>{t(`about.api.status.${developerDocsState}`)}</Prose>
           {developerDocsState !== 'unavailable' ? (
             <Prose>
-              <MuiLink component={LocaleLink} href="/developers">
+              <MuiLink component={LocaleLink} href={buildDocsUrl('developers', i18n.language)}>
                 {t('about.api.cta')}
               </MuiLink>
             </Prose>

@@ -82,7 +82,9 @@ function reportStoreFallback(reason: string, detail: string): void {
 
   const now = Date.now();
   const previous = lastFallbackReportAt.get(reason);
-  if (previous !== undefined && now - previous < FALLBACK_REPORT_FLOOR_MS) return;
+  if (previous !== undefined && now - previous < FALLBACK_REPORT_FLOOR_MS) {
+    return;
+  }
   lastFallbackReportAt.set(reason, now);
   Sentry.captureMessage(message, 'error');
 }
@@ -552,13 +554,14 @@ export async function refreshClimbStoreIfStale(): Promise<void> {
     // the new URL table sits empty — and without this check the self-heal would
     // wait for the age threshold while every page request took the 51 s fallback.
     // One `LIMIT 1` probe closes that window on the first crawl.
-    const staleReason = !stored
-      ? 'empty'
-      : now - stored.computedAt.getTime() >= SITEMAP_CLIMB_STORE_MAX_AGE_MS
-        ? 'stale'
-        : !(await hasStoredClimbUrls())
-          ? 'missing URL rows'
-          : null;
+    let staleReason: string | null = null;
+    if (!stored) {
+      staleReason = 'empty';
+    } else if (now - stored.computedAt.getTime() >= SITEMAP_CLIMB_STORE_MAX_AGE_MS) {
+      staleReason = 'stale';
+    } else if (!(await hasStoredClimbUrls())) {
+      staleReason = 'missing URL rows';
+    }
     if (staleReason === null) {
       return;
     }

@@ -10,6 +10,14 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const highlight = vi.hoisted(() => ({ enabled: false, launcher: vi.fn() }));
+vi.mock('../../hooks/use-highlight-share', () => ({ useHighlightShare: () => (highlight.enabled ? vi.fn() : null) }));
+vi.mock('../highlight-share/BetaReelLauncher', () => ({
+  default: (props: { caption: string }) => {
+    highlight.launcher(props);
+    return createElement('div', null, 'reel sticker');
+  },
+}));
 
 // The attach mutation. `mutate` synchronously invokes the success callback so
 // the component's onSuccess (where the analytics fire) runs inline in the test.
@@ -33,6 +41,7 @@ const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string
 vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
 
 vi.mock('react-native', () => ({
+  ActivityIndicator: () => null,
   Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -67,9 +76,11 @@ vi.mock('../Text', () => ({
 }));
 vi.mock('../Icon', () => ({ Icon: () => null }));
 vi.mock('../Button', () => ({
-  Button: ({ title, onPress }: { title?: string; onPress?: () => Promise<void> }) => {
-    if (title) captured.buttons[title] = onPress;
-    return createElement('button', null, title);
+  Button: ({ title, onPress, variant }: { title?: string; onPress?: () => Promise<void>; variant?: string }) => {
+    if (title) {
+      captured.buttons[title] = onPress;
+    }
+    return createElement('button', { 'data-variant': variant }, title);
   },
 }));
 vi.mock('../../lib/instagram', () => ({ openInstagram: vi.fn(async () => ({ opened: true, usedFallback: false })) }));
@@ -94,6 +105,8 @@ const CLIMB = {
 } as unknown as Parameters<typeof AddBetaVideoSheet>[0]['climb'];
 
 beforeEach(() => {
+  highlight.enabled = false;
+  highlight.launcher.mockClear();
   analytics.track.mockClear();
   attach.mutate.mockClear();
   attach.isPending = false;
@@ -110,6 +123,8 @@ function renderSheet() {
       climb: CLIMB,
       boardName: 'kilter',
       layoutId: 1,
+      sizeId: 7,
+      setIds: '1,20',
       angle: 40,
       onClose: vi.fn(),
     }),
@@ -127,6 +142,44 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
+  it('keeps Instagram secondary while a link is being entered', () => {
+    const sheet = renderSheet();
+    const camera = sheet.getByText('mobile.betaVideos.openInstagram');
+    expect(camera.getAttribute('data-variant')).toBe('filled');
+    act(() => captured.onChangeText?.('https://www.instagram.com/reel/ABC123/'));
+    expect(camera.getAttribute('data-variant')).toBe('outlined');
+    act(() => captured.onChangeText?.('  '));
+    expect(camera.getAttribute('data-variant')).toBe('filled');
+  });
+
+  it('passes the pinned climb and caption into the sticker picker and still accepts the posted link', async () => {
+    highlight.enabled = true;
+    const sheet = renderSheet();
+    await sheet.findByText('reel sticker');
+    expect(highlight.launcher).toHaveBeenCalledWith(
+      expect.objectContaining({
+        caption: expect.stringContaining('Test Climb'),
+        target: {
+          kind: 'climb',
+          id: 'climb-1',
+          boardType: 'kilter',
+          layoutId: 1,
+          sizeId: 7,
+          setIds: '1,20',
+          angle: 40,
+          mirrored: false,
+        },
+      }),
+    );
+    act(() => captured.onChangeText?.('https://www.instagram.com/reel/ABC123/'));
+    expect(highlight.launcher).toHaveBeenLastCalledWith(expect.objectContaining({ actionVariant: 'outlined' }));
+    typeAndSubmit('https://www.instagram.com/reel/ABC123/');
+    expect(attach.mutate).toHaveBeenCalledWith(
+      { boardType: 'kilter', climbUuid: 'climb-1', angle: 40, link: 'https://www.instagram.com/reel/ABC123/' },
+      expect.anything(),
+    );
+  });
+
   it('fires "Beta Video Added" with platform "TikTok" on a successful submit', () => {
     renderSheet();
     typeAndSubmit('https://www.tiktok.com/@user/video/123');
@@ -189,31 +242,3 @@ describe('AddBetaVideoSheet attach analytics', () => {
     });
   });
 });
-
-// This suite exercises the existing flow before the server privacy rollout.
-vi.mock('../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
-vi.mock('../privacy/PublicationAudiencePicker', () => ({
-  PublicationAudiencePicker: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/ContentAudienceControl', () => ({
-  ContentAudienceControl: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/ResourcePrivacyControl', () => ({
-  ResourcePrivacyControl: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/AudiencePicker', () => ({
-  AudiencePicker: () => null,
-  SESSION_AUDIENCES: ['public', 'followers', 'invite_only'],
-}));
-vi.mock('../privacy/use-publication-audience', () => ({
-  usePublicationAudience: () => ({
-    enabled: false,
-    isPrivate: false,
-    audience: 'public',
-    publication: undefined,
-    chooseAudience: () => {},
-  }),
-}));

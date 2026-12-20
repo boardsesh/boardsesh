@@ -56,8 +56,9 @@ export const GetWorkoutSchema = z.object({
 });
 
 export function requireScope(profile: Profile, scope: string): void {
-  if (!profile.scopes.includes(scope))
+  if (!profile.scopes.includes(scope)) {
     throw new McpError('insufficient_scope', `Reconnect with ${scope} to use this tool.`);
+  }
 }
 
 export function prepareWorkout(
@@ -104,11 +105,12 @@ export async function createWorkout(
 ) {
   requireScope(profile, 'workouts:write');
   const draft = store.getDraft(draftId, profile);
-  if (!draft)
+  if (!draft) {
     throw new McpError(
       'draft_not_found',
       'This draft does not belong to the connected account. Prepare the workout again.',
     );
+  }
   // Even a saved success is verified online: an old response is not proof that
   // a connection remains usable or that the workout has not been cancelled.
   if (draft.result !== undefined) {
@@ -125,7 +127,9 @@ export async function createWorkout(
       ),
     );
     const existing = found.workouts.find((workout) => workout.externalRef === draft.body.externalRef);
-    if (!existing) return undefined;
+    if (!existing) {
+      return undefined;
+    }
     if (JSON.stringify(CreateWorkoutSchema.parse(existing.spec)) !== JSON.stringify(draft.body)) {
       throw new McpError(
         'workout_conflict',
@@ -138,11 +142,12 @@ export async function createWorkout(
     // Expiry forbids new POSTs, but a previous POST may have committed before
     // its response was lost. Resolve that original identity before replacing it.
     const existing = await reconcile();
-    if (!existing)
+    if (!existing) {
       throw new McpError(
         'draft_expired',
         'This draft expired and no existing workout was found. Prepare a new workout.',
       );
+    }
     store.saveDraftResult(draft.id, profile, existing);
     return existing;
   }
@@ -159,9 +164,13 @@ export async function createWorkout(
     // The original POST may have committed even if its response was lost.
     // Read by the original externalRef; never generate a replacement identity.
     const uncertain = !(error instanceof PartnerError) || error.status >= 500 || error.status === 409;
-    if (!uncertain || !profile.scopes.includes('workouts:read')) throw error;
+    if (!uncertain || !profile.scopes.includes('workouts:read')) {
+      throw error;
+    }
     const existing = await reconcile();
-    if (!existing) throw error;
+    if (!existing) {
+      throw error;
+    }
     created = existing;
   }
   store.assertProfile(profile.generation);
@@ -173,8 +182,12 @@ export async function listWorkouts(client: PartnerClient, profile: Profile, inpu
   requireScope(profile, 'workouts:read');
   const query = ListWorkoutsSchema.parse(input);
   const params = new URLSearchParams({ limit: String(query.limit) });
-  if (query.externalRef) params.set('externalRef', query.externalRef);
-  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.externalRef) {
+    params.set('externalRef', query.externalRef);
+  }
+  if (query.cursor) {
+    params.set('cursor', query.cursor);
+  }
   const response = WorkoutList.parse(await client.request(profile, `/v1/workouts?${params}`));
   return { ...response, workouts: response.workouts.map(({ spec: _spec, results: _results, ...workout }) => workout) };
 }
@@ -183,7 +196,9 @@ export async function getWorkout(client: PartnerClient, profile: Profile, input:
   requireScope(profile, 'workouts:read');
   const query = GetWorkoutSchema.parse(input);
   const workout = Workout.parse(await client.request(profile, `/v1/workouts/${encodeURIComponent(query.id)}`));
-  if (!workout.results) return workout;
+  if (!workout.results) {
+    return workout;
+  }
   const ticks = workout.results.ticks;
   const nextOffset = query.tickOffset + query.tickLimit;
   return {

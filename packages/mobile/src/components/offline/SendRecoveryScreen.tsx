@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../Button';
+import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -36,13 +36,22 @@ export function SendRecoveryScreen() {
   // opened without its param (a stale deep link, a dev reload), and closing is
   // honester than rendering a sentence about zero sends.
   useEffect(() => {
-    if (recoveredCount === null) router.back();
+    if (recoveredCount === null) {
+      router.back();
+    }
   }, [recoveredCount]);
 
-  if (recoveredCount === null) return null;
+  if (recoveredCount === null) {
+    return null;
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: systemColors.groupedBackground, paddingTop: insets.top }]}>
+      {/* A notice with nothing to decide: Done in the top bar, where iOS puts it. */}
+      <SheetTopBar
+        title=""
+        trailing={{ testID: 'send-recovery-done', label: t('actions.done'), onPress: () => router.back() }}
+      />
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="title3" style={styles.title}>
           {t('mobile.sendRecovery.title', { count: recoveredCount })}
@@ -50,14 +59,6 @@ export function SendRecoveryScreen() {
         <Text variant="body" color={systemColors.secondaryLabel}>
           {t('mobile.sendRecovery.body', { count: recoveredCount })}
         </Text>
-        <View style={styles.actions}>
-          <Button
-            title={t('mobile.sendRecovery.dismiss')}
-            onPress={() => router.back()}
-            variant="filled"
-            size="large"
-          />
-        </View>
       </ScrollView>
     </View>
   );
@@ -74,9 +75,5 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: '700',
-  },
-  actions: {
-    gap: spacing[2],
-    marginTop: spacing[2],
   },
 });

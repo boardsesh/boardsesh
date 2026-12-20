@@ -84,15 +84,22 @@ vi.mock('react-native', () => ({
       },
       ref: Ref<unknown>,
     ) => {
-      if (testID && onLayout) layoutHandlers.set(testID, onLayout);
-      if (testID && swipeConfig) swipeHandlers.set(testID, swipeConfig);
-      else if (testID) swipeHandlers.delete(testID);
+      if (testID && onLayout) {
+        layoutHandlers.set(testID, onLayout);
+      }
+      if (testID && swipeConfig) {
+        swipeHandlers.set(testID, swipeConfig);
+      } else if (testID) {
+        swipeHandlers.delete(testID);
+      }
       const measuredHeight = flattenStyle(style).height;
       useImperativeHandle(
         ref,
         () => ({
           measure: (callback: (left: number, top: number, width: number, height: number) => void) => {
-            if (testID) nativeMeasurements.push({ testID, deliver: (height) => callback(0, 0, 0, height) });
+            if (testID) {
+              nativeMeasurements.push({ testID, deliver: (height) => callback(0, 0, 0, height) });
+            }
           },
           // The native sheet's 16pt content offset is local, not a screen y.
           measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => {
@@ -129,12 +136,16 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
     hairlineWidth: 1,
     flatten: function flatten(style: unknown): Record<string, unknown> | undefined {
-      if (style == null || style === false) return undefined;
+      if (style == null || style === false) {
+        return undefined;
+      }
       if (Array.isArray(style)) {
         const out: Record<string, unknown> = {};
         for (const entry of style) {
           const flat = flatten(entry);
-          if (flat) Object.assign(out, flat);
+          if (flat) {
+            Object.assign(out, flat);
+          }
         }
         return out;
       }
@@ -193,7 +204,9 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../providers/sheet-presentation-provider', () => ({
   useManagedSheet: ({ onClose }: { onClose?: () => void }) => ({
     onChange: (index: number) => {
-      if (index === -1) onClose?.();
+      if (index === -1) {
+        onClose?.();
+      }
     },
     onFullyDismissed: vi.fn(),
     handle: { present: vi.fn(), dismiss: vi.fn(), close: vi.fn(), snapToIndex: sheetControls.snapToIndex },
@@ -210,6 +223,39 @@ vi.mock('../../providers/theme-provider', () => ({
 
 vi.mock('../../lib/haptics', () => ({ hapticMedium: vi.fn(), hapticSelection: vi.fn() }));
 vi.mock('../../theme/tokens', () => ({ spacing: new Proxy({}, { get: () => 0 }) }));
+
+// The bottom action bar, stubbed to the actions LogAscentSheet wires: the last
+// action is Save, an earlier one is Attempt. data-config pins the tick look.
+vi.mock('../BottomActionBar', () => ({
+  BottomActionBar: (props: import('../BottomActionBar').BottomActionBarProps) => {
+    const { actions, error, note, placement, layout, emphasis, reserveErrorSlot } = props;
+    const primary = actions[actions.length - 1];
+    const secondary = actions.length > 1 ? actions[0] : undefined;
+    const config = [placement, layout, emphasis, String(reserveErrorSlot)].join(' ');
+    return createElement(
+      'div',
+      { 'data-testid': 'tick-action-bar', 'data-error': error ?? '', 'data-config': config },
+      note,
+      createElement('button', {
+        'data-testid': 'simulate-save-success',
+        'data-label': primary.accessibilityLabel,
+        'data-title': primary.title,
+        'data-disabled': String(primary.disabled ?? false),
+        'data-loading': String(primary.loading ?? false),
+        onClick: primary.onPress,
+      }),
+      secondary
+        ? createElement('button', {
+            'data-testid': 'tick-attempt',
+            'data-label': secondary.accessibilityLabel,
+            'data-title': secondary.title,
+            'data-disabled': String(secondary.disabled ?? false),
+            onClick: secondary.onPress,
+          })
+        : null,
+    );
+  },
+}));
 
 // The tick chrome, stubbed down to the props LogAscentSheet is responsible for
 // wiring. The metrics module is the REAL one, so the detent assertions below
@@ -278,39 +324,6 @@ vi.mock('../tick', async () => {
         'data-grade-color': gradeColor ?? '',
         onClick: onClose,
       }),
-    TickActionBar: ({
-      primary,
-      secondary,
-      error,
-      note,
-    }: {
-      primary: { title: string; onPress: () => void; accessibilityLabel?: string; disabled?: boolean };
-      secondary?: { title: string; onPress: () => void; accessibilityLabel?: string };
-      error?: string | null;
-      note?: ReactNode;
-    }) =>
-      createElement(
-        'div',
-        { 'data-testid': 'tick-action-bar', 'data-error': error ?? '' },
-        note,
-        createElement('button', {
-          key: 'primary',
-          'data-testid': 'simulate-save-success',
-          'data-label': primary.accessibilityLabel,
-          'data-title': primary.title,
-          'data-disabled': String(primary.disabled ?? false),
-          onClick: primary.onPress,
-        }),
-        secondary
-          ? createElement('button', {
-              key: 'secondary',
-              'data-testid': 'tick-attempt',
-              'data-label': secondary.accessibilityLabel,
-              'data-title': secondary.title,
-              onClick: secondary.onPress,
-            })
-          : null,
-      ),
     TickNoteField: ({
       value,
       onChangeText,
@@ -380,7 +393,9 @@ vi.mock('../play-drawer/use-quick-tick-form', () => ({
       },
       onFutureAdjusted: vi.fn(),
       onSave: () => {
-        if (input.savedRef) input.savedRef.current = true;
+        if (input.savedRef) {
+          input.savedRef.current = true;
+        }
         input.onDismiss();
       },
       onAttempt: vi.fn(),
@@ -402,6 +417,7 @@ vi.mock('@boardsesh/analytics', () => ({
 vi.mock('../../lib/analytics', () => ({ track: vi.fn() }));
 
 import { LogAscentSheet } from '../LogAscentSheet';
+import { SheetPresentationContext } from '../sheet-presentation-context';
 import { track } from '../../lib/analytics';
 
 function renderSheet(overrides: Partial<Parameters<typeof LogAscentSheet>[0]> = {}) {
@@ -427,15 +443,19 @@ function renderSheet(overrides: Partial<Parameters<typeof LogAscentSheet>[0]> = 
 // action bar are laid out inside. Owned by ModalSheet now, addressed by testID
 // rather than by position. Flattened: with the keyboard up it is a style array.
 function flattenStyle(style: unknown): Record<string, number> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
   return (style ?? {}) as Record<string, number>;
 }
 function columnStyle(container: HTMLElement): Record<string, number> {
   const column = container.querySelector('[data-testid="sheet-chrome-column"]');
-  if (!column) throw new Error('sheet column not rendered');
+  if (!column) {
+    throw new Error('sheet column not rendered');
+  }
   return flattenStyle(JSON.parse(column.getAttribute('data-style') ?? 'null'));
 }
-// The pinned footer bar ModalSheet wraps around the stubbed TickActionBar.
+// The pinned footer bar ModalSheet wraps around the stubbed BottomActionBar.
 function footerPaddingBottom(container: HTMLElement): number | undefined {
   const bar = container.querySelector('[data-testid="tick-action-bar"]');
   return flattenStyle(JSON.parse(bar?.parentElement?.getAttribute('data-style') ?? 'null')).paddingBottom;
@@ -587,6 +607,17 @@ describe('LogAscentSheet header', () => {
     pickedAngle.current = 45;
     const { getByTestId } = renderSheet({ consensusGradeName: 'V2', baseAscensionistCount: 1, angle: 40 });
     expect(getByTestId('tick-header').getAttribute('data-subtitle')).toBe('mobile.tick.angleMeta');
+  });
+
+  // #8510: a tick on a climb drawn on another board names the board it logs to
+  // ("Spray wall · 40°"), in place of the crowd's grade.
+  it('names the board the tick logs to for a climb on another board', () => {
+    const { getByTestId } = renderSheet({
+      consensusGradeName: 'V2',
+      baseAscensionistCount: 1,
+      boardLabel: 'Spray wall',
+    });
+    expect(getByTestId('tick-header').getAttribute('data-subtitle')).toBe('mobile.tick.boardAngleMeta');
   });
 });
 
@@ -780,13 +811,15 @@ describe('LogAscentSheet detent bound', () => {
     const body = getByTestId('sheet-body');
     expect(body.querySelector('[data-testid="tick-primary-fields"]')).toBeTruthy();
     expect(body.querySelector('[data-testid="tick-action-bar"]')).toBeNull();
-    expect(getByTestId('tick-action-bar')).toBeTruthy();
+    expect(getByTestId('tick-action-bar').getAttribute('data-config')).toBe('sheet row last true');
   });
 });
 
 function reportLayout(testID: string, height: number) {
   const onLayout = layoutHandlers.get(testID);
-  if (!onLayout) throw new Error(`missing native layout callback: ${testID}`);
+  if (!onLayout) {
+    throw new Error(`missing native layout callback: ${testID}`);
+  }
   act(() => onLayout({ nativeEvent: { layout: { height } } }));
 }
 function reportCompactMeasurements(header = 56, body = 116, footer = 180) {
@@ -939,9 +972,15 @@ describe('LogAscentSheet compact visible fields at the opening detent (#6503)', 
     const { getByTestId, rerender } = renderSheet();
     reportCompactMeasurements(56, 116, 230);
     expect(nativeSnapPoints(getByTestId)).toEqual([422, '90%']);
-    if (changed === 'width') dimensions.width = 320;
-    if (changed === 'fontScale') dimensions.fontScale = 2;
-    if (changed === 'locale') language.resolvedLanguage = 'de';
+    if (changed === 'width') {
+      dimensions.width = 320;
+    }
+    if (changed === 'fontScale') {
+      dimensions.fontScale = 2;
+    }
+    if (changed === 'locale') {
+      language.resolvedLanguage = 'de';
+    }
     rerender(
       createElement(LogAscentSheet, {
         visible: true,
@@ -968,9 +1007,15 @@ describe('LogAscentSheet compact visible fields at the opening detent (#6503)', 
       const tries = getByTestId('tick-row-tries');
       const stars = getByTestId('tick-row-stars');
       nativeMeasurements.length = 0;
-      if (changed === 'width') dimensions.width = 320;
-      if (changed === 'fontScale') dimensions.fontScale = 1.2;
-      if (changed === 'locale') language.resolvedLanguage = 'de';
+      if (changed === 'width') {
+        dimensions.width = 320;
+      }
+      if (changed === 'fontScale') {
+        dimensions.fontScale = 1.2;
+      }
+      if (changed === 'locale') {
+        language.resolvedLanguage = 'de';
+      }
       rerender(
         createElement(LogAscentSheet, {
           visible: true,
@@ -1267,3 +1312,29 @@ vi.mock('../privacy/use-publication-audience', () => ({
     chooseAudience: () => {},
   }),
 }));
+
+describe('LogAscentSheet fixed dialog content', () => {
+  it('shows the complete form and full note without a detent or focus expansion', () => {
+    const { getByTestId } = render(
+      createElement(
+        SheetPresentationContext,
+        { value: { mode: 'dialog', supportsDetents: false } },
+        createElement(LogAscentSheet, {
+          visible: true,
+          onClose: vi.fn(),
+          climbUuid: 'climb-1',
+          boardName: 'kilter',
+          angle: 40,
+          isMirror: false,
+          isBenchmark: false,
+          baseAscensionistCount: 10,
+          layoutId: 7,
+        }),
+      ),
+    );
+    expect(getByTestId('tick-row-angle')).toBeTruthy();
+    expect(getByTestId('tick-note').getAttribute('data-compact')).toBe('false');
+    fireEvent.focus(getByTestId('tick-note'));
+    expect(sheetControls.snapToIndex).not.toHaveBeenCalled();
+  });
+});

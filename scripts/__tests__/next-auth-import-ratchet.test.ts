@@ -57,9 +57,13 @@ function referencesNextAuth(path: string): boolean {
 
 function candidateFiles(): string[] {
   return trackedFiles().filter((path) => {
-    if (SELF_PATHS.has(path) || SKIPPED_PATH.test(path)) return false;
+    if (SELF_PATHS.has(path) || SKIPPED_PATH.test(path)) {
+      return false;
+    }
     const inScope = path === 'package.json' || SCANNED_ROOTS.some((root) => path.startsWith(root));
-    if (!inScope) return false;
+    if (!inScope) {
+      return false;
+    }
     return path.endsWith('package.json') || SOURCE_FILE.test(path);
   });
 }

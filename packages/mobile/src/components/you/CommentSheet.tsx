@@ -1,5 +1,5 @@
 import { type RefObject, useState } from 'react';
-import type { BottomSheet } from '@expo/ui/community/bottom-sheet';
+import type { BottomSheet } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
 import { useScopedSheetError } from '../../hooks/use-scoped-sheet-error';
@@ -44,7 +44,9 @@ export function CommentSheet({
 
   const submit = () => {
     const body = draft.trim();
-    if (!body || !entityId || addComment.isPending) return;
+    if (!body || !entityId || addComment.isPending) {
+      return;
+    }
     setSubmitError(null);
     hapticLight();
     // Clear the draft only once the comment lands. On failure keep the text in

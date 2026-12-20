@@ -67,9 +67,9 @@ export type WallPillStateInput = {
    */
   currentDark: boolean;
   /**
-   * The climb on screen belongs to another board (a reachable one, or the
-   * switch-board overlay would cover it): the connected wall refuses to light
-   * it, so the pill can't claim it either.
+   * The climb on screen belongs to another board (one at this gym, or one
+   * elsewhere that the wall button offers to switch to): the connected wall
+   * refuses to light it, so the pill can't claim it either.
    */
   otherBoard: boolean;
 };
@@ -112,14 +112,24 @@ export function resolveWallPillState({
   currentDark,
   otherBoard,
 }: WallPillStateInput): WallPillState {
-  if (isAnonymous) return null;
+  if (isAnonymous) {
+    return null;
+  }
   // With no live link presence can name a climb lit hours ago (#7000), so the
   // pill never says On the wall from presence alone.
   const displayedCantBeLit = currentDark || otherBoard || !wallDriven;
-  if (wallClimbUuid != null && displayedClimbUuid === wallClimbUuid) return displayedCantBeLit ? null : 'onWall';
-  if (browseLatchActive) return 'browsing';
-  if (displayedCantBeLit) return null;
-  if (navigationCommits && wallDriven) return 'live';
+  if (wallClimbUuid != null && displayedClimbUuid === wallClimbUuid) {
+    return displayedCantBeLit ? null : 'onWall';
+  }
+  if (browseLatchActive) {
+    return 'browsing';
+  }
+  if (displayedCantBeLit) {
+    return null;
+  }
+  if (navigationCommits && wallDriven) {
+    return 'live';
+  }
   return null;
 }
 
@@ -174,7 +184,9 @@ export function canLeavePreview({
   HeaderPillInput,
   'previewPinned' | 'isAnonymous' | 'displayedClimbUuid' | 'committedHeadUuid' | 'isPane'
 >): boolean {
-  if (!previewPinned || isAnonymous) return false;
+  if (!previewPinned || isAnonymous) {
+    return false;
+  }
   return committedHeadUuid !== null ? displayedClimbUuid !== committedHeadUuid : isPane;
 }
 
@@ -197,7 +209,9 @@ export function resolveHeaderPillState({
   wallClimbUuid,
   isPane,
 }: HeaderPillInput): HeaderPill {
-  if (!canLeavePreview({ previewPinned, isAnonymous, displayedClimbUuid, committedHeadUuid, isPane })) return null;
+  if (!canLeavePreview({ previewPinned, isAnonymous, displayedClimbUuid, committedHeadUuid, isPane })) {
+    return null;
+  }
   const backToWall = wallClimbUuid !== null && wallClimbUuid === committedHeadUuid;
   return { state: 'browsing', backTarget: backToWall ? 'wall' : 'current' };
 }
@@ -214,11 +228,19 @@ export function resolveHeaderPillState({
  *   ago (#6939).
  * - `crew` — "Only you see this", plus the climb the room has on the wall when
  *   one is lit, so a crewmate can tell a private look from taking the wall.
+ * - `otherBoard` — the climb is drawn on a board the climber isn't at (#8510):
+ *   "Spray wall climb · you're on Kilter Homewall". Ahead of the other two,
+ *   preview or not: the wall button's Switch to {board} is the way there, and
+ *   nothing here can reach this wall.
  * - `null` — nothing to say: the climb on screen is lit, or is the climber's
  *   own current climb, or (solo) nothing could light it: no link and no climb
  *   lit within the hour, the case the commit button falls back to Set active for.
  */
-export type BrowseCaption = { kind: 'preview' } | { kind: 'crew'; wallClimbName: string | null } | null;
+export type BrowseCaption =
+  | { kind: 'preview' }
+  | { kind: 'crew'; wallClimbName: string | null }
+  | { kind: 'otherBoard'; boardName: string; activeName: string | null }
+  | null;
 
 export type BrowseCaptionInput = {
   isAnonymous: boolean;
@@ -247,6 +269,11 @@ export type BrowseCaptionInput = {
    * ago (`isWallPresenceTrusted`). An older one says nothing about the wall.
    */
   wallPresenceTrusted: boolean;
+  /**
+   * The climb is drawn on a board the climber isn't at (#8510): that board's
+   * name as Switch to {board} says it, and the board they are on, if any.
+   */
+  otherBoard?: { boardName: string; activeName: string | null } | null;
 };
 
 export function resolveBrowseCaption({
@@ -260,10 +287,23 @@ export function resolveBrowseCaption({
   wallDriven,
   holdsLink,
   wallPresenceTrusted,
+  otherBoard = null,
 }: BrowseCaptionInput): BrowseCaption {
-  if (isAnonymous || !isPreview || climbUuid === null) return null;
-  if (climbUuid === wallClimbUuid || climbUuid === committedHeadUuid) return null;
-  if (inCrew) return { kind: 'crew', wallClimbName: wallClimbUuid !== null ? wallClimbName : null };
+  if (isAnonymous || climbUuid === null) {
+    return null;
+  }
+  if (otherBoard) {
+    return { kind: 'otherBoard', boardName: otherBoard.boardName, activeName: otherBoard.activeName };
+  }
+  if (!isPreview) {
+    return null;
+  }
+  if (climbUuid === wallClimbUuid || climbUuid === committedHeadUuid) {
+    return null;
+  }
+  if (inCrew) {
+    return { kind: 'crew', wallClimbName: wallClimbUuid !== null ? wallClimbName : null };
+  }
   const wallCouldLight = holdsLink || wallDriven || (wallClimbUuid !== null && wallPresenceTrusted);
   return wallCouldLight ? { kind: 'preview' } : null;
 }
@@ -317,7 +357,11 @@ export type CommitBarModelInput = {
    */
   previewPinned: boolean;
   isAnonymous: boolean;
-  /** The displayed climb is on a board the climber isn't on. */
+  /**
+   * The displayed climb is drawn on a board the climber isn't at, and no board
+   * at this gym draws it ("elsewhere", PlayCore's `showBoardMismatch`). A
+   * climb on a board at this gym is not one: Put on {board} commits it there.
+   */
   boardMismatch: boolean;
   displayedClimbUuid: string | null;
   /** The climber's own queue head — what "Back to live" returns them to. */
@@ -343,11 +387,9 @@ export type CommitBarModelInput = {
  *
  * Three ways the row stays on the normal actions:
  *  - anonymous — the read-only viewer has no queue to commit into;
- *  - `boardMismatch` — the switch-board overlay scrims this region and makes its
- *    own `accessibilityViewIsModal` claim, so commit controls under it would be
- *    dead controls. The wrong-board exits are the overlay's own Switch board,
- *    dismissing the drawer, and Back to live from the header pill's callout
- *    (which sits outside the scrimmed region);
+ *  - `boardMismatch` — the climb is drawn on a board elsewhere, so no wall here
+ *    can light it and committing it must not reach one. The wall button says
+ *    Switch to {board} instead (#8510), and a crewmate's board stays theirs;
  *  - the displayed climb IS the climber's own committed head — there is nothing
  *    to commit, so the bar collapses back on its own.
  *
@@ -399,7 +441,9 @@ export function resolveCommitBarModel({
  * from Fell / Sent until the climb is up.
  */
 export function resolveCommitButton(model: CommitBarModel): 'putOnWall' | 'confirm' | null {
-  if (model.showConfirm) return 'confirm';
+  if (model.showConfirm) {
+    return 'confirm';
+  }
   return model.mode === 'commit' && model.showPutOnWall ? 'putOnWall' : null;
 }
 
@@ -435,11 +479,21 @@ export function resolveWallStateAnnouncement({
 }: WallStateAnnouncementInput): WallStateAnnouncement {
   // Mount is not a transition: opening the drawer must never narrate a state the
   // climber navigated into deliberately.
-  if (previous === undefined || previous === next) return null;
-  if (next === 'browsing') return 'browse';
-  if (previous !== 'browsing') return null;
-  if (exit === 'commit') return 'committed';
-  if (exit === 'backToLive') return 'backToLive';
+  if (previous === undefined || previous === next) {
+    return null;
+  }
+  if (next === 'browsing') {
+    return 'browse';
+  }
+  if (previous !== 'browsing') {
+    return null;
+  }
+  if (exit === 'commit') {
+    return 'committed';
+  }
+  if (exit === 'backToLive') {
+    return 'backToLive';
+  }
   // The latch ended for some other reason (an angle change re-deriving the
   // drawer, say). Nothing was claimed, so nothing is claimed back.
   return null;
@@ -522,10 +576,16 @@ export function shouldAdoptLateWallRead({
 }: LateWallReadInput): boolean {
   // Only the unknown-wall case is in doubt: a snapshot that read a real climb
   // (or a real dark wall this device watched go dark) needs no help.
-  if (wallUuidAtLatchStart !== null) return false;
-  if (wallClimbUuid === null || wallClimbSentAt === null || latchStartedAt === null) return false;
+  if (wallUuidAtLatchStart !== null) {
+    return false;
+  }
+  if (wallClimbUuid === null || wallClimbSentAt === null || latchStartedAt === null) {
+    return false;
+  }
   const sentAtMs = Date.parse(wallClimbSentAt);
-  if (Number.isNaN(sentAtMs)) return false;
+  if (Number.isNaN(sentAtMs)) {
+    return false;
+  }
   // Anything lit during this browse — including a lighting stamped later than the
   // latch by a phone running slow — fails this and arms the confirm.
   return sentAtMs < latchStartedAt - WALL_READ_PRE_LATCH_TOLERANCE_MS;

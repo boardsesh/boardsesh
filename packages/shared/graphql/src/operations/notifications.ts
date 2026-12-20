@@ -8,6 +8,7 @@ import type {
   SocialEntityType,
   Comment,
 } from '@boardsesh/shared-schema';
+import { DIRECTORY_NOTICE_FIELDS } from './directory-reports';
 
 // ============================================
 // Notification Queries
@@ -79,6 +80,7 @@ export const GET_GROUPED_NOTIFICATIONS = gql`
         sprayWallUuid
         sprayVersionId
         sprayResetOfWallUuid
+        ${DIRECTORY_NOTICE_FIELDS}
         isRead
         createdAt
       }
@@ -316,3 +318,24 @@ export type CommentUpdatesSubscriptionResponse = {
         entityId: string;
       };
 };
+
+/** A push opens one pending request even when its inbox group has several actors. */
+export const REQUEST_NOTIFICATION = gql`
+  query RequestNotification($notificationUuid: ID!) {
+    requestNotification(notificationUuid: $notificationUuid) {
+      uuid
+      type
+      entityType
+      entityId
+      actorCount
+      actors {
+        id
+        displayName
+        avatarUrl
+      }
+      boardType
+      isRead
+      createdAt
+    }
+  }
+`;

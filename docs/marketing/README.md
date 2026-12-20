@@ -6,6 +6,7 @@ Store creatives, screenshots, help videos and repeatable capture and publication
 
 ## Start here
 
+- [Marketing videos and Instagram Reels](video-workflow.md)
 - [App Store creative assets](app-store-creative-assets.md)
 - [Board-specific App Store custom product pages](app-store-custom-product-pages.md)
 - [Instructional videos](instructional-videos.md)
@@ -24,7 +25,7 @@ a production rollout or a physical-device result.
 | [Board-specific App Store custom product pages](app-store-custom-product-pages.md) | `app-store-custom-product-pages.md` |
 | [Help page clips](help-clips.md) | `help-clips.md` |
 | [Help page screenshots](help-screenshots.md) | `help-screenshots.md` |
-| [Release instructional video checklist](instructional-release-checklist.md) | `instructional-release-checklist.md` |
 | [Instructional videos](instructional-videos.md) | `instructional-videos.md` |
 | [Native Live Activity capture fixtures](live-activity-creative-captures.md) | `live-activity-creative-captures.md` |
+| [Marketing videos and Instagram Reels](video-workflow.md) | `video-workflow.md` |
 | [Homepage showcase video: recording the app footage](showcase-video.md) | `showcase-video.md` |

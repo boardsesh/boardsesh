@@ -24,21 +24,37 @@ export function canReadContent(
   content: { audience: PrivacyAudience; publicConsentRevision: number | null } | null,
   viewer: PrivacyViewer,
 ): boolean {
-  if (viewer.isOwner) return true;
+  if (viewer.isOwner) {
+    return true;
+  }
   const audience = content?.audience ?? (settings.isPrivate ? 'followers' : 'public');
-  if (audience === 'only_me') return false;
-  if (audience === 'followers') return viewer.isApprovedFollower;
-  if (!settings.isPrivate || content?.publicConsentRevision === settings.privacyRevision) return true;
+  if (audience === 'only_me') {
+    return false;
+  }
+  if (audience === 'followers') {
+    return viewer.isApprovedFollower;
+  }
+  if (!settings.isPrivate || content?.publicConsentRevision === settings.privacyRevision) {
+    return true;
+  }
   return viewer.isApprovedFollower;
 }
 export function canReadResource(
   audience: PrivacyResourceAudience,
   viewer: PrivacyViewer & { hasApprovedGrant: boolean; hasRevokedGrant: boolean; inheritFollowers: boolean },
 ): boolean {
-  if (viewer.isOwner) return true;
-  if (viewer.hasRevokedGrant) return false;
-  if (audience === 'public' || audience === 'unlisted') return true;
-  if (audience === 'only_me') return false;
+  if (viewer.isOwner) {
+    return true;
+  }
+  if (viewer.hasRevokedGrant) {
+    return false;
+  }
+  if (audience === 'public' || audience === 'unlisted') {
+    return true;
+  }
+  if (audience === 'only_me') {
+    return false;
+  }
   return (
     viewer.hasApprovedGrant || ((audience === 'followers' || viewer.inheritFollowers) && viewer.isApprovedFollower)
   );
@@ -58,10 +74,20 @@ export function canReadLocation(
   audience: PrivacyLocationAudience,
   viewer: PrivacyViewer & { hasResourceAccess: boolean; hasApprovedGrant: boolean },
 ): boolean {
-  if (viewer.isOwner) return true;
-  if (!viewer.hasResourceAccess) return false;
-  if (audience === 'public') return true;
-  if (audience === 'followers') return viewer.isApprovedFollower;
-  if (audience === 'members') return viewer.hasApprovedGrant;
+  if (viewer.isOwner) {
+    return true;
+  }
+  if (!viewer.hasResourceAccess) {
+    return false;
+  }
+  if (audience === 'public') {
+    return true;
+  }
+  if (audience === 'followers') {
+    return viewer.isApprovedFollower;
+  }
+  if (audience === 'members') {
+    return viewer.hasApprovedGrant;
+  }
   return false;
 }

@@ -19,7 +19,9 @@ import type { Locale } from '../../packages/shared/i18n/src/config';
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function fixture(appLocale: Locale = 'zh-CN') {
@@ -40,7 +42,9 @@ function fixture(appLocale: Locale = 'zh-CN') {
         for (const recipe of resolveScreenshotRecipes('ios', device, captures, appLocale)) {
           const filename = recipe.output;
           const sizes = acceptedSizesForFile(device, filename);
-          if (typeof sizes === 'string') throw new Error(sizes);
+          if (typeof sizes === 'string') {
+            throw new Error(sizes);
+          }
           const pixels = Buffer.alloc(32);
           Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(pixels);
           pixels.write('IHDR', 12);
@@ -119,10 +123,15 @@ describe('selected iOS screenshot upload preflight', () => {
     const screenshot = join(device, '00-your-boards.png');
     const manifestPath = join(device, PRESENTATION_MANIFEST);
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as PresentationManifest;
-    if (problem === 'missing device')
+    if (problem === 'missing device') {
       rmSync(join(options.source, 'zh-Hans', 'ipad-pro-11-inch-m5'), { recursive: true });
-    if (problem === 'missing screenshot') rmSync(screenshot);
-    if (problem === 'wrong language') manifest.locale = 'en-US';
+    }
+    if (problem === 'missing screenshot') {
+      rmSync(screenshot);
+    }
+    if (problem === 'wrong language') {
+      manifest.locale = 'en-US';
+    }
     const composite = manifest.files['00-your-boards.png'];
     if (problem === 'blank raw source') {
       composite.sources!['00-board-view.png'].rawBytes = 100;
@@ -140,10 +149,15 @@ describe('selected iOS screenshot upload preflight', () => {
     }
     if (problem === 'bad dimensions' || problem === 'changed pixels') {
       const pixels = readFileSync(screenshot);
-      if (problem === 'bad dimensions') pixels.writeUInt32BE(1, 16);
-      else pixels[31] = 1;
+      if (problem === 'bad dimensions') {
+        pixels.writeUInt32BE(1, 16);
+      } else {
+        pixels[31] = 1;
+      }
       writeFileSync(screenshot, pixels);
-      if (problem === 'bad dimensions') manifest.files['00-your-boards.png'].framedSha256 = sha256Screenshot(pixels);
+      if (problem === 'bad dimensions') {
+        manifest.files['00-your-boards.png'].framedSha256 = sha256Screenshot(pixels);
+      }
     }
     writeFileSync(manifestPath, JSON.stringify(manifest));
     expect(() => prepareSelectedIosScreenshots(options)).toThrow();

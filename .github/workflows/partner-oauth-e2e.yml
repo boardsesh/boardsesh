@@ -2,8 +2,9 @@ name: Partner OAuth E2E
 
 # The real-browser journey for partner OAuth (#6981 F18): register an app,
 # consent, sync the logbook, disconnect. `vp run test:e2e:partner-oauth` starts
-# its own backend and www, so this job needs only the dev database stack that
-# the task's `db:up` dependency brings up.
+# its own backend and www, once with PARTNER_OAUTH_MODE=allowlist and once with
+# `open` (developer email proof, then console registration), so this job needs
+# only the dev database stack that the task's `db:up` dependency brings up.
 #
 # Three ways in, none of them per-PR heavy work:
 #   - schedule: nightly on main, off the Expo-web smoke's 15:23 slot.
@@ -21,15 +22,25 @@ on:
       - 'packages/backend/src/handlers/partner-*.ts'
       - 'packages/backend/src/handlers/public-api/**'
       - 'packages/backend/src/graphql/resolvers/oauth-clients/**'
+      - 'packages/backend/src/email/partner-developer-email.ts'
       - 'packages/db/src/schema/auth/partner-oauth.ts'
       - 'packages/db/drizzle/*partner*'
       - 'packages/web/app/oauth/**'
       - 'packages/web/app/developers/**'
+      - 'packages/web/app/(site)/developers/**'
       - 'packages/web/app/lib/partner-oauth/**'
+      - 'packages/web/app/lib/developer-apps/**'
       - 'packages/web/app/components/account/connected-apps-section.tsx'
       - 'packages/shared/auth-protocol/src/partner-oauth*'
       - 'packages/web/partner-oauth-e2e/**'
       - 'packages/web/playwright.partner-oauth.config.ts'
+      - 'packages/web/playwright.partner-oauth-open.config.ts'
+      - 'packages/web/playwright.partner-oauth-canonical.config.ts'
+      - 'packages/web/e2e/browser-session/better-auth-environment.ts'
+      - 'packages/web/e2e/fixtures/normalize-legacy-social-seeds.sql'
+      - 'packages/backend/src/auth/authority/__tests__/fixtures/browser-session-e2e-database.ts'
+      - 'scripts/partner-oauth-e2e.ts'
+      - 'scripts/partner-oauth-e2e-prepare-database.ts'
       - '.github/workflows/partner-oauth-e2e.yml'
 
 permissions:
@@ -41,9 +52,19 @@ concurrency:
 
 jobs:
   partner-oauth:
-    name: Partner OAuth journey
+    name: ${{ matrix.label }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - session: legacy
+            label: Partner OAuth journey
+            artifact_suffix: ''
+          - session: canonical
+            label: Partner grant with a canonical browser session
+            artifact_suffix: '-canonical'
     steps:
       - uses: actions/checkout@v6
 
@@ -73,15 +94,24 @@ jobs:
         working-directory: packages/web
 
       - name: Run the partner OAuth journey
+        if: matrix.session == 'legacy'
         # db:up (dev-db compose stack) comes from the vp task graph.
         run: vp run test:e2e:partner-oauth
+
+      - name: Run the partner grant with a canonical first-party login
+        if: matrix.session == 'canonical'
+        run: vp exec playwright test --config=playwright.partner-oauth-canonical.config.ts
+        working-directory: packages/web
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-partner-oauth
-          path: packages/web/playwright-report/partner-oauth/
+          name: playwright-report-partner-oauth${{ matrix.artifact_suffix }}
+          path: |
+            packages/web/playwright-report/partner-oauth/
+            packages/web/playwright-report/partner-oauth-open/
+            packages/web/playwright-report/partner-oauth-canonical/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -89,8 +119,11 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results-partner-oauth
-          path: packages/web/test-results/partner-oauth/
+          name: playwright-results-partner-oauth${{ matrix.artifact_suffix }}
+          path: |
+            packages/web/test-results/partner-oauth/
+            packages/web/test-results/partner-oauth-open/
+            packages/web/test-results/partner-oauth-canonical/
           if-no-files-found: ignore
           retention-days: 7
 

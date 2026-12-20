@@ -234,7 +234,9 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
     (userId: string) => {
       setExpanded((previous) => {
         const userIds = new Set(previous && previous.climbUuid === climbUuid ? previous.userIds : NO_EXPANDED);
-        if (!userIds.delete(userId)) userIds.add(userId);
+        if (!userIds.delete(userId)) {
+          userIds.add(userId);
+        }
         return { climbUuid, userIds };
       });
     },
@@ -254,7 +256,9 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   const handleFullyDismissed = useCallback(() => {
     const userId = pendingProfileRef.current;
     pendingProfileRef.current = null;
-    if (userId) onOpenProfile(userId);
+    if (userId) {
+      onOpenProfile(userId);
+    }
   }, [onOpenProfile]);
 
   const logs = data?.items;
@@ -262,8 +266,12 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   // missing or a follow landed since.
   const followedUserIds = useMemo(() => {
     const userIds = new Set<string>();
-    for (const author of followedAuthors?.users ?? []) userIds.add(author.userId);
-    for (const log of logs ?? []) userIds.add(log.userId);
+    for (const author of followedAuthors?.users ?? []) {
+      userIds.add(author.userId);
+    }
+    for (const log of logs ?? []) {
+      userIds.add(log.userId);
+    }
     return userIds;
   }, [followedAuthors, logs]);
 
@@ -291,8 +299,12 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   const items = useMemo(() => {
     const notices: ClimberLogNotice[] = [];
     const elsewhere = otherAnglesNoticeCount(counts, filters);
-    if (elsewhere > 0) notices.push({ notice: 'otherAngles', count: elsewhere });
-    if (hasMore && followingGroups.length > 0) notices.push({ notice: 'capped', count: 0 });
+    if (elsewhere > 0) {
+      notices.push({ notice: 'otherAngles', count: elsewhere });
+    }
+    if (hasMore && followingGroups.length > 0) {
+      notices.push({ notice: 'capped', count: 0 });
+    }
     return buildClimberLogListItems(
       [
         // Following first. The builder holds that order whatever is passed, and
@@ -310,7 +322,9 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   // One page per end-reach. A page that failed waits for the retry button
   // instead of being asked for again on every scroll.
   const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
   const handleLoadMore = useCallback(() => {
     void fetchNextPage();
@@ -338,12 +352,21 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
               </View>
             );
           }
-          const label =
-            item.count === null
-              ? t('mobile.climberLogs.sectionFollowing')
-              : angleOnly
-                ? t('mobile.climberLogs.sectionFollowingAtAngle', { count: item.count, angle })
-                : t('mobile.climberLogs.sectionFollowingCount', { count: item.count });
+          const resolveLabel = () => {
+            if (item.count === null) {
+              return t('mobile.climberLogs.sectionFollowing');
+            }
+            if (angleOnly) {
+              return t('mobile.climberLogs.sectionFollowingAtAngle', {
+                count: item.count,
+                angle,
+              });
+            }
+            return t('mobile.climberLogs.sectionFollowingCount', {
+              count: item.count,
+            });
+          };
+          const label = resolveLabel();
           return (
             <Text
               emphasized
@@ -381,14 +404,23 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
             />
           );
         case 'bareHeader': {
-          const label =
-            item.result === 'sent'
-              ? item.count === null
-                ? t('mobile.climberLogs.bareHeaderSent')
-                : t('mobile.climberLogs.bareHeaderSentCount', { count: item.count })
-              : item.count === null
-                ? t('mobile.climberLogs.bareHeaderTried')
-                : t('mobile.climberLogs.bareHeaderTriedCount', { count: item.count });
+          const resolveLabel2 = () => {
+            if (item.result === 'sent') {
+              if (item.count === null) {
+                return t('mobile.climberLogs.bareHeaderSent');
+              }
+              return t('mobile.climberLogs.bareHeaderSentCount', {
+                count: item.count,
+              });
+            }
+            if (item.count === null) {
+              return t('mobile.climberLogs.bareHeaderTried');
+            }
+            return t('mobile.climberLogs.bareHeaderTriedCount', {
+              count: item.count,
+            });
+          };
+          const label = resolveLabel2();
           return (
             <Text
               emphasized
@@ -488,8 +520,12 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   const everyoneBusy = everyoneLoading || isFetchingNextPage;
   const everyoneBroken = !everyoneBusy && (everyoneFailed || isFetchNextPageError);
   const listFooter = useMemo(() => {
-    if (offline.isOffline) return null;
-    if (everyoneBusy) return <PageSkeleton />;
+    if (offline.isOffline) {
+      return null;
+    }
+    if (everyoneBusy) {
+      return <PageSkeleton />;
+    }
     if (everyoneBroken) {
       return (
         <View style={styles.footer}>
@@ -534,16 +570,24 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   const everyoneExhausted = !offline.isOffline && everyoneLoaded && !hasNextPage && !isFetchingNextPage;
   const emptyText = (() => {
     if (!data) {
-      if (!offline.isBlocked) return null;
+      if (!offline.isBlocked) {
+        return null;
+      }
       // Literal keys per reason: the i18n linter rejects a computed key.
-      if (offline.reason === 'error') return tCommon('mobile.offlineState.errorBody');
-      if (offline.reason === 'backend_unreachable') return tCommon('mobile.offlineState.serverBody');
+      if (offline.reason === 'error') {
+        return tCommon('mobile.offlineState.errorBody');
+      }
+      if (offline.reason === 'backend_unreachable') {
+        return tCommon('mobile.offlineState.serverBody');
+      }
       return t('mobile.climberLogs.offlineBody');
     }
     if (everyoneExhausted) {
       return anyChip ? t('mobile.climberLogs.filterEmpty') : t('mobile.climberLogs.everyone.empty');
     }
-    if (everyoneBusy || hasNextPage) return null;
+    if (everyoneBusy || hasNextPage) {
+      return null;
+    }
     // Everyone's logs are not available (no signal, or the request failed), so
     // this can only speak for the people the viewer follows.
     return data.summary.climberCount === 0
@@ -561,14 +605,23 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   );
 
   const grade = climb ? formatGrade(climb.difficulty, boardName) : null;
-  const subtitle = climb
-    ? grade
-      ? t('mobile.climberLogs.sheetSubtitle', { name: climb.name, grade })
-      : climb.name
-    : null;
+  const resolveSubtitle = () => {
+    if (climb) {
+      if (grade) {
+        return t('mobile.climberLogs.sheetSubtitle', {
+          name: climb.name,
+          grade,
+        });
+      }
+      return climb.name;
+    }
+    return null;
+  };
+  const subtitle = resolveSubtitle();
 
   return (
     <ModalSheet
+      surfaceSize="list"
       visible={visible && climb !== null}
       snapPoints={SNAP_POINTS}
       onClose={onClose}

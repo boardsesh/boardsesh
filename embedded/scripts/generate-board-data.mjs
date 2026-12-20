@@ -127,7 +127,7 @@ function loadBoardData() {
   // Read raw file contents
   const productSizesContent = fs.readFileSync(path.join(BOARD_CONSTANTS_GENERATED, 'product-sizes-data.ts'), 'utf-8');
   const ledPlacementsContent = fs.readFileSync(path.join(BOARD_CONSTANTS_GENERATED, 'led-placements-data.ts'), 'utf-8');
-  const boardDataContent = fs.readFileSync(path.join(BOARD_CONFIG_SRC, 'board-data.ts'), 'utf-8');
+  const boardDataContent = fs.readFileSync(path.join(BOARD_CONFIG_SRC, 'board-image-dimensions.ts'), 'utf-8');
 
   // Extract data objects
   const PRODUCT_SIZES =

@@ -130,10 +130,11 @@
             "boardLabels": ["Tension Board 2 Mirror", "MoonBoard 2024", "Woods 12x12"]
           },
           {
-            "output": "02-grade.png",
-            "caption": "cppKilterGrade",
-            "layout": "store-hero",
-            "sources": ["hero-1.png"]
+            "output": "02-next-climbs.png",
+            "caption": "cppQueue",
+            "layout": "store-queue",
+            "sources": ["05-queue.png"],
+            "story": "playlist"
           },
           {
             "output": "03-logbook.png",
@@ -142,10 +143,10 @@
             "sources": ["03-logbook.png"]
           },
           {
-            "output": "04-queue.png",
-            "caption": "cppQueue",
-            "layout": "store-queue",
-            "sources": ["05-queue.png"]
+            "output": "04-grade.png",
+            "caption": "cppKilterGrade",
+            "layout": "store-hero",
+            "sources": ["hero-1.png"]
           },
           {
             "output": "05-live-activity.png",
@@ -191,10 +192,11 @@
             "boardLabels": ["Tension Board 2 Mirror", "MoonBoard 2024", "Woods 12x12"]
           },
           {
-            "output": "02-grade.png",
-            "caption": "cppKilterGrade",
-            "layout": "store-hero",
-            "sources": ["hero-1.png"]
+            "output": "02-next-climbs.png",
+            "caption": "cppQueue",
+            "layout": "store-queue",
+            "sources": ["05-queue.png"],
+            "story": "playlist"
           },
           {
             "output": "03-logbook.png",
@@ -203,10 +205,10 @@
             "sources": ["03-logbook.png"]
           },
           {
-            "output": "04-queue.png",
-            "caption": "cppQueue",
-            "layout": "store-queue",
-            "sources": ["05-queue.png"]
+            "output": "04-grade.png",
+            "caption": "cppKilterGrade",
+            "layout": "store-hero",
+            "sources": ["hero-1.png"]
           },
           {
             "output": "05-kiosk.png",
@@ -348,10 +350,11 @@
             "boardLabels": ["Kilter Original 12x12", "MoonBoard 2024", "Woods 12x12"]
           },
           {
-            "output": "02-queue.png",
+            "output": "02-next-climbs.png",
             "caption": "cppTensionQueue",
             "layout": "store-hero",
-            "sources": ["05-queue.png"]
+            "sources": ["05-queue.png"],
+            "story": "playlist"
           },
           {
             "output": "03-logbook.png",
@@ -409,10 +412,11 @@
             "boardLabels": ["Kilter Original 12x12", "MoonBoard 2024", "Woods 12x12"]
           },
           {
-            "output": "02-queue.png",
+            "output": "02-next-climbs.png",
             "caption": "cppTensionQueue",
             "layout": "store-hero",
-            "sources": ["05-queue.png"]
+            "sources": ["05-queue.png"],
+            "story": "playlist"
           },
           {
             "output": "03-logbook.png",
@@ -566,10 +570,11 @@
             "boardLabels": ["Kilter Original 12x12", "Tension Board 2 Mirror", "Woods 12x12"]
           },
           {
-            "output": "02-grade.png",
+            "output": "02-next-climbs.png",
             "caption": "cppMoonboardGrade",
             "layout": "store-hero",
-            "sources": ["hero-3.png"]
+            "sources": ["hero-3.png"],
+            "story": "playlist"
           },
           {
             "output": "03-queue.png",
@@ -624,10 +629,11 @@
             "boardLabels": ["Kilter Original 12x12", "Tension Board 2 Mirror", "Woods 12x12"]
           },
           {
-            "output": "02-grade.png",
+            "output": "02-next-climbs.png",
             "caption": "cppMoonboardGrade",
             "layout": "store-hero",
-            "sources": ["hero-3.png"]
+            "sources": ["hero-3.png"],
+            "story": "playlist"
           },
           {
             "output": "03-queue.png",
@@ -782,7 +788,7 @@
           },
           {
             "output": "04-projects.png",
-            "caption": "cppSprayProjects",
+            "caption": "cppPlaylist",
             "layout": "screen",
             "sources": ["07-playlist.png"]
           },
@@ -840,7 +846,7 @@
           },
           {
             "output": "04-projects.png",
-            "caption": "cppSprayProjects",
+            "caption": "cppPlaylist",
             "layout": "screen",
             "sources": ["07-playlist.png"]
           },

@@ -55,6 +55,13 @@ export default function DiscoverLayout() {
               title: t('library.sections.community'),
             }}
           />
+          {/* Playlist search (#8387), pushed from the Discover header's search
+              glyph. Climbs owns the tab bar's search role, so this is a plain
+              push with a solid header; the field sits under the bar. */}
+          <Stack.Screen
+            name="search"
+            options={{ headerShown: true, headerTransparent: false, title: t('library.search.title') }}
+          />
           <Stack.Screen
             name="[playlist_uuid]"
             options={{
@@ -94,6 +101,9 @@ export default function DiscoverLayout() {
             name="quick-filters"
             options={{ title: tCommon('mobile.settings.quickFilters.title'), headerShown: true }}
           />
+          {/* Session detail lives in this stack too, so a Logbook opened here pushes it
+          without jumping tabs. It sets its own header title from the loaded session. */}
+          <Stack.Screen name="session/[sessionId]" options={{ headerShown: true }} />
           <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>
       </NativeTabletContent>

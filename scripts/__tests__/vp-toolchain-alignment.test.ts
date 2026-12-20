@@ -33,14 +33,18 @@ describe('unified test toolchain', () => {
     for (const directory of ['packages', 'packages/shared']) {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const path = join(directory, entry.name, 'package.json');
-        if (entry.isDirectory() && existsSync(path)) workspaceManifests.push(path);
+        if (entry.isDirectory() && existsSync(path)) {
+          workspaceManifests.push(path);
+        }
       }
     }
     for (const path of workspaceManifests) {
       const manifest = manifestAt(path);
       for (const packageName of ['vitest', '@vitest/coverage-v8']) {
         const declared = manifest.devDependencies?.[packageName] ?? manifest.dependencies?.[packageName];
-        if (declared) expect(declared, `${path}: ${packageName}`).toBe(bundledVitest);
+        if (declared) {
+          expect(declared, `${path}: ${packageName}`).toBe(bundledVitest);
+        }
       }
     }
   });

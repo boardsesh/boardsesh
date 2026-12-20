@@ -26,12 +26,16 @@ function makeResolver(resolveMap: Record<string, string>, versionMap: Record<str
   return {
     resolve(from, request) {
       const hit = resolveMap[`${from}::${request}`];
-      if (!hit) throw new Error(`Cannot find module '${request}' from '${from}'`);
+      if (!hit) {
+        throw new Error(`Cannot find module '${request}' from '${from}'`);
+      }
       return hit;
     },
     readVersion(path) {
       const version = versionMap[path];
-      if (!version) throw new Error(`no "version" field in ${path}`);
+      if (!version) {
+        throw new Error(`no "version" field in ${path}`);
+      }
       return version;
     },
   };
@@ -50,7 +54,7 @@ describe('checkNativeBuildPhaseDeps', () => {
     ).toEqual({ checked: 1, errors: [] });
   });
 
-  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0'])(
+  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'])(
     'checks Sentry %s CLI from the SDK even when the standalone CLI differs',
     (version) => {
       const resolver = makeResolver(
@@ -74,7 +78,7 @@ describe('checkNativeBuildPhaseDeps', () => {
     },
   );
 
-  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0'])(
+  it.each(['8.24.0', '8.32.0', '8.33.0', '8.35.0', '8.37.0'])(
     'rejects Sentry %s when its SDK-owned CLI is missing even if mobile resolves a CLI',
     (version) => {
       const resolver = makeResolver(

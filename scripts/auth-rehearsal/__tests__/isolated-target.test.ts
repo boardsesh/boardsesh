@@ -19,20 +19,42 @@ function fixture(extraMember = false) {
   const services = new Map<string, string>();
   const docker = vi.fn<DockerCommand>(async (original) => {
     const args = original[0] === '--host' ? original.slice(2) : original;
-    if (args[0] === 'info') return JSON.stringify(identity.daemonId);
-    if (args[0] === 'image') return imageId;
+    if (args[0] === 'info') {
+      return JSON.stringify(identity.daemonId);
+    }
+    if (args[0] === 'image') {
+      return imageId;
+    }
     if (args[0] === 'network' && args[1] === 'create') {
       nonce = args[args.indexOf('--label') + 1].split('=')[1];
       return networkId;
     }
     if (args[0] === 'run') {
       const name = args[args.indexOf('--name') + 1];
-      const service = name.includes('-postgres-') ? 'postgres' : name.includes('-redis-') ? 'redis' : 'runtime';
-      const id = (service === 'postgres' ? '1' : service === 'redis' ? '2' : '3').repeat(64);
+      const resolveService = () => {
+        if (name.includes('-postgres-')) {
+          return 'postgres' as const;
+        }
+        if (name.includes('-redis-')) {
+          return 'redis' as const;
+        }
+        return 'runtime' as const;
+      };
+      const service = resolveService();
+      const resolveId = () => {
+        if (service === 'postgres') {
+          return '1' as const;
+        }
+        if (service === 'redis') {
+          return '2' as const;
+        }
+        return '3' as const;
+      };
+      const id = resolveId().repeat(64);
       services.set(id, service);
       return id;
     }
-    if (args[0] === 'network' && args[1] === 'inspect')
+    if (args[0] === 'network' && args[1] === 'inspect') {
       return JSON.stringify([
         {
           Id: networkId,
@@ -41,6 +63,7 @@ function fixture(extraMember = false) {
           Containers: { ['1'.repeat(64)]: {}, ...(extraMember ? { ['9'.repeat(64)]: {} } : {}) },
         },
       ]);
+    }
     if (args[0] === 'inspect') {
       const id = args[1];
       const service = services.get(id);
@@ -67,8 +90,12 @@ function fixture(extraMember = false) {
         },
       ]);
     }
-    if (args[0] === 'exec') return 'net:[12345]';
-    if (args[0] === 'rm' || (args[0] === 'network' && args[1] === 'rm')) return '';
+    if (args[0] === 'exec') {
+      return 'net:[12345]';
+    }
+    if (args[0] === 'rm' || (args[0] === 'network' && args[1] === 'rm')) {
+      return '';
+    }
     throw new Error('UNEXPECTED_FIXTURE_COMMAND');
   });
   return {
@@ -94,7 +121,9 @@ it('returns only a deeply frozen original target and checks all resources before
   const auditWrites = vi.mocked(writeFileSync).mock.calls;
   expect(auditWrites.length > 0).toBe(true);
   for (const [, serialized, options] of auditWrites) {
-    if (typeof serialized !== 'string') throw new Error('AUDIT_JSON_REQUIRED');
+    if (typeof serialized !== 'string') {
+      throw new Error('AUDIT_JSON_REQUIRED');
+    }
     expect(serialized.includes(target.secrets.postgresPassword)).toBe(false);
     expect(serialized.includes(target.secrets.redisPassword)).toBe(false);
     expect(serialized.includes(target.secrets.signingSecret)).toBe(false);

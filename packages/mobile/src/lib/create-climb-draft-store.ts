@@ -7,7 +7,13 @@
 //
 // Backed by AsyncStorage (non-secret UI state) via the shared preference store.
 
-import { getPreference, setPreference, removePreference, removePreferencesMatching } from './preference-store';
+import {
+  getPreference,
+  listPreferenceKeys,
+  setPreference,
+  removePreference,
+  removePreferencesMatching,
+} from './preference-store';
 import { sprayAuthoringToken, sprayVersionToken } from './spray/spray-wall-registry';
 import type { UserStorageOwner } from './user-storage-owner';
 
@@ -134,7 +140,9 @@ export function createClimbEditDraftKey(boardType: string, uuid: string): string
 export function createClimbForkDraftKey(boardKey: string): string {
   const forkKey = `fork:${boardKey}`;
   const legacyKey = legacyDraftKeys.get(boardKey);
-  if (legacyKey) legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  if (legacyKey) {
+    legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  }
   return forkKey;
 }
 
@@ -156,7 +164,9 @@ function storageKey(boardKey: string): string {
 // draft already sitting on a device keeps validating and restoring. Every field
 // added since is optional — do not tighten this without a migration.
 function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
-  if (value == null || typeof value !== 'object') return false;
+  if (value == null || typeof value !== 'object') {
+    return false;
+  }
   const candidate = value as Partial<CreateClimbDraft>;
   return (
     typeof candidate.holdsJson === 'string' &&
@@ -170,10 +180,16 @@ function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
 export async function loadDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<CreateClimbDraft | null> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   const stored = await getPreference<unknown>(storageKey(boardKey));
-  if (isCreateClimbDraft(stored)) return stored;
-  if (!legacyKey) return null;
+  if (isCreateClimbDraft(stored)) {
+    return stored;
+  }
+  if (!legacyKey) {
+    return null;
+  }
   const legacyDraft = await getPreference<unknown>(storageKey(legacyKey));
-  if (!isCreateClimbDraft(legacyDraft)) return null;
+  if (!isCreateClimbDraft(legacyDraft)) {
+    return null;
+  }
   try {
     await setPreference(storageKey(boardKey), legacyDraft);
   } catch {
@@ -196,7 +212,9 @@ export async function saveDraft(
 export async function clearDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<void> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   await removePreference(storageKey(boardKey));
-  if (legacyKey) await removePreference(storageKey(legacyKey));
+  if (legacyKey) {
+    await removePreference(storageKey(legacyKey));
+  }
 }
 
 /** Kept for older callers; maintenance must never erase recoverable work. */
@@ -207,4 +225,109 @@ export function clearSupersededSprayDrafts(_layoutId: number, _currentVersionTok
 /** Drops every locally saved create-climb draft for the departing account. */
 export function clearAllCreateClimbDrafts(_owner?: UserStorageOwner | null): Promise<void> {
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX));
+}
+
+/** The board a new-climb slot was painted on, read back from its key. */
+export type PhoneDraftBoard = {
+  boardName: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  angle: number;
+};
+
+/** A working copy that only this phone holds: what the creator's My climbs shelf lists beside the account's drafts. */
+export type PhoneOnlyDraft = {
+  /** The slot's board key, angle included. */
+  boardKey: string;
+  /** The board and angle to reopen it on. */
+  board: PhoneDraftBoard;
+  draft: CreateClimbDraft;
+};
+
+/**
+ * Reads a new-climb slot key back into its board, or null for anything else
+ * (an edit or remix slot, a malformed key). A key that does not come out the
+ * same when rebuilt is left out too: a spray wall this phone can no longer
+ * reach, or one reset since, would open an empty editor instead of the draft.
+ */
+export function parseCreateClimbDraftKey(boardKey: string): PhoneDraftBoard | null {
+  const parts = boardKey.split(':');
+  if (parts.length !== 5) {
+    return null;
+  }
+  const [boardName, layoutText, sizeText, setIds, angleText] = parts;
+  const sizeMatch = /^\d+/.exec(sizeText);
+  if (!boardName || !setIds || !sizeMatch || !/^\d+$/.test(layoutText) || !/^-?\d+$/.test(angleText)) {
+    return null;
+  }
+  const board: PhoneDraftBoard = {
+    boardName,
+    layoutId: Number(layoutText),
+    sizeId: Number(sizeMatch[0]),
+    setIds,
+    angle: Number(angleText),
+  };
+  // `-sw0` is the token of a spray wall this phone has not loaded: no wall to open it on.
+  if (sizeText.endsWith('-sw0')) {
+    return null;
+  }
+  return createClimbDraftKey(board) === boardKey ? board : null;
+}
+
+/** True when a slot holds at least one painted hold. */
+export function draftHasHolds(draft: CreateClimbDraft): boolean {
+  const frames = draft.framesJson ?? `[${draft.holdsJson}]`;
+  try {
+    const parsed: unknown = JSON.parse(frames);
+    if (!Array.isArray(parsed)) {
+      return false;
+    }
+    return parsed.some((frame) => frame != null && typeof frame === 'object' && Object.keys(frame).length > 0);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the account has no copy of this slot yet: never saved, or saved
+ * offline and still waiting in the outbox. Those are the drafts only this phone
+ * can list, because My climbs reads the server.
+ */
+export function isPhoneOnlyDraft(draft: CreateClimbDraft): boolean {
+  if (!draftHasHolds(draft)) {
+    return false;
+  }
+  if (!draft.savedClimbJson) {
+    return true;
+  }
+  try {
+    const saved = JSON.parse(draft.savedClimbJson) as { delivery?: unknown } | null;
+    return saved?.delivery === 'queued';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The new-climb slots on every board and angle that only this phone holds,
+ * newest first. Remix and edit slots are left out: a remix needs its parent to
+ * reopen, and an edit already has a row in the account.
+ */
+export async function listPhoneOnlyDrafts(): Promise<PhoneOnlyDraft[]> {
+  const keys = await listPreferenceKeys((key) => key.startsWith(KEY_PREFIX));
+  const found: PhoneOnlyDraft[] = [];
+  for (const key of keys) {
+    const boardKey = key.slice(KEY_PREFIX.length);
+    const board = parseCreateClimbDraftKey(boardKey);
+    if (!board) {
+      continue;
+    }
+    const stored = await getPreference<unknown>(key);
+    if (!isCreateClimbDraft(stored) || !isPhoneOnlyDraft(stored)) {
+      continue;
+    }
+    found.push({ boardKey, board, draft: stored });
+  }
+  return found.sort((first, second) => (second.draft.updatedAtMs ?? 0) - (first.draft.updatedAtMs ?? 0));
 }

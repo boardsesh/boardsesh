@@ -154,7 +154,9 @@ describe('useListChromeClearance', () => {
     measure(44);
     const before = renders();
     const handler = result.current.onScroll;
-    for (const offset of [-100, 0, 250, 500, -100]) scroll(offset);
+    for (const offset of [-100, 0, 250, 500, -100]) {
+      scroll(offset);
+    }
     expect(renders()).toBe(before);
     expect(result.current.onScroll).toBe(handler);
     expect(forwardedScroll).toHaveBeenCalledTimes(5);

@@ -196,12 +196,16 @@ type SessionStream = AsyncGenerator<{ sessionUpdates: SessionEvent }>;
 type QueueStream = AsyncGenerator<{ queueUpdates: QueueEvent }>;
 async function nextSession(stream: SessionStream): Promise<SessionEvent> {
   const result = await stream.next();
-  if (result.done) throw new Error('sessionUpdates ended early');
+  if (result.done) {
+    throw new Error('sessionUpdates ended early');
+  }
   return result.value.sessionUpdates;
 }
 async function nextQueue(stream: QueueStream): Promise<QueueEvent> {
   const result = await stream.next();
-  if (result.done) throw new Error('queueUpdates ended early');
+  if (result.done) {
+    throw new Error('queueUpdates ended early');
+  }
   return result.value.queueUpdates;
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
@@ -242,12 +246,20 @@ async function connectPeer(sessionId: string) {
 /** The roster and queue events a wall move sends a peer, as the names they carry. */
 async function wallMoveNames(peer: Awaited<ReturnType<typeof connectPeer>>, withPathEvent: boolean) {
   const presence = await nextSession(peer.sessionStream);
-  if (presence.__typename !== 'UserPresenceChanged') throw new Error(`Expected presence, got ${presence.__typename}`);
-  if (withPathEvent) expect((await nextSession(peer.sessionStream)).__typename).toBe('SessionBoardPathChanged');
+  if (presence.__typename !== 'UserPresenceChanged') {
+    throw new Error(`Expected presence, got ${presence.__typename}`);
+  }
+  if (withPathEvent) {
+    expect((await nextSession(peer.sessionStream)).__typename).toBe('SessionBoardPathChanged');
+  }
   const snapshot = await nextSession(peer.sessionStream);
-  if (snapshot.__typename !== 'SessionRosterSnapshot') throw new Error(`Expected snapshot, got ${snapshot.__typename}`);
+  if (snapshot.__typename !== 'SessionRosterSnapshot') {
+    throw new Error(`Expected snapshot, got ${snapshot.__typename}`);
+  }
   const fullSync = await nextQueue(peer.queueStream);
-  if (fullSync.__typename !== 'FullSync') throw new Error(`Expected FullSync, got ${fullSync.__typename}`);
+  if (fullSync.__typename !== 'FullSync') {
+    throw new Error(`Expected FullSync, got ${fullSync.__typename}`);
+  }
   return {
     presence: presence.user.userId ?? null,
     presenceName: presence.user.username,

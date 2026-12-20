@@ -118,6 +118,15 @@ async function providerClimber() {
 async function sessionFor(userId: string, shape: { lineage?: 'bridge' | 'carried'; signedInAgoMs?: number } = {}) {
   const token = randomBytes(32).toString('base64url');
   const sessionId = randomUUID();
+  const resolveLegacyLineageId = () => {
+    if (shape.lineage === 'bridge') {
+      return `session:${randomBytes(32).toString('hex')}`;
+    }
+    if (shape.lineage === 'carried') {
+      return `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`;
+    }
+    return null;
+  };
   await harnessDatabase()
     .insert(authSession)
     .values({
@@ -127,12 +136,7 @@ async function sessionFor(userId: string, shape: { lineage?: 'bridge' | 'carried
       expiresAt: new Date(Date.now() + 30 * 86_400_000),
       updatedAt: new Date(),
       originalAuthenticatedAt: new Date(Date.now() - (shape.signedInAgoMs ?? 20_000)),
-      legacyLineageId:
-        shape.lineage === 'bridge'
-          ? `session:${randomBytes(32).toString('hex')}`
-          : shape.lineage === 'carried'
-            ? `${CARRIED_WEB_SESSION_LINEAGE_PREFIX}${sessionId}`
-            : null,
+      legacyLineageId: resolveLegacyLineageId(),
       revocationGeneration: 0,
     });
   return { sessionId, token };
@@ -159,7 +163,9 @@ async function accessToken(cookieToken: string) {
   const reply = webSessionAccessReplySchema.parse(
     (await post(WEB_SESSION_COMMAND_PATHS.access, command('access', { presented: canonical(cookieToken) }))).body,
   );
-  if (reply.outcome !== 'active') throw new Error(`Access answered ${reply.outcome}`);
+  if (reply.outcome !== 'active') {
+    throw new Error(`Access answered ${reply.outcome}`);
+  }
   return reply.accessToken;
 }
 
@@ -167,7 +173,9 @@ async function admitted(token: string): Promise<boolean> {
   try {
     return (await validateToken(token, { throwOnRefusal: true })) !== null;
   } catch (error) {
-    if (error instanceof AuthCredentialRefusedError) return false;
+    if (error instanceof AuthCredentialRefusedError) {
+      return false;
+    }
     throw error;
   }
 }
@@ -239,7 +247,9 @@ describe('set-password on a canonical session', () => {
 
     const { status, reply } = await setPassword(userId, session.sessionId, canonical(session.token));
     expect(status).toBe(200);
-    if (reply.outcome !== 'set') throw new Error(`Set-password answered ${reply.outcome}`);
+    if (reply.outcome !== 'set') {
+      throw new Error(`Set-password answered ${reply.outcome}`);
+    }
     // The proof only names the new generation: never fresh, and www writes no cookie from it.
     expect(reply.credentialProof).toMatchObject({
       userId,

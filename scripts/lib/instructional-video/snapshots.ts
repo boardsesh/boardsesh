@@ -43,8 +43,9 @@ export function assertTutorialSnapshotEnvironment(env: NodeJS.ProcessEnv): void 
     env.SNAPSHOTS_PUBLIC_BASE_URL !== publicBase ||
     env.SNAPSHOT_PUBLIC_BASE_URL !== publicBase ||
     env.EXPO_PUBLIC_SNAPSHOT_BASE_URL !== `${publicBase}/${TUTORIAL_SNAPSHOT_PREFIX}`
-  )
+  ) {
     throw new Error('Tutorial snapshots require the owned local database, Moto bucket and manifest URL');
+  }
 }
 
 /** A changed catalogue/runtime, damaged file or unsafe object key always forces a real export. */
@@ -53,16 +54,23 @@ export function validTutorialSnapshotCache(
   inputSha256: string,
   readObject: (filename: string) => Buffer,
 ): cache is TutorialSnapshotCache {
-  if (!cache || typeof cache !== 'object') return false;
-  const metadata = cache as Record<string, unknown>;
-  if (metadata.formatVersion !== 1 || metadata.inputSha256 !== inputSha256 || !Array.isArray(metadata.objects))
+  if (!cache || typeof cache !== 'object') {
     return false;
-  if (metadata.objects.length < 2 || metadata.objects.length > 3) return false;
+  }
+  const metadata = cache as Record<string, unknown>;
+  if (metadata.formatVersion !== 1 || metadata.inputSha256 !== inputSha256 || !Array.isArray(metadata.objects)) {
+    return false;
+  }
+  if (metadata.objects.length < 2 || metadata.objects.length > 3) {
+    return false;
+  }
   const keys = new Set<string>();
   let manifests = 0;
   try {
     for (const candidate of metadata.objects) {
-      if (!candidate || typeof candidate !== 'object') return false;
+      if (!candidate || typeof candidate !== 'object') {
+        return false;
+      }
       const object = candidate as Record<string, unknown>;
       if (
         typeof object.key !== 'string' ||
@@ -81,15 +89,22 @@ export function validTutorialSnapshotCache(
         !/^[a-f0-9]{64}$/.test(object.sha256) ||
         !['application/json', 'application/x-sqlite3'].includes(String(object.contentType)) ||
         (object.contentEncoding !== undefined && object.contentEncoding !== 'gzip')
-      )
+      ) {
         return false;
+      }
       keys.add(object.key);
       if (object.key.endsWith('/manifest.json')) {
-        if (object.contentType !== 'application/json' || object.contentEncoding !== undefined) return false;
+        if (object.contentType !== 'application/json' || object.contentEncoding !== undefined) {
+          return false;
+        }
         manifests++;
-      } else if (object.contentType !== 'application/x-sqlite3' || object.contentEncoding !== 'gzip') return false;
+      } else if (object.contentType !== 'application/x-sqlite3' || object.contentEncoding !== 'gzip') {
+        return false;
+      }
       const bytes = readObject(object.filename);
-      if (bytes.length !== object.bytes || tutorialSnapshotSha(bytes) !== object.sha256) return false;
+      if (bytes.length !== object.bytes || tutorialSnapshotSha(bytes) !== object.sha256) {
+        return false;
+      }
     }
   } catch {
     return false;

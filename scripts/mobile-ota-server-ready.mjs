@@ -25,11 +25,15 @@ const MAX_CONSECUTIVE_READ_FAILURES = 5;
  */
 export function serverReadiness({ runs, expectRun, appearDeadlinePassed }) {
   if (runs.length === 0) {
-    if (!expectRun) return 'proceed';
+    if (!expectRun) {
+      return 'proceed';
+    }
     // The commit changed deployment inputs, so a run is coming. Refuse to guess.
     return appearDeadlinePassed ? 'fail' : 'wait';
   }
-  if (runs.some((run) => run.status !== 'completed')) return 'wait';
+  if (runs.some((run) => run.status !== 'completed')) {
+    return 'wait';
+  }
   return runs.every((run) => run.conclusion === 'success') ? 'proceed' : 'fail';
 }
 
@@ -87,7 +91,9 @@ export function selectHomelabRuns(runs, requirement, git) {
       git.isAncestor(requirement.requiredSha, run.head_sha) &&
       git.isAncestor(run.head_sha, requirement.targetSha),
   );
-  if (eligible.length === 0) return [];
+  if (eligible.length === 0) {
+    return [];
+  }
   eligible.sort(
     (a, b) => git.distance(a.head_sha, requirement.targetSha) - git.distance(b.head_sha, requirement.targetSha),
   );
@@ -122,16 +128,22 @@ const sourceEvidence = {
 
 function inheritedReleaseRequirement(sha, deployment) {
   const requiredSha = gitOutput(['log', '--first-parent', '-1', '--format=%H', sha, '--', ...deployment.paths]);
-  if (!SHA.test(requiredSha)) throw new Error('Cannot find the required OTA deployment ancestor; fetch full history.');
+  if (!SHA.test(requiredSha)) {
+    throw new Error('Cannot find the required OTA deployment ancestor; fetch full history.');
+  }
   return { targetSha: sha, requiredSha, release: sourceEvidence.releaseAt(sha) };
 }
 
 async function deploymentRunsFor(sha, workflow, ancestor = false) {
   const repository = process.env.GITHUB_REPOSITORY;
   const token = process.env.GITHUB_TOKEN;
-  if (!repository || !token) throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
+  if (!repository || !token) {
+    throw new Error('GITHUB_REPOSITORY and GITHUB_TOKEN are required');
+  }
   const url = new URL(`https://api.github.com/repos/${repository}/actions/workflows/${workflow}/runs`);
-  if (!ancestor) url.searchParams.set('head_sha', sha);
+  if (!ancestor) {
+    url.searchParams.set('head_sha', sha);
+  }
   url.searchParams.set('branch', 'main');
   url.searchParams.set('per_page', '100');
   url.searchParams.set('event', 'push');
@@ -149,7 +161,9 @@ async function deploymentRunsFor(sha, workflow, ancestor = false) {
     throw new Error(`GitHub API answered HTTP ${response.status} listing OTA deployment runs: ${reason.slice(0, 200)}`);
   }
   const body = await response.json();
-  if (!Array.isArray(body.workflow_runs)) throw new Error('GitHub API returned no workflow_runs array');
+  if (!Array.isArray(body.workflow_runs)) {
+    throw new Error('GitHub API returned no workflow_runs array');
+  }
   return body.workflow_runs.filter(
     (run) =>
       run.event === 'push' &&
@@ -161,7 +175,9 @@ async function deploymentRunsFor(sha, workflow, ancestor = false) {
 
 async function main() {
   const sha = process.env.GITHUB_SHA;
-  if (!sha || !SHA.test(sha)) throw new Error('GITHUB_SHA must be a full commit SHA');
+  if (!sha || !SHA.test(sha)) {
+    throw new Error('GITHUB_SHA must be a full commit SHA');
+  }
   const provider = readOtaHosting();
   const deployment = otaDeployment(provider);
   const requirement =
@@ -183,13 +199,17 @@ async function main() {
     let runs;
     try {
       runs = await deploymentRunsFor(sha, deployment.workflow, requirement !== null);
-      if (requirement) runs = selectHomelabRuns(runs, requirement, sourceEvidence);
+      if (requirement) {
+        runs = selectHomelabRuns(runs, requirement, sourceEvidence);
+      }
       consecutiveReadFailures = 0;
     } catch (error) {
       // A transient 5xx or timeout must not abort a publish mid-wait. Keep polling,
       // and give up only when the API stays unreadable.
       consecutiveReadFailures += 1;
-      if (consecutiveReadFailures >= MAX_CONSECUTIVE_READ_FAILURES) throw error;
+      if (consecutiveReadFailures >= MAX_CONSECUTIVE_READ_FAILURES) {
+        throw error;
+      }
       console.log(`::warning::${error instanceof Error ? error.message : String(error)}; retrying.`);
       await new Promise((done) => setTimeout(done, POLL_INTERVAL_MS));
       continue;

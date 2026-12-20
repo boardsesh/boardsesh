@@ -9,7 +9,7 @@
 // Menus offer no Preview: every list tap already opens one.
 import type { TFunction } from 'i18next';
 import type { AuroraBoardName, Climb } from '@boardsesh/shared-schema';
-import { getBoardCapabilities, toAuroraBoardName } from '@boardsesh/board-config';
+import { getBoardCapabilities, supportsPublicClimbLinks, toAuroraBoardName } from '@boardsesh/board-config';
 import { canEditClimb } from '@boardsesh/create-climb-react';
 import type { useTheme } from '../../providers/theme-provider';
 import { ownClimbIsReportable } from '../play-drawer/can-report-climb';
@@ -46,7 +46,9 @@ export type ClimbMenuState = {
 // Aurora-only by construction: the board must have the auroraAppLink capability,
 // so a code-driven board (MoonBoard, Woods) never gets an invented domain.
 function buildAuroraAppUrl(boardName: AuroraBoardName, climbUuid: string): string | null {
-  if (boardName === 'kilter') return null;
+  if (boardName === 'kilter') {
+    return null;
+  }
   const suffix = boardName === 'tension' ? '2' : '';
   return `https://${boardName}boardapp${suffix}.com/climbs/${climbUuid}`;
 }
@@ -76,7 +78,9 @@ export function buildClimbMenuItems(
     favoriteControl,
   } = args;
   const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, canReplay } = state;
-  if (!climb || !boardConfig) return [];
+  if (!climb || !boardConfig) {
+    return [];
+  }
 
   const { boardName } = boardConfig;
   const { success: successColor, favorite: favoriteColor, accent: accentColor } = actionColors;
@@ -103,10 +107,14 @@ export function buildClimbMenuItems(
   }
   // Play last: the bottom of Up next, today's plain add.
   push('queue', t('mobile.climbActions.playLast'), 'queue.last', successColor);
-  if (onOpenQueue) push('openQueue', t('mobile.climbActions.openQueue'), 'queue', accentColor);
+  if (onOpenQueue) {
+    push('openQueue', t('mobile.climbActions.openQueue'), 'queue', accentColor);
+  }
   // Replay from here (F3, decision 8): a History row, while a climb is on the
   // wall and only in now-slot mode.
-  if (canReplay) push('replayFromHere', t('mobile.climbActions.replayFromHere'), 'history', accentColor);
+  if (canReplay) {
+    push('replayFromHere', t('mobile.climbActions.replayFromHere'), 'history', accentColor);
+  }
   if (mirrorControl) {
     push(
       'mirror',
@@ -117,30 +125,47 @@ export function buildClimbMenuItems(
       accentColor,
     );
   }
-  if (onOpenAngle) push('angle', t('session:playView.actionBar.changeAngle'), 'angle', accentColor);
+  if (onOpenAngle) {
+    push('angle', t('session:playView.actionBar.changeAngle'), 'angle', accentColor);
+  }
   push('playlist', t('actions.playlist.popover.title'), 'playlist', accentColor);
   // The label says which way the row goes, for a screen reader as much as for
   // sight. A caller-owned favourite knows both ways. A menu's own read is sure
   // only of a favourite: the store holds favourites, so a miss can also mean the
   // climb's status hasn't loaded, and that row keeps the neutral label.
-  const favoriteLabel = isFavorited
-    ? t('session:playView.actionBar.removeFavoriteAria')
-    : favoriteControl
-      ? t('session:playView.actionBar.addFavoriteAria')
-      : t('mobile.climbRow.toggleFavorite');
+  const resolveFavoriteLabel = () => {
+    if (isFavorited) {
+      return t('session:playView.actionBar.removeFavoriteAria');
+    }
+    if (favoriteControl) {
+      return t('session:playView.actionBar.addFavoriteAria');
+    }
+    return t('mobile.climbRow.toggleFavorite');
+  };
+  const favoriteLabel = resolveFavoriteLabel();
   push('favorite', favoriteLabel, isFavorited ? 'favorite.fill' : 'favorite', favoriteColor);
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
-  if (onEditEntry) push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);
-  if (isAuthenticated) push('betaVideo', t('mobile.climbActions.addBetaVideo'), 'video', accentColor);
-  if (canEdit) push('edit', t('mobile.climbActions.edit'), 'edit', accentColor);
-  if (canCreate) push('fork', t('mobile.climbActions.fork'), 'branch', accentColor);
+  if (onEditEntry) {
+    push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);
+  }
+  if (isAuthenticated) {
+    push('betaVideo', t('mobile.climbActions.addBetaVideo'), 'video', accentColor);
+  }
+  if (canEdit) {
+    push('edit', t('mobile.climbActions.edit'), 'edit', accentColor);
+  }
+  if (canCreate) {
+    push('fork', t('mobile.climbActions.fork'), 'branch', accentColor);
+  }
   if (onOpenViewOptions) {
     push('viewOptions', t('common:mobile.settings.climbDrawer.sheetTitle'), 'view.options', accentColor);
   }
   // A draft is visible to its setter alone, so a link to it opens nowhere for
   // anyone it is sent to (#5960).
   const isDraft = climb.is_draft === true;
-  if (!isDraft) push('share', t('share.actionLabel'), 'share', accentColor);
+  if (!isDraft && supportsPublicClimbLinks(boardName)) {
+    push('share', t('share.actionLabel'), 'share', accentColor);
+  }
   // Only boards with an official app page get the row.
   if (climbAuroraAppUrl(boardName, climb)) {
     push('openInApp', t('mobile.climbActions.openInApp'), 'open.external', accentColor);
@@ -161,10 +186,16 @@ export function buildClimbMenuItems(
       accentColor,
     );
   }
-  // The setter's own published spray climb (#5960). Below Report, which the
-  // setter never sees on their own climb, so it is the last row either way.
+  // The setter's own published spray climb (#5960), or the climber's own draft
+  // on any board. Below Report, which the setter never sees on their own climb,
+  // so it is the last row either way.
   if (canDeleteClimb({ climb, boardName, currentUserId, wallArchived })) {
-    push('delete', t('mobile.climbActions.deleteClimb.row'), 'delete', accentColor);
+    push(
+      'delete',
+      isDraft ? t('mobile.climbActions.deleteDraft.row') : t('mobile.climbActions.deleteClimb.row'),
+      'delete',
+      accentColor,
+    );
   }
 
   return items;

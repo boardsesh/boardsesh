@@ -28,7 +28,9 @@ vi.mock('react-native', () => {
     onStartShouldSetResponder,
     onLayout,
   }: ViewProps) => {
-    if (onStartShouldSetResponder) responder.claims.push(onStartShouldSetResponder());
+    if (onStartShouldSetResponder) {
+      responder.claims.push(onStartShouldSetResponder());
+    }
     // Stands in for the native layout pass.
     onLayout?.();
     return createElement(

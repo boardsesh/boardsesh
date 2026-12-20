@@ -65,7 +65,9 @@ export function OtaUpdateTracker(): null {
   // from the imperative Updates.* constants because useUpdates()' currentlyRunning
   // omits runtimeVersion.
   useEffect(() => {
-    if (hasReportedStatus) return;
+    if (hasReportedStatus) {
+      return;
+    }
     hasReportedStatus = true;
     const properties = buildOtaStatusProperties({
       isEnabled: Updates.isEnabled,
@@ -119,9 +121,13 @@ export function OtaUpdateTracker(): null {
   // false with this updateId). Dedupe on updateId so a repeated pending state
   // doesn't double-count the same download.
   useEffect(() => {
-    if (!isUpdatePending || !downloadedUpdate) return;
+    if (!isUpdatePending || !downloadedUpdate) {
+      return;
+    }
     const downloadedUpdateId = downloadedUpdate.updateId ?? null;
-    if (reportedDownloadIdRef.current === downloadedUpdateId) return;
+    if (reportedDownloadIdRef.current === downloadedUpdateId) {
+      return;
+    }
     reportedDownloadIdRef.current = downloadedUpdateId;
     track(OTA_UPDATE_DOWNLOADED_EVENT, {
       updateId: downloadedUpdateId,

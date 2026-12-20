@@ -53,11 +53,50 @@ const boardNames: ReadonlySet<string> = new Set<string>(SUPPORTED_BOARDS);
 function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): GymQrSearchParams {
   const params: GymQrSearchParams = {};
   for (const [name, value] of entries) {
-    if (name !== GYM_QR_SRC_PARAM && name !== GYM_QR_MEDIUM_PARAM) continue;
+    if (name !== GYM_QR_SRC_PARAM && name !== GYM_QR_MEDIUM_PARAM) {
+      continue;
+    }
     const earlier = params[name];
     params[name] = earlier === undefined ? value : [...(Array.isArray(earlier) ? earlier : [earlier]), value];
   }
   return params;
+}
+
+/** A Boardsesh link split at its path, or null when `url` is not one of ours. */
+type BoardseshLinkParts = {
+  /** The path with one leading slash, no trailing slash and no locale prefix. */
+  path: string;
+  /** Everything after the host up to the fragment, query included. */
+  afterHost: string;
+  /** Where the query starts in `afterHost`, or -1 when there is none. */
+  queryIndex: number;
+};
+
+function splitBoardseshLink(url: string | null | undefined): BoardseshLinkParts | null {
+  if (!url) {
+    return null;
+  }
+  const prefix = BOARDSESH_LINK_PREFIX.exec(url);
+  if (!prefix) {
+    return null;
+  }
+
+  const afterHost = url.slice(prefix[0].length).split('#', 1)[0] ?? '';
+  const queryIndex = afterHost.indexOf('?');
+  const rawPath = queryIndex === -1 ? afterHost : afterHost.slice(0, queryIndex);
+  // The custom scheme has no host, so its path starts without a slash
+  // (`com.boardsesh.app://kilter/…`); a trailing slash names the same route.
+  const slashedPath = `/${rawPath.replace(/^\/+/, '').replace(/\/+$/, '')}`;
+  return { path: stripLocalePrefix(slashedPath) ?? slashedPath, afterHost, queryIndex };
+}
+
+/**
+ * The path of a link on one of our hosts or the app's scheme, with no query
+ * and no locale prefix, or null for any other URL. The in-app scanner reads a
+ * session's join link with it; the router never sees this value unchecked.
+ */
+export function boardseshLinkPathname(url: string | null | undefined): string | null {
+  return splitBoardseshLink(url)?.path ?? null;
 }
 
 /**
@@ -66,21 +105,19 @@ function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): Gym
  * (`/es/kilter/…`) is dropped, because the app's route tree has none.
  */
 export function parseBoardLinkPath(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const prefix = BOARDSESH_LINK_PREFIX.exec(url);
-  if (!prefix) return null;
-
-  const afterHost = url.slice(prefix[0].length).split('#', 1)[0] ?? '';
-  const queryIndex = afterHost.indexOf('?');
-  const rawPath = queryIndex === -1 ? afterHost : afterHost.slice(0, queryIndex);
-  // The custom scheme has no host, so its path starts without a slash
-  // (`com.boardsesh.app://kilter/…`); a trailing slash names the same route.
-  const slashedPath = `/${rawPath.replace(/^\/+/, '').replace(/\/+$/, '')}`;
-  const path = stripLocalePrefix(slashedPath) ?? slashedPath;
+  const parts = splitBoardseshLink(url);
+  if (!parts) {
+    return null;
+  }
+  const { path, afterHost, queryIndex } = parts;
 
   const firstSegment = path.split('/')[1];
-  if (firstSegment === undefined || (firstSegment !== 'b' && !boardNames.has(firstSegment))) return null;
-  if (!isReadOnlyAnonymousPath(path)) return null;
+  if (firstSegment === undefined || (firstSegment !== 'b' && !boardNames.has(firstSegment))) {
+    return null;
+  }
+  if (!isReadOnlyAnonymousPath(path)) {
+    return null;
+  }
 
   // One decode of the query for every param read below. A repeated `wall` or
   // `invite` keeps its last copy; a repeated QR param is refused.
@@ -104,6 +141,8 @@ export function parseBoardLinkPath(url: string | null | undefined): string | nul
  * older build, or by nothing we know of.
  */
 export function isBoardLinkPath(href: string | null | undefined): href is string {
-  if (!href || !href.startsWith('/')) return false;
+  if (!href || !href.startsWith('/')) {
+    return false;
+  }
   return parseBoardLinkPath(`https://www.boardsesh.com${href}`) === href;
 }

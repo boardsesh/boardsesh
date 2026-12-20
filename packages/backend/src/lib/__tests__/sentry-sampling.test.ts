@@ -98,7 +98,7 @@ describe('resolveBackendTracesSampleRate', () => {
     ).toBe(0);
   });
 
-  it.each(['/og/playlist', '/og/session', '/og/profile', '/og/setter', '/og/place'])(
+  it.each(['/og/playlist', '/og/session', '/og/profile', '/og/profile-recap', '/og/setter', '/og/place'])(
     'samples the family card route %s at 5%%',
     (path) => {
       expect(resolveBackendTracesSampleRate({ name: `GET ${path}` })).toBe(0.05);
@@ -108,6 +108,10 @@ describe('resolveBackendTracesSampleRate', () => {
       expect(resolveBackendTracesSampleRate({ name: `GET ${path}/nested` })).toBe(0.1);
     },
   );
+
+  it('samples the recap share page summary like the card it describes', () => {
+    expect(resolveBackendTracesSampleRate({ name: 'GET /og/profile-recap/summary' })).toBe(0.05);
+  });
 
   it('samples /og/climb at 5%', () => {
     expect(resolveBackendTracesSampleRate({ name: 'GET /og/climb' })).toBe(0.05);

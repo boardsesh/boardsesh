@@ -36,7 +36,9 @@ let heldRunner: HeldRunner | null = null;
 function captureWhenSdkReady(capture: () => void): void {
   const snapshot = getConsentSnapshot();
   // No consent: dropped, and a later Allow never replays it.
-  if (!snapshot.loaded || snapshot.killed || !isAnalyticsGranted(snapshot.record)) return;
+  if (!snapshot.loaded || snapshot.killed || !isAnalyticsGranted(snapshot.record)) {
+    return;
+  }
   const nowMs = Date.now();
   if (!heldRunner || nowMs >= heldRunner.expiresAt || heldRunner.authEpoch !== snapshot.authEpoch) {
     heldRunner = {
@@ -97,13 +99,19 @@ export function trackBoardQrScan(
   landingKey: string,
   nowMs: number = Date.now(),
 ): void {
-  if (RELAXES_ANONYMOUS_ROUTES) return;
+  if (RELAXES_ANONYMOUS_ROUTES) {
+    return;
+  }
   // Forget landings outside the window so the map holds only live ones.
   for (const [key, countedAt] of recentLandings) {
-    if (nowMs - countedAt >= BOARD_QR_SCAN_DEDUPE_MS || nowMs < countedAt) recentLandings.delete(key);
+    if (nowMs - countedAt >= BOARD_QR_SCAN_DEDUPE_MS || nowMs < countedAt) {
+      recentLandings.delete(key);
+    }
   }
   const dedupeKey = `${landingKey}#${medium}`;
-  if (recentLandings.has(dedupeKey)) return;
+  if (recentLandings.has(dedupeKey)) {
+    return;
+  }
   recentLandings.set(dedupeKey, nowMs);
 
   const event = boardQrScanned({ medium, surface: 'app', boardType });

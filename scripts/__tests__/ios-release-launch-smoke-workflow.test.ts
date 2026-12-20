@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { nativeGateDecision } from './helpers/native-gate';
 
 interface WorkflowStep {
   name?: string;
@@ -23,14 +24,13 @@ interface IosWorkflow {
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 const workflow = parse(readFileSync(join(repoRoot, '.github/workflows/ios-rn-ci.yml'), 'utf8')) as IosWorkflow;
-const nativeAction = parse(readFileSync(join(repoRoot, '.github/actions/mobile-native-gate/action.yml'), 'utf8')) as {
-  runs: { steps: WorkflowStep[] };
-};
 const steps = workflow.jobs['build-and-test'].steps;
 const temporaryDirectories: string[] = [];
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function requiredStep(name: string): WorkflowStep {
@@ -57,6 +57,7 @@ printf '%s\\n' "$attempt" > "$CI_BUILD_ATTEMPTS"
 if [ "$attempt" -eq 1 ]; then
   if [ "$CI_BUILD_OMIT_PATCHED_SOURCE" != 1 ]; then
     echo 'CompileC /fixture/RNSScrollViewFinder.o /fixture/RNSScrollViewFinder.mm'
+    echo 'SwiftCompile normal arm64 /fixture/expo-file-system/ios/FileSystemDownloadTask.swift'
   fi
   echo 'SwiftCompile normal arm64 /fixture/expo-modules-core/ios/Core/Exceptions/Exception.swift'
   echo 'SwiftCompile normal arm64 /fixture/expo-image/ios/ImageView.swift'
@@ -78,16 +79,10 @@ exit "$CI_BUILD_RETRY_STATUS"
     CI_BUILD_OMIT_PATCHED_SOURCE: options.omitPatchedSource ? '1' : '0',
     CI_BUILD_RETRY_STATUS: String(options.retryStatus ?? 0),
   };
-  const build = spawnSync(
-    'bash',
-    ['-e', '-c', requiredStep('Build the Release app (compiles startup + Pods + patched native modules)').run!],
-    { cwd: directory, env, encoding: 'utf8', timeout: 5_000 },
-  );
-  const assertions = spawnSync(
-    'bash',
-    ['-e', '-c', requiredStep('Assert app startup and patched native modules really compiled').run!],
-    { cwd: directory, env, encoding: 'utf8', timeout: 5_000 },
-  );
+  const runStep = (name: string) =>
+    spawnSync('bash', ['-e', '-c', requiredStep(name).run!], { cwd: directory, env, encoding: 'utf8', timeout: 5_000 });
+  const build = runStep('Build the Release app (compiles startup + Pods + patched native modules)');
+  const assertions = runStep('Assert app startup and patched native modules really compiled');
   expect(build.error).toBeUndefined();
   expect(assertions.error).toBeUndefined();
   return {
@@ -204,15 +199,17 @@ exec "$@"
     );
   });
 
-  it('launches the existing Release output immediately after its ABI check, before Swift tests', () => {
+  it('launches the existing Release output after both binary checks, before Swift tests', () => {
     const abiIndex = steps.findIndex((step) => step.name === 'Check embedded framework ABI');
+    const libcxxIndex = steps.findIndex((step) => step.name === 'Check older iOS libc++ compatibility');
     const smoke = requiredStep('Launch the Release app and watch for crashes');
-    expect(steps.indexOf(smoke)).toBe(abiIndex + 1);
+    expect(libcxxIndex).toBe(abiIndex + 1);
+    expect(steps.indexOf(smoke)).toBe(libcxxIndex + 1);
     expect(smoke.run).toContain('vp exec tsx scripts/ios-release-launch-smoke.ts');
     expect(smoke.run).toContain('--app packages/mobile/ios/build/Build/Products/Release-iphonesimulator/Boardsesh.app');
     expect(smoke.run).toContain("--device '${{ steps.simulator.outputs.udid }}'");
     expect(smoke.run).toContain("--evidence-dir '${{ runner.temp }}/ios-release-launch-smoke'");
-    expect(smoke['timeout-minutes']).toBe(20);
+    expect(smoke['timeout-minutes']).toBe(30);
     expect(smoke.if).toBeUndefined();
     expect(steps.indexOf(smoke)).toBeLessThan(steps.indexOf(requiredStep('Add RN Swift test target')));
   });
@@ -243,6 +240,7 @@ exec "$@"
     expect(build.status).toBe(0);
     expect(assertions.status).toBe(1);
     expect(assertions.stdout).toContain('RNScreens RNSScrollViewFinder.mm was not compiled');
+    expect(assertions.stdout).toContain('ExpoFileSystem FileSystemDownloadTask.swift was not compiled');
   });
 
   it('still fails when both builds fail and does not add another retry', () => {
@@ -431,7 +429,9 @@ describe('CI-owned simulator allocation', () => {
     const inventory = simulatorInventory();
     for (const devices of Object.values(inventory.devices)) {
       for (const device of devices) {
-        if (device.name === 'iPhone 17') device.isAvailable = false;
+        if (device.name === 'iPhone 17') {
+          device.isAvailable = false;
+        }
       }
     }
     const { result, calls } = runSimulatorSelector({ inventory });
@@ -459,8 +459,11 @@ describe('CI-owned simulator allocation', () => {
     'rejects missing compatible %s metadata without switching model',
     (missing) => {
       const inventory = simulatorInventory();
-      if (missing === 'runtime') inventory.runtimes = [];
-      else inventory.devicetypes = inventory.devicetypes.filter(({ identifier }) => identifier !== selectedDeviceType);
+      if (missing === 'runtime') {
+        inventory.runtimes = [];
+      } else {
+        inventory.devicetypes = inventory.devicetypes.filter(({ identifier }) => identifier !== selectedDeviceType);
+      }
       const { result, calls, output } = runSimulatorSelector({ inventory });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('Selected iPhone iPhone 17 has no compatible runtime/device metadata');
@@ -472,7 +475,9 @@ describe('CI-owned simulator allocation', () => {
   it('rejects an inventory without an available iPhone', () => {
     const inventory = simulatorInventory();
     for (const devices of Object.values(inventory.devices)) {
-      for (const device of devices) device.isAvailable = false;
+      for (const device of devices) {
+        device.isAvailable = false;
+      }
     }
     const { result, calls, output } = runSimulatorSelector({ inventory });
     expect(result.status).toBe(1);
@@ -498,54 +503,6 @@ describe('CI-owned simulator allocation', () => {
     expect(output).toBe('');
   });
 });
-
-function nativeGateDecision(changedPath: string, platform = 'ios'): string {
-  const directory = mkdtempSync(join(tmpdir(), 'ios-release-gate-'));
-  temporaryDirectories.push(directory);
-  const gitPath = join(directory, 'git');
-  // Only git discovery is stubbed: execute the actual action's decision script,
-  // including its pathspecs and platform condition, without network or installs.
-  writeFileSync(
-    gitPath,
-    `#!/bin/bash
-case "$1" in
-  fetch) exit 0 ;;
-  rev-parse) echo fixture-base ;;
-  diff)
-    while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done
-    shift
-    for pathspec in "$@"; do
-      case "$CI_GATE_CHANGED_FILE" in
-        $pathspec|"$pathspec"/*) echo "$CI_GATE_CHANGED_FILE"; exit 0 ;;
-      esac
-    done
-    ;;
-  *) echo "Unexpected git invocation: $*" >&2; exit 1 ;;
-esac
-`,
-  );
-  chmodSync(gitPath, 0o755);
-  const decisionScript = nativeAction.runs.steps.find((step) => step.id === 'decide')?.run;
-  expect(decisionScript).toBeDefined();
-  const outputPath = join(directory, 'output');
-  const result = spawnSync('bash', ['-c', decisionScript!], {
-    cwd: directory,
-    env: {
-      ...process.env,
-      PATH: `${directory}:${process.env.PATH}`,
-      CI_GATE_CHANGED_FILE: changedPath,
-      GITHUB_OUTPUT: outputPath,
-      EVENT: 'pull_request',
-      PLATFORM: platform,
-      BASE_REF: 'main',
-    },
-    encoding: 'utf8',
-    timeout: 5_000,
-  });
-  expect(result.error).toBeUndefined();
-  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-  return readFileSync(outputPath, 'utf8').trim();
-}
 
 describe('native gate exercises iOS launch tooling changes', () => {
   it.each([

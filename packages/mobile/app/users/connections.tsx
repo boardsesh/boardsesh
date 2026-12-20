@@ -52,8 +52,12 @@ const MODE_EMPTY_KEYS: Record<ConnectionsMode, (t: Translate) => string> = {
 type ConnectionsMode = 'followers' | 'following' | 'newFollowers';
 
 function toConnectionsMode(mode: string | undefined): ConnectionsMode {
-  if (mode === 'following') return 'following';
-  if (mode === 'newFollowers') return 'newFollowers';
+  if (mode === 'following') {
+    return 'following';
+  }
+  if (mode === 'newFollowers') {
+    return 'newFollowers';
+  }
   return 'followers';
 }
 
@@ -82,7 +86,16 @@ export default function ConnectionsScreen() {
   const newFollowers = useNotificationActors('new_follower', null, params.entityId || null, mode === 'newFollowers');
   // All three return a FollowConnection page, which is what lets one list, one
   // renderItem and one set of placards serve every mode.
-  const activeQuery = mode === 'followers' ? followers : mode === 'following' ? following : newFollowers;
+  const resolveActiveQuery = () => {
+    if (mode === 'followers') {
+      return followers;
+    }
+    if (mode === 'following') {
+      return following;
+    }
+    return newFollowers;
+  };
+  const activeQuery = resolveActiveQuery();
   const toggleFollow = useToggleUserFollow(currentUserId);
 
   const people = useMemo<SocialPerson[]>(
@@ -99,14 +112,18 @@ export default function ConnectionsScreen() {
 
   const handleToggleFollow = useCallback(
     (person: PublicUserProfile) => {
-      if (person.id === currentUserId) return;
+      if (person.id === currentUserId) {
+        return;
+      }
       toggleFollow.mutate({ userId: person.id, isFollowedByMe: person.isFollowedByMe });
     },
     [currentUserId, toggleFollow],
   );
 
   const handleEndReached = useCallback(() => {
-    if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) void activeQuery.fetchNextPage();
+    if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) {
+      void activeQuery.fetchNextPage();
+    }
   }, [activeQuery]);
 
   const renderItem = useCallback(
@@ -131,6 +148,29 @@ export default function ConnectionsScreen() {
   const showSpinner = !showOffline && activeQuery.isPending && people.length === 0;
   const showError = !showOffline && activeQuery.isError && people.length === 0;
 
+  const resolveListEmptyComponent = () => {
+    if (showOffline && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={() => void activeQuery.refetch()} />;
+    }
+    if (showSpinner) {
+      return (
+        <View style={styles.stateBlock}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (showError) {
+      return <ClimberSearchErrorState onRetry={() => void activeQuery.refetch()} />;
+    }
+    return (
+      <View style={styles.stateBlock}>
+        <Icon name="people" size={48} color={systemColors.tertiaryLabel} />
+        <Text tone="secondary" variant="headline" style={styles.stateTitle}>
+          {MODE_EMPTY_KEYS[mode](t)}
+        </Text>
+      </View>
+    );
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <ReadableColumn style={styles.readableViewport}>
@@ -142,24 +182,7 @@ export default function ConnectionsScreen() {
           contentContainerStyle={{ paddingBottom }}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
-          ListEmptyComponent={
-            showOffline && offline.reason ? (
-              <OfflineState reason={offline.reason} onRetry={() => void activeQuery.refetch()} />
-            ) : showSpinner ? (
-              <View style={styles.stateBlock}>
-                <ActivityIndicator size="large" />
-              </View>
-            ) : showError ? (
-              <ClimberSearchErrorState onRetry={() => void activeQuery.refetch()} />
-            ) : (
-              <View style={styles.stateBlock}>
-                <Icon name="people" size={48} color={systemColors.tertiaryLabel} />
-                <Text tone="secondary" variant="headline" style={styles.stateTitle}>
-                  {MODE_EMPTY_KEYS[mode](t)}
-                </Text>
-              </View>
-            )
-          }
+          ListEmptyComponent={resolveListEmptyComponent()}
           ListFooterComponent={
             activeQuery.isFetchingNextPage ? (
               <View style={styles.footer}>

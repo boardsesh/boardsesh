@@ -207,7 +207,7 @@ type QueueContextValue = {
    * intentional leave (e.g. switching sessions) to emit LEAVE_SESSION so peers
    * see the departure immediately instead of after the disconnect grace timer.
    */
-  clearSession: (options?: { notifyServer?: boolean }) => Promise<void>;
+  clearSession: (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => Promise<void>;
   /**
    * End the active session. An optional recap (`notes`) is trimmed and sent only
    * when non-empty; the returned SessionSummary echoes it back for the summary
@@ -226,14 +226,15 @@ type QueueContextValue = {
   /**
    * Join an existing session created by someone else (party mode). Switches the
    * active board to the session's board, sets + persists the sessionId, and
-   * relies on the session effect to run JOIN_SESSION + open the realtime
-   * subscriptions. No-ops if already in this session. Differs from
+   * opens realtime subscriptions. Invite confirmations require server
+   * acceptance of the expected board before changing local state.
+   * No-ops if already in this session. Differs from
    * `startSession`, which *reads* the active board to create a new session;
    * `joinSession` *writes* the active board from the session's boardPath.
    */
   joinSession: (
     sessionId: string,
-    opts: { boardPath: string; userBoard: UserBoard; isOperationCurrent?: () => boolean },
+    opts: { boardPath: string; expectedBoardPath?: string; userBoard: UserBoard; isOperationCurrent?: () => boolean },
   ) => Promise<boolean>;
   /**
    * Broadcast the session's boardPath so every party member follows the same
@@ -312,9 +313,9 @@ type QueueSessionControlContextValue = Pick<
 export const QueueSessionControlContext = createContext<QueueSessionControlContextValue | null>(null);
 
 /**
- * SessionId-only selector context. Its identity changes ONLY when the active
- * session id changes (session start / end / join — rare), never on queue
- * mutations or the ≤1/2s party pushes. Consumed by high-fanout *structural*
+ * Session identity and transition state. It updates on session transitions,
+ * including a solo clear, and stays stable across normal queue mutations
+ * and party pushes. Consumed by high-fanout *structural*
  * readers — the tab layout (which renders every tab inline), the board adapter,
  * and the session screen — so a queue change can't cascade a re-render through
  * the whole navigation tree. Narrower than QueueSessionControlContext, which
@@ -322,6 +323,15 @@ export const QueueSessionControlContext = createContext<QueueSessionControlConte
  */
 type QueueSessionIdContextValue = {
   sessionId: string | null;
+  /** Includes explicit session transitions before their render commits. */
+  getCurrentSessionId?: () => string | null;
+  getSessionContextRevision?: () => number;
+  /** Committed revision for consumers that start new operations. */
+  sessionContextRevision?: number;
+  isSessionLeavePending?: () => boolean;
+  /** A saved crew was verified, removed, or confirmed absent. */
+  sessionAuthorityReady?: boolean;
+  accountId?: string | null;
   /** Scope for Undo offers: session, physical board configuration and account. */
   undoScope: string;
 };
@@ -484,25 +494,33 @@ export const QueuePlaylistSuggestionContext = createContext<QueuePlaylistSuggest
 
 export function useQueue(): QueueContextValue {
   const context = useContext(QueueContext);
-  if (!context) throw new Error('useQueue must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueue must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueSessionControls(): QueueSessionControlContextValue {
   const context = useContext(QueueSessionControlContext);
-  if (!context) throw new Error('useQueueSessionControls must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueSessionControls must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueSessionId(): QueueSessionIdContextValue {
   const context = useContext(QueueSessionIdContext);
-  if (!context) throw new Error('useQueueSessionId must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueSessionId must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueLiveStats(): QueueLiveStatsContextValue {
   const context = useContext(QueueLiveStatsContext);
-  if (!context) throw new Error('useQueueLiveStats must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueLiveStats must be used within QueueProvider');
+  }
   return context;
 }
 
@@ -513,7 +531,9 @@ export function useQueueLiveStats(): QueueLiveStatsContextValue {
  */
 export function useIsSharedSession(): boolean {
   const context = useContext(QueueSharedSessionContext);
-  if (!context) throw new Error('useIsSharedSession must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useIsSharedSession must be used within QueueProvider');
+  }
   return context.isSharedSession;
 }
 
@@ -524,31 +544,41 @@ export function useIsSharedSession(): boolean {
  */
 export function useIsCrewSession(): boolean {
   const context = useContext(QueueSharedSessionContext);
-  if (!context) throw new Error('useIsCrewSession must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useIsCrewSession must be used within QueueProvider');
+  }
   return context.isCrewSession;
 }
 
 export function useActiveClimbUuid(): string | null {
   const context = useContext(QueueActiveClimbContext);
-  if (!context) throw new Error('useActiveClimbUuid must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useActiveClimbUuid must be used within QueueProvider');
+  }
   return context.activeClimbUuid;
 }
 
 export function useHasActiveClimb(): boolean {
   const context = useContext(QueueHasActiveClimbContext);
-  if (!context) throw new Error('useHasActiveClimb must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useHasActiveClimb must be used within QueueProvider');
+  }
   return context.hasActiveClimb;
 }
 
 export function useQueueData(): QueueDataContextValue {
   const context = useContext(QueueDataContext);
-  if (!context) throw new Error('useQueueData must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueData must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueActions(): QueueActionsContextValue {
   const context = useContext(QueueActionsContext);
-  if (!context) throw new Error('useQueueActions must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueActions must be used within QueueProvider');
+  }
   return context;
 }
 
@@ -559,7 +589,9 @@ export function useQueueActions(): QueueActionsContextValue {
  */
 export function usePlaylistSuggestionSource(): PlaylistSuggestionSource | null {
   const context = useContext(QueuePlaylistSuggestionContext);
-  if (!context) throw new Error('usePlaylistSuggestionSource must be used within QueueProvider');
+  if (!context) {
+    throw new Error('usePlaylistSuggestionSource must be used within QueueProvider');
+  }
   return context.playlistSuggestionSource;
 }
 

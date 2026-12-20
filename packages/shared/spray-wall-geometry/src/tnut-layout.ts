@@ -2,6 +2,8 @@ import type { Quad } from './homography';
 import { readLedPositions, readTnutWiring, type LedPosition, type TnutWiring } from './led-layout';
 import { readHoldLedLinks, type SprayHoldLedLink } from './hold-led-links';
 import { readLedPairs, type SprayLedPair } from './led-pairs';
+import { readTnutLedLinks, type SprayTnutLedLink } from './tnut-led-links';
+import { isValidStripeWiring, readLedStripes, type SprayLedStripes } from './led-stripes';
 
 /** Rectified wall-only frame coordinates in [0, 1], with the origin at the top left. */
 export type TnutPoint = { x: number; y: number };
@@ -13,7 +15,7 @@ export type TnutCorners = {
 };
 export type TnutPattern = 'grid' | 'offset' | 'custom';
 /** Placement choice only; physical LED indices are assigned separately. */
-export type SprayLedPlacement = 'center' | 'sides' | 'below' | 'alternating';
+export type SprayLedPlacement = 'center' | 'sides' | 'below' | 'alternating' | 'stripe';
 
 export const MIN_TNUT_DIMENSION = 1;
 export const MAX_TNUT_DIMENSION = 50;
@@ -57,9 +59,14 @@ export type TnutLayout = {
   ledPlacement?: SprayLedPlacement;
   columnConvention?: 'all';
   ledPositions?: LedPosition[];
+  ledStripes?: SprayLedStripes;
   wiring?: TnutWiring;
   /** Holds whose LEDs the climber linked by hand; they override the automatic mapping. */
   holdLeds?: SprayHoldLedLink[];
+  /** Legacy per-hold upper overrides, used when no manual mounting-nut role exists. */
+  holdAboveLeds?: SprayHoldLedLink[];
+  /** Durable manual LED roles keyed by mounting-nut coordinates. */
+  tnutLeds?: SprayTnutLedLink[];
   /** LED pairs behind one hold that act as one unit; see `ledPairs`. Absent: a "sides" placement's default pairs. */
   ledGroups?: SprayLedPair[];
 };
@@ -99,7 +106,9 @@ function hasCornerPoints(candidate: unknown): candidate is TnutCorners {
 /** Reject crossed, mirrored, concave and near-degenerate two-dimensional frames. */
 export function isValidTnutCorners(candidate: unknown): candidate is TnutCorners {
   'worklet';
-  if (!hasCornerPoints(candidate)) return false;
+  if (!hasCornerPoints(candidate)) {
+    return false;
+  }
   const quad = cornerQuad(candidate);
   // A tiny turn is numerically unstable even when the quad's total area is large.
   // Positive turns enforce convexity and TL/TR/BR/BL winding in wall-frame coordinates.
@@ -112,9 +121,15 @@ export function isValidTnutCorners(candidate: unknown): candidate is TnutCorners
 
 function hasValidCalibration(corners: TnutCorners, rows: number, columns: number): boolean {
   'worklet';
-  if (rows === 1 && columns === 1) return true;
-  if (rows === 1) return corners.topLeft.x !== corners.topRight.x || corners.topLeft.y !== corners.topRight.y;
-  if (columns === 1) return corners.topLeft.x !== corners.bottomLeft.x || corners.topLeft.y !== corners.bottomLeft.y;
+  if (rows === 1 && columns === 1) {
+    return true;
+  }
+  if (rows === 1) {
+    return corners.topLeft.x !== corners.topRight.x || corners.topLeft.y !== corners.topRight.y;
+  }
+  if (columns === 1) {
+    return corners.topLeft.x !== corners.bottomLeft.x || corners.topLeft.y !== corners.bottomLeft.y;
+  }
   return isValidTnutCorners(corners);
 }
 
@@ -254,8 +269,9 @@ export function tnutGridPath(
     height <= 0 ||
     !Number.isFinite(radius) ||
     radius <= 0
-  )
+  ) {
     return '';
+  }
   const projection = gridToWallFrame(options);
   const circle = `a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0z`;
   let path = '';
@@ -287,7 +303,8 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
       candidate.ledPlacement !== 'center' &&
       candidate.ledPlacement !== 'sides' &&
       candidate.ledPlacement !== 'below' &&
-      candidate.ledPlacement !== 'alternating') ||
+      candidate.ledPlacement !== 'alternating' &&
+      candidate.ledPlacement !== 'stripe') ||
     (candidate.ledPlacement === 'alternating' && candidate.pattern !== 'offset') ||
     (candidate.pattern !== 'grid' && candidate.pattern !== 'offset' && candidate.pattern !== 'custom') ||
     !isDimension(candidate.rows) ||
@@ -306,19 +323,51 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
     return null;
   }
   const ledPositions = candidate.ledPositions === undefined ? undefined : readLedPositions(candidate.ledPositions);
-  if (ledPositions === null) return null;
+  if (ledPositions === null) {
+    return null;
+  }
   const wiring = candidate.wiring === undefined ? undefined : readTnutWiring(candidate.wiring, ledPositions ?? []);
-  if (wiring === null) return null;
+  if (wiring === null) {
+    return null;
+  }
+  const ledStripes =
+    candidate.ledStripes === undefined || candidate.ledStripes === null
+      ? undefined
+      : readLedStripes(candidate.ledStripes, ledPositions ?? []);
+  if (
+    ledStripes === null ||
+    (candidate.ledPlacement === 'stripe' && !ledStripes) ||
+    (candidate.ledPlacement !== 'stripe' && ledStripes !== undefined) ||
+    (ledStripes && !isValidStripeWiring(ledStripes, wiring))
+  ) {
+    return null;
+  }
   const holdLeds =
     candidate.holdLeds === undefined ? undefined : readHoldLedLinks(candidate.holdLeds, ledPositions ?? []);
-  if (holdLeds === null) return null;
+  if (holdLeds === null) {
+    return null;
+  }
+  const holdAboveLeds =
+    candidate.holdAboveLeds === undefined ? undefined : readHoldLedLinks(candidate.holdAboveLeds, ledPositions ?? []);
+  if (holdAboveLeds === null) {
+    return null;
+  }
+  const tnutLeds =
+    candidate.tnutLeds === undefined
+      ? undefined
+      : readTnutLedLinks(candidate.tnutLeds, candidate.holes as TnutPoint[], ledPositions ?? []);
+  if (tnutLeds === null) {
+    return null;
+  }
   // `null` comes from an app that knows about pairs and wants the default ones (see
   // keepLedPairsFromOlderApp); it reads like no list.
   const ledGroups =
     candidate.ledGroups === undefined || candidate.ledGroups === null
       ? undefined
       : readLedPairs(candidate.ledGroups, ledPositions ?? []);
-  if (ledGroups === null) return null;
+  if (ledGroups === null) {
+    return null;
+  }
   return {
     version: 1,
     pattern: candidate.pattern,
@@ -336,17 +385,22 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
     ...(candidate.ledPlacement !== undefined ? { ledPlacement: candidate.ledPlacement } : {}),
     ...(candidate.columnConvention === 'all' ? { columnConvention: 'all' as const } : {}),
     ...(ledPositions !== undefined ? { ledPositions } : {}),
+    ...(ledStripes !== undefined ? { ledStripes } : {}),
     ...(wiring !== undefined ? { wiring } : {}),
     // An empty list is kept: it says every link was cleared on purpose. A layout
     // with no list at all comes from an app that does not know about links.
     ...(holdLeds !== undefined ? { holdLeds } : {}),
+    ...(holdAboveLeds !== undefined ? { holdAboveLeds } : {}),
+    ...(tnutLeds !== undefined ? { tnutLeds } : {}),
     ...(ledGroups !== undefined ? { ledGroups } : {}),
   };
 }
 
 /** Update count labels without changing calibrated or edited positions. Idempotent. */
 export function migrateTnutLayoutColumns(layout: TnutLayout): TnutLayout {
-  if (layout.columnConvention === 'all') return layout;
+  if (layout.columnConvention === 'all') {
+    return layout;
+  }
   return {
     ...layout,
     columnConvention: 'all',

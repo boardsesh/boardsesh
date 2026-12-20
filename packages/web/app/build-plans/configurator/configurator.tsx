@@ -10,31 +10,20 @@ import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
-import FormLabel from '@mui/material/FormLabel';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import MuiLink from '@mui/material/Link';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { KILTER_ORIGINAL_LAYOUT_ID } from '@boardsesh/board-constants';
-import type {
-  CncArtworkKind,
-  CncCatalog,
-  CncCatalogEntry,
-  CncLicenceTier,
-  CncOrder,
-  CncOrderStatus,
-} from '@boardsesh/shared-schema';
+import type { CncArtworkKind, CncCatalog, CncCatalogEntry, CncOrder, CncOrderStatus } from '@boardsesh/shared-schema';
 import {
   cncArtworkPlaced,
   cncBuildPlansPageViewed,
   cncConfiguratorChanged,
-  cncCheckoutStarted,
   cncPreviewRequested,
   type CncConfigProps,
   type CncConfiguratorStep,
@@ -68,13 +57,11 @@ import {
   catalogEntryKey,
   finaliseBlockers,
   findEntry,
-  formatPrice,
   fromOwnedDraft,
   supportsKicker,
   initialConfiguratorState,
   isPreviewStale,
   optionValueKey,
-  tierPrice,
   isArtworkLocallyValid,
   isArtworkReady,
   newArtworkItem,
@@ -93,8 +80,6 @@ import { useCncFinalise } from './use-cnc-finalise';
 import { useCncLayout } from './use-cnc-layout';
 import { useCncPreview } from './use-cnc-preview';
 import { useCncOrderPoll } from '../use-cnc-order-poll';
-
-const TIERS: readonly CncLicenceTier[] = ['personal', 'commercial_single'];
 
 /** Frozen empty list for a layout that has not landed yet. See the note in `artwork-step.tsx`. */
 const EMPTY_PANELS: readonly CncLayoutPanel[] = [];
@@ -119,7 +104,7 @@ const DRAFT_SAVE_DEBOUNCE_MS = 600;
 
 type ConfiguratorProps = {
   catalog: CncCatalog;
-  /** Resolved on the server, so prices format the same before and after hydration. */
+  /** Resolved on the server for preview dates and measurements. */
   locale: string;
 };
 
@@ -138,7 +123,9 @@ type ConfiguratorProps = {
  */
 export default function Configurator(props: ConfiguratorProps) {
   const { data: session, status } = useSession();
-  if (status === 'loading') return null;
+  if (status === 'loading') {
+    return null;
+  }
   const ownerId = session?.user?.id ?? null;
   const authSessionId = session?.authSessionId ?? null;
   return (
@@ -159,7 +146,7 @@ function OwnedConfigurator({
 }: ConfiguratorProps & { ownerId: string | null; authSessionId: string | null }) {
   const { t } = useTranslation('cnc');
   const { openAuthModal } = useAuthModal();
-  const { token, isAuthenticated } = useWsAuthToken();
+  const { token, isAuthenticated, isLoading: isAuthLoading } = useWsAuthToken();
   const { data: session } = useSession();
 
   const isMountedRef = useRef(true);
@@ -190,6 +177,8 @@ function OwnedConfigurator({
     includeHoles: isAuthenticated && hasArtwork,
     authToken: token,
     cacheScope: JSON.stringify([ownerId, authSessionId]),
+    authRequired: ownerId !== null,
+    authLoading: isAuthLoading,
   });
 
   const {
@@ -229,7 +218,6 @@ function OwnedConfigurator({
     errorKey: artworkErrorKey,
   } = useCncArtworkValidation(configInput, token);
 
-  const price = tierPrice(entry, state.tier);
   const blockers = finaliseBlockers(state);
   const { toggles: machiningToggles, choices: machiningChoices } = partitionByControl(
     visibleMachiningOptions(entry, state.includeKicker),
@@ -242,7 +230,9 @@ function OwnedConfigurator({
   const handleLocalCollisions = useCallback((id: string, hasCollisions: boolean) => {
     setCollidingArtworkIds((previous) => {
       const without = previous.filter((entry) => entry !== id);
-      if (!hasCollisions) return without.length === previous.length ? previous : without;
+      if (!hasCollisions) {
+        return without.length === previous.length ? previous : without;
+      }
       return previous.includes(id) ? previous : [...previous, id];
     });
   }, []);
@@ -288,7 +278,9 @@ function OwnedConfigurator({
   const reportStep = useCallback((step: CncConfiguratorStep) => {
     const timers = stepTimersRef.current;
     const existing = timers.get(step);
-    if (existing) clearTimeout(existing);
+    if (existing) {
+      clearTimeout(existing);
+    }
     timers.set(
       step,
       setTimeout(() => {
@@ -301,14 +293,18 @@ function OwnedConfigurator({
   useEffect(() => {
     const timers = stepTimersRef.current;
     return () => {
-      for (const timer of timers.values()) clearTimeout(timer);
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
       timers.clear();
     };
   }, []);
 
   const hasReportedViewRef = useRef(false);
   useEffect(() => {
-    if (hasReportedViewRef.current) return;
+    if (hasReportedViewRef.current) {
+      return;
+    }
     hasReportedViewRef.current = true;
     trackCncFunnelEvent(
       cncBuildPlansPageViewed({ config: analyticsConfigRef.current, catalog_version: catalog.version }),
@@ -324,9 +320,13 @@ function OwnedConfigurator({
     let cancelled = false;
     void (async () => {
       const stored = await getPreference<unknown>(CNC_CONFIGURATOR_DRAFT_KEY);
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       const restored = fromOwnedDraft(stored, entries, ownerId, authSessionId);
-      if (restored) dispatch({ type: 'restoreDraft', state: restored });
+      if (restored) {
+        dispatch({ type: 'restoreDraft', state: restored });
+      }
       setIsDraftRestored(true);
     })();
     return () => {
@@ -335,7 +335,9 @@ function OwnedConfigurator({
   }, [entries, ownerId, authSessionId]);
 
   useEffect(() => {
-    if (!isDraftRestored) return;
+    if (!isDraftRestored) {
+      return;
+    }
     const timer = setTimeout(() => {
       void setPreference(CNC_CONFIGURATOR_DRAFT_KEY, { ownerId, authSessionId, draft: toDraft(state) });
     }, DRAFT_SAVE_DEBOUNCE_MS);
@@ -353,21 +355,33 @@ function OwnedConfigurator({
   const isLicenseeEmailEmpty = state.licenseeEmail.length === 0;
   const isLicenseeNameEmpty = state.licenseeName.length === 0;
   useEffect(() => {
-    if (hasPrefilledRef.current || !isDraftRestored) return;
+    if (hasPrefilledRef.current || !isDraftRestored) {
+      return;
+    }
     const email = session?.user?.email;
     const name = session?.user?.name;
-    if (!email && !name) return;
+    if (!email && !name) {
+      return;
+    }
     hasPrefilledRef.current = true;
-    if (email && isLicenseeEmailEmpty) dispatch({ type: 'setLicenseeEmail', value: email });
-    if (name && isLicenseeNameEmpty) dispatch({ type: 'setLicenseeName', value: name });
+    if (email && isLicenseeEmailEmpty) {
+      dispatch({ type: 'setLicenseeEmail', value: email });
+    }
+    if (name && isLicenseeNameEmpty) {
+      dispatch({ type: 'setLicenseeName', value: name });
+    }
   }, [session, isDraftRestored, isLicenseeEmailEmpty, isLicenseeNameEmpty]);
 
   // ------------------------------------------------------------------- actions
   const handleEntryChange = (entryKey: string) => {
     const next = entries.find((candidate) => catalogEntryKey(candidate) === entryKey);
-    if (!next) return;
+    if (!next) {
+      return;
+    }
     dispatch({ type: 'selectEntry', entry: next });
-    if (boardFamilyKey(next) !== boardFamilyKey(entry)) reportStep('board');
+    if (boardFamilyKey(next) !== boardFamilyKey(entry)) {
+      reportStep('board');
+    }
     reportStep('size');
   };
 
@@ -413,15 +427,21 @@ function OwnedConfigurator({
     const newlyPlaced = state.artwork.filter(
       (item) => isArtworkReady(item) && !placedArtworkIdsRef.current.has(item.id),
     );
-    if (newlyPlaced.length === 0) return;
-    for (const item of newlyPlaced) placedArtworkIdsRef.current.add(item.id);
+    if (newlyPlaced.length === 0) {
+      return;
+    }
+    for (const item of newlyPlaced) {
+      placedArtworkIdsRef.current.add(item.id);
+    }
     trackCncFunnelEvent(cncArtworkPlaced({ config: analyticsConfigRef.current, artwork_count: state.artwork.length }));
   }, [artworkOk, state.artwork]);
 
   const handlePreview = async () => {
     if (!isAuthenticated) {
       await setPreference(CNC_CONFIGURATOR_DRAFT_KEY, { ownerId, authSessionId, draft: toDraft(state) });
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        return;
+      }
       // The draft is already on disk, and OAuth leaves the page entirely, so the
       // callback has to carry the buyer back here for the restore to happen.
       openAuthModal({
@@ -435,7 +455,9 @@ function OwnedConfigurator({
     // this is the function a stale click or a re-render race could reach with
     // the button's disabled state out of date, and unrouteable artwork is
     // exactly the job this check exists to keep out of the generator's queue.
-    if (isArtworkBlocking || isRequestingPreview) return;
+    if (isArtworkBlocking || isRequestingPreview) {
+      return;
+    }
 
     trackCncFunnelEvent(cncPreviewRequested({ config: analyticsConfig, is_update: state.previewOrderId !== null }));
 
@@ -445,32 +467,25 @@ function OwnedConfigurator({
     // for.
     const sentConfigKey = currentConfigKey;
     const order = await requestPreview(configInput);
-    if (!order || !isMountedRef.current) return;
+    if (!order || !isMountedRef.current) {
+      return;
+    }
     seedOrder(order);
     dispatch({ type: 'previewCreated', orderId: order.id, licenceId: order.licenceId, configKey: sentConfigKey });
   };
 
   const handleFinalise = () => {
     const orderId = state.previewOrderId;
-    if (!orderId || !canFinalise || isFinalising) return;
-
-    if (price) {
-      trackCncFunnelEvent(
-        cncCheckoutStarted({
-          config: analyticsConfig,
-          tier: state.tier,
-          amount_cents: price.amountCents,
-          currency: price.currency,
-        }),
-      );
+    if (!orderId || !canFinalise || isFinalising) {
+      return;
     }
 
     void finalise({
       orderId,
-      tier: state.tier,
+      tier: 'personal',
       licenseeName: state.licenseeName.trim(),
       licenseeEmail: state.licenseeEmail.trim(),
-      customerSiteName: state.tier === 'commercial_single' ? state.customerSiteName.trim() : null,
+      customerSiteName: null,
       acceptLicence: true,
     });
   };
@@ -480,6 +495,33 @@ function OwnedConfigurator({
   // and the generator's artwork verdict.
   const errorKey = pollErrorKey ?? layoutErrorKey ?? artworkErrorKey;
 
+  const resolveBlockedReason = () => {
+    if (isArtworkBlocking) {
+      return t('configurator.artwork.blocksPreview');
+    }
+    if (hasFreshPreview && blockers.length > 0) {
+      return t('configurator.licensee.required');
+    }
+    return null;
+  };
+  const resolveDescription = () => {
+    if (entry.boardName === 'tension') {
+      return t('configurator.tb2.engraveHelp');
+    }
+    if (isOriginal) {
+      return t('configurator.original.engraveHelp');
+    }
+    return t('configurator.engrave.help');
+  };
+  const resolveEngraveNote = () => {
+    if (entry.boardName === 'tension') {
+      return t('configurator.tb2.engraveNote');
+    }
+    if (isOriginal) {
+      return t('configurator.original.engraveNote');
+    }
+    return t('configurator.engrave.note');
+  };
   return (
     <Box id="configure" className={styles.configurator}>
       <PageSection title={t('configurator.heading')} intro={t('configurator.intro')}>
@@ -491,8 +533,6 @@ function OwnedConfigurator({
               configurationLabel={entry.boardName === 'tension' ? tb2ConfigurationLabel(state.options, t) : null}
               isLoading={isLayoutLoading}
               hasError={layoutErrorKey !== null}
-              price={price ? formatPrice(price.amountCents, price.currency, locale) : null}
-              tier={state.tier}
               isAuthenticated={isAuthenticated}
               isRequesting={isRequestingPreview}
               isWorking={isPreviewWorking}
@@ -501,13 +541,7 @@ function OwnedConfigurator({
               hasFreshPreview={hasFreshPreview}
               canFinalise={canFinalise}
               isFinalising={isFinalising}
-              blockedReason={
-                isArtworkBlocking
-                  ? t('configurator.artwork.blocksPreview')
-                  : hasFreshPreview && blockers.length > 0
-                    ? t('configurator.licensee.required')
-                    : null
-              }
+              blockedReason={resolveBlockedReason()}
               onPreview={() => void handlePreview()}
               onFinalise={handleFinalise}
             />
@@ -611,13 +645,7 @@ function OwnedConfigurator({
                   step={3}
                   done
                   title={t('configurator.engrave.heading')}
-                  description={
-                    entry.boardName === 'tension'
-                      ? t('configurator.tb2.engraveHelp')
-                      : isOriginal
-                        ? t('configurator.original.engraveHelp')
-                        : t('configurator.engrave.help')
-                  }
+                  description={resolveDescription()}
                 />
                 <Box className={styles.stepBody}>
                   {engraveChoices.map((option) => (
@@ -673,11 +701,7 @@ function OwnedConfigurator({
                     </Box>
                   ))}
                   <Typography variant="body2" component="p" className={styles.stepNote}>
-                    {entry.boardName === 'tension'
-                      ? t('configurator.tb2.engraveNote')
-                      : isOriginal
-                        ? t('configurator.original.engraveNote')
-                        : t('configurator.engrave.note')}
+                    {resolveEngraveNote()}
                   </Typography>
                 </Box>
               </SectionCard>
@@ -721,7 +745,9 @@ function OwnedConfigurator({
               isDownloading={isDownloadingPreview}
               locale={locale}
               onDownload={() => {
-                if (previewOrder) void downloadPreview(previewOrder.licenceId);
+                if (previewOrder) {
+                  void downloadPreview(previewOrder.licenceId);
+                }
               }}
             />
 
@@ -734,42 +760,12 @@ function OwnedConfigurator({
                   description={t('configurator.finalise.help')}
                 />
                 <Box className={styles.stepBody}>
-                  <FormControl component="fieldset" fullWidth>
-                    {/* A licence tier is a mutually exclusive choice, not a set of
-                        independent switches — a `RadioGroup` says that in the
-                        accessibility tree, where a checkbox row would let a
-                        screen reader user believe both tiers could be on at
-                        once. */}
-                    <FormLabel component="legend">{t('tiers.heading')}</FormLabel>
-                    <RadioGroup
-                      value={state.tier}
-                      onChange={(event) => {
-                        dispatch({ type: 'setTier', tier: event.target.value as CncLicenceTier });
-                        reportStep('tier');
-                      }}
-                    >
-                      {TIERS.map((tier) => {
-                        const tierAmount = tierPrice(entry, tier);
-                        return (
-                          <FormControlLabel
-                            key={tier}
-                            value={tier}
-                            control={<Radio />}
-                            label={
-                              <span>
-                                {tier === 'personal' ? t('tiers.personal.name') : t('tiers.commercial.name')}
-                                {tierAmount ? (
-                                  <Typography component="span" color="text.secondary">
-                                    {` · ${formatPrice(tierAmount.amountCents, tierAmount.currency, locale)}`}
-                                  </Typography>
-                                ) : null}
-                              </span>
-                            }
-                          />
-                        );
-                      })}
-                    </RadioGroup>
-                  </FormControl>
+                  <Typography variant="body2" component="p">
+                    {t('tiers.intro')}
+                  </Typography>
+                  <MuiLink href="mailto:partnerships@boardsesh.com" variant="body2">
+                    {t('tiers.contact.cta')}
+                  </MuiLink>
 
                   <FieldGrid columns="single">
                     <TextField
@@ -792,18 +788,6 @@ function OwnedConfigurator({
                       fullWidth
                       required
                     />
-                    {state.tier === 'commercial_single' && (
-                      <TextField
-                        label={t('configurator.licensee.siteName')}
-                        helperText={t('configurator.licensee.siteHelp')}
-                        value={state.customerSiteName}
-                        onChange={(event) => dispatch({ type: 'setCustomerSiteName', value: event.target.value })}
-                        onBlur={() => reportStep('licensee')}
-                        size="small"
-                        fullWidth
-                        required
-                      />
-                    )}
                   </FieldGrid>
 
                   <Box>
@@ -883,10 +867,18 @@ function PreviewStep({
   const isReady = status === 'preview_ready';
 
   const note = (() => {
-    if (isRateLimited) return t('configurator.preview.rateLimited');
-    if (!order) return isAuthenticated ? t('configurator.preview.idle') : t('configurator.preview.signedOut');
-    if (status === 'preview_failed') return t('configurator.preview.failed');
-    if (!isReady) return t('configurator.preview.working');
+    if (isRateLimited) {
+      return t('configurator.preview.rateLimited');
+    }
+    if (!order) {
+      return isAuthenticated ? t('configurator.preview.idle') : t('configurator.preview.signedOut');
+    }
+    if (status === 'preview_failed') {
+      return t('configurator.preview.failed');
+    }
+    if (!isReady) {
+      return t('configurator.preview.working');
+    }
     return isStale ? t('configurator.preview.stale') : t('configurator.preview.ready');
   })();
 
@@ -901,8 +893,12 @@ function PreviewStep({
   const sheetLabel = (name: string): string => {
     const base = name.replace(/\.[^.]+$/, '');
     const panel = /^panel(\d+)$/.exec(base);
-    if (panel) return t('configurator.preview.panel', { number: Number(panel[1]) });
-    if (base === 'assembly') return t('configurator.preview.assembly');
+    if (panel) {
+      return t('configurator.preview.panel', { number: Number(panel[1]) });
+    }
+    if (base === 'assembly') {
+      return t('configurator.preview.assembly');
+    }
     return base;
   };
 
@@ -1015,7 +1011,9 @@ function WallStep({
           value={selectedFamily}
           onChange={(event) => {
             const next = entries.find((candidate) => boardFamilyKey(candidate) === event.target.value);
-            if (next) onEntryChange(catalogEntryKey(next));
+            if (next) {
+              onEntryChange(catalogEntryKey(next));
+            }
           }}
         >
           {families.map((candidate) => (
@@ -1063,8 +1061,6 @@ function SummaryRail({
   configurationLabel,
   isLoading,
   hasError,
-  price,
-  tier,
   isAuthenticated,
   isRequesting,
   isWorking,
@@ -1081,9 +1077,6 @@ function SummaryRail({
   configurationLabel: string | null;
   isLoading: boolean;
   hasError: boolean;
-  /** Already formatted for the request's locale, or null when the tier has no price. */
-  price: string | null;
-  tier: CncLicenceTier;
   isAuthenticated: boolean;
   isRequesting: boolean;
   isWorking: boolean;
@@ -1101,8 +1094,17 @@ function SummaryRail({
 
   // Rows keep their place while the layout is computed: a summary that changes
   // height as figures arrive makes the whole card jump under the cursor.
-  const figure = (value: string | null): React.ReactNode =>
-    value !== null ? value : isLoading ? <Skeleton width={64} /> : '—';
+  const figure = (value: string | null): React.ReactNode => {
+    if (value !== null) {
+      return value;
+    } else {
+      if (isLoading) {
+        return <Skeleton width={64} />;
+      } else {
+        return '—';
+      }
+    }
+  };
 
   const wallWidthMm = summary?.wallWidthMm ?? null;
   const wallHeightMm = summary?.wallHeightMm ?? null;
@@ -1185,15 +1187,32 @@ function SummaryRail({
   }
 
   const previewLabel = (() => {
-    if (isRequesting) return t('cta.previewing');
-    if (!isAuthenticated) return t('cta.previewSignedOut');
-    if (isFailed && !isStale) return t('cta.previewRetry');
-    if (isStale) return t('cta.previewUpdate');
+    if (isRequesting) {
+      return t('cta.previewing');
+    }
+    if (!isAuthenticated) {
+      return t('cta.previewSignedOut');
+    }
+    if (isFailed && !isStale) {
+      return t('cta.previewRetry');
+    }
+    if (isStale) {
+      return t('cta.previewUpdate');
+    }
     return t('cta.preview');
   })();
 
   const showFinalise = hasFreshPreview;
 
+  const resolvePreviewActionLabel = () => {
+    if (showFinalise) {
+      if (isFinalising) {
+        return t('cta.finalising');
+      }
+      return t('cta.finalise');
+    }
+    return previewLabel;
+  };
   return (
     <SectionCard tone="raised" title={t('configurator.summary.heading')}>
       {configurationLabel && <Typography variant="body2">{configurationLabel}</Typography>}
@@ -1222,9 +1241,9 @@ function SummaryRail({
 
       <Box className={styles.railAction}>
         <Typography variant="body2" component="p" className={styles.railPriceLabel}>
-          {tier === 'personal' ? t('tiers.personal.name') : t('tiers.commercial.name')}
+          {t('tiers.personal.name')}
         </Typography>
-        <PriceTag amount={price ?? '—'} note={t('tiers.perWall')} />
+        <PriceTag amount={t('tiers.free')} note={t('tiers.perWall')} />
 
         <Button
           variant="contained"
@@ -1234,7 +1253,7 @@ function SummaryRail({
           disabled={showFinalise ? !canFinalise || isFinalising : isRequesting || isWorking}
           onClick={showFinalise ? onFinalise : onPreview}
         >
-          {showFinalise ? (isFinalising ? t('cta.finalising') : t('cta.finalise')) : previewLabel}
+          {resolvePreviewActionLabel()}
         </Button>
 
         <Typography variant="body2" component="p" className={styles.stepNote}>

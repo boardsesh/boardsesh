@@ -37,7 +37,9 @@ function terminate(child: ChildProcess): Promise<void> {
     // The orchestrator terminates its full child tree on SIGTERM.
     child.kill('SIGTERM');
     const forceKillTimeout = setNodeTimeout(() => {
-      if (!hasExited(child)) child.kill('SIGKILL');
+      if (!hasExited(child)) {
+        child.kill('SIGKILL');
+      }
     }, 15_000) as unknown as NodeJS.Timeout;
     forceKillTimeout.unref();
   });
@@ -58,7 +60,9 @@ async function waitForAppSurface(appUrl: string): Promise<void> {
         // shell instead references hashed bundles under `/_expo`. Accept
         // either; an error page or a bare Next proxy response (which can
         // still carry an `/app/` link) matches neither.
-        if (extractExpoWebEntryBundleSource(html) !== null || html.includes('/_expo')) return;
+        if (extractExpoWebEntryBundleSource(html) !== null || html.includes('/_expo')) {
+          return;
+        }
         lastFailure = 'HTML shell missing the Expo entry reference';
       } else {
         lastFailure = `HTTP ${response.status}`;

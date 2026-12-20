@@ -38,8 +38,9 @@ describe('native test account workflow boundary', () => {
   });
 
   it('pins actions and checks out only the immutable dispatched commit without persisted credentials', () => {
-    for (const step of job.steps.filter((entry) => entry.uses))
+    for (const step of job.steps.filter((entry) => entry.uses)) {
       expect(step.uses).toMatch(/^[\w-]+\/[\w-]+@[a-f0-9]{40}$/);
+    }
     expect(job.steps[0].with).toEqual({ ref: '${{ github.sha }}', 'persist-credentials': false });
   });
 
@@ -59,7 +60,9 @@ describe('native test account workflow boundary', () => {
       'secrets.SCREENSHOT_USER_PASSWORD',
     ]);
     expect(job.steps[sealIndex].run).toBe('vp exec tsx scripts/seal-native-test-account.ts');
-    for (const step of job.steps.filter((_, index) => index !== sealIndex)) expect(step.env).toBeUndefined();
+    for (const step of job.steps.filter((_, index) => index !== sealIndex)) {
+      expect(step.env).toBeUndefined();
+    }
   });
 
   it('uploads only the ciphertext path under the existing seven-day policy without publisher commands', () => {

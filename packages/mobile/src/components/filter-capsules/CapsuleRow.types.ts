@@ -106,6 +106,12 @@ export type MenuCapsule = CapsuleBase & {
    */
   optionStyle?: 'picker' | 'commands';
   actions?: readonly CapsuleMenuAction[];
+  /**
+   * iOS: a trailing chevron, with the resting label in the label colour rather
+   * than a filter's off grey. For a menu that picks what the screen shows
+   * (Discover's scope), so it reads as a control, not a filter that is off.
+   */
+  chevron?: boolean;
 };
 
 /** An on/off filter. Tap flips it; VoiceOver hears a toggle that is on or off. */

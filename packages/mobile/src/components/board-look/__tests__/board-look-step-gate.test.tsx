@@ -24,7 +24,9 @@ const supportCtrl = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   answer(value: boolean) {
     supportCtrl.value = value;
-    for (const listener of supportCtrl.listeners) listener();
+    for (const listener of supportCtrl.listeners) {
+      listener();
+    }
   },
 }));
 

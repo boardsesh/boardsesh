@@ -168,7 +168,9 @@ function parseCsvRows(csv: string): string[][] {
     }
 
     if ((char === '\n' || char === '\r') && !inQuotes) {
-      if (char === '\r' && nextChar === '\n') index += 1;
+      if (char === '\r' && nextChar === '\n') {
+        index += 1;
+      }
       row.push(cell);
       rows.push(row);
       row = [];
@@ -180,7 +182,9 @@ function parseCsvRows(csv: string): string[][] {
   }
 
   row.push(cell);
-  if (row.some((value) => value.trim() !== '') || rows.length === 0) rows.push(row);
+  if (row.some((value) => value.trim() !== '') || rows.length === 0) {
+    rows.push(row);
+  }
   return rows;
 }
 
@@ -189,7 +193,9 @@ function findColumnIndexes(row: string[]): MoonBoardColumnIndexes | null {
   const indexes: MoonBoardColumnIndexes = {};
   for (const [column, aliases] of Object.entries(COLUMN_ALIASES) as [MoonBoardExportColumn, readonly string[]][]) {
     const index = normalizedCells.findIndex((cell) => aliases.includes(cell));
-    if (index !== -1) indexes[column] = index;
+    if (index !== -1) {
+      indexes[column] = index;
+    }
   }
 
   const hasRequiredColumns = REQUIRED_COLUMNS.every((column) => indexes[column] != null);
@@ -213,15 +219,25 @@ function isValidUtf8(bytes: Uint8Array): boolean {
   while (index < bytes.length) {
     const leadByte = bytes[index];
     let continuationCount: number;
-    if (leadByte < 0x80) continuationCount = 0;
-    else if (leadByte >= 0xc2 && leadByte <= 0xdf) continuationCount = 1;
-    else if (leadByte >= 0xe0 && leadByte <= 0xef) continuationCount = 2;
-    else if (leadByte >= 0xf0 && leadByte <= 0xf4) continuationCount = 3;
-    else return false;
+    if (leadByte < 0x80) {
+      continuationCount = 0;
+    } else if (leadByte >= 0xc2 && leadByte <= 0xdf) {
+      continuationCount = 1;
+    } else if (leadByte >= 0xe0 && leadByte <= 0xef) {
+      continuationCount = 2;
+    } else if (leadByte >= 0xf0 && leadByte <= 0xf4) {
+      continuationCount = 3;
+    } else {
+      return false;
+    }
 
-    if (index + continuationCount >= bytes.length && continuationCount > 0) return false;
+    if (index + continuationCount >= bytes.length && continuationCount > 0) {
+      return false;
+    }
     for (let offset = 1; offset <= continuationCount; offset += 1) {
-      if ((bytes[index + offset] & 0xc0) !== 0x80) return false;
+      if ((bytes[index + offset] & 0xc0) !== 0x80) {
+        return false;
+      }
     }
     index += continuationCount + 1;
   }
@@ -234,7 +250,9 @@ function isValidUtf8(bytes: Uint8Array): boolean {
  * would turn into replacement characters under a plain UTF-8 read.
  */
 export function decodeMoonBoardExportBytes(bytes: Uint8Array): string {
-  if (isValidUtf8(bytes)) return new TextDecoder('utf-8').decode(bytes);
+  if (isValidUtf8(bytes)) {
+    return new TextDecoder('utf-8').decode(bytes);
+  }
 
   let decoded = '';
   for (const byte of bytes) {
@@ -253,9 +271,13 @@ function parseRequiredInteger(value: string, field: string, lineNumber: number):
 
 function parseOptionalRating(value: string, lineNumber: number): number | null {
   const trimmedValue = value.trim();
-  if (!trimmedValue) return null;
+  if (!trimmedValue) {
+    return null;
+  }
   const rating = parseRequiredInteger(trimmedValue, 'rating', lineNumber);
-  if (rating === 0) return null;
+  if (rating === 0) {
+    return null;
+  }
   if (rating < 1 || rating > 5) {
     throw new Error(`invalid_rating_line_${lineNumber}`);
   }
@@ -267,18 +289,26 @@ function parseOptionalInteger(value: string, field: string, lineNumber: number):
 }
 
 function parseAngle(configuration: string, lineNumber: number): number | undefined {
-  if (!configuration) return undefined;
+  if (!configuration) {
+    return undefined;
+  }
   // "40° MoonBoard", "25 degrees", or a bare "40". The degree sign is often
   // mangled by the export's encoding, so only the leading number is read.
   const match = configuration.match(/^\D*(\d{1,2})(?!\d)/);
-  if (!match) throw new Error(`invalid_angle_line_${lineNumber}`);
+  if (!match) {
+    throw new Error(`invalid_angle_line_${lineNumber}`);
+  }
   return Number(match[1]);
 }
 
 function parseBenchmark(value: string): boolean | undefined {
   const normalizedValue = value.toLowerCase();
-  if (['true', 'yes', 'y', '1'].includes(normalizedValue)) return true;
-  if (['false', 'no', 'n', '0'].includes(normalizedValue)) return false;
+  if (['true', 'yes', 'y', '1'].includes(normalizedValue)) {
+    return true;
+  }
+  if (['false', 'no', 'n', '0'].includes(normalizedValue)) {
+    return false;
+  }
   return undefined;
 }
 
@@ -324,11 +354,17 @@ function buildPreview(data: StrippedMoonBoardExportData): MoonBoardExportPreview
     const triesLabel = normalizeTriesLabel(row.tries);
     if (classification.status === 'attempt') {
       attempts += 1;
-      if (triesLabel === 'project') projects += 1;
-      if (triesLabel === 'fail') fails += 1;
+      if (triesLabel === 'project') {
+        projects += 1;
+      }
+      if (triesLabel === 'fail') {
+        fails += 1;
+      }
     } else {
       sends += 1;
-      if (classification.status === 'flash') flashes += 1;
+      if (classification.status === 'flash') {
+        flashes += 1;
+      }
     }
   }
 
@@ -354,7 +390,9 @@ export function parseMoonBoardExportCsv(csv: string): ParsedMoonBoardExportResul
   let columns: MoonBoardColumnIndexes | null = null;
   for (let rowIndex = 0; rowIndex < rows.length && !columns; rowIndex += 1) {
     columns = findColumnIndexes(rows[rowIndex]);
-    if (columns) headerIndex = rowIndex;
+    if (columns) {
+      headerIndex = rowIndex;
+    }
   }
   if (!columns) {
     throw new Error('missing_moonboard_log_header');
@@ -372,7 +410,9 @@ export function parseMoonBoardExportCsv(csv: string): ParsedMoonBoardExportResul
   const logs: MoonBoardExportLogRow[] = [];
   for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex];
-    if (row.every((value) => value.trim() === '')) continue;
+    if (row.every((value) => value.trim() === '')) {
+      continue;
+    }
 
     const lineNumber = rowIndex + 1;
     const problemId = parseOptionalInteger(cellAt(row, columns.problemId), 'problem_id', lineNumber);
@@ -388,10 +428,18 @@ export function parseMoonBoardExportCsv(csv: string): ParsedMoonBoardExportResul
     const rating = parseOptionalRating(cellAt(row, columns.rating), lineNumber);
     const date = cellAt(row, columns.date);
 
-    if (problemId == null && !name) throw new Error(`missing_problem_line_${lineNumber}`);
-    if (!grade) throw new Error(`missing_grade_line_${lineNumber}`);
-    if (!tries) throw new Error(`missing_tries_line_${lineNumber}`);
-    if (!date) throw new Error(`missing_date_line_${lineNumber}`);
+    if (problemId == null && !name) {
+      throw new Error(`missing_problem_line_${lineNumber}`);
+    }
+    if (!grade) {
+      throw new Error(`missing_grade_line_${lineNumber}`);
+    }
+    if (!tries) {
+      throw new Error(`missing_tries_line_${lineNumber}`);
+    }
+    if (!date) {
+      throw new Error(`missing_date_line_${lineNumber}`);
+    }
 
     logs.push({
       lineNumber,

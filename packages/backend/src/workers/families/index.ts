@@ -19,9 +19,12 @@ import { kilterUserSyncFamily } from './kilter-user-sync';
 import { providerRoutineCycleFamily } from './provider-routine-cycle';
 import { auroraSharedSyncFamily } from './aurora-shared-sync';
 import { kilterCatalogSyncFamily } from './kilter-catalog-sync';
+import { quantumCatalogSyncFamily } from './quantum-catalog-sync';
 import { moonBoardLocationsSyncFamily } from './moonboard-locations-sync';
 import { climbStatsSelfHealFamily } from './climb-stats-self-heal';
 import { userDataExportFamily } from './user-data-export';
+import { integrationExportFamily } from './integration-export';
+import { stravaRevocationFamily } from './strava-revocation';
 import { sprayWallArtFamily } from './spray-wall-art';
 import { sprayWallHealthFamily } from './spray-wall-health';
 import { communityMonthlyStatsFamily } from './community-monthly-stats';
@@ -48,9 +51,12 @@ const FAMILY_MODULES = {
   'provider-routine-cycle': providerRoutineCycleFamily,
   'aurora-shared-sync': auroraSharedSyncFamily,
   'kilter-catalog-sync': kilterCatalogSyncFamily,
+  'quantum-catalog-sync': quantumCatalogSyncFamily,
   'moonboard-locations-sync': moonBoardLocationsSyncFamily,
   'climb-stats-self-heal': climbStatsSelfHealFamily,
   'user-data-export': userDataExportFamily,
+  'integration-export': integrationExportFamily,
+  'strava-revocation': stravaRevocationFamily,
   'spray-wall-art': sprayWallArtFamily,
   'spray-wall-health': sprayWallHealthFamily,
   'community-monthly-stats': communityMonthlyStatsFamily,
@@ -68,7 +74,9 @@ export function findFamily(name: string): BackgroundJobFamilyModule | undefined 
 
 export function requireFamily(name: string): BackgroundJobFamilyModule {
   const family = registry.get(name);
-  if (!family) throw new Error('UNKNOWN_FAMILY');
+  if (!family) {
+    throw new Error('UNKNOWN_FAMILY');
+  }
   return family;
 }
 

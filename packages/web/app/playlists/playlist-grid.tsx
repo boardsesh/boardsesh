@@ -31,6 +31,8 @@ export default function PlaylistGrid({
             layoutId={playlist.layoutId}
             color={playlist.color ?? undefined}
             icon={playlist.icon ?? undefined}
+            // A generated list's "creator" is the system, not a climber.
+            creatorName={playlist.isGeneratedRecommendation ? null : playlist.creatorName}
             href={`${basePath}/${playlist.uuid}`}
             index={index}
             fetchPriority={index < priorityCount ? 'high' : 'auto'}

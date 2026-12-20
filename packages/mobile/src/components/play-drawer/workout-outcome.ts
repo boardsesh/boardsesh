@@ -24,7 +24,9 @@ export function workoutOutcomeAvailable(stage: Pick<WorkoutRunStage, 'pacing'> |
 
 /** The run stage a queue item belongs to, if any. */
 export function findWorkoutRunStage(run: WorkoutRun | null, queueItemUuid: string | null): WorkoutRunStage | null {
-  if (run === null || queueItemUuid === null) return null;
+  if (run === null || queueItemUuid === null) {
+    return null;
+  }
   return run.stages.find((stage) => stage.itemUuids.includes(queueItemUuid)) ?? null;
 }
 
@@ -36,7 +38,7 @@ export type WorkoutOutcomeGate = {
   committedQueueItemUuid: string | null;
   /** Signed in with an account a tick can be logged to. */
   signedIn: boolean;
-  /** The climb is on a board the climber isn't at (the switch-board gate is up). */
+  /** The climb is on a board elsewhere (the wall button says Switch to {board}). */
   boardMismatch: boolean;
   /** A draft: only its setter sees it, and it isn't a workout climb. */
   isDraft: boolean;
@@ -55,8 +57,12 @@ export function shouldShowWorkoutOutcome({
   boardMismatch,
   isDraft,
 }: WorkoutOutcomeGate): boolean {
-  if (!signedIn || boardMismatch || isDraft) return false;
-  if (displayedQueueItemUuid === null || displayedQueueItemUuid !== committedQueueItemUuid) return false;
+  if (!signedIn || boardMismatch || isDraft) {
+    return false;
+  }
+  if (displayedQueueItemUuid === null || displayedQueueItemUuid !== committedQueueItemUuid) {
+    return false;
+  }
   return workoutOutcomeAvailable(findWorkoutRunStage(run, committedQueueItemUuid));
 }
 

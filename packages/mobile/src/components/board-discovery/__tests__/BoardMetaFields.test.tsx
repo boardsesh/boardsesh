@@ -89,7 +89,9 @@ vi.mock('../../SwitchRow', () => ({
         'data-value': String(!!value),
         'data-disabled': String(!!disabled),
         onClick: () => {
-          if (!disabled) onValueChange?.(!value);
+          if (!disabled) {
+            onValueChange?.(!value);
+          }
         },
       }),
     ]),
@@ -98,7 +100,6 @@ vi.mock('../../Button', () => ({
   Button: ({ title, loading }: { title: string; loading?: boolean }) =>
     createElement('button', { 'data-loading': String(!!loading) }, title),
 }));
-vi.mock('../GymPickerSheet', () => ({}));
 vi.mock('../../SegmentedControl', () => ({
   SegmentedControl: ({
     options,

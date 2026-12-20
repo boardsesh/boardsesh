@@ -75,10 +75,17 @@
     "headline": "Una app para\ntus plafones",
     "description": "Un logbook para todos tus plafones."
   },
-  "storeCrew": {
-    "headline": "Tu grupo.\nUna cola.",
-    "description": "Añadid bloques juntos y elegid el siguiente.",
-    "emphasis": "cola."
+  "storePresence": {
+    "headline": "¿Qué bloque está iluminado?",
+    "description": "Mira quién lo iluminó y qué bloques hubo antes."
+  },
+  "storeProjects": {
+    "headline": "Guarda tus proyectos",
+    "description": "Crea una lista de bloques para tu próxima sesión."
+  },
+  "storeWorkout": {
+    "headline": "Crea un entrenamiento para tu sesión",
+    "description": "Elige tu grado y entrena con pirámides o 4×4."
   },
   "storeSpray": {
     "headline": "Tu Spraywall,\ntambién.",
@@ -160,9 +167,19 @@
     "description": "Y tus encadenes de Kilter, Tension, MoonBoard.",
     "emphasis": "mismo logbook"
   },
-  "cppSprayProjects": {
-    "headline": "Vuelve a tus\nproyectos",
-    "description": "Bloques trabajados que aún no has encadenado."
+  "cppReel": {
+    "headline": "Pegatinas\npara tus reels",
+    "description": "Comparte tu reel con Boardsesh. Toca el bloque para vincular tu beta.",
+    "emphasis": "para tus reels"
+  },
+  "cppLinkBeta": {
+    "headline": "Tu beta\nen el bloque",
+    "description": "Comparte tu reel con Boardsesh y toca el bloque que has encadenado.",
+    "emphasis": "en el bloque"
+  },
+  "cppPlaylist": {
+    "headline": "Dale al play",
+    "description": "Guarda tus proyectos en una playlist y escálalos en orden."
   },
   "cppSpraySetting": {
     "headline": "Monta en tu\nmuro de spray",

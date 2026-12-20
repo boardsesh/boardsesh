@@ -101,7 +101,9 @@ function rows() {
 }
 function rowOfKind(key: string, kind: string) {
   const row = rows().find((candidate) => candidate.key === key);
-  if (row?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (row?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row;
 }
 const toggle = (key: string) => rowOfKind(key, 'toggle') as MoreToggleRow;
@@ -111,7 +113,9 @@ const sectionRows = (key: string) =>
 
 function renderHosted(key: string) {
   const { content } = hostedRow(key);
-  if (!isValidElement(content)) throw new Error('hosted row has no element');
+  if (!isValidElement(content)) {
+    throw new Error('hosted row has no element');
+  }
   return render(content);
 }
 function switchLabels(container: HTMLElement): string[] {

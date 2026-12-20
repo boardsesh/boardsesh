@@ -35,11 +35,15 @@ export function AppleHealthCard() {
   // it must never present the OS consent sheet (requestAuthorization would,
   // for users who haven't decided yet).
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
+    if (Platform.OS !== 'ios') {
+      return;
+    }
     let cancelled = false;
     getAppleHealthAuthorizationStatus()
       .then((status) => {
-        if (!cancelled) setDenied(status === 'denied');
+        if (!cancelled) {
+          setDenied(status === 'denied');
+        }
       })
       .catch(() => {
         // A native bridge failure here is non-fatal — leave the hint hidden
@@ -57,7 +61,9 @@ export function AppleHealthCard() {
       // and only for users who haven't decided yet (HealthKit never re-shows
       // the sheet for an already-decided type).
       setEnabled(next);
-      if (!next) return;
+      if (!next) {
+        return;
+      }
       void (async () => {
         try {
           const status = await getAppleHealthAuthorizationStatus();
@@ -78,7 +84,9 @@ export function AppleHealthCard() {
     [setEnabled],
   );
 
-  if (Platform.OS !== 'ios') return null;
+  if (Platform.OS !== 'ios') {
+    return null;
+  }
 
   return (
     <>

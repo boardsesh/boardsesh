@@ -2,11 +2,7 @@ export { searchClimbs, MAX_SEARCH_PAGE, clampSearchPage } from './search-climbs'
 export { mergeCatalogCharacteristicsSql } from './catalog-characteristics';
 export {
   createClimbFilters,
-  createPlaylistClimbFilters,
   climbTypeConditions,
-  onPlaylistActiveBoardSql,
-  playlistBoardScopeConditions,
-  PLAYLIST_FILTER_SCOPE,
   gradeValueSql,
   hiddenClimbCondition,
   holdIntegrityCondition,
@@ -21,16 +17,20 @@ export {
   PERSONAL_GRADE_MAX_ID,
   PERSONAL_GRADE_ALIAS,
 } from './create-climb-filters';
+export type { PersonalGradeScope, PersonalGradeSubquery, PersonalGradeJoinTarget } from './create-climb-filters';
+export {
+  createPlaylistClimbFilters,
+  onPlaylistActiveBoardSql,
+  playlistBoardScopeConditions,
+  PLAYLIST_FILTER_SCOPE,
+} from './playlist-climb-filters';
 export type {
-  PersonalGradeScope,
-  PersonalGradeSubquery,
-  PersonalGradeJoinTarget,
   PlaylistActiveBoard,
   PlaylistClimbFilters,
   PlaylistFilterParamKey,
   PlaylistFilterParams,
   PlaylistFilterScope,
-} from './create-climb-filters';
+} from './playlist-climb-filters';
 export { climbSortColumns, directedSortSql, randomSortKeySql, type ClimbSortColumnOptions } from './sort-expressions';
 export {
   boardClimbStatsAtSetAngle,
@@ -48,6 +48,13 @@ export { getClimbStars } from './climb-stars';
 export { realBenchmarkCondition } from './benchmark';
 export { getGradeLabel } from './grade-lookup';
 export { populateDenormalizedColumns } from './populate-denormalized-columns';
+export { quantumCatalogClimbCondition } from './quantum-catalog-ownership';
+export {
+  hidesWithdrawnClimbsBoardCondition,
+  unavailableCatalogClimbBoardCondition,
+  unavailableCatalogClimbCondition,
+  withdrawnCatalogClimbCondition,
+} from './withdrawn-catalog-climbs';
 export { getSetterStats } from './setter-stats';
 export { getHoldHeatmapData, normalizeHoldHeatmapRow } from './hold-heatmap';
 export type { HoldHeatmapData } from './hold-heatmap';

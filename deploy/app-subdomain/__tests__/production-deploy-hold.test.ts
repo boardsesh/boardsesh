@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 // Guards the APP_WEB_DEPLOY_HOLD freeze on `deploy-app-web` in
 // .github/workflows/production-deploy.yml — the job that ships this directory's
@@ -20,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 
 const WORKFLOW_PATH = resolve(import.meta.dirname, '..', '..', '..', '.github', 'workflows', 'production-deploy.yml');
 const workflow = readFileSync(WORKFLOW_PATH, 'utf8');
+const { jobs } = parse(workflow) as { jobs: Record<string, { if?: string; needs?: string[] }> };
 
 const HOLD_CLEAR = "vars.APP_WEB_DEPLOY_HOLD == ''";
 const HOLD_SET = "vars.APP_WEB_DEPLOY_HOLD != ''";
@@ -33,18 +35,21 @@ const APP_CHANGED = "needs.detect-changes.outputs.app_changed == 'true'";
 function jobBlock(jobId: string): string {
   const lines = workflow.split('\n');
   const start = lines.findIndex((line) => line.trimEnd() === `  ${jobId}:`);
-  if (start === -1) throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  if (start === -1) {
+    throw new Error(`production-deploy.yml has no \`${jobId}:\` job`);
+  }
   const body: string[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (line.trim() !== '' && !line.startsWith('    ')) break;
+    if (line.trim() !== '' && !line.startsWith('    ')) {
+      break;
+    }
     body.push(line);
   }
   return body.join('\n');
 }
 
-/** The single-line job-level `if:` expression, or undefined. */
 function jobCondition(jobId: string): string | undefined {
-  return jobBlock(jobId).match(/^ {4}if: (.+)$/m)?.[1];
+  return jobs[jobId]?.if;
 }
 
 /**
@@ -58,14 +63,16 @@ function jobCondition(jobId: string): string | undefined {
 function jobRunScript(jobId: string): string {
   const block = jobBlock(jobId);
   const marker = block.indexOf('run: |');
-  if (marker === -1) throw new Error(`production-deploy.yml's \`${jobId}:\` job has no \`run: |\` step`);
+  if (marker === -1) {
+    throw new Error(`production-deploy.yml's \`${jobId}:\` job has no \`run: |\` step`);
+  }
   return block.slice(marker + 'run: |'.length);
 }
 
 describe('production-deploy.yml: the app.boardsesh.com deploy hold', () => {
   it('skips deploy-app-web while APP_WEB_DEPLOY_HOLD is set', () => {
     const condition = jobCondition('deploy-app-web');
-    expect(condition, 'deploy-app-web must carry a single-line job-level `if:`').toBeTruthy();
+    expect(condition, 'deploy-app-web must carry a job-level `if:`').toBeTruthy();
     expect(condition, 'the hold must gate the deploy').toContain(HOLD_CLEAR);
     expect(condition, 'and it must still only run when the app actually changed').toContain(APP_CHANGED);
   });
@@ -78,8 +85,8 @@ describe('production-deploy.yml: the app.boardsesh.com deploy hold', () => {
     expect(deployJob).toContain('--project-name=boardsesh-app');
     expect(deployJob).toContain('pages deploy');
     expect(
-      (workflow.match(/pages deploy/g) ?? []).length,
-      'exactly one Cloudflare Pages publish, and it must sit inside the gated job',
+      (workflow.match(/--project-name=boardsesh-app(?=\s|$)/g) ?? []).length,
+      'exactly one app Cloudflare Pages publish, and it must sit inside the gated job',
     ).toBe(1);
   });
 
@@ -103,6 +110,11 @@ describe('production-deploy.yml: the app.boardsesh.com deploy hold', () => {
     // a run the ping announces. Editing one alone opens a silent hole (held and
     // unannounced) or double-fires (deployed and announced as held).
     expect(jobCondition('deploy-app-web')?.replace(HOLD_CLEAR, HOLD_SET)).toBe(jobCondition('notify-app-web-held'));
+    // A hold suppresses preparation too, so the ping need not await it.
+    expect(jobs['notify-app-web-held'].needs).toEqual(
+      jobs['deploy-app-web'].needs?.filter((job) => job !== 'prepare-app-web'),
+    );
+    expect(jobCondition('prepare-app-web')).toContain(HOLD_CLEAR);
   });
 
   it('reports a hold in the success notification instead of "unchanged"', () => {

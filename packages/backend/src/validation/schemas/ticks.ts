@@ -46,6 +46,12 @@ export const TickStatusSchema = z.enum(['flash', 'send', 'attempt'], {
 /**
  * Save tick input validation schema
  */
+const TickReportingTimeInputSchema = z.object({
+  precision: z.enum(['instant', 'day']),
+  date: z.string().max(10).nullish(),
+  timeZone: z.string().max(96).nullish(),
+});
+
 export const SaveTickInputSchema = z
   .object({
     privacy: PrivacyPublicationInputSchema.optional(),
@@ -71,6 +77,7 @@ export const SaveTickInputSchema = z
       .string()
       .refine((value) => !Number.isNaN(new Date(value).getTime()), 'Climbed at must be a valid date')
       .refine(hasSupportedPostgresTimestampPrecision, 'Climbed at supports at most six fractional-second digits'),
+    reportingTime: TickReportingTimeInputSchema.nullish(),
     sessionId: z.string().optional(),
     layoutId: z.number().int().positive().optional(),
     sizeId: z.number().int().positive().optional(),
@@ -90,7 +97,9 @@ export const SaveTickInputSchema = z
       // records how many tries that particular log represents (e.g. 1 when the
       // user is logging a single successful action, >1 when they're
       // back-filling a redpoint that took multiple tries). Both are valid.
-      if (data.status === 'flash' && data.attemptCount !== 1) return false;
+      if (data.status === 'flash' && data.attemptCount !== 1) {
+        return false;
+      }
       return true;
     },
     { message: 'Flash requires attemptCount of 1', path: ['attemptCount'] },
@@ -271,14 +280,59 @@ export const UpdateTickInputSchema = z
         'Climbed at cannot be in the future',
       )
       .optional(),
+    reportingTime: TickReportingTimeInputSchema.nullish(),
     // The board type comes from the stored tick, so the resolver performs the
     // board-aware check after lookup.
     angle: z.number().int().min(-5).max(90).optional(),
   })
   .refine(
     (data) => {
-      if (data.status === 'flash' && data.attemptCount !== undefined && data.attemptCount !== 1) return false;
+      if (data.status === 'flash' && data.attemptCount !== undefined && data.attemptCount !== 1) {
+        return false;
+      }
       return true;
     },
     { message: 'Flash requires attemptCount of 1', path: ['attemptCount'] },
   );
+
+/**
+ * `profileSummary` input. The builders would read a malformed month as the
+ * current one; a client sending one has a bug, so it is rejected here instead.
+ * `timeZone` follows `CrewFeedInput.timeZone`: any string up to 64 characters,
+ * and an unknown zone reads as UTC. It never reaches Postgres (the summary is
+ * bucketed in JavaScript), so no `pg_timezone_names` check is needed.
+ */
+export const ProfileSummaryInputSchema = z.object({
+  period: z.enum(['month', 'year', 'allTime']),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM')
+    .nullish(),
+  year: z.number().int().min(1970).max(9999).nullish(),
+  boardType: BoardNameSchema.nullish(),
+  layoutId: z.number().int().positive().nullish(),
+  timeZone: z.string().max(64).nullish(),
+});
+
+/**
+ * `profileBenchmarks` input. Same month, year and zone rules as
+ * `ProfileSummaryInputSchema`. A setup names one board, layout and angle; a
+ * board with no list there answers with no setup rather than an error.
+ */
+export const ProfileBenchmarksInputSchema = z.object({
+  boardType: BoardNameSchema.nullish(),
+  layoutId: z.number().int().positive().nullish(),
+  setup: z
+    .object({
+      boardType: BoardNameSchema,
+      layoutId: z.number().int().positive(),
+      angle: z.number().int().min(0).max(90),
+    })
+    .nullish(),
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM')
+    .nullish(),
+  year: z.number().int().min(1970).max(9999).nullish(),
+  timeZone: z.string().max(64).nullish(),
+});

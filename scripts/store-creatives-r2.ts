@@ -35,16 +35,22 @@ export interface CreativeObject {
 }
 
 function record(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid creative manifest object');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('Invalid creative manifest object');
+  }
   return input as Record<string, unknown>;
 }
 function textField(input: unknown): string {
-  if (typeof input !== 'string' || !input) throw new Error('Invalid creative manifest string');
+  if (typeof input !== 'string' || !input) {
+    throw new Error('Invalid creative manifest string');
+  }
   return input;
 }
 function hashField(input: unknown): string {
   const hash = textField(input);
-  if (!SHA256.test(hash)) throw new Error('Invalid creative SHA256');
+  if (!SHA256.test(hash)) {
+    throw new Error('Invalid creative SHA256');
+  }
   return hash;
 }
 export function sha256Creative(bytes: Uint8Array): string {
@@ -55,8 +61,9 @@ export function creativeObjectKey(
   sha: string,
   extension: string,
 ): string {
-  if (!SHA256.test(sha) || !['mp4', 'png', 'jpg', 'json', 'zip'].includes(extension))
+  if (!SHA256.test(sha) || !['mp4', 'png', 'jpg', 'json', 'zip'].includes(extension)) {
     throw new Error('Invalid creative object identity');
+  }
   return `${prefix}/${sha}.${extension}`;
 }
 function creativePath(file: string, variant: string, locale: string, extension: string): string {
@@ -73,12 +80,15 @@ function creativePath(file: string, variant: string, locale: string, extension: 
 }
 export function parseCreativeManifest(input: unknown): CreativeManifest {
   const manifest = record(input);
-  if (manifest.schemaVersion !== 1 || 'release' in manifest) throw new Error('Unsupported creative manifest schema');
+  if (manifest.schemaVersion !== 1 || 'release' in manifest) {
+    throw new Error('Unsupported creative manifest schema');
+  }
   if (
     manifest.marketingVersion !== undefined &&
     (typeof manifest.marketingVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(manifest.marketingVersion))
-  )
+  ) {
     throw new Error('Invalid creative marketing version');
+  }
   const storage = record(manifest.storage);
   const baseUrl = new URL(textField(storage.baseUrl));
   if (
@@ -89,8 +99,9 @@ export function parseCreativeManifest(input: unknown): CreativeManifest {
     baseUrl.search ||
     baseUrl.hash ||
     baseUrl.pathname !== '/'
-  )
+  ) {
     throw new Error('Invalid creative storage');
+  }
   const locales: Record<string, string[]> = {};
   for (const [locale, storeLocales] of Object.entries(record(manifest.locales))) {
     if (
@@ -98,27 +109,35 @@ export function parseCreativeManifest(input: unknown): CreativeManifest {
       !Array.isArray(storeLocales) ||
       !storeLocales.length ||
       storeLocales.some((item) => typeof item !== 'string' || !item)
-    )
+    ) {
       throw new Error('Invalid creative locales');
+    }
     locales[locale] = storeLocales as string[];
   }
-  if (Object.keys(locales).length !== 4) throw new Error('Creative manifest needs all four app locales');
+  if (Object.keys(locales).length !== 4) {
+    throw new Error('Creative manifest needs all four app locales');
+  }
   const variants: CreativeManifest['variants'] = {};
   for (const [variant, inputConfig] of Object.entries(record(manifest.variants))) {
-    if (!['default', 'kilter', 'tension', 'moonboard', 'spray'].includes(variant))
+    if (!['default', 'kilter', 'tension', 'moonboard', 'spray'].includes(variant)) {
       throw new Error('Invalid creative variant');
+    }
     const config = record(inputConfig);
-    if (!Array.isArray(config.assets) || !(config.cpp === null || typeof config.cpp === 'string'))
+    if (!Array.isArray(config.assets) || !(config.cpp === null || typeof config.cpp === 'string')) {
       throw new Error('Invalid creative variant configuration');
+    }
     const identities = new Set<string>();
     const assets = config.assets.map((inputAsset): CreativeAsset => {
       const asset = record(inputAsset);
       const locale = textField(asset.locale);
-      if (!(locale in locales) || !['header', 'search-results'].includes(textField(asset.placement)))
+      if (!(locale in locales) || !['header', 'search-results'].includes(textField(asset.placement))) {
         throw new Error('Invalid creative asset identity');
+      }
       const placement = asset.placement as CreativeAsset['placement'];
       const identity = `${locale}/${placement}`;
-      if (identities.has(identity)) throw new Error(`Duplicate creative asset ${variant}/${identity}`);
+      if (identities.has(identity)) {
+        throw new Error(`Duplicate creative asset ${variant}/${identity}`);
+      }
       identities.add(identity);
       const result: CreativeAsset = {
         locale,
@@ -138,7 +157,9 @@ export function parseCreativeManifest(input: unknown): CreativeManifest {
     });
     variants[variant] = { cpp: config.cpp as string | null, assets };
   }
-  if (Object.keys(variants).length !== 5) throw new Error('Creative manifest needs all five variants');
+  if (Object.keys(variants).length !== 5) {
+    throw new Error('Creative manifest needs all five variants');
+  }
   return {
     schemaVersion: 1,
     ...(manifest.marketingVersion ? { marketingVersion: manifest.marketingVersion as string } : {}),
@@ -149,10 +170,16 @@ export function parseCreativeManifest(input: unknown): CreativeManifest {
 }
 /** `all`, one variant, or a comma list; each name must exist and appear once. */
 export function selectCreativeVariants(manifest: CreativeManifest, variant = 'all'): string[] {
-  if (variant === 'all') return Object.keys(manifest.variants);
+  if (variant === 'all') {
+    return Object.keys(manifest.variants);
+  }
   const selected = variant.split(',');
-  if (selected.some((name) => !manifest.variants[name])) throw new Error('Unknown creative variant');
-  if (new Set(selected).size !== selected.length) throw new Error('Repeated creative variant');
+  if (selected.some((name) => !manifest.variants[name])) {
+    throw new Error('Unknown creative variant');
+  }
+  if (new Set(selected).size !== selected.length) {
+    throw new Error('Repeated creative variant');
+  }
   return selected;
 }
 const searchEntries = (manifest: CreativeManifest | undefined, variant: string): CreativeAsset[] =>
@@ -173,25 +200,33 @@ export function readySearchVariants(manifest: CreativeManifest, previous?: Creat
   const locales = Object.keys(manifest.locales);
   const ready = changedSearchVariants(previous, manifest).flatMap((variant) => {
     const assets = searchEntries(manifest, variant);
-    if (!assets.length) return [];
+    if (!assets.length) {
+      return [];
+    }
     if (
       assets.length !== locales.length ||
       locales.some((locale) => assets.filter((asset) => asset.locale === locale).length !== 1) ||
       assets.some((asset) => !asset.poster || !asset.posterSha256)
-    )
+    ) {
       throw new Error(`${variant} needs four search videos with posters before promotion`);
+    }
     return [variant];
   });
-  if (ready.length && !manifest.marketingVersion)
+  if (ready.length && !manifest.marketingVersion) {
     throw new Error('Merged video manifest needs its reviewed marketingVersion');
+  }
   return ready;
 }
 export function creativeObjects(manifest: CreativeManifest, variant = 'all', placement = 'all'): CreativeObject[] {
-  if (!['all', 'search', 'header'].includes(placement)) throw new Error('Unknown creative placement');
+  if (!['all', 'search', 'header'].includes(placement)) {
+    throw new Error('Unknown creative placement');
+  }
   const objects = new Map<string, CreativeObject>();
   for (const name of selectCreativeVariants(manifest, variant)) {
     for (const asset of manifest.variants[name].assets) {
-      if (placement !== 'all' && asset.placement !== (placement === 'search' ? 'search-results' : 'header')) continue;
+      if (placement !== 'all' && asset.placement !== (placement === 'search' ? 'search-results' : 'header')) {
+        continue;
+      }
       const entries = [
         { file: asset.file, sha256: asset.sha256, extension: asset.placement === 'header' ? 'png' : 'mp4' },
         { file: asset.provenance, sha256: asset.provenanceSha256, extension: 'json' },
@@ -199,19 +234,25 @@ export function creativeObjects(manifest: CreativeManifest, variant = 'all', pla
       ];
       for (const entry of entries) {
         const previous = objects.get(entry.file);
-        if (previous && previous.sha256 !== entry.sha256) throw new Error('Conflicting creative destination');
+        if (previous && previous.sha256 !== entry.sha256) {
+          throw new Error('Conflicting creative destination');
+        }
         objects.set(entry.file, entry);
       }
     }
   }
-  if (!objects.size) throw new Error('No finalized creative assets selected');
+  if (!objects.size) {
+    throw new Error('No finalized creative assets selected');
+  }
   return [...objects.values()];
 }
 export function createStoreCreativesClient(environment: NodeJS.ProcessEnv = process.env): S3Client {
   function required(suffix: string): string {
     const name = `STORE_CREATIVES_R2_${suffix}`;
     const setting = environment[name];
-    if (!setting) throw new Error(`Missing ${name}`);
+    if (!setting) {
+      throw new Error(`Missing ${name}`);
+    }
     return setting;
   }
   const endpoint = required('AWS_ENDPOINT_URL');
@@ -225,8 +266,9 @@ export function createStoreCreativesClient(environment: NodeJS.ProcessEnv = proc
     endpointUrl.pathname !== '/' ||
     endpointUrl.search ||
     endpointUrl.hash
-  )
+  ) {
     throw new Error('STORE_CREATIVES_R2_AWS_ENDPOINT_URL must be the HTTPS R2 account endpoint');
+  }
   return new S3Client({
     endpoint,
     region: 'auto',
@@ -249,8 +291,9 @@ export function createCreativeStore(client: S3Client, bucket = STORE_CREATIVES_B
         return true;
       } catch (error) {
         const failure = error as { $metadata?: { httpStatusCode?: number }; name?: string };
-        if (failure.$metadata?.httpStatusCode === 404 || failure.name === 'NotFound' || failure.name === 'NoSuchKey')
+        if (failure.$metadata?.httpStatusCode === 404 || failure.name === 'NotFound' || failure.name === 'NoSuchKey') {
           return false;
+        }
         throw error;
       }
     },
@@ -277,7 +320,9 @@ export function createCreativeStore(client: S3Client, bucket = STORE_CREATIVES_B
     },
     async get(key) {
       const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-      if (!response.Body) throw new Error(`Empty R2 response for ${key}`);
+      if (!response.Body) {
+        throw new Error(`Empty R2 response for ${key}`);
+      }
       return response.Body.transformToByteArray();
     },
   };
@@ -298,27 +343,36 @@ export async function runCreativeStorage(options: {
   if (
     options.action === 'fetch' &&
     (output === root || relative(output, root) === '' || !relative(output, root).startsWith('..'))
-  )
+  ) {
     throw new Error('Fetch output must not contain the repository root');
+  }
   let changed = 0;
   // Validate every local input before publishing anything.
   const localBytes = new Map<string, Uint8Array>();
   if (options.action === 'upload-candidates') {
     for (const object of objects) {
       const source = realpathSync(join(root, object.file));
-      if (!source.startsWith(`${realpathSync(root)}${sep}`)) throw new Error('Creative source escapes repository');
+      if (!source.startsWith(`${realpathSync(root)}${sep}`)) {
+        throw new Error('Creative source escapes repository');
+      }
       const bytes = readFileSync(source);
-      if (sha256Creative(bytes) !== object.sha256) throw new Error(`Creative SHA256 mismatch: ${object.file}`);
+      if (sha256Creative(bytes) !== object.sha256) {
+        throw new Error(`Creative SHA256 mismatch: ${object.file}`);
+      }
       localBytes.set(object.file, bytes);
     }
   }
-  if (options.dryRun && options.action !== 'promote') return { objects: objects.length, changed: 0 };
+  if (options.dryRun && options.action !== 'promote') {
+    return { objects: objects.length, changed: 0 };
+  }
   try {
     for (const object of objects) {
       const candidate = creativeObjectKey('candidates', object.sha256, object.extension);
       const approved = creativeObjectKey('approved', object.sha256, object.extension);
       if (options.action === 'upload-candidates') {
-        if (await options.store.head(candidate)) continue;
+        if (await options.store.head(candidate)) {
+          continue;
+        }
         await options.store.put(
           candidate,
           localBytes.get(object.file)!,
@@ -326,31 +380,44 @@ export async function runCreativeStorage(options: {
             'application/octet-stream',
         );
       } else if (options.action === 'promote') {
-        if (await options.store.head(approved)) continue;
-        if (!(await options.store.head(candidate)))
+        if (await options.store.head(approved)) {
+          continue;
+        }
+        if (!(await options.store.head(candidate))) {
           throw new Error(`Candidate expired or missing: ${candidate}; regenerate this train's videos before merging.`);
-        if (options.dryRun) continue;
+        }
+        if (options.dryRun) {
+          continue;
+        }
         await options.store.copy(candidate, approved);
       } else {
         const bytes = await options.store.get(approved);
-        if (sha256Creative(bytes) !== object.sha256) throw new Error(`Creative SHA256 mismatch: ${approved}`);
+        if (sha256Creative(bytes) !== object.sha256) {
+          throw new Error(`Creative SHA256 mismatch: ${approved}`);
+        }
         const destination = join(output, object.file.slice(`${CREATIVE_ROOT}/`.length));
         let ancestor = dirname(destination);
-        while (!existsSync(ancestor) && !lstatExists(ancestor)) ancestor = dirname(ancestor);
+        while (!existsSync(ancestor) && !lstatExists(ancestor)) {
+          ancestor = dirname(ancestor);
+        }
         if (
           realpathSync(ancestor) !== ancestor ||
           (lstatExists(destination) && lstatSync(destination).isSymbolicLink())
-        )
+        ) {
           throw new Error('Creative destination follows a symlink');
+        }
         mkdirSync(dirname(destination), { recursive: true });
-        if (!realpathSync(dirname(destination)).startsWith(`${realpathSync(output)}${sep}`))
+        if (!realpathSync(dirname(destination)).startsWith(`${realpathSync(output)}${sep}`)) {
           throw new Error('Creative destination escapes output');
+        }
         writeFileSync(destination, bytes);
       }
       changed++;
     }
   } catch (error) {
-    if (options.action === 'fetch') rmSync(output, { recursive: true, force: true });
+    if (options.action === 'fetch') {
+      rmSync(output, { recursive: true, force: true });
+    }
     throw error;
   }
   return { objects: objects.length, changed };
@@ -360,16 +427,19 @@ function lstatExists(path: string): boolean {
     lstatSync(path);
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
     throw error;
   }
 }
 async function main(): Promise<void> {
   const [action, ...args] = process.argv.slice(2).filter((argument) => argument !== '--');
-  if (!['upload-candidates', 'promote', 'fetch', 'ready-search-variants'].includes(action))
+  if (!['upload-candidates', 'promote', 'fetch', 'ready-search-variants'].includes(action)) {
     throw new Error(
       'Usage: store-creatives-r2.ts upload-candidates|promote|fetch --manifest PATH [--root PATH] [--output PATH] [--variant all|NAME[,NAME...]] [--placement all|search|header] [--dry-run] | ready-search-variants [--manifest PATH] [--previous PATH]',
     );
+  }
   const flags = new Map<string, string>();
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
@@ -382,8 +452,9 @@ async function main(): Promise<void> {
       !args[index + 1] ||
       args[index + 1].startsWith('--') ||
       flags.has(flag)
-    )
+    ) {
       throw new Error(`Invalid argument ${flag}`);
+    }
     flags.set(flag, args[++index]);
   }
   const manifest = parseCreativeManifest(
@@ -419,8 +490,9 @@ async function main(): Promise<void> {
     ),
   );
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   });
+}

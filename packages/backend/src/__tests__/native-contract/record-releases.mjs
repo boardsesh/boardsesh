@@ -44,37 +44,58 @@ function read(ref, path) {
 }
 function record(ref, path, modules) {
   const source = read(ref, path);
-  if (source === null) return null;
+  if (source === null) {
+    return null;
+  }
   const sha256 = digest(source);
   blobs.set(sha256, source);
   modules[path] = { sha256, gitBlob: git('rev-parse', `${ref}:${path}`).trim() };
   return source;
 }
 function resolve(ref, from, specifier) {
-  if (specifier === '@boardsesh/analytics') return 'packages/shared/analytics/src/account-creation.ts';
-  if (specifier === '@boardsesh/shared-schema/client-identity') return 'packages/shared-schema/src/client-identity.ts';
-  if (specifier === '@boardsesh/watch-pairing') return 'packages/shared/watch-pairing/src/index.ts';
-  if (!specifier.startsWith('.')) return null;
+  if (specifier === '@boardsesh/analytics') {
+    return 'packages/shared/analytics/src/account-creation.ts';
+  }
+  if (specifier === '@boardsesh/shared-schema/client-identity') {
+    return 'packages/shared-schema/src/client-identity.ts';
+  }
+  if (specifier === '@boardsesh/watch-pairing') {
+    return 'packages/shared/watch-pairing/src/index.ts';
+  }
+  if (!specifier.startsWith('.')) {
+    return null;
+  }
   const base = posix.normalize(posix.join(posix.dirname(from), specifier));
   return [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((path) => read(ref, path) !== null) ?? null;
 }
 function captureGraph(ref, path, modules, visiting = new Set()) {
-  if (visiting.has(path)) return;
+  if (visiting.has(path)) {
+    return;
+  }
   visiting.add(path);
   const source = record(ref, path, modules);
-  if (source === null || boundaryPaths.some((suffix) => path.endsWith(suffix))) return;
+  if (source === null || boundaryPaths.some((suffix) => path.endsWith(suffix))) {
+    return;
+  }
   const parsed = parseSync(path, source);
-  if (parsed.errors.length) throw new Error('Released source did not parse');
+  if (parsed.errors.length) {
+    throw new Error('Released source did not parse');
+  }
   for (const node of parsed.program.body) {
     if (
       node.type !== 'ImportDeclaration' &&
       node.type !== 'ExportNamedDeclaration' &&
       node.type !== 'ExportAllDeclaration'
-    )
+    ) {
       continue;
-    if (!node.source || node.importKind === 'type' || node.exportKind === 'type') continue;
+    }
+    if (!node.source || node.importKind === 'type' || node.exportKind === 'type') {
+      continue;
+    }
     const next = resolve(ref, path, node.source.value);
-    if (next) captureGraph(ref, next, modules, visiting);
+    if (next) {
+      captureGraph(ref, next, modules, visiting);
+    }
   }
 }
 function providerEvidence(ref, modules) {
@@ -89,7 +110,9 @@ function providerEvidence(ref, modules) {
   )?.declaration;
   const callbacks = {};
   for (const statement of declaration?.body?.body ?? []) {
-    if (statement.type !== 'VariableDeclaration') continue;
+    if (statement.type !== 'VariableDeclaration') {
+      continue;
+    }
     for (const variable of statement.declarations) {
       if (variable.id.type === 'Identifier' && callbackNames.has(variable.id.name)) {
         callbacks[variable.id.name] = { start: statement.start, end: statement.end };
@@ -106,13 +129,15 @@ function providerEvidence(ref, modules) {
       node.type === 'ExportNamedDeclaration' &&
       node.declaration?.type === 'FunctionDeclaration' &&
       node.declaration.id?.name === 'clearUserData'
-    )
+    ) {
       clearFunction = { start: node.start, end: node.end };
+    }
     if (
       node.type === 'VariableDeclaration' &&
       node.declarations.some((item) => item.id?.name === 'USER_DATA_TABLES_TO_CLEAR')
-    )
+    ) {
       clearTables = { start: node.start, end: node.end };
+    }
   }
   let checkpointPath;
   let clearCheckpointFunction;
@@ -121,7 +146,9 @@ function providerEvidence(ref, modules) {
       'packages/shared/offline-sync/src/sync/checkpoints.ts',
       'packages/mobile/src/sync/checkpoints.ts',
     ].find((candidate) => read(ref, candidate) !== null);
-    if (!checkpointPath) throw new Error('Frozen checkpoint module missing');
+    if (!checkpointPath) {
+      throw new Error('Frozen checkpoint module missing');
+    }
     captureGraph(ref, checkpointPath, modules);
     const checkpointSource = read(ref, checkpointPath);
     const checkpointAst = parseSync(checkpointPath, checkpointSource);
@@ -131,7 +158,9 @@ function providerEvidence(ref, modules) {
         node.declaration?.type === 'FunctionDeclaration' &&
         node.declaration.id?.name === 'deleteUserCheckpoints',
     );
-    if (!checkpointDeclaration) throw new Error('Frozen checkpoint cleanup function missing');
+    if (!checkpointDeclaration) {
+      throw new Error('Frozen checkpoint cleanup function missing');
+    }
     clearCheckpointFunction = { start: checkpointDeclaration.start, end: checkpointDeclaration.end };
   }
   return {
@@ -149,13 +178,18 @@ const releases = git('tag', '-l', 'release/*')
   .split('\n')
   .flatMap((tag) => {
     const match = /^release\/(android|ios)-v(\d+\.\d+\.\d+)-([a-f0-9]+)$/.exec(tag);
-    if (!match || !versions.has(match[2])) return [];
+    if (!match || !versions.has(match[2])) {
+      return [];
+    }
     const modules = {};
-    for (const seed of seeds) captureGraph(tag, `packages/mobile/src/lib/${seed}`, modules);
+    for (const seed of seeds) {
+      captureGraph(tag, `packages/mobile/src/lib/${seed}`, modules);
+    }
     record(tag, 'packages/mobile/src/hooks/use-native-oauth-sign-in.ts', modules);
     const evidence = providerEvidence(tag, modules);
-    if (match[2].startsWith('2.2.') && Object.keys(evidence.callbacks).length !== callbackNames.size)
+    if (match[2].startsWith('2.2.') && Object.keys(evidence.callbacks).length !== callbackNames.size) {
       throw new Error('Legacy provider callback coverage incomplete');
+    }
     return [
       {
         tag,
@@ -170,8 +204,9 @@ const releases = git('tag', '-l', 'release/*')
 if (
   releases.filter((release) => release.platform === 'android').length !== 11 ||
   releases.filter((release) => release.platform === 'ios').length !== 9
-)
+) {
   throw new Error('Supported release inventory changed; review it explicitly');
+}
 const garmin = [
   {
     name: 'main-before-g2',
@@ -200,11 +235,15 @@ const garmin = [
   },
 ].map(({ name, commit, paths }) => {
   const modules = {};
-  for (const path of paths) record(commit, `garmin/source/${path}`, modules);
+  for (const path of paths) {
+    record(commit, `garmin/source/${path}`, modules);
+  }
   return { name, commit: git('rev-parse', `${commit}^{commit}`).trim(), modules };
 });
 mkdirSync(`${fixtureDirectory}/sources`, { recursive: true });
-for (const [sha256, source] of blobs) writeFileSync(`${fixtureDirectory}/sources/${sha256}.txt`, source);
+for (const [sha256, source] of blobs) {
+  writeFileSync(`${fixtureDirectory}/sources/${sha256}.txt`, source);
+}
 writeFileSync(
   `${fixtureDirectory}/releases.json`,
   JSON.stringify(

@@ -152,8 +152,11 @@ export async function sendCncPackReadyEmail(
       ),
       text: `${licenseeName}, the build plans for your ${boardLabel} are ready — DXFs for every panel, printable PDFs, a bill of materials and the build notes.\n\nDownload: ${orderUrl}\n\nLicence: ${licenceId}`,
     };
-    if (options.bounded) await sendBoundedCncNotification(mail);
-    else await getTransporter().sendMail(mail);
+    if (options.bounded) {
+      await sendBoundedCncNotification(mail);
+    } else {
+      await getTransporter().sendMail(mail);
+    }
     return true;
   } catch (error) {
     logger.warn('[cnc-email] Failed to send the pack-ready email:', error instanceof Error ? error.message : error);
@@ -172,7 +175,7 @@ export type SendCncPackFailedAdminEmailInput = {
 };
 
 /**
- * Tell Boardsesh a paid pack gave up.
+ * Tell Boardsesh a manufacturing pack gave up.
  *
  * This is the one mail that carries generator internals, and it is why the
  * buyer's `errorMessage` can stay a fixed public string: somebody has already
@@ -195,11 +198,11 @@ export async function sendCncPackFailedAdminEmail(
       to: ADMIN_NOTIFICATION_EMAIL,
       subject: headerSafe(`CNC pack generation failed: ${licenceId}`),
       html: shell(
-        'A paid build pack failed to generate',
+        'A build pack failed to generate',
         `
         <p style="color: ${emailColors.textPrimary}; font-size: 16px; line-height: 1.5;">
           <strong>${safeLicence}</strong> (order ${String(orderId)}) gave up after ${String(attempts)} attempts.
-          The buyer has paid and is waiting.
+          The builder is waiting for their files.
         </p>
         <p style="color: ${emailColors.textSecondary}; font-size: 15px; line-height: 1.5;">
           Wall: ${safeBoard}<br />
@@ -212,8 +215,11 @@ export async function sendCncPackFailedAdminEmail(
       ),
       text: `${licenceId} (order ${String(orderId)}) failed after ${String(attempts)} attempts.\n\nWall: ${boardLabel}\nBuyer: ${licenseeEmail}\n\nLast error: ${lastError ?? 'no error recorded'}\n\n${orderUrl}`,
     };
-    if (options.bounded) await sendBoundedCncNotification(mail);
-    else await getTransporter().sendMail(mail);
+    if (options.bounded) {
+      await sendBoundedCncNotification(mail);
+    } else {
+      await getTransporter().sendMail(mail);
+    }
     return true;
   } catch (error) {
     logger.warn(

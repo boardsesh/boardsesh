@@ -133,9 +133,19 @@ vi.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { formattedCount?: string; direction?: string; status?: string }) => {
-      if (key === 'sends' && options?.formattedCount) return `${options.formattedCount} sends`;
-      if (key === 'mobile.climbRow.directionStatus' && options) return `${options.direction}: ${options.status}`;
+    t: (
+      key: string,
+      options?: { formattedCount?: string; direction?: string; status?: string; original?: string; mirror?: string },
+    ) => {
+      if (key === 'sends' && options?.formattedCount) {
+        return `${options.formattedCount} sends`;
+      }
+      if (key === 'mobile.climbRow.directionStatus' && options) {
+        return `${options.direction}: ${options.status}`;
+      }
+      if (key === 'mobile.climbRow.directionStatusPair' && options) {
+        return `${options.original}. ${options.mirror}.`;
+      }
       return key;
     },
   }),
@@ -336,11 +346,15 @@ const sent: StatusEntry = { status: 'send', is_ascent: true, tries: 2, is_mirror
 function setLogbook(entries: Record<string, StatusEntry[]>) {
   const logbook: Logbook = { logbookByClimbAngle: new Map(Object.entries(entries)) };
   live.logbook.current = logbook;
-  for (const listener of live.logbook.listeners) listener();
+  for (const listener of live.logbook.listeners) {
+    listener();
+  }
 }
 
 function store(display: ClimbRowDisplay) {
-  for (const fieldId of CLIMB_ROW_FIELD_IDS) setClimbRowField(fieldId, display[fieldId]);
+  for (const fieldId of CLIMB_ROW_FIELD_IDS) {
+    setClimbRowField(fieldId, display[fieldId]);
+  }
 }
 
 /**
@@ -354,10 +368,18 @@ function outline(container: HTMLElement): string[] {
       '[data-thumbnail], [data-variant], [data-icon], [data-testid], [data-native-climb-menu="icon"]',
     ),
   ].flatMap((node) => {
-    if (node.hasAttribute('data-thumbnail')) return ['thumbnail'];
-    if (node.getAttribute('data-native-climb-menu') === 'icon') return ['native-menu:more'];
-    if (node.hasAttribute('data-icon')) return [`icon:${node.getAttribute('data-icon')}`];
-    if (node.hasAttribute('data-testid')) return [`#${node.getAttribute('data-testid')}`];
+    if (node.hasAttribute('data-thumbnail')) {
+      return ['thumbnail'];
+    }
+    if (node.getAttribute('data-native-climb-menu') === 'icon') {
+      return ['native-menu:more'];
+    }
+    if (node.hasAttribute('data-icon')) {
+      return [`icon:${node.getAttribute('data-icon')}`];
+    }
+    if (node.hasAttribute('data-testid')) {
+      return [`#${node.getAttribute('data-testid')}`];
+    }
     const variant = node.getAttribute('data-variant');
     const text = node.textContent ?? '';
     return variant === 'footnote' ? text.split(' · ').map((token) => `footnote:${token}`) : [`${variant}:${text}`];
@@ -376,7 +398,9 @@ function textColumnOf(container: HTMLElement): Element {
   // A resolved climb's name sits in a line of its own, beside its glyphs. The
   // placeholder for an unresolved one is a bare name in the column.
   const column = styleOf(nameLine).flexDirection === 'row' ? nameLine?.parentElement : nameLine;
-  if (!column) throw new Error('The row drew no text column');
+  if (!column) {
+    throw new Error('The row drew no text column');
+  }
   return column;
 }
 
@@ -384,8 +408,12 @@ function textColumnOf(container: HTMLElement): Element {
 function linesOf(container: HTMLElement): string[] {
   return [...textColumnOf(container).children].map((line) => {
     const testID = line.getAttribute('data-testid');
-    if (testID) return `#${testID}`;
-    if (line.matches(NAME) || line.querySelector(NAME)) return 'name';
+    if (testID) {
+      return `#${testID}`;
+    }
+    if (line.matches(NAME) || line.querySelector(NAME)) {
+      return 'name';
+    }
     return `${line.getAttribute('data-variant')}:${line.textContent}`;
   });
 }
@@ -614,10 +642,11 @@ describe('the sent mark switch', () => {
       'footnote:12 sends',
       'footnote:4.5★',
       'footnote:setterx',
+      // The glyph pair: a silent caption2 strut holds the line, then original, mirror marker, mirror.
+      `caption2:\u00A0`,
       'icon:tick.outline',
-      'caption2:mobile.logbook.originalTag',
+      'icon:mirror.fill',
       'icon:tick.outline',
-      'caption2:mobile.logbook.mirroredTag',
       'title3:V4',
     ]);
 
@@ -796,8 +825,11 @@ describe('accessible names and drag-row geometry', () => {
 
     expect(container.querySelector(NAME)?.getAttribute('data-lines')).toBe(expectedLines);
     const reserved = styleOf(container.querySelector(NAME)).minHeight;
-    if (minHeight === undefined) expect(reserved).toBeUndefined();
-    else expect(reserved).toBeCloseTo(minHeight, 6);
+    if (minHeight === undefined) {
+      expect(reserved).toBeUndefined();
+    } else {
+      expect(reserved).toBeCloseTo(minHeight, 6);
+    }
   });
 
   // Android reports any fontScale, 1.3 included, and its Text has no ramp: the name
@@ -814,8 +846,11 @@ describe('accessible names and drag-row geometry', () => {
 
       expect(container.querySelector(NAME)?.getAttribute('data-lines')).toBe(expectedLines);
       const reserved = styleOf(container.querySelector(NAME)).minHeight;
-      if (minHeight === undefined) expect(reserved).toBeUndefined();
-      else expect(reserved).toBeCloseTo(minHeight, 6);
+      if (minHeight === undefined) {
+        expect(reserved).toBeUndefined();
+      } else {
+        expect(reserved).toBeCloseTo(minHeight, 6);
+      }
     },
   );
 
@@ -1020,20 +1055,19 @@ describe('a row without a thumbnail', () => {
 
       expect(linesOf(container)).toEqual(before);
       const filled = container.querySelector('[data-testid="climb-row-personal-line"]');
-      // Both directions, side by side on the one line, each still spoken in full.
+      // Both directions as one glyph pair on the one line, spoken in full as one element.
       expect(styleOf(filled)).toMatchObject({ flexDirection: 'row', alignItems: 'center', minHeight: 12 });
       expect(styleOf(filled)).toEqual(styleOf(personalLine));
-      expect(filled?.children).toHaveLength(2);
-      expect([...(filled?.children ?? [])].map((status) => status.getAttribute('aria-label'))).toEqual([
-        'mobile.logbook.originalTag: mobile.climbRow.ascentStatus.send',
-        'mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.send',
-      ]);
-      // Neither label may wrap, or the line would grow.
+      expect(filled?.getAttribute('aria-label')).toBe(
+        'mobile.logbook.originalTag: mobile.climbRow.ascentStatus.send. mobile.logbook.mirroredTag: mobile.climbRow.ascentStatus.send.',
+      );
       expect(
-        [...(filled?.querySelectorAll('[data-variant="caption2"]') ?? [])].map((label) =>
-          label.getAttribute('data-lines'),
-        ),
-      ).toEqual(['1', '1']);
+        [...(filled?.querySelectorAll('[data-icon]') ?? [])].map((icon) => icon.getAttribute('data-icon')),
+      ).toEqual(['tick.outline', 'mirror.fill', 'tick.outline']);
+      // No words drawn; the only caption2 is the silent one-line strut, so the line cannot grow.
+      expect(
+        [...(filled?.querySelectorAll('[data-variant="caption2"]') ?? [])].map((label) => label.textContent),
+      ).toEqual([BLANK]);
     });
 
     it('holds the same line with only one direction climbed', () => {
@@ -1057,7 +1091,7 @@ describe('a row without a thumbnail', () => {
       expect(suppressed.container.querySelector('[data-testid="climb-row-personal-line"]')).toBeNull();
     });
 
-    it('stacks a mirror board’s directions beside a thumbnail, as before, and holds nothing', () => {
+    it('draws a mirror board’s glyph pair beside a thumbnail, and holds nothing', () => {
       const { container } = render(<ClimbListItemContent climb={climb} {...tension} />);
       expect(container.querySelector('[data-testid="climb-row-personal-line"]')).toBeNull();
       expect(linesOf(container)).toEqual(['name', 'footnote:12 sends · 4.5★ · setterx']);

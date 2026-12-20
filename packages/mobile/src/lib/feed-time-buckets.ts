@@ -28,7 +28,9 @@ type IdentifiableSession = { sessionId: string };
 export function dedupeSessionsById<TSession extends IdentifiableSession>(sessions: TSession[]): TSession[] {
   const byId = new Map<string, TSession>();
   for (const session of sessions) {
-    if (!byId.has(session.sessionId)) byId.set(session.sessionId, session);
+    if (!byId.has(session.sessionId)) {
+      byId.set(session.sessionId, session);
+    }
   }
   return [...byId.values()];
 }
@@ -54,9 +56,13 @@ export function bucketSessionsByRecency<TSession extends RecencySession>(
 
   for (const session of sorted) {
     const at = tickTimeMs(session.lastTickAt);
-    if (at >= startOfToday) grouped.today.push(session);
-    else if (at >= sevenDaysAgo) grouped.thisWeek.push(session);
-    else grouped.earlier.push(session);
+    if (at >= startOfToday) {
+      grouped.today.push(session);
+    } else if (at >= sevenDaysAgo) {
+      grouped.thisWeek.push(session);
+    } else {
+      grouped.earlier.push(session);
+    }
   }
 
   return BUCKET_ORDER.filter((bucket) => grouped[bucket].length > 0).map((bucket) => ({

@@ -23,7 +23,7 @@ export const HELP_SHOT_MANIFEST_PATH = resolve(REPO_ROOT, 'docs/marketing/help-s
 /** Human-readable twin of the manifest — the table a PR reviewer clicks through. */
 export const HELP_SHOT_INDEX_PATH = resolve(REPO_ROOT, 'docs/marketing/help-screenshots.md');
 /** Where `help:convert-shots` writes the webp assets the help page actually ships. */
-export const HELP_WEBP_DIR = resolve(REPO_ROOT, 'packages/web/public/images/help');
+export const HELP_WEBP_DIR = resolve(REPO_ROOT, 'packages/docs/media/images/help');
 
 /**
  * The capture → shipped-asset mapping, in Maestro capture order. This is the
@@ -57,6 +57,16 @@ export const HELP_SHOTS = [
   { capture: '12-preview', asset: 'preview' },
   { capture: '15-board-lighting', asset: 'board-lighting' },
 ] as const;
+
+/** Marketing still uses these captures; all help-only stills belong to docs. */
+const SHARED_HELP_SHOTS = new Set(['logbook', 'live-sessions']);
+
+export function helpShotOutputPath(asset: string): string {
+  const directory = SHARED_HELP_SHOTS.has(asset)
+    ? resolve(REPO_ROOT, 'packages/web/public/images/help')
+    : HELP_WEBP_DIR;
+  return resolve(directory, `${asset}.webp`);
+}
 
 /** Sharp settings are fixed by prior art — see docs/design/marketing-campaign-assets.md. */
 export const HELP_WEBP_RESIZE = { height: 1600, withoutEnlargement: true } as const;
@@ -102,7 +112,9 @@ export function helpCaptureName(filename: string): string {
 
 /** Guards against uploading a truncated or half-written Maestro capture. */
 export function assertPngBytes(filename: string, bytes: Buffer): void {
-  if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) throw new Error(`Not a PNG help capture: ${filename}`);
+  if (!bytes.subarray(0, 8).equals(PNG_MAGIC)) {
+    throw new Error(`Not a PNG help capture: ${filename}`);
+  }
 }
 
 export function helpShotAsset(capture: string): string | undefined {
@@ -148,24 +160,37 @@ export function parseHelpShotArgs(argv: readonly string[]): HelpShotArgs {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     // `vp run <task> -- --flag` forwards the separator itself; drop it.
-    if (argument === '--') continue;
-    if (argument === '--help' || argument === '-h') return { inputDir, dryRun, help: true };
-    if (argument === '--dry-run') dryRun = true;
-    else if (argument === '--input') {
+    if (argument === '--') {
+      continue;
+    }
+    if (argument === '--help' || argument === '-h') {
+      return { inputDir, dryRun, help: true };
+    }
+    if (argument === '--dry-run') {
+      dryRun = true;
+    } else if (argument === '--input') {
       const value = argv[index + 1];
-      if (!value || value.startsWith('-')) throw new Error('--input needs a directory');
+      if (!value || value.startsWith('-')) {
+        throw new Error('--input needs a directory');
+      }
       inputDir = resolve(value);
       index += 1;
-    } else if (argument.startsWith('-')) throw new Error(`Unknown option: ${argument}`);
+    } else if (argument.startsWith('-')) {
+      throw new Error(`Unknown option: ${argument}`);
+    }
     // A bare positional is the capture directory, so the common override stays
     // `vp run help:convert-shots -- some/dir` with no flag to remember.
-    else inputDir = resolve(argument);
+    else {
+      inputDir = resolve(argument);
+    }
   }
   return { inputDir, dryRun, help: false };
 }
 
 function readLinks(): Record<string, HelpShotLink> {
-  if (!existsSync(HELP_SHOT_MANIFEST_PATH)) return {};
+  if (!existsSync(HELP_SHOT_MANIFEST_PATH)) {
+    return {};
+  }
   const parsed: unknown = JSON.parse(readFileSync(HELP_SHOT_MANIFEST_PATH, 'utf8'));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid help screenshot manifest');
@@ -209,8 +234,9 @@ function renderIndex(links: Record<string, HelpShotLink>): string {
     'objects are retained, and content-hashed keys keep shared links stable.',
     '',
     '`vp run help:convert-shots` turns the same directory into',
-    '`packages/web/public/images/help/<name>.webp`. It requires the complete set and',
-    'names every absent capture rather than shipping a short one.',
+    '`packages/docs/media/images/help/<name>.webp`. Shared `logbook.webp` and',
+    '`live-sessions.webp` stay in www. It requires the complete set and names every',
+    'absent capture rather than shipping a short one.',
     '',
     'Gestures a still cannot teach — a long press, a swipe, a drag across the board —',
     'ship as short silent screen recordings instead, through a separate pipeline:',

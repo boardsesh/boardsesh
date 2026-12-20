@@ -24,6 +24,8 @@ const getPreference = vi.hoisted(() => vi.fn(async (_key: string): Promise<numbe
 const setPreference = vi.hoisted(() => vi.fn(async (_key: string, _value: number) => {}));
 
 vi.mock('react-native', () => ({
+  Platform: { OS: 'web' },
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },

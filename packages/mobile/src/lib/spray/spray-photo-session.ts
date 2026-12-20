@@ -7,12 +7,15 @@ export type SprayPhotoSession = {
   fullScreenRail?: ReactNode;
   overlayTools?: ReactNode;
   accessoryTools?: ReactNode;
+  fullScreenDialog?: ReactNode;
 };
 const entries = new Map<string, { snapshot: SprayPhotoSession; onClose: () => void }>();
 const listeners = new Set<() => void>();
 let nextId = 0;
 const notify = () => {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 };
 export function createSprayPhotoSession(snapshot: SprayPhotoSession, onClose: () => void): string {
   const id = String(++nextId);

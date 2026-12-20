@@ -53,7 +53,9 @@ function collectStrings(node: unknown, prefix: string, file: string, into: Catal
     into.push({ file, keyPath: prefix, value: node });
     return;
   }
-  if (node === null || typeof node !== 'object') return;
+  if (node === null || typeof node !== 'object') {
+    return;
+  }
   for (const [key, child] of Object.entries(node)) {
     collectStrings(child, prefix ? `${prefix}.${key}` : key, file, into);
   }
@@ -129,6 +131,7 @@ describe('Spanish gym terminology', () => {
     const byPath = new Map(spanishStrings.map((entry) => [`${entry.file}:${entry.keyPath}`, entry.value]));
 
     expect(byPath.get('boards.json:gymEntity.follow.entityLabel')).toBe('rocódromo');
-    expect(byPath.get('kiosk.json:gymPage.claimTitle')).toBe('¿Es tuyo este rocódromo?');
+    // "Run this gym?" since the claim prompts became one question (#8043).
+    expect(byPath.get('kiosk.json:gymPage.claimTitle')).toBe('¿Gestionas este rocódromo?');
   });
 });

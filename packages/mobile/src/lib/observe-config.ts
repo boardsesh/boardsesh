@@ -109,16 +109,26 @@ export function buildObserveConfig(overrides: ObserveRuntimeOverrides = {}): Obs
  * and silently disabling collection for everyone.
  */
 export function parseObserveSampleRate(raw: unknown): number {
-  if (typeof raw === 'number') return clampSampleRate(raw);
-  if (typeof raw !== 'string') return OBSERVE_DEFAULT_SAMPLE_RATE;
+  if (typeof raw === 'number') {
+    return clampSampleRate(raw);
+  }
+  if (typeof raw !== 'string') {
+    return OBSERVE_DEFAULT_SAMPLE_RATE;
+  }
 
   return clampSampleRate(Number.parseFloat(raw.trim()));
 }
 
 function clampSampleRate(value: number): number {
-  if (!Number.isFinite(value)) return OBSERVE_DEFAULT_SAMPLE_RATE;
-  if (value < 0) return 0;
-  if (value > 1) return 1;
+  if (!Number.isFinite(value)) {
+    return OBSERVE_DEFAULT_SAMPLE_RATE;
+  }
+  if (value < 0) {
+    return 0;
+  }
+  if (value > 1) {
+    return 1;
+  }
   return value;
 }
 
@@ -134,7 +144,9 @@ export function resolveObserveDispatchEnabled(raw: unknown): boolean {
 
 /** Permit JS dispatch only for an explicit first-party endpoint in app configuration. */
 export function isFirstPartyObserveEndpointConfigured(candidate: unknown): boolean {
-  if (typeof candidate !== 'string') return false;
+  if (typeof candidate !== 'string') {
+    return false;
+  }
   try {
     const endpoint = new URL(candidate);
     return (

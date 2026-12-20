@@ -157,9 +157,9 @@ export function HeaderStatusCapsule({
       {children}
     </View>
   );
-  const capsuleContent = (
-    <>
-      {background ? (
+  const resolveCapsuleContent = () => {
+    if (background) {
+      return (
         <View
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
@@ -168,9 +168,16 @@ export function HeaderStatusCapsule({
         >
           {background.content}
         </View>
-      ) : showsGlass ? null : (
-        <View pointerEvents="none" style={glassTintStyle} />
-      )}
+      );
+    }
+    if (showsGlass) {
+      return null;
+    }
+    return <View pointerEvents="none" style={glassTintStyle} />;
+  };
+  const capsuleContent = (
+    <>
+      {resolveCapsuleContent()}
       {mainTarget}
     </>
   );
@@ -201,12 +208,13 @@ export function HeaderStatusCapsule({
     );
   }
 
-  if (showsGlass)
+  if (showsGlass) {
     return (
       <View style={styles.glassWrapper} onLayout={onLayout}>
         {surface}
       </View>
     );
+  }
 
   return (
     <Animated.View

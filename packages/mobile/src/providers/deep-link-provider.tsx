@@ -63,19 +63,27 @@ type PendingBoardLink = { path: string; stashedAt: number };
 
 /** The stored link, or null when the value is not one we wrote or has expired. */
 function readPendingBoardLink(stored: string | null, nowMs: number): string | null {
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(stored);
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const { path, stashedAt } = parsed as Partial<PendingBoardLink>;
-  if (typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) return null;
+  if (typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) {
+    return null;
+  }
   const ageMs = nowMs - stashedAt;
   // A negative age is a clock that moved back; treat it as unknown, not fresh.
-  if (ageMs < 0 || ageMs > PENDING_BOARD_LINK_MAX_AGE_MS) return null;
+  if (ageMs < 0 || ageMs > PENDING_BOARD_LINK_MAX_AGE_MS) {
+    return null;
+  }
   return isBoardLinkPath(path) ? path : null;
 }
 
@@ -125,7 +133,9 @@ export function parseJoinSessionId(url: string): string | null {
     cleaned.shift();
   }
 
-  if (cleaned.length < 2 || cleaned[0] !== 'join') return null;
+  if (cleaned.length < 2 || cleaned[0] !== 'join') {
+    return null;
+  }
   const sessionId = cleaned[1];
   return isValidSessionId(sessionId) ? sessionId : null;
 }
@@ -156,7 +166,9 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
 
   const navigateToJoin = useCallback(
     (sessionId: string) => {
-      if (deferConsentDestination(`/join/${sessionId}`)) return;
+      if (deferConsentDestination(`/join/${sessionId}`)) {
+        return;
+      }
       // navigate (not push): Expo Router's built-in linking already routes a
       // tapped/launched join link to this modal when authenticated. navigate
       // reuses that existing instance (same route + params) instead of stacking
@@ -178,7 +190,9 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
       try {
         await AsyncStorage.setItem(PENDING_JOIN_KEY, sessionId);
       } catch (error) {
-        if (__DEV__) console.warn('[deep-link] failed to stash pending join', error);
+        if (__DEV__) {
+          console.warn('[deep-link] failed to stash pending join', error);
+        }
         reportHandledError(error, { tags: { source: 'deep-link', op: 'stash-pending-join' } });
       }
     },
@@ -186,7 +200,9 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   );
 
   const navigateToLegacyPreviewDestination = useCallback(() => {
-    if (!deferConsentDestination('/changelog')) router.navigate('/changelog');
+    if (!deferConsentDestination('/changelog')) {
+      router.navigate('/changelog');
+    }
   }, [router]);
 
   const handleLegacyPreview = useCallback(async () => {
@@ -197,36 +213,52 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
     try {
       await AsyncStorage.setItem(PENDING_LEGACY_PREVIEW_KEY, '1');
     } catch (error) {
-      if (__DEV__) console.warn('[deep-link] failed to stash pending legacy preview', error);
+      if (__DEV__) {
+        console.warn('[deep-link] failed to stash pending legacy preview', error);
+      }
       reportHandledError(error, { tags: { source: 'deep-link', op: 'stash-pending-legacy-preview' } });
     }
   }, [navigateToLegacyPreviewDestination]);
 
   const handleBoardLink = useCallback(async (url: string, boardPath: string, isLaunchUrl: boolean) => {
     // The browser app keeps the path itself, as `?next=` on the login URL.
-    if (RELAXES_ANONYMOUS_ROUTES) return;
+    if (RELAXES_ANONYMOUS_ROUTES) {
+      return;
+    }
     if (isLaunchUrl) {
-      if (handledLaunchBoardUrl === url) return;
+      if (handledLaunchBoardUrl === url) {
+        return;
+      }
       handledLaunchBoardUrl = url;
     }
     // Signed in: Expo Router has already opened the route.
-    if (isAuthenticatedRef.current) return;
+    if (isAuthenticatedRef.current) {
+      return;
+    }
     try {
       const pendingBoardLink: PendingBoardLink = { path: boardPath, stashedAt: Date.now() };
       await AsyncStorage.setItem(PENDING_BOARD_LINK_KEY, JSON.stringify(pendingBoardLink));
     } catch (error) {
-      if (__DEV__) console.warn('[deep-link] failed to stash pending board link', error);
+      if (__DEV__) {
+        console.warn('[deep-link] failed to stash pending board link', error);
+      }
       reportHandledError(error, { tags: { source: 'deep-link', op: 'stash-pending-board-link' } });
     }
   }, []);
 
   const handleUrl = useCallback(
     (url: string | null, isLaunchUrl: boolean) => {
-      if (!url) return;
+      if (!url) {
+        return;
+      }
       const historyExportId = parseSessionHistoryExportId(url);
       if (historyExportId) {
-        if (isLaunchUrl && handledLaunchHistoryUrl === url) return;
-        if (isLaunchUrl) handledLaunchHistoryUrl = url;
+        if (isLaunchUrl && handledLaunchHistoryUrl === url) {
+          return;
+        }
+        if (isLaunchUrl) {
+          handledLaunchHistoryUrl = url;
+        }
         if (!isAuthenticatedRef.current || !getConsentSnapshot().settled) {
           void AsyncStorage.setItem(PENDING_SESSION_HISTORY_KEY, serializePendingSessionHistory(historyExportId)).catch(
             (error: unknown) => {
@@ -240,8 +272,12 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
       }
       const workoutId = parseAppWorkoutId(url);
       if (workoutId) {
-        if (isLaunchUrl && handledLaunchWorkoutUrl === url) return;
-        if (isLaunchUrl) handledLaunchWorkoutUrl = url;
+        if (isLaunchUrl && handledLaunchWorkoutUrl === url) {
+          return;
+        }
+        if (isLaunchUrl) {
+          handledLaunchWorkoutUrl = url;
+        }
         if (!appWorkoutsEnabled) {
           void AsyncStorage.removeItem(PENDING_APP_WORKOUT_KEY).catch((error: unknown) => {
             reportHandledError(error, { tags: { source: 'deep-link', op: 'discard-disabled-partner-workout' } });
@@ -269,7 +305,9 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
         return;
       }
       const boardPath = parseBoardLinkPath(url);
-      if (boardPath) void handleBoardLink(url, boardPath, isLaunchUrl);
+      if (boardPath) {
+        void handleBoardLink(url, boardPath, isLaunchUrl);
+      }
     },
     [appWorkoutsEnabled, handleBoardLink, handleLegacyPreview, handleSessionId, router],
   );
@@ -278,7 +316,9 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void Linking.getInitialURL().then((url) => {
-      if (!cancelled) handleUrl(url, true);
+      if (!cancelled) {
+        handleUrl(url, true);
+      }
     });
     const subscription = Linking.addEventListener('url', ({ url }) => handleUrl(url, false));
     return () => {
@@ -291,16 +331,23 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   // received while signed out that we stashed above). Clears the stash on
   // consume so it fires exactly once.
   useEffect(() => {
-    if (appWorkoutsEnabled && (!isAuthenticated || !consentSettled)) return;
+    if (appWorkoutsEnabled && (!isAuthenticated || !consentSettled)) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const stored = await AsyncStorage.getItem(PENDING_APP_WORKOUT_KEY);
-      if (cancelled || !stored) return;
+      if (cancelled || !stored) {
+        return;
+      }
       await AsyncStorage.removeItem(PENDING_APP_WORKOUT_KEY);
-      if (cancelled || !appWorkoutsEnabled || !isAuthenticatedRef.current || !getConsentSnapshot().settled) return;
+      if (cancelled || !appWorkoutsEnabled || !isAuthenticatedRef.current || !getConsentSnapshot().settled) {
+        return;
+      }
       const workoutId = readPendingAppWorkout(stored);
-      if (workoutId && !deferConsentDestination(`/w/${workoutId}`))
+      if (workoutId && !deferConsentDestination(`/w/${workoutId}`)) {
         router.navigate({ pathname: '/w/[workoutId]', params: { workoutId } });
+      }
     })().catch((error: unknown) => {
       reportHandledError(error, { tags: { source: 'deep-link', op: 'replay-partner-workout' } });
     });
@@ -310,13 +357,19 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   }, [appWorkoutsEnabled, isAuthenticated, consentSettled, router]);
 
   useEffect(() => {
-    if (!isAuthenticated || !consentSettled) return;
+    if (!isAuthenticated || !consentSettled) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const stored = await AsyncStorage.getItem(PENDING_SESSION_HISTORY_KEY);
-      if (cancelled || !stored) return;
+      if (cancelled || !stored) {
+        return;
+      }
       await AsyncStorage.removeItem(PENDING_SESSION_HISTORY_KEY);
-      if (cancelled || !isAuthenticatedRef.current || !getConsentSnapshot().settled) return;
+      if (cancelled || !isAuthenticatedRef.current || !getConsentSnapshot().settled) {
+        return;
+      }
       const exportId = readPendingSessionHistory(stored);
       if (exportId && !deferConsentDestination(`/history/session/${exportId}`)) {
         router.navigate({ pathname: '/history/session/[exportId]', params: { exportId } });
@@ -330,18 +383,24 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated, consentSettled, router]);
 
   useEffect(() => {
-    if (!isAuthenticated || !consentSettled) return;
+    if (!isAuthenticated || !consentSettled) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
         const pendingSessionId = await AsyncStorage.getItem(PENDING_JOIN_KEY);
-        if (cancelled || !pendingSessionId) return;
+        if (cancelled || !pendingSessionId) {
+          return;
+        }
         await AsyncStorage.removeItem(PENDING_JOIN_KEY);
         if (isValidSessionId(pendingSessionId)) {
           navigateToJoin(pendingSessionId);
         }
       } catch (error) {
-        if (__DEV__) console.warn('[deep-link] failed to consume pending join', error);
+        if (__DEV__) {
+          console.warn('[deep-link] failed to consume pending join', error);
+        }
         reportHandledError(error, { tags: { source: 'deep-link', op: 'consume-pending-join' } });
       }
     })();
@@ -354,16 +413,24 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   // route no longer exists, so replay the safe What's New destination after
   // login. Preview selection is available from More and the user drawer.
   useEffect(() => {
-    if (!isAuthenticated || !consentSettled) return;
+    if (!isAuthenticated || !consentSettled) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       try {
         const pendingLegacyPreview = await AsyncStorage.getItem(PENDING_LEGACY_PREVIEW_KEY);
-        if (cancelled || pendingLegacyPreview !== '1') return;
+        if (cancelled || pendingLegacyPreview !== '1') {
+          return;
+        }
         await AsyncStorage.removeItem(PENDING_LEGACY_PREVIEW_KEY);
-        if (!cancelled) navigateToLegacyPreviewDestination();
+        if (!cancelled) {
+          navigateToLegacyPreviewDestination();
+        }
       } catch (error) {
-        if (__DEV__) console.warn('[deep-link] failed to consume pending legacy preview', error);
+        if (__DEV__) {
+          console.warn('[deep-link] failed to consume pending legacy preview', error);
+        }
         reportHandledError(error, { tags: { source: 'deep-link', op: 'consume-pending-legacy-preview' } });
       }
     })();
@@ -387,17 +454,25 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
     const replayed = (async (): Promise<boolean> => {
       try {
         const stored = await AsyncStorage.getItem(PENDING_BOARD_LINK_KEY);
-        if (cancelled || !stored) return false;
+        if (cancelled || !stored) {
+          return false;
+        }
         await AsyncStorage.removeItem(PENDING_BOARD_LINK_KEY);
         const boardPath = readPendingBoardLink(stored, Date.now());
-        if (!boardPath) return false;
+        if (!boardPath) {
+          return false;
+        }
         // No `cancelled` check from here: the stash is already gone, so backing
         // out now would lose the climb for good. Same as the join replay above.
         // `boardPath` is a validated app path; typed routes can't know that.
-        if (!deferConsentDestination(boardPath)) router.navigate(boardPath as Href);
+        if (!deferConsentDestination(boardPath)) {
+          router.navigate(boardPath as Href);
+        }
         return true;
       } catch (error) {
-        if (__DEV__) console.warn('[deep-link] failed to consume pending board link', error);
+        if (__DEV__) {
+          console.warn('[deep-link] failed to consume pending board link', error);
+        }
         reportHandledError(error, { tags: { source: 'deep-link', op: 'consume-pending-board-link' } });
         return false;
       }

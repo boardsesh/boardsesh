@@ -8,10 +8,32 @@ Two kinds, and they fail in different ways.
 
 **Server flags** (`SERVER_FEATURE_FLAG_KEYS`) resolve during SSR via `getServerFeatureFlag` and decide whether a route renders at all — with one off, its route is a plain `notFound()`. A client-resolved flag could not do this: by the time the browser knows the answer the HTML has already shipped.
 
-The registry holds `developer-console` for the signed-in partner console at `/developers/apps`, and `cnc-packs` for `/build-plans`. `cnc-packs` resolves with `allowAnonymous: true` so visitors can discover build packs before signing in. `/gyms` and its facet routes render for everyone; their former `gyms-directory` gate is gone. The diagnostics endpoint answers any key you name.
+The registry holds `developer-console` for the signed-in partner console at `/developers/apps`, `cnc-packs` for `/build-plans`, and `directory-reports` for the Report a problem entry points. `cnc-packs` resolves with `allowAnonymous: true` so visitors can discover build packs before signing in. `/gyms` and its facet routes render for everyone; their former `gyms-directory` gate is gone. The diagnostics endpoint answers any key you name.
 
-`developer-console` is also the one flag the backend reads: before every developer console operation it asks PostHog the same question for the same `users.id` (`packages/backend/src/auth/partner/developer-access.ts`; the key is `PARTNER_DEVELOPER_CONSOLE_FLAG` in `@boardsesh/auth-protocol`, so the two cannot drift). Target it by `distinct_id` only, never by email, a cohort or another person property: anyone holding the public project token can set those on their own person. The backend's rules are in "Who is invited" in [integration-platform.md](../integrations/integration-platform.md#what-the-backend-does-today-f12).
+`developer-console` is also one of seven flags the backend reads: before every developer console operation it asks PostHog the same question for the same `users.id` (`packages/backend/src/auth/partner/developer-access.ts`; the key is `PARTNER_DEVELOPER_CONSOLE_FLAG` in `@boardsesh/auth-protocol`, so the two cannot drift). Target it by `distinct_id` only, never by email, a cohort or another person property: anyone holding the public project token can set those on their own person. The backend's rules are in "Who is invited" in [integration-platform.md](../integrations/integration-platform.md#what-the-backend-does-today-f12).
 
+The second is `directory-reports`, the switch for Report a problem on boards and gyms. It is one answer for the whole service (PostHog evaluates it for the fixed id `system:directory-reports`, so turn it on with a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. www reads it too, for the same id (`isDirectoryReportsEnabled`, in `SERVER_FEATURE_FLAG_KEYS`), and renders the Report a problem entry points only while it is on; set the override on both the backend and the web deployment. See "The `directory-reports` flag" in [directory-reports.md](../product/directory-reports.md#the-directory-reports-flag).
+
+The third, `directory-setup-suggestions`, sits on top of it: the switch for the setup fields on "Set up wrong", and for a suggestion changing a board at a gym nobody runs. Same shape: one answer for the whole service (the fixed id `system:directory-setup-suggestions`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. Off, the backend still stores a suggestion but always sends it to review; the app and www hide the setup fields. www reads it through `isDirectorySetupSuggestionsEnabled` (in `SERVER_FEATURE_FLAG_KEYS`) on the gym page and the board list. Set the override on the backend and the web deployment alike. Turning it off leaves www list pages the CDN already cached offering the setup fields for up to a day; a suggestion sent from one is stored and goes to review, never changing the board. See "The `directory-setup-suggestions` flag" in [directory-reports.md](../product/directory-reports.md#the-directory-setup-suggestions-flag).
+
+The fourth, `developer-registration`, is the pause for new partner app registration (`packages/backend/src/services/partner-registration-flag.ts`), backend only. Same shape again: one answer for the whole service (the fixed id `system:developer-registration`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. It gates two console operations in `PARTNER_OAUTH_MODE=open`: registering an app and asking for a developer email proof; existing apps, consent, tokens and `/v1` never read it. Fail-closed is the right direction for it too: a pause is the lever for strangers misbehaving, so a PostHog outage must not reopen registration, and closing only delays new apps. That makes the flag a stage D prerequisite: in `open`, a flag PostHog does not have reads as paused. A pause nobody chose (the flag missing, no key, a bad host, no answer) logs one error per replica per hour, and boot logs the state registration starts in. In `allowlist`, PostHog is not asked and only `developer-registration=false` pauses. See "Pausing registration and banning a developer" in [integration-platform.md](../integrations/integration-platform.md#pausing-registration-and-banning-a-developer).
+
+The fifth, `moonboard-logbook-import`, opens the once-off MoonBoard logbook import (`packages/backend/src/services/moonboard-logbook-import-flag.ts`), backend and app. Same shape: one answer for the whole service (the fixed id `system:moonboard-logbook-import`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed; only a boolean `true` opens it. Closed (or with no usable `MOONBOARD_CREDENTIALS_SECRET`), `POST /api/moonboard-migration/account` and `POST /api/moonboard-migration/request` answer 503 with `code: moonboard_import_closed` before the request body is read, so no MoonBoard login is read or stored; status, cancel and unlink always answer, and every 200 answer carries `importOpen` so the app can tell. Turn it on only once the import runs. See "The app" in [moonboard-migration.md](../backend/moonboard-migration.md#the-app).
+
+The sixth, `partner-climb-images`, opens the partner climb image API (`packages/backend/src/services/partner-climb-images-flag.ts`), backend only. Same shape: one answer for the whole service (the fixed id `system:partner-climb-images`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. Off, `GET /v1/logbook/images` and every image URL it minted (`GET /v1/images/{token}.{ext}`) answer `404 not_found`, as if neither existed; the rest of `/v1` never reads it. Turning it off does not reach images the Cloudflare edge already holds: they stay served until their cache time runs out, at most a day, unless purged (see "Partner climb image cache rule" in [cloudflare.md](./cloudflare.md#partner-climb-image-cache-rule)). On is not enough by itself: an app that has not accepted the developer terms named by `PARTNER_IMAGE_TERMS_VERSION` in `@boardsesh/auth-protocol` (`2026-12-07`, the first with "Climb images") gets `403 terms_required`. See "Climb images" in [partner-api.md](../integrations/partner-api.md#climb-images).
+
+The seventh, `year-recap-push`, is the switch for the once-a-year "Your {year} on the wall is ready" push (`packages/backend/src/services/year-recap-push/flag.ts`), backend only. Same shape: one answer for the whole service (the fixed id `system:year-recap-push`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, it fails closed, and only a boolean `true` opens it. Off, the sweep reads no climber and queues nothing, and a push already queued is dropped when its turn comes; while PostHog does not answer, a queued push waits and retries instead of being dropped. Rules, the dry run and how to turn it off: [year-recap-push.md](../product/year-recap-push.md).
+
+`logbook-import-onboarding` is read per person, not per service: the backend asks PostHog for the climber's `users.id` (`createPersonServerFlag`, as `cnc-packs` does) before it queues a logbook arrival push, `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed. The app gates the screens with the same key; the backend leaves the offer, status and arrival reads ungated so a tester's in-app override works. Target it by `distinct_id` only. See [logbook-import-onboarding.md](../product/logbook-import-onboarding.md#the-flag).
+
+## Gym management is enabled by default
+
+The former `gym-kiosk` rollout flag has been retired from www. Gym editors see
+the Manage gym link and setup prompts without waiting for feature flags. The
+server and deferred interaction providers still enforce the current viewer and
+editor permissions. These entry points no longer mount a feature-flag provider.
+Keep the PostHog flag enabled while any older deployed web bundle still reads it;
+this code cleanup does not change the dashboard flag.
 
 ## How a server flag resolves
 
@@ -70,7 +92,7 @@ Read it like this:
 
 `FEATURE_FLAG_OVERRIDES` is a comma-separated list, `some-flag` (forces ON) or `some-flag=false` (forces OFF). The parser is `parseFeatureFlagOverrides` in `@boardsesh/analytics`, shared by www and the backend.
 
-**The backend reads it for `developer-console` only, and trusts an "on" only off production.** `developer-console=false` refuses every console operation in every environment, production included, so www's kill switch closes the operations with the pages. `developer-console` (on) lets every account in without PostHog only when the backend's `DATABASE_URL` is on this machine, a container or a private network; that is how backend tests, CI, the partner e2e journey and a laptop register apps. Anywhere else, whatever `SENTRY_ENVIRONMENT` or `NODE_ENV` say, the backend ignores the "on" and logs a warning once, because it would open app registration to every account. www's "on" still works in production, so it can show the console pages, but the backend then decides who registers from PostHog alone.
+**The backend's whole-service flags (`directory-reports`, `directory-setup-suggestions`, `developer-registration`, `moonboard-logbook-import`, `partner-climb-images`, `year-recap-push`) take it either way in every environment; for `developer-console` it trusts an "on" only off production.** `developer-console=false` refuses every console operation in every environment, production included, in `allowlist` mode, so www's kill switch closes the operations with the pages. In `open` mode neither service asks `developer-console`, so `developer-console=false` restricts nothing there; use `developer-registration` off to pause new registration or set the backend to `hold`. `developer-console` (on) lets every account in without PostHog only when the backend's `DATABASE_URL` is on this machine, a container or a private network; that is how backend tests, CI, the partner e2e journey and a laptop register apps. Anywhere else, whatever `SENTRY_ENVIRONMENT` or `NODE_ENV` say, the backend ignores the "on" and logs a warning once, because it would open app registration to every account. www's "on" still works in production, so it can show the console pages, but the backend then decides who registers from PostHog alone.
 
 Locally it is the only way in: the browser PostHog client refuses to initialise off a production hostname, so on localhost there is no person and nothing to evaluate against.
 
@@ -148,7 +170,42 @@ What this means for targeting:
   Target testers and staff some other way (the QA tester gate, a build property) when it must reach
   them whatever they answered, and do not target signed-out traffic by person property or cohort.
 
+## Client request bursts
+
+www and the mobile app share `createFeatureFlagRequestDeduplicator` from
+`@boardsesh/analytics`. Each SDK client holds one in-memory entry for its
+`/flags` transport. Identical requests share an in-flight response, and a
+complete successful answer can be reused for one second after it arrives.
+This removes duplicate requests queued by initialization and subscriptions;
+later subscriptions still request refreshed flags.
+
+The key includes the exact URL and rewritten request body, the selected
+account, and the effective analytics grant. Mobile also includes the full
+flag-authority snapshot, so authentication epochs and unsettled accounts
+cannot share answers. Changed inputs immediately replace the entry, including
+an account A → B → A round trip. The SDK keeps the original response request
+ID; reuse does not manufacture evidence of a newer evaluation.
+
+Failed, malformed, quota-limited and partially evaluated responses are not
+retained for subsequent calls. Capture and config requests are unaffected;
+mobile's initial `config=true` flags request remains separate from an ordinary
+flags reload. Nothing is stored on disk, no refresh timer is added, and no flag
+definition or rollout changes. A dashboard change may take up to one extra
+second to reach an otherwise identical refresh during that burst.
+
+This targets redundant API requests, which are how
+[PostHog bills feature flags](https://posthog.com/docs/feature-flags/cutting-costs).
+It does not remove flag checks or sample experiment assignments.
+
 ## Mobile flags
+
+The app keeps its own copy of the two Report a problem switches, read per climber from PostHog: `directory-reports` (`useDirectoryReportsEnabled`) and, on top of it, `directory-setup-suggestions` (`useDirectorySetupSuggestionsEnabled`): the setup menus on "Set up wrong", "Use this setup" on the review sheet and Undo on the climber-change notice. Both are positive and fail closed, so an unresolved flag shows the plain note field. The plain 100% condition that turns the server copy on turns these on too.
+
+`moonboard-logbook-import` (`useMoonBoardLogbookImportEnabled`) is the app's copy of the backend switch above, read per climber. On, a signed-in climber whose active board is a MoonBoard sees the "Bring your MoonBoard logbook, favorites and lists over" invite once, and the MoonBoard card in Connected apps offers "Bring it all over" where "Request your data" (the email to Moon Climbing) was. Positive and fail-closed: off or unresolved shows no invite and keeps the email. On is not enough by itself: the app also waits for `importOpen: true` from `GET /api/moonboard-migration/status`, so a tester override, a cohort or a partial rollout that turns the app's copy on ahead of the backend's shows nothing, records nothing and keeps the email. The plain 100% condition that opens the backend opens the app too.
+
+`logbook-import-onboarding` (`useLogbookImportOnboardingEnabled`) opens "Bring your logbook", the `/import-logbook` route: one list of Kilter, MoonBoard, Tension and the other Aurora boards, each with where its copy stands, and the sign-in or file path for each. On, Connected apps leads with a "Bring your logbook" row and the logbook's link-your-account card opens the route on the climber's board instead of Connected apps. Off or unresolved, both stay as they were and a deep link to the route lands on Connected apps. MoonBoard rows still need `moonboard-logbook-import`: with it off, the MoonBoard sign-in says copying is not switched on and sends nothing.
+
+`logbook-sessions` (epic #8761) groups the Logbook screen under the session each climb was logged in: a pinned header per session, a summary row, and the climbs in one card, under a glass large-title bar on iOS. Off or unresolved keeps the day dividers, unchanged. `logbook-grouping-kill` wins over it: with the kill switch on the screen keeps the day dividers too. Ticks with no session (Aurora imports, or a session the viewer may not open) fall into day groups with no chevron. Turning it off needs no OTA. The Profile tab's Logbook card does not read it yet.
 
 Aura GPU rendering uses `aura-gpu-enabled`. Keep the flag active: **an active 0% release condition disables every GPU surface**, including the stationary swipe carousel, without changing the selected appearance. PNG supplies the same Aura artwork. Missing flags preserve the existing Kilter Homewall path; they do not enable additional catalogue layouts. The climber's own **GPU acceleration** switch (Settings > Board, MMKV key `gpuAcceleration`, on by default) sits between the two: precedence is remote kill switch (`aura-gpu-enabled` = false), then the user switch, then the rollout. The switch can only turn the GPU off, never force it on. `useGpuClimbOverlayEnabled` is the single gate (`auraGpuRolloutEnabled` takes `userEnabled` as an explicit input), so every surface follows it. See [GPU climb overlay](../rendering/gpu-climb-overlay-experiment.md#climber-switch).
 
@@ -202,6 +259,19 @@ diagnostic) applies on native. The whole surface lives in three files:
   `useBackendOutageDetectionEnabled` and published to the store by
   `ConnectivityBridge`; the 20 s request deadline stays on either way. See
   `docs/data/offline-sync.md` → "Backend reachability".
+  `add-board-wizard` is a POSITIVE flag (read through
+  `useAddBoardWizardEnabled`, unresolved or off = off), rolled out by
+  percentage, for the add-a-board wizard: the + opens `/boards/add` ("Where's
+  the board?", then the gym map and the gym's boards, or the board type tiles,
+  then a restyled Set up), a gym page's Set up a board opens on the gym's
+  boards, first run's At home opens the type tiles, and In range's "It's my own
+  board" opens the wizard's Set up. Off, the + keeps its menu (Set up a board,
+  Add a Spraywall, Find a gym) and the builder its chips. It replaced
+  `create-board-gym-first` (about one real person ever saw it), whose catalog
+  row and hook are gone; leave that PostHog flag off and delete it once no
+  build reads it. It gates the screens only: the builder sends
+  `existingWallCheck` whatever it says, so the server's check runs either way.
+  See `docs/product/existing-wall-check.md`, "The app".
   `climb-moderation-kill` is a kill switch (read through
   `useClimbModerationEnabled`, unresolved = enabled) that takes down the whole
   community-moderation surface at once: the "Report climb" action, the More-tab
@@ -237,6 +307,18 @@ diagnostic) applies on native. The whole surface lives in three files:
   says, and so does Reduce Motion. The view stops
   drawing in the background, off screen and, for the breathing, in Low Power
   Mode. Off, the button draws exactly what it drew before.
+  `profile-summary` is a POSITIVE flag (read through `useProfileSummaryEnabled`,
+  `=== true`, unresolved or off = off, default off) for the one-scroll Profile
+  (#8682): on, the climber's own Profile tab and every other climber's profile
+  show one scroll driven by the `profileSummary` query, with the scope pop-up,
+  editable sections and a Logbook bar button (the import card at the top of
+  your own is Progress's, so it also needs `logbook-import-onboarding`); old
+  `?tab=` and `/profile/logbook` links open where that content lives now
+  (`legacy-profile-link.ts`). Off, the five sub-tabs render exactly as before
+  and none of the new queries run. The screens read it through
+  `useProfileSummaryChoice`: until this launch's `/flags` answer arrives, a
+  launch draws the Profile it drew last (kept per account, cleared at sign-out),
+  so neither one flashes before the other; with nothing kept it draws the tabs.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the
@@ -291,11 +373,10 @@ diagnostic) applies on native. The whole surface lives in three files:
   three read unresolved as enabled, and all three surfaces wait for
   `useFeatureFlagsResolved()` (at most 2 s) before they act, so a switch flipped
   in PostHog lands before the push (`QaTesterGate`, `SendRecoveryGate`) or the
-  first paint (`ConnectivityBanner`) it exists to stop. That holds on a build
-  baked with `EXPO_PUBLIC_STRAVA_INTEGRATION`
-  too: the root layout passes that env bag with `staticFlagsAreFinal={false}`,
-  because it pins only its own keys, so the resolved hook still waits for
-  PostHog. Only a test's `flags` bag counts as final on the first frame. The
+  first paint (`ConnectivityBanner`) it exists to stop. The root layout passes
+  no static bag, and a partial bag passed with `staticFlagsAreFinal={false}`
+  still waits for PostHog. Only a test's `flags` bag counts as final on the
+  first frame. The
   onboarding and board-look gates woke up in the same change but only
   evaluate and log (`Onboarding Gate Evaluated`, `Board Look Step Evaluated`).
   `first-board-picker-kill` (read through `useFirstBoardPickerEnabled`,
@@ -424,6 +505,70 @@ only on boards its `CROSS_ANGLE_STATS_BOARDS` env var names (`gateCrossAngleStat
 Raising the flag on its own changes nothing. The dev backend sets `*` in
 `packages/backend/.env.development` so a forced-on flag can still be tried locally.
 Turning a board on in production waits for the index-ordered query #5412 tracks.
+
+### Quantum Board rollout
+
+`quantum-board` is a positive web/mobile rollout flag, off by default. Only an explicit
+boolean `true` offers Quantum Board in catalogue discovery, the board builder,
+saved/offline board lists, Home board choices, scan results, and gym rosters.
+Wall Finder hides its type chip, board rows, and gym type labels while disabled. Missing, unresolved, false, or invalid values keep
+it hidden. Public compatibility lists and directory filters use the same shared policy;
+server rendering resolves it for the admitted viewer (anonymous visitors included).
+The common catalogue boundary owns the policy, so rows and renderers
+need no board-specific flag checks. A selected setup cannot be submitted after
+the flag turns off.
+
+Testers can enable **Quantum Board** in Settings → Developer → Feature Flags.
+The [PostHog flag](https://us.posthog.com/project/412845/feature-flags/1109454)
+is disabled with 0% rollout. The shared eWalls catalogue worker is independent
+of this visibility flag.
+
+`quantum-board` is the first board launch flag, and the mechanism is not
+Quantum's: see the next section.
+
+### Board launch flags live in the capability table
+
+Whether a board is released is two optional fields on its row in
+`CAPABILITIES_BY_BOARD` (`packages/shared/board-config/src/board-capabilities.ts`):
+
+- `launchFlag`: the PostHog key that gates the board. Absent, everyone sees the
+  board. Present, only an explicit boolean `true` shows it. A multivariate
+  string never opens it, in the browser, on mobile or in server rendering
+  (`isBoardLaunchFlag`).
+- `isConfigReleased({ layoutId, sizeId, setIds? })`: which setups have shipped.
+  Absent, every setup in the catalogue is released. This is not a rollout
+  switch. An unreleased setup stays hidden with the flag on, and the backend
+  refuses it. Quantum's row releases four of its five models (not the Belay
+  Board), on its one hold set.
+
+Everything else reads the row through `@boardsesh/board-config/visibility`:
+
+- `isBoardTypeVisible` and `isBoardConfigVisible` (flags + release) at every
+  place that offers, opens or selects a board.
+- `isBoardConfigReleased` (release only, no flags) on the backend: the climb
+  read (`getClimbByUuid`) and the climb search validation. The setup cascade
+  (`getBoardLayouts`, `getBoardSizesForLayoutId`, `getBoardSetsForLayoutAndSize`,
+  `getDefaultBoardSizeForLayout`) offers only released setups the same way.
+- `getBoardLaunchFlags()`: every launch flag in the table. Web's
+  `FEATURE_FLAG_KEYS` and `SERVER_FEATURE_FLAG_KEYS`, web's server-side
+  `getBoardVisibilityFlags`, and mobile's `useIsBoardTypeVisible` /
+  `useIsBoardConfigVisible` read all of them, so none of these lists a board.
+
+To put a new board behind a launch flag:
+
+1. Set `launchFlag` (and `isConfigReleased` if only part of the board ships) on
+   its row. Spell the key once, as a constant next to the row, as
+   `QUANTUM_BOARD_FLAG` is.
+2. Add a mobile catalogue entry in `FEATURE_FLAG_DEFINITIONS` with that
+   constant as the key, so testers get a switch. A flag missing from the
+   catalogue is never read from PostHog, and
+   `feature-flag-rows.test.ts` fails until it is there.
+3. Create the PostHog flag, off, as a plain boolean flag.
+
+Launching the board removes `launchFlag` and the catalogue entry;
+`isConfigReleased` stays until every setup has shipped. Board-specific rules
+that are not about release (a board's own per-field setup validation, its BLE,
+its catalogue importer) still name the board where they live.
 
 ### Spray walls are enabled by default
 

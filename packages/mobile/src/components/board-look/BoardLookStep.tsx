@@ -103,7 +103,9 @@ export function BoardLookStep({
   }, []);
 
   const heroThumb = useMemo(() => {
-    if (previewSlotHeight <= 0) return null;
+    if (previewSlotHeight <= 0) {
+      return null;
+    }
     // No description under a hero card, so nothing to reserve for one.
     const caption = captionBlockHeight(captionLineHeights('hero', textStyles), fontScale, 0);
     return resolveHeroThumb({
@@ -153,7 +155,9 @@ export function BoardLookStep({
   /** Resolve, unless something already has. */
   const resolve = useCallback(
     (outcome: 'saved' | 'customized' | 'skipped', option: BoardLookOptionId | null) => {
-      if (resolvedRef.current) return;
+      if (resolvedRef.current) {
+        return;
+      }
       resolvedRef.current = true;
       report(outcome, option);
     },
@@ -177,7 +181,9 @@ export function BoardLookStep({
   }, []);
 
   const handleSave = useCallback(async () => {
-    if (resolvedRef.current) return;
+    if (resolvedRef.current) {
+      return;
+    }
     // Claimed synchronously, BEFORE the await: an Android back press during the
     // write would otherwise let the unmount cleanup fire `skipped` first, and a
     // save would land in the funnel as an abandon.

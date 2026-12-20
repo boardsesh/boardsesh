@@ -15,7 +15,9 @@ vi.mock('react-native-mmkv', () => ({
 /** A fresh settings store and player-buttons store over what is stored, as at launch. */
 async function launchWith(stored: Record<string, unknown> = {}, platform: 'native' | 'web' = 'native') {
   mockStorage.clear();
-  for (const [key, value] of Object.entries(stored)) mockStorage.set(key, JSON.stringify(value));
+  for (const [key, value] of Object.entries(stored)) {
+    mockStorage.set(key, JSON.stringify(value));
+  }
   vi.resetModules();
   vi.doMock('../player-navigation-default', () =>
     vi.importActual(platform === 'web' ? '../player-navigation-default.web' : '../player-navigation-default'),
@@ -148,7 +150,58 @@ describe('player buttons preference', () => {
       const { result } = renderHook(() => usePlayerButtonsPreference());
       expect(result.current.previousNext).toBe(expectedPreviousNext);
       expect(isDefaultPlayerButtons(result.current)).toBe(expectedPreviousNext);
-      if (storedPreviousNext === undefined) expect(getSetting('playerPreviousNext')).toBe(true);
+      if (storedPreviousNext === undefined) {
+        expect(getSetting('playerPreviousNext')).toBe(true);
+      }
+    });
+
+    it('follows mouse attachment and removal until a navigation choice is saved', async () => {
+      let mouseAvailable = false;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal('matchMedia', () => ({
+        get matches() {
+          return mouseAvailable;
+        },
+        addEventListener: (_event: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_event: string, listener: () => void) => listeners.delete(listener),
+      }));
+      const { usePlayerButtonsEditor, hasSetting } = await launchWith({}, 'web');
+      const { result, unmount } = renderHook(() => usePlayerButtonsEditor());
+      expect(result.current.previousNext).toBe(false);
+      act(() => {
+        mouseAvailable = true;
+        for (const listener of listeners) {
+          listener();
+        }
+      });
+      expect(result.current.previousNext).toBe(true);
+      expect(hasSetting('playerPreviousNext')).toBe(false);
+      act(() => result.current.setPreviousNext(false));
+      act(() => {
+        mouseAvailable = false;
+        for (const listener of listeners) {
+          listener();
+        }
+      });
+      act(() => {
+        mouseAvailable = true;
+        for (const listener of listeners) {
+          listener();
+        }
+      });
+      expect(result.current.previousNext).toBe(false);
+      act(() => result.current.restoreDefaults());
+      expect(result.current.previousNext).toBe(true);
+      expect(hasSetting('playerPreviousNext')).toBe(false);
+      act(() => {
+        mouseAvailable = false;
+        for (const listener of listeners) {
+          listener();
+        }
+      });
+      expect(result.current.previousNext).toBe(false);
+      unmount();
+      expect(listeners.size).toBe(0);
     });
 
     it('restores visible navigation after hiding it or resetting settings', async () => {
@@ -371,10 +424,40 @@ describe('player buttons preference', () => {
     // `null` rather than a copy of today's defaults, so a later release's defaults still apply.
     expect(stored('playerButtonsV4')).toBeNull();
     expect(result.current.buttons).toEqual(DEFAULT_PLAYER_BUTTONS);
-    expect(stored('playerPreviousNext')).toBe(false);
+    expect(stored('playerPreviousNext')).toBeUndefined();
     expect(stored('playerButtonsPosition')).toBe('below');
     expect(result.current.buttons).toEqual(DEFAULT_PLAYER_BUTTONS);
     expect(isDefaultPlayerButtons(result.current)).toBe(true);
+  });
+
+  describe('the mirror result on the Mirror button', () => {
+    it('is on with nothing stored', async () => {
+      const { usePlayerButtonsPreference, usePlayerMirrorBadge } = await launchWith();
+      expect(renderHook(() => usePlayerButtonsPreference()).result.current.mirrorBadge).toBe(true);
+      expect(renderHook(() => usePlayerMirrorBadge()).result.current).toBe(true);
+    });
+
+    it('stores off under its own key, and Restore defaults turns it back on', async () => {
+      const { usePlayerButtonsEditor, isDefaultPlayerButtons } = await launchWith();
+      const { result } = renderHook(() => usePlayerButtonsEditor());
+      act(() => result.current.setMirrorBadge(false));
+      expect(stored('playerMirrorBadge')).toBe(false);
+      expect(result.current.mirrorBadge).toBe(false);
+      expect(isDefaultPlayerButtons(result.current)).toBe(false);
+
+      act(() => result.current.restoreDefaults());
+      expect(stored('playerMirrorBadge')).toBeUndefined();
+      expect(result.current.mirrorBadge).toBe(true);
+      expect(isDefaultPlayerButtons(result.current)).toBe(true);
+    });
+
+    it('reads a stored off on the first read, and resetAllSettings clears it', async () => {
+      const { usePlayerMirrorBadge, resetAllSettings } = await launchWith({ playerMirrorBadge: false });
+      const { result } = renderHook(() => usePlayerMirrorBadge());
+      expect(result.current).toBe(false);
+      act(() => resetAllSettings());
+      expect(result.current).toBe(true);
+    });
   });
 
   it('leaves the two switches unwritten when Restore defaults finds them at their defaults', async () => {

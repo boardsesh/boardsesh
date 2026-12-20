@@ -179,7 +179,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
   settings.setSetting.mockClear();
-  for (const key of Object.keys(settings.values)) delete settings.values[key];
+  for (const key of Object.keys(settings.values)) {
+    delete settings.values[key];
+  }
   resetOtaPinSessionForTests();
   updates.updateId = 'running-update';
   updates.downloadedId = undefined;
@@ -644,12 +646,16 @@ describe('a switch waits its turn and gives up', () => {
 
     // Still downloading: a state change that is not "idle" changes nothing.
     updates.busy = { isStartupProcedureRunning: false, isChecking: false, isDownloading: true };
-    for (const listener of updates.stateListeners) listener();
+    for (const listener of updates.stateListeners) {
+      listener();
+    }
     await Promise.resolve();
     expect(updates.setUpdateRequestHeadersOverride).not.toHaveBeenCalled();
 
     updates.busy = { isStartupProcedureRunning: false, isChecking: false, isDownloading: false };
-    for (const listener of updates.stateListeners) listener();
+    for (const listener of updates.stateListeners) {
+      listener();
+    }
 
     await expect(joining).resolves.toBe('switched');
     expect(updates.stateListeners.size).toBe(0);
@@ -1049,7 +1055,9 @@ describe('owned download provenance and reload receipts', () => {
     });
     await vi.waitFor(() => expect(updates.stateListeners.size).toBe(1));
     updates.downloadedId = 'fresh';
-    for (const listener of updates.stateListeners) listener();
+    for (const listener of updates.stateListeners) {
+      listener();
+    }
     expect((await operation)?.target).toEqual({ kind: 'update', id: 'fresh' });
     expect(updates.stateListeners.size).toBe(0);
   });
@@ -1063,7 +1071,9 @@ describe('owned download provenance and reload receipts', () => {
     });
     await vi.waitFor(() => expect(updates.stateListeners.size).toBe(1));
     updates.rollback = { commitTime: '2026-10-03T00:00:00Z' };
-    for (const listener of updates.stateListeners) listener();
+    for (const listener of updates.stateListeners) {
+      listener();
+    }
     expect((await operation)?.target).toEqual({ kind: 'rollback', commitTime: '2026-10-03T00:00:00Z' });
   });
 
@@ -1094,7 +1104,9 @@ describe('owned download provenance and reload receipts', () => {
   it('quarantines native work after header restoration fails', async () => {
     updates.checkForUpdateAsync.mockRejectedValue(new Error('offline'));
     updates.setUpdateRequestHeadersOverride.mockImplementation((headers) => {
-      if (headers === null) throw new Error('restore failed');
+      if (headers === null) {
+        throw new Error('restore failed');
+      }
     });
     await expect(joinEarlyUpdatesTrack()).rejects.toThrow('restore failed');
     await expect(surfToPr(123)).rejects.toThrow('headers could not be restored');

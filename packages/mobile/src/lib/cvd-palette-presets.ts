@@ -90,7 +90,9 @@ export type CvdPaletteActions = {
  */
 export function applyCvdPalette(id: CvdPaletteId, actions: CvdPaletteActions): void {
   const preset = findPreset(id);
-  if (!preset) return;
+  if (!preset) {
+    return;
+  }
   for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
     actions.setRoleOverride(role, preset.roles[role]);
   }
@@ -109,7 +111,9 @@ export function matchingCvdPaletteId(colors: HoldColorOverrides): CvdPaletteId |
     const matchesEveryRole = HOLD_COLOR_OVERRIDE_ROLES.every(
       (role) => normalizeHexColor(colors[role]) === preset.roles[role],
     );
-    if (matchesEveryRole) return preset.id;
+    if (matchesEveryRole) {
+      return preset.id;
+    }
   }
   return 'custom';
 }

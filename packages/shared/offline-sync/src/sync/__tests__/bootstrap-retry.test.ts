@@ -3,7 +3,7 @@
 // jitter source are injected — plus the two SQLite helpers, which run against the
 // real client DDL so the legacy dual-write is exercised for real.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,7 +30,6 @@ import {
   restoreBootstrapRetryBudget,
   shouldSkipPagedPull,
   spendUserRequest,
-  writeBootstrapRetryRows,
   type BootstrapFailureKind,
   type BootstrapRetryState,
 } from '../bootstrap-retry';
@@ -38,19 +37,7 @@ import { SnapshotArtifactTruncatedError, SnapshotBackgroundTransferInterruptedEr
 import { SnapshotTransferError } from '../snapshot-transfer-failure';
 import { runMigrations } from '../../db/migrations';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
-import type { OfflineDatabase } from '../../database';
-import { runPullWrite } from '../pull-write';
-
-/** A retry state committed the way the engine commits one (#5851): rows in their own write transaction. */
-function writeRetryState(
-  database: OfflineDatabase,
-  scopeKey: string,
-  retryState: BootstrapRetryState,
-): Promise<BootstrapRetryState> {
-  return runPullWrite(database, (transaction) => writeBootstrapRetryRows(transaction, scopeKey, retryState), {
-    site: 'test-seed',
-  });
-}
+import { writeRetryState } from './bootstrap-retry-fixtures';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -199,8 +186,9 @@ describe('budgets', () => {
 
   it('settles a scope after MAX_BOOTSTRAP_ATTEMPTS structural failures', () => {
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1)
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
       current = burn(current, 'structural-artifact');
+    }
     expect(isTerminal(current)).toBe(true);
   });
 
@@ -249,8 +237,9 @@ describe('budgets', () => {
 
   it('never re-arms a lock-terminal scope on a newly built artifact', () => {
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_LOCK_FAILURES; failure += 1)
+    for (let failure = 0; failure < MAX_BOOTSTRAP_LOCK_FAILURES; failure += 1) {
       current = burn(current, 'database-locked', { builtAt: '2026-08-01T00:00:00.000Z' });
+    }
     // Tonight's export cannot win a write-lock race the last one lost. The
     // consented escape is the retry action, which restores every budget.
     expect(canRearmOnNewArtifact(current)).toBe(false);
@@ -277,7 +266,9 @@ describe('recordBackgroundPause', () => {
 
   it('charges the next one to the transport budget on its ladder', () => {
     let current = state();
-    for (let count = 0; count < MAX_FREE_BACKGROUND_PAUSES; count += 1) current = pause(current).state;
+    for (let count = 0; count < MAX_FREE_BACKGROUND_PAUSES; count += 1) {
+      current = pause(current).state;
+    }
 
     const charged = pause(current);
 
@@ -304,7 +295,9 @@ describe('recordBackgroundPause', () => {
 describe('re-arming on a newly built artifact', () => {
   const spendStructural = (kind: BootstrapFailureKind, builtAt: string): BootstrapRetryState => {
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, kind, { builtAt });
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
+      current = burn(current, kind, { builtAt });
+    }
     return current;
   };
 
@@ -600,7 +593,9 @@ describe('bootstrap-retry persistence', () => {
 
   it('mirrors a terminal scope as the legacy cap so an old bundle also gives up', async () => {
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, 'structural-device');
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
+      current = burn(current, 'structural-device');
+    }
     await writeRetryState(db, 'kilter:1:5', current);
     expect(await readMeta('bootstrap-attempts:kilter:1:5')).toBe(String(MAX_BOOTSTRAP_ATTEMPTS));
   });
@@ -612,7 +607,9 @@ describe('bootstrap-retry persistence', () => {
     // 0, and the next read would fold the stale 2 straight back into
     // structuralFailures and settle the scope again — the confirmed retry lost.
     let settled = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) settled = burn(settled, 'structural-device');
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
+      settled = burn(settled, 'structural-device');
+    }
     await writeRetryState(db, 'kilter:1:5', settled);
     const jsonBefore = await readMeta('bootstrap-retry:kilter:1:5');
 
@@ -632,7 +629,9 @@ describe('bootstrap-retry persistence', () => {
             getAllAsync: (source: string, params: string[]) => txn.getAllAsync(source, params),
             runAsync: async (source: string, params: string[]) => {
               writes += 1;
-              if (writes === 2) throw new Error('disk I/O error');
+              if (writes === 2) {
+                throw new Error('disk I/O error');
+              }
               return txn.runAsync(source, params);
             },
           } as unknown as TestSqliteDb);
@@ -699,7 +698,9 @@ describe('bootstrap-retry persistence', () => {
     // terminal, on the paged crawl — which is what the older bundle would have
     // concluded from the same failure charged structurally.
     let locked = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_LOCK_FAILURES; failure += 1) locked = burn(locked, 'database-locked');
+    for (let failure = 0; failure < MAX_BOOTSTRAP_LOCK_FAILURES; failure += 1) {
+      locked = burn(locked, 'database-locked');
+    }
     const written = await writeRetryState(db, 'kilter:1:5', locked);
     expect(await getBootstrapAttempts(db, 'kilter:1:5')).toBe(MAX_BOOTSTRAP_ATTEMPTS);
 
@@ -756,7 +757,9 @@ describe('bootstrap-retry persistence', () => {
 
   it('restoreBootstrapRetryBudget revives a settled scope and drops its slow-path caption', async () => {
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, 'structural-device');
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
+      current = burn(current, 'structural-device');
+    }
     await writeRetryState(db, 'kilter:1:5', current);
     await db.runAsync('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)', [
       'bootstrap-paged-fallback:kilter:1:5',
@@ -829,9 +832,15 @@ describe('bootstrap-retry persistence', () => {
     return { db: recorded, mainWrites, transactions };
   }
 
-  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async () => {
+  it('restores a budget in ONE foreground-sized transaction that also clears the caption (#5851)', async ({
+    onTestFinished,
+  }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     let current = state();
-    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) current = burn(current, 'structural-device');
+    for (let failure = 0; failure < MAX_BOOTSTRAP_ATTEMPTS; failure += 1) {
+      current = burn(current, 'structural-device');
+    }
     await writeRetryState(db, 'kilter:1:5', current);
     await db.runAsync('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)', [
       'bootstrap-paged-fallback:kilter:1:5',

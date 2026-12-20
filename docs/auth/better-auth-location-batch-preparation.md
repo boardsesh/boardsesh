@@ -2,9 +2,9 @@
 
 Preparation for [BA-03 #6977](https://github.com/boardsesh/boardsesh/issues/6977)
 in [epic #6975](https://github.com/boardsesh/boardsesh/issues/6975), following
-[batch system identities #7302](https://github.com/boardsesh/boardsesh/pull/7302).
-Published as draft [#7303](https://github.com/boardsesh/boardsesh/pull/7303);
-current-head CI and review feedback are monitored.
+[batch system identities](better-auth-batch-system-users.md). The code reached
+main through [#7323](https://github.com/boardsesh/boardsesh/pull/7323); the earlier
+draft [#7303](https://github.com/boardsesh/boardsesh/pull/7303) was closed.
 No location writer is delegated to a new authority by this slice. Both issues
 remain open; production authority, grants and schema remain unchanged.
 
@@ -90,140 +90,6 @@ must remain outside transactions. Missing-credential no-ops, CLI queued-path
 guards, actual run/queue fencing, first/second-batch rollback, aliases and owner
 curation, frozen rows, committed reply loss and all writer lock orders remain
 separate adoption requirements.
-
-## Qualification ledger
-
-A fresh worktree starts from main c2e1f09c6b179bc05cbcb9a50f7e27d6adb0dffa
-and merges published prerequisite d352006078c3b8f79558884bc76efec75b789e40,
-then its reviewed image-packaging correction fc39334871b8b0cceaaa3f72299a2b4971453c36.
-Pinned dependencies install offline with the frozen lockfile unchanged. The
-pre-implementation plan records the compound-command rejection and the smaller
-preparation scope before source changes. Independent source review approves the
-shared extraction and 21 expanded unit cases. The focused selection passes
-49/49 cases across two files (4.28 seconds); all pure package tests pass 78/78
-across five files (4.90 seconds). These selections overlap. Package types and
-scoped checks pass; no integration or service result is inferred from pure tests.
-
-The first focused run passed 48/49: its new signal test evaluated the expected
-abort reason before the asynchronous abort occurred. The fixture now uses one
-stable pre-created error while retaining the one-committed-batch assertion.
-Independent re-review approved that test-only correction; product code did not
-change. A pre-execution review of the real PostgreSQL fixture also identified
-three missing read grants used by the physical-match query. The fixture adds
-those grants while retaining explicit user INSERT and SELECT denial. This is a
-NOLOGIN/SET ROLE permission proof, not a separate LOGIN or deployed-IAM proof.
-The first isolated PostgreSQL 18.6 fixture was created successfully, with a new
-container and volume, loopback-only port, database OID and cluster identity.
-The first runner invocation stopped before claiming a schema stage: PostgreSQL's
-JSON rendering represented an OID as text while the guard expected a number.
-A read-only diagnostic confirmed every identity field; explicit OID text
-projection and strict comparison fixed the helper without relaxing identity.
-Both reviewers approved the correction before any schema action.
-
-Legacy-table stubs, PG18 development roles and the cutoff helper then passed in
-that fixture. The actual Node migrator failed when applying all 294 pending
-entries in one transaction: PostgreSQL rejected use of the new enum value
-social_entity_type.session before commit (55P04). Migration 0058 adds it;
-0120 uses it. The assumption that this Node path could bootstrap the complete
-empty history was wrong. No integration case passed in this attempt. Its
-failed claim, database, volume and private log remain retained without retry,
-reset or deletion; ordinary application code and the production migrator are
-unchanged.
-
-The replacement fixture uses the exact checked-in image migration helper,
-which commits each SQL file and its two hash/time ledger rows together.
-The host already has jq; the PostgreSQL container has psql. A reviewed transport
-adapter streams each exact checked-in SQL file and forwards the helper's
-original ledger commands to one container psql process, retaining its single
-transaction per file. This introduces no migration SQL or reconstructed ledger.
-Only this child receives the adapter directory before the original PATH;
-ordinary Vite+ children retain their system paths. No package installation or
-host-library copying is required. The replacement fixture and transport were reviewed separately before their
-qualification below.
-
-The replacement PostgreSQL 18.6 container was created once with a different
-port, database, volume and cluster identity; the failed fixture remains intact.
-The unchanged canonical helper then applied all 294 files and both original
-ledgers successfully (54.88 seconds). The actual Node migrator subsequently
-verified all 294 journal hashes and initialized the normal job queue schema
-(1.75 seconds). It had no pending historical enum change to combine in one
-transaction. Both reviewers approved the exact transport, public ownership
-binding and retained phase evidence before schema execution.
-
-Eighteen pure transport cases passed with zero failures or skips (274.22 ms),
-including actual canonical-helper invocation against a recording psql and exact
-SQL-byte/ledger forwarding. Review corrected an oversized-byte oracle before
-execution: its matching digest now prevents a separate hash rejection from
-masking a missing byte cap. These pure tests invoke no Docker or PostgreSQL.
-
-The required location project then passed 89/89 cases across seven files, with
-zero skips: 78 pure cases, seven existing real freeze/curation cases and four
-new transaction cases. Vitest reports 3.68 seconds; the owned runner's complete
-wall time is 5.13 seconds. The new cases prove actual user INSERT/SELECT denial
-under a NOLOGIN role, successful geography and alias writes through the supplied
-transaction, caller rollback, rollback after a completed board INSERT when its
-checkpoint throws, and unchanged invalid-coordinate skips. Existing real
-fixtures retain aliases, claims, frozen edits and serial behavior. Each outer
-fixture rolls back, and its new role grants and pool are cleaned up. This is
-PostgreSQL 18 evidence; no full-schema PostgreSQL 15 result is claimed.
-
-The first whole check found two missing Gorhom type declarations because this
-fresh worktree had not installed the isolated Expo web runtime. Running the
-same unconditional preparation used by CI resolved that setup error without
-source changes or rule suppression. The repeated canonical check passes with
-zero errors and 623 existing warnings across 9,249 linted files; all 9,780
-formatted files pass (51.4 seconds). Frozen installs leave both lockfiles
-unchanged. Independent runtime-evidence review confirms actual closed exits,
-zero skipped integration cases and bounded child cleanup.
-
-## Clean replay and preview
-
-Source commit 07ee7e57e42c629014c5e738c30122178d1bcc56 passed the real hooks
-with exactly six reviewed files. A preserved backup retains the main-based
-candidate. Replaying only that patch onto published parent
-fc39334871b8b0cceaaa3f72299a2b4971453c36 produces clean head
-0e314e9c6e13982d5feaa2936a12a1851d436724. Range-diff is equal and all six
-patch blobs are byte-identical. Merging main c2e1f09c6b179bc05cbcb9a50f7e27d6adb0dffa
-with the clean head reproduces saved source tree
-c999bb013ee51f77817d9454e77ec7cec90ed54c. Independent review checked the replay
-and head-only guard update. The three TypeScript blobs remain identical to the
-passed 89-case claim. The complete canonical type graph then passed all
-59 tasks at that clean head, with zero cache hits (165.98 seconds).
-
-After tests, the actual canonical test-user script seeded the fixed synthetic
-UID ending in 0001 once (2.03 seconds). A precheck proved its UID/email and
-credential absent; postchecks confirmed the exact user, test email, credential
-and profile. The script also creates its normal synthetic playlist fixtures.
-This is isolated QA data, not a production identity import or backfill.
-
-A new version3 preview receipt explicitly acknowledges reuse of this same
-owned full-schema QA database. It does not claim a second database creation.
-Its reviewed guard binds the original container, fresh volume, database OID,
-cluster identifier, all successful schema/test/seed claims and current source.
-The launcher preserves default memory protection, cached TLS, dedicated ports,
-source/private-environment suppression and all six legacy selectors. QA notes
-were written before startup. Actual startup printed their path, and the real
-metadata GET returned 200 with matching branch, notes and notes path.
-
-One fresh private Chromium run passed all five baseline authentication flows:
-fixture login with repeated session reads retaining the same browser SID,
-actual sign-out, wrong-password 401, invalid-email validation with no recovery
-POST, and invalid-reset 400 with an empty session. It allowed eight AST-checked
-GraphQL query posts and five owned HMR connections; external traffic,
-unexpected mutations, unexpected console errors and page errors were all zero.
-The expected 401/400 console messages were classified separately. Browser and
-context closed, and the preview remains running. The bounded result is retained
-locally as
-6977-location-preparation-preview-ui-853a0754-a96e-431b-8aad-fb1c6a57e8cc.json.
-Independent evidence review approved the final result and all 31 fingerprints.
-
-This is a desktop legacy-auth baseline, not location-writer adoption, valid
-recovery delivery, provider/device/BLE behavior or continuing credential
-authority. Later evidence-only documentation commits deliberately stale the
-startup receipt; the running preview is retained and must not be restarted
-against that stale receipt. PR #7303 remains an unmerged review candidate.
-These implementation results neither adopt a location authority nor complete
-BA-03 or the epic.
 
 ## Selected-authority continuation
 

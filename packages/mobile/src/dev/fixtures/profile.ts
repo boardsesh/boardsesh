@@ -15,10 +15,44 @@ const entries: LogbookEntry[] = Array.from({ length: 48 }, (_, index) => ({
   boardType: 'kilter',
 }));
 
-export function profileStoryData(empty = false): ProgressViewData {
+// Six sends for the short-logbook stories: V3 and V4 twice, V5 and V6 once.
+const FEW_SEND_GRADES = [16, 16, 18, 18, 20, 22];
+const fewEntries: LogbookEntry[] = FEW_SEND_GRADES.map((difficulty, index) => ({
+  climbed_at: NOW.subtract(index * 9, 'day').toISOString(),
+  difficulty,
+  tries: 1 + (index % 2),
+  angle: 40,
+  status: index === 0 ? 'flash' : 'send',
+  climbUuid: `profile-few-climb-${index}`,
+  layoutId: 1,
+  boardType: 'kilter',
+}));
+
+/** Progress with six sends: the grade chart draws as a dot strip. */
+export function profileFewSendsStoryData(): ProgressViewData {
+  return profileStoryData(false, fewEntries, [
+    { grade: '16', count: 2 },
+    { grade: '18', count: 2 },
+    { grade: '20', count: 1 },
+    { grade: '22', count: 1 },
+  ]);
+}
+
+const DEFAULT_GRADE_COUNTS = [
+  { grade: '13', count: 18 },
+  { grade: '16', count: 16 },
+  { grade: '22', count: 14 },
+];
+
+export function profileStoryData(
+  empty = false,
+  ticks: LogbookEntry[] = entries,
+  gradeCounts = DEFAULT_GRADE_COUNTS,
+): ProgressViewData {
+  const climbCount = empty ? 0 : new Set(ticks.map((tick) => tick.climbUuid)).size;
   return {
     ...deriveProfileViewModel({
-      allBoardsTicks: empty ? {} : { kilter: entries },
+      allBoardsTicks: empty ? {} : { kilter: ticks },
       selectedBoard: 'all',
       timeframe: 'all',
       fromDate: '',
@@ -27,7 +61,7 @@ export function profileStoryData(empty = false): ProgressViewData {
       comparisonMode: 'trailing',
       now: NOW,
       profileStats: {
-        totalDistinctClimbs: empty ? 0 : 48,
+        totalDistinctClimbs: climbCount,
         layoutStats: empty
           ? []
           : [
@@ -35,12 +69,8 @@ export function profileStoryData(empty = false): ProgressViewData {
                 layoutKey: 'kilter-1',
                 boardType: 'kilter',
                 layoutId: 1,
-                distinctClimbCount: 48,
-                gradeCounts: [
-                  { grade: '13', count: 18 },
-                  { grade: '16', count: 16 },
-                  { grade: '22', count: 14 },
-                ],
+                distinctClimbCount: climbCount,
+                gradeCounts,
               },
             ],
       },

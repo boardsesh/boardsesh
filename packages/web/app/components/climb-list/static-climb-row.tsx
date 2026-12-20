@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import { climbLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import ClimbThumbnail from '@/app/components/climb-card/climb-thumbnail';
 import ClimbTitle from '@/app/components/climb-card/climb-title';
@@ -17,7 +18,7 @@ import type { BoardImageDetails, Climb } from '@/app/lib/types';
 import type { ClimbThumbnailCrop } from '@/app/lib/climb-thumbnail-crop';
 
 /**
- * One crawlable climb row. Ordinary discovery uses the canonical config-tuple
+ * One climb row. Ordinary discovery uses the canonical config-tuple
  * URL; named-board pages explicitly retain their physical-board identity.
  *
  * Lives in its own module rather than inside `static-climb-list.tsx` so
@@ -48,7 +49,18 @@ export type StaticClimbRowProps = {
   /** Viewer's ticks for the ascent badge. Absent on anonymous/crawler renders. */
   logbook?: readonly LogbookEntry[];
   fetchPriority?: 'high' | 'low' | 'auto';
+  /**
+   * `list` (default): a full-width row over a hairline. `card`: the app's row,
+   * a rounded card with the grade on a chip in its grade colour.
+   */
+  variant?: StaticClimbRowVariant;
+  /** Name the setter in the byline (default). Off on a page that is already one setter's. */
+  showSetter?: boolean;
+  /** Add the angle the row links to, for a list whose climbs sit at different angles. */
+  showAngle?: boolean;
 };
+
+export type StaticClimbRowVariant = 'list' | 'card';
 
 // The 72px/88px responsive preview determines the natural row height. The
 // virtual window keeps adjacent rows in normal flow until it can measure them.
@@ -56,7 +68,7 @@ const rowLinkSx = {
   display: 'block',
   color: 'inherit',
   textDecoration: 'none',
-  '&:hover': { backgroundColor: 'var(--semantic-selected-light)' },
+  '&:hover': { backgroundColor: 'var(--semantic-hover)' },
 } as const;
 
 // Same geometry as the linked row, minus the hover affordance: nothing happens
@@ -78,6 +90,30 @@ const thumbnailSx = {
 
 const centerSx = { flex: 1, minWidth: 0 } as const;
 
+// The card's hover lives on the card itself, not on the anchor around it: the
+// anchor is a square box, and a square highlight behind a rounded card shows
+// its corners.
+const cardRowSx = {
+  ...rowSx,
+  borderBottom: 'none',
+  borderRadius: `${themeTokens.borderRadius.lg}px`,
+  backgroundColor: 'var(--semantic-surface)',
+} as const;
+
+const cardLinkSx = {
+  display: 'block',
+  color: 'inherit',
+  textDecoration: 'none',
+  borderRadius: `${themeTokens.borderRadius.lg}px`,
+  '&:hover > div': { backgroundColor: 'var(--semantic-surface-elevated)' },
+} as const;
+
+const cardUnlinkedSx = {
+  display: 'block',
+  color: 'inherit',
+  borderRadius: `${themeTokens.borderRadius.lg}px`,
+} as const;
+
 const StaticClimbRow = ({
   climb,
   boardDetails,
@@ -87,34 +123,40 @@ const StaticClimbRow = ({
   logbook,
   fetchPriority,
   thumbnailCrop,
+  variant = 'list',
+  showSetter = true,
+  showAngle = false,
 }: StaticClimbRowProps) => {
-  const href = useMemo(
-    () =>
-      unlinked
-        ? null
-        : // `resolveClimbDisplayName`, not the raw name. An unnamed climb's own
-          // canonical carries the `-{board} Climb-` slug, and so does its sitemap
-          // URL; a row anchor built from the raw null would be a THIRD URL for
-          // one page, splitting the signal three ways.
-          boardSlug
-          ? constructBoardSlugViewUrl(
-              encodeURIComponent(boardSlug),
-              climb.angle,
-              climb.uuid,
-              resolveClimbDisplayName(climb.name, boardDetails.board_name),
-            )
-          : buildCanonicalClimbViewUrl(
-              boardDetails,
-              climb.angle,
-              climb.uuid,
-              resolveClimbDisplayName(climb.name, boardDetails.board_name),
-            ),
-    [unlinked, boardSlug, boardDetails, climb.angle, climb.uuid, climb.name],
-  );
+  const isCard = variant === 'card';
+  const href = useMemo(() => {
+    if (unlinked) {
+      return null;
+    } else {
+      if (boardSlug) {
+        return constructBoardSlugViewUrl(
+          encodeURIComponent(boardSlug),
+          climb.angle,
+          climb.uuid,
+          resolveClimbDisplayName(climb.name, boardDetails.board_name),
+        );
+      } else {
+        return buildCanonicalClimbViewUrl(
+          boardDetails,
+          climb.angle,
+          climb.uuid,
+          resolveClimbDisplayName(climb.name, boardDetails.board_name),
+        );
+      }
+    }
+  }, [unlinked, boardSlug, boardDetails, climb.angle, climb.uuid, climb.name]);
 
   const rowBody = (
-    <Box sx={rowSx}>
-      <Box sx={thumbnailSx} className={styles.thumbnail} data-testid="climb-thumbnail">
+    <Box sx={isCard ? cardRowSx : rowSx}>
+      <Box
+        sx={thumbnailSx}
+        className={isCard ? `${styles.thumbnail} ${styles.thumbnailCompact}` : styles.thumbnail}
+        data-testid="climb-thumbnail"
+      >
         <ClimbThumbnail
           boardDetails={boardDetails}
           currentClimb={climb}
@@ -141,7 +183,9 @@ const StaticClimbRow = ({
           climb={climb}
           gradePosition="right"
           ellipsis
-          showSetterInfo
+          showSetterInfo={showSetter}
+          showAngle={showAngle}
+          gradeDisplay={isCard ? 'chip' : 'text'}
           showGradeWhileLoading
           titleFontSize={themeTokens.typography.fontSize.xl}
           isNoMatch={!!climb.is_no_match}
@@ -153,7 +197,7 @@ const StaticClimbRow = ({
   // Null href means `unlinked` — checking it here rather than the flag is what
   // narrows `href` to a string for the anchor below.
   if (href === null) {
-    return <Box sx={unlinkedRowSx}>{rowBody}</Box>;
+    return <Box sx={isCard ? cardUnlinkedSx : unlinkedRowSx}>{rowBody}</Box>;
   }
 
   return (
@@ -161,7 +205,15 @@ const StaticClimbRow = ({
     // window at any moment, and the App Router default would fire a route
     // prefetch for every one of them on a page that already carries its own
     // data fetch.
-    <MuiLink component={LocaleLink} href={href} prefetch={false} underline="none" color="inherit" sx={rowLinkSx}>
+    <MuiLink
+      component={LocaleLink}
+      href={href}
+      {...climbLinkProps(boardDetails.board_name, boardSlug)}
+      prefetch={false}
+      underline="none"
+      color="inherit"
+      sx={isCard ? cardLinkSx : rowLinkSx}
+    >
       {rowBody}
     </MuiLink>
   );

@@ -92,7 +92,9 @@ function windowMisfit(
 /** Sub-pixel refinement of a discrete minimum by a parabola through its neighbours. */
 function parabolicMinimum(before: number, at: number, after: number): number {
   const denominator = before - 2 * at + after;
-  if (denominator <= 0) return 0;
+  if (denominator <= 0) {
+    return 0;
+  }
   const correction = (0.5 * (before - after)) / denominator;
   return Math.max(-1, Math.min(1, correction));
 }
@@ -166,17 +168,23 @@ export function measurePairRegistration(
           bestDx = dx;
           bestDy = dy;
         }
-        if (misfit > worstMisfit) worstMisfit = misfit;
+        if (misfit > worstMisfit) {
+          worstMisfit = misfit;
+        }
       }
     }
     // A window of bare transparent background matches everywhere equally and
     // measures nothing — detected by a FLAT misfit surface, not a zero minimum
     // (a perfect match at the right offset is a zero minimum with a sharp
     // surface, and is the best sample there is).
-    if (!Number.isFinite(bestMisfit) || worstMisfit - bestMisfit === 0) continue;
+    if (!Number.isFinite(bestMisfit) || worstMisfit - bestMisfit === 0) {
+      continue;
+    }
 
     const refineAxis = (axis: 'x' | 'y', best: number): number => {
-      if (Math.abs(best) >= REGISTRATION_SEARCH_PX) return best;
+      if (Math.abs(best) >= REGISTRATION_SEARCH_PX) {
+        return best;
+      }
       const at = (delta: number): number =>
         axis === 'x'
           ? windowMisfit(target, canonical, sample, canonicalPerTargetPx, best + delta, bestDy)
@@ -187,7 +195,9 @@ export function measurePairRegistration(
     offsetsY.push(refineAxis('y', bestDy));
   }
 
-  if (offsetsX.length < MIN_REGISTRATION_SAMPLES) return null;
+  if (offsetsX.length < MIN_REGISTRATION_SAMPLES) {
+    return null;
+  }
   return {
     dx: median(offsetsX),
     dy: median(offsetsY),
@@ -235,14 +245,18 @@ export function rasterizeRing(
       const nextIndex = (index + 1) % vertexCount;
       const endX = flat[nextIndex * 2];
       const endY = flat[nextIndex * 2 + 1];
-      if (startY <= scanY === endY <= scanY) continue;
+      if (startY <= scanY === endY <= scanY) {
+        continue;
+      }
       crossings.push(startX + ((scanY - startY) * (endX - startX)) / (endY - startY));
     }
     crossings.sort((a, b) => a - b);
     for (let pair = 0; pair + 1 < crossings.length; pair += 2) {
       const from = Math.max(0, Math.ceil(crossings[pair] - box.left - 0.5));
       const to = Math.min(box.width - 1, Math.floor(crossings[pair + 1] - box.left - 0.5));
-      for (let column = from; column <= to; column += 1) filled[row * box.width + column] = 1;
+      for (let column = from; column <= to; column += 1) {
+        filled[row * box.width + column] = 1;
+      }
     }
   }
   return filled;
@@ -268,7 +282,9 @@ export function ringAgreement(flatA: number[], flatB: number[]): number {
       maxY = Math.max(maxY, flat[index + 1]);
     }
   }
-  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return 0;
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return 0;
+  }
   const box = {
     left: Math.floor(minX) - 1,
     top: Math.floor(minY) - 1,
@@ -280,8 +296,12 @@ export function ringAgreement(flatA: number[], flatB: number[]): number {
   let intersection = 0;
   let union = 0;
   for (let index = 0; index < filledA.length; index += 1) {
-    if (filledA[index] === 1 && filledB[index] === 1) intersection += 1;
-    if (filledA[index] === 1 || filledB[index] === 1) union += 1;
+    if (filledA[index] === 1 && filledB[index] === 1) {
+      intersection += 1;
+    }
+    if (filledA[index] === 1 || filledB[index] === 1) {
+      union += 1;
+    }
   }
   return union === 0 ? 0 : intersection / union;
 }

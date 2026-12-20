@@ -113,8 +113,12 @@ export function sendTo(port: number, method: string, path: string, options: Send
 function toFetchResponse(sent: SentResponse): Response {
   const headers = new Headers();
   for (const [name, value] of Object.entries(sent.headers)) {
-    if (value === undefined) continue;
-    for (const single of Array.isArray(value) ? value : [value]) headers.append(name, single);
+    if (value === undefined) {
+      continue;
+    }
+    for (const single of Array.isArray(value) ? value : [value]) {
+      headers.append(name, single);
+    }
   }
   const bodyless = sent.status === 204 || sent.status === 304;
   return new Response(bodyless ? null : sent.body, { status: sent.status, headers });
@@ -152,7 +156,9 @@ export interface GraphQLErrorBody {
  * the mode when a server starts; the console reads it on its next call.
  */
 export async function useDeployment(environment: Record<string, string>): Promise<void> {
-  for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries(environment)) {
+    vi.stubEnv(name, value);
+  }
   const { __resetPartnerRegistrationDeploymentForTests } =
     await import('../../graphql/resolvers/oauth-clients/partner-registration');
   __resetPartnerRegistrationDeploymentForTests();
@@ -170,7 +176,9 @@ export async function startRealServer(environment: Record<string, string>): Prom
   // client on 127.0.0.1 then reaches that process instead: a partner test in
   // another worker answered this suite's hold server with its own 401.
   const server = await startServer({ host: '127.0.0.1' });
-  if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+  if (!server.httpServer.listening) {
+    await once(server.httpServer, 'listening');
+  }
   const { port } = server.httpServer.address() as AddressInfo;
 
   const send = (method: string, path: string, options?: SendOptions) => sendTo(port, method, path, options);
@@ -197,12 +205,18 @@ export async function startRealServer(environment: Record<string, string>): Prom
     fetchFor(clientIp) {
       return async (url, options) => {
         const target = new URL(url);
-        if (target.origin !== 'https://api.boardsesh.com') throw new Error(`Unexpected request to ${target.origin}`);
+        if (target.origin !== 'https://api.boardsesh.com') {
+          throw new Error(`Unexpected request to ${target.origin}`);
+        }
         // oauth4webapi sends forms as URLSearchParams and nothing else here has a body.
         let body: string | undefined;
-        if (options.body instanceof URLSearchParams) body = options.body.toString();
-        else if (typeof options.body === 'string') body = options.body;
-        else if (options.body !== undefined && options.body !== null) throw new Error('Unexpected request body');
+        if (options.body instanceof URLSearchParams) {
+          body = options.body.toString();
+        } else if (typeof options.body === 'string') {
+          body = options.body;
+        } else if (options.body !== undefined && options.body !== null) {
+          throw new Error('Unexpected request body');
+        }
         return toFetchResponse(
           await sendTo(port, options.method, `${target.pathname}${target.search}`, {
             host: target.host,

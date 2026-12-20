@@ -35,8 +35,12 @@ export function toDarkArtPath(webpPath: string): string {
  */
 export function resolveArtPath(relPath: string, resolveImagePath: (path: string) => string | null): string | null {
   const resolved = resolveImagePath(relPath);
-  if (resolved !== null) return resolved;
-  if (!relPath.endsWith(DARK_ART_SUFFIX)) return null;
+  if (resolved !== null) {
+    return resolved;
+  }
+  if (!relPath.endsWith(DARK_ART_SUFFIX)) {
+    return null;
+  }
   return resolveImagePath(`${relPath.slice(0, -DARK_ART_SUFFIX.length)}.webp`);
 }
 

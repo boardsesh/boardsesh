@@ -46,13 +46,21 @@ export function useStartWorkout(): {
   const firstItem = useMemo(() => (run ? firstQueuedWorkoutItem(run, queue) : null), [run, queue]);
 
   const startWorkout = useCallback(() => {
-    if (sessionId === null || launchingSessionId !== null || !isWorkoutRunPendingStart(sessionId)) return;
+    if (sessionId === null || launchingSessionId !== null || !isWorkoutRunPendingStart(sessionId)) {
+      return;
+    }
     const currentRun = getWorkoutRunForSession(sessionId);
-    if (currentRun === null) return;
+    if (currentRun === null) {
+      return;
+    }
     const snapshot = getQueueSnapshot();
-    if (snapshot.sessionId !== sessionId) return;
+    if (snapshot.sessionId !== sessionId) {
+      return;
+    }
     const item = firstQueuedWorkoutItem(currentRun, snapshot.queue);
-    if (item === null) return;
+    if (item === null) {
+      return;
+    }
 
     launchingSessionId = sessionId;
     try {
@@ -76,7 +84,9 @@ export function useStartWorkout(): {
       if (stagePacing !== null) {
         // Resume rebases the old anchor, so it must precede the fresh launch
         // boundary. After-tick workouts still wait for their own first tick.
-        if (!getRestTimerState().isRunning) resumeRestTimer(startedAtMs);
+        if (!getRestTimerState().isRunning) {
+          resumeRestTimer(startedAtMs);
+        }
         syncRestTimerStagePacing(
           stagePacing,
           startedAtMs,

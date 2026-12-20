@@ -9,7 +9,7 @@ CDN miss, and platforms like Facebook drop embeds that respond slowly.
 
 ```
 GET https://ws.boardsesh.com/og/climb
-  ?board_name=kilter          # enum: kilter|tension|moonboard|decoy|touchstone|grasshopper|soill|woods
+  ?board_name=kilter          # enum: kilter|tension|moonboard|decoy|touchstone|grasshopper|soill|woods|quantum
   &layout_id=1
   &size_id=10
   &set_ids=1,20               # canonicalised (sorted + deduped) by the zod schema; max 24 ids
@@ -194,7 +194,14 @@ every hold glowing a ring at its placement radius.
 | `render_mode`  | `aura`    | `aura` (veil + glow on traced silhouettes — the app's own drawing) or `classic` (the marker-only overlay).                                  |
 | `glow_falloff` | `soft`    | `aura` mode only: glow edge treatment, `soft` or `plateau`.                                                                                 |
 | `glyphs`       | off       | `aura` mode only: `0`\|`1`\|`true`\|`false` — role glyphs inside the glow.                                                                   |
-| `field_color`  | unset     | `#rrggbb`: the play field the veil washes the unlit wall toward. Unset means the light field, on which every board's wall is darker than the field, so `veilOpacityFor` turns the veil off. www and the share cards send `#181225`, the dark field the app's play view composites over. |
+| `field_color`  | unset     | `#rrggbb`: the play field the veil washes the unlit wall toward. Unset means the light field, on which every board's wall is darker than the field, so `veilOpacityFor` turns the veil off. Ordinary www callers and share cards send `#181225`, the dark field the app's play view composites over. Light kiosks and their previews explicitly send `#FFFFFF`, matching the app's light field and avoiding a dark veil over lit board photographs. |
+
+`buildBoardRenderUrl` accepts an optional `fieldColor` for Aura renders. The default remains
+`BOARD_FIELD_COLORS.dark`, preserving existing image and share-card URLs. Kiosks pass
+`boardFieldColorForScheme(theme)` for the saved display theme, including live climb changes.
+This field is separate from `colorScheme`, which selects board-art siblings; changing the
+field does not select another photograph. The encoded `field_color` gives light and dark
+renders distinct immutable cache URLs. Classic renders do not send this Aura-only field.
 
 ## How a render works
 
@@ -271,6 +278,14 @@ datacenters and still land cold.
   backdrop-only (no board photo) rather than failing.
 - Quick prod check:
   `curl -o /dev/null -s -w 'code=%{http_code} ttfb=%{time_starttransfer}s\n' 'https://ws.boardsesh.com/og/climb?board_name=kilter&layout_id=1&size_id=10&set_ids=1,20&frames=p1080r15p1202r12'`
+- Look at every card while changing a layout, with no database:
+  `cd packages/backend && vp exec tsx scripts/og-card-gallery.ts` renders each card
+  kind from fixed samples through the real builders and renderer into
+  `tmp/og-gallery/`, with an `index.html` that also shows each card's square search
+  crop. The sample climbs touch both side walls, so a card that crops its board shows it.
+- Fetch the real cards from a running dev stack: `sh scripts/fetch-og-samples.sh`
+  (`BACKEND_URL`, default `http://127.0.0.1:8080`; pin any id with its env var, e.g.
+  `SESSION_ID=`). It uses psql when installed and the dev compose Postgres otherwise.
 
 ## Cloudflare edge layer
 
@@ -377,7 +392,7 @@ passed and is built only after them, so a private wall's name never reaches a
 byte. Because it is drawn, it is in the in-process key with the climb text: a
 rename redraws the card. A Pango failure costs the words, not the card.
 
-## The share-card family (`/og/playlist`, `/og/session`, `/og/profile`, `/og/setter`, `/og/place`)
+## The share-card family (`/og/playlist`, `/og/session`, `/og/profile`, `/og/profile-recap`, `/og/setter`, `/og/place`)
 
 `packages/shared/board-render/src/og-family.ts` is the layout the other share
 cards render through, the climb card included. The surface supplies an art slot
@@ -388,9 +403,12 @@ climb card URL with it. `og-family-blocks.ts` (avatar, pill, dots, bars) is not.
 (`OG_CARD_BOARD_BOX`, `OG_CARD_COLUMN_LEFT`, `placeOgBoard`) so the browser's render
 worker can size a board without importing sharp.
 
-Slots are `full` (board in x 16-560, text column at x 590), `narrow` (a 290px slice
-around the lit holds, text at x 322, used by the join and recap cards so the hero can be huge)
-and `none` (no art, the stack centred across the crop). The hero (`V5–V9`,
+Slots are `full` (the whole board in x 16-560, text column at x 590) and `none` (no
+art, the stack centred across the crop). There is deliberately no slot that crops a
+board: the join and recap cards once drew a 290px slice of it so the hero could be
+huge, and a wide climb lost half its holds. The recap's hardest-send credit (the
+`aside`) sits under the dots in the same column, which lifts the grade above centre,
+and is the first block dropped when the column runs out of room. The hero (`V5–V9`,
 `Join Huy Dang`) always ends inside x 285-915 so a square search crop keeps it. Fit
 is measured through Pango, never estimated from character counts. A grade shrinks to
 fit and is never cut or wrapped; a name wraps and, only below its size floor,
@@ -468,6 +486,150 @@ most ticks and left the chart empty. Stats are held 10 minutes; the hardest send
 seconds, because it names one tick and a revoked tick should leave the card quickly.
 An unnamed climber reads `Climber` with no monogram; no sends reads `No sends logged
 yet` over an unlit Kilter. Grade bars draw only when clear of the text.
+
+**Profile recap (`/og/profile-recap?userId=&month=&timeZone=[&boardType=][&exp=&sig=]`).**
+One climber's month, the image the Profile's recap shares (epic #8682). `month` is
+`YYYY-MM`; `timeZone` and `boardType` are checked by `ProfileSummaryInputSchema`, as
+`profileSummary` checks them, so a zone over 64 characters is refused and an unknown
+one reads as UTC. The zone is then rewritten to the one spelling `Intl` gives it, and
+the month must lie between `2000-01` and the zone's current month. Every refusal,
+malformed values included, is the family's one 404; nothing answers 400. All of it
+runs before any database work (`profile-recap-request.ts`). The year card below takes
+`year=YYYY` instead of `month`; a query with both, or neither, is the 404.
+
+The gate is `OG_PROFILE_GATE` on every request: a missing or deleted account, and a
+private one without the owner's signature, stop there. The numbers are the
+`profileSummary` resolver's own: the same `selectProfileTickFacts` select and the same
+`buildProfileSummary` (through `summarizeProfileFacts`), with the read bounded to the
+month's `climbed_at` window plus two days either side (`recapFactsWindow`; no zone is
+more than 14 hours from UTC, and day-precision ticks sit at noon UTC on their day).
+Unsigned, the read is a stranger's (`viewerUserId` null), so the card counts what an
+anonymous `profileSummary` counts. Signed, it is the owner's, so it matches the recap
+the owner tapped Share on. A month with no visible send on the chosen board is the
+404. Under `RECAP_MIN_SENDS` sends the card still draws, and while the month is still
+running in the zone its second line ends `so far`; a finished month never says it. The
+app's story for such a short month is the month's own sends too (`buildRecap`), told
+without the weeks page, and its closing page offers Share like a full month's.
+
+The card is the `full` slot. The art is a calendar panel (`profile-recap-panel.ts`),
+drawn through the photo path: a Monday-first month, a climbed day a filled violet disc
+and any other day an empty ring, so shape tells them apart without colour; days after
+today are dimmed. A calendar rather than weekly bars, because a week across the
+month's edge would mix in another month's ticks. Under it are Sessions, Flashes and
+Hardest at one weight; the grade is white like the others and its colour is only a
+dot beside the label, and a long grade shrinks rather than cuts. The column is the
+avatar and name, the month, `14 sends` as the hero and `over 5 days` under it. No
+climb is named. The card is English only, like the rest of the family, and there is no
+portrait or story size, because the family has one size.
+
+What protects it: the family's IP and peer limits; parameters validated and the zone
+canonicalised before any read; the month cap; `runCardRead`, whose one slot also
+draws the panel, so a caller cycling months or zones queues behind it and is shed with
+a 503; the month's numbers and panel held 60 seconds per access level, climber,
+month, zone and board (64 entries); concurrent identical loads coalesced; and the byte
+cache keyed on what is drawn and on the access level. An owner's read or render is
+never kept under a stranger's key, not even when both draw the same picture: a shared
+byte entry would answer the stranger `Server-Timing: cache;desc=hit`, which says the
+owner hides nothing that month.
+
+**Year recap (`/og/profile-recap?userId=&year=&timeZone=[&boardType=][&exp=&sig=]`).**
+One climber's calendar year, the image the yearly recap story shares. `year` is four
+digits, one spelling only, from 2000 to the zone's current year. Everything else is
+the month card's: the same gate, the same read as a stranger or, signed, as the owner,
+the same caches and limits, keyed by `year:YYYY` where the month card keys
+`month:YYYY-MM`, so neither answers the other. The read is the year's `climbed_at`
+window plus two days either side (`recapYearFactsWindow`). The numbers are the
+`yearRecap` that `profileSummary` returns for a year scope, read off the story's own
+closing page (`buildYearRecapPages`), so the card and the app cannot disagree (see
+`og-profile-recap-year-contract.test.ts`). Under `RECAP_MIN_SENDS` sends in the year on
+the chosen board the card is the 404: a year recap has no thin version. Before
+December the current year's eyebrow reads `2026 so far`; from 1 December it is plain
+`2026`.
+
+The year's art (`profile-year-recap-panel.ts`) is twelve bars of sends, January first,
+each count above its bar and a month letter under it. The busiest month is the lighter
+violet; a month with no sends is a short stub, never a gap; a month still to come in
+the running year is a dashed outline with no number, so it never reads as a month off.
+Under the bars are the month card's Sessions, Flashes and Hardest. The column is the
+avatar and name, the year, `312 sends`, `over 96 days`, and for a year read on every
+board the most climbed board as text: `75% on Kilter Original`, or `All on Kilter
+Original` for a year on one board (up to two lines, never cut). The line is read off
+the story's own top-board page, its share from the same ring geometry the app draws
+(`buildYearBoardRing`), and a wall reads `75% on a Spraywall`, never its name. A card for
+one board type has no board line, and neither does a year whose story has no top-board
+page. No climb is named and no layout is drawn.
+
+**The owner's link.** A private profile has no public card, so
+`createProfileRecapShareLink(input: { month | year, timeZone, boardType })` mints one
+for the signed-in climber only (there is no user argument), rate limited at 20 a
+minute. Exactly one of `month` and `year` is required. The URL carries `exp` (Unix
+seconds, 24 hours ahead) and `sig`: HMAC-SHA256, base64url, over the exact `userId`,
+`month` or `year`, `timeZone`, `boardType` and `exp` in the query. A month link signs
+under the purpose `profile-recap-v1`, unchanged since month links first shipped, and a
+year link under `profile-recap-year-v1`, so a month's signature never opens a year
+and a year's never opens a month, whatever the query is rewritten to. The
+key is HKDF-SHA256 from `NEXTAUTH_SECRET` with info
+`boardsesh-profile-recap-share-v1`, the derivation `integrations/state.ts` uses for
+OAuth state, so no new secret is deployed and the key signs nothing else. Without
+`NEXTAUTH_SECRET` the mutation answers `SERVICE_UNAVAILABLE` and every signed request
+is the 404: the feature is off, never unsigned. An altered value, a moved expiry, an
+expired link, half a signature, another climber's signature and an expiry more than a
+day ahead all answer the same 404. Rotating `NEXTAUTH_SECRET` ends every open link, but
+it also ends every app access token and NextAuth web session it signs, so it is no way
+to withdraw one link: a leaked link lives out its day. Deleting the account ends its links at once; turning the
+profile private does not, because the link exists to open a private profile. When the
+Better Auth migration retires `NEXTAUTH_SECRET`, this key needs a secret of its own,
+or the mutation answers `SERVICE_UNAVAILABLE` from then on.
+
+Signed and unsigned answers both carry `Cache-Control: private, no-store` and
+`CDN-Cache-Control: no-store`, as every family card does. The zone's og cache rule
+(`OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION`, `edge_ttl: bypass_by_default`) caches only
+what the origin marks cacheable, so neither is ever held at the edge and no zone
+change is needed. A signed answer also carries `X-Robots-Tag: noindex, noimageindex`.
+**The share page.** www serves the month at
+`/profile/{userId}/recap/{YYYY-MM}?tz={zone}[&board={board}][&exp=&sig=]` (and its
+locale twins), which advertises this card in `og:image` so a pasted link unfurls with
+it. The page asks `/og/profile-recap/summary?<the card's query>` for its words: the
+climber's name, `sends`, `climbingDays`, `soFar` and `profilePublic`, as JSON. That
+route runs the card's validation, signature check, rate limits, gate and held parts
+under the same key, so a 200 there means the image draws, and the image an unfurler
+fetches next finds the month already read. Every refusal is the family's 404, byte for
+byte, and the page turns it into Next's one `notFound()`, so a private climber's link
+and a made-up id answer alike. A 429, 503 or timeout throws instead (an error page,
+never a false 404). The summary is `private, no-store` with `X-Robots-Tag: noindex`.
+The page is a month's: a `year=` query has a card and no page, so the summary route
+answers it with the same 404 before any read.
+
+www reads the summary from its own server, so by address every visitor would share
+one 120-a-minute bucket and one of them could spend it for all. Each read therefore
+carries `x-boardsesh-recap-caller`, signed with a key both services derive from
+`NEXTAUTH_SECRET` (`recap-summary-caller.ts` on the backend, its `.server.ts` twin on
+www): a timestamp good for two minutes and an HMAC tag of the visitor www resolved
+(`cloudflareVisitorRateLimitKey`), never an address. A verified read is counted per
+visitor (120 a minute) under a ceiling for www as a whole (3000 a minute); one www
+could not put a visitor on shares a 600-a-minute bucket; an unsigned read is counted
+by address like the image. A visitor over their own limit gets the error page, and
+that one error is not reported to Sentry (`recap-share-errors.ts`).
+
+The page checks every value before the backend sees it (`recap-share-params.ts`).
+Unsigned, a bad zone reads as UTC and a bad board as every board; signed, both pass
+through exactly as written, because they are what the owner signed. Only checked
+values are written back out, so the canonical URL, `og:url` and the image URL carry no
+tracking params. A signed page keeps `exp` and `sig` in its canonical, `og:url` and
+`og:image`: chat apps re-read `og:url`, and the image is the 404 without them. The page
+never mints or extends a signature, so a signed page dies with its link, a day after
+the owner tapped Share. It is `noindex` (plus `noimageindex` when signed), in no
+sitemap, and middleware sends it `private, no-store` and `Referrer-Policy: no-referrer`.
+`sig` is in `SHARE_CAPABILITY_PARAMS`, so Sentry and PostHog drop it from www URLs, and
+the backend's Sentry hooks replace any `sig=` value with `[redacted]`
+(`redact-recap-signature.ts`). The Meta and Reddit pixels never load on a recap page
+(`isAdPixelPath`): a pixel reads `location.href` itself, which no Referrer-Policy
+covers. The backend's "Request aborted by client" log line prints the path only.
+
+iOS keeps these links in Safari (`NOT /profile/*/recap/*` in the association file)
+until the app has a screen for someone else's month; Safari's banner hands the app
+the climber's profile instead (`smart-app-banner.ts`). Android has no app links for
+`/profile/`, so it opens the page too.
 
 **Setter (`/og/setter?username=`).** One climb, the most sent, in its real LED colours,
 drawn with `resolveRenderBoard` on a board it fits. The hero is `SetterProfile.totalAscents`:
@@ -564,6 +726,7 @@ default card.
 |---|---|---|
 | `/playlists/{uuid}` | `/og/playlist?uuid=` | the playlist is public |
 | `/profile/{user_id}` | `/og/profile?user_id=` | the profile is not private |
+| `/profile/{user_id}/recap/{month}` | `/og/profile-recap?userId=&month=&timeZone=[&boardType=][&exp=&sig=]` | the summary route answers 200 (otherwise the page is the 404) |
 | `/setter/{username}` | `/og/setter?username=` | the setter has a visible climb |
 | `/session/{id}` | `/og/session?sessionId=` | a stranger can see at least one tick |
 | `/join/{id}` | `/og/session?sessionId=&variant=join` | the session is live, or has a tick to recap |
@@ -576,7 +739,9 @@ answers 404. A page that fails it keeps the site default card or none. The board
 check asks `boardBySlug` again without the viewer's token when one is present
 (`resolveBoardBySlugAsStranger`): a follower can open a board a stranger cannot. A
 URL carries a public id or slug and its `v` token only, so `?invite=` and `?wall=`
-never reach an image URL, and an unlisted wall keeps the default card. A climb
+never reach an image URL, and an unlisted wall keeps the default card. The recap is
+the one exception: a signed recap page's image carries the owner's `exp` and `sig`,
+which its own URL already holds. A climb
 on a spray wall keeps its own climb card.
 
 The `v` token is `BOARD_RENDER_VERSION`, a dash, then a token for the data the card

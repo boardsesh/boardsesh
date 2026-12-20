@@ -31,7 +31,9 @@ export function parseFeatureFlagOverrides(raw: string | undefined): Record<strin
 
   for (const entry of raw.split(',')) {
     const trimmed = entry.trim();
-    if (!trimmed) continue;
+    if (!trimmed) {
+      continue;
+    }
 
     const separator = trimmed.indexOf('=');
     if (separator === -1) {
@@ -44,7 +46,9 @@ export function parseFeatureFlagOverrides(raw: string | undefined): Record<strin
       .slice(separator + 1)
       .trim()
       .toLowerCase();
-    if (!key) continue;
+    if (!key) {
+      continue;
+    }
     if (TRUTHY_OVERRIDE_VALUES.has(value)) {
       overrides[key] = true;
     } else if (FALSY_OVERRIDE_VALUES.has(value)) {

@@ -116,7 +116,9 @@ describe('provider-security staging forbids ordinary OAuth linking before legacy
       const pending = await flow(owner.actor.credential);
       const result = await resolve(pending.flow, owner.actor.credential, subject);
       expect(result.outcome).toBe('resolved');
-      if (result.outcome !== 'resolved') throw new Error('Owned ordinary callback refused');
+      if (result.outcome !== 'resolved') {
+        throw new Error('Owned ordinary callback refused');
+      }
       expect(result.credentialProof).toMatchObject({
         userId: owner.userId,
         authSessionId: owner.sid,
@@ -142,16 +144,17 @@ describe('provider-security staging forbids ordinary OAuth linking before legacy
           })
         ).outcome,
       ).toBe('owned');
-      if (selected === 'current-store')
+      if (selected === 'current-store') {
         await environment.database
           .update(accounts)
           .set({ userId: other.userId })
           .where(and(eq(accounts.provider, 'google'), eq(accounts.providerAccountId, subject)));
-      else
+      } else {
         await environment.database
           .update(authAccount)
           .set({ userId: other.userId })
           .where(and(eq(authAccount.providerId, 'google'), eq(authAccount.accountId, subject)));
+      }
       const beforeCommands = await environment.database.select().from(authWebOAuthCommands);
       expect((await resolve(pending.flow, owner.actor.credential, subject)).outcome).toBe('denied');
       expect(
@@ -171,7 +174,9 @@ describe('provider-security staging forbids ordinary OAuth linking before legacy
       const pending = await flow(null);
       const result = await resolve(pending.flow, null, randomUUID());
       expect(result.outcome).toBe('resolved');
-      if (result.outcome !== 'resolved') throw new Error('Anonymous ordinary sign-in refused');
+      if (result.outcome !== 'resolved') {
+        throw new Error('Anonymous ordinary sign-in refused');
+      }
       expect(result.createdUser).toBe(true);
     });
   }

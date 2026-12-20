@@ -3,7 +3,7 @@ import { sql, eq, and, asc, inArray } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { reconcileInferredSessions } from '../services/inferred-sessions/reconcile';
+import { reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
 import { runBackfill, parseArgs } from '../scripts/backfill-inferred-sessions';
 import { logger } from '../utils/logger';
 import { vi } from 'vite-plus/test';
@@ -114,7 +114,7 @@ const reconcileAt = (epochMs: number) =>
 async function cleanup() {
   await db.execute(sql`DELETE FROM boardsesh_ticks WHERE user_id = ${USER_ID}`);
   await db.delete(dbSchema.userProfiles).where(eq(dbSchema.userProfiles.userId, USER_ID));
-  await db.execute(sql`DELETE FROM votes WHERE entity_type = 'session'`);
+  await db.execute(sql`DELETE FROM votes WHERE entity_type = 'session' AND user_id = ${USER_ID}`);
   await db.execute(sql`DELETE FROM comments WHERE entity_type = 'session' AND user_id = ${USER_ID}`);
   await db.execute(sql`DELETE FROM board_sessions WHERE created_by_user_id = ${USER_ID}`);
 }
@@ -519,13 +519,14 @@ describe('reconcileInferredSessions (real DB)', () => {
         status: 'ended',
         isPublic: true,
       });
-      if (destinationRevoked)
+      if (destinationRevoked) {
         await db.insert(dbSchema.resourceGrants).values({
           kind: 'session',
           resourceId: explicitId,
           userId: revokedUserId,
           status: 'revoked',
         });
+      }
       const existingTickId = await insertTick(BASE + 15 * MINUTE, explicitId);
 
       await reconcileAt(BASE);
@@ -717,7 +718,9 @@ describe('reconcileInferredSessions (real DB)', () => {
   });
 
   it('refuses to reconcile a clipped window instead of splitting a long history', async () => {
-    for (let hours = -220; hours <= 220; hours += 4) await insertTick(BASE + hours * HOUR);
+    for (let hours = -220; hours <= 220; hours += 4) {
+      await insertTick(BASE + hours * HOUR);
+    }
     expect(await runBackfill(parseArgs(['--user', USER_ID, '--apply']))).toBe(1);
     expect(await sessionsForUser()).toEqual([]);
     expect((await ticksForUser()).every((tick) => tick.sessionId === null)).toBe(true);
@@ -795,7 +798,9 @@ describe('reconcileInferredSessions (real DB)', () => {
   });
 
   it('keeps a live tick write when inference cannot load a complete window', async () => {
-    for (let hours = -220; hours <= 220; hours += 4) await insertTick(BASE + hours * HOUR);
+    for (let hours = -220; hours <= 220; hours += 4) {
+      await insertTick(BASE + hours * HOUR);
+    }
     const addedTickId = await db.transaction(async (tx) => {
       const tickId = await insertTick(BASE + HOUR, null, tx);
       expect(await reconcileInferredSessions(tx, USER_ID, new Date(BASE + HOUR))).toBeNull();

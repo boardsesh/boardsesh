@@ -8,14 +8,30 @@ import { parse } from 'yaml';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
-const BACKEND_RUNTIME_PACKAGES = ['@better-auth/drizzle-adapter', '@better-auth/oauth-provider', 'better-auth'];
+const BACKEND_RUNTIME_PACKAGES = [
+  '@better-auth/cimd',
+  '@better-auth/drizzle-adapter',
+  '@better-auth/oauth-provider',
+  'better-auth',
+];
 const PINNED_VERSION = '1.7.17';
 const BACKEND_MANIFEST_PATH = 'packages/backend/package.json';
 /** Better Auth stays inside the two backend-owned authority implementations. */
 const PARTNER_ROOT = 'packages/backend/src/auth/partner/';
 const FIRST_PARTY_AUTHORITY_ROOT = 'packages/backend/src/auth/authority/';
-/** Partner modules that load Better Auth at runtime. Everything else must stay importable with the mode off. */
-const PARTNER_RUNTIME_IMPORTERS = ['authority.ts', 'consent.ts', 'family-guard.ts', 'fence.ts', 'registration.ts'];
+/** Reviewed runtime importers. The transport wrapper alone imports its runtime only when called. */
+const PARTNER_SAFE_TRANSPORT_MODULE = 'secure-resource-fetch.ts';
+const PARTNER_RUNTIME_IMPORTERS = [
+  'authority.ts',
+  'consent.ts',
+  'family-guard.ts',
+  'fence.ts',
+  'registration.ts',
+  // Gym client discovery and its consent policy belong to this same authority.
+  'gym-mcp-clients.ts',
+  'gym-mcp-guard.ts',
+  PARTNER_SAFE_TRANSPORT_MODULE,
+];
 /**
  * The only production modules outside the partner folder that may reach into
  * it, and what each may load. None of these constructs an authority or opens a
@@ -33,18 +49,56 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
     '../../auth/partner/load-authority',
     '../../auth/partner/mode',
   ],
-  // The developer console's GraphQL operations (F12).
+  // Hosted gym tools share the issuer's opaque-token checks and revocation
+  // lock order. Authority construction still comes only through the loader.
+  'packages/backend/src/mcp/gyms/auth.ts': [
+    '../../auth/partner/load-authority',
+    '../../auth/partner/bearer',
+    '../../auth/partner/locks',
+    'type ../../auth/partner/tables',
+  ],
+  'packages/backend/src/mcp/gyms/configuration.ts': ['../../auth/partner/mode'],
+  'packages/backend/src/mcp/gyms/transport.ts': ['../../auth/partner/mode', 'type ../../auth/partner/bearer'],
+  // Images reuse only the DNS-pinned network primitive, with no auth/runtime
+  // initialization until an authorized tool explicitly requests a fetch.
+  'packages/backend/src/mcp/gyms/media.ts': ['../../auth/partner/secure-resource-fetch'],
+  // The developer console's GraphQL operations (F12), with the developer ban
+  // lookup, asked before the loader. The `developer-registration` pause lives in
+  // services/ (partner-registration-flag.ts) and reaches nothing in this folder.
   'packages/backend/src/graphql/resolvers/oauth-clients/partner-registration.ts': [
     '../../../auth/partner/developer-access',
+    '../../../auth/partner/developer-ban',
     '../../../auth/partner/developer-email',
     '../../../auth/partner/load-authority',
     '../../../auth/partner/mode',
     '../../../auth/partner/registration-rules',
   ],
+  // The admin page's suspend, unsuspend, ban, unban and verify email: plain SQL, whatever the mode,
+  // and the console's recent-sign-in rule for suspend, ban and verify email.
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-moderation.ts': [
+    '../../../auth/partner/developer-ban',
+    '../../../auth/partner/developer-change',
+    '../../../auth/partner/moderation',
+    '../../../auth/partner/registration-rules',
+  ],
+  // The admin app directory reads bans the console's way: by account, or by the address digest,
+  // and each owner's email proof with the console's own predicate (developer-email is plain
+  // Drizzle, already reached by the moderation resolver through developer-change).
+  'packages/backend/src/graphql/resolvers/oauth-clients/admin-partner-apps.ts': [
+    '../../../auth/partner/developer-ban',
+    '../../../auth/partner/developer-email',
+  ],
   // The retention sweep's job (F11), which runs whatever the mode and so must never load Better Auth.
   'packages/backend/src/services/partner-oauth-sweep.ts': ['../auth/partner/retention'],
-  // The ops script's set-publisher command applies registration's own name rules.
-  'packages/backend/src/scripts/partner-app-admin.ts': ['../auth/partner/registration-rules'],
+  // Its gym MCP step, which deletes unconnected metadata clients in plain SQL and
+  // borrows only the sweep's busy-error check and database type.
+  'packages/backend/src/services/gym-mcp-client-retention.ts': ['../auth/partner/retention'],
+  // The ops script: set-publisher applies registration's own name rules, and
+  // suspend, unsuspend, ban, unban and verify-email are the moderation service (plain SQL).
+  'packages/backend/src/scripts/partner-app-admin.ts': [
+    '../auth/partner/moderation',
+    '../auth/partner/registration-rules',
+  ],
   // Account deletion takes a developer's partner app locks in the partner order
   // before its cascade reaches them (plain SQL, whatever the mode).
   'packages/backend/src/graphql/resolvers/users/mutations.ts': ['../../../auth/partner/locks'],
@@ -65,7 +119,12 @@ const PARTNER_ENTRY_POINTS: Readonly<Record<string, readonly string[]>> = {
   ],
   'packages/backend/src/graphql/resolvers/sessions/session-workouts.ts': ['type ../../../auth/partner/tables'],
   'packages/backend/src/handlers/public-api/workouts.ts': ['type ../../auth/partner/bearer'],
-  'packages/backend/src/services/app-workout-maintenance.ts': ['type ../auth/partner/tables'],
+  // Climb images: the image token takes the keyring's secret type, and the image
+  // routes take the mode type the router hands them. Neither loads anything.
+  'packages/backend/src/handlers/public-api/image-token.ts': ['type ../../auth/partner/configuration'],
+  'packages/backend/src/handlers/public-api/images.ts': ['type ../../auth/partner/mode'],
+  // Workout retention never scrubs while the partner API is held or off.
+  'packages/backend/src/services/app-workout-maintenance.ts': ['../auth/partner/mode', 'type ../auth/partner/tables'],
   'packages/backend/src/services/public-api/workout-lifecycle.ts': [
     '../../auth/partner/locks',
     'type ../../auth/partner/tables',
@@ -113,13 +172,22 @@ const PARTNER_ENTRY_TARGETS: Readonly<Record<string, readonly string[]>> = {
   'configuration.ts': [],
   'connection.ts': ['./locks', './transaction'],
   'developer-access.ts': [],
-  'developer-change.ts': ['./registration-rules'],
+  // Ban lookups and the address digest: plain Drizzle, and the keyring parser for the digest key.
+  'developer-ban.ts': ['./configuration'],
+  'developer-change.ts': ['./developer-email', './registration-rules'],
   'developer-email.ts': ['./registration-rules'],
   'locks.ts': [],
   'mode.ts': [],
-  'registration-rules.ts': [],
+  // Suspend, unsuspend, ban, unban and verify email: plain SQL under the developer's
+  // registration lock. developer-email was already reachable through developer-change.
+  'moderation.ts': ['./developer-ban', './developer-change', './developer-email'],
+  // The name rules: pure tables, no Better Auth and no database.
+  'name-lookalike-table.ts': [],
+  'name-lookalikes.ts': ['./name-lookalike-table'],
+  'registration-rules.ts': ['./name-lookalikes'],
   'routes.ts': [],
   'transaction.ts': [],
+  [PARTNER_SAFE_TRANSPORT_MODULE]: [],
 };
 
 interface Manifest {
@@ -165,7 +233,9 @@ function filesImporting(paths: string[], matches: (specifier: string) => boolean
 }
 
 function resolvesIntoPartnerFolder(importerPath: string, specifier: string): boolean {
-  if (!specifier.startsWith('.')) return /(^|\/)auth\/partner(\/|$)/.test(specifier);
+  if (!specifier.startsWith('.')) {
+    return /(^|\/)auth\/partner(\/|$)/.test(specifier);
+  }
   return `${posix.join(posix.dirname(importerPath), specifier)}/`.startsWith(PARTNER_ROOT);
 }
 
@@ -228,7 +298,9 @@ describe('www browser session cutover list', () => {
     );
     for (const path of callers) {
       const lists = [...readRepoFile(path).matchAll(RESOLVER_CALL)].map(([, argument]) => argument.trim());
-      if (!isProductionSource(path) || path.startsWith('packages/web/auth-proofs/')) continue;
+      if (!isProductionSource(path) || path.startsWith('packages/web/auth-proofs/')) {
+        continue;
+      }
       expect(path).toBe(MODE_MODULE);
       expect(lists).toEqual(['cutoverBlockers: readonly string[]', 'BROWSER_SESSION_WEB_CUTOVER_BLOCKERS']);
     }
@@ -324,17 +396,26 @@ describe('Better Auth dependency boundary', () => {
   );
 
   it.each(Object.entries(PARTNER_ENTRY_TARGETS))(
-    'keeps %s, which an entry point loads, free of Better Auth and the authority',
+    'limits %s, which an entry point loads, to its reviewed authority dependencies',
     (file, allowedPartnerImports) => {
       const path = `${PARTNER_ROOT}${file}`;
       const specifiers = runtimeImportSpecifiers(readRepoFile(path));
-      expect(specifiers.some(isBetterAuthSpecifier)).toBe(false);
+      expect(specifiers.filter(isBetterAuthSpecifier)).toEqual(
+        file === PARTNER_SAFE_TRANSPORT_MODULE ? ['@better-auth/cimd/node'] : [],
+      );
       expect(specifiers).not.toContain('@boardsesh/db/client');
       expect(specifiers.filter((specifier) => resolvesIntoPartnerFolder(path, specifier)).sort()).toEqual(
         [...allowedPartnerImports].sort(),
       );
     },
   );
+
+  it('loads only the DNS-pinned transport at call time from its narrow network wrapper', () => {
+    const source = readRepoFile(`${PARTNER_ROOT}${PARTNER_SAFE_TRANSPORT_MODULE}`);
+    expect(source).toContain("await import('@better-auth/cimd/node')");
+    expect(runtimeImportSpecifiers(source)).toEqual(['@better-auth/cimd/node']);
+    expect(source).not.toMatch(/\b(?:betterAuth|oauthProvider|createDedicatedPool|createPartnerAuthority)\s*\(/);
+  });
 
   it('checks every reachable partner runtime module from the permitted entry points', () => {
     const directAndTransitive = [
@@ -365,7 +446,9 @@ describe('Better Auth dependency boundary', () => {
     const pending = [CONNECTED_APPS_MODULE];
     while (pending.length > 0) {
       const path = pending.pop() as string;
-      if (loaded.has(path)) continue;
+      if (loaded.has(path)) {
+        continue;
+      }
       loaded.add(path);
       const specifiers = runtimeImportSpecifiers(readRepoFile(path));
       expect(specifiers.filter(isBetterAuthSpecifier), path).toEqual([]);
@@ -446,7 +529,11 @@ interface ReviewedIdentityWriter {
 
 const REVIEWED_IDENTITY_WRITERS: Readonly<Record<string, ReviewedIdentityWriter>> = {
   // Legacy writers: the shared gate and manifest check before the first write.
-  'packages/backend/src/handlers/native-auth.ts': { writes: 6, gate: 'assertLegacyIdentityWriterAllowed(' },
+  'packages/backend/src/auth/current-store/legacy-native-oauth-identity.ts': {
+    writes: 4,
+    gate: 'lockLegacyIdentityWriterManifest(',
+  },
+  'packages/backend/src/handlers/native-auth.ts': { writes: 2, gate: 'requireHumanSubjectForIssuance(' },
   'packages/backend/src/graphql/resolvers/users/mutations.ts': {
     writes: 1,
     gate: 'beginLegacyAccountDeletion(',
@@ -545,7 +632,9 @@ describe('identity writer catalog', () => {
     for (const [path, functions] of Object.entries(UNGATED_AUTHORITY_WRITES)) {
       expect(isInIdentityAuthorityRoot(path)).toBe(true);
       const source = readRepoFile(path);
-      for (const name of functions) expect(source).toContain(`function ${name}(`);
+      for (const name of functions) {
+        expect(source).toContain(`function ${name}(`);
+      }
     }
   });
 
@@ -628,6 +717,8 @@ describe('the browser-session e2e provider stand-ins (#7596 B7c)', () => {
         VARIABLES.some((variable) => readRepoFile(path).includes(variable)),
     );
     expect(readers).toEqual([MODULE]);
-    for (const variable of VARIABLES) expect(readRepoFile(MODULE).split(`'${variable}'`).length - 1).toBe(1);
+    for (const variable of VARIABLES) {
+      expect(readRepoFile(MODULE).split(`'${variable}'`).length - 1).toBe(1);
+    }
   });
 });

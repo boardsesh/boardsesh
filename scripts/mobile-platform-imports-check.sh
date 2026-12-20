@@ -14,11 +14,26 @@
 # is NOT enforced by `vp check` or the pre-commit hook. This CI guard is the real
 # backstop. See docs/design/expo-ui-components.md.
 #
-# Mirrors scripts/mobile-variant-guard.sh. Exit 1 (CI failure) on any misplaced
-# import; 0 when clean.
+# Mirrors scripts/mobile-variant-guard.sh. Exit 1 on misplaced imports.
+# Missing tooling and scan errors also fail; exit 0 only after a clean scan.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if ! command -v rg >/dev/null 2>&1; then
+  echo "✖ The mobile platform import guard requires ripgrep (rg). Install it before running this check." >&2
+  exit 1
+fi
+
+# Both scanners use status 1 for no matches. Keep real errors fatal under pipefail.
+allow_no_matches() {
+  local scan_exit=0
+  "$@" || scan_exit=$?
+  if [ "$scan_exit" -le 1 ]; then
+    return 0
+  fi
+  return "$scan_exit"
+}
 
 scan_dirs=(packages/mobile/src packages/mobile/app)
 gorhom_scan_dirs=(packages/mobile packages/shared)
@@ -33,33 +48,31 @@ gorhom_scan_dirs=(packages/mobile packages/shared)
 # exemption is narrow: `__tests__/<file>.test.ts(x)` only, so a production module
 # can't dodge the guard by living in a test folder.
 swiftui_bad=$(
-  grep -rlE "['\"]@expo/ui/swift-ui" "${scan_dirs[@]}" \
+  allow_no_matches grep -rlE "['\"]@expo/ui/swift-ui" "${scan_dirs[@]}" \
     --include='*.ts' --include='*.tsx' \
-    | grep -vE '\.ios\.(ts|tsx)$' \
-    | grep -vE '/__tests__/[^/]+\.test\.(ts|tsx)$' \
-    || true
+    | allow_no_matches grep -vE '\.ios\.(ts|tsx)$' \
+    | allow_no_matches grep -vE '/__tests__/[^/]+\.test\.(ts|tsx)$'
 )
 
 # jetpack-compose (and sub-paths) must live only in *.android.{ts,tsx}.
 compose_bad=$(
-  grep -rlE "['\"]@expo/ui/jetpack-compose" "${scan_dirs[@]}" \
+  allow_no_matches grep -rlE "['\"]@expo/ui/jetpack-compose" "${scan_dirs[@]}" \
     --include='*.ts' --include='*.tsx' \
-    | grep -vE '\.android\.(ts|tsx)$' \
-    | grep -vE '/__tests__/[^/]+\.test\.(ts|tsx)$' \
-    || true
+    | allow_no_matches grep -vE '\.android\.(ts|tsx)$' \
+    | allow_no_matches grep -vE '/__tests__/[^/]+\.test\.(ts|tsx)$'
 )
 
 # Gorhom was removed from native in #3167 after an Android freeze. Expo's
 # Vaul-based web sheet renders, but does not implement the gesture-lock and
 # keyboard contracts used by QueueSheet and LogAscentSheet and adds a scroll
 # container around virtualized content. Web keeps Gorhom behind one compatibility
-# shim for those flows (user-sanctioned web-only exception, 2026-07-17); no other
+# shim for those flows (user-sanctioned web-only exception, 2026-07-17). Its two
+# implementation files are bottom-sheet.tsx and sheet-dialog.tsx; no other
 # app/shared module may import it. Metro's exact web redirect is the only non-shim
 # source allowed to name the package.
 gorhom_bad=$(
-  rg -l -g '*.{ts,tsx,js,jsx,mjs,cjs}' "['\"]@gorhom/bottom-sheet" "${gorhom_scan_dirs[@]}" \
-    | grep -vE '^packages/mobile/(metro\.config\.js|src/web-shims/bottom-sheet\.tsx)$' \
-    || true
+  allow_no_matches rg -l -g '*.{ts,tsx,js,jsx,mjs,cjs}' "['\"]@gorhom/bottom-sheet" "${gorhom_scan_dirs[@]}" \
+    | allow_no_matches grep -vE '^packages/mobile/(metro\.config\.js|src/web-shims/(bottom-sheet|sheet-dialog)\.tsx)$'
 )
 
 fail=0

@@ -1,25 +1,19 @@
+import { enqueueMeasuredMutation as enqueue, cancelMeasuredMutations } from '../offline/offline-write-context';
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  beginImmediateWrite,
-  enqueue,
   getLocalUserId,
   getLatestClimbMutationKey,
-  runLocalWriteWithRetry,
-  OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS,
-  OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
-  OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS,
   type EnqueueResult,
   type GraphQLFetch,
   type OfflineDatabase,
-  type SqlExecutor,
 } from '@boardsesh/offline-sync';
 import { drainMutationQueue } from '../offline/offline-sync-adapter';
 import { reportEnqueueRevived, reportEnqueueSuppressed } from '../offline/outbox-telemetry';
 import { notifyOutboxChanged } from '../offline/outbox-store';
-import { localWriteRetryOptions } from '../offline/local-write-telemetry';
-import { takeInjectedWriteFault } from '../offline/dev/write-fault-injection';
-import type { SaveTickMutationVariables } from '../lib/graphql/operations';
+import { runLocalWrite, runOrderedToggle } from '../offline/interactive-write';
+import { captureLocalWriteWindow, type LocalWriteWindow } from '../offline/local-write-window';
+import type { SaveTickMutationVariables } from '@boardsesh/graphql/operations/ticks';
 import { readAuthorSnapshot, saveAuthorSnapshot, updateAuthorSnapshot } from '../db/queries/followed-authors-local';
 
 export async function writeAuthorFollowLocal(
@@ -35,8 +29,10 @@ export async function writeAuthorFollowLocal(
   const payload = kind === 'setter' ? { setterUsername: identifier } : { followingId: identifier };
   const operation = follow ? 'create' : 'delete';
   const enqueueOutcome = newEnqueueOutcome();
-  await runLocalWrite(db, table, operation, async (txn) => {
-    if ((await getLocalUserId(txn)) !== userId) throw new Error('Offline follow belongs to another account');
+  await runOrderedToggle(db, table, identifier, operation, async (txn) => {
+    if ((await getLocalUserId(txn)) !== userId) {
+      throw new Error('Offline follow belongs to another account');
+    }
     const now = new Date().toISOString();
     if (follow) {
       await txn.runAsync(
@@ -46,9 +42,11 @@ export async function writeAuthorFollowLocal(
     } else {
       await txn.runAsync(`DELETE FROM ${table} WHERE ${column} = ?`, [identifier]);
     }
-    await txn.runAsync("DELETE FROM pending_mutations WHERE idempotency_key = ? AND status = 'pending'", [
-      `${follow ? 'del' : 'add'}:${table}:${identifier}`,
-    ]);
+    await cancelMeasuredMutations(
+      txn,
+      "DELETE FROM pending_mutations WHERE idempotency_key = ? AND status = 'pending'",
+      [`${follow ? 'del' : 'add'}:${table}:${identifier}`],
+    );
     enqueueOutcome.result = await enqueue(
       txn,
       table,
@@ -56,8 +54,9 @@ export async function writeAuthorFollowLocal(
       payload,
       `${follow ? 'add' : 'del'}:${table}:${identifier}`,
     );
-    if (enqueueOutcome.result.existingStatus === 'dead_letter')
+    if (enqueueOutcome.result.existingStatus === 'dead_letter') {
       throw new Error('Resolve the failed follow in Sync issues before retrying');
+    }
     const snapshot = (await readAuthorSnapshot(txn, userId)) ?? {
       authors: { setterUsernames: [], users: [] },
       incompleteUserIds: [],
@@ -87,6 +86,51 @@ export async function writeAuthorFollowLocal(
   return [...removedUserIds];
 }
 
+/** One outbox key per direction, so a toggle back cancels the write still waiting. */
+export function playlistSaveKey(playlistUuid: string, save: boolean): string {
+  return `${save ? 'add' : 'del'}:user_playlist_pins:${playlistUuid}`;
+}
+
+/**
+ * Queue a Save or an unsave (#8387). Saving writes a pin, so the write shares
+ * the pin table; `via: 'save'` makes the drainer send savePlaylist /
+ * unsavePlaylist, and only unsave also drops the follow an older app left.
+ * Pins do not sync to SQLite, so there is no local row: the outbox row is the
+ * write, and the screen keeps its own optimistic state.
+ */
+export async function writePlaylistSaveLocal(
+  db: OfflineDatabase,
+  userId: string,
+  playlistUuid: string,
+  save: boolean,
+): Promise<void> {
+  const operation = save ? 'create' : 'delete';
+  const enqueueOutcome = newEnqueueOutcome();
+  await runOrderedToggle(db, 'user_playlist_pins', playlistUuid, operation, async (txn) => {
+    if ((await getLocalUserId(txn)) !== userId) {
+      throw new Error('Offline save belongs to another account');
+    }
+    // Cancel the opposite write that has not drained, but always queue this
+    // one: the cancelled write may already be in flight, and both mutations
+    // are idempotent on the server (the favorites pair's reasoning).
+    await cancelMeasuredMutations(
+      txn,
+      `DELETE FROM pending_mutations WHERE idempotency_key = ? AND status IN ('pending', 'dead_letter')`,
+      [playlistSaveKey(playlistUuid, !save)],
+    );
+    enqueueOutcome.result = await enqueue(
+      txn,
+      'user_playlist_pins',
+      operation,
+      { playlistUuid, via: 'save' },
+      playlistSaveKey(playlistUuid, save),
+      { reviveDeadLetter: true },
+    );
+  });
+  reportEnqueueOutcome('user_playlist_pins', operation, enqueueOutcome);
+  notifyOutboxChanged();
+}
+
 export type SaveTickInput = SaveTickMutationVariables['input'];
 
 export type FavoriteInput = {
@@ -107,66 +151,11 @@ function scheduleDrain(
   });
 }
 
-/**
- * Run one local write through the shared retry ladder (issue #4315).
- *
- * Every write in this file is a single `withExclusiveTransactionAsync` task, so
- * losing the single-writer lock rolls back both the data row and the outbox row
- * it would have queued — the whole write vanishes and, for a tick, the send is
- * gone.
- *
- * The task opens IMMEDIATE rather than just arming `busy_timeout` (#4332). These
- * tasks read before they write — `getLocalUserId` for the owner stamp — and a
- * deferred transaction that reads first never reaches SQLite's busy handler when
- * it upgrades to a write, so the timeout was set and then ignored and a contended
- * tick died in about a millisecond. `beginImmediateWrite` takes the write lock up
- * front, which is the only way the wait below is real. Keep using it even in a
- * task that happens to write first today: the next person to add a read above the
- * INSERT would silently bring the bug back.
- *
- * Every statement inside `task` MUST be safe to re-run: a `SQLITE_BUSY` can
- * surface at COMMIT, so a retry can follow an attempt that actually landed.
- */
-function runLocalWrite(
-  db: OfflineDatabase,
-  tableName: string,
-  operation: 'create' | 'delete',
-  task: (txn: SqlExecutor) => Promise<void>,
-  budgetMs?: number,
-): Promise<void> {
-  return runLocalWriteWithRetry(
-    async (attempt) => {
-      if (__DEV__) {
-        const injectedFault = takeInjectedWriteFault('before-task');
-        if (injectedFault) throw injectedFault;
-      }
-      await db.withExclusiveTransactionAsync(async (txn) => {
-        // Own connection, busy_timeout defaults to 0, and expo's `BEGIN` is
-        // DEFERRED — arm the timeout and take the write lock in one step, or a
-        // held lock fails this offline write instantly (BOARDSESH-AB/AX, #4332).
-        await beginImmediateWrite(
-          txn,
-          attempt === 1 ? OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS : OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
-        );
-        await task(txn);
-      });
-      if (__DEV__) {
-        const injectedFault = takeInjectedWriteFault('after-commit');
-        if (injectedFault) throw injectedFault;
-      }
-    },
-    {
-      ...localWriteRetryOptions(tableName, operation),
-      ...(budgetMs === undefined ? {} : { budgetMs }),
-    },
-  );
-}
-
 export async function writeTickLocal(
   db: OfflineDatabase,
   input: SaveTickInput,
   tickUuid: string,
-  budgetMs?: number,
+  writeWindow = captureLocalWriteWindow(),
 ): Promise<void> {
   const now = new Date().toISOString();
   const climbedAt = input.climbedAt ?? now;
@@ -233,7 +222,7 @@ export async function writeTickLocal(
         input.boardType === 'spray' ? await getLatestClimbMutationKey(txn, input.boardType, input.climbUuid) : null;
       await enqueue(txn, 'boardsesh_ticks', 'create', input, tickUuid, dependsOnKey ? { dependsOnKey } : {});
     },
-    budgetMs,
+    { writeWindow },
   );
   // The outbox is one row longer. Told AFTER the transaction resolves, never
   // inside it: the gauge re-reads the table, and a read issued under the write
@@ -265,18 +254,18 @@ export async function enqueueTickOutboxOnly(
   db: OfflineDatabase,
   input: SaveTickInput,
   tickUuid: string,
-  budgetMs: number,
+  writeWindow: LocalWriteWindow,
 ): Promise<void> {
-  await runLocalWriteWithRetry(
-    async () => {
-      await db.withExclusiveTransactionAsync(async (txn) => {
-        await beginImmediateWrite(txn, OFFLINE_DB_FALLBACK_BUSY_TIMEOUT_MS);
-        const dependsOnKey =
-          input.boardType === 'spray' ? await getLatestClimbMutationKey(txn, input.boardType, input.climbUuid) : null;
-        await enqueue(txn, 'boardsesh_ticks', 'create', input, tickUuid, dependsOnKey ? { dependsOnKey } : {});
-      });
+  await runLocalWrite(
+    db,
+    'boardsesh_ticks',
+    'create',
+    async (txn) => {
+      const dependsOnKey =
+        input.boardType === 'spray' ? await getLatestClimbMutationKey(txn, input.boardType, input.climbUuid) : null;
+      await enqueue(txn, 'boardsesh_ticks', 'create', input, tickUuid, dependsOnKey ? { dependsOnKey } : {});
     },
-    { ...localWriteRetryOptions('boardsesh_ticks', 'create'), maxAttempts: 2, budgetMs },
+    { writeWindow, outboxOnly: true },
   );
   notifyOutboxChanged();
 }
@@ -290,14 +279,17 @@ export function favoriteRemoveKey(input: FavoriteInput): string {
 }
 
 /**
- * The key prefix shared by one climb's add (or remove) mutations at EVERY angle.
- * A heart belongs to the climb: the server's remove clears every angle variant,
- * so cancelling the opposite queued operation has to as well. Otherwise an add
+ * The server clears every angle when removing a heart. Order taps and cancel
+ * opposite queued operations across the whole climb. Otherwise an add
  * queued at 40° survives a remove at 25° and, queued ahead of a later re-add,
  * nets the climb to un-hearted on the server.
  */
+function favoriteTarget(input: FavoriteInput): string {
+  return `${input.boardName}:${input.climbUuid}`;
+}
+
 function favoriteKeyPrefix(operation: 'add' | 'del', input: FavoriteInput): string {
-  return `${operation}:user_favorites:${input.boardName}:${input.climbUuid}:`;
+  return `${operation}:user_favorites:${favoriteTarget(input)}:`;
 }
 
 // Matches every angle's key for one climb. `substr` rather than LIKE: a climb
@@ -314,7 +306,7 @@ export async function addFavoriteLocal(db: OfflineDatabase, input: FavoriteInput
   // inside a callback.
   const enqueueOutcome = newEnqueueOutcome();
 
-  await runLocalWrite(db, 'user_favorites', 'create', async (txn) => {
+  await runOrderedToggle(db, 'user_favorites', favoriteTarget(input), 'create', async (txn) => {
     // Same owner stamp as writeTickLocal — user_favorites has a user_id column
     // the dual-write never filled.
     const ownerUserId = await getLocalUserId(txn);
@@ -329,7 +321,7 @@ export async function addFavoriteLocal(db: OfflineDatabase, input: FavoriteInput
     // "Sync issues" badge lit for a remove this add has just superseded — and
     // poison the key when the user toggles back.
     const removePrefix = favoriteKeyPrefix('del', input);
-    await txn.runAsync(CANCEL_OPPOSITE_FAVORITE_SQL, [removePrefix.length, removePrefix]);
+    await cancelMeasuredMutations(txn, CANCEL_OPPOSITE_FAVORITE_SQL, [removePrefix.length, removePrefix]);
     // A retry re-runs this and reassigns the holder — last attempt wins, which
     // is the outcome that matters. Re-running `enqueue` against a row a previous
     // attempt committed reports `pending`, and neither the revived nor the
@@ -364,7 +356,9 @@ function newEnqueueOutcome(): EnqueueOutcome {
  */
 function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete', outcome: EnqueueOutcome): void {
   const { result } = outcome;
-  if (result === null || result.inserted) return;
+  if (result === null || result.inserted) {
+    return;
+  }
   if (result.revived) {
     reportEnqueueRevived(tableName, operation);
     return;
@@ -375,7 +369,7 @@ function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete',
 export async function removeFavoriteLocal(db: OfflineDatabase, input: FavoriteInput): Promise<void> {
   const enqueueOutcome = newEnqueueOutcome();
 
-  await runLocalWrite(db, 'user_favorites', 'delete', async (txn) => {
+  await runOrderedToggle(db, 'user_favorites', favoriteTarget(input), 'delete', async (txn) => {
     // Every angle, as the server's remove does (favorites/mutations.ts): the
     // Liked list ignores angle, so a heart left at another angle would keep the
     // climb listed until the next pull.
@@ -393,7 +387,7 @@ export async function removeFavoriteLocal(db: OfflineDatabase, input: FavoriteIn
     // A dead-lettered add is cleared too (#4331) — it is not in flight, and it
     // would otherwise outlive the favorite the user just removed.
     const addPrefix = favoriteKeyPrefix('add', input);
-    await txn.runAsync(CANCEL_OPPOSITE_FAVORITE_SQL, [addPrefix.length, addPrefix]);
+    await cancelMeasuredMutations(txn, CANCEL_OPPOSITE_FAVORITE_SQL, [addPrefix.length, addPrefix]);
     enqueueOutcome.result = await enqueue(txn, 'user_favorites', 'delete', input, favoriteRemoveKey(input), {
       reviveDeadLetter: true,
     });
@@ -412,7 +406,7 @@ export function useOfflineFollowUser(db: OfflineDatabase, graphqlFetch: GraphQLF
       const idempotencyKey = `add:user_follows:${followingId}`;
       const enqueueOutcome = newEnqueueOutcome();
 
-      await runLocalWrite(db, 'user_follows', 'create', async (txn) => {
+      await runOrderedToggle(db, 'user_follows', followingId, 'create', async (txn) => {
         await txn.runAsync(
           `INSERT OR IGNORE INTO user_follows (following_id, created_at, updated_at)
            VALUES (?, ?, ?)`,
@@ -423,7 +417,8 @@ export function useOfflineFollowUser(db: OfflineDatabase, graphqlFetch: GraphQLF
         // without this, offline follow→unfollow→follow leaves [add, del] in
         // the queue (the second add is INSERT OR IGNOREd away) and drains to
         // UNFOLLOWED — the opposite of the user's last action.
-        await txn.runAsync(
+        await cancelMeasuredMutations(
+          txn,
           `DELETE FROM pending_mutations WHERE idempotency_key = ? AND status IN ('pending', 'dead_letter')`,
           [`del:user_follows:${followingId}`],
         );
@@ -452,13 +447,14 @@ export function useOfflineUnfollowUser(db: OfflineDatabase, graphqlFetch: GraphQ
       const idempotencyKey = `del:user_follows:${followingId}`;
       const enqueueOutcome = newEnqueueOutcome();
 
-      await runLocalWrite(db, 'user_follows', 'delete', async (txn) => {
+      await runOrderedToggle(db, 'user_follows', followingId, 'delete', async (txn) => {
         await txn.runAsync(`DELETE FROM user_follows WHERE following_id = ?`, [followingId]);
 
         // Cancel a not-yet-drained follow, but ALWAYS enqueue the unfollow —
         // same TOCTOU reasoning as removeFavoriteLocal: the canceled add may
         // already be in flight, and the server unfollow is an idempotent no-op.
-        await txn.runAsync(
+        await cancelMeasuredMutations(
+          txn,
           `DELETE FROM pending_mutations WHERE idempotency_key = ? AND status IN ('pending', 'dead_letter')`,
           [`add:user_follows:${followingId}`],
         );

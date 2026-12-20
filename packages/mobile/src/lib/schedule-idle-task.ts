@@ -4,10 +4,14 @@ export function scheduleIdleTask(callback: () => void): { cancel: () => void } {
   let idleHandle: number | undefined;
   let fallbackHandle: ReturnType<typeof setTimeout> | undefined;
   const run = () => {
-    if (!cancelled) callback();
+    if (!cancelled) {
+      callback();
+    }
   };
   const frameHandle = requestAnimationFrame(() => {
-    if (cancelled) return;
+    if (cancelled) {
+      return;
+    }
     if (typeof requestIdleCallback === 'function') {
       // RN 0.88 installs this native API in Libraries/Core/setUpTimers.js.
       idleHandle = requestIdleCallback(run, { timeout: 2_000 });
@@ -21,8 +25,12 @@ export function scheduleIdleTask(callback: () => void): { cancel: () => void } {
     cancel: () => {
       cancelled = true;
       cancelAnimationFrame(frameHandle);
-      if (idleHandle !== undefined) cancelIdleCallback(idleHandle);
-      if (fallbackHandle !== undefined) clearTimeout(fallbackHandle);
+      if (idleHandle !== undefined) {
+        cancelIdleCallback(idleHandle);
+      }
+      if (fallbackHandle !== undefined) {
+        clearTimeout(fallbackHandle);
+      }
     },
   };
 }

@@ -45,10 +45,14 @@ export function buildStoryRegistry(entries: readonly { path: string; module: Sto
  */
 export function findStory(stories: readonly RegisteredStory[], id: string): RegisteredStory | null {
   const exact = stories.find((entry) => entry.id === id);
-  if (exact) return exact;
+  if (exact) {
+    return exact;
+  }
   let firstDeclared: RegisteredStory | null = null;
   for (const entry of stories) {
-    if (entry.moduleId === id && (firstDeclared === null || entry.order < firstDeclared.order)) firstDeclared = entry;
+    if (entry.moduleId === id && (firstDeclared === null || entry.order < firstDeclared.order)) {
+      firstDeclared = entry;
+    }
   }
   return firstDeclared;
 }

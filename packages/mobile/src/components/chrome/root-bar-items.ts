@@ -39,7 +39,9 @@ export const BOARD_HISTORY_ITEM_ID = 'root.boardHistory';
 
 /** Badge text for an unread count: the number, capped like the tab badges. */
 export function unreadBadgeValue(count: number): string | null {
-  if (count <= 0) return null;
+  if (count <= 0) {
+    return null;
+  }
   return count > 99 ? '99+' : String(count);
 }
 
@@ -179,7 +181,9 @@ export function titleBarItem({
 
 /** A stable factory for an item list, or `undefined` for none (clears the slot). */
 export function barItemsFactory(items: readonly RootBarItem[]): RootBarItemsFactory | undefined {
-  if (items.length === 0) return undefined;
+  if (items.length === 0) {
+    return undefined;
+  }
   const snapshot: NativeStackHeaderItem[] = [...items];
   return () => snapshot;
 }

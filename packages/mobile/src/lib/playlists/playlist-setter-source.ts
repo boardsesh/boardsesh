@@ -21,8 +21,12 @@ export function playlistSetterSourceParams(source: PlaylistSetterSource): Playli
 
 /** The list the params name, or null when they name none (or a list with no setters to list). */
 export function parsePlaylistSetterSource(params: PlaylistSetterSourceParams): PlaylistSetterSource | null {
-  if (params.playlistId) return { kind: 'playlist', playlistId: params.playlistId };
+  if (params.playlistId) {
+    return { kind: 'playlist', playlistId: params.playlistId };
+  }
   const { smartType, userId } = params;
-  if (!smartType || !userId || !isLogbookSmartType(smartType)) return null;
+  if (!smartType || !userId || !isLogbookSmartType(smartType)) {
+    return null;
+  }
   return { kind: 'smart', smartType, userId };
 }

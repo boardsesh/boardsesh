@@ -108,6 +108,8 @@ describe('isAccessoryHostRoute', () => {
     // And under the Wall display, another transparentModal straight over the tabs.
     expect(isAccessoryHostRoute(['wall-display'])).toBe(true);
     expect(isAccessoryHostRoute(['wall-display', 'settings'])).toBe(true);
+    // And under the monthly recap story, opened from the Profile tab.
+    expect(isAccessoryHostRoute(['profile-recap'])).toBe(true);
   });
 
   it('is false on root pushes and modals, where the tab bar leaves too', () => {
@@ -138,6 +140,7 @@ describe('isAccessoryHostRoute', () => {
       ['onboarding'],
       ['wall-display'],
       ['wall-display', 'users', '[userId]'],
+      ['profile-recap'],
     ];
     for (const segments of routes) {
       expect(isAccessoryHostRoute(segments)).toBe(isTabsChromeRoute(segments));

@@ -68,7 +68,9 @@ describe('walkCacheDir', () => {
 
   it('yields the JS thread once per chunk instead of blocking on the whole directory', async () => {
     const files: Record<string, { size: number; lastModified: number }> = {};
-    for (let index = 0; index < 6; index += 1) files[`entry-${index}.png`] = { size: 1, lastModified: index };
+    for (let index = 0; index < 6; index += 1) {
+      files[`entry-${index}.png`] = { size: 1, lastModified: index };
+    }
     __seedFileSystem({ 'cache/board-thumbnails': files });
 
     const scheduled = vi.spyOn(globalThis, 'setTimeout');
@@ -93,7 +95,9 @@ describe('deleteCacheDirEntries', () => {
       'cache/board-thumbnails': { 'a.png': { size: 1 }, 'locked.png': { size: 1 }, 'c.png': { size: 1 } },
     });
     vi.spyOn(File.prototype, 'delete').mockImplementation(function refuseOne(this: File) {
-      if (this.name === 'locked.png') throw new Error('EPERM: operation not permitted');
+      if (this.name === 'locked.png') {
+        throw new Error('EPERM: operation not permitted');
+      }
     });
     expect(deleteCacheDirEntries('board-thumbnails', ['a.png', 'locked.png', 'c.png'])).toEqual(['a.png', 'c.png']);
   });

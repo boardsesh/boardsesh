@@ -48,6 +48,7 @@ const MORE_ICON: Record<MoreIconName, string> = {
   general: 'cog-outline',
   climbs: 'format-list-bulleted',
   home: 'home-outline',
+  discover: 'bookmark-outline',
   timers: 'timer-outline',
   earlyAccess: 'flask-outline',
   developer: 'wrench-outline',
@@ -64,7 +65,9 @@ const MORE_ICON: Record<MoreIconName, string> = {
  */
 function useNamedRowText(accessibilityLabel: string | undefined, description: string | undefined) {
   const descriptionId = useId();
-  if (!accessibilityLabel || !description) return { description, describedBy: undefined };
+  if (!accessibilityLabel || !description) {
+    return { description, describedBy: undefined };
+  }
   return {
     // Nested inside Paper's description Text, so it keeps that line's style.
     description: <RNText nativeID={descriptionId}>{description}</RNText>,
@@ -92,7 +95,9 @@ function SelectRow({ row }: { row: MoreSelectRow }) {
           style={row.disabled ? styles.disabledRow : undefined}
           aria-disabled={row.disabled ?? false}
           onPress={() => {
-            if (!row.disabled) setVisible(true);
+            if (!row.disabled) {
+              setVisible(true);
+            }
           }}
           right={() => (
             <Text style={[styles.selectValue, { color: systemColors.secondaryLabel as string }]}>{currentLabel}</Text>
@@ -106,7 +111,9 @@ function SelectRow({ row }: { row: MoreSelectRow }) {
           title={option.label}
           onPress={() => {
             setVisible(false);
-            if (!row.disabled) row.onSelect(option.key);
+            if (!row.disabled) {
+              row.onSelect(option.key);
+            }
           }}
         />
       ))}
@@ -127,7 +134,9 @@ function ToggleRow({ row }: { row: MoreToggleRow }) {
       disabled={row.disabled}
       style={row.disabled ? styles.disabledToggle : undefined}
       onPress={() => {
-        if (!row.disabled) row.onValueChange(!row.value);
+        if (!row.disabled) {
+          row.onValueChange(!row.value);
+        }
       }}
       accessibilityRole="switch"
       aria-checked={row.value}
@@ -275,6 +284,30 @@ export function MoreForm({ model }: MoreFormProps) {
       {model.sections.map((section) => {
         const allButtons = section.rows.every((row) => row.kind === 'button');
         const fullBleed = section.rows.some((row) => row.kind === 'custom' && row.fullBleed);
+        const renderSectionRows = () => {
+          if (fullBleed) {
+            return (
+              <View style={styles.fullBleed}>
+                {section.rows.map((row) => (
+                  <RenderRow key={row.key} row={row} />
+                ))}
+              </View>
+            );
+          }
+          if (allButtons) {
+            return section.rows.map((row) => <RenderRow key={row.key} row={row} />);
+          }
+          return (
+            <Surface style={styles.card} elevation={1}>
+              {section.rows.map((row, index) => (
+                <View key={row.key}>
+                  {index > 0 ? <Divider /> : null}
+                  {<RenderRow key={row.key} row={row} />}
+                </View>
+              ))}
+            </Surface>
+          );
+        };
         return (
           <View key={section.key} style={styles.section}>
             {section.title ? (
@@ -282,24 +315,7 @@ export function MoreForm({ model }: MoreFormProps) {
                 {section.title}
               </Text>
             ) : null}
-            {fullBleed ? (
-              <View style={styles.fullBleed}>
-                {section.rows.map((row) => (
-                  <RenderRow key={row.key} row={row} />
-                ))}
-              </View>
-            ) : allButtons ? (
-              section.rows.map((row) => <RenderRow key={row.key} row={row} />)
-            ) : (
-              <Surface style={styles.card} elevation={1}>
-                {section.rows.map((row, index) => (
-                  <View key={row.key}>
-                    {index > 0 ? <Divider /> : null}
-                    {<RenderRow key={row.key} row={row} />}
-                  </View>
-                ))}
-              </Surface>
-            )}
+            {renderSectionRows()}
             {section.footer ? (
               <Text style={[styles.sectionFooter, { color: systemColors.secondaryLabel as string }]}>
                 {section.footer}

@@ -11,12 +11,20 @@ import { localeHref } from '@/app/lib/i18n/locale-href';
 /** Next verifies the POST origin; GET/prefetch/link-unfurl never calls this. */
 export async function joinBoardInvite(token: string): Promise<void> {
   const inviteToken = readBoardInviteToken(token);
-  if (!inviteToken) return;
+  if (!inviteToken) {
+    return;
+  }
   const authToken = await getServerAuthToken();
-  if (!authToken) return;
+  if (!authToken) {
+    return;
+  }
   const redemption = await redeemBoardInvite(inviteToken, authToken);
-  if (!redemption) return;
+  if (!redemption) {
+    return;
+  }
   const board = await resolveBoardBySlug(redemption.slug);
-  if (!board) return;
+  if (!board) {
+    return;
+  }
   redirect(localeHref(`/b/${encodeURIComponent(board.slug)}/${board.angle}/list`, await getLocale()));
 }

@@ -7,11 +7,12 @@ import {
   MOONBOARD_LAYOUTS,
   MOONBOARD_SETS,
   MOONBOARD_SIZE,
-  SUPPORTED_BOARDS,
+  STATIC_BOARD_RENDER_NAMES,
   WOODS_LAYOUTS,
   WOODS_SETS,
   WOODS_SIZES,
 } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { getBackgroundRelPaths } from './background';
 import { getBoardDetailsForBoard } from './board-details';
 import { OG_CARD_BOARD_BOX, OG_CARD_COLUMN_LEFT, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './headers';
@@ -89,7 +90,7 @@ const FRAMES_PROBE = '';
 export function listCatalogueEntries(): CatalogueEntry[] {
   const entries: CatalogueEntry[] = [];
 
-  for (const boardName of SUPPORTED_BOARDS) {
+  for (const boardName of STATIC_BOARD_RENDER_NAMES) {
     if (boardName === 'moonboard') {
       for (const [layoutKey, layout] of Object.entries(MOONBOARD_LAYOUTS)) {
         const setIds = (MOONBOARD_SETS[layoutKey as keyof typeof MOONBOARD_SETS] ?? [])
@@ -113,6 +114,9 @@ export function listCatalogueEntries(): CatalogueEntry[] {
         const setIds = getSetsForLayoutAndSize(boardName, layout.id, size.id)
           .map((set) => set.id)
           .sort((left, right) => left - right);
+        if (!isBoardConfigReleased(boardName, { layoutId: layout.id, sizeId: size.id, setIds })) {
+          continue;
+        }
         entries.push({ boardName, layoutId: layout.id, sizeId: size.id, setIds });
       }
     }
@@ -254,8 +258,11 @@ export function buildBoardRenderProjections(): Record<string, BoardRenderProject
   for (const entry of listCatalogueEntries()) {
     const existing = perBoardEntries.get(entry.boardName);
     const projected = projectCatalogueEntry(entry);
-    if (existing) existing.push(projected);
-    else perBoardEntries.set(entry.boardName, [projected]);
+    if (existing) {
+      existing.push(projected);
+    } else {
+      perBoardEntries.set(entry.boardName, [projected]);
+    }
   }
 
   const projections: Record<string, BoardRenderProjection> = {};
@@ -265,14 +272,18 @@ export function buildBoardRenderProjections(): Record<string, BoardRenderProject
     const imageRelPaths = new Set<string>();
     let unrenderableCount = 0;
     for (const projected of entries) {
-      if ('unrenderable' in projected) unrenderableCount += 1;
+      if ('unrenderable' in projected) {
+        unrenderableCount += 1;
+      }
       boardHash.update(stableStringify(projected));
       boardHash.update('\n');
       for (const key of ['backgrounds_full', 'backgrounds_thumbnail'] as const) {
         const paths = projected[key];
         if (Array.isArray(paths)) {
           for (const relPath of paths) {
-            if (typeof relPath === 'string') imageRelPaths.add(relPath);
+            if (typeof relPath === 'string') {
+              imageRelPaths.add(relPath);
+            }
           }
         }
       }
@@ -307,14 +318,30 @@ export function combineBoardRenderVersion(inputs: {
   // Schema tag: bump it to force a version change when the projection's shape
   // changes in a way that is not itself an input (e.g. a bug fix in this file).
   versionHash.update('board-render-version/1\n');
-  for (const [relPath, fileHash] of Object.entries(inputs.fileHashes).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  )) {
+  for (const [relPath, fileHash] of Object.entries(inputs.fileHashes).sort(([left], [right]) => {
+    if (left < right) {
+      return -1;
+    } else {
+      if (left > right) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  })) {
     versionHash.update(`file:${relPath}=${fileHash}\n`);
   }
-  for (const [boardName, boardHash] of Object.entries(inputs.boardHashes).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  )) {
+  for (const [boardName, boardHash] of Object.entries(inputs.boardHashes).sort(([left], [right]) => {
+    if (left < right) {
+      return -1;
+    } else {
+      if (left > right) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  })) {
     versionHash.update(`board:${boardName}=${boardHash}\n`);
   }
   return versionHash.digest('hex').slice(0, BOARD_RENDER_VERSION_LENGTH);

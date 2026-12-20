@@ -48,7 +48,9 @@ type RetentionDashboardProps = {
 };
 
 function formatPct(value: number | null, placeholder: string): string {
-  if (value === null) return placeholder;
+  if (value === null) {
+    return placeholder;
+  }
   return `${value.toFixed(1)}%`;
 }
 

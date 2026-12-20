@@ -27,7 +27,6 @@
 }
 
 .hero .heroEyebrow {
-  color: var(--color-primary);
   font-size: var(--font-size-sm);
   font-weight: 600;
   line-height: 1.5;
@@ -56,11 +55,26 @@
   margin-top: var(--spacing-2);
 }
 
-.heroSecondary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--spacing-2) var(--spacing-5);
+/* One install block per screen. Below 1100px the hero shows this visitor's
+   store badge (a pair on a narrow laptop window); from 1100px a laptop gets the
+   QR code card with both badges, since a laptop installs nothing. Later than
+   the climb pages' 900px because the home hero is two columns from 760px: below
+   1100px its copy column leaves the card's text column too narrow for two badges
+   side by side (299px in French), and they would stack under the code. */
+.heroDesktopInstall {
+  display: none;
+  width: 100%;
+  margin-top: var(--spacing-2);
+}
+
+@media (min-width: 1100px) {
+  .heroActions {
+    display: none;
+  }
+
+  .heroDesktopInstall {
+    display: block;
+  }
 }
 
 .previewGroup {
@@ -77,7 +91,6 @@
 
 .heroPreview {
   position: relative;
-  isolation: isolate;
   width: 100%;
   max-width: 490px;
   aspect-ratio: 490 / 680;
@@ -87,19 +100,23 @@
   aspect-ratio: 490 / 570;
 }
 
-.heroPreview::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -8% 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--color-primary-fill) 30%, transparent),
-    color-mix(in srgb, var(--color-primary-fill) 10%, transparent) 48%,
-    transparent 72%
-  );
-  pointer-events: none;
+/* Two columns (761px up): the screenshot stack the other languages show in
+   place of the video is capped so it balances the copy beside it, the way the
+   video card caps itself (`home-showcase-video.module.css`). The copy is about
+   355px tall below 1100px and about 500px from 1100px, where the QR code card
+   joins it; each width keeps the taller iPhone stack plus the platform switch
+   within about 160px of the copy, so the title starts at most about 80px below
+   the stack's top. */
+@media (min-width: 761px) {
+  .heroPreview:not(.heroShowcase) {
+    max-width: 325px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .heroPreview:not(.heroShowcase) {
+    max-width: 420px;
+  }
 }
 
 .heroShowcase {
@@ -153,6 +170,20 @@
   grid-row: 1 / 4;
 }
 
+.sprayCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: var(--spacing-8);
+  align-items: center;
+}
+
+.sprayPhoto {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--border-radius-lg);
+}
+
 .wallGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -203,18 +234,17 @@
     gap: var(--spacing-2);
   }
 
-  .heroActions > a,
-  .heroActions > button {
-    font-size: var(--font-size-base);
-    padding-inline: var(--spacing-4);
-  }
-
-  .heroSecondary {
-    gap: var(--spacing-2) var(--spacing-4);
-  }
-
   .importBand {
     display: block;
+  }
+
+  .sprayCard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-5);
+  }
+
+  .sprayPhoto {
+    max-width: 360px;
   }
 
   .wallGrid {

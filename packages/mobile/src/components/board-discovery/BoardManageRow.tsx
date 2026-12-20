@@ -9,8 +9,7 @@ import { BoardImageNative } from '../BoardImageNative';
 import { BoardOfflineToggle } from './BoardOfflineToggle';
 import type { BoardDownloadNotice, BoardDownloadProgress, BoardDownloadState } from './board-offline-state';
 import { OfflineDownloadProgressBar } from './OfflineDownloadProgressBar';
-import { getBoardRenderData } from '../../lib/board-details';
-import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
+import { useBoardRenderData } from '../../lib/use-board-render-data';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
 import { formatBytes } from '../../lib/format-bytes';
 import { Text } from '../Text';
@@ -103,23 +102,23 @@ function BoardManageRowComponent({
   const { systemColors, brandColors, selection } = useTheme();
 
   const boardName = toBoardName(board.boardType);
-  // Every wall in Manage Boards, not just the active one. A non-active spray wall
-  // would otherwise read `getBoardRenderData() === null`, draw the generic icon,
-  // and never ask for its photo or subscribe to its arrival — so a climber with
-  // two walls would see one photo and one icon, permanently.
-  const sprayToken = useSprayWallToken(boardName, board.layoutId);
-  const renderData = useMemo(() => {
-    if (!boardName) return null;
-    const setIdValues = board.setIds.split(',').map(Number).filter(Number.isFinite);
-    if (setIdValues.length === 0) return null;
-    return getBoardRenderData({ boardName, layoutId: board.layoutId, sizeId: board.sizeId, setIds: setIdValues });
-    // `sprayToken` recomputes this when the wall lands or is reset.
-  }, [boardName, board.layoutId, board.sizeId, board.setIds, sprayToken]);
+  const renderData = useBoardRenderData(
+    boardName
+      ? {
+          boardName,
+          layoutId: board.layoutId,
+          sizeId: board.sizeId,
+          setIds: board.setIds,
+        }
+      : null,
+  );
 
   // Board art isn't square; fit it inside the square thumb at its native aspect
   // (passing height:'100%' would override BoardImageNative's aspectRatio and stretch it).
   const thumbFit = useMemo(() => {
-    if (!renderData) return null;
+    if (!renderData) {
+      return null;
+    }
     const aspect = renderData.boardWidth / renderData.boardHeight;
     return aspect >= 1
       ? { width: THUMB_SIZE, height: THUMB_SIZE / aspect }
@@ -155,55 +154,91 @@ function BoardManageRowComponent({
   // dialog quoted. Falls back to the plain "Downloading board…" string whenever
   // there is no frame yet — first render, flag off, or a downloader that never
   // reports.
-  const bootstrapProgressStatus = downloadProgress
-    ? downloadProgress.phase === 'grades'
-      ? t('mobile.offline.bootstrapGrades')
-      : downloadProgress.phase === 'finishing'
-        ? (finishingRowsStatus ?? t('mobile.offline.finalizing'))
-        : downloadProgress.stage === 'manifest'
-          ? t('mobile.offline.bootstrapPreparing')
-          : downloadProgress.stage === 'import'
-            ? t('mobile.offline.bootstrapImporting')
-            : downloadProgress.bytesDone !== null && downloadProgress.bytesTotal !== null
-              ? t('mobile.offline.bootstrapDownloading', {
-                  done: formatBytes(downloadProgress.bytesDone, i18n.language),
-                  total: formatBytes(downloadProgress.bytesTotal, i18n.language),
-                })
-              : downloadProgress.rowsProcessed !== undefined
-                ? t('mobile.offline.downloadingCount', { count: downloadProgress.rowsProcessed })
-                : t('mobile.offline.bootstrapDownloadingUnknown', {
-                    total: formatBytes(downloadProgress.bytesTotal ?? 0, i18n.language),
-                  })
-    : null;
+  const resolveBootstrapProgressStatus = () => {
+    if (downloadProgress) {
+      if (downloadProgress.phase === 'grades') {
+        return t('mobile.offline.bootstrapGrades');
+      }
+      if (downloadProgress.phase === 'finishing') {
+        return finishingRowsStatus ?? t('mobile.offline.finalizing');
+      }
+      if (downloadProgress.stage === 'manifest') {
+        return t('mobile.offline.bootstrapPreparing');
+      }
+      if (downloadProgress.stage === 'import') {
+        return t('mobile.offline.bootstrapImporting');
+      }
+      if (downloadProgress.bytesDone !== null && downloadProgress.bytesTotal !== null) {
+        return t('mobile.offline.bootstrapDownloading', {
+          done: formatBytes(downloadProgress.bytesDone, i18n.language),
+          total: formatBytes(downloadProgress.bytesTotal, i18n.language),
+        });
+      }
+      if (downloadProgress.rowsProcessed !== undefined) {
+        return t('mobile.offline.downloadingCount', {
+          count: downloadProgress.rowsProcessed,
+        });
+      }
+      return t('mobile.offline.bootstrapDownloadingUnknown', {
+        total: formatBytes(downloadProgress.bytesTotal ?? 0, i18n.language),
+      });
+    }
+    return null;
+  };
+  const bootstrapProgressStatus = resolveBootstrapProgressStatus();
 
-  const offlineStatus =
-    effectiveDownloadNotice === 'snapshot-retrying'
-      ? t('mobile.offline.snapshotRetrying')
-      : effectiveDownloadNotice === 'paged-fallback'
-        ? showsPagedFallbackCount
-          ? t('mobile.offline.pagedFallbackActive')
-          : t('mobile.offline.pagedFallbackPending')
-        : downloadState === 'downloading'
-          ? (bootstrapProgressStatus ??
-            (isBootstrapping
-              ? (bootstrapProgressStatus ?? t('mobile.offline.bootstrapping'))
-              : t('mobile.offline.downloadingCount', { count: downloadCount ?? 0 })))
-          : downloadState === 'downloaded'
-            ? t('mobile.offline.available')
-            : downloadState === 'finalizing'
-              ? (finishingRowsStatus ?? t('mobile.offline.finalizing'))
-              : downloadState === 'pending'
-                ? t('mobile.offline.pending')
-                : null;
+  const resolveOfflineStatus = () => {
+    if (effectiveDownloadNotice === 'snapshot-retrying') {
+      return t('mobile.offline.snapshotRetrying');
+    }
+    if (effectiveDownloadNotice === 'paged-fallback') {
+      if (showsPagedFallbackCount) {
+        return t('mobile.offline.pagedFallbackActive');
+      }
+      return t('mobile.offline.pagedFallbackPending');
+    }
+    if (downloadState === 'downloading') {
+      return (
+        bootstrapProgressStatus ??
+        (isBootstrapping
+          ? (bootstrapProgressStatus ?? t('mobile.offline.bootstrapping'))
+          : t('mobile.offline.downloadingCount', {
+              count: downloadCount ?? 0,
+            }))
+      );
+    }
+    if (downloadState === 'downloaded') {
+      return t('mobile.offline.available');
+    }
+    if (downloadState === 'finalizing') {
+      return finishingRowsStatus ?? t('mobile.offline.finalizing');
+    }
+    if (downloadState === 'pending') {
+      return t('mobile.offline.pending');
+    }
+    return null;
+  };
+  const offlineStatus = resolveOfflineStatus();
 
-  const offlineStatusAccessibilityLabel =
-    effectiveDownloadNotice === 'snapshot-retrying'
-      ? t('mobile.offline.snapshotRetryingAria', { name: board.name })
-      : effectiveDownloadNotice === 'paged-fallback'
-        ? showsPagedFallbackCount
-          ? t('mobile.offline.pagedFallbackActiveAria', { name: board.name })
-          : t('mobile.offline.pagedFallbackPendingAria', { name: board.name })
-        : undefined;
+  const resolveOfflineStatusAccessibilityLabel = () => {
+    if (effectiveDownloadNotice === 'snapshot-retrying') {
+      return t('mobile.offline.snapshotRetryingAria', {
+        name: board.name,
+      });
+    }
+    if (effectiveDownloadNotice === 'paged-fallback') {
+      if (showsPagedFallbackCount) {
+        return t('mobile.offline.pagedFallbackActiveAria', {
+          name: board.name,
+        });
+      }
+      return t('mobile.offline.pagedFallbackPendingAria', {
+        name: board.name,
+      });
+    }
+    return undefined;
+  };
+  const offlineStatusAccessibilityLabel = resolveOfflineStatusAccessibilityLabel();
   const pagedFallbackProgress = showsPagedFallbackCount
     ? (finishingRowsStatus ?? t('mobile.offline.downloadingCount', { count: downloadCount ?? 0 }))
     : null;

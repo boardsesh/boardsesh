@@ -9,6 +9,7 @@ export * from './password-recovery';
 export * from './web-oauth-intents';
 export * from './partner-oauth';
 export * from './partner-developer-email';
+export * from './partner-developer-moderation';
 export * from './email-resolution';
 export * from './authority';
 export * from './browser-bindings';

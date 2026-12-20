@@ -7,13 +7,27 @@
  * planet-wide query.
  */
 export function zoomToRadiusKm(zoom: number): number {
-  if (zoom >= 14) return 5;
-  if (zoom === 13) return 10;
-  if (zoom === 12) return 15;
-  if (zoom === 11) return 20;
-  if (zoom === 10) return 40;
-  if (zoom === 9) return 80;
-  if (zoom === 8) return 160;
+  if (zoom >= 14) {
+    return 5;
+  }
+  if (zoom === 13) {
+    return 10;
+  }
+  if (zoom === 12) {
+    return 15;
+  }
+  if (zoom === 11) {
+    return 20;
+  }
+  if (zoom === 10) {
+    return 40;
+  }
+  if (zoom === 9) {
+    return 80;
+  }
+  if (zoom === 8) {
+    return 160;
+  }
   return 300;
 }
 
@@ -22,6 +36,8 @@ export function zoomToRadiusKm(zoom: number): number {
  * query. 2 decimals ≈ 1.1 km at the equator.
  */
 export function roundCoord(n: number | null): number | null {
-  if (n == null) return null;
+  if (n == null) {
+    return null;
+  }
   return Math.round(n * 100) / 100;
 }

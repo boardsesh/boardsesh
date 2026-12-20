@@ -11,12 +11,14 @@ type AdvisoryLockDb = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>
  * climb-duplicate, push-token, and board-link gates use, so those can't collide
  * with this one either.
  */
-const USER_TICK_MUTATION_LOCK_SEED = 0x5449434b;
+export const USER_TICK_MUTATION_LOCK_SEED = 0x5449434b;
 
 /**
  * Serialize update/delete with Aurora and Kilter pull writers, including pull
- * inserts as well as mutations of existing logbook rows. Native saveTick
- * inserts and Kilter push-back do not participate in this protocol.
+ * inserts as well as mutations of existing logbook rows. Native saveTick takes
+ * it only while inferred sessions are on, so its session grouping sees an
+ * import's ticks; Kilter push-back never does. The live resolvers take it
+ * through `lockTicksForLiveMutation` (backend), which bounds the wait.
  *
  * This is transaction-scoped: callers must pass an existing transaction and
  * acquire it before selecting or locking any boardsesh_ticks row.
@@ -28,8 +30,8 @@ const USER_TICK_MUTATION_LOCK_SEED = 0x5449434b;
  *
  * While this first ships, nodes still running the previous build take no lock
  * at all, so the lock alone can't serialize against them. The pull writers'
- * write-time `updated_at <= *_synced_at` guards cover that window and stay
- * correct once the fleet has drained.
+ * write-time `COALESCE(edited_at, updated_at) <= *_synced_at` guards cover
+ * that window and stay correct once the fleet has drained.
  */
 export async function acquireUserTickMutationLock(db: AdvisoryLockDb, userId: string): Promise<void> {
   await db.execute(

@@ -59,6 +59,10 @@ export type MapPin = {
   latitude: number;
   longitude: number;
   boardSummaries: GymBoardSummary[];
+  /** Unlocalized internal destination for directories listing entities other than gyms. */
+  href?: string;
+  /** Plain text shown below the name, escaped before entering a Leaflet popup. */
+  description?: string;
 };
 
 /**
@@ -71,8 +75,12 @@ export type MapPin = {
 export function toMapPins(gyms: readonly GymDirectoryCard[]): MapPin[] {
   const pins: MapPin[] = [];
   for (const gym of gyms) {
-    if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') continue;
-    if (!gym.slug) continue;
+    if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') {
+      continue;
+    }
+    if (!gym.slug) {
+      continue;
+    }
     pins.push({
       uuid: gym.uuid,
       slug: gym.slug,
@@ -151,7 +159,17 @@ function bucketPins(pins: readonly MapPin[], cellDegrees: number): PinCluster[] 
       // punctuation differently across environments, so identical pins could
       // bucket into a different marker order on a server, in a browser and in
       // CI. Comparing two calls inside one process cannot catch that.
-      .sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+      .sort((left, right) => {
+        if (left.key < right.key) {
+          return -1;
+        } else {
+          if (left.key > right.key) {
+            return 1;
+          } else {
+            return 0;
+          }
+        }
+      })
   );
 }
 

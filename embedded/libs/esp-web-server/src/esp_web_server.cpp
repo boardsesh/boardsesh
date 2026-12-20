@@ -505,7 +505,7 @@ void ESPWebServer::handleRoot() {
                     document.getElementById('fixtureStale').textContent = status.fixture_stale ? 'Using saved gym configuration' : '';
                     const boards = document.getElementById('fixtureBoards');
                     boards.textContent = '';
-                    (Array.isArray(status.fixture_boards) ? status.fixture_boards : []).slice(0, 3).forEach(board => {
+                    (Array.isArray(status.fixture_boards) ? status.fixture_boards : []).slice(0, 4).forEach(board => {
                         const item = document.createElement('div');
                         item.className = 'status-item';
                         const name = document.createElement('strong');
@@ -516,6 +516,10 @@ void ESPWebServer::handleRoot() {
                         advertisement.textContent = (board.advertisedName || '') + ' — ' + (board.advertising ? 'Advertising' : 'Stopped');
                         const payload = document.createElement('p');
                         payload.textContent = board.payloadSeen ? String(board.ledCount || 0) + ' LEDs received' : 'No payload received';
+                        if (Array.isArray(board.layerColors)) {
+                            const colors = board.layerColors.map(rgb => '#' + rgb.toString(16).padStart(6, '0'));
+                            payload.textContent += ' | ' + colors.length + '/4 players ' + colors.join(' ');
+                        }
                         item.append(name, serial, advertisement, payload);
                         boards.appendChild(item);
                     });

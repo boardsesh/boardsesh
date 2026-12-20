@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { normalizeSetIdsForCompare, type UserBoard } from '@boardsesh/shared-schema';
 import { track } from '../analytics';
-import type { LocationStatus } from '../use-device-location';
+import type { LocationPermission, LocationStatus } from '../use-device-location';
 import { boardReturnToRoute, type BoardReturnTo } from './board-return-to';
 import type { FirstBoardGymState } from './first-board-gym-state';
 import type { BoundBoard } from './use-activate-board';
@@ -19,8 +19,20 @@ import type { BoundBoard } from './use-activate-board';
  *   counted that opening, so it reports its own, and both events say
  *   `source: 'gym_finder'`. Filed under the picker's source, its picks would
  *   push the picker's opened-to-picked rate past 100%.
+ * - `'add_wizard_from_picker'`: a step of the add-a-board wizard that binds a
+ *   board (Whose board?), reached from the picker: its +, empty state, first
+ *   run, In range slot or Friends' boards "See all". The picker counted the
+ *   opening, so this reports picks only, under the picker's `source`.
+ * - `'add_wizard'`: the same step reached from somewhere no picker opened
+ *   (Manage boards, a gym page, an old link). It reports its own opening, and
+ *   both events say `source: 'add_wizard'`, for the reason the gym finder does.
  */
-export type PickerSurface = 'picker' | 'gym_finder_from_picker' | 'gym_finder';
+export type PickerSurface =
+  | 'picker'
+  | 'gym_finder_from_picker'
+  | 'gym_finder'
+  | 'add_wizard_from_picker'
+  | 'add_wizard';
 
 /**
  * How many boards the Near you search returned, as the picker's events report
@@ -39,8 +51,12 @@ export function pickerNearbyResultCount({
   outcome: FirstBoardGymState;
   resultCount: number;
 }): number | null {
-  if (outcome === 'found') return resultCount;
-  if (outcome === 'none_nearby') return 0;
+  if (outcome === 'found') {
+    return resultCount;
+  }
+  if (outcome === 'none_nearby') {
+    return 0;
+  }
   return null;
 }
 
@@ -58,6 +74,14 @@ type PickerAnalyticsOptions = {
    * then. Absent where there is no Near you (the gym finder).
    */
   locationStatus?: LocationStatus;
+  /** The permission read behind `locationStatus`, reported with it. */
+  locationPermission?: LocationPermission;
+  /**
+   * Hold the opening while the picker's "already allowed?" read is out. It
+   * used to fire first, so `locationStatus` always said `idle` (an allowed
+   * climber's search had not started yet). The read takes milliseconds.
+   */
+  locationPending?: boolean;
   /**
    * Near you's answer (`pickerNearbyResultCount`), reported on each pick as it
    * stands then. Absent where there is no Near you (the gym finder).
@@ -75,34 +99,54 @@ export function useBoardPickerAnalytics({
   surface = 'picker',
   fromNoBoard = false,
   locationStatus,
+  locationPermission,
+  locationPending = false,
   nearbyResultCount,
 }: PickerAnalyticsOptions) {
   const opened = useRef(false);
-  const trackOpened = surface !== 'gym_finder_from_picker';
-  const source =
-    surface === 'gym_finder'
-      ? 'gym_finder'
-      : fromOnboarding
-        ? 'onboarding'
-        : fromNoBoard
-          ? 'no_board'
-          : returnTo === '/(tabs)/record'
-            ? 'session'
-            : 'board_picker';
+  const trackOpened = surface !== 'gym_finder_from_picker' && surface !== 'add_wizard_from_picker';
+  const resolveSource = () => {
+    if (surface === 'gym_finder' || surface === 'add_wizard') {
+      return surface;
+    }
+    if (fromOnboarding) {
+      return 'onboarding' as const;
+    }
+    if (fromNoBoard) {
+      return 'no_board' as const;
+    }
+    if (returnTo === '/(tabs)/record') {
+      return 'session' as const;
+    }
+    return 'board_picker' as const;
+  };
+  const source = resolveSource();
   const analyticsReturnTo = boardReturnToRoute(returnTo);
 
   useEffect(() => {
-    if (!trackOpened || opened.current || (activeBoard === undefined && !restoreFailed)) return;
+    if (!trackOpened || opened.current || locationPending || (activeBoard === undefined && !restoreFailed)) {
+      return;
+    }
     opened.current = true;
     track(SHARED_EVENTS.BoardPickerOpened, {
       source,
       returnTo: analyticsReturnTo,
       hadActiveBoard: activeBoard === undefined ? null : activeBoard !== null,
       restoreFailed,
-      // As known at the opening: mostly `idle`, while the "already allowed?" read is out.
+      // As known at the opening, once the "already allowed?" read is back.
       locationStatus,
+      locationPermission,
     });
-  }, [activeBoard, restoreFailed, analyticsReturnTo, source, trackOpened, locationStatus]);
+  }, [
+    activeBoard,
+    restoreFailed,
+    analyticsReturnTo,
+    source,
+    trackOpened,
+    locationStatus,
+    locationPermission,
+    locationPending,
+  ]);
 
   // Read at the pick, through a ref, so the bind callback (and every memo that
   // closes over it) keeps one identity while the search answers.

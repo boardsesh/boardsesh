@@ -165,9 +165,13 @@ function lockedCheckpointDatabase(config: { failures: number; error?: Error }): 
   const db = {
     execAsync: async (): Promise<void> => {},
     getFirstAsync: async <Row>(source: string): Promise<Row | null> => {
-      if (!source.includes('wal_checkpoint')) return null;
+      if (!source.includes('wal_checkpoint')) {
+        return null;
+      }
       checkpointCalls += 1;
-      if (checkpointCalls <= config.failures) throw failure;
+      if (checkpointCalls <= config.failures) {
+        throw failure;
+      }
       return { busy: 0 } as Row;
     },
   } as unknown as OfflineDatabase;

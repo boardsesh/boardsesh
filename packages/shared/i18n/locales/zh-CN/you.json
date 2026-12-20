@@ -20,7 +20,7 @@
       "weekly": {
         "sessions": "攀爬活动",
         "sends": "完攀",
-        "flashes": "一次完攀"
+        "flashes": "Flash"
       },
       "streak": "连续 {{count}} 周",
       "sectionToday": "今天",
@@ -68,11 +68,11 @@
       "noClimbs": "还没有创建线路",
       "climbsError": "无法加载线路",
       "betaShelf": {
-        "title": "攀爬方法视频",
+        "title": "Beta 视频",
         "seeAll": "查看全部",
-        "allTitle": "攀爬方法视频",
-        "empty": "还没有攀爬方法视频",
-        "emptyBody": "这位攀爬者分享的攀爬方法会显示在这里。"
+        "allTitle": "Beta 视频",
+        "empty": "还没有 Beta 视频",
+        "emptyBody": "这位攀爬者分享的 Beta 会显示在这里。"
       }
     },
     "comments": {
@@ -117,24 +117,24 @@
       "tries_one": "{{count}} 次尝试",
       "tries_other": "{{count}} 次尝试",
       "status": {
-        "flash": "一次完攀",
+        "flash": "Flash",
         "send": "完攀",
         "attempt": "尝试",
         "sends": "完攀",
         "attempts": "尝试",
         "all": "全部",
-        "flashes": "一次完攀"
+        "flashes": "Flash"
       },
       "row": {
-        "project": "攻克目标",
+        "project": "磕线中",
         "stars": "{{count}}★",
         "a11ySent": "已完攀",
-        "a11yFlashed": "已一次完攀",
+        "a11yFlashed": "已 Flash",
         "a11yCommunityGrade": "社区难度 {{grade}}",
         "a11yGradeDelta": "你评为 {{logged}}，社区评为 {{consensus}}",
         "a11yStars": "评分 {{count}} 星，满分 5 星",
         "a11yHasNote": "有备注",
-        "a11yHasBetaVideo": "有攀爬方法视频",
+        "a11yHasBetaVideo": "有 Beta 视频",
         "a11yMirrored": "镜像",
         "editAction": "编辑记录",
         "deleteAction": "删除记录"
@@ -178,7 +178,7 @@
         "setterPickedAria": "定线员：{{setters}}，选择定线员",
         "setters_one": "{{count}} 位定线员",
         "setters_other": "{{count}} 位定线员",
-        "benchmarks": "基准线路",
+        "benchmarks": "Benchmark",
         "verified": "已认证",
         "gradeOpenHint": "显示难度行",
         "gradeCloseHint": "隐藏难度行",
@@ -230,8 +230,8 @@
         "allLayouts": "所有布局",
         "setter": "定线员",
         "setterAny": "不限",
-        "benchmarks": "基准线路",
-        "onlyBenchmarks": "仅基准线路",
+        "benchmarks": "Benchmark",
+        "onlyBenchmarks": "仅 Benchmark",
         "verified": "已认证",
         "onlyVerified": "仅已认证线路",
         "sectionSort": "排序",
@@ -256,6 +256,43 @@
         "empty": "此攀爬记录中还没有定线员。",
         "error": "无法加载定线员。",
         "limit": "最多选择 {{count}} 位定线员。"
+      },
+      "session": {
+        "durationMinutes": "{{count}} 分钟",
+        "durationHours": "{{hours}} 小时",
+        "durationHoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
+        "now": "现在",
+        "live": "进行中",
+        "liveFor": "进行中 · {{duration}}",
+        "boards_one": "{{count}} 块板",
+        "boards_other": "{{count}} 块板",
+        "flashes_one": "{{count}} 次 Flash",
+        "flashes_other": "{{count}} 次 Flash",
+        "crew_one": "和另外 {{count}} 人",
+        "crew_other": "和另外 {{count}} 人",
+        "matchedOf": "{{matched}} / {{total}}",
+        "importedFrom": "从 {{brand}} 导入",
+        "a11yTopGrade": "最难完攀 {{grade}}",
+        "a11yUpvotes_one": "{{count}} 个赞",
+        "a11yUpvotes_other": "{{count}} 个赞",
+        "a11yComments_one": "{{count}} 条评论",
+        "a11yComments_other": "{{count}} 条评论",
+        "rename": "重命名",
+        "shareRecap": "分享总结"
+      },
+      "viewOptions": {
+        "title": "显示选项",
+        "combineRepeats": "合并重复",
+        "combineRepeatsHint": "同一场活动中，每条线路和角度只占一行，尝试次数相加。",
+        "headerDetails": "活动详情",
+        "headerDetailsHint": "时间、时长、岩板和你最难的完攀。",
+        "headerSocial": "训练、同伴和互动",
+        "headerSocialHint": "你做的训练、和你一起攀爬的人、点赞和评论。",
+        "gradeStrip": "难度分布",
+        "gradeStripHint": "活动中你爬过的每个难度一条柱。",
+        "tickTime": "每条线路的时间",
+        "tickTimeHint": "活动标题已经显示你开始和结束的时间。",
+        "restoreDefaults": "恢复默认"
       }
     },
     "boardLink": {
@@ -270,9 +307,287 @@
       "moonboardCta": "导入我的 MoonBoard 攀爬记录",
       "dismiss": "暂时不用"
     },
+    "logbookImport": {
+      "title": "用 Boardsesh 之前就在 {{boardName}} 上完攀过？",
+      "body": "把攀爬记录带过来，这些图表会从你的第一次完攀开始填满。",
+      "dismiss": "隐藏"
+    },
     "loadError": {
       "sessions": "无法加载你的攀爬活动",
       "progress": "无法加载你的进展"
+    },
+    "logbookArrival": {
+      "card": {
+        "copyingTitle": "正在复制你的 {{brand}} 攀爬记录",
+        "copyingStarted": "{{ago}}开始。继续攀爬，记录会自动补全。",
+        "copyingNoTime": "继续攀爬，记录会自动补全。",
+        "stillQueued": "仍在排队中，你无需做任何操作。",
+        "progressLabel": "正在复制攀爬记录",
+        "landedSends_one": "{{count}} 次完攀已导入",
+        "landedSends_other": "{{count}} 次完攀已导入",
+        "landedTicks_one": "{{count}} 条记录已导入",
+        "landedTicks_other": "{{count}} 条记录已导入",
+        "landedSince": "{{brand}} · 自 {{date}} 起",
+        "openHint": "回顾你导入的攀爬记录"
+      },
+      "replay": {
+        "pageOf": "第 {{current}} 页，共 {{total}} 页",
+        "next": "下一页",
+        "done": "完成",
+        "retry": "重试",
+        "loadFailed": "无法加载你的攀爬记录。请检查网络后重试。",
+        "nothingYet": "{{brand}} 的记录还没有导入。导入完成后我们会通知你。",
+        "countSends_one": "次完攀刚刚导入",
+        "countSends_other": "次完攀刚刚导入",
+        "countTicks_one": "条记录刚刚导入",
+        "countTicks_other": "条记录刚刚导入",
+        "sinceSends": "自 {{date}} 起你在 {{brand}} 上的每一次完攀。",
+        "sinceTicks": "自 {{date}} 起你在 {{brand}} 上的每一条记录。",
+        "allSends": "你在 {{brand}} 上记录的每一次完攀。",
+        "allTicks": "你在 {{brand}} 上的每一条记录。",
+        "years_one": "在训练板上攀爬了 {{count}} 年。",
+        "years_other": "在训练板上攀爬了 {{count}} 年。",
+        "hardestTitle": "你最难的完攀",
+        "climbCaption": "{{date}} · {{angle}}°",
+        "pyramidTitle": "你的难度金字塔",
+        "pyramidSubtitle_one": "按难度统计的 {{count}} 次完攀",
+        "pyramidSubtitle_other": "按难度统计的 {{count}} 次完攀",
+        "peakOne": "你的大部分完攀集中在 {{grade}}。",
+        "peakTwo": "你的大部分完攀集中在 {{easier}} 和 {{harder}}。",
+        "goToTitle": "你最常爬的线路",
+        "goToSent_one": "完攀 {{count}} 次",
+        "goToSent_other": "完攀 {{count}} 次",
+        "lastSent": "最近一次完攀：{{date}} · {{angle}}°",
+        "flashesTitle": "你的 Flash",
+        "flashes_one": "次 Flash",
+        "flashes_other": "次 Flash",
+        "flashesBody_one": "第一次尝试就完攀，共 {{count}} 次完攀。",
+        "flashesBody_other": "第一次尝试就完攀，共 {{count}} 次完攀。"
+      }
+    },
+    "profileSummary": {
+      "seeAll": "查看全部",
+      "scope": {
+        "allTime": "全部时间",
+        "thisMonth": "本月",
+        "thisYear": "今年",
+        "a11y": "时间范围和训练板：{{label}}",
+        "withBoard": "{{period}} · {{board}}"
+      },
+      "hero": {
+        "self": {
+          "month": "{{month}}共 {{sends}}，分布在 {{days}}",
+          "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
+          "allTime": "共 {{sends}}，分布在 {{days}}",
+          "emptyPeriod": "{{period}}还没有完攀",
+          "emptyPastPeriod": "{{period}}没有完攀",
+          "none": "还没有完攀。第一条会出现在这里。"
+        },
+        "other": {
+          "month": "{{month}}共 {{sends}}，分布在 {{days}}",
+          "year": "{{year}}年共 {{sends}}，分布在 {{days}}",
+          "allTime": "共 {{sends}}，分布在 {{days}}",
+          "emptyPeriod": "{{period}}还没有完攀",
+          "emptyPastPeriod": "{{period}}没有完攀",
+          "none": "还没有完攀记录。"
+        }
+      },
+      "counts": {
+        "sends_one": "{{count}} 次完攀",
+        "sends_other": "{{count}} 次完攀",
+        "days_one": "{{count}} 天",
+        "days_other": "{{count}} 天",
+        "flashes_one": "{{count}} 次 Flash",
+        "flashes_other": "{{count}} 次 Flash"
+      },
+      "stats": {
+        "sessions": "攀爬活动",
+        "flashes": "Flash",
+        "hardest": "最高难度"
+      },
+      "social": {
+        "crew": "找到你的岩友"
+      },
+      "createdClimbs_one": "已创建 {{count}} 条线路",
+      "createdClimbs_other": "已创建 {{count}} 条线路",
+      "weeks": {
+        "a11y": "最近 {{count}} 周每周的完攀数。最多的一周：{{max}}。本周：{{current}}。{{consistency}}。",
+        "consistency": "最近 {{total}} 周中攀爬了 {{active}} 周",
+        "consistencyNone": "最近 {{total}} 周没有攀爬记录",
+        "consistencyThisWeek": "本周上了训练板",
+        "consistencyOne": "最近有一周在训练板上"
+      },
+      "recap": {
+        "playMonth": "播放你的{{month}}回顾",
+        "titleMonth": "你的{{month}}回顾",
+        "sendsNoun_one": "次完攀",
+        "sendsNoun_other": "次完攀",
+        "overDays_one": "共 {{count}} 天",
+        "overDays_other": "共 {{count}} 天",
+        "sessions_one": "{{count}} 次攀爬活动",
+        "sessions_other": "{{count}} 次攀爬活动",
+        "weeksTitle": "每周一览",
+        "weekA11y_one": "{{date}} 那一周：{{count}} 次完攀",
+        "weekA11y_other": "{{date}} 那一周：{{count}} 次完攀",
+        "weekUpcomingA11y": "{{date}} 那一周：还没到",
+        "notYet": "还没到",
+        "busiestDay_one": "最活跃的一天：{{date}}，{{count}} 次完攀",
+        "busiestDay_other": "最活跃的一天：{{date}}，{{count}} 次完攀",
+        "topClimbMonth": "{{month}}最佳完攀",
+        "gradesTwo": "你的完攀大多在 {{first}} 和 {{second}}",
+        "gradesOne": "你的完攀大多在 {{grade}}",
+        "flashes_one": "{{count}} 次 Flash",
+        "flashes_other": "{{count}} 次 Flash",
+        "hardest": "最高难度完攀：{{grade}}",
+        "benchmarksMonthBenchmark_one": "{{month}}首次完攀 {{count}} 条 Benchmark",
+        "benchmarksMonthBenchmark_other": "{{month}}首次完攀 {{count}} 条 Benchmark",
+        "benchmarksMonthVerified_one": "{{month}}首次完攀 {{count}} 条已认证线路",
+        "benchmarksMonthVerified_other": "{{month}}首次完攀 {{count}} 条已认证线路",
+        "benchmarksYearBenchmark_one": "{{year}} 年首次完攀 {{count}} 条 Benchmark",
+        "benchmarksYearBenchmark_other": "{{year}} 年首次完攀 {{count}} 条 Benchmark",
+        "benchmarksYearVerified_one": "{{year}} 年首次完攀 {{count}} 条已认证线路",
+        "benchmarksYearVerified_other": "{{year}} 年首次完攀 {{count}} 条已认证线路",
+        "benchmarksGradeBenchmark": "{{setup}} 的 {{grade}} Benchmark 已全部完攀",
+        "benchmarksGradeVerified": "{{setup}} 的 {{grade}} 已认证线路已全部完攀",
+        "benchmarksMore_one": "另有 {{count}} 个难度",
+        "benchmarksMore_other": "另有 {{count}} 个难度",
+        "benchmarksExampleMeta": "{{setup}} · {{date}}",
+        "benchmarksOverall": "{{setup}} 累计完攀 {{done}}/{{total}} 条",
+        "share": "分享图片",
+        "shareA11y": "将你的回顾分享为图片",
+        "privateNote": "这张图片包含只有你能看到的完攀。",
+        "errorOffline": "你已离线。连接网络后即可分享回顾。",
+        "errorRateLimited": "分享次数太多了。请一分钟后再试。",
+        "errorUnavailable": "暂时无法分享。",
+        "errorFailed": "无法生成图片。请重试。",
+        "close": "关闭回顾",
+        "next": "下一页",
+        "previous": "上一页",
+        "nextAction": "下一页",
+        "page": "第 {{index}} 页，共 {{total}} 页",
+        "unavailable": "这份回顾还没准备好。"
+      },
+      "yearRecap": {
+        "playYear": "播放你的 {{year}} 年回顾",
+        "playYearSoFar": "播放你 {{year}} 年目前为止的回顾",
+        "importLink": "导入你的攀爬记录，查看你的 {{year}} 年",
+        "title": "你的 {{year}} 年回顾",
+        "titleSoFar": "你的 {{year}} 年目前为止的回顾",
+        "eyebrowSoFar": "{{year}} 年目前为止",
+        "monthsToCome_one": "还剩 {{count}} 个月",
+        "monthsToCome_other": "还剩 {{count}} 个月",
+        "monthUpcomingA11y": "{{month}}：还没到",
+        "daysHeadline": "{{year}} 年在训练板上 {{days}}",
+        "weeks": "攀爬周数：{{active}} / {{total}}",
+        "boardsTitle": "你的训练板",
+        "boardA11y": "{{board}}：{{sends}}",
+        "topBoardHeadline": "{{year}} 年你在 {{board}} 上爬得最多",
+        "topBoardHeadlineOnly": "你的 {{year}} 年都在 {{board}} 上度过",
+        "topBoardHeadlineSpray": "{{year}} 年你在 {{board}} 上爬得最多",
+        "topBoardHeadlineSprayOnly": "你的 {{year}} 年都在 {{board}} 上度过",
+        "topBoardSpraywall": "Spraywall",
+        "topBoardShare_one": "{{total}} 次完攀中的 {{sends}} 次",
+        "topBoardShare_other": "{{total}} 次完攀中的 {{sends}} 次",
+        "topBoardAngleMostly": "大多在 {{angle}}",
+        "topBoardAngleAll": "全部在 {{angle}}",
+        "topBoardOthers_one": "其他 {{count}} 块训练板",
+        "topBoardOthers_other": "其他 {{count}} 块训练板",
+        "topBoardRowA11y": "{{board}}：{{sends}}，{{percent}}",
+        "topClimbsTitle": "{{year}} 年最佳完攀",
+        "promoTitle": "你在训练板上的 {{year}} 年",
+        "promoAction": "播放你的年度回顾",
+        "thinTitle": "你的 {{year}} 年记录看起来有点少",
+        "emptyTitle": "你的 {{year}} 年还没有记录",
+        "thinBody": "把其他攀岩应用里的攀爬记录导入过来，查看完整的一年。",
+        "importAction": "导入我的记录",
+        "dismiss": "隐藏此卡片"
+      },
+      "grades": {
+        "title": "难度",
+        "headlineTwo": "你的完攀大多在 {{first}} 和 {{second}}",
+        "headlineOne": "你的完攀大多在 {{grade}}",
+        "headlineOtherTwo": "{{name}} 的完攀大多在 {{first}} 和 {{second}}",
+        "headlineOtherOne": "{{name}} 的完攀大多在 {{grade}}",
+        "at": "{{grade}} {{count}} 次",
+        "subline": "{{counts}}。最高 {{hardest}}。",
+        "sublineFlat": "{{counts}}。",
+        "rowA11y_one": "{{grade}}，{{count}} 次完攀",
+        "rowA11y_other": "{{grade}}，{{count}} 次完攀",
+        "rowA11yFlashes": "{{grade}}，{{sends}}，{{flashes}}",
+        "legend": "条形中带边框的部分是 Flash",
+        "anglesTitle": "角度",
+        "anglesHeadline": "按训练板角度统计完攀数",
+        "angleRowA11y": "{{angle}} 度，{{sends}}"
+      },
+      "benchmarks": {
+        "titleBenchmark": "Benchmark",
+        "titleVerified": "已认证",
+        "headlineBenchmark": "{{grade}} Benchmark 已完攀 {{done}}/{{total}} 条",
+        "headlineVerified": "{{grade}} 已认证线路已完攀 {{done}}/{{total}} 条",
+        "completeBenchmark": "{{grade}} Benchmark 已全部完攀",
+        "completeVerified": "{{grade}} 已认证线路已全部完攀",
+        "overallBenchmark": "Benchmark 已完攀 {{done}}/{{total}} 条",
+        "overallVerified": "已认证线路已完攀 {{done}}/{{total}} 条",
+        "subline": "{{overall}}\n{{setup}}",
+        "fraction": "{{done}}/{{total}}",
+        "rowA11y": "{{grade}}：{{done}}/{{total}}",
+        "rowA11yComplete": "{{grade}}：{{done}}/{{total}}，已完成",
+        "rowHint": "显示你还没完攀的线路",
+        "setupA11y": "训练板设置：{{setup}}",
+        "emptyTitle": "还没有完攀 Benchmark",
+        "emptyBody": "在这个角度完攀一条 Benchmark，就会计入这里。",
+        "emptyTitleVerified": "还没有完攀已认证线路",
+        "emptyBodyVerified": "在这个角度完攀一条已认证线路，就会计入这里。",
+        "noBoard": "把 {{setup}} 添加到你的岩板，就能爬这些线路",
+        "openFailed": "无法打开这些线路，请重试。"
+      },
+      "months": {
+        "title": "逐月",
+        "headline": "最活跃的月份：{{month}}，{{sends}}",
+        "subline": "每月完攀数",
+        "barA11y": "{{month}}：{{sends}}",
+        "emptyA11y": "{{month}}：没有记录",
+        "rowA11y": "{{month}}：{{sends}}，{{days}}",
+        "emptyRow": "没有记录",
+        "detailSubline": "每月的完攀数和攀爬天数"
+      },
+      "days": {
+        "title": "攀爬天数",
+        "headline": "{{month}}在训练板上 {{days}}",
+        "gridA11y": "{{month}}。攀爬日：{{days}}。",
+        "weeksTitle": "最近 12 周",
+        "monthHeadline": "在训练板上 {{days}}",
+        "scopeLine": "在训练板上 {{days}} · {{scope}}",
+        "weekReadout": "{{date}} 起的一周：{{sends}}，{{days}}"
+      },
+      "topSends": {
+        "title": "最佳完攀",
+        "meta": "{{angle}}° · {{date}}",
+        "untitled": "未命名线路",
+        "cardA11y": "{{name}}，{{grade}}，{{meta}}",
+        "detailHeadline_one": "你的最佳完攀",
+        "detailHeadline_other": "你的 {{count}} 条最佳完攀",
+        "detailHeadlineOther_one": "{{name}} 的最佳完攀",
+        "detailHeadlineOther_other": "{{name}} 的 {{count}} 条最佳完攀"
+      },
+      "logbook": {
+        "title": "攀爬记录",
+        "metaFlash": "Flash · {{date}}",
+        "metaTries_one": "{{count}} 次尝试 · {{date}}",
+        "metaTries_other": "{{count}} 次尝试 · {{date}}"
+      },
+      "sessions": {
+        "title": "攀爬活动",
+        "metaHardest": "{{sends}} · 最高 {{grade}}"
+      },
+      "edit": {
+        "sections": "编辑板块",
+        "description": "选择个人主页显示的内容及顺序。"
+      },
+      "detail": {
+        "emptyTitle": "这里还没有内容",
+        "emptyBody": "这个时间范围内没有完攀。请回到个人资料选择其他时间范围。"
+      }
     }
   }
 }

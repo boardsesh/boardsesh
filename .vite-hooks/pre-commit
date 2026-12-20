@@ -1,1 +1,5 @@
+#!/bin/sh
+set -eu
+
 vp staged
+node scripts/check-file-length.mjs --staged

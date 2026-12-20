@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import { v4 as uuidv4 } from 'uuid';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { buildBoardPath } from '@boardsesh/board-config';
 import { boardClimbEvents, sprayWallVersions, sprayWalls, userBoards } from '@boardsesh/db/schema';
 import { ART_RECIPE } from '@boardsesh/spray-wall-geometry';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -16,6 +17,7 @@ import type {
   GraphQLType,
 } from 'graphql';
 import type { ConnectionContext, SocialEntityType } from '@boardsesh/shared-schema';
+import { NOT_APPLICABLE } from './helpers/spray-visibility-allow-list';
 
 /**
  * A schema-wide sweep: every climb reader in the SDL, run against ONE private
@@ -123,6 +125,7 @@ const { climbMutations } = await import('../graphql/resolvers/climbs/mutations')
 const { sprayWallPhotoKey } = await import('../handlers/spray-wall-photos');
 const { fanoutCommentFeedItems } = await import('../events/feed-fanout');
 const { generateSessionSummary } = await import('../graphql/resolvers/sessions/session-summary');
+const { loadPersonalSessionExport } = await import('../integrations/personal-session-export');
 
 // ---------------------------------------------------------------------------
 // Sentinels
@@ -150,10 +153,13 @@ const COMMENT_BODY = 'Zqx Sentinel Comment Body Zqx';
 const PROPOSAL_REASON = 'Zqx Sentinel Proposal Reason Zqx';
 const HIDE_REASON = 'Zqx Sentinel Hide Reason Zqx';
 const TICK_COMMENT = 'Zqx Sentinel Tick Comment Zqx';
+const REPORT_NOTE = 'Zqx Sentinel Report Note Zqx';
 // Deliberately NOT an Instagram or TikTok URL: those two enrich through a live
 // outbound fetch that has nothing to answer it in CI, and the row is dropped.
 const BETA_LINK = 'https://beta.example/ZqxSentinelBetaZqx';
 const LED_CONTROLLER_URL = 'http://zqx-sentinel-led.local';
+/** A private activity link is stored export data, never supplied as a query argument. */
+const EXTERNAL_ACTIVITY_ID = '987654321012345678';
 
 /**
  * The spray catalogue sequences are restarted to these before seeding, so the
@@ -219,6 +225,7 @@ type SeededWorld = {
   gymSlug: string;
   playlistId: string;
   sessionId: string;
+  boardPath: string;
   serialNumber: string | null;
   username: string;
   hideProposalUuid: string;
@@ -380,11 +387,19 @@ function kindFor(site: ArgumentSite): SeedKind | null {
  * reason — which is the correct outcome, not a gap.
  */
 function fallbackValue(argName: string, type: GraphQLType): unknown {
-  if (argName === 'limit' || argName === 'pageSize' || argName === 'first') return 20;
-  if (argName === 'page') return 1;
-  if (argName === 'offset' || argName === 'sinceSequence') return 0;
+  if (argName === 'limit' || argName === 'pageSize' || argName === 'first') {
+    return 20;
+  }
+  if (argName === 'page') {
+    return 1;
+  }
+  if (argName === 'offset' || argName === 'sinceSequence') {
+    return 0;
+  }
   const named = namedType(type);
-  if (isEnumType(named)) return named.getValues()[0]?.name ?? null;
+  if (isEnumType(named)) {
+    return named.getValues()[0]?.name ?? null;
+  }
   switch (named.name) {
     case 'Int':
       return 0;
@@ -402,7 +417,9 @@ function fallbackValue(argName: string, type: GraphQLType): unknown {
 
 function namedType(type: GraphQLType): GraphQLNamedType {
   let current: GraphQLType = type;
-  while (isNonNullType(current) || isListType(current)) current = current.ofType;
+  while (isNonNullType(current) || isListType(current)) {
+    current = current.ofType;
+  }
   return current as GraphQLNamedType;
 }
 
@@ -424,7 +441,8 @@ function buildArguments(
     const kind = kindFor({ fieldName, argName: arg.name, typeName: named.name });
     if (kind) {
       kindsSeen.add(kind);
-      const value = seedValue(kind);
+      // Catalogue APIs use integer set IDs; older board readers accept strings.
+      const value = kind === 'setIds' && named.name === 'Int' ? world.setIds.split(',').map(Number) : seedValue(kind);
       values[arg.name] = isListType(stripNonNull(arg.type)) && !Array.isArray(value) ? [value] : value;
       continue;
     }
@@ -438,11 +456,15 @@ function buildArguments(
       // validation error rather than a search of the wall.
       if (isNonNullType(arg.type) || nestedKinds.size > 0) {
         values[arg.name] = nested;
-        for (const nestedKind of nestedKinds) kindsSeen.add(nestedKind);
+        for (const nestedKind of nestedKinds) {
+          kindsSeen.add(nestedKind);
+        }
       }
       continue;
     }
-    if (isNonNullType(arg.type)) values[arg.name] = fallbackValue(arg.name, arg.type);
+    if (isNonNullType(arg.type)) {
+      values[arg.name] = fallbackValue(arg.name, arg.type);
+    }
   }
   return values;
 }
@@ -465,11 +487,17 @@ function stripNonNull(type: GraphQLType): GraphQLType {
  * own sweep row if it is a root field.
  */
 function selectionSetFor(type: GraphQLNamedType, depth: number, visiting: Set<string>): string | null {
-  if (isLeafType(type)) return null;
-  if (depth <= 0 || visiting.has(type.name)) return ' { __typename }';
+  if (isLeafType(type)) {
+    return null;
+  }
+  if (depth <= 0 || visiting.has(type.name)) {
+    return ' { __typename }';
+  }
 
   const possible = isObjectType(type) ? [type] : schemaPossibleTypes(type);
-  if (possible.length === 0) return ' { __typename }';
+  if (possible.length === 0) {
+    return ' { __typename }';
+  }
 
   const nextVisiting = new Set(visiting).add(type.name);
   const parts: string[] = ['__typename'];
@@ -488,15 +516,21 @@ function selectionSetFor(type: GraphQLNamedType, depth: number, visiting: Set<st
 function objectBody(objectType: GraphQLObjectType, depth: number, visiting: Set<string>): string[] {
   const body: string[] = [];
   for (const field of Object.values(objectType.getFields()) as GraphQLField<unknown, unknown>[]) {
-    if (field.args.some((arg) => isNonNullType(arg.type))) continue;
+    if (field.args.some((arg) => isNonNullType(arg.type))) {
+      continue;
+    }
     const fieldNamed = namedType(field.type);
     if (isLeafType(fieldNamed)) {
       body.push(field.name);
       continue;
     }
-    if (depth <= 1) continue;
+    if (depth <= 1) {
+      continue;
+    }
     const nested = selectionSetFor(fieldNamed, depth - 1, visiting);
-    if (nested) body.push(`${field.name}${nested}`);
+    if (nested) {
+      body.push(`${field.name}${nested}`);
+    }
   }
   return body;
 }
@@ -522,7 +556,9 @@ function schemaPossibleTypes(type: GraphQLNamedType): GraphQLObjectType[] {
  * longer payloads), numbers by equality.
  */
 function findSentinels(value: unknown, scanFor: Sentinel[], path = '', found: string[] = []): string[] {
-  if (value == null) return found;
+  if (value == null) {
+    return found;
+  }
   if (typeof value === 'string') {
     for (const sentinel of scanFor) {
       if (typeof sentinel.value === 'string' && value.includes(sentinel.value)) {
@@ -535,7 +571,9 @@ function findSentinels(value: unknown, scanFor: Sentinel[], path = '', found: st
   }
   if (typeof value === 'number') {
     for (const sentinel of scanFor) {
-      if (sentinel.value === value) found.push(`${sentinel.name} at ${path || '<root>'}`);
+      if (sentinel.value === value) {
+        found.push(`${sentinel.name} at ${path || '<root>'}`);
+      }
     }
     return found;
   }
@@ -559,159 +597,6 @@ function scannableSentinels(argumentValues: Record<string, unknown>): Sentinel[]
   const echoed = new Set(findSentinels(argumentValues, sentinels).map((entry) => entry.split(' at ')[0]));
   return sentinels.filter((sentinel) => sentinel.kind === 'secret' || !echoed.has(sentinel.name));
 }
-
-// ---------------------------------------------------------------------------
-// The allow-list
-// ---------------------------------------------------------------------------
-
-/**
- * Fields that are swept but cannot show the owner a sentinel, each with the
- * reason. Adding a row is a claim about this field — check it before you write
- * one, because the NEGATIVE half of the sweep still runs against every row here.
- *
- * Two different claims live in this one list, and the reason text says which.
- * Most rows are genuinely inapplicable: the field answers with counts, ids the
- * caller already sent, or rows that are not climbs. But some are **seed gaps** —
- * `recentBetaLinks`, `gymKiosk(s)`, the board-presence rows and `eventsReplay`
- * all read state this sweep does not create (an enriched beta link, a kiosk, a
- * live queue event, Redis). Their negative half still runs and still has to pass;
- * what is unproven is the owner half, so seeding what they read is an
- * improvement, not a rule change.
- */
-const NOT_APPLICABLE: Record<string, string> = {
-  // --- readers scoped to another board type entirely ---------------------------
-  'Query.boardShareLink':
-    'home boards only: a spray wall has no share link (it keeps its own ?wall= link), so the owner gets null too, and a non-owner is refused before the board type is read',
-  'Query.checkMoonBoardClimbDuplicates':
-    "hardcoded to board_type = 'moonboard', so a spray climb is not a row it can return",
-
-  'Query.cncLayout':
-    'static CNC catalogue panel geometry, never climb metadata; resolveCncConfig rejects spray before calling the generator (cnc-packs/queries.test.ts pins preview and authenticated hole requests)',
-
-  // --- similar climbs: never materialised for a wall --------------------------
-  'Query.similarClimbs':
-    'a non-admin (the sweep owner included) reads board_climb_neighbors, which the nightly job never computes for spray layouts, so a wall answers []; only an admin reaches the live query, and it keeps the sprayLayoutIsReadable gate (docs/data/similar-climbs.md)',
-  // --- hold heatmap: admin-only live aggregate --------------------------------
-  'Query.holdHeatmap':
-    'an admin-only live aggregate behind requireAdmin, so the sweep owner (not an admin) is refused; a non-admin gets the heatmap from the wall mirrored on the phone, and an admin still passes the sprayLayoutIsReadableWithCapability gate',
-
-  // --- stats and grades: numbers keyed on a uuid the caller already holds -----
-  'Query.angles': 'the static angle catalogue for a board type; the layout id is not read',
-  'Query.climbStatsHistory': 'ascent/quality/grade numbers per angle, never a name or a frame',
-  'Query.climbStatsForAngles': 'counts and grades per angle, never a name or a frame',
-  'Query.climbStatsForClimbs': 'counts and grades per uuid, echoing only the uuids the caller sent',
-  'Query.boardseshGrade': 'the Boardsesh grade model writes no spray rows, so there is nothing to answer with',
-  'Query.boardseshGradesForAngles': 'same: no spray rows in board_climb_grades',
-  'Query.climbCommunityStatus': 'a hidden/classic flag and vote counts for the uuid the caller sent',
-  'Query.bulkClimbCommunityStatus': 'same, one row per uuid the caller sent — including uuids that do not exist',
-  'Query.climbClassicStatus': 'a classic flag for the uuid the caller sent',
-  'Query.voteSummary': 'vote counts for an entity id the caller sent',
-  'Query.setterStats': 'a setter name and a climb COUNT for the board config; no climb is named',
-  'Query.syncClimbGrades': 'the offline grade pull; no spray rows exist in board_climb_grades to pull',
-  'Query.climbRevisions': 'retired with climb revision history: it always answers [] and reads no row',
-
-  // --- user-shaped reads: aggregates and follow graphs ------------------------
-  'Query.favorites': 'answers which of the uuids the CALLER sent they have favourited; nothing else',
-  'Query.userTickCountsByBoard': "one count per board type, and the count is the climber's own",
-  'Query.userClimbPercentile': 'a percentile over one climber; no climb is named',
-  'Query.userLoggedSetters':
-    "setter usernames and tick counts over the climber's own logbook, never a climb name, frames or layout, and the seeded climb carries no sentinel setter; it filters with the userAscentsFeed builders, and tick-queries.test.ts pins the private-spray-wall, private-climb and private-tick cases for the owner, a stranger and an anonymous reader",
-  'Query.userAscentCaptionMatches': "matches a caption against the climber's own ascents, and the sweep sends none",
-  'Query.followers': 'the follow graph, users only',
-  'Query.following': 'the follow graph, users only',
-  'Query.isFollowing': 'one boolean about two users',
-  'Query.privacyRelationship': 'follow-request and account-privacy flags for a supplied user id; no climb metadata',
-  'Query.contentAudience': 'audience and edit-permission flags for a supplied entity id; no climb metadata',
-  'Query.publicProfile': 'profile fields; the climb lists are their own resolvers, swept separately',
-  'Query.setterProfile': "a setter's name and totals; `setterClimbs` is the reader that names climbs",
-  'Query.notificationActors': 'the users behind a notification',
-
-  // --- playlist METADATA, as opposed to playlist CLIMBS -----------------------
-  'Query.playlist': 'one playlist row — name, board type, counts. `playlistClimbs` is the reader that names climbs',
-  'Query.userPlaylists': 'playlist rows, no climbs',
-  'Query.allUserPlaylists': 'playlist rows, no climbs',
-  'Query.myPinnedPlaylists': 'playlist rows, no climbs, and the seed pins none',
-  'Query.discoverPlaylists': 'playlist rows, no climbs',
-  'Query.playlistCreators': 'the users who made playlists on a board config',
-  'Query.playlistsForClimb': 'playlist ids for the climb uuid the caller sent',
-  'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
-  'Query.smartPlaylist':
-    'the seeded tick is a send with no quality rating, so no smart list selects it; the visibility of its refs is pinned by spray-wall-api.test.ts',
-  'Query.playlistSetters':
-    "setter usernames and climb counts over a playlist's (or logbook smart list's) visible climbs, never a climb name, frames or layout, and the seeded climb carries no sentinel setter; it reads the playlistClimbs / smartPlaylist view sources, whose spray rule playlist-climbs-view.test.ts and smart-playlists-view.test.ts pin, and playlist-setters.test.ts pins its access and draft cases",
-
-  // --- materialised feeds: a private wall is never fanned out -----------------
-  // `saveClimb` and `saveTick` announce only for a PUBLIC wall, so `feed_items`
-  // has nothing for a private one to leak. The retraction path — a wall that
-  // goes private or is deleted AFTER the fan-out — is what matters here, and
-  // spray-wall-api.test.ts drives it directly.
-  'Query.activityFeed':
-    'reads materialised feed_items, and the sweep fans nothing out to the owner (an actor is never a recipient of their own event). A comment on a proposal used to fan out for a private wall and for drafts; since #6032 the write skips both, and the read gates carry the pre-fix rows: spray-wall-api.test.ts for a wall that went private, and the hard-deleted block at the end of this file, which seeds a pre-fix row by hand',
-
-  // --- session readers --------------------------------------------------------
-  'Query.session': 'live room state held in Redis, not a climb read; membership-gated',
-  'Query.eventsReplay': 'the event buffer requires Redis, which the sweep does not run',
-  'Query.sessionStatus': 'one enum: whether the session is active',
-  'Query.followedLiveSessions':
-    'lists only LIVE sessions (a live connection, or a Redis session key), and the sweep opens neither; the spray gates (followed/selected wall, board name, current climb) are pinned by the spray-wall block in live-sessions.test.ts',
-  'Query.boardLiveSessions':
-    'same: lists only live sessions, and the sweep opens no connection; the board gate mirrors boardHistory (assertSprayBoardIsReadable)',
-
-  // --- board presence: Redis queue state, not board_climbs --------------------
-  'Query.boardClimbRecentSenders': 'same: live queue events only',
-  'Query.boardConnection': 'who holds the board connection right now; Redis state',
-  'Query.boardQueuePreview': 'the live queue preview; Redis state',
-  'Query.boardLeaderboard': 'senders and counts for the board uuid the caller sent; no climb is named',
-  'Query.boardDiscovery':
-    'anonymous marketing discovery never includes private walls, even for their owner; the explicit public/private/unlisted/hidden transition test below proves its positive and negative paths',
-
-  // --- serial-number lookups --------------------------------------------------
-  // A spray wall is LED-less by construction (`has_leds` is forced false and is
-  // not in the input schema at all), so it never gets a serial number and there
-  // is nothing for these to look one up by.
-  'Query.boardsBySerialNumbers': 'a spray wall has no serial number, so it can never be a row in this answer',
-  'Query.myBoardSerialConfigs': 'same: there is no serial to configure',
-
-  // --- gym surfaces -----------------------------------------------------------
-  'Query.gym': 'the gym row. A gym is public by design; the wall it holds is reached through gymBoards, which IS swept',
-  'Query.gymBySlug': 'the same gym row by slug',
-  'Query.gymMembers': 'the gym roster',
-  'Query.strayBoardsForGym': 'boards NEAR a gym and not linked to it; the seeded wall is linked',
-  'Query.gymStats':
-    'gym-edit-gated aggregates; the one query that returns a climb NAME carries the predicate (see #5462)',
-  'Query.gymKiosk': 'kiosk configuration, and the seed creates none',
-  'Query.gymKiosks': 'kiosk configuration, and the seed creates none',
-  'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
-
-  // --- moderation queue -------------------------------------------------------
-  // Two independent reasons, either of which would be enough on its own.
-  // `requireAdmin(ctx, 'spray')` is the first statement in the resolver, so the
-  // sweep's OWNER — who is not an admin — is rejected before a single row is
-  // read. That is what makes the owner half vacuous here rather than meaningful:
-  // it sees nothing because nobody but an admin ever does, not because a gate
-  // held. And the rows are report records — id, wall uuid, layout id, reason,
-  // hidden, createdAt — so there is no climb name or frame in the answer to
-  // leak. The admin path is deliberately all-seeing and is pinned instead by
-  // spray-wall-moderation.test.ts, which asserts the non-admin rejection.
-  'Query.sprayWallReports':
-    'admin-only — requireAdmin runs before any read, so the non-admin owner is rejected — and it answers with report rows (wall uuid, layout id, reason), never a climb name or frames',
-  'Query.adminBoard':
-    'global-admin-only stored board metadata; requireAdmin rejects the non-admin owner before any read. The admin registry deliberately includes private boards, but returns no climbs, photographs, frames or activity. admin-boards.test.ts pins global-admin access, raw metadata and owner-only credentials',
-
-  // --- beta links -------------------------------------------------------------
-  // The seeded link is not an Instagram or TikTok URL, because those enrich
-  // through a live outbound fetch that CI cannot answer; the unknown-platform
-  // path serves only an already-cached thumbnail, so the row is dropped before
-  // it is returned. The gates themselves are pinned by spray-wall-api.test.ts.
-  'Query.recentBetaLinks': 'same — and the home slider reads only enriched rows',
-  'Query.userBetaLinks': 'same',
-
-  // --- subscriptions the sweep cannot separate --------------------------------
-  // A subscription is "exercised" when the owner's stream stays open and both
-  // other viewers' close. Controller events depend on state the sweep does not
-  // create; session, queue and comment subscriptions are swept at subscribe time.
-  'Subscription.controllerEvents': 'controller events for a session; the sweep publishes none',
-};
 
 // ---------------------------------------------------------------------------
 // Enumeration
@@ -754,11 +639,15 @@ function enumerateRows(): SweepRow[] {
   const enumerated: SweepRow[] = [];
   for (const rootName of ['Query', 'Subscription'] as const) {
     const root = rootName === 'Query' ? sweepSchema.getQueryType() : sweepSchema.getSubscriptionType();
-    if (!root) continue;
+    if (!root) {
+      continue;
+    }
     for (const field of Object.values(root.getFields()) as GraphQLField<unknown, unknown>[]) {
       const kindsSeen = new Set<SeedKind>();
       const variables = buildArguments(field.name, field.args, kindsSeen);
-      if (!isRelevant(kindsSeen)) continue;
+      if (!isRelevant(kindsSeen)) {
+        continue;
+      }
 
       const argumentList = field.args
         .filter((arg) => arg.name in variables)
@@ -827,7 +716,9 @@ async function withQueryDeadline<T>(work: Promise<T>, label: string, timeoutMs =
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -1081,9 +972,10 @@ async function seedWorld(): Promise<SeededWorld> {
   await db.execute(sql`UPDATE user_boards SET gym_id = ${Number(gymRow.id)} WHERE id = ${boardId}`);
 
   const sessionId = uuidv4();
+  const boardPath = buildBoardPath('spray', wall.layoutId, wall.sizeId, String(boardRow?.set_ids ?? '1'), ANGLE);
   await db.execute(sql`
     INSERT INTO board_sessions (id, board_path, created_by_user_id, name, board_id, status, started_at, created_at, last_activity)
-    VALUES (${sessionId}, ${`spray/${wall.layoutId}/${wall.sizeId}/1/${ANGLE}`}, ${OWNER}, 'Sweep session',
+    VALUES (${sessionId}, ${boardPath}, ${OWNER}, 'Sweep session',
             ${boardId}, 'active', now() - interval '1 hour', now(), now())
   `);
   await db.execute(sql`
@@ -1183,6 +1075,27 @@ async function seedWorld(): Promise<SeededWorld> {
 
   await db.insert(dbSchema.sprayWallLedSetups).values({ boardId, controllerUrl: LED_CONTROLLER_URL, enabled: true });
 
+  // A "set up wrong" report on the wall, filed by the friend, waiting for its
+  // creator (docs/product/directory-reports.md). Seeded directly: `reportBoard`
+  // refuses a wall the reporter cannot read, but a report filed while the wall
+  // was public outlives it going private, and must not then show the wall's name
+  // or the note to anybody but the owner.
+  const [report] = await db
+    .insert(dbSchema.directoryReports)
+    .values({
+      uuid: uuidv4(),
+      targetKind: 'board',
+      boardId,
+      gymIdAtReport: Number(gymRow.id),
+      reason: 'wrong_setup',
+      status: 'open',
+      routedTo: ['creator'],
+    })
+    .returning({ id: dbSchema.directoryReports.id });
+  await db
+    .insert(dbSchema.directoryReportReporters)
+    .values({ reportId: report.id, reporterId: FRIEND, note: REPORT_NOTE });
+
   return {
     climbUuid: savedClimb.uuid,
     frames,
@@ -1198,6 +1111,7 @@ async function seedWorld(): Promise<SeededWorld> {
     gymSlug: 'sweep-gym',
     playlistId: playlistUuid,
     sessionId,
+    boardPath,
     serialNumber: boardRow?.serial_number ?? null,
     username: String(userRow?.name ?? OWNER),
     hideProposalUuid,
@@ -1209,6 +1123,16 @@ async function seedWorld(): Promise<SeededWorld> {
 // ---------------------------------------------------------------------------
 
 const outcomes = new Map<string, Record<ViewerName, Outcome>>();
+const INTEGRATION_QUERY_KEYS = new Set(['Query.sessionIntegrationExport', 'Query.integrationSessionPreview']);
+let unsavedIntegrationPreview: Record<ViewerName, Outcome>;
+
+async function captureViewers(row: SweepRow): Promise<Record<ViewerName, Outcome>> {
+  const perViewer = {} as Record<ViewerName, Outcome>;
+  for (const viewer of VIEWERS) {
+    perViewer[viewer.name] = await runRow(row, viewer.ctx);
+  }
+  return perViewer;
+}
 
 /**
  * Whether this field actually reached the private wall for its OWNER — the half
@@ -1291,23 +1215,52 @@ beforeAll(async () => {
     { name: 'hide-proposal reason', value: HIDE_REASON, kind: 'secret' },
     { name: 'hide-proposal uuid', value: world.hideProposalUuid, kind: 'identifier' },
     { name: 'tick comment', value: TICK_COMMENT, kind: 'secret' },
+    { name: 'report note', value: REPORT_NOTE, kind: 'secret' },
     { name: 'beta link', value: BETA_LINK, kind: 'secret' },
     { name: 'LED controller address', value: LED_CONTROLLER_URL, kind: 'secret' },
+    { name: 'private Strava activity id', value: EXTERNAL_ACTIVITY_ID, kind: 'secret' },
     { name: 'photo id', value: world.photoId, kind: 'secret' },
     { name: 'climb frames', value: world.frames, kind: 'secret' },
     ...world.holdIds.map((holdId) => ({ name: `hold id ${holdId}`, value: holdId, kind: 'secret' as const })),
     { name: 'climb uuid', value: world.climbUuid, kind: 'identifier' },
     { name: 'wall uuid', value: world.wallUuid, kind: 'identifier' },
     { name: 'layout id', value: world.layoutId, kind: 'identifier' },
+    { name: 'spray board path', value: world.boardPath, kind: 'identifier' },
   ];
   rows = enumerateRows();
 
   for (const row of rows) {
-    const perViewer = {} as Record<ViewerName, Outcome>;
-    for (const viewer of VIEWERS) {
-      perViewer[viewer.name] = await runRow(row, viewer.ctx);
+    if (!INTEGRATION_QUERY_KEYS.has(row.key)) {
+      outcomes.set(row.key, await captureViewers(row));
     }
-    outcomes.set(row.key, perViewer);
+  }
+
+  // Preserve the live-session fixture for the other readers. Exports require
+  // an ended recording and status reads require an actual persisted export;
+  // otherwise returning nothing to everyone would satisfy the negative check.
+  await db
+    .update(dbSchema.boardSessions)
+    .set({ status: 'ended', endedAt: new Date(), timezone: 'UTC' })
+    .where(eq(dbSchema.boardSessions.id, world.sessionId));
+  const previewRow = rows.find(({ key }) => key === 'Query.integrationSessionPreview');
+  if (!previewRow) {
+    throw new Error('integrationSessionPreview must participate in the visibility sweep');
+  }
+  // Exercise the live personal-facts read before a saved snapshot can hide it.
+  unsavedIntegrationPreview = await captureViewers(previewRow);
+  const snapshot = await loadPersonalSessionExport(world.sessionId, OWNER);
+  await db.insert(dbSchema.integrationExports).values({
+    provider: 'strava',
+    userId: OWNER,
+    sessionType: 'party',
+    sessionId: world.sessionId,
+    status: 'success',
+    externalActivityId: EXTERNAL_ACTIVITY_ID,
+    snapshot,
+  });
+  // Then sweep the saved-card path and the owner-scoped activity-link read.
+  for (const row of rows.filter(({ key }) => INTEGRATION_QUERY_KEYS.has(key))) {
+    outcomes.set(row.key, await captureViewers(row));
   }
 }, 600_000);
 
@@ -1333,15 +1286,162 @@ describe('the spray-wall visibility sweep', () => {
       'Query.searchClimbs',
       'Query.userTicks',
       'Query.boardDiscovery',
+      'Query.publicClimbRelatedContent',
+      'Query.sessionRestoreBoardPath',
+      ...INTEGRATION_QUERY_KEYS,
     ]) {
       expect(swept).toContain(key);
+    }
+  });
+
+  it('keeps private session export links and both live and saved recap cards owner-only', () => {
+    const status = outcomes.get('Query.sessionIntegrationExport');
+    const savedPreview = outcomes.get('Query.integrationSessionPreview');
+    if (!status || !savedPreview) {
+      throw new Error('Both Strava session readers must participate in the sweep');
+    }
+    expect(status.owner).toMatchObject({
+      errorMessages: [],
+      data: {
+        sessionIntegrationExport: {
+          state: 'SUCCEEDED',
+          externalActivityId: EXTERNAL_ACTIVITY_ID,
+          externalActivityUrl: `https://www.strava.com/activities/${EXTERNAL_ACTIVITY_ID}`,
+        },
+      },
+    });
+    expect(status.stranger).toMatchObject({ errorMessages: [], data: { sessionIntegrationExport: null } });
+    expect(status.anonymous.data).toEqual({ sessionIntegrationExport: null });
+    expect(status.anonymous.errorMessages).toContain('Authentication required to perform this operation');
+
+    for (const preview of [unsavedIntegrationPreview, savedPreview]) {
+      expect(preview.owner).toMatchObject({
+        errorMessages: [],
+        data: {
+          integrationSessionPreview: {
+            // Counted, but never named: the activity text is public.
+            description: expect.stringContaining('1 send'),
+            imageDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          },
+        },
+      });
+      expect(findSentinels(preview.owner.data, sentinels)).toEqual([]);
+      expect(preview.stranger.data).toBeNull();
+      expect(preview.stranger.errorMessages).toContain('Session not found or access denied');
+      expect(preview.anonymous.data).toBeNull();
+      expect(preview.anonymous.errorMessages).toContain('Authentication required to perform this operation');
+      for (const denied of [preview.stranger, preview.anonymous]) {
+        expect(findSentinels(denied.data, sentinels)).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps catalogue-only public related content empty for spray walls, including their owner', () => {
+    const perViewer = outcomes.get('Query.publicClimbRelatedContent');
+    expect(perViewer).toBeDefined();
+    if (!perViewer) {
+      throw new Error('publicClimbRelatedContent must participate in the visibility sweep');
+    }
+    for (const viewer of VIEWERS) {
+      expect(perViewer[viewer.name].errorMessages, viewer.name).toEqual([]);
+      expect(perViewer[viewer.name].data, viewer.name).toMatchObject({
+        publicClimbRelatedContent: {
+          similarClimbs: [],
+          nearbyClimbs: [],
+          betaLinks: [],
+        },
+      });
+    }
+  });
+
+  it('returns the dormant session configuration to the private wall owner only', () => {
+    const perViewer = outcomes.get('Query.sessionRestoreBoardPath');
+    if (!perViewer) {
+      throw new Error('sessionRestoreBoardPath must participate in the visibility sweep');
+    }
+    expect(perViewer.owner).toMatchObject({ data: { sessionRestoreBoardPath: world.boardPath }, errorMessages: [] });
+    expect(perViewer.stranger).toMatchObject({ data: { sessionRestoreBoardPath: null }, errorMessages: [] });
+    expect(perViewer.anonymous.data).toEqual({ sessionRestoreBoardPath: null });
+    expect(perViewer.anonymous.errorMessages).toContain('Authentication required to perform this operation');
+  });
+
+  it('honors and revokes a wall grant on both named and positional restore paths', async () => {
+    const row = rows.find(({ key }) => key === 'Query.sessionRestoreBoardPath');
+    if (!row || !world.wallSlug) {
+      throw new Error('Expected a restore reader and a named spray wall');
+    }
+    const { boardSessions, resourceGrants, resourcePrivacy } = dbSchema;
+    // setup.ts resets durable sessions before each test. The new dormant
+    // session is unlisted, so holding its ID opens the session itself.
+    await db.insert(boardSessions).values({
+      id: world.sessionId,
+      boardId: world.boardId,
+      boardPath: world.boardPath,
+      createdByUserId: OWNER,
+      isPublic: false,
+    });
+    const session = eq(boardSessions.id, world.sessionId);
+    const policy = and(eq(resourcePrivacy.kind, 'board'), eq(resourcePrivacy.resourceId, world.wallUuid));
+    const grant = and(
+      eq(resourceGrants.kind, 'board'),
+      eq(resourceGrants.resourceId, world.wallUuid),
+      eq(resourceGrants.userId, STRANGER),
+    );
+    await db.insert(resourcePrivacy).values({
+      kind: 'board',
+      resourceId: world.wallUuid,
+      ownerId: OWNER,
+      audience: 'invite_only',
+    });
+    try {
+      await db.insert(resourceGrants).values({ kind: 'board', resourceId: world.wallUuid, userId: STRANGER });
+      for (const status of ['approved', 'revoked'] as const) {
+        await db.update(resourceGrants).set({ status }).where(grant);
+        for (const [storedPath, geometry] of [
+          [world.boardPath, world.boardPath],
+          [`/b/${world.wallSlug}/${ANGLE}`, `/${world.boardPath}`],
+        ]) {
+          await db.update(boardSessions).set({ boardPath: storedPath }).where(session);
+          expect(await runRow(row, ctxFor(OWNER)), storedPath).toMatchObject({
+            data: { sessionRestoreBoardPath: geometry },
+            errorMessages: [],
+          });
+          expect(await runRow(row, ctxFor(STRANGER)), `${status} ${storedPath}`).toMatchObject({
+            data: { sessionRestoreBoardPath: status === 'approved' ? geometry : null },
+            errorMessages: [],
+          });
+        }
+      }
+    } finally {
+      await db.delete(resourceGrants).where(grant);
+      await db.delete(resourcePrivacy).where(policy);
+    }
+  });
+
+  it('serves a private spray wall’s grade batch to its owner while refusing anonymous and stranger readers', () => {
+    const perViewer = outcomes.get('Query.boardPresenceClimbGrades');
+    expect(perViewer).toBeDefined();
+    if (!perViewer) {
+      throw new Error('boardPresenceClimbGrades must participate in the visibility sweep');
+    }
+    expect(perViewer.owner.errorMessages).toEqual([]);
+    // The UUID is a caller-supplied echo, so a non-null grade is the positive
+    // control that proves this query reached the seeded private wall's stats.
+    expect(perViewer.owner.data).toMatchObject({
+      boardPresenceClimbGrades: [{ uuid: world.climbUuid, difficulty: expect.any(String) }],
+    });
+    for (const viewer of ['anonymous', 'stranger'] as const) {
+      expect(perViewer[viewer].errorMessages, viewer).toContain('Board not found');
+      expect(perViewer[viewer].data, viewer).toBeNull();
     }
   });
 
   it('discovers a published public gym wall but never private, unlisted, or moderated walls, even for owners', async () => {
     const row = rows.find((candidate) => candidate.key === 'Query.boardDiscovery');
     expect(row).toBeDefined();
-    if (!row) throw new Error('boardDiscovery must participate in the visibility sweep');
+    if (!row) {
+      throw new Error('boardDiscovery must participate in the visibility sweep');
+    }
     const [originalBoard] = await db
       .select({
         isPublic: userBoards.isPublic,
@@ -1356,7 +1456,9 @@ describe('the spray-wall visibility sweep', () => {
       .where(eq(sprayWalls.boardUuid, world.wallUuid));
     expect(originalBoard).toBeDefined();
     expect(originalWall).toBeDefined();
-    if (!originalBoard || !originalWall) throw new Error('The seeded discovery wall must exist');
+    if (!originalBoard || !originalWall) {
+      throw new Error('The seeded discovery wall must exist');
+    }
 
     try {
       await db
@@ -1487,6 +1589,65 @@ describe('the spray-wall visibility sweep', () => {
     }
   });
 
+  /**
+   * The directory-report readers the generic sweep cannot name.
+   * `boardReports(boardUuid:)` is swept above; `myDirectoryReportsToReview` and
+   * `adminDirectoryReports` take no argument that names the wall, and
+   * `UserBoard.openReportCount` is a count no sentinel can match. The report
+   * seeded on the private wall reaches its owner through the review list and
+   * the count, and nobody else through any of them. The admin queue refuses all
+   * three viewers, none of whom is a global admin, as `sprayWallReports` does.
+   */
+  it('shows a report on the private wall to its owner only, in every report reader', async () => {
+    const reviewRow: SweepRow = {
+      key: 'Query.myDirectoryReportsToReview',
+      rootName: 'Query',
+      fieldName: 'myDirectoryReportsToReview',
+      document:
+        'query Sweep { myDirectoryReportsToReview(includeResolved: true) ' +
+        '{ __typename uuid boardUuid boardName gymName notes { note } } }',
+      variables: {},
+      kinds: [],
+    };
+    const adminQueueRow: SweepRow = {
+      key: 'Query.adminDirectoryReports',
+      rootName: 'Query',
+      fieldName: 'adminDirectoryReports',
+      document:
+        'query Sweep { adminDirectoryReports(status: open) ' +
+        '{ __typename reports { uuid boardUuid boardName notes { note } } } }',
+      variables: {},
+      kinds: [],
+    };
+    const countRow: SweepRow = {
+      key: 'UserBoard.openReportCount',
+      rootName: 'Query',
+      fieldName: 'board',
+      document: 'query Sweep($boardUuid: ID!) { board(boardUuid: $boardUuid) { uuid openReportCount } }',
+      variables: { boardUuid: world.wallUuid },
+      kinds: [],
+    };
+
+    for (const viewer of VIEWERS) {
+      const review = await runRow(reviewRow, viewer.ctx);
+      const reviewFound = findSentinels(review.data, scannableSentinels(reviewRow.variables));
+      const adminQueue = await runRow(adminQueueRow, viewer.ctx);
+      expect(adminQueue.errorMessages, `adminDirectoryReports: ${viewer.name}`).not.toEqual([]);
+      expect(findSentinels(adminQueue.data, sentinels), `adminDirectoryReports: ${viewer.name}`).toEqual([]);
+      const count = await runRow(countRow, viewer.ctx);
+      const board = (count.data as { board: { openReportCount: number | null } | null } | null)?.board ?? null;
+
+      if (viewer.name === 'owner') {
+        expect(reviewFound.join(' | ')).toContain('report note');
+        expect(reviewFound.join(' | ')).toContain('wall name');
+        expect(board?.openReportCount).toBe(1);
+      } else {
+        expect({ viewer: viewer.name, found: reviewFound }).toEqual({ viewer: viewer.name, found: [] });
+        expect(board?.openReportCount ?? null, viewer.name).toBeNull();
+      }
+    }
+  });
+
   it('never hands a sentinel to an anonymous caller or a stranger', () => {
     const leaks: string[] = [];
     for (const row of rows) {
@@ -1498,7 +1659,9 @@ describe('the spray-wall visibility sweep', () => {
           outcome.errorMessages,
           scanFor.filter((sentinel) => sentinel.kind === 'secret'),
         );
-        for (const hit of [...inData, ...inErrors]) leaks.push(`${row.key} → ${viewer}: ${hit}`);
+        for (const hit of [...inData, ...inErrors]) {
+          leaks.push(`${row.key} → ${viewer}: ${hit}`);
+        }
       }
     }
     expect(leaks).toEqual([]);
@@ -1958,7 +2121,9 @@ describe('references to a hard-deleted spray climb', () => {
             ...findSentinels(outcome.data, orphanSentinels),
             ...findSentinels(outcome.errorMessages, orphanSentinels),
           ];
-          for (const hit of hits) leaks.push(`${row.key} → ${viewer}: ${hit}`);
+          for (const hit of hits) {
+            leaks.push(`${row.key} → ${viewer}: ${hit}`);
+          }
         }
       }
       expect(leaks).toEqual([]);
@@ -2447,8 +2612,11 @@ describe('private spray social references and anonymous aggregates', () => {
       const privateAnswer = await ask6037(viewer.ctx, document, {
         input: { entityType: 'tick', entityId: privateTickUuid },
       });
-      if (viewer.name === 'owner') expect(JSON.stringify(privateAnswer)).toContain(privateThreadBody);
-      else expect(privateAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+      if (viewer.name === 'owner') {
+        expect(JSON.stringify(privateAnswer)).toContain(privateThreadBody);
+      } else {
+        expect(privateAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+      }
       expect(
         JSON.stringify(
           await ask6037(viewer.ctx, document, { input: { entityType: 'tick', entityId: publicTickUuid } }),
@@ -2466,8 +2634,11 @@ describe('private spray social references and anonymous aggregates', () => {
         const rootAnswer = await ask6037(viewer.ctx, document, {
           input: { entityType: root.entityType, entityId: root.entityId },
         });
-        if (viewer.name === 'owner') expect(JSON.stringify(rootAnswer)).toContain(root.body);
-        else expect(rootAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+        if (viewer.name === 'owner') {
+          expect(JSON.stringify(rootAnswer)).toContain(root.body);
+        } else {
+          expect(rootAnswer).toEqual({ comments: { totalCount: 0, hasMore: false, comments: [] } });
+        }
       }
       for (const climbUuid of [deletedSprayUuid, deletedCatalogueUuid]) {
         expect(await ask6037(viewer.ctx, document, { input: { entityType: 'climb', entityId: climbUuid } })).toEqual({
@@ -2486,9 +2657,9 @@ describe('private spray social references and anonymous aggregates', () => {
         id: privateTickUuid,
         input: { entityType: 'tick', entityIds: [privateTickUuid, publicTickUuid] },
       });
-      if (viewer.name === 'owner')
+      if (viewer.name === 'owner') {
         expect(answer).toMatchObject({ voteSummary: { upvotes: 3, downvotes: 1, voteScore: 2 } });
-      else
+      } else {
         expect(answer).toMatchObject({
           voteSummary: { upvotes: 0, downvotes: 0, voteScore: 0, userVote: 0 },
           bulkVoteSummaries: [
@@ -2496,6 +2667,7 @@ describe('private spray social references and anonymous aggregates', () => {
             { entityId: publicTickUuid, upvotes: 2 },
           ],
         });
+      }
       const commentAnswer = await ask6037(viewer.ctx, document, {
         type: 'comment',
         id: privateCommentUuid,
@@ -2513,17 +2685,18 @@ describe('private spray social references and anonymous aggregates', () => {
       'query Privacy($uuid: String!) { climbCommunityStatus(climbUuid: $uuid, boardType: "spray", angle: 40) { communityGrade isClassic openProposalCount freezeReason } bulkClimbCommunityStatus(climbUuids: [$uuid], boardType: "spray", angle: 40) { communityGrade isClassic } climbClassicStatus(climbUuid: $uuid, boardType: "spray") { isClassic } }';
     for (const viewer of privacyViewers) {
       const answer = await ask6037(viewer.ctx, document, { uuid: world.climbUuid });
-      if (viewer.name === 'owner')
+      if (viewer.name === 'owner') {
         expect(answer).toMatchObject({
           climbCommunityStatus: { communityGrade: '27', isClassic: true },
           climbClassicStatus: { isClassic: true },
         });
-      else
+      } else {
         expect(answer).toEqual({
           climbCommunityStatus: { communityGrade: null, isClassic: false, openProposalCount: 0, freezeReason: null },
           bulkClimbCommunityStatus: [{ communityGrade: null, isClassic: false }],
           climbClassicStatus: { isClassic: false },
         });
+      }
     }
     expect(await ask6037(ctxFor(OWNER), document, { uuid: deletedSprayUuid })).toMatchObject({
       climbCommunityStatus: { communityGrade: null, openProposalCount: 0 },
@@ -2588,7 +2761,9 @@ describe('private spray social references and anonymous aggregates', () => {
       expect(detail).toMatchObject({
         sessionDetail: { totalSends: viewer.name === 'owner' ? 3 : 1, participants: card?.participants },
       });
-      if (viewer.name !== 'owner') expect(JSON.stringify(detail)).not.toContain(privateTickUuid);
+      if (viewer.name !== 'owner') {
+        expect(JSON.stringify(detail)).not.toContain(privateTickUuid);
+      }
       const summary = await generateSessionSummary(sessionId, viewer.name === 'owner' ? OWNER : null);
       expect(summary?.totalSends).toBe(3);
       expect(

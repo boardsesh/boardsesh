@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import CreateClimbRoute from '../create';
+import { CreateClimbRoute } from '../../../../src/components/create-climb/CreateClimbRoute';
 import {
   clearSprayWallRegistry,
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
@@ -14,6 +14,8 @@ import {
 // Mutable across tests so each seeds its own deep-link params + stored board.
 const routeParams = vi.hoisted(() => ({ current: {} as Record<string, string | string[]> }));
 const activeBoard = vi.hoisted(() => ({ current: null as UserBoard | null | undefined }));
+const rollout = vi.hoisted(() => ({ quantum: undefined as unknown }));
+vi.mock('../../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag: () => rollout.quantum }));
 const activeBoardPending = vi.hoisted(() => ({ current: false }));
 const router = vi.hoisted(() => ({
   canGoBack: vi.fn(() => false),
@@ -34,6 +36,8 @@ const devicePickerHostMounts = vi.hoisted(() => ({ count: 0, lastRegisterExterna
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
 
 vi.mock('expo-router', () => ({
@@ -104,6 +108,7 @@ const WOODS_ACTIVE_BOARD = {
 beforeEach(() => {
   vi.clearAllMocks();
   routeParams.current = {};
+  rollout.quantum = undefined;
   activeBoard.current = null;
   activeBoardPending.current = false;
   editorBoard.latest = null;
@@ -113,6 +118,37 @@ beforeEach(() => {
 });
 
 describe('CreateClimbRoute board resolution', () => {
+  it.each([false, undefined, 'tester'])('blocks a direct Quantum editor link while rollout is %s', (flag) => {
+    rollout.quantum = flag;
+    activeBoard.current = KILTER_ACTIVE_BOARD;
+    routeParams.current = { boardName: 'quantum', layoutId: '9101', sizeId: '9202', setIds: '1', angle: '40' };
+
+    const { container } = render(<CreateClimbRoute />);
+
+    expect(container.querySelector('[data-editor]')).toBeNull();
+    expect(editorBoard.latest).toBeNull();
+  });
+
+  it.each([KILTER_ACTIVE_BOARD, null])('opens S Fitness independently of the active board', (board) => {
+    rollout.quantum = true;
+    activeBoard.current = board;
+    routeParams.current = { boardName: 'quantum', layoutId: '9104', sizeId: '9204', setIds: '1', angle: '35' };
+
+    const { container } = render(<CreateClimbRoute />);
+
+    expect(container.querySelector('[data-editor]')).not.toBeNull();
+    expect(editorBoard.latest).toEqual({ boardName: 'quantum', layoutId: 9104, sizeId: 9204, setIds: '1', angle: 35 });
+  });
+
+  it('keeps Belay out of the editor even with the rollout enabled', () => {
+    rollout.quantum = true;
+    routeParams.current = { boardName: 'quantum', layoutId: '9105', sizeId: '9205', setIds: '1', angle: '35' };
+
+    const { container } = render(<CreateClimbRoute />);
+
+    expect(container.querySelector('[data-editor]')).toBeNull();
+  });
+
   it('opens the editor on the board and geometry the link named', () => {
     routeParams.current = { boardName: 'tension', layoutId: '8', sizeId: '25', setIds: '20,21', angle: '40' };
     activeBoard.current = KILTER_ACTIVE_BOARD;
@@ -369,7 +405,9 @@ describe('CreateClimbRoute invalid board inputs', () => {
   it.each(['woods', 'spray'])('accepts empty hold sets for %s', (boardName) => {
     // A spray wall must have said whether it is archived first; one that did
     // not load at all is not.
-    if (boardName === 'spray') settleSprayWallDiscoveryMiss(1);
+    if (boardName === 'spray') {
+      settleSprayWallDiscoveryMiss(1);
+    }
     routeParams.current = { boardName, layoutId: '1', sizeId: '1', setIds: '', angle: '40' };
     render(<CreateClimbRoute />);
     expect(editorBoard.latest).toMatchObject({ boardName, setIds: '' });
@@ -441,5 +479,23 @@ describe('CreateClimbRoute on an archived spray wall', () => {
     rerender(<CreateClimbRoute />);
     expect(container.querySelector('[data-editor]')).not.toBeNull();
     expect(showToast).not.toHaveBeenCalled();
+  });
+
+  // A draft picked from the creator's My climbs swaps params in place; each pick re-checks the wall.
+  it('opens a picked draft on a live wall, and refuses the next pick once the wall is archived', () => {
+    registerWall(null);
+    activeBoard.current = KILTER_ACTIVE_BOARD;
+    routeParams.current = { boardName: 'kilter', layoutId: '1', sizeId: '10', setIds: '1,2', angle: '40' };
+    const { container, rerender } = render(<CreateClimbRoute />);
+    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'live-draft', draftOpen: 'pick-1' };
+    rerender(<CreateClimbRoute />);
+    expect(editorBoard.latest).toMatchObject({ boardName: 'spray', layoutId: 4242 });
+    expect(showToast).not.toHaveBeenCalled();
+
+    act(() => registerWall('2026-10-01T09:00:00.000Z'));
+    routeParams.current = { ...SPRAY_PARAMS, editClimbUuid: 'archived-draft', draftOpen: 'pick-2' };
+    rerender(<CreateClimbRoute />);
+    expect(container.querySelector('[data-editor]')).toBeNull();
+    expect(showToast).toHaveBeenCalledWith('createClimbForm.cannotOpen.wallArchived', 'error');
   });
 });

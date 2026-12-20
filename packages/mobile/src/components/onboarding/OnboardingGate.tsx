@@ -2,7 +2,7 @@ import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { router, useSegments } from 'expo-router';
+import { useSegments } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { hasSeenOnboarding, markOnboardingSeen } from '../../lib/onboarding/onboarding-storage';
 import { DEEP_LINK_SEGMENTS } from '../../lib/deep-link-segments';
@@ -23,9 +23,10 @@ import {
   readFirstBoardPickerShowCount,
   recordFirstBoardPickerShown,
 } from '../../lib/onboarding/first-board-picker-store';
-import { FIRST_BOARD_PICKER_HREF } from '../../lib/boards/first-board-mode';
+import { openFirstRun, useResolveFirstBoard } from '../../lib/onboarding/use-open-first-board';
 import { markBoardLookStepSeen } from '../../lib/board-render/board-look-step-seen';
 import { wasOpenedFromNotification } from '../../lib/onboarding/launch-notification';
+import { firstRunInterruption } from '../../lib/onboarding/first-run-interruption';
 import { enrolInConnectStep } from '../../lib/onboarding/connect-step-enrolment';
 import {
   useFeatureFlagsResolved,
@@ -104,7 +105,9 @@ function isProfileSettled(profileQuery: {
   isSuccess: boolean;
   isError: boolean;
 }): boolean {
-  if (profileQuery.data != null) return true;
+  if (profileQuery.data != null) {
+    return true;
+  }
   return !profileQuery.isFetching && (profileQuery.isSuccess || profileQuery.isError);
 }
 
@@ -169,11 +172,14 @@ export function OnboardingGate() {
   const uiVariant = useOptionalTheme()?.variant ?? null;
   const uiVariantRef = useRef(uiVariant);
   uiVariantRef.current = uiVariant;
+  const resolveFirstBoard = useResolveFirstBoard();
   const segments = useSegments();
-  // Latest top-level segment for the async check, without re-running the effect
-  // on every navigation — the gate decides once per app launch.
+  // Latest top segment and full route for the async checks, without re-running
+  // the effect on every navigation — the gate decides once per app launch.
   const topSegmentRef = useRef<string | undefined>(segments[0]);
   topSegmentRef.current = segments[0];
+  const routeRef = useRef(segments.join('/'));
+  routeRef.current = segments.join('/');
   const decidedRef = useRef(false);
   const triggerRef = useRef<OnboardingGateTrigger>('cold_start');
   const mountedAtRef = useRef(0);
@@ -221,7 +227,9 @@ export function OnboardingGate() {
   // re-open it and cancel a run that is already reading.
   const [profileWaitExpired, setProfileWaitExpired] = useState(false);
   const profileReadyRef = useRef(false);
-  if (profileWaitExpired || isProfileSettled(profileQuery)) profileReadyRef.current = true;
+  if (profileWaitExpired || isProfileSettled(profileQuery)) {
+    profileReadyRef.current = true;
+  }
   const profileReady = profileReadyRef.current;
 
   // Only a successful storage read can confirm that no board is bound.
@@ -251,8 +259,11 @@ export function OnboardingGate() {
       appState: AppState,
       onExpire: () => {
         let reason: OnboardingGateEvaluation['reason'] = 'reads_pending';
-        if (!readyRef.current) reason = 'not_ready';
-        else if (!boardResolvedRef.current) reason = 'board_unresolved';
+        if (!readyRef.current) {
+          reason = 'not_ready';
+        } else if (!boardResolvedRef.current) {
+          reason = 'board_unresolved';
+        }
         stalledRef.current = true;
         trackOnboardingGateEvaluated({
           outcome: 'stalled',
@@ -285,7 +296,9 @@ export function OnboardingGate() {
   }, []);
 
   useEffect(() => {
-    if (!ready || !boardResolved || !profileReady || !flagsResolved || decidedRef.current) return;
+    if (!ready || !boardResolved || !profileReady || !flagsResolved || decidedRef.current) {
+      return;
+    }
     decidedRef.current = true;
 
     let cancelled = false;
@@ -297,9 +310,13 @@ export function OnboardingGate() {
     // notification, a deep-link landing): that account still has Aura as its
     // default and still binds a board later, from a path the picker never saw.
     const markLookStepForNewAccount = isNewAccount(accountCreatedAtRef.current, nowMs()) && pickerEnabledRef.current;
+    // Where the climber is when the decision starts; any later move is intent.
+    const launchRoute = routeRef.current;
     const decide = (decision: GateDecision) => {
       decided = true;
-      if (decision.outcome === 'presented') setFirstBoardPickerPresented(true);
+      if (decision.outcome === 'presented') {
+        setFirstBoardPickerPresented(true);
+      }
       stopWatchdogRef.current?.();
       trackOnboardingGateEvaluated({
         ...decision,
@@ -310,6 +327,11 @@ export function OnboardingGate() {
         afterStall: stalledRef.current,
       });
     };
+    // Every skip. The early ones have read nothing but the board, so no seen
+    // flag and no picker verdict; later ones pass what they have read.
+    type ReadSoFar = Pick<GateDecision, 'seenFlag' | 'pickerTimesShown'>;
+    const standDown = (reason: GateDecision['reason'], read: ReadSoFar = { seenFlag: null, pickerTimesShown: null }) =>
+      decide({ outcome: 'skipped', reason, step: null, hadBoard: hasBoardRef.current, pickerVerdict: null, ...read });
 
     void (async () => {
       // `tourEvaluated` is published in a `finally` by every run that was not
@@ -324,15 +346,7 @@ export function OnboardingGate() {
       try {
         // Don't interrupt a deep-link / auth / share landing on a non-tab group.
         if (topSegmentRef.current && DEEP_LINK_SEGMENTS.has(topSegmentRef.current)) {
-          decide({
-            outcome: 'skipped',
-            reason: 'deep_link_segment',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('deep_link_segment');
           return;
         }
 
@@ -349,18 +363,12 @@ export function OnboardingGate() {
         } catch {
           initialUrl = null;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
         if (initialUrl) {
           // The URL itself is never sent: only that there was one.
-          decide({
-            outcome: 'skipped',
-            reason: 'launched_by_url',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('launched_by_url');
           return;
         }
 
@@ -368,15 +376,7 @@ export function OnboardingGate() {
         // but leaves no launch URL, so it needs its own check. Same intent,
         // same answer: don't cover where the notification sent them.
         if (wasOpenedFromNotification()) {
-          decide({
-            outcome: 'skipped',
-            reason: 'launched_by_notification',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('launched_by_notification');
           return;
         }
 
@@ -387,22 +387,18 @@ export function OnboardingGate() {
         // signed up to see that climb, so nothing is pushed over it. Awaited,
         // because the provider's read of its stash can still be in flight.
         const replayedBoardLink = await didReplayBoardLink();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
         if (replayedBoardLink) {
-          decide({
-            outcome: 'skipped',
-            reason: 'replayed_board_link',
-            step: null,
-            hadBoard: hasBoardRef.current,
-            seenFlag: null,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('replayed_board_link');
           return;
         }
 
         const seen = await hasSeenOnboarding();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // The connect-step test (#5654, PR 7) enrols here, at the post-login
         // decision and before anything the arms do differently can show: the
@@ -417,7 +413,9 @@ export function OnboardingGate() {
           hadBoard: hasBoardRef.current,
           uiVariant: uiVariantRef.current,
         });
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // A bound board means the flow has already done its job, however the
         // climber got there — the picker, the builder, a Bluetooth adopt, or a
@@ -431,15 +429,7 @@ export function OnboardingGate() {
               reportError(error);
             });
           }
-          decide({
-            outcome: 'skipped',
-            reason: 'has_board',
-            step: null,
-            hadBoard: true,
-            seenFlag: seen,
-            pickerVerdict: null,
-            pickerTimesShown: null,
-          });
+          standDown('has_board', { seenFlag: seen, pickerTimesShown: null });
           return;
         }
 
@@ -459,22 +449,30 @@ export function OnboardingGate() {
         let pickerTimesShown: number | null = null;
         if (pickerVerdict === 'presented' && accountId) {
           pickerTimesShown = await readFirstBoardPickerShowCount(accountId);
-          if (cancelled || !getConsentSnapshot().settled) return;
+          if (cancelled || !getConsentSnapshot().settled) {
+            return;
+          }
           pickerVerdict = decideFirstBoardPicker({ ...pickerInput, timesShown: pickerTimesShown });
         }
 
-        // Re-check the route after the async reads — a deep link may have arrived
-        // in the meantime — so we never cover an intentional destination.
-        if (topSegmentRef.current && DEEP_LINK_SEGMENTS.has(topSegmentRef.current)) {
-          decide({
-            outcome: 'skipped',
-            reason: 'segment_after_reads',
-            step: null,
-            hadBoard: false,
-            seenFlag: seen,
-            pickerVerdict: null,
-            pickerTimesShown,
+        // The offer read ("Bring your logbook" may come first) runs before the
+        // count, and each wait is followed by a re-check, so a run that ends
+        // during either spends no showing and covers nothing the climber chose.
+        const interruption = () =>
+          firstRunInterruption({
+            launchRoute,
+            route: routeRef.current,
+            topSegment: topSegmentRef.current,
+            hasBoard: hasBoardRef.current,
           });
+        const skipFor = (reason: GateDecision['reason']) => standDown(reason, { seenFlag: seen, pickerTimesShown });
+        const opening = pickerVerdict === 'presented' ? await resolveFirstBoard() : null;
+        if (cancelled || !getConsentSnapshot().settled || userIdRef.current !== accountId) {
+          return;
+        }
+        const beforeCount = interruption();
+        if (beforeCount) {
+          skipFor(beforeCount);
           return;
         }
 
@@ -488,13 +486,20 @@ export function OnboardingGate() {
             reportError(error);
             pickerVerdict = 'storage_error';
           }
-          if (cancelled || !getConsentSnapshot().settled) return;
+          if (cancelled || !getConsentSnapshot().settled || userIdRef.current !== accountId) {
+            return;
+          }
+          // Moved on during the write: nothing opened, so the showing goes back.
+          const duringWrite = pickerVerdict === 'presented' ? interruption() : null;
+          if (duringWrite) {
+            recordFirstBoardPickerShown(accountId, pickerTimesShown).catch(reportError);
+            skipFor(duringWrite);
+            return;
+          }
         }
 
         if (pickerVerdict === 'presented') {
-          // Decided before the push, like every other branch: the decision is
-          // what stops the watchdog, so a push that throws is reported as the
-          // error it is rather than as a stall 15 s later.
+          // Decided before the push: the decision is what stops the watchdog.
           decide({
             outcome: 'presented',
             reason: 'new_account',
@@ -504,11 +509,7 @@ export function OnboardingGate() {
             pickerVerdict,
             pickerTimesShown,
           });
-          try {
-            router.push(FIRST_BOARD_PICKER_HREF);
-          } catch (error: unknown) {
-            reportError(error);
-          }
+          openFirstRun(opening ?? { entry: 'picker', offered: false });
           return;
         }
 
@@ -528,8 +529,12 @@ export function OnboardingGate() {
         });
       } finally {
         if (!cancelled) {
-          if (markLookStepForNewAccount) await markBoardLookStepSeenForNewAccount();
-          if (!cancelled) setTourEvaluated(true);
+          if (markLookStepForNewAccount) {
+            await markBoardLookStepSeenForNewAccount();
+          }
+          if (!cancelled) {
+            setTourEvaluated(true);
+          }
         }
       }
     })();
@@ -540,11 +545,13 @@ export function OnboardingGate() {
       // this effect) has decided nothing, so the re-run must be allowed through.
       // Latching `decidedRef` here used to strand the gate undecided for the
       // rest of the launch.
-      if (!decided) decidedRef.current = false;
+      if (!decided) {
+        decidedRef.current = false;
+      }
     };
     // `userId` is here so the effect re-runs after an account switch resets
     // `decidedRef` above — the new account gets its own first-run evaluation.
-  }, [ready, boardResolved, profileReady, flagsResolved, userId]);
+  }, [ready, boardResolved, profileReady, flagsResolved, userId, resolveFirstBoard]);
 
   // The board-look step is evaluated and logged too, never presented (#5654).
   return (

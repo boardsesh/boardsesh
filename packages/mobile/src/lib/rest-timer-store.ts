@@ -36,7 +36,9 @@ import type { CrewRestCadence } from './crew-rest-cadence';
 import { getRestTimerStartMs, type RestTimerMode } from './rest-timer';
 import { getAfterTickRestFloorMs, isTickFreshEnoughToArm } from './rest-timer-auto-advance';
 import {
+  sameCrewConfig,
   sameStagePacing,
+  type CrewConfigFields,
   spendAdvanceOnce,
   type CrewRestConfig,
   type RestTimerLastTick,
@@ -88,6 +90,8 @@ export type RestTimerState = {
   cycleId: number;
   /** Last tick we saw, for the display's "no tick yet" state and a11y copy. */
   lastTickAt: string | null;
+  /** An older session read must never undo an explicit Start, Pause or Reset. */
+  lastManualControlMs?: number;
   /**
    * Set when an auto-advance found nothing to advance to. Stops the scheduler
    * beating against an exhausted queue, and lets the UI say why. Cleared by the
@@ -212,7 +216,9 @@ export type LocalRestTimerAction =
 const localActionListeners = new Set<(action: LocalRestTimerAction) => void>();
 
 function announce(action: LocalRestTimerAction): void {
-  for (const listener of localActionListeners) listener(action);
+  for (const listener of localActionListeners) {
+    listener(action);
+  }
 }
 
 /**
@@ -239,7 +245,9 @@ export function setRestTimerWallQueueItemReader(reader: (() => string | null) | 
 }
 
 function setState(next: RestTimerState): void {
-  if (next === state) return;
+  if (next === state) {
+    return;
+  }
   if (
     next.qualifyingTickAcceptedAtMs == null &&
     state.qualifyingTickAcceptedAtMs != null &&
@@ -254,7 +262,9 @@ function setState(next: RestTimerState): void {
     };
   }
   state = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function subscribeRestTimer(listener: () => void): () => void {
@@ -290,11 +300,15 @@ export function armRestTimer(mode: RestTimerMode, nowMs: number, sessionId: stri
 export function disarmRestTimer(): void {
   const sessionId = state.armedForSessionId;
   const wasArmed = state.armed;
-  if (wasArmed) invalidateRestTimerControlIntent();
+  if (wasArmed) {
+    invalidateRestTimerControlIntent();
+  }
   // Keep the cycle counter climbing so any timeout scheduled against the old
   // cycle can never match after a re-arm.
   setState({ ...INITIAL_STATE, stagePacing: state.stagePacing, cycleId: state.cycleId + 1 });
-  if (wasArmed) announce({ type: 'disarm', sessionId });
+  if (wasArmed) {
+    announce({ type: 'disarm', sessionId });
+  }
 }
 
 /**
@@ -335,7 +349,9 @@ function followsCrewTickRule(): boolean {
  * deadline) every tick on a queue item replaces it, as before.
  */
 function lastTickAfter(tick: RestTimerLastTick | undefined): RestTimerLastTick | null {
-  if (!tick || tick.queueItemUuid === null) return state.lastTick;
+  if (!tick || tick.queueItemUuid === null) {
+    return state.lastTick;
+  }
   // A crew clock with a tick or send rule needs the same protection on a phone
   // that has no stage of its own: the climb on the wall is read from the queue.
   const onTheWall = state.stagePacing?.queueItemUuid ?? (followsCrewTickRule() ? readWallQueueItemUuid() : null);
@@ -396,7 +412,9 @@ export function noteRestTimerTick(
   tick?: RestTimerLastTick,
   loggedAtMs: number = nowMs,
 ): void {
-  if (!state.armed) return;
+  if (!state.armed) {
+    return;
+  }
   const tickStartMs = getRestTimerStartMs(climbedAt) ?? nowMs;
   const isFresh = isTickFreshEnoughToArm(tickStartMs, loggedAtMs);
   const lastTick = isFresh ? lastTickAfter(tick) : state.lastTick;
@@ -456,15 +474,21 @@ export function noteRestTimerTick(
     return;
   }
 
+  const resolveQualifyingTickTimestamp = () => {
+    if (isFresh && tickAction.tickRecorded && (state.stagePacing !== null || state.crew?.config?.source === 'stage')) {
+      return {
+        qualifyingTickAcceptedAtMs: nowMs,
+      };
+    }
+    return {};
+  };
   setState({
     ...state,
     lastTickAt: climbedAt,
     lastTick,
     advancedFromQueueItemUuid,
     anchorMs: anchorFromTick,
-    ...(isFresh && tickAction.tickRecorded && (state.stagePacing !== null || state.crew?.config?.source === 'stage')
-      ? { qualifyingTickAcceptedAtMs: nowMs }
-      : {}),
+    ...resolveQualifyingTickTimestamp(),
     isRunning: true,
     pausedElapsedSeconds: 0,
     cycleId: state.cycleId + 1,
@@ -476,17 +500,34 @@ export function noteRestTimerTick(
 }
 
 export function invalidateRestTimerAcceptedTick(): void {
-  if (state.qualifyingTickAcceptedAtMs == null) return;
+  if (state.qualifyingTickAcceptedAtMs == null) {
+    return;
+  }
   setState({ ...state, qualifyingTickAcceptedAtMs: null, cycleId: state.cycleId + 1 });
 }
 
+/** Primary action in the sheet and on a long press of the pill. A manual
+ * start uses the same RESET as a running restart, never a fabricated tick. */
+export function toggleRestTimer(nowMs: number): void {
+  if (!state.isRunning) {
+    resumeRestTimer(nowMs);
+  } else if (state.anchorMs === null) {
+    resetRestTimer(nowMs);
+  } else {
+    pauseRestTimer(nowMs);
+  }
+}
+
 export function pauseRestTimer(nowMs: number): void {
-  if (!state.armed || !state.isRunning) return;
+  if (!state.armed || !state.isRunning) {
+    return;
+  }
   invalidateRestTimerControlIntent();
   const elapsedSeconds =
     state.anchorMs === null ? state.pausedElapsedSeconds : Math.max(0, Math.floor((nowMs - state.anchorMs) / 1000));
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     isRunning: false,
     qualifyingTickAcceptedAtMs: null,
     pausedElapsedSeconds: elapsedSeconds,
@@ -496,10 +537,13 @@ export function pauseRestTimer(nowMs: number): void {
 }
 
 export function resumeRestTimer(nowMs: number): void {
-  if (!state.armed || state.isRunning) return;
+  if (!state.armed || state.isRunning) {
+    return;
+  }
   invalidateRestTimerControlIntent();
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     isRunning: true,
     // Rebase the anchor so the frozen elapsed carries across the pause.
     anchorMs: nowMs - state.pausedElapsedSeconds * 1000,
@@ -514,11 +558,16 @@ export function resumeRestTimer(nowMs: number): void {
  * so the pill falls back to its "waiting for a tick" state.
  */
 export function resetRestTimer(nowMs: number): void {
-  if (!state.armed) return;
+  if (!state.armed) {
+    return;
+  }
   invalidateRestTimerControlIntent();
   setState({
     ...state,
+    lastManualControlMs: nowMs,
     anchorMs: state.isRunning ? nowMs : null,
+    // Match the crew's RESET. Starting again cannot spend a previous send.
+    lastTick: null,
     qualifyingTickAcceptedAtMs: null,
     pausedElapsedSeconds: 0,
     cycleId: state.cycleId + 1,
@@ -529,7 +578,9 @@ export function resetRestTimer(nowMs: number): void {
 
 /** A pre-session arm carrying into the session that just started. */
 export function bindRestTimerToSession(sessionId: string): void {
-  if (!state.armed || state.armedForSessionId === sessionId) return;
+  if (!state.armed || state.armedForSessionId === sessionId) {
+    return;
+  }
   setState({ ...state, armedForSessionId: sessionId });
   announce({ type: 'bound', sessionId });
 }
@@ -541,7 +592,9 @@ export function bindRestTimerToSession(sessionId: string): void {
 export type RestTimerAnchorAfter = 'now' | 'keep' | 'clear';
 
 function anchorFor(anchorAfter: RestTimerAnchorAfter, nowMs: number): number | null {
-  if (anchorAfter === 'now') return nowMs;
+  if (anchorAfter === 'now') {
+    return nowMs;
+  }
   return anchorAfter === 'keep' ? state.anchorMs : null;
 }
 
@@ -562,7 +615,9 @@ export function noteRestTimerAutoAdvanceFired(
   firedDeadlineMs: number,
   anchorAfter: RestTimerAnchorAfter = mode === 'onTheMinute' ? 'keep' : 'now',
 ): boolean {
-  if (!state.armed || state.cycleId !== expectedCycleId) return false;
+  if (!state.armed || state.cycleId !== expectedCycleId) {
+    return false;
+  }
   const { crew } = state;
   const spentAdvanceOnce = crew?.config?.autoAdvanceOnce === true;
   // Consume before notifying readers or publishing: the same connection that
@@ -601,7 +656,9 @@ export function noteRestTimerAutoAdvanceFired(
  * Announces nothing: the move itself is the advance the crew clock hears about.
  */
 export function noteRestTimerAdvancedFrom(queueItemUuid: string | null): void {
-  if (!state.armed || state.advancedFromQueueItemUuid === queueItemUuid) return;
+  if (!state.armed || state.advancedFromQueueItemUuid === queueItemUuid) {
+    return;
+  }
   setState({ ...state, advancedFromQueueItemUuid: queueItemUuid });
 }
 
@@ -610,7 +667,9 @@ export function noteRestTimerAdvancedFrom(queueItemUuid: string | null): void {
  * `listEnded` says it was the end of the list being walked, not of the queue.
  */
 export function noteRestTimerQueueEnded({ listEnded = false }: { listEnded?: boolean } = {}): void {
-  if (!state.armed || state.queueEnded) return;
+  if (!state.armed || state.queueEnded) {
+    return;
+  }
   setState({ ...state, queueEnded: true, listEnded, cycleId: state.cycleId + 1 });
 }
 
@@ -628,7 +687,9 @@ export function clearRestTimerQueueEnded(
   mode: RestTimerMode,
   anchorAfter: RestTimerAnchorAfter = mode === 'afterTick' ? 'now' : 'keep',
 ): void {
-  if (!state.armed || !state.queueEnded) return;
+  if (!state.armed || !state.queueEnded) {
+    return;
+  }
   setState({
     ...state,
     queueEnded: false,
@@ -653,10 +714,14 @@ export function clearRestTimerQueueEnded(
  * something the climber never saw.
  */
 export function reanchorRestTimerAfterBackground(nowMs: number, deadlineMs: number | null): void {
-  if (!state.armed || !state.isRunning || deadlineMs === null || deadlineMs > nowMs) return;
+  if (!state.armed || !state.isRunning || deadlineMs === null || deadlineMs > nowMs) {
+    return;
+  }
   // A crew's fixed beat is the crew's: its next beat is still ahead, and moving
   // it here would put this phone out of step with everyone else (contracts §10).
-  if (state.crew?.config?.mode === 'onTheMinute') return;
+  if (state.crew?.config?.mode === 'onTheMinute') {
+    return;
+  }
   setState({
     ...state,
     qualifyingTickAcceptedAtMs: null,
@@ -677,7 +742,9 @@ export function reanchorRestTimerAfterBackground(nowMs: number, deadlineMs: numb
  * (`crewBeatSkippedMs`). Announces nothing: the crew's clock did not change.
  */
 export function noteRestTimerCrewBeatSkipped(beatMs: number): void {
-  if (!state.armed || state.crew?.config?.mode !== 'onTheMinute') return;
+  if (!state.armed || state.crew?.config?.mode !== 'onTheMinute') {
+    return;
+  }
   setState({
     ...state,
     crewBeatSkippedMs: Math.max(state.crewBeatSkippedMs ?? beatMs, beatMs),
@@ -702,7 +769,9 @@ export function floorRestTimerAnchorAtLastAdvance(
   targetSeconds: number | null,
   nowMs: number,
 ): boolean {
-  if (!state.armed || !state.isRunning || state.cycleId !== expectedCycleId) return false;
+  if (!state.armed || !state.isRunning || state.cycleId !== expectedCycleId) {
+    return false;
+  }
   const floorMs = getAfterTickRestFloorMs({
     mode,
     anchorMs: state.anchorMs,
@@ -710,7 +779,9 @@ export function floorRestTimerAnchorAtLastAdvance(
     nowMs,
     lastFiredDeadlineMs: state.lastFiredDeadlineMs,
   });
-  if (floorMs === null) return false;
+  if (floorMs === null) {
+    return false;
+  }
   setState({ ...state, anchorMs: floorMs, cycleId: state.cycleId + 1 });
   return true;
 }
@@ -732,10 +803,14 @@ export function applyRestTimerStagePacing(
   nowMs: number,
   transition: RestTimerPacingTransition,
 ): void {
-  if (sameStagePacing(state.stagePacing, next)) return;
+  if (sameStagePacing(state.stagePacing, next)) {
+    return;
+  }
   if (!state.armed || transition === 'none') {
     setState({ ...state, stagePacing: next });
-    if (state.armed) announce({ type: 'stagePacing', sessionId: state.armedForSessionId, transition, atMs: nowMs });
+    if (state.armed) {
+      announce({ type: 'stagePacing', sessionId: state.armedForSessionId, transition, atMs: nowMs });
+    }
     return;
   }
   setState({
@@ -750,39 +825,14 @@ export function applyRestTimerStagePacing(
 }
 
 function sameCrewTimerConfig(left: CrewRestCadence['config'], right: CrewRestCadence['config']): boolean {
-  if (left === null || right === null) return left === right;
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source &&
-    left.setByParticipantId === right.setByParticipantId
-  );
+  return sameCrewConfig(left, right) && left?.setByParticipantId === right?.setByParticipantId;
 }
 
 function sameLastTick(left: RestTimerLastTick | null, right: RestTimerLastTick | null): boolean {
-  if (left === null || right === null) return left === right;
+  if (left === null || right === null) {
+    return left === right;
+  }
   return left.status === right.status && left.queueItemUuid === right.queueItemUuid;
-}
-
-/** The fields a CONFIGURE carries. */
-type CrewPacingFields = Pick<
-  CrewRestConfig,
-  'mode' | 'targetSeconds' | 'autoAdvance' | 'autoAdvanceOnce' | 'advanceOn' | 'source'
->;
-
-/** The fields a CONFIGURE carries, compared one by one. */
-function sameCrewPacingFields(left: CrewPacingFields, right: CrewPacingFields): boolean {
-  return (
-    left.mode === right.mode &&
-    left.targetSeconds === right.targetSeconds &&
-    left.autoAdvance === right.autoAdvance &&
-    (left.autoAdvanceOnce === true) === (right.autoAdvanceOnce === true) &&
-    left.advanceOn === right.advanceOn &&
-    left.source === right.source
-  );
 }
 
 /**
@@ -794,7 +844,9 @@ function sameCrewPacingFields(left: CrewPacingFields, right: CrewPacingFields): 
  */
 export function setCrewRestPacingDraft(config: CrewRestConfig): boolean {
   const crew = state.crew;
-  if (!state.armed || crew === null || crew.config === null) return false;
+  if (!state.armed || crew === null || crew.config === null) {
+    return false;
+  }
   setState({ ...state, crewPacingDraft: config });
   announce({ type: 'crewPacingEdited', sessionId: crew.sessionId });
   return true;
@@ -805,15 +857,19 @@ export function setCrewRestPacingDraft(config: CrewRestConfig): boolean {
  * draft goes unless the climber has changed it again since, in which case the
  * newer one is still on its way.
  */
-export function settleCrewRestPacingDraft(sent: CrewPacingFields): void {
+export function settleCrewRestPacingDraft(sent: CrewConfigFields): void {
   const draft = state.crewPacingDraft;
-  if (draft === null || !sameCrewPacingFields(draft, sent)) return;
+  if (draft === null || !sameCrewConfig(draft, sent)) {
+    return;
+  }
   setState({ ...state, crewPacingDraft: null });
 }
 
 /** The publisher for the draft's session went: nothing will send it. */
 export function dropCrewRestPacingDraft(sessionId: string): void {
-  if (state.crewPacingDraft === null || state.crew?.sessionId !== sessionId) return;
+  if (state.crewPacingDraft === null || state.crew?.sessionId !== sessionId) {
+    return;
+  }
   setState({ ...state, crewPacingDraft: null });
 }
 
@@ -826,7 +882,9 @@ export const CREW_RECONVERT_THRESHOLD_MS = 250;
 
 /** Whether a fresh conversion of a server instant moved it past the threshold from the one held. */
 export function crewConversionMoved(heldMs: number | null, freshMs: number | null): boolean {
-  if (heldMs === null || freshMs === null) return heldMs !== freshMs;
+  if (heldMs === null || freshMs === null) {
+    return heldMs !== freshMs;
+  }
   return Math.abs(freshMs - heldMs) > CREW_RECONVERT_THRESHOLD_MS;
 }
 
@@ -860,12 +918,17 @@ export function adoptCrewCadence(
   const previous = !replaceLocal && state.crew !== null && state.crew.sessionId === crew.sessionId ? state.crew : null;
   const config = previous !== null && sameCrewTimerConfig(previous.config, crew.config) ? previous.config : crew.config;
   // A draft the crew's config now matches has landed; one for another session never will.
-  const crewPacingDraft =
-    state.crewPacingDraft === null ||
-    previous === null ||
-    (config !== null && sameCrewPacingFields(state.crewPacingDraft, config))
-      ? null
-      : state.crewPacingDraft;
+  const resolveCrewPacingDraft = () => {
+    if (
+      state.crewPacingDraft === null ||
+      previous === null ||
+      (config !== null && sameCrewConfig(state.crewPacingDraft, config))
+    ) {
+      return null;
+    }
+    return state.crewPacingDraft;
+  };
+  const crewPacingDraft = resolveCrewPacingDraft();
   if (config === null) {
     setState({ ...state, crew: { ...crew, config }, crewPacingDraft: null, cycleId: state.cycleId + 1 });
     return;
@@ -904,14 +967,29 @@ export function adoptCrewCadence(
     (state.invalidatedCrewAcceptance?.sessionId === crew.sessionId &&
       crew.qualifyingTickAcceptedAtServerMs != null &&
       crew.qualifyingTickAcceptedAtServerMs <= state.invalidatedCrewAcceptance.serverMs);
-  const lastTick = rejectsAcceptance ? null : serverTickHeld && state.armed ? state.lastTick : crew.lastTick;
-  const lastFiredDeadlineMs =
-    crewLastFiredBeatMs === null
-      ? state.lastFiredDeadlineMs
-      : lastFiredHeld && state.lastFiredDeadlineMs === previous.lastFiredBeatMs
-        ? // Nothing fired here since: follow the conversion.
-          crewLastFiredBeatMs
-        : Math.max(state.lastFiredDeadlineMs ?? crewLastFiredBeatMs, crewLastFiredBeatMs);
+  const resolveLastTick = () => {
+    if (rejectsAcceptance) {
+      return null;
+    }
+    if (serverTickHeld && state.armed) {
+      return state.lastTick;
+    }
+    return crew.lastTick;
+  };
+  const lastTick = resolveLastTick();
+  const resolveLastFiredDeadlineMs = () => {
+    if (crewLastFiredBeatMs === null) {
+      return state.lastFiredDeadlineMs;
+    }
+    if (lastFiredHeld && state.lastFiredDeadlineMs === previous.lastFiredBeatMs) {
+      return (
+        // Nothing fired here since: follow the conversion.
+        crewLastFiredBeatMs
+      );
+    }
+    return Math.max(state.lastFiredDeadlineMs ?? crewLastFiredBeatMs, crewLastFiredBeatMs);
+  };
+  const lastFiredDeadlineMs = resolveLastFiredDeadlineMs();
   const timerChanged =
     !state.armed ||
     state.armedForSessionId !== crew.sessionId ||
@@ -958,7 +1036,9 @@ export function adoptCrewCadence(
  * with it; an unsupported one was never running it, so only the hold goes.
  */
 export function clearCrewCadence(): void {
-  if (state.crew === null) return;
+  if (state.crew === null) {
+    return;
+  }
   if (state.crew.config === null) {
     setState({ ...state, crew: null, cycleId: state.cycleId + 1 });
     return;

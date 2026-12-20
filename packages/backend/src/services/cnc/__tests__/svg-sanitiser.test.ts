@@ -36,7 +36,9 @@ const INKSCAPE_SVG = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 
 function expectRejected(svg: string) {
   const result = sanitiseSvg(svg);
-  if (result.ok) throw new Error('expected the sanitiser to refuse this file');
+  if (result.ok) {
+    throw new Error('expected the sanitiser to refuse this file');
+  }
   return result;
 }
 
@@ -155,14 +157,18 @@ describe('sanitiseSvg', () => {
 
   it('accepts a clean drawing and returns its viewBox', () => {
     const result = sanitiseSvg(CLEAN_SVG);
-    if (!result.ok) throw new Error(`expected acceptance, got ${result.reason}`);
+    if (!result.ok) {
+      throw new Error(`expected acceptance, got ${result.reason}`);
+    }
     expect(result.viewBox).toBe('0 0 100 100');
     expect(result.svg).toContain('<path d="M10 10 L90 90 Z"/>');
   });
 
   it('accepts an Inkscape export, with the metadata and namedview stripped out', () => {
     const result = sanitiseSvg(INKSCAPE_SVG);
-    if (!result.ok) throw new Error(`expected acceptance, got ${result.reason}: ${result.message}`);
+    if (!result.ok) {
+      throw new Error(`expected acceptance, got ${result.reason}: ${result.message}`);
+    }
 
     expect(result.viewBox).toBe('0 0 210 297');
     // The RDF block names the author and the file's original path. Neither is

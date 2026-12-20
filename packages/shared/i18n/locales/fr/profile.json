@@ -29,6 +29,18 @@
     "setter": {
       "title": "Blocs ouverts par {{name}}",
       "description": "Blocs ouverts par {{name}} sur Boardsesh",
+      "titleWithClimbs_one": "{{climbs}} bloc ouvert par {{name}} sur {{boards}}",
+      "titleWithClimbs_other": "{{climbs}} blocs ouverts par {{name}} sur {{boards}}",
+      "titlePage": "Blocs ouverts par {{name}} — Page {{page}}",
+      "titleWithClimbsPage_one": "{{climbs}} bloc ouvert par {{name}} sur {{boards}} — Page {{page}}",
+      "titleWithClimbsPage_other": "{{climbs}} blocs ouverts par {{name}} sur {{boards}} — Page {{page}}",
+      "descriptionCtaSingle": "Allume-le sur ta board avec Boardsesh.",
+      "boardSprayWall": "Spraywall",
+      "descriptionSetCount_one": "{{name}} a ouvert {{climbs}} bloc sur {{boards}}.",
+      "descriptionSetCount_other": "{{name}} a ouvert {{climbs}} blocs sur {{boards}}.",
+      "descriptionSends_one": "{{sends}} croix pour l'instant.",
+      "descriptionSends_other": "{{sends}} croix pour l'instant.",
+      "descriptionCta": "Choisis-en un et allume-le sur ta board avec Boardsesh.",
       "fallbackTitle": "Profil d'ouvreur",
       "fallbackDescription": "Profil d'ouvreur et ses blocs sur Boardsesh",
       "ogAlt": "Profil d'ouvreur de {{name}}",
@@ -91,6 +103,14 @@
     "moreSentThan": "Plus de blocs enchaînés que {{value}} % des grimpeurs",
     "activity": "Activité",
     "gradeDistribution": "Répartition par cotation",
+    "gradeDots": {
+      "summary_one": "{{count}} croix pour l'instant · la plus dure {{grade}}",
+      "summary_other": "{{count}} croix pour l'instant · la plus dure {{grade}}",
+      "summaryFiltered_one": "{{count}} croix · la plus dure {{grade}}",
+      "summaryFiltered_other": "{{count}} croix · la plus dure {{grade}}",
+      "column_one": "{{grade}} : {{count}} croix",
+      "column_other": "{{grade}} : {{count}} croix"
+    },
     "flashVsRedpoint": "Flash vs après-travail",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} au total",
@@ -176,11 +196,20 @@
     "shareFailed": "Échec du partage",
     "follower_one": "abonné",
     "follower_other": "abonnés",
-    "climb_one": "bloc",
-    "climb_other": "blocs",
     "seoHeading": "Blocs ouverts par {{name}}",
-    "seoSummary_one": "{{name}} a ouvert {{formattedCount}} bloc sur {{boards}}.",
-    "seoSummary_other": "{{name}} a ouvert {{formattedCount}} blocs sur {{boards}}.",
+    "stats": {
+      "climbs_one": "{{climbs}} bloc sur {{boards}}",
+      "climbs_other": "{{climbs}} blocs sur {{boards}}",
+      "sends_one": "une croix",
+      "sends_other": "{{sends}} croix",
+      "joined": "{{climbs}}, {{sends}}"
+    },
+    "mostSent": {
+      "heading": "Les plus enchaînés",
+      "meta_one": "{{sends}} croix · {{angle}}°",
+      "meta_other": "{{sends}} croix · {{angle}}°",
+      "artAlt": "{{climbName}} allumé sur la board {{board}} à {{angle}}°"
+    },
     "climbsHeading": "Tous les blocs de {{name}}",
     "empty": "Aucun bloc sur cette page.",
     "browseBoard": "Voir tous les blocs de la board {{boardName}}",
@@ -191,6 +220,25 @@
       "next": "Plus de blocs",
       "pageLabel": "Page {{page}}"
     },
-    "installHelper": "Installe l’app gratuite et grimpe les blocs de {{name}} sur ta board."
+    "installHelper": "Installe l’app gratuite et grimpe les blocs de {{name}} sur ta board.",
+    "qr": {
+      "title": "Scanne pour ouvrir ces blocs sur ton téléphone",
+      "imageLabel": "QR code qui ouvre les blocs de {{name}} sur ton téléphone"
+    }
+  },
+  "recapShare": {
+    "heading": "Le récap de {{month}} de {{name}}",
+    "sends_one": "{{count}} croix",
+    "sends_other": "{{count}} croix",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "stats": "{{sends}} sur {{days}}",
+    "statsSoFar": "{{sends}} sur {{days}} jusqu’ici",
+    "description": "{{month}} : {{stats}}. Fais tes croix sur Boardsesh et obtiens le récap de ton propre mois.",
+    "imageAlt": "{{heading}} : {{stats}}",
+    "profileLink": "Voir le profil de {{name}}",
+    "ownRecap": "Fais tes croix sur Boardsesh et obtiens le récap de ton propre mois.",
+    "haveApp": "Tu as déjà Boardsesh ?",
+    "openApp": "Ouvrir dans l’app"
   }
 }

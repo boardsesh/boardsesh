@@ -16,6 +16,12 @@ import { attachDirectoryBasemap } from './gym-directory-basemap';
 
 const MAP_HEIGHT = 420;
 
+export type DirectoryMapLabels = {
+  region: string;
+  coverage: string;
+  cluster: (count: number) => string;
+};
+
 type GymDirectoryMapProps = {
   /** The gyms with a pin in the result set on screen. Memoized by the caller. */
   pins: MapPin[];
@@ -23,6 +29,7 @@ type GymDirectoryMapProps = {
   pinnedCount: number;
   shownCount: number;
   locale: Locale;
+  labels?: DirectoryMapLabels;
 };
 
 /** Leaflet popups take an HTML string, so every interpolated value is escaped. */
@@ -53,8 +60,9 @@ function escapeHtml(value: string): string {
  *  - **`attributionControl: true`.** The private board-location picker turns it
  *    off; a public page may not.
  */
-export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale }: GymDirectoryMapProps) {
+export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale, labels }: GymDirectoryMapProps) {
   const { t } = useTranslation('gyms');
+  const clusterLabel = labels?.cluster;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<typeof LeafletNamespace | null>(null);
@@ -66,7 +74,9 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      return;
+    }
 
     // Torn down in the cleanup and read by the async import continuation, so a
     // StrictMode double-invoke cannot leave a second map attached to a
@@ -76,11 +86,15 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
     let disposeBasemap: (() => void) | undefined;
 
     const initialise = () => {
-      if (initialising || mapRef.current) return;
+      if (initialising || mapRef.current) {
+        return;
+      }
       initialising = true;
 
       void Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([leaflet]) => {
-        if (disposed || !containerRef.current || mapRef.current) return;
+        if (disposed || !containerRef.current || mapRef.current) {
+          return;
+        }
 
         const map = leaflet
           .map(containerRef.current, {
@@ -111,7 +125,9 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
 
     const observer = new ResizeObserver((entries) => {
       const hasSize = entries.some((entry) => entry.contentRect.width > 0 && entry.contentRect.height > 0);
-      if (!hasSize) return;
+      if (!hasSize) {
+        return;
+      }
       if (mapRef.current) {
         // Covers the toggle reveal, the breakpoint crossing and a plain window
         // resize with one line, and with no guessed delay.
@@ -140,12 +156,14 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
     const leaflet = leafletRef.current;
     const map = mapRef.current;
     const layer = markerLayerRef.current;
-    if (!ready || !leaflet || !map || !layer) return;
+    if (!ready || !leaflet || !map || !layer) {
+      return;
+    }
 
     layer.clearLayers();
 
     for (const cluster of clusters) {
-      layer.addLayer(buildMarker(leaflet, cluster, { locale, t }));
+      layer.addLayer(buildMarker(leaflet, cluster, { locale, t, clusterLabel }));
     }
 
     if (clusters.length > 0) {
@@ -154,14 +172,14 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
         { padding: [32, 32], maxZoom: 13 },
       );
     }
-  }, [clusters, ready, locale, t]);
+  }, [clusters, ready, locale, t, clusterLabel]);
 
   return (
     <Box sx={{ position: 'relative' }}>
       <Box
         ref={containerRef}
         role="region"
-        aria-label={t('map.regionLabel')}
+        aria-label={labels?.region ?? t('map.regionLabel')}
         data-testid="gym-directory-map"
         sx={{
           width: '100%',
@@ -180,9 +198,13 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
           // hardcoded white in its stylesheet for the same reason and gets the
           // same treatment: these are the only selectors here we do not own.
           '& .leaflet-container': { backgroundColor: 'var(--semantic-surface)' },
+          // The zoom buttons are grey controls like every other secondary one:
+          // the raised surface, the label-ink glyph and the opaque control edge
+          // (4.38:1 on the raised surface, so the pair reads over any tile).
+          '&& .leaflet-bar': { border: '1px solid var(--control-border)' },
           '& .leaflet-bar a, & .leaflet-bar a:hover': {
             backgroundColor: 'var(--semantic-surface-elevated)',
-            borderBottomColor: 'var(--separator)',
+            borderBottomColor: 'var(--control-border)',
             color: 'var(--neutral-900)',
           },
           '&& .leaflet-control-attribution': {
@@ -206,7 +228,7 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale 
           attribution, zoom controls, or pins. */}
       <Chip
         size="small"
-        label={t('map.pinnedPill', { pinned: pinnedCount, total: shownCount, count: shownCount })}
+        label={labels?.coverage ?? t('map.pinnedPill', { pinned: pinnedCount, total: shownCount, count: shownCount })}
         sx={{
           mt: 1,
           maxWidth: '100%',
@@ -240,9 +262,9 @@ type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 function buildMarker(
   leaflet: typeof LeafletNamespace,
   cluster: PinCluster,
-  context: { locale: Locale; t: TranslateFn },
+  context: { locale: Locale; t: TranslateFn; clusterLabel?: (count: number) => string },
 ) {
-  const { locale, t } = context;
+  const { locale, t, clusterLabel } = context;
 
   if (!cluster.pin) {
     const icon = leaflet.divIcon({
@@ -254,9 +276,11 @@ function buildMarker(
     return leaflet
       .marker([cluster.latitude, cluster.longitude], {
         icon,
-        title: t('map.clusterLabel', { count: cluster.count }),
+        title: clusterLabel?.(cluster.count) ?? t('map.clusterLabel', { count: cluster.count }),
       })
-      .bindPopup(`<strong>${escapeHtml(t('map.clusterLabel', { count: cluster.count }))}</strong>`);
+      .bindPopup(
+        `<strong>${escapeHtml(clusterLabel?.(cluster.count) ?? t('map.clusterLabel', { count: cluster.count }))}</strong>`,
+      );
   }
 
   const pin = cluster.pin;
@@ -272,7 +296,9 @@ function buildMarker(
   // Locale-prefixed by hand: Leaflet builds this anchor outside React, so
   // `LocaleLink` cannot, and a bare `/gym/x` would bounce a `/de/gyms` visitor
   // into English.
-  const href = escapeHtml(localeHref(`/gym/${pin.slug}`, locale));
+  const internalHref =
+    pin.href?.startsWith('/') && !pin.href.startsWith('//') && !/[\\\s]/.test(pin.href) ? pin.href : `/gym/${pin.slug}`;
+  const href = escapeHtml(localeHref(internalHref, locale));
   const chips = boardChips(pin.boardSummaries)
     .map((chip) =>
       chip.angle > 0
@@ -283,6 +309,7 @@ function buildMarker(
 
   const popup = [
     `<a href="${href}" style="font-weight:600;">${escapeHtml(pin.name)}</a>`,
+    pin.description ? `<div style="margin-top:4px;">${escapeHtml(pin.description)}</div>` : '',
     chips ? `<div style="margin-top:4px;">${escapeHtml(chips)}</div>` : '',
   ].join('');
 

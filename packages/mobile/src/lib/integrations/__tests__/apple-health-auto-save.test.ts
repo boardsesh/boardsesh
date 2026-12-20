@@ -112,7 +112,9 @@ function autoSaveOn() {
 
 function mockGraphqlResponses(healthExport: SessionHealthExport | null = makeHealthExport()) {
   requestMock.mockImplementation(async (operation: unknown, variables?: { sessionId?: string; workoutId?: string }) => {
-    if (operation === 'SET_SESSION_HEALTHKIT_WORKOUT_ID') return {};
+    if (operation === 'SET_SESSION_HEALTHKIT_WORKOUT_ID') {
+      return {};
+    }
     return {
       sessionHealthExport: healthExport
         ? {
@@ -243,7 +245,9 @@ describe('autoSaveToAppleHealth', () => {
       lapCount: 1,
     });
     requestMock.mockImplementation(async (operation: unknown, variables?: { sessionId?: string }) => {
-      if (operation === 'SET_SESSION_HEALTHKIT_WORKOUT_ID') throw new Error('network error');
+      if (operation === 'SET_SESSION_HEALTHKIT_WORKOUT_ID') {
+        throw new Error('network error');
+      }
       return { sessionHealthExport: { ...makeHealthExport(), sessionId: variables?.sessionId ?? 'session-1' } };
     });
 

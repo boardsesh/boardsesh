@@ -6,7 +6,9 @@ import type { WallPreviewState } from './useWallPreview';
 export const WallScrubber = memo(function WallScrubber({ preview }: { preview: WallPreviewState }) {
   const bluetooth = useOptionalBluetoothContext();
   const handleConnect = useCallback(() => {
-    if (!bluetooth) return;
+    if (!bluetooth) {
+      return;
+    }
     trackBoardConnectTapped({ surface: 'wall_kiosk', boardName: bluetooth.boardName, reconnect: false });
     void bluetooth.connect();
   }, [bluetooth]);

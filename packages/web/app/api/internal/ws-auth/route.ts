@@ -24,8 +24,12 @@ const PRIVATE_NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as con
  */
 export async function GET(request: NextRequest) {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'unavailable') return unavailableCredentialResponse();
-  if (mode.kind === 'better-auth') return browserAccessTokenAnswer(request, mode.cookies);
+  if (mode.kind === 'unavailable') {
+    return unavailableCredentialResponse();
+  }
+  if (mode.kind === 'better-auth') {
+    return browserAccessTokenAnswer(request, mode.cookies);
+  }
   return legacyWsAuthToken(request);
 }
 
@@ -92,12 +96,16 @@ async function legacyWsAuthToken(request: NextRequest) {
     // jwt callback on every session read (auth-options.ts, `legacy_no_sid`).
     // Answer the same id, or the focus probe and the WebSocket token read this
     // login as another one until the session read has rewritten the cookie.
-    const authSessionId =
-      typeof decodedToken.authSessionId === 'string' && decodedToken.authSessionId.trim()
-        ? decodedToken.authSessionId
-        : typeof decodedToken.jti === 'string' && decodedToken.jti.trim()
-          ? decodedToken.jti
-          : undefined;
+    const resolveAuthSessionId = () => {
+      if (typeof decodedToken.authSessionId === 'string' && decodedToken.authSessionId.trim()) {
+        return decodedToken.authSessionId;
+      }
+      if (typeof decodedToken.jti === 'string' && decodedToken.jti.trim()) {
+        return decodedToken.jti;
+      }
+      return undefined;
+    };
+    const authSessionId = resolveAuthSessionId();
 
     return NextResponse.json(
       {
@@ -109,7 +117,9 @@ async function legacyWsAuthToken(request: NextRequest) {
       { headers: PRIVATE_NO_STORE_HEADERS },
     );
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     reportHandledError(error, { logger: log, message: 'Failed to read the WebSocket auth token' });
     return NextResponse.json(
       { token: null, authenticated: false, error: 'Failed to get token' },

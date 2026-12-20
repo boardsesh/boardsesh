@@ -1,0 +1,33 @@
+/**
+ * The tail of the backend test schema (schema-sql.ts): recent generated
+ * migrations, applied in order after everything else, straight from their
+ * `.sql` files so the fixture cannot drift from production.
+ */
+import { readFileSync } from 'node:fs';
+
+function migration(name: string): string {
+  return readFileSync(new URL(`../../../db/drizzle/${name}.sql`, import.meta.url), 'utf8');
+}
+
+/** Drops the statements the fixture cannot run: notification types are text here, not an enum. */
+function withoutEnumChanges(sqlText: string): string {
+  return sqlText
+    .split('--> statement-breakpoint')
+    .filter((statement) => !statement.trim().startsWith('ALTER TYPE'))
+    .join('\n');
+}
+
+export const recentMigrationsSQL = `
+  DROP TABLE IF EXISTS gym_directory_repair_audit;
+  ${migration('0349_gym_directory_repair_audit')};
+  ${migration('0350_gym_repair_actor_retention')};
+  DROP TABLE IF EXISTS board_benchmark_marks;
+  ${migration('0367_new_benchmark_marks')};
+  DROP TABLE IF EXISTS user_logbook_imports, user_logbook_import_offers;
+  ${withoutEnumChanges(migration('0369_logbook_import_onboarding'))};
+  ${migration('0370_logbook_first_imported_at')};
+  DROP TABLE IF EXISTS user_year_recap_pushes;
+  ${withoutEnumChanges(migration('0372_year_recap_push'))};
+  ${migration('0373_tick_edited_at')};
+  ${migration('0374_tick_edited_at_trigger')};
+`;

@@ -41,7 +41,9 @@ function escapeRegExp(text: string): string {
  */
 function aliasesOf(source: string): string[] {
   const aliases = new Set(['iosSystemColors']);
-  for (const match of source.matchAll(/\biosSystemColors\s+as\s+([A-Za-z_$][\w$]*)/g)) aliases.add(match[1]);
+  for (const match of source.matchAll(/\biosSystemColors\s+as\s+([A-Za-z_$][\w$]*)/g)) {
+    aliases.add(match[1]);
+  }
   for (const match of source.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*iosSystemColors\b/g)) {
     aliases.add(match[1]);
   }
@@ -74,7 +76,9 @@ const ALLOWLIST: Record<string, [number, string]> = {
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') {
+      continue;
+    }
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walk(full, files);
@@ -90,9 +94,13 @@ function countStaticColours(): Map<string, number> {
   for (const root of SOURCE_ROOTS) {
     for (const file of walk(root)) {
       const path = relative(PACKAGE_ROOT, file);
-      if (path.startsWith(THEME_DIR)) continue;
+      if (path.startsWith(THEME_DIR)) {
+        continue;
+      }
       const uses = countStaticColourUses(readFileSync(file, 'utf8'));
-      if (uses > 0) counts.set(path, uses);
+      if (uses > 0) {
+        counts.set(path, uses);
+      }
     }
   }
   return counts;

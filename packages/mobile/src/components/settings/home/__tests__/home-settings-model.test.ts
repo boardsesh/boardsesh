@@ -26,7 +26,9 @@ function findRow(input: HomeSettingsModelInput, key: string): MoreRow {
   const row = buildHomeSettingsModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -43,7 +45,9 @@ describe('buildHomeSettingsModel', () => {
   describe('the start-up tab', () => {
     it('offers Climbs then Home under the tab names, with Climbs chosen by default', () => {
       const row = findRow(makeInput(), 'startupScreen');
-      if (row.kind !== 'segmented') throw new Error('startupScreen is not a segmented row');
+      if (row.kind !== 'segmented') {
+        throw new Error('startupScreen is not a segmented row');
+      }
       expect(row.options).toEqual([
         { key: 'climbs', label: 'mobile.nav.climbs' },
         { key: 'home', label: 'mobile.nav.home' },
@@ -54,7 +58,9 @@ describe('buildHomeSettingsModel', () => {
 
     it('shows a stored Home choice', () => {
       const row = findRow(makeInput({ startupScreen: 'home' }), 'startupScreen');
-      if (row.kind !== 'segmented') throw new Error('startupScreen is not a segmented row');
+      if (row.kind !== 'segmented') {
+        throw new Error('startupScreen is not a segmented row');
+      }
       expect(row.selectedKey).toBe('home');
     });
 
@@ -67,7 +73,9 @@ describe('buildHomeSettingsModel', () => {
     it('saves known tabs only', () => {
       const onStartupScreenChange = vi.fn();
       const row = findRow(makeInput({ onStartupScreenChange }), 'startupScreen');
-      if (row.kind !== 'segmented') throw new Error('startupScreen is not a segmented row');
+      if (row.kind !== 'segmented') {
+        throw new Error('startupScreen is not a segmented row');
+      }
       row.onSelect('home');
       row.onSelect('profile');
       expect(onStartupScreenChange).toHaveBeenCalledTimes(1);
@@ -86,7 +94,9 @@ describe('buildHomeSettingsModel', () => {
     expect(fixed.footer).toBe('mobile.settings.homeSections.settingsFooter');
     expect(fixed.rows.map((row) => row.key)).toEqual(['feed']);
     const feed = fixed.rows[0];
-    if (feed.kind !== 'toggle') throw new Error('feed is not a toggle');
+    if (feed.kind !== 'toggle') {
+      throw new Error('feed is not a toggle');
+    }
     expect(feed.subtitle).toBe('Always last');
     feed.onValueChange(false);
     expect(onSectionChange).toHaveBeenCalledWith('feed', false);
@@ -139,7 +149,9 @@ describe('buildHomeSettingsModel', () => {
       ['toggle', 'board'],
     ]);
     const [playlistsRow, boardRow] = sections.rows;
-    if (playlistsRow.kind !== 'toggle' || boardRow.kind !== 'toggle') throw new Error('sections are not toggles');
+    if (playlistsRow.kind !== 'toggle' || boardRow.kind !== 'toggle') {
+      throw new Error('sections are not toggles');
+    }
     expect(playlistsRow.value).toBe(false);
     expect(playlistsRow.subtitle).toBe('Liked and Projects');
     playlistsRow.onValueChange(true);

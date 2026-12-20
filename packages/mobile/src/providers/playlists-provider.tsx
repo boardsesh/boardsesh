@@ -7,9 +7,11 @@
 
 import { createContext, useContext, useCallback, useMemo, type ReactNode } from 'react';
 import type { Playlist } from '@boardsesh/graphql/operations/playlists';
+import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
+import { trackPlaylistMadePublic } from '../lib/analytics-playlist';
 
 export type { Playlist } from '@boardsesh/graphql/operations/playlists';
 
@@ -33,6 +35,7 @@ type PlaylistsContextValue = {
     color?: string,
     icon?: string,
     board?: PlaylistCreateBoard,
+    privacy?: PrivacyPublicationInput,
   ) => Promise<Playlist>;
   isLoading: boolean;
   isAuthenticated: boolean;
@@ -53,7 +56,9 @@ const EMPTY_SET = new Set<string>();
 // itself.
 const notWired = (method: string) => async (): Promise<never> => {
   const message = `[PlaylistsProvider] ${method}() called but PlaylistsProvider was mounted with default props. Wire a mobile equivalent of useClimbActionsData and pass its result in before invoking mutations.`;
-  if (__DEV__) console.error(message);
+  if (__DEV__) {
+    console.error(message);
+  }
   throw new Error(message);
 };
 
@@ -77,6 +82,7 @@ type PlaylistsProviderProps = {
     color?: string,
     icon?: string,
     board?: PlaylistCreateBoard,
+    privacy?: PrivacyPublicationInput,
   ) => Promise<Playlist>;
   isLoading?: boolean;
   isAuthenticated?: boolean;
@@ -125,14 +131,19 @@ export function PlaylistsProvider({
       color?: string,
       icon?: string,
       board?: PlaylistCreateBoard,
+      privacy?: PrivacyPublicationInput,
     ): Promise<Playlist> => {
-      const created = await createPlaylist(name, description, color, icon, board);
+      const created = await createPlaylist(name, description, color, icon, board, privacy);
       track(SHARED_EVENTS.CreatePlaylist, {
         playlistId: created.id,
         hasDescription: !!description,
         hasColor: !!color,
         hasIcon: !!icon,
       });
+      // The server's answer, not the request: it is what climbers can see.
+      if (created.isPublic) {
+        trackPlaylistMadePublic('create', created.boardType);
+      }
       return created;
     },
     [createPlaylist],
@@ -190,7 +201,9 @@ export function PlaylistsProvider({
 
 export function usePlaylistsContext(): PlaylistsContextValue {
   const ctx = useContext(PlaylistsContext);
-  if (!ctx) throw new Error('usePlaylistsContext must be used within a PlaylistsProvider');
+  if (!ctx) {
+    throw new Error('usePlaylistsContext must be used within a PlaylistsProvider');
+  }
   return ctx;
 }
 

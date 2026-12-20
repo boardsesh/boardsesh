@@ -2,9 +2,18 @@ import { GraphQLError } from 'graphql';
 import { AppWorkoutError } from '../../../services/public-api/workouts';
 
 export function appWorkoutGraphError(error: AppWorkoutError): GraphQLError {
+  const resolveCode = () => {
+    if (error.status === 404) {
+      return 'NOT_FOUND' as const;
+    }
+    if (error.status === 409) {
+      return 'CONFLICT' as const;
+    }
+    return 'BAD_USER_INPUT' as const;
+  };
   return new GraphQLError(error.message, {
     extensions: {
-      code: error.status === 404 ? 'NOT_FOUND' : error.status === 409 ? 'CONFLICT' : 'BAD_USER_INPUT',
+      code: resolveCode(),
       ...(error.reason ? { reason: error.reason } : {}),
     },
   });

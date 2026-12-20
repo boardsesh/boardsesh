@@ -4,6 +4,7 @@ import { renderHook, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  FEATURE_FLAG_DEFINITIONS,
   FeatureFlagsProvider,
   useAnonymousClimbViewEnabled,
   useBoardseshGradeEnabled,
@@ -153,9 +154,9 @@ describe('FeatureFlagsProvider', () => {
   });
 
   it('a local override surfaces a flag absent from PostHog and the `flags` prop', () => {
-    setFeatureFlagOverride('strava-integration', true);
+    setFeatureFlagOverride('kilter-oauth-linking', true);
     const wrapper = ({ children }: { children: ReactNode }) => <FeatureFlagsProvider>{children}</FeatureFlagsProvider>;
-    const { result } = renderHook(() => useFeatureFlag('strava-integration'), { wrapper });
+    const { result } = renderHook(() => useFeatureFlag('kilter-oauth-linking'), { wrapper });
     expect(result.current).toBe(true);
   });
 
@@ -255,13 +256,20 @@ describe('FeatureFlagsProvider', () => {
     // Mutating the module store outside React must push through the
     // useSyncExternalStore subscription and re-render the hook.
     act(() => {
-      result.current.setOverride('strava-integration', false);
+      result.current.setOverride('kilter-oauth-linking', false);
     });
-    expect(result.current.overrides).toEqual({ 'strava-integration': false });
+    expect(result.current.overrides).toEqual({ 'kilter-oauth-linking': false });
 
     act(() => {
-      result.current.clearOverride('strava-integration');
+      result.current.clearOverride('kilter-oauth-linking');
     });
     expect(result.current.overrides).toEqual({});
+  });
+});
+
+describe('FEATURE_FLAG_DEFINITIONS', () => {
+  it('lists each flag once, so Developer settings shows one switch per flag', () => {
+    const keys = FEATURE_FLAG_DEFINITIONS.map((definition) => definition.key);
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
   });
 });

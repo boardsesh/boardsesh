@@ -79,7 +79,9 @@ function installFakeEventBuffer() {
   vi.spyOn(pubsub, 'publishQueueEvent').mockImplementation(
     (_sessionId: string, event: QueueEvent, options?: { buffer?: boolean }) => {
       // The F3 trailing CurrentClimbChanged is published with buffer: false.
-      if (event.__typename !== 'PlaybackStateChanged' && options?.buffer !== false) stored.push(event);
+      if (event.__typename !== 'PlaybackStateChanged' && options?.buffer !== false) {
+        stored.push(event);
+      }
     },
   );
   vi.spyOn(pubsub, 'getEventsSince').mockImplementation(async (_sessionId: string, sinceSequence: number) => {
@@ -304,7 +306,9 @@ describe('setQueue merges concurrent adds (#3933)', () => {
     const updateSpy = vi
       .spyOn(roomManager, 'updateQueueState')
       .mockImplementation(async (id, queue, currentClimb, expectedVersion, historyCount) => {
-        if (expectedVersion !== undefined) throw new VersionConflictError(id, expectedVersion);
+        if (expectedVersion !== undefined) {
+          throw new VersionConflictError(id, expectedVersion);
+        }
         return realUpdate(id, queue, currentClimb, expectedVersion, historyCount);
       });
 
@@ -334,7 +338,9 @@ describe('setQueue merges concurrent adds (#3933)', () => {
     let reads = 0;
     eventsSpy.mockImplementation(async (id: string, since: number) => {
       reads += 1;
-      if (reads > 1) buffer.withholdNewest(0);
+      if (reads > 1) {
+        buffer.withholdNewest(0);
+      }
       return originalImplementation(id, since);
     });
 
@@ -437,8 +443,11 @@ describe("F3: an add that trims while an old phone's Undo is in flight (#6666)",
 
   afterEach(() => {
     vi.restoreAllMocks();
-    if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-    else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    if (previousPercent === undefined) {
+      delete process.env.QUEUE_NOW_SLOT_PERCENT;
+    } else {
+      process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+    }
   });
 
   it('publishes QueueItemAdded then a FullSync under the next sequence, and the merge keeps the add', async () => {

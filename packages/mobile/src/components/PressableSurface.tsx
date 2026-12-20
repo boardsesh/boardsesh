@@ -97,13 +97,17 @@ export function StaticPressableSurface({
   // provider) it keeps the legacy brand tint.
   const neutralRippleInk = useNeutralRippleInk();
   const resolveAndroidRipple = () => {
-    if (android_ripple !== undefined && android_ripple !== null) return android_ripple;
+    if (android_ripple !== undefined && android_ripple !== null) {
+      return android_ripple;
+    }
     return rippleColor === undefined && neutralRippleInk !== null
       ? neutralRipple(neutralRippleInk, rippleBorderless)
       : androidRipple(rippleColor ?? brandColors.tint, rippleBorderless);
   };
   const resolveStyle = (callerStyle: StyleProp<ViewStyle>) => {
-    if (!disabled) return callerStyle;
+    if (!disabled) {
+      return callerStyle;
+    }
     const callerOpacity = StyleSheet.flatten(callerStyle)?.opacity;
     return [
       callerStyle,
@@ -155,13 +159,21 @@ function AnimatedFeedbackPressable({
     return { transform: [...callerTransform, { scale }], opacity: callerOpacity * alpha };
   });
   const handlePressIn = (event: GestureResponderEvent) => {
-    if (typeof style === 'function') setCallbackPressed(true);
-    if (resolvedFeedback !== 'none') pressed.value = reduceMotion ? 1 : withSpring(1, springs.snappy);
+    if (typeof style === 'function') {
+      setCallbackPressed(true);
+    }
+    if (resolvedFeedback !== 'none') {
+      pressed.value = reduceMotion ? 1 : withSpring(1, springs.snappy);
+    }
     onPressIn?.(event);
   };
   const handlePressOut = (event: GestureResponderEvent) => {
-    if (typeof style === 'function') setCallbackPressed(false);
-    if (resolvedFeedback !== 'none') pressed.value = reduceMotion ? 0 : withSpring(0, springs.snappy);
+    if (typeof style === 'function') {
+      setCallbackPressed(false);
+    }
+    if (resolvedFeedback !== 'none') {
+      pressed.value = reduceMotion ? 0 : withSpring(0, springs.snappy);
+    }
     onPressOut?.(event);
   };
   return (

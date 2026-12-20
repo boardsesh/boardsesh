@@ -3,10 +3,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { trackWebsiteJourneyEvent, trackWebsiteJourneyLinkClick } from '@/app/lib/website-journey-analytics';
+import { trackWebsiteJourneyLinkClick } from '@/app/lib/website-journey-analytics';
 
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import SiteFooter from '../site-footer';
+import { MarketingCapabilitiesContext } from '../../marketing/marketing-capabilities-context';
 
 /**
  * The footer carries two obligations the deleted chrome used to cover:
@@ -47,10 +48,7 @@ const SITEMAP_PATHS = [
   '/',
   '/about',
   '/support',
-  '/help',
-  '/developers',
   '/boards',
-  '/spraywalls',
   '/for-gyms#partners',
   '/playlists',
   '/bring-your-logbook',
@@ -67,7 +65,14 @@ const SITEMAP_PATHS = [
  * is the point — folding `/gyms` into `SITEMAP_PATHS` would make that
  * constant's name a lie and quietly assert a sitemap entry that must not exist.
  */
-const FOOTER_PATHS = [...SITEMAP_PATHS.filter((path) => path !== '/'), '/gyms', '/gyms?claim=1'];
+const FOOTER_PATHS = [
+  ...SITEMAP_PATHS.filter((path) => path !== '/'),
+  '/gyms',
+  '/gyms?claim=1',
+  'https://docs.boardsesh.com/en/help',
+  'https://docs.boardsesh.com/en/help/spray-walls',
+  'https://docs.boardsesh.com/en/developers',
+];
 
 vi.mock('@/app/lib/website-journey-analytics', () => ({
   trackWebsiteJourneyEvent: vi.fn(),
@@ -78,6 +83,24 @@ describe('SiteFooter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPathname = '/';
+  });
+
+  it('reconciles the static marketing docs fallback with runtime public availability', () => {
+    const view = render(<SiteFooter developerHref="https://docs.boardsesh.com/en/api" />);
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/api"]')).toBeTruthy();
+    view.rerender(
+      <MarketingCapabilitiesContext.Provider
+        value={{
+          enableExpoAuthBridge: true,
+          developerHref: 'https://docs.boardsesh.com/en/developers',
+          hasMonthlySupport: false,
+        }}
+      >
+        <SiteFooter developerHref="https://docs.boardsesh.com/en/api" />
+      </MarketingCapabilitiesContext.Provider>,
+    );
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/developers"]')).toBeTruthy();
+    expect(view.container.querySelector('a[href="https://docs.boardsesh.com/en/api"]')).toBeNull();
   });
 
   // Pinned here because `e2e/site-chrome.spec.ts` selects on it and e2e is
@@ -95,7 +118,7 @@ describe('SiteFooter', () => {
     expect(brandLink.querySelector('img')?.getAttribute('src')).toContain('boardsesh-mark');
     expect(brandLink.querySelector('img')?.getAttribute('alt')).toBe('');
     fireEvent.click(brandLink);
-    expect(trackWebsiteJourneyEvent).toHaveBeenCalledWith({
+    expect(trackWebsiteJourneyLinkClick).toHaveBeenCalledWith(expect.anything(), {
       name: 'Nav Link Clicked',
       properties: { area: 'footer', target: '/' },
     });
@@ -115,7 +138,13 @@ describe('SiteFooter', () => {
   // Kilter board" is the query shape, "Gyms" is not.
   it('gives wall owners direct spray, claim and partner paths', () => {
     const { container } = render(<SiteFooter />);
-    for (const href of ['/boards', '/spraywalls', '/gyms?claim=1', '/for-gyms#partners', '/developers']) {
+    for (const href of [
+      '/boards',
+      'https://docs.boardsesh.com/en/help/spray-walls',
+      '/gyms?claim=1',
+      '/for-gyms#partners',
+      'https://docs.boardsesh.com/en/developers',
+    ]) {
       expect(container.querySelector(`nav a[href="${href}"]`)).toBeTruthy();
     }
   });
@@ -126,7 +155,9 @@ describe('SiteFooter', () => {
     const nav = container.querySelector('nav');
     expect(nav).toBeTruthy();
     expect(nav?.getAttribute('aria-label')).toBe(tFromCatalog('common', 'footer.navLabel'));
-    for (const path of FOOTER_PATHS) expect(nav?.querySelector(`a[href="${path}"]`)).toBeTruthy();
+    for (const path of FOOTER_PATHS) {
+      expect(nav?.querySelector(`a[href="${path}"]`)).toBeTruthy();
+    }
   });
 
   it('groups the links under headings so twelve of them stay scannable', () => {
@@ -143,10 +174,10 @@ describe('SiteFooter', () => {
 
   it('reports the navigation destination and app handoff placement', () => {
     const { container } = render(<SiteFooter />);
-    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="/help"]');
+    const helpLink = container.querySelector<HTMLAnchorElement>('nav a[href="https://docs.boardsesh.com/en/help"]');
     expect(helpLink).toBeTruthy();
     fireEvent.click(helpLink!);
-    expect(trackWebsiteJourneyEvent).toHaveBeenCalledWith({
+    expect(trackWebsiteJourneyLinkClick).toHaveBeenCalledWith(expect.anything(), {
       name: 'Nav Link Clicked',
       properties: { area: 'footer', target: '/help' },
     });
@@ -188,6 +219,6 @@ describe('SiteFooter', () => {
   });
 });
 
-vi.mock('@/app/components/consent/consent-provider', () => ({
+vi.mock('@/app/components/consent/consent-state-provider', () => ({
   useConsent: () => ({ granted: true, openChoices: vi.fn() }),
 }));

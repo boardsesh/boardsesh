@@ -197,6 +197,15 @@ export function PlayDrawerSectionsSheet({
             value={playerButtons.previousNext}
             onValueChange={playerButtons.onPreviousNextChange}
           />
+          {previewBoard.supportsMirroring ? (
+            <SwitchRow
+              label={playerButtons.mirrorBadgeLabel}
+              description={playerButtons.mirrorBadgeDescription}
+              wrapDescription
+              value={playerButtons.mirrorBadge}
+              onValueChange={playerButtons.onMirrorBadgeChange}
+            />
+          ) : null}
         </View>
         <SectionLayoutSheetGroupTitle title={playerButtons.title} />
       </View>
@@ -218,6 +227,11 @@ export function PlayDrawerSectionsSheet({
       playerButtons.previousNextDescription,
       playerButtons.previousNext,
       playerButtons.onPreviousNextChange,
+      previewBoard.supportsMirroring,
+      playerButtons.mirrorBadgeLabel,
+      playerButtons.mirrorBadgeDescription,
+      playerButtons.mirrorBadge,
+      playerButtons.onMirrorBadgeChange,
       playerButtons.title,
     ],
   );
@@ -234,6 +248,43 @@ export function PlayDrawerSectionsSheet({
     [systemColors.secondaryLabel, miniPlayer.description, miniPlayer.groupTitle],
   );
 
+  const renderSelectedLayoutControls = () => {
+    if (activeTab === 'sections') {
+      return (
+        <SectionLayoutSheetList
+          key="sections"
+          rows={sections.controls}
+          disabled={!sections.ready}
+          onVisibleChange={sections.onSectionChange}
+          onMove={sections.onMove}
+          ListHeaderComponent={sectionsHeader}
+          ListFooterComponent={sectionsFooter}
+        />
+      );
+    }
+    if (activeTab === 'miniPlayer') {
+      return (
+        <SectionLayoutSheetList
+          key="miniPlayer"
+          rows={miniPlayer.controls}
+          onVisibleChange={miniPlayer.onVisibleChange}
+          onMove={miniPlayer.onMove}
+          ListHeaderComponent={miniPlayerHeader}
+          ListFooterComponent={miniPlayerFooter}
+        />
+      );
+    }
+    return (
+      <SectionLayoutSheetList
+        key="buttons"
+        rows={playerButtons.controls}
+        onVisibleChange={playerButtons.onVisibleChange}
+        onMove={playerButtons.onMove}
+        ListHeaderComponent={buttonsHeader}
+        ListFooterComponent={buttonsFooter}
+      />
+    );
+  };
   return (
     <SectionLayoutSheetFrame
       visible={visible}
@@ -269,35 +320,7 @@ export function PlayDrawerSectionsSheet({
         </>
       }
     >
-      {activeTab === 'sections' ? (
-        <SectionLayoutSheetList
-          key="sections"
-          rows={sections.controls}
-          disabled={!sections.ready}
-          onVisibleChange={sections.onSectionChange}
-          onMove={sections.onMove}
-          ListHeaderComponent={sectionsHeader}
-          ListFooterComponent={sectionsFooter}
-        />
-      ) : activeTab === 'miniPlayer' ? (
-        <SectionLayoutSheetList
-          key="miniPlayer"
-          rows={miniPlayer.controls}
-          onVisibleChange={miniPlayer.onVisibleChange}
-          onMove={miniPlayer.onMove}
-          ListHeaderComponent={miniPlayerHeader}
-          ListFooterComponent={miniPlayerFooter}
-        />
-      ) : (
-        <SectionLayoutSheetList
-          key="buttons"
-          rows={playerButtons.controls}
-          onVisibleChange={playerButtons.onVisibleChange}
-          onMove={playerButtons.onMove}
-          ListHeaderComponent={buttonsHeader}
-          ListFooterComponent={buttonsFooter}
-        />
-      )}
+      {renderSelectedLayoutControls()}
     </SectionLayoutSheetFrame>
   );
 }

@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 const selectResults = [];
 let selectIndex = 0;
 const updateCalls = [];
+const updateResults = [];
 
 vi.mock('../db/client', () => {
   const db = {
@@ -27,11 +28,14 @@ vi.mock('../db/client', () => {
       };
       return chain;
     }),
+    transaction: vi.fn((action) => action(db)),
     update: vi.fn(() => ({
       set: vi.fn((values) => ({
         where: vi.fn(() => {
           updateCalls.push({ set: values });
-          return Promise.resolve(undefined);
+          const result = Promise.resolve(undefined);
+          result.returning = vi.fn(() => Promise.resolve(updateResults.length ? updateResults.shift() : [{ id: 1n }]));
+          return result;
         }),
       })),
     })),
@@ -41,8 +45,8 @@ vi.mock('../db/client', () => {
 
 // Identity "encryption" so ciphertext comparisons stay readable in fixtures.
 vi.mock('@boardsesh/crypto', () => ({
-  encrypt: (value) => `enc:${value}`,
-  decrypt: (value) => value.replace(/^enc:/, ''),
+  encryptStravaCredential: (value) => `enc:${value}`,
+  decryptStravaCredential: (value) => value.replace(/^enc:/, ''),
 }));
 
 const refreshTokens = vi.fn();
@@ -68,6 +72,8 @@ function credRow(overrides = {}) {
     id: 1n,
     userId: 'user-1',
     provider: 'strava',
+    connectionGeneration: '11111111-1111-4111-8111-111111111111',
+    externalAccountId: '111',
     encryptedAccessToken: 'enc:stale-access',
     encryptedRefreshToken: 'enc:stale-refresh',
     tokenExpiresAt: PAST,
@@ -81,6 +87,7 @@ describe('getFreshAccessToken', () => {
     selectResults.length = 0;
     selectIndex = 0;
     updateCalls.length = 0;
+    updateResults.length = 0;
     vi.clearAllMocks();
   });
 
@@ -116,7 +123,7 @@ describe('getFreshAccessToken', () => {
     expect(refreshTokens).toHaveBeenCalledWith('stale-refresh');
     expect(updateCalls).toHaveLength(1);
     expect(updateCalls[0].set.encryptedRefreshToken).toBe('enc:new-refresh');
-    expect(updateCalls[0].set.status).toBe('active');
+    expect(updateCalls[0].set.lastError).toBeNull();
   });
 
   it("recovers from a 401 refresh by returning a concurrent winner's token instead of expiring the credential", async () => {
@@ -146,5 +153,31 @@ describe('getFreshAccessToken', () => {
 
     await expect(getFreshAccessToken(credRow())).rejects.toThrow('unauthorized');
     expect(updateCalls.some((call) => call.set.status === 'expired')).toBe(true);
+  });
+});
+
+describe('connection boundaries', () => {
+  beforeEach(() => {
+    selectResults.length = 0;
+    selectIndex = 0;
+    updateCalls.length = 0;
+    updateResults.length = 0;
+    vi.clearAllMocks();
+  });
+  it.each([
+    ['deleted', undefined],
+    ['revoked', credRow({ status: 'revoked' })],
+    ['replaced', credRow({ connectionGeneration: '22222222-2222-4222-8222-222222222222' })],
+    ['different athlete', credRow({ externalAccountId: '222' })],
+  ])('never uses a %s connection held by an old job', async (_label, row) => {
+    selectResults.push(row ? [row] : []);
+    await expect(getFreshAccessToken(credRow())).rejects.toThrow('not usable');
+    expect(refreshTokens).not.toHaveBeenCalled();
+  });
+  it('does not return newly refreshed tokens when disconnected during refresh', async () => {
+    selectResults.push([credRow()], []);
+    updateResults.push([]);
+    refreshTokens.mockResolvedValueOnce({ accessToken: 'new', refreshToken: 'new-refresh', expiresAt: FUTURE });
+    await expect(getFreshAccessToken(credRow())).rejects.toThrow('not usable');
   });
 });

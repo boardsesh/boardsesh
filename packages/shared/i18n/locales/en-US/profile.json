@@ -29,6 +29,18 @@
     "setter": {
       "title": "Climbs set by {{name}}",
       "description": "Climbs created by {{name}} on Boardsesh",
+      "titleWithClimbs_one": "{{climbs}} {{boards}} climb set by {{name}}",
+      "titleWithClimbs_other": "{{climbs}} {{boards}} climbs set by {{name}}",
+      "titlePage": "Climbs set by {{name}} — Page {{page}}",
+      "titleWithClimbsPage_one": "{{climbs}} {{boards}} climb set by {{name}} — Page {{page}}",
+      "titleWithClimbsPage_other": "{{climbs}} {{boards}} climbs set by {{name}} — Page {{page}}",
+      "descriptionCtaSingle": "Light it on your board with Boardsesh.",
+      "boardSprayWall": "Spraywall",
+      "descriptionSetCount_one": "{{name}} has set {{climbs}} climb on {{boards}}.",
+      "descriptionSetCount_other": "{{name}} has set {{climbs}} climbs on {{boards}}.",
+      "descriptionSends_one": "{{sends}} send so far.",
+      "descriptionSends_other": "{{sends}} sends so far.",
+      "descriptionCta": "Pick one and light it on your board with Boardsesh.",
       "fallbackTitle": "Setter Profile",
       "fallbackDescription": "View setter profile and climbs on Boardsesh",
       "ogAlt": "{{name}}'s setter profile",
@@ -91,6 +103,14 @@
     "moreSentThan": "More problems sent than {{value}}% of climbers",
     "activity": "Activity",
     "gradeDistribution": "Grade Distribution",
+    "gradeDots": {
+      "summary_one": "{{count}} send so far · hardest {{grade}}",
+      "summary_other": "{{count}} sends so far · hardest {{grade}}",
+      "summaryFiltered_one": "{{count}} send · hardest {{grade}}",
+      "summaryFiltered_other": "{{count}} sends · hardest {{grade}}",
+      "column_one": "{{grade}}: {{count}} send",
+      "column_other": "{{grade}}: {{count}} sends"
+    },
     "flashVsRedpoint": "Flash vs Redpoint",
     "vPoints": "V-Points",
     "vPointsTotal": "{{value}} total",
@@ -176,11 +196,20 @@
     "shareFailed": "Failed to share",
     "follower_one": "follower",
     "follower_other": "followers",
-    "climb_one": "climb",
-    "climb_other": "climbs",
     "seoHeading": "Climbs set by {{name}}",
-    "seoSummary_one": "{{name}} has set {{formattedCount}} climb on {{boards}}.",
-    "seoSummary_other": "{{name}} has set {{formattedCount}} climbs on {{boards}}.",
+    "stats": {
+      "climbs_one": "{{climbs}} climb on {{boards}}",
+      "climbs_other": "{{climbs}} climbs on {{boards}}",
+      "sends_one": "sent once",
+      "sends_other": "sent {{sends}} times",
+      "joined": "{{climbs}}, {{sends}}"
+    },
+    "mostSent": {
+      "heading": "Most sent",
+      "meta_one": "{{sends}} send · {{angle}}°",
+      "meta_other": "{{sends}} sends · {{angle}}°",
+      "artAlt": "{{climbName}} lit up on the {{board}} at {{angle}}°"
+    },
     "climbsHeading": "Every climb by {{name}}",
     "empty": "No climbs on this page.",
     "browseBoard": "See every climb on {{boardName}}",
@@ -191,6 +220,25 @@
       "next": "More climbs",
       "pageLabel": "Page {{page}}"
     },
-    "installHelper": "Get the free app and climb {{name}}’s problems on your board."
+    "installHelper": "Get the free app and climb {{name}}’s problems on your board.",
+    "qr": {
+      "title": "Scan to open these climbs on your phone",
+      "imageLabel": "QR code that opens {{name}}’s climbs on your phone"
+    }
+  },
+  "recapShare": {
+    "heading": "{{name}}'s {{month}} recap",
+    "sends_one": "{{count}} send",
+    "sends_other": "{{count}} sends",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "stats": "{{sends}} over {{days}}",
+    "statsSoFar": "{{sends}} over {{days}} so far",
+    "description": "{{month}}: {{stats}}. Log your sends in Boardsesh and get a recap of your own month.",
+    "imageAlt": "{{heading}}: {{stats}}",
+    "profileLink": "See {{name}}'s profile",
+    "ownRecap": "Log your sends in Boardsesh and get a recap of your own month.",
+    "haveApp": "Already have Boardsesh?",
+    "openApp": "Open in the app"
   }
 }

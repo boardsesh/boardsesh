@@ -18,7 +18,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     withSpring: spring,
@@ -77,7 +79,9 @@ function makeOptions(overrides: Partial<Options> = {}): Options {
 
 function latestHandlers(): RecordedHandlers {
   const latest = recordedBuilders[recordedBuilders.length - 1];
-  if (!latest) throw new Error('no Gesture.Pan() composed');
+  if (!latest) {
+    throw new Error('no Gesture.Pan() composed');
+  }
   return latest.handlers;
 }
 

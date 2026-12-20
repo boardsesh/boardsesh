@@ -400,8 +400,12 @@ export function useClimbsFilterPresentation(
   );
   const sheetOnlyFilterTokens = useMemo(() => {
     const longTailTokens = filterTokens.filter((token) => {
-      if (token.key === 'tall') return !(chipBackedTokenKeys.has('tall') && showTallChip);
-      if (token.key === 'wide') return !(chipBackedTokenKeys.has('wide') && showWideChip);
+      if (token.key === 'tall') {
+        return !(chipBackedTokenKeys.has('tall') && showTallChip);
+      }
+      if (token.key === 'wide') {
+        return !(chipBackedTokenKeys.has('wide') && showWideChip);
+      }
       // The Sort chip only switches the sort KEY, never the direction. So keep the
       // sort token (its clear() resets both) whenever the direction is non-default —
       // else an ascending sort set in the sheet would be unclearable from the row.

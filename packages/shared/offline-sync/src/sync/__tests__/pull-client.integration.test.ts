@@ -29,7 +29,7 @@ import type { OfflineDatabase, QueryInvalidator } from '../../database';
 // Capture schema-drift telemetry through the injected reporter seam.
 const onSchemaDrift = vi.fn();
 
-import { pullSync } from '../pull-client';
+import { multiRowChunkSize, pullSync } from '../pull-client';
 import { ensureHoldIndex } from '../../holds-index/hold-index';
 import { decodePostings, getHoldSet } from '../../holds-index/query';
 import { enqueue } from '../../mutation-queue/queue';
@@ -122,7 +122,9 @@ function makeSingleTableFetch(options: {
 /** Pulls the resolver field name (e.g. `syncFavorites`) out of a built query string. */
 function extractQueryName(query: string): string {
   const match = query.match(/\{\s*\n?\s*(sync[A-Za-z]+)\(/);
-  if (!match) throw new Error(`Could not extract query name from: ${query}`);
+  if (!match) {
+    throw new Error(`Could not extract query name from: ${query}`);
+  }
   return match[1];
 }
 
@@ -381,23 +383,32 @@ describe('sync layer — real-DDL integration', () => {
       expect(await readCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).toEqual(cursor);
     });
 
-    it('board_climbs: a page larger than one bind-variable chunk (100 rows × 27 columns) round-trips every row', async () => {
-      // board_climbs' allowlist is 27 columns, so the batched upsert's chunk
-      // size is floor(999/27) = 37 rows/statement — a 100-row page must split
-      // into 3 multi-row INSERT OR REPLACE statements (37 + 37 + 26) inside
-      // ONE exclusive transaction. This proves that split round-trips cleanly
-      // against the real DDL: every row lands, with the right values, and
-      // none are dropped or duplicated at a chunk boundary.
+    it('board_climbs: a page larger than one bind-variable chunk round-trips every row', async () => {
       const climbsColumns = TABLE_CONFIGS.board_climbs.localColumns;
+      const chunkSize = multiRowChunkSize(climbsColumns.length);
+      // The page spans several statements at the real allowlist width. Derive
+      // the boundary so future synced columns cannot make this test stale.
       const documents = Array.from({ length: 100 }, (_, index) =>
         Object.fromEntries(
           climbsColumns.map((column) => {
-            if (column === 'uuid') return [column, `climb-batch-${index}`];
-            if (column === 'board_type') return [column, 'kilter'];
-            if (column === 'layout_id') return [column, 1];
-            if (column === 'angle') return [column, 40];
-            if (column === 'is_draft' || column === 'is_listed') return [column, index % 2 === 0];
-            if (column === 'frames') return [column, { p: index }];
+            if (column === 'uuid') {
+              return [column, `climb-batch-${index}`];
+            }
+            if (column === 'board_type') {
+              return [column, 'kilter'];
+            }
+            if (column === 'layout_id') {
+              return [column, 1];
+            }
+            if (column === 'angle') {
+              return [column, 40];
+            }
+            if (column === 'is_draft' || column === 'is_listed') {
+              return [column, index % 2 === 0];
+            }
+            if (column === 'frames') {
+              return [column, { p: index }];
+            }
             return [column, `${column}-${index}`];
           }),
         ),
@@ -418,18 +429,18 @@ describe('sync layer — real-DDL integration', () => {
       const expectedUuidSet = new Set(Array.from({ length: 100 }, (_, index) => `climb-batch-${index}`));
       expect(uuidSet).toEqual(expectedUuidSet);
 
-      // Spot-check the first row of chunk 2 (index 37, given chunk size 37)
+      // Spot-check the first row of chunk 2
       // and the last row, to prove params never drift between rows/columns
       // across a chunk split; the uuidSet equality above covers the rest.
-      const boundaryRow = rows.find((row) => row.uuid === 'climb-batch-37');
+      const boundaryRow = rows.find((row) => row.uuid === `climb-batch-${chunkSize}`);
       expect(boundaryRow).toMatchObject({
-        uuid: 'climb-batch-37',
+        uuid: `climb-batch-${chunkSize}`,
         board_type: 'kilter',
         layout_id: 1,
         angle: 40,
-        is_draft: 0, // index 37 is odd → index % 2 === 0 is false → 0
-        frames: JSON.stringify({ p: 37 }),
-        name: 'name-37',
+        is_draft: chunkSize % 2 === 0 ? 1 : 0,
+        frames: JSON.stringify({ p: chunkSize }),
+        name: `name-${chunkSize}`,
       });
       const lastRow = rows.find((row) => row.uuid === 'climb-batch-99');
       expect(lastRow).toMatchObject({
@@ -881,7 +892,9 @@ describe('sync layer — real-DDL integration', () => {
       // Capture the variables buildDispatch produces for the SaveTick mutation.
       let capturedVariables: Record<string, unknown> | undefined;
       const captureFetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (query.includes('saveTick')) capturedVariables = variables;
+        if (query.includes('saveTick')) {
+          capturedVariables = variables;
+        }
         return {} as T;
       }) as unknown as GraphQLFetch;
 
@@ -934,7 +947,9 @@ describe('sync layer — real-DDL integration', () => {
 
       let capturedInput: Record<string, unknown> | undefined;
       const captureFetch = vi.fn(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (query.includes('saveTick')) capturedInput = variables?.input as Record<string, unknown>;
+        if (query.includes('saveTick')) {
+          capturedInput = variables?.input as Record<string, unknown>;
+        }
         return {} as T;
       }) as unknown as GraphQLFetch;
 
@@ -1095,7 +1110,9 @@ describe('sync layer — real-DDL integration', () => {
       const onCoverageReset = vi.fn();
       const { fetch } = makeCoverageFetch([{ uuid: 'fresh-tick', status: 'send' }]);
       const purgingFetch = (async (query: string, variables?: Record<string, unknown>) => {
-        if (variables?.limit === 1) beginGlobalPurge();
+        if (variables?.limit === 1) {
+          beginGlobalPurge();
+        }
         return fetch(query, variables);
       }) as unknown as GraphQLFetch;
 
@@ -1117,7 +1134,9 @@ describe('sync layer — real-DDL integration', () => {
       const onCoverageReset = vi.fn();
       const { fetch } = makeCoverageFetch([{ uuid: 'fresh-tick', status: 'send' }]);
       const purgingFetch = (async (query: string, variables?: Record<string, unknown>) => {
-        if (variables?.limit === 1) beginScopePurge('kilter:1')();
+        if (variables?.limit === 1) {
+          beginScopePurge('kilter:1')();
+        }
         return fetch(query, variables);
       }) as unknown as GraphQLFetch;
 
@@ -1537,7 +1556,9 @@ describe('query invalidation over one pull cycle', () => {
     const completedScopes = new Set<string>();
     const completedWhenInvalidated: boolean[] = [];
     invalidateQueries.mockImplementation((filters) => {
-      if (filters.queryKey[0] !== 'infiniteSearchClimbs' || !filters.predicate) return;
+      if (filters.queryKey[0] !== 'infiniteSearchClimbs' || !filters.predicate) {
+        return;
+      }
       const scopeKey = filters.predicate(kilterList) ? KILTER : TENSION;
       completedWhenInvalidated.push(completedScopes.has(scopeKey));
     });
@@ -1586,11 +1607,15 @@ describe('query invalidation over one pull cycle', () => {
     const events: string[] = [];
     const runAsync = db.runAsync.bind(db);
     vi.spyOn(db, 'runAsync').mockImplementation(async (sql, params) => {
-      if (Array.isArray(params) && params[0] === 'checkpoint:user_data_complete') events.push('marker');
+      if (Array.isArray(params) && params[0] === 'checkpoint:user_data_complete') {
+        events.push('marker');
+      }
       return runAsync(sql, params);
     });
     invalidateQueries.mockImplementation((filters) => {
-      if (filters.queryKey[0] === 'logbook') events.push('logbook refreshed');
+      if (filters.queryKey[0] === 'logbook') {
+        events.push('logbook refreshed');
+      }
     });
 
     await pullSync(
@@ -1600,7 +1625,9 @@ describe('query invalidation over one pull cycle', () => {
         { syncTicks: [tickDocument], 'syncClimbs@kilter:1': [climbDocument('kilter-climb', 'kilter', 1, 5)] },
         [],
         (resolver) => {
-          if (resolver === 'syncClimbs@kilter:1') events.push('board pull');
+          if (resolver === 'syncClimbs@kilter:1') {
+            events.push('board pull');
+          }
         },
       ),
       { enabledBoards: [KILTER] },

@@ -9,12 +9,16 @@ const sentry = vi.hoisted(() => ({
 vi.mock('@sentry/nextjs', () => sentry);
 vi.mock('@boardsesh/db/client/config', () => ({ markWebDatabaseUrlProcess: () => {} }));
 vi.mock('../sentry.server.config', () => ({}));
+vi.mock('../sentry.edge.config', () => ({}));
+const errorResponseCdnCache = vi.hoisted(() => ({ installErrorResponseCdnCacheGuard: vi.fn(() => true) }));
+vi.mock('../app/lib/error-response-cdn-cache.server', () => errorResponseCdnCache);
 vi.mock('../app/lib/auth/canonical-auth-url', () => ({
   applyCanonicalAuthUrl: () => {},
   diagnoseCanonicalOrigin: () => ({ level: 'ok', message: '' }),
 }));
 
-import { register } from '../instrumentation';
+import { onRequestError, register } from '../instrumentation';
+import { RecapShareSummaryUnavailableError } from '../app/lib/profile-recap-share/recap-share-errors';
 
 const READY = {
   AUTH_BROWSER_SESSION_COOKIE_SECRET: 'instrumentation-test-browser-cookie-secret-0001',
@@ -39,10 +43,28 @@ afterEach(() => {
   sentry.captureException.mockClear();
 });
 
+describe('register: error responses and the CDN cache', () => {
+  it('guards error responses against a shared-cache TTL before serving', async () => {
+    errorResponseCdnCache.installErrorResponseCdnCacheGuard.mockClear();
+    await register();
+    expect(errorResponseCdnCache.installErrorResponseCdnCacheGuard).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the edge runtime alone', async () => {
+    errorResponseCdnCache.installErrorResponseCdnCacheGuard.mockClear();
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+    await register();
+    expect(errorResponseCdnCache.installErrorResponseCdnCacheGuard).not.toHaveBeenCalled();
+  });
+});
+
 describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
   it.each([undefined, '', 'legacy'])('boots as before with %j', async (mode) => {
-    if (mode === undefined) delete process.env.AUTH_BROWSER_SESSION_MODE;
-    else vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode === undefined) {
+      delete process.env.AUTH_BROWSER_SESSION_MODE;
+    } else {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     await register();
     expect(exit).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -56,7 +78,9 @@ describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
       'AUTH_BROWSER_SESSION_WEB_BACKEND_CHANNEL_INVALID',
     ],
   ])('fails the boot on %s', async (_case, environment, code) => {
-    for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(environment)) {
+      vi.stubEnv(name, value);
+    }
     await register();
     expect(exit).toHaveBeenCalledWith(1);
     expect(sentry.captureException).toHaveBeenCalledWith(new Error(code));
@@ -65,8 +89,9 @@ describe('register: AUTH_BROWSER_SESSION_MODE at boot', () => {
 
 describe('register: better-auth with every precondition met', () => {
   it('boots: the www cutover list is empty since #7880', async () => {
-    for (const [name, value] of Object.entries({ ...READY, AUTH_BROWSER_SESSION_MODE: 'better-auth' }))
+    for (const [name, value] of Object.entries({ ...READY, AUTH_BROWSER_SESSION_MODE: 'better-auth' })) {
       vi.stubEnv(name, value);
+    }
     await register();
     expect(exit).not.toHaveBeenCalled();
     expect(sentry.captureException).not.toHaveBeenCalled();
@@ -89,5 +114,31 @@ describe('register: the browser-session e2e provider stand-ins at boot', () => {
     vi.stubEnv('BOARDSESH_E2E_GOOGLE_OIDC_WELL_KNOWN', STAND_IN);
     await register();
     expect(sentry.captureException).not.toHaveBeenCalledWith(new Error('AUTH_OIDC_STAND_IN_OUTSIDE_TEST'));
+  });
+});
+
+describe('onRequestError', () => {
+  const request = { path: '/profile/user_123/recap/2026-11', method: 'GET', headers: {} };
+  const errorContext = {
+    routerKind: 'App Router',
+    routePath: '/profile/[user_id]/recap/[period]',
+    routeType: 'render',
+  };
+
+  beforeEach(() => {
+    sentry.captureRequestError.mockClear();
+  });
+
+  it('does not report a visitor over their own recap limit', () => {
+    onRequestError(new RecapShareSummaryUnavailableError(429), request, errorContext);
+    expect(sentry.captureRequestError).not.toHaveBeenCalled();
+  });
+
+  it('reports every other request error, a recap outage included', () => {
+    const outage = new RecapShareSummaryUnavailableError(503);
+    const fault = new Error('boom');
+    onRequestError(outage, request, errorContext);
+    onRequestError(fault, request, errorContext);
+    expect(sentry.captureRequestError.mock.calls.map(([error]) => error)).toEqual([outage, fault]);
   });
 });

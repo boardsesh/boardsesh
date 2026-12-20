@@ -41,7 +41,9 @@ const CursorSchema = z.object({
 type HistoryCursor = z.infer<typeof CursorSchema>;
 
 function decodeCursor(cursor: string | undefined): HistoryCursor | undefined {
-  if (!cursor) return undefined;
+  if (!cursor) {
+    return undefined;
+  }
   try {
     return CursorSchema.parse(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown);
   } catch {
@@ -51,8 +53,9 @@ function decodeCursor(cursor: string | undefined): HistoryCursor | undefined {
 
 function historyQuery(store: LocalStore, profile: Profile, input: SummaryLogbookInput, cursor?: HistoryCursor) {
   const current = store.assertAccount(profile);
-  if (!current.scopes.includes('logbook:read'))
+  if (!current.scopes.includes('logbook:read')) {
     throw new McpError('insufficient_scope', 'Reconnect with logbook:read to search history.');
+  }
   const state = store.getSyncState(profile);
   const now = Date.now();
   const filters = {
@@ -60,8 +63,9 @@ function historyQuery(store: LocalStore, profile: Profile, input: SummaryLogbook
     since: input.since ?? cursor?.since ?? new Date(now - 28 * 86_400_000).toISOString(),
     until: input.until ?? cursor?.until ?? new Date(now).toISOString(),
   };
-  if (Date.parse(filters.since) > Date.parse(filters.until))
+  if (Date.parse(filters.since) > Date.parse(filters.until)) {
     throw new McpError('invalid_input', 'since must not be later than until.');
+  }
   const fingerprint = createHash('sha256')
     .update(
       JSON.stringify({
@@ -89,9 +93,15 @@ function historyQuery(store: LocalStore, profile: Profile, input: SummaryLogbook
     gte(logbookTicks.climbedAt, Date.parse(filters.since)),
     lte(logbookTicks.climbedAt, Date.parse(filters.until)),
   ];
-  if (filters.board) conditions.push(eq(logbookTicks.board, filters.board));
-  if (filters.angle !== undefined) conditions.push(eq(logbookTicks.angle, filters.angle));
-  if (filters.status) conditions.push(eq(logbookTicks.status, filters.status));
+  if (filters.board) {
+    conditions.push(eq(logbookTicks.board, filters.board));
+  }
+  if (filters.angle !== undefined) {
+    conditions.push(eq(logbookTicks.angle, filters.angle));
+  }
+  if (filters.status) {
+    conditions.push(eq(logbookTicks.status, filters.status));
+  }
   if (filters.text) {
     conditions.push(
       sql`(instr(lower(coalesce(${logbookTicks.climbName}, '')), lower(${filters.text})) > 0 or instr(lower(coalesce(${logbookTicks.comment}, '')), lower(${filters.text})) > 0)`,

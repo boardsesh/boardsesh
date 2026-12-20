@@ -89,6 +89,14 @@ export const privacyTypeDefs = /* GraphQL */ `
     audience: PrivacyResourceAudience!
     locationAudience: PrivacyLocationAudience!
     inheritFollowers: Boolean!
+    """
+    "Show to friends": an Unlisted or Invite-only board is listed in the
+    friendsBoards of the owner's friends (people who follow each other; the
+    field name predates the mutual-follow rule). It grants no access: an
+    Invite-only board still needs an approved grant to climb on. No effect on
+    other audiences.
+    """
+    listedToFollowers: Boolean!
     revision: Int!
   }
   input UpdateResourcePrivacyInput {
@@ -97,6 +105,8 @@ export const privacyTypeDefs = /* GraphQL */ `
     audience: PrivacyResourceAudience!
     locationAudience: PrivacyLocationAudience
     inheritFollowers: Boolean
+    "Omit to keep the stored value. Saving any audience but unlisted or invite_only turns it off. See ResourcePrivacySettings.listedToFollowers."
+    listedToFollowers: Boolean
   }
   type PrivacyResourceGrant {
     displayName: String
@@ -125,6 +135,12 @@ export const privacyTypeDefs = /* GraphQL */ `
   "What a signed-out visitor holding a share link may see: the board's name only."
   type BoardShareLinkPreview {
     name: String!
+    "Board family for signed-in link holders checking rollout eligibility."
+    boardType: String
+    "Quantum configuration for signed-in link holders checking rollout eligibility."
+    layoutId: Int
+    sizeId: Int
+    setIds: String
   }
   extend type PublicUserProfile {
     isPrivate: Boolean!
@@ -173,8 +189,24 @@ export const privacyTypeDefs = /* GraphQL */ `
     removeFollower(userId: ID!): Boolean!
     setContentAudience(input: SetContentAudienceInput!): Boolean!
     updateResourcePrivacy(input: UpdateResourcePrivacyInput!): ResourcePrivacySettings!
+    """
+    Ask the owner to climb on a board (or join a session). Tells a board's owner
+    once (board_access_requested) while the request waits. Asking again while it
+    waits, or after the owner removed you, changes nothing and tells nobody.
+    At most 5 a day per climber.
+    """
     requestResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!): Boolean!
+    "Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved)."
     approveResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
+    """
+    Owner only. Says no to a waiting request: the request is deleted, so the
+    climber can ask again later. Not a ban (that is revokeResourceAccess); a
+    member's or removed person's grant is left as it is. True when a request was
+    waiting.
+    """
+    declineResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
+    "Take back your own waiting request. True when one was waiting."
+    cancelResourceAccessRequest(kind: PrivacyResourceKind!, resourceId: ID!): Boolean!
     revokeResourceAccess(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
     inviteResourceMember(kind: PrivacyResourceKind!, resourceId: ID!, userId: ID!): Boolean!
     "Revoke the board's share link and mint a new one. Owner only; null when the board has no share link."

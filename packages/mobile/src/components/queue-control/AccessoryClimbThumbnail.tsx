@@ -2,11 +2,10 @@ import type { ComponentProps } from 'react';
 import { useMemo } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { getBoardRenderData } from '../../lib/board-details';
+import { useBoardRenderData } from '../../lib/use-board-render-data';
 import { resolveClimbRenderBoard } from '../../lib/boards/climb-render-board';
 import { type BoardConfig } from '../../providers/drawer-host-provider';
 import { BoardImageNative } from '../BoardImageNative';
-import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 
 /** Square slot size for the accessory-bar board thumbnail. */
 export const ACCESSORY_THUMBNAIL_SLOT_SIZE = 40;
@@ -88,32 +87,20 @@ export function AccessoryClimbThumbnail({
     [boardType, climbLayoutId, climbAngle, frames, compatibleSizeIds, boardConfig],
   );
 
-  // Above the early return below, and that placement is the whole point: for a
-  // spray wall this session has not got, `getBoardRenderData` answers null and
-  // this component returns BEFORE mounting `BoardImageNative` and the registry
-  // subscription inside it. The wall's arrival would then have nothing to
-  // re-render — the props have not moved — and the thumbnail would stay blank.
-  // This asks for the wall and subscribes, so the arrival brings it back.
-  const sprayToken = useSprayWallToken(renderBoard?.boardName, renderBoard?.layoutId);
+  const boardRenderData = useBoardRenderData(
+    renderBoard
+      ? {
+          boardName: renderBoard.boardName as BoardName,
+          layoutId: renderBoard.layoutId,
+          sizeId: renderBoard.sizeId,
+          setIds: renderBoard.setIds,
+        }
+      : null,
+  );
 
-  const boardRenderData = useMemo(() => {
-    if (!renderBoard) return null;
-    const setIdValues = renderBoard.setIds
-      .split(',')
-      .map((setIdText) => Number(setIdText))
-      .filter((setIdValue) => Number.isFinite(setIdValue));
-    if (setIdValues.length === 0) return null;
-    return getBoardRenderData({
-      boardName: renderBoard.boardName as BoardName,
-      layoutId: renderBoard.layoutId,
-      sizeId: renderBoard.sizeId,
-      setIds: setIdValues,
-    });
-    // `sprayToken` is a real dependency, not a lint appeasement: it is what
-    // makes this memo recompute when the wall lands or is reset.
-  }, [renderBoard, sprayToken]);
-
-  if (!boardRenderData || !renderBoard) return null;
+  if (!boardRenderData || !renderBoard) {
+    return null;
+  }
 
   // Fit the board art into the 40×40 slot at its native aspect ratio, then
   // hand BoardImageNative an explicitly-sized, rounded, clipped box. (Its

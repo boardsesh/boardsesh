@@ -13,6 +13,8 @@ export {
   generateLimitBoulderingPlan,
   generateWorkoutPlan,
   groupSlotsBySection,
+  openingGrade,
+  planOpeningGrade,
 } from './generate';
 export type { GroupedSlots } from './generate';
 export {

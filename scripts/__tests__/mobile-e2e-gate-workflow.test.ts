@@ -136,7 +136,9 @@ describe('mobile-e2e-gate.yml jobs', () => {
   it('bounds every job that can carry a timeout', () => {
     for (const [name, job] of Object.entries(workflow.jobs)) {
       // A job that calls a reusable workflow cannot set one; e2e-tests.yml bounds its own.
-      if (job.uses) continue;
+      if (job.uses) {
+        continue;
+      }
       expect(job['timeout-minutes'], `${name} needs timeout-minutes`).toBeGreaterThan(0);
     }
   });
@@ -164,11 +166,16 @@ describe('mobile-e2e-gate.yml jobs', () => {
     for (const checkout of checkouts) {
       // The verdict falls back to the triggering commit only when `resolve`
       // failed, and then fails on the missing SHA.
-      const expected = checkout.tooling
-        ? '${{ github.workflow_sha }}'
-        : checkout.name === 'verdict'
-          ? '${{ needs.resolve.outputs.sha || github.sha }}'
-          : TESTED_SHA;
+      const resolveExpected = () => {
+        if (checkout.tooling) {
+          return '${{ github.workflow_sha }}' as const;
+        }
+        if (checkout.name === 'verdict') {
+          return '${{ needs.resolve.outputs.sha || github.sha }}' as const;
+        }
+        return TESTED_SHA;
+      };
+      const expected = resolveExpected();
       expect(checkout.ref, `${checkout.name} checkout`).toBe(expected);
     }
   });
@@ -228,7 +235,9 @@ describe('mobile-e2e-gate.yml verdict', () => {
   it('lists every judged job once in GATE_JOBS, each as blocking or advisory', () => {
     const judged = (workflow.jobs.verdict.needs as string[]).filter((name) => name !== 'resolve');
     expect(Object.keys(gateJobs)).toEqual(judged);
-    for (const mode of Object.values(gateJobs)) expect(['blocking', 'advisory']).toContain(mode);
+    for (const mode of Object.values(gateJobs)) {
+      expect(['blocking', 'advisory']).toContain(mode);
+    }
   });
 
   it('requires each implemented smoke; real OTA boots are a separate frozen gate', () => {

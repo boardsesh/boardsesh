@@ -2,7 +2,7 @@ import sprayGeometry from './spray/geometry.json';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { HOLD_STATE_MAP } from '@boardsesh/board-constants/hold-states';
 import { getBoardRenderData } from '../../lib/board-details';
-import { STORY_CLIMBS } from './climbs';
+import { STORY_CLIMBS, withoutStoryPlaceholders } from './climbs';
 import recorded from '../../lib/board-render/fixtures/recorded-climbs.json';
 
 export type StoryBoardConfig = {
@@ -19,6 +19,11 @@ export type StorySprayGeometry = {
   holds: { id: number; cx: number; cy: number; r: number; outline: number[] | null }[];
 };
 export type StoryBoardFixture = { board: StoryBoardConfig; climbs: Climb[]; spray?: StorySprayGeometry };
+export type StoryBoardPresentation = StoryBoardFixture & {
+  label: string;
+  attemptsOnly?: boolean;
+  gradeRange?: { minGrade: number; maxGrade: number; label: string };
+};
 const configurations: Record<string, StoryBoardConfig> = {
   decoy: {
     boardName: 'decoy',
@@ -53,6 +58,14 @@ const configurations: Record<string, StoryBoardConfig> = {
     layoutId: 10,
     sizeId: 6,
     setIds: '12,13',
+    angle: 40,
+  },
+  // 12 high by 16 wide with both expansion sets: the landscape board, wider than it is tall.
+  'tension-2-mirror-16x12': {
+    boardName: 'tension',
+    layoutId: 10,
+    sizeId: 10,
+    setIds: '12,13,14,15',
     angle: 40,
   },
   'moonboard-2024': {
@@ -109,8 +122,9 @@ const configurations: Record<string, StoryBoardConfig> = {
 /** Deterministic mock problem using real catalogue placements, for layouts absent from the recording. */
 function mockClimb(board: StoryBoardConfig): Climb {
   const geometry = getBoardRenderData({ ...board, setIds: board.setIds.split(',').map(Number) });
-  if (!geometry?.holdsData.length)
+  if (!geometry?.holdsData.length) {
     throw new Error(`No geometry for story board ${board.boardName}/${board.layoutId}/${board.sizeId}`);
+  }
   const roles = HOLD_STATE_MAP[board.boardName];
   const code = (name: string) => Number(Object.entries(roles).find(([, role]) => role.name === name)?.[0]);
   const used = new Set<number>();
@@ -135,7 +149,16 @@ function mockClimb(board: StoryBoardConfig): Climb {
             : nearest,
         );
       used.add(hold.id);
-      return `p${hold.id}r${code(index < 2 ? 'STARTING' : index === targets.length - 1 ? 'FINISH' : 'HAND')}`;
+      const resolveFrames = () => {
+        if (index < 2) {
+          return 'STARTING' as const;
+        }
+        if (index === targets.length - 1) {
+          return 'FINISH' as const;
+        }
+        return 'HAND' as const;
+      };
+      return `p${hold.id}r${code(resolveFrames())}`;
     })
     .join('');
   return {
@@ -172,8 +195,9 @@ for (const [alias, id] of Object.entries({
   tension: 'tension-2-mirror',
   moonboard: 'moonboard-2016',
   woods: 'woods-12x12',
-}))
+})) {
   STORY_BOARDS[alias] = STORY_BOARDS[id];
+}
 
 for (const id of ['spray-liz', 'spray-cherry', 'spray-bowlo'] as const) {
   const source = sprayGeometry[id];
@@ -187,14 +211,16 @@ for (const id of ['spray-liz', 'spray-cherry', 'spray-bowlo'] as const) {
   STORY_BOARDS[id] = {
     board,
     spray: { width: source.width, height: source.height, holds: source.holds, photoId: id },
-    climbs: source.climbs.map((climb) => ({
-      ...STORY_CLIMBS[0],
-      ...climb,
-      boardType: 'spray',
-      layoutId: source.layoutId,
-      angle: 40,
-      framesCount: 1,
-    })),
+    climbs: source.climbs.map((climb) =>
+      withoutStoryPlaceholders({
+        ...STORY_CLIMBS[0],
+        ...climb,
+        boardType: 'spray',
+        layoutId: source.layoutId,
+        angle: 40,
+        framesCount: 1,
+      }),
+    ),
   };
 }
 STORY_BOARDS.spray = STORY_BOARDS['spray-liz'];

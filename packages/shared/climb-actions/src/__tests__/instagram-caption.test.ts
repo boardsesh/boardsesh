@@ -14,6 +14,14 @@ describe('buildInstagramCaption', () => {
     );
   });
 
+  it.each([
+    ['woods', 'Woods Board'],
+    ['quantum', 'Quantum Board'],
+  ])('names the %s board without tagging a different manufacturer', (boardType, boardName) => {
+    const caption = buildInstagramCaption({ climbName: 'High Hopes', angle: 40, boardType });
+    expect(caption).toBe(`"High Hopes" @ 40° on the ${boardName}. #climbing #bouldering @boardsesh #boardsesh`);
+  });
+
   it('builds the full MoonBoard caption with grade, layout, and setter', () => {
     expect(
       buildInstagramCaption({

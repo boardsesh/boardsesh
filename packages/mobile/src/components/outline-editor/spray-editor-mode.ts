@@ -83,8 +83,14 @@ export function planModeSwitch(
     locked?: boolean;
   },
 ): SprayModeSwitchPlan {
-  if (context.locked || from === to) return 'refuse';
-  if (to === 'select') return 'exit';
-  if (!needsHold(to)) return 'enter';
+  if (context.locked || from === to) {
+    return 'refuse';
+  }
+  if (to === 'select') {
+    return 'exit';
+  }
+  if (!needsHold(to)) {
+    return 'enter';
+  }
   return context.selectedHoldRole === 'on' ? 'enter' : 'pick';
 }

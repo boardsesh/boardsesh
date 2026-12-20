@@ -1,35 +1,36 @@
 import { GraphQLError } from 'graphql';
+import { createPersonServerFlag } from '../person-server-flag';
 
-/** New CNC work is closed until the deployment explicitly selects a release mode. */
-export function isCncCreationAllowed(userId: string): boolean {
-  const mode = process.env.CNC_RELEASE_MODE;
-  // Existing HTTP deployments keep their previous behavior until they opt in.
-  if (mode === undefined && process.env.CNC_TRANSPORT !== 'pgboss') return true;
-  if (mode === 'public') return true;
-  if (mode !== 'beta' || !userId || userId.trim() !== userId) return false;
+/** The same flag and authenticated/anonymous identities as www's build-plan gate. */
+const CNC_PACKS_FLAG = 'cnc-packs';
+const ANONYMOUS_DISTINCT_ID = 'anonymous-web-visitor';
+const cncPacksFlag = createPersonServerFlag(CNC_PACKS_FLAG);
 
-  // The beta cannot create a real charge, even for an explicitly allowed buyer.
-  const stripeKey = process.env.STRIPE_SECRET_KEY ?? '';
-  if (stripeKey.trim() !== stripeKey || !/^(?:sk|rk)_test_[A-Za-z0-9]+$/.test(stripeKey)) return false;
-
-  // These are immutable account IDs, never email addresses or PostHog identities.
-  const allowedIds = (process.env.CNC_BETA_USER_IDS ?? '').split(',').map((entry) => entry.trim());
-  if (allowedIds.some((entry) => !/^[A-Za-z0-9_-]{1,128}$/.test(entry))) return false;
-  return allowedIds.includes(userId);
+/**
+ * PostHog is the only CNC release switch. Evaluate before new generator work,
+ * outside transactions; existing results and downloads never ask this gate.
+ * Invalid/unavailable answers fail closed and are not cached as a rollout refusal.
+ */
+export async function isCncCreationAllowed(userId: string | null): Promise<boolean> {
+  return cncPacksFlag.isEnabledFor(userId ?? ANONYMOUS_DISTINCT_ID);
 }
 
-export function requireCncCreationAccess(userId: string): void {
-  if (!isCncCreationAllowed(userId)) {
+export async function requireCncCreationAccess(userId: string | null): Promise<void> {
+  if (!(await isCncCreationAllowed(userId))) {
     throw new GraphQLError('The build-pack service is unavailable right now. Try again in a minute.', {
       extensions: { code: 'CNC_WORKER_UNAVAILABLE' },
     });
   }
 }
 
-export function requireCncCheckoutAccess(userId: string): void {
-  if (!isCncCreationAllowed(userId)) {
-    throw new GraphQLError('Build-pack checkout is unavailable right now. Try again in a minute.', {
+export async function requireCncCheckoutAccess(userId: string): Promise<void> {
+  if (!(await isCncCreationAllowed(userId))) {
+    throw new GraphQLError('Build-pack generation is unavailable right now. Try again in a minute.', {
       extensions: { code: 'CNC_CHECKOUT_UNAVAILABLE' },
     });
   }
+}
+
+export function resetCncReleaseAccessForTests(): void {
+  cncPacksFlag.resetForTests();
 }

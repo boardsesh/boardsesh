@@ -1,5 +1,6 @@
 import { PARTNER_DEVELOPER_TERMS_VERSION, PARTNER_OAUTH_ISSUER } from '@boardsesh/auth-protocol/partner-oauth';
 import { isProductionSentryEnvironment } from '@boardsesh/db/client/config';
+import { readGymMcpConfiguration, type GymMcpConfiguration } from '../../mcp/gyms/configuration';
 
 /** Shared with the www consent pages, which send the browser back to it. */
 export const PARTNER_ISSUER = PARTNER_OAUTH_ISSUER;
@@ -22,9 +23,11 @@ export const PARTNER_SCOPES = [
   'offline_access',
 ];
 
-/** The consent link is signed with `codeExpiresIn`, so it stays 600 and the code row is cut to 60 s at issuance. */
+/** Consent links keep their own signing window; issued codes use the audience-specific limits below. */
 export const PARTNER_SIGNED_QUERY_LIFETIME_SECONDS = 600;
 export const PARTNER_AUTHORIZATION_CODE_LIFETIME_SECONDS = 60;
+/** Remote assistant sign-in may require transferring a loopback callback between devices. */
+export const GYM_MCP_AUTHORIZATION_CODE_LIFETIME_SECONDS = 5 * 60;
 
 const MINIMUM_SECRET_LENGTH = 32;
 /**
@@ -58,6 +61,8 @@ export interface PartnerAuthorityConfiguration {
    * the owner has not approved.
    */
   developerTermsVersion: string;
+  /** Absent unless the separately gated gym MCP resource is enabled. */
+  gymMcp?: GymMcpConfiguration;
 }
 
 export class PartnerAuthorityConfigurationError extends Error {
@@ -74,11 +79,12 @@ export function parsePartnerSecrets(rawSecrets: string | undefined): PartnerSecr
   }
   const secrets = rawSecrets.split(',').map((entry) => {
     const separatorIndex = entry.indexOf(':');
-    const version = Number.parseInt(entry.slice(0, separatorIndex), 10);
+    const versionText = entry.slice(0, separatorIndex).trim();
     const value = entry.slice(separatorIndex + 1).trim();
-    if (separatorIndex < 1 || !Number.isInteger(version) || version < 0 || !value) {
+    if (separatorIndex < 1 || !/^\d+$/.test(versionText) || !value) {
       throw new PartnerAuthorityConfigurationError('PARTNER_OAUTH_SECRETS entries must be "version:value".');
     }
+    const version = Number(versionText);
     if (version > PARTNER_SECRET_MAX_VERSION) {
       throw new PartnerAuthorityConfigurationError(
         `PARTNER_OAUTH_SECRETS version ${version} is above ${PARTNER_SECRET_MAX_VERSION}: logbook cursors carry at most nine digits of version.`,
@@ -122,6 +128,7 @@ export function readPartnerAuthorityConfiguration(
     secrets: parsePartnerSecrets(environment.PARTNER_OAUTH_SECRETS),
     nextAuthSecret: requireNextAuthSecret(environment.NEXTAUTH_SECRET),
     developerTermsVersion: partnerDeveloperTermsVersion(environment, production),
+    ...(readGymMcpConfiguration(environment) ? { gymMcp: readGymMcpConfiguration(environment) } : {}),
   };
 }
 

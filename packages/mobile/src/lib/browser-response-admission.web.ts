@@ -14,8 +14,12 @@ function guardedReader(reader: object, assertCurrent: () => void, checkDelivery:
   return new Proxy(reader, {
     get(target, property) {
       const member: unknown = Reflect.get(target, property, target);
-      if (typeof member !== 'function') return member;
-      if (property !== 'read') return member.bind(target);
+      if (typeof member !== 'function') {
+        return member;
+      }
+      if (property !== 'read') {
+        return member.bind(target);
+      }
       return async (...arguments_: unknown[]) => {
         assertCurrent();
         const result: unknown = await Reflect.apply(member, target, arguments_);
@@ -35,18 +39,22 @@ function guardedBody(
   return new Proxy(body, {
     get(target, property) {
       const member: unknown = Reflect.get(target, property, target);
-      if (typeof member !== 'function') return member;
-      if (property === 'getReader')
+      if (typeof member !== 'function') {
+        return member;
+      }
+      if (property === 'getReader') {
         return (...arguments_: unknown[]) => {
           assertCurrent();
           return guardedReader(Reflect.apply(member, target, arguments_), assertCurrent, checkDelivery);
         };
-      if (property === 'tee')
+      }
+      if (property === 'tee') {
         return () => {
           assertCurrent();
           return target.tee().map((branch) => guardedBody(branch, assertCurrent, checkDelivery));
         };
-      if (property === Symbol.asyncIterator || property === 'values')
+      }
+      if (property === Symbol.asyncIterator || property === 'values') {
         return (...arguments_: unknown[]) => {
           assertCurrent();
           const iterator = Reflect.apply(member, target, arguments_) as AsyncIterator<Uint8Array>;
@@ -64,12 +72,14 @@ function guardedBody(
             },
           };
         };
-      if (property === 'pipeTo' || property === 'pipeThrough')
+      }
+      if (property === 'pipeTo' || property === 'pipeThrough') {
         return () => {
           // Existing authenticated consumers use explicit body/reader awaits.
           // A destination with independent queues needs its own owner barrier.
           throw new Error('Response piping requires an explicit owner barrier');
         };
+      }
       return member.bind(target);
     },
   });
@@ -86,18 +96,24 @@ export function admitBrowserResponse(
     get(target, property) {
       if (property === 'body') {
         assertCurrent();
-        if (body === undefined)
+        if (body === undefined) {
           body = target.body === null ? null : guardedBody(target.body, assertCurrent, checkDelivery);
+        }
         return body;
       }
-      if (property === 'clone')
+      if (property === 'clone') {
         return () => {
           assertCurrent();
           return admitBrowserResponse(target.clone(), assertCurrent, checkDelivery);
         };
+      }
       const member: unknown = Reflect.get(target, property, target);
-      if (typeof member !== 'function') return member;
-      if (!bodyMethods.has(property)) return member.bind(target);
+      if (typeof member !== 'function') {
+        return member;
+      }
+      if (!bodyMethods.has(property)) {
+        return member.bind(target);
+      }
       return async (...arguments_: unknown[]) => {
         assertCurrent();
         const result: unknown = await Reflect.apply(member, target, arguments_);

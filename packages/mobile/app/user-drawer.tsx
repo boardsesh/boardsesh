@@ -87,8 +87,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       // The 2.7 preview-first card pinned there, until it has shown once.
       hasUnseenPreviewFirstSpotlight(),
     ]).then(([lastSeen, spotlightUnseen, previewFirstUnseen]) => {
-      if (active)
+      if (active) {
         setChangelogUnseen(hasUnseenChangelog(latestEntryDate, lastSeen) || spotlightUnseen || previewFirstUnseen);
+      }
     });
     return () => {
       active = false;
@@ -146,13 +147,17 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   }, []);
 
   useEffect(() => {
-    if (!isAccount || Platform.OS !== 'ios') return;
+    if (!isAccount || Platform.OS !== 'ios') {
+      return;
+    }
     // Account's index is nested inside its own stack. Its parent navigation
     // owns the native modal dismissal, including an interactive swipe.
     const accountNavigation = navigation.getParent<NativeStackNavigationProp<Record<string, undefined>>>();
     const unsubscribeBlur = navigation.addListener('blur', cancelSignOutPreparation);
     const unsubscribeClosing = accountNavigation?.addListener('transitionStart', ({ data: { closing } }) => {
-      if (!closing) return;
+      if (!closing) {
+        return;
+      }
       closingRef.current = true;
       cancelSignOutPreparation();
     });
@@ -160,7 +165,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       closingRef.current = false;
     });
     const unsubscribeOpening = accountNavigation?.addListener('transitionEnd', ({ data: { closing } }) => {
-      if (!closing) closingRef.current = false;
+      if (!closing) {
+        closingRef.current = false;
+      }
     });
     return () => {
       unsubscribeBlur();
@@ -173,7 +180,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
 
   // Slide in on mount.
   useEffect(() => {
-    if (isAccount) return;
+    if (isAccount) {
+      return;
+    }
     drawerProgress.value = withTiming(1, {
       duration: DRAWER_ANIMATION_MS,
       easing: Easing.out(Easing.cubic),
@@ -191,20 +200,28 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       cancelSignOutPreparation();
       const after = pendingAfterCloseRef.current;
       pendingAfterCloseRef.current = null;
-      if (after) requestAnimationFrame(after);
+      if (after) {
+        requestAnimationFrame(after);
+      }
     };
   }, [cancelSignOutPreparation]);
 
   const popRoute = useCallback(() => {
-    if (!mountedRef.current) return;
+    if (!mountedRef.current) {
+      return;
+    }
     router.back();
   }, []);
 
   const close = useCallback(
     (after?: () => void) => {
-      if (closingRef.current) return;
+      if (closingRef.current) {
+        return;
+      }
       closingRef.current = true;
-      if (after) pendingAfterCloseRef.current = after;
+      if (after) {
+        pendingAfterCloseRef.current = after;
+      }
       if (isAccount) {
         cancelSignOutPreparation();
         popRoute();
@@ -245,7 +262,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   };
 
   const openAccountLink = (url: string, source: string, onOpen?: () => void) => {
-    if (!mountedRef.current || closingRef.current || !navigation.isFocused() || supportBrowserOpenRef.current) return;
+    if (!mountedRef.current || closingRef.current || !navigation.isFocused() || supportBrowserOpenRef.current) {
+      return;
+    }
     onOpen?.();
     if (isAccount && Platform.OS === 'ios') {
       // React can unmount Account before its native dismissal finishes. Keep
@@ -263,7 +282,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
     openAccountLink(supportUrlFor('account'), 'account-support', () => trackSupportLinkTapped('account'));
 
   const handleHelpTranslate = () => {
-    if (terminologyFormUrl) openAccountLink(terminologyFormUrl, 'account-help-translate');
+    if (terminologyFormUrl) {
+      openAccountLink(terminologyFormUrl, 'account-help-translate');
+    }
   };
 
   const handleReportBug = () => {
@@ -276,11 +297,15 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       // Present from the stable Account sheet. Dismissing it first can race the
       // native confirmation sheet (#6505). Cancel/failure keeps this row usable;
       // successful sign-out redirects through AuthProvider.
-      if (!mountedRef.current || closingRef.current || !navigation.isFocused() || signOutPreparationRef.current) return;
+      if (!mountedRef.current || closingRef.current || !navigation.isFocused() || signOutPreparationRef.current) {
+        return;
+      }
       const controller = new AbortController();
       signOutPreparationRef.current = controller;
       void signOutAction(controller.signal).finally(() => {
-        if (signOutPreparationRef.current === controller) signOutPreparationRef.current = null;
+        if (signOutPreparationRef.current === controller) {
+          signOutPreparationRef.current = null;
+        }
       });
       return;
     }

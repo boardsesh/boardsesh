@@ -49,7 +49,9 @@ export function assertLocalTutorialBackend(backendUrl: string): URL {
 export function measureTutorialScreen(sizeText: string, densityText: string) {
   const dimensions = [...sizeText.matchAll(/(?:Physical|Override) size:\s*(\d+)x(\d+)/g)].at(-1);
   const density = [...densityText.matchAll(/(?:Physical|Override) density:\s*(\d+)/g)].at(-1);
-  if (!dimensions || !density || Number(density[1]) <= 0) throw new Error('Could not measure Android wm size/density.');
+  if (!dimensions || !density || Number(density[1]) <= 0) {
+    throw new Error('Could not measure Android wm size/density.');
+  }
   const width = Number(dimensions[1]);
   const height = Number(dimensions[2]);
   return {
@@ -71,11 +73,14 @@ export function tutorialCaptureFingerprint(
 ): string {
   const flows = new Map<string, string>();
   const visit = (path: string) => {
-    if (flows.has(path)) return;
+    if (flows.has(path)) {
+      return;
+    }
     const body = readFlow(path);
     flows.set(path, body);
-    for (const nested of body.matchAll(/^\s*- runFlow:\s*([^\n\r{]+\.yaml)\s*$/gm))
+    for (const nested of body.matchAll(/^\s*- runFlow:\s*([^\n\r{]+\.yaml)\s*$/gm)) {
       visit(join(dirname(path), nested[1].trim()));
+    }
   };
   for (const path of [
     take.flow,
@@ -86,8 +91,9 @@ export function tutorialCaptureFingerprint(
       ? ['packages/mobile/.maestro/tutorial/crew-setup.yaml', 'packages/mobile/.maestro/tutorial/crew-invite.yaml']
       : []),
     ...(take.session ? ['packages/mobile/.maestro/tutorial/session-end.yaml'] : []),
-  ])
+  ]) {
     visit(path);
+  }
   return sha(
     JSON.stringify({ version: 1, take, ...identity, flows: [...flows].map(([path, body]) => ({ path, body })) }),
   );
@@ -105,20 +111,32 @@ export function tutorialManifestProblems(
     manifest.fps !== 30 ||
     manifest.takeId !== take.id ||
     manifest.fingerprint !== fingerprint
-  )
+  ) {
     problems.push('capture identity differs');
-  if (!(manifest.width > 0 && manifest.height > 0 && manifest.screen.width > 0 && manifest.screen.height > 0))
+  }
+  if (!(manifest.width > 0 && manifest.height > 0 && manifest.screen.width > 0 && manifest.screen.height > 0)) {
     problems.push('invalid geometry');
+  }
   if (
     !Number.isInteger(manifest.frameCount) ||
     manifest.frameCount < Math.ceil(take.minSeconds * 30) ||
     manifest.seconds < take.minSeconds
-  )
+  ) {
     problems.push('footage is too short');
-  for (const mark of take.requiredMarks)
-    if (!Number.isFinite(manifest.marks[mark]) || manifest.marks[mark] < 0 || manifest.marks[mark] >= manifest.seconds)
+  }
+  for (const mark of take.requiredMarks) {
+    if (
+      !Number.isFinite(manifest.marks[mark]) ||
+      manifest.marks[mark] < 0 ||
+      manifest.marks[mark] >= manifest.seconds
+    ) {
       problems.push(`missing or out-of-range mark ${mark}`);
-  for (const anchor of take.requiredAnchors ?? [])
-    if (!manifest.anchors[anchor]?.length) problems.push(`missing anchor ${anchor}`);
+    }
+  }
+  for (const anchor of take.requiredAnchors ?? []) {
+    if (!manifest.anchors[anchor]?.length) {
+      problems.push(`missing anchor ${anchor}`);
+    }
+  }
   return problems;
 }

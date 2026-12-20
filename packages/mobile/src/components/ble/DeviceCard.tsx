@@ -3,10 +3,14 @@ import { memo, useCallback, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
-import { parseBoardTypeFromDeviceName, parseSerialNumber } from '@boardsesh/ble-protocol';
+import { parseSerialNumber } from '@boardsesh/ble-protocol';
 import type { DiscoveredDevice } from '../../lib/ble/types';
 import type { ResolvedBoardEntry } from '../../lib/ble/resolve-serials';
-import { configFromResolvedEntry, type BleBoardConfig } from '../../lib/ble/board-config-match';
+import {
+  advertisedPickerBoardType,
+  configFromResolvedEntry,
+  type BleBoardConfig,
+} from '../../lib/ble/board-config-match';
 import { getBoardRenderData } from '../../lib/board-details';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
@@ -34,7 +38,16 @@ function RssiIndicator({ strength }: { strength: RssiStrength }) {
   const inactiveColor = systemColors.fill;
 
   const barHeights = [8, 13, 18];
-  const activeBars = strength === 'strong' ? 3 : strength === 'good' ? 2 : 1;
+  const resolveActiveBars = () => {
+    if (strength === 'strong') {
+      return 3 as const;
+    }
+    if (strength === 'good') {
+      return 2 as const;
+    }
+    return 1 as const;
+  };
+  const activeBars = resolveActiveBars();
 
   return (
     <View style={styles.rssiContainer}>
@@ -122,14 +135,18 @@ function BoardPreview({ previewConfig, isUnknown }: { previewConfig?: BleBoardCo
   const { systemColors } = useTheme();
   const setIds = useMemo(() => (previewConfig ? parseSetIds(previewConfig.setIds) : []), [previewConfig]);
   const preview = useMemo(() => {
-    if (!previewConfig || setIds.length === 0) return null;
+    if (!previewConfig || setIds.length === 0) {
+      return null;
+    }
     const renderData = getBoardRenderData({
       boardName: previewConfig.boardName,
       layoutId: previewConfig.layoutId,
       sizeId: previewConfig.sizeId,
       setIds,
     });
-    if (!renderData) return null;
+    if (!renderData) {
+      return null;
+    }
     return {
       renderData,
       imageStyle: getPreviewImageStyle(renderData.boardWidth, renderData.boardHeight),
@@ -171,7 +188,7 @@ export const DeviceCard = memo(function DeviceCard({
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const serialNumber = parseSerialNumber(device.name);
-  const inferredBoardType = parseBoardTypeFromDeviceName(device.name);
+  const inferredBoardType = advertisedPickerBoardType(device.name);
 
   const handlePress = useCallback(() => {
     hapticLight();

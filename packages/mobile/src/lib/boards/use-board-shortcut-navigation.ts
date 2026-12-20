@@ -1,3 +1,4 @@
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { useActiveBoard } from '../graphql/use-active-board';
@@ -13,16 +14,21 @@ import type { BoardReturnTo } from './board-return-to';
 export function useBoardShortcutNavigation(returnTo: BoardReturnTo, returnAfterFirstPick = false) {
   const router = useRouter();
   const boardQuery = useActiveBoard();
-  const activeBoard = boardQuery.data;
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const activeBoard = boardQuery.data && !isBoardConfigVisible(boardQuery.data) ? null : boardQuery.data;
   const hasNoBoard = boardQuery.isSuccess && activeBoard === null;
 
   const browseClimbs = useCallback(() => {
     // Keep loading/error states on the card; browsing requires a restored board.
-    if (activeBoard) router.navigate('/(tabs)/climbs');
+    if (activeBoard) {
+      router.navigate('/(tabs)/climbs');
+    }
   }, [activeBoard, router]);
 
   const openBoardSwitcher = useCallback(() => {
-    if (!activeBoard && !hasNoBoard) return;
+    if (!activeBoard && !hasNoBoard) {
+      return;
+    }
     // A first pick still lands on Climbs: there is nothing to come back to yet.
     router.push({
       pathname: '/boards',
@@ -35,5 +41,5 @@ export function useBoardShortcutNavigation(returnTo: BoardReturnTo, returnAfterF
     void refetch();
   }, [refetch]);
 
-  return { boardQuery, hasNoBoard, browseClimbs, openBoardSwitcher, retryBoard };
+  return { boardQuery: { ...boardQuery, data: activeBoard }, hasNoBoard, browseClimbs, openBoardSwitcher, retryBoard };
 }

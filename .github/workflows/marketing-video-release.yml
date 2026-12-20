@@ -1,0 +1,67 @@
+name: Marketing Video Release
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+    paths: ['marketing/videos/**']
+  workflow_dispatch:
+    inputs:
+      pr:
+        type: string
+        required: true
+        description: Merged PR number to resume
+  schedule:
+    - cron: '25 4 * * *'
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'pull_request_target' || github.event.pull_request.merged)
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 60
+    concurrency:
+      group: marketing-video-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - name: Promote the reviewed cut or maintain open previews
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          GH_TOKEN: ${{ github.token }}
+          VIDEO_R2_ENDPOINT: ${{ secrets.VIDEO_R2_ENDPOINT }}
+          VIDEO_R2_ACCESS_KEY_ID: ${{ secrets.VIDEO_RELEASE_R2_ACCESS_KEY_ID }}
+          VIDEO_R2_SECRET_ACCESS_KEY: ${{ secrets.VIDEO_RELEASE_R2_SECRET_ACCESS_KEY }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            if [ -z "$VIDEO_R2_ACCESS_KEY_ID" ]; then
+              echo "::notice::Marketing video storage has not been configured."
+              exit 0
+            fi
+            maintenance=0
+            if [ -n "$INSTAGRAM_ACCESS_TOKEN" ] && [ "$(date -u +%u)" = 1 ]; then
+              vp exec tsx scripts/marketing-video-ci.ts refresh || maintenance=1
+            fi
+            vp exec tsx scripts/marketing-video-ci.ts renew
+            exit "$maintenance"
+          else
+            vp exec tsx scripts/marketing-video-ci.ts release
+          fi

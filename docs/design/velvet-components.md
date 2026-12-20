@@ -5,11 +5,14 @@ The component catalogue in full: props, spacing numbers and accessibility rules.
 ## `ShelfHeader`
 
 **`ShelfHeader`** `{ title, caption?, action?: { label, onPress, accessibilityLabel? }, trailing?, testID? }`:
-the heading of a shelf of content (Home's sections, the picker's groups). Title 3 emphasized, a
-VoiceOver heading, at the 16pt gutter with no minimum height; "See all" is accent text and a chevron
-that reaches its tap target through its own padded box. The title keeps at least 70% of the row: at large text
-sizes the action wraps under it instead. **`ShelfSection`** takes the same props plus `children`
-and owns the spacing: 8pt from the header to the content, 28pt to the next shelf.
+the heading of a shelf of content (Home's sections, Discover's shelves, the picker's groups). Title 2
+emphasized: 22/700 on Liquid Glass and 22/500 on Material (M3 title large in medium; M3 keeps heavy
+weights for display roles). That outranks a card's 15pt title and sits under a hero's 28pt title 1, so
+the ladder reads 34 > 28 > 22 > 15. A VoiceOver heading, at the 16pt gutter with no minimum height; "See
+all" is accent text and a chevron that reaches its tap target through its own padded box. The title
+wraps rather than truncates, and keeps at least 70% of the row: at large text sizes the action wraps
+under it instead. **`ShelfSection`** takes the same props plus `children` and owns the spacing: 8pt
+from the header to the content, 28pt to the next shelf.
 
 ## `TextAction`
 
@@ -23,6 +26,49 @@ lean them apart, or the lower target is drawn over the upper one and takes its t
 action leans `up`, an action leading a shelf's content leans `down` (4 + 4 fits the 8pt gap, even
 with the header's action wrapped under its title), and an action closing a shelf leans `up`, away
 from the next header's.
+
+## `CardActionRow`
+
+**`CardActionRow`** `{ primary, secondary?, leading?, leadingKey?, style?, testID? }`: a card's own buttons, at its
+trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
+`style`, because the row owns the layout. The primary goes last and a quieter action ("Not now",
+"Lighting settings") sits just before it, 8pt apart. Trailing is logical: the row is `flex-end` in
+its own direction, so a right-to-left layout puts the buttons on the left, and no style names a
+side. The row has no outer margin; the card keeps its own spacing above it, and `style` is for that
+margin only.
+
+**The wrap rule.** The buttons stack, each the card's full width with 8pt between them:
+
+- from font scale 1.3, whatever the labels (iOS xxxLarge and every accessibility size; the same
+  step the climb list wraps names at), or
+- when the two labels, measured side by side in the row, are wider than the card (a long German
+  label on a phone).
+
+Stacked, the primary goes on top. HIG Alerts puts the default button "on the trailing side of a row
+or at the top of a stack", and Material's stacked dialog buttons put the confirming action above
+the dismissive one. The row measures again when a label, size, icon or the text size changes, so a
+wider card (landscape, iPad) puts the buttons back side by side.
+
+**A line beside the buttons.** `leading` (with `leadingKey`, its text, so a new line is measured
+again) hands the row the card's last line of copy. Below font scale 1.3, when that line on one line
+and the buttons fit the card's width with 12pt between them, the line sits leading on the buttons'
+row and the card is no taller than its text (the year recap card on Home and the Profile,
+`ProfileInviteCard`). Otherwise the line goes above the buttons, 12pt apart, and they follow the wrap
+rule. With a leading line, small buttons' tap targets hang over the room around their row instead
+of growing the card: 8pt each way on iOS, where a 44pt frame surrounds a capsule about 26pt tall,
+and 4dp on Android, where Compose's 48dp target surrounds a 40dp button. Stacked at a large text
+size they keep the full target. A card with a ✕ in the corner keeps the row below the ✕.
+
+**Accessibility.** Each button keeps its own label, role and target. iOS floors every `Button` at
+44pt and Compose reserves a 48dp target; in the browser the row raises the 40px Material button to
+44 (a caller's `minHeight` wins). Reading order follows the drawing: the quieter action then the
+primary in the row, the primary first in a stack.
+
+**Scope.** A card's own call to action only. It is not for a form's submit button, a sheet's
+actions (Cancel leading, primary trailing, in the top bar), a list row's accessory or chevron, a
+card's corner ✕, or a whole-card tap with a chevron. An `EmptyState` placard keeps its buttons
+centred under its centred text. `card-actions-use-row.test.ts` fails when a file named for a card,
+banner, prompt, nudge or tip renders a `Button` itself; its allowlist only shrinks.
 
 ## `InsetGroupedList`
 
@@ -71,3 +117,35 @@ and no tile behind it; an unknown config shows the boards glyph and a spray wall
 photo, or a camera glyph until the photo is on disk. It renders at 400px so it shares the raster
 cache with board discovery. `BoardThumbnailView` is the same slot with the art passed in, for
 stories.
+
+## `Avatar`
+
+**`Avatar`** `{ uri?, name?, size?, accessibilityLabel?, fallback?: 'initials' | 'monogram', monogramHueIndex?, testID? }`:
+a person's photo in a circle of `size` points (40 by default). A backend photo is fetched at a size
+bucket near `size` × the screen scale. With no photo, or once the photo fails to load, it draws a
+fallback:
+
+- **`initials`** (the default): up to two initials of `name`, semibold at 0.4 × `size` (fixed: the
+  letters are part of the circle and don't follow Dynamic Type; the name is the accessibility label),
+  on an opaque grey, `avatarFallbackFill` in `theme/colors.ts`. Liquid Glass takes iOS `systemGray5`
+  (`#E5E5EA` light, `#2C2C2E` dark); Material takes M3's `surfaceContainerHighest` (`#D9D9D9` /
+  `#2E2E2E`). The letters take `avatarFallbackInk`, a secondary-label grey fixed per pair because
+  they are about 10pt on a 24pt avatar and need 4.5:1: `#5A5A5F` (5.46:1) and `#9F9FA5` (5.29:1) on
+  Liquid Glass, where iOS `secondaryLabel` would be 3.14:1 on the light grey, and the Graphite
+  `secondaryLabel` on Material (4.89:1 and 6.26:1). `theme/__tests__/colors.test.ts` checks all four.
+  The same pair sits behind a photo while it loads and fills `AvatarGroup`'s "+N" tile. The grey is
+  opaque because avatars overlap in a group, and never the brand violet, which reads as selected and
+  made every circle look alike.
+- **`monogram`**: for a setter, whose name is usually an Aurora username. One letter, or two when
+  the name splits at `_`, `-`, `.`, a space or camelCase (`crimp_lord` → CL, `KilterStudio` → KS).
+  The fill is a top-to-bottom gradient from OKLCH lightness 0.42 to 0.30 at chroma 0.08, and the
+  letters sit at lightness 0.90, 6:1 or better on the lighter end. The hue is one of eight hashed from
+  the name, 35° apart from rose (355°) round to steel blue (235°), skipping the brand violet (~287°).
+  A monogram is artwork: the same in light and dark mode. In a row, work out the hues once with
+  `monogramHueIndexes(names)` and pass each as `monogramHueIndex`, so two neighbours never share a
+  colour (a clash steps half the ring).
+
+The letters, hues and colours live in `@boardsesh/velvet-tokens` (`monogram.ts`), on the shared
+OKLCH maths in `oklch.ts` (hex ↔ OKLCH, gamut mapping by chroma, and `clampOklch` for holding a
+colour to a lightness and chroma window).
+

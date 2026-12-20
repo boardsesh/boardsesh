@@ -57,9 +57,10 @@ type SnackbarMockProps = {
   children?: ReactNode;
   wrapperStyle?: unknown;
   style?: { backgroundColor?: string };
+  action?: { label: string; onPress: () => void };
 };
 vi.mock('react-native-paper', () => ({
-  Snackbar: ({ visible, duration, onDismiss, children, wrapperStyle, style }: SnackbarMockProps) =>
+  Snackbar: ({ visible, duration, onDismiss, children, wrapperStyle, style, action }: SnackbarMockProps) =>
     createElement(
       'div',
       {
@@ -70,6 +71,36 @@ vi.mock('react-native-paper', () => ({
         'data-bg': style?.backgroundColor ?? '',
         onClick: onDismiss,
       },
+      children,
+      action
+        ? createElement(
+            'button',
+            {
+              'data-paper-action': 'true',
+              onClick: (event: { stopPropagation: () => void }) => {
+                event.stopPropagation();
+                action.onPress();
+              },
+            },
+            action.label,
+          )
+        : null,
+    ),
+}));
+
+vi.mock('../PressableSurface', () => ({
+  PressableSurface: ({
+    children,
+    onPress,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    accessibilityLabel?: string;
+  }) =>
+    createElement(
+      'button',
+      { 'data-glass-action': 'true', 'aria-label': accessibilityLabel, onClick: onPress },
       children,
     ),
 }));
@@ -157,7 +188,9 @@ function readToastBottom(container: HTMLElement): number {
     container.querySelector('[data-animated]')?.getAttribute('data-style') ??
     '';
   const match = /"bottom":(-?\d+(?:\.\d+)?)/.exec(style);
-  if (!match) throw new Error(`no bottom in toast style: ${style}`);
+  if (!match) {
+    throw new Error(`no bottom in toast style: ${style}`);
+  }
   return Number(match[1]);
 }
 
@@ -201,22 +234,32 @@ describe('Toast', () => {
         colorScheme === 'dark'
           ? { success: '#34D399', error: '#F87171', warning: '#FBBF24', info: '#A78BFA' }
           : { success: '#047857', error: '#C81E1E', warning: '#B45309', info: '#6D28D9' };
-      const expectedLabel =
-        uiVariant === 'material'
-          ? colorScheme === 'dark'
-            ? '#EDEDED'
-            : '#1A1A1A'
-          : colorScheme === 'dark'
-            ? '#F5F2FB'
-            : '#16111F';
-      const expectedSurface =
-        uiVariant === 'material'
-          ? colorScheme === 'dark'
-            ? '#1E1E1E'
-            : '#FFFFFF'
-          : colorScheme === 'dark'
-            ? '#181225'
-            : '#FFFFFF';
+      const resolveExpectedLabel = () => {
+        if (uiVariant === 'material') {
+          if (colorScheme === 'dark') {
+            return '#EDEDED' as const;
+          }
+          return '#1A1A1A' as const;
+        }
+        if (colorScheme === 'dark') {
+          return '#F5F2FB' as const;
+        }
+        return '#16111F' as const;
+      };
+      const expectedLabel = resolveExpectedLabel();
+      const resolveExpectedSurface = () => {
+        if (uiVariant === 'material') {
+          if (colorScheme === 'dark') {
+            return '#1E1E1E' as const;
+          }
+          return '#FFFFFF' as const;
+        }
+        if (colorScheme === 'dark') {
+          return '#181225' as const;
+        }
+        return '#FFFFFF' as const;
+      };
+      const expectedSurface = resolveExpectedSurface();
       const tintAlpha = colorScheme === 'dark' ? 0.24 : 0.15;
       const cases = [
         { variant: 'success' as const, icon: 'success' },
@@ -318,5 +361,31 @@ describe('Toast', () => {
     vi.advanceTimersByTime(3000);
     expect(onDismiss).toHaveBeenCalledWith('t1');
     vi.useRealTimers();
+  });
+
+  it.each([
+    ['material' as const, '[data-paper-action]'],
+    ['liquidGlass' as const, '[data-glass-action]'],
+  ])('runs the action and closes the toast on %s', (variant, selector) => {
+    ctrl.variant = variant;
+    const onDismiss = vi.fn();
+    const onPress = vi.fn();
+    const { container } = render(
+      <Toast toast={{ ...toast, action: { label: 'Open', onPress } }} onDismiss={onDismiss} />,
+    );
+    const button = container.querySelector(selector) as HTMLElement;
+    expect(button.textContent).toBe('Open');
+    act(() => button.click());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith('t1');
+  });
+
+  it('lets taps through a Material toast with no action', () => {
+    ctrl.variant = 'material';
+    const { container } = render(<Toast toast={toast} onDismiss={() => {}} />);
+    expect(
+      container.querySelector('[data-paper-snackbar]')?.closest('[data-view]')?.getAttribute('data-pointer-events'),
+    ).toBe('none');
+    expect(container.querySelector('[data-paper-action]')).toBeNull();
   });
 });

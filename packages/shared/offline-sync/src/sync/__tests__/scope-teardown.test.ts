@@ -98,7 +98,9 @@ describe('removeBoardScopeData — which rows go', () => {
       await enqueue(db, 'board_climbs', 'create', { uuid: 'unsynced', layoutId: 7 }, 'create', {
         entityKey: climbMutationEntityKey('spray', 'unsynced'),
       });
-      if (status === 'dead_letter') await markDeadLetter(db, (await peekPending(db))[0].id, 'Needs repair');
+      if (status === 'dead_letter') {
+        await markDeadLetter(db, (await peekPending(db))[0].id, 'Needs repair');
+      }
       expect(await hasPendingClimbWritesForScope(db, scope)).toBe(true);
       expect(await hasPendingClimbWritesForScope(db, { ...scope, layoutId: 8 })).toBe(false);
       await expect(removeBoardScopeData({ db, scope, scopeKey: 'spray:7:7', retainedScopes: [] })).rejects.toThrow(
@@ -330,7 +332,9 @@ describe('removeBoardScopeData — markers', () => {
       // The one deliberate exception: the holds index's postings are per LAYOUT,
       // so the teardown clears the whole layout's index and every sibling's
       // watermark, and the sibling rebuilds on its next cycle.
-      if (key === 'holds-index:kilter:1:7') continue;
+      if (key === 'holds-index:kilter:1:7') {
+        continue;
+      }
       const row = await db.getFirstAsync<{ key: string }>('SELECT key FROM sync_meta WHERE key = ?', [key]);
       expect(row, `${key} should survive`).not.toBeNull();
     }

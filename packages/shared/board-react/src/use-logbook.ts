@@ -33,12 +33,18 @@ const clientsWithMarkerGuard = new WeakSet<QueryClient>();
  * whether or not a hook for that board is mounted at the time.
  */
 function ensureMarkerIsRemovedWithRows(queryClient: QueryClient) {
-  if (clientsWithMarkerGuard.has(queryClient)) return;
+  if (clientsWithMarkerGuard.has(queryClient)) {
+    return;
+  }
   clientsWithMarkerGuard.add(queryClient);
   queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== 'removed') return;
+    if (event.type !== 'removed') {
+      return;
+    }
     const [root, removedBoardName, kind] = event.query.queryKey;
-    if (root !== 'logbook' || kind !== 'accumulated') return;
+    if (root !== 'logbook' || kind !== 'accumulated') {
+      return;
+    }
     queryClient.removeQueries({ queryKey: ['logbook', removedBoardName, 'fetched-climb-uuids'], exact: true });
   });
 }
@@ -64,12 +70,17 @@ function fileBatchUnderSingleClimbKeys(
   const entriesByClimb = new Map<string, LogbookEntry[]>();
   for (const entry of batchEntries) {
     const climbEntries = entriesByClimb.get(entry.climb_uuid);
-    if (climbEntries) climbEntries.push(entry);
-    else entriesByClimb.set(entry.climb_uuid, [entry]);
+    if (climbEntries) {
+      climbEntries.push(entry);
+    } else {
+      entriesByClimb.set(entry.climb_uuid, [entry]);
+    }
   }
   for (const uuid of batchUuids) {
     const singleClimbKey = fetchLogbookQueryKey(boardName, [uuid]);
-    if ((queryClient.getQueryState(singleClimbKey)?.dataUpdatedAt ?? 0) > batchUpdatedAt) continue;
+    if ((queryClient.getQueryState(singleClimbKey)?.dataUpdatedAt ?? 0) > batchUpdatedAt) {
+      continue;
+    }
     queryClient.setQueryData<LogbookEntry[]>(singleClimbKey, entriesByClimb.get(uuid) ?? [], {
       updatedAt: batchUpdatedAt,
     });
@@ -160,7 +171,9 @@ export function useLogbook(boardName: BoardName | null, climbUuids: string[]) {
       const uuidsString = typeof queryKey[3] === 'string' ? queryKey[3] : '';
       const uuidsToFetch = uuidsString ? uuidsString.split(',') : [];
 
-      if (uuidsToFetch.length === 0 || !boardName) return [];
+      if (uuidsToFetch.length === 0 || !boardName) {
+        return [];
+      }
 
       const variables: GetTicksQueryVariables = {
         input: {
@@ -172,11 +185,15 @@ export function useLogbook(boardName: BoardName | null, climbUuids: string[]) {
       const entries = transformTicks(response.ticks);
       // One local read for the whole batch, joined by tick uuid. A failure
       // costs the versions, never the rows.
-      if (!readLocalTickRevisions || entries.length === 0) return entries;
+      if (!readLocalTickRevisions || entries.length === 0) {
+        return entries;
+      }
       const missingRevisionUuids = new Set(
         entries.filter((entry) => entry.climb_revision === undefined).map((entry) => entry.uuid),
       );
-      if (missingRevisionUuids.size === 0) return entries;
+      if (missingRevisionUuids.size === 0) {
+        return entries;
+      }
       try {
         // A local response already resolved twins as one ascent. Its grouped
         // version outranks the original row retained as that ascent's UUID.
@@ -207,13 +224,19 @@ export function useLogbook(boardName: BoardName | null, climbUuids: string[]) {
   // every answer, changed or not.
   const { data: batchEntries, dataUpdatedAt: batchUpdatedAt } = fetchQuery;
   useEffect(() => {
-    if (!batchEntries) return;
+    if (!batchEntries) {
+      return;
+    }
     // Reconnect/account cleanup can remove the batch after this render but
     // before passive effects run. Never recreate fetched markers from that
     // retired answer: the live query must still own these rows and timestamp.
     const currentBatch = queryClient.getQueryState(fetchLogbookQueryKey(boardName, newUuids));
-    if (currentBatch?.data !== batchEntries || currentBatch.dataUpdatedAt !== batchUpdatedAt) return;
-    if (batchEntries === lastMergedRef.current && batchUpdatedAt === lastMergedAtRef.current) return;
+    if (currentBatch?.data !== batchEntries || currentBatch.dataUpdatedAt !== batchUpdatedAt) {
+      return;
+    }
+    if (batchEntries === lastMergedRef.current && batchUpdatedAt === lastMergedAtRef.current) {
+      return;
+    }
     lastMergedRef.current = batchEntries;
     lastMergedAtRef.current = batchUpdatedAt;
 
@@ -249,10 +272,14 @@ export function useLogbook(boardName: BoardName | null, climbUuids: string[]) {
   // hook, so it stops reporting the removed marker and fetches again.
   useEffect(() => {
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'removed') return;
+      if (event.type !== 'removed') {
+        return;
+      }
 
       const qk = event.query.queryKey;
-      if (qk[0] !== accumulatedKey[0] || qk[1] !== accumulatedKey[1] || qk[2] !== accumulatedKey[2]) return;
+      if (qk[0] !== accumulatedKey[0] || qk[1] !== accumulatedKey[1] || qk[2] !== accumulatedKey[2]) {
+        return;
+      }
 
       fetchedUuidsRef.current = new Set();
       lastMergedRef.current = undefined;

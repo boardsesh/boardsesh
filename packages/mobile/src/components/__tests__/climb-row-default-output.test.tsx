@@ -200,9 +200,15 @@ const board = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '
 /** What the row draws, in document order: the thumbnail, each text, each glyph, each testID. */
 function outline(container: HTMLElement): string[] {
   return [...container.querySelectorAll('[data-thumbnail], [data-variant], [data-icon], [data-testid]')].map((node) => {
-    if (node.hasAttribute('data-thumbnail')) return 'thumbnail';
-    if (node.hasAttribute('data-icon')) return `icon:${node.getAttribute('data-icon')}`;
-    if (node.hasAttribute('data-testid')) return `#${node.getAttribute('data-testid')}`;
+    if (node.hasAttribute('data-thumbnail')) {
+      return 'thumbnail';
+    }
+    if (node.hasAttribute('data-icon')) {
+      return `icon:${node.getAttribute('data-icon')}`;
+    }
+    if (node.hasAttribute('data-testid')) {
+      return `#${node.getAttribute('data-testid')}`;
+    }
     return `${node.getAttribute('data-variant')}:${node.textContent}`;
   });
 }
@@ -394,7 +400,7 @@ describe('the default climb row', () => {
     expect(queryByTestId('playlist-chips')).toBeNull();
   });
 
-  it('puts a mirror board’s direction lines under the detail line, as before', () => {
+  it('puts a mirror board’s glyph pair under the detail line', () => {
     live.logbook = { logbookByClimbAngle: new Map([['c1:40', [sent, { ...sent, is_mirror: true }]]]) };
 
     const { container } = render(<ClimbListItemContent climb={climb} {...board} boardName="tension" />);
@@ -403,10 +409,11 @@ describe('the default climb row', () => {
       'thumbnail',
       'body:Boulder Problem',
       'footnote:12 sends · 4.5★ · setterx',
+      // The glyph pair: a silent caption2 strut holds the line, then original, mirror marker, mirror.
+      `caption2:\u00A0`,
       'icon:tick.outline',
-      'caption2:mobile.logbook.originalTag',
+      'icon:mirror.fill',
       'icon:tick.outline',
-      'caption2:mobile.logbook.mirroredTag',
       'title3:V4',
     ]);
     const [, textBlock] = [...container.children];

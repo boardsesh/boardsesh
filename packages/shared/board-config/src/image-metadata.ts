@@ -17,6 +17,8 @@ import {
   type MoonBoardLayoutKey,
 } from './moonboard-metadata';
 import { WOODS_GEOMETRY, WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES, woodsSizeIdToDimension } from './woods-metadata';
+import { QUANTUM_SET_ID, QUANTUM_PRODUCT_SIZES } from '@boardsesh/board-constants/quantum';
+import { getQuantumArtworkMetadata } from './quantum-art-projection';
 
 /** Presentation metadata for raster board art and canonical links, without hold geometry. */
 export type BoardImageDetails = {
@@ -44,9 +46,32 @@ export type BoardImageDetailsParams = {
 /** Compute image metadata directly; never loads or computes per-hold placements. */
 export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): BoardImageDetails {
   const { board_name, layout_id, size_id, set_ids } = params;
+  if (board_name === 'quantum') {
+    const artwork = getQuantumArtworkMetadata(layout_id, size_id);
+    if (!artwork || set_ids.length !== 1 || set_ids[0] !== QUANTUM_SET_ID) {
+      throw new Error('Quantum artwork is unavailable for this board configuration');
+    }
+    const size = QUANTUM_PRODUCT_SIZES[size_id]!;
+    return {
+      board_name,
+      layout_id,
+      size_id,
+      set_ids,
+      layout_name: getLayout(board_name, layout_id)?.name,
+      size_name: size.name,
+      size_description: size.description,
+      set_names: ['Default'],
+      boardWidth: artwork.boardWidth,
+      boardHeight: artwork.boardHeight,
+      backgroundImagePaths: [artwork.imageFilename],
+      supportsMirroring: false,
+    };
+  }
   if (board_name === 'moonboard') {
     const layoutEntry = getLayoutById(layout_id);
-    if (!layoutEntry) throw new Error(`MoonBoard layout not found: ${layout_id}`);
+    if (!layoutEntry) {
+      throw new Error(`MoonBoard layout not found: ${layout_id}`);
+    }
     const [layoutKey, layout] = layoutEntry;
     const geometry = getMoonBoardGeometry(layoutKey as MoonBoardLayoutKey);
     const selectedSets = MOONBOARD_SETS[layoutKey as MoonBoardLayoutKey].filter((set) => set_ids.includes(set.id));
@@ -70,7 +95,9 @@ export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): B
   }
   if (board_name === 'woods') {
     const dimension = woodsSizeIdToDimension(size_id);
-    if (!dimension) throw new Error(`Woods board size not found: ${size_id}`);
+    if (!dimension) {
+      throw new Error(`Woods board size not found: ${size_id}`);
+    }
     const geometry = WOODS_GEOMETRY[dimension];
     return {
       board_name,
@@ -98,10 +125,11 @@ export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): B
     new Set(
       set_ids.map((setId) => {
         const image = getImageFilename(boardName, layout_id, size_id, setId);
-        if (!image)
+        if (!image) {
           throw new Error(
             `Could not find image for set_id ${setId} for layout_id: ${layout_id} and size_id: ${size_id}`,
           );
+        }
         return image;
       }),
     ),

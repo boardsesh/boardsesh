@@ -111,8 +111,12 @@ export function playlistEmptyKind(selection: AnyListSelection): PlaylistEmptyKin
     },
     selection.boardFilters,
   );
-  if (hasName && !selection.boardFit && filterCount === 0) return 'noName';
-  if (selection.boardFit && !hasName && filterCount === 0) return 'noBoardFit';
+  if (hasName && !selection.boardFit && filterCount === 0) {
+    return 'noName';
+  }
+  if (selection.boardFit && !hasName && filterCount === 0) {
+    return 'noBoardFit';
+  }
   if (!hasName && !selection.boardFit && filterCount === 1 && flagsToProgress(selection.filters) === 'unsent') {
     return 'allSent';
   }
@@ -125,7 +129,11 @@ export function playlistEmptyKind(selection: AnyListSelection): PlaylistEmptyKin
  * The setter page's "12 of 117" line and its plain request hang on this.
  */
 export function hasActiveSessionFilters(selection: AnyListSelection, defaults: ClimbFilters): boolean {
-  if (selection.boardFit) return true;
-  if (selection.name.trim().length > 0) return true;
+  if (selection.boardFit) {
+    return true;
+  }
+  if (selection.name.trim().length > 0) {
+    return true;
+  }
   return countActiveFilters(selection.filters, selection.boardFilters, defaults) > 0;
 }

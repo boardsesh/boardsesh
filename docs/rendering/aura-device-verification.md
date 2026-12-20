@@ -29,11 +29,11 @@ These are instrumented process high-water measurements, not GPU-memory totals or
 
 Startup callback medians have not improved, and no visible-startup speedup is claimed. Request-ready GPU samples, callback latency and guarded full-art RAF are not all animation frames or physical scanout. The initial and replacement candidates are never pooled. Three sequential pairs without an A/A noise distribution do not establish population performance.
 
-The baseline uses viewport-sized fields; the replacement uses full native fields. The equal-resolution atlas result remains the separate [51-configuration census](aura-atlas-census.md): 114.58 MiB to 54.19 MiB for the reference, with no resolution reduction or larger budget.
+The baseline uses viewport-sized fields; the replacement uses full native fields. The equal-resolution atlas result remains the separate [51-configuration census](gpu-climb-overlay-experiment.md#full-atlas-catalogue-results): 114.58 MiB to 54.19 MiB for the reference, with no resolution reduction or larger budget.
 
 ## Regression found and corrected
 
-The [initial candidate was rejected](aura-device-verification-initial.md): its qualified Pixel FrameTimeline run increased app deadline misses from 10.93% to 31.98% and app-frame P95 from 24.41 to 79.74 ms. Its iPhone request-ready GPU samples also increased. Missing Android photos and the iPhone allocation rejection are preserved separately from accepted measurements.
+The initial candidate was rejected: its qualified Pixel FrameTimeline run increased app deadline misses from 10.93% to 31.98% and app-frame P95 from 24.41 to 79.74 ms. Its iPhone request-ready GPU samples also increased. Missing Android photos and the iPhone allocation rejection from that run were kept out of the accepted measurements.
 
 The replacement computes an immutable active stamp-layer mask once per scene, including later paint passes and annotations. Existing uniform space carries the selected mask; the shader skips entire empty layers. Pixel math, painting order, field resolution, format, the 224-byte descriptor and 144-byte uniform layout are unchanged. No extra geometry preparation is introduced.
 

@@ -40,10 +40,15 @@ session_type` already accommodates inferred solo sessions for later.
 ## Mobile availability and flags
 
 The mobile Connected apps route always shows board account cards for signed-in
-users. Strava is hidden until the `strava-integration` feature flag is enabled;
-static app builds can force it on with `EXPO_PUBLIC_STRAVA_INTEGRATION=true`.
-Connected apps is a root row in Settings with no subtitle, so the flag only hides the Strava card. Apple Health remains device-gated by native
-availability checks.
+users. The Strava card shows for everyone in the native app; the backend's
+`STRAVA_INTEGRATION_ENABLED` switch and the athlete slot cap decide whether
+connecting works. When the backend says no, the card reads "not available yet"
+or "every spot is taken" instead of offering Connect. Connected apps is a root
+row in Settings with no subtitle. Strava connect is native-only until browser
+OAuth return handling exists. Builds from before the in-app flag was removed
+still read the PostHog `strava-integration` flag, so keep it at 100% until those
+binaries age out. Apple Health remains device-gated by
+native availability checks.
 
 ## OAuth connect flow (mobile, cookie-less)
 
@@ -67,7 +72,8 @@ proxies, and browser history. Instead:
 4. The provider redirects to `GET <backend>/integrations/:provider/callback`.
    The handler verifies the state (identity comes from it — no cookies),
    checks the granted scope (`activity:write`, entries trimmed), exchanges
-   the code server-side, encrypts tokens (`@boardsesh/crypto`), and upserts
+   the code server-side, encrypts tokens with `STRAVA_CREDENTIALS_SECRET`
+   (`encryptStravaCredential` in `@boardsesh/crypto`), and upserts
    `integration_credentials`.
 5. Every callback exit 302s to the deep link
    `com.boardsesh.app://integrations/<provider>?status=connected` or
@@ -78,56 +84,185 @@ Signing keys are HKDF-derived from `NEXTAUTH_SECRET` with a purpose-specific
 info string (`state.ts`), domain-separating these tokens from NextAuth
 session tokens without a second deployed secret.
 
-## Upload + claim-based dedupe
+## Personal session exports
 
-Uploads happen in two paths, both through
-`syncPartySessionForUser` (`export-service.ts`):
+Both manual sharing and automatic sharing use `syncPartySessionForUser`.
+They export an ended, explicitly recorded session with at least one exportable
+personal tick. Creator/participant membership and current session visibility are
+checked at request time and again before the worker uploads. The activity and
+card contain only the authenticated climber's visible ticks. Other participants'
+names, notes and totals never enter that snapshot. Private/draft climb details
+follow the same visibility rules as personal Health exports.
 
-- **Auto**: `endSession` fire-and-forgets `autoSyncSessionToIntegrations`,
-  which fans out over every participant × connected provider with
-  `auto_sync_enabled` and an `active` credential.
-- **Manual**: the `syncSessionToIntegration` mutation (summary screen button).
-  Authorization is one atomic query: creator-or-has-tick via an EXISTS
-  subquery on the session SELECT.
+`personal-session-export.ts` builds one immutable snapshot containing the activity
+text and card facts: board, actual start/end duration, sends, flashes, logged
+tries, hardest climb, grade distribution, and an available personal workout
+summary. Since the v2 card it also stores the board's config line and public
+identity, the one featured climb with its frames and render config, the workout
+blocks with a mark per rep, and up to 30 send dots. These fields are optional, so
+a snapshot stored earlier still parses and draws the earlier card; nothing is
+backfilled from the live session. The activity description has no "Logged with
+Boardsesh" line until Strava answers the attribution question in the
+[review packet](./strava-launch.md). The activity uses `RockClimbing`; no GPS, distance, heart rate or calories
+are invented. `start_date_local` uses the recorded IANA timezone, with UTC fallback
+for older sessions. Image/text copy is currently English with dual grade labels.
 
-Auto-sync finds participants from their durable session ticks and builds a
-separate authorized summary for each recipient. Private accounts and sessions
-still export to their own opted-in integration; an anonymous feed or another
-participant's permissions cannot remove them from the export list. Current
-session access is checked before each export. A published climb's details are
-included whoever set it; a draft's details only for its owner.
+Automatic sharing starts **on** for a new link, stamped with the connect time (see
+Admission below). Legacy rows with `auto_sync_enabled` true but no consent timestamp
+stay off. The consent time must precede session end; enabling it later never
+backfills old sessions. Reconnection after token expiry preserves an explicit
+preference but resets that cutoff. Disconnect clears the preference; the next link
+starts on again. The worker
+rechecks connection generation, athlete identity, and consent immediately before
+dispatch, so an old queued job cannot use a replacement connection.
 
-The two paths can race (the share button appears seconds after auto-sync
-starts), so dedupe is a **claim row**, not a SELECT check:
-`integration_exports` has a unique index on
-`(provider, user_id, session_type, session_id)`, and a claim is an
-`INSERT ... ON CONFLICT DO UPDATE SET status='pending' WHERE` the existing row
-is `'error'` (manual retry) or a stale `'pending'` (abandoned upload, >10
-min). Postgres only RETURNING-includes rows actually written, so exactly one
-concurrent caller wins (pinned by a real-Postgres race test in
-`integration-export-claim.test.ts`). A `'success'` row is permanent dedupe; a
-loser returns the blocking row instead of uploading twice. The winner
-resolves provider + credential _before_ claiming so no failure path strands a
-pending row.
+Mobile persists finalization intents for observed session ends, including other
+crew members ending the session and a resumed session found to have ended. A
+provider-level worker processes these independently of the recap screen. It waits
+for local tick/workout writes, including failed outbox entries, before calling
+`finalizeIntegrationSession`. A successful response acknowledges the intent even
+when no connection or opt-in makes it a no-op; transport/server failures retain it
+for retry. This is not a scan or backfill of historical sessions. Manual sharing
+and card preview use the same local-write readiness check.
 
-`start_date_local` is real wall-clock time: `endSession` accepts the device's
-IANA timezone (stored on `board_sessions.timezone`), and the export converts
-the UTC start with `utcIsoToLocalWallClock` (UTC fallback for pre-timezone
-sessions).
+When the last queued tick or workout lands, mobile rechecks readiness immediately.
+Only local waits can be interrupted this way. Remote failures keep their persisted
+retry deadlines. The visible recap checks Boardsesh for an export every second
+for five seconds, then every three seconds for up to 30 seconds total. It pauses
+when offline, backgrounded or off screen. A saved activity opens through
+**View on Strava**. Checking status never sends a request to Strava.
 
-## Token refresh
+## Durable uploads and recovery
 
-`getFreshAccessToken` (`credentials.ts`) refreshes when the token expires
-within 5 minutes, and is concurrency-safe:
+`integration_exports` has a unique key on
+`(provider, user_id, session_type, session_id)`. The export snapshot, destination
+connection generation, and pg-boss `integration-export` job are committed in one
+transaction. Queue payloads contain only the export ID. The `maintenance-delivery`
+worker uses the job framework's attempt fence for every database write. Provider
+HTTP calls run outside database transactions.
 
-- Re-reads the credential row at entry (the caller's row may be stale).
-- Persists rotation behind an optimistic lock on the exact refresh-token
-  ciphertext it read — a concurrent winner's newer tokens are never
-  clobbered.
-- A 400/401 refresh failure re-checks for a concurrent refresher before
-  marking the credential `expired` (the failure may just mean another request
-  already used the rotated token). `expired`/`revoked` credentials require a
-  re-connect; the `integrations` query surfaces that to the UI.
+| API state | Meaning | Available action |
+| --- | --- | --- |
+| `QUEUED` / `UPLOADING` | Accepted / provider request dispatched | Wait; reopening shows persisted state |
+| `SUCCEEDED` | Strava returned an activity ID and it was saved | View on Strava; permanent session dedupe |
+| `FAILED` / `CANCELLED` | Known failure or authorization changed | Explicit retry after fixing the cause |
+| `UNCERTAIN` | Strava may have created the activity | Check Strava; operator reconciliation before retry |
+
+There is no public idempotency key for Strava activity creation. A timeout, network
+error, 5xx, or a lost database commit after dispatch must never trigger a blind
+second create. Recovery keeps the dispatched marker and exposes `UNCERTAIN`.
+Legacy abandoned exports without a safe snapshot also remain uncertain.
+
+A definite 429 rejection can retry through a delayed durable job, honoring
+`Retry-After` (15-minute fallback), with at most five create attempts. Token/access
+read failures before dispatch use the job family's bounded retries. Automatic
+finalization does not reopen an existing failed/cancelled export; retry is an
+explicit user action. The UI polls persisted progress with a bounded timeout.
+
+For an uncertain export, first inspect the **recorded destination athlete's**
+activities and wait until both the durable run and queue attempt are terminal.
+The operator script defaults to a dry run:
+
+```sh
+vp exec tsx packages/backend/src/scripts/integration-export-admin.ts --export-id 42 --activity-id 123
+vp exec tsx packages/backend/src/scripts/integration-export-admin.ts --export-id 42 --absent
+```
+
+Choose exactly one verified outcome. To apply it, append
+`--athlete-id <recorded-athlete-id> --apply`. Linking a confirmed activity makes the
+export succeeded; confirmed absence makes it failed and clears the dispatched
+marker, enabling an explicit retry. The script never calls Strava or enqueues an
+upload. It refuses legacy rows without enough recorded destination/snapshot/run
+information. Do not infer absence from a timeout or a different athlete's feed.
+
+## Summary card
+
+`integrationSessionPreview(sessionId, format)` rechecks the signed-in climber's
+session access, then renders the accepted snapshot if one exists, otherwise a
+fresh personal preview. `format` is `SQUARE` (1080×1080, the default) or `STORY`
+(1080×1920). The response is an authenticated data URL, not a publicly hosted
+session image.
+
+What goes on the card is decided when the snapshot is built
+(`session-card-model.ts` holds the rules, `session-card-facts.ts` the reads):
+
+- **One featured climb** (`selectNotableAscent`): new personal best on that board
+  type, then a project sent at the same climb and angle, then the hardest send
+  (flash, then most tries, then latest wins a tie), then for a session with no
+  sends the most-tried climb. Climbs are matched by canonical uuid through
+  `board_climb_aliases`, and a project's try count includes the earlier
+  sessions. Only ticks whose climb is published, listed, not hidden and visible
+  to a signed-out reader count. When every send is private, nothing is
+  featured. Never more than one climb on the board.
+- **Hardest climb in the activity text** (`publicHardestClimb`): the same
+  featurable rule, because the description is as public as the card. A private
+  climb still counts in the totals and grade list, never by name.
+- **Board identity** (`publicBoardIdentity`): the board's name only when it is
+  public, not unlisted and not deleted, or the climber's own and not deleted. The
+  gym under the same rule, plus the board not hiding its location and the gym
+  public, listed and not deleted. A spray wall an admin hid (`spray_walls.hidden_at`)
+  or deleted says nothing, even to its owner. A board's free-text location is
+  never used. The config line names the board the climber climbed; the art may
+  sit on a bigger size of the same layout.
+- **Workout blocks** (`buildCardWorkoutBlocks`): one mark per rep (send, flash,
+  attempt, unlogged), 4x4 sets padded to their rep count, capped at 30 blocks,
+  60 climbs a block and 24 reps a climb (a plan may ask for 100 a set; the
+  words keep the planned count). A featured climb over 4000 frame characters
+  draws no board rather than part of one. `buildPersonalSessionExport` checks
+  the snapshot against the stored schema before returning it, so a bad one
+  fails while the export can still retry, never on every later read. A failed
+  card read surfaces a fixed message; the database's text stays in `cause`.
+
+`session-card.ts` draws it. The board art comes from the board-render WASM
+pipeline (`renderSessionCardArt` in `services/board-render.ts`), the same aura on
+a dark field as the OG family, inside the shared render semaphore. The card's
+budget is about 5 s: 3 s for the renderer to start, a render slot and the WASM
+pass, then at most 1 s each for the text raster and the PNG encode (85 to 250 ms
+locally). A render that fails, or misses the 3 s, draws the plain panel and
+keeps the card; a job still waiting for its slot at the deadline is cancelled
+before it starts. Only a full render queue fails the card, as
+`extensions.code = SESSION_CARD_BUSY`, which the app shows as "try again in a
+moment". Spray walls and Quantum get a plain panel for now: a spray
+photo fetch can take 8 s and needs the wall's frame correction. Text is SVG drawn
+by librsvg with Noto Sans (installed in the backend image), escaped and fitted by
+measuring it; a long climb name gets an ellipsis, a V-grade never does. Rendering
+fetches no URLs. A snapshot without the v2 fields draws the earlier text-only
+card (centred on a Story canvas).
+
+Mobile previews the actual card and activity text, with a Square / Story picker
+(each shape is its own cached preview). Its system share sheet can
+save/share the PNG; the UI explains how to add it through Strava's Edit Activity
+screen. Temporary image files are cleaned up, including on account changes.
+Closing the share sheet never claims that a photo was attached. Automatic media
+attachment is deliberately absent until Strava grants the applicable partner
+capability. See [the review packet](./strava-launch.md) for the pitch and evidence.
+
+## Token refresh and revocation
+
+`getFreshAccessToken` rereads the current credential before use. Refresh occurs
+within five minutes of expiry, and rotation uses a comparison against the exact
+connection generation and encrypted refresh token. A concurrent refresher's newer
+tokens cannot be overwritten, and a deleted/revoked/replaced credential is never
+replaced with a stale caller copy. Worker refresh writes also use the job fence.
+
+Disconnect disables local token use before bounded, best-effort remote revocation.
+The provider uses `POST /oauth/revoke` with Basic client authentication and a form
+`token`; an empty 200 response is success. Reconnection during an active disconnect
+is blocked to avoid revoking the replacement authorization. Disconnect and confirmed
+provider revocation atomically remove tokens, identity, scopes, activity IDs and
+export snapshot copies. Independently recorded Boardsesh sessions/ticks remain;
+minimal internal export outcomes prevent a reconnect from silently creating a
+second activity. Late worker/admin writes cannot restore purged provider details.
+An already successful export without a retained activity link remains shared.
+
+`GET /integrations/strava/webhook` answers subscription verification only when the
+configured verify token matches. POST bodies are bounded and schema-validated;
+only matching subscription IDs and athlete deauthorization events are queued.
+These notifications are **unsigned**, so an event alone never deletes credentials.
+The `strava-revocation` worker verifies authorization with Strava, first refreshing
+even an expired/error connection. Only confirmed rejection invalidates that same
+connection generation. Queue failure returns 503 rather than acknowledging work
+that was not durably accepted.
 
 ## Apple Health (device-local)
 
@@ -236,7 +371,7 @@ server-side validation agree on missing users, board mismatches, and item counts
    map, enum↔db mapping) and add the value to the GraphQL
    `IntegrationProvider` enum + zod schema (`validation/schemas/
 integrations.ts`), then `vp run codegen`.
-3. The OAuth handlers, claim/dedupe, credential refresh, auto-sync fan-out,
+3. The OAuth handlers, durable queue/dedupe, credential refresh, personal finalization,
    GraphQL surface, and the mobile hooks/registry/UI are provider-generic —
    the mobile side needs a card component, an `INTEGRATIONS` registry entry,
    and i18n strings (every locale in `SUPPORTED_LOCALES`).
@@ -248,9 +383,88 @@ Device-kind integrations (Health Connect) skip all of the server pieces:
 they're an `INTEGRATIONS` entry with `kind: 'device'`, an
 `autoExportOnSessionEnd`, and a native module.
 
-## Environment
+## Admission: open until the slots run out
 
-- `STRAVA_CLIENT_ID` / `STRAVA_CLIENT_SECRET` — from the Strava API app.
-- `BACKEND_PUBLIC_URL` — public backend origin (prod: `https://ws.boardsesh.com`);
-  must match the provider's registered callback domain.
-- `NEXTAUTH_SECRET` — HKDF source for the token signing key (already set).
+Anyone signed in may connect Strava while athlete slots are left. A slot is any
+`integration_credentials` row for the provider whose status is not `revoked`, so a
+disconnect hands its slot back. `getIntegrationAdmission` in
+`integrations/availability.ts` reports, per climber:
+
+- `available: true` and `remainingSlots` while slots are open, and always for a
+  climber who already holds one;
+- `available: false`, `unavailableReason: 'full'`, `remainingSlots: 0` for anyone
+  else once they fill. The app hides its connect prompts and says the spots are
+  taken.
+
+The check runs three times: in the `integrations` query (what the app shows), in
+`createIntegrationOAuthHandoff` (refused with `extensions.code = INTEGRATION_FULL`
+before the climber leaves for Strava) and in the OAuth start handler (redirects
+`reason=capacity_full`). `upsertCredential` counts again under the
+`strava-integration-admission` advisory lock, so two callbacks cannot both take the
+last slot. The loser gets `reason=capacity_full`, and its unused Strava grant is
+revoked because Strava counts every authorised athlete against the app.
+
+**Changing the slot count:** set `STRAVA_ATHLETE_CAPACITY` on the Railway backend
+service (only the backend admits). Use the allowance shown on Strava's API
+dashboard, never the size you have asked for. Slots in use, on the read-only replica:
+
+```sql
+SELECT count(*) FROM integration_credentials WHERE provider = 'strava' AND status <> 'revoked';
+```
+
+**Automatic uploads are the default.** A new coupling (no row yet, a row left by a
+disconnect, or a stuck disconnect whose tokens are gone) starts with
+`autoSyncEnabled = true` when the client passed `autoSyncOnConnect: true` to
+`createIntegrationOAuthHandoff`. Only clients that tell the climber before they
+authorise send it; the flag rides the signed handoff and OAuth state to
+`upsertCredential`. Older app builds, whose copy still says uploads start off, get
+off. Reconnecting an expired or failed connection keeps the climber's choice. The
+consent cutoff still applies: a session that ended before the connect is never uploaded on its own,
+so the summary screen offers to share the session on screen by hand.
+
+## Environment and launch order
+
+| Variable | Purpose / default |
+| --- | --- |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Registered application's credentials; backend and worker |
+| `STRAVA_CREDENTIALS_SECRET` | AES-GCM key for stored Strava tokens; backend and worker, same value on both. Must differ from `AURORA_CREDENTIALS_SECRET` and `MOONBOARD_CREDENTIALS_SECRET`, have no leading or trailing whitespace, and never be the public development value outside `NODE_ENV=development`; any of those closes the integration (`not_configured`) |
+| `BACKEND_PUBLIC_URL` | Public backend origin; callback domain must match Strava registration; backend only |
+| `NEXTAUTH_SECRET` | Existing OAuth handoff/state signing key source; backend only |
+| `STRAVA_INTEGRATION_ENABLED` | Exactly `true` to allow new connections and exports; default closed |
+| `STRAVA_ATHLETE_CAPACITY` | Athlete slots Strava gives the app; defaults to 10 (the dashboard self-upgrade). Backend only. Raise it after Strava approves more |
+| `STRAVA_EXPORTS_ENABLED` | Exactly `true` to create activities; independent stop switch |
+| `STRAVA_WEBHOOK_VERIFY_TOKEN` | Secret used when creating/verifying the webhook subscription |
+| `STRAVA_WEBHOOK_SUBSCRIPTION_ID` | Registered subscription's numeric ID |
+| `BATCH_FAMILIES_DISABLED` | Existing worker switch; neither new family may be disabled for launch |
+
+The backend needs every variable above. The `maintenance-delivery` worker needs
+only `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_CREDENTIALS_SECRET`,
+`STRAVA_INTEGRATION_ENABLED` and `STRAVA_EXPORTS_ENABLED`
+(`getIntegrationWorkerAvailability` in `integrations/availability.ts`). It does not
+need `AURORA_CREDENTIALS_SECRET`, `NEXTAUTH_SECRET` or `BACKEND_PUBLIC_URL`: those
+belong to Aurora sync and the OAuth handshake, which run elsewhere.
+`STRAVA_CREDENTIALS_SECRET` must match on backend and worker, or the worker cannot
+read tokens the backend stored. The switches should match too. The
+webhook verification fields are HTTP-backend-only. Do not copy production
+credentials into clients or this document.
+
+1. Apply the additive database migration and worker grants using the normal
+   migration role. Keep both Strava enable switches false.
+2. Deploy consumers with `integration-export` and `strava-revocation`, then backend
+   producers. Confirm restricted maintenance-role permissions and queue health.
+3. Verify the dashboard's actual capacity and set `STRAVA_ATHLETE_CAPACITY` to it,
+   register callback/webhook, then enable connection and activity creation.
+4. Roll the mobile flag out. Exercise real OAuth, an ended session, local offline
+   writes, card saving, and disconnect/revocation.
+5. For a stop, disable `STRAVA_EXPORTS_ENABLED` on backend and worker; in-flight
+   requests may already have reached Strava. Keep disconnect/webhook handling alive.
+
+No live capacity, OAuth registration, webhook subscription or production secrets
+were verified as part of the implementation. These remain release gates.
+
+The current Strava API base stays `https://www.strava.com/api/v3`. Strava says the
+replacement base becomes available January 4, 2027, and the old base retires
+June 1, 2027. Validate and migrate during that window; changing it now would break
+requests. The supported revoke endpoint and bearer request headers are already
+used. [Strava's dated announcement](https://communityhub.strava.com/insider-journal-9/an-update-to-our-developer-program-13428)
+and [availability FAQ](https://communityhub.strava.com/developers-knowledge-base-14/strava-api-faq-12906).

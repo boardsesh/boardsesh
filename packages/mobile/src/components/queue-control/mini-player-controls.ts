@@ -84,11 +84,8 @@ const PHONE_ACCESSORY_CONTENT_GUTTER = 42;
  */
 export const MATERIAL_MINI_PLAYER_CARD_INSET = 8;
 
-/**
- * Who draws the bar around the row: UIKit's tab-bar accessory platter (iOS 26),
- * or the Material card the JS shell floats above its own tab bar.
- */
-export type MiniPlayerHost = 'nativeAccessory' | 'materialCard';
+/** UIKit's platter, the classic iPhone's frosted bar, or the Material card. */
+export type MiniPlayerHost = 'nativeAccessory' | 'classicAccessory' | 'materialCard';
 
 /**
  * The window width a phone's bar does not get. The card has no content padding
@@ -162,7 +159,9 @@ export function recordRowWidth(
   if (previous === null || previous.layoutKey !== layoutKey) {
     return { layoutKey, widest: measured, latest: measured };
   }
-  if (previous.widest >= measured && previous.latest === measured) return previous;
+  if (previous.widest >= measured && previous.latest === measured) {
+    return previous;
+  }
   return { layoutKey, widest: Math.max(previous.widest, measured), latest: measured };
 }
 
@@ -188,11 +187,12 @@ export function recordRowWidth(
  * scroll.
  */
 export function wideRowCapacityWidth(record: MeasuredRowWidth | null, layoutKey: string): number | null {
-  if (record === null) return null;
+  if (record === null) {
+    return null;
+  }
   return record.layoutKey === layoutKey ? record.widest : record.latest;
 }
 
-/** How the bar is drawn right now. */
 /** Everything in the row that is not the name or a slot: insets, the artwork and its gap, the label padding. */
 export function accessoryWidthBesideName(geometry: AccessoryPlatterGeometry, hasThumbnail: boolean): number {
   return (
@@ -204,6 +204,7 @@ export function accessoryWidthBesideName(geometry: AccessoryPlatterGeometry, has
 }
 
 export type MiniPlayerBarShape = {
+  host?: MiniPlayerHost;
   placement: 'regular' | 'inline';
   /** Regular capacity width, or a live measured width for rails/wide layouts. */
   rowWidth: number | null;
@@ -217,26 +218,26 @@ export type MiniPlayerBarShape = {
 const UNMEASURED_WIDE_SLOTS = 99;
 
 /**
- * How many 44pt controls the bar holds.
- *
- * - Inline (the tab bar minimized) holds one, as Music's MiniPlayer drops its
- *   controls there (WWDC25 "Build a UIKit app with the new design").
- * - An iPhone holds as many as fit beside a 140pt name, three at most, Board
- *   light and Log included: three at 360pt, two at 333pt, one on the Duo's
- *   closed display and a 320pt Display Zoom iPhone.
- * - iPad and the open Duo hold as many as fit beside a 160pt name, which is
- *   every button the climber has on. The slots sit at one even pitch, as on
- *   Music's bar (#7048).
- * - Before the first layout the row guesses the answer most bars measure (three
- *   on an iPhone, everything when wide), so the common bar never redraws on its
- *   first measurement: UIKit snapshots the platter, and a redraw then is the
- *   doubled-text case.
+ * The minimized bar holds one control. Phones allow up to three beside a
+ * 140pt name. Wide bars reserve 160pt for the name (#7048), except that
+ * the native menu can use the phone minimum beside Board light and Log.
+ * Before layout, guess the usual count to avoid doubled text when UIKit
+ * snapshots the platter during a redraw.
  */
-export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide }: MiniPlayerBarShape): number {
-  if (placement === 'inline') return 1;
-  if (rowWidth === null) return wide ? UNMEASURED_WIDE_SLOTS : PHONE_MINI_PLAYER_MAX_SLOTS;
+export function miniPlayerSlotCount({ placement, rowWidth, widthBesideName, wide, host }: MiniPlayerBarShape): number {
+  if (placement === 'inline') {
+    return 1;
+  }
+  if (rowWidth === null) {
+    return wide ? UNMEASURED_WIDE_SLOTS : PHONE_MINI_PLAYER_MAX_SLOTS;
+  }
   const nameFloor = wide ? ACCESSORY_MIN_NAME_WIDTH : PHONE_ACCESSORY_MIN_NAME_WIDTH;
   const fit = Math.max(1, Math.floor((rowWidth - widthBesideName - nameFloor) / ACCESSORY_SLOT_WIDTH));
+  // A 375pt iPad window can measure 375pt on mount but only 355pt after resizing.
+  const nameWithMenu = rowWidth - widthBesideName - 3 * ACCESSORY_SLOT_WIDTH;
+  if (wide && host === 'nativeAccessory' && fit === 2 && nameWithMenu >= PHONE_ACCESSORY_MIN_NAME_WIDTH) {
+    return 3;
+  }
   return wide ? fit : Math.min(PHONE_MINI_PLAYER_MAX_SLOTS, fit);
 }
 
@@ -444,7 +445,9 @@ export function resolveMiniPlayerControls({
   // Beside a player the player's own, larger Fell / Sent sit next to the climb,
   // so the bar shows none: one pair on screen (#7000).
   if (workoutOutcome && paneMode !== 'mirror') {
-    if (slotCount <= 1) return { leading: [], workout: ['sent'], more: false, wallDisplay: false, trailing: [] };
+    if (slotCount <= 1) {
+      return { leading: [], workout: ['sent'], more: false, wallDisplay: false, trailing: [] };
+    }
     // With no board bound the bulb draws nothing, so the tick keeps its slot.
     const fixed: ('lightbulb' | 'log')[] = bulbAvailable && bulbShown ? ['lightbulb', 'log'] : ['log'];
     const trailing = fixed.slice(0, slotCount - 2);
@@ -457,12 +460,16 @@ export function resolveMiniPlayerControls({
       trailing,
     };
   }
-  const trailing: ('lightbulb' | 'log')[] =
-    slotCount <= 1
-      ? [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log']
-      : bulbShown
-        ? ['lightbulb', 'log']
-        : ['log'];
+  const resolveTrailing = (): ('lightbulb' | 'log')[] => {
+    if (slotCount <= 1) {
+      return [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log'];
+    }
+    if (bulbShown) {
+      return ['lightbulb', 'log'];
+    }
+    return ['log'];
+  };
+  const trailing: ('lightbulb' | 'log')[] = resolveTrailing();
   const more = offersMore && slotCount > trailing.length;
   const room = Math.max(0, slotCount - trailing.length - (more ? 1 : 0));
   const canClaim = (buttonId: MiniPlayerButtonId) =>
@@ -494,7 +501,9 @@ export function trailingSlotFrame(
   shown: (slot: TrailingControlSlot) => boolean,
 ): { slotsShown: number; trailingShift: number } {
   const shownIndices = slots.flatMap((slot, index) => (shown(slot) ? [index] : []));
-  if (shownIndices.length === 0) return { slotsShown: 0, trailingShift: 0 };
+  if (shownIndices.length === 0) {
+    return { slotsShown: 0, trailingShift: 0 };
+  }
   const first = shownIndices[0];
   const last = shownIndices[shownIndices.length - 1];
   return { slotsShown: last - first + 1, trailingShift: slots.length - 1 - last };
@@ -523,7 +532,9 @@ export function miniPlayerPaneMode({
   isTablet: boolean;
   playerRouteUp: boolean;
 }): MiniPlayerPaneMode {
-  if (phoneSplit) return paneTaken ? 'none' : 'mirror';
+  if (phoneSplit) {
+    return paneTaken ? 'none' : 'mirror';
+  }
   return isTablet && playerRouteUp ? 'mirror' : 'none';
 }
 
@@ -545,6 +556,8 @@ export function playerMirroredByMiniPlayer({
   isTablet: boolean;
   isPane: boolean;
 }): boolean {
-  if (home !== 'nativeAccessory') return false;
+  if (home !== 'nativeAccessory') {
+    return false;
+  }
   return phoneSplit ? isPane : isTablet && !isPane;
 }

@@ -43,6 +43,7 @@ type RawSelectResult = {
   userId: string | null;
   name: string | null;
   frames: string | null;
+  controller_route_uuid: string | null;
   is_draft: boolean | null;
   is_hidden: boolean | null;
   angle: number | null;
@@ -83,7 +84,9 @@ type RawSelectResult = {
 // difficulty_id arrives as a string like "15" from the driver; coerce to an integer
 // for the GRADE_MAP lookup instead of relying on JS object-key coercion.
 function toIntegerOrNull(value: number | string | null): number | null {
-  if (value === null || value === undefined) return null;
+  if (value === null || value === undefined) {
+    return null;
+  }
   const numeric = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(numeric) ? Math.round(numeric) : null;
 }
@@ -101,6 +104,7 @@ function mapResultToClimbRow(result: RawSelectResult, params: BoardRouteParams, 
     userId: result.userId ?? null,
     name: result.name || '',
     frames: result.frames || '',
+    controllerRouteUuid: result.controller_route_uuid ?? null,
     // The search is scoped to one board + layout (the WHERE filter), so every
     // row belongs to it — stamp from the route params like `angle`. Lets the
     // queue's BLE spill guard tell a climb set for another board apart.
@@ -149,13 +153,19 @@ export type StatsDrivenSort = 'ascents' | 'quality';
 export { MAX_SEARCH_PAGE };
 
 export function clampSearchPage(page: number | undefined): number {
-  if (!Number.isFinite(page)) return 0;
+  if (!Number.isFinite(page)) {
+    return 0;
+  }
   return Math.min(Math.max(Math.trunc(page as number), 0), MAX_SEARCH_PAGE);
 }
 
 export function getStatsDrivenSort(sortBy: string, sortOrder: 'asc' | 'desc'): StatsDrivenSort | null {
-  if (sortOrder !== 'desc') return null;
-  if (sortBy === 'ascents' || sortBy === 'quality') return sortBy;
+  if (sortOrder !== 'desc') {
+    return null;
+  }
+  if (sortBy === 'ascents' || sortBy === 'quality') {
+    return sortBy;
+  }
   return null;
 }
 
@@ -322,27 +332,39 @@ export function chooseSearchPath(input: {
   routesOnly: boolean;
   hasStatsFilters: boolean;
 }): SearchPath {
-  if (!input.statsDrivenSort) return 'standard-only';
+  if (!input.statsDrivenSort) {
+    return 'standard-only';
+  }
   // Before every other branch, and in particular before the hasStatsFilters one
   // below: a grade or ascent filter under cross-angle is evaluated against the
   // effective row, which only the LEFT JOIN path can see. Routing it to
   // stats-driven-only would keep the bug alive behind exactly the filters a
   // climber reaches for when the unfiltered list looks too short.
-  if (input.crossAngle) return 'standard-only';
-  if (input.isDraftsQuery) return 'standard-only';
-  if (input.projectsOnly) return 'standard-only';
+  if (input.crossAngle) {
+    return 'standard-only';
+  }
+  if (input.isDraftsQuery) {
+    return 'standard-only';
+  }
+  if (input.projectsOnly) {
+    return 'standard-only';
+  }
   // Routes (frames_count > 1) are a small, frequently-unclimbed set. The
   // stats-driven path INNER JOINs board_climb_stats at the angle, which drops
   // routes with no stats row — the count query still counts them, so the list
   // comes back empty while the count says e.g. 66. Force the LEFT JOIN path so
   // unclimbed routes surface; the tiny routes dataset makes the index plan moot.
-  if (input.routesOnly) return 'standard-only';
+  if (input.routesOnly) {
+    return 'standard-only';
+  }
   // Stats filters that genuinely require a real board_climb_stats row (minAscents,
   // quality, accuracy, benchmarks — NOT grade range, see the doc comment above)
   // exclude stats-less climbs from the LEFT JOIN path too, so a fallback would
   // return nothing new and just double the query count. countClimbs applies the
   // same conditions, so the count and the list already agree on this branch.
-  if (input.hasStatsFilters) return 'stats-driven-only';
+  if (input.hasStatsFilters) {
+    return 'stats-driven-only';
+  }
   return 'stats-driven-with-fallback';
 }
 
@@ -426,6 +448,7 @@ export function statsDrivenClimbFields() {
     userId: boardClimbs.userId,
     name: boardClimbs.name,
     frames: boardClimbs.frames,
+    controller_route_uuid: boardClimbs.controllerRouteUuid,
     is_draft: boardClimbs.isDraft,
     // Carried, never filtered on, in the SELECT: the row can reach a surface
     // that legitimately shows a hidden climb (a by-name search) and the client
@@ -556,6 +579,7 @@ async function joinGradesToRankedPage(
       userId: rankedPage.userId,
       name: rankedPage.name,
       frames: rankedPage.frames,
+      controller_route_uuid: rankedPage.controller_route_uuid,
       is_draft: rankedPage.is_draft,
       is_hidden: rankedPage.is_hidden,
       angle: rankedPage.angle,
@@ -576,7 +600,6 @@ async function joinGradesToRankedPage(
       missing_hold_count: rankedPage.missing_hold_count,
       revision_number: rankedPage.revision_number,
       holds_revision_number: rankedPage.holds_revision_number,
-      // Boardsesh grade at the searched angle, for the page's rows only.
       boardsesh_difficulty: sql<
         number | null
       >`COALESCE(${boardClimbGrades.universalGrade}, ${boardClimbGrades.localGrade})`,
@@ -710,7 +733,9 @@ async function popularitySearch(
     const walk = await withSerialPlan(db, (tx) =>
       runPopularityWalk(tx, params, filters, statsRowConditions, copyConditions, page, pageSize),
     );
-    if (walk.hasMore) return walk;
+    if (walk.hasMore) {
+      return walk;
+    }
   }
 
   return standardSearch(db, params, searchParams, filters, 'popular', 'desc', false, page, pageSize, false, {
@@ -983,6 +1008,7 @@ async function runStandardSearch(
     userId: boardClimbs.userId,
     name: boardClimbs.name,
     frames: boardClimbs.frames,
+    controller_route_uuid: boardClimbs.controllerRouteUuid,
     is_draft: boardClimbs.isDraft,
     // Carried, never filtered on, in the SELECT: the row can reach a surface
     // that legitimately shows a hidden climb (a by-name search) and the client

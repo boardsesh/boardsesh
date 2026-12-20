@@ -49,7 +49,9 @@ function sqlToString<T>(fragment: SQL<T>): string {
       }
       if (chunk && typeof chunk === 'object' && 'value' in chunk) {
         const value = (chunk as { value: unknown }).value;
-        if (Array.isArray(value)) return value.join('');
+        if (Array.isArray(value)) {
+          return value.join('');
+        }
         return String(value);
       }
       if (chunk && typeof chunk === 'object' && 'name' in chunk) {
@@ -203,25 +205,20 @@ void describe('createClimbFilters: zone modes', () => {
     assert.match(rendered, /JOIN\s+zone_bp/);
     assert.match(rendered, /zone_bp\.hole_id\s*=\s*zone_ch\.hold_id/);
     assert.match(rendered, /MOD\(\(zone_bp\.hole_id - 1\), 11\)/);
-    assert.match(rendered, /1\.1 \+/);
-    // Loose on the trailing digits: the vertical origin is computed in floating
-    // point (18 * 0.94 renders as 16.919999999999998), so pinning it exactly
-    // asserts the formatter rather than the calibration.
-    assert.match(rendered, /16\.9\d* -/);
+    // The calibrated numbers themselves are checked against the client's zone
+    // frame, cell by cell, in moonboard-zone-coordinates.test.ts.
     assert.doesNotMatch(rendered, /zone_bh\.x\s*>?=/);
     assert.doesNotMatch(rendered, /zone_bh\.y\s*>?=/);
     assert.doesNotMatch(rendered, /zone_bp\.set_id IN/);
   });
 
-  void it('uses Mini MoonBoard calibration for Mini anyHold zones', () => {
+  void it('uses the Mini MoonBoard grid for Mini anyHold zones', () => {
     const filters = createClimbFilters(
       { board_name: 'moonboard', layout_id: 6, size_id: 1, set_ids: [], angle: 40 },
       { zoneBox, zoneMode: 'anyHold' },
     );
 
     const rendered = sqlToString(filters.zoneConditions[0]);
-    assert.match(rendered, /1\.1517 \+/);
-    assert.match(rendered, /11\.04\d* -/);
     assert.match(rendered, /12 - \(FLOOR/);
   });
 
@@ -1286,5 +1283,42 @@ void describe('createClimbFilters: climbs retired by a full reset', () => {
     assert.equal(normalizeHoldIntegrity('ANY'), 'any');
     assert.equal(normalizeHoldIntegrity(undefined), undefined);
     assert.equal(mapSearchInputToParams({ holdIntegrity: 'ANY' }).holdIntegrity, 'any');
+  });
+});
+
+void describe('createClimbFilters: Quantum occupied-layer overlap', () => {
+  const quantumParams: BoardRouteParams = {
+    board_name: 'quantum',
+    layout_id: 9101,
+    size_id: 9201,
+    set_ids: [1],
+    angle: 0,
+  };
+
+  void it('adds one correlated hold-count condition before every query path consumes the WHERE array', () => {
+    const baseline = createClimbFilters(quantumParams, {}).getClimbWhereConditions();
+    const filtered = createClimbFilters(quantumParams, {
+      occupiedPlacementIds: [0, 12, 91],
+      maxOccupiedOverlap: 1,
+    }).getClimbWhereConditions();
+
+    assert.equal(filtered.length, baseline.length + 1);
+    const rendered = filtered.map(sqlToString).join(' || ');
+    assert.match(rendered, /COUNT\(DISTINCT/i);
+    assert.match(rendered, /FROM/);
+    assert.match(rendered, /hold_id/);
+    assert.match(rendered, /<=/);
+  });
+
+  void it('fails open when geometry is unknown and ignores the option on non-Quantum boards', () => {
+    const baseline = createClimbFilters(quantumParams, {}).getClimbWhereConditions().length;
+    assert.equal(
+      createClimbFilters(quantumParams, { maxOccupiedOverlap: 0 }).getClimbWhereConditions().length,
+      baseline,
+    );
+    assert.equal(
+      createClimbFilters(params, { occupiedPlacementIds: [1], maxOccupiedOverlap: 0 }).getClimbWhereConditions().length,
+      createClimbFilters(params, {}).getClimbWhereConditions().length,
+    );
   });
 });

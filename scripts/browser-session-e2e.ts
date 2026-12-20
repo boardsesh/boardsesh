@@ -86,7 +86,9 @@ async function main(): Promise<number> {
     process.env.BROWSER_SESSION_E2E_WWW = 'production';
   }
   const grep = process.env.BROWSER_SESSION_E2E_GREP;
-  if (grep) extraArguments.push(`--grep=${grep}`);
+  if (grep) {
+    extraArguments.push(`--grep=${grep}`);
+  }
   buildExport();
   return runPlaywright(extraArguments);
 }

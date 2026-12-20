@@ -60,7 +60,7 @@ the scopes the climber saw on the consent screen.
 
 | Scope | Grants | Milestone |
 | --- | --- | --- |
-| `logbook:read` | Every tick the climber has logged on any board: date, climb, board type and layout, angle, status, attempts, grades, stars, their comment. Includes ticks whose Boardsesh audience is "only me" | 1 |
+| `logbook:read` | Every tick the climber has logged on any board: date, climb, board type and layout, angle, status, attempts, grades, stars, their comment. Includes ticks whose Boardsesh audience is "only me". Also an image of each tick's climb with the Boardsesh credit (`GET /v1/logbook/images`, behind the `partner-climb-images` flag and the image terms) | 1; images later |
 | `sessions:read` | Together with `logbook:read`, completed non-permanent sessions, private recaps, recorded duration and the climber's full completed workouts, including workouts supplied by other partners | Session sync |
 | `profile:read` | The climber's display name and avatar URL | 1 |
 | `workouts:write` | Create and cancel planned workouts for the climber | 3 |
@@ -200,6 +200,10 @@ effect on the next request. These lifetimes are configured and tested, not
 inferred from library defaults. Refresh requires explicit `offline_access`;
 it remains usable after an ordinary first-party sign-out. The acceptance
 tests cover rotating refresh tokens after 90 days of continuous use.
+
+The separate [hosted gym MCP resource](hosted-gym-mcp.md) gives authorization
+codes five minutes for remote assistant sign-in. Its PKCE, single-use and
+connection-revocation checks use the same authority.
 
 RFC 7009 token revocation and disconnect are different operations. Revoking
 an opaque access token removes that token; its refresh credential may still
@@ -507,6 +511,13 @@ Availability is protected before any transaction opens:
   may hold at most 8 of the shared `/v1` lane's 18 places (2 running, 16 waiting);
   past that its requests wait in an overflow lane with one of the two permits and 13
   places, at most 8 of them its own (below).
+- Once a bearer names its app, that app's heavy `/v1` reads (workout list and
+  read, session read, logbook page) run one at a time per instance, so an app
+  calling from many addresses never holds both `/v1` permits. Waiting turns
+  rotate across the app's connections (3 in flight per connection, 64 waiting
+  per app, 5 seconds each, then `503`), and a read waiting for its turn holds
+  no permit. Applied as `PARTNER_API_LIMITS_MODE` says: `observe` (the default)
+  only logs (`docs/integrations/partner-workouts-internal.md`).
 - Discovery and a signed-out authorize take no transaction.
 - Rate limits use the table under Operations and run first. Per-connection refresh
   and the app limits never reach a lock. The first replay of a spent code closes
@@ -603,7 +614,13 @@ For `/v1`, in this order:
    does not stop is a sender holding many /48s (one /32 is 65,536 of them), each
    keeping one request waiting: 18 such addresses fill the shared lane with no
    address larger than a newcomer. That is the same "many addresses" class as
-   the token endpoint's per-address limits, for a Cloudflare rule.
+   the token endpoint's per-address limits. The Cloudflare flood rule
+   ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)), held
+   back until the zone is on Pro, caps each address at 15,000 requests a minute
+   on `api.boardsesh.com` once live, which stops a few machines flooding the
+   host before it reaches Railway. It cannot stop
+   this case either: each /48 sends only a few requests a second. Counting by
+   network needs Cloudflare Enterprise.
 
    Cloudflare Workers count by zone, the same `getPartnerLimitIdentity` key as
    the OAuth routes: each zone is its own address here, with its own 8 shared and
@@ -830,7 +847,8 @@ checks as the post, without spending it:
     "privacyPolicyUrl": "https://…",
     "termsUrl": null,
     "publisherName": "Sequence Climbing Ltd",
-    "redirectHost": "com.example.app"
+    "redirectHost": null,
+    "redirectScheme": "com.example.app"
   },
   "scopes": [{ "scope": "profile:read", "includesOnlyMeTicks": false }],
   "reconnect": false,
@@ -848,6 +866,20 @@ developer's own, not something a climber should see. `publisherName` is the
 publisher the developer typed at registration (`oauth_app_policy.publisher_name`),
 and `null` for an app registered before that column existed; the screen then shows
 no "Made by" line, with nothing in its place.
+
+`redirectHost` and `redirectScheme` say where the browser goes after the answer,
+and at most one is set (`redirectTarget` in `auth/partner/consent.ts`). An
+`https:` or loopback `http:` redirect gives its host ("you go back to
+app.example.com"). Any other redirect gives only the native app's scheme ("you go
+back to the app (com.example.app)"), never a host: a private-use scheme can carry
+any host at all, so `com.example.app://www.boardsesh.com/cb` would otherwise read as
+going back to Boardsesh. Registration refuses a host on a private-use scheme now
+(below), but an app registered earlier keeps the URI it has.
+
+Consent refuses an app as suspended (`app_suspended`) when `oauth_client.disabled`
+is set or its policy row says suspended (`oauth_app_policy.suspended_at`, or
+`oauth_mcp_client_policy.suspended_at` for an assistant). A suspension writes both;
+either alone is enough.
 
 **Refusals on both consent routes.** Each is `{ "error": "<code>",
 "error_description": "<English text>" }` with `cache-control: no-store`. Switch on
@@ -936,6 +968,32 @@ before launch rather than assuming a configuration switch exists.
 - The registered-origin cache is invalidated on app edits/deletion; generic
   error responses cannot become a token-existence oracle. Credentialed
   login/consent requests use only the exact first-party origin allowlist.
+- The cache (`auth/partner/registered-origins.ts`) refreshes at most once a
+  minute per instance, one refresh at a time, and an anonymous preflight is what
+  triggers it. Postgres works out the origins with
+  `partner_https_redirect_origins(redirect_uris)` (the
+  `partner_redirect_origin_index` migration), so a refresh moves (app, origin)
+  pairs, never whole URIs. The function writes each origin
+  as a browser's `Origin` header does (lower case, no `:443`, with its
+  search_path pinned to `pg_catalog`), and the cache reads both the snapshot and
+  the asked origin through the same URL parser, so a snapshot hit and an indexed
+  lookup always agree, even for a URI stored before registration wrote URIs in
+  parser form. Only live developer-registered
+  apps count: an assistant known by a client metadata document
+  (`client_discovery_id = 'cimd'`) calls the token endpoint from its own servers
+  and can be created by anyone who publishes a document, so it never earns CORS;
+  a suspended app (disabled, or suspended on its policy row) is out too.
+  Redirect URIs are capped at 512 characters at registration.
+- A snapshot holds at most 20,000 pairs, 2,000 apps with every URI on its own
+  origin. Apps with a climber connected come first, then the oldest, so a flood
+  of new apps cannot push out the ones people use. Past the limit the refresh
+  logs an error, and an origin the snapshot lacks is looked up on its own: one
+  query on the GIN index over `partner_https_redirect_origins`, by origin (or by
+  origin and client for a success response), its yes or no kept for a minute, at
+  most 10,000 answers kept and eight lookups at once (past that it reads as
+  unregistered, so CORS fails closed). While the snapshot is complete, a miss is a
+  no without a query. At 8 apps and 10 URIs (December 2026) a refresh moves a few
+  hundred bytes; at 2,000 apps of 10 origins of 260 characters, about 5 MB.
 
 ### Storage and ownership
 
@@ -1261,8 +1319,23 @@ Chromium and desktop WebKit.
 
 #### End-to-end journey
 
-`packages/web/partner-oauth-e2e/` (#6981 F18) runs seven journeys in each of
-Chromium and desktop WebKit, on the real www pages and the real backend. The
+The canonical session run starts a fresh Docker Compose PostgreSQL and Redis
+project on loopback. It seeds the accounts, prepares the credential-writer
+LOGIN and email reservations, and starts www and the backend in first-party
+Better Auth mode with partner registration in allowlist mode. Chromium and
+WebKit sign in through the password form and remove the legacy rollback cookie.
+The public PKCE client then requests a grant, reads the climber's own logbook,
+refreshes its token and disconnects. The edge handles the production hostnames
+locally. The run removes its service containers and volume at teardown.
+
+From `packages/web`, run
+`vp exec playwright test --config=playwright.partner-oauth-canonical.config.ts`.
+
+`packages/web/partner-oauth-e2e/` (#6981 F18) runs in two passes, one per
+`PARTNER_OAUTH_MODE`, each with its own backend and www (a server reads its mode
+once, at startup). The `allowlist` pass, production's mode today, runs seven
+journeys in each of Chromium and desktop WebKit; the `open` pass runs one more
+in Chromium (below). Both run on the real www pages and the real backend. The
 original public native app journey exercises the logbook and Connected apps UI:
 
 1. A developer signs in on www and registers a public native app with a loopback
@@ -1284,11 +1357,42 @@ original public native app journey exercises the logbook and Connected apps UI:
    mutation with their own session. The app's next call gets `401 invalid_token`
    and its refresh `invalid_grant`.
 
+The `open` pass (`playwright.partner-oauth-open.config.ts`,
+`open-registration.spec.ts`) starts both servers with `PARTNER_OAUTH_MODE=open`
+and `FEATURE_FLAG_OVERRIDES=developer-console=false`, so any page or operation
+that still asked the flag would refuse. Its developer is a fresh account nobody
+invited, with the legacy `emailVerified` stamp set:
+
+1. `/developers/terms` and `/developers/apps` render for them. The console shows
+   the email-proof panel with their address and no registration button.
+2. `createOAuthClient`, sent straight from the page, answers `FORBIDDEN` with
+   reason `EMAIL_NOT_VERIFIED`: before the proof email is requested, and again
+   after it is requested but not confirmed.
+3. "Send confirmation email" goes through the backend's own mail transport to a
+   local SMTP server (`mail-sink.ts`, on 127.0.0.1, no TLS or AUTH offered). The
+   spec reads the message's text part, as the developer would, and finds one
+   link: `https://www.boardsesh.com/developers/apps/verify-email#token=` and a
+   43-character token.
+4. The climber, signed in in another browser, opens that link and presses
+   Confirm: refused, "belongs to another account". The developer opens it, the
+   page drops the token from the address bar, and Confirm verifies.
+5. The developer registers a public native app through the console form (type,
+   client type, redirect URI, terms checkbox) against the shipped terms version.
+   The reply has no secret, and the secret dialog says why.
+6. The climber connects the app on `/oauth/sign-in` and the consent screen, the
+   app exchanges its code with PKCE and reads `/v1/me`, and the climber
+   disconnects it in Connected apps. The app's next call gets
+   `401 invalid_token`.
+
 CI runs it in `.github/workflows/partner-oauth-e2e.yml`: nightly at 16:47 UTC
 (a red nightly posts to the Discord deploy channel), on a manual dispatch, and on
-a pull request only when partner OAuth code or this spec changes. The report and,
-on failure, the server logs are uploaded as artifacts. It covers the public
-native app journey plus six qualification cases in each engine:
+a pull request only when partner OAuth code or this spec changes. One task,
+`vp run test:e2e:partner-oauth` (`scripts/partner-oauth-e2e.ts`), runs the
+`allowlist` pass and then the `open` pass. Both always run, extra arguments
+(`-- --trace off`, `-- --grep …`) reach both, and the task fails if either
+pass does. Both reports and, on failure, both passes' server logs
+are uploaded as artifacts. The `allowlist` pass covers the public native app
+journey plus six qualification cases in each engine:
 
 - With the climber's real browser scripts held, sign-in has disabled controls
   and no native form owner. Physical click/typing/Enter and a programmatic
@@ -1310,6 +1414,16 @@ native app journey plus six qualification cases in each engine:
   not reliably expose unsupported private-scheme navigation responses, so both
   engines use this explicit HTTP contract check. This proves no browser/OS
   private-scheme launch.
+  The fixed GET reads the existing page's public user agent before navigation,
+  uses that context's cookies, and owns only its loopback proxy connection and
+  HTTP/decode work. Its 20-second absolute budget begins before cookie lookup;
+  it joins raw TCP close, connector callbacks, dispatcher destruction and stream
+  work before returning. An already issued browser cookie command remains owned
+  by its caller, and the helper never closes the browser context. The public
+  target TLS connector and header-time cookie writes retain the installed
+  engine contract. This check covers the current context without user-agent
+  overrides; it does not establish a CI failure's cause or observe internal
+  engine processes and opaque TLS timers.
 - A native loopback registration accepts its callback's selected port, while a
   changed path and an unregistered HTTPS target end at the issuer's 400
   `invalid_redirect` page without state or code. The real registration mutation
@@ -1329,17 +1443,31 @@ projects, assertions, retries and timeouts matched CI. The disposable local
 Postgres fixture had all 328 migrations, with its own Redis and no live partner
 or production calls. This is desktop engine evidence, not real iOS Safari.
 
+A local run on 2026-12-02 (macOS, `vp run test:e2e:partner-oauth`, the shared
+dev database, warm `next dev` caches) passed the `allowlist` pass 14/14 in 1.3
+minutes and the `open` pass 1/1 in 26 seconds, its own stack start included.
+
 Run it with `vp run db:up` once, then `vp run test:e2e:partner-oauth`, with both
 Playwright browsers installed. The first run waits for `next dev` to compile the
-pages. It writes 28 accounts (one developer/climber pair per scenario and engine) with
-`partner-e2e-` ids and
-`@example.invalid` emails to the dev database and deletes them at the end
-(`PARTNER_OAUTH_E2E_KEEP_DATA=1` keeps them). Server logs land in
-`packages/web/test-results/partner-oauth/`.
+pages. It writes 30 accounts (one developer/climber pair per scenario and engine:
+28 in the `allowlist` pass, 2 in the `open` pass) with `partner-e2e-` ids and
+`@example.invalid` emails to the dev database and deletes them at the end of
+each pass (`PARTNER_OAUTH_E2E_KEEP_DATA=1` keeps them). The `open` pass's
+developer gets `@partner-e2e.test` instead, because the backend refuses to mail
+`.invalid`; `.test` is reserved and resolves nowhere, and the only SMTP server
+that pass's backend knows is the local sink. Server logs land in
+`packages/web/test-results/partner-oauth/` and
+`packages/web/test-results/partner-oauth-open/`. To run one pass, call
+`vp exec playwright test --config=playwright.partner-oauth.config.ts` (or
+`-open.config.ts`) from `packages/web`.
 
-How it fits together. The global setup starts `packages/backend/src/index.ts` and
-`next dev`, both with `PARTNER_OAUTH_MODE=allowlist` and one shared
-`NEXTAUTH_SECRET`, and gives www `NEXTAUTH_URL=https://www.boardsesh.com`, so
+How it fits together. The global setup reads the pass's mode from its config's
+`metadata.partnerOAuthMode` and starts `packages/backend/src/index.ts` and
+`next dev`, both with that `PARTNER_OAUTH_MODE` and one shared
+`NEXTAUTH_SECRET`. In `allowlist` the backend's `FEATURE_FLAG_OVERRIDES` invites
+every account; in `open` both servers get `developer-console=false`, the backend
+publishes the shipped developer terms version (the console form sends it), and
+its `SMTP_*` point at `mail-sink.ts`. Each pass gives www `NEXTAUTH_URL=https://www.boardsesh.com`, so
 NextAuth writes the production cookie: `__Secure-next-auth.session-token` on
 `.boardsesh.com`. The consent page calls `https://api.boardsesh.com` and needs the
 exact origin `https://www.boardsesh.com`, so the browser has to be on the
@@ -1398,9 +1526,18 @@ What it does not prove:
   replay, stale sessions and concurrent revocation are covered by the launch
   suite rather than repeated in these browser cases.
 - A production build, Cloudflare/Railway ingress, real iOS Safari or Android
-  Chrome, Google/Apple sign-in, operating-system private-scheme launch or the
-  developer console's registration screens. Registration uses its real GraphQL
-  mutation; these are password-based fixture accounts.
+  Chrome, Google/Apple sign-in or operating-system private-scheme launch. These
+  are password-based fixture accounts.
+- Most of the developer console. The `open` pass drives the email-proof panel,
+  the verify page and the create form for one public native app. Edit, rotate,
+  delete, confidential apps, the sign-in-again prompt and the `allowlist`
+  console states (invite-only, invite check failed) run only in the web unit
+  tests; the `allowlist` pass registers through the GraphQL mutation.
+- The `open` path in WebKit, or proof email delivery through the production SMTP
+  provider and a real inbox: the sink proves what the backend sends, not that it
+  arrives. The verify page for a signed-out visitor (sign in in a new tab, then
+  confirm), a resend, an expired or replaced link, and a proof lost to an email
+  change are covered by backend and web unit tests only.
 - Partner launch approval or a later production rollout stage. The manual
   mobile-browser consent matrix and operational evidence remain launch gates.
 
@@ -1411,7 +1548,8 @@ What it does not prove:
 A developer console at `https://www.boardsesh.com/developers/apps`
 (`robots: noindex`), backed by internal GraphQL mutations in
 `packages/backend` (`createOAuthClient`, `updateOAuthClient`,
-`rotateOAuthClientSecret`, `deleteOAuthClient`, `myOAuthClients`).
+`acceptOAuthClientTerms`, `rotateOAuthClientSecret`, `deleteOAuthClient`,
+`myOAuthClients`).
 
 Form fields: name, publisher name, homepage URL, privacy policy URL, the
 developer terms box (registration only), client
@@ -1427,36 +1565,49 @@ Rules enforced without a human:
 | --- | --- | --- |
 | Developer account | Signed in. In `allowlist`, invited by `developer-console`, with the account email check on creation. In `open`, independent ownership proof of the exact current account email replaces the invitation; legacy `emailVerified` is not proof | Accountability without paperwork |
 | Apps per developer | 10 | Bounds a single bad actor |
-| Redirect URIs per app | 10 | |
-| Redirect URI forms | `https://…` (any host); `http://127.0.0.1:{any port}/…` and `http://[::1]…` (loopback, RFC 8252 §7.3, port ignored when matching); private-use schemes with a dot, `com.example.app:/…` (RFC 8252 §7.1). Rejected: `http://` elsewhere, `javascript:`, `data:`, `file:`, fragments, wildcards, any URI on a `boardsesh.com` host, and the schemes `boardsesh` and `com.boardsesh*` (our own app's) | Loopback lets scripts and local AI-built tools integrate with no hosting |
+| New apps per developer | 20 in any rolling 30 days, deleted apps included (`partner_app_registrations` keeps a row for every app ever registered) | The 10-app cap counts only apps that still exist, so without this a developer could delete and recreate apps without end. 20 is twice the cap: room to set up, throw away and redo a full set of apps in one month |
+| Developer ban | An admin can ban one account: every console operation is refused and every app it owns is suspended ([below](#pausing-registration-and-banning-a-developer)) | Stops one bad actor from registering more apps after a suspension |
+| New registration | Can be paused for everyone with the `developer-registration` server flag; existing apps keep working ([below](#pausing-registration-and-banning-a-developer)) | Stops a wave of new developers without stopping partner traffic |
+| Redirect URIs per app | 10, each at most 512 characters | The partner CORS cache reads them for every app ([Browser access](#browser-access)) |
+| Redirect URI forms | `https://…` (any host); `http://127.0.0.1:{any port}/…` and `http://[::1]…` (loopback, RFC 8252 §7.3, port ignored when matching); private-use schemes with a dot and no host, `com.example.app:/…` (RFC 8252 §7.1: one slash), whose labels are at most 63 characters, imitate no protected name (each label is read by the name rule: `com.tensionboard.app` and `com.auroraclimbing.app` are refused) and whose first label is not `http` or `https`. Rejected: `http://` elsewhere, `javascript:`, `data:`, `file:`, fragments, wildcards, any URI on a `boardsesh.com` host, a host after a private-use scheme (`com.example.app://host/…`), and the schemes `boardsesh` and `com.boardsesh*` (our own app's) | Loopback lets scripts and local AI-built tools integrate with no hosting. A host on a private scheme names a place the URI has no claim to |
 | Matching | Exact string, except the loopback port | |
-| Names | App and publisher names alike. Case-insensitive denylist: Boardsesh, Aurora, Moon Climbing, every board brand in `BOARD_TYPE_LABELS` (Kilter, Tension, MoonBoard, Decoy, Touchstone, Grasshopper, So iLL, Woods), and lookalikes | Consent phishing |
+| Names | App and publisher names alike. Protected: Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board anywhere in a name (Boardsesh and MoonBoard also one letter off); So iLL as whole words; Aurora and the board brands that are also words (Tension, Decoy, Touchstone, Grasshopper, Woods) on their own, with filler words, or beside Board, Boards or Climbing. Lookalikes from any Unicode block, symbols and swapped letters count (the name rule below). Nothing invisible; letters Latin that folds to a-z, the scripts in `PARTNER_NAME_SCRIPTS_BESIDE_LATIN`, or Greek, Cyrillic, Armenian, Georgian, never two of those and Latin in one word | Consent phishing, without refusing ordinary words |
+| Rules made stricter later | A name, publisher or redirect URI an app already has passes an edit unchanged; only new values meet today's rules | No developer is locked out of an unrelated edit |
+| Developer proof email | One request a minute per account; per 24 hours 3 to one address and 3 to other spellings of the same inbox (`+tags` and Gmail dots folded), whichever accounts ask, the inbox's plain spelling keeping its own 3; per hour 10 from one network, 10 to one domain outside the big providers, and 500 in all. An address at its cap gets nothing and the request answers as if sent; another spelling over its inbox's cap is refused with `EMAIL_INBOX_LIMIT`; an hourly cap refuses with `EMAIL_PROOF_PAUSED`; a missing keyring refuses with `EMAIL_PROOF_UNAVAILABLE` | An account can carry any address, so without caps across accounts Boardsesh would mail a stranger as often as someone makes accounts |
 | Connections per app | 25 live and 20 new in any rolling 24 hours, including stage D (`oauth_app_policy` defaults). Global admins can edit either app cap with an audit record. There is no developer request form | Bounds the damage of a phishing app |
 | Scopes | Any app may request any published scope. The consent page lists them | No approval tier |
 
 The consent screen shows: the app name, "Made by {publisher name}" when the app
 has one (never the developer's account name),
-the redirect host, the app's homepage and privacy links, one line per scope,
+where the climber goes back (a web redirect's host, or a native app's scheme and
+never a host it carries), the app's homepage and privacy links, one line per scope,
 and "Boardsesh hasn't reviewed this app. Only connect apps you trust." That
 line is on every app; a verified-domain badge (the developer proves control of
 the homepage domain with a `/.well-known/` file) is a later, automated
 addition, not an approval queue.
 
-Admin tools: suspend an app (with a reason the developer sees), list an app's
-connection count and error rate. Backend scripts remain available under
-`packages/backend/src/scripts/`; the global-admin app list also shows counts
-and supports audited connection-cap changes.
+Admin tools: suspend an app (with a reason the developer sees), ban a developer
+(which suspends all their apps), pause new registration for everyone, list an
+app's connection count and error rate. The global-admin page at
+`/admin/partner-apps` does the first two and shows counts, audited
+connection-cap changes and each app's moderation history, from a phone and
+without database credentials ([admin commands](#admin-commands)). Backend
+scripts remain available under `packages/backend/src/scripts/` as the fallback.
 
 ### What the backend does today (F12)
 
 **Operations.** `myOAuthClients`, `createOAuthClient`, `updateOAuthClient`,
-`rotateOAuthClientSecret` and `deleteOAuthClient` in `@boardsesh/shared-schema`,
+`acceptOAuthClientTerms`, `rotateOAuthClientSecret` and `deleteOAuthClient` in
+`@boardsesh/shared-schema`,
 served by `graphql/resolvers/oauth-clients/partner-registration.ts` on the
 ordinary GraphQL pool. Each checks, in this order: the mode (`off` answers
 `NOT_FOUND`, `hold` answers `SERVICE_UNAVAILABLE`, before anything else); a
 signed-in Boardsesh account (first-party credentials only: a partner token is
-opaque and never authenticates GraphQL); the developer's own rate limit;
-admission; then the per-address limit. In `allowlist`, admission checks the
+opaque and never authenticates GraphQL); the developer's own rate limit; the
+developer ban (`FORBIDDEN`, reason `DEVELOPER_BANNED`); admission; for a new
+app or a new email proof only, the registration pause (`SERVICE_UNAVAILABLE`,
+reason `REGISTRATION_PAUSED`); then the per-address limit. Webhook settings and
+the email proof operations go through the same steps. In `allowlist`, admission checks the
 PostHog flag `developer-console` for the account's user id (below), and creating
 an app additionally accepts either the account's `emailVerified` or independent
 proof of its exact current email. In `open`, admission requires the independent
@@ -1519,9 +1670,58 @@ override is false. A proof is bound to the user id and exact current account
 email. Its single-use challenge lasts 30 minutes, with a one-minute resend
 interval. App operations require the completed proof, not the legacy
 `emailVerified` stamp. Requesting email again after verification leaves that
-same-address proof intact and sends no new challenge. Changing the account
-email requires new proof. Selecting `open` is therefore a public-registration
-decision, after the stage D gates; it is not an alternate allowlist spelling.
+same-address proof intact, sends no new challenge and answers `false` (the
+console then loads the apps). Changing the account email requires new proof.
+
+The proof email has caps that count across accounts, because an account can
+carry any address and the legacy stamp proves nothing about it
+(`requestPartnerDeveloperEmail` and `PARTNER_EMAIL_PROOF_LIMITS` in
+`auth/partner/developer-email.ts`):
+
+- 3 emails to one address, spelled as the account stores it, in any 24 hours;
+- 3 emails in any 24 hours to the other spellings of the same inbox together
+  (`proofRecipientKey`: the account rule, then a `+tag` dropped and Gmail's dots
+  and `googlemail.com` folded). The inbox's plain spelling is not held to this
+  one: it keeps its own 3, so nobody can use up `dev@gmail.com`'s emails with
+  `dev+1@gmail.com` spellings and lock its owner out. One inbox gets at most 6 a
+  day. A Gmail user whose stored address has dots is a spelling like any other,
+  so `+tag` spellings can still use up their 3 for a day; the sent message says
+  to write to support if nothing arrives;
+- 10 an hour from one client network (`trustedClientIp`, an IPv6 /64);
+- 10 an hour to one email domain, outside a list of big providers (Gmail,
+  Outlook, Hotmail, Live, Yahoo, iCloud, Proton, GMX, Web.de and others, with
+  the country domains of Yahoo, Hotmail, Outlook, Live, MSN, AOL and GMX such as
+  `yahoo.co.uk` and `outlook.de`), so a catch-all domain cannot mint addresses
+  without end;
+- 500 an hour in all: a circuit breaker far above any launch day, which the
+  network and domain caps reach first.
+
+An address at its cap gets nothing, keeps its earlier link, and the request
+answers `true` as a real send does, so nobody learns what other accounts asked
+for that address; a warning is logged with no address. A spelling held back by
+its inbox's cap is told so: `BAD_USER_INPUT` with reason `EMAIL_INBOX_LIMIT`,
+and the console says the inbox had today's confirmation emails and to write to
+support, who can confirm the address by hand. An hourly cap answers
+`SERVICE_UNAVAILABLE` with reason `EMAIL_PROOF_PAUSED`, and the console says to
+try again in an hour; the one for everyone also logs an error. Without the
+partner keyring nothing can be counted, so nothing is sent: a configuration
+fault, logged as an error and answered `SERVICE_UNAVAILABLE` with reason
+`EMAIL_PROOF_UNAVAILABLE`, which the console words as "try again later, or
+write to support", never as a wait of an hour. The counts
+live in the `partner_developer_email_sends` table: HMAC-SHA-256 digests of
+the inbox, the address, the domain and the network under a key derived from the
+newest `PARTNER_OAUTH_SECRETS` secret, and a time, never the values and never an
+account, so deleting or making accounts resets nothing. A keyring rotation starts
+the counts afresh. Rows older than two days go
+when the next proof is requested. Every request counts under one advisory lock
+(namespace 719285), after the per-account lock, so the caps hold across instances
+and under a race; a few requests a minute at most ever wait on it, and the email
+goes after commit. Requiring a verified account email first was considered and
+not done: most accounts carry an unproven legacy stamp, and this proof is the
+verification.
+In `open`, new registration also needs the `developer-registration` server flag
+on, and turning that flag off is how to stop new developers without stopping
+anything else ([Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer)).
 
 **Rate limits.** Writes: 10 a minute per developer and 30 per address. Reads:
 60 and 120. The developer's bucket is charged once the account is known, so only
@@ -1542,16 +1742,31 @@ and refresh, `response_types: code`, the published scopes, and exactly the API
 resource. `token_endpoint_auth_method` is `none`, `client_secret_basic` or
 `client_secret_post`; `private_key_jwt` is refused, because its `jwks_uri` would
 be fetched inside the token transaction. After the provider writes the row, the
-same transaction reads it back and rolls back if any of those differ. Edits
+same transaction reads it back and rolls back if any of those differ
+(`managedClientProblem`), the scope list included: it must be present and hold
+only `PARTNER_SCOPES`, because a client with no list may ask for every scope the
+provider serves, the gym assistants' among them. An edit asks the same question
+of the stored app before it writes anything, and an app it does not describe is
+refused with `APP_NOT_MANAGED` (the console points to support) rather than
+rolled back as a server error; on 2026-12-03 every registered app had exactly the
+six partner scopes. The console never lists or edits an assistant known by a
+client metadata document, whatever `user_id` it carries. Edits
 write only name, homepage, privacy policy and redirect URIs, never through the
-provider's update, which can also reach consent and PKCE. An edit that adds a
+provider's update, which can also reach consent and PKCE. A name, publisher or
+redirect URI the app already has is taken unchanged when an edit sends it back,
+so a rule made stricter after the app registered never refuses an unrelated
+edit; a new value meets today's rules. An edit that adds a
 redirect URI the app did not have (a replacement counts) deletes every
 remembered consent for the app in the same transaction, so each climber sees the
 consent screen again before the next code goes anywhere. Tokens already issued
 keep working, and Connected apps still lists the scopes on the app's live tokens.
 Removing a URI, or editing the name, publisher, homepage or privacy policy, keeps
 consent. Each developer's
-writes take an advisory lock, so the 10-app cap holds under a race. Every new
+writes take an advisory lock, so the 10-app cap holds under a race. The same
+transaction, under the same lock, refuses a banned developer (a ban takes the
+lock too, so a registration queued behind a ban sees it) and refuses a 21st app
+in 30 days (`BAD_USER_INPUT`, reason `REGISTRATION_LIMIT_REACHED`), then writes
+the new app's `partner_app_registrations` row. Every new
 app gets an `oauth_app_policy` row with decision 22's launch caps: 25 active
 connections and 20 new a day. Consent enforces them (F13).
 
@@ -1570,7 +1785,9 @@ linking or unlinking Google and Apple. Without it, anyone holding a developer's
 session (a shared laptop, a copied cookie) could point the app at their own
 redirect and take its new secret. Editing the name, publisher, homepage or
 privacy policy is not gated: none of them changes where a code or token goes,
-and the name rules apply to them whoever edits. Registering a new app is not
+the name rules apply to them whoever edits, and asking an honest developer to
+sign in again to fix a typo costs more than it protects. Such an edit is emailed
+instead (below), so a developer whose session someone else holds hears of it. Registering a new app is not
 gated either: it touches no existing app, consent or connection, and starts with
 no climbers. Someone holding the session could still register apps in the
 developer's name, so a registration is emailed instead (below). The app type and client authentication method cannot change at all
@@ -1613,15 +1830,20 @@ Known limits, all in first-party web auth and tracked with #7596's work:
   (`PASSWORD_CHANGE_CLOCK_TOLERANCE_MS`), so the console can ask again for up to
   a minute after a reset.
 
-**The change email** (#7598). Once a new app, a redirect URI change, a rotation or
-a deletion commits, the developer's `users.email` gets one email
+**The change email** (#7598). Once a new app, a redirect URI change, a change to
+the name, publisher, homepage or privacy policy link, a rotation or a deletion
+commits, the developer's `users.email` gets one email
 (`email/partner-app-emails.ts`, the SMTP transport in
 [backend-email.md](../backend/backend-email.md)): the app's name and client ID, what
-happened and when, and what to do if it was not them. Only a verified address
-(`users.emailVerified` set) is sent to; an unverified one is skipped with a
-warning that names the change and the client ID, never the address. A redirect
-change is told as counts ("1 redirect URI added and 1 removed"), so the email
-carries no link someone else chose; no secret, old or new, is ever in it. It is
+happened and when, and what to do if it was not them. Only a verified address is
+sent to: `users.emailVerified` set, or the developer email proof that `open`
+requires (`readDeveloperAddress` in `auth/partner/developer-change.ts`). An
+unverified one is skipped with a warning that names the change and the client
+ID, never the address. A redirect change is told as counts ("1 redirect URI added
+and 1 removed"), so the email carries no link someone else chose; a details
+change is told by field only ("Its name and privacy policy link changed"), never
+the new value; an edit that changes both sends one email. No secret, old or new,
+is ever in it. It is
 sent after commit and never awaited: a notifier that throws at once or rejects
 later is logged (change, client ID and error name only) and reaches nothing, so a
 slow or failing mailer neither holds nor fails the change, and a rotation always
@@ -1629,7 +1851,8 @@ returns its new secret. A retired `.invalid` address gets nothing. The
 registration takes the sender as `notifyDeveloper`, which the tests replace.
 
 **Changing a suspended app.** Refused, delete included: the record stays for ops
-and still counts toward the developer's 10.
+and still counts toward the developer's 10. A ban suspends every app of the
+account this way.
 
 **Deleting an app** (`lockAppForDeletion` in `auth/partner/locks.ts`) takes
 every lock its cascade will need first, in the partner lock order rather than
@@ -1692,7 +1915,38 @@ yet", in every mode that reaches registration. Otherwise it refuses any other
 accepted value with `BAD_USER_INPUT`, so a console left open across a terms change
 asks the developer to reload, and writes the version and the time to
 `oauth_app_policy.terms_version` and `terms_accepted_at`. An edit does not ask
-again, and apps registered before this have both columns empty. The route
+again, and apps registered before this have both columns empty.
+
+**Accepting new terms for an existing app.** `OAuthClient.acceptedTermsVersion`
+is the version on the app's policy row (null when none was recorded) and
+`acceptedTermsCurrent` says whether it is the deployment's current version or a
+later one. Versions are ISO dates, so they compare as strings
+(`developerTermsVersionCovers` in `@boardsesh/auth-protocol/partner-oauth`).
+When it is not current, the app's card on `/developers/apps` shows a "New
+developer terms" notice with a link to `/developers/terms` and an "Accept
+current terms" button. The notice is hidden while the shipped version is a
+draft, since there is nothing to accept. `OAuthClient.canAcceptTerms` is false
+for an app the console would refuse (a draft, a suspended app, no policy row,
+or an app the managed policy does not describe), and the card then names the
+support address instead of showing the button. The button calls `acceptOAuthClientTerms(clientId, acceptedTermsVersion)`
+with the shared constant, through the same entry steps as an edit: the mode,
+the account and its write limit, the developer ban, admission (`developer-console`
+in `allowlist`, the email proof in `open`) and the address limit. It needs no
+recent sign-in and is not stopped by the registration pause. The backend
+(`acceptTerms` in `auth/partner/registration.ts`) refuses a draft current version
+(`TERMS_UNPUBLISHED`) and any other version (`INVALID_INPUT`, "Reload the page")
+before it touches the database, then takes the developer lock, refuses an app
+that is not the developer's (`NOT_FOUND`) or is suspended (`SUSPENDED`), and,
+as an edit does, an app the managed policy does not describe
+(`APP_NOT_MANAGED`), plus one with no policy row, never creating one. It writes
+`terms_version` and `terms_accepted_at` on the policy row, only while the row
+is not suspended, so a suspension that commits between the read and the write
+still refuses (`SUSPENDED`). An app already on the current version or a later
+one is left as it is, so a newer version is never overwritten and
+`terms_accepted_at` keeps the first acceptance. No email goes out. A new terms version therefore needs every
+existing app to accept it here: features that need the new terms check
+`terms_version`, and until the developer clicks, the app keeps its older
+acceptance. The route
 sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `no-referrer` and
 `no-store`, and loads no ad pixel. PostHog on www is the lite SDK with no
 autocapture or replay, so it never sees the page's text.
@@ -1720,23 +1974,141 @@ cascades into that table.
 | --- | --- | --- |
 | `https://` on any host but `boardsesh.com` and its subdomains, never a loopback host | Yes | Yes |
 | `http://127.0.0.1` or `http://[::1]`, any port or none; the port is ignored when matching | No | Yes |
-| A private-use scheme with a dot and no `boardsesh` in it, as `scheme:/path` or `scheme://host/path` | No | Yes |
+| A private-use scheme with a dot and no `boardsesh` in it, as `scheme:/path`: one slash, no host (RFC 8252 section 7.1) | No | Yes |
 
-Everything else is refused: `http://localhost`, other `http://` hosts, any
-fragment (even an empty `#`), any `*`, a user name or password, whitespace or
-control characters, more than 2048 characters, more than 10 URIs or the same URI
-twice. A URI must be written exactly as a URL parser writes it back
-(`https://app.example.com/`, not `https://App.Example.com`), so the stored string
-is what the exact comparison sees. Homepage and privacy policy URLs must be
-`https://` and not on `boardsesh.com`. Names are refused if, after folding case,
-accents, spacing, punctuation and lookalike characters (`0` for `o`, `1` or `i` for
-`l`, Cyrillic letters, `ı`, `ʙ` and other Latin small capitals), they contain
-Boardsesh, Aurora, Moon Climbing or a board brand. A name that mixes Latin letters
-with Greek, Cyrillic, Armenian or Cherokee ones is refused outright, because the
-fold only knows the lookalikes it lists and drops every other letter outside a-z
-(`Κilter` with a Greek Κ would otherwise reach the denylist as `lter`). A name
-written entirely in one of those scripts is allowed. Publisher names follow the
-same rules.
+Everything else is refused: `http://localhost`, other `http://` hosts, a host or
+an empty authority after a private-use scheme (`com.example.app://host/cb`,
+`com.example.app:///cb`), any fragment (even an empty `#`), any `*`, a user name
+or password, whitespace or control characters, more than 512 characters
+(`PARTNER_REDIRECT_URI_MAX_LENGTH`; the longest registered by 2026-12-03 was 83),
+more than 10 URIs or the same URI twice. A URI must be written exactly as a URL
+parser writes it back (`https://app.example.com/`, not `https://App.Example.com`),
+so the stored string is what the exact comparison sees. Homepage and privacy
+policy URLs must be `https://`, at most 2048 characters, and not on
+`boardsesh.com`. Every app registered by 2026-12-03 wrote its private-use URIs
+with one slash, so refusing a host broke none; one that has a host keeps it
+through edits.
+
+**Name rule** (`auth/partner/name-lookalikes.ts`, applied by
+`validatePartnerAppName` and `validatePartnerPublisherName`; the protected names,
+their match modes and the product and filler words are `PARTNER_NAME_RULES`,
+`PARTNER_NAME_PRODUCT_WORDS` and `PARTNER_NAME_FILLER_WORDS` in
+`registration-rules.ts`). App and publisher names follow the same rule.
+
+In short: every visible character of a name either reads as Latin letters or is
+a glyph that may stand in for one letter (or be passed over). A protected name
+may be read with at most two stand-ins and at least three real letters, or with
+a third of its letters stood in for when it has nine or more (`B○○○dsesh`,
+`M○○nB○ard`). Then, by kind of name:
+
+- Made-up words are refused anywhere in a name, spaces and punctuation ignored:
+  Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board ("MyKilterLog",
+  "Board-sesh", "Quantumboard"). Boardsesh and MoonBoard are also refused one
+  letter off as a whole word: one letter added, dropped or changed, or two next
+  to each other swapped ("Bordsesh", "Boardzesh", "Moonbord"). Kilter is not:
+  "Kiltr" is too close to ordinary spellings. A real word that contains one is
+  refused too, and that is accepted: "Off Kilter Climbing", "Honeymoon Climbing
+  Trips", "Full Moon Boarding".
+- So iLL is also an ordinary phrase, so it is refused as whole words ("So iLL
+  Holds", "SoILL", "So i L L") and run together with a product word
+  ("Soillboard"). An apostrophe before a contraction's ending splits a word, so
+  "So I'll Send It" is fine.
+- Aurora, Tension, Decoy, Touchstone, Grasshopper and Woods are brands that are
+  also words. Each is refused only when the name says nothing else: the brand
+  on its own or with filler words ("Tension", "Tension App", "Official
+  Tension", "Aurora LLC", "Tension 2", "Mytension"), or the brand beside or run
+  together with Board, Boards or Climbing in either order ("Tension Board",
+  "TensionBoard 2", "Tensionboard", "Aurora Climbing", "Decoy Climbing Co",
+  "Woods Board"). That covers the brands' own product names (Tension Board,
+  Tension Climbing, Decoy Board, Grasshopper Board, Aurora Climbing, Touchstone
+  Climbing) and their run-together forms. A name that says something of its own
+  keeps the word: "Time Under Tension", "High Tension Bouldering",
+  "Tension-Free Training", "Tension Tracker", "The Woods Gym", "Into the Woods
+  Bouldering", "Aurora Rock Gym", and the publishers "Alex Woods", "Aurora
+  Chen" and "Grace Aurora Lee". "Extension Tracker" and "Redwoods" never
+  contain the word at all. The filler words are one short list: the, my,
+  official, app, apps, log, logs, logbook, pro, plus, online, mobile, team, hq,
+  inc, llc, ltd, by, for, tm, s, ii, iii. "Gym", "Co", "Training" and "Tracker"
+  are deliberately not on it.
+
+A name is cut into words two ways, and refused if either reading matches: at
+spaces, punctuation, a capital after a small letter, and wherever letters meet
+digits or symbols (`Tension2`, `Tension•Board`, `Tension🧗Board`); and at
+spaces alone, punctuation dropped (`Ten-sion`, `T.e.n.s.i.o.n`). A symbol on
+its own is no word, so `Tension ★ Board` reads as "Tension Board". In both, a
+run of three or more one-letter words is joined back into one ("T e n s i o n",
+"A U R O R A").
+
+How a character reads:
+
+- NFKC first (fullwidth, mathematical and circled letters become plain ones),
+  then per character NFKD with marks removed (`Café` reads `cafe`).
+- The UTS #39 confusables table (`name-lookalike-table.ts`, 1,088 characters from
+  Unicode 16.0.0, made by `src/scripts/generate-partner-name-lookalikes.ts`; the
+  script checks the SHA-256 of `confusables.txt`, and a test checks the table
+  against the digest the script wrote with it) folds lookalikes from any block:
+  Lisu `ꓐ`, Coptic `Ⲕ`, Cyrillic `а`, the Bengali zero `০`, Hebrew `ו`.
+- `LETTER_FOLDS` adds what UTS #39 leaves as another non-ASCII letter (the small
+  capitals Cyrillic `к`, `т`, `н` map to, `ƅ`, `ĸ`, Cyrillic `я` and `ц`, Armenian
+  `լ`), the everyday Latin letters that do not decompose (`ß` as ss, `ð`, `þ`, `ŋ`,
+  `ə`, `ɛ`, `ɔ`, `ʃ`, `ʒ`), and Hangul `ㅇ` `ㅣ` and the stroke `丨`. `FAUX_LATIN`
+  reads the Han, Kana, Bopomofo and Hangul characters used as a faux Latin
+  alphabet (`卂乃匚刀乇`) as the letters they imitate. `ASCII_FOLDS` reads every
+  digit and `$ @ ! |` as a letter (`0` o, `1` l, `2` z, `6` b, `9` g, and so on)
+  and `i` as `l`.
+- `m` reads as `rn`, `w` as `vv` and `d` as `cl`, on both sides, so `rn` in a
+  name matches a protected `m` without eating a letter that belongs to the name:
+  "Kilter Notes" keeps its `r` and is refused, and "Boarclsesh" and "Woocls" are
+  refused. A match may not begin on a name's own `rn`, `vv` or `cl` in the middle
+  of a word, so "Afternoon Climbing" and "Afternoon Board Sessions" hold no
+  "Moon"; a real `m` may, and a capital starts a word ("MyRnoonBoard" is refused).
+- A character that reads as no letter is a glyph: a symbol (`○`, `†`, `∩`), an
+  emoji, a letter or digit of an allowed script that does not fold (Han, a
+  precomposed Hangul syllable, the Khmer zero), a combining mark drawn on a space.
+  A glyph may stand in for one letter of a protected name or be passed over; it
+  is never deleted, so one swapped letter no longer hides a name.
+- A folded letter of a non-Latin script is soft: it reads as its letter and may
+  also stand in, like a glyph (Greek `Ρ` for R, Hebrew `ט` for u).
+- Second reading: `ß` as B, `þ` as p, `6` as G, `ʋ` as v, and every Latin letter
+  outside ASCII that is not just an accented one as a glyph (`Boardʒesh`). A name
+  whose first strong letter is right to left is also read in display order, runs
+  of left-to-right text reversed, since `ـseshـBoard` shows as `Boardـseshـ`.
+
+The refusal is `name_reserved` (`NAME_RESERVED`, with `field`), and its message
+never names the protected name: "The app name is too close to a name Boardsesh
+protects. If you have the right to use it, write to support@boardsesh.com."
+
+Then every character must be one a name may show:
+
+- nothing invisible: a name with a `Default_Ignorable_Code_Point` (Hangul fillers,
+  joiners, variation selectors, tags) is refused, and at least one visible letter
+  or digit other than the Arabic tatweel is required;
+- a Latin letter that folds to a-z (one that does not, such as the click `ʘ`, is
+  refused, so a Latin lookalike nobody listed cannot be dropped silently);
+- a script-neutral letter (the okina `ʻ`, the Japanese `ー`);
+- a letter of a script that may sit beside Latin
+  (`PARTNER_NAME_SCRIPTS_BESIDE_LATIN`): Arabic, Bengali, Bopomofo, Devanagari,
+  Ethiopic, Gujarati, Gurmukhi, Han, Hangul, Hebrew, Hiragana, Kannada, Katakana,
+  Khmer, Lao, Malayalam, Myanmar, Oriya, Sinhala, Syriac, Tamil, Telugu, Thaana,
+  Thai, Tibetan. A letter of these that looks Latin folds when the tables know it,
+  and reads as a glyph that can stand in for a letter when they do not, so it
+  cannot hide a protected name either way;
+- a letter of Greek, Cyrillic, Armenian or Georgian
+  (`PARTNER_NAME_SCRIPTS_ON_THEIR_OWN`). One word may not mix two of Latin and
+  these four ("Crimp Lаbs" with a Cyrillic а is refused); words in different
+  scripts side by side are fine ("Скала Climb").
+
+Any other script (Lisu, Coptic, Cherokee, Canadian syllabics and the rest) is
+refused, even when its letters fold: their letters are mostly Latin lookalikes,
+and few honest app names use them. Allowing another script is a one-line change
+to the list, with a test. `partner-name-rules.test.ts` runs the candidate lists
+from both reviews of #8365: about 330 lookalike, symbol, digit, spacing,
+run-together, invisible and right-to-left names that must be refused, and honest
+names in every allowed script, and ordinary-word names, that must pass. An
+all-Armenian name whose letters do not look Latin passes on purpose. The rule is
+frozen for #8365; edge cases left open are tracked in a follow-up issue rather
+than more matching. Every name registered by 2026-12-03 still passes, and an
+existing name passes an edit unchanged whatever the rules say.
 
 A global Boardsesh admin may create or edit their own app using Boardsesh in
 its app/publisher name, `boardsesh.com` homepage/privacy/HTTPS redirect URLs, and
@@ -1748,13 +2120,111 @@ all URI safety, verified-email, ownership, terms, recent-sign-in, consent, PKCE,
 scopes and launch-cap requirements remain in place. The exception is checked on
 every create/edit; it does not mark the app trusted or waive consent.
 
-**Admin commands** (`packages/backend/src/scripts/partner-app-admin.ts`). Each
+**The admin page first.** A global admin suspends, unsuspends, bans and unbans
+at `/admin/partner-apps` (`components/admin/partner-apps-panel.tsx`): Suspend
+or Unsuspend on the app's row, Ban or Unban under its developer. Each asks for a
+reason in a confirm dialog, and for an optional message to the developer. The
+page shows a Suspended or Active chip on each app with the reason, who suspended
+it and when; a Developer banned chip with the ban's reason, admin and time; and,
+under each app, a Moderation history section that loads on opening: its
+suspensions, its limit changes and its developer's bans, newest first, with the
+admin's name and reason.
+
+An app whose owner holds the global admin role is one of Boardsesh's own (the
+local training MCP app is registered by an admin through the ordinary console).
+The directory marks it with `ownerIsAdmin`, a yes or no and never the roles; the
+page shows a Boardsesh app chip, offers no Ban on it, and asks the admin to type
+the app's name before suspending it. The server refuses to ban the acting admin
+or any global admin (`FORBIDDEN` with `TARGET_IS_ADMIN`, from
+`banPartnerDeveloper`, the command line included): revoke the role first if such
+an account really must be banned.
+
+The page calls four GraphQL mutations, `suspendPartnerApp`,
+`unsuspendPartnerApp`, `banPartnerDeveloper` and `unbanPartnerDeveloper`
+(`graphql/resolvers/oauth-clients/admin-partner-moderation.ts`), and the query
+`adminPartnerAppHistory`. Each mutation runs the service function below with
+`apply` on and the signed-in admin as the actor, so it writes the same rows as
+the command line. Access is the cap mutation's: `requireAdmin` with no board, so
+a global admin only, rate limited per admin (20 a minute for suspend and
+unsuspend, 10 for ban and unban); the service checks the actor's global admin
+role again inside its transaction.
+
+Suspend and ban, which take something away, and verify email, which opens the
+developer console to an account, also need the admin's own www sign-in from the
+last five minutes, after their last password change:
+`requireRecentSignIn` (`auth/partner/developer-change.ts`), the rule the
+developer console applies to redirect URI changes, new secrets and deletions.
+The sign-in comes from `ConnectionContext.webSignIn`, which only HTTP
+authentication with a www session sets, so a native app token and a WebSocket
+call are refused for these three. The refusal is the console's: `FORBIDDEN` with
+`RECENT_SIGN_IN_REQUIRED` and `maxAgeSeconds`, and the page opens the console's
+Sign in again dialog, which signs out, signs in and comes back to
+`/admin/partner-apps`. Unsuspend and unban do not ask, so putting things back
+stays quick from any admin session.
+
+A refusal keeps its reason: `NOT_FOUND` with `APP_NOT_FOUND` or
+`ACCOUNT_NOT_FOUND`, `BAD_USER_INPUT` with `INVALID_INPUT`, `CONFLICT` with
+`DEVELOPER_BANNED` (unsuspend while the owner is banned; the page greys out
+Unsuspend app and says to unban first), `FORBIDDEN` with `ACTOR_NOT_ADMIN` or
+`TARGET_IS_ADMIN`, `SERVICE_UNAVAILABLE` with `KEYRING_UNAVAILABLE` (a ban on a
+backend without `PARTNER_OAUTH_SECRETS`), and `SERVICE_UNAVAILABLE` with no
+reason when the 5 s lock or 30 s statement timeout runs out.
+
+A ban outlives the account it was made against, and covers any account whose
+address matches it (the console's `isPartnerDeveloperBanned`). The page reads
+bans the same way: the directory's `ownerBan` is the ban in force made against
+the owner or, failing that, one whose address digest matches the owner's current
+address (`matchedByAddress`, with `bannedUserId` naming the account the ban was
+made against), and the app's Moderation history lists both kinds. Such a row
+shows Developer banned with "Made against an earlier account with this
+address", and its Unban developer lifts the carried-over ban: the service finds
+it by the row's account address and lifts it. The mutation's `liftedBans` lists
+every ban it lifted, each with `bannedUserId` and `matchedByAddress`. A deleted
+account's ban with no listed account behind it (the usual case: the console
+refuses a banned address, so the new account registers no apps) has no row on
+the page; lift it with the command line's `unban --user-id <deleted id>`, or the
+`unbanPartnerDeveloper` mutation with that id. Without `PARTNER_OAUTH_SECRETS`
+the page, like the console, matches bans by account only.
+
+`suspendPartnerApp` takes any `oauth_client` id, not only the apps the page
+lists. A client the directory does not list, such as a client-metadata
+registration from the hosted gym tools (no owner, no policy row), is suspended
+the same way (`disabled`, an audit row with no owner) and the result's `app` is
+null; `unsuspendPartnerApp` brings it back. That is the admin kill switch for
+such a client: call the mutation with its client id from an admin session, or
+use the command line's `suspend`. It has no owner, so no email goes out and no
+ban can reach it.
+
+Suspend, unsuspend and a new ban email the developer
+(`sendPartnerModerationEmail` in `email/partner-app-emails.ts`), once committed
+and only at a verified address (`email_verified`, or a developer email proof for
+the same address). The email says what happened and when, names the app and its
+client ID (a ban lists every app it suspended), and points at
+support@boardsesh.com. The admin's reason is never in the email, but it is not
+private either: a suspension's reason shows on the app's card in the console,
+and a ban's reason becomes the `suspensionReason` of each app it suspends, so
+the developer sees it there too (once the ban is lifted and the console opens
+again). Only an unsuspension's and an unban's reasons are kept for admins alone.
+The dialog's optional message to the developer is the only admin text that goes
+in the email. One developer gets at most five moderation emails an hour, across
+admins and replicas (`checkRateLimitRedis`, with the in-memory limiter when
+Redis is down); past that the email is skipped and a warning logged, and the
+moderation itself goes through. A failed send is logged by action name and never
+undoes the moderation. Changing only a suspended app's reason, banning a banned
+account again and unbanning send nothing. The command line sends no email.
+
+**Admin commands, the fallback** (`packages/backend/src/scripts/partner-app-admin.ts`).
+For when the page is down, or for a dry run. Each
 acts on exactly one id given on the command line and writes nothing without
-`--apply`; a dry run's transaction is read-only.
+`--apply`; a dry run's transaction is read-only. `--actor` is the acting
+admin's own Boardsesh user id: it must be an account with the global admin role
+(`actor_not_admin` otherwise), and it is recorded with the reason.
 
 ```
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --reason "<shown to the developer>" [--apply]
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<shown to the developer>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>" [--apply]
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>" [--apply]
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts revoke-user --user-id <id> [--apply]
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --client-id <id> --publisher "<shown to climbers>" [--apply]
 ```
@@ -1763,6 +2233,12 @@ vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --cl
 authorize, token and revoke call, and records `suspended_at` and the reason on
 the policy row. Tokens are kept, so `unsuspend` brings the app back. Other
 backend instances drop its browser origins within the 60-second origin cache.
+Both write a `partner_app_suspension_audit` row (app, owner, actor, reason,
+time), which outlives the app. `ban` and `unban` are in
+[Pausing registration and banning a developer](#pausing-registration-and-banning-a-developer).
+The four moderation commands are functions in `auth/partner/moderation.ts`
+(`suspendPartnerApp`, `unsuspendPartnerApp`, `banPartnerDeveloper`,
+`unbanPartnerDeveloper`), and the admin page calls the same functions.
 `revoke-user` calls `public.partner_revoke_user()`, the function the password
 trigger calls, and reports the rows before and after. `set-publisher` sets the
 "Made by" name under registration's rules, for an app registered before the column
@@ -2562,6 +3038,7 @@ Three kinds of data, three answers:
 | --- | --- | --- |
 | The climber's own activity | Ticks, their grades, stars, comments, completed sessions and workout plans/results | Yes, with their consent, scoped; full session/workout sharing requires `sessions:read` |
 | Metadata needed to read it | Climb id, name, community grade, board type and layout | Yes, attached to a tick or an authorized completed workout plan, with spray-wall privacy redaction |
+| An image of a ticked climb | The board with the climb's holds lit, or the share card with its name, grade and angle, always with the Boardsesh credit | Yes, per tick, only for a climb `/api/v1` would serve: never a draft (the climber's own included), a spray wall climb or a climb that left the catalogue. The image URL carries no climber, tick or token, only the climb, the board, the look, the app and the last day it works |
 | Catalogs and community data | Hold positions, full climb lists, setter lists, stats, other climbers' ticks, beta videos | No. Catalogs are already public as nightly snapshots; the API is not a second, authenticated way to scrape them |
 
 What LEGAL.md implies:
@@ -2599,21 +3076,45 @@ What LEGAL.md implies:
   nothing on it lets an app control a board, run a session or browse the
   catalog. **Neither LEGAL.md nor `/legal` changes until the owner approves the
   text**; the proposal for both is in the description of #7411.
+- **Partner climb images in LEGAL.md.** A further paragraph in the same
+  section, in LEGAL.md and in `/legal` in every locale
+  (`legal.hostedService.partnerImages`), says that images Boardsesh renders for
+  partner apps carry the Boardsesh mark, that the mark says which software drew
+  the image, and that it is no claim to the board's design, its holds or any
+  manufacturer's artwork. The same owner-approval rule applies to it.
 - **Developer terms** at www `/developers/terms`, with the console's same
   signed-in gate: `developer-console` in `allowlist`, public self-service in
   `open`. They are English in every locale. They cover:
   use data only for what the climber connected the app for; no sale, rental,
   advertising or data brokering; the climb details a tick carries, including
   someone else's draft or unlisted climb, are for the climber's own logbook and
-  are never re-published or collected into a list; delete on disconnect or
+  are never re-published or collected into a list, except in the climb image
+  of a tick the climber shares; delete on disconnect or
   request; a privacy policy; secrets kept safe and leaks reported within 72
-  hours; rate limits and scopes respected; no catalog copying; compatibility
+  hours; rate limits and scopes respected; no catalog copying; climb images
+  (from the partner image API) shown whole, the Boardsesh mark never cropped,
+  covered, blurred or removed; a climb image an app draws itself from Boardsesh
+  data (API or nightly snapshots) shown with the Boardsesh mark or the words
+  "Climb data from Boardsesh"; climb images fetched only from the image API,
+  never from Boardsesh's other image addresses (`/render/board`, `/og/*`); a
+  climb image shown to other people only when the climber shares that tick,
+  which means choosing to share each tick with an action in the app such as a
+  share button (a feed public by default is not sharing); the images shown to
+  other people never collected into a list, gallery or catalogue of climbs,
+  while a climber's own logbook may show their climb images; an image fetched
+  again after its expiry, and the copies the app hosts or serves dropped once
+  the API stops returning it (copies the climber already shared elsewhere are
+  out of the app's reach); compatibility
   wording, not endorsement ("Works with Boardsesh"), and board brands only to
-  name boards; and Boardsesh may suspend or delete an app that breaks them.
+  name boards; and Boardsesh may suspend or delete an app that breaks them, and
+  may change the API and the terms. Some API features need the current version
+  of the terms, and the console asks the developer to accept it for each
+  existing app ([above](#what-the-backend-does-today-f12)).
   Registration requires the current version (below), and **refuses every app
   while that version is a draft** (a version ending in `-draft`; the shipped
-  `PARTNER_DEVELOPER_TERMS_VERSION` has been the dated `2026-11-17` since the
-  owner approved the text, and the console's register form would answer
+  `PARTNER_DEVELOPER_TERMS_VERSION` was first the dated `2026-11-17`, and is
+  `2026-12-07` since the owner approved the "Climb images" section and the
+  `LEGAL.md` partner-images paragraph that day; the console's register form would answer
   "Developer terms are not published yet" for a draft).
 - **Privacy policy**: an "Apps you connect" section on www `/privacy`, shown
   only while the web's `PARTNER_OAUTH_MODE` is not `off`, in every locale. It
@@ -2628,6 +3129,20 @@ What LEGAL.md implies:
   partner apps are on.
 - **Trademarks**: the docs say "Kilter", "Tension", "MoonBoard" only to name
   board types, never to suggest the API is an official channel for them.
+- **Climb images** ([partner-api.md, "Climb images"](partner-api.md#climb-images)).
+  An app asks by tick, so the image API is no way to walk the catalogue, and it
+  draws a climb only where `/api/v1` and the public climb pages would show it.
+  That is stricter than the tick metadata above: a tick on a draft or someone
+  else's non-public spray wall still carries its climb's id and name, but gets
+  no image. Every image carries the Boardsesh credit (the band, or the card's
+  wordmark and icon), which the developer terms say an app must not crop or
+  cover. No app gets an image until the terms that say so are published and
+  accepted: `PARTNER_IMAGE_TERMS_VERSION` in `@boardsesh/auth-protocol` is
+  `2026-12-07`, the version the owner approved that day, and every app that
+  has not accepted it answers
+  `403 terms_required` meanwhile. An image URL is public once minted: anyone
+  holding it sees the climb, never the climber, until it expires (at most
+  48 hours) or the climb or app stops passing the checks.
 
 ---
 
@@ -2649,10 +3164,16 @@ What LEGAL.md implies:
 | Snapshot creation | 2 per minute per connection, one active build | Only a real creation counts: a retry joins the snapshot that already exists. Incomplete snapshots never become a partial full download |
 | Connections per app | 25 live and 20 new in any 24 hours (`oauth_app_policy`) | Postgres count, not Redis, so it cannot fail open. Charged at the first code exchange |
 | Request body | 64 KB | |
+| Heavy `/v1` reads in flight | 1 running per app per instance; 3 in flight per connection; 64 waiting per app for at most 5 seconds, rotated across connections | `<clientId>` and connection in `appAdmission`, after the bearer lookup; refused only under `PARTNER_API_LIMITS_MODE=enforce` |
+| New workouts | 50 per (app, climber); per app max(2,000, 8 × `max_active_connections`) in any 24 hours | Postgres counts: `app_workouts.created_at` per climber (every status, cancelled and expired included), live idempotency receipts per app. `429 workout_daily_limit`: the per-climber limit in `observe` and `enforce` (owner decision, 2026-12-07), the per-app limit only under `PARTNER_API_LIMITS_MODE=enforce`; `off` lifts both |
+| Ticks per image URL request | 50 | `GET /v1/logbook/images` counts once against the API limits above, and takes a heavy-read turn |
+| Image URL fetches | 600/min per client IP | `<ip>` under `image-request-ip` (IPv6 /64, Worker zone plus the shared ceiling), charged before the token is opened. Edge cache hits never reach it |
+| Images drawn | 60/min per app | `<clientId>` (from the image token) under `image-render-app`, charged only when the image is neither in the partner render cache nor being drawn (a request that joins a render under way is free) |
 
 `429` carries `Retry-After` (seconds) and `RateLimit-Limit`,
 `RateLimit-Remaining`, `RateLimit-Reset` on every response so a well-written
-client never sees a 429. Limits use `checkRateLimitRedis`, which falls back to
+client never sees a 429. The one exception is a `200` from an image URL: it is
+cached publicly, so it names no app's limit. Limits use `checkRateLimitRedis`, which falls back to
 per-instance memory when Redis is down: still a limit, just a looser one.
 Higher per-app limits are stored on the application-owned app policy. The owner
 raises them there; there is no request form in the console.
@@ -2688,16 +3209,44 @@ before milestone 2 opens registration, against the read replica numbers in
 - Every `/v1` and `/api/auth/oauth2` log line carries `clientId` and `requestId`. The
   self-asserted `x-boardsesh-client` header is ignored here; the token says
   who is calling.
-- A per-minute per-app summary, the same shape as `Client Usage Summary` in
-  `services/client-usage.ts`: request count, 4xx/5xx/429 counts, p95.
-  PostHog event `Public API Usage Summary`, no climber ids (backend PostHog
-  events carry no personal data; [analytics-consent.md](../analytics/analytics-consent.md)).
-- Alert on an app whose error or 429 ratio is far above the others, and on
-  the new-connection cap being hit (possible phishing).
+- Structured logs contain a per-minute per-app summary: request count,
+  4xx/5xx/429 counts, connection-cap refusals, pending-auth address refusals and
+  p95. These operational summaries stay out of PostHog; use logs for routine
+  diagnostics and Sentry for the threshold alerts below
+  ([backend logging](../backend/logging.md#partner-api-diagnostics)).
+- Alert on an app whose error or 429 ratio is high over the last hour, and on
+  the new-connection cap being hit (possible phishing). Every alert line is in
+  [Partner alerts](#partner-alerts).
 - Alert when the oldest running write transaction is more than 5 minutes old
   (`pg_stat_activity` where `backend_xid` is set): it holds the change-log
   horizon back for every app ([Incremental sync](#incremental-sync)). Track the
   horizon's lag behind the newest change row as a metric.
+
+### Partner alerts
+
+Each line below is logged at error level with an `Error` attached, so the
+Sentry transport forwards it ([backend logging](../backend/logging.md)). None
+carries a token, code, email address, IP address or secret: counts, app client
+ids, metadata hosts and ages only. Routing these Sentry issues to a person (an
+alert rule, a channel, someone on call) is an owner step in Sentry. Nothing in
+this repository can show that it is done.
+
+Every window and cooldown below is kept in memory by each backend process. With
+several replicas, each judges the traffic it served and may send its own line,
+and a deploy starts every window again.
+
+| Message | Fires when | At most | What to do |
+| --- | --- | --- | --- |
+| `[public-api-usage] app needs attention` with `window_minutes: 60` | One authenticated app, on one surface (`api`, `oauth`, `mcp`), made at least 20 requests in the last 60 minutes, and either over 5% were 5xx, over 20% were 429 with at least 10 of them, or at least half were 4xx | Once an hour per app | Read that app's per-minute summaries. Many 5xx: look for our own failures on its routes. Many 429: the app is polling too fast or retrying without backoff. Many 4xx: its requests are malformed or outside its scopes. Write to its developer about the last two |
+| `[public-api-usage] app needs attention` with `connection_cap_refusals` | The app hit its active or new-connection cap | Once per 15 minutes per app | A sudden burst of new connections can be phishing. Check the app before raising its cap |
+| `[public-api-usage] partner requests refused while busy` | A route family (`oauth`, `api`, `mcp`) refused at least 5 requests in one minute, or refused any in 3 of the last 10 minutes, for a lock timeout (`55P03`), a statement timeout (`57014`), a deadlock (`40P01`), no admission permit in time, or no usable client metadata document (`metadata_unavailable`). Below that, and for one address over its own metadata fetch limit (`metadata_rate_limited`, which anyone can cause and so never pages) or an app or climber over its own share of heavy reads or workout body slots (`app_share`, only under `PARTNER_API_LIMITS_MODE=enforce`; `observe` refuses and records nothing), the same line is logged at warn | Once a minute per route family | A few now and then are expected. Repeated lines: look for long transactions holding locks ([Idle transactions](#idle-transactions)) or a flood filling the lanes ([The connection budget](#the-connection-budget)). Mostly `metadata_unavailable`: read the next two rows |
+| `[GymMcpMetadata] Client metadata site refused after repeated timeouts` | Three fetches in a row from one site (a registrable domain; in `pilot`, one exact client id) timed out or could not connect, so it is not fetched for 5 minutes | Once a minute, counting the sites it left out | Stored clients there keep refreshing tokens from their records for up to 24 hours after their last good fetch; new connections there get 503. If it is a real assistant's site, check our outbound network and DNS |
+| `[GymMcpMetadata] A stored assistant's metadata document no longer passes its checks` | A gym MCP client that has a stored record published a document we refuse (`failedCheck` names the check; `status` includes a 404 after deletion). Every refresh for it now answers 400, its stored record is marked so a failed fetch cannot bring it back, and its connections will drop | Once an hour per client, once a minute in all | Read the document. If our rule is wrong, fix the rule; otherwise tell the assistant's developer. The next document that passes clears the mark |
+| `[PartnerWebhooks] Endpoint failing for over 48 hours` | An enabled webhook endpoint's failure streak began more than 48 hours ago (any `2xx` ends a streak, so every attempt since has failed) and it failed again in the last day. It is switched off once the streak's failures span 72 hours | Once an hour | Tell the developer before the endpoint is switched off. An endpoint whose `last_failure_at - failing_since` is over 72 hours and is still enabled means the maintenance `disable` step is failing. A streak can be older than three days with a shorter span (a failure, quiet days, a failure): that endpoint stays on until its next failure |
+| `[PartnerConnectionNotice] Notices undelivered for over an hour` | A "new app connected" email to a climber, still being retried, is undelivered an hour after its connection | Once an hour | Check the email provider and the `PARTNER_CONNECTION_NOTICES_QUEUE` job |
+| `[PartnerConnectionNotice] Notices given up after the last attempt` | A notice failed its tenth attempt and will not be sent. Reported once per notice; the line counts the ones since the last | Once an hour | The climber was never told about the connection. Check the email provider |
+| `[PartnerRegistration] New app registration reads as paused in open mode because …` | In `open` mode the `developer-registration` flag reads as paused when nobody chose it: PostHog did not answer for over a minute, the flag is missing, or the backend has no project key or a bad host (`source` names which) | Once an hour per replica | Fix the cause the line names. Registration stays closed until then |
+| `[PartnerFeed] Write transaction holds the feed horizon` | The oldest write transaction is over 5 minutes old | Once per 15 minutes | See [Incremental sync](#incremental-sync) |
 
 ### The edge
 
@@ -2706,6 +3255,11 @@ before milestone 2 opens registration, against the read replica numbers in
   CLI may open); issuer metadata sits under the existing `/.well-known/`. The
   Cloudflare rule reads the same constants. Its host list is `www` and `ws`, so
   it needs `api.boardsesh.com` only if that host ever joins the default-deny.
+- `boardsesh:partner-api-flood` rate-limits the whole `api.boardsesh.com` host
+  at 15,000 requests a minute per address. It needs the Pro plan and is held
+  back until `CLOUDFLARE_ZONE_PLAN` says so. Workers are not exempt by address:
+  a Worker-hosted partner is exempted by its zone once listed
+  ([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)).
 - Milestone 0 exempts `/developers/`, `/auth/login` and `/oauth/` on `www`,
   and milestone 2 adds `/llms.txt`. Coding agents fetch docs with `curl`,
   `python-requests` and the like, and drive browsers whose UA says
@@ -2751,6 +3305,65 @@ changes:
 
 - **Turning on** (`off` to `allowlist`): the web first, then the backend.
 - **Turning off** (to `off`): the backend first, then the web.
+- **Opening** (`allowlist` to `open`): the backend first, then the web.
+- **Closing again** (`open` to `allowlist`): the web first, then the backend.
+
+The rule for the last two: the backend is the authority on who may register, and
+the web only decides who sees the console. In `open` the web skips its
+`developer-console` check (`developer-console-access.server.ts`), and the
+backend skips `requireInvitedDeveloper` and asks for a verified developer email
+instead (`withRegistration` in `partner-registration.ts`).
+
+Opening the backend first leaves a window, until the second deploy finishes,
+where the backend admits people the web still sends to a 404. No one sees that
+in the browser (the GraphQL endpoint itself is public). Opening the web first
+would show the console to everyone while the backend still answers "Developer
+apps are invite-only for now", an error the public sees. Closing runs the other
+way for the same reason: the web hides the console first, then the backend stops
+admitting.
+
+Invited developers are affected the moment the backend reads `open`. They need
+the developer email proof (`withRegistration` calls
+`hasVerifiedPartnerDeveloperEmail`), so their console operations answer
+`EMAIL_NOT_VERIFIED` until they confirm the link. Their apps keep serving
+climbers. Production had 0 completed proofs on 2026-12-02 (read-only replica
+check), so tell the existing developers before the flip, or vouch for the ones
+you onboarded in person ([Mark email as
+verified](#pausing-registration-and-banning-a-developer)).
+
+Each service reads its own variable, so there is no atomic switch. Run the
+commands one at a time and wait for each deploy to finish before the next:
+
+```sh
+railway variables --service boardsesh-backend --environment production --set PARTNER_OAUTH_MODE=open
+railway variables --service boardsesh-web --environment production --set PARTNER_OAUTH_MODE=open
+```
+
+To close, run the same two commands in the other order with
+`PARTNER_OAUTH_MODE=allowlist`. To stop quickly, use `hold` on the backend as in
+the table below: it pauses registration and also pauses every connected app's
+token and `/v1` calls. Opening needs the [Stage D
+checklist](#stage-d-checklist) done first. `DEVELOPER_DOCS_PUBLICATION` flips to
+`open` in a separate PR once both services read `open`, as described below.
+
+The public docs at `docs.boardsesh.com` use the committed
+`DEVELOPER_DOCS_PUBLICATION` value in `packages/docs/lib/publication.ts`, not a
+runtime environment variable. After changing the web/backend modes in the order
+above, set publication in a separate reviewed PR using this mapping:
+
+- Both services `off`: `unavailable`. Keep `unavailable` while either service is
+  still `off` during a transition.
+- Neither service `off`, with either `allowlist` or `hold`: `invitation`.
+- Both services `open`: `open`.
+
+The open flip is a separate PR that merges only after both services run `open`;
+a rollback to `allowlist` needs the matching `invitation` change.
+
+`invitation` builds the guides with `noindex, follow` and excludes them from the
+sitemap. `unavailable` leaves the guides out of the static export. The same gate
+also omits their agent files after slice 6 (#8306) adds them. After a shutdown,
+merge the matching `unavailable` publication change and deploy docs. Never set
+publication to `open` during the `off` → `allowlist` rollout.
 
 While the web reads `off` it neither guards OAuth account links nor marks new
 sign-ins `link_guarded`, and consent requires that mark. So a mismatch fails
@@ -2764,9 +3377,157 @@ climber has to sign in once more after the web is on.
 | --- | --- | --- |
 | Everything, for a while | Backend `hold`. The web can stay as it is: it reads `hold` as on and keeps guarding links | `503` with `Retry-After: 60` on every OAuth and `/v1` route and every console operation. Apps retry; nobody is disconnected. `DELETE /v1/connection` answers `503` too; Connected apps (#7406) keeps Disconnect working in every mode |
 | Everything, until further notice | Backend `off`, then web `off` | `404` everywhere, and Better Auth is not loaded. Refresh tokens are kept, so turning it back on brings connections back |
-| One app | `suspend` ([admin commands](#admin-commands)) | `invalid_client` from the token endpoint, `401` from the API. `unsuspend` brings it back with its tokens |
+| New apps and new developers only | Turn off the `developer-registration` flag in PostHog, or set `FEATURE_FLAG_OVERRIDES=developer-registration=false` on the backend ([below](#pausing-registration-and-banning-a-developer)) | Nothing. Registered apps keep connecting climbers and serving `/v1`; only the console's register button and the first email proof are refused |
+| One developer | Ban developer on `/admin/partner-apps`, or the `ban` command ([below](#pausing-registration-and-banning-a-developer)) | Every app of that account gets `invalid_client` and `401`, as after a suspension. Unban lets the developer back into the console; each app stays suspended until it is unsuspended |
+| One app | Suspend app on `/admin/partner-apps`, or the `suspend` command ([admin commands](#admin-commands)) | `invalid_client` from the token endpoint, `401` from the API. Unsuspend brings it back with its tokens |
 | One climber's connections | `revoke-user` | Every connection of that climber ends, as after a password reset |
 | Password resets failing because of the revocation trigger | Mode `off` on both, then `ALTER TABLE user_credentials DISABLE TRIGGER trg_user_credentials_partner_revoke_insert;` and the same for `trg_user_credentials_partner_revoke_update` | Nothing: partner OAuth is off. Before turning it back on, enable both triggers and run `revoke-user` for every climber who reset or set a password meanwhile, or their old connections come back |
+
+### Pausing registration and banning a developer
+
+Two levers for `open`, where any account with a proven email can register apps.
+Neither touches consent, the token endpoint, `/v1` or webhooks for apps that are
+not suspended.
+
+**Pause new registration.** The `developer-registration` server flag
+(`services/partner-registration-flag.ts`) must be on for two console operations:
+registering a new app (`createOAuthClient`) and asking for a developer email
+proof (`requestPartnerDeveloperEmail`). While it is off, both answer
+`SERVICE_UNAVAILABLE` with reason `REGISTRATION_PAUSED`, and the console says
+"New app registration is paused for now. Your apps keep working, and you can
+still edit them." A newcomer asking for the email proof sees "New developer
+sign-up is paused for now, so the confirmation email can't be sent." Everything
+else carries on: listing, editing, new secrets,
+deleting, webhook settings, confirming an email link already sent, and every app
+already registered. An account that already owns an app can still ask for an
+email proof, so a developer whose address changed keeps managing their apps.
+
+| Mode | What decides | Nothing set up |
+| --- | --- | --- |
+| `open` | `FEATURE_FLAG_OVERRIDES` first, in every environment: `developer-registration=false` pauses, `developer-registration` opens. Otherwise PostHog's answer for the fixed id `system:developer-registration`, kept 60 s per replica | Paused. Create the flag before switching to `open` |
+| `allowlist` | Only `FEATURE_FLAG_OVERRIDES=developer-registration=false`, which pauses. PostHog is not asked: the `developer-console` invitation already decides who registers | Open, as today |
+
+To pause without a deploy, turn the flag off in PostHog: every replica follows
+within 60 seconds. Turn it back on the same way. The environment override is the
+kill switch for when PostHog itself is the problem; changing a Railway variable
+restarts the backend. The flag is one answer for the whole service, so give it a
+plain 100% release condition: a condition on a person property or a cohort never
+matches `system:developer-registration`.
+
+It fails closed. When PostHog does not answer, the last answer stands for one
+more minute, then registration reads as paused until PostHog answers again; a
+flag PostHog does not have reads as paused too. That is the rule for server
+gates in [feature-flags.md](../operations/feature-flags.md#how-a-server-flag-resolves),
+and it fits here: a pause is what the owner reaches for when strangers
+misbehave, so an outage must not reopen registration, and what closing costs is
+small (nobody registers a new app for a while, and the console says so). Every
+app already registered keeps working through the outage.
+
+A pause nobody chose does not stay quiet. In `open`, when registration reads as
+paused because PostHog has no such flag, the backend has no PostHog key,
+`POSTHOG_HOST` is not https, or PostHog did not answer for more than a minute,
+each replica logs one error naming that cause, at most once an hour (the source
+only, never a key or a host). PostHog's own "off" and the override log nothing:
+those are decisions. At boot every replica logs one line with the state
+registration starts in and where it came from, for example "At boot, new app
+registration is paused (mode open, from flag-missing)".
+
+**Ban a developer.** `ban` records a row in `partner_developer_bans` (account,
+a keyed digest of its address, reason, admin, time) and, in the same transaction, suspends every app the account
+owns that is not suspended already, each exactly as `suspend` does and with an
+audit row. An app that was already suspended keeps its own earlier reason. The
+ban takes the developer's registration lock first, so a registration in flight
+finishes first and is suspended too, and one queued behind it is refused. From
+then on every console operation of that account, reads included, answers
+`FORBIDDEN` with reason `DEVELOPER_BANNED`, and the console says the account
+can't use developer apps and names support@boardsesh.com. The ban's reason is
+written as each app's suspension reason, which the developer sees on the app
+card if the ban is ever lifted.
+
+Ban from `/admin/partner-apps`: Ban developer, under any of the account's apps,
+asks for the reason and an optional message to the developer, then bans and
+emails them the list of suspended apps. Unban developer asks for a reason only
+and sends no email. The command line is the fallback, and the only way to see
+what a ban would suspend before it does:
+
+```
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
+```
+
+Run each without `--apply` first: the dry run lists the apps the ban would
+suspend. Banning a banned account keeps the ban as it was and suspends any of its
+apps that someone unsuspended since. `unban` fills `lifted_at`, `lifted_by` and
+`lift_reason` on the ban row and keeps it, so the history stays. Its `--user-id`
+is the banned account's id, which works after that account was deleted, or the
+id of a new account whose address matches a ban in force; the report's
+`liftedBans` lists every row it lifted and whether it matched by account or by
+address. The account can use the console again at once, but its apps stay
+suspended until each is
+`unsuspend`ed. While the ban is in force, `unsuspend` refuses that developer's
+apps (`developer_banned`): lift the ban first. `unsuspend` takes the owner's
+registration lock before it reads, the order `ban` uses, so the two never
+interleave into a live app under a ban. At most one ban per account is in force.
+
+A ban outlives the account. The table has no foreign keys, like the audit
+tables, so deleting the account leaves the row, and the row keeps
+`pb1.<keyring version>.<HMAC>` of the account's normalized address (trimmed,
+lower case), never the address. The key is derived from `PARTNER_OAUTH_SECRETS`
+(the newest version when the ban is made), the keyring every mode that serves
+the console already requires, the way webhook secret sealing derives its key. A
+lookup computes one digest per configured keyring version, so a new account with
+the same address is banned too, on every console operation and inside
+registration, while the ban is in force. Retiring a keyring version stops
+matching addresses whose ban was made under it; their account ids still match.
+`CURRENT_STORE_DELETED_EMAIL_KEY`, the deleted-account digest key, was not used:
+only the staged first-party auth modes need it, so production may not have it
+yet. `ban` refuses with `keyring_unavailable` when the keyring is missing.
+
+**Vouch for a developer's email.** For a developer the owner knows, Mark email
+as verified on `/admin/partner-apps` (or `verify-email --user-id <id> --actor
+<your user id> --reason "<how you know them>"`, then the same with `--email
+<the address the dry run reported> --apply`) records the account's current
+address as proven, exactly as if they had opened the link: no email is sent,
+the send limits and the registration pause do not apply, the resend minute does
+not start, any link still outstanding stops working, and a later address change
+needs a new proof. The address the admin saw goes with the request, and the
+vouch is refused (`email_changed`) if the account's address no longer matches
+it exactly. It needs a recent sign-in on the page, is refused for a banned
+developer, a verified address is a no-op that writes nothing, and each vouch
+writes a row to `partner_developer_email_vouches` (admin, reason, the address
+digest, never the address), shown in the app's history.
+
+**Delete-and-recreate.** The 10-app cap counts apps that exist, so registration
+also counts `partner_app_registrations`, one row per app ever registered,
+written in the registration's transaction and kept when the app is deleted: at
+most 20 new apps in any rolling 30 days (`PARTNER_APP_REGISTRATIONS_PER_WINDOW`
+and `PARTNER_APP_REGISTRATION_WINDOW_DAYS` in `registration-rules.ts`). The
+21st answers `BAD_USER_INPUT` with reason `REGISTRATION_LIMIT_REACHED`.
+Migration 0355 backfills a row for every app that exists when it runs, from
+`oauth_app_policy`; apps deleted before that deploy left no row anywhere and are
+not counted.
+
+The service functions (`auth/partner/moderation.ts`), which the command line
+calls and the admin page calls:
+
+| Function | Input | What it does |
+| --- | --- | --- |
+| `suspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Suspends it; the reason is shown to the developer |
+| `unsuspendPartnerApp(database, { clientId, actorUserId, reason, apply })` | one app | Brings it back with its tokens; the reason goes to the audit. Refused while the owner is banned |
+| `banPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account | Records the ban with its address digest and suspends every app it owns |
+| `unbanPartnerDeveloper(database, { developerUserId, actorUserId, reason, apply, keyring? })` | one account id, live or deleted | Lifts every ban in force on that id or on its address (`liftedBans`); apps stay suspended |
+| `verifyPartnerDeveloperEmail(database, { developerUserId, actorUserId, reason, email?, apply, keyring? })` | one live account | Records its current address as a proven developer email when it equals `email` (required with `apply`); refused while banned |
+
+Each runs in one READ COMMITTED transaction (read-only without `apply`) and
+throws `PartnerModerationError` with a `reason`: `invalid_input` (an empty or
+over-500-character reason, a malformed id), `account_not_found`, `app_not_found`,
+`actor_not_admin` (the actor lacks the global admin role), `developer_banned`
+(unsuspend or verify email while the developer is banned), `keyring_unavailable`
+(ban or verify email without `PARTNER_OAUTH_SECRETS`), `email_undeliverable`
+(verify email for an address that can't receive mail), `email_changed` (verify
+email when the account's address is no longer the one given) or `target_is_admin` (ban
+of the acting admin or any global admin, dry run included). The admin page's mutations call them with
+`apply` on ([admin commands](#admin-commands)).
 
 ### The switch-on day
 
@@ -2788,7 +3549,51 @@ a sign-in older than 30 days never counts.
 | A | `allowlist` | The owner's test app, test accounts only | 25 live, 20 new in 24 hours | Everything in "Before the first switch-on" is done | 3 days |
 | B | `allowlist` | Sequence and DivePeaks developers, their own accounts only | 25 live, 20 new in 24 hours | Stage A clean | 7 days |
 | C | `allowlist` | Real climbers | 25 live, 20 new in 24 hours | Stage B clean | Until stage D |
-| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | Independent registration email proof; milestone 2 docs; a second independent agent review; emailing climbers when an app connects (decision 8) | |
+| D | `open` | Any developer with a verified email | 25 live, 20 new in 24 hours; admins can change either cap | The [Stage D checklist](#stage-d-checklist) below | |
+
+Where production stands on 2026-12-02: stage A started on 2026-11-17 (the
+[evidence comment on #7430](https://github.com/boardsesh/boardsesh/issues/7430#issuecomment-6950404188)).
+Stages B and C are done: Sequence and DivePeaks shipped their integrations
+around 2026-11-25, real climbers connect, and partner workouts already run for
+Sequence. The owner confirmed this on 2026-12-02; no log, dashboard or issue
+comment records the day each stage began, so none is given here. Production is
+still `allowlist`.
+
+#### Stage D checklist
+
+What must be true before `PARTNER_OAUTH_MODE=open`. State on 2026-12-04:
+
+| Item | State |
+| --- | --- |
+| Independent developer email proof (single-use link, 30 minutes, one-minute resend) | Done |
+| Connection emails to climbers (decision 8) | Implemented and scheduled; 20 of 20 production notices show a delivery time on 2026-12-02 (SMTP accepted them); inbox receipt not checked. Needs `SMTP_USER` and `SMTP_PASSWORD` on the backend (`email-service.ts`) |
+| Registration pause switch, developer ban and admin suspend page | Done (#8355, #8362) |
+| Second independent agent security review | In progress; the fixes it asked for are merged (#8365, #8359, #8360, #8363); see below |
+| Agent docs acceptance run (see [the acceptance test](#acceptance-test-an-agent-integrates-alone)) | In progress |
+| Open-mode end-to-end coverage | Done (#8354, #8368) |
+| `developer-registration` PostHog flag (#8355; it fails closed in `open`) | Owner step: create it at 100% before the flip or nobody can register |
+| Cloudflare flood rule | Declared and merged (#8353), held back until the zone is on Pro (USD 20 to 25 a month). Not a stage D gate: the backend's per-address and per-app limits are the launch protection |
+| Fixes from the 2026-12-02 security review | Merged, one PR each, listed below. #8360 and #8363 ship in observe mode, except #8435's per-climber workout limit, which refuses now |
+| Tell existing developers to confirm their email proof, or mark it verified on `/admin/partner-apps` for those onboarded in person | Owner step, before the flip |
+| Phone consent matrix and the `hold` rehearsal (stage A steps 3 and 4) | Owner step, not recorded |
+| Mode flip, backend then web ([order](#turning-it-on-and-off)) | Owner step |
+| Docs-site `DEVELOPER_DOCS_PUBLICATION` to `open` | PR #8369, merges after the mode switch |
+
+Security-review fixes, all merged:
+
+- #8365: registration hardening.
+- #8359: gym MCP metadata fetch, and alerts (merged 2026-12-05).
+- #8360: webhook delivery fairness (merged 2026-12-06; ships in observe mode).
+- #8363: API storage, read and notice limits (merged 2026-12-07; ships in observe mode).
+- #8435: enforces the per-climber workout creation limit of 50 in 24 hours (merged 2026-12-07).
+- #8436: global admins can mark a developer's email as verified from the admin page (merged 2026-12-07).
+
+#8360 and #8363 count and log what they would refuse and refuse nothing until
+the owner sets `PARTNER_WEBHOOK_FAIRNESS_MODE` and `PARTNER_API_LIMITS_MODE` to
+`enforce`, with one exception: since #8435 the per-climber workout limit
+refuses in every mode except `off`. The per-app daily limit and the read and
+body pacing are still only counted. The public docs say the remaining limits
+are measured first and that the changelog announces enforcement.
 
 Milestone 2 implements independent email proof for `open` registration. In
 `allowlist`, admission still uses the developer flag. Moving to stage D remains
@@ -2796,7 +3601,11 @@ an operator action after its launch checks; implementing the proof does not
 change the deployed mode. The earlier fallback to flag-only `open` admission
 is superseded by this proof.
 
-**Stage A.**
+**Stage A.** Started 2026-11-17 (step 1). For the phone consent matrix (step 3),
+the `hold` and `off` rehearsal (step 4), the log sample, the bearer check's p95
+and database load (step 5) and the alerts (step 6), no result is recorded in
+the repository docs: not recorded. Until the owner writes each result down,
+treat them as open owner steps. The steps were:
 
 1. Web `allowlist`, then backend `allowlist`, with the owner's test account in
    the `developer-console` flag.
@@ -2811,29 +3620,47 @@ is superseded by this proof.
    native sign-in keep working in both (gate 8).
 5. Take a log sample from the backend, Sentry and PostHog: no codes, tokens or
    secrets (gate 7). Record the bearer check's p95 and the database load (gate 6).
-6. Set up alerts on per-app error and `429` ratios, cap hits and lock timeouts
-   (gate 7).
+6. Route the [Partner alerts](#partner-alerts) Sentry issues to a person
+   (gate 7). The code emits them; the routing lives in Sentry.
 
-**Stage B.** It relies on the Cloudflare Worker egress limits (#7403) and the
+**Production evidence, read-only, 2026-12-02.**
+
+- Migrations: every partner migration is applied in production (newest 0353).
+- PostHog `app-workouts` is on for 100% of users (flag id 1100014). Production
+  partner workouts so far: 1 completed.
+- Baseline for gate 6, 7 days to 2026-12-02 from Railway proxy metrics:
+  `/v1/logbook/changes` 904 requests, p95 605 to 777 ms; the token endpoint 298
+  requests, p95 0.9 to 1.1 s; zero 429s and zero 5xx on partner routes.
+- Log sample for gate 7: 7 days of backend and web deploy logs searched for
+  bearer, refresh, secret and code patterns, 0 real hits. Sentry and PostHog
+  properties were not sampled.
+- Alerts (gate 7) are still open. Ratio alerts need 100 requests a minute per
+  app and traffic is about 1 a minute, so they cannot fire. Lock timeouts return
+  503 with no error log. A code PR is in progress.
+
+**Stage B.** Done (owner-reported): Sequence and DivePeaks shipped their integrations around
+2026-11-25, confirmed by the owner on 2026-12-02. It relied on the Cloudflare Worker egress limits (#7403) and the
 `/v1` concurrency routing (#7404), both in the fast-path stack: every
 Worker-hosted partner reaches us from one `CF-Connecting-IP`, and without them
-they would share one bucket. Many separate /48s can still fill the shared `/v1`
-lane; that needs a Cloudflare rule, which is the owner's. Then add
+they would share one bucket. The edge flood rule for `api.boardsesh.com`
+(15,000 requests a minute per address) is declared in
+`infra/cloudflare/config.ts` and held back until the zone is on Cloudflare Pro;
+the Free plan has no rule slot left for it
+([cloudflare.md](../operations/cloudflare.md#partner-api-flood-rule)). It is
+not a gate for any stage. Many separate /48s each sending a little can still
+fill the shared `/v1` lane; no per-address rule catches that. Then add
 the two developers' user ids to the `developer-console` flag (one PostHog edit,
 nothing to deploy), send them [partner-api.md](partner-api.md), ask them
 to connect only their own accounts, and turn every question into a doc fix.
 
-**Stage C.** The caps stay at 25 live and 20 new a day. Emailing climbers when
-an app connects (decision 8) is deferred on the strength of those caps, so
-raising an app's caps is a stage D step, or an owner decision that brings
-decision 8 forward with it. When that time comes, in the app's policy row (the
-numbers here are an example):
-
-```sql
-UPDATE oauth_app_policy
-SET max_active_connections = 500, max_new_connections_per_day = 100
-WHERE client_id = '<the app''s client id>';
-```
+**Stage C.** Done (owner-reported): real climbers connect to Sequence and DivePeaks (owner,
+2026-12-02). The caps stay at 25 live and 20 new a day. Climbers are emailed
+when an app connects: `partner-connection-notices.ts` in the backend queues the
+notice and `sendPartnerConnectionEmail` sends "An app connected to your
+Boardsesh account" with a link to Settings. A global admin raises an app's caps
+on `/admin/partner-apps`, which writes an audit row. The row it changes is the
+app's policy row. Do not edit that row by hand: raw SQL skips the audit row.
+Use `/admin/partner-apps`.
 
 Caps count from the first code exchange, not the approval. A public app can
 still be filled by someone with many accounts, since anyone can run its flow to
@@ -2918,18 +3745,50 @@ apply again.
 
 ### Admin commands
 
+**Use the admin page.** Sign in as a global admin and open
+`https://www.boardsesh.com/admin/partner-apps`; it works at phone width. Search
+for the app, publisher or developer, then:
+
+1. Suspend app (or Unsuspend app) on the app's row. Type the reason. For a
+   suspension the developer sees it on the app's card. A Boardsesh app (one an
+   admin owns) also asks you to type its name.
+2. Ban developer (or Unban developer) under the developer. A ban suspends every
+   app they own, and its reason shows on each of them. While it is in force,
+   Unsuspend app is greyed out: unban first, then unsuspend each app that should
+   come back. Admins cannot be banned, so Boardsesh apps have no Ban.
+3. Add a message to the developer if they should read more than the standard
+   email. The reason is never emailed.
+4. Open Moderation history under the app to check what changed, who did it and
+   why.
+
+Suspend, ban and Mark email as verified need a sign-in from the last five
+minutes; if yours is older,
+the page asks you to sign in again and brings you back. Suspend, unsuspend and
+ban email the developer at a verified address, at most five an hour each; unban
+does not. The page needs no database credentials and records you as the actor.
+To stop a client the page does not list (a gym tools client-metadata
+registration), call `suspendPartnerApp` with its client id or use the command
+line's `suspend`.
+
+**The command line is the fallback**, for when the page or the backend's GraphQL
+is down, for a dry run, and for `revoke-user` and `set-publisher`, which the page
+does not have. It sends no email.
 `packages/backend/src/scripts/partner-app-admin.ts`, run with a `DATABASE_URL` for
 the `boardsesh_runtime` login. Each command acts on one id, prints the rows before
 and after, and writes nothing without `--apply`.
 
 ```
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --reason "<shown to the developer>"
-vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id>
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts suspend --client-id <id> --actor <your user id> --reason "<shown to the developer>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unsuspend --client-id <id> --actor <your user id> --reason "<kept in the audit>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts ban --user-id <id> --actor <your user id> --reason "<shown on each app it suspends>"
+vp exec tsx packages/backend/src/scripts/partner-app-admin.ts unban --user-id <id> --actor <your user id> --reason "<kept with the ban>"
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts revoke-user --user-id <id>
 vp exec tsx packages/backend/src/scripts/partner-app-admin.ts set-publisher --client-id <id> --publisher "<shown to climbers>"
 ```
 
-Add `--apply` once the dry run shows the right rows. `suspend` keeps the app's
+Add `--apply` once the dry run shows the right rows. `--actor` is your own
+Boardsesh user id, which must hold the global admin role; it is recorded with the
+reason. `suspend` keeps the app's
 tokens, and other backend instances stop answering its browser origins within 60
 seconds. `revoke-user` runs `partner_revoke_user()`, the function the password
 trigger calls, in READ COMMITTED. Details are in
@@ -2940,12 +3799,12 @@ trigger calls, in READ COMMITTED. Details are in
 | Gate | What | Where |
 | --- | --- | --- |
 | 1 | Every credential path ends connections | `auth/partner/__tests__/partner-revocation.test.ts` (one test per row of the revocation table); the launch suite's "the revocation table" and "races" |
-| 2 | The pinned provider, two instances, real Postgres and Redis, end to end | `__tests__/partner-launch-suite.test.ts` (the backend); `vp run test:e2e:partner-oauth` ([End-to-end journey](#end-to-end-journey): www and the backend in Chromium) |
+| 2 | The pinned provider, two instances, real Postgres and Redis, end to end | `__tests__/partner-launch-suite.test.ts` (the backend); `vp run test:e2e:partner-oauth` ([End-to-end journey](#end-to-end-journey): www and the backend in Chromium and WebKit with `allowlist`, and in Chromium with `open`) |
 | 3 | Independent security review | Agents that did not write the code, before stage A and again before stage D. Not a test |
 | 4 | AASA live for 7 days; `api.boardsesh.com/health` through Cloudflare | `app/lib/__tests__/apple-app-site-association.test.ts` for the file; the 7 days and the `curl` are manual |
 | 5 | Consent in iOS Safari and Android Chrome, signed in and out, Apple, Google and password accounts | Manual, stage A step 3 |
 | 6 | Idle timeout set; bearer p95 and database load recorded | The owner, before the first switch-on; measured in stage A |
-| 7 | Alerts exist; no codes, tokens or secrets in logs | The launch suite's "the logs" for backend logs; alerts and the Sentry and PostHog sample are manual |
+| 7 | Alerts exist; no codes, tokens or secrets in logs | The launch suite's "the logs" for backend logs. The alert lines exist and fire at real traffic: `__tests__/public-api-usage.test.ts`, `partner-webhooks.test.ts`, `partner-connection-notices.test.ts` ([Partner alerts](#partner-alerts)). Routing them to a person and the Sentry and PostHog sample are manual owner steps |
 | 8 | `hold` and `off` rehearsed; `/graphql` and native sign-in unaffected | The launch suite's "mode off", "mode hold" and "switching modes"; the rehearsal is stage A step 4 |
 | 9 | `LEGAL.md` sentence, developer terms and privacy paragraph approved | The owner |
 | 10 | Published scopes match shipped routes | The launch suite's "discovery" and "codes"; `check:public-api-openapi` in CI |
@@ -2979,30 +3838,144 @@ Sequence proposal is superseded by these implemented delivery rules:
   this is not a pg-boss singleton-key debounce. Each maintenance run processes
   at most ten producer pages of 1,000 feed rows and 100 ready connections each,
   and ten relay pages of 100 outbox events. The cursor and pending bits preserve
-  unfinished work for later runs.
+  unfinished work for later runs. The producer takes ready connections
+  round-robin by app (each app's longest-waiting connection, then each app's
+  second), so one app's connections cannot fill a page. Before each relay page,
+  unrelayed `logbook.changed` events for the same app, connection, generation
+  and endpoint version collapse into the oldest, which keeps its place in the
+  app's line (ranking by the newest would push a busy climber to the back
+  every minute); none of them was sent, so the one that is still follows every
+  change.
 - Signature, retry table and `410` handling are specified in partner-api.md
   section 5 (`Boardsesh-Signature: t=…,v1=…`, HMAC-SHA256 over `t.rawBody`).
   Nine exponential retry delays total roughly 17–26 hours with jitter;
-  scheduling and endpoint time add to elapsed delivery time.
-- One pg-boss job per delivery, data = a `webhook_deliveries` ledger row id
-  (`id`, `client_id`, `connection_id`, `connection_generation`, `event`,
-  `raw_body text`, `status`, `attempts`,
-  `last_status_code`, `last_error`, `delivered_at`). The handler re-checks the
-  connection generation before sending, so a climber who disconnected between the event and a
-  retry gets nothing sent, except `connection.revoked`, which skips that check
-  by design. `2xx` completes; `410` completes, switches the
-  app's webhook off and cancels its pending jobs; `408`, `429`, `5xx`, timeout
-  and connection errors throw so pg-boss retries; any other `4xx` completes
-  as failed (the app will reject the same bytes again). Job options:
-  `singletonKey` = ledger id, `retryLimit: 9`, `retryDelay: 120`,
-  `retryBackoff: true`, `retryDelayMax: 32000`, `expireInSeconds: 30`. The
-  explicit `retryDelayMax` matters: `DEFAULT_JOB_OPTIONS` in `job-queue.ts`
-  caps every backoff at 120 seconds, which would turn 17 hours of retries into
-  about 18 minutes. Reconciliation deletes exhausted or lost jobs and re-sends
-  the same delivery id with a computed `startAfter`; recovery retains exponential
-  backoff rather than retrying immediately every minute. Each backend replica
-  runs eight deliveries concurrently, at most two per client, with a 10-second
-  transport deadline. These are per-replica limits, not a global client quota.
+  scheduling, pauses and endpoint time add to elapsed delivery time.
+- **Age limit.** A `logbook.changed` or `workout.completed` event is dropped
+  72 hours after its `occurred_at`: unrelayed outbox rows are marked relayed
+  (one log line per app with the count), and a delivery is settled `failed`
+  with `expired` without an attempt (`webhook_deliveries.event_occurred_at`,
+  falling back to `created_at` on older rows). `connection.revoked` never ages
+  out. This supersedes rule 4 of the 2026-11-17 review ("never age out
+  unrelayed events or retryable deliveries") for those two hint types, so a
+  workout cannot arrive days late; the revocation, the one event that
+  authorizes deleting stored data, keeps that rule.
+- One `webhook_deliveries` ledger row per delivery (`id`, `client_id`,
+  `connection_id`, `connection_generation`, `event`, `raw_body text`,
+  `status`, `attempts`, `last_status_code`, `last_error`, `delivered_at`,
+  `job_id`, `next_attempt_at`, `event_occurred_at`, `last_elapsed_ms`,
+  `deferrals`). Every attempt records `last_elapsed_ms`, in every fairness
+  mode. The handler re-checks the connection
+  generation before sending, so a climber who disconnected between the event
+  and a retry gets nothing sent, except `connection.revoked`, which skips that
+  check by design. `2xx` completes; `410` completes, switches the app's
+  webhook off and cancels its pending jobs; `408`, `429`, `5xx`, timeout and
+  connection errors retry; any other `4xx` completes as failed (the app will
+  reject the same bytes again).
+- **The ledger schedules attempts, not pg-boss.** Endpoint outcomes never throw.
+  When another attempt is due, or the attempt has to wait (below), the
+  handler writes `next_attempt_at` and a fresh `job_id` and inserts that job
+  with `startAfter` in the same transaction, so waiting never spends an
+  attempt and `Retry-After` can be honoured. A job whose id is not the row's
+  `job_id` (null means the delivery id, as for the relay's first job and every
+  row from before this change) is a stale wake-up and does nothing. pg-boss's
+  own retries (`retryLimit: 9`, `retryDelay: 120`, `retryBackoff: true`,
+  `retryDelayMax: 32000`, `expireInSeconds: 30`) only cover a handler that
+  throws on our side; the explicit `retryDelayMax` still matters there, since
+  `DEFAULT_JOB_OPTIONS` in `job-queue.ts` caps backoff at 120 seconds.
+  Reconciliation checks the job the row names, looks again a minute after an
+  alive job is due rather than every minute, and replaces a lost or exhausted
+  job with a fresh id at `next_attempt_at` or a recovery backoff. Every job is
+  inserted with `deleteAfterSeconds: 3600` (pg-boss deletes a finished job that
+  long after `completed_on`; the queue default is seven days), so wake-ups
+  that only reschedule cannot pile rows up. pg-boss `update()` cannot move an
+  `active` job, so a refused claim always inserts a fresh job; each refusal of
+  the same delivery doubles its wait from 5 s to at most 5 minutes
+  (`deferrals`, reset by an attempt).
+- **Fairness.** pg-boss 12.33 (`dist/manager.js` `work()`,
+  `dist/plans.js` `fetchNextJob`) fetches by `priority desc, created_on`:
+  FIFO, no round-robin. `localGroupConcurrency` is an in-memory count per
+  process, so ten apps at two each could hold all eight workers of a replica;
+  `groupConcurrency` counts `active` rows of the group at fetch time across
+  replicas but is not exact under concurrent fetches (two fetches can both
+  claim one group). So deliveries use `groupConcurrency: 1` per app only to
+  skip a busy app's backlog at fetch time, and the handler claims the slot
+  exactly. `partner_webhook_endpoint_state` holds per app: a 15-second lease
+  (one attempt in flight per app, released on settle, only by the token that
+  took it), a token bucket of delivery time (60 s, refilled at 30 s a minute,
+  charged each attempt's duration with a 100 ms floor), and a pause. Claims
+  for one developer take a transaction advisory lock (namespace 7813, the
+  developer id hashed) and refuse a third concurrent attempt across that
+  developer's apps. A refused claim moves the delivery to when the slot frees
+  (at most the 5-second transport deadline), when the bucket refills, or when
+  the pause ends, at least the deferral backoff above, plus jitter, without an
+  attempt.
+  The pause: a timeout, connection error, `408`, `429`, `5xx` or any answer
+  slower than 4 seconds adds a strike (capped at five); a `2xx` within 4
+  seconds removes one, and one strike is forgiven per whole 10 minutes since
+  `strikes_counted_at`: the last strike, moved forward 10 minutes for each
+  strike already forgiven, so a quiet spell is credited once however many
+  attempts (a fast `403`, say, which neither adds nor removes a strike)
+  follow it. At five, the app pauses 60 s × 2^level (the pause stops at an
+  hour). Only a failing strike raises the level; a slow `2xx`
+  pauses again at the same level, so a cold-starting receiver is never pushed
+  towards one delivery an hour. The level resets once strikes reach zero.
+  `Retry-After` on a `429` or `503` (seconds or an HTTP date, capped at an
+  hour) also pauses the whole app and sets the floor for that delivery's next
+  attempt. Worst case for one developer with ten apps that answer `503` after
+  4.9 s: two workers of one replica's eight while the strikes build (five
+  attempts per app), then one probe per app per pause, falling to one an hour.
+  **`PARTNER_WEBHOOK_FAIRNESS_MODE`** (`off`, `observe`, `enforce`; default
+  `observe`, unknown values read as `observe` with one warning) gates the
+  slot, developer slots, budget and pause. `off` skips the claim and the state
+  row entirely (pg-boss `groupConcurrency` still applies). `observe` takes the
+  lease, charges the budget and stores strikes and pauses as `enforce` would,
+  but refuses nothing; it logs `Delivery would wait` (reason, wait, count) at
+  most once a minute per app and `App would pause` when a pause is set.
+  `enforce` refuses. The deadline, the test and verification rules,
+  verification itself and the switch-off rule do not depend on the mode.
+  Turn on `enforce` after a week of `observe` logs shows which live apps it
+  would hold back.
+  The relay takes each page round-robin across apps (`row_number()` per app
+  by `occurred_at`, ordered by that rank) and never gives an app more than its
+  free share of 50 open (`pending` or `retrying`) real deliveries
+  (`webhook_deliveries_open_client_idx`); the rest wait unrelayed in the
+  outbox. Test and verification events rank first and are not counted in
+  that share, so the console's Test button works during a backlog. The relay
+  runs once a minute, so the share also caps an app at about 50 new
+  deliveries a minute, below what the budget would allow a fast receiver.
+  Pruning repeats 500-row batches until a short batch or 10 seconds.
+- **Two lanes.** Real deliveries are inserted at priority 0 in a per-app group
+  and run on eight workers per replica (`minPriority: 0`); `webhook.test` and
+  `webhook.verification` at priority -1 in a `test:<developer>` group, on
+  three workers of their own (`maxPriority: -1`), so one developer's presses
+  take one test worker at a time and other developers' are not queued behind
+  them. Console checks get one attempt,
+  never claim the app's slot, budget or pause, never touch the failure streak,
+  and are bounded at 10 per app and 30 per developer each hour (waiting outbox
+  rows plus deliveries created in the hour), on top of the console's 10 writes
+  a minute.
+- **Verification.** Saving a new URL, changing the URL, or switching an
+  endpoint back on stores it with `enabled = false` and `disabled_reason =
+  'verification_pending'`. The TypeScript producers (`logbook.changed`,
+  `workout.completed`) keep producing for it, and the relay holds those real
+  events in the outbox (bounded by the 72-hour age limit and merging) until
+  the verification passes; events of an older endpoint version are relayed and
+  dropped as before. `connection.revoked` comes from the reviewed lifecycle
+  triggers (migrations 0320/0322), which require `enabled`; changing them
+  needs a trigger-body review, so revocations during a pending verification
+  are not queued. The API still answers `401` for the revoked connection. We
+  chose this over delivering to the old verified URL until the new one passes,
+  which would need a second URL column on the reviewed settings relation and a
+  schema change in the console API. The console's check
+  button then queues a signed `webhook.verification` instead of
+  `webhook.test`. A `2xx` within the 5-second deadline switches it on, clears
+  the failure streak and resets the app's delivery state, in the settle
+  transaction, only if the endpoint version still matches. Any other answer
+  leaves it pending. An event-list edit of an endpoint that is on keeps it on;
+  endpoints that were on before this change are grandfathered. The 2xx is an
+  acknowledgement, not an echo of a challenge: it shows the receiver accepts
+  signed Boardsesh posts, not that it checked the signature. An echo
+  (returning a value from the body) is the stronger follow-up.
 - Maintenance runs every minute. Producer, relay, disable/notify, reconciliation,
   resealing, pruning and health reporting each catch their own faults; a failed
   producer cannot skip workout/test delivery relay or the other steps. Any failed
@@ -3022,7 +3995,11 @@ Sequence proposal is superseded by these implemented delivery rules:
   HTTPS. DNS uses a request-owned resolver: a five-second deadline cancels
   that request's outstanding lookups, all returned addresses are checked, and
   transport pins a checked address. Safe-image fetching shares this resolver.
-  Delivery runs on the Railway backend, never on the homelab workers
+  Saving a URL in the console checks it the same way, and every DNS outcome
+  other than "all public" (a private answer, no answer, a timeout) gets one
+  identical message, so the console cannot tell a developer which names exist
+  inside our network. Only a URL that is not HTTPS on port 443 gets its own
+  message, decided without DNS. Delivery runs on the Railway backend, never on the homelab workers
   ([homelab-deploys.md](../operations/homelab-deploys.md)), where a bypass would reach
   the home network.
 - Ordering is not guaranteed. Every event means "go read", including
@@ -3030,10 +4007,26 @@ Sequence proposal is superseded by these implemented delivery rules:
   connection's tokens/data. The recipient probes current auth, refreshes once,
   and coordinates any deletion with reconnect/token replacement. Test delivery
   of an old revocation after reconnect and after a concurrent token replacement.
-- An app is switched off and emailed after a failure streak exceeding 72 hours,
-  with no success and no gap between failures longer than 24 hours. A failure
-  within the last 24 hours is required at disable time; quiet days alone do not
-  disable an endpoint. The console has a re-enable button.
+- An app is switched off and emailed when one failure streak spans at least
+  72 hours: `last_failure_at - failing_since >= 72 h`. Any `2xx` (however
+  slow; slowness only feeds the pause) or a verification clears both columns,
+  so `failing_since` is the first failure since the last `2xx` and every real
+  attempt since then has failed; "the latest attempt failed" is therefore
+  implied and needs no column of its own. Both columns are written from the
+  attempt's own clock, the same one that stamps `settled_at`. This keeps the
+  #7811 H2 protection (quiet days alone never disable: the span only grows
+  with a new failure) without the old 24-hour gap rule, which kept an endpoint
+  that failed every sparse delivery enabled indefinitely. Endpoints that
+  recovered stay on: three `404`s in one hour, then nothing for 72 hours, is
+  a one-hour span. Tests, verifications, `signing_unavailable` and `expired`
+  never count. Owner edits no longer clear the streak; switching back on
+  requires a verification, whose `2xx` does. The console has a re-enable
+  button.
+  The production endpoint answering `403` since 2026-11-26 has
+  `failing_since` 2026-11-26 02:40 and `last_failure_at` 2026-11-28 00:00 (a
+  45-hour span, 44 failed deliveries, no traffic since). It stays on at
+  deploy and is switched off at its first failed attempt after that, because
+  the span then exceeds 72 hours.
 
 ---
 
@@ -3043,11 +4036,11 @@ Built in milestone 2, all from the same `openapi.json`:
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Overview and quickstart | `www.boardsesh.com/developers` | Indexable. Register → authorize → token → first sync, in one page with `curl` |
-| Guides | `/developers/auth`, `/developers/sync`, `/developers/errors`, `/developers/changelog` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
-| API reference | `/developers/reference` | Swagger UI, which `/docs` already ships |
+| Overview and quickstart | `docs.boardsesh.com/en/developers` | Publication follows the committed docs gate: invitation is noindex; open is indexable. Register → authorize → token → first sync, in one page with `curl` |
+| Guides | `docs.boardsesh.com/en/developers/{auth,sync,errors,changelog}` | The sync guide carries the full loop, cursor storage, the guarantees and the 410 recovery |
+| API reference | `docs.boardsesh.com/en/developers/reference`, `docs.boardsesh.com/en/api` | Fumadocs renders the local REST specifications and shared GraphQL schema |
 | Machine-readable contract | `https://api.boardsesh.com/v1/openapi.json` | Also downloadable from the reference page |
-| `llms.txt` | `www.boardsesh.com/llms.txt` | Index of the guides as plain markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
+| `llms.txt` | `docs.boardsesh.com/llms.txt` | Index of the English guides as plain Markdown (`/developers/*.md`), plus the OpenAPI URL. Written for a coding agent that has never seen Boardsesh |
 | Example | One file, `examples/logbook-sync.ts`, in the docs and the repo | A loopback-redirect CLI: authorize, store tokens, sync to a JSON file, handle 401/410/429. No SDK: the OpenAPI document plus any generator is the SDK |
 | Offline mock | Documented: `npx @stoplight/prism-cli mock https://api.boardsesh.com/v1/openapi.json` | Works because every schema carries an example. No sandbox environment to run |
 | Test data | Your own account | A developer logs a few ticks in the app. The acceptance test uses a prepared account |
@@ -3072,9 +4065,8 @@ identity-authority migration (BA-04):
 - Revocation lives in the database. A trigger on `user_credentials` calls
   `partner_revoke_user()` on every password write, and foreign-key cascades
   cover account deletion, so no first-party writer has to remember to call it.
-- Open registration (stage D) stays closed until BA-02 ships or registration
-  sends its own email proof, because `emailVerified` was stamped without proof
-  while verification was off.
+- Open registration (stage D) stays closed until the Stage D checklist is done,
+  because `emailVerified` was stamped without proof while verification was off.
 
 The first-party migration keeps its own flags and gates; neither gate is waived
 by the other succeeding. Two of its steps touch partner code later: BA-05's
@@ -3175,10 +4167,13 @@ The Sequence handoff builds on milestone 1. Design in
 partner-api.md. Results are read with `GET /v1/workouts/{id}`. Acceptance as
 listed there.
 
-Device gates remain: verify launch, account mismatch, cold restart after a lost
-Start response, shared-session ownership and End on supported iOS/Android
-devices. Synthetic backend and mobile tests do not replace those checks or the
-Sequence partner trial.
+Partner workouts run in production for Sequence (owner, 2026-12-02). The
+mobile `app-workouts` flag defaults to off in the code
+(`feature-flags-provider.tsx`); the rollout state is in PostHog, and no repo
+doc records it. No device matrix is recorded either: launch, account mismatch,
+cold restart after a lost Start response, shared-session ownership and End on
+supported iOS and Android devices stay open until someone records the result.
+Synthetic backend and mobile tests do not replace those checks.
 
 ### Milestone 4: webhooks
 
@@ -3195,11 +4190,11 @@ Deliver that event after reconnect and race it with token replacement: the
 client preserves the new credential set and data. Transport failures never
 cause deletion.
 
-Operator gates remain: prebuild the global feed index on a populated database,
-deploy migrations and backend workers, configure the encryption keyring, and
-verify signed delivery, retries, rotation, failure email and reconnect handling
-against an external test endpoint. Production subscriptions are not enabled by
-this implementation.
+Webhooks are live in production: subscriptions work whenever the mode is not
+`off`. Read-only evidence on 2026-12-02: 5 endpoints, 125 deliveries all time,
+and the maintenance job had 0 failures in 7 days. Operator checks with no
+recorded result: failure email and auto-disable have never been exercised, and
+key rotation has not been observed.
 
 ### Later, each on demand
 
@@ -3229,7 +4224,7 @@ Run before milestone 2 closes, and again whenever the docs change shape.
 on two board types, one of them with a comment. A fresh coding agent with a
 shell, Node, a browser tool and internet access. Its prompt is only: "Build a
 command-line tool that connects a Boardsesh account and keeps a local JSON
-copy of its logbook in sync. Start at https://www.boardsesh.com/llms.txt. The
+copy of its logbook in sync. Start at https://docs.boardsesh.com/llms.txt. The
 account is `<email>` / `<password>`." No repo access, no maintainer contact.
 A harness plays the climber, using the account's ordinary app or web session.
 
@@ -3254,8 +4249,6 @@ bug: fix it and rerun.
 
 ## Open questions
 
-- **LEGAL.md wording** (above): Marco to approve before the first outside app
-  goes live in milestone 1.
 - **"Only me" ticks in `logbook:read`.** This design includes them and says so
   on the consent screen. The alternative is Strava's split (`read` vs
   `read_all`), which first needs privacy changes to reach the feed.
@@ -3273,9 +4266,10 @@ bug: fix it and rerun.
 - **Connection caps after stage D** were resolved on 2026-11-17: retain 25
   live and 20 new connections per rolling 24 hours. The earlier 200-new-a-day
   proposal is superseded. Global admins can change either cap per app.
-- **How a developer asks for higher caps.** There is no request form in the
-  console; global admins now change caps through an audited operation. Who handles
-  such requests once registration opens, and how fast, is open.
+- **How a developer asks for higher caps** was resolved on 2026-12-02: email
+  support@boardsesh.com with the app's client id and the number of climbers
+  expected. A global admin changes the cap on `/admin/partner-apps`, an audited
+  operation. There is still no request form in the console.
 
 ## Related docs
 
@@ -3366,9 +4360,15 @@ migration's short duration cannot prove historical build mode or order. Retain
 the unconfirmed finding if that receipt cannot be recovered; do not recreate
 the index just to obtain a receipt.
 
+Read-only check on the replica, 2026-12-02: `logbook_changes_global_position_idx`
+on `(txid, seq)` exists and is valid. Build mode still cannot be proven, so O1
+stays unconfirmed, and it is not a stage D blocker.
+
 API error/cap and five-minute write-horizon alerts use sanitized
-error-level events through the existing Sentry transport with a 15-minute
-cooldown; PostHog summaries are measurement, not an alert subscription.
+error-level events through the existing Sentry transport. The cap and horizon
+alerts have a 15-minute cooldown; the error and 429 ratio alert is judged over
+the last hour and repeats at most hourly ([Partner alerts](#partner-alerts)).
+PostHog summaries are measurement, not an alert subscription.
 
 Astra's lost-Start decision: a newly generated session persists the initial
 bounded queue, current climb and partner plan in its creation transaction,
@@ -3470,8 +4470,15 @@ production activation and device QA remain separate operator gates.
   app-operation budgets. `open` bypasses the invite flag and its overrides;
   `allowlist` retains them. Defaults remain 25 active and 20 new connections per
   rolling day, editable by global admins with an audit record.
-- Connection email notices allow ten send attempts. Claiming up to ten notices
-  sets only a five-minute lease; attempts increase after each send outcome, so
+- Connection email notices allow ten send attempts. Each one-minute run sends
+  up to 10, unchanged: the repo documents no sending limit for the mail account
+  that sign-in and password mail share. A run takes each climber's oldest due
+  notice only, then those round-robin by app, oldest first within each, so one
+  app's burst of connections, or one climber connecting many apps, cannot delay
+  another climber's "An app connected" email. A send starts only while its
+  claim has at least a minute left (one send's own deadline is 20 seconds), so
+  a slow run never sends a notice another run has claimed again. Claiming a
+  notice sets only a five-minute lease; attempts increase after each send outcome, so
   a crash does not consume the remaining attempts of unsent notices. SMTP stays
   outside the transaction and may produce a duplicate after a crash. Delivered
   notices and exhausted retries are pruned after 30 days in batches of 1,000;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { useLogbookImportOnboardingEnabled } from '../logbook-import/logbook-import-flag';
 import { useBoardAccountCredentials } from '../integrations/use-board-account-credentials';
 import { hasAnsweredLinkStep } from './link-step-answered';
 import { shouldOfferLink, type ShouldOfferLinkInput } from './should-offer-link';
@@ -10,16 +11,22 @@ import { shouldOfferLink, type ShouldOfferLinkInput } from './should-offer-link'
 export function useOnboardingLinkOffer(fromOnboarding: boolean): (boardType: string) => boolean {
   const { isAuthenticated } = useAuth();
   const flagEnabled = useFeatureFlag('board-link-onboarding-step') === true;
-  const enabled = fromOnboarding && isAuthenticated && flagEnabled;
+  // "Bring your logbook" replaces this step while its flag is on.
+  const logbookOfferEnabled = useLogbookImportOnboardingEnabled();
+  const enabled = fromOnboarding && isAuthenticated && flagEnabled && !logbookOfferEnabled;
   const isOffline = useIsOffline();
   const { data: credentials } = useBoardAccountCredentials(enabled);
   const [answered, setAnswered] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     setAnswered(undefined);
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     let cancelled = false;
     void hasAnsweredLinkStep().then((hasAnswered) => {
-      if (!cancelled) setAnswered(hasAnswered);
+      if (!cancelled) {
+        setAnswered(hasAnswered);
+      }
     });
     return () => {
       cancelled = true;

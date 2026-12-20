@@ -3,6 +3,7 @@ export * from './types';
 export * from './blend';
 export * from './cross-angle-estimate';
 export * from './coefficients';
+export * from './angle-surface';
 export * from './gates';
 export * from './hygiene';
 export * from './isotonic';

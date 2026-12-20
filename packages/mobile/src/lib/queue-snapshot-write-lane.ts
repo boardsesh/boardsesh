@@ -17,7 +17,9 @@ export function createQueueSnapshotWriteLane() {
     },
     write(write: () => Promise<void>, expectedGeneration = generation): Promise<void> {
       return enqueue(async () => {
-        if (expectedGeneration !== generation) return;
+        if (expectedGeneration !== generation) {
+          return;
+        }
         await write();
       });
     },

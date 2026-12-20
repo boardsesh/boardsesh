@@ -52,7 +52,9 @@ it('keeps the region default on the device, and a Settings toggle turns it into 
   const writes: unknown[] = [];
   network.request.mockImplementation(
     async ({ document, variables }: { document: string; variables?: { input: ConsentRecord } }) => {
-      if (document === GET_MY_ANALYTICS_CONSENT) return { myAnalyticsConsent: null };
+      if (document === GET_MY_ANALYTICS_CONSENT) {
+        return { myAnalyticsConsent: null };
+      }
       if (document === SET_ANALYTICS_CONSENT) {
         writes.push(variables?.input);
         return {

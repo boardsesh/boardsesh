@@ -1,3 +1,4 @@
+import { invalidateGymAndWallDirectories } from '../../../lib/directory-revalidation';
 import { and, eq, inArray, isNull, sql, type SQLWrapper } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -12,6 +13,7 @@ import {
   mergeGymsIntoCanonical,
   PHYSICAL_GYM_MATCH_DISTANCE_METERS,
   type CanonicalGymCandidate,
+  type GymMergeCandidate,
   type MergeCounts,
   type MergeWarning,
 } from '@boardsesh/db/queries';
@@ -47,7 +49,7 @@ type MemberExtra = {
   claimCount: number;
 };
 
-type DuplicateCandidateRow = {
+type MergeCandidateRow = {
   id: number | string;
   uuid: string;
   name: string;
@@ -56,18 +58,21 @@ type DuplicateCandidateRow = {
   contactPhone: string | null;
   description: string | null;
   imageUrl: string | null;
-  latitude: number | string;
-  longitude: number | string;
   createdAt: Date | string;
   ownerId: string;
   boardCount: number | string;
   memberCount: number | string;
   followerCount: number | string;
   commentCount: number | string;
+  hasApprovedClaim: boolean | null;
+};
+
+type DuplicateCandidateRow = MergeCandidateRow & {
+  latitude: number | string;
+  longitude: number | string;
   kioskCount: number | string;
   claimCount: number | string;
   hasPendingClaim: boolean | null;
-  hasApprovedClaim: boolean | null;
   providerOrigins: string[] | null;
 };
 
@@ -75,7 +80,7 @@ function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function toCandidate(row: DuplicateCandidateRow): CanonicalGymCandidate {
+function toMergeCandidate(row: MergeCandidateRow): GymMergeCandidate {
   return {
     id: Number(row.id),
     uuid: row.uuid,
@@ -85,8 +90,6 @@ function toCandidate(row: DuplicateCandidateRow): CanonicalGymCandidate {
     contactPhone: row.contactPhone,
     description: row.description,
     imageUrl: row.imageUrl,
-    latitude: Number(row.latitude),
-    longitude: Number(row.longitude),
     createdAt: row.createdAt,
     boardCount: Number(row.boardCount),
     memberCount: Number(row.memberCount),
@@ -95,12 +98,21 @@ function toCandidate(row: DuplicateCandidateRow): CanonicalGymCandidate {
   };
 }
 
+function toCandidate(row: DuplicateCandidateRow): CanonicalGymCandidate {
+  return { ...toMergeCandidate(row), latitude: Number(row.latitude), longitude: Number(row.longitude) };
+}
+
 function toMemberExtra(row: DuplicateCandidateRow): MemberExtra {
-  const claimStatus: GymClusterClaimStatus = row.hasApprovedClaim
-    ? 'approved'
-    : row.hasPendingClaim
-      ? 'pending'
-      : 'none';
+  const resolveClaimStatus = (): GymClusterClaimStatus => {
+    if (row.hasApprovedClaim) {
+      return 'approved' as const;
+    }
+    if (row.hasPendingClaim) {
+      return 'pending' as const;
+    }
+    return 'none' as const;
+  };
+  const claimStatus: GymClusterClaimStatus = resolveClaimStatus();
   return {
     ownerType: row.ownerId === SYSTEM_BOARD_OWNER_ID ? 'system' : 'user',
     claimStatus,
@@ -434,16 +446,9 @@ export const socialGymDuplicateQueries = {
   },
 };
 
-// A live gym loaded (and row-locked) for a merge, as the shared candidate shape
-// plus the id/uuid the resolver keys on.
-type MergeGymRow = {
-  id: number;
-  uuid: string;
-};
-
 // A merge candidate plus the two signals the SYSTEM-override guard needs.
 type LoadedMergeCandidate = {
-  candidate: CanonicalGymCandidate;
+  candidate: GymMergeCandidate;
   ownerId: string;
   hasApprovedClaim: boolean;
 };
@@ -454,18 +459,18 @@ async function loadLiveMergeCandidate(
 ): Promise<LoadedMergeCandidate | null> {
   // Lock the gym row in a CTE (FOR UPDATE can't sit over the joined aggregate
   // subqueries), then attach the counts — the same pattern the CLI dedupe uses.
-  const rows = await executeRows<DuplicateCandidateRow & { hasApprovedClaim: boolean | null }>(
+  // Only proximity discovery needs a pin. Admins can explicitly identify
+  // a climber-created listing by UUID before it has ever been mapped.
+  const rows = await executeRows<MergeCandidateRow>(
     tx,
     sql`
     WITH locked_gym AS (
       SELECT g.id, g.uuid, g.name, g.address, g.contact_email, g.contact_phone,
-             g.description, g.image_url, g.latitude, g.longitude, g.created_at, g.owner_id
+             g.description, g.image_url, g.created_at, g.owner_id
       FROM gyms g
       WHERE g.uuid = ${gymUuid}
         AND g.deleted_at IS NULL
         AND g.merged_into_gym_id IS NULL
-        AND g.latitude IS NOT NULL
-        AND g.longitude IS NOT NULL
       FOR UPDATE
     )
     SELECT
@@ -477,8 +482,6 @@ async function loadLiveMergeCandidate(
       g.contact_phone AS "contactPhone",
       g.description AS "description",
       g.image_url AS "imageUrl",
-      g.latitude AS "latitude",
-      g.longitude AS "longitude",
       g.created_at AS "createdAt",
       g.owner_id AS "ownerId",
       COALESCE(board_counts.count, 0)::int AS "boardCount",
@@ -508,7 +511,7 @@ async function loadLiveMergeCandidate(
   if (!row) {
     return null;
   }
-  return { candidate: toCandidate(row), ownerId: row.ownerId, hasApprovedClaim: Boolean(row.hasApprovedClaim) };
+  return { candidate: toMergeCandidate(row), ownerId: row.ownerId, hasApprovedClaim: Boolean(row.hasApprovedClaim) };
 }
 
 function toGymMergeCounts(counts: MergeCounts) {
@@ -595,8 +598,6 @@ export const socialGymDuplicateMutations = {
         warnings: ReturnType<typeof toKioskWarnings>;
       }> = [];
 
-      // Merge one duplicate at a time so each audit row carries that duplicate's
-      // own moved counts, moved-row ids, and warnings.
       for (const duplicate of duplicates) {
         const mergeResult = await mergeGymsIntoCanonical(tx, canonical.candidate, [duplicate.candidate]);
 
@@ -606,7 +607,7 @@ export const socialGymDuplicateMutations = {
           duplicateGymId: duplicate.candidate.id,
           clusterSignature,
           movedCounts: mergeResult.counts,
-          movedRows: mergeResult.movedRows,
+          movedRows: { ...mergeResult.movedRows, ...(validatedInput.reason ? { reason: validatedInput.reason } : {}) },
           warnings: mergeResult.warnings,
           performedBy: adminUserId,
         });
@@ -621,6 +622,7 @@ export const socialGymDuplicateMutations = {
       return perDuplicate;
     });
 
+    invalidateGymAndWallDirectories();
     return { canonicalGymUuid: validatedInput.canonicalGymUuid, results };
   },
 
@@ -630,12 +632,10 @@ export const socialGymDuplicateMutations = {
     const validatedInput = validateInput(DismissGymClusterInputSchema, input, 'input');
     const adminUserId = ctx.userId!;
 
-    const memberRows = (await db
+    const memberRows = await db
       .select({ id: dbSchema.gyms.id, uuid: dbSchema.gyms.uuid })
       .from(dbSchema.gyms)
-      .where(
-        and(inArray(dbSchema.gyms.uuid, validatedInput.gymUuids), isNull(dbSchema.gyms.deletedAt)),
-      )) as MergeGymRow[];
+      .where(and(inArray(dbSchema.gyms.uuid, validatedInput.gymUuids), isNull(dbSchema.gyms.deletedAt)));
 
     if (memberRows.length !== new Set(validatedInput.gymUuids).size) {
       throw new GraphQLError('Every cluster member must be a live gym.', {

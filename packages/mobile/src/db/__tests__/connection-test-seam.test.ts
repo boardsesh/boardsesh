@@ -27,8 +27,12 @@ function listApplicationFiles(root: string): string[] {
  */
 function resolveSpecifier(file: string, specifier: string): string {
   const target = specifier.replace(/\.tsx?$/, '');
-  if (target.startsWith('@/')) return join(packageRoot, 'src', target.slice(2));
-  if (target.startsWith('.')) return resolve(dirname(join(packageRoot, file)), target);
+  if (target.startsWith('@/')) {
+    return join(packageRoot, 'src', target.slice(2));
+  }
+  if (target.startsWith('.')) {
+    return resolve(dirname(join(packageRoot, file)), target);
+  }
   return target;
 }
 
@@ -43,7 +47,9 @@ describe('database test seam', () => {
   it('keeps the init-guard reset out of application code', () => {
     const offenders = applicationFiles.filter((file) => {
       const source = readFileSync(join(packageRoot, file), 'utf8');
-      if (source.includes('resetDatabaseInitializationForTests')) return true;
+      if (source.includes('resetDatabaseInitializationForTests')) {
+        return true;
+      }
       // Also the `import * as` / re-export forms that never spell the name out —
       // src/db/index.ts, the production barrel, is one of the files scanned here.
       // Covers static `from '…'`, bare `import '…'`, and the dynamic `import(…)` /

@@ -33,12 +33,11 @@ export type ExecuteHttp = <TData, TVars extends object = Record<string, unknown>
 ) => Promise<TData>;
 
 // WebSocket transport for create/update climb operations. Matches the
-// `@boardsesh/graphql-client` `execute(client, { query, variables })`
-// shape; the platform creates+disposes (web) or uses a singleton (mobile).
-export type ExecuteWs = <TData, TVars extends Record<string, unknown> = Record<string, unknown>>(operation: {
-  query: string;
-  variables?: TVars;
-}) => Promise<TData>;
+// `@boardsesh/graphql-client` `execute(client, operation, options)` shape.
+export type ExecuteWs = <TData, TVars extends Record<string, unknown> = Record<string, unknown>>(
+  operation: { query: string; variables?: TVars },
+  options?: { resolveOnNext?: boolean; authEpoch?: number },
+) => Promise<TData>;
 
 export type BoardAdapter = {
   /** Whether the user is signed in. */

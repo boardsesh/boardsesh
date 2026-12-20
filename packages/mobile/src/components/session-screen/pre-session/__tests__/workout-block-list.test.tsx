@@ -27,6 +27,13 @@ const menus = vi.hoisted(() => ({
   byLabel: new Map<string, { labels: string[]; onSelectIndex: (index: number) => void }>(),
 }));
 const segments = vi.hoisted(() => ({ byLabel: new Map<string, (key: string) => void>() }));
+// Every grade rail drawn, in render order: what it marks and how to pick on it.
+type RailProps = {
+  selectedDifficultyId: number | null;
+  consensusDifficultyId?: number | null;
+  onSelect: (id?: number) => void;
+};
+const rails = vi.hoisted(() => ({ drawn: [] as RailProps[] }));
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => uuids.next() }));
 vi.mock('react-i18next', () => ({
@@ -35,7 +42,9 @@ vi.mock('react-i18next', () => ({
       if (key === 'mobile.session.preGeneratorOptionAccessibilityLabel' && options) {
         return `${options.group}, ${options.value}`;
       }
-      if (key === 'mobile.session.preGeneratorBlockTitle' && options) return `Block ${options.position}`;
+      if (key === 'mobile.session.preGeneratorBlockTitle' && options) {
+        return `Block ${options.position}`;
+      }
       if (key === 'mobile.session.preGeneratorBlockHeaderAccessibilityLabel' && options) {
         return `Block ${options.position}: ${options.type}`;
       }
@@ -56,7 +65,9 @@ vi.mock('react-native', () => ({
     onLayout?: () => void;
     ref?: Ref<HTMLDivElement>;
   }) => {
-    if (testID && onLayout) layouts.byTestId.set(testID, onLayout);
+    if (testID && onLayout) {
+      layouts.byTestId.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID, ref }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -127,7 +138,12 @@ vi.mock('../../../StarRating', () => ({ StarRating: () => null }));
 vi.mock('../../../SwitchRow', () => ({ SwitchRow: () => null }));
 vi.mock('../../../SectionDisclosureChevron', () => ({ SectionDisclosureChevron: () => null }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../../grade', () => ({ GradeSingleSelectRail: () => null }));
+vi.mock('../../../grade', () => ({
+  GradeSingleSelectRail: (props: RailProps) => {
+    rails.drawn.push(props);
+    return null;
+  },
+}));
 // The shared chip and steppers have their own coverage through the filters.
 vi.mock('../generator-controls', () => ({
   Chip: ({ onPress, accessibilityLabel }: { onPress: () => void; accessibilityLabel?: string }) =>
@@ -142,6 +158,7 @@ vi.mock('../../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGradeByDifficultyId: (difficultyId: number) => `V${difficultyId}` }),
 }));
 vi.mock('../../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../../../hooks/use-board-angle-options', () => ({ useBoardAngleOptions: () => [25, 40] }));
 vi.mock('../../../../theme/tokens', () => ({ spacing: {} }));
 // WorkoutBlockFilters reads sign-in for Skip what I've sent.
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
@@ -161,7 +178,7 @@ const workout = (id: string, options: GeneratorOptions, filters = DEFAULT_WORKOU
   options,
   filters,
 });
-const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): WorkoutBlock => ({
+const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): Extract<WorkoutBlock, { kind: 'warmUp' }> => ({
   id,
   kind: 'warmUp',
   warmUpType: 'standard',
@@ -170,10 +187,17 @@ const warmUp = (id: string, filters = DEFAULT_WORKOUT_FILTERS): WorkoutBlock => 
 const pyramid = (id: string, targetGrade: number) => workout(id, { ...DEFAULT_PYRAMID_OPTIONS, targetGrade });
 
 // Holds the selection like PreSessionView does, so taps re-render the list.
-function Harness({ initial }: { initial: GeneratorSelection }) {
+function Harness({
+  initial,
+  adjustableAngle = null,
+}: {
+  initial: GeneratorSelection;
+  adjustableAngle?: number | null;
+}) {
   const [selection, setSelection] = useState(initial);
   return createElement(WorkoutBlockList, {
     boardName: 'kilter',
+    adjustableAngle,
     sizeFilters: { tall: false, wide: false },
     selection,
     onChange: (next: GeneratorSelection) => {
@@ -190,7 +214,9 @@ function renderList(blocks: WorkoutBlock[]) {
 
 function lastSelection(): GeneratorSelection {
   const selection = changes.mock.calls.at(-1)?.[0];
-  if (!selection) throw new Error('expected a change');
+  if (!selection) {
+    throw new Error('expected a change');
+  }
   return selection;
 }
 
@@ -201,7 +227,9 @@ function headers(container: HTMLElement): HTMLElement[] {
 
 function menu(position: number) {
   const entry = menus.byLabel.get(`mobile.session.preGeneratorBlockActionsAccessibilityLabel(${position})`);
-  if (!entry) throw new Error(`no menu for block ${position}`);
+  if (!entry) {
+    throw new Error(`no menu for block ${position}`);
+  }
   return entry;
 }
 
@@ -216,6 +244,7 @@ beforeEach(() => {
   layouts.byTestId.clear();
   menus.byLabel.clear();
   segments.byLabel.clear();
+  rails.drawn = [];
 });
 
 describe('WorkoutBlockList', () => {
@@ -297,6 +326,39 @@ describe('WorkoutBlockList', () => {
     expect(lastSelection().blocks[1]).toEqual({ ...warmUp('warm'), warmUpType: 'extended' });
   });
 
+  it('lets a warm-up ramp to a picked grade, then back to Automatic', () => {
+    // The first card starts open.
+    const screen = renderList([warmUp('warm'), pyramid('main', 20)]);
+    expect(rails.drawn.at(-1)).toMatchObject({ selectedDifficultyId: null, consensusDifficultyId: 20 });
+
+    act(() => rails.drawn.at(-1)?.onSelect(16));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), targetGrade: 16 });
+    expect(screen.getByText('mobile.session.preGeneratorWarmUpPickedTarget(V16)')).toBeTruthy();
+    // A new length keeps the picked grade.
+    act(() => segments.byLabel.get('mobile.session.preGeneratorWarmUp')?.('extended'));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), warmUpType: 'extended', targetGrade: 16 });
+
+    fireEvent.click(screen.getByLabelText('mobile.session.preGeneratorWarmUpAutomatic'));
+    expect(lastSelection().blocks[0]).toEqual({ ...warmUp('warm'), warmUpType: 'extended' });
+    expect(screen.getByText('mobile.session.preGeneratorWarmUpTarget(V20,2)')).toBeTruthy();
+  });
+
+  it("names a picked grade on a closed warm-up card's summary", () => {
+    const screen = renderList([pyramid('main', 20), { ...warmUp('warm'), targetGrade: 16 }, pyramid('last', 18)]);
+
+    expect(headers(screen.container)[1].getAttribute('aria-label')).toContain(
+      'mobile.session.preGeneratorWarmUpSummaryRamps(V16)',
+    );
+  });
+
+  it('offers no grade to pick on a trailing warm-up, which eases off instead', () => {
+    const screen = renderList([pyramid('first', 12), { ...warmUp('warm'), targetGrade: 18 }]);
+    fireEvent.click(headers(screen.container)[1]);
+
+    expect(rails.drawn.some((rail) => rail.consensusDifficultyId !== undefined)).toBe(false);
+    expect(screen.getByText('mobile.session.preGeneratorCoolDownFrom(V12,1)')).toBeTruthy();
+  });
+
   it('turns a trailing warm-up back into a ramp once a block is added after it', () => {
     const screen = renderList([pyramid('first', 12), warmUp('warm')]);
 
@@ -362,6 +424,27 @@ describe('WorkoutBlockList', () => {
     expect(lastSelection().blocks[2]).toEqual(warmUp(addedId, STRICT));
   });
 
+  it('offers Set angle only on a board whose angle can change, starting at its angle', () => {
+    const fixed = renderList([pyramid('first', 20)]);
+    expect(fixed.queryByLabelText('Block 1, mobile.session.preGeneratorSetAngle')).toBeNull();
+    fixed.unmount();
+
+    const screen = render(
+      createElement(Harness, { initial: { ...NO_WORKOUT, blocks: [pyramid('first', 20)] }, adjustableAngle: 25 }),
+    );
+    fireEvent.click(screen.getByLabelText('Block 1, mobile.session.preGeneratorSetAngle'));
+    expect(lastSelection().blocks[0]).toEqual({
+      id: 'first',
+      kind: 'setAngle',
+      angle: 25,
+      filters: DEFAULT_WORKOUT_FILTERS,
+    });
+
+    fireEvent.click(screen.getByLabelText('mobile.session.preGeneratorSetAngleOption(40)'));
+    expect(lastSelection().blocks[0]).toMatchObject({ kind: 'setAngle', angle: 40 });
+    expect(screen.getByText('mobile.session.preGeneratorSetAngleNote(40)')).toBeTruthy();
+  });
+
   it('greys out Add a block at five blocks', () => {
     const screen = renderList([warmUp('w1'), pyramid('b2', 20), warmUp('w3'), pyramid('b4', 18), pyramid('b5', 16)]);
 
@@ -400,7 +483,9 @@ describe('WorkoutBlockList', () => {
     it('are on every card with no flag provider, and turn a block into a 4x4 at its grade', () => {
       const screen = renderList([pyramid('first', 20)]);
 
-      for (const label of TIMED_CHIP_LABELS) expect(screen.getByLabelText(label)).toBeTruthy();
+      for (const label of TIMED_CHIP_LABELS) {
+        expect(screen.getByLabelText(label)).toBeTruthy();
+      }
       fireEvent.click(screen.getByLabelText('Block 1, mobile.session.preGeneratorFourByFour'));
 
       expect(lastSelection().blocks[0]).toEqual(workout('first', { ...DEFAULT_FOUR_BY_FOUR_OPTIONS, targetGrade: 20 }));

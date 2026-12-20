@@ -23,7 +23,7 @@ vi.mock('@/app/components/gym-entity/report-duplicate-dialog', () => ({
 const trackGymFunnelEvent = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/gym-funnel-analytics', () => ({ trackGymFunnelEvent }));
 
-const GymReportDuplicateCta = (await import('../gym-report-duplicate-cta')).default;
+const GymReportDuplicateCta = (await import('../gym-report-duplicate-runtime')).default;
 
 beforeEach(() => {
   trackGymFunnelEvent.mockReset();

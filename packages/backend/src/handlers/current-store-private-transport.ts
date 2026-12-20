@@ -45,7 +45,9 @@ export async function readPrivateAuthCommand(request: IncomingMessage, requested
     ]);
     return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
     request.off('data', onData);
     request.off('end', onEnd);
     request.off('error', onError);

@@ -33,7 +33,9 @@ import type { PickBulb } from './use-pick-bulb';
 export function usePickPutOnBoard(pick: LastPick | null): () => void {
   const { openPlayDrawer } = useDrawerHost();
   return useCallback(() => {
-    if (!pick) return;
+    if (!pick) {
+      return;
+    }
     // The player's press buzzes; a second buzz here would double it.
     openPlayDrawer(pick.item.climb, { ...lastPickOpenOptions(pick), putOnBoard: true });
   }, [openPlayDrawer, pick]);
@@ -78,8 +80,12 @@ export function PickBulbSlot({
   enableLongPress = false,
   placement,
 }: PickBulbSlotProps) {
-  if (bulb.kind === 'lit') return <>{litBulb}</>;
-  if (bulb.kind === 'none') return null;
+  if (bulb.kind === 'lit') {
+    return <>{litBulb}</>;
+  }
+  if (bulb.kind === 'none') {
+    return null;
+  }
   return (
     <PickPutOnBoardBulb
       pick={pick}
@@ -128,24 +134,32 @@ function PickPutOnBoardBulb({
     }
     // A double tap's second tap after a stop, or a stop aimed at a timed drive
     // that ran out under the thumb: never a Put on board and a fresh drive.
-    if (tap === 'held') return;
+    if (tap === 'held') {
+      return;
+    }
     putOnBoard();
   }, [drivesTheWall, stopDriving, putOnBoard]);
   // The board controls, as on the usual bulb: gated on a real Bluetooth link,
   // since every action in that sheet writes the radio.
   const handleLongPress = useCallback(() => {
-    if (!localConnected) return;
+    if (!localConnected) {
+      return;
+    }
     hapticMedium();
     openBoardControls({ surface: 'board_control_indicator', placement });
   }, [localConnected, openBoardControls, placement]);
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'longpress') handleLongPress();
+      if (event.nativeEvent.actionName === 'longpress') {
+        handleLongPress();
+      }
     },
     [handleLongPress],
   );
   // No board bound: nothing to put it on, as the bar's usual bulb.
-  if (!bluetooth) return null;
+  if (!bluetooth) {
+    return null;
+  }
   // This pick isn't the lit climb, so an open-ended drive is a whole ring, never the disc.
   const driveCue = resolveBulbDriveCue({ mode: lightingMode, drivesTheWall, showsLitClimb: false });
   const visual = getBoardControlIndicatorVisual({
@@ -161,16 +175,30 @@ function PickPutOnBoardBulb({
   // The player's own words for the press: Put on {board} where it moves to
   // another board at this gym. The hint says the player opens first. While
   // driving, the tap stops the drive, and the bulb says so.
-  const accessibilityLabel = driveCue
-    ? tSettings('ble.barControl.stopDrivingLabel')
-    : gymBoardName
-      ? t('playView.wallControl.putOnGymBoard', { board: gymBoardName })
-      : t('playView.wallControl.putOnBoard');
-  const accessibilityHint = driveCue
-    ? tSettings('ble.barControl.stopDrivingHint')
-    : gymBoardName
-      ? t('playView.wallControl.pickMoveToGymBoardHint', { board: gymBoardName })
-      : t('playView.wallControl.pickLightHint');
+  const resolveAccessibilityLabel = () => {
+    if (driveCue) {
+      return tSettings('ble.barControl.stopDrivingLabel');
+    }
+    if (gymBoardName) {
+      return t('playView.wallControl.putOnGymBoard', {
+        board: gymBoardName,
+      });
+    }
+    return t('playView.wallControl.putOnBoard');
+  };
+  const accessibilityLabel = resolveAccessibilityLabel();
+  const resolveAccessibilityHint = () => {
+    if (driveCue) {
+      return tSettings('ble.barControl.stopDrivingHint');
+    }
+    if (gymBoardName) {
+      return t('playView.wallControl.pickMoveToGymBoardHint', {
+        board: gymBoardName,
+      });
+    }
+    return t('playView.wallControl.pickLightHint');
+  };
+  const accessibilityHint = resolveAccessibilityHint();
   // The usual bulb speaks the board's connection; this one stands in its
   // place, so the connection is still heard on the bar.
   const connectionValue = getBoardConnectionLabel(tSettings, {

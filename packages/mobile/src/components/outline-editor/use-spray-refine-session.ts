@@ -87,6 +87,8 @@ type Session = {
 export type SprayRefineSession = {
   /** Null when nothing is being refined. */
   view: RefineView | null;
+  /** Latest completed brush state, including a stroke React has not painted yet. */
+  getSnapshot: () => RefineView | null;
   /** Open a hold: its outline, or its circle, becomes the area to brush. */
   start: (hold: HoldGeometry & { id: number }) => void;
   /** One stroke, in board px. Kept only when the result is still a storable hold. */
@@ -127,20 +129,22 @@ export function useSprayRefineSession(): SprayRefineSession {
   const brush = useBrushSession();
   const sessionRef = useRef<Session | null>(null);
   const [view, setView] = useState<RefineView | null>(null);
+  const viewRef = useRef<RefineView | null>(null);
+  const getSnapshot = useCallback(() => viewRef.current, []);
 
   const publish = useCallback((session: Session | null) => {
-    setView(
-      session
-        ? {
-            holdId: session.holdId,
-            outlineBoardPx: fromBrushFrame(session.outlineBrushPx, session.frame),
-            strokeCount: session.undo.length,
-            changed: session.netStrokes > 0,
-            holdRadiusBoardPx: session.holdRadius / session.frame.scale,
-            frame: session.frame,
-          }
-        : null,
-    );
+    const nextView = session
+      ? {
+          holdId: session.holdId,
+          outlineBoardPx: fromBrushFrame(session.outlineBrushPx, session.frame),
+          strokeCount: session.undo.length,
+          changed: session.netStrokes > 0,
+          holdRadiusBoardPx: session.holdRadius / session.frame.scale,
+          frame: session.frame,
+        }
+      : null;
+    viewRef.current = nextView;
+    setView(nextView);
   }, []);
 
   const start = useCallback<SprayRefineSession['start']>(
@@ -166,7 +170,9 @@ export function useSprayRefineSession(): SprayRefineSession {
   const applyStroke = useCallback<SprayRefineSession['applyStroke']>(
     (strokeBoardPx, brushRadiusBoardPx, mode) => {
       const session = sessionRef.current;
-      if (!session || strokeBoardPx.length < 2) return { ok: false, reason: 'no-change', reachedLimit: false };
+      if (!session || strokeBoardPx.length < 2) {
+        return { ok: false, reason: 'no-change', reachedLimit: false };
+      }
       const { frame, holdId, holdRadius, anchorX, anchorY } = session;
       const strokeBrushPx = toBrushFrame(strokeBoardPx, frame);
       const brushRadius = brushRadiusBoardPx * frame.scale;
@@ -205,12 +211,13 @@ export function useSprayRefineSession(): SprayRefineSession {
           brushRadius,
           mode,
         });
-        if (!largest.ok)
+        if (!largest.ok) {
           return {
             ok: false,
             reason: largest.reason === 'anchor-erased' ? 'nothing-left' : largest.reason,
             reachedLimit,
           };
+        }
         outlineBrushPx = largest.outlineBrushPx;
         droppedPieces = largest.droppedPieces;
         nextAnchorX = largest.anchorX;
@@ -227,15 +234,21 @@ export function useSprayRefineSession(): SprayRefineSession {
       });
       if (!checked.ok) {
         // The brush session already kept this stroke's bitmap; put it back.
-        if (!reanchored) brush.restore(before);
+        if (!reanchored) {
+          brush.restore(before);
+        }
         return { ok: false, reason: checked.reason, reachedLimit };
       }
       // A moved anchor needs a bitmap framed round it: the next stroke reseeds
       // from the ring just kept.
-      if (reanchored) brush.reset();
+      if (reanchored) {
+        brush.reset();
+      }
 
       session.undo.push({ outlineBrushPx: session.outlineBrushPx, cells: before, anchorX, anchorY });
-      if (session.undo.length > MAX_REFINE_UNDO) session.undo.shift();
+      if (session.undo.length > MAX_REFINE_UNDO) {
+        session.undo.shift();
+      }
       session.outlineBrushPx = outlineBrushPx;
       session.anchorX = nextAnchorX;
       session.anchorY = nextAnchorY;
@@ -249,7 +262,9 @@ export function useSprayRefineSession(): SprayRefineSession {
   const undo = useCallback(() => {
     const session = sessionRef.current;
     const entry = session?.undo.pop();
-    if (!session || !entry) return false;
+    if (!session || !entry) {
+      return false;
+    }
     // Undoing an erase that moved the anchor: the brush session's bitmap (if a
     // refused stroke has seeded one since) is framed round the NEW anchor, and
     // `restore` only checks the length, so a snapshot framed round the old one
@@ -261,8 +276,11 @@ export function useSprayRefineSession(): SprayRefineSession {
     session.netStrokes -= 1;
     // Otherwise a bitmap from another frame (a reseed since) does not fit and
     // clears the session itself, with the same reseed on the next stroke.
-    if (anchorMoves) brush.reset();
-    else brush.restore(entry.cells);
+    if (anchorMoves) {
+      brush.reset();
+    } else {
+      brush.restore(entry.cells);
+    }
     publish(session);
     return true;
   }, [brush, publish]);
@@ -275,7 +293,9 @@ export function useSprayRefineSession(): SprayRefineSession {
 
   const result = useCallback(() => {
     const session = sessionRef.current;
-    if (!session || session.netStrokes === 0) return null;
+    if (!session || session.netStrokes === 0) {
+      return null;
+    }
     const [anchorBoardX, anchorBoardY] = fromBrushFrame([session.anchorX, session.anchorY], session.frame);
     return holdFromRefinedOutline(fromBrushFrame(session.outlineBrushPx, session.frame), {
       x: anchorBoardX,
@@ -290,8 +310,8 @@ export function useSprayRefineSession(): SprayRefineSession {
   }, [result, cancel]);
 
   return useMemo(
-    () => ({ view, start, applyStroke, undo, result, finish, cancel }),
-    [view, start, applyStroke, undo, result, finish, cancel],
+    () => ({ view, getSnapshot, start, applyStroke, undo, result, finish, cancel }),
+    [view, getSnapshot, start, applyStroke, undo, result, finish, cancel],
   );
 }
 
@@ -322,10 +342,20 @@ export function planRefineExit(params: {
   overCap: boolean;
 }): RefineExitPlan {
   const { keep, result, holdExists, canEdit, overCap } = params;
-  if (!keep || !holdExists) return { kind: 'discard' };
-  if (!result) return { kind: 'unchanged' };
-  if (!result.ok) return { kind: 'stay', reason: 'refused', rejection: result.reason };
-  if (!canEdit) return { kind: 'stay', reason: 'locked' };
-  if (overCap) return { kind: 'stay', reason: 'cap' };
+  if (!keep || !holdExists) {
+    return { kind: 'discard' };
+  }
+  if (!result) {
+    return { kind: 'unchanged' };
+  }
+  if (!result.ok) {
+    return { kind: 'stay', reason: 'refused', rejection: result.reason };
+  }
+  if (!canEdit) {
+    return { kind: 'stay', reason: 'locked' };
+  }
+  if (overCap) {
+    return { kind: 'stay', reason: 'cap' };
+  }
   return { kind: 'commit', hold: result.hold };
 }

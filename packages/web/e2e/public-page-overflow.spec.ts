@@ -26,23 +26,16 @@ test.beforeEach(async ({ page }) => {
 const PUBLIC_PAGES = [
   '/',
   '/boards',
-  '/spraywalls',
+  '/spraywalls/find',
   '/for-gyms',
   '/about',
   '/support',
   '/legal',
   '/privacy',
-  '/docs',
   '/bring-your-logbook',
   '/gyms',
   '/playlists',
   '/auth/login',
-  '/help',
-  '/help/finding-climbs',
-  '/help/board-and-bluetooth',
-  '/help/spray-walls',
-  '/help/logbook',
-  '/help/sessions',
 ];
 
 for (const pathname of PUBLIC_PAGES) {
@@ -157,10 +150,33 @@ async function expectPublicReading(page: Page, testInfo: TestInfo, label: string
   return audit;
 }
 
-async function expectReadablePrimaryHover(page: Page, testInfo: TestInfo, target: Locator, label: string) {
+/** The hovered label of a violet text action (#B6AFFF) and of a grey outlined secondary (#EDEDED). */
+const TEXT_ACTION_HOVER_INK = 'rgb(182, 175, 255)';
+const SECONDARY_HOVER_INK = 'rgb(237, 237, 237)';
+
+/** A text or outlined button: the button state layer on hover, and its label still readable. */
+async function expectReadableButtonHover(
+  page: Page,
+  testInfo: TestInfo,
+  target: Locator,
+  label: string,
+  hoverInk: typeof TEXT_ACTION_HOVER_INK | typeof SECONDARY_HOVER_INK,
+) {
   await target.hover();
-  await expect(target).toHaveCSS('color', 'rgb(182, 175, 255)');
-  await expect(target).toHaveCSS('background-color', 'rgba(199, 184, 232, 0.24)');
+  await expect(target).toHaveCSS('color', hoverInk);
+  await expect(target).toHaveCSS('background-color', 'rgba(237, 237, 237, 0.08)');
+  const audit = await expectPublicReading(page, testInfo, label, target);
+  expect(
+    hasReadableTargetText(audit),
+    `${label}: the hovered label must resolve at 4.5:1 or better; ${JSON.stringify(audit.targetText)}`,
+  ).toBe(true);
+  await page.mouse.move(0, 0);
+}
+
+/** A filled brand button keeps its own fill on hover; only its label's contrast is held to 4.5:1. */
+async function expectReadableFilledHover(page: Page, testInfo: TestInfo, target: Locator, label: string) {
+  await expect(target).toHaveCount(1);
+  await target.hover();
   const audit = await expectPublicReading(page, testInfo, label, target);
   expect(
     hasReadableTargetText(audit),
@@ -172,7 +188,9 @@ async function expectReadablePrimaryHover(page: Page, testInfo: TestInfo, target
 async function expectKeyboardTarget(page: Page, link: Locator) {
   await link.scrollIntoViewIfNeeded();
   const rectangle = await link.boundingBox();
-  if (!rectangle) throw new Error('The actual anchor has no hit box');
+  if (!rectangle) {
+    throw new Error('The actual anchor has no hit box');
+  }
   expect(rectangle.width, 'anchor width').toBeGreaterThanOrEqual(44);
   expect(rectangle.height, 'anchor height').toBeGreaterThanOrEqual(44);
   // Enter from the preceding focus stop so :focus-visible is keyboard driven.
@@ -200,22 +218,38 @@ for (const width of [390, 1440]) {
     const climbHref = await firstClimb.evaluate((element: HTMLAnchorElement) => element.href);
     await page.mouse.move(0, 0);
     await expectPublicReading(page, testInfo, 'list');
-    await expectReadablePrimaryHover(page, testInfo, page.locator('main a[rel="next"]'), 'list-next-hover');
-    await expectReadablePrimaryHover(
+    await expectReadableButtonHover(
       page,
       testInfo,
-      page.locator('main a[href*="play.google.com"]').first(),
-      'plain-store-hover',
+      page.locator('main a[rel="next"]'),
+      'list-next-hover',
+      SECONDARY_HOVER_INK,
     );
+    if (width === 1440) {
+      // A laptop's store links are the official badges in the QR card: no text
+      // to colour on hover, so hold them to the target size and a visible focus ring.
+      await expectKeyboardTarget(page, page.locator('main a[href*="play.google.com"]:visible').first());
+      await page.mouse.move(0, 0);
+    } else {
+      // A phone's one store link is its store's official badge, which has no
+      // text to colour on hover: hold it to the target size and a visible focus
+      // ring. CSS shows exactly one of the two stacked badges, before and after
+      // hydration.
+      const phoneBadge = page.locator('main [data-cta="mobile-install"] a[data-store-badge]:visible');
+      await expect(phoneBadge).toHaveCount(1);
+      await expectKeyboardTarget(page, phoneBadge);
+      await page.mouse.move(0, 0);
+    }
     const footer = page.getByTestId('site-footer');
-    await expectReadablePrimaryHover(
+    await expectReadableButtonHover(
       page,
       testInfo,
       footer.getByRole('link', { name: 'Start climbing in the app', exact: true }),
       'footer-app-hover',
+      SECONDARY_HOVER_INK,
     );
     const languageTrigger = footer.getByRole('button', { name: /language/i });
-    await expectReadablePrimaryHover(page, testInfo, languageTrigger, 'footer-language-hover');
+    await expectReadableButtonHover(page, testInfo, languageTrigger, 'footer-language-hover', TEXT_ACTION_HOVER_INK);
     await languageTrigger.click();
     const languageMenu = page.getByRole('menu');
     await expect(languageMenu.locator('..')).toHaveCSS('opacity', '1');
@@ -262,21 +296,90 @@ for (const width of [390, 1440]) {
     await expect(page.locator('main dl')).toHaveCount(0);
     await page.mouse.move(0, 0);
     await expectPublicReading(page, testInfo, 'setter');
-    await expectReadablePrimaryHover(
-      page,
-      testInfo,
-      page.locator('main a[href*="play.google.com"]').first(),
-      'brand-store-hover',
-    );
+    // A phone's store link is its badge; from md the QR card's pair of badges
+    // takes its place. Either way: a 44px target with a visible focus ring.
+    await expectKeyboardTarget(page, page.locator('main a[href*="play.google.com"]:visible').first());
+    await page.mouse.move(0, 0);
+    if (width === 1440) {
+      await expect(page.locator('main').getByRole('img', { name: /^QR code that opens/ })).toBeVisible();
+      // One store block per screen: the QR card's pair, not the phone's as well.
+      await expect(page.locator('main a[href*="apps.apple.com"]:visible')).toHaveCount(1);
+    }
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
 
-    if (width === 390) {
-      await page.goto('/playlists', { waitUntil: 'domcontentloaded' });
-      const playlist = page.locator('main a[href^="/playlists/"]').first();
-      await expect(playlist).toBeVisible();
-      await playlist.click();
-      await expect(page.locator('main h1')).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    // Discover lists public playlists only, so the first one has a QR code to show.
+    await page.goto('/playlists', { waitUntil: 'domcontentloaded' });
+    const playlist = page.locator('main a[href^="/playlists/"]').first();
+    await expect(playlist).toBeVisible();
+    await playlist.click();
+    await expect(page.locator('main h1')).toBeVisible();
+    const playlistQr = page.locator('main').getByRole('img', { name: /^QR code that opens/ });
+    const playlistHandoff = page.locator('main [data-cta="handoff"]');
+    await expect(playlistHandoff).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPublicReading(page, testInfo, 'playlist');
+    if (width === 1440) {
+      await expect(playlistQr).toBeVisible();
+      await expect(page.locator('main [data-cta="mobile-install"]')).toBeHidden();
+      await expectReadableFilledHover(page, testInfo, playlistHandoff, 'playlist-handoff-hover');
+    } else {
+      await expect(playlistQr).toBeHidden();
+      await expect(page.locator('main [data-cta="mobile-install"] a[data-store-badge]:visible')).toHaveCount(1);
     }
   });
 }
+
+/**
+ * The seeded test climber (public profile). The dev database logs their sends
+ * across the three years before the image was built, so a month a year back
+ * always has some.
+ */
+const SEEDED_CLIMBER_ID = '00000000-0000-0000-0000-000000000001';
+
+function monthsAgo(count: number): string {
+  const date = new Date();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - count);
+  return date.toISOString().slice(0, 7);
+}
+
+/**
+ * What the server really sends for a recap, whatever the answer: kept by no
+ * cache, and its URL (which holds the owner's signature on a private climber's
+ * link) in no Referer. Middleware sets both over next.config's site-wide
+ * `strict-origin-when-cross-origin`; this is the check that it wins.
+ */
+function expectRecapResponseHeaders(headers: Record<string, string>) {
+  expect(headers['referrer-policy']).toBe('no-referrer');
+  expect(headers['cache-control']).toContain('no-store');
+  expect(headers['cache-control']).not.toContain('public');
+}
+
+for (const width of [390, 1440]) {
+  test(`a shared month recap stays readable and tappable at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const response = await page.goto(`/profile/${SEEDED_CLIMBER_ID}/recap/${monthsAgo(12)}?tz=UTC`, {
+      waitUntil: 'domcontentloaded',
+    });
+    expect(response?.status()).toBe(200);
+    expectRecapResponseHeaders(response?.headers() ?? {});
+    // The recap card, not the store badges that also carry alt text.
+    await expect(page.locator('main img[alt][src*="/og/profile-recap"]')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.mouse.move(0, 0);
+    await expectPublicReading(page, testInfo, 'recap-share');
+    const storeLink =
+      width === 390
+        ? page.locator('main [data-cta="mobile-install"] a[data-store-badge]:visible')
+        : page.locator('main a[href*="play.google.com"]:visible').first();
+    await expectKeyboardTarget(page, storeLink);
+  });
+}
+
+test('a recap for a climber who is not there is the plain 404', async ({ page }) => {
+  const response = await page.goto(`/profile/nobody-by-this-id/recap/${monthsAgo(12)}?tz=UTC`, {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(response?.status()).toBe(404);
+  expectRecapResponseHeaders(response?.headers() ?? {});
+});

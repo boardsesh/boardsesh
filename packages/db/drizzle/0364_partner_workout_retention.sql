@@ -1,0 +1,2 @@
+ALTER TABLE "app_workouts" ADD COLUMN "scrubbed_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "app_workouts_retention_idx" ON "app_workouts" USING btree ("completed_at") WHERE "app_workouts"."scrubbed_at" IS NULL AND "app_workouts"."session_id" IS NULL AND "app_workouts"."started_at" IS NULL AND "app_workouts"."status" IN ('cancelled', 'expired', 'revoked');

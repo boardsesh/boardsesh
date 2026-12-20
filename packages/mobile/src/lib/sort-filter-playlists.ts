@@ -35,6 +35,8 @@ export function filterPlaylistsByBoard(playlists: Playlist[], boardName: string,
 export function sortAndFilterPlaylists(playlists: Playlist[], query: string): Playlist[] {
   const sorted = sortPlaylistsByName(playlists);
   const needle = query.trim().toLowerCase();
-  if (!needle) return sorted;
+  if (!needle) {
+    return sorted;
+  }
   return sorted.filter((playlist) => playlist.name.toLowerCase().includes(needle));
 }

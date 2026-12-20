@@ -144,7 +144,9 @@ export function buildAuroraJsonExport(input: {
   const attempts: AuroraJsonExport['attempts'] = [];
 
   for (const tick of input.ticks) {
-    if (!tick.climbName) continue;
+    if (!tick.climbName) {
+      continue;
+    }
 
     if (tick.status === 'attempt') {
       attempts.push({
@@ -196,7 +198,9 @@ function buildLikeExports(favorites: ExportFavoriteRow[]): AuroraJsonExport['lik
   const likes: AuroraJsonExport['likes'] = [];
 
   for (const favorite of favorites) {
-    if (!favorite.climbName || seen.has(favorite.climbName)) continue;
+    if (!favorite.climbName || seen.has(favorite.climbName)) {
+      continue;
+    }
     seen.add(favorite.climbName);
     likes.push({
       climb: favorite.climbName,
@@ -276,7 +280,9 @@ export function framesToExportHolds(
   layoutId: number,
   frames: string | null | undefined,
 ): Array<{ x: number; y: number; role: string }> {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const placementCoordinates = buildPlacementCoordinateMap(boardType, layoutId);
   return exportHoldsFromFrames(boardType, frames, placementCoordinates);
 }
@@ -292,7 +298,9 @@ function exportHoldsFromFrames(
     .map(([holdId, hold]) => {
       const coordinates = placementCoordinates.get(Number(holdId));
       const role = ROLE_BY_HOLD_STATE[String(hold.state)];
-      if (!coordinates || !role) return null;
+      if (!coordinates || !role) {
+        return null;
+      }
       return { ...coordinates, role };
     })
     .filter((hold): hold is { x: number; y: number; role: string } => hold != null)
@@ -307,7 +315,9 @@ function buildPlacementCoordinateMap(
   const placementsBySet = HOLE_PLACEMENTS[boardType as BoardName] ?? {};
 
   for (const [key, placements] of Object.entries(placementsBySet)) {
-    if (!key.startsWith(`${layoutId}-`)) continue;
+    if (!key.startsWith(`${layoutId}-`)) {
+      continue;
+    }
 
     for (const [placementId, , x, y] of placements) {
       if (!map.has(placementId)) {

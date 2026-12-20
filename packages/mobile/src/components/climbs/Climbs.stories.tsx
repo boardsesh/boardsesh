@@ -16,7 +16,10 @@ import { Appbar } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { StoryModule } from '../../dev/stories/types';
-import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
+import { Avatar } from '../Avatar';
+import { WallStatusCapsuleView } from '../queue-control/WallStatusCapsuleView';
+import { useGradeFormat } from '../../hooks/use-grade-format';
+import { useStoryBoardFixture, useStoryWallPresence } from '../../dev/stories/story-board-fixture';
 import { DEFAULT_CLIMB_ROW_DISPLAY } from '../../lib/climb-row-display';
 import { NO_LOCKED_DIMENSIONS } from '../../lib/dimension-chips';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
@@ -75,7 +78,26 @@ const renderContent: NonNullable<ClimbListRowViewProps['renderContent']> = (prop
   <ClimbListItemContentView {...props} display={DEFAULT_CLIMB_ROW_DISPLAY} leaves={leaves} />
 );
 
-type Scene = 'populated' | 'loading' | 'refreshing' | 'empty' | 'error' | 'offline' | 'filtered' | 'actions';
+function LiveWallCapsule() {
+  const { board } = useStoryBoardFixture();
+  const [climb] = useStoryWallPresence();
+  const { formatGrade } = useGradeFormat();
+  return (
+    <WallStatusCapsuleView
+      climb={climb}
+      boardName={board.boardName}
+      formattedGrade={formatGrade(climb.grade, board.boardName)}
+      presentation={{ kind: 'live' }}
+      senderIsYou={false}
+      senderPending={false}
+      statsDetail={null}
+      avatar={<Avatar name={climb.sentByDisplayName} size={24} />}
+      onPress={noop}
+    />
+  );
+}
+
+type Scene = 'wall' | 'populated' | 'loading' | 'refreshing' | 'empty' | 'error' | 'offline' | 'filtered' | 'actions';
 
 export function ClimbsStory({
   scene,
@@ -107,16 +129,21 @@ export function ClimbsStory({
   const [menuPresented, setMenuPresented] = useState(false);
   const onMenuPresented = useCallback(() => setMenuPresented(true), []);
   const readyClimbs = useRef(new Set<string>());
-  const showRows = scene === 'populated' || scene === 'refreshing' || scene === 'filtered' || scene === 'actions';
+  const showRows =
+    scene === 'wall' || scene === 'populated' || scene === 'refreshing' || scene === 'filtered' || scene === 'actions';
   const markArtReady = useCallback(
     (uuid: string) => {
       readyClimbs.current.add(uuid);
-      if (climbs.every((climb) => readyClimbs.current.has(climb.uuid))) setArtReady(true);
+      if (climbs.every((climb) => readyClimbs.current.has(climb.uuid))) {
+        setArtReady(true);
+      }
     },
     [climbs],
   );
   useEffect(() => {
-    if (!laidOut || (showRows && !artReady) || (scene === 'actions' && !menuPresented)) return;
+    if (!laidOut || (showRows && !artReady) || (scene === 'actions' && !menuPresented)) {
+      return;
+    }
     const frame = requestAnimationFrame(onReady);
     return () => cancelAnimationFrame(frame);
   }, [laidOut, showRows, artReady, onReady, scene, menuPresented]);
@@ -138,7 +165,7 @@ export function ClimbsStory({
           },
           noop,
         ),
-        { hidden: ALL_BUTTONS_HIDDEN, boardMismatch: false, isActiveClimb: false, groups: LIST_GROUPS },
+        { hidden: ALL_BUTTONS_HIDDEN, isActiveClimb: false, groups: LIST_GROUPS },
       ),
       onSelectIndex: noop,
       menuKey: 'story-climb-actions',
@@ -222,10 +249,12 @@ export function ClimbsStory({
       </GlassToolbarAction>
     </GlassActionToolbar>
   );
+  const wallCapsule = scene === 'wall' ? <LiveWallCapsule /> : undefined;
   const glassHeader = (children: ReactNode) =>
     nativeHeader ? (
       <NativeRootHeader
         titleHidden
+        centerContent={wallCapsule}
         leftActions={leftActions}
         rightActions={rightActions}
         centerActionWidths={{ leading: 76, trailing: 76 }}
@@ -235,6 +264,7 @@ export function ClimbsStory({
       </NativeRootHeader>
     ) : (
       <CollapsingLargeTitleHeader
+        centerContent={wallCapsule}
         leftActions={leftActions}
         rightActions={rightActions}
         onHeightChange={setChromeHeight}
@@ -242,8 +272,19 @@ export function ClimbsStory({
         {children}
       </CollapsingLargeTitleHeader>
     );
-  const emptyStatus: ClimbsEmptyStateProps['status'] =
-    scene === 'loading' ? 'loading' : scene === 'error' ? 'error' : scene === 'offline' ? 'offline-filter' : 'empty';
+  const resolveEmptyStatus = (): ClimbsEmptyStateProps['status'] => {
+    if (scene === 'loading') {
+      return 'loading' as const;
+    }
+    if (scene === 'error') {
+      return 'error' as const;
+    }
+    if (scene === 'offline') {
+      return 'offline-filter' as const;
+    }
+    return 'empty' as const;
+  };
+  const emptyStatus: ClimbsEmptyStateProps['status'] = resolveEmptyStatus();
   return (
     <ErrorContext.Provider value={onError}>
       <ReadyContext.Provider value={markArtReady}>
@@ -299,7 +340,7 @@ export function ClimbsStory({
                 showPersistentChips
                 glassGradeRail={false}
                 materialCreateInMenu
-                wallCapsule={undefined}
+                wallCapsule={wallCapsule}
                 glassHeader={glassHeader}
                 materialLeading={
                   <>
@@ -322,7 +363,17 @@ export function ClimbsStory({
   );
 }
 
-const scenes: Scene[] = ['populated', 'loading', 'refreshing', 'empty', 'error', 'offline', 'filtered', 'actions'];
+const scenes: Scene[] = [
+  'populated',
+  'wall',
+  'loading',
+  'refreshing',
+  'empty',
+  'error',
+  'offline',
+  'filtered',
+  'actions',
+];
 const stories: StoryModule = {
   title: 'Screens / Climbs',
   stories: Object.fromEntries(

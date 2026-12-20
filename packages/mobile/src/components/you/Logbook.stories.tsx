@@ -5,7 +5,6 @@ import {
   DEFAULT_LOGBOOK_FILTERS,
   DEFAULT_LOGBOOK_SORT,
   type LogbookFilterState,
-  type LogbookListRow,
 } from '@boardsesh/logbook';
 import { formatGrade } from '@boardsesh/play-view';
 import { useCallback, useMemo, useState } from 'react';
@@ -20,7 +19,8 @@ import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarAct
 import { LogbookChipRow } from './LogbookChipRow';
 import { LogbookDayDividerView, LogbookWallSubDivider } from './LogbookDayDividerView';
 import { LogbookRowView, type LogbookRowViewProps } from './LogbookRowView';
-import { LogbookView, type LogbookGroupUnit } from './LogbookView';
+import type { LogbookScreenListRow } from './logbook-list-rows';
+import { LogbookView } from './LogbookView';
 import { ProfileTopChromeView } from './ProfileTopChromeView';
 const noop = () => {};
 const formatStoryGrade = (grade: string | null | undefined, board?: string | null) =>
@@ -62,8 +62,8 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
     [state, ascents, fixture.label],
   );
   const renderItem = useCallback(
-    ({ item }: { item: LogbookListRow<LogbookGroupUnit> }) => {
-      if (item.type === 'divider')
+    ({ item }: { item: LogbookScreenListRow }) => {
+      if (item.type === 'divider') {
         return (
           <LogbookDayDividerView
             dayStartMs={item.dayStartMs}
@@ -73,7 +73,13 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
             formatGrade={formatStoryGrade}
           />
         );
-      if (item.type === 'subdivider') return <LogbookWallSubDivider wallLabel={item.wallLabel} />;
+      }
+      if (item.type === 'subdivider') {
+        return <LogbookWallSubDivider wallLabel={item.wallLabel} />;
+      }
+      if (item.type !== 'entry') {
+        return null;
+      }
       return (
         <LogbookRowView
           ascent={item.item}

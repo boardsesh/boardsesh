@@ -116,7 +116,9 @@ function stripHtmlComments(text: string): string {
 
 function normalizeTitle(rawTitle: string): string {
   const collapsed = stripHtmlComments(rawTitle).replace(/\s+/g, ' ').trim();
-  if (collapsed.length <= TITLE_LIMIT) return collapsed;
+  if (collapsed.length <= TITLE_LIMIT) {
+    return collapsed;
+  }
   return `${collapsed.slice(0, TITLE_LIMIT - 3).trimEnd()}...`;
 }
 
@@ -144,8 +146,12 @@ export function isGitHubIssueUrl(value: string): boolean {
  * clickable link to anywhere. Anything that is neither becomes null.
  */
 function normalizeDuplicateOf(raw: unknown, knownIds: ReadonlySet<string>): string | null {
-  if (typeof raw !== 'string' || !raw) return null;
-  if (knownIds.has(raw)) return raw;
+  if (typeof raw !== 'string' || !raw) {
+    return null;
+  }
+  if (knownIds.has(raw)) {
+    return raw;
+  }
   return isGitHubIssueUrl(raw) ? raw : null;
 }
 

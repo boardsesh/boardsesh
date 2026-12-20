@@ -89,10 +89,18 @@ export function progressToFlags(progress: ProgressFilter): ProgressFlagsPatch {
  * can carry it, and this selector is the only writer going forward.
  */
 export function flagsToProgress(flags: ProgressFlags): ProgressFilter {
-  if (flags.showOnlyCompleted) return 'sent';
-  if (flags.showOnlyAttempted) return 'projects';
-  if (flags.hideAttempted && flags.hideCompleted) return 'untried';
-  if (flags.hideCompleted) return 'unsent';
+  if (flags.showOnlyCompleted) {
+    return 'sent';
+  }
+  if (flags.showOnlyAttempted) {
+    return 'projects';
+  }
+  if (flags.hideAttempted && flags.hideCompleted) {
+    return 'untried';
+  }
+  if (flags.hideCompleted) {
+    return 'unsent';
+  }
   return 'all';
 }
 

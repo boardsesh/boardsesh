@@ -4,7 +4,7 @@ import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { workoutMainBlocksText } from '@boardsesh/workout-summary';
-import { Button } from '../Button';
+import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
@@ -131,14 +131,18 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
   if (summary) {
     const daysAgo = localDaysAgo(summary.endedAtMs, nowMs());
     const ended = new Date(summary.endedAtMs);
-    whenLabel =
-      daysAgo <= 0
-        ? t('mobile.home.sections.session.lastWorkoutToday')
-        : daysAgo === 1
-          ? t('mobile.home.sections.session.lastWorkoutYesterday')
-          : t('mobile.home.sections.session.lastWorkoutOn', {
-              day: getCachedDateTimeFormat(locale, daysAgo < 7 ? WEEKDAY : SHORT_DATE).format(ended),
-            });
+    const resolveStartSessionCard = () => {
+      if (daysAgo <= 0) {
+        return t('mobile.home.sections.session.lastWorkoutToday');
+      }
+      if (daysAgo === 1) {
+        return t('mobile.home.sections.session.lastWorkoutYesterday');
+      }
+      return t('mobile.home.sections.session.lastWorkoutOn', {
+        day: getCachedDateTimeFormat(locale, daysAgo < 7 ? WEEKDAY : SHORT_DATE).format(ended),
+      });
+    };
+    whenLabel = resolveStartSessionCard();
     detail =
       [
         workoutMainBlocksText(summary.headline, tSession),
@@ -167,12 +171,16 @@ const StartSessionCard = memo(function StartSessionCard({ onStart }: { onStart: 
             {t('mobile.home.sections.session.startBody')}
           </Text>
         )}
-        <Button
-          title={t('mobile.home.sections.session.startTitle')}
-          variant="filled"
-          icon="record"
-          onPress={onStart}
-          testID="home-session-start"
+        <CardActionRow
+          primary={{
+            title: t('mobile.home.sections.session.startTitle'),
+            variant: 'filled',
+            icon: 'record',
+            onPress: onStart,
+            // Keep the SwiftUI label inside its card as it scrolls under the iOS header.
+            ignoreContainerSafeArea: true,
+            testID: 'home-session-start',
+          }}
         />
       </View>
     </Card>

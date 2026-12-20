@@ -148,6 +148,29 @@ export function SprayCornerStep({
   // still skip.
   const photoHasSize = photo.width > 0 && photo.height > 0;
 
+  const renderCornerPhotoStage = () => {
+    if (photoHasSize && stageReady) {
+      return (
+        <SprayCornerMarker
+          photo={photo}
+          maxWidth={fittedStage.maxPhotoWidth}
+          maxHeight={maxPhotoHeight}
+          value={value}
+          onChange={onChange}
+          invalid={invalid}
+          onDragActiveChange={fittedStage.onDragActiveChange}
+        />
+      );
+    }
+    if (!photoHasSize) {
+      return (
+        <Text variant="subheadline" color={systemColors.error} style={styles.hint} accessibilityLiveRegion="polite">
+          {t('sprayWizard.photo.failed')}
+        </Text>
+      );
+    }
+    return null;
+  };
   const content = (
     <ScrollView
       style={styles.flex}
@@ -190,21 +213,7 @@ export function SprayCornerStep({
         onLayout={fittedStage.onStageLayout}
         testID="spray-corner-stage"
       >
-        {photoHasSize && stageReady ? (
-          <SprayCornerMarker
-            photo={photo}
-            maxWidth={fittedStage.maxPhotoWidth}
-            maxHeight={maxPhotoHeight}
-            value={value}
-            onChange={onChange}
-            invalid={invalid}
-            onDragActiveChange={fittedStage.onDragActiveChange}
-          />
-        ) : !photoHasSize ? (
-          <Text variant="subheadline" color={systemColors.error} style={styles.hint} accessibilityLiveRegion="polite">
-            {t('sprayWizard.photo.failed')}
-          </Text>
-        ) : null}
+        {renderCornerPhotoStage()}
       </View>
       <View style={styles.controls} onLayout={handleFooterLayout} testID="spray-corner-footer">
         <View style={{ minHeight: Math.max(hintHeight, crossedHeight) }}>

@@ -127,13 +127,23 @@ export type SwapLookState = WallSwapState & {
 
 function clampUnit(value: number): number {
   'worklet';
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 /** The tuning a flick run's commit swaps with: the same swap scaled to `runSwapMs`. */
 export function runTuning(tuning: WallSwapTuning, runSwapMs: number): WallSwapTuning {
   'worklet';
-  if (!(runSwapMs > 0) || !(tuning.durationMs > 0)) return tuning;
+  if (!(runSwapMs > 0) || !(tuning.durationMs > 0)) {
+    return tuning;
+  }
   const scale = runSwapMs / tuning.durationMs;
   return {
     ...tuning,
@@ -154,21 +164,29 @@ export const NOT_SHOWN = -1;
  */
 export function arrivalCode(previousCode: number, weight: number, incoming: boolean, entering: number): number {
   'worklet';
-  if (weight >= 1) return LEAVING;
-  if (weight <= 0 || previousCode === NOT_SHOWN) return incoming ? entering : LEAVING;
+  if (weight >= 1) {
+    return LEAVING;
+  }
+  if (weight <= 0 || previousCode === NOT_SHOWN) {
+    return incoming ? entering : LEAVING;
+  }
   return previousCode;
 }
 
 function flagFor(state: SwapLookState, page: number): number {
   'worklet';
-  if (page === state.lookFrom) return state.outgoingArrives;
+  if (page === state.lookFrom) {
+    return state.outgoingArrives;
+  }
   return state.lookDir !== 0 && page === state.lookFrom + state.lookDir ? state.incomingArrives : NOT_SHOWN;
 }
 
 /** The weight the last frame showed `page` at, or `NOT_SHOWN`. */
 function shownWeight(state: SwapLookState, page: number): number {
   'worklet';
-  if (page === state.lookFrom) return state.outgoing;
+  if (page === state.lookFrom) {
+    return state.outgoing;
+  }
   return state.lookDir !== 0 && page === state.lookFrom + state.lookDir ? state.shownIncoming : NOT_SHOWN;
 }
 
@@ -238,8 +256,11 @@ export function swapLookDriver(options: SwapLookDriverOptions): BoardTransitionD
 
     // A calm drag: one that left 0 inside a flick run, until it returns to 0 or commits.
     let calmDrag = previous.calmDrag;
-    if (reset || commits || input.offset === 0) calmDrag = false;
-    else if (previous.lastOffset === 0) calmDrag = calmRuns && inRunWindow;
+    if (reset || commits || input.offset === 0) {
+      calmDrag = false;
+    } else if (previous.lastOffset === 0) {
+      calmDrag = calmRuns && inRunWindow;
+    }
     const machine = stepWallSwap(previous, input, run ? fastTuning : tuning, calmDrag);
     let state: WallSwapState = machine.state;
 
@@ -279,15 +300,29 @@ export function swapLookDriver(options: SwapLookDriverOptions): BoardTransitionD
     if (ghostDrag && !calmDrag && !state.swapping && state.dir !== 0) {
       const dimmed = tuning.dimFloor < 1 ? (1 - state.outgoing) / (1 - tuning.dimFloor) : 0;
       let eased = 1;
-      if (machine.startSettleMs !== null) eased = 0;
-      else if (state.settling && tuning.settleMs > 0) eased = easeOut(input.settleMs / tuning.settleMs, tuning);
+      if (machine.startSettleMs !== null) {
+        eased = 0;
+      } else if (state.settling && tuning.settleMs > 0) {
+        eased = easeOut(input.settleMs / tuning.settleMs, tuning);
+      }
       const ghost = ghostFloor * clampUnit(dimmed) * eased;
-      if (ghost > incoming) incoming = ghost;
+      if (ghost > incoming) {
+        incoming = ghost;
+      }
     }
 
     // Arrival codes, by page. A climb arriving on the right of the one being
     // left comes in from the right edge; a calm one is a flick run's.
-    const calmSwap = reset ? false : commits ? run : previous.calmSwap;
+    const resolveCalmSwap = () => {
+      if (reset) {
+        return false as const;
+      }
+      if (commits) {
+        return run;
+      }
+      return previous.calmSwap;
+    };
+    const calmSwap = resolveCalmSwap();
     const calm = calmRuns && (calmDrag || (calmSwap && state.swapping));
     const entering = (state.dir > 0 ? ARRIVES_FROM_RIGHT : ARRIVES_FROM_LEFT) + (calm ? ARRIVES_CALM : 0);
     const outgoingArrives = arrivalCode(flagFor(previous, state.from), state.outgoing, false, entering);

@@ -12,6 +12,15 @@ Large features also get a tracking issue that lists their sub-issues in the orde
 
 See [ROADMAP.md](./ROADMAP.md) for the full picture.
 
+## Source file length
+
+Keep hand-written source and tests **at most 500 physical lines**, including comments and whitespace. Aim for 200–300 when that fits one responsibility. Larger existing files warn when edited and cannot grow. A focused edit can leave the size unchanged. Every reduction lowers the next ceiling until the file reaches 500.
+
+- Search for an existing home first. Name the responsibility and check dependency direction before extracting it. Keep pure domain logic separate from platform I/O, state with its owner, and tests grouped by behaviour.
+- Preserve public imports, behaviour and performance. Verify with focused tests before and after. Avoid numbered fragments, catch-all utilities, prop plumbing, compressed formatting and removing useful comments to meet the cap.
+- Pre-commit checks the formatted index against HEAD. CI compares the merge result to the PR base or the pushed tree to its predecessor. Git-detected renames retain their ceiling. Copies start at 500. The checker excludes generated outputs, vendored bundles, migrations, docs and data.
+- Run `vp run check:file-length` for staged changes, append `-- --base REF` for committed changes against REF or `-- --report` for the HEAD inventory. Track cleanup in [#8603](https://github.com/boardsesh/boardsesh/issues/8603).
+
 ## Quick start
 
 Run the setup script. It checks prerequisites (Node.js, Docker, jq), installs the `vp` toolchain and dependencies, writes the env files, and pulls the prebuilt dev database with all the Kilter and Tension climbs in it. You do not need to install a package manager yourself — `vp install` downloads the pnpm version pinned in `packageManager`.
@@ -325,10 +334,35 @@ Aurora user data sync is one-way (Aurora to Boardsesh). When you link your Auror
 
 This is a limitation of Aurora's API, not a choice on our side.
 
+## Conventional Commits
+
+Use `type(scope): description` for commit subjects and PR titles, up to 100 characters. The scope is optional. See [allowed types and scopes](scripts/lib/commit-message-transform.ts) for the current list. Every PR title must pass `conventional-pr-title`, including bot and fork PRs. Editing the title reruns the check. Local hooks check individual commits, and CI reports commit warnings without blocking a merge.
+
+Choose the PR title for the whole change. Its type determines the version bump for affected npm packages and the category for What's New. The changed files determine which packages are affected.
+
+| Example | npm | What's New |
+| --- | --- | --- |
+| `feat(mcp): support circuit workouts` | Minor | New |
+| `fix(kilter-ble-protocol): handle alternate device names` | Patch | Fixed |
+| `perf(ble-core): reduce copies during writes` | Patch | Improved |
+| `feat(ble-core)!: replace the transport interface` | Major | New |
+| `docs: explain the new setup` | No release | Improved if release notes are present |
+
+For a breaking change, add `!` before the colon and explain how to migrate in a final paragraph starting with `BREAKING CHANGE: `. Either marker triggers a major bump. Keep developer instructions outside `## Release Notes`. What's New uses the climber-facing copy in that section.
+
+Check your branch and proposed title before pushing. Substitute your actual base and title.
+
+```bash
+vp run check:commit-message -- --range origin/main..HEAD
+vp run check:commit-message -- --pr-title "fix(mcp): restore interrupted sync"
+```
+
+See [npm publishing](docs/operations/npm-publishing.md) for local release previews, archive tests and rollout.
+
 ## Opening a pull request
 
 1. Branch off `main` (or work in a worktree). Make your change and run `vp check` and `vp run typecheck`. The pre-commit hook runs `vp check --fix` for you.
-2. Open a pull request against `main`. Fill in the Release Notes section from the template, written for climbers (what they get, not what the code does). Internal-only changes (refactor, CI, deps, tests) get `none`.
+2. Open a pull request with a conventional title. Write the Release Notes section for climbers. For internal changes, tick **No release note needed** in the template.
 3. Fill in the Test plan and Risk sections too. Testers read the plan word for word in the app, so keep it to 1–5 numbered steps, one action then what to see, 12 words or fewer each ("1. CI green." is fine for an internal change), and score the risk `Risk: N/5 — why` (1 docs/CI/deps … 5 BLE/OTA/migrations). CI fails without them.
 4. CI runs lint, typecheck, tests, and the mobile checks. Keep iterating until it's green.
 

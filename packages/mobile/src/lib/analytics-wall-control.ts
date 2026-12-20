@@ -8,7 +8,12 @@ import {
   type WallControlPreviewReason,
 } from '@boardsesh/analytics';
 import { track } from './analytics';
-import type { WallControlAction, WallControlState } from '../components/play-drawer/wall-control';
+import type {
+  ActionableWallControlState,
+  WallControlAction,
+  WallControlState,
+  WallSwitchBoard,
+} from '../components/play-drawer/wall-control';
 
 /**
  * Which view of the board control was tapped or held: the wall button (full
@@ -44,7 +49,7 @@ export function trackWallControlShown({
   climbUuid,
   previewReason,
 }: {
-  state: 'connect' | 'put_on_wall';
+  state: ActionableWallControlState;
   climbUuid: string;
   /** Why the climb on screen is a preview (`wallControlPreviewReason`); null when it is not one. */
   previewReason?: WallControlPreviewReason | null;
@@ -59,6 +64,7 @@ export function trackWallControlTapped({
   control,
   analyticsContext,
   previewReason,
+  via,
 }: {
   analyticsContext?: AnalyticsEventProperties;
   state: WallControlState;
@@ -66,6 +72,8 @@ export function trackWallControlTapped({
   control: WallControlTapSurface;
   /** Why the climb on screen is a preview (`wallControlPreviewReason`); null when it is not one. */
   previewReason?: WallControlPreviewReason | null;
+  /** Where Switch to {board} goes (#8510): only on a `switch_board` tap. */
+  via?: WallSwitchBoard['via'] | null;
 }): void {
   track(SHARED_EVENTS.WallControlTapped, {
     ...analyticsContext,
@@ -73,6 +81,7 @@ export function trackWallControlTapped({
     action,
     control,
     ...previewReasonProperty(previewReason),
+    ...(via ? { via } : {}),
   });
 }
 

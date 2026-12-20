@@ -25,11 +25,17 @@ export function QuickFiltersSettingsScreen() {
   const { restoreDefaults: restoreClimbs, isDefault: climbsAreDefault } = climbs;
   const { restoreDefaults: restorePlaylists, isDefault: playlistsAreDefault } = playlists;
   const onRestoreDefaults = useCallback(() => {
-    if (climbsAreDefault && playlistsAreDefault) return;
+    if (climbsAreDefault && playlistsAreDefault) {
+      return;
+    }
     hapticSelection();
     trackSettingChanged(QUICK_FILTERS_ANALYTICS_PAGE, 'preset', 'default');
-    if (!climbsAreDefault) restoreClimbs();
-    if (!playlistsAreDefault) restorePlaylists();
+    if (!climbsAreDefault) {
+      restoreClimbs();
+    }
+    if (!playlistsAreDefault) {
+      restorePlaylists();
+    }
   }, [climbsAreDefault, playlistsAreDefault, restoreClimbs, restorePlaylists]);
   const model = useMemo(
     () =>

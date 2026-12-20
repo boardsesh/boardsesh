@@ -31,7 +31,9 @@ export function resetObserveRuntimeForTests(): void {
 }
 
 export function configureObserve(overrides: ObserveRuntimeOverrides = {}): void {
-  if (!runtime) return;
+  if (!runtime) {
+    return;
+  }
   try {
     runtime.configure(overrides);
   } catch {
@@ -45,12 +47,16 @@ export function configureObserve(overrides: ObserveRuntimeOverrides = {}): void 
  * a foreground transition must still complete when Observe cannot dispatch.
  */
 export async function dispatchObserveEvents(): Promise<void> {
-  if (!runtime) return;
+  if (!runtime) {
+    return;
+  }
   try {
     await runtime.dispatchEvents();
   } catch (error) {
     // The next foreground/background transition can retry persisted events.
-    if (__DEV__) console.warn('[observe] event dispatch failed; will retry later', error);
+    if (__DEV__) {
+      console.warn('[observe] event dispatch failed; will retry later', error);
+    }
   }
 }
 
@@ -62,7 +68,9 @@ export async function dispatchObserveEvents(): Promise<void> {
  * must never be able to lose the actual error.
  */
 export function captureToObserve(error: unknown): void {
-  if (!runtime) return;
+  if (!runtime) {
+    return;
+  }
   try {
     runtime.reportError(error);
   } catch {

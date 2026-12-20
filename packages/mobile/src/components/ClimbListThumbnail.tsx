@@ -1,7 +1,8 @@
 import type { BoardRenderStyle } from '../lib/board-render-style';
 import React, { useCallback, useEffect, useRef, type MutableRefObject } from 'react';
-import { PixelRatio, View, StyleSheet } from 'react-native';
+import { PixelRatio, View, StyleSheet, type ColorValue } from 'react-native';
 import type { BoardName } from '@boardsesh/shared-schema';
+import { getBoardImageMirrored } from '../lib/board-image-mirroring';
 import { useNativeClimbRender } from '../hooks/use-native-climb-render';
 import { isBoardArtInMemory, warmBoardArtMemory } from '../lib/board-render/warm-board-art-memory';
 import { useTheme } from '../providers/theme-provider';
@@ -59,7 +60,9 @@ export const ClimbListThumbnailPrewarm = React.memo(function ClimbListThumbnailP
   useEffect(() => {
     // Rows just above the viewport were on screen a moment ago and are usually
     // still decoded; nothing to ask for then.
-    if (overlayUri && !isBoardArtInMemory(overlayUri)) warmBoardArtMemory([overlayUri]);
+    if (overlayUri && !isBoardArtInMemory(overlayUri)) {
+      warmBoardArtMemory([overlayUri]);
+    }
   }, [overlayUri]);
   return null;
 });
@@ -83,6 +86,35 @@ type ClimbListThumbnailProps = {
   onArtDisplayed?: () => void;
   renderStyleOverride?: BoardRenderStyle;
   onArtError?: (error: unknown) => void;
+  /** Overrides the cell's corner radius (a playlist cover's render sits flush against its spine: 0). */
+  cornerRadius?: number;
+  /**
+   * What fills the cell until the holds have painted. Defaults to the system
+   * fill; a playlist cover passes its own ground so the cover never flashes grey.
+   */
+  placeholderColor?: ColorValue;
+  /**
+   * Overrides the overlay width a sized cell renders at. A playlist cover asks
+   * for the list's width (`LIST_RENDER_WIDTH_FLOOR`) so it shares the climb
+   * list's cached render instead of drawing one of its own.
+   */
+  renderWidth?: number;
+  /**
+   * `false`: draw a spray wall only from what the phone already holds, never
+   * asking the loader for it. A playlist cover passes `false`.
+   */
+  loadSprayWall?: boolean;
+  /**
+   * Caps the render's veil (the wash that darkens the wall between the lit
+   * holds). A playlist cover passes 0, so its gradient shows between the holds;
+   * the list and the player leave it unset.
+   */
+  maxVeilOpacity?: number;
+  /**
+   * The board photo's opacity under the lit holds. A playlist cover passes 0.4,
+   * so the unlit holds recede and the climb stands out; unset elsewhere.
+   */
+  backgroundOpacity?: number;
 };
 
 /**
@@ -104,12 +136,19 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   layoutId,
   sizeId,
   setIds,
-  mirrored,
+  mirrored: requestedMirrored,
   size,
   onArtDisplayed,
   renderStyleOverride,
   onArtError,
+  cornerRadius,
+  placeholderColor,
+  renderWidth,
+  loadSprayWall,
+  maxVeilOpacity,
+  backgroundOpacity,
 }: ClimbListThumbnailProps) {
+  const mirrored = getBoardImageMirrored(boardName, requestedMirrored);
   const { systemColors } = useTheme();
   const listCell = useClimbListThumbnailSize();
   const cell = size ?? listCell;
@@ -134,9 +173,11 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     setIds,
     filledStyle: true,
     renderStyleOverride,
-    renderWidth: size
-      ? sizedThumbnailRenderWidth(size.width)
-      : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get()),
+    loadSprayWall,
+    maxVeilOpacity,
+    renderWidth:
+      renderWidth ??
+      (size ? sizedThumbnailRenderWidth(size.width) : climbListThumbnailRenderWidth(listCell.width, PixelRatio.get())),
   });
 
   useEffect(() => {
@@ -168,8 +209,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     loadKey: null,
     notified: false,
   });
-  if (displayedRef.current.identity !== displayIdentity)
+  if (displayedRef.current.identity !== displayIdentity) {
     displayedRef.current = { identity: displayIdentity, loadKey: null, notified: false };
+  }
   const artworkAvailable =
     !backgroundsLoading &&
     missingBackgroundCount === 0 &&
@@ -180,7 +222,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   const handleArtReadinessChange = useCallback(
     (ready: boolean) => {
       const displayed = displayedRef.current;
-      if (!ready || !artworkAvailable || displayed.identity !== displayIdentity || displayed.notified) return;
+      if (!ready || !artworkAvailable || displayed.identity !== displayIdentity || displayed.notified) {
+        return;
+      }
       displayed.notified = true;
       onArtDisplayed?.();
     },
@@ -189,14 +233,16 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   if (readyBoardArtRef) {
     readyBoardArtRef.current = {
       read: () => {
-        if (!climbUuid || !artworkAvailable || displayedRef.current.identity !== displayIdentity) return undefined;
+        if (!climbUuid || !artworkAvailable || displayedRef.current.identity !== displayIdentity) {
+          return undefined;
+        }
         return getReadyBoardArtSnapshot(climbUuid, mirrored ?? false, displayedRef.current.loadKey);
       },
     };
   }
 
   return (
-    <View style={[styles.container, cell]}>
+    <View style={[styles.container, cell, cornerRadius !== undefined && { borderRadius: cornerRadius }]}>
       <LayeredClimbImage
         onArtError={onArtError}
         onArtReadinessChange={handleArtReadinessChange}
@@ -212,6 +258,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         onOverlayLoad={onOverlayLoad}
         onOverlayError={onOverlayError}
         backgroundPaths={backgroundPaths}
+        backgroundOpacity={backgroundOpacity}
         baseColor={backgroundBaseColor}
         missingBackgroundCount={missingBackgroundCount}
         mirrored={mirrored}
@@ -225,7 +272,7 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
         revealWithOverlay={
           frames.length > 0 && !overlayPaintsWithBoard && !overlayUnavailable ? 'each-climb' : undefined
         }
-        revealPlaceholderColor={systemColors.fill}
+        revealPlaceholderColor={placeholderColor ?? systemColors.fill}
       />
     </View>
   );

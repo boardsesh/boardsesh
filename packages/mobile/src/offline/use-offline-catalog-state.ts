@@ -35,7 +35,9 @@ export function useOfflineCatalogState(board: OfflineBoardLike | null | undefine
   const { data: downloadedScopeKeys } = useDownloadedScopeKeys();
   const scopeKey = board ? offlineBoardKeyForBoard(board) : null;
   return useMemo(() => {
-    if (!offlineEngineEnabled) return null;
+    if (!offlineEngineEnabled) {
+      return null;
+    }
     return offlineCatalogState({ scopeKey, enabledScopeKeys, downloadedScopeKeys });
   }, [scopeKey, enabledScopeKeys, downloadedScopeKeys, offlineEngineEnabled]);
 }

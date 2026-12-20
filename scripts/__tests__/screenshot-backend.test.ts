@@ -61,9 +61,13 @@ const UPSTREAM_REFRESH_TOKEN = 'upstream-refresh-token-that-must-never-reach-dis
  */
 function subjectFromJwt(token: string): string | undefined {
   const segments = token.split('.');
-  if (segments.length !== 3) return undefined;
+  if (segments.length !== 3) {
+    return undefined;
+  }
   const payload: unknown = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
-  if (typeof payload !== 'object' || payload === null) return undefined;
+  if (typeof payload !== 'object' || payload === null) {
+    return undefined;
+  }
   const subject = (payload as { sub?: unknown }).sub;
   return typeof subject === 'string' ? subject : undefined;
 }
@@ -189,7 +193,9 @@ describe('screenshot backend', () => {
   };
 
   const stop = async (): Promise<void> => {
-    if (!backend) return;
+    if (!backend) {
+      return;
+    }
     await backend.close();
     backend = null;
   };
@@ -207,7 +213,16 @@ describe('screenshot backend', () => {
     const socket = new WebSocket(`${backendOrigin.replace('http://', 'ws://')}/graphql`, 'graphql-transport-ws');
     const received: Array<Record<string, unknown>> = [];
     socket.on('message', (frame) => {
-      const bytes = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
+      const resolveBytes = () => {
+        if (Array.isArray(frame)) {
+          return Buffer.concat(frame);
+        }
+        if (Buffer.isBuffer(frame)) {
+          return frame;
+        }
+        return Buffer.from(frame);
+      };
+      const bytes = resolveBytes();
       received.push(JSON.parse(bytes.toString('utf8')) as Record<string, unknown>);
     });
     await new Promise<void>((resolve, reject) => {
@@ -248,6 +263,78 @@ describe('screenshot backend', () => {
     await stop();
     await stopUpstream(upstream);
     rmSync(fixturesDir, { recursive: true, force: true });
+  });
+
+  it('replays a pre-Aurora snapshot for exact optional opt-in without changing fixture keys', async () => {
+    const legacy =
+      'query BoardRecentHistory($boardId: Int!) { boardRecentHistory(boardId: $boardId) { climbUuid source } }';
+    const current =
+      'query BoardRecentHistory($boardId: Int!, $boardUuid: ID, $includeAurora: Boolean) { boardRecentHistory(boardId: $boardId, boardUuid: $boardUuid, includeAurora: $includeAurora) { climbUuid source } }';
+    const response = { data: { boardRecentHistory: [{ climbUuid: 'recorded', source: 'kilter' }] } };
+    await start({ mode: 'record', fresh: true });
+    upstream.nextGraphqlResponse = { status: 200, body: response };
+    await postGraphql({ operationName: 'BoardRecentHistory', query: legacy, variables: { boardId: 42 } });
+    await stop();
+    const manifestBytes = readFileSync(join(fixturesDir, 'manifest.json'));
+    const requests = upstream.graphqlRequests.length;
+    await start({ mode: 'replay' });
+    expect(
+      await (
+        await postGraphql({
+          operationName: 'BoardRecentHistory',
+          query: current,
+          variables: { boardId: 42, includeAurora: true },
+        })
+      ).json(),
+    ).toEqual(response);
+    const wrongBoard = await (
+      await postGraphql({
+        operationName: 'BoardRecentHistory',
+        query: current,
+        variables: { boardId: 42, includeAurora: true, boardUuid: 'other-wall' },
+      })
+    ).json();
+    expect(wrongBoard.errors).toBeDefined();
+    const changedSelection = await (
+      await postGraphql({
+        operationName: 'BoardRecentHistory',
+        query: current.replace('climbUuid source', 'climbUuid source angle'),
+        variables: { boardId: 42, includeAurora: true },
+      })
+    ).json();
+    expect(changedSelection.errors).toBeDefined();
+    expect(upstream.graphqlRequests).toHaveLength(requests);
+    expect(readFileSync(join(fixturesDir, 'manifest.json'))).toEqual(manifestBytes);
+  });
+
+  it('does not reuse a capability-aware default-false snapshot for an unrecorded true request', async () => {
+    const query =
+      'query BoardRecentHistory($boardId: Int!, $boardUuid: ID, $includeAurora: Boolean) { boardRecentHistory(boardId: $boardId, boardUuid: $boardUuid, includeAurora: $includeAurora) { climbUuid source } }';
+    const legacyResponse = { data: { boardRecentHistory: [{ climbUuid: 'native', source: 'boardsesh' }] } };
+    const capableResponse = { data: { boardRecentHistory: [{ climbUuid: 'import', source: 'aurora' }] } };
+    await start({ mode: 'record', fresh: true });
+    upstream.nextGraphqlResponse = { status: 200, body: legacyResponse };
+    await postGraphql({ operationName: 'BoardRecentHistory', query, variables: { boardId: 42 } });
+    upstream.nextGraphqlResponse = { status: 200, body: capableResponse };
+    await postGraphql({ operationName: 'BoardRecentHistory', query, variables: { boardId: 43, includeAurora: true } });
+    await stop();
+    await start({ mode: 'replay' });
+    const unrecorded = await (
+      await postGraphql({ operationName: 'BoardRecentHistory', query, variables: { boardId: 42, includeAurora: true } })
+    ).json();
+    expect(unrecorded.errors).toBeDefined();
+    expect(
+      await (await postGraphql({ operationName: 'BoardRecentHistory', query, variables: { boardId: 42 } })).json(),
+    ).toEqual(legacyResponse);
+    expect(
+      await (
+        await postGraphql({
+          operationName: 'BoardRecentHistory',
+          query,
+          variables: { boardId: 43, includeAurora: true },
+        })
+      ).json(),
+    ).toEqual(capableResponse);
   });
 
   it('persists the record capture scenario and keeps it when replay has a different environment', async () => {
@@ -298,7 +385,9 @@ describe('screenshot backend', () => {
       );
       await expect(start({ mode: 'record', fresh: true })).rejects.toThrow('capture.sharedSessionId must be a UUID');
       expect(listFixtureFiles(fixturesDir).sort()).toEqual([...originals.keys()].sort());
-      for (const [file, bytes] of originals) expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      for (const [file, bytes] of originals) {
+        expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      }
     } finally {
       vi.unstubAllEnvs();
     }
@@ -446,7 +535,9 @@ describe('screenshot backend', () => {
       expect(backend?.stats().misses).toBe(0);
       expect(backend?.stats().hits).toBe(3);
       expect(listFixtureFiles(fixturesDir).sort()).toEqual([...originals.keys()].sort());
-      for (const [file, bytes] of originals) expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      for (const [file, bytes] of originals) {
+        expect(readFileSync(join(fixturesDir, file))).toEqual(bytes);
+      }
     });
 
     it('keeps exact recordings first and rejects contradictory paginated counts', async () => {
@@ -1387,7 +1478,7 @@ describe('screenshot backend', () => {
       expect(backend?.stats().processInstanceId).not.toBe(originalIdentity);
     });
 
-    it.each(['ClimbStatsUpdated'])(
+    it.each(['ClimbStatsUpdated', 'AppBugReportChanged'])(
       'acks a graphql-ws handshake, pongs a ping, and stays silent on %s',
       async (operationName) => {
         const subscriptionQuery = `subscription ${operationName} { ok }`;
@@ -1551,12 +1642,22 @@ describe('screenshot backend', () => {
         'reports document and variable mismatches for a %s',
         async (kind) => {
           await recordSnapshots();
-          const request =
-            kind === 'query'
-              ? { operationName: 'SyncTicks', query: SYNC_TICKS_QUERY, variables: { cursor: null } }
-              : kind === 'mutation'
-                ? joinRequest
-                : queueRequest;
+          const resolveRequest = () => {
+            if (kind === 'query') {
+              return {
+                operationName: 'SyncTicks',
+                query: SYNC_TICKS_QUERY,
+                variables: {
+                  cursor: null,
+                },
+              };
+            }
+            if (kind === 'mutation') {
+              return joinRequest;
+            }
+            return queueRequest;
+          };
+          const request = resolveRequest();
           const client = await openGraphqlSocket();
           for (const payload of [
             { ...request, query: `${request.query} fragment Changed on Query { changed }` },
@@ -1590,20 +1691,23 @@ describe('screenshot backend', () => {
         await client.close();
       });
 
-      it('does not hide a required subscription behind a passive operation name', async () => {
-        const client = await openGraphqlSocket();
-        const frames = await client.exchange({
-          id: 'mismatch',
-          type: 'subscribe',
-          payload: { ...queueRequest, operationName: 'ClimbStatsUpdated' },
-        });
-        expect(frames[0]).toMatchObject({
-          type: 'next',
-          payload: { errors: [{ extensions: { code: 'SCREENSHOT_FIXTURE_MISS' } }] },
-        });
-        expect(backend?.stats().misses).toBe(1);
-        await client.close();
-      });
+      it.each(['ClimbStatsUpdated', 'AppBugReportChanged'])(
+        'does not hide a required subscription behind the passive %s name',
+        async (operationName) => {
+          const client = await openGraphqlSocket();
+          const frames = await client.exchange({
+            id: 'mismatch',
+            type: 'subscribe',
+            payload: { ...queueRequest, operationName },
+          });
+          expect(frames[0]).toMatchObject({
+            type: 'next',
+            payload: { errors: [{ extensions: { code: 'SCREENSHOT_FIXTURE_MISS' } }] },
+          });
+          expect(backend?.stats().misses).toBe(1);
+          await client.close();
+        },
+      );
 
       const privacyRequest = { query: 'subscription PrivacyChanged { privacyChanged }', variables: {} };
 

@@ -9,8 +9,11 @@ import { batchEnrichUserProfiles } from './helpers';
 import { pubsub } from '../../../pubsub/index';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { enrichSprayNotificationTargets } from './spray-notification-targets';
+import { enrichDirectoryNotices } from './directory-reports/notices';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { readRequestNotification } from '../../../services/request-notification-push';
 import { notificationPrivacyCondition } from '../shared/activity-privacy';
 
 type NotificationRow = {
@@ -89,9 +92,26 @@ function applyClimbBoardFields(group: ClimbBoardFields, climb: NotificationClimb
   group.climbCharacteristics = climb.characteristics ?? undefined;
 }
 
+/**
+ * Types whose entity is a gym uuid and whose row names the gym. The directory
+ * report types name theirs through `directoryNotice` (enrichDirectoryNotices).
+ */
+/** Asking to climb on a board: the entity is the board, so the row carries its board type. */
+const BOARD_ACCESS_TYPES: ReadonlySet<string> = new Set(['board_access_requested', 'board_access_approved']);
+
+const GYM_NAMED_TYPES: ReadonlySet<string> = new Set([
+  'gym_claim_approved',
+  'gym_claim_denied',
+  'gym_claimed_with_your_board',
+]);
+
 function truncateCommentBody(commentBody: string | null): string | undefined {
-  if (!commentBody) return undefined;
-  if (commentBody.length > 100) return commentBody.slice(0, 100) + '...';
+  if (!commentBody) {
+    return undefined;
+  }
+  if (commentBody.length > 100) {
+    return commentBody.slice(0, 100) + '...';
+  }
   return commentBody;
 }
 
@@ -115,6 +135,16 @@ function mapNotificationRow(row: NotificationRow) {
 }
 
 export const socialNotificationQueries = {
+  requestNotification: async (_: unknown, args: { notificationUuid: string }, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 60, 'requestNotification');
+    const { notificationUuid } = validateInput(
+      z.object({ notificationUuid: z.string().uuid() }),
+      args,
+      'requestNotification',
+    );
+    return readRequestNotification(notificationUuid, ctx.userId!);
+  },
   notifications: async (
     _: unknown,
     { unreadOnly, limit = 20, offset = 0 }: { unreadOnly?: boolean; limit?: number; offset?: number },
@@ -170,6 +200,7 @@ export const socialNotificationQueries = {
 
     const notifications = rows.map(mapNotificationRow);
     await enrichSprayNotificationTargets(notifications, userId);
+    await enrichDirectoryNotices(notifications, userId);
     const totalCount = rows.length > 0 ? Number(rows[0].totalCount) : 0;
     const unreadCount = rows.length > 0 ? Number(rows[0].unreadCount) : 0;
 
@@ -336,24 +367,35 @@ export const socialNotificationQueries = {
     const tickEntityIds: string[] = [];
     const boardEntityIds: string[] = [];
     for (const group of groups) {
-      if (!group.entityId) continue;
+      if (!group.entityId) {
+        continue;
+      }
       if (group.type === 'new_climbs_synced' || climbTypes.includes(group.type)) {
         climbEntityIds.push(group.entityId);
       } else if (proposalTypes.includes(group.type)) {
         proposalEntityIds.push(group.entityId);
-      } else if (group.type === 'gym_claim_approved') {
+      } else if (GYM_NAMED_TYPES.has(group.type)) {
         gymEntityIds.push(group.entityId);
+      } else if (BOARD_ACCESS_TYPES.has(group.type)) {
+        boardEntityIds.push(group.entityId);
       } else if (threadTypes.includes(group.type)) {
         // A vote on a comment names the COMMENT; the thread it lives in is the
         // comment's own entity, one hop away. Every other thread type already
         // names the commented-on entity.
-        if (group.entityType === 'comment') commentEntityIds.push(group.entityId);
-        else if (group.entityType === 'tick') tickEntityIds.push(group.entityId);
+        if (group.entityType === 'comment') {
+          commentEntityIds.push(group.entityId);
+        } else if (group.entityType === 'tick') {
+          tickEntityIds.push(group.entityId);
+        }
         // The owner rows name the item, so the client can word them ("on your
         // climb {{climb}}", "on your gym {{gym}}") and draw the climb.
-        else if (group.type === 'comment_on_climb') climbEntityIds.push(group.entityId);
-        else if (group.type === 'comment_on_gym') gymEntityIds.push(group.entityId);
-        else if (group.type === 'comment_on_board') boardEntityIds.push(group.entityId);
+        else if (group.type === 'comment_on_climb') {
+          climbEntityIds.push(group.entityId);
+        } else if (group.type === 'comment_on_gym') {
+          gymEntityIds.push(group.entityId);
+        } else if (group.type === 'comment_on_board') {
+          boardEntityIds.push(group.entityId);
+        }
       }
     }
 
@@ -372,7 +414,9 @@ export const socialNotificationQueries = {
         .where(inArray(dbSchema.comments.uuid, commentEntityIds));
       for (const row of commentRows) {
         commentThreadMap.set(row.uuid, { entityType: row.entityType, entityId: row.entityId });
-        if (row.entityType === 'tick') tickEntityIds.push(row.entityId);
+        if (row.entityType === 'tick') {
+          tickEntityIds.push(row.entityId);
+        }
       }
     }
 
@@ -479,10 +523,14 @@ export const socialNotificationQueries = {
 
     // Enrich groups using map lookups (no DB calls)
     for (const group of groups) {
-      if (!group.entityId) continue;
+      if (!group.entityId) {
+        continue;
+      }
 
-      if (group.type === 'gym_claim_approved') {
+      if (GYM_NAMED_TYPES.has(group.type)) {
         group.gymName = gymNameMap.get(group.entityId) ?? undefined;
+      } else if (BOARD_ACCESS_TYPES.has(group.type)) {
+        group.boardType = boardTypeMap.get(group.entityId) ?? undefined;
       } else if (group.type === 'new_climbs_synced') {
         const climb = climbMap.get(group.entityId);
         if (climb) {
@@ -519,16 +567,20 @@ export const socialNotificationQueries = {
           group.boardType = proposal.boardType;
           const climb = climbMap.get(proposal.climbUuid);
           group.climbName = climb?.name ?? undefined;
-          if (climb) applyClimbBoardFields(group, climb);
+          if (climb) {
+            applyClimbBoardFields(group, climb);
+          }
         }
       } else if (threadTypes.includes(group.type)) {
-        const thread =
-          group.entityType === 'comment'
-            ? commentThreadMap.get(group.entityId)
-            : group.entityType
-              ? { entityType: group.entityType, entityId: group.entityId }
-              : undefined;
-        if (!thread) continue;
+        let thread: { entityType: string; entityId: string } | undefined;
+        if (group.entityType === 'comment') {
+          thread = commentThreadMap.get(group.entityId);
+        } else if (group.entityType) {
+          thread = { entityType: group.entityType, entityId: group.entityId };
+        }
+        if (!thread) {
+          continue;
+        }
 
         group.threadEntityType = thread.entityType;
         group.threadEntityId = thread.entityId;
@@ -543,7 +595,9 @@ export const socialNotificationQueries = {
         }
         if (group.type === 'comment_on_climb') {
           const climb = climbMap.get(group.entityId);
-          if (!climb) continue;
+          if (!climb) {
+            continue;
+          }
           group.climbUuid = group.entityId;
           group.climbName = climb.name ?? undefined;
           group.boardType = climb.boardType;
@@ -553,18 +607,25 @@ export const socialNotificationQueries = {
 
         // An ascent's thread carries the climb it was logged on, which is what
         // lets these rows draw board art like a climb row does.
-        if (thread.entityType !== 'tick') continue;
+        if (thread.entityType !== 'tick') {
+          continue;
+        }
         const tick = tickClimbMap.get(thread.entityId);
-        if (!tick) continue;
+        if (!tick) {
+          continue;
+        }
         group.climbUuid = tick.climbUuid;
         group.boardType = tick.boardType;
         const climb = climbMap.get(tick.climbUuid);
         group.climbName = climb?.name ?? undefined;
-        if (climb) applyClimbBoardFields(group, climb);
+        if (climb) {
+          applyClimbBoardFields(group, climb);
+        }
       }
     }
 
     await enrichSprayNotificationTargets(groups, userId);
+    await enrichDirectoryNotices(groups, userId);
 
     // Unread count (individual notifications, not groups)
     const unreadCountResult = await db
@@ -655,7 +716,9 @@ export const socialNotificationQueries = {
       .offset(offset);
 
     const actorIds = actorRows.map((row) => row.actorId);
-    if (actorIds.length === 0) return { users: [], totalCount, hasMore: false };
+    if (actorIds.length === 0) {
+      return { users: [], totalCount, hasMore: false };
+    }
 
     const [identityRows, enrichments] = await Promise.all([
       db
@@ -677,7 +740,9 @@ export const socialNotificationQueries = {
     // is the point, and a join comes back in whatever order Postgres likes.
     const users = actorIds.flatMap((actorId) => {
       const identity = identities.get(actorId);
-      if (!identity) return [];
+      if (!identity) {
+        return [];
+      }
       const enrichment = enrichments.get(actorId);
       return [
         {
@@ -794,7 +859,9 @@ export const socialNotificationSubscriptions = {
             ),
           )
           .limit(1);
-        if (!visible) continue;
+        if (!visible) {
+          continue;
+        }
         yield { notificationReceived: event };
       }
     }),

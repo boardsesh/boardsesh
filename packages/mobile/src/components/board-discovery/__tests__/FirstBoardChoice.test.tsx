@@ -29,7 +29,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           boardsCatalog,
         );
-      if (typeof value !== 'string') return key;
+      if (typeof value !== 'string') {
+        return key;
+      }
       return value.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => params?.[name] ?? placeholder);
     },
   }),
@@ -84,7 +86,9 @@ function renderChoice(gymState: FirstBoardGymState = 'idle') {
 describe('FirstBoardChoice', () => {
   beforeEach(() => {
     settingsCtrl.canOpen = true;
-    for (const callback of Object.values(callbacks)) callback.mockClear();
+    for (const callback of Object.values(callbacks)) {
+      callback.mockClear();
+    }
   });
 
   afterEach(() => {
@@ -117,6 +121,24 @@ describe('FirstBoardChoice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'My own board. Set up the board you have at home' }));
     fireEvent.click(screen.getByRole('button', { name: 'My Spraywall. Photograph it and mark the holds' }));
     expect(callbacks.onGym).toHaveBeenCalledTimes(1);
+    expect(callbacks.onOwn).toHaveBeenCalledTimes(1);
+    expect(callbacks.onAddSprayWall).toHaveBeenCalledTimes(1);
+  });
+
+  // With the add-a-board wizard on, the cards are its step 1 answered inline:
+  // its words, and the same three ways (At a gym still lists nearby boards here).
+  it("uses the wizard's step 1 words with the wizard on", () => {
+    render(
+      <FirstBoardChoice
+        gymState="idle"
+        nearbyResults={createElement('div', { 'data-testid': 'nearby' }, 'Near you')}
+        {...callbacks}
+        wizardCopy
+      />,
+    );
+    expect(screen.getByRole('button', { name: "At a gym. Pick your gym's board" })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'At home. Your own wall or garage board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A Spraywall. Photograph it and mark the holds' }));
     expect(callbacks.onOwn).toHaveBeenCalledTimes(1);
     expect(callbacks.onAddSprayWall).toHaveBeenCalledTimes(1);
   });

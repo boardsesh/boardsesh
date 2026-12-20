@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Platform, StatusBar, StyleSheet, View, ScrollView } from 'react-native';
+import { Platform, StatusBar, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -51,8 +51,9 @@ function SprayLedFullscreen() {
   const { t } = useTranslation('boards');
   const { systemColors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const [box, setBox] = useState({ width: 0, height: 0 });
-  const [available, setAvailable] = useState({ width: 0, height: 0 });
+  // A fullscreen route fills the window. Fitting from its onLayout event paints
+  // the previous orientation in the newly laid-out window before JS catches up.
+  const { width, height } = useWindowDimensions();
   const [toolsHeight, setToolsHeight] = useState(0);
   const [accessoryHeight, setAccessoryHeight] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -60,7 +61,9 @@ function SprayLedFullscreen() {
   // Info.plist keeps UIViewControllerBasedStatusBarAppearance false, so only this
   // app-level call moves the iOS status bar. Android hides it through the stack.
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined;
+    if (Platform.OS !== 'ios') {
+      return undefined;
+    }
     StatusBar.setHidden(true, 'none');
     return () => StatusBar.setHidden(false, 'none');
   }, []);
@@ -70,9 +73,12 @@ function SprayLedFullscreen() {
     closeSprayPhotoSession(photoId);
     leave();
   });
-  if (closing.current) return null;
-  if ((!snapshot && !photoSnapshot) || !isAuthenticated || viewerId !== (photoSnapshot ?? snapshot)?.viewerId)
+  if (closing.current) {
+    return null;
+  }
+  if ((!snapshot && !photoSnapshot) || !isAuthenticated || viewerId !== (photoSnapshot ?? snapshot)?.viewerId) {
     return <Redirect href="/boards" />;
+  }
   const closeButton = (
     <PressableSurface
       accessibilityRole="button"
@@ -88,58 +94,65 @@ function SprayLedFullscreen() {
     const { frame } = photoSnapshot.canvas.source;
     const rail =
       Boolean(photoSnapshot.fullScreenRail) &&
-      shouldUseSprayPhotoRail(available.width, available.height, frame.width, frame.height);
+      shouldUseSprayPhotoRail(
+        width,
+        height,
+        frame.width,
+        frame.height,
+        (toolsHeight || 96) + accessoryHeight + insets.bottom,
+      );
+    const accessoryTools = rail ? null : photoSnapshot.accessoryTools;
     return (
       <View
         testID="spray-fullscreen-layout"
         style={{
           flex: 1,
           backgroundColor: systemColors.background,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-          paddingBottom: insets.bottom,
-          paddingTop: insets.top,
         }}
-        onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout)}
       >
-        <View
-          testID="spray-fullscreen-canvas"
-          style={styles.canvas}
-          onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
-        >
+        <View testID="spray-fullscreen-canvas" style={styles.canvas}>
           <SprayPhotoCanvas
             {...photoSnapshot.canvas}
-            maxWidth={box.width}
-            maxHeight={box.height}
-            onInteractionChange={setDragging}
+            maxWidth={width}
+            maxHeight={height}
+            onInteractionChange={(active) => {
+              setDragging(active);
+              photoSnapshot.canvas.onInteractionChange?.(active);
+            }}
           />
         </View>
-        {!rail && (
-          <ScrollView
-            testID="spray-fullscreen-bottom-tools"
-            style={{
-              height: Math.min(toolsHeight, available.height * 0.35),
-              flexGrow: 0,
-              paddingHorizontal: spacing[4],
-            }}
-            onContentSizeChange={(_width, height) => setToolsHeight(height)}
-            scrollEnabled={!dragging}
+        {((!rail && photoSnapshot.tools) || accessoryTools) && (
+          <View
+            style={[
+              styles.bottomOverlay,
+              {
+                bottom: insets.bottom,
+                left: insets.left,
+                right: insets.right,
+                backgroundColor: systemColors.background,
+              },
+            ]}
           >
-            {photoSnapshot.tools}
-          </ScrollView>
-        )}
-        {photoSnapshot.accessoryTools && (
-          <ScrollView
-            style={{
-              height: Math.min(accessoryHeight, available.height * 0.25),
-              flexGrow: 0,
-              paddingHorizontal: spacing[4],
-            }}
-            onContentSizeChange={(_width, height) => setAccessoryHeight(height)}
-            scrollEnabled={!dragging}
-          >
-            {photoSnapshot.accessoryTools}
-          </ScrollView>
+            {!rail && photoSnapshot.tools && (
+              <ScrollView
+                testID="spray-fullscreen-bottom-tools"
+                style={{ maxHeight: height * 0.35, flexGrow: 0, paddingHorizontal: spacing[4] }}
+                onContentSizeChange={(_width, height) => setToolsHeight(height)}
+                scrollEnabled={!dragging}
+              >
+                {photoSnapshot.tools}
+              </ScrollView>
+            )}
+            {accessoryTools && (
+              <ScrollView
+                style={{ maxHeight: height * 0.25, flexGrow: 0, paddingHorizontal: spacing[4] }}
+                onContentSizeChange={(_width, height) => setAccessoryHeight(height)}
+                scrollEnabled={!dragging}
+              >
+                {accessoryTools}
+              </ScrollView>
+            )}
+          </View>
         )}
         <View
           style={[
@@ -147,7 +160,7 @@ function SprayLedFullscreen() {
             {
               top: insets.top + spacing[2],
               right: insets.right + spacing[2],
-              maxHeight: Math.max(0, available.height - insets.top - insets.bottom - 16),
+              maxHeight: Math.max(0, height - insets.top - insets.bottom - 16),
             },
           ]}
         >
@@ -156,7 +169,7 @@ function SprayLedFullscreen() {
           {rail && (
             <ScrollView
               testID="spray-fullscreen-rail"
-              style={{ flexGrow: 0 }}
+              style={{ flexGrow: 0, flexShrink: 1 }}
               scrollEnabled={!dragging}
               contentContainerStyle={{ gap: 8, alignItems: 'center' }}
             >
@@ -164,10 +177,13 @@ function SprayLedFullscreen() {
             </ScrollView>
           )}
         </View>
+        {photoSnapshot.fullScreenDialog}
       </View>
     );
   }
-  if (!snapshot) return null;
+  if (!snapshot) {
+    return null;
+  }
   const { source, photoUri, quad, grid } = snapshot;
   const corners = {
     topLeft: { x: quad[0][0] / source.frame.width, y: quad[0][1] / source.frame.height },
@@ -176,15 +192,12 @@ function SprayLedFullscreen() {
     bottomLeft: { x: quad[3][0] / source.frame.width, y: quad[3][1] / source.frame.height },
   };
   return (
-    <View
-      style={[styles.canvas, { backgroundColor: systemColors.background }]}
-      onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
-    >
+    <View style={[styles.canvas, { backgroundColor: systemColors.background }]}>
       <SprayCornerMarker
         photo={{ uri: photoUri, width: source.frame.width, height: source.frame.height }}
         value={quad}
-        maxWidth={box.width}
-        maxHeight={box.height}
+        maxWidth={width}
+        maxHeight={height}
         enableZoom
         edgeToEdge
         tnutGrid={grid}
@@ -226,6 +239,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   overlay: { position: 'absolute', gap: 8, alignItems: 'center' },
+  bottomOverlay: { position: 'absolute' },
 });
 
 export default holdUntilLaunchReady(SprayLedFullscreen);

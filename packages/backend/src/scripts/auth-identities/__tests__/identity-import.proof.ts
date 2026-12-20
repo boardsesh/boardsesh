@@ -48,7 +48,9 @@ vi.mock('../../../auth/authority/identity-copy-gates', async (importOriginal) =>
   return {
     ...original,
     assertIdentityCopyGates: () => {
-      if (codeGates.identityCopy === 'open') original.assertIdentityCopyGates();
+      if (codeGates.identityCopy === 'open') {
+        original.assertIdentityCopyGates();
+      }
     },
   };
 });
@@ -57,7 +59,9 @@ vi.mock('../../../auth/authority/activation-gates', async (importOriginal) => {
   return {
     ...original,
     assertAuthorityActivationGates: () => {
-      if (codeGates.activation === 'open') original.assertAuthorityActivationGates();
+      if (codeGates.activation === 'open') {
+        original.assertAuthorityActivationGates();
+      }
     },
   };
 });
@@ -230,12 +234,16 @@ async function manifest() {
     .select()
     .from(authEmailProjection)
     .where(eq(authEmailProjection.isCurrent, true));
-  if (!current) throw new Error('OWNED_PROOF_MANIFEST_MISSING');
+  if (!current) {
+    throw new Error('OWNED_PROOF_MANIFEST_MISSING');
+  }
   return current;
 }
 async function selectAuthority(to: IdentityAuthorityName) {
   const current = await manifest();
-  if (current.writerAuthority === to) return;
+  if (current.writerAuthority === to) {
+    return;
+  }
   await environment.ownerDatabase.transaction((transaction) =>
     switchIdentityAuthority(transaction, {
       projectionId,
@@ -265,7 +273,7 @@ beforeAll(async () => {
       passwordHashes.set(climber.id, passwordHash);
       await environment.ownerDatabase.insert(userCredentials).values({ userId: climber.id, passwordHash });
     }
-    for (const [provider, subject] of climber.providers ?? [])
+    for (const [provider, subject] of climber.providers ?? []) {
       await environment.ownerDatabase.insert(accounts).values({
         userId: climber.id,
         provider,
@@ -275,7 +283,8 @@ beforeAll(async () => {
         refresh_token: `never-copied-${provider}`,
         id_token: `never-copied-${provider}`,
       });
-    if (climber.generation || climber.deleting)
+    }
+    if (climber.generation || climber.deleting) {
       await environment.ownerDatabase.insert(authSubjectCutoffs).values({
         userId: climber.id,
         generation: climber.generation ?? 0,
@@ -283,6 +292,7 @@ beforeAll(async () => {
         deletedAt: climber.deleting ? new Date() : null,
         lastOperationId: randomUUID(),
       });
+    }
   }
   // A fully deleted account: the tombstone outlives its users row.
   await environment.ownerDatabase.insert(authSubjectCutoffs).values({
@@ -310,7 +320,9 @@ afterAll(async () => {
   await closeCredentialDatabase();
   await environment?.close();
   try {
-    if (copyCreated) await admin.unsafe(`DROP DATABASE IF EXISTS "${copyName}" WITH (FORCE)`);
+    if (copyCreated) {
+      await admin.unsafe(`DROP DATABASE IF EXISTS "${copyName}" WITH (FORCE)`);
+    }
   } finally {
     await admin?.end({ timeout: 5 });
     rmSync(folder, { recursive: true, force: true });
@@ -324,19 +336,21 @@ describe('identity mirror and import preconditions on the real journal', () => {
     usersBefore = await environment.ownerDatabase.select().from(users).orderBy(users.id);
     expect(await refusal(qualifyIdentityMirrorAtStartup(mirrorEnvironment()))).toBe('IDENTITY_COPY_CODE_GATES_OPEN');
     expect(identityMirrorRecord()).toBeUndefined();
-    for (const command of ['plan', 'import'] as const)
+    for (const command of ['plan', 'import'] as const) {
       expect(await refusal(runImportIdentities(importArguments(command, journal()), importEnvironment()))).toBe(
         'IDENTITY_COPY_CODE_GATES_OPEN',
       );
+    }
     // With LEGACY_WEB_IDENTITY_WRITERS gone, both still answer to activate's gates:
     // `enforced` here was set by hand, exactly what those gates exist for.
     codeGates.identityCopy = 'closed';
     expect(await refusal(qualifyIdentityMirrorAtStartup(mirrorEnvironment()))).toBe('ACTIVATION_CODE_GATES_OPEN');
     expect(identityMirrorRecord()).toBeUndefined();
-    for (const command of ['plan', 'import'] as const)
+    for (const command of ['plan', 'import'] as const) {
       expect(await refusal(runImportIdentities(importArguments(command, journal()), importEnvironment()))).toBe(
         'ACTIVATION_CODE_GATES_OPEN',
       );
+    }
     codeGates.activation = 'closed';
     expect(await canonicalRows()).toEqual([]);
   });
@@ -389,7 +403,9 @@ describe('identity mirror and import preconditions on the real journal', () => {
     });
     expect(readdirSync(checkpoint)).toHaveLength(6);
     const complete = await canonicalRows();
-    for (const row of partial) expect(complete.find(({ id }) => id === row.id)).toEqual(row);
+    for (const row of partial) {
+      expect(complete.find(({ id }) => id === row.id)).toEqual(row);
+    }
     expect(await runImportIdentities(importArguments('import', checkpoint), importEnvironment())).toMatchObject({
       processed: 0,
     });
@@ -430,8 +446,9 @@ describe('identity mirror and import preconditions on the real journal', () => {
     for (const row of rows) {
       expect(row).toMatchObject({ accessToken: null, refreshToken: null, idToken: null, scope: null });
       // Byte-for-byte, including the $2b$ prefix and cost.
-      if (row.password !== null)
+      if (row.password !== null) {
         expect(Buffer.from(row.password)).toEqual(Buffer.from(passwordHashes.get(row.userId)!));
+      }
     }
     expect(rows.some((row) => row.userId === 'ba04-e2e-f-deleting')).toBe(false);
     expect(rows.find((row) => row.providerId === 'facebook')).toMatchObject({
@@ -450,13 +467,14 @@ describe('identity mirror and import preconditions on the real journal', () => {
         ['ba04-e2e-c-apple', false],
         ['ba04-e2e-e-unverified', false],
         ['ba04-e2e-i-facebook', true],
-      ] as const)
+      ] as const) {
         expect(
           await adapter(transaction).findOne<{ id: string; emailVerified: boolean }>({
             model: 'user',
             where: [{ field: 'id', value: id }],
           }),
         ).toMatchObject({ id, emailVerified: verified });
+      }
     });
   });
 
@@ -479,7 +497,7 @@ describe('identity mirror and import preconditions on the real journal', () => {
         expected,
       );
       expect(identityMirrorRecord()).toBeUndefined();
-      for (const command of ['plan', 'import'] as const)
+      for (const command of ['plan', 'import'] as const) {
         expect(
           await refusal(
             runImportIdentities(importArguments(command, journal()), {
@@ -488,6 +506,7 @@ describe('identity mirror and import preconditions on the real journal', () => {
             }),
           ),
         ).toBe(expected);
+      }
       expect(await canonicalRows()).toEqual(before);
     };
     const wrongPassword = new URL(environment.writerUrl);
@@ -528,10 +547,11 @@ describe('identity mirror and import preconditions on the real journal', () => {
     for (const misconfigured of [
       { CURRENT_STORE_AUTH_PROJECTION_ID: randomUUID() },
       { CURRENT_STORE_AUTH_WRITER_EPOCH: '2' },
-    ])
+    ]) {
       expect(await refusal(qualifyIdentityMirrorAtStartup({ ...mirrorEnvironment(), ...misconfigured }))).toBe(
         'AUTHORITY_STALE',
       );
+    }
 
     // A switch to Better Auth (epoch 2). A deployment configured for epoch 1 is
     // the restart a switch leaves behind: it boots, inert, instead of crash-looping.
@@ -565,7 +585,9 @@ describe('identity mirror and import preconditions on the real journal', () => {
     const running = refusal(runImportIdentities(importArguments('import', checkpoint, '3000'), importEnvironment()));
     const started = Date.now();
     while (readdirSync(checkpoint).length === 0) {
-      if (Date.now() - started > 20_000) throw new Error('OWNED_PROOF_FIRST_BATCH_TIMEOUT');
+      if (Date.now() - started > 20_000) {
+        throw new Error('OWNED_PROOF_FIRST_BATCH_TIMEOUT');
+      }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     const epoch = (await manifest()).writerEpoch;
@@ -636,8 +658,9 @@ describe('identity mirror and import preconditions on the real journal', () => {
         ['google', '109876543210987654321', 'ba04-e2e-b-google'],
         ['apple', '001234.a1b2c3d4e5f6.0789', 'ba04-e2e-c-apple'],
         ['facebook', '10153842917045123', 'ba04-e2e-i-facebook'],
-      ] as const)
+      ] as const) {
         expect(await identity.findProvider(provider, subject)).toMatchObject({ userId: owner, provider, subject });
+      }
       // The deleting climber's subject was never copied.
       expect(await identity.findProvider('google', '100000000000000000099')).toBeNull();
     });

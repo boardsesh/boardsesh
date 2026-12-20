@@ -42,7 +42,9 @@ export async function allocateDevServerPorts(
   const allocatedByService = new Map<DevServerService, number>();
 
   for (const [service, request] of serviceRequests) {
-    if (!request?.explicit) continue;
+    if (!request?.explicit) {
+      continue;
+    }
 
     const existingRequest = allocatedByPort.get(request.port);
     if (existingRequest) {
@@ -61,13 +63,19 @@ export async function allocateDevServerPorts(
   }
 
   for (const [service, request] of serviceRequests) {
-    if (!request || request.explicit) continue;
+    if (!request || request.explicit) {
+      continue;
+    }
 
     let allocatedPort: number | null = null;
     for (let offset = 0; offset < maxAttempts; offset++) {
       const candidatePort = request.port + offset;
-      if (allocatedByPort.has(candidatePort)) continue;
-      if (await isPortInUse(candidatePort)) continue;
+      if (allocatedByPort.has(candidatePort)) {
+        continue;
+      }
+      if (await isPortInUse(candidatePort)) {
+        continue;
+      }
 
       allocatedPort = candidatePort;
       break;

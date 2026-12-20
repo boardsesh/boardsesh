@@ -1,6 +1,8 @@
+import { isRetainedNextAssetsEnabled } from './config/retained-next-assets.mjs';
 import { withSentryConfig } from '@sentry/nextjs';
 import os from 'node:os';
 import path from 'node:path';
+import { buildDocsRedirects } from './docs-redirects.mjs';
 // next.config.js
 
 /** The backend origin behind NEXT_PUBLIC_WS_URL, pointed at one of its HTTP paths. */
@@ -38,7 +40,9 @@ export function resolveBoardGeometryBackendUrl(rawWsUrl, runtimeEnvironment = pr
 }
 
 export function resolveExpoWebDevOrigin(rawOrigin) {
-  if (!rawOrigin) return null;
+  if (!rawOrigin) {
+    return null;
+  }
 
   let parsedOrigin;
   try {
@@ -113,26 +117,20 @@ export const APP_ORIGIN = process.env.NEXT_PUBLIC_APP_URL ?? DEFAULT_CONFIG_APP_
  * has to come before the `/:board/…` catch-all that would otherwise swallow it.
  */
 const BASE_REDIRECTS = [
+  // The five Aurora-built board apps are one app, so their guides merged into
+  // /apps/aurora. Each old page lands on its brand's section; browsers keep the
+  // destination's `#` through the redirect.
+  ...['tension', 'decoy', 'touchstone', 'grasshopper', 'so-ill'].map((brand) => ({
+    source: `/apps/${brand}`,
+    destination: `/apps/aurora#${brand}`,
+    permanent: true,
+  })),
+  // Only /compare/spray-wall-apps lives under /compare; a reader who trims the
+  // URL gets the guides hub instead of a 404.
+  { source: '/compare', destination: '/apps', permanent: true },
   {
     source: '/aurora-migration',
     destination: '/bring-your-logbook#old-kilter-app',
-    permanent: true,
-  },
-  // Help pages folded into their parent guides. The destination's own `#`
-  // survives the redirect; the old pages had no ids to carry over.
-  {
-    source: '/help/climb-actions',
-    destination: '/help/finding-climbs#climb-menu',
-    permanent: true,
-  },
-  {
-    source: '/help/playlists',
-    destination: '/help/finding-climbs#playlists',
-    permanent: true,
-  },
-  {
-    source: '/help/beta-videos',
-    destination: '/help/logbook#beta-videos',
     permanent: true,
   },
   // Legacy library / profile paths.
@@ -307,28 +305,34 @@ const BASE_REDIRECTS = [
  * target — the accepted regression `buildAppHandoffUrl` already records.
  */
 export function expandLocaleRedirects(rules) {
-  return rules.flatMap((rule) => [
-    rule,
-    ...PATH_LOCALE_PREFIXES.map((prefix) => ({
-      ...rule,
-      source: `${prefix}${rule.source}`,
-      destination: rule.destination.startsWith('http')
-        ? rule.destination
-        : // `/es` + `/` is `/es/`, and Next unshifts its own `/:path+/ → /:path+`
-          // 308 ahead of every custom rule while `trailingSlash` is at its
-          // default — so the naive twin would cost the reader a second hop. Next
-          // normalises the same case in its own i18n expansion
-          // (`load-custom-routes.js`: `destination === '/' && !trailingSlash`).
-          rule.destination === '/'
-          ? prefix
-          : `${prefix}${rule.destination}`,
-    })),
-  ]);
+  return rules.flatMap((rule) => {
+    return [
+      rule,
+      ...PATH_LOCALE_PREFIXES.map((prefix) => {
+        const resolveDestination = () => {
+          if (rule.destination.startsWith('http')) {
+            return rule.destination;
+          }
+          if (rule.destination === '/') {
+            return prefix;
+          }
+          return `${prefix}${rule.destination}`;
+        };
+        return {
+          ...rule,
+          source: `${prefix}${rule.source}`,
+          destination: resolveDestination(),
+        };
+      }),
+    ];
+  });
 }
 
 /** Production can retain hashed build assets independently of the web image. */
 export function resolveNextAssetPrefix(rawBaseUrl, runtimeEnvironment = process.env.NODE_ENV) {
-  if (runtimeEnvironment !== 'production' || !rawBaseUrl?.trim()) return undefined;
+  if (runtimeEnvironment !== 'production' || !rawBaseUrl?.trim()) {
+    return undefined;
+  }
   const prefix = new URL(rawBaseUrl.trim());
   if (
     prefix.protocol !== 'https:' ||
@@ -343,6 +347,16 @@ export function resolveNextAssetPrefix(rawBaseUrl, runtimeEnvironment = process.
     );
   }
   return prefix.origin;
+}
+
+/** Missing retained files keep working after an image changes; present files bypass the handler. */
+export function getRetainedNextAssetRewrites(
+  environment = process.env.NODE_ENV,
+  configuredOptIn = process.env.NEXT_PUBLIC_RETAINED_NEXT_ASSETS,
+) {
+  return isRetainedNextAssetsEnabled(environment, configuredOptIn)
+    ? [{ source: '/_next/static/:assetPath+', destination: '/api/internal/retained-next-assets/:assetPath*' }]
+    : [];
 }
 
 const nextAssetPrefix = resolveNextAssetPrefix(process.env.NEXT_PUBLIC_NEXT_ASSET_BASE_URL);
@@ -385,6 +399,9 @@ const nextConfig = {
   // Transpile internal monorepo packages from TypeScript source
   // This eliminates the need to pre-build packages before running the web app
   transpilePackages: [
+    '@boardsesh/web-api-docs',
+    '@boardsesh/developer-docs',
+    '@boardsesh/store-links',
     '@boardsesh/auth-protocol',
     '@boardsesh/text-redaction',
     '@boardsesh/board-constants',
@@ -412,6 +429,7 @@ const nextConfig = {
     '@boardsesh/email',
     '@boardsesh/workout-summary',
     '@boardsesh/connected-apps',
+    '@boardsesh/directory-moderation',
   ],
   // `postgres` (postgres.js, used by @boardsesh/db via drizzle-orm/postgres-js)
   // must stay OUT of the server bundle. Sentry's postgresJsIntegration patches
@@ -425,6 +443,9 @@ const nextConfig = {
   // Empty turbopack config to silence warning about webpack config
   turbopack: {},
   experimental: {
+    globalNotFound: true,
+    // Reduce unrelated route CSS shipped to small marketing pages.
+    cssChunking: { type: 'graph', requestCost: 20000, weightDistribution: 0.1 },
     // Size the page-data workers from availableParallelism, not Next's
     // default. Next derives its worker count from `os.cpus().length`, which
     // reports every CPU on the machine and ignores cgroup/cpuset limits --
@@ -522,6 +543,12 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
+      // Next preserves matching config headers over Route Handler headers.
+      // Keep redirect queries out of Referrers on both public and direct paths.
+      ...['/_next/static/:assetPath*', '/api/internal/retained-next-assets/:assetPath*'].map((source) => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
       // Matching config headers can override a route handler's response. Keep
       // credential URLs after the site-wide default, including locale rewrites.
       ...[
@@ -595,6 +622,7 @@ const nextConfig = {
     ];
   },
   async rewrites() {
+    const retainedNextAssetRewrites = getRetainedNextAssetRewrites();
     // Released Live Activities, ESP32 firmware and already-crawled HTML still
     // request this path. Keep it as a routing-layer proxy so they receive the
     // Railway image bytes without invoking a Next.js function.
@@ -611,7 +639,10 @@ const nextConfig = {
     };
 
     if (process.env.BOARDSESH_WEB !== '1') {
-      return { beforeFiles: [boardRenderCompatibilityRewrite, boardGeometryRewrite] };
+      return {
+        beforeFiles: [boardRenderCompatibilityRewrite, boardGeometryRewrite],
+        afterFiles: retainedNextAssetRewrites,
+      };
     }
 
     const expoWebOrigin = resolveExpoWebDevOrigin(process.env.BOARDSESH_EXPO_WEB_ORIGIN);
@@ -626,13 +657,17 @@ const nextConfig = {
       // is what makes #3795 (web → Railway, whose image DOES build from
       // Dockerfile.web) safe to land after this.
       if (process.env.NODE_ENV !== 'development') {
-        return { beforeFiles: [boardRenderCompatibilityRewrite, boardGeometryRewrite] };
+        return {
+          beforeFiles: [boardRenderCompatibilityRewrite, boardGeometryRewrite],
+          afterFiles: retainedNextAssetRewrites,
+        };
       }
 
       console.warn(
         '[next.config] BOARDSESH_WEB=1 but BOARDSESH_EXPO_WEB_ORIGIN is unset — serving the static export from public/app if present (development only; production never serves /app).',
       );
       return {
+        afterFiles: retainedNextAssetRewrites,
         beforeFiles: [
           boardRenderCompatibilityRewrite,
           boardGeometryRewrite,
@@ -650,6 +685,7 @@ const nextConfig = {
     // server. beforeFiles, not the default afterFiles, so a stale local export
     // sitting in public/app can never shadow Metro while the proxy is active.
     return {
+      afterFiles: retainedNextAssetRewrites,
       beforeFiles: [
         boardRenderCompatibilityRewrite,
         boardGeometryRewrite,
@@ -698,7 +734,7 @@ const nextConfig = {
     };
   },
   async redirects() {
-    return expandLocaleRedirects(BASE_REDIRECTS);
+    return [...buildDocsRedirects(), ...expandLocaleRedirects(BASE_REDIRECTS)];
   },
 };
 

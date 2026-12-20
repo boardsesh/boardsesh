@@ -1,11 +1,9 @@
-import { and, eq, exists } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
 import type { ConnectionContext, IntegrationStatus, IntegrationExportResult } from '@boardsesh/shared-schema';
-import { db } from '../../../db/client';
-import * as dbSchema from '@boardsesh/db/schema';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import {
+  CreateIntegrationOAuthHandoffSchema,
   DisconnectIntegrationSchema,
-  IntegrationProviderArgsSchema,
   SetIntegrationAutoSyncSchema,
   SyncSessionToIntegrationSchema,
 } from '../../../validation/schemas';
@@ -13,8 +11,19 @@ import { providerEnumToDb, providerDbToEnum, type ProviderName } from '../../../
 import { IntegrationHttpError } from '../../../integrations/strava';
 import { disconnect, setAutoSync, type IntegrationCredentialRow } from '../../../integrations/credentials';
 import { signIntegrationHandoff } from '../../../integrations/state';
-import { syncPartySessionForUser } from '../../../integrations/export-service';
-import { generateSessionSummary } from '../sessions/session-summary';
+import { syncPartySessionForUser, autoSyncSessionForUser } from '../../../integrations/export-service';
+import {
+  PersonalSessionExportError,
+  requirePersonalSessionExportAccess,
+} from '../../../integrations/personal-session-export';
+import {
+  assertIntegrationAvailable,
+  getIntegrationAdmission,
+  getIntegrationAvailability,
+} from '../../../integrations/availability';
+
+/** `extensions.code` when every athlete slot is taken; the app shows "spots are full". */
+export const INTEGRATION_FULL_CODE = 'INTEGRATION_FULL';
 
 // Domain errors whose exact wording is ours and safe to show the user. Anything
 // else (provider HTTP errors, fetch failures, shape guards) may carry internal
@@ -23,8 +32,12 @@ const SAFE_EXPORT_ERRORS = new Set<string>(['Integration not connected', 'Export
 
 function sanitizeExportError(error: unknown): string {
   if (error instanceof Error) {
-    if (SAFE_EXPORT_ERRORS.has(error.message)) return error.message;
-    if (error.message.startsWith('Integration credential is not usable')) return error.message;
+    if (SAFE_EXPORT_ERRORS.has(error.message)) {
+      return error.message;
+    }
+    if (error.message.startsWith('Integration credential is not usable')) {
+      return error.message;
+    }
     if (error instanceof IntegrationHttpError) {
       return `The provider rejected the upload (status ${error.statusCode})`;
     }
@@ -35,6 +48,7 @@ function sanitizeExportError(error: unknown): string {
 function credentialRowToStatus(provider: ProviderName, row: IntegrationCredentialRow): IntegrationStatus {
   return {
     provider: providerDbToEnum(provider),
+    ...getIntegrationAvailability(provider),
     connected: true,
     externalAccountName: row.externalAccountName,
     autoSyncEnabled: row.autoSyncEnabled,
@@ -45,6 +59,28 @@ function credentialRowToStatus(provider: ProviderName, row: IntegrationCredentia
 }
 
 export const integrationMutations = {
+  finalizeIntegrationSession: async (
+    _: unknown,
+    args: { sessionId: string },
+    ctx: ConnectionContext,
+  ): Promise<boolean> => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 20, 'finalizeIntegrationSession');
+    const { sessionId } = validateInput(SyncSessionToIntegrationSchema, { ...args, provider: 'STRAVA' }, 'args');
+    try {
+      await requirePersonalSessionExportAccess(sessionId, ctx.userId!);
+      await autoSyncSessionForUser(sessionId, ctx.userId!);
+      return true;
+    } catch (error) {
+      // Spectators, removed sessions and empty personal recaps cannot become
+      // exportable by retrying. Acknowledge them without revealing private data.
+      // Unfinished sessions and infrastructure failures remain retryable.
+      if (error instanceof PersonalSessionExportError && !error.retryable) {
+        return false;
+      }
+      throw error;
+    }
+  },
   /**
    * Mint the short-lived, single-use handoff code that authenticates the
    * browser navigation to GET /integrations/:provider/start. The session JWT
@@ -53,13 +89,27 @@ export const integrationMutations = {
    */
   createIntegrationOAuthHandoff: async (
     _: unknown,
-    args: { provider: IntegrationStatus['provider'] },
+    args: { provider: IntegrationStatus['provider']; autoSyncOnConnect?: boolean | null },
     ctx: ConnectionContext,
   ): Promise<string> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'createIntegrationOAuthHandoff');
-    const { provider } = validateInput(IntegrationProviderArgsSchema, args, 'args');
-    return signIntegrationHandoff({ userId: ctx.userId!, provider: providerEnumToDb(provider) });
+    const { provider, autoSyncOnConnect } = validateInput(CreateIntegrationOAuthHandoffSchema, args, 'args');
+    const providerName = providerEnumToDb(provider);
+    // Check the slots before the climber leaves for Strava: finding out after
+    // they authorised would strand a grant we cannot use.
+    const admission = await getIntegrationAdmission(ctx.userId!, providerName);
+    if (admission.unavailableReason === 'full') {
+      throw new GraphQLError('Integration beta is full', { extensions: { code: INTEGRATION_FULL_CODE } });
+    }
+    if (!admission.available) {
+      throw new Error('Integration is not available');
+    }
+    return signIntegrationHandoff({
+      userId: ctx.userId!,
+      provider: providerName,
+      autoSyncOnConnect: autoSyncOnConnect === true,
+    });
   },
 
   /**
@@ -117,55 +167,11 @@ export const integrationMutations = {
     const userId = ctx.userId!;
     const providerName = providerEnumToDb(provider);
 
-    // Authorize: the caller must be the session creator or have logged at least
-    // one tick in it (the same creator-or-has-ticks rule used by
-    // setSessionHealthKitWorkoutId, adapted to party ticks). The tick
-    // check rides the session SELECT as an EXISTS so authorization reads one
-    // consistent snapshot — two sequential queries would leave a window where
-    // membership changes between them.
-    const callerTickQuery = db
-      .select({ uuid: dbSchema.boardseshTicks.uuid })
-      .from(dbSchema.boardseshTicks)
-      .where(and(eq(dbSchema.boardseshTicks.sessionId, sessionId), eq(dbSchema.boardseshTicks.userId, userId)));
-
-    const [session] = await db
-      .select({
-        createdByUserId: dbSchema.boardSessions.createdByUserId,
-        boardPath: dbSchema.boardSessions.boardPath,
-        startedAt: dbSchema.boardSessions.startedAt,
-        endedAt: dbSchema.boardSessions.endedAt,
-        timezone: dbSchema.boardSessions.timezone,
-        callerHasTick: exists(callerTickQuery).mapWith(Boolean),
-      })
-      .from(dbSchema.boardSessions)
-      .where(eq(dbSchema.boardSessions.id, sessionId))
-      .limit(1);
-
-    if (!session) {
-      throw new Error('Session not found');
-    }
-    if (!session.endedAt) {
-      throw new Error('Session has not ended');
-    }
-    if (session.createdByUserId !== userId && !session.callerHasTick) {
-      throw new Error('Not a participant of this session');
-    }
-    if (!session.startedAt) {
-      throw new Error('Session has no start time');
-    }
-
-    // The export is this user's own workout, so it is generated as them: a send on
-    // their own wall belongs in the Strava activity they are uploading.
-    const summary = await generateSessionSummary(sessionId, userId);
-    if (!summary) {
-      throw new Error('Session has no recorded activity');
-    }
-
+    // The personal projection authorizes and rejects unfinished/inferred sessions.
+    await requirePersonalSessionExportAccess(sessionId, userId);
+    assertIntegrationAvailable(providerName);
     try {
-      return await syncPartySessionForUser(providerName, userId, sessionId, summary, session.boardPath, {
-        allowErrorStatus: true,
-        timezone: session.timezone,
-      });
+      return await syncPartySessionForUser(providerName, userId, sessionId);
     } catch (error) {
       // Upload-time failures are surfaced through the result rather than thrown
       // so the mobile client can toast them. The error export row is already
@@ -175,6 +181,7 @@ export const integrationMutations = {
       return {
         provider: providerDbToEnum(providerName),
         sessionId,
+        state: 'FAILED',
         externalActivityId: null,
         externalActivityUrl: null,
         syncedAt: null,

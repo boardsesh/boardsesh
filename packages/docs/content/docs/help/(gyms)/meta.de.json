@@ -1,0 +1,5 @@
+{
+  "title": "Hallen",
+  "defaultOpen": false,
+  "pages": ["../claim-your-gym", "../run-your-gym", "../gym-boards", "../gym-wall-displays"]
+}

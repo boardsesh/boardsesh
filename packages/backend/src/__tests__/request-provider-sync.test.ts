@@ -9,7 +9,9 @@ const queueHolder = vi.hoisted(() => ({ boss: null as PgBoss | null }));
 vi.mock('../services/job-queue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/job-queue')>()),
   requireJobQueue: () => {
-    if (!queueHolder.boss) throw new Error('test queue not started');
+    if (!queueHolder.boss) {
+      throw new Error('test queue not started');
+    }
     return queueHolder.boss;
   },
 }));
@@ -139,7 +141,9 @@ describe('requestProviderSync', () => {
 
   it('allows five requests a minute and rate limits the sixth', async () => {
     await linkTension();
-    for (let request = 0; request < 5; request++) await syncNow();
+    for (let request = 0; request < 5; request++) {
+      await syncNow();
+    }
 
     await expect(syncNow()).rejects.toMatchObject({ extensions: { code: 'RATE_LIMITED' } });
   });

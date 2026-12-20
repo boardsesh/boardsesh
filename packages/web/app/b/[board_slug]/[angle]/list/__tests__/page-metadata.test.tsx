@@ -13,7 +13,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       const flat = Object.entries(options)
         .map(([name, option]) => `${name}=${String(option)}`)
         .join(',');
@@ -95,7 +97,7 @@ vi.mock('@/app/components/climb-front-door/static-list-front-door', () => ({
   default: () => null,
 }));
 
-const pageModule = await import('../page');
+const pageModule = await import('@/app/(site)/b/[board_slug]/[angle]/list/page');
 
 // Every test states the board it wants. A shared `mockResolvedValueOnce` queue
 // made each outcome depend on how many times the previous test happened to call
@@ -120,10 +122,10 @@ function canonicalOf(metadata: Awaited<ReturnType<typeof generateMetadata>>) {
 }
 
 describe('board slug list metadata', () => {
-  it('canonicalises a public catalog alias without following its duplicate physical-board links', async () => {
+  it('noindexes a public catalogue alias while following links and keeping its canonical', async () => {
     const metadata = await generateMetadata();
 
-    expect(metadata.robots).toEqual({ index: true, follow: false });
+    expect(metadata.robots).toEqual({ index: false, follow: true });
     // A1: `/b/{slug}` names a board a user owns, not a climb config. Most
     // configs have no `/b` URL and popular ones have many, so the config-tuple
     // tree is the consolidation target.
@@ -132,10 +134,10 @@ describe('board slug list metadata', () => {
     expect(canonicalOf(metadata)).toContain('/40/list');
   });
 
-  it('keeps pagination-only requests indexable, carrying the page into the cross-tree canonical', async () => {
+  it('noindexes pagination-only aliases, carrying the page into the cross-tree canonical', async () => {
     const metadata = await generateMetadata({ page: '2' });
 
-    expect(metadata.robots).toEqual({ index: true, follow: false });
+    expect(metadata.robots).toEqual({ index: false, follow: true });
     expect(canonicalOf(metadata)).toContain('/40/list?page=2');
   });
 
@@ -195,6 +197,29 @@ describe('board slug list metadata', () => {
 
     expect(metadata.alternates?.canonical).toBeUndefined();
     expect(JSON.stringify(metadata.title)).not.toContain('my-board');
+  });
+});
+
+describe('board slug list search copy', () => {
+  it('names the layout and size in the title and description, like its config-tuple twin', async () => {
+    const { getBoardImageDetailsForBoard } = await import('@/app/lib/board-image-details');
+    vi.mocked(getBoardImageDetailsForBoard).mockReturnValueOnce({
+      board_name: 'kilter',
+      layout_id: 1,
+      size_id: 7,
+      set_ids: [1, 20],
+      layout_name: 'Kilter Board Original',
+      size_name: '12 x 14',
+    } as unknown as ReturnType<typeof getBoardImageDetailsForBoard>);
+
+    const metadata = await generateMetadata();
+
+    expect(metadata.title).toEqual({
+      absolute: 'metadata.list.title(boardName=Kilter Board Original 12x14,angle=40) | Boardsesh',
+    });
+    expect(metadata.description).toBe('metadata.list.description(boardName=Kilter Board Original 12x14,angle=40)');
+    // The share preview keeps naming the physical board, not the catalogue config.
+    expect(metadata.openGraph?.title).toBe('metadata.list.ogTitle(name=Backspace,angle=40)');
   });
 });
 

@@ -1,7 +1,5 @@
-New in 2.8.0:
-Now in Simplified Chinese.
-- 4x4, Limit Bouldering and On the Minute. Home shows your week and projects.
-- WLED Spraywall lighting; Wi-Fi auto-off. Bluetooth install is an opt-in beta for matching controllers.
-- Simpler Android UI, slimmer navigation and updated lock-screen board controls.
-- Smoother GPU rendering on supported boards/devices.
-- Open workouts from compatible training apps and share your logbook with permission: https://www.boardsesh.com/developers/
+New in 2.9.0
+
+- Add a sticker to your beta video in Instagram Reels. Choose Board to show the holds or Text for the climb name, grade and angle. Drag the sticker out of the way of the crux.
+- Share climbs, public playlists and public profiles to Instagram Stories and Reels.
+- After a session, share your own stats or the crew’s. You can also share your monthly and yearly recaps.

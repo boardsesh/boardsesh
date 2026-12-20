@@ -43,4 +43,17 @@ describe('wall control events', () => {
       ['Wall Control Tapped', { state: 'none', action: 'noop', control: 'bulb' }],
     ]);
   });
+
+  // #8510: Switch to {board} counts which route the switch took; every other
+  // state leaves `via` off rather than sending it empty.
+  it('Wall Control Shown counts Switch to {board}, and Tapped says which route it took', () => {
+    trackWallControlShown({ state: 'switch_board', climbUuid: 'climb-1', previewReason: null });
+    trackWallControlTapped({ state: 'switch_board', action: 'switch_board', control: 'button', via: 'picker' });
+    trackWallControlTapped({ state: 'connect', action: 'connect', control: 'button', via: null });
+    expect(trackMock.mock.calls).toEqual([
+      ['Wall Control Shown', { state: 'switch_board', climbUuid: 'climb-1' }],
+      ['Wall Control Tapped', { state: 'switch_board', action: 'switch_board', control: 'button', via: 'picker' }],
+      ['Wall Control Tapped', { state: 'connect', action: 'connect', control: 'button' }],
+    ]);
+  });
 });

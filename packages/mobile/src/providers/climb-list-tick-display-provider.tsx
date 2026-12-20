@@ -20,7 +20,9 @@ let nextDatabaseScope = 1;
 
 function databaseScopeOf(database: NonNullable<ReturnType<typeof getDatabaseHandle>>): number {
   const existing = databaseScopes.get(database);
-  if (existing !== undefined) return existing;
+  if (existing !== undefined) {
+    return existing;
+  }
   const scope = nextDatabaseScope++;
   databaseScopes.set(database, scope);
   return scope;
@@ -85,9 +87,13 @@ export function ClimbListTickDisplayProvider({
     retry: false,
     staleTime: (query) => (query.state.data === null ? 0 : Infinity),
     queryFn: async () => {
-      if (!database || !boardName || !viewerId) return null;
+      if (!database || !boardName || !viewerId) {
+        return null;
+      }
       const authEpoch = captureAuthCredentialGeneration();
-      if ((await readLocalUserId()) !== viewerId || !isAuthCredentialGenerationCurrent(authEpoch)) return null;
+      if ((await readLocalUserId()) !== viewerId || !isAuthCredentialGenerationCurrent(authEpoch)) {
+        return null;
+      }
       const entries = await readClimbTicksLocal(database, boardName, requestedUuids, viewerId);
       if (
         entries === null ||
@@ -96,8 +102,9 @@ export function ClimbListTickDisplayProvider({
         (await readLocalUserId()) !== viewerId ||
         !(await canServeLocalUserData(database, viewerId)) ||
         !isAuthCredentialGenerationCurrent(authEpoch)
-      )
+      ) {
         return null;
+      }
       return { entries, authEpoch, database };
     },
   });
@@ -111,12 +118,16 @@ export function ClimbListTickDisplayProvider({
     const revisionsByTickUuid = new Map<string, number | null>();
     // A server answer, including an empty one, replaces local placeholders.
     for (const entry of localEntries ?? []) {
-      if (entry.climb_revision !== undefined) revisionsByTickUuid.set(entry.uuid, entry.climb_revision);
-      if (!fetchedUuids.has(entry.climb_uuid)) entriesByUuid.set(entry.uuid, entry);
+      if (entry.climb_revision !== undefined) {
+        revisionsByTickUuid.set(entry.uuid, entry.climb_revision);
+      }
+      if (!fetchedUuids.has(entry.climb_uuid)) {
+        entriesByUuid.set(entry.uuid, entry);
+      }
     }
     // Cached payloads win, while local revision knowledge fills a field that
     // GET_TICKS may not carry. This never resurrects a local-only tick.
-    if (isAuthenticated)
+    if (isAuthenticated) {
       for (const entry of logbook) {
         const localRevision = revisionsByTickUuid.get(entry.uuid);
         const enrichedEntry =
@@ -125,12 +136,16 @@ export function ClimbListTickDisplayProvider({
             : entry;
         entriesByUuid.set(entry.uuid, enrichedEntry);
       }
+    }
     const entriesByClimbAngle = new Map<string, LogbookEntry[]>();
     for (const entry of entriesByUuid.values()) {
       const key = logbookClimbAngleKey(entry.climb_uuid, entry.angle);
       const bucket = entriesByClimbAngle.get(key);
-      if (bucket) bucket.push(entry);
-      else entriesByClimbAngle.set(key, [entry]);
+      if (bucket) {
+        bucket.push(entry);
+      } else {
+        entriesByClimbAngle.set(key, [entry]);
+      }
     }
     return {
       entriesByClimbAngle,

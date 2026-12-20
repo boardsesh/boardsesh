@@ -37,7 +37,9 @@ export function buildSitemapClimbRecheckQuery(db: SerialPlanDb, kind: 'climbs' |
 
 /** Stored and cached sitemap rows are candidates; drop any whose climb has since been withdrawn. */
 export async function filterPublicSitemapItems(items: SitemapItem[], kind: string): Promise<SitemapItem[]> {
-  if (!['climbs', 'setters', 'playlists'].includes(kind) || items.length === 0) return items;
+  if (!['climbs', 'setters', 'playlists'].includes(kind) || items.length === 0) {
+    return items;
+  }
   const identifiers = items.map((item) => {
     const segment = decodeURIComponent(item.path.split('/').filter(Boolean).at(-1) ?? '');
     return kind === 'climbs' ? extractUuidFromSlug(segment) : segment;
@@ -55,7 +57,9 @@ export async function filterPublicSitemapItems(items: SitemapItem[], kind: strin
     rows.map((row) => (kind === 'setters' ? row.identifier : `${row.boardType}:${row.identifier}`)),
   );
   return items.filter((item, index) => {
-    if (kind === 'setters') return allowed.has(identifiers[index]);
+    if (kind === 'setters') {
+      return allowed.has(identifiers[index]);
+    }
     const boardType = item.path.startsWith('/b/') ? 'spray' : item.path.split('/')[1];
     return allowed.has(`${boardType}:${identifiers[index]}`);
   });

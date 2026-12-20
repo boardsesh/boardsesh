@@ -42,14 +42,18 @@ export type SprayDetailsModelInput = {
 export function snapSprayAngle(value: number, angles: readonly number[]): number {
   let best = angles[0] ?? value;
   for (const angle of angles) {
-    if (Math.abs(angle - value) < Math.abs(best - value)) best = angle;
+    if (Math.abs(angle - value) < Math.abs(best - value)) {
+      best = angle;
+    }
   }
   return best;
 }
 
 /** The slider's increment: the spacing between offered angles (5° today). */
 export function sprayAngleStep(angles: readonly number[]): number {
-  if (angles.length < 2) return 1;
+  if (angles.length < 2) {
+    return 1;
+  }
   return angles[1] - angles[0];
 }
 
@@ -75,8 +79,12 @@ function visibilityOptions(t: Translate): (MoreOption & { key: SprayWallVisibili
  * there is nothing for the owner to weigh.
  */
 export function sprayVisibilityHint(visibility: SprayWallVisibility, t: Translate): string {
-  if (visibility === 'public') return t('mobile.sprayVisibility.publicHint');
-  if (visibility === 'unlisted') return t('mobile.sprayVisibility.unlistedHint');
+  if (visibility === 'public') {
+    return t('mobile.sprayVisibility.publicHint');
+  }
+  if (visibility === 'unlisted') {
+    return t('mobile.sprayVisibility.unlistedHint');
+  }
   return t('mobile.sprayVisibility.privateHint');
 }
 

@@ -148,7 +148,9 @@ export default function KioskLeaderboardSettings({
               size="small"
               value={leaderboard.period}
               onChange={(_event, nextPeriod: KioskLeaderboardPeriod | null) => {
-                if (nextPeriod !== null) onPeriodChange(nextPeriod);
+                if (nextPeriod !== null) {
+                  onPeriodChange(nextPeriod);
+                }
               }}
             >
               {KIOSK_LEADERBOARD_PERIODS.map((period) => (

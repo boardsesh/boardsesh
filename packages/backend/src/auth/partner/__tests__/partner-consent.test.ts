@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { createAuthMiddleware } from 'better-auth/api';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
+  oauthAppPolicy,
   oauthClient,
   oauthConnections,
   oauthConsent,
@@ -16,7 +17,7 @@ import {
   users,
 } from '@boardsesh/db/schema/auth';
 import { db } from '../../../db/client';
-import { describeConsentScopes } from '../consent';
+import { describeConsentScopes, redirectTarget } from '../consent';
 import { disconnectPartnerConnection } from '../connection';
 import { PARTNER_SCOPES } from '../configuration';
 import {
@@ -171,7 +172,9 @@ async function connectionOf(climber: { userId: string }, client: TestClient) {
 
 async function grantsOf(climber: { userId: string }, client: TestClient) {
   const connection = await connectionOf(climber, client);
-  if (!connection) return [];
+  if (!connection) {
+    return [];
+  }
   return db.select().from(oauthGrants).where(eq(oauthGrants.connectionId, connection.id));
 }
 
@@ -488,7 +491,9 @@ describe('partner consent', () => {
                   matcher: (context) => context.path === '/oauth2/consent',
                   handler: createAuthMiddleware(async () => {
                     arrived += 1;
-                    if (arrived === 2) releaseBoth();
+                    if (arrived === 2) {
+                      releaseBoth();
+                    }
                     await bothArrived;
                   }),
                 },
@@ -688,8 +693,12 @@ describe('partner consent', () => {
       const client = await consentClient({ policy: { maxActiveConnections: 1, maxNewConnectionsPerDay: 1 } });
       const throwaways = await Promise.all([webClimber(), webClimber(), webClimber()]);
       const pending = [];
-      for (const throwaway of throwaways) pending.push(await approve(throwaway, client));
-      for (const throwaway of throwaways) expect((await connectionOf(throwaway, client)).connectedAt).toBeNull();
+      for (const throwaway of throwaways) {
+        pending.push(await approve(throwaway, client));
+      }
+      for (const throwaway of throwaways) {
+        expect((await connectionOf(throwaway, client)).connectedAt).toBeNull();
+      }
 
       // A real climber still gets the one place.
       const real = await webClimber();
@@ -766,7 +775,9 @@ describe('partner consent', () => {
                 matcher: (context: { path?: string }) => context.path === '/oauth2/token',
                 handler: createAuthMiddleware(async () => {
                   arrived += 1;
-                  if (arrived === 2) releaseBoth();
+                  if (arrived === 2) {
+                    releaseBoth();
+                  }
                   await bothArrived;
                 }),
               },
@@ -808,7 +819,9 @@ describe('partner consent', () => {
   describe('remembered consent', () => {
     /** Where authorize sent the browser: the consent screen, or the app with a code or an error. */
     function outcomeOf(location: string) {
-      if (location.startsWith(`${TEST_OAUTH_OPTIONS.consentPage}?`)) return 'consent screen';
+      if (location.startsWith(`${TEST_OAUTH_OPTIONS.consentPage}?`)) {
+        return 'consent screen';
+      }
       const answer = new URL(location).searchParams;
       return answer.get('code') ? 'code' : answer.get('error');
     }
@@ -892,6 +905,7 @@ describe('partner consent', () => {
           // The publisher the developer registered, not their account or profile name.
           publisherName: 'Sequence Climbing Ltd',
           redirectHost: new URL(client.redirectUri).host,
+          redirectScheme: null,
         },
         // Decision 21: the one scope that reads "only me" ticks says so.
         scopes: [
@@ -910,6 +924,36 @@ describe('partner consent', () => {
       // Reading them spends nothing.
       expect((await interactionFor(authorization.oauthQuery)).consumedAt).toBeNull();
       expect(describeConsentScopes(['logbook:read'])).toEqual([{ scope: 'logbook:read', includesOnlyMeTicks: true }]);
+    });
+
+    it('name a native app by its scheme, never by a host its custom-scheme redirect carries', async () => {
+      // As a native app registered before custom schemes lost their host would have it.
+      const registered = await consentClient({ publicClient: true });
+      const client = { ...registered, redirectUri: 'com.example.lookalike://www.boardsesh.com/callback' };
+      await db
+        .update(oauthClient)
+        .set({ applicationType: 'native', redirectUris: [client.redirectUri] })
+        .where(eq(oauthClient.clientId, client.clientId));
+      const climber = await webClimber();
+      const authorization = await authorize(instance, client, climber.cookie);
+      const details = await postJson(instance, '/oauth2/consent-details', climber.cookie, {
+        oauth_query: authorization.oauthQuery,
+      });
+      expect(details.response.status).toBe(200);
+      expect(details.body.client).toMatchObject({ redirectHost: null, redirectScheme: 'com.example.lookalike' });
+      expect(JSON.stringify(details.body)).not.toContain('www.boardsesh.com');
+    });
+
+    it.each([
+      ['https://app.example.com/cb', { redirectHost: 'app.example.com', redirectScheme: null }],
+      ['https://app.example.com:8443/cb', { redirectHost: 'app.example.com:8443', redirectScheme: null }],
+      ['http://127.0.0.1:53117/callback', { redirectHost: '127.0.0.1:53117', redirectScheme: null }],
+      ['com.example.app:/oauth/boardsesh', { redirectHost: null, redirectScheme: 'com.example.app' }],
+      ['com.example.app://www.boardsesh.com/cb', { redirectHost: null, redirectScheme: 'com.example.app' }],
+      [null, { redirectHost: null, redirectScheme: null }],
+      ['not a uri', { redirectHost: null, redirectScheme: null }],
+    ])('say where %j goes back to', (redirectUri, expected) => {
+      expect(redirectTarget(redirectUri)).toEqual(expected);
     });
 
     it('carry no publisher, and no stand-in for one, when the app never recorded one', async () => {
@@ -1027,6 +1071,29 @@ describe('partner consent', () => {
       }
     });
 
+    it('answers app_suspended when only the app policy row says suspended', async () => {
+      const client = await consentClient();
+      const climber = await webClimber();
+      const authorization = await authorize(instance, client, climber.cookie);
+      await db
+        .update(oauthAppPolicy)
+        .set({ suspendedAt: new Date(), suspensionReason: 'Policy row only' })
+        .where(eq(oauthAppPolicy.clientId, client.clientId));
+      for (const path of ['/oauth2/consent-details', '/oauth2/consent']) {
+        const refused = await postJson(instance, path, climber.cookie, {
+          accept: true,
+          oauth_query: authorization.oauthQuery,
+        });
+        expect({ path, status: refused.response.status, error: refused.body.error }).toEqual({
+          path,
+          status: 403,
+          error: 'app_suspended',
+        });
+      }
+      expect((await interactionFor(authorization.oauthQuery)).consumedAt).toBeNull();
+      expect(await connectionOf(climber, client)).toBeUndefined();
+    });
+
     it('still answers link_spent for a spent link while the app is live', async () => {
       const client = await consentClient();
       const climber = await webClimber();
@@ -1047,7 +1114,9 @@ describe('partner consent', () => {
         const blocked = await db.execute(
           sql`select pid from pg_stat_activity where wait_event_type = 'Lock' and application_name = ${READ_ONLY_PROOF_APPLICATION_NAME}`,
         );
-        if (blocked.length > 0) return;
+        if (blocked.length > 0) {
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 25));
       }
       throw new Error('Expected a blocked partner request.');

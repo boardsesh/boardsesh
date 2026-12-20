@@ -103,6 +103,11 @@ const SCOPE_ORDER = [
   'profile:read',
   'workouts:write',
   'workouts:read',
+  'gyms:read',
+  'gyms:write',
+  'gyms:access:write',
+  'gyms:admin:read',
+  'gyms:admin:write',
   'offline_access',
 ];
 
@@ -149,6 +154,20 @@ export function describeConnectedAppScope(scope: string, t: ConnectedAppsTransla
       return { scope, label: t('settings:integrations.partnerApps.scopes.workoutsRead'), notes: [] };
     case 'workouts:write':
       return { scope, label: t('settings:integrations.partnerApps.scopes.workoutsWrite'), notes: [] };
+    case 'gyms:read':
+      return {
+        scope,
+        label: t('settings:integrations.partnerApps.scopes.gymsRead'),
+        notes: [t('settings:integrations.partnerApps.scopes.gymAccess')],
+      };
+    case 'gyms:write':
+      return { scope, label: t('settings:integrations.partnerApps.scopes.gymsWrite'), notes: [] };
+    case 'gyms:access:write':
+      return { scope, label: t('settings:integrations.partnerApps.scopes.gymsAccessWrite'), notes: [] };
+    case 'gyms:admin:read':
+      return { scope, label: t('settings:integrations.partnerApps.scopes.gymsAdminRead'), notes: [] };
+    case 'gyms:admin:write':
+      return { scope, label: t('settings:integrations.partnerApps.scopes.gymsAdminWrite'), notes: [] };
     default:
       return { scope, label: t('settings:integrations.partnerApps.scopes.other', { scope }), notes: [] };
   }
@@ -164,9 +183,13 @@ function lastUsedLine(
   formatters: ConnectedAppsFormatters,
   t: ConnectedAppsTranslate,
 ): string {
-  if (!lastUsedAt) return t('settings:integrations.partnerApps.notUsedYet');
+  if (!lastUsedAt) {
+    return t('settings:integrations.partnerApps.notUsedYet');
+  }
   const usedAtMs = Date.parse(lastUsedAt);
-  if (!Number.isFinite(usedAtMs)) return t('settings:integrations.partnerApps.notUsedYet');
+  if (!Number.isFinite(usedAtMs)) {
+    return t('settings:integrations.partnerApps.notUsedYet');
+  }
   if (formatters.nowMs - usedAtMs < LAST_USED_RESOLUTION_MS) {
     return t('settings:integrations.partnerApps.lastUsedRecently');
   }
@@ -210,10 +233,14 @@ export function buildConnectedAppsSection({
   t,
   formatters,
 }: ConnectedAppsSectionInput): ConnectedAppsSectionView {
-  if (!signedIn || !data) return { kind: 'hidden' };
+  if (!signedIn || !data) {
+    return { kind: 'hidden' };
+  }
   const title = t('settings:integrations.partnerApps.title');
   if (data.apps.length === 0) {
-    if (!data.partnerAppsEnabled) return { kind: 'hidden' };
+    if (!data.partnerAppsEnabled) {
+      return { kind: 'hidden' };
+    }
     return { kind: 'empty', title, message: t('settings:integrations.partnerApps.empty') };
   }
   return { kind: 'list', title, rows: data.apps.map((app) => buildConnectedAppRow(app, t, formatters)) };
@@ -244,7 +271,9 @@ export function buildConnectedAppDetail({
       : { kind: 'loading' };
   }
   const app = signedIn ? data?.apps.find((candidate) => candidate.connectionId === connectionId) : undefined;
-  if (!app) return { kind: 'gone', message: t('settings:integrations.partnerApps.gone') };
+  if (!app) {
+    return { kind: 'gone', message: t('settings:integrations.partnerApps.gone') };
+  }
   const row = buildConnectedAppRow(app, t, formatters);
   return {
     kind: 'app',

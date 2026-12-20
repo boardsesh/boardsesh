@@ -17,6 +17,7 @@ import { SHELF_SECTION_GAP, ShelfSection } from '../ShelfHeader';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import type { BoardCardMenuAction, BoardCardMenuCapabilities, BoardCardMenuVia } from './board-card-menu';
+import type { BluetoothOffFix } from './bluetooth-radio';
 import type { DiscoveryBoardItem } from './BoardDiscoveryCardView';
 import { BoardRowList } from './BoardRowList';
 import type { DiscoveryBoardArtProps } from './DiscoveryBoardArt';
@@ -46,9 +47,15 @@ export type InRangeSectionProps = {
   view: PickerTopView<DiscoveryBoardItem>;
   /** Draws a board's art in its slot: the real thumbnail in the app, a fixture in stories. */
   BoardArt: ComponentType<DiscoveryBoardArtProps>;
-  /** Continue, Scan and Scan again: asks for Bluetooth when it has to, then scans. */
+  /** Continue, Allow Bluetooth, Scan and Scan again: asks for Bluetooth when it has to, then scans. */
   onStart: () => void;
   onOpenSettings: () => void;
+  /** What "Bluetooth is off" offers on this platform (`bluetoothOffFix`). */
+  bluetoothOffFix: BluetoothOffFix;
+  /** Turn on Bluetooth, on the Android line: the system's dialog. */
+  onTurnOnBluetooth: () => void;
+  /** Not now on the Bluetooth card: the card becomes one line from then on. Absent: no Not now. */
+  onBluetoothNotNow?: () => void;
   onRetryLookup: () => void;
   /** Climb here on the hero, or a tap on a row At {gym} (with its place as drawn). */
   onPickBoard: (item: DiscoveryBoardItem, position?: number) => void;
@@ -68,13 +75,23 @@ export type InRangeSectionProps = {
   ) => void;
   /** The At {gym} rows that are the climber's own or followed boards: the only ones with a menu. */
   atGymMenuKeys?: ReadonlySet<string>;
+  /** "See gym" on the At {gym} shelf: the gym's page. Absent draws no action. */
+  onSeeGym?: (gymUuid: string) => void;
 };
 
 /** The notices that are one quiet line rather than a card. */
-type QuietNotice = Extract<PickerScanNotice, { kind: 'blocked_denied' | 'blocked_off' | 'unreachable' }>;
+type QuietNotice = Extract<
+  PickerScanNotice,
+  { kind: 'permission_line' | 'blocked_denied' | 'blocked_off' | 'unreachable' }
+>;
 
 function isQuietNotice(notice: PickerScanNotice | null): notice is QuietNotice {
-  return notice?.kind === 'blocked_denied' || notice?.kind === 'blocked_off' || notice?.kind === 'unreachable';
+  return (
+    notice?.kind === 'permission_line' ||
+    notice?.kind === 'blocked_denied' ||
+    notice?.kind === 'blocked_off' ||
+    notice?.kind === 'unreachable'
+  );
 }
 
 /** The scan's own card under "In range": Continue, Scan, or need signal on its own. */
@@ -95,8 +112,9 @@ function hasInRangeSection(view: PickerTopView<DiscoveryBoardItem>): boolean {
  * `buildPickerTopView` (picker-top-view.ts) decide what shows, and the screen
  * owns the scan, the picks and navigation. Top to bottom, each a shelf of the
  * picker's own spacing:
- * - the scan's quiet line (Bluetooth off, refused or unreachable), with no
- *   title, so a climber at home is not shown an empty card;
+ * - the scan's quiet line (Bluetooth not allowed after Not now, off, refused or
+ *   unreachable), with no title, so a climber at home is not shown an empty
+ *   card;
  * - the Android location hint, when the scan heard nothing because of it;
  * - the one board heard somewhere else (the hero), with Climb here, no title;
  * - "In range": the scan's own card (Continue, Scan, need signal), the box it
@@ -110,6 +128,9 @@ export function InRangeSection({
   BoardArt,
   onStart,
   onOpenSettings,
+  bluetoothOffFix,
+  onTurnOnBluetooth,
+  onBluetoothNotNow,
   onRetryLookup,
   onPickBoard,
   onUseMyLocation,
@@ -119,6 +140,7 @@ export function InRangeSection({
   atGymMenuCapabilities,
   onAtGymMenuAction,
   atGymMenuKeys,
+  onSeeGym,
 }: InRangeSectionProps) {
   const { t } = useTranslation('boards');
   const { notice, content, unnamed, scanning, heardNothing } = view;
@@ -126,11 +148,38 @@ export function InRangeSection({
   // One spinner while the scan listens, by the title of what it is filling.
   const spinner = scanning ? <ActivityIndicator size="small" /> : undefined;
 
+  const renderDiscoveryNotice = () => {
+    if (notice?.kind === 'permission_card') {
+      return (
+        <PromptCard
+          title={t('mobile.inRange.permissionTitle')}
+          body={t('mobile.inRange.permissionBody')}
+          action={t('mobile.inRange.continue')}
+          onAction={onStart}
+          secondaryAction={onBluetoothNotNow ? t('mobile.inRange.notNow') : undefined}
+          onSecondaryAction={onBluetoothNotNow}
+        />
+      );
+    }
+    if (notice?.kind === 'tap_to_scan') {
+      return <PromptCard title={t('mobile.inRange.scanTitle')} action={t('mobile.inRange.scan')} onAction={onStart} />;
+    }
+    if (notice?.kind === 'lookup_failed' && !notice.besideHeardBoards) {
+      return <LookupFailedCard onRetry={onRetryLookup} />;
+    }
+    return null;
+  };
   return (
     <>
       {isQuietNotice(notice) ? (
         <View style={styles.block}>
-          <QuietNoticeLine notice={notice} onStart={onStart} onOpenSettings={onOpenSettings} />
+          <QuietNoticeLine
+            notice={notice}
+            bluetoothOffFix={bluetoothOffFix}
+            onStart={onStart}
+            onOpenSettings={onOpenSettings}
+            onTurnOnBluetooth={onTurnOnBluetooth}
+          />
         </View>
       ) : null}
       {heardNothing && locationHint ? (
@@ -152,18 +201,7 @@ export function InRangeSection({
       {hasInRangeSection(view) ? (
         <ShelfSection title={t('mobile.inRange.title')} trailing={content.kind === 'at_gym' ? undefined : spinner}>
           <View style={[styles.gutter, styles.stack]}>
-            {notice?.kind === 'permission_card' ? (
-              <PromptCard
-                title={t('mobile.inRange.permissionTitle')}
-                body={t('mobile.inRange.permissionBody')}
-                action={t('mobile.inRange.continue')}
-                onAction={onStart}
-              />
-            ) : notice?.kind === 'tap_to_scan' ? (
-              <PromptCard title={t('mobile.inRange.scanTitle')} action={t('mobile.inRange.scan')} onAction={onStart} />
-            ) : notice?.kind === 'lookup_failed' && !notice.besideHeardBoards ? (
-              <LookupFailedCard onRetry={onRetryLookup} />
-            ) : null}
+            {renderDiscoveryNotice()}
             {content.kind === 'looking' ? <LookingRow /> : null}
             {unnamed !== null ? (
               <UnnamedCard
@@ -179,7 +217,19 @@ export function InRangeSection({
         </ShelfSection>
       ) : null}
       {content.kind === 'at_gym' ? (
-        <ShelfSection title={t('mobile.inRange.atGym', { gym: content.gymName })} trailing={spinner}>
+        <ShelfSection
+          title={t('mobile.inRange.atGym', { gym: content.gymName })}
+          action={
+            onSeeGym
+              ? {
+                  label: t('mobile.gyms.seeGym'),
+                  accessibilityLabel: t('mobile.gyms.seeGymAria', { gym: content.gymName }),
+                  onPress: () => onSeeGym(content.gymUuid),
+                }
+              : undefined
+          }
+          trailing={spinner}
+        >
           <BoardRowList
             // Keyed by the gym, so Show all closes when the top moves to another gym.
             key={content.gymUuid}
@@ -205,21 +255,39 @@ export function InRangeSection({
 }
 
 /**
- * Bluetooth off, refused for good or unreachable: one quiet line and the button
- * that can fix it. The line opens the page and a shelf header follows 28pt
- * below, whose action leans up: this one leans up too, into the page's top.
+ * Bluetooth not allowed (after Not now), off, refused for good or unreachable:
+ * one quiet line and the button that can fix it. The line opens the page and a
+ * shelf header follows 28pt below, whose action leans up: this one leans up
+ * too, into the page's top.
+ *
+ * Off leads with the fix: Turn on Bluetooth on Android (the system's dialog),
+ * the Control Center hint on iOS, which has no way to turn it on for you. The
+ * scan starts by itself once the radio is on; iOS keeps Scan again in case it
+ * doesn't.
  */
 function QuietNoticeLine({
   notice,
+  bluetoothOffFix,
   onStart,
   onOpenSettings,
+  onTurnOnBluetooth,
 }: {
   notice: QuietNotice;
+  bluetoothOffFix: BluetoothOffFix;
   onStart: () => void;
   onOpenSettings: () => void;
+  onTurnOnBluetooth: () => void;
 }) {
   const { t } = useTranslation('boards');
   switch (notice.kind) {
+    case 'permission_line':
+      return (
+        <EmptyState
+          size="quiet"
+          title={t('mobile.inRange.permissionLine')}
+          actions={<TextAction reach="up" label={t('mobile.inRange.allowBluetooth')} onPress={onStart} />}
+        />
+      );
     case 'blocked_denied':
       return (
         <EmptyState
@@ -233,10 +301,16 @@ function QuietNoticeLine({
         />
       );
     case 'blocked_off':
-      return (
+      return bluetoothOffFix === 'turn_on' ? (
         <EmptyState
           size="quiet"
-          title={t('mobile.inRange.blockedOff')}
+          title={t('mobile.inRange.blockedOffTitle')}
+          actions={<TextAction reach="up" label={t('mobile.inRange.turnOnBluetooth')} onPress={onTurnOnBluetooth} />}
+        />
+      ) : (
+        <EmptyState
+          size="quiet"
+          title={t('mobile.inRange.blockedOffControlCenter')}
           actions={<TextAction reach="up" label={t('mobile.inRange.scanAgain')} onPress={onStart} />}
         />
       );
@@ -298,17 +372,21 @@ function InFrontOfYou({ nearby = false }: { nearby?: boolean }) {
   );
 }
 
-/** The Continue card and the Scan card: a question, a reason and one button. */
+/** The Continue card and the Scan card: a question, a reason, one button and, on Continue, Not now. */
 function PromptCard({
   title,
   body,
   action,
   onAction,
+  secondaryAction,
+  onSecondaryAction,
 }: {
   title: string;
   body?: string;
   action: string;
   onAction: () => void;
+  secondaryAction?: string;
+  onSecondaryAction?: () => void;
 }) {
   const { systemColors } = useTheme();
   return (
@@ -325,8 +403,11 @@ function PromptCard({
             {body}
           </Text>
         ) : null}
-        <View style={styles.buttonRow}>
+        <View style={styles.promptActions}>
           <Button title={action} size="small" onPress={onAction} />
+          {secondaryAction && onSecondaryAction ? (
+            <TextAction label={secondaryAction} onPress={onSecondaryAction} />
+          ) : null}
         </View>
       </View>
     </Card>
@@ -377,6 +458,31 @@ const HeroCard = memo(function HeroCard({
 }) {
   const { t } = useTranslation('boards');
   const handlePick = useCallback(() => onPick(item), [item, onPick]);
+  const resolveHeroCard = () => {
+    if (item.askToClimb === 'ask') {
+      return (
+        <Button
+          title={t('mobile.friendBoards.ask')}
+          size="small"
+          icon="lock"
+          onPress={handlePick}
+          testID="in-range-ask-to-climb"
+        />
+      );
+    }
+    if (item.askToClimb === 'waiting') {
+      return (
+        <Button
+          title={t('mobile.friendBoards.requested')}
+          size="small"
+          variant="tonal"
+          onPress={handlePick}
+          testID="in-range-ask-waiting"
+        />
+      );
+    }
+    return <Button title={t('mobile.discovery.menu.climbHere')} size="small" icon="play.fill" onPress={handlePick} />;
+  };
   return (
     <Card>
       <View style={styles.heroRow}>
@@ -393,9 +499,7 @@ const HeroCard = memo(function HeroCard({
               {item.subtitle}
             </Text>
           ) : null}
-          <View style={styles.buttonRow}>
-            <Button title={t('mobile.discovery.menu.climbHere')} size="small" icon="play.fill" onPress={handlePick} />
-          </View>
+          <View style={styles.buttonRow}>{resolveHeroCard()}</View>
         </View>
       </View>
     </Card>
@@ -560,6 +664,13 @@ const styles = StyleSheet.create({
   },
   buttonRow: {
     flexDirection: 'row',
+    marginTop: spacing[1],
+  },
+  promptActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing[3],
     marginTop: spacing[1],
   },
   actionsRow: {

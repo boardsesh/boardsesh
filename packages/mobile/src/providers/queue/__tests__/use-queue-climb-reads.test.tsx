@@ -352,16 +352,32 @@ describe('queue climb read lifetimes (#6325)', () => {
           reads.generation++;
           result.current.setGeneration(reads.generation);
         } else {
-          const overrides: Partial<UserBoard> =
-            boundary === 'boardType'
-              ? { boardType: 'tension' }
-              : boundary === 'layoutId'
-                ? { layoutId: 2 }
-                : boundary === 'sizeId'
-                  ? { sizeId: 11 }
-                  : boundary === 'setIds'
-                    ? { setIds: '3' }
-                    : { angle: 40 };
+          const resolveOverrides = (): Partial<UserBoard> => {
+            if (boundary === 'boardType') {
+              return {
+                boardType: 'tension',
+              };
+            }
+            if (boundary === 'layoutId') {
+              return {
+                layoutId: 2,
+              };
+            }
+            if (boundary === 'sizeId') {
+              return {
+                sizeId: 11,
+              };
+            }
+            if (boundary === 'setIds') {
+              return {
+                setIds: '3',
+              };
+            }
+            return {
+              angle: 40,
+            };
+          };
+          const overrides: Partial<UserBoard> = resolveOverrides();
           result.current.setBoard(board(overrides));
         }
       });
@@ -744,8 +760,9 @@ describe('queue climb read lifetimes (#6325)', () => {
       expect(result.current.displayedSource?.playlistUuid).toBe('board-feed');
       await act(async () => {
         answers.get('next')!.resolve({ climb: { ...next, angle: 25, difficulty: 'V6' } });
-        if (answerTiming === 'same-batch')
+        if (answerTiming === 'same-batch') {
           answers.get('previous')!.resolve({ climb: { ...previous, angle: 25, difficulty: 'V4' } });
+        }
       });
       expect(result.current.source?.climbs.find(({ uuid }) => uuid === 'next')?.difficulty).toBe('V6');
       expect(result.current.source).not.toBe(backing);

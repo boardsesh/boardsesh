@@ -28,7 +28,9 @@ export type PreemptibleBleScanClaim = {
 function takeSlot(token: symbol, onPreempted: (() => void) | null): void {
   const previous = owner;
   owner = { token, onPreempted };
-  if (!previous || previous.token === token || !previous.onPreempted) return;
+  if (!previous || previous.token === token || !previous.onPreempted) {
+    return;
+  }
   try {
     previous.onPreempted();
   } catch {
@@ -47,13 +49,17 @@ export function noteBleScanStarted(token: symbol): void {
  * take it from each other.
  */
 export function claimBleScan(token: symbol, preemptible?: PreemptibleBleScanClaim): boolean {
-  if (owner !== null && owner.token !== token && (!owner.onPreempted || preemptible)) return false;
+  if (owner !== null && owner.token !== token && (!owner.onPreempted || preemptible)) {
+    return false;
+  }
   takeSlot(token, preemptible?.onPreempted ?? null);
   return true;
 }
 
 export function releaseBleScan(token: symbol): boolean {
-  if (owner?.token !== token) return false;
+  if (owner?.token !== token) {
+    return false;
+  }
   owner = null;
   return true;
 }

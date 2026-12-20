@@ -10,6 +10,9 @@
  * board-palette lookups and CLI are tooling for that investigation, not something
  * a settings screen needs.
  *
+ * The OkLab / OkLCh maths is not copied here: it comes from `@boardsesh/velvet-tokens`
+ * (`oklch.ts`), the one copy the apps and the palettes share.
+ *
  * Pipeline, in order:
  *   hex -> sRGB 8-bit -> linear (IEC 61966-2-1 curve)
  *   CVD: 3x3 matrix in LINEAR RGB (Viénot 1999; Machado, Oliveira & Fernandes 2009
@@ -39,6 +42,8 @@
  * Viénot/Machado-protan/deutan ΔE00 figure the spike published, using the same
  * literal hexes (so this file needs no board-catalogue dependency to be tested).
  */
+
+import { linearChannelToSrgb, linearSrgbToOklab, oklabToOklch, srgbChannelToLinear } from '@boardsesh/velvet-tokens';
 
 export type RgbTuple = readonly [number, number, number];
 export type LabTuple = readonly [number, number, number];
@@ -100,7 +105,9 @@ const HEX_PATTERN = /^#?([0-9a-f]{6})$/i;
 
 export function parseHex(hex: string): RgbTuple {
   const match = HEX_PATTERN.exec(hex.trim());
-  if (!match) throw new Error(`not a 6-digit hex colour: ${hex}`);
+  if (!match) {
+    throw new Error(`not a 6-digit hex colour: ${hex}`);
+  }
   const value = parseInt(match[1], 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
@@ -112,14 +119,12 @@ export function toHex([red, green, blue]: RgbTuple): string {
 
 /** sRGB 8-bit channel -> linear (IEC 61966-2-1). */
 function channelToLinear(channel: number): number {
-  const normalized = channel / 255;
-  return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  return srgbChannelToLinear(channel / 255);
 }
 
 /** Linear channel -> sRGB 8-bit, clamped + rounded. */
 function channelToSrgb(value: number): number {
-  const encoded = value <= 0.0031308 ? value * 12.92 : 1.055 * Math.max(0, value) ** (1 / 2.4) - 0.055;
-  return Math.max(0, Math.min(255, Math.round(encoded * 255)));
+  return Math.round(linearChannelToSrgb(value) * 255);
 }
 
 export function rgbToLinear([red, green, blue]: RgbTuple): RgbTuple {
@@ -150,7 +155,9 @@ function clampUnit(value: number): number {
  */
 export function simulateCvdLinear(rgb: RgbTuple, transform: CvdTransformKey | null): RgbTuple {
   const linear = rgbToLinear(rgb);
-  if (transform === null) return linear;
+  if (transform === null) {
+    return linear;
+  }
   const [red, green, blue] = applyMatrix(CVD_MATRICES[transform], linear);
   return [clampUnit(red), clampUnit(green), clampUnit(blue)];
 }
@@ -179,26 +186,17 @@ export function contrastRatioHex(hexA: string, hexB: string): number {
   return contrastRatio(parseHex(hexA), parseHex(hexB));
 }
 
-/** OkLab (Ottosson 2020) straight from linear RGB. */
-export function linearToOklab([red, green, blue]: RgbTuple): LabTuple {
-  const longWave = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
-  const mediumWave = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
-  const shortWave = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
-  return [
-    0.2104542553 * longWave + 0.793617785 * mediumWave - 0.0040720468 * shortWave,
-    1.9779984951 * longWave - 2.428592205 * mediumWave + 0.4505937099 * shortWave,
-    0.0259040371 * longWave + 0.7827717662 * mediumWave - 0.808675766 * shortWave,
-  ];
+/** OkLab (Ottosson 2020) straight from linear RGB, through the shared `@boardsesh/velvet-tokens` maths. */
+export function linearToOklab(rgb: RgbTuple): LabTuple {
+  return linearSrgbToOklab(rgb);
 }
 
 export type Oklch = { L: number; C: number; h: number };
 
+/** OkLCh of an 8-bit sRGB colour, in this module's short `{ L, C, h }` form; a grey gets hue 0. */
 export function oklch(rgb: RgbTuple): Oklch {
-  const [lightness, aAxis, bAxis] = linearToOklab(rgbToLinear(rgb));
-  const chroma = Math.hypot(aAxis, bAxis);
-  let hue = (Math.atan2(bAxis, aAxis) * 180) / Math.PI;
-  if (hue < 0) hue += 360;
-  return { L: lightness, C: chroma, h: chroma < 1e-6 ? 0 : hue };
+  const { lightness, chroma, hue } = oklabToOklch(linearToOklab(rgbToLinear(rgb)));
+  return { L: lightness, C: chroma, h: hue };
 }
 
 /** sRGB D65 matrix -> CIE XYZ -> CIE Lab (D65 white). */
@@ -228,7 +226,9 @@ export function ciede2000([lightness1, a1, b1]: LabTuple, [lightness2, a2, b2]: 
   const chroma1Prime = Math.hypot(a1Prime, b1);
   const chroma2Prime = Math.hypot(a2Prime, b2);
   const hueOf = (aAxis: number, bAxis: number) => {
-    if (aAxis === 0 && bAxis === 0) return 0;
+    if (aAxis === 0 && bAxis === 0) {
+      return 0;
+    }
     const hue = degrees(Math.atan2(bAxis, aAxis));
     return hue < 0 ? hue + 360 : hue;
   };
@@ -238,19 +238,29 @@ export function ciede2000([lightness1, a1, b1]: LabTuple, [lightness2, a2, b2]: 
   const deltaLPrime = lightness2 - lightness1;
   const deltaChromaPrime = chroma2Prime - chroma1Prime;
   let deltaHuePrime: number;
-  if (chroma1Prime * chroma2Prime === 0) deltaHuePrime = 0;
-  else if (Math.abs(hue2Prime - hue1Prime) <= 180) deltaHuePrime = hue2Prime - hue1Prime;
-  else if (hue2Prime - hue1Prime > 180) deltaHuePrime = hue2Prime - hue1Prime - 360;
-  else deltaHuePrime = hue2Prime - hue1Prime + 360;
+  if (chroma1Prime * chroma2Prime === 0) {
+    deltaHuePrime = 0;
+  } else if (Math.abs(hue2Prime - hue1Prime) <= 180) {
+    deltaHuePrime = hue2Prime - hue1Prime;
+  } else if (hue2Prime - hue1Prime > 180) {
+    deltaHuePrime = hue2Prime - hue1Prime - 360;
+  } else {
+    deltaHuePrime = hue2Prime - hue1Prime + 360;
+  }
   const deltaHPrime = 2 * Math.sqrt(chroma1Prime * chroma2Prime) * Math.sin(radians(deltaHuePrime / 2));
 
   const meanLPrime = (lightness1 + lightness2) / 2;
   const meanChromaPrime = (chroma1Prime + chroma2Prime) / 2;
   let meanHuePrime: number;
-  if (chroma1Prime * chroma2Prime === 0) meanHuePrime = hue1Prime + hue2Prime;
-  else if (Math.abs(hue1Prime - hue2Prime) <= 180) meanHuePrime = (hue1Prime + hue2Prime) / 2;
-  else if (hue1Prime + hue2Prime < 360) meanHuePrime = (hue1Prime + hue2Prime + 360) / 2;
-  else meanHuePrime = (hue1Prime + hue2Prime - 360) / 2;
+  if (chroma1Prime * chroma2Prime === 0) {
+    meanHuePrime = hue1Prime + hue2Prime;
+  } else if (Math.abs(hue1Prime - hue2Prime) <= 180) {
+    meanHuePrime = (hue1Prime + hue2Prime) / 2;
+  } else if (hue1Prime + hue2Prime < 360) {
+    meanHuePrime = (hue1Prime + hue2Prime + 360) / 2;
+  } else {
+    meanHuePrime = (hue1Prime + hue2Prime - 360) / 2;
+  }
 
   const tFactor =
     1 -

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { URL as FileURL } from 'node:url';
 import { render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
@@ -71,7 +73,9 @@ function shared<T>(initial: T): SharedValue<T> {
     addListener() {},
     removeListener() {},
     modify(modifier) {
-      if (modifier) this.value = modifier(this.value);
+      if (modifier) {
+        this.value = modifier(this.value);
+      }
     },
   };
 }
@@ -117,6 +121,23 @@ function mount(initialVertices: number[] = [], maxVertices = 24, stylusOnly?: bo
 }
 
 beforeEach(() => installed.callbacks.clear());
+
+describe('Add mode with a focused hold', () => {
+  it('keeps the resize handle keyed separately from both drawing overlays on gesture resets', () => {
+    const source = readFileSync(new FileURL('../SprayHoldEditorScreen.tsx', import.meta.url), 'utf8');
+    const overlays = source.slice(source.indexOf('const renderAboveBoard ='));
+    const add = overlays.slice(0, overlays.indexOf("if (tool === 'trace' && !modePicking)"));
+    const gestureKey = (component: string) => {
+      const tag = add.split(`<${component}`)[1]?.split('/>')[0];
+      const key = tag?.match(/\bkey=\{(.+)\}/)?.[1];
+      expect(key).toContain('gestureEpoch');
+      return key;
+    };
+    const resizeKey = gestureKey('SprayResizeHandle');
+    expect(gestureKey('PolygonTapOverlay')).not.toBe(resizeKey);
+    expect(gestureKey('DrawStrokeOverlay')).not.toBe(resizeKey);
+  });
+});
 
 describe('Corners: touch, slide, lift', () => {
   it('claims the touch at touch-down, so a slide positions the corner instead of panning', () => {

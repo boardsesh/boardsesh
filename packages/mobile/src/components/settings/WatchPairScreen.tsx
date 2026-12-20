@@ -36,12 +36,16 @@ export function WatchPairScreen() {
   // decrement (which drifts if a tick is dropped while backgrounded). Cleared on
   // unmount and whenever a new code replaces the old one; stops ticking at 0.
   useEffect(() => {
-    if (!pairing) return;
+    if (!pairing) {
+      return;
+    }
     setSecondsLeft(remainingSeconds(pairing.expiresAt));
     const interval = setInterval(() => {
       const next = remainingSeconds(pairing.expiresAt);
       setSecondsLeft(next);
-      if (next <= 0) clearInterval(interval);
+      if (next <= 0) {
+        clearInterval(interval);
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, [pairing]);

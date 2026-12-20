@@ -59,7 +59,9 @@ export function renderDifficulty(
   boardName?: string | null,
 ): RenderedGrade | null {
   const grade = getBoulderGradeById(clampDifficultyId(value), boardName);
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   return {
     label: formatGrade(grade.difficulty_name, gradeFormat, boardName) ?? grade.v_grade,
     color: getGradeColor(grade.difficulty_name) ?? DEFAULT_GRADE_COLOR,
@@ -109,30 +111,63 @@ export const ESTIMATE_PREFIX = '≈';
  * `resolveDisplayGrade`'s `isEstimated`.
  */
 export function resolveBoardseshDifficulty(fields: BoardseshGradeFields): number | null {
-  if (fields.boardseshDifficulty == null) return null;
-  if (fields.boardseshConfidence === BOARDSESH_TIER.setterOnly) return null;
+  if (fields.boardseshDifficulty == null) {
+    return null;
+  }
+  if (fields.boardseshConfidence === BOARDSESH_TIER.setterOnly) {
+    return null;
+  }
   return fields.boardseshDifficulty;
 }
 
 /** `resolveBoardseshDifficulty`, rounded to a real grade bucket and clamped to the scale. */
 export function resolveBoardseshDifficultyId(fields: BoardseshGradeFields): number | null {
   const difficulty = resolveBoardseshDifficulty(fields);
-  if (difficulty == null) return null;
+  if (difficulty == null) {
+    return null;
+  }
   return clampDifficultyId(difficulty);
+}
+
+/**
+ * Whether a climb with no grade of its own at this angle should borrow its
+ * Boardsesh grade even with the "Show Boardsesh grades" preference off.
+ *
+ * MoonBoard only. 96.7% of MoonBoard problems carry a grade at just one of the
+ * board's two angles (docs/data/boardsesh-grade.md, "MoonBoard's angle transpose"),
+ * so browsing the other angle used to show a blank grade on almost every row.
+ * The transposed `moonboard_angle_estimate` fills exactly that gap. It never
+ * replaces a grade the board already has, so climbers who leave the preference
+ * off still see Moon's own grade wherever one exists.
+ */
+function shouldFillMissingGrade(
+  climb: { difficulty?: string | null },
+  opts: { fillMissingGrade?: boolean; boardName?: string | null },
+): boolean {
+  return opts.fillMissingGrade === true && opts.boardName === 'moonboard' && !climb.difficulty;
 }
 
 /**
  * Resolve how a climb/tick renders its grade under the "Show Boardsesh
  * grades" preference: the Boardsesh grade when the toggle is on and one is
- * available and trusted, otherwise the legacy Aurora-set grade. This never
- * looks at a climber's own logged ascent grade — a user grade always wins,
- * so callers with one must check it themselves before falling through here.
+ * available and trusted, otherwise the legacy Aurora-set grade. With
+ * `fillMissingGrade`, a MoonBoard climb that has no grade at this angle shows
+ * its Boardsesh grade (usually an `≈` estimate) whatever the toggle says — see
+ * `shouldFillMissingGrade`. This never looks at a climber's own logged ascent
+ * grade — a user grade always wins, so callers with one must check it
+ * themselves before falling through here.
  */
 export function resolveDisplayGrade(
   climb: BoardseshGradeFields & { difficulty?: string | null },
-  opts: { useBoardseshGrades: boolean; gradeFormat: GradeDisplayFormat; boardName?: string | null },
+  opts: {
+    useBoardseshGrades: boolean;
+    gradeFormat: GradeDisplayFormat;
+    boardName?: string | null;
+    /** Fill a blank MoonBoard grade with the Boardsesh grade. Callers pass the `boardsesh-grade` kill switch. */
+    fillMissingGrade?: boolean;
+  },
 ): DisplayGrade {
-  if (opts.useBoardseshGrades) {
+  if (opts.useBoardseshGrades || shouldFillMissingGrade(climb, opts)) {
     const boardseshId = resolveBoardseshDifficultyId(climb);
     if (boardseshId != null) {
       const rendered = renderDifficulty(boardseshId, opts.gradeFormat, opts.boardName);
@@ -188,9 +223,15 @@ export function resolveTickDefaultGradeName(
   useBoardseshGrades: boolean,
   boardName?: string | null,
 ): string | null {
-  if (!useBoardseshGrades) return null;
-  if (isEstimatedGrade(fields.boardseshConfidence)) return null;
+  if (!useBoardseshGrades) {
+    return null;
+  }
+  if (isEstimatedGrade(fields.boardseshConfidence)) {
+    return null;
+  }
   const boardseshId = resolveBoardseshDifficultyId(fields);
-  if (boardseshId == null) return null;
+  if (boardseshId == null) {
+    return null;
+  }
   return getBoulderGradeById(boardseshId, boardName)?.difficulty_name ?? null;
 }

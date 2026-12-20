@@ -81,7 +81,9 @@ type GeographyWarning = { table: string; operation: string; code: string | undef
 function warnedGeographyFailures(warnSpy: { mock: { calls: unknown[][] } }): GeographyWarning[] {
   return warnSpy.mock.calls.flatMap((call) => {
     const meta = call[1] as { table?: string; operation?: string; code?: string } | undefined;
-    if (meta?.table == null || meta.operation == null) return [];
+    if (meta?.table == null || meta.operation == null) {
+      return [];
+    }
     return [{ table: meta.table, operation: meta.operation, code: meta.code }];
   });
 }

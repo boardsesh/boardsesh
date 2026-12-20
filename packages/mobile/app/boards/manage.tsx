@@ -19,9 +19,11 @@ import { useAuth } from '../../src/providers/auth-provider';
 import { useConfirm } from '../../src/providers/dialog-provider';
 import { useTheme } from '../../src/providers/theme-provider';
 import {
+  useAddBoardWizardEnabled,
   useOfflineDownloadProgressEnabled,
   useOfflineDownloadsEnabled,
 } from '../../src/providers/feature-flags-provider';
+import { useIsBoardConfigVisible } from '../../src/hooks/use-board-visibility';
 import { useBottomChromeMetrics } from '../../src/hooks/use-bottom-chrome-metrics';
 import { getSyncStatusSnapshot, useSyncStatusMetadata } from '../../src/sync/sync-status';
 import { useDownloadActivity } from '../../src/sync/download-activity-store';
@@ -89,11 +91,13 @@ import { resolveBoardReturnTo } from '../../src/lib/boards/board-return-to';
 import { trackBoardPickerAddSelected, type BoardPickerAddKind } from '../../src/lib/boards/board-picker-add-analytics';
 import { addBoardRoute } from '../../src/components/board-discovery/add-board-route';
 import { AddBoardMenu } from '../../src/components/board-discovery/AddBoardMenu';
+import { AddBoardButton } from '../../src/components/board-discovery/AddBoardButton';
 import { offlineBoardRows } from '../../src/components/board-discovery/offline-board-items';
 import { useConnectivity } from '../../src/lib/connectivity/use-connectivity';
 import { pickerNoticeKey } from '../../src/lib/boards/local-only';
 import { useStoredUserId } from '../../src/hooks/use-current-user-id';
 import { spacing } from '../../src/theme/tokens';
+import { openSignIn } from '../../src/lib/routing/open-sign-in';
 
 const EMPTY_BOARDS: UserBoard[] = [];
 const EMPTY_ITEMS: ManageItem[] = [];
@@ -143,6 +147,7 @@ export default function ManageBoards() {
   // cold start with no signal (and an online profile fetch that simply fails).
   const { userId: storedUserId, isLoading: isStoredUserIdLoading } = useStoredUserId(isAuthenticated && !profile?.id);
   const currentUserId = profile?.id ?? storedUserId;
+  const isBoardConfigVisible = useIsBoardConfigVisible();
   const { data: activeBoard } = useActiveBoard();
   const activeUuid = activeBoard?.uuid;
 
@@ -152,19 +157,26 @@ export default function ManageBoards() {
     data: boardConnection,
     isLoading,
     isError,
+    isFetchedAfterMount: isMyBoardsFetchedAfterMount,
     refetch,
     isRefetching,
   } = useMyBoards(MY_BOARDS_WITH_IMPORTS_INPUT, { enabled: isAuthenticated });
   const {
-    boards: myBoards,
+    boards: allMyBoards,
     stale: importStatusStale,
     unfinishedWallUuids,
   } = useSprayImportProgress(boardConnection?.boards ?? EMPTY_BOARDS);
+  const myBoards = useMemo(
+    () => allMyBoards.filter((board) => isBoardConfigVisible(board)),
+    [allMyBoards, isBoardConfigVisible],
+  );
 
   const openImport = useCallback(
     (board: UserBoard) => {
       const importRoute = unfinishedSprayWallRoute(board, unfinishedWallUuids);
-      if (importRoute) router.push(importRoute);
+      if (importRoute) {
+        router.push(importRoute);
+      }
     },
     [router, unfinishedWallUuids],
   );
@@ -208,7 +220,9 @@ export default function ManageBoards() {
   }));
   const snapshotSourceTransitionPending = snapshotSourceState.available !== snapshotSourceAvailable;
   useEffect(() => {
-    if (!snapshotSourceTransitionPending) return;
+    if (!snapshotSourceTransitionPending) {
+      return;
+    }
     setSnapshotSourceState((previous) => ({
       available: snapshotSourceAvailable,
       generation: previous.generation + 1,
@@ -222,23 +236,33 @@ export default function ManageBoards() {
     downloadFrame?.phase === 'downloading' &&
     downloadFrame.wireBytes === null &&
     downloadFrame.rowsProcessed !== undefined;
-  const currentTable =
-    downloadFrame?.phase === 'finishing'
-      ? null
-      : downloadFrame
-        ? isPagedFrame
-          ? `board_climbs:${downloadFrame.scopeKey}`
-          : downloadFrame.scopeKey
-        : null;
+  const resolveCurrentTable = () => {
+    if (downloadFrame?.phase === 'finishing') {
+      return null;
+    }
+    if (downloadFrame) {
+      if (isPagedFrame) {
+        return `board_climbs:${downloadFrame.scopeKey}`;
+      }
+      return downloadFrame.scopeKey;
+    }
+    return null;
+  };
+  const currentTable = resolveCurrentTable();
   const currentTableProcessed = downloadFrame?.rowsProcessed;
-  const currentPhase =
-    downloadFrame?.phase === 'finishing'
-      ? ('user_data' as const)
-      : downloadFrame
-        ? isPagedFrame
-          ? ('board_data' as const)
-          : ('bootstrap' as const)
-        : syncStatus.phase;
+  const resolveCurrentPhase = () => {
+    if (downloadFrame?.phase === 'finishing') {
+      return 'user_data' as const;
+    }
+    if (downloadFrame) {
+      if (isPagedFrame) {
+        return 'board_data' as const;
+      }
+      return 'bootstrap' as const;
+    }
+    return syncStatus.phase;
+  };
+  const currentPhase = resolveCurrentPhase();
   // Compatibility seam retained while the row API still accepts a boolean;
   // native snapshot progress is permanently enabled.
   const pendingUserStarted = useMemo(() => new Set(getPendingUserStartedDownloads()), [downloadActivity]);
@@ -253,7 +277,9 @@ export default function ManageBoards() {
   const { data: downloadedScopeKeys, refetch: refetchDownloaded } = useDownloadedScopeKeys();
   const downloadedSet = useMemo(() => new Set(downloadedScopeKeys ?? []), [downloadedScopeKeys]);
   useEffect(() => {
-    if (offlineDownloadsEnabled && (!isSyncing || syncStatus.scopeCompletionRevision > 0)) void refetchDownloaded();
+    if (offlineDownloadsEnabled && (!isSyncing || syncStatus.scopeCompletionRevision > 0)) {
+      void refetchDownloaded();
+    }
   }, [offlineDownloadsEnabled, isSyncing, refetchDownloaded, syncStatus.scopeCompletionRevision]);
 
   // Snapshot attempt/done markers are persisted per scope. Read them in one
@@ -368,7 +394,9 @@ export default function ManageBoards() {
     async (board: UserBoard) => {
       const scope = offlineBoardScopeForBoard(board);
       const key = offlineBoardKeyForBoard(board);
-      if (retryingScopeKeysRef.current.has(key) || isFastDownloadActive(key)) return;
+      if (retryingScopeKeysRef.current.has(key) || isFastDownloadActive(key)) {
+        return;
+      }
       retryingScopeKeysRef.current.add(key);
       try {
         const now = Date.now();
@@ -378,7 +406,9 @@ export default function ManageBoards() {
           isScopeDownloadComplete(db, key),
           isBootstrapDone(db, key),
         ]);
-        if (scopeComplete || isFastDownloadActive(key)) return;
+        if (scopeComplete || isFastDownloadActive(key)) {
+          return;
+        }
         const hasBoardCheckpoint = !!climbsCheckpoint || !!statsCheckpoint;
         const { state: retryState } = await readBootstrapRetryState(
           db,
@@ -399,7 +429,9 @@ export default function ManageBoards() {
           // state the row is showing must not suppress the size.
           userRequested: true,
         });
-        if (isFastDownloadActive(key)) return;
+        if (isFastDownloadActive(key)) {
+          return;
+        }
         const confirmed = await confirm({
           title: t('mobile.offline.retryFastDownloadTitle'),
           message:
@@ -411,8 +443,12 @@ export default function ManageBoards() {
           confirmLabel: t('mobile.offline.retryFastDownloadConfirm'),
           cancelLabel: t('mobile.manage.cancel'),
         });
-        if (!confirmed) return;
-        if (isFastDownloadActive(key) || (await isScopeDownloadComplete(db, key)) || isFastDownloadActive(key)) return;
+        if (!confirmed) {
+          return;
+        }
+        if (isFastDownloadActive(key) || (await isScopeDownloadComplete(db, key)) || isFastDownloadActive(key)) {
+          return;
+        }
         await retryFastDownload(board);
       } finally {
         retryingScopeKeysRef.current.delete(key);
@@ -424,7 +460,9 @@ export default function ManageBoards() {
   // See boards/index.tsx: a hard 401 clears tokens without flipping
   // isAuthenticated, so re-validate on error to escape a stuck retry loop.
   useEffect(() => {
-    if (isError) void refreshAuthState();
+    if (isError) {
+      void refreshAuthState();
+    }
   }, [isError, refreshAuthState]);
 
   // The walls a reset replaced. `myBoards` leaves them out, so they come from
@@ -465,7 +503,9 @@ export default function ManageBoards() {
   const [deletingArchivedWallUuid, setDeletingArchivedWallUuid] = useState<string | null>(null);
   const deleteArchivedWall = useCallback(
     async (wall: ArchivedSprayWallSummary) => {
-      if (deletingArchivedWallRef.current) return;
+      if (deletingArchivedWallRef.current) {
+        return;
+      }
       deletingArchivedWallRef.current = true;
       setDeletingArchivedWallUuid(wall.uuid);
       try {
@@ -479,7 +519,9 @@ export default function ManageBoards() {
           cancelLabel: t('mobile.manage.cancel'),
           destructive: true,
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         try {
           await deleteBoardAsync(wall.uuid);
         } catch {
@@ -559,13 +601,15 @@ export default function ManageBoards() {
     isError: isError || noUserIdAvailable,
   });
   const offlineItems = useMemo(() => {
-    if (!shouldUseOfflineList) return EMPTY_ITEMS;
+    if (!shouldUseOfflineList) {
+      return EMPTY_ITEMS;
+    }
     const rows = offlineBoardRows({
       cards: offlineCards,
       cachedMyBoards: myBoards,
       activeBoard: activeBoard ?? null,
       downloadedScopeKeys: downloadedScopeKeys ?? [],
-    });
+    }).filter((board) => isBoardConfigVisible(board));
     if (currentUserId !== undefined) {
       return buildManageItems(rows, currentUserId, activeUuid, {
         ownedHeader: t('mobile.manage.ownedHeader'),
@@ -581,7 +625,17 @@ export default function ManageBoards() {
       isOwned: board.isOwned === true,
       isActive: board.uuid === activeUuid,
     }));
-  }, [shouldUseOfflineList, offlineCards, myBoards, activeBoard, downloadedScopeKeys, activeUuid, currentUserId, t]);
+  }, [
+    shouldUseOfflineList,
+    offlineCards,
+    myBoards,
+    activeBoard,
+    downloadedScopeKeys,
+    activeUuid,
+    currentUserId,
+    t,
+    isBoardConfigVisible,
+  ]);
   // Only take over the screen when there is actually something to show; otherwise the
   // existing loading/error states still tell the more honest story.
   const showOfflineList = shouldUseOfflineList && offlineItems.length > 0;
@@ -593,30 +647,43 @@ export default function ManageBoards() {
     () => (sprayWallLifecycle ? archivedWalls.map((wall) => wall.uuid) : undefined),
     [sprayWallLifecycle, archivedWalls],
   );
-  useRememberDownloadedBoards(boardConnection, archivedWallUuids);
+  useRememberDownloadedBoards(boardConnection, archivedWallUuids, {
+    fetchFailed: isError,
+    fetchedAfterMount: isMyBoardsFetchedAfterMount,
+  });
 
-  const onCreate = useCallback(() => {
-    trackBoardPickerAddSelected({ kind: 'board', surface: 'manage' });
-    router.push(addBoardRoute('board', {}));
-  }, [router]);
+  // With the add-a-board wizard on, Create board and the + open its step 1,
+  // "Where's the board?". Off, the builder and the + menu as before.
+  const wizardEnabled = useAddBoardWizardEnabled();
+  const openAddRoute = useCallback(
+    (kind: BoardPickerAddKind) => {
+      trackBoardPickerAddSelected({ kind, surface: 'manage' });
+      const wizardEntry = kind === 'board' && wizardEnabled ? 'manage' : undefined;
+      router.push(addBoardRoute(kind, { wizardEntry }));
+    },
+    [router, wizardEnabled],
+  );
+  const onCreate = useCallback(() => openAddRoute('board'), [openAddRoute]);
 
   // The same + as the picker's top bar, in place of the outlined Create board
   // button that sat over the list. Online and signed in only: every way behind
   // it needs a connection and an account.
-  const onAddFromMenu = useCallback(
-    (kind: BoardPickerAddKind) => {
-      trackBoardPickerAddSelected({ kind, surface: 'manage' });
-      router.push(addBoardRoute(kind, {}));
-    },
-    [router],
-  );
   const navigation = useNavigation();
   const canAddBoards = isAuthenticated && !shouldUseOfflineList;
   useLayoutEffect(() => {
+    const resolveHeaderRight = () => {
+      if (canAddBoards) {
+        if (wizardEnabled) {
+          return () => <AddBoardButton onPress={onCreate} />;
+        }
+        return () => <AddBoardMenu onSelect={openAddRoute} />;
+      }
+      return undefined;
+    };
     navigation.setOptions({
-      headerRight: canAddBoards ? () => <AddBoardMenu onSelect={onAddFromMenu} /> : undefined,
+      headerRight: resolveHeaderRight(),
     });
-  }, [navigation, canAddBoards, onAddFromMenu]);
+  }, [navigation, canAddBoards, openAddRoute, onCreate, wizardEnabled]);
 
   const renderItem = useCallback(
     ({ item }: { item: ManageItem }) => {
@@ -758,7 +825,7 @@ export default function ManageBoards() {
         <Text tone="secondary" variant="subheadline" style={styles.stateSubtitle}>
           {t('mobile.signInSubtitle')}
         </Text>
-        <Button title={t('mobile.signInCta')} onPress={() => router.push('/auth/login')} style={styles.stateButton} />
+        <Button title={t('mobile.signInCta')} onPress={() => openSignIn(router, 'boards')} style={styles.stateButton} />
       </View>
     );
   }
@@ -793,7 +860,9 @@ export default function ManageBoards() {
           loading={isRefetching}
           onPress={() => {
             void refetch();
-            if (isProfileError || !currentUserId) void refetchProfile();
+            if (isProfileError || !currentUserId) {
+              void refetchProfile();
+            }
           }}
           style={styles.stateButton}
         />
@@ -801,6 +870,45 @@ export default function ManageBoards() {
     );
   }
 
+  const resolveListHeaderComponent = () => {
+    if (showOfflineList) {
+      const resolveBoardPickerNotice = () => {
+        if (noticeKey === 'pickerNoticeOfflineMode') {
+          return t('mobile.offline.pickerNoticeOfflineMode');
+        } else {
+          if (noticeKey === 'pickerNoticeUnreachable') {
+            return t('mobile.offline.pickerNoticeUnreachable');
+          } else {
+            return t('mobile.offline.pickerNotice');
+          }
+        }
+      };
+      return (
+        <View style={styles.listHeader}>
+          {/* Only a phone with no signal actually has "no signal" — Offline
+                  mode, a Boardsesh outage, the profile failure and the lying
+                  connection each read differently. Literal `t()` keys: the i18n
+                  linter rejects a computed one. */}
+          <Text tone="secondary" variant="subheadline">
+            {resolveBoardPickerNotice()}
+          </Text>
+        </View>
+      );
+    }
+    if (items.length > 0 && offlineStoragePaused && offlineDownloadsEnabled) {
+      return (
+        <View style={styles.listHeader}>
+          <View style={styles.pausedNotice}>
+            <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
+            <Text tone="secondary" variant="subheadline">
+              {tCommon('mobile.settings.storage.downgradeSubtitle')}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList
@@ -810,32 +918,7 @@ export default function ManageBoards() {
         getItemType={getItemType}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom }}
-        ListHeaderComponent={
-          showOfflineList ? (
-            <View style={styles.listHeader}>
-              {/* Only a phone with no signal actually has "no signal" — Offline
-                  mode, a Boardsesh outage, the profile failure and the lying
-                  connection each read differently. Literal `t()` keys: the i18n
-                  linter rejects a computed one. */}
-              <Text tone="secondary" variant="subheadline">
-                {noticeKey === 'pickerNoticeOfflineMode'
-                  ? t('mobile.offline.pickerNoticeOfflineMode')
-                  : noticeKey === 'pickerNoticeUnreachable'
-                    ? t('mobile.offline.pickerNoticeUnreachable')
-                    : t('mobile.offline.pickerNotice')}
-              </Text>
-            </View>
-          ) : items.length > 0 && offlineStoragePaused && offlineDownloadsEnabled ? (
-            <View style={styles.listHeader}>
-              <View style={styles.pausedNotice}>
-                <Text variant="headline">{tCommon('mobile.settings.storage.downgradeTitle')}</Text>
-                <Text tone="secondary" variant="subheadline">
-                  {tCommon('mobile.settings.storage.downgradeSubtitle')}
-                </Text>
-              </View>
-            </View>
-          ) : null
-        }
+        ListHeaderComponent={resolveListHeaderComponent()}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Icon name="boards" size={48} color={systemColors.tertiaryLabel} />

@@ -48,7 +48,8 @@ class WaveshareAmoledDisplay : public DisplayBase {
     void refreshInfoOnly() override;
     void showBlePreview(const char* boardType, int angle, bool fullRefresh);
     void showGymPreview(const char* name, const char* boardType, int angle, const char* serialNumber, int boardIndex,
-                        int boardCount, bool payloadSeen, int ledCount, const char* syncStatus);
+                        int boardCount, bool payloadSeen, int ledCount, const char* syncStatus,
+                        const uint32_t* layerColors, size_t layerCount);
 
     // Status callbacks can run on the BLE task; rendering stays on the main loop.
     void setWiFiStatus(bool connected);
@@ -91,6 +92,8 @@ class WaveshareAmoledDisplay : public DisplayBase {
     bool _fixturePreview = false;
     String _fixtureFooter;
     String _fixtureHint;
+    uint16_t _layerSwatches[4]{};
+    size_t _layerCount = 0;
     std::atomic<uint8_t> _pendingWiFiStatus;
     std::atomic<uint8_t> _pendingBackendStatus;
     std::atomic<uint8_t> _pendingBleStatus;

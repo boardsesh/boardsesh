@@ -23,7 +23,6 @@ import type { BetaLink } from '@boardsesh/shared-schema';
 // react-native ScrollView isn't in RNGH's gesture tree and Android's outer scroll
 // swallows its horizontal pans. Two distinct stubs let us assert which module the
 // strip came from, so a refactor back to the RN ScrollView fails here.
-vi.mock('../../privacy/ContentAudienceControl', () => ({ ContentAudienceControl: () => null }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Pressable: ({ children }: { children?: ReactNode }) => createElement('button', null, children),
@@ -80,6 +79,9 @@ vi.mock('../../../theme/tokens', () => ({
   spacing: { 1: 4, 2: 8, 3: 12 },
   borderRadius: { md: 8, full: 999 },
 }));
+vi.mock('../../privacy/ContentAudienceControl', () => ({
+  ContentAudienceControl: () => createElement('button', null, 'Change audience'),
+}));
 vi.mock('../BetaVideoCard', () => ({
   BETA_CARD_WIDTH: 108,
   BETA_CARD_HEIGHT: 192,
@@ -121,6 +123,17 @@ describe('BetaVideosSection', () => {
     expect(getByTestId('rngh-scroll')).toBeTruthy();
     expect(queryByTestId('rn-scroll')).toBeNull();
     expect(getAllByTestId('beta-card')).toHaveLength(2);
+  });
+
+  it('shows linked videos without a per-link audience picker', () => {
+    betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
+
+    const { getByTestId, queryByRole } = render(
+      createElement(BetaVideosSection, { climbUuid: 'climb-1', boardName: 'kilter' }),
+    );
+
+    expect(getByTestId('beta-card')).toBeTruthy();
+    expect(queryByRole('button', { name: 'Change audience' })).toBeNull();
   });
 
   it('renders the video count in the scheme-aware secondary label', () => {

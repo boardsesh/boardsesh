@@ -20,6 +20,7 @@ import { loadCardAvatar, resetAvatarCache } from './load-avatar';
 import { runCardRead } from './card-read-limit';
 import { coalesceCardLoad, resetCardLoadsInFlight } from './coalesce-card-load';
 import { resetOgFamilyPlaceCaches } from './load-place-cards';
+import { resetProfileRecapCache } from './load-profile-recap';
 import { isSetterClimbListable, setterHasVisibleClimbs } from '../../graphql/resolvers/social/setter-follows';
 import {
   PLAYLIST_ART_PAGE_SIZE,
@@ -117,6 +118,7 @@ export function resetOgFamilyLoadCaches(): void {
   resetCardLoadsInFlight();
   resetAvatarCache();
   resetOgFamilyPlaceCaches();
+  resetProfileRecapCache();
 }
 
 /**
@@ -136,7 +138,9 @@ export function loadPlaylistCard(playlistId: string, fontFamily: string): Promis
     }>(OG_PLAYLIST_GATE, { playlistId }, context);
     // `isPublic` on top of the resolver's own rule: `playlist` also answers for a
     // list shared with `public` audience while unlisted, and that is not a list to advertise.
-    if (!playlist || !playlist.isPublic) return null;
+    if (!playlist || !playlist.isPublic) {
+      return null;
+    }
 
     const { totalCount, climbs } = await playlistClimbsCache.read(playlistId, async () => {
       const { playlistClimbs } = await runOgDocument<{ playlistClimbs: PlaylistClimbsRead }>(
@@ -174,7 +178,9 @@ export function loadSessionJoinCard(sessionId: string, fontFamily: string): Prom
     const { session } = await runOgDocument<{
       session: { boardPath: string; users: SessionUserForCard[] } | null;
     }>(OG_SESSION_GATE, { sessionId }, context);
-    if (!session) return null;
+    if (!session) {
+      return null;
+    }
 
     const slug = namedBoardSlug(session.boardPath);
     const namedBoard = slug
@@ -216,7 +222,9 @@ export function loadProfileCard(userId: string, fontFamily: string): Promise<Loa
     const { publicProfile } = await runOgDocument<{
       publicProfile: { displayName: string | null; avatarUrl: string | null; isPrivate: boolean } | null;
     }>(OG_PROFILE_GATE, { userId }, context);
-    if (!publicProfile || publicProfile.isPrivate) return null;
+    if (!publicProfile || publicProfile.isPrivate) {
+      return null;
+    }
 
     const [stats, hardest, avatar] = await Promise.all([
       profileStatsCache.read(userId, () =>
@@ -263,7 +271,9 @@ export function loadProfileCard(userId: string, fontFamily: string): Promise<Loa
  */
 export function loadSetterCard(username: string, fontFamily: string): Promise<LoadedOgFamilyCard | null> {
   return coalesceCardLoad(`setter:${username}`, async () => {
-    if (!(await setterHasVisibleClimbs(username))) return null;
+    if (!(await setterHasVisibleClimbs(username))) {
+      return null;
+    }
 
     const context = createAnonymousOgContext();
     const input = { username };
@@ -273,7 +283,9 @@ export function loadSetterCard(username: string, fontFamily: string): Promise<Lo
         return result.setterProfile;
       }),
     );
-    if (!setterProfile) return null;
+    if (!setterProfile) {
+      return null;
+    }
 
     const readTopClimb = () =>
       setterTopClimbCache.read(username, () =>
@@ -290,8 +302,12 @@ export function loadSetterCard(username: string, fontFamily: string): Promise<Lo
     // hidden or withdrawn climb leaves the card on the next fetch.
     const readStillListableTopClimb = async () => {
       const held = await readTopClimb();
-      if (!held) return null;
-      if (held.boardType && (await isSetterClimbListable(username, held.boardType, held.uuid))) return held;
+      if (!held) {
+        return null;
+      }
+      if (held.boardType && (await isSetterClimbListable(username, held.boardType, held.uuid))) {
+        return held;
+      }
       setterTopClimbCache.forget(username);
       return readTopClimb();
     };
@@ -334,9 +350,13 @@ export function loadSetterCard(username: string, fontFamily: string): Promise<Lo
  */
 export function loadSessionRecapCard(sessionId: string, fontFamily: string): Promise<LoadedOgFamilyCard | null> {
   return coalesceCardLoad(`session-recap:${sessionId}`, async () => {
-    if (!(await canViewSessionRecap(sessionId))) return null;
+    if (!(await canViewSessionRecap(sessionId))) {
+      return null;
+    }
     const recap = await sessionRecapCache.read(sessionId, () => runCardRead(() => readSessionRecap(sessionId)));
-    if (!recap) return null;
+    if (!recap) {
+      return null;
+    }
     const featured = recap.featured;
     const art = featured ? buildClimbArt(featured.boardType, featured.frames, featured.renderBoard) : null;
     const content = buildRecapCardContent({ recap, art, fontFamily });

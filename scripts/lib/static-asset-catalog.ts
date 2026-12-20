@@ -54,12 +54,15 @@ const toPosix = (filePath: string): string => filePath.split(sep).join(posix.sep
  * directory, so a fresh checkout with no clips must still generate a catalog.
  */
 function listFilesWithExtensions(directory: string, extensions: readonly string[]): string[] {
-  if (!existsSync(directory)) return [];
+  if (!existsSync(directory)) {
+    return [];
+  }
   const files: string[] = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const absolutePath = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...listFilesWithExtensions(absolutePath, extensions));
-    else if (entry.isFile() && extensions.some((extension) => entry.name.toLowerCase().endsWith(extension))) {
+    if (entry.isDirectory()) {
+      files.push(...listFilesWithExtensions(absolutePath, extensions));
+    } else if (entry.isFile() && extensions.some((extension) => entry.name.toLowerCase().endsWith(extension))) {
       files.push(absolutePath);
     }
   }
@@ -68,19 +71,19 @@ function listFilesWithExtensions(directory: string, extensions: readonly string[
 
 export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[] {
   const publicRoot = join(repoRoot, 'packages/web/public');
-  const walkedFiles = [
-    ...listFilesWithExtensions(join(publicRoot, 'images'), IMAGE_EXTENSIONS),
-    ...listFilesWithExtensions(join(publicRoot, 'videos'), VIDEO_EXTENSIONS),
-  ];
-  const sources: StaticAssetSource[] = walkedFiles.map((absolutePath) => {
-    const publicRelativePath = toPosix(relative(publicRoot, absolutePath));
-    return {
-      logicalPath: `/${publicRelativePath}`,
+  const mediaRoots = [publicRoot, join(repoRoot, 'packages/docs/media')];
+  const sources: StaticAssetSource[] = mediaRoots.flatMap((mediaRoot) => {
+    const walkedFiles = [
+      ...listFilesWithExtensions(join(mediaRoot, 'images'), IMAGE_EXTENSIONS),
+      ...listFilesWithExtensions(join(mediaRoot, 'videos'), VIDEO_EXTENSIONS),
+    ];
+    return walkedFiles.map((absolutePath) => ({
+      logicalPath: `/${toPosix(relative(mediaRoot, absolutePath))}`,
       sourcePath: toPosix(relative(repoRoot, absolutePath)),
-      // Not shell chrome: board art, help stills and help clips are all loaded
-      // by a route that asks for them, never by the root layout.
+      // The logical URL and bytes determine the immutable key, independently
+      // of whether www or docs owns the source media.
       nativeBundle: true,
-    };
+    }));
   });
 
   for (const publicRelativePath of PUBLIC_RUNTIME_IMAGES) {
@@ -97,7 +100,9 @@ export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[
   sources.sort((left, right) => left.logicalPath.localeCompare(right.logicalPath));
   const seenLogicalPaths = new Set<string>();
   for (const source of sources) {
-    if (seenLogicalPaths.has(source.logicalPath)) throw new Error(`Duplicate static asset path: ${source.logicalPath}`);
+    if (seenLogicalPaths.has(source.logicalPath)) {
+      throw new Error(`Duplicate static asset path: ${source.logicalPath}`);
+    }
     seenLogicalPaths.add(source.logicalPath);
     if (!existsSync(resolve(repoRoot, source.sourcePath))) {
       throw new Error(`Static asset source is missing: ${source.sourcePath}`);
@@ -109,7 +114,9 @@ export function discoverStaticAssetSources(repoRoot: string): StaticAssetSource[
 export function createStaticAssetRecord(source: StaticAssetSource, contents: Uint8Array): StaticAssetRecord {
   const extension = extname(source.logicalPath).toLowerCase() as keyof typeof CONTENT_TYPES;
   const contentType = CONTENT_TYPES[extension];
-  if (!contentType) throw new Error(`Unsupported static asset extension: ${source.logicalPath}`);
+  if (!contentType) {
+    throw new Error(`Unsupported static asset extension: ${source.logicalPath}`);
+  }
   const sha256 = createHash('sha256').update(contents).digest('hex');
   return {
     logicalPath: source.logicalPath,
@@ -133,9 +140,17 @@ export function buildStaticAssetManifest(repoRoot: string): StaticAssetManifest 
 }
 
 function sortedManifestEntries(manifest: StaticAssetManifest): [string, StaticAssetRecord][] {
-  return Object.entries(manifest).sort(([leftPath], [rightPath]) =>
-    leftPath < rightPath ? -1 : leftPath > rightPath ? 1 : 0,
-  );
+  return Object.entries(manifest).sort(([leftPath], [rightPath]) => {
+    if (leftPath < rightPath) {
+      return -1;
+    } else {
+      if (leftPath > rightPath) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  });
 }
 
 export function renderStaticAssetJson(manifest: StaticAssetManifest): string {
@@ -163,6 +178,29 @@ export function renderStaticAssetShellTypeScript(manifest: StaticAssetManifest):
   ];
   for (const [logicalPath, asset] of sortedManifestEntries(manifest)) {
     if (!asset.nativeBundle) {
+      lines.push(`  ${quoteTypeScriptString(logicalPath)}: ${quoteTypeScriptString(asset.objectKey)},`);
+    }
+  }
+  lines.push('} as const satisfies StaticAssetObjectKeyCatalog;', '');
+  return lines.join('\n');
+}
+
+/** Marketing's client islands need captures and the homepage film, never board art. */
+export function renderStaticAssetMarketingTypeScript(manifest: StaticAssetManifest): string {
+  const lines = [
+    '// AUTO-GENERATED by scripts/generate-static-assets.ts. Do not edit by hand.',
+    "import type { StaticAssetObjectKeyCatalog } from '../types';",
+    '',
+    '// Marketing client islands must not import the complete board-image map.',
+    'export const STATIC_MARKETING_ASSET_OBJECT_KEYS = {',
+  ];
+  for (const [logicalPath, asset] of sortedManifestEntries(manifest)) {
+    if (
+      logicalPath.startsWith('/images/app/') ||
+      logicalPath.startsWith('/images/home/') ||
+      logicalPath.startsWith('/videos/home/') ||
+      logicalPath === '/images/help/spray-wall-photo.webp'
+    ) {
       lines.push(`  ${quoteTypeScriptString(logicalPath)}: ${quoteTypeScriptString(asset.objectKey)},`);
     }
   }

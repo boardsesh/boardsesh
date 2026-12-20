@@ -66,8 +66,12 @@ function harness(recordedFixtures: GraphqlFixtureFile[] = []) {
         expect(operation?.operation).toBe('query');
         const name = operation?.name?.value ?? '';
         operations.push({ name, variables });
-        if (name === 'GetSprayWallWithVersions') return { sprayWall: wall } as T;
-        if (name === 'GetSprayWallDraftRenderData') return { sprayWallRenderData: draft } as T;
+        if (name === 'GetSprayWallWithVersions') {
+          return { sprayWall: wall } as T;
+        }
+        if (name === 'GetSprayWallDraftRenderData') {
+          return { sprayWallRenderData: draft } as T;
+        }
         throw new Error('Unexpected operation');
       },
     },
@@ -101,9 +105,15 @@ describe('read-only owned CPP photo signature refresh', () => {
     'rejects a changed wall %s before granting any download',
     async (field) => {
       const { options, wall, download } = harness();
-      if (field === 'owner') wall.board.ownerId = 'another-owner';
-      if (field === 'uuid') wall.uuid = 'another-wall';
-      if (field === 'layout') wall.layoutId = 99;
+      if (field === 'owner') {
+        wall.board.ownerId = 'another-owner';
+      }
+      if (field === 'uuid') {
+        wall.uuid = 'another-wall';
+      }
+      if (field === 'layout') {
+        wall.layoutId = 99;
+      }
       await expect(createCppPhotoRefreshDownloader(options)).rejects.toThrow('recorded owner and identity');
       expect(download).not.toHaveBeenCalled();
     },

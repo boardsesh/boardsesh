@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
  * resolved value, store nothing for a rejection.
  */
 const { mockSqlTag, cacheStore, rows } = vi.hoisted(() => ({
-  mockSqlTag: vi.fn(),
+  mockSqlTag: Object.assign(vi.fn(), { unsafe: vi.fn() }),
   cacheStore: new Map<string, unknown>(),
   rows: { climbRow: null as unknown },
 }));
@@ -26,7 +26,9 @@ vi.mock('next/cache', () => ({
     <T extends (...args: unknown[]) => Promise<unknown>>(fn: T, keyParts: string[]) =>
     async (...args: Parameters<T>) => {
       const key = `${keyParts.join('|')}::${JSON.stringify(args)}`;
-      if (cacheStore.has(key)) return cacheStore.get(key);
+      if (cacheStore.has(key)) {
+        return cacheStore.get(key);
+      }
       const value = await fn(...args);
       cacheStore.set(key, value);
       return value;
@@ -56,6 +58,8 @@ function queueReads(): void {
 describe('missing climbs are not negatively cached', () => {
   beforeEach(() => {
     mockSqlTag.mockReset();
+    mockSqlTag.unsafe.mockReset();
+    mockSqlTag.unsafe.mockImplementation((queryText: string, params: unknown[]) => mockSqlTag(queryText, ...params));
     cacheStore.clear();
     rows.climbRow = null;
   });

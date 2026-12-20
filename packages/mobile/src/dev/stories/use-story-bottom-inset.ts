@@ -29,7 +29,15 @@ export function useStoryFixedFooterBottom(): number {
   const overlay = useStoryTabBarOverlay();
   const layout = useDeviceLayout();
   const sidebar = layout.isTablet && layout.widthClass === 'regular' && !nativeBar;
-  return nativeBar || sidebar ? insets.bottom : overlay ? insets.bottom + MATERIAL_TAB_BAR_HEIGHT : 0;
+  if (nativeBar || sidebar) {
+    return insets.bottom;
+  } else {
+    if (overlay) {
+      return insets.bottom + MATERIAL_TAB_BAR_HEIGHT;
+    } else {
+      return 0;
+    }
+  }
 }
 
 /** Session Start uses the glass safe-area floor even where its fallback bar is in flow. */

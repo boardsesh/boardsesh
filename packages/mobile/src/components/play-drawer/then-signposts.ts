@@ -43,8 +43,12 @@ export function resolveUpNextFirstCaption({
   upNextFirstCount: number | null;
   t: TFunction<'session'>;
 }): string | null {
-  if (!enabled || isPreview || upNextFirstCount === null || upNextFirstCount <= 0) return null;
-  if (!namesList(trackLabel)) return null;
+  if (!enabled || isPreview || upNextFirstCount === null || upNextFirstCount <= 0) {
+    return null;
+  }
+  if (!namesList(trackLabel)) {
+    return null;
+  }
   // The queue holds at most 500 climbs, so the count needs no grouping.
   return t('playView.track.upNextFirst', { count: upNextFirstCount });
 }
@@ -124,14 +128,19 @@ export function resolvePreviewNoteOnLine({
   busyWallUp,
   letsGoCaption = null,
   crewPutUpCaption,
+  otherBoardCaption = null,
 }: {
   previewNote: string | null;
   busyWallUp: boolean;
   /** The board let go mid-drive (`use-board-lets-go.ts`): it outranks the note on line 2. */
   letsGoCaption?: string | null;
   crewPutUpCaption: string | null;
+  /** The climb is drawn on a board the climber isn't at (#8510): that caption outranks the note. */
+  otherBoardCaption?: string | null;
 }): string | null {
-  return busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null ? null : previewNote;
+  const hasHigherPriorityCaption =
+    busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null || otherBoardCaption !== null;
+  return hasHigherPriorityCaption ? null : previewNote;
 }
 
 /** What the step did to the walk, for `Queue Navigation`'s `track`, `from`, `upNextBucket` and `crossed`. */
@@ -184,7 +193,9 @@ export function resolveBoardSignpostAccessibility({
   signposts: PlayNavigationSignposts;
   t: TFunction<'session'>;
 }): BoardSignpostAccessibility {
-  if (!enabled || trackLabel.kind !== 'upNext') return NO_BOARD_SIGNPOSTS;
+  if (!enabled || trackLabel.kind !== 'upNext') {
+    return NO_BOARD_SIGNPOSTS;
+  }
   const listName = trackLabelListName(trackLabel);
   return {
     valueText: trackParts?.accessibilityLabel,
@@ -203,8 +214,12 @@ export function crossingLandingAnnouncement(
   t: TFunction<'session'>,
   locale: string,
 ): string | null {
-  if (trackLabel.kind === 'named') return t('playView.track.nowIn', { name: trackLabel.name });
-  if (trackLabel.kind !== 'counted') return null;
+  if (trackLabel.kind === 'named') {
+    return t('playView.track.nowIn', { name: trackLabel.name });
+  }
+  if (trackLabel.kind !== 'counted') {
+    return null;
+  }
   const numbers = getCachedNumberFormat(locale);
   return t('playView.track.nowInPosition', {
     name: trackLabel.name,

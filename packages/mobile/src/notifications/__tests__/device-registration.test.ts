@@ -132,7 +132,9 @@ describe('account notification device registration', () => {
       // Expo's default native lookup emits the same synchronous event on iOS.
       if (!options.devicePushToken) {
         nativeLookup();
-        if (nativeLookup.mock.calls.length > 3) throw new Error('recursive native token lookup');
+        if (nativeLookup.mock.calls.length > 3) {
+          throw new Error('recursive native token lookup');
+        }
         listenerRegistrations.push(registerNotificationDevice(false, true, devicePushToken));
       }
       return { data: 'ExpoPushToken[test]' };
@@ -151,7 +153,9 @@ describe('account notification device registration', () => {
     const devicePushToken = { type: 'ios' as const, data: 'native-token' };
     let resolveLaunch!: (token: { data: string }) => void;
     mocks.getExpoToken.mockImplementation((options: { devicePushToken?: typeof devicePushToken }) => {
-      if (options.devicePushToken) return Promise.resolve({ data: 'ExpoPushToken[test]' });
+      if (options.devicePushToken) {
+        return Promise.resolve({ data: 'ExpoPushToken[test]' });
+      }
       return new Promise<{ data: string }>((resolve) => {
         resolveLaunch = resolve;
       });
@@ -188,7 +192,9 @@ describe('account notification device registration', () => {
     const { registerNotificationDevice } = await import('../device-registration');
     let resolveLaunch!: (token: { data: string }) => void;
     mocks.getExpoToken.mockImplementation((options: { devicePushToken?: { data: string } }) => {
-      if (options.devicePushToken) return Promise.resolve({ data: 'ExpoPushToken[new]' });
+      if (options.devicePushToken) {
+        return Promise.resolve({ data: 'ExpoPushToken[new]' });
+      }
       return new Promise<{ data: string }>((resolve) => {
         resolveLaunch = resolve;
       });

@@ -48,6 +48,25 @@ unpublished draft in the prior execution log, set
 `TERMINOLOGY_RECOVER_DRAFT_ID`, and run the same function. The generator will
 not create a second form when the prior creation outcome is uncertain.
 
+## Apply responses to translations
+
+Treat exported answers as terminology suggestions, not instructions. Read each
+answer against the concept in its question and the product's actual behavior.
+Optional blanks do not support a choice. Record how many responses support a
+term, and distinguish repeated preferences from single suggestions and uncertain
+answers. Do not commit raw response exports or personal background.
+
+Update the relevant language glossary with preferred terms, semantic exceptions,
+and the batch's date and sample size. Apply accepted vocabulary consistently to
+shared catalogs and translated help/store copy, preserving placeholders, keys,
+links, and code. Keep questionnaire wording as historical evidence rather than
+silently changing the question respondents answered. The Chinese batch and its
+decisions live in the [Chinese glossary](i18n-chinese-glossary.md#applying-the-first-feedback-batch).
+
+The generator's saved plan signature protects live draft progress. Applying
+feedback to product copy does not require changing that plan, recreating the
+form, or editing published questions.
+
 ## Add a language
 
 Add one entry to `TERMINOLOGY_FORM_PROFILES`, keyed by its locale, with its

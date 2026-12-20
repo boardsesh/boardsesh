@@ -10,6 +10,8 @@ import {
   type ProductSizeData,
   type SetData,
 } from '@boardsesh/board-constants/product-sizes';
+import { getBoardCapabilities } from './board-capabilities';
+import { isBoardConfigReleased } from './board-visibility';
 import {
   getLayoutById,
   MOONBOARD_LAYOUTS,
@@ -64,7 +66,9 @@ function isSprayBoard(boardName: BoardName): boolean {
 }
 
 export function getBoardLayouts(boardName: BoardName): LayoutData[] {
-  if (isSprayBoard(boardName)) return [];
+  if (isSprayBoard(boardName)) {
+    return [];
+  }
   if (boardName === 'moonboard') {
     return Object.values(MOONBOARD_LAYOUTS).map((layout) => ({
       id: layout.id,
@@ -83,45 +87,67 @@ export function getBoardLayouts(boardName: BoardName): LayoutData[] {
     ];
   }
 
-  return getAllLayouts(boardName);
+  const layouts = getAllLayouts(boardName);
+  if (!getBoardCapabilities(boardName).isConfigReleased) {
+    return layouts;
+  }
+  // Only part of this board has shipped: offer a layout while one of its sizes has.
+  return layouts.filter((layout) => getBoardSizesForLayoutId(boardName, layout.id).length > 0);
 }
 
 export function getBoardSizesForLayoutId(boardName: BoardName, layoutId: number): ProductSizeData[] {
-  if (isSprayBoard(boardName)) return [];
+  if (isSprayBoard(boardName)) {
+    return [];
+  }
   if (boardName === 'moonboard') {
     return getMoonBoardLayoutKey(layoutId) ? [MOONBOARD_PRODUCT_SIZE] : [];
   }
 
   if (boardName === 'woods') {
-    if (!isWoodsLayoutId(layoutId)) return [];
+    if (!isWoodsLayoutId(layoutId)) {
+      return [];
+    }
     return WOODS_SIZE_IDS.map((sizeId) => getProductSize('woods', sizeId)).filter(
       (size): size is ProductSizeData => size !== null,
     );
   }
 
-  return getSizesForLayoutId(boardName, layoutId);
+  const sizes = getSizesForLayoutId(boardName, layoutId);
+  const { isConfigReleased } = getBoardCapabilities(boardName);
+  return isConfigReleased ? sizes.filter((size) => isConfigReleased({ layoutId, sizeId: size.id })) : sizes;
 }
 
 export function getBoardSetsForLayoutAndSize(boardName: BoardName, layoutId: number, sizeId: number): SetData[] {
-  if (isSprayBoard(boardName)) return [];
+  if (isSprayBoard(boardName)) {
+    return [];
+  }
   if (boardName === 'moonboard') {
     const layoutKey = getMoonBoardLayoutKey(layoutId);
-    if (!layoutKey || sizeId !== MOONBOARD_SIZE.id) return [];
+    if (!layoutKey || sizeId !== MOONBOARD_SIZE.id) {
+      return [];
+    }
     return MOONBOARD_SETS[layoutKey].map((set) => ({ id: set.id, name: set.name }));
   }
 
   if (boardName === 'woods') {
-    if (!isWoodsLayoutId(layoutId) || !WOODS_SIZE_IDS.includes(sizeId)) return [];
+    if (!isWoodsLayoutId(layoutId) || !WOODS_SIZE_IDS.includes(sizeId)) {
+      return [];
+    }
     return WOODS_SETS.map((set) => ({ id: set.id, name: set.name }));
   }
 
+  if (!isBoardConfigReleased(boardName, { layoutId, sizeId })) {
+    return [];
+  }
   return getSetsForLayoutAndSize(boardName, layoutId, sizeId);
 }
 
 export function getDefaultBoardSizeForLayout(boardName: BoardName, layoutId: number): number | null {
   // A wall's size id IS its layout id (`spraySizeIdForLayout`), so the default is
   // the only value there has ever been.
-  if (isSprayBoard(boardName)) return spraySizeIdForLayout(layoutId);
+  if (isSprayBoard(boardName)) {
+    return spraySizeIdForLayout(layoutId);
+  }
   if (boardName === 'moonboard') {
     return getMoonBoardLayoutKey(layoutId) ? MOONBOARD_SIZE.id : null;
   }
@@ -130,5 +156,9 @@ export function getDefaultBoardSizeForLayout(boardName: BoardName, layoutId: num
     return isWoodsLayoutId(layoutId) ? WOODS_DEFAULT_SIZE_ID : null;
   }
 
+  // Only part of this board has shipped: the default is its first released size.
+  if (getBoardCapabilities(boardName).isConfigReleased) {
+    return getBoardSizesForLayoutId(boardName, layoutId)[0]?.id ?? null;
+  }
   return getDefaultSizeForLayout(boardName, layoutId);
 }

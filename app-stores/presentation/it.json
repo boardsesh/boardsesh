@@ -75,10 +75,17 @@
     "headline": "Un'app per\ntutti i tuoi pannelli",
     "description": "Un solo diario per ogni pannello."
   },
-  "storeCrew": {
-    "headline": "La tua crew.\nUna coda.",
-    "description": "Aggiungete blocchi insieme. Tutti possono scegliere il prossimo.",
-    "emphasis": "coda."
+  "storePresence": {
+    "headline": "Quale blocco è illuminato?",
+    "description": "Scopri chi l’ha illuminato e i blocchi precedenti."
+  },
+  "storeProjects": {
+    "headline": "Salva i tuoi progetti",
+    "description": "Crea una playlist di blocchi per la prossima sessione."
+  },
+  "storeWorkout": {
+    "headline": "Crea il tuo allenamento",
+    "description": "Scegli il grado e allenati con piramidi o 4×4."
   },
   "storeSpray": {
     "headline": "Anche la tua\nSpraywall.",
@@ -160,9 +167,19 @@
     "description": "Anche ripetizioni su Kilter, Tension e MoonBoard.",
     "emphasis": "stesso diario"
   },
-  "cppSprayProjects": {
-    "headline": "Ritrova i tuoi\nprogetti",
-    "description": "I blocchi provati ma non ancora chiusi."
+  "cppReel": {
+    "headline": "Adesivi\nper i tuoi reel",
+    "description": "Condividi il reel con Boardsesh. Tocca il blocco per collegare la tua beta.",
+    "emphasis": "per i tuoi reel"
+  },
+  "cppLinkBeta": {
+    "headline": "La tua beta\nsul blocco",
+    "description": "Condividi il reel con Boardsesh e tocca il blocco che hai chiuso.",
+    "emphasis": "sul blocco"
+  },
+  "cppPlaylist": {
+    "headline": "Avvia la tua\nplaylist",
+    "description": "Salva i tuoi progetti e scalali in ordine."
   },
   "cppSpraySetting": {
     "headline": "Traccia sulla tua\nSpraywall",

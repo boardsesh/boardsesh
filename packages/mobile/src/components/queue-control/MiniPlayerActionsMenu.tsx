@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouter, useSegments } from 'expo-router';
 import type { Climb } from '@boardsesh/queue';
-import { AppMenu } from '../AppMenu';
+import { MiniPlayerMenuAnchor } from './MiniPlayerMenuAnchor';
 import {
   useClimbActions,
   type ClimbActionsFavoriteControl,
@@ -21,6 +21,7 @@ import { useActiveClimbUuid } from '../../providers/queue-provider';
 import { useProfile } from '../../lib/graphql/hooks';
 import { isPlayerRoute } from '../../lib/route-segments';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
+import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
 import { useMiniPlayerFavorite, useMiniPlayerMirrorToggle, useOpenMiniPlayerQueue } from './MiniPlayerButtons';
 
 /**
@@ -84,7 +85,9 @@ export function withWallDisplayRow(
 ): MiniPlayerMenuRow[] {
   let insertAt = 0;
   rows.forEach((row, index) => {
-    if (BEFORE_WALL_DISPLAY.has(row.id)) insertAt = index + 1;
+    if (BEFORE_WALL_DISPLAY.has(row.id)) {
+      insertAt = index + 1;
+    }
   });
   const previous = insertAt > 0 ? rows[insertAt - 1] : undefined;
   const result: MiniPlayerMenuRow[] = [...rows];
@@ -96,7 +99,9 @@ export function withWallDisplayRow(
   });
   // Now first in the menu, it pushes the old first row down: that row opens a group again.
   const next = result[insertAt + 1];
-  if (insertAt === 0 && next !== undefined) result[insertAt + 1] = { ...next, dividerBefore: true };
+  if (insertAt === 0 && next !== undefined) {
+    result[insertAt + 1] = { ...next, dividerBefore: true };
+  }
   return result;
 }
 
@@ -128,8 +133,12 @@ const PALETTE_ROW_IDS: ReadonlySet<string> = new Set(['favorite', 'playlist', 's
  */
 export function withPaletteRows<Row extends { id: string }>(rows: readonly Row[]): (Row & { palette?: true })[] {
   let leading = 0;
-  while (leading < rows.length && PALETTE_ROW_IDS.has(rows[leading].id)) leading += 1;
-  if (leading < 2) return [...rows];
+  while (leading < rows.length && PALETTE_ROW_IDS.has(rows[leading].id)) {
+    leading += 1;
+  }
+  if (leading < 2) {
+    return [...rows];
+  }
   return rows.map((row, index) => (index < leading ? { ...row, palette: true as const } : row));
 }
 
@@ -239,11 +248,12 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const rows = useMemo<MiniPlayerMenuRow[]>(() => {
     const climbRows = buildPlayDrawerMenuRows(items, {
       hidden,
-      boardMismatch: false,
       isActiveClimb,
       groups: MINI_PLAYER_MENU_GROUPS,
     }).map((row) => (row.id === 'viewOptions' ? { ...row, label: climbViewTitle } : row));
-    if (!wallDisplayHidden) return climbRows;
+    if (!wallDisplayHidden) {
+      return climbRows;
+    }
     return withWallDisplayRow(climbRows, {
       label: wallDisplayLabel,
       systemIcon: iconMap.expand.ios,
@@ -254,23 +264,33 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   // 2 left (a draft has no Share, signed out has neither of the first two) falls back
   // to plain rows, since a one-item control group looks odd.
   const menuRows = useMemo(() => withPaletteRows(rows), [rows]);
+  const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
   const handleSelectIndex = useCallback(
     (index: number) => {
       const row = rows[index];
-      if (!row || row.disabled) return;
-      row.run();
+      if (!row || row.disabled) {
+        return;
+      }
+      // Favourite and Mirror already recheck availability in their shared handlers.
+      if (row.id === 'favorite' || row.id === 'mirror') {
+        row.run();
+      } else {
+        runClimbAction(row.run);
+      }
     },
-    [rows],
+    [rows, runClimbAction],
   );
   const rowSignature = rows.map((row) => (row.disabled ? `${row.id}:off` : row.id)).join(',');
 
   // The bar gives up ⋯ while `/play` is up (`moreAvailable`); this is the
   // backstop, since a root sheet opened from here would present behind it.
-  if (isPlayerRoute(segments)) return null;
+  if (isPlayerRoute(segments)) {
+    return null;
+  }
 
   return (
-    <AppMenu
-      key={`${climb.uuid}|${rowSignature}`}
+    <MiniPlayerMenuAnchor
+      key={`${climb.uuid}|${currentUserId ?? 'signed-out'}|${rowSignature}`}
       iconName="more"
       iconAppearance="plain"
       anchorSize={size}

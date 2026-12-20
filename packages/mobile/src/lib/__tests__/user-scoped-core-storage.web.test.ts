@@ -42,7 +42,9 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     }),
     getAllKeys: vi.fn(async () => Array.from(storageState.preferences.keys())),
     removeMany: vi.fn(async (keys: string[]) => {
-      for (const key of keys) storageState.preferences.delete(key);
+      for (const key of keys) {
+        storageState.preferences.delete(key);
+      }
     }),
   },
 }));
@@ -189,7 +191,9 @@ describe('browser login-scoped core persistence', () => {
     await setStoredActiveBoard(boardA, userALogin);
     const oldSessionKey = userScopedStorageKey('boardsesh_active_session_id', userALogin);
     const oldBoardKey = userScopedStorageKey('boardsesh_active_board_v2', userALogin);
-    if (!oldSessionKey || !oldBoardKey) throw new Error('expected scoped storage keys');
+    if (!oldSessionKey || !oldBoardKey) {
+      throw new Error('expected scoped storage keys');
+    }
     const sessionDelete = createDeleteBarrier();
     const boardDelete = createDeleteBarrier();
     storageState.secureDeleteBarriers.set(oldSessionKey, sessionDelete.promise);

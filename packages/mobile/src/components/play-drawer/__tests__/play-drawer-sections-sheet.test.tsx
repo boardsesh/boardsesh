@@ -46,13 +46,16 @@ const playerButtons = vi.hoisted(() => ({
   previousNext: false,
   position: 'below' as 'below' | 'above',
   boardControl: 'wallButton' as 'wallButton' | 'lightbulb',
+  mirrorBadge: true,
   setBoardControl: vi.fn(),
+  setMirrorBadge: vi.fn(),
   setVisible: vi.fn(),
   move: vi.fn(),
   setPreviousNext: vi.fn(),
   setPosition: vi.fn(),
   restoreDefaults: vi.fn(),
 }));
+vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
 vi.mock('../../../lib/player-buttons-preference', () => ({
   usePlayerButtonsEditor: () => playerButtons,
   isDefaultPlayerButtons: ({
@@ -60,13 +63,16 @@ vi.mock('../../../lib/player-buttons-preference', () => ({
     previousNext,
     position,
     boardControl,
+    mirrorBadge,
   }: {
     buttons: { order: string[]; visible: Record<string, boolean> };
     previousNext: boolean;
     position: string;
     boardControl: string;
+    mirrorBadge: boolean;
   }) =>
     !previousNext &&
+    mirrorBadge &&
     position === 'below' &&
     boardControl === 'wallButton' &&
     buttons.order.join() === 'mirror,angle,favorite,share,queue' &&
@@ -328,11 +334,11 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
 import { PlayDrawerSectionsSheet } from '../PlayDrawerSectionsSheet';
 
 const TENSION_PREVIEW = { supportsMirroring: true, angleAvailable: true, angle: 40, showLightbulb: true };
-function sheet(props: { onClose?: () => void } = {}) {
+function sheet(props: { onClose?: () => void; previewBoard?: typeof TENSION_PREVIEW } = {}) {
   return createElement(PlayDrawerSectionsSheet, {
     visible: true,
     onClose: props.onClose ?? vi.fn(),
-    previewBoard: TENSION_PREVIEW,
+    previewBoard: props.previewBoard ?? TENSION_PREVIEW,
   });
 }
 
@@ -364,6 +370,7 @@ beforeEach(() => {
   playerButtons.previousNext = false;
   playerButtons.position = 'below';
   playerButtons.boardControl = 'wallButton';
+  playerButtons.mirrorBadge = true;
   miniPlayer.buttons = {
     order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
     visible: { next: true, previous: true, mirror: true, favorite: false, queue: false, share: false, angle: false },
@@ -372,7 +379,9 @@ beforeEach(() => {
   deviceLayout.isTablet = false;
   deviceLayout.phoneSplit = false;
   tabChrome.miniPlayerHost = 'nativeAccessory';
-  for (const action of [miniPlayer.setVisible, miniPlayer.move, miniPlayer.restoreDefaults]) action.mockClear();
+  for (const action of [miniPlayer.setVisible, miniPlayer.move, miniPlayer.restoreDefaults]) {
+    action.mockClear();
+  }
   for (const action of [
     playerButtons.setVisible,
     playerButtons.setBoardControl,
@@ -600,6 +609,7 @@ describe('PlayDrawerSectionsSheet', () => {
     expect(position.closest('[data-list-header]')).not.toBeNull();
     expect(screen.getAllByRole('switch').map((control) => control.getAttribute('aria-label'))).toEqual([
       'mobile.settings.playerButtons.previousNext',
+      'mobile.settings.playerButtons.mirrorBadge',
       'mobile.settings.playerButtons.buttons.mirror',
       'mobile.settings.playerButtons.buttons.angle',
       'mobile.settings.playerButtons.buttons.favorite',
@@ -633,12 +643,25 @@ describe('PlayDrawerSectionsSheet', () => {
     expect(playerButtons.setPreviousNext).toHaveBeenCalledWith(true);
   });
 
+  it('offers the mirror badge switch on a board that mirrors, and flips it', () => {
+    const screen = render(sheet());
+    fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.climbDrawer.tabs.buttons' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'mobile.settings.playerButtons.mirrorBadge' }));
+    expect(playerButtons.setMirrorBadge).toHaveBeenCalledWith(false);
+  });
+
+  it('leaves the mirror badge switch out on a board that cannot mirror', () => {
+    const screen = render(sheet({ previewBoard: { ...TENSION_PREVIEW, supportsMirroring: false } }));
+    fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.climbDrawer.tabs.buttons' }));
+    expect(screen.queryByRole('switch', { name: 'mobile.settings.playerButtons.mirrorBadge' })).toBeNull();
+  });
+
   it('lists the buttons in their saved order and draws the chosen position', () => {
     playerButtons.buttons = { ...playerButtons.buttons, order: ['queue', 'mirror', 'favorite', 'share', 'angle'] };
     playerButtons.position = 'above';
     const screen = render(sheet());
     fireEvent.click(screen.getByRole('radio', { name: 'mobile.settings.climbDrawer.tabs.buttons' }));
-    expect(screen.getAllByRole('switch')[1]?.getAttribute('aria-label')).toBe(
+    expect(screen.getAllByRole('switch')[2]?.getAttribute('aria-label')).toBe(
       'mobile.settings.playerButtons.buttons.queue',
     );
     expect(screen.getByTestId('player-buttons-preview').getAttribute('data-position')).toBe('above');

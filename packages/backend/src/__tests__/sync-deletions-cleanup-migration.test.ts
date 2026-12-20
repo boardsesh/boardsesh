@@ -58,7 +58,9 @@ describe('0274/0275 drop what #6339 left in the database', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   async function inRolledBackTransaction(body: (transaction: postgres.TransactionSql) => Promise<void>) {
@@ -68,7 +70,9 @@ describe('0274/0275 drop what #6339 left in the database', () => {
         throw new RollBack();
       });
     } catch (error) {
-      if (!(error instanceof RollBack)) throw error;
+      if (!(error instanceof RollBack)) {
+        throw error;
+      }
     }
   }
 
@@ -79,7 +83,9 @@ describe('0274/0275 drop what #6339 left in the database', () => {
     await inRolledBackTransaction(async (transaction) => {
       const before = await catalogue(transaction);
 
-      for (const migrationSql of SIX_THREE_THREE_NINE) await transaction.unsafe(migrationSql);
+      for (const migrationSql of SIX_THREE_THREE_NINE) {
+        await transaction.unsafe(migrationSql);
+      }
       const installed = await catalogue(transaction);
       const added = installed.filter((item) => !before.includes(item));
       expect(installed.filter((item) => !added.includes(item))).toEqual(before);
@@ -96,14 +102,18 @@ describe('0274/0275 drop what #6339 left in the database', () => {
         ].sort(),
       );
 
-      for (const migrationSql of CLEANUP) await transaction.unsafe(migrationSql);
+      for (const migrationSql of CLEANUP) {
+        await transaction.unsafe(migrationSql);
+      }
       expect(await catalogue(transaction)).toEqual(before);
     });
   });
 
   it('leaves the write paths the triggers sat on working', async () => {
     await inRolledBackTransaction(async (transaction) => {
-      for (const migrationSql of [...SIX_THREE_THREE_NINE, ...CLEANUP]) await transaction.unsafe(migrationSql);
+      for (const migrationSql of [...SIX_THREE_THREE_NINE, ...CLEANUP]) {
+        await transaction.unsafe(migrationSql);
+      }
 
       // Unlisting a published climb no longer writes a withdrawal marker.
       await transaction`
@@ -138,7 +148,9 @@ describe('0274/0275 drop what #6339 left in the database', () => {
           throw new RollBack();
         })
         .catch((error: unknown) => {
-          if (!(error instanceof RollBack)) throw error;
+          if (!(error instanceof RollBack)) {
+            throw error;
+          }
         });
 
       // Half a second in, the lock step has been refused sync_deletions. Had it

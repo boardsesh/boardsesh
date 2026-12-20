@@ -23,7 +23,9 @@ const identifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /** Refuses every shared development/production target before connecting. */
 export function ownedCredentialProofUrl(connectionString = process.env.CREDENTIAL_WRITER_PROOF_DATABASE_URL): URL {
-  if (!connectionString) throw new Error('CREDENTIAL_WRITER_PROOF_DATABASE_URL_REQUIRED');
+  if (!connectionString) {
+    throw new Error('CREDENTIAL_WRITER_PROOF_DATABASE_URL_REQUIRED');
+  }
   const parsed = new URL(connectionString);
   const local = ['127.0.0.1', 'localhost'].includes(parsed.hostname);
   const development = parsed.port === '55480' && /^\/epic6975_credential_\d{8}$/.test(parsed.pathname);
@@ -40,8 +42,9 @@ export function ownedCredentialProofUrl(connectionString = process.env.CREDENTIA
     !parsed.password ||
     parsed.search ||
     parsed.hash
-  )
+  ) {
     throw new Error('OWNED_CREDENTIAL_PROOF_DATABASE_REQUIRED');
+  }
   return parsed;
 }
 
@@ -52,6 +55,7 @@ export async function grantOwnedCredentialWriterCapabilities(
 ) {
   if (
     ![
+      'private-registration-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -59,28 +63,42 @@ export async function grantOwnedCredentialWriterCapabilities(
       'private-native-handoff-v1',
       'private-browser-renewal-v1',
     ].includes(contract)
-  )
+  ) {
     throw new Error('OWNED_CREDENTIAL_PROOF_CONTRACT_REQUIRED');
-  const capabilities =
-    contract === 'private-browser-renewal-v1'
-      ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES
-      : contract === 'private-native-handoff-v1'
-        ? PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES
-        : contract === 'private-first-password-v1'
-          ? PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES
-          : contract === 'private-provider-v1'
-            ? PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES
-            : contract === 'private-browser-v1'
-              ? PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES
-              : PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
-  const columnCapabilities =
-    contract === 'private-browser-renewal-v1'
-      ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES
-      : contract === 'private-provider-v1' ||
-          contract === 'private-first-password-v1' ||
-          contract === 'private-native-handoff-v1'
-        ? PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES
-        : PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  }
+  const resolveCapabilities = () => {
+    if (contract === 'private-browser-renewal-v1') {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-native-handoff-v1') {
+      return PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-first-password-v1') {
+      return PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-provider-v1') {
+      return PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-browser-v1') {
+      return PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
+  };
+  const capabilities = resolveCapabilities();
+  const resolveColumnCapabilities = () => {
+    if (contract === 'private-browser-renewal-v1') {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    if (
+      contract === 'private-provider-v1' ||
+      contract === 'private-first-password-v1' ||
+      contract === 'private-native-handoff-v1'
+    ) {
+      return PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  };
+  const columnCapabilities = resolveColumnCapabilities();
   const relations = await owner<{ schema: string; name: string; kind: string; columns: string[] }[]>`
     SELECT namespace.nspname AS schema, relation.relname AS name, relation.relkind AS kind,
       ARRAY(SELECT attname FROM pg_attribute WHERE attrelid=relation.oid AND attnum>0 AND NOT attisdropped ORDER BY attnum) AS columns
@@ -92,8 +110,9 @@ export async function grantOwnedCredentialWriterCapabilities(
   const namespaces = await owner<
     { name: string }[]
   >`SELECT nspname AS name FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname<>'information_schema'`;
-  for (const namespace of namespaces)
+  for (const namespace of namespaces) {
     await owner.unsafe(`REVOKE ALL ON SCHEMA ${identifier(namespace.name)} FROM PUBLIC,boardsesh_identity_writer`);
+  }
   await owner`GRANT USAGE ON SCHEMA public TO boardsesh_identity_writer`;
   for (const relation of relations) {
     const target = `${identifier(relation.schema)}.${identifier(relation.name)}`;
@@ -102,41 +121,50 @@ export async function grantOwnedCredentialWriterCapabilities(
       continue;
     }
     await owner.unsafe(`REVOKE ALL ON TABLE ${target} FROM PUBLIC,boardsesh_identity_writer`);
-    for (const column of relation.columns)
+    for (const column of relation.columns) {
       await owner.unsafe(`REVOKE ALL (${identifier(column)}) ON TABLE ${target} FROM PUBLIC,boardsesh_identity_writer`);
+    }
   }
-  for (const [table, privileges] of Object.entries(capabilities))
+  for (const [table, privileges] of Object.entries(capabilities)) {
     await owner.unsafe(
       `GRANT ${privileges.join(',')} ON TABLE public.${identifier(table)} TO boardsesh_identity_writer`,
     );
-  for (const [table, columns] of Object.entries(columnCapabilities))
-    for (const [column, privileges] of Object.entries(columns))
+  }
+  for (const [table, columns] of Object.entries(columnCapabilities)) {
+    for (const [column, privileges] of Object.entries(columns)) {
       await owner.unsafe(
         `GRANT ${privileges.map((privilege) => `${privilege} (${identifier(column)})`).join(',')} ON TABLE public.${identifier(table)} TO boardsesh_identity_writer`,
       );
+    }
+  }
   const routines = await owner<{ signature: string }[]>`
     SELECT routine.oid::regprocedure::text AS signature FROM pg_proc routine JOIN pg_namespace namespace ON namespace.oid=routine.pronamespace
     WHERE namespace.nspname !~ '^pg_' AND namespace.nspname<>'information_schema'`;
-  for (const routine of routines)
+  for (const routine of routines) {
     await owner.unsafe(`REVOKE ALL ON ROUTINE ${routine.signature} FROM PUBLIC,boardsesh_identity_writer`);
+  }
   if (
     contract === 'private-provider-v1' ||
     contract === 'private-first-password-v1' ||
     contract === 'private-native-handoff-v1' ||
     contract === 'private-browser-renewal-v1'
-  )
+  ) {
     await owner`GRANT EXECUTE ON FUNCTION public.partner_revoke_user(text) TO boardsesh_identity_writer`;
+  }
   const owners = await owner<{ name: string }[]>`
     SELECT DISTINCT pg_get_userbyid(owner) AS name FROM (
       SELECT relation.relowner AS owner FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace WHERE namespace.nspname !~ '^pg_' AND namespace.nspname<>'information_schema'
       UNION SELECT routine.proowner FROM pg_proc routine JOIN pg_namespace namespace ON namespace.oid=routine.pronamespace WHERE namespace.nspname !~ '^pg_' AND namespace.nspname<>'information_schema'
       UNION SELECT defaclrole FROM pg_default_acl) owners`;
-  for (const ownerRole of owners)
-    for (const scope of ['', ...namespaces.map((namespace) => ` IN SCHEMA ${identifier(namespace.name)}`)])
-      for (const kind of ['TABLES', 'SEQUENCES', 'ROUTINES'])
+  for (const ownerRole of owners) {
+    for (const scope of ['', ...namespaces.map((namespace) => ` IN SCHEMA ${identifier(namespace.name)}`)]) {
+      for (const kind of ['TABLES', 'SEQUENCES', 'ROUTINES']) {
         await owner.unsafe(
           `ALTER DEFAULT PRIVILEGES FOR ROLE ${identifier(ownerRole.name)}${scope} REVOKE ALL ON ${kind} FROM PUBLIC,boardsesh_identity_writer`,
         );
+      }
+    }
+  }
 }
 
 /**
@@ -153,10 +181,11 @@ export async function ensureOwnedCredentialLogins(owner: postgres.Sql): Promise<
     const existing = await owner<
       { present: boolean }[]
     >`SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=${role}) AS present`;
-    if (!existing[0]?.present)
+    if (!existing[0]?.present) {
       await owner.unsafe(
         `CREATE ROLE ${identifier(role)} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '${password}'`,
       );
+    }
     await owner.unsafe(`ALTER ROLE ${identifier(role)} SET search_path=pg_catalog,public`);
   }
   return { writerPassword };
@@ -171,6 +200,7 @@ export async function createCredentialWriterEnvironment(
 ) {
   if (
     ![
+      'private-registration-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -178,24 +208,30 @@ export async function createCredentialWriterEnvironment(
       'private-native-handoff-v1',
       'private-browser-renewal-v1',
     ].includes(contract)
-  )
+  ) {
     throw new Error('OWNED_CREDENTIAL_PROOF_CONTRACT_REQUIRED');
+  }
   const target = ownedCredentialProofUrl();
-  if (
-    target.port === '5432' &&
-    target.pathname !==
-      (contract === 'private-provider-v1' ||
+  const resolveCredentialDatabasePath = () => {
+    if (
+      contract === 'private-registration-v1' ||
+      contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||
       contract === 'private-browser-renewal-v1'
-        ? '/epic6975_credential_ci'
-        : '/epic6975_credential_historical_ci')
-  )
+    ) {
+      return '/epic6975_credential_ci' as const;
+    }
+    return '/epic6975_credential_historical_ci' as const;
+  };
+  if (target.port === '5432' && target.pathname !== resolveCredentialDatabasePath()) {
     throw new Error('OWNED_CREDENTIAL_PROOF_PROFILE_DATABASE_MISMATCH');
+  }
   if (options.copyDatabase !== undefined) {
     // Same owned server and credentials; only the suite's own copy, never another database.
-    if (!OWNED_CREDENTIAL_PROOF_COPY.test(options.copyDatabase))
+    if (!OWNED_CREDENTIAL_PROOF_COPY.test(options.copyDatabase)) {
       throw new Error('OWNED_CREDENTIAL_PROOF_COPY_REQUIRED');
+    }
     target.pathname = `/${options.copyDatabase}`;
   }
   const databaseName = target.pathname.slice(1);
@@ -204,8 +240,9 @@ export async function createCredentialWriterEnvironment(
     const [identity] = await owner<
       { database: string; role: string }[]
     >`SELECT current_database() AS database,current_user AS role`;
-    if (identity?.database !== databaseName || identity.role !== 'postgres')
+    if (identity?.database !== databaseName || identity.role !== 'postgres') {
       throw new Error('OWNED_CREDENTIAL_PROOF_IDENTITY_MISMATCH');
+    }
     const journal = JSON.parse(
       await readFile(new URL('../../../../../../db/drizzle/meta/_journal.json', import.meta.url), 'utf8'),
     ) as { entries: { tag: string; when: number }[] };
@@ -217,19 +254,23 @@ export async function createCredentialWriterEnvironment(
         created_at: String(entry.when),
       })),
     );
-    const expected =
+    let expected: readonly { hash: string; created_at: string }[] = canonical;
+    const usesCanonicalMigrations =
+      contract === 'private-registration-v1' ||
       contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||
-      contract === 'private-browser-renewal-v1'
-        ? canonical
-        : (await readHistoricalCredentialWriterMigrations()).ledger;
+      contract === 'private-browser-renewal-v1';
+    if (!usesCanonicalMigrations) {
+      expected = (await readHistoricalCredentialWriterMigrations()).ledger;
+    }
     for (const ledger of ['public', 'drizzle']) {
       const observed = await owner.unsafe<{ hash: string; created_at: string }[]>(
         `SELECT hash,created_at::text FROM ${ledger}.__drizzle_migrations ORDER BY id`,
       );
-      if (JSON.stringify([...observed]) !== JSON.stringify(expected))
+      if (JSON.stringify([...observed]) !== JSON.stringify(expected)) {
         throw new Error('OWNED_CREDENTIAL_PROOF_MIGRATION_HISTORY_MISMATCH');
+      }
     }
     await ensureOwnedCredentialLogins(owner);
     await grantOwnedCredentialWriterCapabilities(owner, contract);

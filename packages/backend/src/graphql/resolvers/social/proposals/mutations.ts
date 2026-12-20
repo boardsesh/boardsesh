@@ -357,8 +357,12 @@ export const socialProposalMutations = {
       .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
       .limit(1);
 
-    if (!proposal) throw new Error('Proposal not found');
-    if (proposal.status !== 'open') throw new Error('Can only resolve open proposals');
+    if (!proposal) {
+      throw new Error('Proposal not found');
+    }
+    if (proposal.status !== 'open') {
+      throw new Error('Can only resolve open proposals');
+    }
 
     await requireAdminOrLeader(ctx, proposal.boardType);
     const userId = ctx.userId!;
@@ -433,8 +437,12 @@ export const socialProposalMutations = {
       .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
       .limit(1);
 
-    if (!proposal) throw new Error('Proposal not found');
-    if (proposal.status !== 'approved') throw new Error('Can only delete approved proposals');
+    if (!proposal) {
+      throw new Error('Proposal not found');
+    }
+    if (proposal.status !== 'approved') {
+      throw new Error('Can only delete approved proposals');
+    }
 
     await requireAdminOrLeader(ctx, proposal.boardType);
     const userId = ctx.userId!;

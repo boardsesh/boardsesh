@@ -98,7 +98,16 @@ describe('NextAuth cookie fetch lock', () => {
     const executionOrder: string[] = [];
     let releaseSessionRead!: () => void;
     originalFetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const requestTarget = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveRequestTarget = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const requestTarget = resolveRequestTarget();
       executionOrder.push(`${requestTarget}:start`);
       if (requestTarget === '/api/auth/session') {
         await new Promise<void>((resolve) => {
@@ -162,10 +171,15 @@ describe('NextAuth cookie fetch lock', () => {
           (_input: RequestInfo | URL, init?: RequestInit) =>
             new Promise<Response>((_resolve, reject) => {
               const signal = init?.signal;
-              if (!signal) throw new Error('Expected a bounded auth signal');
+              if (!signal) {
+                throw new Error('Expected a bounded auth signal');
+              }
               const rejectFromAbort = () => reject(signal.reason);
-              if (signal.aborted) rejectFromAbort();
-              else signal.addEventListener('abort', rejectFromAbort, { once: true });
+              if (signal.aborted) {
+                rejectFromAbort();
+              } else {
+                signal.addEventListener('abort', rejectFromAbort, { once: true });
+              }
             }),
         )
         .mockResolvedValueOnce(new Response('{}', { status: 200 }));
@@ -214,7 +228,16 @@ describe('NextAuth cookie fetch lock', () => {
     );
     vi.stubGlobal('navigator', { locks: { request: requestLock } });
     originalFetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const requestTarget = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveRequestTarget2 = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const requestTarget = resolveRequestTarget2();
       if (requestTarget === '/api/auth/session') {
         return new Response(JSON.stringify({ user: { id: 'user-1' }, authSessionId: 'login-1' }), { status: 200 });
       }

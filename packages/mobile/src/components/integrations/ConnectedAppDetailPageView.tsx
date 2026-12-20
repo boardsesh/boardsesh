@@ -28,7 +28,9 @@ export function ConnectedAppDetailPageView({
   const pageStyle = { backgroundColor: systemColors.groupedBackground };
   const cardBackground = { backgroundColor: systemColors.secondaryGroupedBackground };
   const handleDisconnect = useCallback(() => {
-    if (detail.kind === 'app') onDisconnect(detail.row);
+    if (detail.kind === 'app') {
+      onDisconnect(detail.row);
+    }
   }, [detail, onDisconnect]);
 
   if (detail.kind === 'loading') {

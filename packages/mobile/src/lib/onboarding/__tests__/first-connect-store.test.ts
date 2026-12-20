@@ -10,11 +10,15 @@ const reportErrorMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../../preference-store', () => ({
   getPreference: async (key: string) => {
-    if (storage.failReads) throw new Error('read failed');
+    if (storage.failReads) {
+      throw new Error('read failed');
+    }
     return storage.values.has(key) ? structuredClone(storage.values.get(key)) : null;
   },
   setPreference: async (key: string, value: unknown) => {
-    if (storage.failWrites) throw new Error('write failed');
+    if (storage.failWrites) {
+      throw new Error('write failed');
+    }
     storage.values.set(key, structuredClone(value));
   },
 }));

@@ -24,11 +24,15 @@ let measured: MeasuredMiniPlayerBar | null = null;
 const listeners = new Set<() => void>();
 
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function publishMeasuredMiniPlayerBar(next: MeasuredMiniPlayerBar): void {
-  if (measured?.rowWidth === next.rowWidth && measured.widthBesideName === next.widthBesideName) return;
+  if (measured?.rowWidth === next.rowWidth && measured.widthBesideName === next.widthBesideName) {
+    return;
+  }
   measured = next;
   notify();
 }

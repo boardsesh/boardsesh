@@ -1,5 +1,6 @@
 import type { SqlExecutor } from '../database';
 import type { OfflineBoardScope } from '../offline-board-key';
+import { offlineWriteReconciliationTarget, type OfflineWriteEnqueueContext } from './delivery-journal';
 
 export type PendingMutation = {
   id: number;
@@ -14,6 +15,7 @@ export type PendingMutation = {
   status: string;
   entity_key?: string | null;
   depends_on_key?: string | null;
+  delivery_id?: string | null;
 };
 
 /**
@@ -39,6 +41,8 @@ export type EnqueueResult = {
 };
 
 export type EnqueueOptions = {
+  /** Frozen enqueue evidence, durably committed with this queue entry. */
+  delivery?: OfflineWriteEnqueueContext;
   /**
    * When a DEAD-LETTERED row already owns this idempotency key, reset it to
    * `pending` and overwrite it with this write instead of dropping the write.
@@ -47,10 +51,10 @@ export type EnqueueOptions = {
    * the colliding row represents the same user intent for the same target. A
    * per-write uuid (ticks) can never collide, so it never needs this.
    *
-   * Opt in from EVERY deterministic-key call site. `setter_follows`,
-   * `playlist_follows` and `user_playlist_pins` have drainer handlers but no
-   * enqueue call site yet — whoever adds one MUST pass this, or that key
-   * inherits the favorites/follows blind spot the moment it dead-letters.
+   * Opt in from EVERY deterministic-key call site. `playlist_follows` has a
+   * drainer handler but no enqueue call site yet — whoever adds one MUST pass
+   * this, or that key inherits the favorites/follows blind spot the moment it
+   * dead-letters. (`user_playlist_pins` is queued by Save, with this set.)
    */
   reviveDeadLetter?: boolean;
   /** All authored writes for one climb share this key. */
@@ -67,18 +71,25 @@ export async function enqueue(
   idempotencyKey: string,
   options: EnqueueOptions = {},
 ): Promise<EnqueueResult> {
-  if (options.dependsOnKey === idempotencyKey) throw new Error('A queued write cannot depend on itself');
+  if (options.dependsOnKey === idempotencyKey) {
+    throw new Error('A queued write cannot depend on itself');
+  }
   const serializedPayload = JSON.stringify(payload);
   // Reference writes must wait for an offline climb too: CLIMB_NOT_FOUND is
   // otherwise treated as a deleted climb and silently acknowledged by the drain.
   // Resolve inside the INSERT/UPDATE so even callers without an enclosing
   // transaction cannot miss a climb write committed before this reference.
-  const referenceEntityKey =
-    operation === 'create' &&
-    (tableName === 'user_favorites' || tableName === 'playlist_climbs') &&
-    typeof payload.climbUuid === 'string'
-      ? climbMutationEntityKey('spray', payload.climbUuid)
-      : null;
+  const resolveReferenceEntityKey = () => {
+    if (
+      operation === 'create' &&
+      (tableName === 'user_favorites' || tableName === 'playlist_climbs') &&
+      typeof payload.climbUuid === 'string'
+    ) {
+      return climbMutationEntityKey('spray', payload.climbUuid);
+    }
+    return null;
+  };
+  const referenceEntityKey = resolveReferenceEntityKey();
   const dependencySql = referenceEntityKey
     ? `COALESCE(?, (SELECT idempotency_key FROM pending_mutations
          WHERE table_name = 'board_climbs' AND entity_key = ? ORDER BY id DESC LIMIT 1))`
@@ -86,15 +97,36 @@ export async function enqueue(
   const dependencyParams = referenceEntityKey
     ? [options.dependsOnKey ?? null, referenceEntityKey]
     : [options.dependsOnKey ?? null];
-  const result = await db.runAsync(
-    `INSERT OR IGNORE INTO pending_mutations (table_name, operation, payload, idempotency_key, entity_key, depends_on_key)
-     VALUES (?, ?, ?, ?, ?, ${dependencySql})`,
-    [tableName, operation, serializedPayload, idempotencyKey, options.entityKey ?? null, ...dependencyParams],
-  );
+  const delivery = options.delivery;
+  const result = delivery
+    ? await db.runAsync(
+        `INSERT OR IGNORE INTO pending_mutations
+         (table_name, operation, payload, idempotency_key, entity_key, depends_on_key,
+          delivery_id, delivery_context, delivery_target)
+         VALUES (?, ?, ?, ?, ?, ${dependencySql}, ?, ?, ?)`,
+        [
+          tableName,
+          operation,
+          serializedPayload,
+          idempotencyKey,
+          options.entityKey ?? null,
+          ...dependencyParams,
+          delivery.deliveryId,
+          JSON.stringify(delivery),
+          JSON.stringify(offlineWriteReconciliationTarget(tableName, operation, payload, idempotencyKey)),
+        ],
+      )
+    : await db.runAsync(
+        `INSERT OR IGNORE INTO pending_mutations (table_name, operation, payload, idempotency_key, entity_key, depends_on_key)
+         VALUES (?, ?, ?, ?, ?, ${dependencySql})`,
+        [tableName, operation, serializedPayload, idempotencyKey, options.entityKey ?? null, ...dependencyParams],
+      );
   // Anything other than an explicit `changes: 0` counts as inserted. A driver
   // (or test double) that doesn't report `changes` degrades to losing the
   // suppression signal rather than inventing a data-loss report for every write.
-  if (result?.changes !== 0) return { inserted: true, revived: false, existingStatus: null };
+  if (result?.changes !== 0) {
+    return { inserted: true, revived: false, existingStatus: null };
+  }
 
   // Only the suppressed path pays for the extra lookup: a single indexed hit on
   // the UNIQUE column, inside the transaction the caller already opened.
@@ -161,7 +193,9 @@ export async function getLatestClimbMutationKey(
 
 /** User-requested cache removal must never remove the only editable copy of a queued climb. */
 export async function hasPendingClimbWritesForScope(db: SqlExecutor, scope: OfflineBoardScope): Promise<boolean> {
-  if (scope.boardType !== 'spray') return false;
+  if (scope.boardType !== 'spray') {
+    return false;
+  }
   const mutation = await db.getFirstAsync<{ found: number }>(
     `SELECT 1 AS found FROM board_climbs climb JOIN pending_mutations mutation
        ON mutation.entity_key = 'climb:' || climb.board_type || ':' || climb.uuid
@@ -307,6 +341,15 @@ export async function supersedePendingSessionWorkouts(
   revision: number,
 ): Promise<{ newerPending: boolean }> {
   await db.runAsync(
+    `UPDATE offline_write_delivery_journal SET state = 'superseded', revision = revision + 1,
+       observed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE mutation_id IN (SELECT id FROM pending_mutations
+       WHERE table_name = 'session_workouts' AND status IN ('pending', 'dead_letter')
+         AND json_extract(payload, '$.sessionId') = ?
+         AND CAST(json_extract(payload, '$.revision') AS INTEGER) < ?)`,
+    [sessionId, revision],
+  );
+  await db.runAsync(
     `DELETE FROM pending_mutations
      WHERE table_name = 'session_workouts' AND status IN ('pending', 'dead_letter')
        AND json_extract(payload, '$.sessionId') = ?
@@ -431,7 +474,9 @@ export async function discardDeadLetter(db: SqlExecutor, id: number): Promise<vo
        WHERE parent.id = ? AND parent.status = 'dead_letter' LIMIT 1`,
       [id],
     );
-    if (dependency) throw new Error('Retry or repair this climb before discarding the writes that depend on it');
+    if (dependency) {
+      throw new Error('Retry or repair this climb before discarding the writes that depend on it');
+    }
   }
 }
 

@@ -111,7 +111,9 @@ const climbWith = (uuid: string) => ({ uuid }) as unknown as Climb;
 /** Deliver a playback event to every active playback-event listener. */
 function emitPlayback(event: PlaybackStateChangedEvent) {
   act(() => {
-    for (const listener of mocks.playbackEventListeners) listener(event);
+    for (const listener of mocks.playbackEventListeners) {
+      listener(event);
+    }
   });
 }
 
@@ -196,7 +198,16 @@ function setEngineSpeed(speed: number) {
 function pushEngineFrame(frame: string, isAnimatable: boolean = frame !== '') {
   mocks.playback.currentFrameString = frame;
   mocks.playback.isAnimatable = isAnimatable;
-  mocks.playback.frameCount = isAnimatable ? 3 : frame === '' ? 0 : 1;
+  const resolveExpectedFrameCount = () => {
+    if (isAnimatable) {
+      return 3 as const;
+    }
+    if (frame === '') {
+      return 0 as const;
+    }
+    return 1 as const;
+  };
+  mocks.playback.frameCount = resolveExpectedFrameCount();
 }
 
 /** Push a new current frame and rerender so the BLE effect re-evaluates. */

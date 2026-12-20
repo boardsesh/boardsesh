@@ -25,7 +25,9 @@ export async function getRecentBetaLinks(limit = 20): Promise<RecentBetaLinkRow[
     );
     return result.recentBetaLinks;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) throw error;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      throw error;
+    }
     return [];
   }
 }

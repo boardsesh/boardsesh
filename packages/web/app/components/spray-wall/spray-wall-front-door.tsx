@@ -13,6 +13,7 @@ import { BOARD_FIELD_COLORS } from '@boardsesh/board-look';
 import { resolveSprayWallDrawing, type SprayWallArtChoice } from '@/app/lib/spray/spray-climb-view';
 import type { SprayWallPageData } from '@/app/lib/spray/spray-wall-render-data.server';
 import { themeTokens } from '@/app/theme/theme-config';
+import { frontDoorTitleSx } from '@/app/components/climb-front-door/front-door-heading-sx';
 
 type SprayWallFrontDoorProps = {
   wallData: SprayWallPageData;
@@ -74,7 +75,7 @@ const haveAppTextSx = { color: 'var(--neutral-400)' };
  * "Already have Boardsesh?" row with the Open link (the scheme link, which
  * keeps `?wall=`). A scheme link with no app behind it is an error page, so it
  * must not be the first thing a climber taps. The scan itself is counted by
- * `BoardQrLandingTracker` on the page.
+ * `QrLandingTracker` on the page.
  */
 export default async function SprayWallFrontDoor({
   wallData,
@@ -101,7 +102,7 @@ export default async function SprayWallFrontDoor({
 
   return (
     <Box component="main" sx={containerSx}>
-      <Typography variant="h1" sx={{ fontSize: '1.75rem', fontWeight: themeTokens.typography.fontWeight.bold, mb: 1 }}>
+      <Typography variant="h1" sx={{ ...frontDoorTitleSx, fontSize: '1.75rem', mb: 1 }}>
         {wallName}
       </Typography>
 
@@ -131,7 +132,7 @@ export default async function SprayWallFrontDoor({
           helperText={t('spray.wall.install.helper')}
           labels={storeButtonLabels}
           appearance="brand"
-          qrLanding
+          qrLanding="board"
         />
         <SprayWallScanAgainNote text={t('spray.wall.install.scanAgain')} />
         <Box sx={haveAppRowSx}>

@@ -31,9 +31,13 @@ export async function forgetDeletedSprayWall(
   clearSprayWallPrivateCaches(wall.layoutId);
   const scope = { boardType: 'spray', layoutId: wall.layoutId, sizeId: wall.layoutId };
   const scopeKey = offlineBoardKey(scope);
-  if (!getSetting('syncEnabledBoards').includes(scopeKey)) return;
+  if (!getSetting('syncEnabledBoards').includes(scopeKey)) {
+    return;
+  }
   setOfflineBoardEnabled(scope, false);
   forgetOfflineBoardScope(scope);
   forgetDownloadTrigger(scopeKey);
-  if (db) await reportAbandonedDownloadOnDisable(db, scopeKey);
+  if (db) {
+    await reportAbandonedDownloadOnDisable(db, scopeKey);
+  }
 }

@@ -1,3 +1,4 @@
+import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import { CATALOGUE_BOARD_TYPES } from '@boardsesh/board-constants';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
@@ -114,10 +115,18 @@ export type DirectoryQuery = Omit<GymBoardFilter, 'boardTypes'> & {
   radiusKm: number | null;
   /** 1-based. */
   page: number;
+  /**
+   * `?claim=1`: someone came to find their own gym and claim it. Result cards
+   * carry a Claim this gym button, and the param rides every link and form on
+   * the page so a search or a page turn keeps it.
+   */
+  claimMode?: boolean;
 };
 
 function firstValue(raw: string | string[] | undefined): string | undefined {
-  if (Array.isArray(raw)) return raw[0];
+  if (Array.isArray(raw)) {
+    return raw[0];
+  }
   return raw;
 }
 
@@ -125,15 +134,21 @@ function firstValue(raw: string | string[] | undefined): string | undefined {
 const COORDINATE_DECIMALS = 3;
 
 function roundCoordinate(value: number | null): number | null {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   const factor = 10 ** COORDINATE_DECIMALS;
   return Math.round(value * factor) / factor;
 }
 
 function parseFiniteNumber(raw: string | undefined): number | null {
-  if (raw === undefined) return null;
+  if (raw === undefined) {
+    return null;
+  }
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -146,7 +161,11 @@ function parseFiniteNumber(raw: string | undefined): number | null {
  * here so the page renders its clean default instead of the backend deciding
  * what a nonsense filter means.
  */
-export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: DirectorySearchParams): DirectoryQuery {
+export function parseDirectoryQuery(
+  facet: DirectoryFacet,
+  searchParams: DirectorySearchParams,
+  visibilityFlags: BoardVisibilityFlags = {},
+): DirectoryQuery {
   const query = (firstValue(searchParams.q) ?? '').trim().slice(0, MAX_QUERY_LENGTH);
 
   // The whole board half — types, layouts, sizes, angles — comes from the shared
@@ -156,9 +175,13 @@ export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: Directo
   // `/gyms/kilter?boardType=tension` render Tension gyms under a Kilter h1, and
   // locking it is also what unlocks the layout tier on `/gyms/kilter` with no
   // query param at all (one board type, which is what layouts need).
-  const boardFilter = parseGymBoardFilter(
+  const requestedBoardFilter = parseGymBoardFilter(
     searchParams,
     facet === 'all' ? {} : { lockedBoardTypes: [facet as BoardName] },
+  );
+  const boardFilter = setBoardTypesFilter(
+    requestedBoardFilter,
+    (requestedBoardFilter.boardTypes ?? []).filter((boardType) => isBoardTypeVisible(boardType, visibilityFlags)),
   );
 
   const latitude = parseFiniteNumber(firstValue(searchParams.lat));
@@ -198,6 +221,8 @@ export function parseDirectoryQuery(facet: DirectoryFacet, searchParams: Directo
     longitude: hasValidOrigin ? roundCoordinate(longitude) : null,
     radiusKm,
     page,
+    // Only the exact scalar, like the gym page's `?claim=1`.
+    ...(searchParams.claim === '1' ? { claimMode: true } : {}),
   };
 }
 
@@ -220,7 +245,9 @@ export function buildDirectoryHref(facet: DirectoryFacet, query: DirectoryQuery,
   // query-borne on every route, because a facet route pins the TYPE, not the wall.
   appendGymBoardFilterParams(params, query, { omitBoardTypes: facet !== 'all' });
   if (query.latitude !== null && query.longitude !== null) {
-    if (query.place) params.set('place', query.place);
+    if (query.place) {
+      params.set('place', query.place);
+    }
     params.set('lat', String(query.latitude));
     params.set('lng', String(query.longitude));
     if (query.radiusKm !== null) {
@@ -229,6 +256,9 @@ export function buildDirectoryHref(facet: DirectoryFacet, query: DirectoryQuery,
   }
   if (page > 1) {
     params.set('page', String(page));
+  }
+  if (query.claimMode) {
+    params.set('claim', '1');
   }
 
   const search = params.toString();
@@ -388,7 +418,9 @@ export function distanceKm(
  * A window rather than every page: 200 numbered links is a crawl budget bonfire.
  */
 export function paginationWindow(currentPage: number, totalPages: number, windowSize = 5): number[] {
-  if (totalPages <= 1) return [];
+  if (totalPages <= 1) {
+    return [];
+  }
   const half = Math.floor(windowSize / 2);
   let start = Math.max(1, currentPage - half);
   const end = Math.min(totalPages, start + windowSize - 1);

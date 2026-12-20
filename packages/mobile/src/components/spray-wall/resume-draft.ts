@@ -174,8 +174,12 @@ export function planUploadRetry(
 ): UploadRetryPlan {
   // A first attempt has nothing to reconcile against, and paying for a query
   // before every upload would slow the common path down for nothing.
-  if (attempts <= 0) return { action: 'upload' };
-  if (!existing) return { action: 'blocked' };
+  if (attempts <= 0) {
+    return { action: 'upload' };
+  }
+  if (!existing) {
+    return { action: 'blocked' };
+  }
   const target = resumeTargetFor(existing, existing.versions ?? []);
   if (target.at === 'review') {
     return { action: 'adopt', draft: target.draft, savedHoldCount: target.savedHoldCount };
@@ -223,19 +227,33 @@ export type DetailsSourceWall = {
 export function detailsSeedFromWall(wall: DetailsSourceWall): SprayWallDetailsSeed {
   const board = wall.board ?? null;
   const seed: SprayWallDetailsSeed = {};
-  if (!board) return seed;
-  if (board.name != null) seed.name = board.name;
-  if (board.angle != null && Number.isFinite(board.angle)) seed.angle = board.angle;
+  if (!board) {
+    return seed;
+  }
+  if (board.name != null) {
+    seed.name = board.name;
+  }
+  if (board.angle != null && Number.isFinite(board.angle)) {
+    seed.angle = board.angle;
+  }
   const visibility = wall.pendingVisibility ?? null;
   if (visibility) {
     seed.isPublic = visibility.isPublic;
     seed.isUnlisted = visibility.isUnlisted;
   } else {
-    if (board.isPublic != null) seed.isPublic = board.isPublic;
-    if (board.isUnlisted != null) seed.isUnlisted = board.isUnlisted;
+    if (board.isPublic != null) {
+      seed.isPublic = board.isPublic;
+    }
+    if (board.isUnlisted != null) {
+      seed.isUnlisted = board.isUnlisted;
+    }
   }
-  if (board.hideLocation != null) seed.hideLocation = board.hideLocation;
-  if (board.locationName !== undefined) seed.locationName = board.locationName ?? '';
+  if (board.hideLocation != null) {
+    seed.hideLocation = board.hideLocation;
+  }
+  if (board.locationName !== undefined) {
+    seed.locationName = board.locationName ?? '';
+  }
   if (board.latitude !== undefined || board.longitude !== undefined) {
     seed.coords =
       board.latitude != null && board.longitude != null

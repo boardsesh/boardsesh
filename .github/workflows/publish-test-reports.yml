@@ -67,10 +67,35 @@ jobs:
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
               ...context.repo, run_id: run.id, per_page: 100,
             });
-            if (!artifacts.some((artifact) => !artifact.expired && artifact.name.startsWith('test-results-'))) {
+            // A retry can leave multiple artifacts with the same shard name.
+            // IDs are not chronological; select by creation time across ALL
+            // attempts, retaining shards whose successful jobs were not rerun.
+            const latestByName = new Map();
+            for (const artifact of artifacts.filter((entry) => entry.name.startsWith('test-results-'))) {
+              const timestamp = artifact.created_at;
+              const createdAt = Date.parse(timestamp);
+              if (!Number.isSafeInteger(artifact.id) || artifact.id <= 0 ||
+                  typeof timestamp !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(timestamp) ||
+                  !Number.isFinite(createdAt) || new Date(createdAt).toISOString() !== timestamp.replace('Z', '.000Z')) {
+                throw new Error('Invalid test artifact metadata');
+              }
+              const previous = latestByName.get(artifact.name);
+              if (!previous || createdAt > previous.createdAt) {
+                latestByName.set(artifact.name, { artifact, createdAt, ambiguous: false });
+              } else if (createdAt === previous.createdAt && artifact.id !== previous.artifact.id) {
+                previous.ambiguous = true;
+              }
+            }
+            if (latestByName.size === 0) {
               core.notice('No test results were uploaded; nothing to publish.');
               return;
             }
+            const selected = [...latestByName.values()].sort((first, second) =>
+              first.artifact.name.localeCompare(second.artifact.name));
+            if (selected.some((entry) => entry.ambiguous)) throw new Error('Ambiguous newest test artifacts');
+            // Never fall back to an older passing report or omit a shard.
+            if (selected.some((entry) => entry.artifact.expired)) throw new Error('Newest test artifact expired');
+            core.setOutput('artifact-ids', selected.map((entry) => entry.artifact.id).join(','));
             core.setOutput('pr-number', matching[0].number);
 
       # The reporter lists tracked files for annotations. Check out the trusted
@@ -83,13 +108,13 @@ jobs:
 
       - name: Download all test results from CI
         if: steps.inspect.outputs.pr-number != ''
-        uses: actions/download-artifact@v4
-        with:
-          pattern: test-results-*
-          path: ${{ runner.temp }}/ci-test-results
-          merge-multiple: true
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
+        # download-artifact's toolkit filters duplicate names by numeric ID
+        # BEFORE applying artifact-ids, which can omit our newer, lower-ID retry.
+        # The trusted helper downloads exactly these REST IDs and only reads XML.
+        env:
+          ARTIFACT_IDS: ${{ steps.inspect.outputs.artifact-ids }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci-test-artifacts.py
 
       - name: Recheck the PR head before publishing
         if: steps.inspect.outputs.pr-number != ''

@@ -96,6 +96,7 @@ function fakeBackend() {
         result = { myControllers: state.controllers };
         break;
       case 'ProvisionSerials':
+        assert.ok(variables.input.length <= 20);
         result = {
           observedBoardSerialMatches: variables.input.map((entry) => ({
             ...entry,
@@ -183,7 +184,7 @@ test('dry run reads the live schema/catalog and plans exact configs without writ
   assert.equal(result.mode, 'dry-run');
   assert.deepEqual(
     result.boards.map((board) => board.serialNumber),
-    ['99000001', '99000002', '99000003'],
+    ['99000001', '99000002', '99000003', '020099000004'],
   );
   assert.deepEqual(
     result.boards.map(({ serialNumber, uuid: boardUuid, ...board }) => board),
@@ -225,7 +226,7 @@ test('apply is idempotent, stores only the device key privately, and generates a
   assert.equal(first.gym.slug, GYM_SLUG);
   assert.equal(state.gyms.length, 1);
   assert.equal(state.controllers.length, 1);
-  assert.equal(state.boards.length, 3);
+  assert.equal(state.boards.length, 4);
   const privateState = JSON.parse(await readFile(options.out, 'utf8'));
   assert.equal((await stat(options.out)).mode & 0o777, 0o600);
   assert.equal(privateState.apiKey.length, 64);
@@ -260,7 +261,7 @@ test('occupied serials, including geometry-only private candidates, choose unuse
   const result = await provisionQaGym({ ...options, apply: true });
   assert.deepEqual(
     result.boards.map((board) => board.serialNumber),
-    ['99000004', '99000002', '99000003'],
+    ['99000004', '99000002', '99000003', '020099000004'],
   );
   assert.equal(state.boards[0], unrelated);
   assert.equal(unrelated.gymUuid, undefined);
@@ -296,7 +297,7 @@ test('a partial apply resumes its existing gym without duplicating registration 
   const result = await provisionQaGym({ ...options, apply: true });
   assert.equal(result.gym.uuid, state.gyms[0].uuid);
   assert.equal(state.gyms.length, 1);
-  assert.equal(state.boards.length, 3);
+  assert.equal(state.boards.length, 4);
   assert.equal(state.controllers.length, 1);
 });
 
@@ -369,4 +370,18 @@ test('does not overwrite an unrelated header and never logs a token supplied as 
   assert.equal(overlap.status, 1);
   assert.ok(overlap.stderr.includes('cannot also be an output'));
   assert.equal(await readFile(options.resultFile, 'utf8'), token);
+});
+
+test('adds Quantum to an existing three-board gym while preserving the controller and serials', async (context) => {
+  const { options, state } = await setup(context);
+  await provisionQaGym({ ...options, apply: true });
+  state.boards.pop();
+  const original = structuredClone(state.boards);
+  const controller = state.controllers[0];
+  const start = state.mutations.length;
+  await provisionQaGym({ ...options, apply: true });
+  assert.deepEqual(state.boards.slice(0, 3), original);
+  assert.equal(state.controllers[0], controller);
+  assert.equal(state.mutations.length, start + 1);
+  assert.equal(state.boards[3].serialNumber, '020099000004');
 });

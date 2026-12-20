@@ -43,7 +43,9 @@ export function gymVisibleCondition(
     eq(gym.isPublic, true),
     discovery ? eq(gym.isListed ?? dbSchema.gyms.isListed, true) : undefined,
   )!;
-  if (!viewerId) return publicVisibility;
+  if (!viewerId) {
+    return publicVisibility;
+  }
   const member = alias(dbSchema.gymMembers, 'gym_visibility_member');
   const role = alias(dbSchema.communityRoles, 'gym_visibility_role');
   const board = alias(dbSchema.userBoards, 'gym_visibility_board');

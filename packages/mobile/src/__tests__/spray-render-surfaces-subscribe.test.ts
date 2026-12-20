@@ -37,6 +37,10 @@ const EXEMPT: Record<string, string> = {
   'src/lib/board-details.ts': 'Defines it. Already folds `sprayCacheToken` into its own memo key.',
   'src/lib/background-image-cache.ts': 'Not React. Called from the render hook, which subscribes for it.',
   'src/lib/create-board-holds.ts': 'Not React. Calls `ensureSprayWallLoaded` itself and keys its memo on the token.',
+  'src/lib/use-board-render-data.ts':
+    'The shared reactive boundary. Subscribes with useSyncExternalStore through subscribeBoardGeometry and loads through the source adapter; its runtime arrival/replacement/removal tests cover spray and downloaded geometry.',
+  'src/lib/playlists/cover-climb-lights.ts':
+    'Not React. Its one caller, the grade cover, asks only once `useCoverBoardReady` (which subscribes) says the board is here, and a missing board is never cached.',
   'src/lib/playlists/playlist-climb-render-board.ts':
     'Not React. Calls `ensureSprayWallLoaded` itself and keys its memo on the token.',
   'src/hooks/use-native-climb-render.ts':
@@ -49,7 +53,9 @@ const EXEMPT: Record<string, string> = {
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') {
+      continue;
+    }
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walk(full, files);
@@ -78,14 +84,22 @@ describe('spray render surfaces', () => {
     for (const root of SOURCE_ROOTS) {
       for (const file of walk(root)) {
         const source = readFileSync(file, 'utf8');
-        if (!IMPORTS_RENDER_DATA.test(source)) continue;
+        if (!IMPORTS_RENDER_DATA.test(source)) {
+          continue;
+        }
 
         const relative = repoRelative(file);
         // Isolated stories render supplied geometry; they neither load nor follow
         // the signed-in user's spray registry. Keep every production surface checked.
-        if (relative.startsWith('src/dev/') || relative.endsWith('.stories.tsx')) continue;
-        if (relative in EXEMPT) continue;
-        if (source.includes('useSprayWallToken')) continue;
+        if (relative.startsWith('src/dev/') || relative.endsWith('.stories.tsx')) {
+          continue;
+        }
+        if (relative in EXEMPT) {
+          continue;
+        }
+        if (source.includes('useSprayWallToken')) {
+          continue;
+        }
 
         offenders.push(relative);
       }

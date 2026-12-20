@@ -17,7 +17,9 @@ function repository(contents: Record<string, string>): { cwd: string; files: str
 }
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('documentation references', () => {
@@ -261,7 +263,9 @@ describe('documentation references', () => {
           ? {}
           : { [destination]: failure === 'missing anchor' ? '# Other' : '# Existing' }),
       });
-      if (failure === 'untracked file') checkout.files = checkout.files.filter((source) => source !== destination);
+      if (failure === 'untracked file') {
+        checkout.files = checkout.files.filter((source) => source !== destination);
+      }
       const reasons = {
         'missing file': `missing file ${destination}`,
         'untracked file': `file absent from repository inventory: ${destination}`,
@@ -308,6 +312,11 @@ describe('documentation references', () => {
       'custom',
     ]);
     expect(withoutCodeBlocks(markdown).split('\n')).toHaveLength(markdown.split('\n').length);
+  });
+
+  it('reads a Fumadocs [#id] heading as that ID only', () => {
+    const markdown = '## Claims approved straight away [#auto]\n## Hello\n### Hello [#hello-again]\n## Hello';
+    expect([...markdownAnchors(markdown)]).toEqual(['auto', 'hello', 'hello-again', 'hello-1']);
   });
 
   it('validates HTML IDs, encoded Unicode fragments, and balanced-parenthesis filenames', () => {

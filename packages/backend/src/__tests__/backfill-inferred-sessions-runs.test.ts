@@ -3,7 +3,7 @@ import { SESSION_GAP_MS, expandReconciliationWindow } from '@boardsesh/session-i
 import { reconciliationStartTimestamps, parseArgs, runBackfill } from '../scripts/backfill-inferred-sessions';
 import { db } from '../db/client';
 import { logger } from '../utils/logger';
-import { parseClimbedAt } from '../services/inferred-sessions/timestamps';
+import { parseClimbedAt } from '@boardsesh/db/queries/sessions/inferred';
 
 const HOUR = 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -92,6 +92,8 @@ describe('backfill safety', () => {
     ['--apply', '--apply'],
     ['--user', 'u', '--limit', '1'],
     ['--user', 'u', '--resume-from', 'v'],
+    ['--allow-safe-merges'], // Inventory never removes anything, so the flag would be silently ignored.
+    ['--apply', '--allow-safe-merges', '--allow-safe-merges'],
   ])('rejects unsafe arguments %j', (...args: string[]) => {
     expect(() => parseArgs(args)).toThrow();
   });
@@ -104,7 +106,10 @@ describe('backfill safety', () => {
       simulate: true,
       apply: false,
       delayMs: 50,
+      allowSafeMerges: false,
     });
+    expect(parseArgs(['--simulate', '--allow-safe-merges']).allowSafeMerges).toBe(true);
+    expect(parseArgs(['--apply', '--allow-safe-merges']).allowSafeMerges).toBe(true);
   });
 
   it('parses database timestamps as UTC regardless of the host timezone', () => {

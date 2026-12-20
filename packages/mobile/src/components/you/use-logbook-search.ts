@@ -16,8 +16,9 @@ import { loadLogbookPrefs, saveLogbookPrefs } from '../../lib/logbook-prefs-stor
  * screen's `ClimbSearchProvider` but as a hook (single consumer, no context).
  *
  * On your own logbook filters + sort persist across app restarts
- * (AsyncStorage); on someone else's they last the visit (`persist: false`).
- * The climb-name term is transient and is never persisted.
+ * (AsyncStorage); on someone else's, and on a Logbook screen opened with a
+ * scope (`initialFilters`), they last the visit. The climb-name term is
+ * transient and is never persisted.
  */
 export type LogbookSearchState = {
   filters: LogbookFilterState;
@@ -92,26 +93,38 @@ export type UseLogbookSearchOptions = {
    * mid-life switch could save defaults over the stored prefs before they load.
    */
   persist?: boolean;
+  /**
+   * Fields set over the defaults at mount: the scope the Logbook screen was
+   * opened with (its route params). A scoped visit never loads or saves prefs,
+   * whatever `persist` says, so opening the Logbook on December leaves the
+   * climber's saved filters as they were. Read once at mount, like `persist`.
+   */
+  initialFilters?: Partial<LogbookFilterState> | null;
 };
 
-export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {}): UseLogbookSearch {
-  const [persistOnMount] = useState(persist);
+export function useLogbookSearch({ persist = true, initialFilters }: UseLogbookSearchOptions = {}): UseLogbookSearch {
+  const [persistOnMount] = useState(persist && !initialFilters);
   // Session-only state has nothing to load, so it opens the feed at once.
-  const [state, dispatch] = useReducer(reducer, persistOnMount, (persisting) => ({
+  const [state, dispatch] = useReducer(reducer, initialFilters, (scope) => ({
     ...DEFAULT_STATE,
-    hydrated: !persisting,
+    filters: scope ? { ...DEFAULT_LOGBOOK_FILTERS, ...scope } : DEFAULT_LOGBOOK_FILTERS,
+    hydrated: !persistOnMount,
   }));
 
   // Hydrate persisted filter/sort once on mount. The feed waits on `hydrated`
-  // (see LogbookTab) so it fetches once with the restored prefs, not twice.
+  // (see use-logbook-feed.ts) so it fetches once with the restored prefs, not twice.
   useEffect(() => {
-    if (!persistOnMount) return;
+    if (!persistOnMount) {
+      return;
+    }
     let cancelled = false;
     // Always complete hydration — even if loading throws (storage unavailable) —
     // so the feed, which is gated on `hydrated`, never stays stuck disabled.
     void loadLogbookPrefs()
       .then((prefs) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         dispatch({
           type: 'hydrate',
           filters: prefs?.filters ?? DEFAULT_LOGBOOK_FILTERS,
@@ -119,7 +132,9 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
         });
       })
       .catch(() => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         dispatch({ type: 'hydrate', filters: DEFAULT_LOGBOOK_FILTERS, sort: DEFAULT_LOGBOOK_SORT });
       });
     return () => {
@@ -129,7 +144,9 @@ export function useLogbookSearch({ persist = true }: UseLogbookSearchOptions = {
 
   // Persist filter/sort across restarts once hydrated (the name stays transient).
   useEffect(() => {
-    if (!persistOnMount || !state.hydrated) return;
+    if (!persistOnMount || !state.hydrated) {
+      return;
+    }
     void saveLogbookPrefs({ filters: state.filters, sort: state.sort });
   }, [persistOnMount, state.hydrated, state.filters, state.sort]);
 

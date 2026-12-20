@@ -20,14 +20,20 @@ const clampGrade = (grade: number, grades: GeneratorGradeScale): number => {
 };
 
 const getTargetGradeIndex = (targetGrade: number, grades: GeneratorGradeScale): number => {
-  if (grades.length === 0) return -1;
+  if (grades.length === 0) {
+    return -1;
+  }
   const targetIndex = grades.findIndex((grade) => grade.difficulty_id >= targetGrade);
   return targetIndex >= 0 ? targetIndex : grades.length - 1;
 };
 
 const getPyramidGrade = (targetGrade: number, distanceFromPeak: number, grades: GeneratorGradeScale): number => {
-  if (distanceFromPeak === 0) return targetGrade;
-  if (grades.length === 0) return targetGrade - distanceFromPeak;
+  if (distanceFromPeak === 0) {
+    return targetGrade;
+  }
+  if (grades.length === 0) {
+    return targetGrade - distanceFromPeak;
+  }
   const targetIndex = getTargetGradeIndex(targetGrade, grades);
   const gradeIndex = Math.max(0, targetIndex - distanceFromPeak);
   return grades[gradeIndex].difficulty_id;
@@ -50,7 +56,9 @@ export const generateWarmUp = (
   // future boards may skip values entirely). Walking the array keeps the
   // warm-up grounded in the real grade table.
   const targetIndex = grades.findIndex((grade) => grade.difficulty_id >= targetGrade);
-  if (targetIndex < 0) return [];
+  if (targetIndex < 0) {
+    return [];
+  }
 
   const startIndex = Math.max(0, targetIndex - config.grades);
   const warmUpGrades = targetIndex === 0 ? [{ difficulty_id: targetGrade }] : grades.slice(startIndex, targetIndex);
@@ -74,12 +82,41 @@ export const generateWarmUp = (
   return slots;
 };
 
+/**
+ * The grade a workout opens on, the one its warm-up ramps up to: its first
+ * climb, so the warm-up stays below where the workout starts (a ladder's first
+ * step, a pyramid's base, a descending ladder's top). Volume's spread comes in
+ * random order, so it opens on its target grade.
+ */
+export const openingGrade = (options: GeneratorOptions, mainSlots: readonly PlannedClimbSlot[]): number =>
+  options.type === 'volume' ? options.targetGrade : (mainSlots[0]?.grade ?? options.targetGrade);
+
+/** `openingGrade` for a workout's options alone, for a label that has no plan at hand. */
+export const planOpeningGrade = (options: GeneratorOptions, grades: GeneratorGradeScale): number =>
+  options.type === 'volume'
+    ? options.targetGrade
+    : openingGrade(options, generateWorkoutPlan({ ...options, warmUp: 'none' }, grades));
+
+/** `mainSlots` behind the warm-up `options.warmUp` asks for, every index (and repeat twin) shifted past it. */
+const withWarmUp = (
+  options: GeneratorOptions,
+  mainSlots: readonly PlannedClimbSlot[],
+  grades: GeneratorGradeScale,
+): PlannedClimbSlot[] => {
+  const warmUp = generateWarmUp(openingGrade(options, mainSlots), options.warmUp, grades);
+  const offset = warmUp.length;
+  const shifted = mainSlots.map((slot) => {
+    const moved: PlannedClimbSlot = { ...slot, index: slot.index + offset };
+    if (slot.repeatOfIndex !== undefined) {
+      moved.repeatOfIndex = slot.repeatOfIndex + offset;
+    }
+    return moved;
+  });
+  return [...warmUp, ...shifted];
+};
+
 export const generateVolumePlan = (options: VolumeOptions, grades: GeneratorGradeScale): PlannedClimbSlot[] => {
   const slots: PlannedClimbSlot[] = [];
-
-  slots.push(...generateWarmUp(options.targetGrade, options.warmUp, grades));
-
-  const mainStartIndex = slots.length;
 
   for (let i = 0; i < options.mainSetClimbs; i++) {
     let grade: number;
@@ -93,19 +130,15 @@ export const generateVolumePlan = (options: VolumeOptions, grades: GeneratorGrad
     slots.push({
       grade,
       section: 'main',
-      index: mainStartIndex + i,
+      index: i,
     });
   }
 
-  return slots;
+  return withWarmUp(options, slots, grades);
 };
 
 export const generatePyramidPlan = (options: PyramidOptions, grades: GeneratorGradeScale): PlannedClimbSlot[] => {
   const slots: PlannedClimbSlot[] = [];
-
-  const warmUpSlots = generateWarmUp(options.targetGrade, options.warmUp, grades);
-  slots.push(...warmUpSlots);
-
   const stepCount = Math.max(0, options.numberOfSteps);
   const climbsPerStep = Math.max(0, options.climbsPerStep);
   const center = (stepCount - 1) / 2;
@@ -116,7 +149,16 @@ export const generatePyramidPlan = (options: PyramidOptions, grades: GeneratorGr
   for (let step = 0; step < stepCount; step++) {
     const distanceFromPeak = Math.floor(Math.abs(step - center));
     const grade = getPyramidGrade(options.targetGrade, distanceFromPeak, grades);
-    const section = distanceFromPeak === 0 ? 'peak' : step < center ? 'increasing' : 'decreasing';
+    const resolveSection = () => {
+      if (distanceFromPeak === 0) {
+        return 'peak' as const;
+      }
+      if (step < center) {
+        return 'increasing' as const;
+      }
+      return 'decreasing' as const;
+    };
+    const section = resolveSection();
     firstIndexOfStep.push(currentIndex);
 
     for (let climb = 0; climb < climbsPerStep; climb++) {
@@ -133,15 +175,11 @@ export const generatePyramidPlan = (options: PyramidOptions, grades: GeneratorGr
     }
   }
 
-  return slots;
+  return withWarmUp(options, slots, grades);
 };
 
 export const generateLadderPlan = (options: LadderOptions, grades: GeneratorGradeScale): PlannedClimbSlot[] => {
   const slots: PlannedClimbSlot[] = [];
-
-  const warmUpSlots = generateWarmUp(options.targetGrade, options.warmUp, grades);
-  slots.push(...warmUpSlots);
-
   const stepCount = Math.max(0, options.numberOfSteps);
   const climbsPerStep = Math.max(0, options.climbsPerStep);
   const targetIndex = getTargetGradeIndex(options.targetGrade, grades);
@@ -153,23 +191,36 @@ export const generateLadderPlan = (options: LadderOptions, grades: GeneratorGrad
   for (let position = 0; position < stepCount; position++) {
     // Steps are built easiest first; a descending ladder walks them in reverse.
     const step = descending ? stepCount - 1 - position : position;
-    const grade =
-      step === stepCount - 1
-        ? options.targetGrade
-        : targetIndex >= 0
-          ? grades[Math.min(targetIndex, startIndex + step)].difficulty_id
-          : options.targetGrade - (stepCount - step - 1);
+    const resolveGrade = () => {
+      if (step === stepCount - 1) {
+        return options.targetGrade;
+      }
+      if (targetIndex >= 0) {
+        return grades[Math.min(targetIndex, startIndex + step)].difficulty_id;
+      }
+      return options.targetGrade - (stepCount - step - 1);
+    };
+    const grade = resolveGrade();
 
     for (let climb = 0; climb < climbsPerStep; climb++) {
+      const resolveSection2 = () => {
+        if (step === stepCount - 1) {
+          return 'peak' as const;
+        }
+        if (descending) {
+          return 'decreasing' as const;
+        }
+        return 'increasing' as const;
+      };
       slots.push({
         grade,
-        section: step === stepCount - 1 ? 'peak' : descending ? 'decreasing' : 'increasing',
+        section: resolveSection2(),
         index: currentIndex++,
       });
     }
   }
 
-  return slots;
+  return withWarmUp(options, slots, grades);
 };
 
 // The warm-up, then `climbCount` main-set slots all at the target grade.

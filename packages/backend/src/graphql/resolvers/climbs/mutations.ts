@@ -15,7 +15,6 @@ import {
   withNoMatch,
 } from '@boardsesh/shared-schema';
 import type { BoardName } from '@boardsesh/board-constants';
-import { fingerprintFromHolds } from '@boardsesh/kilter-sync/sync';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { recomputeMissingHoldCountForClimb } from '@boardsesh/db/queries';
@@ -34,15 +33,10 @@ import { deleteClimbDependentRows, deleteClimbReferenceRows } from './climb-clea
 import { withClimbUpdateReceipt, type ClimbUpdateDatabase } from './mutation-receipts';
 import {
   SPRAY_CLIMB_CODES,
-  assertSprayAngleMatchesWall,
-  assertSprayClimbIsSingleFrame,
   populateSprayClimbColumns,
-  assertSprayHoldsAreAlive,
   assertSprayTargetNotArchived,
-  assertSprayWallAcceptsClimbsUnderLock,
   isSprayBoard,
   requireVisibleSprayWall,
-  sprayWallMayAnnounceUnderLock,
   type SprayClimbTarget,
 } from './spray-authoring';
 import {
@@ -58,16 +52,9 @@ import {
   buildStoredRuleSignature,
   acquireDuplicateGateLock,
   findExactDuplicateMatch,
-  parseFramesToHoldEntries,
 } from './climb-similarity';
-import {
-  WOODS_AUTHORED_REQUIRED_SET_IDS,
-  isWoodsBoard,
-  requireWoodsSizeId,
-  resolveWoodsUpdateSizeId,
-  storedWoodsSizeId,
-  validateWoodsClimb,
-} from './woods-authoring';
+import { prepareClimbAuthoring, assertClimbCatalogPlacements, assertClimbWallPlacements } from './climb-authoring';
+import { insertClimbHolds, replaceClimbHolds, seedClimbStats, restampPublishedClimbStats } from './climb-persistence';
 import {
   BoardNameSchema,
   ExternalUUIDSchema,
@@ -129,7 +116,9 @@ async function resolveDifficultyId(
   grade?: string | null,
   executor: Pick<typeof db, 'select'> = db,
 ): Promise<number | null> {
-  if (!grade) return null;
+  if (!grade) {
+    return null;
+  }
   const normalizedGrade = grade.trim().toLowerCase();
   const rawFontPart = normalizedGrade.split('/')[0].trim();
   const fontPart = rawFontPart === '5+' ? '5a' : rawFontPart;
@@ -183,41 +172,9 @@ export const climbMutations = {
     const sprayTarget: SprayClimbTarget | null = isSprayBoard(boardType)
       ? await requireVisibleSprayWall(validated.layoutId, ctx.userId!, validated.sprayWallUuid)
       : null;
-    if (sprayTarget) {
-      // An archived wall is read-only: nothing new is set on it. Early here for a
-      // fast answer; the deciding check runs under the wall lock below.
-      // A wall's angle is fixed for its life — it is chosen once at creation and
-      // `is_angle_adjustable` is false — so an angle that disagrees with the wall
-      // is a client bug, and accepting it would scatter the wall's climbs and
-      // stats across angles that do not exist. Rejected rather than silently
-      // coerced, so the client learns it is sending the wrong number.
-      assertSprayAngleMatchesWall(sprayTarget, validated.angle);
-      // `multiFrameClimbs: false`, and nothing downstream enforces it — including
-      // the duplicate gate, which only fires for a single frame, so a multi-frame
-      // spray climb would bypass the per-wall duplicate check entirely.
-      assertSprayClimbIsSingleFrame(validated.framesCount, validated.frames);
-    }
-
-    // `remixOfClimbUuid` is accepted and ignored on every board: remix after a
-    // reset was retired, and no `spray_climb_lineage` row is written any more.
-
-    // Woods is code-driven: no board_placements to validate a hold against and
-    // no board_product_sizes to derive compatibility from, so the shared
-    // geometry/role tables are the only schema there is and every rule has to be
-    // checked here. Doing it up front also fixes the size for the rest of the
-    // resolver — the duplicate key, the denormalised columns and the hold rows
-    // all need it.
-    const woodsShape = isWoodsBoard(boardType)
-      ? validateWoodsClimb({
-          layoutId: validated.layoutId,
-          sizeId: requireWoodsSizeId(validated.sizeId),
-          angle: validated.angle,
-          frames: validated.frames,
-          framesCount: validated.framesCount,
-          framesPace: validated.framesPace,
-          isDraft: validated.isDraft,
-        })
-      : null;
+    // Resolve the board-specific geometry once; both create and update use
+    // this adapter and the same transactional placement checks.
+    const authoring = prepareClimbAuthoring({ ...validated, boardType, operation: 'create', sprayTarget });
 
     // Build the row's rules before anything touches the database: they are half
     // the duplicate key now, so the gate below needs them, and a contradictory
@@ -256,12 +213,11 @@ export const climbMutations = {
     const storedDescription = usesAuroraNoMatchDescription(boardType)
       ? withNoMatch(validated.description ?? '', false)
       : (validated.description ?? '');
-    const storedCharacteristics =
-      woodsShape ||
+    const shouldStoreCharacteristics =
+      authoring.knownCharacteristics ||
       nextCharacteristics.length > 0 ||
-      (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription))
-        ? nextCharacteristics
-        : null;
+      (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription));
+    const storedCharacteristics = shouldStoreCharacteristics ? nextCharacteristics : null;
 
     const now = new Date().toISOString();
     const publishedAt = validated.isDraft ? null : now;
@@ -269,7 +225,7 @@ export const climbMutations = {
     const preferredSetter = displayName || name || null;
 
     const framesCount = validated.framesCount ?? 1;
-    const holdEntries = parseFramesToHoldEntries(boardType, validated.frames);
+    const holdEntries = authoring.holds;
     const uuid = validated.uuid ?? generateClimbUuid();
     let replayedCreate: SaveClimbResult | undefined;
 
@@ -287,6 +243,9 @@ export const climbMutations = {
         extensions: { code: SPRAY_CLIMB_CODES.gradeRequired },
       });
     }
+    // Stable physical-controller route identity, used only for explicit layer lighting.
+    const controllerRouteUuid = authoring.needsControllerIdentity ? crypto.randomUUID() : null;
+    const isLocalOnlyClimb = authoring.localOnly;
 
     // Atomicity envelope: gate-check, insert, holds seed, and stats seed all
     // run inside one transaction so a half-completed publish can never leave
@@ -301,7 +260,7 @@ export const climbMutations = {
     // Derived from what will be STORED, not from the input, so it matches the
     // signature the gate query computes over the rows it reads.
     const gateRuleSignature = buildStoredRuleSignature(boardType, storedCharacteristics, storedDescription);
-    const gateSizeId = woodsShape?.sizeId;
+    const gateSizeId = authoring.duplicateSizeId;
     await db.transaction(async (tx) => {
       if (validated.uuid) {
         // Serialize retries by the client identity before the duplicate gate.
@@ -314,6 +273,7 @@ export const climbMutations = {
             layoutId: dbSchema.boardClimbs.layoutId,
             createdAt: dbSchema.boardClimbs.createdAt,
             publishedAt: dbSchema.boardClimbs.publishedAt,
+            controllerRouteUuid: dbSchema.boardClimbs.controllerRouteUuid,
             synced: dbSchema.boardClimbs.synced,
             compatibleSizeIds: dbSchema.boardClimbs.compatibleSizeIds,
           })
@@ -325,7 +285,7 @@ export const climbMutations = {
             existing.userId !== ctx.userId ||
             existing.boardType !== boardType ||
             existing.layoutId !== validated.layoutId ||
-            (woodsShape && !existing.compatibleSizeIds?.includes(woodsShape.sizeId))
+            (gateSizeId !== undefined && !existing.compatibleSizeIds?.includes(gateSizeId))
           ) {
             throw new GraphQLError('Climb identity is unavailable', { extensions: { code: 'CLIMB_ID_CONFLICT' } });
           }
@@ -340,6 +300,7 @@ export const climbMutations = {
             .onConflictDoNothing();
           replayedCreate = {
             uuid,
+            controllerRouteUuid: existing.controllerRouteUuid,
             replayed: true,
             synced: existing.synced ?? false,
             createdAt: existing.createdAt,
@@ -351,15 +312,23 @@ export const climbMutations = {
           .select({ operationKey: dbSchema.climbMutationReceipts.operationKey })
           .from(dbSchema.climbMutationReceipts)
           .where(eq(dbSchema.climbMutationReceipts.operationKey, `create:${uuid}`));
-        if (usedIdentity) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        if (usedIdentity) {
+          throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        }
         const [deleted] = await tx
           .select({ id: dbSchema.syncDeletions.id })
           .from(dbSchema.syncDeletions)
           .where(and(eq(dbSchema.syncDeletions.tableName, 'board_climbs'), eq(dbSchema.syncDeletions.recordId, uuid)))
           .limit(1);
-        if (deleted) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        if (deleted) {
+          throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+        }
       }
-      if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
+      if (sprayTarget) {
+        assertSprayTargetNotArchived(sprayTarget);
+      }
+      await assertClimbCatalogPlacements(tx, authoring);
+
       if (shouldGate) {
         await acquireDuplicateGateLock(tx, boardType, validated.layoutId, gateSignature, {
           ruleSignature: gateRuleSignature,
@@ -385,23 +354,7 @@ export const climbMutations = {
         }
       }
 
-      // Inside the transaction so the check and the insert see one snapshot: a
-      // reset committing between them would otherwise let a climb through on a
-      // hold that had just come off the wall.
-      if (sprayTarget) {
-        // First, so an archived wall is refused as archived rather than on its holds.
-        await assertSprayWallAcceptsClimbsUnderLock(tx, sprayTarget.wallId);
-        await assertSprayHoldsAreAlive(
-          tx,
-          sprayTarget,
-          holdEntries.map((entry) => entry.holdId),
-        );
-        // Re-read visibility UNDER THE LOCK — see the helper. The pre-transaction
-        // value would let a concurrent public → private flip slip past: its
-        // `feed_items` purge runs before this emit, so the row we write afterwards
-        // would survive it.
-        sprayMayAnnounce = await sprayWallMayAnnounceUnderLock(tx, sprayTarget.wallId);
-      }
+      sprayMayAnnounce = await assertClimbWallPlacements(tx, authoring);
 
       await tx.insert(UNIFIED_TABLES.climbs).values({
         boardType: validated.boardType,
@@ -416,49 +369,17 @@ export const climbMutations = {
         framesCount,
         framesPace: validated.framesPace ?? 0,
         frames: validated.frames,
+        controllerRouteUuid,
         isDraft: validated.isDraft,
         isListed,
         createdAt: now,
         publishedAt,
-        // Woods climbs are Boardsesh-only: there is no Aurora account to push
-        // them to, so `synced: false` would park them in a pending-sync state
-        // forever. Every other board still owes Aurora a round-trip.
-        synced: !!woodsShape,
+        // Quantum and Woods saves are complete in Boardsesh. The legacy
+        // `synced` flag acknowledges that save; it does not schedule an upload.
+        synced: isLocalOnlyClimb,
         syncError: null,
         characteristics: storedCharacteristics,
-        // Woods' denormalised columns can't be re-derived downstream —
-        // populateDenormalizedColumns bails out for the board precisely because
-        // there are no placements or product sizes behind it — so they are
-        // authoritative at write time. The empty required-set array is the honest
-        // answer for a board with one synthetic set (`{} <@ anything` is true),
-        // and NULL would read as "not backfilled" and drop the row from any
-        // set-filtered search.
-        ...(woodsShape
-          ? {
-              compatibleSizeIds: [woodsShape.sizeId],
-              requiredSetIds: [...WOODS_AUTHORED_REQUIRED_SET_IDS],
-              holdFingerprint: fingerprintFromHolds(holdEntries),
-            }
-          : {}),
-        // Spray, for the same reason as Woods: the values are authoritative at
-        // write time. `compatible_size_ids` is the wall's own size and nothing
-        // else, `required_set_ids` is the one synthetic "Holds" set, and the
-        // fingerprint is written HERE because a wall has no Aurora sync to come
-        // back and fill it in — without it the per-wall duplicate gate has
-        // nothing to key on. `missing_hold_count` starts at 0, not NULL:
-        // `assertSprayHoldsAreAlive` ran a few lines above, inside this same
-        // transaction and under the wall lock, and refused every hold that is not
-        // on the published generation — so a climb cannot be born broken. A reset
-        // is what moves the number, and an edit that changes the frames re-derives
-        // it (`recomputeMissingHoldCountForClimb`).
-        ...(sprayTarget
-          ? {
-              compatibleSizeIds: sprayTarget.compatibleSizeIds,
-              requiredSetIds: sprayTarget.requiredSetIds,
-              holdFingerprint: fingerprintFromHolds(holdEntries),
-              missingHoldCount: 0,
-            }
-          : {}),
+        ...authoring.initialColumns,
       });
 
       // Aurora's sync-back round-trip eventually populates board_climb_holds for
@@ -466,20 +387,7 @@ export const climbMutations = {
       // open-ended. Seed the rows ourselves so the next call's duplicate gate
       // can see this climb immediately. Aurora's later re-import is idempotent
       // via onConflictDoNothing on the PK (board_type, climb_uuid, hold_id).
-      if (holdEntries.length > 0) {
-        await tx
-          .insert(dbSchema.boardClimbHolds)
-          .values(
-            holdEntries.map((entry) => ({
-              boardType: validated.boardType,
-              climbUuid: uuid,
-              holdId: entry.holdId,
-              frameNumber: entry.frameNumber,
-              holdState: entry.holdState,
-            })),
-          )
-          .onConflictDoNothing();
-      }
+      await insertClimbHolds(tx, validated.boardType, uuid, holdEntries);
 
       // Derive the denormalised columns, then re-assert the spray ones — see
       // `populateSprayClimbColumns` for the INVARIANT and why the order matters.
@@ -503,42 +411,14 @@ export const climbMutations = {
       // source to reconstruct from, so skipping it here would lose the grade
       // through draft → publish. Search still filters drafts out by
       // `is_draft = false`, so the row is not search-visible early.
-      if (sprayTarget && sprayDifficultyId !== null) {
-        await tx
-          .insert(dbSchema.boardClimbStats)
-          .values({
-            boardType: validated.boardType,
-            climbUuid: uuid,
-            angle: validated.angle,
-            displayDifficulty: sprayDifficultyId,
-            difficultyAverage: sprayDifficultyId,
-            ascensionistCount: 0,
-            faUsername: preferredSetter,
-          })
-          .onConflictDoNothing({
-            target: [
-              dbSchema.boardClimbStats.boardType,
-              dbSchema.boardClimbStats.climbUuid,
-              dbSchema.boardClimbStats.angle,
-            ],
-          });
-      } else if (!validated.isDraft) {
-        await tx
-          .insert(dbSchema.boardClimbStats)
-          .values({
-            boardType: validated.boardType,
-            climbUuid: uuid,
-            angle: validated.angle,
-            ascensionistCount: 0,
-            faUsername: preferredSetter,
-          })
-          .onConflictDoNothing({
-            target: [
-              dbSchema.boardClimbStats.boardType,
-              dbSchema.boardClimbStats.climbUuid,
-              dbSchema.boardClimbStats.angle,
-            ],
-          });
+      if ((sprayTarget && sprayDifficultyId !== null) || !validated.isDraft) {
+        await seedClimbStats(tx, {
+          boardType: validated.boardType,
+          climbUuid: uuid,
+          angle: validated.angle,
+          difficultyId: sprayDifficultyId,
+          setterUsername: preferredSetter,
+        });
       }
       if (validated.uuid) {
         await tx.insert(dbSchema.climbMutationReceipts).values({
@@ -554,7 +434,9 @@ export const climbMutations = {
     // follower, so firing one for a PRIVATE wall would announce the existence of
     // somebody's home wall to people who cannot open it. Public walls only
     // (epic decision 2026-09-14: private-wall ticks are the owner's logbook).
-    if (replayedCreate) return replayedCreate;
+    if (replayedCreate) {
+      return replayedCreate;
+    }
     const mayAnnounce = !sprayTarget || sprayMayAnnounce;
     if (!validated.isDraft && mayAnnounce) {
       await publishSocialEvent({
@@ -581,9 +463,7 @@ export const climbMutations = {
       });
     }
 
-    // Mirrors the column: a Woods climb has nowhere to sync to and is already
-    // final, so the client shouldn't show it as pending.
-    return { uuid, synced: !!woodsShape, createdAt: now, publishedAt };
+    return { uuid, controllerRouteUuid, synced: isLocalOnlyClimb, createdAt: now, publishedAt };
   },
 
   /**
@@ -771,8 +651,12 @@ export const climbMutations = {
    * `CLIMB_EDIT_NOT_ALLOWED`, an expired window `CLIMB_EDIT_WINDOW_EXPIRED`.
    *
    * A climb can transition from draft → published via `isDraft: false`, which
-   * sets `publishedAt` to now and starts the 24h clock. The reverse transition is
-   * not allowed (can't un-publish).
+   * sets `publishedAt` to now and starts the 24h clock. The reverse transition
+   * ("Hide it again", `isDraft: true` on a published climb) is allowed only
+   * inside that same window, which the guard below already enforces: the climb
+   * leaves search and lists, and other climbers' ticks stay in their logbooks.
+   * `publishedAt` keeps the FIRST publish, so hiding and re-publishing never
+   * restarts the window and never announces the climb a second time.
    *
    * The edit is made in place. No revision is recorded and `revision_number` /
    * `holds_revision_number` do not move, so a holds edit leaves the climb's sends,
@@ -847,9 +731,16 @@ export const climbMutations = {
       const sprayTarget: SprayClimbTarget | null = isSprayBoard(boardType)
         ? await requireVisibleSprayWall(existing.layoutId, ctx.userId!, validated.sprayWallUuid, database)
         : null;
-      if (sprayTarget) assertSprayTargetNotArchived(sprayTarget);
+      if (sprayTarget) {
+        assertSprayTargetNotArchived(sprayTarget);
+      }
 
-      if (!currentlyDraft) {
+      // A climb hidden again after it was public still counts as published here:
+      // others may have logged it, so it stays inside the 24 hour window of its
+      // first publish. Without this a hidden climb could be reworked for ever and
+      // re-published with new holds under the old ticks.
+      const everPublished = !currentlyDraft || existing.publishedAt != null;
+      if (everPublished) {
         // Published: only editable within 24h of the first publish.
         if (!existing.publishedAt) {
           throw new GraphQLError('This climb can no longer be edited', {
@@ -864,24 +755,22 @@ export const climbMutations = {
         }
       }
 
-      // Decide the next draft/publish state. We only honor a transition from
-      // draft → published; a publish → draft attempt is silently ignored.
-      let nextIsDraft: boolean;
-      if (validated.isDraft === undefined) {
-        nextIsDraft = existing.isDraft ?? false;
-      } else if (currentlyDraft && validated.isDraft === false) {
-        nextIsDraft = false;
-      } else {
-        nextIsDraft = existing.isDraft ?? false;
-      }
+      // Decide the next draft/publish state. Draft → published always; published →
+      // draft ("Hide it again") only reaches here inside the 24 hour window, since a
+      // published climb past it was refused above.
+      const nextIsDraft: boolean = validated.isDraft === undefined ? currentlyDraft : validated.isDraft;
 
       // Only ever true for the setter: everyone else is refused above. The
       // `climb.created` event at the bottom leans on that when it names the caller
       // as the actor.
       const transitioningToPublished = currentlyDraft && validated.isDraft === false;
+      // A climb hidden again and then re-published was public before: it keeps its
+      // first publish time (so its edit window does not restart) and is not
+      // announced to followers a second time.
+      const firstPublish = transitioningToPublished && !existing.publishedAt;
 
       const now = new Date().toISOString();
-      const nextPublishedAt = transitioningToPublished ? now : existing.publishedAt;
+      const nextPublishedAt = firstPublish ? now : existing.publishedAt;
 
       // Decide whether this update needs to seed a board_climb_stats row at the
       // climb's resolved angle, and validate the angle up front. Doing this
@@ -901,11 +790,6 @@ export const climbMutations = {
 
       // Decided inside the transaction, under the wall lock — see `saveClimb`.
       let sprayMayAnnounce = sprayTarget?.publishesFeedEvents ?? false;
-
-      // A wall's angle is fixed, so an edit may not move a climb off it either.
-      if (sprayTarget && validated.angle !== undefined) {
-        assertSprayAngleMatchesWall(sprayTarget, validated.angle);
-      }
 
       // A spray climb publishes without a grade: its first ascent grades it (#5971,
       // `climber-vote-grade.ts`). An older app still sends the setter's grade on the
@@ -952,37 +836,22 @@ export const climbMutations = {
       const framesChanged = validated.frames !== undefined && validated.frames !== existing.frames;
       const nextFrames = validated.frames ?? existing.frames ?? '';
       const nextFramesCount = validated.framesCount ?? existing.framesCount ?? 1;
-      const nextHoldEntries = parseFramesToHoldEntries(boardType, nextFrames);
-
-      // An edit may not turn a single-frame wall climb into a sequence — same reason
-      // as the create path. Placed here because it needs the post-edit shape.
-      if (sprayTarget) {
-        assertSprayClimbIsSingleFrame(nextFramesCount, nextFrames);
-      }
-
-      // Woods: the board size is fixed at creation and is what makes the hold ids
-      // mean anything, so it comes from the row rather than the request. Re-run the
-      // full rule set over the post-update shape — an edit can add a hold that
-      // doesn't exist on this wall, drop the last start hold, or publish a draft
-      // that never had a finish. Runs BEFORE the UPDATE for the same reason the
-      // angle check does: a rejected edit must leave the row untouched.
-      const woodsSizeId = isWoodsBoard(boardType)
-        ? resolveWoodsUpdateSizeId({
-            storedSizeId: storedWoodsSizeId(existing.compatibleSizeIds),
-            requestedSizeId: validated.sizeId,
-          })
-        : undefined;
-      if (woodsSizeId !== undefined) {
-        validateWoodsClimb({
-          layoutId: existing.layoutId,
-          sizeId: woodsSizeId,
-          angle: resolvedAngle,
-          frames: nextFrames,
-          framesCount: nextFramesCount,
-          framesPace: validated.framesPace,
-          isDraft: nextIsDraft,
-        });
-      }
+      const authoring = prepareClimbAuthoring({
+        boardType,
+        layoutId: existing.layoutId,
+        sizeId: validated.sizeId,
+        angle: resolvedAngle,
+        angleProvided: validated.angle !== undefined,
+        frames: nextFrames,
+        framesCount: nextFramesCount,
+        framesPace: validated.framesPace,
+        isDraft: nextIsDraft,
+        operation: 'update',
+        compatibleSizeIds: existing.compatibleSizeIds,
+        sprayTarget,
+      });
+      const nextHoldEntries = authoring.holds;
+      const gateSizeId = authoring.duplicateSizeId;
 
       // Build the row's next rule set before the transaction: rules are half the
       // duplicate key, so a rule-only edit has to re-run the gate, and the gate
@@ -992,12 +861,16 @@ export const climbMutations = {
       // description-derived no_match when there is no array yet) so writing an
       // explicit array for the first time carries the legacy flag forward instead
       // of quietly dropping it.
-      let nextCharacteristics =
-        existing.characteristics != null
-          ? [...existing.characteristics]
-          : usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)
-            ? [CLIMB_CHARACTERISTICS.NO_MATCH as string]
-            : [];
+      const existingRules = (): string[] => {
+        if (existing.characteristics != null) {
+          return [...existing.characteristics];
+        }
+        if (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)) {
+          return [CLIMB_CHARACTERISTICS.NO_MATCH];
+        }
+        return [];
+      };
+      let nextCharacteristics = existingRules();
       let characteristicsChanged = false;
       let nextDescription = existing.description ?? '';
 
@@ -1064,12 +937,11 @@ export const climbMutations = {
       }
 
       // Woods persists `[]` where other boards persist NULL — see saveClimb.
-      const storedCharacteristics =
-        woodsSizeId !== undefined ||
+      const shouldStoreCharacteristics =
+        authoring.knownCharacteristics ||
         nextCharacteristics.length > 0 ||
-        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription))
-          ? nextCharacteristics
-          : null;
+        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription));
+      const storedCharacteristics = shouldStoreCharacteristics ? nextCharacteristics : null;
 
       // Both signatures are read off the row as it is and as it will be, not off
       // the request: the gate query computes its side from the stored columns, so
@@ -1091,10 +963,11 @@ export const climbMutations = {
       const gateSignature = shouldGate ? buildHoldSignature(nextHoldEntries) : '';
 
       const outcome = await database.transaction(async (tx): Promise<UpdateClimbOutcome> => {
+        await assertClimbCatalogPlacements(tx, authoring);
         if (shouldGate) {
           await acquireDuplicateGateLock(tx, boardType, existing.layoutId, gateSignature, {
             ruleSignature: nextRuleSignature,
-            sizeId: woodsSizeId,
+            sizeId: gateSizeId,
           });
           const existingMatch = await findExactDuplicateMatch({
             viewerUserId: ctx.userId,
@@ -1102,7 +975,7 @@ export const climbMutations = {
             layoutId: existing.layoutId,
             signature: gateSignature,
             ruleSignature: nextRuleSignature,
-            sizeId: woodsSizeId,
+            sizeId: gateSizeId,
             excludeUuid: validated.uuid,
             executor: tx,
           });
@@ -1117,21 +990,9 @@ export const climbMutations = {
           }
         }
 
-        // The same snapshot argument as `saveClimb`: inside the transaction, ahead
-        // of the write, so a reset committing mid-edit cannot leave the climb
-        // pointing at a hold that has come off the wall. Checked on every spray
-        // edit, not only a frames change — a metadata-only edit of a climb whose
-        // holds went away should not be the thing that quietly re-publishes it.
-        if (sprayTarget) {
-          await assertSprayWallAcceptsClimbsUnderLock(tx, sprayTarget.wallId);
-          await assertSprayHoldsAreAlive(
-            tx,
-            sprayTarget,
-            nextHoldEntries.map((entry) => entry.holdId),
-          );
-          // Under the lock — same reason as `saveClimb`.
-          sprayMayAnnounce = await sprayWallMayAnnounceUnderLock(tx, sprayTarget.wallId);
-        }
+        // Duplicate gate, then wall, then row: every writer takes locks in
+        // this order. Validation and visibility rechecks retain the wall lock.
+        sprayMayAnnounce = await assertClimbWallPlacements(tx, authoring);
 
         // Lock the row and read it as it stands NOW. After the wall lock, never
         // before it (see `lockClimbForEdit`). `existing` was loaded outside the
@@ -1141,7 +1002,9 @@ export const climbMutations = {
         if (!beforeEdit) {
           throw new Error('Climb not found');
         }
-        if (beforeEdit.userId !== ctx.userId) throw new Error('Climb not found or access denied');
+        if (beforeEdit.userId !== ctx.userId) {
+          throw new Error('Climb not found or access denied');
+        }
         // Everything decided above (who may edit, whether this publishes, whether
         // the holds or the rules changed, what the duplicate gate checked) was
         // decided for the row `existing` held. If another edit committed in
@@ -1191,31 +1054,34 @@ export const climbMutations = {
           isListed: !nextIsDraft,
           publishedAt: nextPublishedAt,
         };
-        if (validated.name !== undefined) updateSet.name = validated.name;
+        if (validated.name !== undefined) {
+          updateSet.name = validated.name;
+        }
         // The description and the rule array were both resolved above, before the
         // transaction, so the gate could key on them. Write them only when this
         // call actually touched them — a metadata-only edit must not rewrite the
         // characteristics column (and, on MoonBoard, must not disturb the method
         // token it never asked about).
-        if (validated.description !== undefined) updateSet.description = nextDescription;
-        if (characteristicsChanged) updateSet.characteristics = storedCharacteristics;
-        if (validated.frames !== undefined) updateSet.frames = validated.frames;
-        if (validated.angle !== undefined) updateSet.angle = validated.angle;
-        if (validated.framesCount !== undefined) updateSet.framesCount = validated.framesCount;
-        if (validated.framesPace !== undefined) updateSet.framesPace = validated.framesPace;
-        // Woods writes its own hold fingerprint (nothing downstream can re-derive
-        // it for that board), so an edit that moves the holds has to move it too or
-        // it describes the climb the user replaced. Other boards get theirs from
-        // the Aurora sync and are left alone here.
-        if (woodsSizeId !== undefined && framesChanged) {
-          updateSet.holdFingerprint = fingerprintFromHolds(nextHoldEntries);
+        if (validated.description !== undefined) {
+          updateSet.description = nextDescription;
         }
-        // Spray, same reason: nothing downstream can re-derive a wall climb's
-        // fingerprint (there is no Aurora sync to come back for it), so an edit that
-        // moves the holds has to move the fingerprint too or it describes the climb
-        // the user replaced.
-        if (sprayTarget && framesChanged) {
-          updateSet.holdFingerprint = fingerprintFromHolds(nextHoldEntries);
+        if (characteristicsChanged) {
+          updateSet.characteristics = storedCharacteristics;
+        }
+        if (validated.frames !== undefined) {
+          updateSet.frames = validated.frames;
+        }
+        if (validated.angle !== undefined) {
+          updateSet.angle = validated.angle;
+        }
+        if (validated.framesCount !== undefined) {
+          updateSet.framesCount = validated.framesCount;
+        }
+        if (validated.framesPace !== undefined) {
+          updateSet.framesPace = validated.framesPace;
+        }
+        if (framesChanged && authoring.holdFingerprint !== undefined) {
+          updateSet.holdFingerprint = authoring.holdFingerprint;
         }
 
         await tx
@@ -1233,29 +1099,7 @@ export const climbMutations = {
           await populateSprayClimbColumns(tx, validated.boardType, validated.uuid, sprayTarget);
 
           if (framesChanged) {
-            const refreshedHolds = nextHoldEntries;
-            await tx
-              .delete(dbSchema.boardClimbHolds)
-              .where(
-                and(
-                  eq(dbSchema.boardClimbHolds.boardType, validated.boardType),
-                  eq(dbSchema.boardClimbHolds.climbUuid, validated.uuid),
-                ),
-              );
-            if (refreshedHolds.length > 0) {
-              await tx
-                .insert(dbSchema.boardClimbHolds)
-                .values(
-                  refreshedHolds.map((entry) => ({
-                    boardType: validated.boardType,
-                    climbUuid: validated.uuid,
-                    holdId: entry.holdId,
-                    frameNumber: entry.frameNumber,
-                    holdState: entry.holdState,
-                  })),
-                )
-                .onConflictDoNothing();
-            }
+            await replaceClimbHolds(tx, validated.boardType, validated.uuid, nextHoldEntries);
 
             // The materialised similar-climbs index scored this climb on the holds
             // it just gave up, so its own neighbour list is wrong. Drop that list
@@ -1304,24 +1148,7 @@ export const climbMutations = {
         // to be dropped; this keeps publishing correct for stats and grades
         // without it.
         if (transitioningToPublished) {
-          await tx
-            .update(dbSchema.boardClimbStats)
-            .set({ updatedAt: sql`now()`, syncSeq: sql`DEFAULT` })
-            .where(
-              and(
-                eq(dbSchema.boardClimbStats.boardType, validated.boardType),
-                eq(dbSchema.boardClimbStats.climbUuid, validated.uuid),
-              ),
-            );
-          await tx
-            .update(dbSchema.boardClimbGrades)
-            .set({ computedAt: sql`now()`, syncSeq: sql`DEFAULT` })
-            .where(
-              and(
-                eq(dbSchema.boardClimbGrades.boardType, validated.boardType),
-                eq(dbSchema.boardClimbGrades.climbUuid, validated.uuid),
-              ),
-            );
+          await restampPublishedClimbStats(tx, validated.boardType, validated.uuid);
         }
 
         // The search hot path INNER JOINs board_climb_stats by (boardType, climbUuid, angle).
@@ -1334,43 +1161,18 @@ export const climbMutations = {
         // `onConflictDoUpdate` rather than `DoNothing`: a draft created without a
         // grade may already HAVE a barebones stats row (a previous angle edit seeds
         // one), and the grade would otherwise be dropped.
-        if (sprayGradeToSeed !== null && resolvedAngle !== null) {
-          await tx
-            .insert(dbSchema.boardClimbStats)
-            .values({
+        if ((sprayGradeToSeed !== null || shouldSeedStats) && resolvedAngle !== null) {
+          await seedClimbStats(
+            tx,
+            {
               boardType: validated.boardType,
               climbUuid: validated.uuid,
               angle: resolvedAngle,
-              displayDifficulty: sprayGradeToSeed,
-              difficultyAverage: sprayGradeToSeed,
-              ascensionistCount: 0,
-              faUsername: existing.setterUsername,
-            })
-            .onConflictDoUpdate({
-              target: [
-                dbSchema.boardClimbStats.boardType,
-                dbSchema.boardClimbStats.climbUuid,
-                dbSchema.boardClimbStats.angle,
-              ],
-              set: { displayDifficulty: sprayGradeToSeed, difficultyAverage: sprayGradeToSeed },
-            });
-        } else if (shouldSeedStats && resolvedAngle !== null) {
-          await tx
-            .insert(dbSchema.boardClimbStats)
-            .values({
-              boardType: validated.boardType,
-              climbUuid: validated.uuid,
-              angle: resolvedAngle,
-              ascensionistCount: 0,
-              faUsername: existing.setterUsername,
-            })
-            .onConflictDoNothing({
-              target: [
-                dbSchema.boardClimbStats.boardType,
-                dbSchema.boardClimbStats.climbUuid,
-                dbSchema.boardClimbStats.angle,
-              ],
-            });
+              difficultyId: sprayGradeToSeed,
+              setterUsername: existing.setterUsername,
+            },
+            sprayGradeToSeed !== null,
+          );
         }
 
         // Revision numbers are not moved by an edit any more; hand back the stored
@@ -1405,7 +1207,7 @@ export const climbMutations = {
       // The actor is the caller, which is right because only the setter can edit,
       // and so publish, a climb.
       afterCommit.push(async () => {
-        if (transitioningToPublished && (!sprayTarget || sprayMayAnnounce)) {
+        if (firstPublish && (!sprayTarget || sprayMayAnnounce)) {
           const { displayName, name, avatarUrl } = await getUserProfile(ctx.userId!);
           const preferredSetter = displayName || name || null;
           await publishSocialEvent({
@@ -1450,7 +1252,9 @@ export const climbMutations = {
           runUpdate,
         )
       : await runUpdate(db);
-    for (const effect of afterCommit) await effect();
+    for (const effect of afterCommit) {
+      await effect();
+    }
     return result;
   },
 
@@ -1476,6 +1280,7 @@ export const climbMutations = {
           uuid: dbSchema.boardClimbs.uuid,
           userId: dbSchema.boardClimbs.userId,
           isDraft: dbSchema.boardClimbs.isDraft,
+          publishedAt: dbSchema.boardClimbs.publishedAt,
         })
         .from(dbSchema.boardClimbs)
         .where(
@@ -1496,19 +1301,33 @@ export const climbMutations = {
         throw new Error('Published climbs cannot be deleted here');
       }
 
+      // A climb that was ever public (hidden again since) stays: others may have
+      // queued, saved or logged it while it was up.
+      if (existing.publishedAt != null) {
+        throw new GraphQLError('This climb was public, so it stays', {
+          extensions: { code: 'CLIMB_WAS_PUBLISHED' },
+        });
+      }
+
+      // boardsesh_ticks has no FK to board_climbs, so deleting a climb somebody
+      // logged would orphan their ticks. Refused on every board.
+      const [tick] = await tx
+        .select({ uuid: dbSchema.boardseshTicks.uuid })
+        .from(dbSchema.boardseshTicks)
+        .where(
+          and(
+            eq(dbSchema.boardseshTicks.boardType, validatedBoardType),
+            eq(dbSchema.boardseshTicks.climbUuid, validatedUuid),
+          ),
+        )
+        .limit(1);
+      if (tick) {
+        throw new GraphQLError('Somebody has logged this climb, so it stays', {
+          extensions: { code: 'CLIMB_HAS_TICKS' },
+        });
+      }
+
       if (validatedBoardType === 'spray') {
-        const [tick] = await tx
-          .select({ uuid: dbSchema.boardseshTicks.uuid })
-          .from(dbSchema.boardseshTicks)
-          .where(
-            and(eq(dbSchema.boardseshTicks.boardType, 'spray'), eq(dbSchema.boardseshTicks.climbUuid, validatedUuid)),
-          )
-          .limit(1);
-        if (tick) {
-          throw new GraphQLError('Somebody has logged this climb, so it stays', {
-            extensions: { code: 'CLIMB_HAS_TICKS' },
-          });
-        }
         await deleteClimbReferenceRows(tx, validatedBoardType, validatedUuid);
       }
 

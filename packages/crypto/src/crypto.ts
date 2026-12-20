@@ -1,20 +1,12 @@
 import crypto from 'crypto';
 import { deriveKey } from './key-derivation';
-import { getEncryptionSecret } from './env';
+import { getEncryptionSecret, getMoonBoardCredentialsSecret, getStravaCredentialsSecret } from './env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
 const TAG_LENGTH = 16;
 
-/**
- * Encrypts a string using AES-256-GCM with PBKDF2 key derivation
- *
- * @param text - The plaintext to encrypt
- * @returns Base64-encoded encrypted string containing IV + AuthTag + EncryptedData
- */
-export function encrypt(text: string): string {
-  const secret = getEncryptionSecret();
-  const key = deriveKey(secret);
+function encryptWithKey(key: Buffer, text: string): string {
   const iv = crypto.randomBytes(IV_LENGTH);
 
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
@@ -30,16 +22,7 @@ export function encrypt(text: string): string {
   return combined.toString('base64');
 }
 
-/**
- * Decrypts an AES-256-GCM encrypted string
- *
- * @param encryptedText - Base64-encoded encrypted string with IV and auth tag
- * @returns The decrypted plaintext
- * @throws Error if decryption fails (wrong key, tampered data, etc.)
- */
-export function decrypt(encryptedText: string): string {
-  const secret = getEncryptionSecret();
-  const key = deriveKey(secret);
+function decryptWithKey(key: Buffer, encryptedText: string): string {
   const combined = Buffer.from(encryptedText, 'base64');
 
   // Extract IV, authTag, and encrypted data
@@ -54,6 +37,86 @@ export function decrypt(encryptedText: string): string {
   decrypted += decipher.final('utf8');
 
   return decrypted;
+}
+
+function requireSecret(secret: string): string {
+  if (typeof secret !== 'string' || secret.length === 0) {
+    throw new Error('An encryption secret must be a non-empty string');
+  }
+  return secret;
+}
+
+/**
+ * Encrypts a string using AES-256-GCM with PBKDF2 key derivation, keyed by the
+ * shared credential secret (`AURORA_CREDENTIALS_SECRET`).
+ *
+ * @param text - The plaintext to encrypt
+ * @returns Base64-encoded encrypted string containing IV + AuthTag + EncryptedData
+ */
+export function encrypt(text: string): string {
+  return encryptWithKey(deriveKey(getEncryptionSecret()), text);
+}
+
+/**
+ * Decrypts an AES-256-GCM encrypted string made by {@link encrypt}.
+ *
+ * @param encryptedText - Base64-encoded encrypted string with IV and auth tag
+ * @returns The decrypted plaintext
+ * @throws Error if decryption fails (wrong key, tampered data, etc.)
+ */
+export function decrypt(encryptedText: string): string {
+  return decryptWithKey(deriveKey(getEncryptionSecret()), encryptedText);
+}
+
+/**
+ * Same format as {@link encrypt} (AES-256-GCM, PBKDF2 key, IV + tag + data in
+ * base64), keyed by the secret the caller passes instead of the shared one.
+ *
+ * @throws Error if the secret is empty
+ */
+export function encryptWithSecret(secret: string, text: string): string {
+  return encryptWithKey(deriveKey(requireSecret(secret)), text);
+}
+
+/**
+ * Decrypts a value made by {@link encryptWithSecret} with the same secret.
+ *
+ * @throws Error if the secret is empty or decryption fails
+ */
+export function decryptWithSecret(secret: string, encryptedText: string): string {
+  return decryptWithKey(deriveKey(requireSecret(secret)), encryptedText);
+}
+
+/**
+ * Encrypts a MoonBoard account credential with `MOONBOARD_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing MoonBoard secret throws.
+ */
+export function encryptMoonBoardCredential(text: string): string {
+  return encryptWithSecret(getMoonBoardCredentialsSecret(), text);
+}
+
+/**
+ * Decrypts a MoonBoard account credential with `MOONBOARD_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing MoonBoard secret throws.
+ */
+export function decryptMoonBoardCredential(encryptedText: string): string {
+  return decryptWithSecret(getMoonBoardCredentialsSecret(), encryptedText);
+}
+
+/**
+ * Encrypts a Strava OAuth token with `STRAVA_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing Strava secret throws.
+ */
+export function encryptStravaCredential(text: string): string {
+  return encryptWithSecret(getStravaCredentialsSecret(), text);
+}
+
+/**
+ * Decrypts a Strava OAuth token with `STRAVA_CREDENTIALS_SECRET`.
+ * Never uses the shared key: a missing Strava secret throws.
+ */
+export function decryptStravaCredential(encryptedText: string): string {
+  return decryptWithSecret(getStravaCredentialsSecret(), encryptedText);
 }
 
 /**

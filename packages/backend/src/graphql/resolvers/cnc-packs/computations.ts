@@ -26,8 +26,8 @@ export const cncComputationMutations = {
     const wantsHoles = includeHoles ?? false;
     if (wantsHoles) {
       requireAuthenticated(context);
-      requireCncCreationAccess(context.userId!);
     }
+    await requireCncCreationAccess(context.isAuthenticated ? (context.userId ?? null) : null);
     await applyRateLimit(context, wantsHoles ? 10 : 30, 'requestCncLayout');
     try {
       const { layoutRequest } = resolveCncConfig(config);
@@ -37,22 +37,27 @@ export const cncComputationMutations = {
         request: { layoutRequest, includeHoles: wantsHoles },
       });
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
-      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') throw unavailable();
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
+      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') {
+        throw unavailable();
+      }
       throw toGraphQLWorkerError(error);
     }
   },
   requestCncArtworkValidation: async (_: unknown, { config }: { config: unknown }, context: ConnectionContext) => {
     requireAuthenticated(context);
-    requireCncCreationAccess(context.userId!);
+    await requireCncCreationAccess(context.userId!);
     await applyRateLimit(context, 60, 'requestCncArtworkValidation');
     try {
       const { layoutRequest, artwork, artworkInput } = resolveCncConfig(config);
       await resolveArtworkAssets(context.userId!, artworkInput);
       const owned = await getOwnedArtAssets(context.userId!, artworkAssetIds(artworkInput));
       const assetKeys: CncComputationAssets = {};
-      for (const [assetId, asset] of owned)
+      for (const [assetId, asset] of owned) {
         assetKeys[assetId] = { key: asset.key, mime: asset.mime, sha256: asset.sha256 };
+      }
       return await submitCncComputation({
         operation: 'artwork',
         ownerId: context.userId!,
@@ -60,8 +65,12 @@ export const cncComputationMutations = {
         assetKeys,
       });
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
-      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') throw unavailable();
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
+      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') {
+        throw unavailable();
+      }
       throw toGraphQLWorkerError(error);
     }
   },

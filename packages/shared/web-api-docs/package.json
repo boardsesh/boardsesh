@@ -1,0 +1,42 @@
+{
+  "name": "@boardsesh/web-api-docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./registry": {
+      "types": "./src/openapi-registry.ts",
+      "import": "./src/openapi-registry.ts",
+      "default": "./src/openapi-registry.ts"
+    },
+    "./routes": {
+      "types": "./src/openapi-routes.ts",
+      "import": "./src/openapi-routes.ts",
+      "default": "./src/openapi-routes.ts"
+    },
+    "./graphql": {
+      "types": "./src/graphql.ts",
+      "import": "./src/graphql.ts",
+      "default": "./src/graphql.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
+    "graphql": "^16.14.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.5",
+    "typescript": "~7.0.2"
+  }
+}

@@ -42,7 +42,9 @@ const layoutNames: Record<string, string> = {
 };
 
 const getLayoutDisplayName = (boardType: string, layoutId: number | null): string => {
-  if (layoutId === null) return formatBoardDisplayName(boardType);
+  if (layoutId === null) {
+    return formatBoardDisplayName(boardType);
+  }
   const key = `${boardType}-${layoutId}`;
   return layoutNames[key] || formatBoardDisplayName(boardType);
 };

@@ -11,14 +11,12 @@ import { CPP_MANIFEST_PATH, CPP_TARGETS, readCppPage } from '../lib/screenshot-c
 import { STORE_CAPTION_LOCALES } from '../lib/screenshot-presentation';
 
 /**
- * The screenshot runs gate themselves twice over: a `workflow_run` trigger plus a
- * shipped-binary check decide whether a native deploy is worth capturing at all,
- * and on iOS one probe shard then decides whether the other fifteen macOS runners
- * are worth spending. Both decisions live entirely in trigger blocks and job
+ * The shipped-binary check gates automatic captures. On iOS one probe shard
+ * decides whether the remaining 24 shards run. Both decisions live in triggers and job
  * `needs`/`if` expressions, which nothing else type-checks and which cannot be
  * exercised from a branch — a `workflow_run` workflow always runs the copy of
  * itself that sits on the default branch. A single wrong `result ==` there either
- * burns sixteen runners after every JS-only push or silently stops capturing
+ * burns runners after every JS-only push or silently stops capturing
  * anything at all. So the wiring is pinned here.
  */
 
@@ -144,7 +142,9 @@ function nullIntolerantInputReads(source: string): string[] {
   source.split('\n').forEach((line, index) => {
     // Same rule as withoutCommentLines() in ./helpers/workflow-yaml, inlined so
     // an offender can be reported with its real line number.
-    if (line.trimStart().startsWith('#')) return;
+    if (line.trimStart().startsWith('#')) {
+      return;
+    }
     for (const match of line.matchAll(/inputs\.[A-Za-z0-9_]+/g)) {
       const start = match.index ?? 0;
       const tail = line.slice(start);
@@ -202,8 +202,10 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       'publish_baseline',
       'content_baseline',
       'cpp_target',
+      'cpp_ipad_xlarge',
       'cpp_action',
       'cpp_keyword_ids',
+      'cpp_approved_versions',
       'cpp_record_run_id',
       'cpp_scenario',
     ]);
@@ -222,6 +224,7 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
     expect(dispatch.inputs?.cpp_target.default).toBe('none');
     expect(dispatch.inputs?.cpp_action.default).toBe('capture');
     expect(dispatch.inputs?.cpp_keyword_ids.default).toBe('');
+    expect(dispatch.inputs?.cpp_approved_versions.default).toBe('');
     expect(dispatch.inputs?.cpp_scenario.default).toBe('');
   });
 
@@ -289,9 +292,8 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
       { matrix: { device: { slug: deviceSlug } } },
     );
     expect(runner).toBe(expectedRunner);
-    // The probe is always a Pro Max; CPPs never include the Duo.
+    // The probe is always a Pro Max. The CPP runner has a separate opt-in.
     expect(workflow.jobs.probe['runs-on']).toBe('xcode-27');
-    expect(workflow.jobs['cpp-capture']['runs-on']).toBe('xcode-27');
   });
 
   it.each<{ selection: string; locales: string; eventName?: string; uploadInput?: string }>([
@@ -346,14 +348,24 @@ describe('mobile-screenshots-ios.yml probe gate', () => {
           duo: { name: 'iPhone Duo', slug: 'iphone-duo' },
         };
         const singleDevice = singleDevices[selection];
-        expect(matrix.device).toHaveLength(selection === 'common' ? 5 : singleDevice ? 1 : 2);
+        const resolveExpectedDeviceCount = () => {
+          if (selection === 'common') {
+            return 5 as const;
+          }
+          if (singleDevice) {
+            return 1 as const;
+          }
+          return 2 as const;
+        };
+        expect(matrix.device).toHaveLength(resolveExpectedDeviceCount());
         if (singleDevice) {
           expect(matrix.device).toEqual([singleDevice]);
           expect(matrix.locale.length * matrix.device.length).toBe(selectedLocales.length);
-        } else if (selection !== 'common')
+        } else if (selection !== 'common') {
           expect(
             matrix.device.every((device) => device.slug.startsWith(selection === 'phones' ? 'iphone-' : 'ipad-')),
           ).toBe(true);
+        }
         expect(lines).toContain(selection === 'common' && !locales ? 'gate=probe' : 'gate=full');
       } finally {
         rmSync(directory, { recursive: true, force: true });
@@ -910,13 +922,16 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
       for (const step of checkouts) {
         const tooling =
           step.with?.path === '.boardsesh/cache-tooling' || step.with?.path === '.boardsesh/store-upload-tooling';
-        expect(step.with?.ref, `${jobName} must pin its application or tooling sha`).toBe(
-          tooling || jobName === entry.firstJob
-            ? '${{ github.workflow_sha }}'
-            : entry.platform === 'ios'
-              ? '${{ needs.setup.outputs.source_sha }}'
-              : '${{ needs.gate.outputs.source_sha }}',
-        );
+        const resolveExpectedCheckoutRef = () => {
+          if (tooling || jobName === entry.firstJob) {
+            return '${{ github.workflow_sha }}' as const;
+          }
+          if (entry.platform === 'ios') {
+            return '${{ needs.setup.outputs.source_sha }}' as const;
+          }
+          return '${{ needs.gate.outputs.source_sha }}' as const;
+        };
+        expect(step.with?.ref, `${jobName} must pin its application or tooling sha`).toBe(resolveExpectedCheckoutRef());
       }
     }
     for (const step of shardActionCheckoutSteps()) {
@@ -965,6 +980,53 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
     },
   );
 
+  it('offers fixed Android smoke fixture recording without screenshot publication or image gates', () => {
+    const workflow = parseWorkflow(ANDROID_WORKFLOW_PATH);
+    const dispatch = workflow.on?.workflow_dispatch as {
+      inputs: Record<string, { options?: string[] }>;
+    };
+    expect(dispatch.inputs.flow.options).toContain('smoke-fixtures');
+    expect(dispatch.inputs.flow.options).not.toContain('smoke');
+    const steps = workflow.jobs.android.steps ?? [];
+    const recording = workflow.jobs['record-smoke-fixtures'];
+    expect(recording.if).toContain("inputs.flow == 'smoke-fixtures'");
+    expect(workflow.jobs.android.if).toContain("inputs.flow != 'smoke-fixtures'");
+    expect(recording.permissions).toEqual({ contents: 'read' });
+    expect(recording.environment).toBeUndefined();
+    expect(recording.steps?.find((step) => step.name === 'Record exact mobile smoke requests')?.run).toBe(
+      'vp exec tsx scripts/record-mobile-smoke-qa-fixtures.ts',
+    );
+    const fixedGuard = workflow.jobs.gate.steps?.find((step) => step.name === 'Validate fixed smoke fixture inputs');
+    expect(fixedGuard?.run).toContain('"$FIXTURES" != record');
+    expect(fixedGuard?.run).toContain('"$COMMIT_TO_MAIN" != false');
+    expect(fixedGuard?.run).toContain('"$SHARE_PREVIEW" != false');
+    expect(fixedGuard?.run).toContain('exit 1');
+    expect(
+      recording.steps?.some((step) => /maestro|android-emulator|git push|Discord/.test(JSON.stringify(step))),
+    ).toBe(false);
+    const capture = steps.find((step) => step.name === 'Capture Android screenshots');
+    expect(capture?.with?.flow).toBe("${{ inputs.flow || 'app-store' }}");
+    expect(capture?.with?.fixtures).toBe("${{ inputs.fixtures || 'replay' }}");
+    const guard = steps.find((step) => step.name === 'Validate commit inputs');
+    expect(guard?.if).toBe("${{ env.COMMIT_RUN == 'true' && (inputs.flow || 'app-store') != 'app-store' }}");
+    expect(guard?.run).toContain('exit 1');
+    for (const name of [
+      'Assert screenshots are not blank',
+      'Assert screenshot dimensions',
+      'Post screenshots to Discord',
+      'Commit screenshots to main',
+    ]) {
+      expect(steps.find((step) => step.name === name)?.if, name).toContain(
+        "(inputs.flow || 'app-store') == 'app-store'",
+      );
+    }
+    expect(steps.find((step) => step.name === 'Upload native captures for review')?.if).toBe('always()');
+    expect(steps.find((step) => step.name === 'Upload screenshots artifact')?.if).toBe('success()');
+    expect(steps.find((step) => step.name === 'Upload recorded fixtures')?.if).toBe(
+      "${{ always() && inputs.fixtures == 'record' }}",
+    );
+  });
+
   it.each(workflows)('$platform only reads dispatch inputs in null-tolerant positions', (entry) => {
     expect(nullIntolerantInputReads(readYaml(entry.path))).toEqual([]);
   });
@@ -1006,7 +1068,7 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
     });
     const previewStep = workflow.jobs.android.steps?.find((step) => step.name === 'Post screenshots to Discord');
     expect(flatten(previewStep?.if)).toBe(
-      "${{ success() && inputs.flow != 'onboarding' && inputs.fixtures != 'record' && (github.event_name != 'workflow_dispatch' || inputs.share_preview == true) }}",
+      "${{ success() && (inputs.flow || 'app-store') == 'app-store' && inputs.fixtures != 'record' && (github.event_name != 'workflow_dispatch' || inputs.share_preview == true) }}",
     );
   });
 
@@ -1026,9 +1088,11 @@ printf 'shipped=true\\nsource_sha=%s\\n' "$STUB_BINARY_SHA" >> "$GITHUB_OUTPUT"
 
   it('gates the whole Android capture on one job instead of fifteen steps', () => {
     const workflow = parseWorkflow(ANDROID_WORKFLOW_PATH);
-    expect(Object.keys(workflow.jobs)).toEqual(['gate', 'android']);
+    expect(Object.keys(workflow.jobs)).toEqual(['gate', 'record-smoke-fixtures', 'android']);
     expect(workflow.jobs.android.needs).toBe('gate');
-    expect(flatten(workflow.jobs.android.if)).toBe("needs.gate.outputs.shipped == 'true'");
+    expect(flatten(workflow.jobs.android.if)).toBe(
+      "needs.gate.outputs.shipped == 'true' && inputs.flow != 'smoke-fixtures'",
+    );
   });
 });
 
@@ -1159,7 +1223,9 @@ describe('ios-screenshot-shard composite action', () => {
   ])('preserves CPP attempt evidence: $cppTarget / $failedAttempts failures', (scenario) => {
     const action = parse(readYaml(SHARD_ACTION_PATH)) as { runs: { steps: WorkflowStep[] } };
     const capture = action.runs.steps.find((step) => step.id === 'capture');
-    if (!capture?.run) throw new Error('Capture script is missing');
+    if (!capture?.run) {
+      throw new Error('Capture script is missing');
+    }
     const workspace = mkdtempSync(join(tmpdir(), 'cpp-retry-evidence-'));
     try {
       const mockBin = join(workspace, 'bin');

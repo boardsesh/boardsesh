@@ -31,7 +31,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/app/hooks/use-install-platform', () => ({
   useInstallPlatform: () => ({ platform: 'desktop-web', nativeStore: 'ios' }),
 }));
-vi.mock('@/app/lib/static-asset-url', () => ({ resolveStaticAssetUrl: (path: string) => path }));
+vi.mock('@/app/lib/marketing-static-asset-url', () => ({ resolveMarketingStaticAssetUrl: (path: string) => path }));
 
 let mockLocale = 'en-US';
 vi.mock('@/app/lib/i18n/server', () => ({
@@ -41,9 +41,8 @@ vi.mock('@/app/lib/i18n/server', () => ({
   })),
 }));
 
-vi.mock('@/app/components/marketing/marketing-screenshot', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/app/components/marketing/marketing-screenshot')>()),
-  MarketingPreviewSwitch: () => <div data-testid="preview-switch" />,
+vi.mock('@/app/components/marketing/marketing-preview-switch-control', () => ({
+  MarketingPreviewSwitchControl: () => <div data-testid="preview-switch" />,
 }));
 
 // `next/image` is a client component with its own loader; a plain <img> keeps

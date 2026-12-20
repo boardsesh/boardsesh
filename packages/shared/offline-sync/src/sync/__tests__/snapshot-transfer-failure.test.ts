@@ -18,20 +18,48 @@ describe('snapshot transfer failures', () => {
     expect(isNetworkError(cause)).toBe(false);
   });
 
-  it.each(['cannot decode raw data', '无法解码原始数据', 'Decodieren der Rohdaten nicht möglich'])(
-    'recognizes a localized background decode error: %s',
-    (message) => {
-      const cause = new Error('Unable to download a file', { cause: new Error(message) });
-      expect(isSnapshotBackgroundDecodeError(cause)).toBe(true);
-      // The platform must establish that this came from a background session.
-      expect(classifySnapshotTransferFailure(cause)).toBeNull();
-    },
-  );
+  it.each([
+    'cannot decode raw data',
+    '无法解码原始数据',
+    'Decodieren der Rohdaten nicht möglich',
+    'não foi possível decodificar os dados brutos',
+    'Unable to download a file: não foi possível decodificar os dados brutos',
+    'Error: Unable to download a file: não foi possível decodificar os dados brutos',
+  ])('recognizes a localized background decode error: %s', (message) => {
+    const cause = new Error('Unable to download a file', { cause: new Error(message) });
+    expect(isSnapshotBackgroundDecodeError(cause)).toBe(true);
+    // The platform must establish that this came from a background session.
+    expect(classifySnapshotTransferFailure(cause)).toBeNull();
+  });
 
-  it('prefers a stable Foundation code when the native exception supplies it', () => {
+  it.each([
+    'Unable to download a file: não foi possível decodificar os dados',
+    'Unable to download a file: não foi possível decodificar os dados brutos do manifesto',
+  ])('leaves unrelated Portuguese decoding failures unclassified: %s', (message) => {
+    const cause = new Error(message);
+    expect(isSnapshotBackgroundDecodeError(cause)).toBe(false);
+    expect(classifySnapshotTransferFailure(cause)).toBeNull();
+  });
+
+  it('recognizes the patched Expo rejection without recognizing its localized message', () => {
+    const nativeError = Object.assign(new Error('Unable to download a file: untranslated'), {
+      code: 'NSURLErrorCannotDecodeRawData',
+    });
+    const wrapped = new Error('FileSystemDownloadTask.start rejected', { cause: nativeError });
+
+    expect(isSnapshotBackgroundDecodeError(nativeError.message)).toBe(false);
+    expect(isSnapshotBackgroundDecodeError(nativeError)).toBe(true);
+    expect(isSnapshotBackgroundDecodeError(wrapped)).toBe(true);
+    // Only the background download adapter can translate this into a retryable interruption.
+    expect(classifySnapshotTransferFailure(wrapped)).toBeNull();
+    expect(isNetworkError(wrapped)).toBe(false);
+  });
+
+  it('limits the Foundation match to raw data decoding in the URL error domain', () => {
     expect(isSnapshotBackgroundDecodeError({ domain: 'NSURLErrorDomain', code: -1015 })).toBe(true);
-    expect(isSnapshotBackgroundDecodeError({ code: 'NSURLErrorCannotDecodeRawData' })).toBe(true);
     expect(isSnapshotBackgroundDecodeError({ domain: 'AnotherDomain', code: -1015 })).toBe(false);
+    expect(isSnapshotBackgroundDecodeError({ domain: 'NSURLErrorDomain', code: -1016 })).toBe(false);
+    expect(isSnapshotBackgroundDecodeError({ code: 'NSURLErrorCannotDecodeContentData' })).toBe(false);
   });
 
   it.each([new Error('Unable to download a file: server returned HTTP 416'), { status: 416 }, { statusCode: 416 }])(
@@ -97,7 +125,9 @@ describe('snapshot transfer failures', () => {
     expect(classifySnapshotTransferFailure(cyclicCause)).toBeNull();
     expect(isSnapshotBackgroundDecodeError(cyclicCause)).toBe(false);
     let deeplyWrapped: unknown = new Error('Unable to download a file: Connection reset');
-    for (let depth = 0; depth < 4; depth += 1) deeplyWrapped = new Error('wrapper', { cause: deeplyWrapped });
+    for (let depth = 0; depth < 4; depth += 1) {
+      deeplyWrapped = new Error('wrapper', { cause: deeplyWrapped });
+    }
     expect(classifySnapshotTransferFailure(deeplyWrapped)).toBeNull();
   });
 });

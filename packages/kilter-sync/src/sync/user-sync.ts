@@ -23,12 +23,14 @@ import {
   acquireUpstreamPlaylistLock,
   acquireUserTickMutationLock,
   isSyncFenceError,
+  tickEditedAt,
   DeferredClimbStatsRecompute,
   type ClimbStatsKey,
   type ClimbStatsRecompute,
   type SyncBatchRunner,
   type TickTimeSample,
 } from '@boardsesh/db/queries';
+import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 import {
   resolveUpstreamPlaylistWrite,
@@ -42,6 +44,9 @@ import { KILTER_BOARD_TYPE } from '../api/types';
 import { KilterApiError } from '../api/errors';
 import { verifyKeycloakToken } from '../api/keycloak';
 import { streamKilterPowerSync, type PowerSyncOp } from '../api/powersync-client';
+import { parseKilterTimestamp, sanitizeKilterRating } from './kilter-rating-values';
+
+export { parseKilterTimestamp, sanitizeKilterRating };
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
@@ -65,7 +70,9 @@ function ratingBeats(
   candidate: { createdAtMs: number; kilterId: string },
   incumbent: { createdAtMs: number; kilterId: string },
 ): boolean {
-  if (candidate.createdAtMs !== incumbent.createdAtMs) return candidate.createdAtMs > incumbent.createdAtMs;
+  if (candidate.createdAtMs !== incumbent.createdAtMs) {
+    return candidate.createdAtMs > incumbent.createdAtMs;
+  }
   return candidate.kilterId < incumbent.kilterId;
 }
 
@@ -315,7 +322,9 @@ export async function syncKilterUserData({
   const acceptedCircuitUuids = new Set<string>();
 
   async function flushLogs(): Promise<void> {
-    if (buffer.logs.length === 0) return;
+    if (buffer.logs.length === 0) {
+      return;
+    }
     const batch = buffer.logs.splice(0, buffer.logs.length);
     if (!deferredStats) {
       await runBatch((tx) => applyLogs(tx, userId, batch, aliasCache, log));
@@ -337,7 +346,9 @@ export async function syncKilterUserData({
   }
 
   async function flushClimbRatings(): Promise<void> {
-    if (buffer.climb_ratings.length === 0) return;
+    if (buffer.climb_ratings.length === 0) {
+      return;
+    }
     const batch = buffer.climb_ratings.splice(0, buffer.climb_ratings.length);
     // Merge the claims only AFTER the transaction commits. applyClimbRatings
     // stages them rather than mutating the shared map, because a rollback would
@@ -367,7 +378,9 @@ export async function syncKilterUserData({
     for (const [naturalKey, claim] of committedClaims) {
       claimedRatingKeys.set(naturalKey, claim);
     }
-    if (deferredStats) await deferredStats.flush(runBatch);
+    if (deferredStats) {
+      await deferredStats.flush(runBatch);
+    }
   }
 
   // Phase isolation. A throw from one phase must not cancel the others. Before
@@ -394,7 +407,9 @@ export async function syncKilterUserData({
     } catch (error) {
       // A fence refusal or an abort means "stop writing", not "this phase hit a
       // bad row": end the whole sync now instead of running the next phase.
-      if (signal?.aborted || isSyncFenceError(error)) throw error;
+      if (signal?.aborted || isSyncFenceError(error)) {
+        throw error;
+      }
       const failure = error instanceof Error ? error : new Error(String(error));
       log(`[kilter-sync] ${name} phase failed for user ${userId}: ${failure.message}`);
       if (!phaseErrors.has(name)) {
@@ -497,9 +512,13 @@ export async function syncKilterUserData({
   // FK into applyCircuits would issue a query with `undefined` as the
   // lookup key. Better to drop the malformed row at the seam.
   const filteredCircuitClimbs = buffer.circuit_climbs.filter((op) => {
-    if (op.op !== 'PUT' || !op.data) return true;
+    if (op.op !== 'PUT' || !op.data) {
+      return true;
+    }
     const raw = op.data as RawCircuitClimb;
-    if (!raw.circuit_uuid) return false;
+    if (!raw.circuit_uuid) {
+      return false;
+    }
     return acceptedCircuitUuids.has(raw.circuit_uuid);
   });
 
@@ -507,7 +526,9 @@ export async function syncKilterUserData({
   for (const op of filteredCircuitClimbs) {
     if (op.op === 'PUT' && op.data) {
       const raw = op.data as RawCircuitClimb;
-      if (raw.climb_uuid) circuitClimbUuids.push(raw.climb_uuid);
+      if (raw.climb_uuid) {
+        circuitClimbUuids.push(raw.climb_uuid);
+      }
     }
   }
   await primeAliasCache(db, aliasCache, circuitClimbUuids);
@@ -535,13 +556,17 @@ export async function syncKilterUserData({
 }
 
 function extractLogClimbUuid(op: PowerSyncOp): string | undefined {
-  if (op.op !== 'PUT' || !op.data) return undefined;
+  if (op.op !== 'PUT' || !op.data) {
+    return undefined;
+  }
   const raw = op.data as RawLog;
   return raw.climb_uuid;
 }
 
 function extractRatingClimbUuid(op: PowerSyncOp): string | undefined {
-  if (op.op !== 'PUT' || !op.data) return undefined;
+  if (op.op !== 'PUT' || !op.data) {
+    return undefined;
+  }
   const raw = op.data as RawClimbRating;
   return raw.climb_uuid;
 }
@@ -558,10 +583,14 @@ function extractRatingClimbUuid(op: PowerSyncOp): string | undefined {
  * queries them.
  */
 async function primeAliasCache(db: DrizzleDb, cache: Map<string, string>, uuids: string[]): Promise<void> {
-  if (uuids.length === 0) return;
+  if (uuids.length === 0) {
+    return;
+  }
   const cacheKeyPrefix = `${KILTER_BOARD_TYPE}:`;
   const toFetch = Array.from(new Set(uuids)).filter((uuid) => !cache.has(`${cacheKeyPrefix}${uuid}`));
-  if (toFetch.length === 0) return;
+  if (toFetch.length === 0) {
+    return;
+  }
 
   const rows = await db
     .select({
@@ -580,7 +609,9 @@ async function primeAliasCache(db: DrizzleDb, cache: Map<string, string>, uuids:
   // back to the input UUID when no alias row exists, so seed that too
   // to short-circuit the no-row SELECT inside the apply loop.
   for (const uuid of toFetch) {
-    if (!found.has(uuid)) cache.set(`${cacheKeyPrefix}${uuid}`, uuid);
+    if (!found.has(uuid)) {
+      cache.set(`${cacheKeyPrefix}${uuid}`, uuid);
+    }
   }
 }
 
@@ -593,13 +624,17 @@ async function primeAliasCacheForOps(
   const uuids: string[] = [];
   for (const op of ops) {
     const uuid = extract(op);
-    if (uuid) uuids.push(uuid);
+    if (uuid) {
+      uuids.push(uuid);
+    }
   }
   await primeAliasCache(db, cache, uuids);
 }
 
 function deriveTickStatus(log: RawLog): 'flash' | 'send' | 'attempt' {
-  if (!log.topped) return 'attempt';
+  if (!log.topped) {
+    return 'attempt';
+  }
   return log.flashed ? 'flash' : 'send';
 }
 
@@ -647,7 +682,7 @@ type ExistingKilterTick = {
   attemptCount: number;
   climbedAt: string;
   kilterType: 'attempts' | 'logs' | null;
-  updatedAt: string;
+  editedAt: string;
   kilterSyncedAt: string | null;
   origin: (typeof boardseshTicks.$inferSelect)['origin'];
 };
@@ -662,16 +697,24 @@ type ExistingKilterTick = {
  */
 const ABSORPTION_WINDOW_MS = 48 * 60 * 60 * 1000;
 function mayNeedAbsorptionRecompute(stored: ExistingKilterTick, nowMs: number): boolean {
-  if (stored.origin !== 'native') return false;
-  if (stored.status !== 'flash' && stored.status !== 'send') return false;
-  if (stored.kilterSyncedAt === null) return false;
+  if (stored.origin !== 'native') {
+    return false;
+  }
+  if (stored.status !== 'flash' && stored.status !== 'send') {
+    return false;
+  }
+  if (stored.kilterSyncedAt === null) {
+    return false;
+  }
   return Date.parse(stored.kilterSyncedAt) < nowMs - ABSORPTION_WINDOW_MS;
 }
 
 /** True when the row carries a local edit newer than the last successful sync. */
 function isLocallyEditedSinceKilterSync(stored: ExistingKilterTick): boolean {
-  if (stored.kilterSyncedAt === null) return false; // never synced from Kilter → Kilter is authoritative
-  return Date.parse(stored.updatedAt) > Date.parse(stored.kilterSyncedAt);
+  if (stored.kilterSyncedAt === null) {
+    return false;
+  } // never synced from Kilter → Kilter is authoritative
+  return Date.parse(stored.editedAt) > Date.parse(stored.kilterSyncedAt);
 }
 
 /** True when an incoming Kilter payload actually differs from the stored row. */
@@ -710,7 +753,9 @@ export async function applyLogs(
   // commits, in its own bounded batches (DeferredClimbStatsRecompute).
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
 ): Promise<void> {
-  if (ops.length === 0) return;
+  if (ops.length === 0) {
+    return;
+  }
 
   // Global logbook lock order is user advisory lock before any tick row read
   // or write. updateTick/deleteTick and Aurora's ascents/bids use this exact
@@ -779,7 +824,9 @@ export async function applyLogs(
       })
       .where(and(eq(boardseshTicks.userId, userId), inArray(boardseshTicks.kilterId, removeIds)))
       .returning({ climbUuid: boardseshTicks.climbUuid, angle: boardseshTicks.angle });
-    for (const row of removed) addTouchedKey(row.climbUuid, row.angle);
+    for (const row of removed) {
+      addTouchedKey(row.climbUuid, row.angle);
+    }
   }
 
   if (puts.length === 0) {
@@ -834,7 +881,9 @@ export async function applyLogs(
   // === 0 returned above, and normalised mirrors dedupedPuts 1:1), so this is
   // belt-and-suspenders that keeps the invariant local and robust to a future
   // refactor that could thin `normalised` between here and the early return.
-  if (incomingKilterIds.length === 0) return;
+  if (incomingKilterIds.length === 0) {
+    return;
+  }
   // Select the compared columns + sync-tracking timestamps so the categorise
   // step can apply the edit-clobber guard (skip a locally-edited row) and skip
   // no-op re-syncs (payload unchanged) — see §work-item 7.
@@ -849,7 +898,7 @@ export async function applyLogs(
       attemptCount: boardseshTicks.attemptCount,
       climbedAt: boardseshTicks.climbedAt,
       kilterType: boardseshTicks.kilterType,
-      updatedAt: boardseshTicks.updatedAt,
+      editedAt: tickEditedAt(),
       kilterSyncedAt: boardseshTicks.kilterSyncedAt,
       origin: boardseshTicks.origin,
     })
@@ -858,7 +907,9 @@ export async function applyLogs(
   const kilterIdMap = new Map<string, ExistingKilterTick>();
   const foreignKilterIds = new Set<string>();
   for (const row of byKilterIdRows) {
-    if (!row.kilterId) continue;
+    if (!row.kilterId) {
+      continue;
+    }
     if (row.ownerUserId === userId) {
       kilterIdMap.set(row.kilterId, row);
     } else {
@@ -976,9 +1027,15 @@ export async function applyLogs(
       let match: { uuid: string; kilterId: string | null } | null = null;
       let bestScore = Infinity;
       for (const r of candidateRows) {
-        if (claimed.has(r.uuid)) continue;
-        if (r.climbUuid !== candidate.canonical) continue;
-        if (r.angle !== candidate.raw.angle) continue;
+        if (claimed.has(r.uuid)) {
+          continue;
+        }
+        if (r.climbUuid !== candidate.canonical) {
+          continue;
+        }
+        if (r.angle !== candidate.raw.angle) {
+          continue;
+        }
         // Status-aware adoption: the natural key (climb_uuid, angle, ±Δt)
         // ignores status, so without this guard an incoming `attempt`
         // logged within tolerance of an existing completion would adopt
@@ -986,9 +1043,13 @@ export async function applyLogs(
         // Refuse that one direction: leave the completion unclaimed so the
         // attempt inserts as its own tick. Upgrades (incoming send/flash
         // onto an existing attempt) and same-status re-syncs still adopt.
-        if (candidate.fields.status === 'attempt' && (r.status === 'send' || r.status === 'flash')) continue;
+        if (candidate.fields.status === 'attempt' && (r.status === 'send' || r.status === 'flash')) {
+          continue;
+        }
         const score = adoptionMatchScoreSeconds(Date.parse(r.climbedAt), target, inferredOffsetSeconds);
-        if (score === null || score >= bestScore) continue;
+        if (score === null || score >= bestScore) {
+          continue;
+        }
         bestScore = score;
         match = { uuid: r.uuid, kilterId: r.kilterId };
       }
@@ -1019,14 +1080,15 @@ export async function applyLogs(
       // genuine edit to an already-linked row. Don't "fix" this by adding the
       // guard here — see the re-sync test asserting an attempt updates a send.
       //
-      // Edit-clobber guard (§work-item 7): don't overwrite a row the user
-      // edited locally since the last sync (updated_at > kilter_synced_at) —
-      // the local edit is pending push-back and Kilter's stale snapshot must
-      // not stomp it. And skip a no-op re-sync (payload identical) so we don't
-      // churn updated_at / re-ship the row to offline clients for nothing.
+      // Edit-clobber guard (§work-item 7): don't overwrite a row the user edited
+      // locally since the last sync (COALESCE(edited_at, updated_at) >
+      // kilter_synced_at; a session regroup is not an edit) — Kilter's stale
+      // snapshot must not stomp a pending push-back. Skip no-op re-syncs too.
       if (isLocallyEditedSinceKilterSync(existing) || !kilterPayloadDiffers(n.fields, existing)) {
         // Nothing to write, but a pushed native send may now be absorbable.
-        if (mayNeedAbsorptionRecompute(existing, nowMs)) addTouchedKey(existing.climbUuid, existing.angle);
+        if (mayNeedAbsorptionRecompute(existing, nowMs)) {
+          addTouchedKey(existing.climbUuid, existing.angle);
+        }
         continue;
       }
       updatesByKilterId.push({ uuid: existing.uuid, fields: n.fields });
@@ -1078,6 +1140,7 @@ export async function applyLogs(
     ...adoptions.map((a) => ({ uuid: a.uuid, kilter_id: a.kilterId, fields: a.fields })),
   ];
 
+  const touchedClimbedAts: string[] = [];
   if (updateRows.length > 0) {
     const payload = JSON.stringify(
       updateRows.map((u) => ({
@@ -1093,19 +1156,23 @@ export async function applyLogs(
         updated_at: u.fields.updatedAt,
       })),
     );
-    // A Kilter-side edit can MOVE a log to a different climb/angle. The new
-    // key is collected below from `normalised`, but the row's PRIOR key also
-    // changes count — capture it before the UPDATE so both get recomputed.
+    // A Kilter-side edit can MOVE a log to a different climb/angle or time. The
+    // new key is collected below from `normalised`, but the row's PRIOR key and
+    // climb time matter too — capture them before the UPDATE (stats, sessions).
     const priorKeyResult = await tx.execute(sql`
-      SELECT DISTINCT t.climb_uuid, t.angle
+      SELECT DISTINCT t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
         FROM boardsesh_ticks t
         JOIN jsonb_to_recordset(${payload}::jsonb) AS u(uuid text) ON t.uuid = u.uuid
     `);
     const priorKeys = (Array.isArray(priorKeyResult) ? priorKeyResult : []) as Array<{
       climb_uuid: string;
       angle: number;
+      climbed_at: string;
     }>;
-    for (const row of priorKeys) addTouchedKey(row.climb_uuid, Number(row.angle));
+    for (const row of priorKeys) {
+      addTouchedKey(row.climb_uuid, Number(row.angle));
+      touchedClimbedAts.push(row.climbed_at);
+    }
     const updatedKeyResult = await tx.execute(sql`
       UPDATE boardsesh_ticks AS t SET
         climb_uuid = u.climb_uuid,
@@ -1139,38 +1206,46 @@ export async function applyLogs(
         -- Defence in depth for rolling deploys: a stale node without the
         -- advisory-lock protocol may have made a local edit after our SELECT.
         -- Keep this comparison inside Postgres so microseconds are not lost.
-        AND (t.kilter_synced_at IS NULL OR t.updated_at <= t.kilter_synced_at)
-      RETURNING t.climb_uuid, t.angle
+        AND (t.kilter_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at)
+      RETURNING t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
     `);
     // The NEW key of each row the UPDATE actually wrote (the guard above can
     // skip a locally edited one).
     const updatedKeys = (Array.isArray(updatedKeyResult) ? updatedKeyResult : []) as Array<{
       climb_uuid: string;
       angle: number;
+      climbed_at: string;
     }>;
-    for (const row of updatedKeys) addTouchedKey(row.climb_uuid, Number(row.angle));
+    for (const row of updatedKeys) {
+      addTouchedKey(row.climb_uuid, Number(row.angle));
+      touchedClimbedAts.push(row.climbed_at);
+    }
   }
 
   if (inserts.length > 0) {
-    await tx.insert(boardseshTicks).values(
-      inserts.map((n) => ({
-        ...n.fields,
-        uuid: randomUUID(),
-        userId,
-        boardType: KILTER_BOARD_TYPE,
-        isMirror: false,
-        // Freshly pulled from the user's Kilter logbook — already inside
-        // upstream_ascensionist_count. (Adoptions/updates keep the existing
-        // row's origin, so a native tick that adopts a kilter_id stays
-        // native and keeps counting.)
-        origin: 'kilter_pull' as const,
-        quality: null,
-        difficulty: null,
-        isBenchmark: false,
-        comment: '',
-        kilterId: n.raw.log_uuid,
-      })),
-    );
+    const inserted = await tx
+      .insert(boardseshTicks)
+      .values(
+        inserts.map((n) => ({
+          ...n.fields,
+          uuid: randomUUID(),
+          userId,
+          boardType: KILTER_BOARD_TYPE,
+          isMirror: false,
+          // Freshly pulled from the user's Kilter logbook — already inside
+          // upstream_ascensionist_count. (Adoptions/updates keep the existing
+          // row's origin, so a native tick that adopts a kilter_id stays
+          // native and keeps counting.)
+          origin: 'kilter_pull' as const,
+          quality: null,
+          difficulty: null,
+          isBenchmark: false,
+          comment: '',
+          kilterId: n.raw.log_uuid,
+        })),
+      )
+      .returning({ climbedAt: boardseshTicks.climbedAt });
+    touchedClimbedAts.push(...inserted.map((row) => row.climbedAt));
   }
 
   // Recompute board_climb_stats for every (climb, angle) this flush wrote — new
@@ -1178,11 +1253,16 @@ export async function applyLogs(
   // above (identical re-sync, local edit pending push-back, divergent or foreign
   // kilter_id) wrote nothing, so its key has nothing to recompute. PowerSync
   // redelivers whole logbooks, so most of a typical flush is identical re-syncs.
-  for (const n of inserts) addTouchedKey(n.canonical, n.raw.angle);
+  for (const n of inserts) {
+    addTouchedKey(n.canonical, n.raw.angle);
+  }
   // A log carries no grade; the climber's grade arrived with their rating,
   // possibly in an earlier sync. Copy it onto the rows this flush wrote.
   await applyRatingGradesToTicks(tx, userId, [...touchedKeys.values()]);
   await recompute(tx, [...touchedKeys.values()]);
+  // Group what this flush moved (old and new time) or added into sessions, once per
+  // window, in the flush transaction. Inert unless INFERRED_SESSIONS_ENABLED; never throws.
+  await reconcileImportedTicks(tx, userId, touchedClimbedAts, { logger: { warn: log } });
 }
 
 /**
@@ -1200,9 +1280,9 @@ export async function applyLogs(
  * phases call this for the keys they wrote. A tick is written only when:
  *   - it is a send or flash (attempts never carry a grade —
  *     docs/data/ascents-and-attempts.md);
- *   - it is linked to Kilter (`kilter_id` set) and carries no local edit
- *     newer than its last sync (`updated_at <= kilter_synced_at`, the same
- *     guard applyLogs uses) — a Boardsesh-side grade edit is never stomped;
+ *   - it is linked to Kilter (`kilter_id` set) and has no local edit since
+ *     its last sync (`COALESCE(edited_at, updated_at) <= kilter_synced_at`,
+ *     applyLogs' guard) — a Boardsesh-side grade edit is never stomped;
  *   - it has no grade yet, or it came from a Kilter pull, so a grade changed
  *     on Kilter follows while a native tick's own grade stays;
  *   - the rating is live (not detached) and carries a grade (> 1, the same
@@ -1220,7 +1300,9 @@ export async function applyRatingGradesToTicks(
   userId: string,
   keys: ReadonlyArray<Pick<ClimbStatsKey, 'climbUuid' | 'angle'>>,
 ): Promise<ClimbStatsKey[]> {
-  if (keys.length === 0) return [];
+  if (keys.length === 0) {
+    return [];
+  }
   const syncedAt = new Date().toISOString();
   const payload = JSON.stringify(keys.map((key) => ({ climb_uuid: key.climbUuid, angle: key.angle })));
   // UPDATE … FROM a join can't be expressed with the query builder; raw sql
@@ -1242,7 +1324,7 @@ export async function applyRatingGradesToTicks(
       AND t.status IN ('flash', 'send')
       AND t.kilter_id IS NOT NULL
       AND t.kilter_synced_at IS NOT NULL
-      AND t.updated_at <= t.kilter_synced_at
+      AND COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at
       AND (t.difficulty IS NULL OR t.origin = 'kilter_pull')
       AND t.difficulty IS DISTINCT FROM r.difficulty_grade_id
       AND r.user_id = t.user_id
@@ -1279,60 +1361,6 @@ export async function applyRatingGradesToTicks(
  * board_climb_ratings.comment) — Kilter sending `comment: null` must
  * not clobber a non-empty Boardsesh-originated comment.
  */
-/**
- * Kilter's per-user climb rating is a 1-5 star value; it also sends 0 to mean
- * "cleared / no opinion". board_climb_ratings has a CHECK (rating IS NULL OR
- * 1..5), so a raw 0 (or any out-of-range value) aborts the whole ratings batch
- * insert and permanently fails that user's sync. Map anything outside 1-5 to
- * NULL ("unrated") so the row is accepted. Exported for unit testing.
- */
-export function sanitizeKilterRating(rating: number | null | undefined): number | null {
-  if (rating == null) return null;
-  const value = Number(rating);
-  if (!Number.isFinite(value) || value < 1 || value > 5) return null;
-  return value;
-}
-
-// A trailing `Z`, or a `±HH:MM` / `±HHMM` / `±HH` offset that follows a clock
-// time (the clock-time prefix is what keeps a date-only `2024-03-05` from
-// reading its `-05` as an offset). Anything else is a bare wall clock with no
-// zone information.
-const TIMESTAMP_UTC_SUFFIX = /Z$/i;
-const TIMESTAMP_OFFSET_SUFFIX = /\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?\s*[+-]\d{2}(?::?\d{2})?$/;
-
-function hasZoneInfo(value: string): boolean {
-  return TIMESTAMP_UTC_SUFFIX.test(value) || TIMESTAMP_OFFSET_SUFFIX.test(value);
-}
-
-// Pin a zone-less value to UTC. A date-only value gets a full midnight time
-// component: `2024-03-05Z` is outside the ECMAScript date-time grammar, so
-// `Date.parse` would be free to reject it.
-function toUtcIsoString(value: string): string {
-  const withTimeSeparator = value.replace(/\s+/, 'T');
-  return withTimeSeparator.includes('T') ? `${withTimeSeparator}Z` : `${withTimeSeparator}T00:00:00Z`;
-}
-
-/**
- * Kilter timestamps observed on the wire are `Z`-suffixed UTC ISO strings.
- * A value that carries a `Z` or a `±HH:MM` offset is normalised to that
- * instant. A bare wall clock with no zone (`"2024-03-05 18:30:00"`) is read as
- * UTC rather than left to `Date.parse`, which would apply the *host process's*
- * timezone and skew the stored date by the container's offset. Reading it as
- * UTC matches `applyLogs`, which writes the upstream string straight into a
- * `mode: 'string'` column where Postgres stores the wall clock verbatim.
- * Returns undefined when the value is missing or unparseable, so the caller's
- * insert falls back to the column default instead of writing an Invalid Date.
- */
-export function parseKilterTimestamp(value: string | null | undefined): Date | undefined {
-  if (!value) return undefined;
-  const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  const normalized = hasZoneInfo(trimmed) ? trimmed : toUtcIsoString(trimmed);
-  const parsedMs = Date.parse(normalized);
-  if (!Number.isFinite(parsedMs)) return undefined;
-  return new Date(parsedMs);
-}
-
 export async function applyClimbRatings(
   tx: DrizzleDb,
   userId: string,
@@ -1360,7 +1388,9 @@ export async function applyClimbRatings(
   // board_climb_stats. Same deferral seam as applyLogs.
   recompute: ClimbStatsRecompute = recomputeClimbStatsBulk,
 ): Promise<RatingClaims> {
-  if (ops.length === 0) return new Map();
+  if (ops.length === 0) {
+    return new Map();
+  }
 
   // Serialize concurrent same-user ratings applies. The repoint below reads
   // who owns each kilter_id and then writes based on that read, so without a
@@ -1417,7 +1447,9 @@ export async function applyClimbRatings(
       .where(and(eq(boardClimbRatings.userId, userId), inArray(boardClimbRatings.kilterId, removeIds)));
   }
 
-  if (puts.length === 0) return new Map();
+  if (puts.length === 0) {
+    return new Map();
+  }
 
   // (a) Dedupe by climb_rating_uuid — the SURROGATE, not the conflict key.
   // PowerSync's oplog can carry several ops for one rating inside a single
@@ -1486,7 +1518,9 @@ export async function applyClimbRatings(
   // Explicit empty-guard: drizzle's inArray([]) emits invalid `IN ()` SQL that
   // throws at the DB. Non-empty here (puts.length === 0 returned above), so
   // this is belt-and-braces against a future refactor thinning `normalised`.
-  if (incomingKilterIds.length === 0) return new Map();
+  if (incomingKilterIds.length === 0) {
+    return new Map();
+  }
 
   // (b) One GLOBAL SELECT, deliberately NOT user-scoped, to find who already
   // holds each incoming climb_rating_uuid. board_climb_ratings_kilter_id_unique
@@ -1546,7 +1580,9 @@ export async function applyClimbRatings(
     if (row.ownerUserId === userId) {
       ownRowsByNaturalKey.set(`${row.boardType}:${row.climbUuid}:${row.angle}:${row.ownerUserId}`, row);
     }
-    if (!row.kilterId) continue;
+    if (!row.kilterId) {
+      continue;
+    }
     if (row.ownerUserId === userId) {
       ownRowsByKilterId.set(row.kilterId, row);
     } else {
@@ -1564,7 +1600,9 @@ export async function applyClimbRatings(
     }
     writable.push(entry);
   }
-  if (writable.length === 0) return new Map();
+  if (writable.length === 0) {
+    return new Map();
+  }
 
   // (c) Dedupe by the conflict key (board_type, climb_uuid, angle, user_id).
   // Distinct source UUIDs can alias to one canonical climb_uuid
@@ -1592,8 +1630,11 @@ export async function applyClimbRatings(
   for (const entry of writable) {
     const key = `${KILTER_BOARD_TYPE}:${entry.canonical}:${entry.angle}:${userId}`;
     const bucket = byConflictKey.get(key);
-    if (bucket) bucket.push(entry);
-    else byConflictKey.set(key, [entry]);
+    if (bucket) {
+      bucket.push(entry);
+    } else {
+      byConflictKey.set(key, [entry]);
+    }
   }
   const survivors: NormalisedRating[] = [];
   let collapsedDuplicates = 0;
@@ -1606,8 +1647,12 @@ export async function applyClimbRatings(
       bucket.sort((left, right) => {
         const leftKey = { createdAtMs: left.values.createdAt?.getTime() ?? 0, kilterId: left.kilterId };
         const rightKey = { createdAtMs: right.values.createdAt?.getTime() ?? 0, kilterId: right.kilterId };
-        if (ratingBeats(leftKey, rightKey)) return -1;
-        if (ratingBeats(rightKey, leftKey)) return 1;
+        if (ratingBeats(leftKey, rightKey)) {
+          return -1;
+        }
+        if (ratingBeats(rightKey, leftKey)) {
+          return 1;
+        }
         return 0;
       });
     }
@@ -1673,7 +1718,9 @@ export async function applyClimbRatings(
       `[kilter-sync] ${collapsedDuplicates} upstream rating(s) collapse onto an already-claimed climb/angle for user ${userId} — keeping the newest per climb/angle`,
     );
   }
-  if (survivors.length === 0) return new Map();
+  if (survivors.length === 0) {
+    return new Map();
+  }
 
   // The upsert's `kilterId: COALESCE(EXCLUDED.kilter_id, …)` overwrites whatever
   // surrogate the natural-key row already carries, orphaning the old one. That
@@ -1689,8 +1736,12 @@ export async function applyClimbRatings(
   const divergent: string[] = [];
   for (const entry of survivors) {
     const naturalKeyRow = ownRowsByNaturalKey.get(`${KILTER_BOARD_TYPE}:${entry.canonical}:${entry.angle}:${userId}`);
-    if (!naturalKeyRow?.kilterId) continue;
-    if (naturalKeyRow.kilterId === entry.kilterId) continue;
+    if (!naturalKeyRow?.kilterId) {
+      continue;
+    }
+    if (naturalKeyRow.kilterId === entry.kilterId) {
+      continue;
+    }
     divergent.push(`${entry.canonical}@${entry.angle} ${naturalKeyRow.kilterId}->${entry.kilterId}`);
   }
   if (divergent.length > 0) {
@@ -1733,7 +1784,9 @@ export async function applyClimbRatings(
   const staleKilterIds: string[] = [];
   for (const entry of survivors) {
     const existing = ownRowsByKilterId.get(entry.kilterId);
-    if (!existing) continue;
+    if (!existing) {
+      continue;
+    }
     // The common case — the id is already on the row we're about to write.
     // Skipping it here is what keeps a steady-state cycle from churning
     // updated_at on every rating it re-delivers.
@@ -1781,7 +1834,9 @@ export async function applyClimbRatings(
   // would defer to a write that does not exist.
   if (skippedKilterIds.size > 0) {
     for (const entry of survivors) {
-      if (!skippedKilterIds.has(entry.kilterId)) continue;
+      if (!skippedKilterIds.has(entry.kilterId)) {
+        continue;
+      }
       stagedClaims.delete(`${KILTER_BOARD_TYPE}:${entry.canonical}:${entry.angle}:${userId}`);
     }
   }
@@ -1816,7 +1871,9 @@ async function upsertClimbRatingChunk(
   log: (msg: string) => void,
   skippedKilterIds: Set<string>,
 ): Promise<void> {
-  if (chunk.length === 0) return;
+  if (chunk.length === 0) {
+    return;
+  }
   try {
     await tx.transaction(async (savepoint) => {
       await writeClimbRatings(savepoint as unknown as DrizzleDb, chunk);
@@ -1836,7 +1893,9 @@ async function upsertClimbRatingChunk(
         await writeClimbRatings(savepoint as unknown as DrizzleDb, [row]);
       });
     } catch (rowError) {
-      if (row.kilterId) skippedKilterIds.add(row.kilterId);
+      if (row.kilterId) {
+        skippedKilterIds.add(row.kilterId);
+      }
       log(
         `[kilter-sync] skipping climb rating ${row.kilterId ?? '(no kilter_id)'} for user ${userId} on ${row.climbUuid}@${row.angle}: ${
           rowError instanceof Error ? rowError.message : String(rowError)
@@ -1931,7 +1990,9 @@ function normalizePlaylistName(name: string): string {
 /** value -> how many times it appears. */
 function tally(values: string[]): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
   return counts;
 }
 
@@ -1952,8 +2013,12 @@ export function adoptableLegacyPlaylistsQuery(
   normalizedNames: string[],
 ) {
   const originMatches: SQL[] = [];
-  if (circuitUuids.length > 0) originMatches.push(inArray(playlists.auroraId, circuitUuids));
-  if (normalizedNames.length > 0) originMatches.push(inArray(sql`lower(btrim(${playlists.name}))`, normalizedNames));
+  if (circuitUuids.length > 0) {
+    originMatches.push(inArray(playlists.auroraId, circuitUuids));
+  }
+  if (normalizedNames.length > 0) {
+    originMatches.push(inArray(sql`lower(btrim(${playlists.name}))`, normalizedNames));
+  }
 
   return db
     .select({ id: playlists.id, auroraId: playlists.auroraId, name: playlists.name })
@@ -2056,7 +2121,9 @@ export type ApplyCircuitsResult = {
 
 /** The circuit uuid a PUT op carries in its payload, if any. */
 function putCircuitUuid(op: PowerSyncOp): string | undefined {
-  if (op.op === 'REMOVE') return undefined;
+  if (op.op === 'REMOVE') {
+    return undefined;
+  }
   const raw = op.data as RawCircuit | undefined;
   return raw?.circuit_uuid || undefined;
 }
@@ -2070,7 +2137,9 @@ function collectCircuitUuids(circuitOps: PowerSyncOp[]): string[] {
       continue;
     }
     const raw = op.data as RawCircuit | undefined;
-    if (raw?.circuit_uuid) uuids.add(raw.circuit_uuid);
+    if (raw?.circuit_uuid) {
+      uuids.add(raw.circuit_uuid);
+    }
   }
   return Array.from(uuids);
 }
@@ -2118,9 +2187,13 @@ export async function applyCircuits(
   // playlist contents anyway.
   const climbsByCircuit = new Map<string, RawCircuitClimb[]>();
   for (const op of circuitClimbOps) {
-    if (op.op !== 'PUT' || !op.data) continue;
+    if (op.op !== 'PUT' || !op.data) {
+      continue;
+    }
     const raw = op.data as RawCircuitClimb;
-    if (!raw.circuit_uuid) continue;
+    if (!raw.circuit_uuid) {
+      continue;
+    }
     let list = climbsByCircuit.get(raw.circuit_uuid);
     if (!list) {
       list = [];
@@ -2185,10 +2258,16 @@ export async function applyCircuits(
   // batch can carry several ops for one circuit.
   const adoptablePutsByUuid = new Map<string, { uuid: string; name: string }>();
   for (const op of circuitOps) {
-    if (op.op === 'REMOVE') continue;
+    if (op.op === 'REMOVE') {
+      continue;
+    }
     const raw = op.data as RawCircuit | undefined;
-    if (!raw?.circuit_uuid) continue;
-    if (decisionFor(raw.circuit_uuid) !== 'adopt') continue;
+    if (!raw?.circuit_uuid) {
+      continue;
+    }
+    if (decisionFor(raw.circuit_uuid) !== 'adopt') {
+      continue;
+    }
     adoptablePutsByUuid.set(raw.circuit_uuid, { uuid: raw.circuit_uuid, name: raw.name ?? '' });
   }
   const adoptablePuts = Array.from(adoptablePutsByUuid.values());
@@ -2220,8 +2299,12 @@ export async function applyCircuits(
     const candidateNameCounts = tally(candidates.map((candidate) => candidate.normalizedName));
     const incomingNameCounts = tally(adoptablePuts.map((circuit) => normalizePlaylistName(circuit.name)));
     for (const candidate of candidates) {
-      if (candidateNameCounts.get(candidate.normalizedName) !== 1) continue;
-      if (incomingNameCounts.get(candidate.normalizedName) !== 1) continue;
+      if (candidateNameCounts.get(candidate.normalizedName) !== 1) {
+        continue;
+      }
+      if (incomingNameCounts.get(candidate.normalizedName) !== 1) {
+        continue;
+      }
       candidateByName.set(candidate.normalizedName, candidate.id);
       const keys = candidateKeysById.get(String(candidate.id)) ?? {};
       keys.normalizedName = candidate.normalizedName;
@@ -2237,9 +2320,15 @@ export async function applyCircuits(
    */
   const consumeCandidate = (candidateId: bigint): void => {
     const keys = candidateKeysById.get(String(candidateId));
-    if (!keys) return;
-    if (keys.auroraId !== undefined) candidateByAuroraId.delete(keys.auroraId);
-    if (keys.normalizedName !== undefined) candidateByName.delete(keys.normalizedName);
+    if (!keys) {
+      return;
+    }
+    if (keys.auroraId !== undefined) {
+      candidateByAuroraId.delete(keys.auroraId);
+    }
+    if (keys.normalizedName !== undefined) {
+      candidateByName.delete(keys.normalizedName);
+    }
     candidateKeysById.delete(String(candidateId));
   };
 
@@ -2252,7 +2341,9 @@ export async function applyCircuits(
       // `own`: exactly one owner, and it's us.
       const decision = decisionFor(op.object_id);
       if (decision !== 'own') {
-        if (decision !== 'adopt') refuse(op.object_id, decision);
+        if (decision !== 'adopt') {
+          refuse(op.object_id, decision);
+        }
         // `adopt` here means we never had this playlist (nothing to delete) —
         // not a duplicate-account situation, so it isn't counted or logged.
         continue;
@@ -2296,7 +2387,9 @@ export async function applyCircuits(
     }
 
     const raw = op.data as RawCircuit | undefined;
-    if (!raw) continue;
+    if (!raw) {
+      continue;
+    }
 
     // Refuse the whole op — upsert, ownership grant AND the playlist_climbs
     // replace below — when this circuit's playlist belongs to someone else, or
@@ -2416,7 +2509,9 @@ export async function applyCircuits(
       .returning({ id: playlists.id });
 
     const playlistId = upserted[0]?.id;
-    if (playlistId === undefined) continue;
+    if (playlistId === undefined) {
+      continue;
+    }
 
     // Ensure ownership row exists. Idempotent: unique on
     // (playlist_id, user_id) keeps repeated syncs safe. Only reached once the
@@ -2474,7 +2569,9 @@ export async function applyCircuits(
           e.position === incomingResolved[i].position,
       );
 
-    if (allEqual) continue;
+    if (allEqual) {
+      continue;
+    }
 
     await tx.delete(playlistClimbs).where(eq(playlistClimbs.playlistId, playlistId));
 

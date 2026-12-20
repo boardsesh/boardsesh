@@ -77,7 +77,9 @@ async function denyCapturedFirstPartySession(
   // A fallback cutoff is a fenced security write, never an ordinary read or bridge.
   let manifest: Awaited<ReturnType<typeof lockEnforcedProjection>> | undefined;
   if (session.requiresAccountCutoff) {
-    if (!expectedAuthority) throw new CurrentStoreFoundationError('AUTHORITY_NOT_ENFORCED');
+    if (!expectedAuthority) {
+      throw new CurrentStoreFoundationError('AUTHORITY_NOT_ENFORCED');
+    }
     manifest = await lockEnforcedProjection(transaction, expectedAuthority);
   }
   const [subject] = await transaction
@@ -86,16 +88,23 @@ async function denyCapturedFirstPartySession(
     .where(eq(users.id, session.userId))
     .for('update');
   if (session.requiresAccountCutoff) {
-    if (!subject || !manifest || !expectedAuthority) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
-    if (!Number.isSafeInteger(session.generation) || session.generation < 0)
+    if (!subject || !manifest || !expectedAuthority) {
+      throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+    }
+    if (!Number.isSafeInteger(session.generation) || session.generation < 0) {
       throw new CurrentStoreFoundationError('INVALID_COMMAND');
+    }
     const [existingCutoff] = await transaction
       .select()
       .from(authSubjectCutoffs)
       .where(eq(authSubjectCutoffs.userId, session.userId))
       .for('update');
-    if (existingCutoff?.deletedAt) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
-    if ((existingCutoff?.generation ?? 0) !== session.generation) return;
+    if (existingCutoff?.deletedAt) {
+      throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+    }
+    if ((existingCutoff?.generation ?? 0) !== session.generation) {
+      return;
+    }
     const receipt = await captureIdentityAuthority(transaction, expectedAuthority);
     await recordIdentitySecurityMutation(
       transaction,

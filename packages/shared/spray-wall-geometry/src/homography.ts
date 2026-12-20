@@ -147,14 +147,20 @@ export function isConvexQuad(quad: Quad): boolean {
  * zero in the middle of the wall.
  */
 export function isSolvableAnchorQuad(quad: unknown): quad is Quad {
-  if (!isValidAnchorQuad(quad)) return false;
+  if (!isValidAnchorQuad(quad)) {
+    return false;
+  }
 
   const { width, height } = boundingSize(quad);
-  if (width < MIN_QUAD_EDGE_PX || height < MIN_QUAD_EDGE_PX) return false;
+  if (width < MIN_QUAD_EDGE_PX || height < MIN_QUAD_EDGE_PX) {
+    return false;
+  }
 
   // Compared against the bounding box rather than an absolute pixel count so the
   // rule reads the same for a phone photo and a 40-megapixel one.
-  if (Math.abs(quadDoubleArea(quad)) / 2 < width * height * MIN_QUAD_AREA_FRACTION) return false;
+  if (Math.abs(quadDoubleArea(quad)) / 2 < width * height * MIN_QUAD_AREA_FRACTION) {
+    return false;
+  }
 
   return isConvexQuad(quad);
 }
@@ -182,14 +188,20 @@ function solveLinearSystem(matrix: number[][], rhs: number[]): number[] | null {
       }
     }
     const pivot = augmented[pivotRow][column];
-    if (!Number.isFinite(pivot) || Math.abs(pivot) < 1e-12) return null;
+    if (!Number.isFinite(pivot) || Math.abs(pivot) < 1e-12) {
+      return null;
+    }
 
     [augmented[column], augmented[pivotRow]] = [augmented[pivotRow], augmented[column]];
 
     for (let row = 0; row < size; row++) {
-      if (row === column) continue;
+      if (row === column) {
+        continue;
+      }
       const factor = augmented[row][column] / augmented[column][column];
-      if (factor === 0) continue;
+      if (factor === 0) {
+        continue;
+      }
       for (let col = column; col <= size; col++) {
         augmented[row][col] -= factor * augmented[column][col];
       }
@@ -217,7 +229,9 @@ function solveLinearSystem(matrix: number[][], rhs: number[]): number[] | null {
  * exactly with no least-squares step to make.
  */
 export function homographyFromAnchors(quad: unknown, referenceSize: ReferenceSize): Homography {
-  if (!isValidAnchorQuad(quad)) return [...IDENTITY_HOMOGRAPHY];
+  if (!isValidAnchorQuad(quad)) {
+    return [...IDENTITY_HOMOGRAPHY];
+  }
 
   const { width, height } = referenceSize;
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
@@ -252,7 +266,9 @@ export function homographyFromAnchors(quad: unknown, referenceSize: ReferenceSiz
   // A degenerate quad (collinear or coincident anchors) has no homography. The
   // identity is a worse map than a correct one but a far better outcome than a
   // matrix of NaN, which would make every hold on the wall render at nowhere.
-  if (!solved || solved.some((value) => !Number.isFinite(value))) return [...IDENTITY_HOMOGRAPHY];
+  if (!solved || solved.some((value) => !Number.isFinite(value))) {
+    return [...IDENTITY_HOMOGRAPHY];
+  }
 
   return [...solved, 1];
 }
@@ -261,7 +277,9 @@ export function homographyFromAnchors(quad: unknown, referenceSize: ReferenceSiz
 export function mapPoint(homography: Homography, x: number, y: number): [number, number] {
   const [h00, h01, h02, h10, h11, h12, h20, h21, h22] = homography;
   const w = h20 * x + h21 * y + h22;
-  if (!Number.isFinite(w) || w === 0) return [Number.NaN, Number.NaN];
+  if (!Number.isFinite(w) || w === 0) {
+    return [Number.NaN, Number.NaN];
+  }
   return [(h00 * x + h01 * y + h02) / w, (h10 * x + h11 * y + h12) / w];
 }
 
@@ -311,7 +329,9 @@ export function invert(homography: Homography): Homography {
   // double round trip still maps every point back to itself — only the matrices
   // themselves differ by a constant, which a homography does not care about.
   const scale = adjugate[8];
-  if (!Number.isFinite(scale) || scale === 0) return adjugate.map((value) => value / determinant);
+  if (!Number.isFinite(scale) || scale === 0) {
+    return adjugate.map((value) => value / determinant);
+  }
   return adjugate.map((value) => value / scale);
 }
 
@@ -348,7 +368,9 @@ export function mapRing(homography: Homography, ring: readonly number[]): number
 export function mapRadius(homography: Homography, x: number, y: number): number {
   const [h00, h01, , h10, h11, , h20, h21, h22] = homography;
   const w = h20 * x + h21 * y + h22;
-  if (!Number.isFinite(w) || w === 0) return 1;
+  if (!Number.isFinite(w) || w === 0) {
+    return 1;
+  }
 
   const [mappedX, mappedY] = mapPoint(homography, x, y);
   // d(u)/dx = (h00 - u·h20) / w, and so on: the quotient rule on u = (...)/w.

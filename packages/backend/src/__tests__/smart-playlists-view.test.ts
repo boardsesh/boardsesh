@@ -77,7 +77,9 @@ async function pageThrough(input: Omit<SmartInput, 'userId'> & { userId?: string
     const result = await fetchSmart({ ...input, page, pageSize }, ctx);
     totalCount = result.totalCount;
     collected.push(...result.climbs.map((climb) => climb.uuid));
-    if (!result.hasMore) break;
+    if (!result.hasMore) {
+      break;
+    }
   }
   return { collected, totalCount };
 }
@@ -143,9 +145,8 @@ const RECOMMENDED_TYPES = [
   'RECOMMENDED_AT_LEVEL',
   'RECOMMENDED_FRESH',
 ] as const;
-// Crowd favourites without a view: ln(ascents + 1) × quality at 40°, without
-// the owner's sends there (k-1, k-3).
-const CROWD_FAVORITES = ['k-5', 'k-2', 'k-6', 'k-4'];
+// Only k-6 is unlogged: k-1/k-3 are sends, and k-2/k-4/k-5 are projects.
+const CROWD_FAVORITES = ['k-6'];
 
 describe('smartPlaylist — views (real DB, #6651)', () => {
   beforeAll(async () => {
@@ -459,11 +460,12 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
       expect(result).not.toHaveProperty('unfilteredCount');
     });
 
-    it('a recommendation answers in its ranking, as before', async () => {
+    it('recommendations discover unlogged climbs while attempts remain in Projects', async () => {
       const result = await fetchSmart({ type: 'RECOMMENDED_CROWD_FAVORITES', pageSize: 100 });
       expect(result.climbs.map((climb) => climb.uuid)).toEqual(CROWD_FAVORITES);
       expect(result.totalCount).toBe(CROWD_FAVORITES.length);
       expect(result).not.toHaveProperty('unfilteredCount');
+      expect(await uuids({ type: 'PROJECTS' })).toEqual(NATURAL.PROJECTS);
     });
   });
 
@@ -749,6 +751,58 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
           expect(firstPage.meta.climbCount, label).toBe(climbs.length);
         }
       }
+    });
+
+    it('counts only playable Quantum projects while retaining the owner’s legacy unlisted project', async () => {
+      const userId = 'smart-view-quantum-projects';
+      const viewer = makeCtx({ isAuthenticated: true, userId });
+      await db.insert(users).values({ id: userId, email: `${userId}@test.invalid` });
+      const legacyProject = 'k-project-unlisted';
+      const activeProject = 'q-project-active';
+      const withdrawnProject = 'q-project-withdrawn';
+      const unsupportedProject = 'q-project-belay';
+
+      await seedClimb(legacyProject, 'kilter', 1, 'Unlisted Kilter project');
+      await seedClimb(activeProject, 'quantum', 9101, 'Public Quantum project');
+      await seedClimb(withdrawnProject, 'quantum', 9101, 'Withdrawn Quantum project');
+      await seedClimb(unsupportedProject, 'quantum', 9105, 'Belay project');
+      await db.execute(sql`
+        UPDATE board_climbs SET is_listed = false, is_boardsesh_authored = true, user_id = ${userId}
+        WHERE board_type = 'kilter' AND uuid = ${legacyProject}
+      `);
+      await db.execute(sql`
+        UPDATE board_climbs SET is_listed = uuid <> ${withdrawnProject}, is_boardsesh_authored = false,
+          controller_route_uuid = CASE WHEN uuid = ${withdrawnProject}
+            THEN '96970a9f-5fe5-40f8-a525-c85b46ac399f' ELSE '96970a9f-5fe5-40f8-a525-c85b46ac399e' END
+        WHERE board_type = 'quantum' AND uuid IN (${activeProject}, ${withdrawnProject})
+      `);
+      for (const { climbUuid, boardType, attempts } of [
+        { climbUuid: legacyProject, boardType: 'kilter', attempts: 2 },
+        { climbUuid: activeProject, boardType: 'quantum', attempts: 4 },
+        { climbUuid: withdrawnProject, boardType: 'quantum', attempts: 6 },
+        { climbUuid: unsupportedProject, boardType: 'quantum', attempts: 8 },
+      ]) {
+        await seedTick({
+          uuid: `tick-${climbUuid}`,
+          climbUuid,
+          boardType,
+          userId,
+          attempts,
+          status: 'attempt',
+          climbedAt: '2026-05-01T12:00:00Z',
+        });
+      }
+
+      for (const [boardName, expected] of [
+        [undefined, [activeProject, legacyProject]],
+        ['kilter', [legacyProject]],
+        ['quantum', [activeProject]],
+      ] as const) {
+        const paged = await pageThrough({ type: 'PROJECTS', userId, boardName }, 1, viewer);
+        expect(paged, boardName).toEqual({ collected: expected, totalCount: expected.length });
+      }
+      const cards = await playlistQueries.mySmartPlaylistCounts(null, undefined, viewer);
+      expect(cards).toContainEqual({ type: 'PROJECTS', count: 2 });
     });
 
     it('each library card counts what its list’s header counts, with alias, deleted-climb and deleted-wall ticks present (#6808)', async () => {

@@ -70,12 +70,26 @@ vi.mock('@shopify/flash-list', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en-US' },
-    t: (key: string, options?: { count?: number; board?: string; period?: string; name?: string; grade?: string }) =>
-      options?.count != null
-        ? `${key}:${options.count}`
-        : options?.board
-          ? `${options.board} · ${options.period ?? ''}`
-          : key,
+    t: (
+      key: string,
+      options?: {
+        count?: number;
+        board?: string;
+        period?: string;
+        name?: string;
+        grade?: string;
+      },
+    ) => {
+      if (options?.count != null) {
+        return `${key}:${options.count}`;
+      } else {
+        if (options?.board) {
+          return `${options.board} · ${options.period ?? ''}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
@@ -128,13 +142,14 @@ vi.mock('../../SectionHeader', () => ({
   SectionHeader: ({ title }: { title: string }) => createElement('h3', null, title),
 }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../onboarding/OnboardingTipBanner', () => ({ OnboardingTipBanner: () => null }));
 vi.mock('../ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
+vi.mock('../ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../BoardLinkPrompt', () => ({
   BoardLinkPrompt: ({ viewerIsOwner, hasNoSends }: { viewerIsOwner: boolean; hasNoSends: boolean }) =>
     viewerIsOwner && hasNoSends ? createElement('span', { 'data-testid': 'board-link-prompt' }) : null,
 }));
+vi.mock('../LogbookImportCard', () => ({ LogbookImportCard: () => null }));
 vi.mock('../StatsSummaryCard', () => ({ StatsSummaryCard: () => null }));
 vi.mock('../PeriodComparisonCard', () => ({ PeriodComparisonCard: () => null }));
 vi.mock('../ActivityHeatmap', () => ({ ActivityHeatmap: () => null }));

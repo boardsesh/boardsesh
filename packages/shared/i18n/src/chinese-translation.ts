@@ -9,13 +9,18 @@ const DEFAULT_CHINESE_TERMINOLOGY_FORM_URL =
 /** Use the published form by default; an explicit blank or invalid override disables it. */
 export function getChineseTerminologyFormUrl(configuredUrl: string | undefined): string | null {
   const formUrl = configuredUrl === undefined ? DEFAULT_CHINESE_TERMINOLOGY_FORM_URL : configuredUrl;
-  if (!formUrl.trim()) return null;
+  if (!formUrl.trim()) {
+    return null;
+  }
   try {
     const url = new URL(formUrl.trim());
     const isGoogleForm =
       (url.hostname === 'forms.gle' && url.pathname.length > 1) ||
       (url.hostname === 'docs.google.com' && url.pathname.startsWith('/forms/'));
-    return url.protocol === 'https:' && !url.username && !url.password && isGoogleForm ? url.href : null;
+    if (url.protocol === 'https:' && !url.username && !url.password && isGoogleForm) {
+      return url.href;
+    }
+    return null;
   } catch {
     return null;
   }

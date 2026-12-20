@@ -10,6 +10,7 @@ import type { Gym } from '@boardsesh/shared-schema';
  */
 
 vi.mock('server-only', () => ({}));
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({ getAdmittedServerSession: vi.fn(async () => null) }));
 vi.mock('@/app/lib/server-board-discovery', () => ({ getBoardDiscovery: vi.fn(async () => []) }));
 
 vi.mock('next/navigation', () => ({
@@ -31,7 +32,7 @@ vi.mock('@/app/lib/analytics', () => ({ track: vi.fn() }));
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
 
-const GymPage = (await import('../page')).default;
+const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 
 function gym(slug: string, overrides: Partial<Gym> = {}): Gym {
   return {
@@ -49,9 +50,15 @@ function gym(slug: string, overrides: Partial<Gym> = {}): Gym {
 function respondWith(gymRow: Gym): void {
   executeAuthenticatedGraphQL.mockImplementation(async (document: unknown) => {
     const text = String(document);
-    if (text.includes('gymSprayWalls')) return { gymSprayWalls: [] };
-    if (text.includes('gymBoards')) return { gymBoards: [] };
-    if (text.includes('gymBySlug')) return { gymBySlug: gymRow };
+    if (text.includes('gymSprayWalls')) {
+      return { gymSprayWalls: [] };
+    }
+    if (text.includes('gymBoards')) {
+      return { gymBoards: [] };
+    }
+    if (text.includes('gymBySlug')) {
+      return { gymBySlug: gymRow };
+    }
     return {};
   });
 }
@@ -61,10 +68,14 @@ function allElements(node: React.ReactNode): React.ReactElement[] {
   const found: React.ReactElement[] = [];
   const visit = (current: React.ReactNode): void => {
     if (Array.isArray(current)) {
-      for (const child of current) visit(child);
+      for (const child of current) {
+        visit(child);
+      }
       return;
     }
-    if (!React.isValidElement(current)) return;
+    if (!React.isValidElement(current)) {
+      return;
+    }
     found.push(current);
     visit((current.props as { children?: React.ReactNode }).children);
   };

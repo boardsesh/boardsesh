@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import type { RolloutHealth } from '../../lib/ota-rollout';
 import type { StableCandidate, StableRelease } from '../../lib/ota-stable';
 
@@ -15,8 +17,12 @@ export const candidateFixture = (): StableCandidate => ({
     message: 'Release',
     baselineProductionUpdateIds: baselineIds,
     platforms: {
-      ios: { runtimeVersion: 'b'.repeat(40), bundleSha256: 'c'.repeat(64) },
-      android: { runtimeVersion: 'd'.repeat(40), bundleSha256: 'e'.repeat(64) },
+      ios: { runtimeVersion: 'b'.repeat(40), bundleSha256: 'c'.repeat(64), fileHashes: { 'ios.hbc': 'c'.repeat(64) } },
+      android: {
+        runtimeVersion: 'd'.repeat(40),
+        bundleSha256: 'e'.repeat(64),
+        fileHashes: { 'android.hbc': 'e'.repeat(64) },
+      },
     },
   },
 });
@@ -51,3 +57,38 @@ export const healthFixture = (
     control: { devicesOnUpdate: 100, successfulDevices: 100, faultyDevices: 0 },
     judgement: { verdict, reason: 'Test cohort' },
   }));
+
+export function invokeWithoutAdmin(
+  path: string,
+  root: string,
+  overrides: { ref?: string; attempt?: string; loadedProducer?: string; apply?: boolean } = {},
+) {
+  return spawnSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      fileURLToPath(new URL('../../mobile-ota-stable.ts', import.meta.url)),
+      'tick',
+      ...(overrides.apply === false ? [] : ['--apply']),
+      '--state',
+      path,
+      '--stage',
+      root,
+      '--loaded-state-run-id',
+      overrides.loadedProducer ?? '201',
+    ],
+    {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: {
+        ...process.env,
+        GITHUB_ACTIONS: 'true',
+        GITHUB_REF: overrides.ref ?? 'refs/heads/main',
+        GITHUB_RUN_ATTEMPT: overrides.attempt ?? '1',
+        GITHUB_RUN_ID: '202',
+        OTA_ADMIN_EMAIL: '',
+        OTA_ADMIN_PASSWORD: '',
+      },
+    },
+  );
+}

@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, count, eq, or, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import type { ConnectionContext, Climb, BoardName } from '@boardsesh/shared-schema';
 import { resolveRenderBoard } from '@boardsesh/board-config';
@@ -19,6 +19,9 @@ import { fetchOwnerBoards } from './render-board';
 
 const DEFAULT_ANGLE = 40;
 
+/** Which of a user's climbs a list holds (`UserClimbVisibility`). A third, feedback state may join later. */
+export type UserClimbVisibility = 'PUBLISHED' | 'DRAFT';
+
 export type UserClimbMapping = { boardType: string; boardUsername: string };
 
 /** Load once so ownership stays an indexable user-id OR setter-name predicate. */
@@ -35,21 +38,65 @@ export async function readUserClimbMappings(userId: string, executor: SerialPlan
   );
 }
 
-/** Membership shared by profile climbs, the generated list and its card count. */
+/**
+ * The owner's drafts on every board: the count behind "My drafts (3)" and
+ * "8 climbs · 3 drafts". One indexed count with the drafts list's own
+ * predicate, so the number always matches the Drafts list. Owner-only by
+ * construction: the caller passes the signed-in user's id.
+ */
+export async function countOwnDraftClimbs(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: count() })
+    .from(dbSchema.boardClimbs)
+    .where(
+      userClimbsWhereCondition({
+        userId,
+        viewerUserId: userId,
+        isSelf: true,
+        linkedMappings: [],
+        visibility: 'DRAFT',
+      }),
+    );
+  return Number(row?.count ?? 0);
+}
+
+/**
+ * Membership shared by profile climbs, the generated list and its card count.
+ *
+ * `visibility: 'DRAFT'` swaps the published climbs for the owner's drafts.
+ * It is honoured only when the viewer is the owner (`isSelf`); for anyone else
+ * it matches nothing, so a draft never reaches another climber, a public
+ * profile or a signed-out caller. A draft has one owner, the Boardsesh `user_id` on the row, so
+ * linked manufacturer logins are not consulted for drafts: the same rule the
+ * Climbs list's own-drafts filter uses (`create-climb-filters.ts`).
+ */
 export function userClimbsWhereCondition({
   userId,
   viewerUserId,
   isSelf,
   linkedMappings,
   boardName,
+  visibility = 'PUBLISHED',
 }: {
   userId: string;
   viewerUserId: string | null | undefined;
   isSelf: boolean;
   linkedMappings: readonly UserClimbMapping[];
   boardName?: string;
+  visibility?: UserClimbVisibility;
 }) {
   const climbs = dbSchema.boardClimbs;
+  if (visibility === 'DRAFT') {
+    if (!isSelf) {
+      return sql`false`;
+    }
+    return and(
+      eq(climbs.userId, userId),
+      eq(climbs.isDraft, true),
+      boardName ? eq(climbs.boardType, boardName) : undefined,
+      sprayClimbVisibilityCondition({ boardType: climbs.boardType, layoutId: climbs.layoutId }, viewerUserId),
+    );
+  }
   return and(
     or(
       eq(climbs.userId, userId),
@@ -65,7 +112,11 @@ export function userClimbsWhereCondition({
   );
 }
 
-/** Published climbs set directly or under the owner's linked board logins. */
+/**
+ * Published climbs set directly or under the owner's linked board logins, or,
+ * with `visibility: 'DRAFT'`, the owner's own drafts, last edited first (empty
+ * for every other viewer).
+ */
 export async function fetchUserClimbs(
   {
     userId,
@@ -74,6 +125,7 @@ export async function fetchUserClimbs(
     offset = 0,
     boardName,
     activeBoard,
+    visibility = 'PUBLISHED',
   }: {
     userId: string;
     sortBy?: string;
@@ -81,19 +133,25 @@ export async function fetchUserClimbs(
     offset?: number;
     boardName?: string;
     activeBoard?: PlaylistActiveBoard | null;
+    visibility?: UserClimbVisibility;
   },
   ctx: ConnectionContext,
 ): Promise<{ climbs: Climb[]; totalCount: number; hasMore: boolean }> {
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
   const isSelf = !!viewerUserId && viewerUserId === userId;
-  const includeLinkedLogins = isSelf || (await canViewUserActivity(viewerUserId, userId));
+  const draftsOnly = visibility === 'DRAFT';
+  // Drafts are owner-only: answer everyone else without touching the table.
+  if (draftsOnly && !isSelf) {
+    return { climbs: [], totalCount: 0, hasMore: false };
+  }
+  const includeLinkedLogins = !draftsOnly && (isSelf || (await canViewUserActivity(viewerUserId, userId)));
   const linkedMappings = includeLinkedLogins ? await readUserClimbMappings(userId) : [];
   const tables = { climbs: dbSchema.boardClimbs };
   const boardFilters = activeBoard
     ? createPlaylistClimbFilters(activeBoard, { onlyActiveBoard: true }, viewerUserId ?? undefined)
     : null;
   const whereCondition = and(
-    userClimbsWhereCondition({ userId, viewerUserId, isSelf, linkedMappings, boardName }),
+    userClimbsWhereCondition({ userId, viewerUserId, isSelf, linkedMappings, boardName, visibility }),
     ...(boardFilters?.allRows ?? []),
     ...(boardFilters?.activeBoardOnly ?? []),
   );
@@ -120,6 +178,7 @@ export async function fetchUserClimbs(
       frames: tables.climbs.frames,
       framesCount: tables.climbs.framesCount,
       framesPace: tables.climbs.framesPace,
+      controllerRouteUuid: tables.climbs.controllerRouteUuid,
       compatibleSizeIds: tables.climbs.compatibleSizeIds,
       missingHoldCount: tables.climbs.missingHoldCount,
       revisionNumber: tables.climbs.revisionNumber,
@@ -127,16 +186,26 @@ export async function fetchUserClimbs(
       characteristics: tables.climbs.characteristics,
       requiredSetIds: tables.climbs.requiredSetIds,
       isHidden: tables.climbs.isHidden,
+      angle: tables.climbs.angle,
       createdAt: tables.climbs.createdAt,
+      updatedAt: tables.climbs.updatedAt,
     })
     .from(tables.climbs)
     .where(whereCondition)
     .getSQL();
 
-  const orderSql =
-    sortBy === 'popular'
-      ? sql`COALESCE(best.ascensionist_count, 0) DESC`
-      : sql`owned_climbs.created_at DESC NULLS LAST`;
+  // A draft has no stats, so popularity cannot order it: the draft edited
+  // last comes first, which is the one a setter most likely wants back.
+  const climbOrder = () => {
+    if (draftsOnly) {
+      return sql`owned_climbs.updated_at DESC`;
+    }
+    if (sortBy === 'popular') {
+      return sql`COALESCE(best.ascensionist_count, 0) DESC`;
+    }
+    return sql`owned_climbs.created_at DESC NULLS LAST`;
+  };
+  const orderSql = climbOrder();
 
   type RawRow = {
     uuid: string;
@@ -148,6 +217,7 @@ export async function fetchUserClimbs(
     frames: string | null;
     frames_count: number | null;
     frames_pace: number | null;
+    controller_route_uuid: string | null;
     compatible_size_ids: number[] | null;
     missing_hold_count: number | null;
     revision_number: number | null;
@@ -155,6 +225,8 @@ export async function fetchUserClimbs(
     characteristics: string[] | null;
     required_set_ids: number[] | null;
     is_hidden: boolean | null;
+    climb_angle: number | null;
+    updated_at: Date | string | null;
     stats_angle: number | null;
     ascensionist_count: number | null;
     difficulty_id: number | null;
@@ -195,6 +267,7 @@ export async function fetchUserClimbs(
         owned_climbs.frames,
         owned_climbs.frames_count,
         owned_climbs.frames_pace,
+        owned_climbs.controller_route_uuid,
         owned_climbs.compatible_size_ids,
         owned_climbs.missing_hold_count,
         owned_climbs.revision_number,
@@ -202,6 +275,8 @@ export async function fetchUserClimbs(
         owned_climbs.characteristics,
         owned_climbs.required_set_ids,
         owned_climbs.is_hidden,
+        owned_climbs.angle AS climb_angle,
+        owned_climbs.updated_at,
         best.angle AS stats_angle,
         best.ascensionist_count,
         ROUND(best.display_difficulty::numeric, 0)::int AS difficulty_id,
@@ -242,6 +317,7 @@ export async function fetchUserClimbs(
       frames: result.frames || '',
       framesCount: result.frames_count ?? null,
       framesPace: result.frames_pace ?? null,
+      controllerRouteUuid: result.controller_route_uuid ?? null,
       compatibleSizeIds: result.compatible_size_ids ?? null,
       requiredSetIds: result.required_set_ids ?? null,
       missingHoldCount: result.missing_hold_count ?? null,
@@ -249,7 +325,14 @@ export async function fetchUserClimbs(
       holdsRevisionNumber: result.holds_revision_number ?? null,
       characteristics: result.characteristics ?? null,
       is_hidden: result.is_hidden ?? false,
-      angle: result.stats_angle ?? DEFAULT_ANGLE,
+      // The drafts list is the owner's alone: it says what each row is, whose
+      // it is (the climb menu offers Delete on an own draft) and when it was
+      // last touched.
+      ...(draftsOnly
+        ? { is_draft: true, userId, updated_at: result.updated_at ? new Date(result.updated_at).toISOString() : null }
+        : {}),
+      // A draft has no stats; show it at the angle it was saved at.
+      angle: result.stats_angle ?? (draftsOnly ? result.climb_angle : null) ?? DEFAULT_ANGLE,
       statsAngle: result.stats_angle ?? null,
       ascensionist_count: Number(result.ascensionist_count || 0),
       difficulty: getGradeLabel(result.difficulty_id, boardName),

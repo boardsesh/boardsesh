@@ -20,11 +20,11 @@ export type WallLitInput = {
   isAnonymous: boolean;
   /** A board with lights is selected. False for spray walls and boards flagged ledless. */
   boardHasLights: boolean;
-  /** The switch-board overlay covers the board: it says what's wrong itself. */
+  /** The climb is on a board elsewhere: the wall button's Switch to {board} says what's wrong itself. */
   boardMismatch: boolean;
   /**
-   * The climb belongs to another board the climber can reach, so no overlay
-   * covers it, but the connected wall refuses to light its holds.
+   * The climb belongs to another board the climber can reach (Put on {board}
+   * walks there), but the connected wall refuses to light its holds.
    */
   otherBoard: boolean;
   displayedClimbUuid: string | null;
@@ -59,7 +59,7 @@ export type WallLitInput = {
 
 /**
  * First match wins. `null` means there is nothing to say: the signed-out
- * reader, a wall with no lights, the switch-board overlay, or no climb.
+ * reader, a wall with no lights, a climb on a board elsewhere, or no climb.
  */
 export function resolveWallLit({
   isAnonymous,
@@ -75,8 +75,12 @@ export function resolveWallLit({
   presenceClearedClimbUuid = null,
   presenceFresh = false,
 }: WallLitInput): WallLitState | null {
-  if (isAnonymous || !boardHasLights || boardMismatch || displayedClimbUuid === null) return null;
-  if (otherBoard) return 'notLit';
+  if (isAnonymous || !boardHasLights || boardMismatch || displayedClimbUuid === null) {
+    return null;
+  }
+  if (otherBoard) {
+    return 'notLit';
+  }
   // No live link (this phone's or a crewmate's): trust presence for an hour
   // (QA #147), never past it. The feed can still name a climb lit hours ago.
   if (!wallDriven) {
@@ -84,12 +88,20 @@ export function resolveWallLit({
       presenceFresh && displayedClimbUuid === wallClimbUuid && displayedClimbUuid !== presenceClearedClimbUuid;
     return onWallPerPresence ? 'lit' : 'notLit';
   }
-  if (currentDark && displayedClimbUuid === committedHeadUuid) return 'notLit';
+  if (currentDark && displayedClimbUuid === committedHeadUuid) {
+    return 'notLit';
+  }
   // A crewmate's phone turned the lights off on this climb. Checked before the
   // driven-wall fall-through below, which would otherwise call it lit.
-  if (displayedClimbUuid === presenceClearedClimbUuid && displayedClimbUuid === committedHeadUuid) return 'notLit';
-  if (displayedClimbUuid === wallClimbUuid) return 'lit';
-  if (isPreview && displayedClimbUuid !== committedHeadUuid) return 'notLit';
+  if (displayedClimbUuid === presenceClearedClimbUuid && displayedClimbUuid === committedHeadUuid) {
+    return 'notLit';
+  }
+  if (displayedClimbUuid === wallClimbUuid) {
+    return 'lit';
+  }
+  if (isPreview && displayedClimbUuid !== committedHeadUuid) {
+    return 'notLit';
+  }
   // The climber's own current climb on a driven wall: the link lights whatever
   // is current. The board-presence echo that names the lit climb comes from the
   // server and can lag a swipe or never come at all offline, so waiting for it

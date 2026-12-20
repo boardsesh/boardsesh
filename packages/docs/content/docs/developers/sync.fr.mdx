@@ -1,0 +1,76 @@
+---
+title: "Synchronise le carnet complet"
+description: "Télécharge un instantané complet, enregistre modifications et curseurs ensemble, et reprends après expiration."
+---
+
+
+import { EXAMPLE_URL, OPENAPI_URL } from '@boardsesh/developer-docs';
+import { CLIMB_IMAGE_MAX_TICKS } from '@boardsesh/public-api';
+import { CodeSample } from '@/components/code-sample';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} />
+
+[Lire en Markdown](/developers/sync.md)
+
+## Prépare d’abord une copie de remplacement [#snapshot]
+
+GET /v1/logbook/changes sans curseur lance un instantané complet, y compris les anciennes croix inchangées et les entrées antérieures à cette API. Suis tous les curseurs jusqu’à hasMore: false. La dernière page d’instantané passe au rattrapage incrémental avec hasMore: true. Une page vide peut aussi avoir hasMore: true. limit va de 1 à 200, avec 100 par défaut.
+
+Prépare une copie séparée. Publie-la avec son curseur final dans une transaction durable, en gardant l’ancienne jusque-là. Après un arrêt pendant le téléchargement initial, abandonne la copie partielle et recommence sans curseur. N’applique jamais les pages d’instantané comme des modifications de l’ancienne copie.
+
+<CodeSample id="sync" title={"Prépare d’abord une copie de remplacement"} />
+
+## Enregistre chaque page et son curseur ensemble [#changes]
+
+Avec logbook:read, ajoute ou remplace les entrées tick par tick.id et supprime tick.deleted par id, même si cette entrée n’était pas connue. Applique les entrées dans l’ordre, ignore les types inconnus et enregistre les modifications avec leur curseur atomiquement. Sérialise la synchronisation par personne.
+
+Une entrée contient ses essais, sa cotation, ses étoiles et son commentaire. La cotation du catalogue peut changer sans modifier l’entrée. Une page incrémentale vide ne signale pas de suppression. GET /v1/me fournit un ID stable pour ton application, différent dans les autres. Sépare les copies par application et compte.
+
+## Synchroniser les séances terminées et les entraînements [#sessions]
+
+Demande logbook:read sessions:read offline_access pour importer les séances personnelles, déduites et partagées rejointes par le grimpeur, une fois terminées. Les séances actives et les séances permanentes de salle sont exclues. Les données comprennent le bilan, les heures de début et de fin enregistrées, durationSeconds et le plan et les résultats complets de l’entraînement, y compris ceux d’autres applications. Si les heures enregistrées sont absentes ou inversées, la durée vaut null ; ne l’estime jamais à partir des entrées du carnet. Le bilan et les libellés privés d’un autre créateur ne sont pas transmis. Les liens de beta et les positions des prises sont exclus.
+
+Crée ou mets à jour les entrées session par session.id, supprime les entrées session.deleted par id et utilise tick.sessionId pour regrouper les blocs. Les références peuvent arriver sur des pages différentes. GET /v1/logbook/sessions/\{id\} renvoie une séance autorisée. Conserve les deux types d’entités dans la même copie de remplacement et enregistre-les avec leur curseur.
+
+Les tokens existants limités aux entrées du carnet ne reçoivent pas cet accès. Demande un nouveau consentement avec sessions:read, remplace la paire de tokens enregistrée et lance une importation complète de remplacement sans l’ancien curseur. Un curseur du niveau d’accès précédent renvoie 410. Le remplacement inclut les séances antérieures à l’intégration ; les plans d’entraînement ou horaires historiques manquants ne peuvent pas être reconstitués.
+
+## Reprends après un 410 sans perdre l’ancienne copie [#recovery]
+
+410 cursor_expired impose un remplacement complet, pas seulement une remise à zéro du curseur. Enregistre d’abord durablement qu’une synchronisation complète est nécessaire. Les curseurs d’instantané expirent après une heure et appartiennent à une connexion. La rétention incrémentale dépend du seuil de purge ; n’expire pas un curseur selon son âge seul.
+
+L’exemple conserve identifiants, entrées, curseur et indicateur dans un fichier JSON privé. Chaque commande verrouille le fichier, remplace par renommage atomique, sérialise les renouvellements et réessaie les erreurs réseau, 429 et 5xx avec attente croissante. Après un arrêt brutal, vérifie que la commande est terminée avant de supprimer son fichier .lock.
+
+<CodeSample id="example" title={"Reprends après un 410 sans perdre l’ancienne copie"} />
+
+## Synchronise au bon moment [#poll]
+
+Synchronise quand la personne ouvre ton application. En arrière-plan, au plus une fois toutes les 15 minutes par personne. Respecte Retry-After sur 429 et les 503 temporaires. Les webhooks facultatifs logbook.changed demandent cette même synchronisation ; ils ne remplacent pas le flux.
+
+Garde les entrées privées confidentielles. Sur le Spraywall non public d’une autre personne, le nom du bloc et l’identité du Spraywall sont masqués. Ne crée pas de catalogue et ne publie pas les brouillons ou blocs non répertoriés d’autres ouvreurs à partir du carnet.
+
+## Mentionner Boardsesh et proposer un lien vers la séance [#attribution]
+
+La vue principale de chaque séance importée doit mentionner Boardsesh de façon visible. “Boardsesh” ou “Enregistré avec Boardsesh” dans un petit pied de page ou une note suffit. Une mention cachée dans un menu à points de suspension ne suffit pas.
+
+Nous recommandons aussi une action “Ouvrir dans Boardsesh” utilisant url ou appUrl de la séance. Elle peut se trouver dans un menu à points de suspension et n’a pas besoin d’être l’action principale. Les liens d’historique exigent une connexion avec un compte ayant enregistré ou rejoint la séance ; ils ouvrent le détail en lecture seule et ne rejoignent jamais une séance. La solution HTTPS doit rester utilisable sans l’application.
+
+## Affiche les images des blocs cochés par une personne [#images]
+
+GET /v1/logbook/images?tickIds=… renvoie une URL d’image par entrée tick, jusqu’à {CLIMB_IMAGE_MAX_TICKS} entrées, avec sa largeur et sa hauteur exactes pour que tu puisses réserver sa place avant le chargement. Choisis preset thumbnail (200 px de large), board (la largeur propre de la board) ou card (une carte de partage de 1200 × 630 avec le nom, la cotation et l’angle du bloc, toujours sombre) ; format webp, png ou jpeg ; et theme light ou dark. L’appel exige logbook:read et compte comme une requête. Une entrée sans image en donne la raison : not_found pour une entrée qui n’appartient pas à cette personne, not_renderable pour un brouillon, un bloc de Spraywall ou un bloc retiré du catalogue.
+
+L’URL ne demande aucun jeton et fonctionne dans une balise img sur n’importe quel site. Elle expire à expiresAt, entre 24 et 48 heures après ta demande ; ensuite, elle répond 410 url_expired et tu en demandes une nouvelle. Elle répond aussi 410 url_expired une fois que Boardsesh a retiré la clé qui l’a signée. Conserve l’id de l’entrée, jamais l’URL, et utilise l’URL telle quelle. Quand une URL répond 404, le bloc a été retiré ou ton application ne peut plus l’afficher : arrête d’afficher l’image.
+
+Chaque image porte la mention Boardsesh. Affiche-la telle quelle : tu peux la redimensionner, mais ne la recadre pas, ne la masque pas et ne retire pas la mention. Ton application doit accepter les conditions pour développeurs qui couvrent les images de blocs avant le premier appel ; d’ici là, l’appel répond 403 terms_required. Les images de blocs ne sont pas encore activées ; tant qu’elles ne le sont pas, les deux routes répondent 404.
+
+## Pour aller plus loin [#related]
+
+<a href={OPENAPI_URL}>Télécharger OpenAPI 3.1</a>
+
+<a href={EXAMPLE_URL}>Télécharger l’exemple de synchronisation</a>
+
+- [Connecte un compte avec OAuth](/fr/developers/auth)
+- [Gère les erreurs et limites de l’API](/fr/developers/errors)
+- [Référence de l’API pour applications](/fr/developers/reference)
+- [Historique de l’API Boardsesh](/fr/developers/changelog)
+- [Présentation développeur](/fr/developers)

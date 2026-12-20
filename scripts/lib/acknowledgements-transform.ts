@@ -95,14 +95,22 @@ const AI_LOGINS = new Set([
 
 export function isBotLogin(login: string): boolean {
   const lower = login.toLowerCase();
-  if (!lower) return true;
-  if (lower.endsWith('[bot]')) return true;
-  if (lower.endsWith('-bot')) return true;
+  if (!lower) {
+    return true;
+  }
+  if (lower.endsWith('[bot]')) {
+    return true;
+  }
+  if (lower.endsWith('-bot')) {
+    return true;
+  }
   return BOT_LOGINS.has(lower) || AI_LOGINS.has(lower);
 }
 
 function isBotAuthor(author: AuthorRef): boolean {
-  if ((author.typename ?? '').toLowerCase() === 'bot') return true;
+  if ((author.typename ?? '').toLowerCase() === 'bot') {
+    return true;
+  }
   return isBotLogin(author.login ?? '');
 }
 
@@ -116,7 +124,9 @@ export function aggregateContributors(prAuthors: AuthorRef[], issueAuthors: Auth
 
   const tally = (author: AuthorRef, kind: 'pr' | 'issue') => {
     const login = author.login;
-    if (!login || isBotAuthor(author)) return;
+    if (!login || isBotAuthor(author)) {
+      return;
+    }
     let entry = byLogin.get(login);
     if (!entry) {
       entry = {
@@ -130,16 +140,27 @@ export function aggregateContributors(prAuthors: AuthorRef[], issueAuthors: Auth
       };
       byLogin.set(login, entry);
     } else {
-      if (!entry.name && author.name) entry.name = author.name;
-      if (!entry.avatarUrl && author.avatarUrl) entry.avatarUrl = author.avatarUrl;
+      if (!entry.name && author.name) {
+        entry.name = author.name;
+      }
+      if (!entry.avatarUrl && author.avatarUrl) {
+        entry.avatarUrl = author.avatarUrl;
+      }
     }
-    if (kind === 'pr') entry.pullRequests += 1;
-    else entry.issues += 1;
+    if (kind === 'pr') {
+      entry.pullRequests += 1;
+    } else {
+      entry.issues += 1;
+    }
     entry.contributions = entry.pullRequests + entry.issues;
   };
 
-  for (const author of prAuthors) tally(author, 'pr');
-  for (const author of issueAuthors) tally(author, 'issue');
+  for (const author of prAuthors) {
+    tally(author, 'pr');
+  }
+  for (const author of issueAuthors) {
+    tally(author, 'issue');
+  }
 
   return [...byLogin.values()].sort(
     (first, second) => second.contributions - first.contributions || first.login.localeCompare(second.login),

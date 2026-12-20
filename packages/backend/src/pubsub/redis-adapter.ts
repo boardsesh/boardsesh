@@ -11,7 +11,9 @@ import type {
 } from '@boardsesh/shared-schema';
 import type Redis from 'ioredis';
 import { v4 as uuidv4 } from 'uuid';
+import { z } from 'zod';
 import { logger } from '../utils/logger';
+import { BoardPresenceEventRedisSchema } from '../validation/schemas/board-presence';
 
 // Channel naming convention
 const QUEUE_CHANNEL_PREFIX = 'boardsesh:queue:';
@@ -58,14 +60,18 @@ type IncomingRedisMessage = Pick<RedisMessage, 'event'> & { instanceId?: unknown
 type RejectedMessageCounts = { invalidJson: number; invalidEnvelope: number };
 
 function isIncomingRedisMessage(payload: unknown): payload is IncomingRedisMessage {
-  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return false;
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    return false;
+  }
   const event = (payload as Record<string, unknown>).event;
   // Event fields vary by channel; validate only the shared envelope here.
   return typeof event === 'object' && event !== null && !Array.isArray(event);
 }
 
 function isHighFrequencySessionEvent(event: unknown): boolean {
-  if (typeof event !== 'object' || event === null) return false;
+  if (typeof event !== 'object' || event === null) {
+    return false;
+  }
   const eventType = (event as { __typename?: unknown }).__typename;
   return (
     eventType === 'WallConfirmedClimb' ||
@@ -74,6 +80,12 @@ function isHighFrequencySessionEvent(event: unknown): boolean {
     eventType === 'SessionRestCadenceChanged'
   );
 }
+
+const RedisMessageEnvelopeSchema = z.object({
+  instanceId: z.string().min(1).max(100),
+  event: z.unknown(),
+  timestamp: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+});
 
 export type RedisPubSubAdapter = {
   publishQueueEvent(sessionId: string, event: QueueEvent): Promise<void>;
@@ -143,7 +155,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
   subscriber.on('message', (channel: string, message: string) => {
     // This Redis connection is also used by other services, including Kilter
     // live sync's `*` and numeric control messages.
-    if (!EVENT_CHANNEL_PREFIXES.some((prefix) => channel.startsWith(prefix))) return;
+    if (!EVENT_CHANNEL_PREFIXES.some((prefix) => channel.startsWith(prefix))) {
+      return;
+    }
 
     let parsed: IncomingRedisMessage;
     try {
@@ -154,6 +168,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
           logger.warn(`[Redis] Ignoring invalid pub/sub envelope on channel: ${channel}`);
         }
         return;
+      }
+      if (channel.startsWith(BOARD_PRESENCE_CHANNEL_PREFIX)) {
+        RedisMessageEnvelopeSchema.parse(payload);
       }
       parsed = payload;
     } catch {
@@ -191,8 +208,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
           typeof event.reportId !== 'string' ||
           !/^[1-9]\d{0,18}$/.test(event.reportId) ||
           BigInt(event.reportId) > 9223372036854775807n
-        )
+        ) {
           return;
+        }
         appBugReportMessageCallback?.(channel.slice(APP_BUG_REPORT_CHANNEL_PREFIX.length), {
           reportId: event.reportId,
         });
@@ -216,8 +234,14 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
         // prefix wins (NEW_CLIMB is `boardsesh:new-climbs:` so they don't
         // actually overlap, but ordering keeps intent obvious).
         const boardId = channel.slice(BOARD_PRESENCE_CHANNEL_PREFIX.length);
+        const event = BoardPresenceEventRedisSchema.parse(parsed.event);
+        if (event.__typename === 'BoardLayersChanged' && String(event.snapshot.boardId) !== boardId) {
+          throw new Error(
+            `BoardLayersChanged snapshot board ${event.snapshot.boardId} does not match Redis channel board ${boardId}`,
+          );
+        }
         if (boardPresenceMessageCallback) {
-          boardPresenceMessageCallback(boardId, parsed.event as BoardPresenceEvent);
+          boardPresenceMessageCallback(boardId, event);
         }
       } else if (channel.startsWith(NEW_CLIMB_CHANNEL_PREFIX)) {
         const channelKey = channel.slice(NEW_CLIMB_CHANNEL_PREFIX.length);
@@ -444,7 +468,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
 
     async subscribeClimbStatsChannel(channelKey: string): Promise<void> {
       const channel = `${CLIMB_STATS_CHANNEL_PREFIX}${channelKey}`;
-      if (subscribedClimbStatsChannels.has(channel)) return;
+      if (subscribedClimbStatsChannels.has(channel)) {
+        return;
+      }
       await subscriber.subscribe(channel);
       subscribedClimbStatsChannels.add(channel);
       logger.info(`[Redis] Subscribed to climb stats channel: ${channelKey}`);
@@ -509,7 +535,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
 
     async unsubscribeClimbStatsChannel(channelKey: string): Promise<void> {
       const channel = `${CLIMB_STATS_CHANNEL_PREFIX}${channelKey}`;
-      if (!subscribedClimbStatsChannels.has(channel)) return;
+      if (!subscribedClimbStatsChannels.has(channel)) {
+        return;
+      }
       await subscriber.unsubscribe(channel);
       subscribedClimbStatsChannels.delete(channel);
       logger.info(`[Redis] Unsubscribed from climb stats channel: ${channelKey}`);

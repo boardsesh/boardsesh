@@ -20,7 +20,9 @@ export function isSessionStoreReviewEligible(summary: Pick<SessionSummary, 'tota
 
 async function readPromptState(): Promise<SessionStoreReviewPromptState | null> {
   const storedState = await getPreference<SessionStoreReviewPromptState>(SESSION_STORE_REVIEW_PROMPT_KEY);
-  if (!storedState || typeof storedState.lastPromptedAtMs !== 'number') return null;
+  if (!storedState || typeof storedState.lastPromptedAtMs !== 'number') {
+    return null;
+  }
   return {
     lastPromptedAtMs: storedState.lastPromptedAtMs,
     lastPromptedSessionId:
@@ -37,11 +39,17 @@ export async function shouldRequestSessionStoreReview(
   nowMs = Date.now(),
 ): Promise<boolean> {
   try {
-    if (!isSessionStoreReviewEligible(summary)) return false;
+    if (!isSessionStoreReviewEligible(summary)) {
+      return false;
+    }
 
     const promptState = await readPromptState();
-    if (promptState?.lastPromptedSessionId === summary.sessionId) return false;
-    if (promptState && nowMs - promptState.lastPromptedAtMs < SESSION_STORE_REVIEW_COOLDOWN_MS) return false;
+    if (promptState?.lastPromptedSessionId === summary.sessionId) {
+      return false;
+    }
+    if (promptState && nowMs - promptState.lastPromptedAtMs < SESSION_STORE_REVIEW_COOLDOWN_MS) {
+      return false;
+    }
 
     return await StoreReview.hasAction();
   } catch {
@@ -53,7 +61,9 @@ export async function maybeRequestSessionStoreReview(
   summary: Pick<SessionSummary, 'sessionId' | 'totalSends'>,
   nowMs = Date.now(),
 ): Promise<boolean> {
-  if (!(await shouldRequestSessionStoreReview(summary, nowMs))) return false;
+  if (!(await shouldRequestSessionStoreReview(summary, nowMs))) {
+    return false;
+  }
 
   try {
     await writePromptState({

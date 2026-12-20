@@ -34,10 +34,14 @@ export function RestTimerPacingSync() {
   // The run went (session ended, signed out, every climb removed), or there
   // never was one: no stage paces the timer.
   useEffect(() => {
-    if (!hasRun) syncRestTimerStagePacing(null, nowMs());
+    if (!hasRun) {
+      syncRestTimerStagePacing(null, nowMs());
+    }
   }, [hasRun]);
 
-  if (sessionId === null || run === null || pendingStart) return null;
+  if (sessionId === null || run === null || pendingStart) {
+    return null;
+  }
   return <RestTimerStagePacingResolver sessionId={sessionId} run={run} />;
 }
 

@@ -5,6 +5,11 @@
 // cross-platform event names — lives here.
 export type { AnalyticsCaptureOptions, AnalyticsProperties, AnalyticsPropertyValue, PostHogClient } from './client';
 export { sanitizeForPosthog } from './sanitize';
+export {
+  createFeatureFlagRequestDeduplicator,
+  type FeatureFlagResponse,
+  type FeatureFlagRequestDeduplicatorOptions,
+} from './feature-flag-request-deduplicator';
 export { sanitizeErrorForAnalytics } from './sanitize-error';
 export {
   createAnalytics,
@@ -12,6 +17,11 @@ export {
   type AnalyticsEventProperties,
   type CreateAnalyticsOptions,
 } from './create-analytics';
+export {
+  createSessionEventSampler,
+  type AnalyticsEventSampler,
+  type AnalyticsEventSamplingResult,
+} from './event-sampling';
 export {
   reconcileAnalyticsIdentity,
   type AnalyticsIdentityAction,
@@ -99,6 +109,24 @@ export {
   type SprayRemixSurface,
   type ClimbRemixedFromBrokenProps,
 } from './spray-wall-events';
+// The gym finders (the wizard's "Which gym?" and the gym map). Mobile only,
+// and like the spray events they name no gym, place or climber.
+export {
+  gymFinderGymPicked,
+  gymFinderAddMyGymTapped,
+  gymFinderSearchUsed,
+  gymFinderLocateTapped,
+  gymCreated,
+  type GymCreatedSurface,
+  type GymCreatedProps,
+  type GymLocationSource,
+  type GymFinderSurface,
+  type GymFinderPickSection,
+  type GymFinderSearchKind,
+  type GymFinderGymPickedProps,
+  type GymFinderSurfaceProps,
+  type GymFinderSearchUsedProps,
+} from './gym-finder-events';
 // Board QR scans (#4415). A cross-platform name, www-only call site today; the
 // `app` surface is for the app's own landing. Names no board, like the spray
 // events above.
@@ -113,6 +141,23 @@ export {
   type BoardQrScannedProps,
   type BoardQrPayload,
 } from './board-qr-events';
+// Climb, board-list, setter and playlist QR scans: the code a public page shows
+// on a laptop. Same contract as the board scans above; names no climb, board,
+// setter or playlist.
+export {
+  climbQrScanned,
+  listQrScanned,
+  setterQrScanned,
+  playlistQrScanned,
+  homeQrScanned,
+  parseClimbQrLanding,
+  CLIMB_QR_MEDIUMS,
+  type ClimbQrMedium,
+  type ClimbQrLanding,
+  type ClimbQrSurface,
+  type ClimbQrScannedInput,
+  type ClimbQrScannedProps,
+} from './climb-qr-events';
 // Queue navigation (#6940): Next / Previous and queue-sheet opens. Mobile-only
 // call sites today; `Queue Navigation` is the name www fired before W-16.
 export {
@@ -146,6 +191,39 @@ export {
   type QueueSheetOpenedInput,
   type QueueSheetOpenedProps,
 } from './queue-navigation-events';
+// Logbook search, filter and sort (#6363), with `own` and the screen's open event since #8682. Mobile-only call site.
+export {
+  LOGBOOK_OPEN_SOURCES,
+  logbookOpened,
+  logbookSearched,
+  logbookFilterChanged,
+  logbookSortChanged,
+  logbookSessionOpened,
+  type LogbookOpenSource,
+  type LogbookOpenedInput,
+  type LogbookOpenedProps,
+  type LogbookChangeSurface,
+  type LogbookSortPresetProperty,
+  type LogbookEventPayload,
+  type LogbookSearchedInput,
+  type LogbookSearchedProps,
+  type LogbookFilterChangedInput,
+  type LogbookFilterChangedProps,
+  type LogbookSortChangedInput,
+  type LogbookSortChangedProps,
+  type LogbookSessionOpenSource,
+  type LogbookSessionOpenedInput,
+  type LogbookSessionOpenedProps,
+} from './logbook-events';
+export {
+  PROFILE_TAB_IDS,
+  PROFILE_CHART_IDS,
+  type ProfileTabId,
+  type ProfileChartId,
+  type ProfileChartAction,
+  type ProfileTabSwitchedProps,
+  type ProfileChartInteractedProps,
+} from './profile-events';
 export {
   wallControlPreviewReason,
   type WallControlPreviewReason,
@@ -173,6 +251,8 @@ export {
   gymManageTabViewed,
   gymDirectorySearched,
   parseGymQrLanding,
+  parseQrLanding,
+  GYM_PAGE_QR_MEDIUMS,
   buildGymQrHref,
   stripGymQrParams,
   type GymFunnelEventKey,
@@ -183,6 +263,8 @@ export {
   type GymClaimSubmitMethod,
   type GymClaimResultStatus,
   type GymQrMedium,
+  type GymPageQrMedium,
+  type GymPageQrLanding,
   type GymPageCta,
   type GymManageTabName,
   type GymClaimCtaClickedInput,
@@ -243,6 +325,7 @@ export {
   navLinkClicked,
   gymClaimPathClicked,
   partnerContactClicked,
+  buildPlansPathClicked,
   type WebsiteJourneyPlacement,
   type WebsiteCompatibilityBoard,
   type WebsiteImportPath,
@@ -250,3 +333,53 @@ export {
   type WebsiteNavTarget,
   type WebsiteJourneyEvent,
 } from './website-journey-events';
+
+// The one-scroll Profile (#8682), mobile only. Out of SHARED_EVENTS while
+// events.ts sits at its length ceiling.
+export {
+  PROFILE_SUMMARY_EVENTS,
+  PROFILE_SUMMARY_TAP_SECTIONS,
+  importHintEvent,
+  profileScopeChanged,
+  profileSectionTapped,
+  profileSectionsEdited,
+  recapPlayed,
+  recapShared,
+  type ImportHintAction,
+  type ProfileSummaryEventName,
+  type ProfileSummaryEventPayload,
+  type ProfileSummaryPeriodProperty,
+  type ProfileSummaryTapSection,
+  type RecapKindProperty,
+  type RecapOpenSource,
+  type RecapPeriodProperty,
+  type RecapShareOutcome,
+} from './profile-summary-events';
+
+// "Bring your logbook" (mobile, behind `logbook-import-onboarding`). Out of
+// SHARED_EVENTS like the gym funnel: www has no logbook import.
+export {
+  LOGBOOK_IMPORT_EVENTS,
+  LOGBOOK_IMPORT_ENTRIES,
+  LOGBOOK_REPLAY_SOURCES,
+  logbookImportOpened,
+  logbookImportCardAction,
+  logbookReplayClosed,
+  logbookFileImport,
+  logbookImportRequested,
+  toLogbookImportEntry,
+  toLogbookReplaySource,
+  type LogbookImportEventName,
+  type LogbookImportEntry,
+  type LogbookReplaySource,
+  type LogbookImportCard,
+  type LogbookImportCardActionKind,
+  type LogbookImportCardState,
+  type LogbookFileImportOutcome,
+  type LogbookFileImportStage,
+  type LogbookImportOpenedProps,
+  type LogbookImportCardActionProps,
+  type LogbookReplayClosedProps,
+  type LogbookFileImportProps,
+  type LogbookImportRequestedProps,
+} from './logbook-import-events';

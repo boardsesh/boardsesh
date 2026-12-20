@@ -96,7 +96,9 @@ describe('adoptCrewCadence', () => {
   it('takes a config that changed only its once-only advance, and rolls the cycle for it', () => {
     // A 4x4 set rest: the same rest, now advancing once (#5382, #5380).
     const everyRest = crewClock().config;
-    if (everyRest === null) throw new Error('crewClock has a config');
+    if (everyRest === null) {
+      throw new Error('crewClock has a config');
+    }
     adoptCrewCadence(crewClock());
     const { cycleId } = getRestTimerState();
     adoptCrewCadence(crewClock({ revision: 6, config: { ...everyRest, autoAdvanceOnce: true } }));
@@ -177,7 +179,9 @@ describe('clearCrewCadence', () => {
 describe('local actions', () => {
   it('spends the crew’s once-only advance synchronously only for the current cycle', () => {
     const clock = crewClock();
-    if (clock.config === null) throw new Error('crewClock has a config');
+    if (clock.config === null) {
+      throw new Error('crewClock has a config');
+    }
     adoptCrewCadence({ ...clock, config: { ...clock.config, autoAdvanceOnce: true } });
     const { cycleId } = getRestTimerState();
 

@@ -11,11 +11,22 @@ const INTACT_BUNDLE = XPREM_BUNDLE_MARKERS.map(({ marker }) => `x=${marker};`).j
 
 function dashboard(bundleSource: string | null, bundleName = 'index-AbC_123-x.js'): typeof fetch {
   return (async (input: RequestInfo | URL) => {
-    const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
+    const resolveUrl = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     if (url === `${BASE}/dashboard/`) {
       return new Response(`<script type="module" src="./assets/${bundleName}"></script>`);
     }
-    if (url === `${BASE}/dashboard/assets/${bundleName}` && bundleSource !== null) return new Response(bundleSource);
+    if (url === `${BASE}/dashboard/assets/${bundleName}` && bundleSource !== null) {
+      return new Response(bundleSource);
+    }
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
 }

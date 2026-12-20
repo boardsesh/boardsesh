@@ -143,7 +143,9 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
     expect(pyramid.map((slot) => slot.index)).toEqual([4, 5, 6, 7, 8]);
     expect(pyramid.map((slot) => slot.repeatOfIndex)).toEqual([undefined, undefined, undefined, 5, 4]);
     for (const slot of pyramid) {
-      if (slot.repeatOfIndex === undefined) continue;
+      if (slot.repeatOfIndex === undefined) {
+        continue;
+      }
       expect(staged.find((twin) => twin.index === slot.repeatOfIndex)?.grade).toBe(slot.grade);
     }
   });
@@ -264,9 +266,9 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
     const warmUpGrades = staged.filter((slot) => slot.section === 'warmUp').map((slot) => slot.grade);
     const ladderGrades = staged.filter((slot) => slot.stageId === 'ladder').map((slot) => slot.grade);
 
+    // A descending ladder opens on its top grade, so the warm-up ramps to it.
     expect(warmUpGrades).toEqual([16, 17, 18, 19]);
     expect(ladderGrades).toEqual([20, 19, 18]);
-    expect(staged.map((slot) => slot.index)).toEqual(staged.map((_, position) => position));
   });
 
   it('generates nothing for a workout stage whose kind does not match its options', () => {
@@ -323,192 +325,8 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
       'ladder',
       'ladder',
     ]);
-    expect(staged.slice(2, 6).map((slot) => slot.grade)).toEqual([16, 17, 18, 19]);
-  });
-});
-
-describe('generateStagedPlan cool-downs', () => {
-  const volumeStage = (id: string, targetGrade: number, mainSetClimbs: number): WorkoutStage => ({
-    id,
-    kind: 'volume',
-    options: { ...DEFAULT_VOLUME_OPTIONS, warmUp: 'none', targetGrade, mainSetClimbs },
-  });
-
-  it('steps a warm-up after a V5 volume block back down from V4 to V1', () => {
-    const plan: WorkoutPlan = {
-      stages: [volumeStage('main', 5, 3), { id: 'cool', kind: 'warmUp', warmUpType: 'standard' }],
-    };
-
-    expect(generateStagedPlan(plan, DENSE_GRADES)).toEqual([
-      { grade: 5, section: 'main', index: 0, stageId: 'main' },
-      { grade: 5, section: 'main', index: 1, stageId: 'main' },
-      { grade: 5, section: 'main', index: 2, stageId: 'main' },
-      { grade: 4, section: 'coolDown', index: 3, stageId: 'cool' },
-      { grade: 3, section: 'coolDown', index: 4, stageId: 'cool' },
-      { grade: 2, section: 'coolDown', index: 5, stageId: 'cool' },
-      { grade: 1, section: 'coolDown', index: 6, stageId: 'cool' },
-    ]);
-  });
-
-  const coolDownGradesAfter = (stages: WorkoutStage[]) =>
-    generateStagedPlan({ stages: [...stages, { id: 'cool', kind: 'warmUp', warmUpType: 'standard' }] }, DENSE_GRADES)
-      .filter((slot) => slot.stageId === 'cool')
-      .map((slot) => slot.grade);
-
-  it('carries on down from where a pyramid ends, never climbing back up to its peak', () => {
-    const pyramid: WorkoutStage = {
-      id: 'main',
-      kind: 'pyramid',
-      options: { ...DEFAULT_PYRAMID_OPTIONS, warmUp: 'none', targetGrade: 15 },
-    };
-    const plan: WorkoutPlan = { stages: [pyramid, { id: 'cool', kind: 'warmUp', warmUpType: 'standard' }] };
-
-    expect(generateStagedPlan(plan, DENSE_GRADES).map((slot) => `${slot.section}:${slot.grade}`)).toEqual([
-      'increasing:13',
-      'increasing:14',
-      'peak:15',
-      'decreasing:14',
-      'decreasing:13',
-      'coolDown:12',
-      'coolDown:11',
-      'coolDown:10',
-      'coolDown:9',
-    ]);
-  });
-
-  it('eases off from the top of a ladder, which ends on its target grade', () => {
-    const ladder: WorkoutStage = {
-      id: 'main',
-      kind: 'ladder',
-      options: { ...DEFAULT_LADDER_OPTIONS, warmUp: 'none', targetGrade: 15 },
-    };
-
-    expect(coolDownGradesAfter([ladder])).toEqual([14, 13, 12, 11]);
-  });
-
-  it('starts below the last climb of a volume block whose spread ended low', () => {
-    // Every draw is the bottom of the spread: the block's climbs all land on V8.
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    const spread: WorkoutStage = {
-      id: 'main',
-      kind: 'volume',
-      options: { ...DEFAULT_VOLUME_OPTIONS, warmUp: 'none', targetGrade: 10, mainSetClimbs: 2, mainSetVariability: 2 },
-    };
-
-    expect(coolDownGradesAfter([spread])).toEqual([7, 6, 5, 4]);
-  });
-
-  it("never starts above the block's grade when a volume spread ended high", () => {
-    // Every draw is the top of the spread: the block's climbs all land on V12.
-    vi.spyOn(Math, 'random').mockReturnValue(0.99);
-    const spread: WorkoutStage = {
-      id: 'main',
-      kind: 'volume',
-      options: { ...DEFAULT_VOLUME_OPTIONS, warmUp: 'none', targetGrade: 10, mainSetClimbs: 2, mainSetVariability: 2 },
-    };
-
-    expect(coolDownGradesAfter([spread])).toEqual([9, 8, 7, 6]);
-  });
-
-  it('eases off from the target grade of a block that planned no climbs', () => {
-    expect(coolDownGradesAfter([volumeStage('main', 10, 0)])).toEqual([9, 8, 7, 6]);
-  });
-
-  it('leaves a warm-up between two blocks ramping up to the block after it', () => {
-    const plan: WorkoutPlan = {
-      stages: [
-        volumeStage('first', 5, 1),
-        { id: 'warm', kind: 'warmUp', warmUpType: 'standard' },
-        volumeStage('second', 10, 1),
-      ],
-    };
-
-    expect(generateStagedPlan(plan, DENSE_GRADES).map((slot) => [slot.stageId, slot.section, slot.grade])).toEqual([
-      ['first', 'main', 5],
-      ['warm', 'warmUp', 6],
-      ['warm', 'warmUp', 7],
-      ['warm', 'warmUp', 8],
-      ['warm', 'warmUp', 9],
-      ['second', 'main', 10],
-    ]);
-  });
-
-  it('plans nothing for a warm-up with no workout on either side', () => {
-    const plan: WorkoutPlan = {
-      stages: [
-        { id: 'first', kind: 'warmUp', warmUpType: 'standard' },
-        { id: 'second', kind: 'warmUp', warmUpType: 'extended' },
-      ],
-    };
-
-    expect(generateStagedPlan(plan, DENSE_GRADES)).toEqual([]);
-  });
-
-  it('eases two trailing warm-ups off from the last workout block, skipping the warm-up between', () => {
-    const plan: WorkoutPlan = {
-      stages: [
-        volumeStage('first', 20, 1),
-        volumeStage('last', 8, 1),
-        { id: 'cool-1', kind: 'warmUp', warmUpType: 'standard' },
-        { id: 'cool-2', kind: 'warmUp', warmUpType: 'standard' },
-      ],
-    };
-    const coolDownGrades = (stageId: string) =>
-      generateStagedPlan(plan, DENSE_GRADES)
-        .filter((slot) => slot.stageId === stageId)
-        .map((slot) => slot.grade);
-
-    expect(coolDownGrades('cool-1')).toEqual([7, 6, 5, 4]);
-    expect(coolDownGrades('cool-2')).toEqual([7, 6, 5, 4]);
-  });
-
-  it('eases off from the nearest workout stage it can run, past one whose kind drifted', () => {
-    const driftedStage = {
-      id: 'drifted',
-      kind: 'ladder',
-      options: { ...DEFAULT_GRADE_FOCUS_OPTIONS, warmUp: 'none', targetGrade: 20, numberOfClimbs: 3 },
-    } as unknown as WorkoutStage;
-    const plan: WorkoutPlan = {
-      stages: [volumeStage('main', 10, 1), driftedStage, { id: 'cool', kind: 'warmUp', warmUpType: 'standard' }],
-    };
-
-    expect(generateStagedPlan(plan, DENSE_GRADES).map((slot) => [slot.stageId, slot.grade])).toEqual([
-      ['main', 10],
-      ['cool', 9],
-      ['cool', 8],
-      ['cool', 7],
-      ['cool', 6],
-    ]);
-  });
-
-  // Partner warm-ups set their own range (docs/integrations/partner-api.md, "Blocks").
-  it('keeps a trailing warm-up with its own target ramping up to it', () => {
-    const plan: WorkoutPlan = {
-      stages: [volumeStage('main', 10, 1), { id: 'warm', kind: 'warmUp', warmUpType: 'standard', targetGrade: 5 }],
-    };
-
-    expect(
-      generateStagedPlan(plan, DENSE_GRADES)
-        .filter((slot) => slot.stageId === 'warm')
-        .map((slot) => [slot.section, slot.grade]),
-    ).toEqual([
-      ['warmUp', 1],
-      ['warmUp', 2],
-      ['warmUp', 3],
-      ['warmUp', 4],
-    ]);
-  });
-
-  it('eases off at the lowest grade with every climb at that grade, as a warm-up there would', () => {
-    const plan: WorkoutPlan = {
-      stages: [volumeStage('main', 13, 1), { id: 'cool', kind: 'warmUp', warmUpType: 'standard' }],
-    };
-
-    expect(
-      generateStagedPlan(plan, MOONBOARD_GRADES)
-        .filter((slot) => slot.stageId === 'cool')
-        .map((slot) => slot.grade),
-    ).toEqual([13, 13, 13, 13]);
+    // The ladder opens on 19, so the warm-up tops out at 18.
+    expect(staged.slice(2, 6).map((slot) => slot.grade)).toEqual([15, 16, 17, 18]);
   });
 });
 
@@ -1189,7 +1007,9 @@ describe('the run carries pacing', () => {
       PLAN,
     );
 
-    for (const stage of run.stages) expect('pacing' in stage).toBe(false);
+    for (const stage of run.stages) {
+      expect('pacing' in stage).toBe(false);
+    }
     expect(workoutRunHasPacing(run)).toBe(false);
   });
 

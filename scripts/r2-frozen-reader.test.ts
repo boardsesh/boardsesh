@@ -72,10 +72,11 @@ describe('frozen reader fails closed', () => {
     const output = join(mobile, 'dist');
     const bundlePath = '_expo/static/js/ios/entry-fixture.hbc';
     mkdirSync(join(output, '_expo/static/js/ios'), { recursive: true });
-    writeFileSync(join(output, bundlePath), bundle);
+    const debugId = '00000000-0000-4000-8000-000000000000';
+    writeFileSync(join(output, bundlePath), Buffer.concat([bundle, Buffer.from(debugId)]));
     writeFileSync(
       join(output, bundlePath + '.map'),
-      JSON.stringify({ version: 3, sources: [], mappings: '', debugId: '00000000-0000-4000-8000-000000000000' }),
+      JSON.stringify({ version: 3, sources: [], mappings: '', debugId }),
     );
     writeFileSync(join(output, 'asset.bin'), 'public fixture asset');
     const metadata = (path: unknown) =>
@@ -229,11 +230,14 @@ describe('frozen reader fails closed', () => {
     };
     const fakeFetch = vi.fn(async (request: string | URL | Request) => {
       const url = String(request);
-      if (url.includes('/manifest'))
+      if (url.includes('/manifest')) {
         return new Response(signed(JSON.stringify(manifest)), {
           headers: { 'content-type': 'multipart/mixed; boundary=fixture' },
         });
-      if (url.endsWith('/launch')) return new Response(bundle);
+      }
+      if (url.endsWith('/launch')) {
+        return new Response(bundle);
+      }
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -274,10 +278,11 @@ describe('frozen reader fails closed', () => {
     let secondRedirect = false;
     const fakeFetch = vi.fn(async (request: string | URL | Request, options?: RequestInit) => {
       const url = String(request);
-      if (url.includes('/manifest'))
+      if (url.includes('/manifest')) {
         return new Response(signed(JSON.stringify(manifest)), {
           headers: { 'content-type': 'multipart/mixed; boundary=fixture' },
         });
+      }
       if (new URL(url).pathname === '/assets') {
         expect(options?.redirect).toBe('manual');
         expect(options?.headers).toEqual({

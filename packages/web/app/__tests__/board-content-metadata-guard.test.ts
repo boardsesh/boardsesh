@@ -29,11 +29,11 @@ const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** The surfaces that cross-canonicalise. Both route trees, plus setter. */
 const BOARD_CONTENT_ROUTE_FILES = [
-  'app/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page.tsx',
-  'app/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page.tsx',
-  'app/b/[board_slug]/[angle]/view/[climb_uuid]/page.tsx',
-  'app/b/[board_slug]/[angle]/list/page.tsx',
-  'app/setter/[setter_username]/page.tsx',
+  'app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page.tsx',
+  'app/(site)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/list/page.tsx',
+  'app/(public-entity)/b/[board_slug]/[angle]/view/[climb_uuid]/page.tsx',
+  'app/(site)/b/[board_slug]/[angle]/list/page.tsx',
+  'app/(site)/setter/[setter_username]/page.tsx',
 ] as const;
 
 /** Shards whose pages cross-canonicalise, so they must not fan out to locales. */
@@ -49,7 +49,9 @@ const SHARD_REGISTRY_PATH = 'app/lib/seo/sitemap/shard-registry.ts';
  */
 function shardLiteral(source: string, id: string): string {
   const start = source.indexOf(`id: '${id}'`);
-  if (start < 0) throw new Error(`no shard "${id}" in ${SHARD_REGISTRY_PATH}`);
+  if (start < 0) {
+    throw new Error(`no shard "${id}" in ${SHARD_REGISTRY_PATH}`);
+  }
   const next = source.indexOf("id: '", start + 1);
   return source.slice(start, next < 0 ? source.length : next);
 }

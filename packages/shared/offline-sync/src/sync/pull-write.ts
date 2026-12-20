@@ -8,12 +8,12 @@
 
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import {
-  beginImmediateWrite,
   OFFLINE_DB_BUSY_TIMEOUT_MS,
   OFFLINE_DB_FOREGROUND_WRITE_TIMEOUT_MS,
   OFFLINE_DB_RETRY_BUSY_TIMEOUT_MS,
 } from '../db/pragmas';
 import { isDatabaseLockedError } from '../db/lock-errors';
+import { runCoordinatedImmediateWrite } from '../db/write-coordinator';
 import {
   runLocalWriteWithRetry,
   OFFLINE_BACKGROUND_WRITE_BUDGET_MS,
@@ -49,23 +49,27 @@ export function buildMultiRowInsertSql(
   const columnList = columns.join(', ');
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const valuesClause = Array.from({ length: rowCount }, () => rowPlaceholder).join(', ');
-  if (!preserveNewerRows) return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
+  if (!preserveNewerRows) {
+    return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
+  }
   const { primaryKeyColumns, cursorColumn } = TABLE_CONFIGS[tableName];
   const assignments = columns
     .filter((column) => !primaryKeyColumns.includes(column))
     .map((column) => `${column} = excluded.${column}`)
     .join(', ');
-  // Sync/export timestamps are UTC ISO text, but PostgreSQL omits trailing
-  // fractional zeroes. Pad the fraction so TEXT ordering preserves microseconds.
-  const timestampKey = (column: string) =>
-    `(substr(${column}, 1, 19) || '.' || CASE WHEN substr(${column}, 20, 1) = '.'
-      THEN substr(substr(${column}, 21, length(${column}) - 21) || '000000', 1, 6)
-      ELSE '000000' END)`;
   return `INSERT INTO ${tableName} (${columnList}) VALUES ${valuesClause}
     ON CONFLICT (${primaryKeyColumns.join(', ')}) DO UPDATE SET ${assignments}
     WHERE ${tableName}.${cursorColumn} IS NULL
-       OR (${timestampKey(`excluded.${cursorColumn}`)}, excluded.sync_seq)
-          >= (${timestampKey(`${tableName}.${cursorColumn}`)}, ${tableName}.sync_seq)`;
+       OR (${syncTimestampKey(`excluded.${cursorColumn}`)}, excluded.sync_seq)
+          >= (${syncTimestampKey(`${tableName}.${cursorColumn}`)}, ${tableName}.sync_seq)`;
+}
+
+// Sync/export timestamps are UTC ISO text, but PostgreSQL omits trailing
+// fractional zeroes. Pad the fraction so TEXT ordering preserves microseconds.
+export function syncTimestampKey(column: string): string {
+  return `(substr(${column}, 1, 19) || '.' || CASE WHEN substr(${column}, 20, 1) = '.'
+    THEN substr(substr(${column}, 21, length(${column}) - 21) || '000000', 1, 6)
+    ELSE '000000' END)`;
 }
 
 /**
@@ -131,6 +135,7 @@ export async function runPullWrite<T = void>(
 ): Promise<T> {
   const sizing = options.sizing ?? 'background';
   const ladder = PULL_WRITE_LADDERS[sizing];
+  const deadlineMs = Date.now() + ladder.budgetMs;
   let result: T | undefined;
   // Decided by attempt 1, not by the last error: a write that lost attempt 1 to a
   // teardown and then hit its own guard or abort sentinel is exactly the case the
@@ -140,12 +145,19 @@ export async function runPullWrite<T = void>(
     await runLocalWriteWithRetry(
       async (attempt) => {
         try {
-          await db.withExclusiveTransactionAsync(async (transaction) => {
-            await beginImmediateWrite(transaction, ladder.busyTimeoutMs(attempt));
-            result = await task(transaction);
-          });
+          // Release between attempts. A waiting tick can take the next turn
+          // before another page opens, including during retry backoff.
+          await runCoordinatedImmediateWrite(
+            db,
+            { site: options.site, priority: sizing, deadlineMs, timeoutMs: ladder.busyTimeoutMs(attempt) },
+            async (transaction) => {
+              result = await task(transaction);
+            },
+          );
         } catch (error) {
-          if (attempt === 1) firstAttemptLostLock = isDatabaseLockedError(error);
+          if (attempt === 1) {
+            firstAttemptLostLock = isDatabaseLockedError(error);
+          }
           throw error;
         }
       },
@@ -156,20 +168,30 @@ export async function runPullWrite<T = void>(
         onSettled: ({ attempts, error, recovered, elapsedMs }) => {
           // A non-lock throw on attempt 1 is a task's own control flow (an abort
           // sentinel, a guard), not contention, and is not worth an event.
-          if (!firstAttemptLostLock) return;
-          const outcome: PullWriteOutcome = recovered
-            ? options.refusedWhen?.(result as T)
-              ? 'refused'
-              : 'committed'
-            : isDatabaseLockedError(error)
-              ? 'exhausted'
-              : 'aborted';
+          if (!firstAttemptLostLock) {
+            return;
+          }
+          const resolveOnSettled = (): PullWriteOutcome => {
+            if (recovered) {
+              if (options.refusedWhen?.(result as T)) {
+                return 'refused' as const;
+              }
+              return 'committed' as const;
+            }
+            if (isDatabaseLockedError(error)) {
+              return 'exhausted' as const;
+            }
+            return 'aborted' as const;
+          };
+          const outcome: PullWriteOutcome = resolveOnSettled();
           pullWriteSettledReporter?.({ site: options.site, sizing, attempts, outcome, elapsedMs });
         },
       },
     );
   } catch (error) {
-    if (isDatabaseLockedError(error)) tagSqliteWriteSite(error, options.site);
+    if (isDatabaseLockedError(error)) {
+      tagSqliteWriteSite(error, options.site);
+    }
     throw error;
   }
   return result as T;
@@ -200,7 +222,9 @@ export async function runGuardedPullWrite(
   return runPullWrite(
     db,
     async (transaction) => {
-      if (!options.canWrite()) return false;
+      if (!options.canWrite()) {
+        return false;
+      }
       await task(transaction);
       return true;
     },
@@ -279,16 +303,22 @@ let pullWriteSettledReporter: ((report: PullWriteSettledReport) => void) | null 
 export function setPullWriteSettledReporter(reporter: (report: PullWriteSettledReport) => void): () => void {
   pullWriteSettledReporter = reporter;
   return () => {
-    if (pullWriteSettledReporter === reporter) pullWriteSettledReporter = null;
+    if (pullWriteSettledReporter === reporter) {
+      pullWriteSettledReporter = null;
+    }
   };
 }
 
 const SQLITE_WRITE_SITE = 'sqliteWriteSite';
 
 function tagSqliteWriteSite(error: unknown, site: string): void {
-  if (typeof error !== 'object' || error === null) return;
+  if (typeof error !== 'object' || error === null) {
+    return;
+  }
   try {
-    if (!Object.isExtensible(error) || SQLITE_WRITE_SITE in error) return;
+    if (!Object.isExtensible(error) || SQLITE_WRITE_SITE in error) {
+      return;
+    }
     // Non-enumerable: the error keeps its identity and its serialised shape, and
     // reporters read the site through `getSqliteWriteSite`.
     Object.defineProperty(error, SQLITE_WRITE_SITE, { value: site, enumerable: false, configurable: true });
@@ -299,7 +329,9 @@ function tagSqliteWriteSite(error: unknown, site: string): void {
 
 /** The `site` of the background write a lock error escaped from, if any. */
 export function getSqliteWriteSite(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null) return null;
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
   const site = (error as { [SQLITE_WRITE_SITE]?: unknown })[SQLITE_WRITE_SITE];
   return typeof site === 'string' ? site : null;
 }

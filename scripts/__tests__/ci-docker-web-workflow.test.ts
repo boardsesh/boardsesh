@@ -26,7 +26,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -54,9 +56,7 @@ function filterPathPrefixes(filterBlock: string): string[] {
 
 /**
  * Re-run create-service-docker-context.mjs's own transitive workspace-dependency
- * walk. The generated web context is the union of the walks from every name in
- * `services.web.rootPackageNames`; this walks the roots it is given so the test
- * can ask two different questions of the same algorithm.
+ * walk independently for the web and mobile workspaces.
  */
 function workspaceClosure(rootPackageNames: string[]): string[] {
   const dependencyFields = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
@@ -69,14 +69,20 @@ function workspaceClosure(rootPackageNames: string[]): string[] {
   const pendingPackageNames = [...rootPackageNames];
   while (pendingPackageNames.length > 0) {
     const packageName = pendingPackageNames.pop();
-    if (packageName === undefined || visitedPackageNames.has(packageName)) continue;
+    if (packageName === undefined || visitedPackageNames.has(packageName)) {
+      continue;
+    }
     visitedPackageNames.add(packageName);
 
     const workspace = workspacesByName.get(packageName);
-    if (!workspace) throw new Error(`${packageName} is not a root workspace`);
+    if (!workspace) {
+      throw new Error(`${packageName} is not a root workspace`);
+    }
     for (const field of dependencyFields) {
       for (const dependencyName of Object.keys(workspace.packageJson[field] ?? {})) {
-        if (workspacesByName.has(dependencyName)) pendingPackageNames.push(dependencyName);
+        if (workspacesByName.has(dependencyName)) {
+          pendingPackageNames.push(dependencyName);
+        }
       }
     }
   }
@@ -123,18 +129,11 @@ describe('docker-web CI job contract', () => {
     expect(uncovered).toEqual([]);
   });
 
-  it('leaves the mobile-only half of the generated context out of the filter', () => {
-    // services.web still roots the context walk at @boardsesh/mobile as well,
-    // so packages/mobile and its exclusive deps are copied into the context —
-    // but W-24 (#4438) deleted the Expo export step, so nothing in the image
-    // builds or runs them, and W-26 (#4442) drops them from the context. Mobile
-    // is the highest-churn tree in the repo; gating a 4-minute build on it
-    // would make most PRs pay for bytes the runner never sees. This assertion is
-    // the cost decision, written down. It self-retires: once W-26 removes the
-    // mobile root, the set below is empty and nothing is asserted.
-    const { rootPackageNames } = services.web as { rootPackageNames: string[] };
+  it('keeps mobile-only packages and Expo export scripts out of the web image filter', () => {
+    expect(dockerWebFilter).not.toContain('scripts/build-expo-web-export.sh');
+    expect(dockerWebFilter).not.toContain('scripts/lib/patch-expo-web-pwa-manifest.mjs');
     const webClosure = new Set(workspaceClosure(['@boardsesh/web']));
-    const mobileOnlyDirectories = workspaceClosure(rootPackageNames).filter(
+    const mobileOnlyDirectories = workspaceClosure(['@boardsesh/mobile']).filter(
       (packageDirectory) => !webClosure.has(packageDirectory),
     );
 

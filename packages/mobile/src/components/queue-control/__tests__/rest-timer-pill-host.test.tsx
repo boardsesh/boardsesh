@@ -302,8 +302,15 @@ describe('the root pill gate matches the bottom-chrome reserve', () => {
     const disarmed = computeBottomChromeMetrics({ ...baseInputs, insideTabs: true, restTimerArmed: false });
     const elsewhere = computeBottomChromeMetrics({ ...baseInputs, insideTabs: true, restTimerArmed: true });
 
-    it('hides an idle timer and reserves nothing for it', () => {
+    it('keeps manual Start reachable before the first climb and after a paused reset', () => {
       const idle = computeBottomChromeMetrics({ ...geometry, restTimerArmed: true, restTimerCounting: false });
+      expect(idle.restTimerPillHiddenOnRoute).toBe(false);
+      expect(idle.scrollBottomPadding).toBe(elsewhere.scrollBottomPadding);
+      expect(idle.preSessionFooterBottom).toBe(elsewhere.preSessionFooterBottom);
+    });
+
+    it('hides a duplicate Start workout and reserves nothing for it', () => {
+      const idle = computeBottomChromeMetrics({ ...geometry, restTimerArmed: true, workoutStartPending: true });
       expect(idle.restTimerPillHiddenOnRoute).toBe(true);
       expect(idle.scrollBottomPadding).toBe(disarmed.scrollBottomPadding);
       expect(idle.preSessionFooterBottom).toBe(disarmed.preSessionFooterBottom);

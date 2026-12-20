@@ -121,8 +121,9 @@ describe('independently opted-in native registration with reserved current-store
     if (
       !['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname) ||
       !databaseUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Native registration fixture requires its owned local worker database');
+    }
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
       for (const role of [nativeRole, webRole]) {
@@ -134,6 +135,9 @@ describe('independently opted-in native registration with reserved current-store
         // Both roles execute backend staged commands; neither is the legacy NextAuth actor.
         await grantIdentityMirrorBackendTables(transaction, role);
         await transaction.execute(sql`GRANT SELECT, INSERT ON TABLE ${users} TO ${sql.identifier(role)}`);
+        // Both staged writers lock users during password insertion, including
+        // when mirroring is off, without mutating any identity column.
+        await transaction.execute(sql`GRANT UPDATE (updated_at) ON TABLE ${users} TO ${sql.identifier(role)}`);
         await transaction.execute(
           sql`GRANT INSERT ON TABLE ${userCredentials}, ${userProfiles} TO ${sql.identifier(role)}`,
         );
@@ -148,9 +152,6 @@ describe('independently opted-in native registration with reserved current-store
         );
       }
       await transaction.execute(sql`GRANT INSERT ON TABLE ${mobileRefreshTokens} TO ${sql.identifier(nativeRole)}`);
-      // PostgreSQL row locks require UPDATE on at least one column. The
-      // issuer may lock users without gaining any identity-column mutation.
-      await transaction.execute(sql`GRANT UPDATE (updated_at) ON TABLE ${users} TO ${sql.identifier(nativeRole)}`);
       await transaction.execute(sql`GRANT SELECT, INSERT ON TABLE ${verificationTokens} TO ${sql.identifier(webRole)}`);
     });
     for (const role of [nativeRole, webRole, nativeRole]) {
@@ -164,9 +165,13 @@ describe('independently opted-in native registration with reserved current-store
         connection: { statement_timeout: 5000, lock_timeout: 4000 },
       });
       ownedPools.push(pool);
-      if (role === nativeRole && nativeWriter) secondNativeWriter = drizzle(pool);
-      else if (role === nativeRole) nativeWriter = drizzle(pool);
-      else webWriter = drizzle(pool);
+      if (role === nativeRole && nativeWriter) {
+        secondNativeWriter = drizzle(pool);
+      } else if (role === nativeRole) {
+        nativeWriter = drizzle(pool);
+      } else {
+        webWriter = drizzle(pool);
+      }
     }
     for (let instance = 0; instance < 2; instance += 1) {
       const server = createServer((request, response) => {
@@ -175,7 +180,9 @@ describe('independently opted-in native registration with reserved current-store
             ? handleNativeAuthRegister(request, response, instance === 0 ? nativeWriter : secondNativeWriter)
             : handleCurrentStoreWebAuth(request, response, webWriter)
         ).catch(() => {
-          if (!response.headersSent) response.writeHead(500);
+          if (!response.headersSent) {
+            response.writeHead(500);
+          }
           response.end();
         });
       });
@@ -191,7 +198,9 @@ describe('independently opted-in native registration with reserved current-store
         server.listen(0, '127.0.0.1', resolve);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Owned native HTTP failed to bind');
+      if (!address || typeof address === 'string') {
+        throw new Error('Owned native HTTP failed to bind');
+      }
       origins.push(`http://127.0.0.1:${address.port}`);
     }
   });
@@ -237,13 +246,18 @@ describe('independently opted-in native registration with reserved current-store
       try {
         await new Promise<void>((resolve, reject) => {
           const timeout = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned HTTP close deadline'));
           }, 3000);
           server.close((error) => {
             clearTimeout(timeout);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server.closeIdleConnections();
         });
@@ -263,7 +277,9 @@ describe('independently opted-in native registration with reserved current-store
         const records = await administrator(
           sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`,
         );
-        if (records[0]?.present === false) continue;
+        if (records[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned role lookup failed'));
       }
@@ -287,35 +303,41 @@ describe('independently opted-in native registration with reserved current-store
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned native fixture cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned native fixture cleanup failed');
+    }
   });
 
-  it('supports real user KEY SHARE with timestamp-only UPDATE and denies identity mutation or deletion', async () => {
-    const probeId = randomUUID();
-    const rollback = new Error('Owned row-lock probe rollback');
-    await expect(
-      nativeWriter.transaction(async (transaction) => {
-        await transaction.insert(users).values({ id: probeId, email: `${probeId}@lock-probe.example.test` });
-        const [subject] = await transaction
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.id, probeId))
-          .for('key share', { of: users });
-        expect(subject?.id).toBe(probeId);
-        throw rollback;
-      }),
-    ).rejects.toBe(rollback);
-    expect(await db.select({ id: users.id }).from(users).where(eq(users.id, probeId))).toEqual([]);
-    await expect(
-      nativeWriter.update(users).set({ id: randomUUID() }).where(eq(users.id, probeId)),
-    ).rejects.toMatchObject({ cause: { code: '42501' } });
-    await expect(
-      nativeWriter.update(users).set({ email: 'forbidden@lock-probe.example.test' }).where(eq(users.id, probeId)),
-    ).rejects.toMatchObject({ cause: { code: '42501' } });
-    await expect(nativeWriter.delete(users).where(eq(users.id, probeId))).rejects.toMatchObject({
-      cause: { code: '42501' },
-    });
-  });
+  it.each(['native', 'web'] as const)(
+    '%s writer locks users and denies identity mutation or deletion',
+    async (writer) => {
+      const actor = writer === 'native' ? nativeWriter : webWriter;
+      const probeId = randomUUID();
+      const rollback = new Error('Owned row-lock probe rollback');
+      await expect(
+        actor.transaction(async (transaction) => {
+          await transaction.insert(users).values({ id: probeId, email: `${probeId}@lock-probe.example.test` });
+          const [subject] = await transaction
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.id, probeId))
+            .for('update', { of: users });
+          expect(subject?.id).toBe(probeId);
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+      expect(await db.select({ id: users.id }).from(users).where(eq(users.id, probeId))).toEqual([]);
+      await expect(actor.update(users).set({ id: randomUUID() }).where(eq(users.id, probeId))).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+      await expect(
+        actor.update(users).set({ email: 'forbidden@lock-probe.example.test' }).where(eq(users.id, probeId)),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(actor.delete(users).where(eq(users.id, probeId))).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+    },
+  );
 
   it.each([false, true])(
     'preserves public token/receipt/password contracts with verification %s and minimal LOGIN grants',
@@ -406,6 +428,23 @@ describe('independently opted-in native registration with reserved current-store
       refresh: 1,
       reservations: 1,
       members: 1,
+    });
+  });
+  it('creates a web identity before a native retry with identity mirroring disabled', async () => {
+    vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+    const email = `Web.First.${randomUUID()}@Example.TEST`;
+    const web = await webCommand(email);
+    expect(web.response.status).toBe(201);
+    expect(web.reply).toMatchObject({ outcome: 'created' });
+    expect((await post({ email: ` ${email.toLowerCase()} `, password })).status).toBe(409);
+    expect(await counts()).toEqual({
+      ...empty,
+      users: 1,
+      credentials: 1,
+      profiles: 1,
+      reservations: 1,
+      members: 1,
+      nonces: 1,
     });
   });
   it('serializes web/native creation through the same key without changing web negative nonce semantics', async () => {
@@ -514,7 +553,9 @@ describe('independently opted-in native registration with reserved current-store
       expect((await active).status).toBe(503);
       expect(await counts()).toEqual(empty);
     } finally {
-      if (timeout) clearTimeout(timeout);
+      if (timeout) {
+        clearTimeout(timeout);
+      }
       release();
       hashing.afterRealHash = undefined;
       await Promise.allSettled([active]);
@@ -557,15 +598,16 @@ describe('independently opted-in native registration with reserved current-store
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
     vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', '');
     expect((await post({ email: `${randomUUID()}@example.test`, password })).status).toBe(201);
+    const qualifiedCounts = await counts();
     vi.stubEnv('CURRENT_STORE_NATIVE_REGISTRATION_MODE', 'legacy');
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
     vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
     vi.stubEnv('DEBUG_SQL', 'true');
-    // Mirroring refuses this unsafe legacy writer; the default-off baseline stays unchanged.
-    expect((await post({ email: `${randomUUID()}@example.test`, password })).status).toBe(
-      process.env.AUTH_IDENTITY_MIRROR === 'on' ? 503 : 201,
-    );
-    expect((await counts()).reservations).toBe(1);
+    // The fixture is enforced: a web flag cannot opt native into its qualified
+    // writer, and the default compatibility path never writes unreserved here.
+    expect((await post({ email: `${randomUUID()}@example.test`, password })).status).toBe(503);
+    expect(await counts()).toEqual(qualifiedCounts);
+    expect(qualifiedCounts.reservations).toBe(1);
   });
   it.each([
     ['CURRENT_STORE_AUTH_PROJECTION_ID', ''],

@@ -94,7 +94,9 @@ it('the actual default native handler preserves watch JWT admission and cutoff g
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('OWNED_HTTP_ADDRESS_REQUIRED');
+    if (!address || typeof address === 'string') {
+      throw new Error('OWNED_HTTP_ADDRESS_REQUIRED');
+    }
     const response = await fetch(`http://127.0.0.1:${address.port}/auth/native/revoke`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

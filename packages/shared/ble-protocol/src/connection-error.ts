@@ -112,19 +112,29 @@ const RETRYABLE_ANDROID_GATT_STATUSES = new Set([133, 147]);
  * Android status is allowed because some devices/OS versions omit it entirely.
  */
 export function isRetryableAndroidConnectError(error: unknown): boolean {
-  if (!isBlePlxError(error) || typeof error.errorCode !== 'number') return false;
-  if (!RETRYABLE_ANDROID_CONNECT_ERROR_CODES.has(error.errorCode)) return false;
+  if (!isBlePlxError(error) || typeof error.errorCode !== 'number') {
+    return false;
+  }
+  if (!RETRYABLE_ANDROID_CONNECT_ERROR_CODES.has(error.errorCode)) {
+    return false;
+  }
   // A chooser dismissal is never a failed GATT handshake, so it must never
   // replay the connect. Same pattern classifyBleFailure uses, by construction.
-  if (USER_CANCEL_MESSAGE_PATTERN.test(errorMessage(error))) return false;
+  if (USER_CANCEL_MESSAGE_PATTERN.test(errorMessage(error))) {
+    return false;
+  }
   // ble-plx always carries both platform fields and uses null for the inactive
   // platform. Reject a populated iOS field so this Android-only predicate stays
   // safe even when called independently of the platform-gated adapter factory.
-  if (error.iosErrorCode !== undefined && error.iosErrorCode !== null) return false;
+  if (error.iosErrorCode !== undefined && error.iosErrorCode !== null) {
+    return false;
+  }
   // On Android, ble-plx represents an omitted native GATT status as null. Keep
   // accepting an actually-absent property too for structurally equivalent test
   // doubles and older library shapes.
-  if (error.androidErrorCode === undefined || error.androidErrorCode === null) return true;
+  if (error.androidErrorCode === undefined || error.androidErrorCode === null) {
+    return true;
+  }
   return typeof error.androidErrorCode === 'number' && RETRYABLE_ANDROID_GATT_STATUSES.has(error.androidErrorCode);
 }
 
@@ -188,7 +198,9 @@ export function classifyBleFailure(error: unknown, pairingStage?: string): BleFa
   // — which has no ble-plx numeric errorCode — is unchanged.
   if (isBlePlxError(error) && typeof error.errorCode === 'number') {
     const codeCategory = BLE_PLX_CODE_TO_CATEGORY[error.errorCode];
-    if (codeCategory) return codeCategory;
+    if (codeCategory) {
+      return codeCategory;
+    }
   }
 
   // Chromium also uses NotFoundError when the chooser cannot open because
@@ -288,16 +300,25 @@ export class BleWriteDisconnectedError extends Error {
  * `RNBleAdapter` already does on its disconnect path (`bleErrorToDisconnectInfo`).
  */
 export function blePlxErrorCodes(error: unknown): BlePlxErrorCodes {
-  if (error instanceof BleWriteDisconnectedError) return { ...error.bleErrorCodes };
-  if (!isBlePlxError(error)) return {};
+  if (error instanceof BleWriteDisconnectedError) {
+    return { ...error.bleErrorCodes };
+  }
+  if (!isBlePlxError(error)) {
+    return {};
+  }
   const codes: BlePlxErrorCodes = {};
-  if (typeof error.errorCode === 'number' && Number.isFinite(error.errorCode)) codes.bleErrorCode = error.errorCode;
-  if (typeof error.androidErrorCode === 'number' && Number.isFinite(error.androidErrorCode))
+  if (typeof error.errorCode === 'number' && Number.isFinite(error.errorCode)) {
+    codes.bleErrorCode = error.errorCode;
+  }
+  if (typeof error.androidErrorCode === 'number' && Number.isFinite(error.androidErrorCode)) {
     codes.androidErrorCode = error.androidErrorCode;
-  if (typeof error.iosErrorCode === 'number' && Number.isFinite(error.iosErrorCode))
+  }
+  if (typeof error.iosErrorCode === 'number' && Number.isFinite(error.iosErrorCode)) {
     codes.iosErrorCode = error.iosErrorCode;
-  if (typeof error.attErrorCode === 'number' && Number.isFinite(error.attErrorCode))
+  }
+  if (typeof error.attErrorCode === 'number' && Number.isFinite(error.attErrorCode)) {
     codes.attErrorCode = error.attErrorCode;
+  }
   return codes;
 }
 
@@ -317,14 +338,20 @@ export function isDisconnectionError(error: unknown): boolean {
   const name = errorName(error);
   // Unmount-mid-write — the AutoSender aborts its in-flight write on unmount.
   // Not a real disconnect; the caller handles it separately.
-  if (name === 'AbortError') return false;
+  if (name === 'AbortError') {
+    return false;
+  }
   const message = errorMessage(error);
   // Web Bluetooth surfaces a dead GATT link as NetworkError ("GATT Server is
   // disconnected..."). InvalidStateError can mean the same once the GATT handle
   // is torn down, but it also fires for unrelated reasons (closed
   // IDBTransaction, double-read ReadableStream), so require a GATT mention.
-  if (name === 'NetworkError') return true;
-  if (name === 'InvalidStateError') return /gatt/i.test(message);
+  if (name === 'NetworkError') {
+    return true;
+  }
+  if (name === 'InvalidStateError') {
+    return /gatt/i.test(message);
+  }
   // Capacitor / native iOS adapters throw plain Errors: "Not connected",
   // "Device disconnected during write", and CoreBluetooth/Android plugin
   // rejections that name a disconnected / unreachable peripheral.
@@ -381,16 +408,24 @@ export function isBleWriteRecoveryFailedError(error: unknown): boolean {
  * Android RN adapters run where it may be undefined.
  */
 export function classifyBleFailureReason(error: unknown): BleSendFailureReason {
-  if (isDisconnectionError(error)) return 'disconnected';
+  if (isDisconnectionError(error)) {
+    return 'disconnected';
+  }
   // The recovery give-up is checked before the plain write-timeout: it is a
   // distinct, terminal outcome (#3181), and its message intentionally does not
   // match the /write timed out/ pattern, but keep the order explicit.
-  if (isBleWriteRecoveryFailedError(error)) return 'write_recovery_failed';
+  if (isBleWriteRecoveryFailedError(error)) {
+    return 'write_recovery_failed';
+  }
   // A write-resume timeout the native layer is auto-recovering (#3181) — its own
   // bucket so recovery rate is visible instead of hiding in `write_failed`.
-  if (isBleWriteTimeoutError(error)) return 'write_timeout';
+  if (isBleWriteTimeoutError(error)) {
+    return 'write_timeout';
+  }
   // `convertToMirroredFramesString` throws this when a hold has no mirrored id.
-  if (error instanceof Error && error.message.includes('Mirrored hold ID')) return 'missing_mirror_mapping';
+  if (error instanceof Error && error.message.includes('Mirrored hold ID')) {
+    return 'missing_mirror_mapping';
+  }
   if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
     return `dom_${error.name || 'exception'}`;
   }

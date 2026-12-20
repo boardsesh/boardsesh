@@ -18,9 +18,10 @@
 // rows; this module is the named, board-shaped door onto it.
 
 import { classifyClimbBoardCompatibility, formatBoardDisplayName, toBoardName } from '@boardsesh/board-config';
+import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
-import { ensureSprayWallLoaded } from '../spray/spray-wall-registry';
+import { authoringAngle, ensureSprayWallLoaded } from '../spray/spray-wall-registry';
 import {
   getPlaylistRenderBoardTarget,
   resolvePlaylistClimbRenderBoard,
@@ -73,11 +74,15 @@ function drawOnActiveBoard(boardConfig: BoardConfig): ClimbRenderBoardResult {
  * re-render. A no-op for every catalogue board.
  */
 function requestSprayWall(boardConfig: BoardConfig): void {
-  if (boardConfig.boardName === 'spray') ensureSprayWallLoaded(boardConfig.layoutId);
+  if (boardConfig.boardName === 'spray') {
+    ensureSprayWallLoaded(boardConfig.layoutId);
+  }
 }
 
 function withSprayWallRequested(result: ClimbRenderBoardResult, loadMissingSpray: boolean): ClimbRenderBoardResult {
-  if (loadMissingSpray) requestSprayWall(result.boardConfig);
+  if (loadMissingSpray) {
+    requestSprayWall(result.boardConfig);
+  }
   return result;
 }
 
@@ -90,8 +95,21 @@ function toResolverInput(climb: ClimbRenderBoardClimb, fallbackAngle: number): C
     missingHoldCount: climb.missingHoldCount,
     // The angle the climb was graded at — that's the angle its own board should
     // be drawn at when it falls back off the active one.
-    angle: typeof climb.angle === 'number' ? climb.angle : fallbackAngle,
+    angle: typeof climb.angle === 'number' ? climb.angle : ownBoardFallbackAngle(climb, fallbackAngle),
   };
+}
+
+/**
+ * The angle for a climb that does not say its own. A spray wall does not tilt,
+ * so every climb on it is set at the wall's one angle, and the tick sheet hides
+ * the angle row there: the active board's angle would log a send at an angle
+ * the climber cannot correct. Every other board takes the caller's angle.
+ */
+function ownBoardFallbackAngle(climb: ClimbRenderBoardClimb, fallbackAngle: number): number {
+  if (!climb.boardType || climb.layoutId == null) {
+    return fallbackAngle;
+  }
+  return authoringAngle(climb.boardType, climb.layoutId, fallbackAngle);
 }
 
 /**
@@ -105,12 +123,15 @@ export function resolveClimbRenderBoard(
   activeBoardConfig: BoardConfig | null,
   { loadMissingSpray = true }: { loadMissingSpray?: boolean } = {},
 ): ClimbRenderBoardResult | null {
-  if (!climb)
+  if (!climb) {
     return activeBoardConfig ? withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray) : null;
+  }
 
   if (!activeBoardConfig) {
     const resolved = resolvePlaylistClimbRenderBoard(toResolverInput(climb, 0), null);
-    if (!resolved) return null;
+    if (!resolved) {
+      return null;
+    }
     return withSprayWallRequested(
       {
         boardConfig: resolved.renderBoard,
@@ -131,13 +152,17 @@ export function resolveClimbRenderBoard(
 
   // No usable board signal on either side: keep today's behaviour and draw the
   // climb on the active board rather than guessing a board for it.
-  if (identity === 'unknown') return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  if (identity === 'unknown') {
+    return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  }
   // A climb with no layout can only be placed by GUESSING one — the brand's
   // first layout, via `getDefaultRenderBoard`. That guess can land on exactly
   // the wrong-placement render this resolver exists to prevent, so a missing
   // layout always fails open, even when the brand disagrees with the active
   // board. (With a layout in hand the fallback is the climb's real board.)
-  if (climb.layoutId == null) return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  if (climb.layoutId == null) {
+    return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  }
 
   const resolved = resolvePlaylistClimbRenderBoard(
     toResolverInput(climb, activeBoardConfig.angle),
@@ -147,7 +172,9 @@ export function resolveClimbRenderBoard(
   // The climb names a board we can't build render data for (an unknown board
   // string, a retired layout). Drawing it on the active board is what happened
   // before this resolver existed, and it beats blanking the surface.
-  if (!resolved) return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  if (!resolved) {
+    return withSprayWallRequested(drawOnActiveBoard(activeBoardConfig), loadMissingSpray);
+  }
 
   return withSprayWallRequested(
     {
@@ -160,17 +187,55 @@ export function resolveClimbRenderBoard(
 }
 
 /**
- * How to name a board in the switch-board prompt.
+ * Cached climbs can name their own board independently of the active board or
+ * a supplied override. Normal boards continue through the existing renderer.
+ */
+export function isClimbBoardAvailable(
+  climb: ClimbRenderBoardClimb | null | undefined,
+  board: BoardConfig | null,
+  isBoardAvailable: (config: BoardVisibilityConfig) => boolean,
+): boolean {
+  if (board && !isBoardAvailable(board)) {
+    return false;
+  }
+  if (climb?.boardType !== 'quantum') {
+    return true;
+  }
+  if (board?.boardName === 'quantum' && (climb.layoutId == null || climb.layoutId === board.layoutId)) {
+    return true;
+  }
+  const resolved = resolveClimbRenderBoard(climb, board, { loadMissingSpray: false })?.boardConfig;
+  return (
+    !!resolved && resolved.boardName === 'quantum' && resolved.layoutId === climb.layoutId && isBoardAvailable(resolved)
+  );
+}
+
+/**
+ * A board's family as climbers say it: the brand ("Kilter", "MoonBoard"), or
+ * for a spray wall the word in the climber's language ("Spraywall", passed in
+ * from the `boards` catalogue's `mobile.boardDetail.spray.kind`).
+ * `formatBoardDisplayName` spells brands, which don't translate, and says
+ * "Spray wall" in English without one.
+ */
+export function formatBoardKindLabel(boardName: string, sprayKindLabel?: string): string {
+  if (sprayKindLabel && toBoardName(boardName) === 'spray') {
+    return sprayKindLabel;
+  }
+  return formatBoardDisplayName(boardName);
+}
+
+/**
+ * How to name a climb's board when no saved board names it: the player's
+ * "{board} climb" caption and the tick sheet's subtitle (#8510).
  *
  * The brand alone ("Kilter") cannot tell the #5099 case apart — Homewall and
  * Original are both Kilter — so prefer the layout's own catalogue name when it
  * already carries the brand ("Kilter Board Homewall"). Layout names that don't
  * ("Original Layout" on Tension) would read as a different product, so those
- * keep the brand. No new strings either way: this is the `{{board}}` value the
- * existing `session.boardMismatch.*` copy interpolates.
+ * keep the brand. A spray wall is named by its kind (`formatBoardKindLabel`).
  */
-export function formatRenderBoardLabel(boardConfig: BoardConfig): string {
-  const brand = formatBoardDisplayName(boardConfig.boardName);
+export function formatRenderBoardLabel(boardConfig: BoardConfig, sprayKindLabel?: string): string {
+  const brand = formatBoardKindLabel(boardConfig.boardName, sprayKindLabel);
   const boardName = toBoardName(boardConfig.boardName);
   const layoutName = boardName ? getLayoutName(boardName, boardConfig.layoutId) : '';
   return layoutName.toLowerCase().includes(brand.toLowerCase()) ? layoutName : brand;
@@ -183,8 +248,12 @@ export function formatRenderBoardLabel(boardConfig: BoardConfig): string {
  * drawer is currently drawing.
  */
 export function sameRenderBoard(left: BoardConfig | null, right: BoardConfig | null): boolean {
-  if (!left || !right) return false;
-  if (left === right) return true;
+  if (!left || !right) {
+    return false;
+  }
+  if (left === right) {
+    return true;
+  }
   return (
     left.boardName === right.boardName &&
     left.layoutId === right.layoutId &&

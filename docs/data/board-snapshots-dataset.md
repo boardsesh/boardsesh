@@ -170,4 +170,6 @@ standing-hold training boards from multiple manufacturers. Kilter, Tension, Moon
 board names are trademarks of their respective owners; Boardsesh is not affiliated with or endorsed
 by any of them (see `/legal` on the website and `LEGAL.md`). If you redistribute or build on this
 data, you are responsible for how you use it — attribute setters where you surface individual
-climbs, and don't present the dataset as officially sourced from any board manufacturer.
+climbs, and don't present the dataset as officially sourced from any board manufacturer. An app
+registered under the Boardsesh developer terms that draws climb images from this data shows the
+Boardsesh mark or the words "Climb data from Boardsesh" with each image.

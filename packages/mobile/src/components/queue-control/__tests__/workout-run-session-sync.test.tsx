@@ -38,6 +38,8 @@ const sync = vi.hoisted(() => ({
   enqueueEndedSessionWorkout: vi.fn(async () => 'queued'),
 }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+// The Set angle prompt has its own coverage (workout-angle-sync.test.tsx).
+vi.mock('../WorkoutAngleSync', () => ({ WorkoutAngleSync: () => null }));
 vi.mock('../../../offline/session-workout-outbox', () => ({
   enqueueEndedSessionWorkout: sync.enqueueEndedSessionWorkout,
 }));
@@ -45,7 +47,9 @@ vi.mock('../../../offline/offline-sync-adapter', () => ({
   // The real helper never rejects: a failed read answers null.
   readSignedInUserIdOrNull: async () => {
     sync.accountReads += 1;
-    if (sync.accountReadFails || sync.account.status !== 'signed-in') return null;
+    if (sync.accountReadFails || sync.account.status !== 'signed-in') {
+      return null;
+    }
     return sync.account.userId ?? null;
   },
 }));

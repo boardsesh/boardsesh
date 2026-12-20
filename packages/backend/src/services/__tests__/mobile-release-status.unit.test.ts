@@ -17,7 +17,9 @@ const fetchMock = vi.fn<typeof fetch>();
 function serveRollout(options: { active?: boolean; percentage?: number; platform?: string; uuid?: string } = {}) {
   fetchMock.mockImplementation(async (request) => {
     const url = String(request);
-    if (url.endsWith('/auth/login')) return Response.json({ token: 'viewer-session' });
+    if (url.endsWith('/auth/login')) {
+      return Response.json({ token: 'viewer-session' });
+    }
     if (url.endsWith('/rollout')) {
       return Response.json({
         active: options.active ?? true,

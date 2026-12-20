@@ -20,7 +20,9 @@ type Params = {
 };
 
 function parseJsonArray<Item>(serialized: string | undefined, isItem: (value: unknown) => value is Item): Item[] {
-  if (!serialized) return [];
+  if (!serialized) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
     return Array.isArray(parsed) ? parsed.filter(isItem) : [];
@@ -84,7 +86,9 @@ export default function LogbookSettersScreen() {
   // Only removing the picker hands its picks back, never a push on top of it.
   useEffect(() => {
     const unsubscribe = navigation.addListener('removed', () => {
-      if (appliedRef.current) return;
+      if (appliedRef.current) {
+        return;
+      }
       emitLogbookSetterSelection({ handoffId, setterUsernames: selectedSettersRef.current, apply: false });
     });
     // `removed` arrives after unmount. Its callback only publishes to the
@@ -121,7 +125,9 @@ export default function LogbookSettersScreen() {
   }, [commitSelection]);
 
   const handleApply = useCallback(() => {
-    if (appliedRef.current) return;
+    if (appliedRef.current) {
+      return;
+    }
     appliedRef.current = true;
     emitLogbookSetterSelection({ handoffId, setterUsernames: selectedSettersRef.current, apply: true });
     navigation.goBack();

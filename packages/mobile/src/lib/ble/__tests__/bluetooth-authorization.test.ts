@@ -106,7 +106,9 @@ describe('requestBluetoothAuthorization', () => {
   it('re-reads the authorization when the native ask rejects', async () => {
     installIosBluetoothAuthorization('notDetermined');
     const nativeModule = nativeBluetoothAuthorizationHarness.nativeModule;
-    if (!nativeModule) throw new Error('harness not installed');
+    if (!nativeModule) {
+      throw new Error('harness not installed');
+    }
     nativeModule.requestBluetoothAuthorization = vi.fn(async () => {
       nativeBluetoothAuthorizationHarness.authorization = 'allowedAlways';
       throw new Error('promise dropped');

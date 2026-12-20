@@ -65,6 +65,28 @@ describe('useSaveClimb (shared)', () => {
     expect(result.current.data).toEqual({ uuid: 'new-uuid' });
   });
 
+  it.each(['kilter', null] as const)(
+    'uses the explicit Quantum editor scope with active board %s',
+    async (activeBoard) => {
+      const executeWs = vi.fn().mockResolvedValue({ saveClimb: { uuid: 'quantum-climb' } });
+      const afterClimbWrite = vi.fn();
+      const { wrapper } = createWrapper({ executeWs, afterClimbWrite });
+      const { result } = renderHook(() => useSaveClimb(activeBoard), { wrapper });
+      const { layout_id: _layout, size_id: _size, ...fields } = climbOptions();
+
+      await act(async () => {
+        await result.current.mutateAsync({
+          ...fields,
+          editorBoard: { boardName: 'quantum', layoutId: 9104, sizeId: 9204 },
+        });
+      });
+
+      const scope = { boardType: 'quantum', layoutId: 9104, sizeId: 9204 };
+      expect(executeWs.mock.calls[0][0].variables.input).toMatchObject(scope);
+      expect(afterClimbWrite).toHaveBeenCalledWith(expect.objectContaining({ ...scope, climbUuid: 'quantum-climb' }));
+    },
+  );
+
   it('fires showError("saveClimbFailed") on a non-duplicate failure', async () => {
     const executeWs = vi.fn().mockRejectedValue(new Error('boom'));
     const showError = vi.fn();
@@ -191,6 +213,29 @@ describe('useUpdateClimb (shared)', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ uuid: 'climb-1', isDraft: false });
+  });
+
+  it('updates and refreshes the explicit Quantum editor scope', async () => {
+    const executeWs = vi.fn().mockResolvedValue({ updateClimb: { uuid: 'quantum-climb', isDraft: false } });
+    const afterClimbWrite = vi.fn();
+    const { wrapper, queryClient } = createWrapper({ executeWs, afterClimbWrite });
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useUpdateClimb(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        ...updateInput,
+        uuid: 'quantum-climb',
+        editorBoard: { boardName: 'quantum', layoutId: 9104, sizeId: 9204 },
+      });
+    });
+
+    expect(executeWs.mock.calls[0][0].variables.input).toMatchObject({ boardType: 'quantum', sizeId: 9204 });
+    expect(executeWs.mock.calls[0][0].variables.input).not.toHaveProperty('editorBoard');
+    expect(afterClimbWrite).toHaveBeenCalledWith(
+      expect.objectContaining({ boardType: 'quantum', layoutId: 9104, sizeId: 9204 }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['climb'] });
   });
 
   it('fires showError("updateClimbFailed") on failure', async () => {
@@ -365,6 +410,58 @@ describe('durable platform climb writes', () => {
     expect(afterClimbWrite).not.toHaveBeenCalled();
   });
 
+  it('keeps the online receipt ID out of the initial offline write', async () => {
+    const queued = { uuid, delivery: 'queued' as const };
+    const updateClimbOffline = vi.fn().mockResolvedValue(queued);
+    const executeWs = vi.fn();
+    const onStart = vi.fn();
+    const { wrapper } = createWrapper({ updateClimbOffline, executeWs });
+    const { result } = renderHook(() => useUpdateClimb(), { wrapper });
+    const input = { uuid, boardType: 'spray', name: 'Repair a failed local create' };
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        ...input,
+        clientMutationId: 'network-receipt',
+        onlineAttempt: { retry: false, onStart },
+      });
+    });
+
+    expect(updateClimbOffline).toHaveBeenCalledWith(input, expect.anything());
+    expect(executeWs).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it('retries a started online edit with the original receipt after offline saving becomes available', async () => {
+    const queued = { uuid, delivery: 'queued' as const };
+    const updateClimbOffline = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(queued);
+    const response = { uuid, isDraft: true };
+    const executeWs = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Lost reply'))
+      .mockResolvedValueOnce({ updateClimb: response });
+    const onStart = vi.fn();
+    const { wrapper } = createWrapper({ updateClimbOffline, executeWs, captureAuthEpoch: () => 7 });
+    const { result } = renderHook(() => useUpdateClimb(), { wrapper });
+    const input = { uuid, boardType: 'spray', name: 'Remote edit', clientMutationId: 'network-receipt' };
+
+    await act(async () => {
+      await expect(result.current.mutateAsync({ ...input, onlineAttempt: { retry: false, onStart } })).rejects.toThrow(
+        'Lost reply',
+      );
+      await expect(result.current.mutateAsync({ ...input, onlineAttempt: { retry: true, onStart } })).resolves.toEqual(
+        response,
+      );
+    });
+
+    expect(updateClimbOffline).toHaveBeenCalledOnce();
+    expect(onStart).toHaveBeenCalledTimes(2);
+    expect(executeWs.mock.calls).toEqual([
+      [expect.objectContaining({ variables: { input } }), { resolveOnNext: true, authEpoch: 7 }],
+      [expect.objectContaining({ variables: { input } }), { resolveOnNext: true, authEpoch: 7 }],
+    ]);
+  });
+
   it('retains remote editing on platforms without an applicable local path', async () => {
     const updateClimbOffline = vi.fn().mockResolvedValue(null);
     const executeWs = vi.fn().mockResolvedValue({ updateClimb: { uuid, isDraft: true } });
@@ -376,6 +473,6 @@ describe('durable platform climb writes', () => {
       await result.current.mutateAsync(input);
     });
 
-    expect(executeWs).toHaveBeenCalledWith(expect.objectContaining({ variables: { input } }));
+    expect(executeWs).toHaveBeenCalledWith(expect.objectContaining({ variables: { input } }), { resolveOnNext: true });
   });
 });

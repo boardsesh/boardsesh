@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
+import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
+import { toClimbQueueItem, type SubscriptionQueueItem } from '../queue-conversion';
+import { toSchemaClimb } from '../climb-types';
+import { buildQuantumClimbLightTarget } from '../ble/quantum-climb-lights';
 
 vi.mock('expo-crypto', () => ({
   randomUUID: () => 'generated-uuid',
@@ -56,6 +60,31 @@ describe('climbToQueueItem (SEED-2 frame metadata)', () => {
   });
 });
 
+describe('retained Quantum size membership', () => {
+  it('preserves a playlist/search allowlist through queue persistence and peer reconstruction before lighting', () => {
+    const large = getQuantumBundledGeometry(9101, 9202)!;
+    const source = makeClimb({
+      boardType: 'quantum',
+      layoutId: 9101,
+      controllerRouteUuid: '20000000-0000-4000-8000-000000000001',
+      frames: `p${large.placements[0]!.placementId}r12`,
+      compatibleSizeIds: [9202],
+    });
+    // Playlist activation uses this same schema seam and queue mapper. The wire
+    // mapper plus persisted/FullSync reconstruction must retain source limits.
+    const local = climbToQueueItem(toSchemaClimb(source));
+    const wire = toQueueItemWireInput(local);
+    const persisted: unknown = JSON.parse(JSON.stringify(wire));
+    const restored = toClimbQueueItem(persisted as SubscriptionQueueItem);
+    expect(restored.climb.compatibleSizeIds).toEqual([9202]);
+    expect(buildQuantumClimbLightTarget(restored.climb, getQuantumBundledGeometry(9101, 9201), 9101, 1)).toEqual({
+      ok: false,
+      reason: 'wrong-size',
+    });
+    expect(buildQuantumClimbLightTarget(restored.climb, large, 9101, 1).ok).toBe(true);
+  });
+});
+
 describe('climbToQueueItem ownership / draft state (#3927)', () => {
   it('carries the fields the owner-only Edit gate reads', () => {
     const result = climbToQueueItem(
@@ -102,7 +131,9 @@ describe('climbToQueueItem ownership / draft state (#3927)', () => {
     // local item and are not sent, because no queue document can select them
     // while the screenshot fixtures pin those documents. Everything else must
     // still match, read live off both functions.
-    for (const localOnlyField of QUEUE_LOCAL_ONLY_CLIMB_FIELDS) kept.delete(localOnlyField);
+    for (const localOnlyField of QUEUE_LOCAL_ONLY_CLIMB_FIELDS) {
+      kept.delete(localOnlyField);
+    }
 
     expect(kept).toEqual(sent);
   });

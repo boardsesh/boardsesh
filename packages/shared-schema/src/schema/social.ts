@@ -135,6 +135,20 @@ export const socialTypeDefs = /* GraphQL */ `
   }
 
   """
+  The photo for one setter name, from setterAvatars. Only returned for a name
+  whose account has a photo, so userId and avatarUrl are always set today;
+  they stay nullable so the query could later list a name without one.
+  """
+  type SetterAvatar {
+    "The setter name exactly as it was asked for, to join with SetterStat.setterUsername"
+    setterUsername: String!
+    "The Boardsesh account behind the name"
+    userId: ID
+    "The account's photo URL"
+    avatarUrl: String
+  }
+
+  """
   A setter result from unified search.
   """
   type SetterSearchResult {
@@ -290,6 +304,23 @@ export const socialTypeDefs = /* GraphQL */ `
     limit: Int
     "Number of climbs to skip (for pagination)"
     offset: Int
+    """
+    Which of the user's climbs to list. PUBLISHED (the default) is their
+    public work. DRAFT is their own unpublished drafts from every board,
+    last edited first; it is honoured only when the caller is that user, and
+    for anyone else, signed in or not, the result is empty, so a draft never
+    reaches another climber.
+    """
+    visibility: UserClimbVisibility
+  }
+
+  """
+  Which of a user's climbs a user-climbs list holds. A third state (asking
+  for feedback) may join later, which is why this is not a boolean.
+  """
+  enum UserClimbVisibility {
+    PUBLISHED
+    DRAFT
   }
 
   # ============================================

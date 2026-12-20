@@ -36,6 +36,15 @@ describe('redirectSystemPath', () => {
     expect(redirectSystemPath({ path: JOIN_LINK, initial: true })).toBe(JOIN_LINK);
   });
 
+  it.each([
+    'https://www.boardsesh.com/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
+    'https://www.boardsesh.com/es/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
+  ])('hands a shared playlist link to the router unchanged (%s)', (playlistLink) => {
+    getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
+    expect(redirectSystemPath({ path: playlistLink, initial: true })).toBe(playlistLink);
+    expect(redirectSystemPath({ path: playlistLink, initial: false })).toBe(playlistLink);
+  });
+
   // #6289: the start-up tab is for a plain launch. A link opens where it
   // points, cold or warm, and never detours through the launcher route.
   it.each([true, false])('keeps a deep link on its own route with Home chosen to start (initial=%s)', (initial) => {

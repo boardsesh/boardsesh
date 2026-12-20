@@ -54,11 +54,15 @@ export class PlaylistMembershipStore {
     for (const { climbUuid, playlistUuids } of entries) {
       const existing = this.membershipByClimb.get(climbUuid);
       const next = new Set(playlistUuids);
-      if (existing && existing.size === next.size && [...next].every((id) => existing.has(id))) continue;
+      if (existing && existing.size === next.size && [...next].every((id) => existing.has(id))) {
+        continue;
+      }
       this.membershipByClimb.set(climbUuid, next);
       changed = true;
     }
-    if (changed) this.notify();
+    if (changed) {
+      this.notify();
+    }
   }
 
   /** Replace a single climb's membership (e.g. after an optimistic add/remove). */
@@ -72,7 +76,9 @@ export class PlaylistMembershipStore {
    * notification) when already empty.
    */
   reset(): void {
-    if (this.membershipByClimb.size === 0) return;
+    if (this.membershipByClimb.size === 0) {
+      return;
+    }
     this.membershipByClimb = new Map();
     this.notify();
   }

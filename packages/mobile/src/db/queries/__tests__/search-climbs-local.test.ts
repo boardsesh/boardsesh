@@ -13,199 +13,15 @@ import {
   isOfflineSearchSupported,
   parseCompatibleSizeIds,
 } from '../search-climbs-local';
-
-// The climber whose rows this device holds — written into sync_meta by the
-// offline-sync bridge on sign-in, and the value every tick predicate binds.
-const LOCAL_OWNER = 'me';
-
-// A minimal, well-formed search input; individual tests override the pieces they exercise.
-function makeInput(overrides: Partial<ClimbSearchInput> = {}): ClimbSearchInput {
-  return {
-    boardName: 'kilter',
-    layoutId: 1,
-    sizeId: 5,
-    setIds: '',
-    angle: 40,
-    page: 0,
-    pageSize: 20,
-    sortBy: 'ascents',
-    sortOrder: 'desc',
-    ...overrides,
-  } as ClimbSearchInput;
-}
-
-type ClimbFixture = {
-  uuid: string;
-  boardType?: string;
-  layoutId?: number;
-  name?: string;
-  isListed?: number;
-  isDraft?: number;
-  /** Nullable on purpose: rows pulled before migration v5 added the column have
-   *  no value, and the search must read that as visible. */
-  isHidden?: number | null;
-  /** `board_climbs.missing_hold_count` (migration v7). Undefined leaves it NULL,
-   *  which is what every catalogue-board climb and every pre-v7 row carries. */
-  missingHoldCount?: number | null;
-  framesCount?: number | null;
-  frames?: string;
-  compatibleSizeIds?: number[] | null;
-  requiredSetIds?: number[] | null;
-  characteristics?: string[] | null;
-  setterUsername?: string | null;
-  createdAt?: string | null;
-  description?: string | null;
-  /** The angle the climb was SET at (`board_climbs.angle`). Null on most Aurora
-   *  rows; always present on Woods and MoonBoard, where it is the only angle the
-   *  climb has stats at. Drives the cross-angle fallback join (#5405). */
-  angle?: number | null;
-};
-
-type StatFixture = {
-  climbUuid: string;
-  boardType?: string;
-  angle?: number;
-  displayDifficulty?: number | null;
-  difficultyAverage?: number | null;
-  qualityAverage?: number | null;
-  benchmarkDifficulty?: number | null;
-  ascensionistCount?: number | null;
-};
-
-async function insertClimb(db: TestSqliteDb, fixture: ClimbFixture): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO board_climbs
-      (uuid, board_type, layout_id, name, description, is_listed, is_draft, is_hidden, missing_hold_count,
-       frames_count, frames,
-       compatible_size_ids, required_set_ids, characteristics, setter_username, angle, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      fixture.uuid,
-      fixture.boardType ?? 'kilter',
-      fixture.layoutId ?? 1,
-      fixture.name ?? `Climb ${fixture.uuid}`,
-      fixture.description ?? null,
-      fixture.isListed ?? 1,
-      fixture.isDraft ?? 0,
-      fixture.isHidden === undefined ? 0 : fixture.isHidden,
-      fixture.missingHoldCount === undefined ? null : fixture.missingHoldCount,
-      fixture.framesCount ?? 1,
-      fixture.frames ?? '',
-      fixture.compatibleSizeIds === undefined
-        ? '[5]'
-        : fixture.compatibleSizeIds === null
-          ? null
-          : JSON.stringify(fixture.compatibleSizeIds),
-      fixture.requiredSetIds === undefined
-        ? null
-        : fixture.requiredSetIds === null
-          ? null
-          : JSON.stringify(fixture.requiredSetIds),
-      fixture.characteristics === undefined || fixture.characteristics === null
-        ? null
-        : JSON.stringify(fixture.characteristics),
-      fixture.setterUsername ?? 'setter',
-      fixture.angle ?? null,
-      fixture.createdAt ?? '2026-01-01T00:00:00Z',
-      '2026-01-01T00:00:00Z',
-    ],
-  );
-}
-
-async function insertStat(db: TestSqliteDb, fixture: StatFixture): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO board_climb_stats
-      (board_type, climb_uuid, angle, display_difficulty, difficulty_average, quality_average, benchmark_difficulty, ascensionist_count, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      fixture.boardType ?? 'kilter',
-      fixture.climbUuid,
-      fixture.angle ?? 40,
-      fixture.displayDifficulty ?? null,
-      fixture.difficultyAverage ?? null,
-      fixture.qualityAverage ?? null,
-      fixture.benchmarkDifficulty ?? null,
-      fixture.ascensionistCount ?? null,
-      '2026-01-01T00:00:00Z',
-    ],
-  );
-}
-
-type GradeFixture = {
-  climbUuid: string;
-  boardType?: string;
-  angle?: number;
-  localGrade?: number | null;
-  universalGrade?: number | null;
-  gradeLow?: number | null;
-  gradeHigh?: number | null;
-  confidence?: string | null;
-  ascensionistCount?: number | null;
-};
-
-async function insertGrade(db: TestSqliteDb, fixture: GradeFixture): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO board_climb_grades
-      (board_type, climb_uuid, angle, local_grade, universal_grade, grade_low, grade_high, confidence, ascensionist_count, computed_at, sync_seq)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      fixture.boardType ?? 'kilter',
-      fixture.climbUuid,
-      fixture.angle ?? 40,
-      fixture.localGrade ?? null,
-      fixture.universalGrade ?? null,
-      fixture.gradeLow ?? null,
-      fixture.gradeHigh ?? null,
-      fixture.confidence ?? 'confirmed',
-      fixture.ascensionistCount ?? null,
-      '2026-01-01T00:00:00Z',
-      1,
-    ],
-  );
-}
-
-async function insertTick(
-  db: TestSqliteDb,
-  opts: {
-    uuid: string;
-    climbUuid: string;
-    boardType?: string;
-    angle?: number;
-    status: string;
-    // Star rating and when it was given — the personal-rating filter reads both
-    // (latest rating wins).
-    quality?: number | null;
-    // The climber's own grade for the climb, on the Aurora difficulty scale.
-    // NULL means "they gave no grade" — 0 is a real difficulty id (#4828).
-    difficulty?: number | null;
-    climbedAt?: string;
-    // Whose tick. Defaults to the stamped device owner; pass something else to
-    // stand in for rows a failed sign-out wipe left behind, or `null` for a row
-    // the offline dual-write inserted before it had a server user id.
-    userId?: string | null;
-  },
-): Promise<void> {
-  const timestamp = opts.climbedAt ?? '2026-02-01T00:00:00Z';
-  await db.runAsync(
-    `INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, is_mirror, status, attempt_count, quality, difficulty, is_benchmark, climbed_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, 1, ?, ?, 0, ?, ?, ?)`,
-    [
-      opts.uuid,
-      opts.userId === undefined ? LOCAL_OWNER : opts.userId,
-      opts.boardType ?? 'kilter',
-      opts.climbUuid,
-      opts.angle ?? 40,
-      opts.status,
-      opts.quality ?? null,
-      opts.difficulty ?? null,
-      timestamp,
-      timestamp,
-      timestamp,
-    ],
-  );
-}
-
-const uuids = (result: { climbs: { uuid: string }[] }) => result.climbs.map((c) => c.uuid);
+import {
+  LOCAL_OWNER,
+  insertClimb,
+  insertGrade,
+  insertStat,
+  insertTick,
+  makeInput,
+  uuids,
+} from './search-climbs-local-fixtures';
 
 describe('searchClimbsLocal', () => {
   let db: TestSqliteDb;
@@ -1895,7 +1711,9 @@ describe('searchClimbsLocal: liked climbs', () => {
     await insertClimb(db, { uuid: 'hidden', isHidden: 1 });
     await insertClimb(db, { uuid: 'unlisted', isListed: 0 });
     await insertClimb(db, { uuid: 'draft', isDraft: 1 });
-    for (const climbUuid of ['visible', 'hidden', 'unlisted', 'draft']) await insertFavorite({ climbUuid });
+    for (const climbUuid of ['visible', 'hidden', 'unlisted', 'draft']) {
+      await insertFavorite({ climbUuid });
+    }
 
     expect(uuids(await searchClimbsLocal(db, liked))).toEqual(['visible']);
   });
@@ -2003,8 +1821,9 @@ describe('spray first-ascent grades before pagination', () => {
       { uuid: 'anonymous', status: 'send', userId: null },
       { uuid: 'other-angle', status: 'send', angle: 35 },
       { uuid: 'other-board', status: 'send', boardType: 'kilter' },
-    ])
+    ]) {
       await insertTick(db, { climbUuid: 'ungraded', boardType: 'spray', difficulty: 20, ...tick });
+    }
     expect(await countClimbsLocal(db, search({ minGrade: 20, maxGrade: 20 }))).toBe(0);
     expect(uuids(await searchClimbsLocal(db, search({ minGrade: 20, maxGrade: 20 })))).toEqual([]);
     await insertTick(db, {
@@ -2031,5 +1850,69 @@ describe('spray first-ascent grades before pagination', () => {
     expect(uuids(result)).toEqual(['popular-c']);
     expect(result.hasMore).toBe(true);
     expect(result.climbs[0].difficulty).toBe(getGradeLabel(20, 'spray'));
+  });
+});
+
+describe('searchClimbsLocal: Quantum occupied-layer overlap', () => {
+  let db: TestSqliteDb;
+
+  beforeEach(async () => {
+    db = createTestDatabase();
+    await ensureMutationQueueTable(db);
+    await runMigrations(db);
+    await stampLocalUserId(db, LOCAL_OWNER);
+    await insertClimb(db, {
+      uuid: 'zero-overlap',
+      boardType: 'quantum',
+      layoutId: 9101,
+      frames: 'p4r13p5r13',
+      compatibleSizeIds: [9201],
+      requiredSetIds: [],
+    });
+    await insertClimb(db, {
+      uuid: 'one-overlap',
+      boardType: 'quantum',
+      layoutId: 9101,
+      frames: 'p2r13p6r13',
+      compatibleSizeIds: [9201],
+      requiredSetIds: [],
+    });
+    await insertClimb(db, {
+      uuid: 'two-overlaps',
+      boardType: 'quantum',
+      layoutId: 9101,
+      frames: 'p1r12p2r13p7r14',
+      compatibleSizeIds: [9201],
+      requiredSetIds: [],
+    });
+  });
+
+  const quantumInput = (overrides: Partial<ClimbSearchInput>): ClimbSearchInput =>
+    makeInput({
+      boardName: 'quantum',
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+      angle: 0,
+      pageSize: 20,
+      ...overrides,
+    });
+
+  it('applies none and at-most-one before both rows and count', async () => {
+    const none = quantumInput({ occupiedPlacementIds: [1, 2], maxOccupiedOverlap: 0 });
+    expect((await searchClimbsLocal(db, none)).climbs.map((climb) => climb.uuid)).toEqual(['zero-overlap']);
+    expect(await countClimbsLocal(db, none)).toBe(1);
+
+    const atMostOne = quantumInput({ occupiedPlacementIds: [1, 2], maxOccupiedOverlap: 1 });
+    expect((await searchClimbsLocal(db, atMostOne)).climbs.map((climb) => climb.uuid).sort()).toEqual([
+      'one-overlap',
+      'zero-overlap',
+    ]);
+    expect(await countClimbsLocal(db, atMostOne)).toBe(2);
+  });
+
+  it('disables the filter when confirmed geometry is absent', async () => {
+    const input = quantumInput({ maxOccupiedOverlap: 0 });
+    expect((await searchClimbsLocal(db, input)).climbs).toHaveLength(3);
   });
 });

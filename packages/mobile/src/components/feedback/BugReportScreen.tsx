@@ -114,10 +114,12 @@ export function BugReportConversation({
   const focused = useIsFocused();
   const issueUrl = report.githubIssueUrl;
   const openIssue = useCallback(() => {
-    if (issueUrl) void openExternalUrl(issueUrl, 'bug-report-issue');
+    if (issueUrl) {
+      void openExternalUrl(issueUrl, 'bug-report-issue');
+    }
   }, [issueUrl]);
   const messagesQuery = useAppBugReportMessages(accountId, report.id, focused);
-  const { data, refetch, fetchNextPage, hasNextPage, isFetchingNextPage, isRefetching } = messagesQuery;
+  const { data, refetch, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, isRefetching } = messagesQuery;
   const { mutateAsync: sendMessage, isPending: sending } = useSendAppBugReportMessage(accountId, report.id);
   const { mutate: markRead } = useMarkAppBugReportRead(report.id);
   const {
@@ -129,33 +131,60 @@ export function BugReportConversation({
   // Every server page is newest-first. Reverse a fresh flattened array once,
   // then let FlashList maintain the viewport when earlier messages are added.
   const messages = useMemo(() => data?.pages.flatMap((page) => page.messages).reverse() ?? EMPTY_MESSAGES, [data]);
-  const newestMessageId = data?.pages[0]?.messages[0]?.id;
+  const readStaffMessageIds = useRef<Set<string> | null>(null);
   const messagesLoaded = !!data;
   useEffect(() => {
-    if (messagesLoaded && focused) markRead();
-  }, [messagesLoaded, newestMessageId, focused, markRead]);
+    if (!focused) {
+      readStaffMessageIds.current = null;
+      return;
+    }
+    if (!messagesLoaded) {
+      return;
+    }
+    // Only the newest page can bring a new reply. Older pagination, our own
+    // replies and delivery updates cannot make the staff notification unread.
+    const staffMessageIds =
+      data.pages[0]?.messages.filter((message) => message.authorRole === 'staff').map((message) => message.id) ?? [];
+    const previousStaffMessageIds = readStaffMessageIds.current;
+    const hasNewStaffMessage =
+      previousStaffMessageIds === null || staffMessageIds.some((id) => !previousStaffMessageIds.has(id));
+    const seenStaffMessageIds = previousStaffMessageIds ?? new Set<string>();
+    for (const id of staffMessageIds) {
+      seenStaffMessageIds.add(id);
+    }
+    readStaffMessageIds.current = seenStaffMessageIds;
+    if (hasNewStaffMessage) {
+      markRead();
+    }
+  }, [data, messagesLoaded, focused, markRead]);
   useFocusEffect(
     useCallback(() => {
-      void refetch();
+      void refetch({ cancelRefetch: false });
     }, [refetch]),
   );
   const handleRefresh = useCallback(() => {
-    void refetch();
+    void refetch({ cancelRefetch: false });
     onRefreshReport?.();
   }, [refetch, onRefreshReport]);
   const loadEarlier = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (focused && hasNextPage && !isFetching) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [focused, hasNextPage, isFetching, fetchNextPage]);
   const changeDraft = useCallback((next: string) => {
     setDraft(next);
     setSendError(false);
   }, []);
   const submit = useCallback(async () => {
     const body = draft.trim();
-    if (!body || body.length > MAX_REPLY_LENGTH || sending || !report.canReply) return;
+    if (!body || body.length > MAX_REPLY_LENGTH || sending || !report.canReply) {
+      return;
+    }
     // A failed/ambiguous response keeps its UUID. Retrying the same text cannot
     // create a second message if the first request committed before disconnect.
-    if (retryRef.current?.body !== body) retryRef.current = { body, clientMutationId: randomUUID() };
+    if (retryRef.current?.body !== body) {
+      retryRef.current = { body, clientMutationId: randomUUID() };
+    }
     setSendError(false);
     try {
       await sendMessage({ reportId: report.id, ...retryRef.current });
@@ -175,6 +204,31 @@ export function BugReportConversation({
     [retryMessage, retrying, retryingId],
   );
 
+  const resolveListEmptyComponent = () => {
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRefresh} />;
+    }
+    if (messagesQuery.isPending) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (messagesQuery.isError) {
+      return (
+        <View style={styles.state}>
+          <Text>{t('bugReports.threadError')}</Text>
+          <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text tone="secondary">{t('bugReports.noMessages')}</Text>
+      </View>
+    );
+  };
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -204,24 +258,7 @@ export function BugReportConversation({
             ) : null}
           </>
         }
-        ListEmptyComponent={
-          offline.isBlocked && offline.reason ? (
-            <OfflineState reason={offline.reason} onRetry={handleRefresh} />
-          ) : messagesQuery.isPending ? (
-            <View style={styles.state}>
-              <ActivityIndicator />
-            </View>
-          ) : messagesQuery.isError ? (
-            <View style={styles.state}>
-              <Text>{t('bugReports.threadError')}</Text>
-              <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
-            </View>
-          ) : (
-            <View style={styles.state}>
-              <Text tone="secondary">{t('bugReports.noMessages')}</Text>
-            </View>
-          )
-        }
+        ListEmptyComponent={resolveListEmptyComponent()}
       />
       <View
         style={[
@@ -282,45 +319,63 @@ export default function BugReportScreen() {
   const { data: report, refetch } = query;
   const offline = useOfflineQueryState(query);
   const handleRetry = useCallback(() => {
-    void refetch();
+    void refetch({ cancelRefetch: false });
   }, [refetch]);
   const signIn = useCallback(() => router.push('/auth/login'), [router]);
   useFocusEffect(
     useCallback(() => {
-      if (isAuthenticated && userId && /^\d+$/.test(reportId)) void refetch();
+      if (isAuthenticated && userId && /^\d+$/.test(reportId)) {
+        void refetch({ cancelRefetch: false });
+      }
     }, [isAuthenticated, userId, reportId, refetch]),
   );
   const loading = authLoading || accountLoading || (isAuthenticated && userId && query.isPending);
-  return (
-    <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
-      <Stack.Screen options={{ ...screenOptions, title: t('bugReports.detailTitle'), headerShown: true }} />
-      {!isAuthenticated && !authLoading ? (
+  const renderBugReportAccessState = () => {
+    if (!isAuthenticated && !authLoading) {
+      return (
         <View style={styles.state}>
           <Button title={t('bugReports.signIn')} onPress={signIn} />
         </View>
-      ) : report && userId ? (
+      );
+    }
+    if (report && userId) {
+      return (
         <BugReportConversation
           key={`${userId}:${report.id}`}
           accountId={userId}
           report={report}
           onRefreshReport={handleRetry}
         />
-      ) : offline.isBlocked && offline.reason ? (
-        <OfflineState reason={offline.reason} onRetry={handleRetry} />
-      ) : loading && /^\d+$/.test(reportId) ? (
+      );
+    }
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRetry} />;
+    }
+    if (loading && /^\d+$/.test(reportId)) {
+      return (
         <View style={styles.state}>
           <ActivityIndicator size="large" />
         </View>
-      ) : query.isError ? (
+      );
+    }
+    if (query.isError) {
+      return (
         <View style={styles.state}>
           <Text>{t('bugReports.threadError')}</Text>
           <Button title={t('bugReports.retry')} variant="text" onPress={handleRetry} />
         </View>
-      ) : (
-        <View style={styles.state}>
-          <Text>{t('bugReports.notFound')}</Text>
-        </View>
-      )}
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text>{t('bugReports.notFound')}</Text>
+      </View>
+    );
+  };
+  return (
+    <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+      <Stack.Screen options={{ ...screenOptions, title: t('bugReports.detailTitle'), headerShown: true }} />
+      {renderBugReportAccessState()}
     </View>
   );
 }

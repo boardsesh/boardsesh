@@ -236,7 +236,9 @@ describe('the Woods hold tables merge to one seed per hold', () => {
         for (let second = first + 1; second < board.placements.length; second += 1) {
           const left = board.placements[first];
           const right = board.placements[second];
-          if (Math.hypot(left.cx - right.cx, left.cy - right.cy) >= 2) continue;
+          if (Math.hypot(left.cx - right.cx, left.cy - right.cy) >= 2) {
+            continue;
+          }
           if (groups.canonicalOf.get(left.id) !== groups.canonicalOf.get(right.id)) {
             uncovered.push(`${left.id}/${right.id}`);
           }

@@ -6,6 +6,7 @@ import SprayClimbFrontDoor from '@/app/components/spray-wall/spray-climb-front-d
 import { buildSprayOgImageUrl } from '@/app/components/board-renderer/util';
 import { getClimb } from '@/app/lib/data/queries';
 import { getServerTranslation } from '@/app/lib/i18n/server';
+import { DEFAULT_LOCALE } from '@/app/lib/i18n/config';
 import { createBoardContentPageMetadata } from '@/app/lib/seo/metadata';
 import {
   fetchSprayWallArtChoice,
@@ -75,10 +76,14 @@ export async function buildSprayViewMetadata({
     robots: { index: false, follow: true },
   });
 
-  if (resolveSprayWallAccess(board, wallParam) === 'refuse') return fallbackMetadata;
+  if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+    return fallbackMetadata;
+  }
 
   const climb = await getClimb(parsedParams);
-  if (!climb) return fallbackMetadata;
+  if (!climb) {
+    return fallbackMetadata;
+  }
 
   const climbName = resolveClimbDisplayName(climb.name, 'spray');
   const grade = climb.difficulty || t('spray.unknownGrade');
@@ -114,7 +119,8 @@ export async function buildSprayViewMetadata({
     locale,
     imagePath: ogImagePath ?? undefined,
     imageAlt: t('spray.photoAlt', { climbName, grade, wallName: board.name }),
-    robots: shouldNoindex ? { index: false, follow: true } : undefined,
+    // Locale noindex keeps the English canonical; privacy still controls path above.
+    robots: shouldNoindex || locale !== DEFAULT_LOCALE ? { index: false, follow: true } : undefined,
   });
 }
 
@@ -126,11 +132,15 @@ type SprayViewPageArgs = {
 
 /** The page body for the spray branch. Throws Next's 404 for anything refused. */
 export default async function SprayViewPage({ board, parsedParams, wallParam }: SprayViewPageArgs) {
-  if (resolveSprayWallAccess(board, wallParam) === 'refuse') notFound();
+  if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+    notFound();
+  }
   const visibility = resolveSprayWallVisibility(board);
 
   const [climb, wallData] = await Promise.all([getClimb(parsedParams), fetchSprayWallPageData(board.uuid)]);
-  if (!climb || !wallData) notFound();
+  if (!climb || !wallData) {
+    notFound();
+  }
   const art = await fetchSprayWallArtChoice(board.uuid, wallData.versionNumber);
 
   return (

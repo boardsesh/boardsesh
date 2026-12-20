@@ -24,7 +24,9 @@ vi.mock('react-native', () => ({
         'data-testid': accessibilityRole === 'adjustable' ? 'stepper-adjustable' : undefined,
         ref: onAccessibilityAction
           ? (node: (HTMLDivElement & { onAccessibilityAction?: AccessibilityAction }) | null) => {
-              if (node) node.onAccessibilityAction = onAccessibilityAction;
+              if (node) {
+                node.onAccessibilityAction = onAccessibilityAction;
+              }
             }
           : undefined,
       },

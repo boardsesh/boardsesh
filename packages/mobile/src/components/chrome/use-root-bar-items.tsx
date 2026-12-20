@@ -5,9 +5,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement, type RefObject } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useMyDraftsMenuRow } from './use-my-drafts-menu-row';
 import { useTheme } from '../../providers/theme-provider';
 import { useUnreadNotificationCount } from '../../lib/graphql/hooks/use-notifications';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useDirectoryReportsEnabled } from '../../providers/feature-flags-provider';
+import { aboutBoardHref } from '../../lib/boards/about-board-href';
 import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { canAdjustBoardAngle } from '../../lib/boards/can-adjust-board-angle';
 import { smartPlaylistHref } from '../../lib/smart-playlists';
@@ -156,7 +159,9 @@ function AnglePickerOpener({ open, openRef }: { open: () => void; openRef: RefOb
   useLayoutEffect(() => {
     openRef.current = open;
     return () => {
-      if (openRef.current === open) openRef.current = null;
+      if (openRef.current === open) {
+        openRef.current = null;
+      }
     };
   }, [open, openRef]);
   return null;
@@ -226,7 +231,19 @@ export function useClimbListBarItems({
   const openViewOptions = useCallback(() => router.push('/(tabs)/climbs/settings/climb-list'), [router]);
   const openWallDisplay = useCallback(() => router.push(WALL_DISPLAY_HREF), [router]);
   const openBoards = useCallback(() => router.push('/boards'), [router]);
+  // About this board: the active board's detail sheet, where Report a problem
+  // lives (never on the climb or the board art).
+  const { t: tBoards } = useTranslation('boards');
+  const aboutBoardUuid = useDirectoryReportsEnabled() ? (activeBoard?.uuid ?? null) : null;
+  const openAboutBoard = useCallback(() => {
+    if (aboutBoardUuid) {
+      router.push(aboutBoardHref(aboutBoardUuid));
+    }
+  }, [router, aboutBoardUuid]);
+  const aboutBoardLabel = tBoards('mobile.boardDetail.about');
   const badgeColor = brandColors.primary;
+  // "My drafts (3)" under Create: opens My climbs › Drafts (every board).
+  const myDraftsRow = useMyDraftsMenuRow();
   return useMemo(() => {
     const items: RootBarItem[] = [];
     if (boardLabel) {
@@ -251,6 +268,9 @@ export function useClimbListBarItems({
         identifier: 'root.climbListMenu',
         rows: [
           ...(createRow ? [{ label: createRow.label, symbol: iconMap.plus.ios, onPress: createRow.onPress }] : []),
+          ...(myDraftsRow
+            ? [{ label: myDraftsRow.label, symbol: 'doc.text' as const, onPress: myDraftsRow.onPress }]
+            : []),
           { label: t('mobile.listOptions.myClimbs'), symbol: 'person.crop.rectangle', onPress: openMyClimbs },
           { label: t('mobile.listOptions.viewOptions'), symbol: iconMap['view.options'].ios, onPress: openViewOptions },
           ...(wallDisplayInMenu
@@ -262,6 +282,9 @@ export function useClimbListBarItems({
                 },
               ]
             : []),
+          ...(aboutBoardUuid
+            ? [{ label: aboutBoardLabel, symbol: 'info.circle' as const, onPress: openAboutBoard }]
+            : []),
           {
             label: tSession('mobile.boardPresence.switchBoard'),
             symbol: 'arrow.left.arrow.right',
@@ -272,6 +295,9 @@ export function useClimbListBarItems({
     );
     return items;
   }, [
+    aboutBoardUuid,
+    aboutBoardLabel,
+    openAboutBoard,
     boardLabel,
     t,
     tSession,
@@ -283,6 +309,7 @@ export function useClimbListBarItems({
     openWallDisplay,
     openBoards,
     createRow,
+    myDraftsRow,
     wallDisplayInMenu,
   ]);
 }

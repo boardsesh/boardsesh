@@ -69,9 +69,13 @@ export async function lockFirstPasswordEligibility(
   const admitted = await admitProviderActorInTransaction(transaction, authority, actor);
   requireCanonicalProviderActor(actor);
   const [user] = await transaction.select().from(users).where(eq(users.id, admitted.session.userId)).for('update');
-  if (!user) throw new FirstPasswordRefusal('identity_changed', 'invalid_proof');
+  if (!user) {
+    throw new FirstPasswordRefusal('identity_changed', 'invalid_proof');
+  }
   const recipient = user.email.trim();
-  if (!z.email().safeParse(recipient).success) throw new FirstPasswordRefusal('denied', 'not_eligible');
+  if (!z.email().safeParse(recipient).success) {
+    throw new FirstPasswordRefusal('denied', 'not_eligible');
+  }
   const normalizedEmail = normalizeAccountEmail(recipient);
   const [reservation] = await transaction
     .select()
@@ -91,20 +95,26 @@ export async function lockFirstPasswordEligibility(
     reservation.ownerUserId !== user.id ||
     members.length !== 1 ||
     members[0].userId !== user.id
-  )
+  ) {
     throw new FirstPasswordRefusal('denied', 'not_eligible');
+  }
   const identity = bindIdentityAuthority(transaction, authority);
-  if (await identity.readPassword(user.id, 'update')) throw new FirstPasswordRefusal('denied', 'already_set');
+  if (await identity.readPassword(user.id, 'update')) {
+    throw new FirstPasswordRefusal('denied', 'already_set');
+  }
   const providers = await identity.listProviders(user.id, 'update');
-  if (!isFirstPasswordInventory(providers, user.id, admitted.session.generation))
+  if (!isFirstPasswordInventory(providers, user.id, admitted.session.generation)) {
     throw new FirstPasswordRefusal('denied', 'not_eligible');
+  }
   // A fresh read after provider row waits prevents observing an earlier email
   // value if an unfenced writer was already holding the user's row.
   const [current] = await transaction
     .select({ email: users.email })
     .from(users)
     .where(and(eq(users.id, user.id), eq(users.email, user.email)));
-  if (!current) throw new FirstPasswordRefusal('identity_changed', 'email_changed');
+  if (!current) {
+    throw new FirstPasswordRefusal('identity_changed', 'email_changed');
+  }
   await revalidateIdentityAuthority(transaction, authority);
   return {
     ...admitted,

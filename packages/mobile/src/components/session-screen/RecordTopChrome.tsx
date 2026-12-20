@@ -59,7 +59,9 @@ export function RecordTopChrome(props: RecordTopChromeProps) {
   const accountItem = useAccountRailItem();
   const inviteLabel = t('mobile.session.invite');
   const leftItems = useMemo(() => {
-    if (!nativeBarItems || !onRail) return undefined;
+    if (!nativeBarItems || !onRail) {
+      return undefined;
+    }
     const items: RootBarItem[] = [accountItem];
     if (onShare) {
       items.push(

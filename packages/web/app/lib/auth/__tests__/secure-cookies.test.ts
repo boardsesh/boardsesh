@@ -321,7 +321,9 @@ describe('appendSignOutSessionCookieClears', () => {
         clearsForName.some((setCookie) => !/;\s*Domain=/i.test(setCookie)),
         name,
       ).toBe(true);
-      for (const setCookie of clearsForName) expect(setCookie, name).toMatch(/Max-Age=0/i);
+      for (const setCookie of clearsForName) {
+        expect(setCookie, name).toMatch(/Max-Age=0/i);
+      }
     }
   });
 
@@ -342,7 +344,9 @@ describe('appendSignOutSessionCookieClears', () => {
     expect(cleared).toHaveLength(2);
     expect(cleared.some((setCookie) => setCookie.startsWith(`${SECURE_SESSION_COOKIE_NAME}=;`))).toBe(true);
     expect(cleared.some((setCookie) => setCookie.startsWith(`${PLAIN_SESSION_COOKIE_NAME}=;`))).toBe(true);
-    for (const setCookie of cleared) expect(setCookie).not.toMatch(/;\s*Domain=/i);
+    for (const setCookie of cleared) {
+      expect(setCookie).not.toMatch(/;\s*Domain=/i);
+    }
   });
 
   it('always marks the __Secure- clear Secure, and follows the context for the plain one', () => {
@@ -418,8 +422,9 @@ describe('appendStaleLegacySessionCookieClears (#7596 B5b)', () => {
       `${SECURE_SESSION_COOKIE_NAME}.0=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`,
     ]);
     // A chunk and a name the twin does not write: both scopes.
-    for (const name of [`${SECURE_SESSION_COOKIE_NAME}.2`, PLAIN_SESSION_COOKIE_NAME])
+    for (const name of [`${SECURE_SESSION_COOKIE_NAME}.2`, PLAIN_SESSION_COOKIE_NAME]) {
       expect(clears.filter((header) => header.startsWith(`${name}=`))).toHaveLength(2);
+    }
     expect(clears.some((header) => header.startsWith('unrelated='))).toBe(false);
   });
 

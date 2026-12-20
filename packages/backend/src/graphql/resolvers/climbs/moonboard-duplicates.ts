@@ -83,7 +83,9 @@ export function normalizeMoonBoardHolds(holds: MoonBoardHoldsInput): NormalizedM
   for (const { key, state } of MOONBOARD_COORDINATE_GROUPS) {
     for (const rawCoord of holds[key] ?? []) {
       const coord = rawCoord.trim().toUpperCase();
-      if (!coord) continue;
+      if (!coord) {
+        continue;
+      }
       holdsById.set(coordinateToHoldId(coord), state);
     }
   }
@@ -98,7 +100,9 @@ function buildMoonBoardHoldSignature(entries: NormalizedMoonBoardHold[]): string
 }
 
 function buildMoonBoardHoldSignatureFromFrames(frames: string | null | undefined): string {
-  if (!frames) return '';
+  if (!frames) {
+    return '';
+  }
 
   const parsedFrame = convertLitUpHoldsStringToMap(frames, 'moonboard')[0] || {};
   const entries = Object.entries(parsedFrame)
@@ -138,7 +142,9 @@ type DuplicateMatchRow = {
 };
 
 function shouldReplaceMatch(current: DuplicateMatchRow | undefined, next: DuplicateMatchRow): boolean {
-  if (!current) return true;
+  if (!current) {
+    return true;
+  }
   if (next.ascensionistCount !== current.ascensionistCount) {
     return next.ascensionistCount > current.ascensionistCount;
   }
@@ -158,7 +164,9 @@ export async function findMoonBoardDuplicateMatches(
   climbs: DuplicateCandidate[],
   viewerUserId?: string | null,
 ): Promise<MoonBoardClimbDuplicateMatch[]> {
-  if (climbs.length === 0) return [];
+  if (climbs.length === 0) {
+    return [];
+  }
 
   const candidateSignatures = climbs.map((climb) => ({
     clientKey: climb.clientKey,
@@ -257,7 +265,9 @@ export async function findMoonBoardDuplicateMatches(
 
     for (const row of legacyRows) {
       const signature = buildMoonBoardHoldSignatureFromFrames(row.frames);
-      if (!signature || !uniqueSignatures.includes(signature)) continue;
+      if (!signature || !uniqueSignatures.includes(signature)) {
+        continue;
+      }
 
       const next = {
         canViewDetails: row.can_view_details,

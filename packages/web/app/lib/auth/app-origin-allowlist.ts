@@ -22,7 +22,11 @@ const APP_ORIGIN = (() => {
  * look-alike can never be trusted by one surface but rejected by the other.
  */
 export function isAllowedAppOrigin(origin: string | null | undefined): origin is string {
-  if (!origin) return false;
-  if (APP_ORIGIN !== null && origin === APP_ORIGIN) return true;
+  if (!origin) {
+    return false;
+  }
+  if (APP_ORIGIN !== null && origin === APP_ORIGIN) {
+    return true;
+  }
   return APP_PREVIEW_ORIGIN_REGEX.test(origin);
 }

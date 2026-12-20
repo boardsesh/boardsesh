@@ -14,6 +14,10 @@ vi.mock('../Text', () => ({
   Text: () => null,
 }));
 
+vi.mock('../../providers/theme-provider', () => ({
+  useOptionalTheme: () => null,
+}));
+
 import { sizedAvatarUri } from '../Avatar';
 
 describe('sizedAvatarUri', () => {

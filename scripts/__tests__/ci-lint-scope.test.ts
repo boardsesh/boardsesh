@@ -1,11 +1,14 @@
 /// <reference types="node" />
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const WORKFLOW_PATH = '.github/workflows/ci.yml';
 const VITE_CONFIG_PATH = 'vite.config.ts';
 const OXLINTRC_PATH = '.oxlintrc.json';
+const LINT_SELECTION_PROCESS_TIMEOUT_MS = 20_000;
+const LINT_SELECTION_TEST_TIMEOUT_MS = 30_000;
 
 const workflowSource = readFileSync(WORKFLOW_PATH, 'utf8');
 
@@ -25,7 +28,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -47,10 +52,14 @@ function withoutComments(source: string): string {
 /** Read a single-level string-array literal out of a TS source by property name. */
 function stringArrayLiteral(source: string, property: string): string[] {
   const startIndex = source.indexOf(`${property}: [`);
-  if (startIndex < 0) throw new Error(`missing ${property} array`);
+  if (startIndex < 0) {
+    throw new Error(`missing ${property} array`);
+  }
   const openIndex = source.indexOf('[', startIndex);
   const closeIndex = source.indexOf(']', openIndex);
-  if (closeIndex < 0) throw new Error(`unterminated ${property} array`);
+  if (closeIndex < 0) {
+    throw new Error(`unterminated ${property} array`);
+  }
   return [...source.slice(openIndex + 1, closeIndex).matchAll(/'([^']*)'/g)].map((match) => match[1]);
 }
 
@@ -108,6 +117,36 @@ describe('CI lint scope contract', () => {
 });
 
 describe('lint ignore scope', () => {
+  it(
+    'skips generated WASM glue while retaining its authored worker',
+    { timeout: LINT_SELECTION_TEST_TIMEOUT_MS },
+    () => {
+      const generatedGlueFiles = [
+        'packages/board-renderer/wasm/pkg/board_renderer_wasm.js',
+        'packages/mobile/public/wasm/board_renderer_wasm.js',
+        'packages/web/public/wasm/board_renderer_wasm.js',
+      ];
+      const authoredWorker = 'packages/mobile/public/wasm/board-render.worker.js';
+      const selection = spawnSync('vp', ['lint', '--debug=files', ...generatedGlueFiles, authoredWorker], {
+        encoding: 'utf8',
+        timeout: LINT_SELECTION_PROCESS_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+      });
+      if (selection.error && 'code' in selection.error && selection.error.code === 'ETIMEDOUT') {
+        throw new Error(`vp lint file selection exceeded its ${LINT_SELECTION_PROCESS_TIMEOUT_MS} ms deadline.`, {
+          cause: selection.error,
+        });
+      }
+      expect(selection.error, selection.stderr).toBeUndefined();
+      expect(selection.status, selection.stderr).toBe(0);
+      const selectedFiles = selection.stdout.trim().split('\n');
+      expect(selectedFiles.some((filePath) => filePath.endsWith(authoredWorker))).toBe(true);
+      for (const generatedFile of generatedGlueFiles) {
+        expect(selectedFiles.some((filePath) => filePath.endsWith(generatedFile))).toBe(false);
+      }
+    },
+  );
+
   it('never ignores a path that .oxlintrc.json lints', () => {
     // `vp check` reads the `lint` block in vite.config.ts, not .oxlintrc.json
     // (issue #4548). The two are hand-duplicated, so this pins the direction that

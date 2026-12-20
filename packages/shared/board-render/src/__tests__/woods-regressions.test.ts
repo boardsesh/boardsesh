@@ -44,7 +44,9 @@ describe('Woods report regressions (#4971)', () => {
       expect(hold.cy - hold.r).toBeGreaterThan(0);
       expect(hold.cy + hold.r).toBeLessThan(board.boardHeight);
       expect(pointInRing(geometry.outlines[id], 0, 0), `${climb.name} / ${id}`).toBe(true);
-      if (match[2] === '4') starts.push(id);
+      if (match[2] === '4') {
+        starts.push(id);
+      }
     }
     expect(starts).toEqual(climb.starts);
   });

@@ -99,8 +99,7 @@ test.describe('Site chrome - footer links', () => {
       '/',
       '/about',
       '/support',
-      '/help',
-      '/docs',
+      'https://docs.boardsesh.com/en/help',
       '/playlists',
       '/bring-your-logbook',
       '/legal',
@@ -143,7 +142,7 @@ test.describe('Site chrome - header nav', () => {
       await expectChrome(page);
 
       const header = page.locator(marketingHeader);
-      for (const href of ['/gyms', '/playlists', '/about', '/help']) {
+      for (const href of ['/gyms', '/playlists', '/about', 'https://docs.boardsesh.com/en/help']) {
         await expect(header.locator(`nav a[href="${href}"]`)).toHaveCount(1);
       }
     });
@@ -191,7 +190,9 @@ test.describe('Site chrome - no dead bottom gutter', () => {
 
       const gutter = await page.evaluate(() => {
         const footer = document.querySelector('[data-testid="site-footer"]');
-        if (!footer) return Number.NaN;
+        if (!footer) {
+          return Number.NaN;
+        }
         const footerBottom = footer.getBoundingClientRect().bottom + window.scrollY;
         return document.documentElement.scrollHeight - footerBottom;
       });

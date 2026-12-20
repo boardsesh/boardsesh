@@ -19,7 +19,9 @@ describe('trust FAQ structured data', () => {
   it.each([6, 8] as const)('describes exactly the %i visible questions and their answers', (limit) => {
     const { container } = render(<TrustFaq limit={limit} />);
     const script = container.querySelector('script[type="application/ld+json"]');
-    if (!script?.textContent) throw new Error('Expected FAQ structured data');
+    if (!script?.textContent) {
+      throw new Error('Expected FAQ structured data');
+    }
     const structured = JSON.parse(script.textContent) as {
       '@type': string;
       mainEntity: { name: string; acceptedAnswer: { text: string } }[];

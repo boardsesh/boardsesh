@@ -30,8 +30,16 @@ function BoardOfflineToggleComponent({ state, onPress, accessibilityLabel, disab
     return <ActivityIndicator size="small" style={styles.control} />;
   }
 
-  const iconName =
-    state === 'downloaded' ? 'offline.downloaded' : state === 'pending' ? 'offline.pending' : 'offline.download';
+  const resolveIconName = () => {
+    if (state === 'downloaded') {
+      return 'offline.downloaded' as const;
+    }
+    if (state === 'pending') {
+      return 'offline.pending' as const;
+    }
+    return 'offline.download' as const;
+  };
+  const iconName = resolveIconName();
   const iconColor = state === 'downloaded' ? brandColors.primary : systemColors.secondaryLabel;
 
   return (

@@ -15,8 +15,9 @@ The first screenshot shows Kilter, the permitted spray wall in the center
 foreground, and MoonBoard. The second gives the spray wall its own light
 marketing background. The third, “More boards. Same app.” in English, shows
 Woods/Decoy/Grasshopper and names compatibility with Touchstone and So iLL.
-The shared crew queue is fourth. Wall status, the multiboard logbook, workouts,
-Dynamic Island and climb search complete the story. See the
+Live board presence comes fourth, showing who lit the climb and the wall’s
+recent history. A project playlist, Profile, session workouts, Live Activity
+and climb search complete the story. See the
 [exact output filenames](../../app-stores/apple/app-store-metadata.md#screenshots).
 Keep iPad's six-image kiosk-first story.
 
@@ -34,17 +35,42 @@ sanitizing a replacement.
 vp run mobile:screenshots -- --platform ios --fixtures replay --theme dark --devices common --locales all
 ```
 
-The common matrix contains iPhone 16 Pro Max, iPhone 16 Pro, and both existing
-landscape iPads, across five app locales (`en-US`, `es`, `fr`, `de`, `it`). That
-is 20 capture shards and 24 storefront sets because Spanish supplies two Apple
-locales; Italian writes Apple's `it` folder. The default listing has 180 images.
-The campaign captures 18 native sources per iPhone and frames nine output images. Sources
+The common matrix contains iPhone 16 Pro Max, iPhone 16 Pro, iPhone Duo and both
+landscape iPads across five app locales (`en-US`, `es`, `fr`, `de`, `it`). That
+is 25 capture shards and 30 storefront sets because Spanish supplies two Apple
+locales. Italian writes Apple's `it` folder. The default listing has 228 images.
+Each standard iPhone uses 17 simulator captures plus a physical Live Activity
+capture where available, framed into nine images. Duo contributes five inner
+and three outer images. Each iPad contributes six images. Sources
 remain under `app-stores/apple/raw-screenshots/`; composed sets are under
 `app-stores/apple/screenshots/`, with presentation manifests and contact sheets.
 The explicit `--flow app-store-campaign` alias selects the same iOS campaign.
-Italian phone slot 07 uses `07-session-detail.png`, framed from native
-`04-session-detail.png` with the `session` caption, until a reviewed Italian
-physical Live Activity fixture exists.
+Use `--locales en-US,es,fr,de,it,zh-CN` for all seven storefronts, including
+`zh-Hans` (30 shards, 35 sets, 266 images). Italian and Simplified Chinese
+use `07-session-detail.png`, framed from native `04-session-detail.png`, until
+reviewed physical Live Activity captures exist in those languages.
+
+The iOS listing selects native stories in
+[`mobile-visual-stories.ts`](../../scripts/lib/mobile-visual-stories.ts).
+The store flow files supply capture names. Changing the Profile and Logbook
+stories does not require a new network replay archive.
+
+| Device | Native source | Story | Listing image |
+| --- | --- | --- | --- |
+| Both iPads and closed iPhone Duo | `05-profile` | `profile-summary--established` | `05-profile.png` |
+| Both standard iPhones | `09-profile` | `profile-summary--established` | `05-one-logbook.png` (stable upload name) |
+| Both standard iPhones | `08-logbook` | `logbook-screen--cross-board` | Raw capture only |
+
+On both standard iPhones, `03-your-crew.png` pairs the native header capsule
+from `03-climbs.png` (`climbs--wall`) with the complete `16-wall-status.png`
+sheet. Check the climb, grade and sender match. `04-on-the-wall.png` uses
+`07-playlist-detail.png` to show saved projects.
+
+The session workout frame uses the native workout builder and the `storeWorkout`
+caption. Check the pyramid and 4×4 options on each size. The closed Duo uses
+`workout-generator--options` and the iPhone 16 Pro uses `workout-generator--compact`.
+Each scrolls the native form to keep both choices above Start and the workout
+title below the header. Capture waits for the scroll to settle.
 
 Explicit `--fixtures record` and `--fixtures off` retain the legacy diagnostic
 flow. The iOS workflow refuses store upload or baseline publication from these

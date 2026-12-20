@@ -13,14 +13,14 @@ the same API, the same scopes and the same limits.
 
 Status: v1 is implemented through milestones 2–4: developer guides and
 self-service registration, workouts and webhooks. This describes the
-implemented contract; it does not announce production activation. Availability
-and registration remain controlled by the staged rollout in
-[integration-platform.md](integration-platform.md). In allowlist mode, only
-invited developer accounts can register; open mode requires a separate email
-verification. Each app starts with the connection caps in section 1.
+implemented contract. Availability and registration are controlled by the staged
+rollout in [integration-platform.md](integration-platform.md). In `allowlist`
+mode, only invited developer accounts can register; in `open` mode any
+developer who proves their email can (section 1). Each app starts with the
+connection caps in section 1.
 
 The developer overview, guides, reference and changelog are implemented at
-`https://www.boardsesh.com/developers`, with Markdown guides and `/llms.txt` for
+`https://docs.boardsesh.com/en/developers`, with Markdown guides and `/llms.txt` for
 coding agents. Section milestone labels record delivery order. Operator launch
 checks, partner trials and device verification still apply before rollout.
 Questions go to support@boardsesh.com. The design is in
@@ -32,7 +32,8 @@ Everything is HTTPS.
 | Host | What lives there |
 | --- | --- |
 | `https://api.boardsesh.com` | OAuth (`/api/auth/oauth2/authorize`, `/api/auth/oauth2/token`, `/api/auth/oauth2/revoke`, metadata at `/.well-known/oauth-authorization-server/api/auth`) and the API (`/v1/*`) |
-| `https://www.boardsesh.com` | What people see: app registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), workout launch links (`/w/…`), these docs |
+| `https://www.boardsesh.com` | App registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), and workout launch links (`/w/…`) |
+| `https://docs.boardsesh.com` | Help, FAQ and developer guides, plus the REST and internal GraphQL references |
 
 ## How it fits together
 
@@ -57,23 +58,45 @@ Everything is HTTPS.
 
 ## 1. Registering your app
 
-Sign in at `https://www.boardsesh.com/developers/apps` with a Boardsesh
-account whose email is verified, accept the developer terms
-(`https://www.boardsesh.com/developers/terms`), and create an app. It is usable
-immediately.
-During early access the console only lets in developer accounts the Boardsesh
-team has invited; anyone else sees "App registration is invite-only for now".
+Open registration, when it is on:
+
+1. Sign in at `https://www.boardsesh.com/developers/apps` with a Boardsesh
+   account.
+2. Prove your developer email. The console emails a single-use link to your
+   account's address; it opens a page where you confirm while signed in (the
+   link alone does not verify anything). It works for 30 minutes, and you can ask
+   for another one after one minute. One address gets at most 3 of these emails
+   in any 24 hours, whichever accounts ask for them, so if none arrives, check
+   your spam folder, then write to support@boardsesh.com. Sending also pauses
+   for an hour after 10 emails from one network or to one company domain; the
+   console says so. A verified email from sign-up does not count: the proof is
+   for the address your account has now. An address you already confirmed gets
+   no new email; the console moves on to your apps.
+3. Accept the developer terms (`https://www.boardsesh.com/developers/terms`).
+4. Create an app. It is usable immediately.
+
+Each app records the terms version you accepted, and the console shows it. When
+Boardsesh publishes a new version, apps you already registered keep the older
+one until you accept the new one: the app's card says "New developer terms" and
+has an "Accept current terms" button. Some API features need the current
+version, so accept it before you rely on one of them. Read the terms first; the
+card links to them. For an app Boardsesh set up for you, the card gives the
+support address instead of the button.
+
+While registration is invite-only (`allowlist` mode), the console only lets in
+developer accounts the Boardsesh team has invited, and the email proof is not
+asked for. Anyone else sees "App registration is invite-only for now".
 "We couldn't check your invite" means Boardsesh could not look you up just
 then; try again in a minute.
 
 | Field | Notes |
 | --- | --- |
-| Name | Shown on the consent screen. Names of Boardsesh and of board brands are refused |
+| Name | 3 to 50 characters, shown on the consent screen. A name too close to one Boardsesh protects is refused, however it is spelled: lookalike letters, symbols or digits in place of letters count. Boardsesh, Kilter, MoonBoard, Moon Climbing and Quantum Board may not appear anywhere in a name ("Off Kilter Climbing" is refused too), and Boardsesh and MoonBoard not one letter off either ("Bordsesh"). So iLL may not appear as whole words ("So I'll Send It" is fine). Aurora and the board brands that are also ordinary words (Tension, Decoy, Touchstone, Grasshopper, Woods) are refused on their own or with only filler words such as App, Official, The, Log, Pro, Team, Inc or LLC ("Tension", "Tension App", "Official Tension"), and beside or run together with Board, Boards or Climbing ("Tension Board", "TensionBoard 2", "Aurora Climbing", "Woods Board"). A name that says something of its own is fine: "Time Under Tension", "High Tension Bouldering", "The Woods Gym", "Aurora Rock Gym", "Extension Tracker". Publisher names follow the same rule, so "Alex Woods" and "Aurora Chen" are fine. Write it in Latin letters (accents are fine), in a script such as Chinese, Japanese, Korean, Arabic, Hebrew, Devanagari or Thai (alone or beside Latin), or in Greek, Cyrillic, Armenian or Georgian, without mixing two of those and Latin inside one word. Invisible characters and letters from other scripts are refused. If you have the right to use a protected name, write to support@boardsesh.com |
 | Publisher name | Required. The person or company that makes the app, shown on the consent screen as "Made by". Same rules as the name |
 | Homepage URL | Linked from the consent screen |
 | Privacy policy URL | Linked from the consent screen. Required |
 | Type | **Confidential** if the token exchange happens on your server (you get a client secret). **Public** if it happens in a mobile app, a desktop or CLI tool, or a browser (no secret; PKCE protects the code). Registration also records web versus native redirect behavior separately |
-| Redirect URIs | Up to 10, matched as exact strings. Allowed: any `https://` URL; and for a native app, loopback `http://127.0.0.1:{port}/…` or `http://[::1]:{port}/…` for tools running on the user's machine (the port is ignored when matching, so register it without one and pick any free port at runtime) and private-use schemes containing a dot, such as `com.example.app:/oauth/boardsesh`. Not allowed: other `http://` URLs including `http://localhost`, wildcards, fragments, user names or passwords, `boardsesh.com` hosts, and schemes containing `boardsesh`. Write each URI the way a URL parser prints it back (lower-case scheme and host, `https://example.com/` rather than `https://example.com`) |
+| Redirect URIs | Up to 10, each at most 512 characters, matched as exact strings. Allowed: any `https://` URL; and for a native app, loopback `http://127.0.0.1:{port}/…` or `http://[::1]:{port}/…` for tools running on the user's machine (the port is ignored when matching, so register it without one and pick any free port at runtime) and private-use schemes containing a dot, written with one slash and no host as RFC 8252 section 7.1 says, such as `com.example.app:/oauth/boardsesh`. The consent screen names your app by its scheme, so no part of the scheme between dots may be longer than 63 characters or read as a protected name under the name rule (`com.kilterboard.app` and `com.tensionboard.app` are refused), and it may not start with `http` or `https`. Not allowed: other `http://` URLs including `http://localhost`, a host after a private-use scheme (`com.example.app://callback/…`), wildcards, fragments, user names or passwords, `boardsesh.com` hosts, and schemes containing `boardsesh`. Write each URI the way a URL parser prints it back (lower-case scheme and host, `https://example.com/` rather than `https://example.com`). For a private-use scheme, the consent screen tells the climber they go back to your app and names the scheme |
 
 Boardsesh global admins can use Boardsesh app/publisher names, Boardsesh URLs,
 and Boardsesh reverse-domain native schemes when creating or editing their own registrations.
@@ -85,7 +108,10 @@ apply to admin registrations too.
 Adding a redirect URI, or replacing one, makes every climber who approved your
 app see the consent screen again at their next authorization. The tokens you
 already hold keep working. Removing a redirect URI, or editing the name,
-publisher, homepage or privacy policy, keeps every climber's approval.
+publisher, homepage or privacy policy, keeps every climber's approval. If the
+naming rules change after you register, your app keeps its name and redirect
+URIs: an edit that leaves them as they are is accepted, and only a new value
+meets the current rules.
 
 You get an opaque `client_id`, and for a confidential app a client secret,
 shown once. Never ship a client secret inside a mobile or desktop binary:
@@ -104,19 +130,24 @@ If the console asks you to sign in again while you are editing an app, what you
 typed stays in the form until you leave the page. Signing in again leaves it, so
 copy any redirect URIs you want to keep first.
 
-After each of those changes, and whenever an app is registered on your account,
-Boardsesh emails the address on your account once it is verified: which app,
-what happened and when. The email never contains a secret or a redirect URI. If
+After each of those changes, after an edit to the name, publisher, homepage or
+privacy policy, and whenever an app is registered on your account, Boardsesh
+emails the address on your account once it is verified (or confirmed for the
+developer console): which app, what happened and when. The email never contains
+a secret, a redirect URI or the new value of a field. If
 you did not make the change, change your Boardsesh password, check your apps in
 the console, and reply to the email.
 
 Limits that apply to every app (see section 6 for request rates):
 
 - 10 apps per developer account.
-- During early access, 25 climbers connected to an app at once, and 20 new
-  connections in any 24 hours. A reconnect counts as new. The console shows both
-  numbers on each app. If your app needs more, ask the Boardsesh team; there is
-  no request form yet.
+- 25 climbers connected to an app at once, and 20 new connections in any 24
+  hours. A reconnect counts as new. The console shows both numbers on each app.
+  These default connection limits exist only to prevent abuse, as a defence
+  in depth safeguard. We’re happy to increase them: email
+  [support@boardsesh.com](mailto:support@boardsesh.com) with the app's client ID
+  and how many climbers you expect. A Boardsesh admin changes the cap for that
+  app. There is no request form.
 - The consent screen tells climbers that Boardsesh has not reviewed your app.
   That is true of every app; it is not a warning about yours.
 - Browser-only apps work: the token, revoke and API endpoints answer CORS for
@@ -173,7 +204,7 @@ browser, and a WebView is where OAuth phishing lives.
 ```
 GET https://api.boardsesh.com/api/auth/oauth2/authorize
     ?response_type=code
-    &client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd
+    &client_id=YOUR_CLIENT_ID
     &redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh
     &scope=logbook%3Aread%20profile%3Aread%20offline_access
     &resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
@@ -241,7 +272,7 @@ Content-Type: application/x-www-form-urlencoded
 grant_type=authorization_code
 &code=SplxlOBeZQQYbYS6WxSbIA
 &redirect_uri=com.example.app%3A%2Foauth%2Fboardsesh
-&client_id=bsk_4Rk2PzQ8mW1xTb7nYc3vLd
+&client_id=YOUR_CLIENT_ID
 &code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
 &resource=https%3A%2F%2Fapi.boardsesh.com%2Fv1
 &client_secret=...            (confidential apps only)
@@ -657,11 +688,14 @@ keep both entities current. `logbook.changed` remains a hint to follow this
 feed. Apply both entity types and the cursor atomically, and replace both
 collections together after a full import. References may cross pages.
 
-Session workout reads support up to 100,000 of the climber's ticks per
-request. If a page returns `503` asking for a smaller limit, retry the same
-cursor with a smaller `limit`; if `limit=1` still fails, contact support.
-Workout results are never silently truncated. A size refusal is an explicit
-error, not a successful empty page that repeats the same cursor forever.
+Session workout reads support up to 2,000 of the climber's ticks in one
+session's workout, and 20,000 across one request. A real session stays far
+below both: a board queue holds 500 visits. If a page returns `503` asking
+for a smaller limit, retry the same cursor with a smaller `limit`; if
+`limit=1` still fails, contact support. `GET /v1/logbook/sessions/{id}` for a
+session past 2,000 answers the same `503`. Workout results are never silently
+truncated. A size refusal is an explicit error, not a successful empty page
+that repeats the same cursor forever.
 
 Existing tick-only tokens do not gain session access. Ask the climber to
 authorize the extra scope and replace your stored token pair with the new
@@ -683,6 +717,109 @@ history links. This action may live in an ellipsis menu. Use `appUrl` when the
 app can open it and `url` for the browser fallback. These links open the
 session's history, preserve the destination through sign-in and check the
 signed-in account's access. Do not construct an invite link or use `/join/`.
+
+### Climb images
+
+An image of the climb a tick is on, drawn the way the Boardsesh app draws it,
+with the Boardsesh credit on it. Use it to show a climber's ticks in your app.
+You ask by tick, never by climb, so the API cannot be used to page through the
+catalogue.
+
+Not switched on yet: until Boardsesh turns it on, both routes below answer
+`404 not_found`, as if they did not exist. Once it is on, your app must also
+have accepted the developer terms that cover climb images (see "The credit
+and the terms" below).
+
+```
+GET /v1/logbook/images?tickIds=0d6c4a2e-…,4b1e9f70-…&preset=thumbnail&format=webp&theme=light
+```
+
+Needs `logbook:read`. One call counts as one request against the API limits,
+whatever the number of ticks.
+
+| Parameter | Values |
+| --- | --- |
+| `tickIds` | 1 to 50 different tick ids, comma-separated. A repeated id is answered once |
+| `preset` | `thumbnail` (default), `board` or `card` |
+| `format` | `webp` (default), `png` or `jpeg` |
+| `theme` | `light` (default) or `dark`: the background behind the board |
+
+| Preset | Size | What it is |
+| --- | --- | --- |
+| `thumbnail` | 200 px wide; height follows the board, plus the credit band (a Kilter 12 x 12 with kickboard is 200 x 243) | The board and the climb's holds, for lists |
+| `board` | The board's own width (a Kilter 12 x 12 with kickboard is 1080 x 1235, a MoonBoard 650 x 1039) | The same, for a detail view |
+| `card` | 1200 x 630 | A share card: the board, the climb's name, its grade at the tick's angle, and the angle. Always dark, whatever `theme` says |
+
+```json
+{
+  "images": [
+    {
+      "tickId": "0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77",
+      "url": "https://api.boardsesh.com/v1/images/i1.7.q8ZkVbX2r9Lm….webp",
+      "width": 200,
+      "height": 243,
+      "contentType": "image/webp",
+      "theme": "light",
+      "expiresAt": "2026-12-09T00:00:00Z"
+    },
+    { "tickId": "4b1e9f70-…", "url": null, "unavailable": "not_renderable" }
+  ]
+}
+```
+
+One entry per different tick id, in the order you asked. `width` and `height`
+are the image's exact size, so you can lay it out before it loads. `theme` is
+the theme the image is drawn in: `dark` for every card.
+
+An entry with `url: null` says why there is no image:
+
+- `not_found`: no such tick for this climber. It was deleted, it is another
+  climber's, or the id is not a tick id. The two are never told apart.
+- `not_renderable`: the tick is real but its climb cannot be shown. The climb
+  is a draft (the climber's own drafts too: a draft is private until it is
+  published), it is on a spray wall (a climber's home wall, which is not in
+  the public catalogue), it has left the catalogue, or it is on a board
+  Boardsesh cannot draw, such as a Woods climb with no known size. These are
+  the same rules Boardsesh's public climb pages follow, so an image never
+  shows what a climb page would not. New reasons may be added; treat an
+  unknown one as `not_renderable`.
+
+**Fetching the image.** `GET` (or `HEAD`) the `url` with no token. It works in
+an `<img>` on any site: it answers `Access-Control-Allow-Origin: *` and
+`Cross-Origin-Resource-Policy: cross-origin`. Use the URL exactly as sent: do not change
+it, add a query string or build one yourself.
+
+**Expiry.** A URL works until `expiresAt`, the end of the next UTC day, so
+between 24 and 48 hours after you asked. After that it answers `410
+url_expired`, and so does a URL signed with a key Boardsesh has since retired
+(after a key rotation); mint a new one with `GET /v1/logbook/images`. Store the tick id, not the
+URL. The same image for the same app on the same day is the same URL, so your
+cache, the browser's and ours each keep one copy.
+
+**Caching.** An image answers `Cache-Control: public, max-age=N, s-maxage=N`,
+where N is the time the URL has left, never more than a day. Any cache may keep
+it that long. It is never marked `immutable`: the same URL can answer `404`
+later.
+
+**When an image stops.** The URL answers `404 not_found` once the climb is
+withdrawn or becomes a draft, or once your app is suspended, deleted or no
+longer meets the terms. A copy Boardsesh's own edge cache already holds can
+still be served until its cache time runs out, at most a day. Stop showing the
+image on a `404`. A `503` with `Retry-After` means images are busy being drawn;
+retry after that many seconds.
+
+#### The credit and the terms
+
+Every image carries the Boardsesh credit: a band under the board on
+`thumbnail` and `board`, and the Boardsesh wordmark and app icon on `card`.
+Show the image as delivered. You may scale it; do not crop, cover, recolour or
+remove the credit.
+
+Before the first image, your app must accept the developer terms dated
+2026-12-07 or later, the first with the "Climb images" section. An app
+registered before then accepts them in the developer console. Until it has,
+`GET /v1/logbook/images` answers `403 terms_required`, and image URLs already
+minted answer `404`.
 
 ## 4. Workouts
 
@@ -738,6 +875,44 @@ Idempotency-Key: 0f4d6a2e-...        (uuid, required)
 | `preferredBoard` | no       | A hint. `type` is a board type from section 3; `angle` in degrees. The climber can still pick any board |
 | `blocks`         | yes      | 1 to 12 blocks, run in order                                                            |
 
+Boardsesh stores the workout as you sent it, minus unknown fields, with two
+changes to the text a climber reads (`title`, `notes`, and each block's
+`label` and `instructions`):
+
+- Control characters and the bidi embedding, override and isolate controls
+  (U+202A–U+202E, U+2066–U+2069) are removed: they reorder or hide what a
+  reader sees. `notes` and `instructions` keep line breaks and tabs; in
+  `title` and `label` they become a space. Every other character stays,
+  including direction marks (U+200E, U+200F, U+061C) in Hebrew and Arabic
+  text, visible Arabic signs, zero-width joiners and non-joiners, variation
+  selectors, and emoji sequences.
+- The text is normalized to Unicode NFC, so `e` plus a combining accent
+  becomes `é`, unless normalizing would make the text longer than its field
+  allows; then it is stored as sent.
+
+`GET` returns the stored text. References (`externalRef` on the workout and
+on blocks) are never changed. A `title` or `label` made only of removed
+characters answers `422 invalid_block` with that `field`.
+
+A stored workout is at most 48 KB of UTF-8 JSON. A plan with every text field
+at its maximum fits in English (about 17 KB), Chinese or Hindi (about 46 KB)
+with ASCII references; only multi-byte references on top of that can pass it
+inside the 64 KB body. A larger one answers `422 invalid_block` with
+`field: "body"`.
+
+Your app may create 50 workouts for one climber in any 24 hours, and across
+all its climbers 2,000 or 8 per climber it may have connected at once,
+whichever is more. Past 50 for one climber, `POST` answers
+`429 workout_daily_limit` now. Every workout created for that climber in the
+last 24 hours counts, cancelled and expired ones too. The app-wide limit is
+counted now, and the changelog will say before it starts refusing past it
+with the same answer.
+That answer carries `Retry-After` (seconds until the oldest counted workout is
+a day old) and `RateLimit-Limit` naming the limit it hit. A replayed
+`Idempotency-Key` returns the original workout, even at the limit, and never
+counts. A refused request stores nothing, so the same key works once the
+window frees.
+
 ### Blocks
 
 A block is one part of the session. The fields that matter depend on `type`;
@@ -757,8 +932,24 @@ unknown fields are ignored, and a block the app cannot run yet is still shown
 | `restBetweenClimbsSeconds` | int, 0 to 3600             | `fourByFour`                                   |
 | `restBetweenRoundsSeconds` | int, 0 to 3600             | `fourByFour`                                   |
 | `intervalSeconds`          | int, 15 to 3600            | `onTheMinute` (default 60)                     |
-| `restSeconds`              | int, 0 to 3600             | `limitBouldering`, `volume`, `pyramid`, `ladder`, `gradeFocus` (rest after each climb) |
+| `restSeconds`              | int, 0 to 3600             | `limitBouldering`, `volume`, `pyramid`, `ladder`, `gradeFocus` (rest after each climb, see below) |
+| `advanceOn`                | `tick` or `send`           | `volume`, `pyramid`, `ladder`, `gradeFocus`; optional, defaults to `tick` when `restSeconds` is provided |
 | `durationSeconds`          | int, 1 to 86400            | `freeClimbing`, display only                   |
+
+`restSeconds` on `volume`, `pyramid`, `ladder` and `gradeFocus` paces the
+climber's rest timer for that block. Every logged climb starts the rest.
+`advanceOn: "tick"` advances after any logged climb, including a fall, once
+the rest ends. `advanceOn: "send"` keeps the climb up after a fall and advances
+only after the rest following a flash or send. Leaving `advanceOn` out keeps
+the existing `tick` behavior. The climber can change this choice on each block
+before starting or adding the workout to a session.
+
+`restSeconds: 0` means no rest: a qualifying logged climb can advance
+immediately. Leaving `restSeconds` out leaves the block unpaced, so the
+climber's own rest-timer settings apply and `advanceOn` has no effect.
+Started runs keep their saved pacing, including after a restart. Older app
+versions ignore `advanceOn` and continue advancing after any logged climb;
+integrators must not assume a send-only rule on those versions.
 
 Block types, and how Boardsesh runs each one today:
 
@@ -853,6 +1044,17 @@ Creating a second workout with an `externalRef` that already exists for this
 climber returns `409` with the existing workout in the body. If the plan changes, cancel the old workout and use a new externalRef for
 the replacement. Cancelling does not release the original externalRef.
 
+### Retention
+
+A workout that stopped without ever running (`cancelled`, `expired`, or
+`revoked` before it started) may lose its text 7 days after it stopped: its
+`notes`, and each block's `label`, `instructions` and `externalRef`. Its id,
+status, title, `externalRef`, schedule and blocks stay, `GET` and the list
+answer for it as before, `DELETE` still answers `204`, and its `externalRef`
+stays taken: a create that reuses it still answers `409` with the workout. A
+workout that started in a session (`started`, `completed`, `auto_closed`, or
+`revoked` after it started) is never changed, so its results stay readable.
+
 ### Reading and cancelling
 
 ```
@@ -881,6 +1083,11 @@ When `hasMore` is `true`, request another page with the returned non-null
 `hasMore: false` and `cursor: null`. Pages are ordered by workout id, not by
 creation time; treat the cursor as an opaque continuation value. Each page
 reads a consistent snapshot, rather than freezing the whole list across requests.
+
+A page can hold fewer workouts than `limit` while `hasMore` is `true`: it ends
+early once its results hold 10,000 ticks or took 2 seconds to build. Always
+page on `hasMore`, never on the page being shorter than `limit`. Pages of
+workouts with ordinary sessions keep their full `limit`.
 
 ### Workout status
 
@@ -1010,6 +1217,12 @@ includes:
 - Workout `status: completed` means the Boardsesh session ended, even when an
   exercise is partial. Ending after three rounds returns `3/4` and `partial`.
   Results are recalculated on read after late sync, edits, and deletions.
+- Results hold at most 2,000 of the climber's ticks from the workout's
+  session, far above a real session. A finished workout past that comes
+  without `results` and with `"resultsOmitted": "too_large"`, never with a
+  shortened list, in `GET` and in the list alike, so paging continues past
+  it. Treat an unknown `resultsOmitted` value the same way: finished, results
+  unavailable.
 
 Use the block's `externalRef` to update the planned exercise, and keep the
 individual ticks in your logbook. For example:
@@ -1084,9 +1297,17 @@ Boardsesh-Signature: t=1758150000,v1=5f1c...
 ```
 
 `user` is the id from `GET /v1/me` and stays the same across reconnects.
-Events can arrive out of order and more than once. Use `Boardsesh-Delivery-Id`
-to drop duplicates. Respond with any `2xx` within 10 seconds and do the work
-afterwards.
+Events can arrive out of order and more than once. Use the body `id`
+(`evt_...`, the same on every retry and covered by the signature) to drop
+duplicates; `Boardsesh-Delivery-Id` is the same on every attempt of one delivery. Respond with any `2xx` within 2 seconds and do the work
+afterwards. We wait at most 5 seconds for your response headers, DNS,
+connection and TLS included; after that the attempt counts as a timeout. A
+`2xx` that takes longer than 4 seconds is delivered, but counts towards
+pausing your deliveries as described under Retries.
+
+While several `logbook.changed` events for one climber are still waiting to
+be sent, we send only one of them: the oldest, which keeps its place in the
+queue. Your sync reads every change either way.
 
 For `connection.revoked`, a delayed event must not erase a newer connection.
 In your background handler, call `GET /v1/me` with the currently stored access
@@ -1102,7 +1323,42 @@ you have no stored credential, keep the local disconnected state. Test an old
 revocation arriving after a successful reconnect.
 
 The URL must be public HTTPS on port 443. Private, loopback and link-local
-addresses are refused, and redirects are not followed.
+addresses are refused, and redirects are not followed. Saving looks the host up
+first: if it does not resolve to public addresses right now, for any reason, the
+save fails with one message, "This webhook host does not resolve to a public
+HTTPS address right now", and nothing waits for verification.
+
+### Switching an endpoint on
+
+A saved URL receives nothing until it passes verification:
+
+1. Save the URL and events in the console. A new webhook shows its signing
+   secret once; store it in your receiver.
+2. Press **Send verification delivery**. We send a signed
+   `webhook.verification` event:
+   ```json
+   { "id": "evt_…", "type": "webhook.verification", "occurredAt": "…", "user": "usr_test" }
+   ```
+3. Answer it with any `2xx` within 5 seconds. Deliveries start at once. Any
+   other answer leaves the webhook off; fix the receiver and send another.
+
+You verify again when you change the URL and when you switch the webhook back
+on, including after we switched it off. Changing only the event list keeps it
+on. A webhook that was already on when verification was introduced keeps
+running without one until you change its URL or switch it off.
+
+While a webhook waits for its verification, `logbook.changed` and
+`workout.completed` events for it are kept and go out once it passes, unless
+they reach the 72-hour limit under Retries first. `connection.revoked` events
+are not kept while it waits: check credentials on your next API call, which
+answers `401` for a revoked connection either way.
+
+**Send test delivery** sends a signed `webhook.test` event to a webhook that is
+on. Treat any event type you do not know as a no-op and answer `2xx`.
+
+Test and verification deliveries get exactly one attempt, are never retried
+and never count towards switching your webhook off. Each app may send 10 an
+hour, and all of one developer's apps 30 an hour.
 
 ### Verifying the signature
 
@@ -1135,20 +1391,61 @@ with the current secret alone.
 | Your response          | We do                                          |
 | ---------------------- | ---------------------------------------------- |
 | `2xx`                  | Mark delivered                                 |
-| `410 Gone`             | Stop sending to this URL until you re-enable it in the console |
-| `408`, `429`, `5xx`, timeout, connection error | Retry with exponential backoff: about 2 min, then doubling, nine retries over about 17–26 hours with jitter |
+| `410 Gone`             | Stop sending to this URL until you switch it back on in the console |
+| `408`, `429`, `5xx`, timeout (5 seconds), connection error | Retry with exponential backoff: about 2 min, then doubling, nine retries over about 17–26 hours with jitter |
+| `429` or `503` with `Retry-After` | As above, but wait at least `Retry-After` (seconds or an HTTP date, at most one hour) before the next attempt, and hold every other delivery to this URL for that long too |
 | Any other `4xx`        | Give up on this delivery immediately           |
 
-We switch webhooks off and email you after a failure streak longer than
-three days, with another failure in the preceding 24 hours. A successful
-delivery clears the streak. A gap longer than 24 hours between failures starts
-a new streak, so one failed delivery followed by quiet days does not disable
-your endpoint. Everything an event pointed at remains readable through the API.
+A delivery gets at most ten attempts. A `logbook.changed` or
+`workout.completed` event is dropped 72 hours after it happened (its
+`occurredAt`), whether it is still waiting at our end or retrying; a delivery
+dropped that way shows as failed with `expired`. `connection.revoked` is never
+dropped for age. Everything an event pointed at remains readable through the
+API, so your next sync or `GET /v1/workouts` picks it up.
+
+The limits below are being introduced in two steps. While they are only
+observed, we record what they would do and send nothing later because of
+them; once enforced, they work as described. Neither step changes the retry
+schedule above.
+
+An app's deliveries go out one at a time, and one developer's apps at most
+two at a time, so a slow endpoint holds up its own deliveries rather than
+other developers'. Each app also has a budget of delivery time: 60 seconds of
+waiting for your responses, refilled at 30 seconds a minute. An endpoint that
+answers in 200 ms never comes near it; a slower one has its deliveries spaced
+out until the budget refills.
+
+Slow or failing answers pause your deliveries. Each attempt that times out,
+fails with `408`, `429` or `5xx`, or takes longer than 4 seconds adds a
+strike; each `2xx` within 4 seconds removes one, and one strike is forgiven
+for every 10 minutes without a new one. At five strikes we hold deliveries for
+1 minute, then send one. If that one fails too, the next hold is 2 minutes,
+then 4, doubling up to an hour; if it is merely slow, the hold stays at the
+same length. A held delivery keeps its attempts.
+
+Each app has at most 50 deliveries in flight or waiting to retry, so newer
+events wait at our end and go out as your endpoint catches up. Test and
+verification deliveries are not part of those 50 and go out first. The relay
+runs once a minute, so one app receives at most about 50 new deliveries a
+minute. Waiting events are subject to the 72-hour limit and to the
+`logbook.changed` merging above.
+
+We switch a webhook off and email you when one failure streak spans at least
+72 hours: the time from its first failed attempt to its latest one is 72 hours
+or more, with no `2xx` in between. Any `2xx`, however slow, ends a streak. A
+failed attempt is a timeout, a connection error, a refused address or any
+status other than `2xx`. Test and verification deliveries, our own signing
+faults below and deliveries dropped for age never count. So failures during
+one bad hour followed by quiet days never switch your webhook off, an endpoint
+that recovers is never switched off for its earlier failures, and an endpoint
+that fails every delivery for three days is, however rarely it receives one.
+Switching the webhook back on asks for a new verification; its `2xx` starts a
+clean streak.
 
 If Boardsesh cannot open the current signing secret, it makes no unsigned
-request. The delivery is retried up to ten total attempts, then marked failed
-with `signing_unavailable`; this server-side failure does not count against
-your endpoint's failure streak.
+request. The delivery is retried on the schedule above up to ten total
+attempts, then marked failed with `signing_unavailable`; this server-side
+failure does not count against your endpoint's failure streak.
 
 ## 6. Limits, errors, versioning
 
@@ -1163,10 +1460,24 @@ your endpoint's failure streak.
 | Starting a full sync             | 2 per minute per connected climber  |
 | Connected climbers (early access) | 25 at once, 20 new in any 24 hours, per app |
 | Logbook page size (`limit`)      | 200 maximum, default 100            |
-| Workout page size (`limit`)      | 100 maximum, default 50             |
+| Workout page size (`limit`)      | 100 maximum, default 50; a page ends early once its results hold 10,000 ticks or took 2 seconds |
 | Unfinished workouts per climber  | 20 per app                          |
+| New workouts per climber         | 50 per app in any 24 hours, cancelled and expired ones included |
+| New workouts per app (announced, not yet refused) | 2,000 or 8 per climber it may connect, whichever is more, in any 24 hours |
+| Stored workout                   | 48 KB of UTF-8 JSON                 |
+| Ticks in one workout's results or one session's workout | 2,000      |
+| Workout ticks in one logbook page or session read | 20,000             |
+| Text kept after a workout stops without running | 7 days (see Retention) |
 | Blocks per workout               | 12                                  |
 | Request body                     | 64 KB, sent within 5 seconds        |
+| Webhook response                 | 5 seconds; a `2xx` slower than 4 seconds adds a pause strike |
+| Webhook deliveries in flight     | 1 per app, 2 across one developer's apps |
+| Webhook test and verification deliveries | 10 per app and 30 per developer each hour |
+| Workout bodies read at once (announced) | 8 per connected climber, 64 per app |
+| Heavy reads at once (announced): workout list and read, session read, logbook page, image URLs | Per app, one running on each API server; per climber, 3 in flight; up to 64 per app wait 5 seconds |
+| Ticks per image URL request      | 50                                  |
+| Image URL fetches                | 600 per minute per client IP, counted when they reach Boardsesh (a copy from the Cloudflare cache is not) |
+| Images drawn                     | 60 per minute per app; an image already drawn, or being drawn for another request, costs nothing |
 
 A limit "per client IP" counts an IPv6 client as its /64. An app on Cloudflare
 Workers counts per Worker zone (the `CF-Worker` header Cloudflare adds), because
@@ -1175,20 +1486,46 @@ zones together share 10 times each per-IP limit. Failed token lookups on the API
 count per zone only.
 
 Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
-`RateLimit-Reset` for the tightest limit that applies. Over the limit returns
+`RateLimit-Reset` for the tightest limit that applies, except an image from an
+image URL: anyone may cache it, so it names no app's limit. An image URL's
+`429` does name its limit. Over the limit returns
 `429` with `Retry-After` in seconds. If your app genuinely needs more, ask the
 Boardsesh team.
+
+Cloudflare, in front of the API, may also answer `429` to one server address
+sending far more than these limits add up to: over 15,000 requests a minute
+to `api.boardsesh.com`. That `429` has Cloudflare's own body, not the JSON
+error below, and no `Boardsesh-Request-Id` or `RateLimit-*` headers, and it may
+not carry `Retry-After`. Treat it like any other `429`: back off and retry.
 
 A `503` with `Retry-After` from any OAuth or API route means Boardsesh is busy
 or has paused app access for a moment. Wait and retry. It never means the
 climber disconnected, so do not drop their tokens on it. A body larger than
 64 KB answers `413`, and one that takes longer than 5 seconds to arrive answers
-`408`.
+`408`. Retry a `408` with the same `Idempotency-Key`.
 
 Keep at most 8 API requests in flight from one server address (one Worker
 zone on Cloudflare Workers). Up to 8 more are still served, but they wait in a
 slower lane; past 16, or when that lane is full too, the answer is `503` with
 `Retry-After: 2`. Retry after that many seconds.
+
+Announced, not yet applied: Boardsesh counts the limits below now and the
+changelog will say before it starts refusing with them. Design for them today.
+
+- Heavy reads take turns per app: workout lists and reads, session reads,
+  logbook pages and image URL requests. On each API server one runs at a time for your app; the
+  others wait, handed out in turn across your climbers so one climber's burst
+  never holds up the rest. Each climber may have 3 in flight (one running, two
+  waiting), and your app 64 waiting, for at most 5 seconds each. Past that the
+  answer is `503` with `Retry-After: 2`. These reads are bounded, so a turn is
+  short. Eight parallel reads for eight different climbers queue and are all
+  served; requests from other apps never wait behind yours.
+- Workout bodies: 8 in flight per connected climber (a week of workouts sent at
+  once) and 64 per app; past that, `503` with `Retry-After`. A body gets 1
+  second plus 1 second per 16 KiB it carries, never more than 5 seconds; a
+  2 KB workout has a little over a second.
+- The app-wide daily workout limit above, answered `429 workout_daily_limit`.
+  The per-climber limit (50 a day) already refuses.
 
 Every response carries `Boardsesh-Request-Id`. Quote it when something looks
 wrong.
@@ -1208,14 +1545,17 @@ indices: `blocks.1.rounds` identifies `rounds` on the second block.
 | `400` | `invalid_cursor`      | A cursor this API did not issue                        |
 | `401` | `invalid_token`       | Expired, revoked, or unknown access token              |
 | `403` | `insufficient_scope`  | Token lacks the scope this call needs                  |
-| `404` | `not_found`           | No such tick or workout for this app and climber       |
+| `403` | `terms_required`      | Your app has not accepted the developer terms that cover climb images (section 3, "Climb images") |
+| `404` | `not_found`           | No such tick or workout for this app and climber; an image URL that is not one we sent, or whose climb or app can no longer be shown |
 | `409` | `conflict`            | Duplicate `externalRef`, or cancelling a started workout |
 | `409` | `workout_limit`       | This climber already has 20 unfinished workouts from your app |
 | `410` | `cursor_expired`      | Start a full sync (section 3)                          |
+| `410` | `url_expired`         | An image URL past its `expiresAt`, or signed with a key Boardsesh has retired. Mint a new one |
 | `413` | `payload_too_large`   | Body over 64 KB                                        |
-| `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields |
+| `422` | `invalid_block`       | Workout body fails schema validation, including missing required fields, a title or label made only of removed characters, and a stored workout over 48 KB (`field: "body"`) |
 | `422` | `idempotency_mismatch` | The same key was used with a different body within 24 hours |
 | `429` | `rate_limited`        | See limits                                             |
+| `429` | `workout_daily_limit` | Your app created 50 workouts for this climber in 24 hours, or (announced, not yet refused) its daily share in all (see limits). Wait for `Retry-After` |
 | `5xx` | `server_error`        | Our fault. Retry with backoff                          |
 
 If your app is suspended or deleted, the token endpoint answers
@@ -1236,7 +1576,7 @@ fields, new routes, new scopes, new event types, new enum values. Read what
 you know and ignore the rest. Anything that removes or renames a field becomes
 `v2`, with `v1` kept running for at least six months and a `Sunset` header on
 its responses for that whole time. Every contract change is listed on the
-changelog page at `https://www.boardsesh.com/developers/changelog`. That page
+changelog page at `https://docs.boardsesh.com/en/developers/changelog`. That page
 and its Markdown version are implemented from the checked-in contract changelog
 alongside the public developer guides.
 
@@ -1273,7 +1613,8 @@ Before you ship:
 7. Workouts: `Idempotency-Key` is a fresh uuid per planned session, kept with
    the session so a retry reuses it; `appUrl` first, `launchUrl` as the
    fallback.
-8. Webhooks, if used: the handler verifies the signature on the raw body,
-   replies `2xx` in under 10 seconds, and dedupes on `Boardsesh-Delivery-Id`.
+8. Webhooks, if used: the endpoint passed verification, the handler verifies
+   the signature on the raw body, replies `2xx` in under 2 seconds (unknown
+   event types included), and dedupes on the body `id`.
 9. Disconnecting in your app calls `DELETE /v1/connection`, and a disconnect from
    either side deletes the climber's Boardsesh data you stored.

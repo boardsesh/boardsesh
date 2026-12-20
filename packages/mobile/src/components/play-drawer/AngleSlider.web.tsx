@@ -12,7 +12,9 @@ export function AngleSlider({ angles, value, onChange, accessibilityLabel, showV
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('climbs');
   const { brandColors, systemColors } = useTheme();
-  if (angles.length === 0) return null;
+  if (angles.length === 0) {
+    return null;
+  }
 
   const valueIndex = sliderIndexForAngle(angles, value);
   const handleSliderValue = makeAngleSliderHandler(angles, valueIndex, onChange);

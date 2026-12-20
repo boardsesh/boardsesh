@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Modal as NativeModal, Platform, StyleSheet } from 'react-native';
-import { Button, Dialog, Portal, Text } from 'react-native-paper';
+import { Button, Dialog, Text } from 'react-native-paper';
 import { useTheme } from './theme-provider';
 
 /** One action in a `choose()` prompt. Rendered in the order given. */
@@ -83,8 +83,12 @@ function showConfirmationDialog(options: ConfirmOptions): Promise<boolean> {
 
 /** Map an option to the native Alert button style (cancel wins over destructive). */
 function alertButtonStyle(option: ChooseOption<string>): 'cancel' | 'destructive' | undefined {
-  if (option.cancel) return 'cancel';
-  if (option.destructive) return 'destructive';
+  if (option.cancel) {
+    return 'cancel';
+  }
+  if (option.destructive) {
+    return 'destructive';
+  }
   return undefined;
 }
 
@@ -114,8 +118,8 @@ const styles = StyleSheet.create({
  *
  * On Android the Paper `Dialog` lives inside a React Native `Modal`, above the
  * separate native window used by Expo's bottom sheets. A root Paper `Portal`
- * would render underneath an open sheet and leave its prompt unreachable. Web
- * keeps the Paper `Portal` host.
+ * would render underneath an open sheet and leave its prompt unreachable. Web uses the same modal stack so discard prompts
+ * take focus above an open sheet and restore it afterwards.
  *
  * On iOS we always fall back to the native `Alert` — even on the Material
  * variant — because prompts are often
@@ -141,9 +145,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   // onPress and onDismiss in the same tick, or is double-tapped before re-render.
   const settledIdsRef = useRef<Set<number>>(new Set());
 
-  // Native Alert on Liquid Glass everywhere, and on iOS regardless of variant (see
-  // the FullWindowOverlay note above). Android/web Material uses the Paper queue.
-  const useNativeAlert = variant === 'liquidGlass' || Platform.OS === 'ios';
+  // Browser prompts must share the modal stack, including the forced glass look.
+  // Native iOS always uses Alert; Android glass retains its existing Alert path.
+  const useNativeAlert = Platform.OS !== 'web' && (variant === 'liquidGlass' || Platform.OS === 'ios');
 
   const choose = useCallback(
     <TValue extends string>(options: ChooseOptions<TValue>) =>
@@ -177,7 +181,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     async (options: ConfirmOptions) => {
       // iOS only: Android keeps the M3 dialog (or the Alert on Liquid Glass),
       // which is Material's own pattern for a destructive confirm.
-      if (options.destructive && Platform.OS === 'ios') return showConfirmationDialog(options);
+      if (options.destructive && Platform.OS === 'ios') {
+        return showConfirmationDialog(options);
+      }
       const picked = await choose({
         title: options.title,
         message: options.message,
@@ -200,7 +206,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   // Stable (no `current` dep) and one-shot, so racing handlers can't slice the wrong
   // entry or resolve twice.
   const settle = useCallback((target: PendingChoice, result: string) => {
-    if (settledIdsRef.current.has(target.id)) return;
+    if (settledIdsRef.current.has(target.id)) {
+      return;
+    }
     settledIdsRef.current.add(target.id);
     target.resolve(result);
     setQueue((pending) => pending.filter((item) => item.id !== target.id));
@@ -212,7 +220,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const pendingIds = new Set(queue.map((item) => item.id));
     for (const settledId of settledIdsRef.current) {
-      if (!pendingIds.has(settledId)) settledIdsRef.current.delete(settledId);
+      if (!pendingIds.has(settledId)) {
+        settledIdsRef.current.delete(settledId);
+      }
     }
   }, [queue]);
 
@@ -248,19 +258,15 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           `!useNativeAlert` condition keeps the Paper dialog off Liquid Glass / iOS
           even if the variant flips while a prompt is mid-flight. */}
       {!useNativeAlert && current ? (
-        Platform.OS === 'android' ? (
-          <NativeModal
-            visible
-            transparent
-            statusBarTranslucent
-            navigationBarTranslucent
-            onRequestClose={() => settle(current, current.cancelValue)}
-          >
-            {dialog}
-          </NativeModal>
-        ) : (
-          <Portal>{dialog}</Portal>
-        )
+        <NativeModal
+          visible
+          transparent
+          statusBarTranslucent
+          navigationBarTranslucent
+          onRequestClose={() => settle(current, current.cancelValue)}
+        >
+          {dialog}
+        </NativeModal>
       ) : null}
     </DialogContext>
   );

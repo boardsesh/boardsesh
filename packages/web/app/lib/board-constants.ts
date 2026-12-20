@@ -1,8 +1,9 @@
 import { AURORA_BOARDS, SUPPORTED_BOARDS, type AuroraBoardName } from '@boardsesh/shared-schema';
-import { getBoardDetails as computeBoardDetails } from '@boardsesh/board-render';
+import { getBoardDetailsForBoard as computeBoardDetails } from '@boardsesh/board-render';
 import type { BoardDetails } from '@/app/lib/types';
 import type { SetIdList } from '@/app/lib/board-data';
 import type { BoardName } from './types';
+import { QUANTUM_DEFAULT_PREVIEW_CONFIG } from '@boardsesh/board-config';
 
 export * from '@boardsesh/board-constants/product-sizes';
 
@@ -17,6 +18,7 @@ export const FALLBACK_BOARD_PREVIEW_CONFIGS: Record<string, { layout_id: number;
     touchstone: { layout_id: 1, size_id: 1, set_ids: [1] },
     grasshopper: { layout_id: 1, size_id: 4, set_ids: [1, 2] },
     soill: { layout_id: 1, size_id: 1, set_ids: [1] },
+    quantum: QUANTUM_DEFAULT_PREVIEW_CONFIG,
   };
 // KILTER_HOMEWALL_LAYOUT_ID / KILTER_HOMEWALL_PRODUCT_ID are re-exported above
 // via `export * from '@boardsesh/board-constants/product-sizes'`.

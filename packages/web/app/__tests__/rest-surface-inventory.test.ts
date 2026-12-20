@@ -77,13 +77,17 @@ const VERDICTS: Record<string, Verdict> = {
   // so a transient blip can't fail a deploy or start a restart loop. ---
   'app/api/health/route.ts': 'keep-external',
 
-  // --- /api/internal/* (15) ---
+  // --- /api/internal/* (16) ---
   // Party-session / kiosk auth bridge — never delete.
   'app/api/internal/ws-auth/route.ts': 'keep-external',
   // No web consumer, but no production surface either (404s outside
   // NODE_ENV=development) — the only machine-readable way to confirm which
   // QA notes a running dev server started with.
   'app/api/internal/dev-metadata/route.ts': 'keep-external',
+  // Next's production-only filesystem-miss rewrite calls this fixed-CDN
+  // redirect for retained build files; the deployment smoke checks it too.
+  // This is asset-delivery infrastructure, with no application data or proxy.
+  'app/api/internal/retained-next-assets/[...assetPath]/route.ts': 'keep-caller',
   // Dev-only translation catalog editor (404s outside NODE_ENV=development),
   // called by components/i18n/dev-translation-editor.tsx.
   'app/api/internal/dev-translations/route.ts': 'keep-caller',
@@ -102,6 +106,7 @@ const VERDICTS: Record<string, Verdict> = {
   'app/api/internal/refresh-sitemap-climbs/route.ts': 'keep-external',
   'app/api/internal/beta-link-thumbnail/route.ts': 'keep-caller',
   'app/api/internal/revalidate-climb/route.ts': 'keep-caller',
+  'app/api/internal/revalidate-marketing/route.ts': 'keep-caller',
   'app/api/internal/climb-search-cache/revalidate/route.ts': 'keep-caller',
   'app/api/internal/controllers/route.ts': 'keep-caller',
   'app/api/internal/set-password/route.ts': 'keep-caller',
@@ -198,7 +203,9 @@ function routeKeyForCronPath(cronPath: string, routeKeys: string[]): string | un
       .replace(/^app\//, '')
       .replace(/\/route\.tsx?$/, '')
       .split('/');
-    if (routeSegments.length !== urlSegments.length) return false;
+    if (routeSegments.length !== urlSegments.length) {
+      return false;
+    }
     return routeSegments.every((segment, index) => segment.startsWith('[') || segment === urlSegments[index]);
   });
 }
@@ -274,6 +281,8 @@ describe('REST surface inventory (issue #1889)', () => {
     // staged browser routes it once counted went with #7596; the closed audit
     // stays historical. #7596 B5e1 added the forced re-sign-in route and the
     // provider-security route; B5e2 the first-password route.
-    expect(derived.size).toBe(43);
+    // #8140 adds the retained Next asset redirect used by the filesystem-miss rewrite.
+    // #8870 adds marketing invalidation for directory writes and production deploys.
+    expect(derived.size).toBe(45);
   });
 });

@@ -148,9 +148,13 @@ function Comparison() {
   const showGpu = mode !== 'rust' && enabled && NativeParityGPU !== null && gpuError === null;
 
   const record = useCallback((eventRequestId: string, fields: Partial<Sample>) => {
-    if (!mounted.current || !isCurrentGpuParityRequest(currentRequest.current, eventRequestId)) return;
+    if (!mounted.current || !isCurrentGpuParityRequest(currentRequest.current, eventRequestId)) {
+      return;
+    }
     const existing = samples.current.find((entry) => entry.requestId === eventRequestId);
-    if (!existing) return;
+    if (!existing) {
+      return;
+    }
     // Resume/layout callbacks describe the same render again; only the first
     // completion measures this request's latency rather than time spent away.
     Object.assign(existing, {
@@ -179,13 +183,20 @@ function Comparison() {
     let cancelled = false;
     void ensureBackgroundsCached({ ...BOARD_PARAMS, colorScheme: scheme }).then(
       (result) => {
-        if (cancelled) return;
-        if (!result || result.missingCount > 0) setBackgroundError('Some board photos are missing from this build.');
-        else setBackgroundError(null);
+        if (cancelled) {
+          return;
+        }
+        if (!result || result.missingCount > 0) {
+          setBackgroundError('Some board photos are missing from this build.');
+        } else {
+          setBackgroundError(null);
+        }
         setBackgrounds(result?.paths ?? []);
       },
       () => {
-        if (!cancelled) setBackgroundError('The board photos could not load.');
+        if (!cancelled) {
+          setBackgroundError('The board photos could not load.');
+        }
       },
     );
     return () => {
@@ -204,17 +215,23 @@ function Comparison() {
     setSampleCount(samples.current.length);
     setLatest(measurement);
     // Rust-only mode isolates CPU/PNG work; compare mode is visual evidence.
-    if (mode === 'metal' && enabled && NativeParityGPU) return;
+    if (mode === 'metal' && enabled && NativeParityGPU) {
+      return;
+    }
     let cancelled = false;
     const pngKey = `${sessionId.current}-${scheme}-${fixtureIndex}-${freshPng}-${outputWidth}`;
     void renderHoldsOverlay(configJson, pngKey).then(
       (uri) => {
-        if (cancelled || !isCurrentGpuParityRequest(currentRequest.current, requestId)) return;
+        if (cancelled || !isCurrentGpuParityRequest(currentRequest.current, requestId)) {
+          return;
+        }
         record(requestId, { rustApiMs: performance.now() - startedAt.current });
         setRustImage({ requestId, uri });
       },
       (error: unknown) => {
-        if (!cancelled) setRustError(error instanceof Error ? error.message : String(error));
+        if (!cancelled) {
+          setRustError(error instanceof Error ? error.message : String(error));
+        }
       },
     );
     return () => {
@@ -230,7 +247,9 @@ function Comparison() {
   );
   const handleGpuError = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<{ requestId: string; reason: string }>) => {
-      if (!mounted.current || !isCurrentGpuParityRequest(currentRequest.current, nativeEvent.requestId)) return;
+      if (!mounted.current || !isCurrentGpuParityRequest(currentRequest.current, nativeEvent.requestId)) {
+        return;
+      }
       setGpuError(nativeEvent.reason);
       // A GPU-only run still falls back to the matching Rust climb on failure.
       if (mode === 'metal') {
@@ -255,7 +274,9 @@ function Comparison() {
   );
   const repeat = () => setIteration((previous) => previous + 1);
   const validatePixels = useCallback(async () => {
-    if (!compareClimbOverlayGPU || comparisonInFlight.current) return;
+    if (!compareClimbOverlayGPU || comparisonInFlight.current) {
+      return;
+    }
     comparisonInFlight.current = true;
     setComparingPixels(true);
     setPixelError(null);
@@ -275,7 +296,9 @@ function Comparison() {
       }
     } finally {
       comparisonInFlight.current = false;
-      if (mounted.current) setComparingPixels(false);
+      if (mounted.current) {
+        setComparingPixels(false);
+      }
     }
   }, [configJson, requestId, sample.name, scheme, outputWidth]);
   const currentPixels = pixelResult?.requestId === requestId ? pixelResult.result : null;
@@ -292,8 +315,9 @@ function Comparison() {
       comparingPixels ||
       comparisonInFlight.current ||
       autoVerifiedRequest.current === requestId
-    )
+    ) {
       return;
+    }
     autoVerifiedRequest.current = requestId;
     void validatePixels();
   }, [parameters.verify, readyForPixels, requestId, comparingPixels, validatePixels]);
@@ -308,9 +332,55 @@ function Comparison() {
       transition={0}
     />
   ));
-  const milliseconds = (duration: number | null | undefined) =>
-    duration === undefined ? 'pending' : duration === null ? 'unavailable' : `${duration.toFixed(1)} ms`;
+  const milliseconds = (duration: number | null | undefined) => {
+    if (duration === undefined) {
+      return 'pending';
+    } else {
+      if (duration === null) {
+        return 'unavailable';
+      } else {
+        return `${duration.toFixed(1)} ms`;
+      }
+    }
+  };
 
+  const renderAvailableGpuOverlay = () => {
+    if (NativeFrameClimbOverlayGPU) {
+      return (
+        <NativeFrameClimbOverlayGPU
+          style={StyleSheet.absoluteFill}
+          configJson={staticConfigJson}
+          frames={sample.frames}
+          requestId={requestId}
+          active={focused && !comparingPixels}
+          onRenderReady={handleGpuReady}
+          onRenderError={handleGpuError}
+        />
+      );
+    }
+    if (NativeClimbOverlayGPU) {
+      return (
+        <NativeClimbOverlayGPU
+          style={StyleSheet.absoluteFill}
+          configJson={configJson}
+          requestId={requestId}
+          active={focused && !comparingPixels}
+          onRenderReady={handleGpuReady}
+          onRenderError={handleGpuError}
+        />
+      );
+    }
+    return null;
+  };
+  const resolveAtlasPreparationLabel = () => {
+    if (latest?.gpu) {
+      if (latest.gpu.atlasCacheHit) {
+        return 'reused' as const;
+      }
+      return 'prepared' as const;
+    }
+    return 'pending' as const;
+  };
   return (
     <View style={styles.stack}>
       <Text variant="headline">Kilter Homewall · {sample.name}</Text>
@@ -364,26 +434,7 @@ function Comparison() {
           <StoryVariant label="GPU shader">
             <View style={[boardStyle, { backgroundColor: boardFieldColorForScheme(scheme) }]}>
               {backgroundLayers}
-              {NativeFrameClimbOverlayGPU ? (
-                <NativeFrameClimbOverlayGPU
-                  style={StyleSheet.absoluteFill}
-                  configJson={staticConfigJson}
-                  frames={sample.frames}
-                  requestId={requestId}
-                  active={focused && !comparingPixels}
-                  onRenderReady={handleGpuReady}
-                  onRenderError={handleGpuError}
-                />
-              ) : NativeClimbOverlayGPU ? (
-                <NativeClimbOverlayGPU
-                  style={StyleSheet.absoluteFill}
-                  configJson={configJson}
-                  requestId={requestId}
-                  active={focused && !comparingPixels}
-                  onRenderReady={handleGpuReady}
-                  onRenderError={handleGpuError}
-                />
-              ) : null}
+              {renderAvailableGpuOverlay()}
             </View>
           </StoryVariant>
         ) : null}
@@ -405,7 +456,7 @@ function Comparison() {
         Atlas prepare: {milliseconds(latest?.gpu?.prepareMs)} · upload: {milliseconds(latest?.gpu?.uploadMs)}
       </Text>
       <Text variant="footnote">
-        Atlas {latest?.gpu ? (latest.gpu.atlasCacheHit ? 'reused' : 'prepared') : 'pending'} ·{' '}
+        Atlas {resolveAtlasPreparationLabel()} ·{' '}
         {latest?.gpu ? `${(latest.gpu.atlasBytes / 1048576).toFixed(1)} MiB` : '—'} · {sampleCount} samples
       </Text>
       <Text variant="footnote">

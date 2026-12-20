@@ -4,6 +4,8 @@ import { GraphQLError } from 'graphql';
 import { v4 as uuidv4 } from 'uuid';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { QUANTUM_MODELS, QUANTUM_SET_ID } from '@boardsesh/board-constants';
+import { QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import {
   MOONBOARD_LAYOUTS,
   MOONBOARD_SETS,
@@ -349,6 +351,98 @@ describe('assertKnownBoardConfig', () => {
     await expectUnknownBoardConfig(assertKnownBoardConfig('woods', woodsLayoutId, largeSizeId, ''));
 
     // Static catalog: not one of those seven answers came from the database.
+    expect(selectSpy).not.toHaveBeenCalled();
+  });
+
+  it('validates only exact Quantum model pairs with the single canonical set', async () => {
+    const selectSpy = vi.spyOn(db, 'select');
+
+    for (const modelName of QUANTUM_RELEASED_MODELS) {
+      const model = QUANTUM_MODELS[modelName];
+      await expect(
+        assertKnownBoardConfig('quantum', model.layoutId, model.sizeId, String(QUANTUM_SET_ID)),
+      ).resolves.toBeUndefined();
+    }
+    await expectUnknownBoardConfig(
+      assertKnownBoardConfig(
+        'quantum',
+        QUANTUM_MODELS.belay.layoutId,
+        QUANTUM_MODELS.belay.sizeId,
+        String(QUANTUM_SET_ID),
+      ),
+    );
+    await expectUnknownBoardConfig(
+      assertKnownBoardConfig('quantum', QUANTUM_MODELS.xl.layoutId, QUANTUM_MODELS.s.sizeId, String(QUANTUM_SET_ID)),
+    );
+    await expectUnknownBoardConfig(
+      assertKnownBoardConfig('quantum', QUANTUM_MODELS.s.layoutId, QUANTUM_MODELS.l.sizeId, String(QUANTUM_SET_ID)),
+    );
+    await expectUnknownBoardConfig(
+      assertKnownBoardConfig('quantum', 9102, QUANTUM_MODELS.l.sizeId, String(QUANTUM_SET_ID)),
+    );
+    await expectUnknownBoardConfig(
+      assertKnownBoardConfig('quantum', QUANTUM_MODELS.xl.layoutId, QUANTUM_MODELS.xl.sizeId, '2'),
+    );
+
+    expect(selectSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('UNKNOWN_BOARD_CONFIG detail', () => {
+  /** The refusal's extensions; fails the test when the promise resolves. */
+  async function refusalExtensions(promise: Promise<unknown>): Promise<Record<string, unknown>> {
+    try {
+      await promise;
+    } catch (error) {
+      expect(error).toBeInstanceOf(GraphQLError);
+      return (error as GraphQLError).extensions;
+    }
+    throw new Error('expected UNKNOWN_BOARD_CONFIG');
+  }
+
+  it('names the Aurora field the catalogue lacks, and the unknown sets when sets are the problem', async () => {
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('kilter', LAYOUT_ID, SIZE_ID, `${SET_A_ID},${UNKNOWN_SET_ID}`)),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'setIds', invalidSetIds: [UNKNOWN_SET_ID] });
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('kilter', UNKNOWN_LAYOUT_ID, SIZE_ID, String(SET_A_ID))),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'layoutId' });
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('kilter', LAYOUT_ID, UNKNOWN_SIZE_ID, String(SET_A_ID))),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'sizeId' });
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('not-a-board', LAYOUT_ID, SIZE_ID, String(SET_A_ID))),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'boardType' });
+  });
+
+  it('identifies an unknown Quantum layout separately from a size from another Quantum layout', async () => {
+    const setIds = String(QUANTUM_SET_ID);
+    expect(
+      await refusalExtensions(
+        assertKnownBoardConfig('quantum', QUANTUM_MODELS.xl.layoutId, QUANTUM_MODELS.s.sizeId, setIds),
+      ),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'sizeId' });
+    expect(await refusalExtensions(assertKnownBoardConfig('quantum', 9102, QUANTUM_MODELS.l.sizeId, setIds))).toEqual({
+      code: 'UNKNOWN_BOARD_CONFIG',
+      field: 'layoutId',
+    });
+  });
+
+  it('names the MoonBoard field and its unknown sets without a catalogue query', async () => {
+    const selectSpy = vi.spyOn(db, 'select');
+    const masters2019 = MOONBOARD_LAYOUTS['moonboard-masters-2019'].id;
+
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('moonboard', masters2019, MOONBOARD_SIZE.id, '17,2,20')),
+    ).toEqual({ code: 'UNKNOWN_BOARD_CONFIG', field: 'setIds', invalidSetIds: [2] });
+    expect(await refusalExtensions(assertKnownBoardConfig('moonboard', 99_999, MOONBOARD_SIZE.id, '17'))).toMatchObject(
+      {
+        field: 'layoutId',
+      },
+    );
+    expect(
+      await refusalExtensions(assertKnownBoardConfig('moonboard', masters2019, MOONBOARD_SIZE.id + 1, '17')),
+    ).toMatchObject({ field: 'sizeId' });
     expect(selectSpy).not.toHaveBeenCalled();
   });
 });
@@ -720,6 +814,25 @@ describe('social board create catalog gate', () => {
       ),
     );
 
+    expect(await sideEffectCounts(AUTO_GYM_USER_ID)).toEqual(before);
+  });
+
+  it('rejects direct creation of the deferred Quantum Belay board before any write', async () => {
+    const before = await sideEffectCounts(AUTO_GYM_USER_ID);
+    await expectUnknownBoardConfig(
+      socialBoardMutations.createBoard(
+        undefined,
+        {
+          input: createInput({
+            boardType: 'quantum',
+            layoutId: QUANTUM_MODELS.belay.layoutId,
+            sizeId: QUANTUM_MODELS.belay.sizeId,
+            setIds: String(QUANTUM_SET_ID),
+          }),
+        },
+        authCtx(AUTO_GYM_USER_ID),
+      ),
+    );
     expect(await sideEffectCounts(AUTO_GYM_USER_ID)).toEqual(before);
   });
 

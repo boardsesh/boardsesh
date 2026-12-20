@@ -38,7 +38,9 @@ export function reportError(error: unknown, context?: ErrorReportContext): void 
   // (db/refused-database). The init chain reports that state once, under the kind
   // below; every later refusal is the same fact again, from whichever screen
   // asked, so only the chain's own report goes through.
-  if (error instanceof SchemaNewerThanAppError && context?.tags?.kind !== SCHEMA_NEWER_REPORT_KIND) return;
+  if (error instanceof SchemaNewerThanAppError && context?.tags?.kind !== SCHEMA_NEWER_REPORT_KIND) {
+    return;
+  }
   // Detection for #5410 hangs off this funnel because it is the one thing every
   // SQLite consumer already reaches: react-query reads and mutations, the sync
   // cycle, tick writes, and the init chain. Hooking `captureToSentry` instead would
@@ -79,7 +81,9 @@ export function addErrorBreadcrumb(breadcrumb: {
  * (`denied`, `conflict`, `unavailable`) are real failures and still report.
  */
 function isCancellation(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const { name, status } = error as { name?: unknown; status?: unknown };
   return (
     name === 'AbortError' ||
@@ -105,14 +109,20 @@ function isCancellation(error: unknown): boolean {
  *     telemetry in step with the offline drainer.
  */
 function isNetworkError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const response = (error as { response?: unknown }).response;
   // Preserve statusless ClientError as a transport signal while allowing a
   // status nested in response.errors[].extensions to win over message prose.
-  if (response !== undefined && getErrorStatus(error) === null) return true;
+  if (response !== undefined && getErrorStatus(error) === null) {
+    return true;
+  }
   // A subscription that ran out of reconnect attempts: the socket is gone, which is
   // a connectivity fact like the fetch failures above.
-  if (isTransientTransportClose(error)) return true;
+  if (isTransientTransportClose(error)) {
+    return true;
+  }
   return isSharedNetworkError(error);
 }
 
@@ -132,8 +142,12 @@ const EXPECTED_BOARD_ACCOUNT_CODES = new Set(['invalid_credentials', 'account_al
  * error-reporting.
  */
 function isExpectedBoardAccountError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  if ((error as { name?: unknown }).name !== 'BoardAccountError') return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  if ((error as { name?: unknown }).name !== 'BoardAccountError') {
+    return false;
+  }
   const code = (error as { code?: unknown }).code;
   return typeof code === 'string' && EXPECTED_BOARD_ACCOUNT_CODES.has(code);
 }
@@ -154,7 +168,9 @@ function isExpectedDuplicateBoardError(error: unknown): boolean {
 // A mixed response can include a real resolver failure alongside throttling.
 // Only suppress a response whose listed errors all describe discovery throttles.
 function hasOnlyDiscoveryRateLimits(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const record = error as { response?: { errors?: unknown }; graphqlErrors?: unknown };
   const listedErrors = [
     ...(Array.isArray(record.response?.errors) ? record.response.errors : []),
@@ -208,7 +224,9 @@ const breadcrumbedDiscoveryThrottles = new WeakSet<object>();
  * `reportError` only when the caller already owns the severity decision.
  */
 export function reportHandledError(error: unknown, context?: ErrorReportContext): void {
-  if (isCancellation(error)) return;
+  if (isCancellation(error)) {
+    return;
+  }
   // A synthetic LOCAL decision, not a failure: the GraphQL client refused to
   // send because the app already knows the backend is unreachable (or the
   // climber turned offline mode on). Nothing was attempted, so there is nothing
@@ -216,11 +234,21 @@ export function reportHandledError(error: unknown, context?: ErrorReportContext)
   // a Sentry issue per screen. The connectivity store emits one
   // `Backend Reachability Changed` event for the whole episode instead, and
   // leaves a Sentry breadcrumb on the way, which is the signal we actually want.
-  if (isBackendUnavailableError(error)) return;
-  if (isExpectedAuthError(error)) return;
-  if (isExpectedBetaValidationError(error)) return;
-  if (isExpectedBoardAccountError(error)) return;
-  if (isExpectedDuplicateBoardError(error)) return;
+  if (isBackendUnavailableError(error)) {
+    return;
+  }
+  if (isExpectedAuthError(error)) {
+    return;
+  }
+  if (isExpectedBetaValidationError(error)) {
+    return;
+  }
+  if (isExpectedBoardAccountError(error)) {
+    return;
+  }
+  if (isExpectedDuplicateBoardError(error)) {
+    return;
+  }
   if (isGraphqlValidationFailedError(error)) {
     // Every GraphQL request throws from the same client frame, so Sentry's
     // stack grouping lumps each schema mismatch into one catch-all issue. The

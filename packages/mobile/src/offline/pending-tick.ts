@@ -18,7 +18,9 @@ import { reportHandledError } from '../lib/error-reporting';
  */
 export async function hasQueuedTickForClimb(climbUuid: string): Promise<boolean> {
   const db = getDatabaseHandle();
-  if (!db) return false;
+  if (!db) {
+    return false;
+  }
   try {
     return await hasPendingTickForClimb(db, climbUuid);
   } catch (error) {
@@ -38,7 +40,9 @@ export async function hasQueuedTickForClimb(climbUuid: string): Promise<boolean>
  */
 export async function hasQueuedTicksForSession(sessionId: string): Promise<boolean> {
   const db = getDatabaseHandle();
-  if (!db) return false;
+  if (!db) {
+    return false;
+  }
   try {
     return await hasPendingTicksForSession(db, sessionId);
   } catch (error) {
@@ -56,7 +60,9 @@ const NO_PENDING_WRITES: PendingSessionWrites = { ticks: 0, workouts: 0 };
  */
 export async function readPendingSessionWrites(sessionId: string): Promise<PendingSessionWrites> {
   const db = getDatabaseHandle();
-  if (!db) return NO_PENDING_WRITES;
+  if (!db) {
+    return NO_PENDING_WRITES;
+  }
   try {
     return await countPendingSessionWrites(db, sessionId);
   } catch (error) {

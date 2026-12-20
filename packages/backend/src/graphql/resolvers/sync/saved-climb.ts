@@ -108,7 +108,9 @@ export async function syncClimbDocuments(
           ),
         );
       // Missing, deleted, private and inaccessible rows deliberately look alike.
-      if (!climb) return null;
+      if (!climb) {
+        return null;
+      }
       const stats = await transaction
         .select({
           ...statsColumns,

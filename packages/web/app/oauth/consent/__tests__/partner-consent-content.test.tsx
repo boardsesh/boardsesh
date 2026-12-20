@@ -39,7 +39,8 @@ function details(overrides: Record<string, unknown> = {}) {
       homepageUrl: 'https://sequence.example',
       privacyPolicyUrl: 'https://sequence.example/privacy',
       termsUrl: 'javascript:alert(1)',
-      redirectHost: 'com.example.app',
+      redirectHost: null,
+      redirectScheme: 'com.example.app',
     },
     scopes: [
       { scope: 'profile:read', includesOnlyMeTicks: false },
@@ -54,7 +55,9 @@ function details(overrides: Record<string, unknown> = {}) {
 
 /** The JSON a request posted. Every consent call sends a string body. */
 function postedJson(init: RequestInit): Record<string, unknown> {
-  if (typeof init.body !== 'string') throw new Error('expected a JSON string body');
+  if (typeof init.body !== 'string') {
+    throw new Error('expected a JSON string body');
+  }
   return JSON.parse(init.body) as Record<string, unknown>;
 }
 
@@ -89,6 +92,44 @@ async function renderReady(detailsBody = details()) {
 }
 
 describe('PartnerConsentContent', () => {
+  it('explains that administrative writes can merge records and publish board locations', async () => {
+    await renderReady(details({ scopes: [{ scope: 'gyms:admin:write', includesOnlyMeTicks: false }] }));
+    expect(
+      screen.getByText(
+        'Correct and merge gym and board records, including making board locations public, as a global admin',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("It can't change anything in your account, and it never sees your password.")).toBeNull();
+  });
+
+  it('describes administrative audits as read-only', async () => {
+    await renderReady(details({ scopes: [{ scope: 'gyms:admin:read', includesOnlyMeTicks: false }] }));
+    expect(screen.getByText('Inspect duplicate gym and board records across Boardsesh as a global admin')).toBeTruthy();
+    expect(screen.getByText("It can't change anything in your account, and it never sees your password.")).toBeTruthy();
+  });
+  it('explains current and future gym access and distinguishes writing from read-only access', async () => {
+    await renderReady(
+      details({
+        client: { ...details().client, identifierHost: 'claude.ai', serverManaged: true },
+        scopes: [
+          { scope: 'gyms:read', includesOnlyMeTicks: false },
+          { scope: 'gyms:write', includesOnlyMeTicks: false },
+          { scope: 'gyms:access:write', includesOnlyMeTicks: false },
+        ],
+      }),
+    );
+    // Shown at the same weight as "Made by": the assistant's own name proves nothing.
+    expect(screen.getByText('Client identity: claude.ai').className).toContain('MuiTypography-body1');
+    expect(screen.getByText(/Access covers every gym you can manage now and any you manage later/)).toBeTruthy();
+    expect(screen.getByText('Change staff access where your current role allows it')).toBeTruthy();
+    expect(screen.queryByText("It can't change anything in your account, and it never sees your password.")).toBeNull();
+  });
+
+  it('keeps a read-only gym connection explicitly read-only', async () => {
+    await renderReady(details({ scopes: [{ scope: 'gyms:read', includesOnlyMeTicks: false }] }));
+    expect(screen.getByText("It can't change anything in your account, and it never sees your password.")).toBeTruthy();
+    expect(screen.getByText(/Access covers every gym you can manage now/)).toBeTruthy();
+  });
   it('shows what the app gets, in plain words, and who is signed in', async () => {
     const heading = await renderReady();
     expect(heading.textContent).toBe('Connect Sequence to your Boardsesh account?');
@@ -100,8 +141,27 @@ describe('PartnerConsentContent', () => {
     ]);
     expect(screen.getByText("It can't change anything in your account, and it never sees your password.")).toBeTruthy();
     expect(screen.getByText("Boardsesh hasn't reviewed this app. Only connect apps you trust.")).toBeTruthy();
-    expect(screen.getByText('After you choose, you go back to com.example.app.')).toBeTruthy();
+    expect(screen.getByText('After you choose, you go back to the app (com.example.app).')).toBeTruthy();
     expect(screen.getByText(/Settings › Connected apps/)).toBeTruthy();
+  });
+
+  it('names a web redirect by its host', async () => {
+    await renderReady(
+      details({ client: { ...details().client, redirectHost: 'sequence.example', redirectScheme: null } }),
+    );
+    expect(screen.getByText('After you choose, you go back to sequence.example.')).toBeTruthy();
+    expect(screen.queryByText(/go back to the app/)).toBeNull();
+  });
+
+  it('names a native app by its scheme alone, whatever host its redirect carries', async () => {
+    // A backend that sends both would only do so by mistake: the scheme wins.
+    await renderReady(
+      details({
+        client: { ...details().client, redirectHost: 'www.boardsesh.com', redirectScheme: 'com.example.app' },
+      }),
+    );
+    expect(screen.getByText('After you choose, you go back to the app (com.example.app).')).toBeTruthy();
+    expect(screen.queryByText(/www\.boardsesh\.com/)).toBeNull();
   });
 
   it('says who makes the app when the developer registered a publisher', async () => {

@@ -101,12 +101,15 @@ type OrderStatusProps = {
   wallLabel: string;
   checkoutOutcome: 'success' | 'cancelled' | null;
   locale: string;
+  creationEnabled: boolean;
 };
 
 export default function OrderStatus(props: OrderStatusProps) {
   const { data: session } = useSession();
   const ownerId = session?.user?.id ?? null;
-  if (!ownerId || ownerId !== props.initialOwnerId) return null;
+  if (!ownerId || ownerId !== props.initialOwnerId) {
+    return null;
+  }
   const authSessionId = session?.authSessionId ?? null;
   return (
     <OwnedOrderStatus
@@ -125,6 +128,7 @@ function OwnedOrderStatus({
   locale,
   ownerId,
   authSessionId,
+  creationEnabled,
 }: OrderStatusProps & { ownerId: string; authSessionId: string | null }) {
   const { t } = useTranslation('cnc');
   const { token } = useWsAuthToken();
@@ -153,7 +157,9 @@ function OwnedOrderStatus({
   // outcome has been shown, the same "clean the param after rendering it"
   // pattern used for `?error=` on the login page.
   useEffect(() => {
-    if (!checkoutOutcome) return;
+    if (!checkoutOutcome) {
+      return;
+    }
     router.replace(pathnameWithoutLocale);
     // Runs once per mount with an outcome: `router` and `pathnameWithoutLocale`
     // are omitted on purpose, since re-running this on their identity would
@@ -164,7 +170,9 @@ function OwnedOrderStatus({
   const handleDownload = useCallback(
     async (kind: CncDownloadKind) => {
       const isCurrent = beginRequest();
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       setDownloadErrorKey(null);
       setPendingKind(kind);
       try {
@@ -173,7 +181,9 @@ function OwnedOrderStatus({
           CreateCncDownloadGrantMutationResponse,
           CreateCncDownloadGrantMutationVariables
         >(CREATE_CNC_DOWNLOAD_GRANT, { licenceId, kind });
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const grantUrl = response.createCncDownloadGrant.url;
         if (!isBackendDownloadUrl(grantUrl)) {
           setDownloadErrorKey('generic');
@@ -185,7 +195,9 @@ function OwnedOrderStatus({
         // pending flag is deliberately not cleared on the success path.
         window.location.assign(grantUrl);
       } catch (error) {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         setDownloadErrorKey(cncErrorKey(error));
         setPendingKind(null);
       }
@@ -332,7 +344,7 @@ function OwnedOrderStatus({
 
           {(order.hasPreview || order.status === 'preview_ready') && (
             <Box className={styles.cardActions} sx={{ mt: order.previewImages.length > 0 ? 3 : 2 }}>
-              {order.status === 'preview_ready' && (
+              {creationEnabled && order.status === 'preview_ready' && (
                 <Button component={LocaleLink} href={finaliseHref(order.licenceId)} variant="contained" size="large">
                   {t('order.finalise')}
                 </Button>
@@ -365,6 +377,14 @@ function OwnedOrderStatus({
           >
             {pendingKind === 'FULL' ? t('order.downloading') : t('order.download')}
           </Button>
+          {order.tier === 'personal' && order.amountCents === 0 && (
+            <Typography variant="body2" component="p" sx={{ mt: 2, color: 'text.secondary' }}>
+              {t('order.donationReminder')}{' '}
+              <MuiLink component={LocaleLink} href="/support" variant="body2">
+                {t('order.donationLink')}
+              </MuiLink>
+            </Typography>
+          )}
         </SectionCard>
       )}
 

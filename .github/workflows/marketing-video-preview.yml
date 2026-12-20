@@ -1,0 +1,109 @@
+name: Marketing Video Preview
+
+on:
+  workflow_run:
+    workflows: ['Marketing Video Capture']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      capture_run:
+        type: string
+        required: true
+        description: Completed capture run ID
+      approved_head:
+        type: string
+        required: true
+        description: Full reviewed PR head SHA. Required for fork access.
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+env:
+  CAPTURE_RUN: ${{ github.event.workflow_run.id || inputs.capture_run }}
+  APPROVED_HEAD: ${{ inputs.approved_head }}
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      pr: ${{ steps.inspect.outputs.pr }}
+      build: ${{ steps.inspect.outputs.build }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp exec tsx scripts/marketing-video-ci.ts inspect
+
+  preview:
+    needs: inspect
+    if: needs.inspect.outputs.pr != ''
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    concurrency:
+      group: marketing-video-pr-${{ needs.inspect.outputs.pr }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - name: Download ios simulator recordings outside the trusted checkout
+        if: needs.inspect.outputs.build == 'true'
+        uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.CAPTURE_RUN }}
+          pattern: takes-ios
+          merge-multiple: true
+          path: ${{ runner.temp }}/video-takes/takes-ios
+      - name: Download android simulator recordings outside the trusted checkout
+        if: needs.inspect.outputs.build == 'true'
+        uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.CAPTURE_RUN }}
+          pattern: takes-android
+          merge-multiple: true
+          path: ${{ runner.temp }}/video-takes/takes-android
+      - name: Prepare the offline rendering image
+        if: needs.inspect.outputs.build == 'true'
+        run: bash .github/marketing-video/build.sh
+      - name: Verify the current revision, render offline and publish the review
+        id: render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIDEO_R2_ENDPOINT: ${{ secrets.VIDEO_R2_ENDPOINT }}
+          VIDEO_R2_ACCESS_KEY_ID: ${{ secrets.VIDEO_PREVIEW_R2_ACCESS_KEY_ID }}
+          VIDEO_R2_SECRET_ACCESS_KEY: ${{ secrets.VIDEO_PREVIEW_R2_SECRET_ACCESS_KEY }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+        run: vp exec tsx scripts/marketing-video-ci.ts preview
+      - if: failure() && steps.render.outcome == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp exec tsx scripts/marketing-video-ci.ts setup-failed

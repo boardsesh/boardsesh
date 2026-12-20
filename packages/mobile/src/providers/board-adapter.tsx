@@ -1,3 +1,4 @@
+import { offlineWriteFetch } from '../offline/offline-write-transport';
 // Mobile-side wiring for `@boardsesh/board-react`. Reads platform-specific
 // state (auth, queue session id) and forwards GraphQL operations through
 // mobile's HTTP / WS clients. Mounted in `app/_layout.tsx` between
@@ -19,7 +20,7 @@ import { useOfflineDownloadsEnabled } from './feature-flags-provider';
 import { useQueueSessionId } from './queue-provider';
 import { useToast } from './toast-provider';
 import { getDatabaseHandle } from '../db';
-import { getHttpClient, getOfflineSyncHttpClient } from '../lib/graphql/client';
+import { getHttpClient } from '../lib/graphql/client';
 import { offlineAwareRequest } from '../lib/graphql/offline-request';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../lib/auth-store';
 import { reportHandledError } from '../lib/error-reporting';
@@ -32,12 +33,8 @@ import { useSnapshotSource } from '../offline/use-snapshot-source';
 import { getSetting } from '../settings';
 import { notifyBootstrapMetadataChanged, notifyScopeDownloadComplete, setSyncProgress } from '../sync';
 import { enqueueTickOutboxOnly, writeTickLocal } from '../hooks/use-offline-mutations';
-import {
-  getLocalUserId,
-  isDatabaseLockedError,
-  OFFLINE_LOCAL_WRITE_BUDGET_MS,
-  type GraphQLFetch,
-} from '@boardsesh/offline-sync';
+import { captureLocalWriteWindow } from '../offline/local-write-window';
+import { getLocalUserId, getWriteLockSource, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { readTickRevisionsLocal } from '../db/queries/climb-revisions-local';
 import { SHARED_EVENTS, sanitizeErrorForAnalytics } from '@boardsesh/analytics';
 import { track } from '../lib/analytics';
@@ -82,7 +79,9 @@ async function readLocalTickRevisions(
   climbUuids: string[],
 ): Promise<ReadonlyMap<string, number | null>> {
   const db = getDatabaseHandle();
-  if (!db) return NO_TICK_REVISIONS;
+  if (!db) {
+    return NO_TICK_REVISIONS;
+  }
   return readTickRevisionsLocal(db, boardType, climbUuids, await getLocalUserId(db));
 }
 
@@ -122,17 +121,33 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
       isAuthenticated,
       isAuthLoading: isLoading,
       executeHttp: (query, variables) => offlineAwareRequest(query, variables),
-      executeWs: ({ query, variables }) => execute(getWsClient, { query, variables }),
+      executeWs: (operation, options) => {
+        if (!options) {
+          return execute(getWsClient, operation);
+        }
+        const { authEpoch, ...executeOptions } = options;
+        return execute(
+          () => {
+            if (authEpoch !== undefined && !isAuthCredentialGenerationCurrent(authEpoch)) {
+              throw new Error('Account changed while saving climb');
+            }
+            return getWsClient();
+          },
+          operation,
+          executeOptions,
+        );
+      },
       afterClimbWrite: mirrorWrittenClimb,
       saveClimbOffline: !offlineEnabled
         ? undefined
         : async (input, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
             const saved = await saveClimbLocal(db, input);
             if (saved) {
-              const graphqlFetch: GraphQLFetch = (query, variables) =>
-                getOfflineSyncHttpClient().request(query, variables);
+              const graphqlFetch: GraphQLFetch = offlineWriteFetch;
               triggerSync(
                 db,
                 queryClient,
@@ -148,11 +163,12 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         ? undefined
         : async (input, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
             const saved = await updateClimbLocal(db, input);
             if (saved) {
-              const graphqlFetch: GraphQLFetch = (query, variables) =>
-                getOfflineSyncHttpClient().request(query, variables);
+              const graphqlFetch: GraphQLFetch = offlineWriteFetch;
               triggerSync(
                 db,
                 queryClient,
@@ -188,7 +204,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         ? undefined
         : async (variables, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
 
             // Drain, then pull — not a bare drain: the server grades the
             // board_climb_stats row for the tick's angle as the mutation lands,
@@ -202,8 +220,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             // row; the next cycle repairs it. snapshotSource is mandatory —
             // without it the pull paged-crawls an undownloaded scope and
             // disqualifies its snapshot path for good.
-            const syncFetch: GraphQLFetch = (query, syncVariables) =>
-              getOfflineSyncHttpClient().request(query, syncVariables);
+            const syncFetch: GraphQLFetch = offlineWriteFetch;
             const drainQueue = () => drainMutationQueue(db, queryClient, syncFetch);
             const startSyncCycle = () => {
               triggerSync(db, queryClient, syncFetch, () => getSetting('syncEnabledBoards'), drainQueue, {
@@ -214,7 +231,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               });
             };
 
-            const tickUuid = randomUUID();
+            const tickUuid = variables.input.uuid ?? randomUUID();
             // Stamp the id EVERY delivery path will carry, before the first
             // write. The server's saveTick dedupes on SaveTickInput.uuid and
             // returns the existing row for a repeat, so the local write, the
@@ -223,12 +240,14 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             // row and still threw (a SQLITE_BUSY surfacing at COMMIT) would
             // queue the send AND post a second, differently-identified one.
             variables.input.uuid = tickUuid;
-            // One deadline for both ladders, so the retry and the fallback
-            // together can never block the log-ascent sheet past the budget.
-            const deadline = Date.now() + OFFLINE_LOCAL_WRITE_BUDGET_MS;
+            // The fallback shares the original deadline and account. In
+            // particular, returning null after sign-out would let useSaveTick
+            // post this tick with the replacement account's credentials.
+            const writeWindow = captureLocalWriteWindow();
             try {
-              await writeTickLocal(db, variables.input, tickUuid, OFFLINE_LOCAL_WRITE_BUDGET_MS);
+              await writeTickLocal(db, variables.input, tickUuid, writeWindow);
             } catch (error) {
+              writeWindow.assertCurrent();
               // The retry ladder is spent. Try the strictly smaller write: the
               // outbox row alone. A queued mutation replays from its payload, so
               // that row is enough for the send to reach the server — the local
@@ -241,55 +260,62 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               // pull brings the server row back down. Both are strictly better
               // than losing the send, and both self-heal.
               const wasOffline = !isOnline();
-              const isLockError = isDatabaseLockedError(error);
+              const lockSource = getWriteLockSource(error);
+              const isLockError = lockSource !== null;
               let queued = false;
               let fallbackError: unknown = null;
-              try {
-                await enqueueTickOutboxOnly(db, variables.input, tickUuid, Math.max(0, deadline - Date.now()));
-                queued = true;
-              } catch (caught) {
-                fallbackError = caught;
-                if (__DEV__) {
-                  console.warn('[BoardAdapter] outbox-only tick fallback failed:', caught);
+              if (Date.now() < writeWindow.deadlineMs) {
+                try {
+                  await enqueueTickOutboxOnly(db, variables.input, tickUuid, writeWindow);
+                  queued = true;
+                } catch (caught) {
+                  fallbackError = caught;
+                  if (__DEV__) {
+                    console.warn('[BoardAdapter] outbox-only tick fallback failed:', caught);
+                  }
                 }
               }
+              writeWindow.assertCurrent();
 
-              // `wasOffline` splits "fell through and landed" from "fell through
-              // and the tick is gone" — the only version that actually loses
-              // data. `isLockError` says whether it was write-lock contention
-              // (#4314) or a genuinely broken database, which need completely
-              // different fixes. The reported error object and the `kind` tag are
+              // A fall-through records a routing decision. It cannot tell us
+              // whether a commit or the later network save succeeded.
+              // Keep writer deadlines separate from native SQLite lock errors.
+              // The reported error object and the `kind` tag are
               // the ORIGINAL ones on purpose, so the existing 90-day Sentry trend
               // stays comparable and does not fork on this change.
+              const fallbackErrorMessage = () => {
+                if (fallbackError === null) {
+                  return null;
+                }
+                return fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+              };
               reportHandledError(error, {
                 tags: {
                   source: 'offline-sync',
                   kind: 'tick-local-write',
                   was_offline: wasOffline,
                   is_lock_error: isLockError,
+                  lock_source: lockSource ?? 'none',
                   outcome: queued ? 'queued' : 'fell_through',
                 },
                 extra: {
                   errorMessage: error instanceof Error ? error.message : String(error),
-                  fallbackErrorMessage:
-                    fallbackError === null
-                      ? null
-                      : fallbackError instanceof Error
-                        ? fallbackError.message
-                        : String(fallbackError),
+                  fallbackErrorMessage: fallbackErrorMessage(),
                 },
               });
               // Exactly one per failed local write, on both exits.
               track(SHARED_EVENTS.OfflineTickLocalWriteFailed, {
                 isLockError,
+                lockSource,
                 wasOffline,
                 error: sanitizeErrorForAnalytics(error),
                 outcome: queued ? 'queued' : 'fell_through',
               });
 
-              // Nothing queued: fall through to the direct network save, which
-              // now carries the stamped uuid so it cannot double-deliver.
-              if (!queued) return null;
+              // Queueing unconfirmed: the direct save carries the same uuid.
+              if (!queued) {
+                return null;
+              }
 
               // Deliberately NO invalidateQueries(['localTicks', …]) here: with no
               // local tick row the badge query's JOIN returns 0 either way, so it
@@ -297,6 +323,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               startSyncCycle();
               return toSavedTickShape(variables.input, tickUuid);
             }
+            writeWindow.assertCurrent();
             // Wake the "waiting to sync" badge immediately: its query caches with
             // staleTime Infinity and the drainer (its usual invalidator) no-ops
             // while offline — without this, an offline tick looks lost.

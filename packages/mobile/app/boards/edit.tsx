@@ -1,3 +1,4 @@
+import { useIsBoardConfigVisible } from '../../src/hooks/use-board-visibility';
 import { usePrivacySettings } from '../../src/lib/graphql/hooks/use-privacy';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, View, StyleSheet } from 'react-native';
@@ -17,6 +18,7 @@ import { useActiveBoard, useSetActiveBoard } from '../../src/lib/graphql/use-act
 import {
   extractGraphqlMessage,
   isBoardLimitError,
+  isBoardRemovedByGymError,
   isDuplicateBoardError,
   isSprayWallVisibilityOwnerOnlyError,
   readDuplicateBoardError,
@@ -45,8 +47,13 @@ import { SprayWallTrainingConsentRow } from '../../src/components/spray-wall/Spr
 import { SprayWallLedSection } from '../../src/components/spray-wall/SprayWallLedSection';
 import { useSprayWallBackgroundEditor } from '../../src/components/spray-wall/use-spray-wall-background-editor';
 import { sprayArtRefusalMessageKey } from '../../src/components/spray-wall/spray-background-gate';
+import { WhoCanEditBoard } from '../../src/components/report-problem/WhoCanEdit';
+import { waitingReports } from '../../src/components/report-problem/report-review-model';
+import { useBoardReports } from '../../src/lib/graphql/hooks/use-directory-reports';
+import { useToast } from '../../src/providers/toast-provider';
 
 export default function EditBoard() {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
   const router = useRouter();
   const { boardUuid } = useLocalSearchParams<{ boardUuid?: string }>();
   const { t } = useTranslation('boards');
@@ -65,7 +72,7 @@ export default function EditBoard() {
 
   // Missing (deleted elsewhere / stale link) or an unrenderable board type:
   // there's nothing to edit, so offer a way back rather than a broken form.
-  if (!board || !boardName) {
+  if (!board || !boardName || !isBoardConfigVisible(board)) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         <Icon name="error" size={40} color={systemColors.secondaryLabel} />
@@ -84,20 +91,12 @@ export default function EditBoard() {
 
   // The edit affordance is only shown when the viewer can edit, but a direct
   // deep-link can still land here. The server rejects the save regardless, so
-  // show a clear "no access" state instead of a form that can only fail.
+  // say who can change this board and what the climber can do instead: report
+  // a problem, claim the gym, or go back.
   if (!board.canEdit) {
     return (
-      <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
-        <Icon name="lock" size={40} color={systemColors.secondaryLabel} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.edit.noAccess')}
-        </Text>
-        <Button
-          title={t('mobile.edit.back')}
-          variant="outlined"
-          onPress={() => router.back()}
-          style={styles.stateButton}
-        />
+      <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
+        <WhoCanEditBoard board={board} onBack={() => router.back()} />
       </View>
     );
   }
@@ -110,6 +109,14 @@ export default function EditBoard() {
 function EditBoardForm({ board }: { board: UserBoard }) {
   const { data: privacySettings } = usePrivacySettings();
   const router = useRouter();
+  // Opened from a report's "Fix the setup": a save that changes the setup
+  // closes the report server-side, so the toast says the reporters hear.
+  const { fromReport } = useLocalSearchParams<{ fromReport?: string }>();
+  const { showToast } = useToast();
+  // The reports waiting before the save, to tell afterwards whether the save
+  // closed any: the server only closes `wrong_setup` reports, and only when a
+  // setup field changed.
+  const { data: reportsBeforeSave, refetch: refetchReports } = useBoardReports(board.uuid, fromReport === '1');
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation('boards');
 
@@ -166,7 +173,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
   const canResetWall = viewerOwnsWall && !wallArchived;
   const resetPendingRef = useRef(false);
   const openRetake = useCallback(() => {
-    if (resetPendingRef.current) return;
+    if (resetPendingRef.current) {
+      return;
+    }
     resetPendingRef.current = true;
     void (async () => {
       try {
@@ -176,7 +185,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
           start: t('sprayResetConfirm.start'),
           cancel: t('sprayResetConfirm.cancel'),
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         trackSprayEvent(sprayWallResetStarted('board_edit'));
         router.push(sprayResetWizardHref(board.uuid));
       } finally {
@@ -241,13 +252,17 @@ function EditBoardForm({ board }: { board: UserBoard }) {
 
   const handleUpdate = useCallback(
     async (options?: { allowDuplicateConfig?: boolean }) => {
-      if (submitting) return;
+      if (submitting) {
+        return;
+      }
       const input = builder.buildUpdateInput(board.uuid, {
         lockedConfig,
         fallbackName: defaultName,
         currentConfig: { layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds },
       });
-      if (!input) return;
+      if (!input) {
+        return;
+      }
       // Visibility on a wall does NOT ride `updateBoard`: the server refuses a
       // visibility change on a spray board there (SPRAY_WALL_VISIBILITY_ELSEWHERE)
       // because it is not a board-row edit — it publishes the wall's photo and
@@ -262,7 +277,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         !privacySettings?.enabled &&
         isSprayWall &&
         (nextIsPublic !== board.isPublic || nextIsUnlisted !== board.isUnlisted);
-      if (privacySettings?.enabled) delete input.hideLocation;
+      if (privacySettings?.enabled) {
+        delete input.hideLocation;
+      }
       if (isSprayWall || privacySettings?.enabled) {
         delete input.isPublic;
         delete input.isUnlisted;
@@ -300,14 +317,19 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         // beside that one rather than swallowed by it.
         if (isSprayWall && backgroundChanged) {
           const saved = await saveBackground();
-          const backgroundError =
-            saved.outcome === 'refused'
-              ? t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`)
-              : saved.outcome === 'failed'
-                ? t('sprayBackground.saveFailed')
-                : null;
-          if (backgroundError)
+          const resolveBackgroundError = () => {
+            if (saved.outcome === 'refused') {
+              return t(`sprayBackground.${sprayArtRefusalMessageKey(saved.reason)}`);
+            }
+            if (saved.outcome === 'failed') {
+              return t('sprayBackground.saveFailed');
+            }
+            return null;
+          };
+          const backgroundError = resolveBackgroundError();
+          if (backgroundError) {
             visibilityError = visibilityError ? `${visibilityError} ${backgroundError}` : backgroundError;
+          }
         }
 
         // `UpdateBoardInput` carries no gym, so a changed gym is its own mutation.
@@ -321,7 +343,11 @@ function EditBoardForm({ board }: { board: UserBoard }) {
             await linkBoardToGym.mutateAsync({ boardUuid: board.uuid, gymUuid: nextGymUuid });
             gymLinked = true;
           } catch (error) {
-            gymLinkError = extractGraphqlMessage(error) ?? t('mobile.gymPicker.linkError');
+            // The gym's staff took this board off their listing, and only they
+            // can put it back: say so in the climber's language.
+            gymLinkError = isBoardRemovedByGymError(error)
+              ? t('gymBoards.removedByGymError')
+              : (extractGraphqlMessage(error) ?? t('mobile.gymPicker.linkError'));
           }
         }
 
@@ -353,6 +379,15 @@ function EditBoardForm({ board }: { board: UserBoard }) {
           setSubmitting(false);
           return;
         }
+        if (fromReport === '1') {
+          const waitingBefore = reportsBeforeSave ? waitingReports(reportsBeforeSave).length : null;
+          let reportsClosed = false;
+          if (waitingBefore !== null) {
+            const { data: reportsAfterSave } = await refetchReports();
+            reportsClosed = !!reportsAfterSave && waitingReports(reportsAfterSave).length < waitingBefore;
+          }
+          showToast(t(reportsClosed ? 'reportReview.fixedToast' : 'reportReview.savedToast'), 'success');
+        }
         router.back();
         // Navigated away on success — leave `submitting` set (unmounting).
       } catch (error) {
@@ -372,24 +407,27 @@ function EditBoardForm({ board }: { board: UserBoard }) {
             hasLocation: !!input.locationName,
           });
           setSubmitting(false);
-          Alert.alert(
-            t('mobile.edit.duplicate.title'),
-            duplicate?.boardName
-              ? duplicate.locationName
-                ? t('mobile.edit.duplicate.bodyWithLocation', {
-                    name: duplicate.boardName,
-                    location: duplicate.locationName,
-                  })
-                : t('mobile.edit.duplicate.body', { name: duplicate.boardName })
-              : t('mobile.edit.duplicate.bodyGeneric'),
-            [
-              { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
-              {
-                text: t('mobile.edit.duplicate.saveAnyway'),
-                onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
-              },
-            ],
-          );
+          const resolveHandleUpdate = () => {
+            if (duplicate?.boardName) {
+              if (duplicate.locationName) {
+                return t('mobile.edit.duplicate.bodyWithLocation', {
+                  name: duplicate.boardName,
+                  location: duplicate.locationName,
+                });
+              }
+              return t('mobile.edit.duplicate.body', {
+                name: duplicate.boardName,
+              });
+            }
+            return t('mobile.edit.duplicate.bodyGeneric');
+          };
+          Alert.alert(t('mobile.edit.duplicate.title'), resolveHandleUpdate(), [
+            { text: t('mobile.edit.duplicate.keepEditing'), style: 'cancel' },
+            {
+              text: t('mobile.edit.duplicate.saveAnyway'),
+              onPress: () => void handleUpdateRef.current?.({ allowDuplicateConfig: true }),
+            },
+          ]);
           return;
         }
         // Restoring a soft-deleted board while the owner is already at the
@@ -433,6 +471,10 @@ function EditBoardForm({ board }: { board: UserBoard }) {
       t,
       backgroundChanged,
       saveBackground,
+      fromReport,
+      reportsBeforeSave,
+      refetchReports,
+      showToast,
     ],
   );
   handleUpdateRef.current = handleUpdate;
@@ -450,7 +492,12 @@ function EditBoardForm({ board }: { board: UserBoard }) {
       currentBoardUuid={board.uuid}
       sprayLedSection={
         isSprayWall && !wallArchived ? (
-          <SprayWallLedSection wallUuid={board.uuid} disabled={submitting} canInstall={viewerOwnsWall} />
+          <SprayWallLedSection
+            wallUuid={board.uuid}
+            disabled={submitting}
+            canInstall={viewerOwnsWall}
+            wallName={board.name}
+          />
         ) : undefined
       }
       sprayTrainingSection={viewerOwnsWall ? <SprayWallTrainingConsentRow wallUuid={board.uuid} isOwner /> : undefined}
@@ -472,6 +519,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',

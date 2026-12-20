@@ -24,18 +24,48 @@ export async function issueWebCredentialProof(
 ): Promise<WebCredentialProof | undefined> {
   const mode = webCredentialProofMode(process.env);
   if (requestedVersion === undefined) {
-    if (mode === 'required') throw new Error('Versioned web credential proof required');
+    if (mode === 'required') {
+      throw new Error('Versioned web credential proof required');
+    }
     return undefined;
   }
-  if (mode === 'off') throw new Error('Web credential proofs are disabled');
-  const [cutoff] = await transaction.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, userId));
-  if (cutoff?.deletedAt || (provedGeneration !== undefined && (cutoff?.generation ?? 0) !== provedGeneration))
+  if (mode === 'off') {
+    throw new Error('Web credential proofs are disabled');
+  }
+  return captureVerifiedWebCredentialProof(transaction, userId, provedGeneration, authSessionId);
+}
+
+/** Private password/provider callers must first verify their actual proof under the subject lock.
+ * This mandatory core never enables a staged mode or creates a session. */
+export async function issueVerifiedWebCredentialProof(
+  transaction: CurrentStoreTransaction,
+  userId: string,
+  provedGeneration: number,
+  authSessionId: string = randomUUID(),
+): Promise<WebCredentialProof> {
+  if (!Number.isSafeInteger(provedGeneration) || provedGeneration < 0) {
     throw new Error('Web credential proof is stale');
+  }
+  return captureVerifiedWebCredentialProof(transaction, userId, provedGeneration, authSessionId);
+}
+
+async function captureVerifiedWebCredentialProof(
+  transaction: CurrentStoreTransaction,
+  userId: string,
+  provedGeneration: number | undefined,
+  authSessionId: string,
+): Promise<WebCredentialProof> {
+  const [cutoff] = await transaction.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, userId));
+  if (cutoff?.deletedAt || (provedGeneration !== undefined && (cutoff?.generation ?? 0) !== provedGeneration)) {
+    throw new Error('Web credential proof is stale');
+  }
   const clock = await executeFirstRow<{ authenticated_at: Date }>(
     transaction,
     sql`SELECT clock_timestamp() AS authenticated_at`,
   );
-  if (!clock?.authenticated_at) throw new Error('Web credential proof clock unavailable');
+  if (!clock?.authenticated_at) {
+    throw new Error('Web credential proof clock unavailable');
+  }
   return {
     version: WEB_CREDENTIAL_PROOF_VERSION,
     userId,

@@ -27,12 +27,17 @@ type StyleProps = ChildrenProps & { style?: unknown };
 
 /** A flattened style as a data attribute, so a test can read a view's box. */
 function styleAttribute(style: unknown): string {
-  const flatten = (value: unknown): Record<string, unknown> =>
-    Array.isArray(value)
-      ? Object.assign({}, ...value.map(flatten))
-      : value && typeof value === 'object'
-        ? (value as Record<string, unknown>)
-        : {};
+  const flatten = (value: unknown): Record<string, unknown> => {
+    if (Array.isArray(value)) {
+      return Object.assign({}, ...value.map(flatten));
+    } else {
+      if (value && typeof value === 'object') {
+        return value as Record<string, unknown>;
+      } else {
+        return {};
+      }
+    }
+  };
   return JSON.stringify(flatten(style));
 }
 

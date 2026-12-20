@@ -43,9 +43,21 @@ function storyModel(
   holderIsSelfAccount = false,
 ): WallControlModel {
   const selfHolds = holder === 'self';
+  const resolvePressAction = () => {
+    if (state === 'connect') {
+      return 'connect' as const;
+    }
+    if (state === 'crew') {
+      return 'relay' as const;
+    }
+    if (selfHolds) {
+      return 'disconnect' as const;
+    }
+    return 'noop' as const;
+  };
   return resolveWallControl({
     commitButton: state === 'put_on_wall' ? 'putOnWall' : null,
-    pressAction: state === 'connect' ? 'connect' : state === 'crew' ? 'relay' : selfHolds ? 'disconnect' : 'noop',
+    pressAction: resolvePressAction(),
     holderIsAuthoritative: state === 'crew',
     localConnected: selfHolds,
     pending: false,

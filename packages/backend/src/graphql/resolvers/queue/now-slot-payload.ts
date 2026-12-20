@@ -25,7 +25,9 @@ import {
 export const MAX_RAW_PAYLOAD_ITEMS = 1000;
 
 function uuidOf(value: unknown): string | null {
-  if (typeof value !== 'object' || value === null) return null;
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
   const { uuid } = value as { uuid?: unknown };
   return typeof uuid === 'string' ? uuid : null;
 }
@@ -41,7 +43,9 @@ function uuidOf(value: unknown): string | null {
  * with a current climb that isn't in the queue, are still refused.
  */
 export function maxPayloadItems(rawQueue: unknown, rawCurrentClimbQueueItem: unknown, capsApply: boolean): number {
-  if (capsApply) return MAX_RAW_PAYLOAD_ITEMS;
+  if (capsApply) {
+    return MAX_RAW_PAYLOAD_ITEMS;
+  }
   const currentUuid = uuidOf(rawCurrentClimbQueueItem);
   const holdsCurrent =
     currentUuid !== null && Array.isArray(rawQueue) && rawQueue.some((rawItem) => uuidOf(rawItem) === currentUuid);
@@ -83,10 +87,14 @@ export function deriveLineFromStoredHistory(
   payloadQueue: readonly ClimbQueueItem[],
   stored: NowSlotState<ClimbQueueItem> | null,
 ): number {
-  if (!stored) return 0;
+  if (!stored) {
+    return 0;
+  }
   const storedHistoryUuids = new Set(historyOf(stored).map((queueItem) => queueItem.uuid));
   for (let index = payloadQueue.length - 1; index >= 0; index--) {
-    if (storedHistoryUuids.has(payloadQueue[index].uuid)) return index + 1;
+    if (storedHistoryUuids.has(payloadQueue[index].uuid)) {
+      return index + 1;
+    }
   }
   return 0;
 }

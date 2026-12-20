@@ -87,9 +87,13 @@ const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']
 
 /** `@boardsesh/board-config/holds` → `@boardsesh/board-config`; `./x` → null. */
 function packageNameOf(specifier: string): string | null {
-  if (specifier.startsWith('.') || specifier.startsWith('/')) return null;
+  if (specifier.startsWith('.') || specifier.startsWith('/')) {
+    return null;
+  }
   const segments = specifier.split('/');
-  if (specifier.startsWith('@')) return segments.length >= 2 ? `${segments[0]}/${segments[1]}` : null;
+  if (specifier.startsWith('@')) {
+    return segments.length >= 2 ? `${segments[0]}/${segments[1]}` : null;
+  }
   return segments[0] || null;
 }
 
@@ -115,10 +119,14 @@ function collectImportedPackages(rootDir: string): Set<string> {
 
   const walk = (dir: string) => {
     for (const entryName of readdirSync(dir)) {
-      if (SKIPPED_DIR_NAMES.has(entryName)) continue;
+      if (SKIPPED_DIR_NAMES.has(entryName)) {
+        continue;
+      }
       const entryPath = join(dir, entryName);
       const relativePath = entryPath.slice(rootDir.length + 1);
-      if (SKIPPED_RELATIVE_FILES.has(relativePath)) continue;
+      if (SKIPPED_RELATIVE_FILES.has(relativePath)) {
+        continue;
+      }
 
       const stats = statSync(entryPath);
       if (stats.isDirectory()) {
@@ -128,13 +136,19 @@ function collectImportedPackages(rootDir: string): Set<string> {
 
       const lastDot = entryName.lastIndexOf('.');
       const extension = lastDot === -1 ? '' : entryName.slice(lastDot);
-      if (!SOURCE_EXTENSIONS.has(extension)) continue;
-      if (TEST_FILE_PATTERN.test(relativePath)) continue;
+      if (!SOURCE_EXTENSIONS.has(extension)) {
+        continue;
+      }
+      if (TEST_FILE_PATTERN.test(relativePath)) {
+        continue;
+      }
 
       const contents = readFileSync(entryPath, 'utf8');
       for (const match of contents.matchAll(specifierPattern)) {
         const packageName = packageNameOf(match[1]);
-        if (packageName) specifiers.add(packageName);
+        if (packageName) {
+          specifiers.add(packageName);
+        }
       }
     }
   };
@@ -154,15 +168,20 @@ describe('next.config.mjs rewrites', () => {
   async function rewriteSetsFor(environment: Record<string, string | undefined>) {
     const saved = { ...process.env };
     for (const [key, value] of Object.entries(environment)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
     }
     try {
       const result = await nextConfig.rewrites();
       const groups = Array.isArray(result) ? { beforeFiles: result } : result;
       return Object.values(groups).flat();
     } finally {
-      for (const key of Object.keys(process.env)) delete process.env[key];
+      for (const key of Object.keys(process.env)) {
+        delete process.env[key];
+      }
       Object.assign(process.env, saved);
     }
   }

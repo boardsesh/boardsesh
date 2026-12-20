@@ -12,6 +12,7 @@ import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useBoard, useProfile, useSearchUsers } from '../../lib/graphql/hooks';
 import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import {
+  type ResourceAccessActionName,
   useResourceAccessAction,
   useResourceAccessRequests,
   useResourceGrantStatuses,
@@ -38,10 +39,16 @@ type AccessPersonItem = { person: AccessPerson; position: CardPosition };
 const personItemKey = (item: AccessPersonItem) => item.person.userId;
 
 function cardPosition(index: number, count: number): CardPosition {
-  if (count === 1) return 'only';
-  if (index === 0) return 'first';
+  if (count === 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
   return index === count - 1 ? 'last' : 'middle';
 }
+
+type AccessRowAction = Extract<ResourceAccessActionName, 'invite' | 'approve' | 'decline' | 'revoke'>;
 
 const AccessPersonRow = memo(function AccessPersonRow({
   person,
@@ -52,7 +59,7 @@ const AccessPersonRow = memo(function AccessPersonRow({
   person: AccessPerson;
   position: CardPosition;
   disabled: boolean;
-  onAction: (action: 'invite' | 'approve' | 'revoke', userId: string) => void;
+  onAction: (action: AccessRowAction, userId: string) => void;
 }) {
   const { t } = useTranslation('settings');
   const { spacing, borderRadius, systemColors } = useTheme();
@@ -101,7 +108,9 @@ const AccessPersonRow = memo(function AccessPersonRow({
                   size="small"
                   variant="outlined"
                   disabled={disabled}
-                  onPress={() => onAction('revoke', person.userId)}
+                  // Declining a waiting request lets them ask again later;
+                  // revoking an approved climber is a ban.
+                  onPress={() => onAction(person.status === 'pending' ? 'decline' : 'revoke', person.userId)}
                 />
               ) : (
                 <Button
@@ -148,12 +157,16 @@ export function ResourceAccessScreen() {
   const statuses = useResourceGrantStatuses(kind, resourceId, searchUserIdPages, canManage && isSearching);
   const action = useResourceAccessAction();
   const people = useMemo<AccessPerson[]>(() => {
-    if (!canManage) return [];
+    if (!canManage) {
+      return [];
+    }
     if (!isSearching) {
       // Pages are offsets, so a join between two page loads can repeat a row.
       const listed = new Map<string, AccessPerson>();
       for (const grant of grants.data?.pages.flat() ?? []) {
-        if (grant.status !== 'revoked' && !listed.has(grant.userId)) listed.set(grant.userId, grant);
+        if (grant.status !== 'revoked' && !listed.has(grant.userId)) {
+          listed.set(grant.userId, grant);
+        }
       }
       return [...listed.values()];
     }
@@ -173,7 +186,7 @@ export function ResourceAccessScreen() {
     [people],
   );
   const onAction = useCallback(
-    (next: 'invite' | 'approve' | 'revoke', userId: string) => {
+    (next: AccessRowAction, userId: string) => {
       action.mutate({ action: next, kind, resourceId, userId });
     },
     [action, kind, resourceId],
@@ -187,7 +200,9 @@ export function ResourceAccessScreen() {
   );
   const loadNext = useCallback(() => {
     const list = isSearching ? search : grants;
-    if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    if (list.hasNextPage && !list.isFetchingNextPage) {
+      void list.fetchNextPage();
+    }
   }, [isSearching, search, grants]);
   const hasError = action.isError || grants.isError || search.isError || statuses.isError;
   return (

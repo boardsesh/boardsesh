@@ -67,7 +67,9 @@ vi.mock('react-native-gesture-handler', async () => {
       // Lay the strip out once, after its chips have reported theirs.
       const laidOutRef = useRef(false);
       useEffect(() => {
-        if (laidOutRef.current) return;
+        if (laidOutRef.current) {
+          return;
+        }
         laidOutRef.current = true;
         onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: RAIL_WIDTH, height: 52 } } });
       }, [onLayout]);
@@ -120,7 +122,9 @@ vi.mock('../GradeChip', async () => {
       // Report a layout once, at the x the test gave this label.
       const laidOutRef = useRef(false);
       useEffect(() => {
-        if (laidOutRef.current) return;
+        if (laidOutRef.current) {
+          return;
+        }
         laidOutRef.current = true;
         onLayout?.({ nativeEvent: { layout: { x: strip.chipX[label] ?? 0, y: 0, width: CHIP_WIDTH, height: 44 } } });
       }, [label, onLayout]);
@@ -171,7 +175,9 @@ vi.mock('../../../lib/haptics', () => ({ hapticSelection: haptics.selection }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (key.includes('Aria') && typeof options?.grade === 'string') return `${key}:${options.grade}`;
+      if (key.includes('Aria') && typeof options?.grade === 'string') {
+        return `${key}:${options.grade}`;
+      }
       return key;
     },
   }),
@@ -604,7 +610,9 @@ describe('GradeRangeRail', () => {
       expect(anyChip.getAttribute('data-selected')).toBe('false');
       // Every real stop does carry its colour.
       for (const chip of container.querySelectorAll('[data-chip]')) {
-        if (chip !== anyChip) expect(chip.getAttribute('data-grade-color')).not.toBe('');
+        if (chip !== anyChip) {
+          expect(chip.getAttribute('data-grade-color')).not.toBe('');
+        }
       }
     });
 

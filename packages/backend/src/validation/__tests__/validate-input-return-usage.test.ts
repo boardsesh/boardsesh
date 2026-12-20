@@ -25,8 +25,12 @@ const schemasDir = join(backendSrcDir, 'validation', 'schemas');
 function listTsFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = join(dir, entry.name);
-    if (entry.isDirectory()) return listTsFiles(fullPath);
-    if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) return [fullPath];
+    if (entry.isDirectory()) {
+      return listTsFiles(fullPath);
+    }
+    if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+      return [fullPath];
+    }
     return [];
   });
 }
@@ -70,7 +74,9 @@ function findDiscardedValidateInputCalls(filePath: string): DiscardedCall[] {
 function extractSchemaBody(source: string, schemaName: string): string | undefined {
   const declRegex = new RegExp(`export const ${schemaName}\\b`);
   const declMatch = declRegex.exec(source);
-  if (!declMatch) return undefined;
+  if (!declMatch) {
+    return undefined;
+  }
   const startIndex = declMatch.index;
   const nextExportRegex = /\n(?=export (const|function) )/g;
   nextExportRegex.lastIndex = startIndex + declMatch[0].length;
@@ -87,9 +93,13 @@ function collectSchemaBodies(schemaFiles: { path: string; source: string }[]): M
     const stripped = stripComments(source);
     for (const match of stripped.matchAll(/export const ([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
       const name = match[1];
-      if (bodies.has(name)) continue;
+      if (bodies.has(name)) {
+        continue;
+      }
       const body = extractSchemaBody(stripped, name);
-      if (body !== undefined) bodies.set(name, body);
+      if (body !== undefined) {
+        bodies.set(name, body);
+      }
     }
   }
   return bodies;
@@ -113,17 +123,27 @@ function schemaHasLiveDefaultOrTransform(
   bodies: Map<string, string>,
   seen: Set<string> = new Set(),
 ): boolean {
-  if (seen.has(schemaName)) return false;
+  if (seen.has(schemaName)) {
+    return false;
+  }
   seen.add(schemaName);
   const body = bodies.get(schemaName);
   // Schema not found in validation/schemas (e.g. imported from elsewhere,
   // or a plain z.ZodSchema built inline) — nothing to flag here.
-  if (body === undefined) return false;
-  if (OUTPUT_MUTATING_OPS.test(body)) return true;
+  if (body === undefined) {
+    return false;
+  }
+  if (OUTPUT_MUTATING_OPS.test(body)) {
+    return true;
+  }
   for (const match of body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\b/g)) {
     const referenced = match[1];
-    if (referenced === schemaName || !bodies.has(referenced)) continue;
-    if (schemaHasLiveDefaultOrTransform(referenced, bodies, seen)) return true;
+    if (referenced === schemaName || !bodies.has(referenced)) {
+      continue;
+    }
+    if (schemaHasLiveDefaultOrTransform(referenced, bodies, seen)) {
+      return true;
+    }
   }
   return false;
 }
@@ -165,7 +185,9 @@ describe('validateInput discarded-return usage', () => {
     const matchedAllowlistKeys = new Set<string>();
     for (const file of resolverFiles) {
       for (const call of findDiscardedValidateInputCalls(file)) {
-        if (!schemaHasLiveDefaultOrTransform(call.schemaName, schemaBodies)) continue;
+        if (!schemaHasLiveDefaultOrTransform(call.schemaName, schemaBodies)) {
+          continue;
+        }
         const key = allowlistKey(call);
         if (KNOWN_DISCARDED_ALLOWLIST.has(key)) {
           matchedAllowlistKeys.add(key);

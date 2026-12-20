@@ -8,8 +8,8 @@
  *               Validates the first line of the file git wrote. Exit 1 on failure.
  *   CI range:   tsx scripts/check-commit-message.ts --range <BASE>..<HEAD>
  *               Validates every subject in the range, aggregating errors.
- *   Manual title: tsx scripts/check-commit-message.ts --pr-title "<title>"
- *                 Optional single-subject check; CI accepts free-form PR titles.
+ *   PR title:   tsx scripts/check-commit-message.ts --pr-title "<title>"
+ *               Required in CI, including when the title changes.
  *
  * The local hook validates new commit subjects. CI range checks are advisory
  * and do not block merging.
@@ -17,13 +17,17 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isSkippedSubject, validateCommitSubject } from './lib/commit-message-transform';
+import { validateCommitSubject } from './lib/commit-message-transform.ts';
 
-function reportSubject(subject: string, label: string): boolean {
-  const result = validateCommitSubject(subject);
-  if (result.ok) return true;
+function reportSubject(subject: string, label: 'commit' | 'PR title'): boolean {
+  const result = validateCommitSubject(subject, label);
+  if (result.ok) {
+    return true;
+  }
   console.error(`\n✖ ${label}: ${subject}`);
-  for (const error of result.errors) console.error(`  - ${error}`);
+  for (const error of result.errors) {
+    console.error(`  - ${error}`);
+  }
   return false;
 }
 
@@ -38,8 +42,9 @@ function checkRange(range: string): number {
   const subjects = output.split('\n').filter((line) => line.trim().length > 0);
   let allValid = true;
   for (const subject of subjects) {
-    if (isSkippedSubject(subject)) continue;
-    if (!reportSubject(subject, 'commit')) allValid = false;
+    if (!reportSubject(subject, 'commit')) {
+      allValid = false;
+    }
   }
   if (allValid) {
     console.log(`[commit-lint] ${subjects.length} commit(s) OK in ${range}.`);
@@ -49,7 +54,7 @@ function checkRange(range: string): number {
   return 1;
 }
 
-function checkSingle(subject: string, label: string): number {
+function checkSingle(subject: string, label: 'commit' | 'PR title'): number {
   if (reportSubject(subject, label)) {
     console.log(`[commit-lint] ${label} OK.`);
     return 0;
@@ -58,17 +63,17 @@ function checkSingle(subject: string, label: string): number {
 }
 
 function main(): void {
-  const args = process.argv.slice(2);
+  // vp run forwards its separator. Only the first argument selects a mode,
+  // so a literal PR title like "--range" cannot change the check being run.
+  const args = process.argv.slice(process.argv[2] === '--' ? 3 : 2);
 
-  const rangeFlag = args.indexOf('--range');
-  if (rangeFlag !== -1) {
-    process.exitCode = checkRange(args[rangeFlag + 1] ?? '');
+  if (args[0] === '--range') {
+    process.exitCode = checkRange(args[1] ?? '');
     return;
   }
 
-  const prTitleFlag = args.indexOf('--pr-title');
-  if (prTitleFlag !== -1) {
-    process.exitCode = checkSingle(args[prTitleFlag + 1] ?? '', 'PR title');
+  if (args[0] === '--pr-title') {
+    process.exitCode = checkSingle(args[1] ?? '', 'PR title');
     return;
   }
 

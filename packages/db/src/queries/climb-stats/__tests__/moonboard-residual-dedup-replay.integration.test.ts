@@ -47,7 +47,9 @@ void suite(`moonboard residual dedup migration replay (${RESIDUAL_MIGRATION_TAG}
   });
 
   after(async () => {
-    if (db) await db.end();
+    if (db) {
+      await db.end();
+    }
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
       await admin.end();

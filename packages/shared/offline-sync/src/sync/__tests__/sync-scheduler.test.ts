@@ -78,6 +78,22 @@ describe('sync-scheduler', () => {
     mockPullSync.mockResolvedValue(undefined);
   });
 
+  it('forwards request correlation and durable-marker observations into each pull', async () => {
+    const getDownloadRequestContext = vi.fn(() => ({ requestId: 'request', batchId: 'batch' }));
+    const onScopeDownloadObserved = vi.fn();
+    triggerSync(mockDb, createMockQueryClient(), mockGraphqlFetch, getEnabledBoards, async () => {}, {
+      getDownloadRequestContext,
+      onScopeDownloadObserved,
+    });
+    await flush();
+    expect(mockPullSync).toHaveBeenCalledWith(
+      mockDb,
+      expect.anything(),
+      mockGraphqlFetch,
+      expect.objectContaining({ getDownloadRequestContext, onScopeDownloadObserved }),
+    );
+  });
+
   it('drains (push) before pulling (fetch) on a trigger', async () => {
     const order: string[] = [];
     const drainQueue: DrainQueue = vi.fn(async () => {
@@ -330,13 +346,12 @@ describe('sync-scheduler', () => {
     expect(firstQueue).toHaveBeenCalledTimes(1);
     expect(latestQueue).toHaveBeenCalledTimes(1);
     expect(mockPullSync).toHaveBeenCalledTimes(2);
-    expect(mockPullSync.mock.calls[1]?.[3]).toEqual(
-      expect.objectContaining({
-        enabledBoards: ['tension:11:8'],
-        snapshotSource: latestSnapshotSource,
-        onProgress: latestProgress,
-      }),
-    );
+    const latestOptions = mockPullSync.mock.calls[1][3] as NonNullable<Parameters<typeof pullSync>[3]>;
+    expect(latestOptions.enabledBoards).toEqual(['tension:11:8']);
+    expect(latestOptions.snapshotSource).toBe(latestSnapshotSource);
+    const frame = { phase: 'bootstrap' as const, currentTable: 'tension:11:8', documentsProcessed: 0 };
+    latestOptions.onProgress?.(frame);
+    expect(latestProgress).toHaveBeenCalledExactlyOnceWith(frame);
   });
 
   it('coalesces queued replacements with latest-wins semantics', async () => {
@@ -395,7 +410,9 @@ describe('sync-scheduler', () => {
     let drainCalls = 0;
     const drainQueue: DrainQueue = vi.fn(() => {
       drainCalls += 1;
-      if (drainCalls === 1) return drainGate.promise; // first run gated
+      if (drainCalls === 1) {
+        return drainGate.promise;
+      } // first run gated
       return Promise.resolve(); // follow-up succeeds
     });
 

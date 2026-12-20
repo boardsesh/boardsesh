@@ -1,3 +1,4 @@
+import { hasProductSizeEdges } from '@boardsesh/board-constants/catalog-metadata';
 // This leaf is safe in client components: it never imports the full geometry or renderer pipeline.
 export {
   getBoardImageDetailsForBoard,
@@ -18,7 +19,9 @@ export function getBoardImageDetailsForPlaylist(
   if (boardType === 'moonboard') {
     const effectiveLayoutId = layoutId ?? MOONBOARD_LAYOUTS['moonboard-2024'].id;
     const layoutEntry = Object.entries(MOONBOARD_LAYOUTS).find(([, layout]) => layout.id === effectiveLayoutId);
-    if (!layoutEntry) return null;
+    if (!layoutEntry) {
+      return null;
+    }
     const setIds = MOONBOARD_SETS[layoutEntry[0] as MoonBoardLayoutKey].map((set) => set.id);
     return getBoardImageDetailsForBoard({
       board_name: boardType,
@@ -29,9 +32,13 @@ export function getBoardImageDetailsForPlaylist(
   }
   const boardName = boardType as BoardName;
   const effectiveLayoutId = layoutId ?? Number(Object.keys(LAYOUTS[boardName] ?? {})[0]);
-  if (!effectiveLayoutId) return null;
-  const sizes = getSizesForLayoutId(boardName, effectiveLayoutId);
-  if (sizes.length === 0) return null;
+  if (!effectiveLayoutId) {
+    return null;
+  }
+  const sizes = getSizesForLayoutId(boardName, effectiveLayoutId).filter(hasProductSizeEdges);
+  if (sizes.length === 0) {
+    return null;
+  }
   const largest = sizes.reduce((best, size) =>
     (size.edgeRight - size.edgeLeft) * (size.edgeTop - size.edgeBottom) >
     (best.edgeRight - best.edgeLeft) * (best.edgeTop - best.edgeBottom)
@@ -39,7 +46,9 @@ export function getBoardImageDetailsForPlaylist(
       : best,
   );
   const sets = getSetsForLayoutAndSize(boardName, effectiveLayoutId, largest.id);
-  if (sets.length === 0) return null;
+  if (sets.length === 0) {
+    return null;
+  }
   try {
     return getBoardImageDetailsForBoard({
       board_name: boardName,

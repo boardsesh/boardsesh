@@ -2,7 +2,7 @@
 // "now playing" state anywhere in the tree without prop-drilling. Renderer-
 // agnostic — `react` only, no host components.
 
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useReducer, type ReactNode } from 'react';
 import {
   useBoardPresence,
   type BoardPresenceActions,
@@ -11,11 +11,13 @@ import {
   type BoardPresenceFeedState,
 } from './use-board-presence';
 import type { BoardPresenceClient } from './types';
-import type { BoardPresenceClimb } from '@boardsesh/shared-schema';
+import type { BoardLayersSnapshot, BoardPresenceClimb } from '@boardsesh/shared-schema';
+import { BoardHistoryRefreshContext, useRecentBoardHistory } from './use-recent-board-history';
 
 const BoardPresenceActionsContext = createContext<BoardPresenceActions | undefined>(undefined);
 const BoardPresenceCurrentContext = createContext<BoardPresenceCurrentState | undefined>(undefined);
 const BoardPresenceFeedContext = createContext<BoardPresenceFeedState | undefined>(undefined);
+const BoardPresenceLayersContext = createContext<BoardLayersSnapshot | null | undefined>(undefined);
 // Presence-only boolean: true iff a wall feed is live with a current climb. A
 // primitive, so consumers re-render only when the boolean flips (climb appears /
 // disappears), NOT on every climb-to-climb change like `BoardPresenceCurrentContext`
@@ -69,13 +71,16 @@ export function BoardPresenceProvider({
   onCatchUp?: (info: BoardPresenceCatchUpInfo) => void;
   children: ReactNode;
 }) {
-  const value = useBoardPresence(boardId, client, onCatchUp, boardUuid);
+  const [historyRefreshVersion, recheckHistory] = useReducer((revision: number) => revision + 1, 0);
+  const value = useBoardPresence(boardId, client, onCatchUp, boardUuid, recheckHistory);
+  const { history } = useRecentBoardHistory(value.history, historyRefreshVersion);
   const actions = useMemo<BoardPresenceActions>(
     () => ({
       reportClimb: value.reportClimb,
       reportClimbWithUndoTarget: value.reportClimbWithUndoTarget,
       reportDisconnect: value.reportDisconnect,
       reportClear: value.reportClear,
+      reportLayers: value.reportLayers,
       getUndoTarget: value.getUndoTarget,
       refresh: value.refresh,
     }),
@@ -84,6 +89,7 @@ export function BoardPresenceProvider({
       value.reportClimbWithUndoTarget,
       value.reportDisconnect,
       value.reportClear,
+      value.reportLayers,
       value.getUndoTarget,
       value.refresh,
     ],
@@ -112,10 +118,10 @@ export function BoardPresenceProvider({
   );
   const feed = useMemo<BoardPresenceFeedState>(
     () => ({
-      history: value.history,
+      history,
       stats: value.stats,
     }),
-    [value.history, value.stats],
+    [history, value.stats],
   );
   // Bare primitive on purpose — no useMemo. A boolean is compared by value, so
   // the context only re-renders consumers when it actually flips (not on every
@@ -141,9 +147,13 @@ export function BoardPresenceProvider({
           <BoardPresenceWallClimbContext.Provider value={wallClimb}>
             <BoardPresenceClearedClimbContext.Provider value={clearedClimbUuid}>
               <BoardPresenceFeedContext.Provider value={feed}>
-                <BoardPresenceClientContext.Provider value={clientValue}>
-                  {children}
-                </BoardPresenceClientContext.Provider>
+                <BoardPresenceLayersContext.Provider value={value.layers}>
+                  <BoardPresenceClientContext.Provider value={clientValue}>
+                    <BoardHistoryRefreshContext.Provider value={historyRefreshVersion}>
+                      {children}
+                    </BoardHistoryRefreshContext.Provider>
+                  </BoardPresenceClientContext.Provider>
+                </BoardPresenceLayersContext.Provider>
               </BoardPresenceFeedContext.Provider>
             </BoardPresenceClearedClimbContext.Provider>
           </BoardPresenceWallClimbContext.Provider>
@@ -173,6 +183,15 @@ export function useBoardPresenceFeed(): BoardPresenceFeedState {
   const context = useContext(BoardPresenceFeedContext);
   if (context === undefined) {
     throw new Error('useBoardPresenceFeed must be used within a BoardPresenceProvider');
+  }
+  return context;
+}
+
+/** Latest confirmed QuantumBoard roster without climb/history re-renders. */
+export function useBoardPresenceLayers(): BoardLayersSnapshot | null {
+  const context = useContext(BoardPresenceLayersContext);
+  if (context === undefined) {
+    throw new Error('useBoardPresenceLayers must be used within a BoardPresenceProvider');
   }
   return context;
 }
@@ -233,6 +252,7 @@ export {
   BoardPresenceActionsContext,
   BoardPresenceCurrentContext,
   BoardPresenceFeedContext,
+  BoardPresenceLayersContext,
   BoardPresenceHasClimbContext,
   BoardPresenceWallClimbContext,
   BoardPresenceClearedClimbContext,

@@ -36,6 +36,14 @@
 
 import { causeChain, messageOf } from './error-cause-walk';
 
+/** Retry like a lost writer lock, without claiming a native SQLite result code. */
+export class WriteQueueTimeoutError extends Error {
+  constructor() {
+    super('Offline write deadline expired before acquiring the writer');
+    this.name = 'WriteQueueTimeoutError';
+  }
+}
+
 /** The stable, locale-independent identifiers for write-lock contention. */
 const LOCK_MARKERS = /database is locked|database table is locked|sqlite_busy|sqlite_locked/i;
 
@@ -50,30 +58,42 @@ const LOCK_MARKERS = /database is locked|database table is locked|sqlite_busy|sq
 const BUSY_CONTROL_BYTE = String.fromCharCode(5);
 const BUSY_RESULT_CODE = new RegExp(`error code\\s*(?:${BUSY_CONTROL_BYTE}|5)\\s*:`, 'i');
 
-function isLockedLink(error: unknown): boolean {
+function isSqliteLock(error: unknown): boolean {
   const message = messageOf(error);
   if (message !== null) {
-    if (LOCK_MARKERS.test(message)) return true;
+    if (LOCK_MARKERS.test(message)) {
+      return true;
+    }
     // Secondary: the busy result code only counts when the message ALSO says
     // something about a lock. On its own it would swallow unrelated errors that
     // happen to carry an "Error code N:" prefix.
-    if (BUSY_RESULT_CODE.test(message) && /lock/i.test(message)) return true;
+    if (BUSY_RESULT_CODE.test(message) && /lock/i.test(message)) {
+      return true;
+    }
   }
 
   if (error !== null && typeof error === 'object') {
     const code = (error as { code?: unknown }).code;
-    if (typeof code === 'string' && LOCK_MARKERS.test(code)) return true;
+    if (typeof code === 'string' && LOCK_MARKERS.test(code)) {
+      return true;
+    }
   }
 
   return false;
 }
 
-/**
- * True when `error` (or anything up to three `.cause` links deep) is SQLite
- * write-lock contention rather than a broken database.
- */
+/** A writer deadline can expire in the app queue or while opening a connection. */
+export function getWriteLockSource(error: unknown): 'writer_timeout' | 'sqlite' | null {
+  const chain = causeChain(error);
+  if (chain.some((cause) => cause instanceof WriteQueueTimeoutError)) {
+    return 'writer_timeout';
+  }
+  return chain.some(isSqliteLock) ? 'sqlite' : null;
+}
+
+/** Both writer deadlines and native SQLite lock errors allow a retry. */
 export function isDatabaseLockedError(error: unknown): boolean {
-  return causeChain(error).some(isLockedLink);
+  return getWriteLockSource(error) !== null;
 }
 
 /** SQLITE_BUSY — another connection holds the lock this statement needs. */

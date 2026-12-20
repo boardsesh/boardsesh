@@ -350,8 +350,8 @@ the [storage rollback procedure](#moving-the-snapshot-bucket-to-r2).
   `v1` prefix uploads `contentEncoding: 'identity'`; the `v1-gzip` prefix (`--gzip`) uploads with
   `Content-Encoding: gzip` and records `contentEncoding: 'gzip'` in its manifest. `Content-Type` stays
   `application/x-sqlite3` either way — encoding is layered on top of type. Gzip artifacts are published in
-  parallel so the fleet can be cut over only after iOS **and** Android both prove the downloaded file is
-  decompressed on disk (see Rollout plan). No explicit `cacheControl` is passed to `uploadToS3`, so
+  parallel, and the fleet was cut over only after iOS **and** Android both proved the downloaded file is
+  decompressed on disk (see Gzip transition & cutover). No explicit `cacheControl` is passed to `uploadToS3`, so
   artifacts get the storage layer's default: `public, max-age=31536000, immutable`. Content-addressed by
   build timestamp — safe to cache forever, a new build gets a new key.
 - Grades artifacts: `<keyPrefix>/<boardType>/<layoutId>/<builtAt>-grades.db`, same `Content-Type`, always
@@ -928,6 +928,12 @@ removes what it wrote), or the purge wins and the batch reads the latch and bail
 `SnapshotWipedError` — possibly leaving committed rows, never a checkpoint — and the pull-client treats it
 as a bail-out, not a counted failure.
 
+The importer keeps its private attachment open across batches. It takes a
+[writer turn](offline-sync.md#how-interactive-writes-get-a-turn) on the published database handle
+for each exclusive transaction, including grades. A tick can therefore commit between
+batches. Retry sleeps leave the writer available. A failed batch must roll back before
+the next writer proceeds, and only acquisition failures retry within the batch.
+
 **A lost lock race is not a bad artifact.** Batching turns one lock acquisition into ~143 against writers
 that genuinely exist, so a batch that loses `BEGIN EXCLUSIVE` outright retries on a short ladder
 (250/750/2000 ms), and a lock-shaped import failure is classified `database-locked` — its **own** budget,
@@ -959,7 +965,7 @@ tonight's export cannot win a lock race either.
   refresh marker commit only after every batch. A failed batch leaves a safely replayable row prefix.
 
 `importLockMaxMs` is stamped from after `BEGIN EXCLUSIVE` succeeds, so it is a hold and never a wait; the
-wait (busy_timeout blocking plus the retry ladder's sleeps) is reported separately as `importLockWaitMs` and
+wait (writer queue, SQLite busy timeout and retry sleeps) is reported separately as `importLockWaitMs` and
 subtracted out of `importReconcileMs`/`importRowsMs`. One cost does stay inside the holds: SQLite attempts a
 WAL autocheckpoint at COMMIT and the engine leaves the 1000-page default in place, so where the single
 pre-#4310 transaction paid that once at the end, a minority of batches now pay a passive checkpoint inside
@@ -1047,8 +1053,9 @@ pre-import empty result set.
   the artifact is for are being deleted, so its bytes are worthless — but a backgrounding does not. On
   Android the process stays alive, so simply not cancelling is the whole fix there.
 
-  Whether a dead transfer counts as a free **pause** or a real transport failure is a deliberately
-  narrow test, and both halves matter:
+  A failed transfer that leaves no file while the app is still in the background counts as a
+  **pause**, regardless of cause. Once the app returns to the foreground, two conditions must
+  hold for a transfer interrupted by suspension to count as a pause.
   - the **suspension window** must still be open. It opens when the app backgrounds mid-transfer and
     **closes on the first byte delivered in the foreground** — after that the transfer demonstrably
     survived the pocket, so a later failure belongs to the network or the device. Without the closing
@@ -1056,8 +1063,11 @@ pre-import empty result set.
     drop, HTTP 500 or disk error into a free, cooldown-free 100 MB retry loop.
   - the cause must be **transport-shaped**: either `isNetworkError` (for example
     `NSURLErrorNetworkConnectionLost`, a timeout, or a `SocketException`) or iOS background
-    URLSession's exact `cannot decode raw data` response-decoding interruption. A disk-full or HTTP 500
-    is not a pause.
+    URLSession's raw-data decoding interruption. The `expo-file-system` patch (#7987) preserves
+    `NSURLErrorDomain` code `-1015` as `error.code = 'NSURLErrorCannotDecodeRawData'` on background
+    downloads. Older binaries still use known localized descriptions, including Portuguese
+    (BOARDSESH-13P). Disk-full and HTTP 500 errors reported after returning to the foreground
+    consume the ordinary failure budget.
 
   Free pauses are **bounded at three per scope** (`MAX_FREE_BACKGROUND_PAUSES`, persisted as
   `BootstrapRetryState.backgroundPauses`). The fourth is charged to the **transport** budget on its
@@ -1125,10 +1135,16 @@ pre-import empty result set.
   never the layout's. A retained artifact's size is re-verified before its sidecar is trusted, so a
   survivor the OS truncated is re-downloaded rather than ATTACHed.
 
-- **Superseded-partial sweep**: artifacts for an older `builtAt` of the same (board, layout) are deleted
-  at the **top** of `downloadSnapshotFile`, before the free-space precheck, as well as after a successful
-  download. A 271 MB stale partial used to sit in the cache until the next download succeeded — which it
-  might not, because that partial counted against the precheck the new download had to pass.
+- **Storage on restart**. Before checking free space, the downloader removes superseded builds
+  of the requested layout and any unusable copy of the requested file. A process kill can leave
+  a partial download at the same destination without a completion marker. Counting that file
+  against its replacement could block the next attempt. The layout check also accounts for
+  orphaned grades files. The engine identifies grades files in use by this cycle so that another
+  board size can reuse them safely.
+
+  A valid retained layout stays on disk even if storage is too low to import it. Its measured
+  size estimates database growth. The check also reserves space for pending grades and 32 MiB
+  for SQLite side files and filesystem rounding. These estimates cannot guarantee peak capacity.
 
 - **Per-transfer telemetry**: every transfer that moved bytes emits `Offline Artifact Transfer` with
   `strategy`, `wireBytes`, `wallMs`, `firstByteMs`, `wireKbps`, `backgroundedDuringTransfer` and friends
@@ -1219,8 +1235,8 @@ pre-import empty result set.
   `tags: { source: 'offline-sync', kind: 'snapshot-bootstrap' }`. This client does not attempt to gunzip
   the file itself — it relies on the native stack's transparent decode, and the sniff is the safety net if
   that assumption is ever wrong on a given platform/build (fresh boards fall back to the paged crawl, never
-  a crash). This is why the fleet is only pointed at the `v1-gzip` prefix after that decode is verified
-  on-device (see Rollout plan).
+  a crash). This is why the fleet was only pointed at the `v1-gzip` prefix after that decode was verified
+  on-device (see Gzip transition & cutover).
 - **Telemetry**:
   - `Offline Board Download Completed` (PostHog, `SHARED_EVENTS.OfflineBoardDownloadCompleted`) fires once
     per scope's first-download completion (climbs, stats, and grades all reached the tail), with method
@@ -1610,7 +1626,8 @@ watermark; only a verified live gzip replay boundary carries the stronger long-t
 
 The manual R2 rehearsal uses GitHub `Production` secrets `DATABASE_URL`,
 `SNAPSHOTS_R2_AWS_ENDPOINT_URL`, `SNAPSHOTS_R2_AWS_ACCESS_KEY_ID`, and
-`SNAPSHOTS_R2_AWS_SECRET_ACCESS_KEY`, with the required producer-target variable described below.
+`SNAPSHOTS_R2_AWS_SECRET_ACCESS_KEY`. It refuses to run unless the Production variable
+`SNAPSHOT_PUBLISHER_STORAGE_TARGET` is `tigris`; the worker now publishes to R2, so it stays `r2`.
 Legacy Tigris `AWS_*` credentials belong to the homelab producer's rollback configuration;
 Actions no longer consumes them. `SYNC_STABILITY_WINDOW_SECONDS` remains an optional variable
 passthrough and must match the backend's configured stability window.
@@ -1631,44 +1648,19 @@ After cutover, the mobile value is `${SNAPSHOT_PUBLIC_BASE_URL}/board-snapshots/
 
 ### Moving the snapshot bucket to R2
 
-**The R2 rehearsal, permanent worker rotation, and normal producer are verified.** The migration is a full re-export
-from the primary, not an object copy. The worker uses R2; existing shipped apps keep
-their baked Tigris base until they install the verified reader OTA. All 68 rehearsal
-and normal nightly artifacts passed the gate below. Nightly/live evidence and reader rollout
-are recorded in [the migration acceptance record](../operations/r2-migration-2026-10.md).
-No object or bucket deletion belongs in the migration. The following procedure
-documents the ordered migration gates; do not reopen a rehearsal against an active
-R2 producer.
+The snapshot bucket moved from Tigris to R2 in October 2026. The migration was a full re-export
+from the primary, not an object copy. The worker publishes to R2, and all seven mobile workflow bases point
+at `https://snapshots.boardsesh.com/board-snapshots/v1-gzip` (reader PR #5989). The ordered migration
+gates and the nightly/live evidence are in [the migration acceptance record](../operations/r2-migration-2026-10.md);
+the step-by-step rehearsal procedure is in git history. Removing Tigris data remains a separate, explicitly
+approved operation.
 
-1. Run `vp run cf:apply -- --apply` twice to create/converge the R2 bucket, `snapshots.boardsesh.com`,
-   CORS, and cache/header rules. Add bucket-scoped `SNAPSHOTS_R2_AWS_ENDPOINT_URL`,
-   `SNAPSHOTS_R2_AWS_ACCESS_KEY_ID`, `SNAPSHOTS_R2_AWS_SECRET_ACCESS_KEY` to GitHub `Production`.
-   Confirm the homelab worker still targets Tigris before setting `SNAPSHOT_PUBLISHER_STORAGE_TARGET=tigris`.
-2. Keep the existing worker running on Tigris. Prove the retired queued Actions publisher is unable to
-   start before temporarily enabling **Export Board Snapshots** and dispatching from `main` with
-   `storage_target=r2`. Unresolved legacy queue state blocks this step. The workflow captures the active
-   Tigris gzip manifest as trusted coverage before exporting all three R2 prefixes without pruning.
-   Actions has no scheduled/partial/Tigris export path. Do not bypass its producer-target gate.
-3. Require `storage:verify-snapshots` to pass every manifest, main artifact, grades artifact, and catalog
-   artifact. It compares bounded signed S3 downloads with public GETs with and without `Origin`, after
-   decoding gzip; checks stored/decoded sizes and SHA-256, SQLite integrity, table coverage, row counts,
-   exact microsecond/bigint watermarks, layout membership, deletion replay boundaries, freshness,
-   CORS, immutable caching, and a manifest cache HIT. A successful worker nightly alone is insufficient:
-   catalog failure is nonfatal on the worker, so the fresh catalog must pass independently.
-4. Immediately before live rotation, repeat the full rehearsal. Set `SNAPSHOT_PUBLISHER_STORAGE_TARGET=r2`,
-   disable Actions, and drain its queued/in-progress runs. Temporarily add this family to the backend's
-   `BATCH_FAMILIES_DISABLED`, redeploy, and wait for its queued/running/retrying ledger rows to finish.
-   Rotate the homelab vault/deploy to the complete R2 configuration above. Capture a trusted coverage file
-   and UTC start time, then enqueue a full operator nightly with `skipPrune: true`. Verify all three
-   prefixes, and exercise the live scan and filtered/gzip-only operator modes with `skipPrune: true`.
-   Restore the family's schedules only after the R2 producer is verified; leave Actions disabled.
-5. In a separate reader cutover PR, change all seven mobile workflow bases to
-   `https://snapshots.boardsesh.com/board-snapshots/v1-gzip`, both dev-database defaults to
-   `https://snapshots.boardsesh.com`, and public dataset/runbook URLs. Publish the mobile OTA only after
-   producer verification. Prove fresh iOS/Android board downloads use snapshots, and browser/dev-database
-   consumers work. Retain Tigris read access for at least 30 days after actual production reader
-   publication and compare 404/download-failure telemetry.
-   Removing its data remains a separate, explicitly approved operation.
+`storage:verify-snapshots` checks every manifest, main artifact, grades artifact, and catalog artifact on
+R2. It compares bounded signed S3 downloads with public GETs with and without `Origin`, after decoding gzip;
+checks stored/decoded sizes and SHA-256, SQLite integrity, table coverage, row counts, exact
+microsecond/bigint watermarks, layout membership, deletion replay boundaries, freshness, CORS, immutable
+caching, and a manifest cache HIT. A successful worker nightly alone is insufficient: catalog failure is
+nonfatal on the worker, so the catalog must pass independently.
 
 The verifier is read-only against storage and Postgres (it uses no database connection); its only writes
 are temporary local files, removed on completion/failure. Its signed S3 key needs only object-read access.
@@ -1679,7 +1671,7 @@ vp run storage:verify-snapshots -- --expected-manifest /tmp/snapshot-expected-ma
   --built-after 2026-10-04T00:00:00.000Z
 ```
 
-Use the named `SNAPSHOTS_*` R2 configuration above when running locally. The coverage file must come from
+Use the named `SNAPSHOTS_*` R2 configuration from [Required Production secrets](#required-production-secrets) when running locally. The coverage file must come from
 an active producer before the export, not the destination manifest under test. New layouts may be added,
 but expected layouts and grades cannot disappear; identity/gzip coverage must agree. No public manifest
 checksum/schema field is added. Download limits are 2 GiB per artifact and 5 minutes per body; metadata
@@ -1863,46 +1855,32 @@ can ever see it.
 Same 14-day prune grace as the other prefixes, and the manifest is written last, so a reader never
 sees a key that is not on S3 yet.
 
-## Rollout plan
+## Release monitoring
 
-1. **Build configuration**: confirm `EXPO_PUBLIC_SNAPSHOT_BASE_URL` is set to the R2 gzip directory URL
-   in every native build. With the env var missing, the app intentionally uses the paged crawl (see Mobile
-   wiring above).
-2. **Two pre-release manual verifications**:
-   - One real on-device bootstrap, confirmed end to end: the `ATTACH` uses a bare filesystem path (no
-     `file://` scheme — SQLite's ATTACH resolution isn't guaranteed URI-mode-safe on either platform's
-     bundled sqlite3), the artifact attaches and imports, and Sentry reports no gzip-magic-byte handled
-     error for that download (the fleet reads the gzip prefix, so decode is on the live path).
-   - Background and foreground transfers on iOS, plus foreground transfers on Android, report useful byte
-     progress and complete against the production CDN.
-3. **Release monitoring**: watch `Offline Board Download Completed` duration percentiles split by `method`
-   and the Sentry `snapshot-bootstrap` failure rate. Withdraw a bad manifest if snapshot p95 no longer
-   clearly beats paged downloads or failures jump.
+Every native build sets `EXPO_PUBLIC_SNAPSHOT_BASE_URL` to the R2 gzip directory URL. With the env var
+missing, the app intentionally uses the paged crawl (see Mobile wiring above). Watch
+`Offline Board Download Completed` duration percentiles split by `method` and the Sentry
+`snapshot-bootstrap` failure rate. Withdraw a bad manifest if snapshot p95 no longer clearly beats paged
+downloads or failures jump.
 
 ## Gzip transition & cutover
 
 Gzip cuts artifact size ~2.6× (`kilter:1` 271 MB → 103 MB, whole catalog 595 MB → 220 MB, measured
-2026-07-27), directly shrinking the download portion of `durationMs`. It shipped in stages so the live
-fleet was never regressed while transparent decode was unverified:
+2026-07-27), directly shrinking the download portion of `durationMs`. The cutover shipped after
+transparent decode was verified on an Android emulator and on iOS 26.5.2 through an OTA preview. The nightly
+publishes both `board-snapshots/v1` (identity) and `board-snapshots/v1-gzip` (`--gzip`), one manifest
+each, and `EXPO_PUBLIC_SNAPSHOT_BASE_URL` points at `.../board-snapshots/v1-gzip` in **all seven** mobile
+fingerprint workflows: `mobile-ota-production.yml`, `ios-testflight-rn.yml`, `android-apk-rn.yml`,
+`mobile-ota-check.yml`, `mobile-ota-preview.yml`, `mobile-ota-backport.yml`, `mobile-store-draft.yml`.
+They must move together: `scripts/mobile-ci-env-parity.test.ts` requires the var byte-identical across them
+(a single-workflow change fails CI, and the `pr-<number>` preview branch bakes the same env as
+production, so there is no "preview-only" pointer). It's a bundle-only var, so a change rides the
+production OTA rather than a native release; any straggler where decode fails degrades to the paged
+crawl, never a crash.
 
-1. **Dual-publish — shipped.** The nightly publishes both `board-snapshots/v1` (identity) and
-   `board-snapshots/v1-gzip` (`--gzip`), one manifest each, ~80s apart in the same run.
-2. **Transparent decode validated on-device, iOS + Android — done.** Android: the real `downloadArtifact`
-   path on an emulator (OkHttp) inflated the artifact to a decoded SQLite file, no
-   `SnapshotPermanentMissError`. iOS 26.5.2: via the `pr-3816` gzip OTA preview — fresh downloads took the
-   snapshot path and Sentry reported no `kind: 'snapshot-bootstrap'` "arrived still gzip-compressed".
-3. **Cutover — shipped.** `EXPO_PUBLIC_SNAPSHOT_BASE_URL` points at `.../board-snapshots/v1-gzip` in **all
-   seven** mobile fingerprint workflows — `mobile-ota-production.yml`, `ios-testflight-rn.yml`,
-   `android-apk-rn.yml`, `mobile-ota-check.yml`, `mobile-ota-preview.yml`, `mobile-ota-backport.yml`,
-   `mobile-store-draft.yml`. They
-   must move together: `scripts/mobile-ci-env-parity.test.ts` requires the var byte-identical across them
-   (a single-workflow change fails CI, and the `pr-<number>` preview branch bakes the same env as
-   production, so there is no "preview-only" pointer). It's a bundle-only var, so the cutover rode the
-   production OTA rather than a native release; any straggler where decode fails degrades to the paged
-   crawl, never a crash.
-4. **Retention.** Keep the identity pass and `board-snapshots/v1` artifacts and
-   manifest available for rollback. Public dataset consumers use `v1-gzip`.
-   Removing the identity prefix or legacy Tigris data requires separate explicit approval.
+**Retention.** Keep the identity pass and `board-snapshots/v1` artifacts and manifest available for
+rollback. Public dataset consumers use `v1-gzip`. Removing the identity prefix or legacy Tigris data
+requires separate explicit approval.
 
 **Rollback**: point the seven workflows back at `v1` (identity is still published nightly) — a one-commit
 revert, no export change needed.
@@ -1945,6 +1923,23 @@ copies cannot be recalled from third-party consumers. Storage deletion requires
 operator authorization; code deployment alone does not complete this rollout gate.
 Policy reads use the primary database. Replicas must not make privacy decisions
 unless a verified replication watermark proves the latest revocation is visible.
+
+The read-only release verifier (`scripts/verify-board-snapshots.ts`) requires
+`privacyVersion: 1` on every current layout and grades entry, independently of
+the trusted pre-export manifest used only for coverage. Its separate coverage
+parser accepts historical format 1 and current format 2, retaining only layout
+identifiers and whether a grades artifact is expected. Old URLs are never used;
+downloaded current manifests still require format 2. It checks the existing
+format-2 SQLite metadata and rejects authored or draft climbs even when their
+row counts and watermarks match. Stats and grades must reference their verified
+layout's climb set. The separate format-1 catalogue is checked for excluded spray
+rows and forbidden beta association columns using the shared export contract.
+Where password columns are present, they must contain NULL or the shared
+redaction marker, never a credential.
+These artifact checks cannot reconstruct source-only provenance such as
+`is_boardsesh_authored` or a beta row's removed ownership columns. They do not
+verify historical-object withdrawal, installed readers, or production audience
+policies; those remain separate release gates.
 
 
 ### One-time snapshot supplementation (#6653)

@@ -45,7 +45,9 @@ async function extractDeepLink(response: Response): Promise<string> {
   const html = await response.text();
   // Match the JSON.stringify'd URL in: window.location.href="..."
   const match = html.match(/window\.location\.href=(".*?")/);
-  if (!match) throw new Error('No deep link found in response body');
+  if (!match) {
+    throw new Error('No deep link found in response body');
+  }
   return JSON.parse(match[1]) as string;
 }
 
@@ -206,6 +208,15 @@ describe('GET /api/auth/native/callback', () => {
       const attemptId = 'a'.repeat(32);
       const marker = issueNativeOAuthAttempt({ attemptId, provider: 'apple' });
       vi.advanceTimersByTime(1);
+      const resolveSignedInAt = () => {
+        if (mismatch === 'old-session') {
+          return 2 as const;
+        }
+        if (mismatch === 'same-millisecond-session') {
+          return 1 as const;
+        }
+        return 0 as const;
+      };
       mockedGetServerSession.mockResolvedValue({
         user: { id: userId },
         authSessionId: 'login-1',
@@ -213,7 +224,7 @@ describe('GET /api/auth/native/callback', () => {
         nativeOAuthCreationProof: {
           authSessionId: mismatch === 'wrong-session' ? 'old-login' : 'login-1',
           provider: mismatch === 'wrong-provider' ? 'google' : 'apple',
-          signedInAt: Date.now() - (mismatch === 'old-session' ? 2 : mismatch === 'same-millisecond-session' ? 1 : 0),
+          signedInAt: Date.now() - resolveSignedInAt(),
           accountCreation: { userId, accountCreated: true, provider: 'apple', createdAt: '2026-10-10T00:00:00.000Z' },
         },
       });

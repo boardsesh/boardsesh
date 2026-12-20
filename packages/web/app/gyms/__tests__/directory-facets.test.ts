@@ -225,7 +225,7 @@ describe('paginationWindow', () => {
 });
 
 describe('the filterable board-type vocabulary', () => {
-  it('covers the eight catalogue boards and excludes spray', () => {
+  it('covers the nine catalogue boards and excludes spray', () => {
     // A spray wall is one climber's own wall, not a board model a gym is found
     // by, so it must never become a `?boardType=` value or a directory facet —
     // even though it has a `BOARD_TYPE_LABELS` row for the places that DO name
@@ -235,6 +235,7 @@ describe('the filterable board-type vocabulary', () => {
       'grasshopper',
       'kilter',
       'moonboard',
+      'quantum',
       'soill',
       'tension',
       'touchstone',
@@ -245,6 +246,14 @@ describe('the filterable board-type vocabulary', () => {
 
   it('drops spray from a requested boardType filter', () => {
     expect(parseDirectoryQuery('all', { boardType: 'spray' }).boardTypes).toEqual([]);
+  });
+
+  it('retains Quantum in a requested boardType filter only after rollout', () => {
+    expect(parseDirectoryQuery('all', { boardType: 'quantum' }).boardTypes).toEqual([]);
+    expect(parseDirectoryQuery('all', { boardType: ' QuAnTuM ', layout: '9101' }).boardTypes).toEqual([]);
+    expect(parseDirectoryQuery('all', { boardType: 'quantum' }, { 'quantum-board': true }).boardTypes).toEqual([
+      'quantum',
+    ]);
   });
 });
 
@@ -379,5 +388,19 @@ describe('Codex review follow-ups', () => {
     expect(isSearchApplication('all', parseDirectoryQuery('all', { boards: '2plus' }))).toBe(true);
     expect(isSearchApplication('kilter', parseDirectoryQuery('kilter', { boards: '2plus' }))).toBe(true);
     expect(isSearchApplication('kilter', parseDirectoryQuery('kilter', {}))).toBe(false);
+  });
+});
+
+describe('claim mode', () => {
+  it('reads only the exact ?claim=1, and leaves it off otherwise', () => {
+    expect(parseDirectoryQuery('all', { claim: '1' }).claimMode).toBe(true);
+    expect(parseDirectoryQuery('all', { claim: ['1', '1'] }).claimMode).toBeUndefined();
+    expect(parseDirectoryQuery('all', {}).claimMode).toBeUndefined();
+  });
+
+  it('keeps claim mode through a page turn and a facet switch', () => {
+    const query = parseDirectoryQuery('all', { claim: '1', q: 'crux' });
+    expect(buildDirectoryHref('all', query, 2)).toBe('/gyms?q=crux&page=2&claim=1');
+    expect(buildFacetSwitchHref('kilter', query)).toBe('/gyms/kilter?q=crux&claim=1');
   });
 });

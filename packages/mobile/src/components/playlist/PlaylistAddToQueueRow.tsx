@@ -92,6 +92,15 @@ type PlacementRowProps = {
 
 function PlacementRow({ title, subtitle, icon, onPress, isPending, isBlocked, showSeparator }: PlacementRowProps) {
   const { systemColors } = useTheme();
+  const resolveAccessibilityState = () => {
+    if (isPending) {
+      return BUSY_STATE;
+    }
+    if (isBlocked) {
+      return DISABLED_STATE;
+    }
+    return undefined;
+  };
   return (
     <ListRow
       title={title}
@@ -109,12 +118,12 @@ function PlacementRow({ title, subtitle, icon, onPress, isPending, isBlocked, sh
       }
       showChevron={false}
       showSeparator={showSeparator}
-      // `ListRow` has no `disabled` prop, so a tap while an add is in flight is
-      // swallowed here. The hook guards re-entrancy too; this keeps the haptic
-      // from firing on a tap that does nothing.
+      // A tap while an add is in flight is swallowed here. The hook guards
+      // re-entrancy too; this keeps the haptic from firing on a tap that does
+      // nothing. (`ListRow`'s `disabled` prop does the same in one place.)
       onPress={isBlocked ? noop : onPress}
       haptic={!isBlocked}
-      accessibilityState={isPending ? BUSY_STATE : isBlocked ? DISABLED_STATE : undefined}
+      accessibilityState={resolveAccessibilityState()}
       accessibilityLabel={title}
       accessibilityHint={subtitle}
     />

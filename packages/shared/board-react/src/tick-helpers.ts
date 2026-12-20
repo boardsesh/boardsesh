@@ -1,3 +1,4 @@
+import type { TickReportingTimeInput } from '@boardsesh/shared-schema';
 import type { LogbookEntry, TickStatus } from './logbook-keys';
 
 // Options for saving a tick. `quality` / `difficulty` accept `null` so call
@@ -15,6 +16,7 @@ export type SaveTickOptions = {
   isBenchmark: boolean;
   comment: string;
   climbedAt: string;
+  reportingTime?: TickReportingTimeInput;
   sessionId?: string;
   layoutId?: number;
   /**
@@ -74,7 +76,9 @@ export function applySavedTickToLogbook(
 
   let replaced = false;
   const next = existing.map((entry) => {
-    if (entry.uuid !== tempUuid) return entry;
+    if (entry.uuid !== tempUuid) {
+      return entry;
+    }
     replaced = true;
     return savedEntry;
   });
@@ -82,7 +86,9 @@ export function applySavedTickToLogbook(
   if (replaced) {
     const seen = new Set<string>();
     return next.filter((entry) => {
-      if (seen.has(entry.uuid)) return false;
+      if (seen.has(entry.uuid)) {
+        return false;
+      }
       seen.add(entry.uuid);
       return true;
     });

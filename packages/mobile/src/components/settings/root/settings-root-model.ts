@@ -20,7 +20,7 @@ import {
  */
 export const SETTINGS_ROOT_ORDER = [
   { key: 'app', pages: ['general', 'privacy', 'account', 'integrations'] },
-  { key: 'climbing', pages: ['board', 'climbs', 'home', 'timers'] },
+  { key: 'climbing', pages: ['board', 'climbs', 'home', 'discover', 'timers'] },
   { key: 'testing', pages: ['earlyAccess', 'developer'] },
 ] as const satisfies readonly { key: string; pages: readonly SettingsRootPage[] }[];
 
@@ -68,12 +68,16 @@ export function buildSettingsRootModel(input: SettingsRootModelInput): MoreFormM
 
   // First, and only when writes are stuck failing, so it is noticed when it
   // matters and invisible otherwise.
-  if (syncIssues) sections.push(buildSyncIssuesSection(t, syncIssues));
+  if (syncIssues) {
+    sections.push(buildSyncIssuesSection(t, syncIssues));
+  }
 
   for (const group of SETTINGS_ROOT_ORDER) {
     const pages: readonly SettingsRootPage[] = group.pages;
     const rows = pages.filter(isVisible).map(pageRow);
-    if (rows.length > 0) sections.push({ key: group.key, rows });
+    if (rows.length > 0) {
+      sections.push({ key: group.key, rows });
+    }
   }
 
   return { sections };

@@ -1,5 +1,8 @@
 /// <reference types="node" />
 
+// The PR title check runs on bare Node without installing the monorepo.
+import { linesOutsideFences } from '../../packages/shared/pr-body/src/sections.ts';
+
 /**
  * Pure Conventional Commit parsing + validation, no I/O. Hand-rolled (no
  * @commitlint/* dep) to match this repo's minimal-dependency convention and so
@@ -52,6 +55,25 @@ export const ALLOWED_SCOPES = [
   'screenshot',
   'fastlane',
   'board-presence',
+  'ble',
+  'ble-core',
+  'ble-protocol',
+  'aurora-ble-protocol',
+  'kilter-ble-protocol',
+  'moonboard-ble-protocol',
+  'quantum-ble-protocol',
+  'wled-ble-protocol',
+  'woods-ble-protocol',
+  'mcp',
+  'npm',
+  'release',
+  'changelog',
+  'ota',
+  'deploy',
+  'partners',
+  'email',
+  'og',
+  'spray-wall-geometry',
 ] as const;
 
 // The longest subject we accept. Conventional-changelog's default is 100; keep
@@ -69,19 +91,24 @@ export type ParsedConventional = {
 // groups: 1=type, 2=scope (without parens), 3=breaking marker, 4=description.
 const CONVENTIONAL_PATTERN = /^([a-z]+)(?:\(([^)]+)\))?(!)?:[ ](.+)$/;
 
+export function isBreakingFooter(line: string): boolean {
+  return /^BREAKING[ -]CHANGE:\s+\S/.test(line);
+}
+
 /**
- * Parses a single commit subject (the first line) into its Conventional Commit
- * parts. Returns null when the subject doesn't match the `type: description`
- * shape at all (callers decide whether that's an error or a skip).
+ * Parse a subject or PR title. When supplied, scan the body for explicit
+ * breaking-change trailers, ignoring examples in code fences and HTML comments.
  */
-export function parseConventional(subject: string): ParsedConventional | null {
+export function parseConventional(subject: string, body?: string | null): ParsedConventional | null {
   const match = CONVENTIONAL_PATTERN.exec(subject.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, type, scope, breaking, description] = match;
   return {
     type,
     scope: scope ?? null,
-    breaking: breaking === '!',
+    breaking: breaking === '!' || (!!body && linesOutsideFences(body).some(isBreakingFooter)),
     description,
   };
 }
@@ -102,13 +129,13 @@ export type CommitValidation = { ok: boolean; errors: string[] };
  * Validates a commit subject against the Conventional Commit rules. Skipped
  * subjects (merge/revert/autosquash) are reported as valid with no errors.
  */
-export function validateCommitSubject(subject: string): CommitValidation {
+export function validateCommitSubject(subject: string, kind: 'commit' | 'PR title' = 'commit'): CommitValidation {
   const trimmed = subject.trim();
 
   if (!trimmed) {
     return { ok: false, errors: ['Commit subject is empty.'] };
   }
-  if (isSkippedSubject(trimmed)) {
+  if (kind === 'commit' && isSkippedSubject(trimmed)) {
     return { ok: true, errors: [] };
   }
 

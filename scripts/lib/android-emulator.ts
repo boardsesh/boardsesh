@@ -7,11 +7,11 @@
  * many shots without rebooting.
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, openSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { commandExists, runCapture, runInherit, sleepSeconds } from './exec';
+import { commandExists, runCapture, sleepSeconds } from './exec';
 import { SYSTEM_IMAGE, adbPath, avdmanagerPath, emulatorPath, resolveAndroidHome } from './android-sdk';
 
 const LOG = '[android-emulator]';
@@ -26,33 +26,38 @@ export const EMULATOR_SERIAL = `emulator-${EMULATOR_PORT}`;
 
 export function avdExists(name: string, env: NodeJS.ProcessEnv): boolean {
   const result = runCapture(avdmanagerPath(resolveAndroidHome()), ['list', 'avd', '-c'], { env });
-  if (result.status !== 0) return false;
+  if (result.status !== 0) {
+    return false;
+  }
   return result.stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
     .includes(name);
 }
 
-export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME): void {
-  if (avdExists(name, env)) return;
+export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME, image = SYSTEM_IMAGE): void {
+  if (avdExists(name, env)) {
+    return;
+  }
   const home = resolveAndroidHome();
-  console.log(`${LOG} Creating AVD ${name} (${SYSTEM_IMAGE}, ${AVD_DEVICE_PROFILE})...`);
-  // `echo no` declines the "create a custom hardware profile?" prompt.
-  const status = runInherit(
-    'sh',
-    [
-      '-c',
-      `echo no | "${avdmanagerPath(home)}" create avd -n "${name}" -k "${SYSTEM_IMAGE}" -d ${AVD_DEVICE_PROFILE} --force`,
-    ],
-    { env },
+  console.log(`${LOG} Creating AVD ${name} (${image}, ${AVD_DEVICE_PROFILE})...`);
+  // Decline the "create a custom hardware profile?" prompt.
+  const { status } = spawnSync(
+    avdmanagerPath(home),
+    ['create', 'avd', '-n', name, '-k', image, '-d', AVD_DEVICE_PROFILE],
+    { env, input: 'no\n', stdio: ['pipe', 'inherit', 'inherit'] },
   );
-  if (status !== 0) throw new Error(`Failed to create AVD ${name}`);
+  if (status !== 0) {
+    throw new Error(`Failed to create AVD ${name}`);
+  }
 }
 
 /** Serial of the first ready `emulator-*` device, or null. */
 export function resolveRunningEmulator(env: NodeJS.ProcessEnv): string | null {
   const result = runCapture(adbPath(resolveAndroidHome()), ['devices'], { env });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   const serial = result.stdout
     .split(/\r?\n/)
     .slice(1)
@@ -64,7 +69,8 @@ export function resolveRunningEmulator(env: NodeJS.ProcessEnv): string | null {
 
 function waitForBoot(serial: string, env: NodeJS.ProcessEnv, timeoutSeconds = 300): boolean {
   const adb = adbPath(resolveAndroidHome());
-  runCapture(adb, ['-s', serial, 'wait-for-device'], { env });
+  // Poll even before adb sees the device. wait-for-device has no deadline
+  // when a new emulator fails to start.
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     const booted = runCapture(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], { env });
@@ -80,6 +86,8 @@ function waitForBoot(serial: string, env: NodeJS.ProcessEnv, timeoutSeconds = 30
 }
 
 export interface BootOptions {
+  /** Select the CPU architecture when creating a fresh AVD. */
+  systemImage?: string;
   /** Reuse an already-running emulator instead of booting a new one (default true). */
   reuse?: boolean;
   /** Boot with `-no-window` (default true). */
@@ -107,13 +115,14 @@ export function bootEmulator(env: NodeJS.ProcessEnv, options: BootOptions = {}):
     const running = resolveRunningEmulator(env);
     if (running) {
       console.log(`${LOG} Reusing running emulator ${running}.`);
-      if (!waitForBoot(running, env, bootTimeoutSeconds()))
+      if (!waitForBoot(running, env, bootTimeoutSeconds())) {
         throw new Error(`Emulator ${running} did not finish booting`);
+      }
       return running;
     }
   }
 
-  ensureAvd(env, avdName);
+  ensureAvd(env, avdName, options.systemImage);
   mkdirSync(BOARDSESH_DIR, { recursive: true });
   const logFd = openSync(EMULATOR_LOG, 'w');
 
@@ -137,9 +146,13 @@ export function bootEmulator(env: NodeJS.ProcessEnv, options: BootOptions = {}):
     'UTC',
   ];
   args.push('-gpu', gpu, '-accel', 'auto');
-  if (headless) args.push('-no-window');
+  if (headless) {
+    args.push('-no-window');
+  }
   const extra = (process.env.BOARDSESH_EMULATOR_EXTRA_ARGS ?? '').trim();
-  if (extra) args.push(...extra.split(/\s+/));
+  if (extra) {
+    args.push(...extra.split(/\s+/));
+  }
 
   // Headless swiftshader's GL context is steadier under a virtual X server; wrap
   // with xvfb-run when there's no display and it's available.

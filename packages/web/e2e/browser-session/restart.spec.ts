@@ -1,4 +1,4 @@
-import { WS_HOST, WWW_ORIGIN } from './stack';
+import { WWW_ORIGIN } from './stack';
 import { readViewer, signInOnWww } from './helpers';
 import { expect, test } from './fixtures';
 
@@ -8,9 +8,9 @@ import { expect, test } from './fixtures';
  * session stay. The Phase B rollback spec uses it to flip AUTH_BROWSER_SESSION_MODE
  * between `legacy` and `better-auth` inside one run.
  *
- * Restarted with an innocuous change: the backend reports RAILWAY_DEPLOYMENT_ID
- * on /health/db and does nothing else with it, so the report shows the new
- * process is the one answering.
+ * The backend reports RAILWAY_DEPLOYMENT_ID on /health/db, so the report shows
+ * the new process is the one answering. Set it on the backend only: www's
+ * local-only OIDC stand-ins refuse to boot with any hosted-deployment marker.
  */
 
 test.skip(
@@ -22,20 +22,26 @@ test.describe.configure({ timeout: 600_000 });
 
 test('the signed-in session survives a restart of both servers with a changed environment', async ({
   page,
-  context,
+  stack,
   accountA,
   restartStack,
 }) => {
-  const deploymentId = async () =>
-    ((await (await context.request.get(`https://${WS_HOST}/health/db`)).json()) as { deploymentId: string })
-      .deploymentId;
+  const deploymentId = async () => {
+    const response = await fetch(`http://127.0.0.1:${stack.backendPort}/health/db`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+    expect(response.status, 'backend /health/db').toBe(200);
+    const health = (await response.json()) as { deploymentId: string };
+    return health.deploymentId;
+  };
 
   await signInOnWww(page, accountA);
   const before = await readViewer(page);
   expect(before.userId).toBe(accountA.userId);
-  expect(await deploymentId()).not.toBe('browser-session-restart-1');
+  expect(await deploymentId()).toBe('unknown');
 
-  await restartStack({ env: { RAILWAY_DEPLOYMENT_ID: 'browser-session-restart-1' } });
+  await restartStack({ backendEnv: { RAILWAY_DEPLOYMENT_ID: 'browser-session-restart-1' } });
 
   expect(await deploymentId()).toBe('browser-session-restart-1');
   // Same browser context, same cookie: the new www process decodes it with the run's secret.

@@ -16,10 +16,19 @@ export type GpuParityMode = 'compare' | 'rust' | 'metal';
 /** Bounded deep-link inputs for repeatable simulator/device capture. */
 export function gpuParityParameters(params: Record<string, string | string[] | undefined>) {
   const mode: GpuParityMode = params.mode === 'rust' || params.mode === 'metal' ? params.mode : 'compare';
+  const resolveResolution = () => {
+    if (params.resolution === '512') {
+      return 512 as const;
+    }
+    if (params.resolution === '1024') {
+      return 1024 as const;
+    }
+    return GPU_PARITY_OUTPUT_WIDTH;
+  };
   return {
     enabled: params.gpu === '1',
     sample: typeof params.sample === 'string' && /^[0-4]$/.test(params.sample) ? Number(params.sample) : 0,
-    resolution: params.resolution === '512' ? 512 : params.resolution === '1024' ? 1024 : GPU_PARITY_OUTPUT_WIDTH,
+    resolution: resolveResolution(),
     mode,
     verify: params.verify === '1',
   };
@@ -29,7 +38,9 @@ export type GpuParityFixture = { name: string; frames: string; holdCount: number
 
 /** Deterministic diagnostic climbs on real placements, never saved to the account. */
 export function buildGpuParityFixtures(holds: readonly HoldPlacement[]): GpuParityFixture[] {
-  if (holds.length < 30) throw new Error('The parity board needs at least 30 real holds.');
+  if (holds.length < 30) {
+    throw new Error('The parity board needs at least 30 real holds.');
+  }
   const ordered = [...holds].sort(
     (first, second) => first.cy - second.cy || first.cx - second.cx || first.id - second.id,
   );

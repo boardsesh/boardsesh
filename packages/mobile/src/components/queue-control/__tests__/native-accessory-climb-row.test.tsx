@@ -12,8 +12,9 @@ vi.mock('../../PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
+import { renderWithQueryClient as render } from './test-query-client';
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode, type CSSProperties } from 'react';
 import type { Climb, ClimbQueueItem } from '@boardsesh/queue';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
@@ -88,7 +89,9 @@ const boardRender = vi.hoisted(() => ({
 }));
 
 function styleDataValue(styleValue: unknown): string {
-  if (styleValue == null) return '';
+  if (styleValue == null) {
+    return '';
+  }
   if (typeof styleValue === 'string' || typeof styleValue === 'number' || typeof styleValue === 'boolean') {
     return String(styleValue);
   }
@@ -204,7 +207,9 @@ vi.mock('react-native', () => ({
           : '',
         // Keep the real callback attached to this mounted host for resize tests.
         ref: (host: HTMLDivElement | null) => {
-          if (host && onLayout) layout.callbacks.set(host, onLayout);
+          if (host && onLayout) {
+            layout.callbacks.set(host, onLayout);
+          }
         },
       },
       children,
@@ -857,8 +862,11 @@ describe('NativeAccessoryClimbRow', () => {
       (boardState) => {
         miniPlayer.verticalTabBar = true;
         layout.width = 290;
-        if (boardState === 'unbound') connection.state.bluetooth = null;
-        else connection.state.inAppBoardConnection = boardState;
+        if (boardState === 'unbound') {
+          connection.state.bluetooth = null;
+        } else {
+          connection.state.inAppBoardConnection = boardState;
+        }
         const { container } = renderRow('regular');
         const tick = container.querySelector('[data-tick="true"]');
         const tickSlot = tick?.parentElement;
@@ -988,11 +996,10 @@ describe('NativeAccessoryClimbRow', () => {
       },
     );
 
-    // `AccessoryPlacement` is UIKit's platter placement and is sent only from the
-    // platter: a tap on the Material card must keep reading as a JS-bar tap.
-    it('sends no analytics placement from the bulb or the tick on the Material card', () => {
-      const climb = queue.state.currentClimbQueueItem?.climb as Climb;
-      const { container } = render(<NativeAccessoryClimbRow climb={climb} placement="regular" host="materialCard" />);
+    it.each(['materialCard', 'classicAccessory'] as const)('omits UIKit placement for %s taps', (host) => {
+      layout.width = 305; // The iPhone row beside Return to Session.
+      const { container } = render(<NativeAccessoryClimbRow climb={makeClimb()} placement="regular" host={host} />);
+      expect(getMeasuredMiniPlayerBar()?.rowWidth).toBe(host === 'classicAccessory' ? 305 : 386);
       expect(container.querySelector('[data-board-control]')?.getAttribute('data-placement')).toBe('');
       expect(container.querySelector('[data-tick="true"]')?.getAttribute('data-placement')).toBe('');
     });

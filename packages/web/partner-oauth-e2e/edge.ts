@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
+import { errorMonitor, once } from 'node:events';
 import {
   createServer as createHttpServer,
   request as httpRequest,
@@ -11,6 +11,8 @@ import {
 import { createServer as createHttpsServer, request as httpsRequest, type Server as HttpsServer } from 'node:https';
 import { connect, type AddressInfo, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
+import type { ProfileRequestMetadata } from '../e2e/browser-session/owned-profile-identity';
+import type { ProfileResponseLease } from '../e2e/browser-session/owned-profile-holds';
 
 /**
  * A stand-in for Cloudflare and Railway in front of www and the backend.
@@ -30,6 +32,27 @@ import type { Duplex } from 'node:stream';
 /** Documentation addresses (RFC 5737), never routed: one for the climber's browser, one for the app's server. */
 export const BROWSER_CLIENT_ADDRESS = '198.51.100.7';
 export const APP_SERVER_CLIENT_ADDRESS = '203.0.113.9';
+
+/** Private harness tag; never forwarded to an application or reflected in a response. */
+export const OWNED_CONTROLLER_HOLD_HEADER = 'x-boardsesh-e2e-owned-controller-hold';
+
+export type EdgeOwnedResponseFailure =
+  | 'request-aborted'
+  | 'response-closed'
+  | 'response-error'
+  | 'upstream-error'
+  | 'upstream-response-error';
+
+export type EdgeOwnedRequestReservation =
+  | { accepted: false }
+  | {
+      accepted: true;
+      response: {
+        answered(status: number): Promise<void>;
+        failed(failure: EdgeOwnedResponseFailure): void;
+        finished(): void;
+      };
+    };
 
 /** Hop-by-hop and forwarding headers the edge never passes on as the client sent them. */
 const DROPPED_REQUEST_HEADERS = new Set([
@@ -75,6 +98,13 @@ export interface EdgeOptions {
    * spec uses it to deliver a login's reply after a later one.
    */
   holdResponse?: (request: EdgeRequestObservation) => Promise<void> | undefined;
+  /** Reserves a tagged request on arrival, before any upstream request exists. */
+  reserveOwnedRequest?: (
+    request: EdgeRequestObservation,
+    tag: string | string[] | undefined,
+  ) => EdgeOwnedRequestReservation | undefined;
+  /** Observation-only selector. Requests keep their original transport and headers. */
+  reserveOwnedProfileRequest?: (request: ProfileRequestMetadata) => ProfileResponseLease | undefined;
 }
 
 /** What the edge knows of a request when its response comes back. */
@@ -150,8 +180,12 @@ function forwardedHeaders(
 ): OutgoingHttpHeaders {
   const forwarded: OutgoingHttpHeaders = {};
   for (const [name, headerValue] of Object.entries(headers)) {
-    if (headerValue === undefined) continue;
-    if (DROPPED_REQUEST_HEADERS.has(name) && !keep.has(name)) continue;
+    if (headerValue === undefined) {
+      continue;
+    }
+    if (DROPPED_REQUEST_HEADERS.has(name) && !keep.has(name)) {
+      continue;
+    }
     forwarded[name] = headerValue;
   }
   forwarded['x-forwarded-for'] = clientAddress;
@@ -175,6 +209,7 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
   server.headersTimeout = 125_000;
   // Next's dev server keeps a WebSocket open for hot reload; pass upgrades straight through.
   server.on('upgrade', (incoming: IncomingMessage, clientSocket: Duplex, head: Buffer) => {
+    delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
     const hostname = hostnameOf(incoming.headers.host);
     const port = options.upstreams[hostname];
     if (!port) {
@@ -185,10 +220,14 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
       const headers = forwardedHeaders(incoming.headers, hostname, clientAddress, new Set(['connection', 'upgrade']));
       const lines = [`${incoming.method} ${incoming.url} HTTP/1.1`];
       for (const [name, headerValue] of Object.entries(headers)) {
-        for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) lines.push(`${name}: ${single}`);
+        for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) {
+          lines.push(`${name}: ${single}`);
+        }
       }
       upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length > 0) upstream.write(head);
+      if (head.length > 0) {
+        upstream.write(head);
+      }
       upstream.pipe(clientSocket);
       clientSocket.pipe(upstream);
     });
@@ -208,6 +247,8 @@ function isRefused(options: EdgeOptions, hostname: string, url: string | undefin
 }
 
 function forward(options: EdgeOptions, clientAddress: string, incoming: IncomingMessage, outgoing: ServerResponse) {
+  const ownedTag = incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
+  delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   const hostname = hostnameOf(incoming.headers.host);
   const port = options.upstreams[hostname];
   if (!port) {
@@ -221,6 +262,58 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     outgoing.end('Refused by the test edge: this path would leave the machine.');
     return;
   }
+  const observation = {
+    host: hostname,
+    method: incoming.method ?? 'GET',
+    path: (incoming.url ?? '/').split('?')[0],
+  };
+  const reservation = options.reserveOwnedRequest?.(observation, ownedTag);
+  if (ownedTag !== undefined && !reservation?.accepted) {
+    incoming.resume();
+    outgoing.writeHead(409, { 'content-type': 'text/plain' });
+    outgoing.end('The owned test request was refused.');
+    return;
+  }
+  const owned = reservation?.accepted ? reservation.response : undefined;
+  const singleHeader = (name: string) => {
+    const header = incoming.headers[name];
+    return typeof header === 'string' ? header : undefined;
+  };
+  const profileOwned = options.reserveOwnedProfileRequest?.({
+    method: incoming.method ?? 'GET',
+    url: `https://${hostname}${incoming.url ?? '/'}`,
+    origin: singleHeader('origin'),
+    contentType: singleHeader('content-type'),
+    authorization: singleHeader('authorization'),
+    contentEncoding: singleHeader('content-encoding'),
+  });
+  if (owned) {
+    incoming.once('aborted', () => owned.failed('request-aborted'));
+    outgoing.once('finish', () => owned.finished());
+    outgoing.once('close', () => {
+      if (!outgoing.writableFinished) {
+        owned.failed('response-closed');
+      }
+    });
+    outgoing.once(errorMonitor, () => owned.failed('response-error'));
+  }
+  if (profileOwned) {
+    profileOwned.started();
+    // Tee original encoded upload bytes; never reconstruct/replay the request.
+    // Install both upload and response ownership BEFORE constructing upstream.
+    incoming.on('data', (chunk: Buffer) => profileOwned.requestBytes(chunk));
+    incoming.once('end', () => profileOwned.requestEnded());
+    incoming.once('aborted', () => profileOwned.failed('request-aborted'));
+    incoming.once(errorMonitor, () => profileOwned.failed('request-aborted'));
+    outgoing.once('finish', () => profileOwned.finished());
+    outgoing.once('close', () => {
+      profileOwned.closed('browser');
+      if (!outgoing.writableFinished) {
+        profileOwned.failed('response-closed');
+      }
+    });
+    outgoing.once(errorMonitor, () => profileOwned.failed('response-error'));
+  }
   const upstream = httpRequest(
     {
       host: '127.0.0.1',
@@ -231,19 +324,157 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
       agent: false,
     },
     (response) => {
-      void relay(response);
+      if (profileOwned) {
+        profileOwned.trackResponse(relayProfile(response, profileOwned));
+      } else {
+        void relay(response);
+      }
     },
   );
-  async function relay(response: IncomingMessage) {
-    const held = options.holdResponse?.({
-      host: hostname,
-      method: incoming.method ?? 'GET',
-      path: (incoming.url ?? '/').split('?')[0],
+  if (profileOwned) {
+    const cancel = () => {
+      upstream.destroy();
+      outgoing.destroy();
+    };
+    profileOwned.signal.addEventListener('abort', cancel, { once: true });
+    outgoing.once('close', () => profileOwned.signal.removeEventListener('abort', cancel));
+    if (profileOwned.signal.aborted) {
+      cancel();
+    }
+  }
+  async function relayProfile(response: IncomingMessage, lease: ProfileResponseLease): Promise<void> {
+    const chunks: Buffer[] = [];
+    let streaming = false;
+    let ended = false;
+    let completion: Promise<boolean> | undefined;
+    let finishRead: () => void = () => undefined;
+    let failRead: (failure: Error) => void = () => undefined;
+    const read = new Promise<void>((resolve, reject) => {
+      finishRead = resolve;
+      failRead = reject;
     });
-    if (held) await held;
+    void read.catch(() => undefined);
+    const onError = () => {
+      lease.failed('upstream-response-error');
+      failRead(new Error('Owned Profile upstream body did not complete.'));
+    };
+    const onClose = () => {
+      if (!ended) {
+        onError();
+      }
+    };
+    const onEnd = () => {
+      ended = true;
+      completion = lease.completed(response.statusCode ?? 502);
+      void completion.catch(() => undefined);
+      finishRead();
+    };
+    const onData = (chunk: Buffer) => {
+      const bytes = Buffer.from(chunk);
+      if (!lease.acceptBytes(bytes.length)) {
+        failRead(new Error('Owned Profile response exceeded its byte bound.'));
+        response.destroy();
+        outgoing.destroy();
+        return;
+      }
+      if (!streaming) {
+        chunks.push(bytes);
+      }
+    };
+    const writeHeaders = () => {
+      const headers: OutgoingHttpHeaders = {};
+      for (const [name, header] of Object.entries(response.headers)) {
+        if (header !== undefined && !DROPPED_RESPONSE_HEADERS.has(name)) {
+          headers[name] = header;
+        }
+      }
+      outgoing.writeHead(response.statusCode ?? 502, headers);
+      options.onResponse?.({
+        ...observation,
+        status: response.statusCode ?? 502,
+        setCookies: (response.headers['set-cookie'] ?? []).map(describeSetCookie),
+      });
+    };
+    // Own errors/END/caps and consume immediately, concurrently with upload hashing.
+    response.once('error', onError);
+    response.once('close', onClose);
+    response.once('end', onEnd);
+    response.on('data', onData);
+    try {
+      const classification = await lease.classification();
+      if (classification === 'failed') {
+        response.destroy();
+        outgoing.destroy();
+        await Promise.allSettled([read]);
+        if (completion) {
+          await Promise.allSettled([completion]);
+        }
+        return;
+      }
+      if (classification === 'outside') {
+        // Emit the exact buffered prefix once; later original bytes stay capped.
+        streaming = true;
+        response.pause();
+        writeHeaders();
+        const prefix = Buffer.concat(chunks);
+        chunks.length = 0;
+        if (ended) {
+          outgoing.end(prefix);
+        } else {
+          if (prefix.length > 0) {
+            outgoing.write(prefix);
+          }
+          // Native pipe respects a prefix write's writableNeedDrain state.
+          response.pipe(outgoing);
+        }
+        await read;
+        if (completion) {
+          await completion;
+        }
+        return;
+      }
+      await read;
+      if (!response.complete) {
+        onError();
+        outgoing.destroy();
+        return;
+      }
+      // Members retain complete-body/header/cookie emission gating.
+      if (!completion || !(await completion) || outgoing.destroyed) {
+        return;
+      }
+      writeHeaders();
+      outgoing.end(Buffer.concat(chunks));
+    } catch {
+      lease.failed('upstream-response-error');
+      response.destroy();
+      outgoing.destroy();
+      await Promise.allSettled([read]);
+      if (completion) {
+        await Promise.allSettled([completion]);
+      }
+    } finally {
+      response.off('data', onData);
+      response.off('end', onEnd);
+      response.off('close', onClose);
+      response.off('error', onError);
+    }
+  }
+  async function relay(response: IncomingMessage) {
+    response.once(errorMonitor, () => owned?.failed('upstream-response-error'));
+    const ownedGate = owned?.answered(response.statusCode ?? 502);
+    if (ownedGate) {
+      await ownedGate;
+    }
+    const held = options.holdResponse?.(observation);
+    if (held) {
+      await held;
+    }
     const headers: OutgoingHttpHeaders = {};
     for (const [name, headerValue] of Object.entries(response.headers)) {
-      if (headerValue !== undefined && !DROPPED_RESPONSE_HEADERS.has(name)) headers[name] = headerValue;
+      if (headerValue !== undefined && !DROPPED_RESPONSE_HEADERS.has(name)) {
+        headers[name] = headerValue;
+      }
     }
     outgoing.writeHead(response.statusCode ?? 502, headers);
     options.onResponse?.({
@@ -256,10 +487,28 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     response.pipe(outgoing);
   }
   upstream.on('error', () => {
-    if (!outgoing.headersSent) outgoing.writeHead(502, { 'content-type': 'text/plain' });
+    owned?.failed('upstream-error');
+    if (profileOwned) {
+      profileOwned.failed('upstream-error');
+      outgoing.destroy();
+      return;
+    }
+    if (!outgoing.headersSent) {
+      outgoing.writeHead(502, { 'content-type': 'text/plain' });
+    }
     outgoing.end('The upstream server did not answer.');
   });
   incoming.pipe(upstream);
+  if (profileOwned) {
+    // pipe's earlier close listener unpipes and pauses the original upload.
+    // Drain AFTER that listener so its remaining bytes can finish the fingerprint.
+    upstream.once('close', () => {
+      if (!incoming.readableEnded && !incoming.destroyed) {
+        incoming.resume();
+      }
+      profileOwned.closed('upstream');
+    });
+  }
 }
 
 async function listen(server: HttpsServer | ReturnType<typeof createHttpServer>): Promise<number> {
@@ -285,6 +534,8 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     socket.on('close', () => sockets.delete(socket));
   });
   proxy.on('connect', (request: IncomingMessage, clientSocket: Duplex, head: Buffer) => {
+    // CONNECT removes Node's HTTP error listener before handing us the socket.
+    clientSocket.on('error', () => clientSocket.destroy());
     const [hostname, port] = (request.url ?? '').toLowerCase().split(':');
     if (port !== '443' || !(hostname in options.upstreams)) {
       clientSocket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
@@ -292,7 +543,9 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     }
     const tunnel = connect(browserTlsPort, '127.0.0.1', () => {
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-      if (head.length > 0) tunnel.write(head);
+      if (head.length > 0) {
+        tunnel.write(head);
+      }
       tunnel.pipe(clientSocket);
       clientSocket.pipe(tunnel);
     });
@@ -309,7 +562,9 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     proxyServer: `http://127.0.0.1:${proxyPort}`,
     appPort,
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await Promise.all(
         [browserTls, appTls, proxy].map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
       );
@@ -338,7 +593,9 @@ export function edgeFetch(appPort: number, certificatePem: string, allowedHosts:
       }
       const headers = new Headers(options.headers);
       const body = options.body === undefined || options.body === null ? undefined : String(options.body);
-      if (body !== undefined) headers.set('content-length', String(Buffer.byteLength(body)));
+      if (body !== undefined) {
+        headers.set('content-length', String(Buffer.byteLength(body)));
+      }
       headers.set('host', target.host);
       const outgoing = httpsRequest(
         {
@@ -358,7 +615,9 @@ export function edgeFetch(appPort: number, certificatePem: string, allowedHosts:
           incoming.on('end', () => {
             const responseHeaders = new Headers();
             for (const [name, headerValue] of Object.entries(incoming.headers)) {
-              if (headerValue === undefined) continue;
+              if (headerValue === undefined) {
+                continue;
+              }
               for (const single of Array.isArray(headerValue) ? headerValue : [headerValue]) {
                 responseHeaders.append(name, single);
               }

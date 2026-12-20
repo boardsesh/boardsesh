@@ -19,8 +19,12 @@ export function getClimbTypeFilter(
   defaults: Pick<ClimbFilterState, 'boulders' | 'routes'> = DEFAULT_CLIMB_FILTER_STATE,
 ): ClimbTypeFilter {
   const [bouldersOn, routesOn] = climbTypeSelection(filters, defaults);
-  if (bouldersOn && !routesOn) return 'boulders';
-  if (!bouldersOn && routesOn) return 'routes';
+  if (bouldersOn && !routesOn) {
+    return 'boulders';
+  }
+  if (!bouldersOn && routesOn) {
+    return 'routes';
+  }
   return 'both';
 }
 

@@ -47,7 +47,9 @@ function mockClient(responses: Record<string, unknown>) {
     const matched = Object.entries(responses).find(([suffix]) =>
       suffix.includes('?') ? `${pathname}${request.search}`.endsWith(suffix) : pathname.endsWith(suffix),
     );
-    if (!matched) throw new Error(`Unexpected API request: ${pathname}`);
+    if (!matched) {
+      throw new Error(`Unexpected API request: ${pathname}`);
+    }
     return new Response(JSON.stringify(matched[1]));
   });
   return {
@@ -113,43 +115,63 @@ describe('trusted workflow and artifact provenance', () => {
   });
 });
 
-const jobInput = (runId: number, name: string, steps: string[] = [], overrides: Record<string, unknown> = {}) => ({
-  id:
-    runId * 100 +
-    [
-      'resolve',
-      'prepare',
-      'qualify',
-      'tick',
-      'smokes',
-      'boot',
-      'live-store-runtimes',
-      'notify',
-      'live-store-runtimes / resolve',
-    ].indexOf(name),
-  run_id: runId,
-  run_attempt: 1,
-  head_sha: headSha,
-  run_url: `https://api.github.com/repos/${repository}/actions/runs/${runId}`,
-  name,
-  status: 'completed',
-  conclusion: steps.length === 0 ? 'skipped' : name === 'resolve' ? 'success' : 'failure',
-  steps: steps.map((name, index) => ({
+const jobInput = (runId: number, name: string, steps: string[] = [], overrides: Record<string, unknown> = {}) => {
+  const resolveConclusion = () => {
+    if (steps.length === 0) {
+      return 'skipped' as const;
+    }
+    if (name === 'resolve') {
+      return 'success' as const;
+    }
+    return 'failure' as const;
+  };
+  return {
+    id:
+      runId * 100 +
+      [
+        'resolve',
+        'prepare',
+        'qualify',
+        'tick',
+        'smokes',
+        'boot',
+        'live-store-runtimes',
+        'notify',
+        'live-store-runtimes / resolve',
+      ].indexOf(name),
+    run_id: runId,
+    run_attempt: 1,
+    head_sha: headSha,
+    run_url: `https://api.github.com/repos/${repository}/actions/runs/${runId}`,
     name,
-    number: index + 1,
     status: 'completed',
-    conclusion: [
-      'Freeze the exact archived bytes',
-      'Record blocking QA verdict',
-      'Judge and apply at most one timed step',
-    ].includes(name)
-      ? 'skipped'
-      : name.startsWith('Restore trusted checkpoint') || name === 'Retain final checkpoint even when QA fails'
-        ? 'failure'
-        : 'success',
-  })),
-  ...overrides,
-});
+    conclusion: resolveConclusion(),
+    steps: steps.map((name, index) => {
+      const resolveConclusion2 = () => {
+        if (
+          [
+            'Freeze the exact archived bytes',
+            'Record blocking QA verdict',
+            'Judge and apply at most one timed step',
+          ].includes(name)
+        ) {
+          return 'skipped' as const;
+        }
+        if (name.startsWith('Restore trusted checkpoint') || name === 'Retain final checkpoint even when QA fails') {
+          return 'failure' as const;
+        }
+        return 'success' as const;
+      };
+      return {
+        name,
+        number: index + 1,
+        status: 'completed',
+        conclusion: resolveConclusion2(),
+      };
+    }),
+    ...overrides,
+  };
+};
 
 function failedJobs(runId: number, command = 'tick') {
   return ['resolve', 'prepare', 'qualify', 'tick', 'smokes', 'boot'].map((name) => {
@@ -158,8 +180,10 @@ function failedJobs(runId: number, command = 'tick') {
       'Run actions/checkout@' + 'a'.repeat(40),
       'Run actions/setup-node@' + 'b'.repeat(40),
     ];
-    if (name === 'resolve') return jobInput(runId, name, ['Set up job', 'Resolve command', 'Complete job']);
-    if (command === 'prepare' && name === 'prepare')
+    if (name === 'resolve') {
+      return jobInput(runId, name, ['Set up job', 'Resolve command', 'Complete job']);
+    }
+    if (command === 'prepare' && name === 'prepare') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Restore trusted checkpoint and source deployment',
@@ -168,7 +192,8 @@ function failedJobs(runId: number, command = 'tick') {
         'Retain frozen candidate',
         'Complete job',
       ]);
-    if (command === 'prepare' && name === 'qualify')
+    }
+    if (command === 'prepare' && name === 'qualify') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Run actions/download-artifact@' + 'c'.repeat(40),
@@ -178,7 +203,8 @@ function failedJobs(runId: number, command = 'tick') {
         'Check qualified candidate without waiting for cron',
         'Complete job',
       ]);
-    if (command !== 'prepare' && name === 'tick')
+    }
+    if (command !== 'prepare' && name === 'tick') {
       return jobInput(runId, name, [
         ...commonSteps,
         'Restore trusted checkpoint and its exact candidate',
@@ -189,6 +215,7 @@ function failedJobs(runId: number, command = 'tick') {
         'Post Run actions/checkout@' + 'a'.repeat(40),
         'Complete job',
       ]);
+    }
     return jobInput(runId, name);
   });
 }

@@ -9,10 +9,12 @@ import { AppMenu, type AppMenuAction } from '../AppMenu';
 export const ADD_BOARD_MENU_KINDS: readonly BoardPickerAddKind[] = ['board', 'spraywall', 'gym_map'];
 
 /**
- * The + in the board picker's and Manage boards' top bar: Set up a board (the
- * builder), Add a Spraywall (the add-a-wall wizard), then, after a divider,
- * Find a gym board (the gym map). One menu for both screens, so the ways to add
- * a board read the same wherever the climber meets them.
+ * The + in the board picker's and Manage boards' top bar with the
+ * `add-board-wizard` flag off: Set up a board (the builder), Add a Spraywall
+ * (the add-a-wall wizard), then, after a divider, Find a gym (the gym map). One
+ * menu for both screens, so the ways to add a board read the same wherever the
+ * climber meets them. With the flag on, the + is `AddBoardButton`, which opens
+ * the wizard.
  *
  * Set as the screen's `headerRight`. On Liquid Glass UIKit draws its glass around
  * the bar view, so the glyph keeps the native bar's frame (the leading X's
@@ -34,7 +36,9 @@ export function AddBoardMenu({ onSelect }: { onSelect: (kind: BoardPickerAddKind
   const handleSelect = useCallback(
     (index: number) => {
       const kind = ADD_BOARD_MENU_KINDS[index];
-      if (kind) onSelect(kind);
+      if (kind) {
+        onSelect(kind);
+      }
     },
     [onSelect],
   );

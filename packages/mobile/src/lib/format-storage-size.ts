@@ -13,7 +13,9 @@ const GB = 1000 * MB;
  * same in every locale we ship.
  */
 export function formatStorageSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 MB';
+  }
   if (bytes >= GB) {
     // One decimal below 10 GB ("1.2 GB"), none above ("128 GB") — precision people
     // can act on, without the noise. The threshold is checked against the ROUNDED
@@ -23,8 +25,12 @@ export function formatStorageSize(bytes: number): string {
     const rounded = Number(value.toFixed(1));
     return `${rounded < 10 ? rounded.toFixed(1) : Math.round(value)} GB`;
   }
-  if (bytes >= MB) return `${Math.round(bytes / MB)} MB`;
-  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
+  if (bytes >= MB) {
+    return `${Math.round(bytes / MB)} MB`;
+  }
+  if (bytes >= KB) {
+    return `${Math.round(bytes / KB)} KB`;
+  }
   // Anything smaller is noise on a storage screen; don't render "437 B".
   return '1 KB';
 }

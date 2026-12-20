@@ -29,19 +29,27 @@ let signalRevision = 0;
 const listeners = new Set<Listener>();
 
 function publish(nextState: DifferentiateWithoutColorState): void {
-  if (nextState === currentState) return;
+  if (nextState === currentState) {
+    return;
+  }
   currentState = nextState;
-  for (const listener of listeners) listener(nextState);
+  for (const listener of listeners) {
+    listener(nextState);
+  }
 }
 
 function read(): void {
   const native = accessibilityUINative;
-  if (!native) return;
+  if (!native) {
+    return;
+  }
   const readRevision = ++signalRevision;
   native
     .isDifferentiateWithoutColorEnabled()
     .then((enabled) => {
-      if (readRevision === signalRevision) publish(enabled ? 'on' : 'off');
+      if (readRevision === signalRevision) {
+        publish(enabled ? 'on' : 'off');
+      }
     })
     // A rejected read keeps whatever was known. It never turns into 'off'.
     .catch(() => {});
@@ -49,16 +57,22 @@ function read(): void {
 
 /** Idempotent. Reads once and keeps listening for the life of the JS context. */
 export function startDifferentiateWithoutColorSignal(): void {
-  if (started) return;
+  if (started) {
+    return;
+  }
   started = true;
   const native = accessibilityUINative;
-  if (!native) return;
+  if (!native) {
+    return;
+  }
   native.addListener('onDifferentiateWithoutColorChange', ({ enabled }) => {
     signalRevision++;
     publish(enabled ? 'on' : 'off');
   });
   AppState.addEventListener('change', (appState) => {
-    if (appState === 'active') read();
+    if (appState === 'active') {
+      read();
+    }
   });
   read();
 }

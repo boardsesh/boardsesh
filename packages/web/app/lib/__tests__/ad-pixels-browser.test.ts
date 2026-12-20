@@ -14,7 +14,7 @@ vi.mock('../consent', () => ({
   subscribeWebConsent: () => () => {},
 }));
 const analyticsTrack = vi.hoisted(() => vi.fn());
-vi.mock('../analytics', () => ({ track: analyticsTrack }));
+vi.mock('../analytics-capture', () => ({ track: analyticsTrack }));
 
 type Queued = { queue?: unknown[][]; callQueue?: unknown[][] };
 type TestWindow = Window & { fbq?: Queued; _fbq?: unknown; rdt?: Queued };
@@ -67,8 +67,11 @@ beforeEach(() => {
       cookieWrites.push(cookie);
       const [pair] = cookie.split(';');
       const [name, value] = pair.split('=');
-      if (/Max-Age=0/i.test(cookie)) cookieJar.delete(name.trim());
-      else cookieJar.set(name.trim(), value);
+      if (/Max-Age=0/i.test(cookie)) {
+        cookieJar.delete(name.trim());
+      } else {
+        cookieJar.set(name.trim(), value);
+      }
     },
   });
   vi.stubEnv('NEXT_PUBLIC_META_PIXEL_ID', META_ID);

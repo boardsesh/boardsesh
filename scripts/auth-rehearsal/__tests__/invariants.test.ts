@@ -18,8 +18,12 @@ function fixture() {
   };
   const query = vi.fn(async (template: TemplateStringsArray) => {
     const statement = template.join('');
-    if (statement.includes('FROM users')) return state.users;
-    if (statement.includes('FROM accounts')) return state.providers;
+    if (statement.includes('FROM users')) {
+      return state.users;
+    }
+    if (statement.includes('FROM accounts')) {
+      return state.providers;
+    }
     return state.references;
   });
   const unsafe = vi.fn(async (statement: string) => [

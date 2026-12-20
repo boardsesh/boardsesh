@@ -37,7 +37,9 @@ function request(path: string, body: Record<string, string>): NextRequest {
 async function expectForwardedRequest(original: NextRequest) {
   expect(nextAuthHandlerMock).toHaveBeenCalledWith(expect.any(NextRequest), routeContext(original));
   const forwarded: unknown = nextAuthHandlerMock.mock.calls[0]?.[0];
-  if (!(forwarded instanceof NextRequest)) throw new Error('Expected the actual forwarded request');
+  if (!(forwarded instanceof NextRequest)) {
+    throw new Error('Expected the actual forwarded request');
+  }
   expect(forwarded.url).toBe(original.url);
   expect(forwarded.method).toBe(original.method);
   expect([...forwarded.headers]).toEqual([...original.headers]);
@@ -275,7 +277,9 @@ describe('POST /api/auth/[...nextauth]', () => {
         deletions.some((setCookie) => !/;\s*Domain=/i.test(setCookie)),
         name,
       ).toBe(true);
-      for (const deletion of deletions) expect(deletion, name).toMatch(/Max-Age=0/i);
+      for (const deletion of deletions) {
+        expect(deletion, name).toMatch(/Max-Age=0/i);
+      }
     }
   });
 

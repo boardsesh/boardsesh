@@ -68,6 +68,12 @@ export type LogbookFeedPage =
     }
   | { status: 'expired'; reason: LogbookFeedExpiredReason };
 
+/**
+ * Tick ids are uuids. Anything else names no tick, and is answered as one that
+ * does not exist without a read (`GET /v1/logbook/ticks/{id}`, the image route).
+ */
+export const LOGBOOK_TICK_ID = /^[A-Za-z0-9-]{1,64}$/;
+
 export const LOGBOOK_FEED_MIN_PAGE_SIZE = 1;
 export const LOGBOOK_FEED_MAX_PAGE_SIZE = 200;
 
@@ -193,7 +199,9 @@ async function loadVisibleTicks(
   userId: string,
   tickUuids: string[],
 ): Promise<Map<string, LogbookFeedTick>> {
-  if (tickUuids.length === 0) return new Map();
+  if (tickUuids.length === 0) {
+    return new Map();
+  }
 
   const rows = await transaction
     .select(logbookFeedTickColumns)
@@ -317,12 +325,13 @@ export async function readLogbookFeedPage(
         orderedEntities.filter((entity) => entity.entityType === 'tick').map((entity) => entity.entityId),
       );
       const entries = orderedEntities.map((entity): LogbookFeedEntry => {
-        if (entity.entityType === 'session')
+        if (entity.entityType === 'session') {
           return {
             type: 'session',
             id: entity.entityId,
             ...(entity.removeIfMissing ? {} : { removeIfMissing: false }),
           };
+        }
         const tick = visibleTicks.get(entity.entityId);
         return tick ? { type: 'tick', tick } : { type: 'tick.deleted', id: entity.entityId };
       });

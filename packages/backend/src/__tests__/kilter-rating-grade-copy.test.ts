@@ -33,7 +33,9 @@ async function inRolledBackTransaction(body: (tx: Tx) => Promise<void>): Promise
       throw rollback;
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   }
 }
 
@@ -103,7 +105,9 @@ async function tickState(tx: Tx, userId: string, climbUuid: string): Promise<Tic
           FROM boardsesh_ticks
          WHERE user_id = ${userId} AND board_type = 'kilter' AND climb_uuid = ${climbUuid} AND angle = ${ANGLE}`,
   );
-  if (!row) throw new Error(`no tick for ${climbUuid}`);
+  if (!row) {
+    throw new Error(`no tick for ${climbUuid}`);
+  }
   return row;
 }
 
@@ -118,7 +122,9 @@ async function seed(tx: Tx, tag: string): Promise<string> {
 function recorder() {
   const keys: Array<{ climbUuid: string; angle: number }> = [];
   const recompute = async (_tx: unknown, batch: ClimbStatsKey[]) => {
-    for (const key of batch) keys.push({ climbUuid: key.climbUuid, angle: key.angle });
+    for (const key of batch) {
+      keys.push({ climbUuid: key.climbUuid, angle: key.angle });
+    }
   };
   return { keys, recompute };
 }

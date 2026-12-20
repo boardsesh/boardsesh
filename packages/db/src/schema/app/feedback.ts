@@ -1,3 +1,4 @@
+import type { FeedbackDiagnosticsInput } from '@boardsesh/shared-schema';
 import {
   pgTable,
   text,
@@ -23,6 +24,7 @@ export type FeedbackContext = {
   sessionName?: string;
   url?: string;
   userAgent?: string;
+  diagnostics?: FeedbackDiagnosticsInput;
 };
 
 /**

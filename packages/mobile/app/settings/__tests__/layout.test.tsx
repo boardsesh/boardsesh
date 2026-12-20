@@ -132,7 +132,9 @@ function resolvedOptions(routeName: string, stack: string[]): ScreenOptions {
   expect(factory).toBeTypeOf('function');
   const routes = stack.map((name) => ({ key: `${name}-key`, name }));
   const route = routes.find((candidate) => candidate.name === routeName);
-  if (!route) throw new Error(`${routeName} is not in the stack`);
+  if (!route) {
+    throw new Error(`${routeName} is not in the stack`);
+  }
   const fromStack = factory({ navigation: { getState: () => ({ index: routes.length - 1, routes }) }, route });
   return { ...fromStack, ...(screens.options.get(routeName) as ScreenOptions | undefined) };
 }
@@ -156,6 +158,7 @@ const SETTINGS_PAGES = [
   'board-look/accessibility',
   'climbs',
   'home',
+  'discover',
   'timers',
   'early-access',
   'developer',
@@ -190,8 +193,22 @@ describe('the settings stack', () => {
   });
 
   it('registers Settings as a headerless nested stack inside the You tab', () => {
-    expect(screenNames(ProfileLayout)).toEqual(['index', 'session/[sessionId]', 'settings']);
+    expect(screenNames(ProfileLayout)).toEqual(['index', 'session/[sessionId]', 'logbook', 'sessions', 'settings']);
     expect(screens.options.get('settings')).toMatchObject({ headerShown: false });
+  });
+
+  it("puts the one-scroll Profile's Logbook and Sessions under an opaque titled bar", () => {
+    screenNames(ProfileLayout);
+    expect(screens.options.get('logbook')).toMatchObject({
+      headerShown: true,
+      headerTransparent: false,
+      title: 'tabs.logbook',
+    });
+    expect(screens.options.get('sessions')).toMatchObject({
+      headerShown: true,
+      headerTransparent: false,
+      title: 'tabs.sessions',
+    });
   });
 
   it('gives the first Settings screen a back button, since iOS draws none for it', () => {
@@ -250,6 +267,7 @@ describe('the settings stack', () => {
       board: 'board-look/index',
       climbs: 'climbs',
       home: 'home',
+      discover: 'discover',
       timers: 'timers',
       earlyAccess: 'early-access',
       developer: 'developer',

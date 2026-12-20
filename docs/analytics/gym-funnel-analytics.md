@@ -58,7 +58,7 @@ no mobile counterpart. They live in their own module.
 
 | Event                    | Properties                                            | Fired by                                                                                                                                                                                                                                                                     |
 | ------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Gym Claim CTA Clicked`  | `placement`, `viewerState`, `gymUuid`                 | Every claim entry point: the gym-page call-out (`app/gym/[gym_slug]/gym-claim-cta.tsx`), the gym preview sheet (`app/components/gym-entity/gym-detail.tsx`), the directory's closing claim prompt (`app/gyms/gym-directory-claim-link.tsx`), and the create-gym duplicate list (`app/components/gym-entity/similar-gym-suggestions.tsx`) |
+| `Gym Claim CTA Clicked`  | `placement`, `viewerState`, `gymUuid`                 | Every claim entry point: the gym-page call-out (`app/gym/[gym_slug]/gym-claim-cta.tsx`, and its phone copy above the boards), "Run this gym? Claim it" under the gym page's H1 (`gym-run-by-claim-link.tsx`), the gym preview sheet (`app/components/gym-entity/gym-detail.tsx`), the directory's closing claim prompt (`app/gyms/gym-directory-claim-link.tsx`), a result card's Claim this gym in claim mode (`app/gyms/gym-directory-card.tsx`), the manage page's lock state (`manage/manage-no-access-actions.tsx`), the create-gym duplicate list (`app/components/gym-entity/similar-gym-suggestions.tsx`), and in the app the gym map's expanded row (`app/gyms/index.tsx`) and the gym page (`GymPageScreen.tsx`) |
 | `Gym Claim Submitted`    | `method`, `gymUuid`                                   | `ClaimGymDialog` on submit, before the mutation resolves                                                                                                                                                                                                                     |
 | `Gym Claim Result`       | `status`, `gymUuid`                                   | `ClaimGymDialog` once the mutation settles, success or failure                                                                                                                                                                                                               |
 | `Gym QR Scanned`         | `medium`, `gymSlug`                                   | The QR landing tracker on `/gym/[gym_slug]`, once, after `parseGymQrLanding` matches                                                                                                                                                                                         |
@@ -70,25 +70,30 @@ no mobile counterpart. They live in their own module.
 
 | Property       | Values                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------- |
-| `placement`    | `gym-page`, `preview-sheet`, `directory-footer`, `similar-gyms`                          |
-| `viewerState`  | `signed-in`, `signed-out` — only the gym page can fire `signed-out`, see below           |
+| `placement`    | `gym-page`, `gym-page-header`, `preview-sheet`, `directory-footer`, `directory-result`, `manage-lock`, `similar-gyms`, `similar-gyms-refusal`, `app-gym-list`, `app-gym-page` (see below) |
+| `viewerState`  | `signed-in`, `signed-out` — only the gym page, a claim-mode directory card and the app's gym page can fire `signed-out`, see below |
 | `method`       | `domain`, `admin` — mirrors the `GymClaimMethod` GraphQL enum                            |
 | `status`       | `email_sent`, `approved`, `admin_review`, `error`                                        |
 | `medium`       | `poster`, `kiosk`, `board` — only `poster` can fire today, see below                     |
 | `gymSlug`      | The slug of the gym page the scan landed on                                              |
-| `cta`          | `follow`, `kiosk`, `website`, `report-duplicate`                                         |
+| `cta`          | `follow`, `kiosk`, `website`, `report-duplicate`, `report-problem` (see below)           |
 | `tab`          | `overview`, `kiosks`, `insights`, `branding`, `profile`, `boards`, `members`, `comments` |
 | `boardTypes`   | A **sorted, comma-joined string**, e.g. `kilter,tension`. Empty selection is `''`        |
 | `queryLength`  | A number. The search text itself never leaves the browser                                |
 | `hasGeo`       | A boolean, and only ever a boolean                                                       |
 | `resultsCount` | A number                                                                                 |
 
+`report-problem` is Report a problem on the gym page: the gym's own button or a
+board row's flag. It replaces `report-duplicate` while the `directory-reports`
+flag is on (docs/product/directory-reports.md); with the flag off the page still
+shows Report a duplicate, so both values can appear.
+
 `GymManageTabName` restates `VALID_TABS` from
 `app/gym/[gym_slug]/manage/manage-gym-content.tsx`. It is restated rather than
 imported because a shared package must never depend on `packages/web`; adding a
 tab there without adding it here is a compile error at the call site.
 
-### `viewerState: signed-out` is gym-page-only AND unclaimed-gym-only
+### `viewerState: signed-out` comes from gyms nobody runs, mostly on the gym page
 
 **Read this before using `Gym Claim CTA Clicked` to answer H4** ("does a visible
 self-serve claim CTA convert unclaimed gyms"). Since #3672 the gym page shows
@@ -101,20 +106,23 @@ but on a narrower population than "public gyms":
   gym — the resolver's `canClaim = !!authenticatedUserId && …` is false for
   owners, gym admins/editors and covering community leaders
   (`packages/backend/src/graphql/resolvers/social/gyms.ts`).
-- **The anonymous arm additionally requires `gym.isClaimed === false`.** An
-  anonymous visitor to a gym that already has a real owner sees nothing, so a
-  claimed gym contributes zero `signed-out` events no matter how much anonymous
-  traffic it takes. The signed-in arm is not gated this way: asking for a gym
-  someone else owns is a deliberate path that routes to admin review.
+- **Both arms require a gym its staff don't run.** Since #8043 the call-out
+  switches on `gym.listingState`: `RUN_BY_GYM` (an approved claim or an admin
+  handover) hides it from everyone, signed in or not, and an ownership dispute
+  goes through Report a problem. `UNCLAIMED` and `CLIMBER_LISTED` show it. Until
+  2026-11-23 the anonymous arm read `gym.isClaimed`, which was true for a gym a
+  climber added, so those gyms sent no `signed-out` events before that date and
+  do after it.
 - The anonymous arm sends the owner through the auth modal with a
   `callbackUrl` back to `/gym/<slug>?claim=1`, so the claim intent survives an
   OAuth round-trip and the dialog re-opens on return.
 
-**The `signed-out` denominator is anonymous pageviews of _unclaimed_ public
-gyms, not of all gym pages.** Dividing `signed-out` claim clicks by total gym
-pageviews understates the conversion rate by whatever share of traffic lands on
-claimed gyms — which is the well-run, heavily-visited end of the directory.
-Restrict both sides of the ratio to unclaimed gyms before quoting a number.
+**The `signed-out` denominator is anonymous pageviews of public gyms their
+staff don't run, not of all gym pages.** Dividing `signed-out` claim clicks by
+total gym pageviews understates the conversion rate by whatever share of traffic
+lands on gyms run by their staff — the well-run, heavily-visited end of the
+directory. Restrict both sides of the ratio to those gyms before quoting a
+number.
 
 The other two entry points won't fire it, so an unsplit `signed-out` share
 under-reads:
@@ -129,7 +137,10 @@ is `false` while the token is in flight — their render gates make that race
 unreachable in practice, so treat their `signed-out` count as noise if one ever
 appears rather than as a signal.
 
-**Filter on `placement = 'gym-page'` before reading the `viewerState` split.**
+`directory-result` and `app-gym-page` fire `signed-out` too, but each only after
+the visitor chose to look for their gym (claim mode) or opened a gym in the app.
+
+**Filter on `placement in ('gym-page', 'gym-page-header')` before reading the `viewerState` split.**
 Across all placements the denominator includes two surfaces that effectively
 never report `signed-out`, which drags the anonymous share toward 0 for reasons
 that have nothing to do with how signed-out climbers behave.
@@ -164,7 +175,7 @@ Printed QR codes point at a normal Boardsesh URL carrying two extra params:
 | `GYM_QR_SRC_PARAM`    | `'src'`                        |
 | `GYM_QR_MEDIUM_PARAM` | `'medium'`                     |
 | `GYM_QR_SRC_VALUE`    | `'qr'`                         |
-| `GYM_QR_MEDIUMS`      | `['poster', 'kiosk', 'board']` |
+| `GYM_QR_MEDIUMS`      | `['poster', 'kiosk', 'board', 'desktop']` |
 
 - `buildGymQrHref(path, medium)` builds the URL a QR encodes. Its output gets
   printed on laminated posters and stuck to walls, where a wrong href can't be
@@ -174,12 +185,18 @@ Printed QR codes point at a normal Boardsesh URL carrying two extra params:
   **pre-existing `src` or `medium`** (`/gym/x?src=email` → `?src=email&src=qr`,
   which Next surfaces as a `string[]` that the parser then rejects) is dropped so
   ours wins. Every other param is preserved.
-- `parseGymQrLanding(searchParams)` returns `{ medium }` or `null`. It is
+- `parseQrLanding(searchParams)` returns `{ medium }` or `null`. It is
   deliberately strict, because it decides whether an acquisition event fires:
   `src` must equal `'qr'` exactly (no trimming, no case folding), `medium` must
   be a known member, and an array-valued `src` or `medium`
   (`?medium=kiosk&medium=poster`) is rejected outright rather than picking one —
   a duplicated param is a hand-edited or crawler-mangled URL, not a scan.
+- Each landing page narrows it to the mediums its codes print:
+  `parseGymQrLanding` to `GYM_PAGE_QR_MEDIUMS` (`poster`, `kiosk`, `board`; a
+  climb page's `desktop` code never names a gym, so it can never fire
+  `Gym QR Scanned`), `parseBoardQrLanding` to `kiosk` and `board`, and
+  `parseClimbQrLanding` to `desktop`. `gymQrAttributionQuery`, which carries the
+  pair through the gym and `/b/{slug}` redirects, uses the gym parser.
 - `stripGymQrParams(search)` drops the two params and keeps the rest, so the
   landing surface can rewrite the URL after firing. Without that rewrite, a
   shared or bookmarked link re-attributes someone else's visit to a poster. It
@@ -191,14 +208,19 @@ Printed QR codes point at a normal Boardsesh URL carrying two extra params:
 
 ### Which code fires which event
 
-Three printed or on-screen codes share the param contract above, and they land
-on two pages, so a scan is counted by one of two events:
+Eight printed or on-screen codes share the param contract above, and they land
+on seven kinds of page, so a scan is counted by one of seven events:
 
 | `medium` | Code | Lands on | Event |
 | --- | --- | --- | --- |
 | `poster` | The gym poster (`/gym/{slug}/poster`) | `/gym/{slug}` | `Gym QR Scanned` |
 | `kiosk` | The kiosk screen's per-board install code (`app/components/kiosk/board-slot/board-install-qr.tsx`) | `/b/{slug}`, then `/b/{slug}/{angle}/list` | `Board QR Scanned` |
 | `board` | The board poster (`/poster/b/{slug}`, #4415): `boardQrUrl(slug, 'board')`, with an unlisted Spraywall's `wall=<uuid>` in front of the pair | `/b/{slug}`, then `/b/{slug}/{angle}/list` | `Board QR Scanned` |
+| `desktop` | The code beside "Open in your browser" on a climb page, shown from md (900px) only: `climbQrUrl(handoffPath, locale)`, the climb page itself in the reader's language | The same climb page, in either tree | `Climb QR Scanned` |
+| `desktop` | The same code on a board's climb list, shown from md only: `listQrUrl(basePath, locale)`, page 1 of the list the reader is on | The same list, in either tree | `List QR Scanned` |
+| `desktop` | The same code on a setter's page, shown from md only: `setterQrUrl('/setter/{name}', locale)`, page 1 of the setter's climbs | `/setter/{name}` | `Setter QR Scanned` |
+| `desktop` | The same code on a public playlist, shown from md only: `playlistQrUrl(uuid, locale)` | `/playlists/{uuid}` | `Playlist QR Scanned` |
+| `desktop` | The same code in the home hero, shown from 1100px only: `homeQrUrl(locale)` | `/` | `Home QR Scanned` |
 
 `Gym QR Scanned` stays poster-only: its tracker mounts on `/gym/[gym_slug]` and
 nowhere else, and it carries `gymSlug`. A `kiosk` or `board` row on it means
@@ -220,13 +242,13 @@ payload is checked by the same test. The web SDK still stamps the page URL
 (`$current_url`, `$pathname`) on this event as on every other one, so the
 `?wall=` capability has to be scrubbed from it there, as it is for `$pageview`.
 
-`BoardQrLandingTracker` (`app/b/[board_slug]/[angle]/list/board-qr-landing-tracker.tsx`)
+`QrLandingTracker` with `kind="board"` (`app/components/climb-front-door/qr-landing-tracker.tsx`)
 fires it, on both branches of the list page: the Spraywall front door and the
 catalogue board list. Two ways it differs from the gym tracker:
 
 - **It reads the pair in the browser.** The list page's HTML is stored at the
   edge with a shared `s-maxage`, so the server cannot say whether this visit came
-  off a code. `captureBoardQrLandingMedium` (`app/lib/board-qr-landing.ts`) parses
+  off a code. `captureQrLanding('board')` (`app/lib/qr-landing.ts`) parses
   `window.location.search` with `parseBoardQrLanding`, the strict
   `parseGymQrLanding` narrowed to the board mediums, and remembers the answer
   for that page, so the store buttons can still read it after the strip.
@@ -292,6 +314,123 @@ browser and puts Home underneath. Only `wall` (a uuid) and `layout` (`photo`,
 `/b/...` is itself a www climbing surface that #4358 is deleting. When it goes,
 the kiosk and board codes need a new target; the params and the builders in
 `app/lib/gym-attribution.ts` survive that move unchanged.
+
+### `Climb QR Scanned`: the desktop code on a climb page
+
+A climb page on a laptop shows a QR code beside "Open in your browser", so a
+climber reading it at home can carry the climb to the phone they will hold at
+the wall. It encodes the page itself, `…/view/{climb}?src=qr&medium=desktop`
+(`climbQrUrl` in `app/lib/gym-attribution.ts`), from `handoffPath`: on
+`/b/{slug}` it keeps the board the reader arrived with, like the hand-off. The
+code is rendered on the server (`PhoneQrCard`, `qrcode.react`'s `QRCodeSVG`) and
+hidden below md with CSS, so it ships no JavaScript and every reader gets the
+same HTML.
+
+`Climb QR Scanned` is in `SHARED_EVENTS`, built by `climbQrScanned`
+(`packages/shared/analytics/src/climb-qr-events.ts`):
+
+| Property | Values |
+| --- | --- |
+| `medium` | `desktop`. A climb landing with any other medium counts nothing: `parseClimbQrLanding` (the strict parser, narrowed to `CLIMB_QR_MEDIUMS`) refuses it |
+| `surface` | `web` for the www page. `app` is reserved for the app's own landing, which is not built |
+| `boardType` | One of the nine board types or null, from `boardTypeProperty` |
+
+Nothing names the climb: no uuid, no name, no setter. The page URL the SDK
+stamps on every event already says which climb it was.
+
+`QrLandingTracker` with `kind="climb"` fires it, mounted on the climb page in
+both trees. It works like the board tracker above: it reads the pair in the
+browser (the climb page is stored at the edge for 24 hours), strips `src` and
+`medium` one task later, and counts once consent has settled, once per
+pathname. The server never reads the pair: the canonical, the JSON-LD and the
+HTML are the same with or without it, and `hasUserSpecificQueryParams`
+(`app/lib/list-page-cache.ts`) ignores both params, so a scanned URL is still
+CDN-cached.
+
+What it counts: phones **without** the app, plus phones that open links in
+their own browser. A phone with Boardsesh opens climb links straight in the app,
+which reads no pair today, so those scans count nothing. Read `Climb QR Scanned`
+as "a laptop reader sent the climb to a phone that needed the app", and read
+its installs against it.
+
+After a scan the climb page's store links (the phone's store badge and the
+sticky install bar) add the medium: the link id becomes `climb-view.desktop`
+or `sticky-bar.desktop`, `utm_medium` becomes `qr`, and `App Install Click`
+carries `qrMedium: 'desktop'`. The hook is `useQrLandingMedium('climb')`.
+
+The QR card's own App Store and Google Play buttons are a laptop's store
+clicks, so they carry their own placement and link id, `climb-qr-card`, apart
+from the phone's `climb-view`.
+
+### `List QR Scanned`: the desktop code on a board list
+
+A board's climb list on a laptop shows the climb page's code beside its own
+"Open in your browser" (`FrontDoorHeroCta`, shared by both pages). It encodes
+page 1 of the list the reader is on, `…/{angle}/list?src=qr&medium=desktop`
+(`listQrUrl` in `app/lib/gym-attribution.ts`), so on `/b/{slug}` it keeps the
+board. Same medium, same strict parser (`parseClimbQrLanding`) and the same
+three properties as `Climb QR Scanned`; built by `listQrScanned` in
+`packages/shared/analytics/src/climb-qr-events.ts`. It has its own name so
+`Climb QR Scanned` stays a count of climb pages.
+
+`QrLandingTracker` with `kind="list"` fires it, mounted by `StaticListFrontDoor`
+in both trees. On `/b/{slug}/{angle}/list` it sits beside the `board` tracker
+the page has always mounted: each kind reads only its own mediums, so a kiosk
+or poster scan is still one `Board QR Scanned` and a laptop scan is one
+`List QR Scanned`, never both. Either tracker strips the pair once it has read
+its own landing.
+
+After a scan the store link id adds the medium only where the page's store
+buttons read that kind. The config-tuple list's buttons read `list`, so a
+laptop scan there gives `climb-list.desktop`. The `/b` list's buttons keep
+reading `board`, so they still say `climb-list.kiosk` or `climb-list.board`
+after a printed code, and a laptop scan there leaves the plain `climb-list`
+link id. Count those scans with `List QR Scanned` instead.
+
+As on the climb page, the QR card's own store buttons are a laptop's clicks
+and carry their own placement and link id, `climb-list-qr-card`, apart from
+the phone's `climb-list`.
+
+### `Setter QR Scanned` and `Playlist QR Scanned`: the desktop code on a setter page and a playlist
+
+A setter's page and a public playlist show the same laptop code, from md
+(900px) only, through the same `PhoneQrCard`. Each encodes its own page with
+`?src=qr&medium=desktop`: `setterQrUrl` gives page 1 of the setter's climbs,
+`playlistQrUrl` gives `/playlists/{uuid}` (both in `app/lib/gym-attribution.ts`).
+Same medium, same strict parser (`parseClimbQrLanding`) and the same three
+properties as `Climb QR Scanned`, built by `setterQrScanned` and
+`playlistQrScanned` in `packages/shared/analytics/src/climb-qr-events.ts`. Each
+has its own name so no page's count is inflated by another's.
+
+`QrLandingTracker` fires them: `kind="setter"` on the setter page, with
+`boardType` the board most of that page's climbs sit on, and `kind="playlist"`
+on a public playlist, with the playlist's board. A private playlist shows no
+code and mounts no tracker: its link opens nothing on a phone that is not
+signed in as the owner.
+
+The store buttons read the same kind, so a store click after a scan gives the
+link ids `setter.desktop` and `playlist.desktop`. On the setter page the
+phone's store pair (`setter`) shows below md only; from md the QR card's pair
+takes its place. The QR cards' own store buttons are a laptop's clicks and
+carry their own placements and link ids, `setter-qr-card` and
+`playlist-qr-card`.
+
+### `Home QR Scanned`: the desktop code in the home hero
+
+From 1100px the home hero shows the same `PhoneQrCard` with both store badges
+in place of the phone's badge (later than the climb pages' 900px, because the
+home hero's two columns leave too little room for two badges beside the code
+below that). The code encodes `/` in the
+reader's language with `?src=qr&medium=desktop` (`homeQrUrl` in
+`app/lib/gym-attribution.ts`). Same medium, parser and properties as the other
+desktop codes, built by `homeQrScanned`; the home page shows no board, so
+`boardType` is always null. `QrLandingTracker kind="home"` is mounted by
+`app/page.tsx`.
+
+The phone that scanned lands on the home page, whose badge (`placement =
+'hero'`) reads the same kind, so a store click after a scan has the link id
+`hero.desktop`. The QR card's own badges are a laptop's clicks and send
+`placement = 'home-qr-card'`.
 
 ### A scan only counts if the page loads: iOS and the association file
 
@@ -437,6 +576,47 @@ already exist. Folding it into the directory placement would merge "browsing the
 directory" with "about to create a duplicate", which are opposite intents and
 the two most interesting rows to tell apart.
 
+### `similar-gyms-refusal`: Claim in the create refusal
+
+`createGym` refuses a gym that looks listed (`GYM_SIMILAR_EXISTS`, docs/product/gym-board-governance.md), and www's `/gyms/new` then opens "Is it one of these?" with the gyms the server named (`similar-gym-refusal-dialog.tsx`). A Claim there is counted as `similar-gyms-refusal`, not `similar-gyms`: the climber had already pressed Save, so it is a duplicate the server stopped rather than one the live suggestions caught. `gymUuid` is the listed gym's.
+
+### Claim placements added with the claim discovery work (#8043, PR 7)
+
+Five values joined `GymClaimPlacement` on 2026-11-23. Each counts a new door, so
+none of them is an alias of an older value and none should be summed into one:
+
+- **`gym-page-header`**: "Run this gym? Claim it" in the run-by line under the
+  gym page's H1. It opens the same dialog as the call-out, but it sits in the
+  first screen on a phone, so `gym-page` vs `gym-page-header` is the read on
+  whether a claim offer up top is found. The call-out's phone copy (above the
+  boards below 960px) still counts as `gym-page`: it is the same call-out moved,
+  not a new offer.
+- **`directory-result`**: Claim this gym on a result card, shown only in claim
+  mode (`/gyms?claim=1`, which the footer prompt, the for-gyms page and the site
+  footer open). One per gym, so `gymUuid` is set. It is not the retired
+  `directory-card`: that one counted a prompt on every row of every visit.
+- **`manage-lock`**: Claim this gym on `/gym/{slug}/manage` for a signed-in
+  climber who can't edit the gym. Always `signed-in`: the route sends everyone
+  else to log in first.
+- **`app-gym-list`** and **`app-gym-page`**: the first claim events the app
+  sends. They go through the same builder (`gymClaimCtaClicked`), so app and www
+  claims read in one breakdown. `app-gym-list` is always `signed-in` (the row
+  only offers a claim on `canClaim`); `app-gym-page` sends `signed-out` when the
+  card's button opens log-in. The app sends no `Gym Claim Submitted` or `Gym
+  Claim Result` yet, so an app funnel ends at the click.
+
+Two behaviour changes move these numbers too. A gym a climber added
+(`listingState = CLIMBER_LISTED`) now offers the claim to signed-out visitors,
+where before it counted as claimed and showed nothing, so `signed-out` clicks
+come from a wider set of gyms than the section above describes. And a gym its
+staff run (`RUN_BY_GYM`) offers no claim to anyone, signed in or not.
+
+`Gym Claim Path Clicked` (`website-journey-events.ts`, the home page's and
+/for-gyms' "Claim your gym" links) reading zero over the 90 days to 2026-11-23
+is its age, not a fault: it shipped in #7883 on 2026-11-19. Both call sites are
+same-origin links whose click handler calls `track()` before the soft
+navigation. Read it again after a few weeks of traffic.
+
 ## The gym-page install CTA (#4374 AC2)
 
 Not in this module, on purpose, and it is the one event in the epic that is not.
@@ -467,8 +647,9 @@ seven gym events out of `SHARED_EVENTS`.
 
 The CTA itself is **`app/gym/[gym_slug]/gym-install-cta.tsx`** (#4379). It
 renders both stores as real anchors — no platform sniffing, because an effect
-that picks one store leaves the server HTML with no install link at all — and
-uses the canonical slug (`gym.slug || gym_slug`), so a scan that 308s off a
+that picks one store leaves the server HTML with no install link at all — drawn
+as the official App Store and Google Play badges (black, 44px, App Store first,
+neither styled as the primary), and uses the canonical slug (`gym.slug || gym_slug`), so a scan that 308s off a
 merged twin's URL still reports one campaign rather than two.
 
 ### A poster scan and a page click are different links (#6027)

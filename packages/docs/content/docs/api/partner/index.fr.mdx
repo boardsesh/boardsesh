@@ -1,0 +1,25 @@
+---
+title: "Référence de l’API pour applications"
+description: "Explore l’API REST avec scopes et télécharge son contrat OpenAPI 3.1."
+---
+
+
+import { CodeSample } from '@/components/code-sample';
+import { ApiOperationIndex } from '@/components/api-page';
+import { DeveloperAccess } from '@/components/developer-access';
+
+<DeveloperAccess invitation={"L’inscription se fait sur invitation. Écris à support@boardsesh.com pour demander un accès."} />
+
+L’hôte est https://api.boardsesh.com. /v1 utilise un jeton Bearer opaque pour la ressource https://api.boardsesh.com/v1. Les endpoints OAuth et leurs métadonnées sont distincts du contrat REST. Cette référence utilise le même document OpenAPI versionné que le serveur.
+
+Génère un client ou lance la simulation Prism. Les exemples sont illustratifs. La simulation n’autorise pas d’application, ne renouvelle pas de jeton, ne maintient pas d’instantané et ne contrôle pas la propriété. Teste ces parcours avec ton compte.
+
+<a href="/openapi-partner.json" download>Télécharger OpenAPI 3.1</a>
+
+<CodeSample id="mock" title={"Utilise le contrat publié"} />
+
+<ApiOperationIndex document="partner" lang="fr" />
+
+[Présentation développeur](/fr/developers)
+
+[Présentation](/fr/api)

@@ -162,7 +162,9 @@ describe('a socket', () => {
 
   it('keeps the handle and the latest 31 tokens through repeated refreshes', async () => {
     const tokens = Array.from({ length: 65 }, (_, index) => `token-${index}`);
-    for (const token of tokens) rememberBrowserAccessToken(token, viewerA, FIFTEEN_MINUTES);
+    for (const token of tokens) {
+      rememberBrowserAccessToken(token, viewerA, FIFTEEN_MINUTES);
+    }
 
     expect(tokens.filter(isBrowserAccessToken)).toEqual([tokens[0], ...tokens.slice(-31)]);
     await expect(socketConnectToken(tokens[0])).resolves.toBe(tokens.at(-1));
@@ -204,7 +206,12 @@ describe('the session guard with a browser access token', () => {
     const sent: { authorization: string | null; body: string | null }[] = [];
     const send: typeof fetch = async (input, init) => {
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      const body = typeof init?.body === 'string' ? init.body : input instanceof Request ? await input.text() : null;
+      let body: string | null = null;
+      if (typeof init?.body === 'string') {
+        body = init.body;
+      } else if (input instanceof Request) {
+        body = await input.text();
+      }
       sent.push({ authorization: headers.get('authorization'), body });
       return new Response('{}', { status: statuses[sent.length - 1] ?? 200 });
     };

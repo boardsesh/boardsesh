@@ -47,7 +47,9 @@ export function useActivityTicks(enabled: boolean): ActivityTick[] | undefined {
     networkMode: 'always',
     queryFn: async (): Promise<ActivityTick[] | null> => {
       const db = getDatabaseHandle();
-      if (!db || !viewerId) return null;
+      if (!db || !viewerId) {
+        return null;
+      }
       return readActivityTicksLocal(db, viewerId);
     },
   });

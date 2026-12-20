@@ -10,6 +10,8 @@ export function isCapsuleActive(capsule: Capsule): boolean {
 
 /** Count badges follow Badge's 99+ ceiling and disappear when no filter is active. */
 export function capsuleBadgeLabel(count: number | undefined): string | undefined {
-  if (count == null || count <= 0 || !Number.isFinite(count)) return undefined;
+  if (count == null || count <= 0 || !Number.isFinite(count)) {
+    return undefined;
+  }
   return count > 99 ? '99+' : String(count);
 }

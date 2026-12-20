@@ -57,7 +57,9 @@ const busyListeners = new Set<() => void>();
 const handoffListeners = new Set<() => void>();
 
 function notify(listeners: Set<() => void>): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribeTo(listeners: Set<() => void>) {
@@ -80,7 +82,9 @@ const getNotBusy = () => false;
 export function registerRoutePlayer(reader: () => RoutePlayerSnapshot): () => void {
   readRoutePlayer = reader;
   return () => {
-    if (readRoutePlayer === reader) readRoutePlayer = null;
+    if (readRoutePlayer === reader) {
+      readRoutePlayer = null;
+    }
   };
 }
 
@@ -91,10 +95,15 @@ export function readRoutePlayerSnapshot(): RoutePlayerSnapshot | null {
 
 /** One source reports something opening or closing on the route. */
 export function publishRoutePlayerBusy(source: RoutePlayerBusySource, busy: boolean): void {
-  if (busy) busySources.add(source);
-  else busySources.delete(source);
+  if (busy) {
+    busySources.add(source);
+  } else {
+    busySources.delete(source);
+  }
   const next = busySources.size > 0;
-  if (next === routePlayerBusy) return;
+  if (next === routePlayerBusy) {
+    return;
+  }
   routePlayerBusy = next;
   notify(busyListeners);
 }
@@ -102,7 +111,9 @@ export function publishRoutePlayerBusy(source: RoutePlayerBusySource, busy: bool
 /** Report `busy` for `source` while mounted; idle again on unmount. */
 export function useReportRoutePlayerBusy(source: RoutePlayerBusySource, busy: boolean, enabled = true): void {
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) {
+      return undefined;
+    }
     publishRoutePlayerBusy(source, busy);
     return () => publishRoutePlayerBusy(source, false);
   }, [source, busy, enabled]);
@@ -130,13 +141,17 @@ export function armPlayerScrollHandoff(position: PlayerScrollPosition | null, no
 /** The offset for this climb, once; null when nothing fresh was armed for it. */
 export function takePlayerScrollHandoff(climbUuid: string, now: number = Date.now()): number | null {
   const handoff = pendingHandoff;
-  if (!handoff) return null;
+  if (!handoff) {
+    return null;
+  }
   if (now - handoff.armedAt > PLAYER_SCROLL_HANDOFF_TTL_MS) {
     pendingHandoff = null;
     notify(handoffListeners);
     return null;
   }
-  if (handoff.climbUuid !== climbUuid) return null;
+  if (handoff.climbUuid !== climbUuid) {
+    return null;
+  }
   pendingHandoff = null;
   notify(handoffListeners);
   return handoff.offsetY;

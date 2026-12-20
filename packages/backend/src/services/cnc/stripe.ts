@@ -82,7 +82,9 @@ export function isStripeWebhookConfigured(): boolean {
  * an SDK upgrade.
  */
 export function getStripe(): Stripe {
-  if (stripeClient) return stripeClient;
+  if (stripeClient) {
+    return stripeClient;
+  }
 
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) {

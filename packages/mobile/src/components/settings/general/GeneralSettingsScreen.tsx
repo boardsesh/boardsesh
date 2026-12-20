@@ -21,6 +21,7 @@ import { hapticLight, hapticSelection } from '../../../lib/haptics';
 import { reportError } from '../../../lib/error-reporting';
 import { isOfflineEngineEnabled } from '../../../lib/offline-engine';
 import { replayOnboarding } from '../../../lib/onboarding/onboarding-storage';
+import { REPLAY_WALKTHROUGH_HREF } from '../../../lib/onboarding/logbook-before-pick';
 import { forgetPreviewFirstTip } from '../../../lib/onboarding/preview-first-tip';
 import { replayBoardLookStep } from '../../../lib/board-render/replay-board-look-step';
 import { withSettingTracking } from '../../../lib/settings-analytics';
@@ -100,7 +101,7 @@ export function GeneralSettingsScreen() {
     // only in-app explanation of previews and the frost once the What's New
     // spotlight retires. Best effort: it never holds up or fails the replay.
     void forgetPreviewFirstTip().catch(() => undefined);
-    replayOnboarding(() => router.push('/onboarding')).catch((error: unknown) => {
+    replayOnboarding(() => router.push(REPLAY_WALKTHROUGH_HREF)).catch((error: unknown) => {
       // eslint-disable-next-line no-console
       console.warn('[onboarding] Failed to replay walkthrough', error);
       reportError(error);

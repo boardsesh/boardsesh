@@ -1,41 +1,42 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   assignLedIndices,
-  connectWiring,
-  cutWiring,
   extendWiring,
   groupLedPair,
   ledPairs,
   ledPartner,
+  pruneTnutLedLinks,
   separateLedPair,
   setWiringInitialSkip,
-  withLedPartners,
+  stripeCableUnits,
   setWiringSkip,
   traceLedPath,
-  wiringSkipCount,
   MAX_LED_POSITIONS,
   MAX_WIRING_SKIP,
   MAX_WIRING_TOTAL_SKIPS,
   type LedPosition,
   type TnutLayout,
   type TnutPoint,
-  type TnutWiring,
 } from '@boardsesh/spray-wall-geometry';
 import { useTheme } from '../../providers/theme-provider';
+import { useConfirm } from '../../providers/dialog-provider';
 import type { SprayLookPreviewSource } from '../../lib/spray/spray-look-preview';
 import { useSprayLedPreview } from '../../lib/spray/use-spray-led-preview';
 import { Button } from '../Button';
-import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { BuilderTextInput } from '../board-discovery/BoardMetaFields';
 import { SprayPhotoStage } from './SprayPhotoStage';
 import { SpraySetupOverlay, SPRAY_CABLE_COLOR } from './SpraySetupOverlay';
-import { SprayPointToolbar, SprayUndoButton, type SprayPointMode } from './SprayPointToolbar';
+import { SprayPhotoToolButton, SprayPointToolbar, SprayUndoButton, type SprayPointMode } from './SprayPointToolbar';
+import { sprayCableDisplayGeometry } from './spray-cable-display';
+import { planCableUnitEdits } from './spray-cable-unit-edits';
+import { expandCableUnits, mapCableUnitsById } from './spray-led-units';
 import { nearestPhotoPointIndex } from './tnut-corner-viewport';
+import { useSprayCableHistory, type SprayCableHistory } from './use-spray-cable-history';
+import { planCableExtension, type CableExtensionPlan } from './spray-cable-extension';
 
 const NO_LEDS: LedPosition[] = [];
 type MapEditorProps = {
@@ -47,12 +48,33 @@ type MapEditorProps = {
   photoUri: string;
   width: number;
   onInteractionChange: (active: boolean) => void;
+  cableHistory?: SprayCableHistory;
 };
 
 export function SprayLedMapEditor(props: MapEditorProps) {
-  if (props.kind === 'positions') return <LedPositionsEditor {...props} />;
-  return props.kind === 'skips' ? <SkipsEditor {...props} /> : <CableEditor {...props} />;
+  if (props.kind === 'positions') {
+    return <LedPositionsEditor {...props} />;
+  }
+  if (!props.cableHistory) {
+    return <LocalCableEditor {...props} />;
+  }
+  return props.kind === 'skips' ? (
+    <SkipsEditor {...props} cableHistory={props.cableHistory} />
+  ) : (
+    <CableEditor {...props} cableHistory={props.cableHistory} />
+  );
 }
+
+function LocalCableEditor(props: MapEditorProps) {
+  const cableHistory = useSprayCableHistory(props.layout, props.onChange);
+  return props.kind === 'skips' ? (
+    <SkipsEditor {...props} cableHistory={cableHistory} />
+  ) : (
+    <CableEditor {...props} cableHistory={cableHistory} />
+  );
+}
+
+type CableEditorProps = MapEditorProps & { cableHistory: SprayCableHistory };
 
 // Enough for one Undo per LED on a long cable run.
 const HISTORY_LIMIT = 300;
@@ -64,22 +86,20 @@ function useEditorHistory(layout: TnutLayout, onChange: MapEditorProps['onChange
       setHistory((previous) => [...previous, layout].slice(-HISTORY_LIMIT));
       onChange(update);
     },
-    /** Apply several updates at once, but let Undo step back through each one. */
-    changeSteps: (updates: Partial<TnutLayout>[]) => {
-      if (!updates.length) return;
-      const states = [layout];
-      for (const update of updates.slice(0, -1)) states.push({ ...states[states.length - 1], ...update });
-      setHistory((previous) => [...previous, ...states].slice(-HISTORY_LIMIT));
-      onChange(updates[updates.length - 1]);
-    },
     undo: () => {
       const previous = history.at(-1);
-      if (!previous) return;
+      if (!previous) {
+        return;
+      }
       // The parent merges an update into the layout, so a key the snapshot lacks must be
       // named: otherwise a list added since (ledGroups on a layout whose pairs were
       // implicit) would survive the Undo.
       const restore: Partial<TnutLayout> = { ...previous };
-      for (const key of Object.keys(layout)) if (!(key in previous)) Object.assign(restore, { [key]: undefined });
+      for (const key of Object.keys(layout)) {
+        if (!(key in previous)) {
+          Object.assign(restore, { [key]: undefined });
+        }
+      }
       onChange(restore);
       setHistory((entries) => entries.slice(0, -1));
     },
@@ -88,6 +108,7 @@ function useEditorHistory(layout: TnutLayout, onChange: MapEditorProps['onChange
 
 function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInteractionChange }: MapEditorProps) {
   const { t } = useTranslation('boards');
+  const confirm = useConfirm();
   const { brandColors, spacing } = useTheme();
   const [mode, setMode] = useState<SprayPointMode | null>(null);
   // Pair LEDs (#7355 item 8): tap a pair to separate it, or two single LEDs to group them.
@@ -96,39 +117,68 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
   const { change, undo, canUndo } = useEditorHistory(layout, onChange);
   const leds = layout.ledPositions ?? NO_LEDS;
   const pairs = useMemo(() => ledPairs(layout), [layout]);
+  const pendingClear = useRef(false);
+  const liveLayout = useRef<TnutLayout | null>(layout);
+  liveLayout.current = layout;
+  useEffect(() => {
+    liveLayout.current = layout;
+    return () => {
+      liveLayout.current = null;
+    };
+  }, [layout]);
   function chooseMode(next: SprayPointMode | null) {
     setPairing(false);
     setPendingPair(null);
     setMode(next);
   }
 
-  function changePositions(ledPositions: LedPosition[]) {
+  async function changePositions(ledPositions: LedPosition[]) {
     const apply = () => {
       const retainedIds = new Set(ledPositions.map((led) => led.id));
       // Prune immediately: a subsequent Add can reuse a removed manual LED id.
       // Keep empty overrides so removal does not restore automatic assignments.
-      const holdLeds = layout.holdLeds?.map((link) => ({
-        ...link,
-        ledIds: link.ledIds.filter((id) => retainedIds.has(id)),
-      }));
+      const pruned = pruneTnutLedLinks({ ...layout, ledPositions });
       // Pairs go with their LEDs; a removed pair must not outlive them in the saved list.
       const ledGroups = layout.ledGroups?.filter((pair) => pair.every((id) => retainedIds.has(id)));
-      change({ ledPositions, wiring: undefined, holdLeds, ledGroups });
+      change({
+        ledPositions,
+        wiring: undefined,
+        holdLeds: pruned.holdLeds,
+        holdAboveLeds: pruned.holdAboveLeds,
+        tnutLeds: pruned.tnutLeds,
+        ledGroups,
+      });
     };
     if (!layout.wiring?.paths.length) {
       apply();
       return;
     }
-    Alert.alert(t('sprayLedSetup.clearCableTitle'), t('sprayLedSetup.clearCableBody'), [
-      { text: t('sprayLedSetup.keepEditing'), style: 'cancel' },
-      { text: t('sprayLedSetup.clearCable'), style: 'destructive', onPress: apply },
-    ]);
+    if (pendingClear.current) {
+      return;
+    }
+    pendingClear.current = true;
+    try {
+      const accepted = await confirm({
+        title: t('sprayLedSetup.clearCableTitle'),
+        message: t('sprayLedSetup.clearCableBody'),
+        cancelLabel: t('sprayLedSetup.keepEditing'),
+        confirmLabel: t('sprayLedSetup.clearCable'),
+        destructive: true,
+      });
+      if (accepted && liveLayout.current === layout) {
+        apply();
+      }
+    } finally {
+      pendingClear.current = false;
+    }
   }
 
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
     if (pairing) {
       const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
-      if (index < 0) return;
+      if (index < 0) {
+        return;
+      }
       const id = leds[index].id;
       if (ledPartner(pairs, id)) {
         change({ ledGroups: separateLedPair(layout, id).ledGroups });
@@ -136,14 +186,18 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       } else if (pendingPair && pendingPair !== id) {
         change({ ledGroups: groupLedPair(layout, pendingPair, id).ledGroups });
         setPendingPair(null);
-      } else setPendingPair(pendingPair === id ? null : id);
+      } else {
+        setPendingPair(pendingPair === id ? null : id);
+      }
       return;
     }
     if (mode === 'remove') {
       const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
       // A pair goes as one unit.
       const partner = index >= 0 ? ledPartner(pairs, leds[index].id) : null;
-      if (index >= 0) changePositions(leds.filter((led, entry) => entry !== index && led.id !== partner));
+      if (index >= 0) {
+        void changePositions(leds.filter((led, entry) => entry !== index && led.id !== partner));
+      }
     } else if (
       mode === 'add' &&
       leds.length < MAX_LED_POSITIONS &&
@@ -151,15 +205,21 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
     ) {
       const ids = new Set(leds.map((led) => led.id));
       let serial = 0;
-      while (ids.has(`manual-${serial}`)) serial++;
-      changePositions([...leds, { ...point, id: `manual-${serial}` }]);
+      while (ids.has(`manual-${serial}`)) {
+        serial++;
+      }
+      void changePositions([...leds, { ...point, id: `manual-${serial}` }]);
     }
   }
 
   function move(start: TnutPoint, end: TnutPoint, renderWidth: number, renderHeight: number) {
-    if (mode !== 'move') return;
+    if (mode !== 'move') {
+      return;
+    }
     const index = nearestPhotoPointIndex(leds, start, renderWidth, renderHeight, 22);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     const dragged = leds[index];
     const partner = ledPartner(pairs, dragged.id);
     const moving = leds.filter((led, entry) => entry === index || led.id === partner);
@@ -177,24 +237,29 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       x: Math.max(0, Math.min(1, led.x + dx)),
       y: Math.max(0, Math.min(1, led.y + dy)),
     });
-    const target = moved(dragged);
-    const occupied = nearestPhotoPointIndex(leds, target, renderWidth, renderHeight, 6);
-    if (occupied >= 0 && occupied !== index && leds[occupied].id !== partner) return;
+    const movingIds = new Set(moving.map((led) => led.id));
+    const stationary = leds.filter((led) => !movingIds.has(led.id));
+    if (moving.some((led) => nearestPhotoPointIndex(stationary, moved(led), renderWidth, renderHeight, 6) >= 0)) {
+      return;
+    }
     change({
       ledPositions: leds.map((led, entry) => (entry === index || led.id === partner ? { ...led, ...moved(led) } : led)),
     });
   }
 
   const toolbar = { mode: pairing ? null : mode, onModeChange: chooseMode, onUndo: undo, canUndo };
+  function togglePairing() {
+    setMode(null);
+    setPendingPair(null);
+    setPairing(!pairing);
+  }
   const pairButton = (
     <Button
       title={t('sprayLedSetup.pairLeds')}
       variant={pairing ? 'filled' : 'outlined'}
-      onPress={() => {
-        setMode(null);
-        setPendingPair(null);
-        setPairing(!pairing);
-      }}
+      size="small"
+      minHeight={44}
+      onPress={togglePairing}
     />
   );
   const tools = (
@@ -203,6 +268,18 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       {pairButton}
     </View>
   );
+  const resolveMode = () => {
+    if (pairing) {
+      return 'tap' as const;
+    }
+    if (mode === 'move') {
+      return 'move' as const;
+    }
+    if (mode) {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
   return (
     <>
       <Text>
@@ -214,12 +291,22 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
       <SprayPhotoStage
         width={width}
         tools={tools}
-        fullScreenRail={<SprayPointToolbar {...toolbar} icons />}
+        fullScreenRail={
+          <>
+            <SprayPointToolbar {...toolbar} icons />
+            <SprayPhotoToolButton
+              icon="link"
+              label={t('sprayLedSetup.pairLeds')}
+              selected={pairing}
+              onPress={togglePairing}
+            />
+          </>
+        }
         canvas={{
           source,
           photoUri,
           onInteractionChange,
-          mode: pairing ? 'tap' : mode === 'move' ? 'move' : mode ? 'tap' : 'pan',
+          mode: resolveMode(),
           onTap: tap,
           ignoreTapsOutsidePhoto: !pairing && mode === 'add',
           onMove: move,
@@ -230,6 +317,7 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
               holes={layout.holes}
               leds={leds}
               ledPairs={pairs}
+              showPairConnectors
               selected={pendingPair ? [pendingPair] : []}
               compactHoles
               liveDrag={liveDrag}
@@ -255,50 +343,51 @@ function LedPositionsEditor({ layout, onChange, source, photoUri, width, onInter
   );
 }
 
-function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onInteractionChange }: MapEditorProps) {
+function CableEditor({
+  layout,
+  cableHistory,
+  wallUuid,
+  source,
+  photoUri,
+  width,
+  onInteractionChange,
+}: CableEditorProps) {
   const { t } = useTranslation('boards');
   const { spacing, brandColors } = useTheme();
   const [chosenMode, setMode] = useState<'draw' | 'select' | 'light' | null>(null);
-  // "Light and tap": physical LEDs counted as not on the photo since the last tap.
-  const [pendingSkip, setPendingSkip] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
-  const [highlight, setHighlight] = useState(false);
-  const { change, changeSteps, undo, canUndo } = useEditorHistory(layout, onChange);
+  const { pendingSkip, change, changeSteps, undo, canUndo } = cableHistory;
   const pairs = useMemo(() => ledPairs(layout), [layout]);
-  const [previewWiring, setPreviewWiring] = useState<TnutWiring | null>(null);
+  const unitsById = useMemo(() => mapCableUnitsById(layout), [layout]);
+  const indivisibleMembers = useMemo(() => new Set(stripeCableUnits(layout).flat()), [layout]);
+  const [drawSection, setDrawSection] = useState<string | null>(null);
+  const [previewPlan, setPreviewPlan] = useState<CableExtensionPlan | null>(null);
   const leds = layout.ledPositions ?? NO_LEDS;
   const wiring = layout.wiring;
+  const drawFrom = drawSection ? (wiring?.paths.find((path) => path[0] === drawSection)?.at(-1) ?? null) : undefined;
+  useEffect(() => {
+    if (drawSection && drawFrom === null) {
+      setDrawSection(null);
+    }
+  }, [drawSection, drawFrom]);
   const indices = useMemo(
     () => new Map(wiring ? assignLedIndices(wiring).map(({ id, index }) => [id, index]) : []),
     [wiring],
   );
-  // Lay cable and Light and tap only add LEDs to the end of the cable, so they
-  // are hidden once every LED is on it (a generated horizontal or
-  // vertical run, or a finished custom one). A cut keeps every LED on one of
-  // the sections, so rerouting is Cut and Connect under "Select two LEDs".
+  // Light and tap must stop once there is no unwired marker left to assign.
+  // Lay cable stays available to add unwired LEDs or reconnect section ends.
   const cableComplete = leds.length > 0 && leds.every((point) => indices.has(point.id));
-  const mode = cableComplete && (chosenMode === 'draw' || chosenMode === 'light') ? null : chosenMode;
-  const physicalSelection = useMemo(
-    () =>
-      selected.flatMap((id) => {
-        const index = indices.get(id);
-        return index === undefined ? [] : [index];
-      }),
-    [selected, indices],
-  );
+  const mode = cableComplete && chosenMode === 'light' ? null : chosenMode;
   const preview = useSprayLedPreview(wallUuid);
   const { available, show, stop } = preview;
-  useEffect(() => {
-    if (!available || !highlight || mode === 'light') return;
-    if (mode === 'select' && physicalSelection.length) void show(physicalSelection);
-    else void stop();
-  }, [available, highlight, mode, physicalSelection, show, stop]);
 
   // The physical LED "Light and tap" asks about: the one after the last wired LED,
   // plus any the climber said are not on the wall.
   const lastWired = useMemo(() => (wiring ? assignLedIndices(wiring).at(-1) : undefined), [wiring]);
   const litIndex = (lastWired ? lastWired.index + 1 : (wiring?.initialSkip ?? 0)) + pendingSkip;
   const acknowledgedIndex = useRef<number | null>(null);
+  const validatingPair = useRef<object | null>(null);
+  const [pairPreviewFailed, setPairPreviewFailed] = useState(false);
   const skipBudget = Math.max(
     0,
     Math.min(
@@ -311,109 +400,201 @@ function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
   useEffect(() => {
     let active = true;
     acknowledgedIndex.current = null;
-    if (mode === 'light' && available)
+    setPairPreviewFailed(false);
+    if (mode === 'light' && available) {
       void show([litIndex]).then((completed) => {
-        if (active && completed) acknowledgedIndex.current = litIndex;
+        if (active && completed) {
+          acknowledgedIndex.current = litIndex;
+        }
       });
+    }
     return () => {
       active = false;
       acknowledgedIndex.current = null;
+      validatingPair.current = null;
     };
-  }, [mode, available, litIndex, show]);
+  }, [mode, available, litIndex, show, wiring]);
   // The last tap of Light and tap completes the cable: switch its LED off.
   useEffect(() => {
-    if (cableComplete && chosenMode === 'light') void stop();
+    if (cableComplete && chosenMode === 'light') {
+      void stop();
+    }
   }, [cableComplete, chosenMode, stop]);
 
   function chooseMode(next: typeof mode) {
-    if (mode === 'light' && next !== 'light') void stop();
-    if (next === 'light') setHighlight(false);
-    setPendingSkip(0);
+    validatingPair.current = null;
+    acknowledgedIndex.current = null;
+    if (mode === 'light' && next !== 'light') {
+      void stop();
+    }
+    setDrawSection(null);
+    setPreviewPlan(null);
     setMode(next);
   }
 
-  /** Assign the lit LED to the marker the climber tapped. One Undo step per LED. */
+  function changePendingSkip(delta: number) {
+    if (!wiring) {
+      return;
+    }
+    const current = lastWired ? pendingSkip : (wiring.initialSkip ?? 0);
+    const maximum = lastWired ? skipBudget : current + skipBudget;
+    const next = Math.max(0, Math.min(maximum, current + delta));
+    if (next === current) {
+      return;
+    }
+    validatingPair.current = null;
+    acknowledgedIndex.current = null;
+    if (lastWired) {
+      change(wiring, next);
+    } else {
+      change(setWiringInitialSkip(wiring, next));
+    }
+  }
+
+  const canUnskip = lastWired ? pendingSkip > 0 : (wiring?.initialSkip ?? 0) > 0;
+
+  /** Assign the next physical index to the tapped LED and keep a pair in one Undo step. */
   function assignLit(id: string) {
     if (
       !wiring ||
-      indices.has(id) ||
       !available ||
       preview.state !== 'lit' ||
       preview.error ||
+      validatingPair.current ||
       acknowledgedIndex.current !== litIndex
-    )
+    ) {
       return;
-    let next = extendWiring(wiring, [id]);
-    if (next === wiring) return;
+    }
+    const additions = expandCableUnits([id], unitsById, new Set(indices.keys()), indivisibleMembers);
+    let next = extendWiring(wiring, additions);
+    if (next === wiring) {
+      return;
+    }
     if (pendingSkip) {
       next = lastWired
-        ? setWiringSkip(next, lastWired.id, id, pendingSkip)
+        ? setWiringSkip(next, lastWired.id, additions[0], pendingSkip)
         : setWiringInitialSkip(next, (wiring.initialSkip ?? 0) + pendingSkip);
     }
     // Setters reject out-of-budget skips as no-ops. Never save a different LED
     // from the one the controller acknowledged, even after a rejected edit.
-    if (assignLedIndices(next).find((entry) => entry.id === id)?.index !== litIndex) return;
+    const appended = assignLedIndices(next).slice(indices.size);
+    if (appended.length !== additions.length || appended.some(({ index }, offset) => index !== litIndex + offset)) {
+      return;
+    }
+    const commit = () => {
+      change(next);
+    };
     acknowledgedIndex.current = null;
-    change({ wiring: next });
-    setPendingSkip(0);
+    if (additions.length === 1) {
+      commit();
+      return;
+    }
+
+    // Let the controller validate both consecutive indices before saving the pair.
+    const attempt = {};
+    validatingPair.current = attempt;
+    setPairPreviewFailed(false);
+    void (async () => {
+      const received = indivisibleMembers.has(id)
+        ? await preview.showUnit(litIndex, additions.length)
+        : await preview.showPair(litIndex);
+      if (validatingPair.current !== attempt) {
+        return;
+      }
+      validatingPair.current = null;
+      if (received === 'pair' || received === 'unit') {
+        commit();
+      } else if (received === 'single') {
+        acknowledgedIndex.current = litIndex;
+        setPairPreviewFailed(true);
+      }
+    })();
   }
 
-  const pair = mode === 'select' && selected.length === 2 ? selected : null;
-  const cut = wiring && pair ? cutWiring(wiring, pair[0], pair[1]) : wiring;
-  const joined = wiring && pair ? connectWiring(wiring, pair[0], pair[1]) : wiring;
+  const selectedUnits = mode === 'select' ? selected.map((id) => unitsById.get(id) ?? [id]) : [];
+  const twoUnits = selectedUnits.length === 2;
+  const { cut, joined } =
+    wiring && twoUnits
+      ? planCableUnitEdits(wiring, selectedUnits[0], selectedUnits[1])
+      : { cut: wiring, joined: wiring };
   const edge = Boolean(cut && cut !== wiring);
-
-  function extend(ids: string[]) {
-    setPreviewWiring(null);
-    if (mode !== 'draw' || !wiring) return;
-    // One history step per LED, so Undo removes only the last connection.
-    const steps: Partial<TnutLayout>[] = [];
-    let current = wiring;
-    for (const id of withLedPartners(ids, pairs, new Set(indices.keys()))) {
-      const next = extendWiring(current, [id]);
-      if (next === current) continue;
-      steps.push({ wiring: next });
-      current = next;
+  const resolveLightError = () => {
+    if (preview.error) {
+      return t(preview.error === 'invalid-indices' ? 'sprayLedSetup.lightAndTapEnd' : 'sprayLed.lightFailed');
     }
-    changeSteps(steps);
+    if (pairPreviewFailed) {
+      return t(
+        layout.ledPlacement === 'stripe'
+          ? 'sprayLedSetup.lightAndTapUnitFailed'
+          : 'sprayLedSetup.lightAndTapPairFailed',
+      );
+    }
+    return null;
+  };
+  const lightError = resolveLightError();
+
+  function extend(ids: string[], startAtHit = true) {
+    setPreviewPlan(null);
+    if (mode !== 'draw' || !wiring) {
+      return;
+    }
+    const plan = planCableExtension(wiring, ids, drawFrom, unitsById, indivisibleMembers, { startAtHit });
+    if (plan.output) {
+      setDrawSection(plan.output.sectionStart);
+    }
+    changeSteps(plan.steps);
   }
 
   function previewTrace(points: TnutPoint[], tolerance: number) {
-    if (mode !== 'draw' || !wiring) return;
-    const next = extendWiring(
+    if (mode !== 'draw' || !wiring) {
+      return;
+    }
+    const plan = planCableExtension(
       wiring,
-      withLedPartners(traceLedPath(leds, points, tolerance), pairs, new Set(indices.keys())),
+      traceLedPath(leds, points, tolerance),
+      drawFrom,
+      unitsById,
+      indivisibleMembers,
+      { recordStops: false },
     );
-    setPreviewWiring(next === wiring ? null : next);
+    setPreviewPlan(plan.output ? plan : null);
   }
+
+  const displayedWiring = previewPlan?.steps.at(-1) ?? wiring;
+  const displayedTail = previewPlan?.output?.tail ?? drawFrom;
+  const drawSelection = displayedTail ? [...(unitsById.get(displayedTail) ?? [displayedTail])] : undefined;
 
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
     const index = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     const id = leds[index].id;
-    if (mode === 'draw') extend([id]);
-    else if (mode === 'light') assignLit(id);
-    else if (mode === 'select')
+    if (mode === 'draw') {
+      extend([id], false);
+    } else if (mode === 'light') {
+      assignLit(id);
+    } else if (mode === 'select') {
+      const unitId = unitsById.get(id)?.[0] ?? id;
       setSelected((previous) =>
-        previous.includes(id) ? previous.filter((entry) => entry !== id) : [...previous.slice(-1), id],
+        previous.includes(unitId) ? previous.filter((entry) => entry !== unitId) : [...previous.slice(-1), unitId],
       );
+    }
   }
 
   const tools = (
     <View style={[styles.row, { gap: spacing[2] }]}>
+      <Button
+        title={t('sprayLedSetup.drawCable')}
+        variant={mode === 'draw' ? 'filled' : 'outlined'}
+        onPress={() => chooseMode(mode === 'draw' ? null : 'draw')}
+      />
       {cableComplete ? null : (
-        <>
-          <Button
-            title={t('sprayLedSetup.drawCable')}
-            variant={mode === 'draw' ? 'filled' : 'outlined'}
-            onPress={() => chooseMode(mode === 'draw' ? null : 'draw')}
-          />
-          <Button
-            title={t('sprayLedSetup.lightAndTap')}
-            variant={mode === 'light' ? 'filled' : 'outlined'}
-            onPress={() => chooseMode(mode === 'light' ? null : 'light')}
-          />
-        </>
+        <Button
+          title={t('sprayLedSetup.lightAndTap')}
+          variant={mode === 'light' ? 'filled' : 'outlined'}
+          onPress={() => chooseMode(mode === 'light' ? null : 'light')}
+        />
       )}
       <Button
         title={t('sprayLedSetup.selectLeds')}
@@ -445,18 +626,18 @@ function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
               title={t('sprayLedSetup.lightAndTapSkip')}
               variant="outlined"
               disabled={!available || pendingSkip >= skipBudget}
-              onPress={() => setPendingSkip((count) => count + 1)}
+              onPress={() => changePendingSkip(1)}
             />
             <Button
               title={t('sprayLedSetup.lightAndTapUnskip')}
               variant="text"
-              disabled={!pendingSkip}
-              onPress={() => setPendingSkip((count) => Math.max(0, count - 1))}
+              disabled={!canUnskip}
+              onPress={() => changePendingSkip(-1)}
             />
           </View>
-          {preview.error ? (
+          {lightError ? (
             <Text variant="footnote" color={brandColors.error} accessibilityLiveRegion="polite">
-              {preview.error === 'invalid-indices' ? t('sprayLedSetup.lightAndTapEnd') : t('sprayLed.lightFailed')}
+              {lightError}
             </Text>
           ) : null}
         </>
@@ -464,48 +645,43 @@ function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
       {mode === 'select' ? (
         <>
           <Text variant="footnote">{t('sprayLedSetup.wiringHint')}</Text>
-          <PressableSurface
-            accessibilityRole="checkbox"
-            accessibilityLabel={t('sprayLedSetup.lightSelected')}
-            accessibilityState={{ checked: highlight }}
-            disabled={!available}
-            onPress={() => {
-              if (highlight) void stop();
-              setHighlight(!highlight);
-            }}
-            style={[styles.row, { alignItems: 'center', minHeight: 44, gap: spacing[2] }]}
-          >
-            <View style={[styles.checkbox, { borderColor: brandColors.primary }]}>
-              {highlight ? <Icon name="check.small" size={18} color={brandColors.primary} /> : null}
-            </View>
-            <Text>{t('sprayLedSetup.lightSelected')}</Text>
-          </PressableSurface>
-          {!available ? <Text variant="footnote">{t('sprayLedSetup.lightingUnavailable')}</Text> : null}
-          {preview.error ? (
-            <Text variant="footnote" color={brandColors.error} accessibilityLiveRegion="polite">
-              {preview.error === 'invalid-indices' ? t('sprayLedSetup.lightingRangeError') : t('sprayLed.lightFailed')}
-            </Text>
-          ) : null}
           {selected.length ? (
             <Text accessibilityLiveRegion="polite">
-              {t('sprayLedSetup.selectedLeds', { ids: selected.map((id) => indices.get(id) ?? '—').join(' → ') })}
+              {t('sprayLedSetup.selectedLeds', {
+                ids: selectedUnits
+                  .map((unit) => {
+                    if (unit.length <= 2) {
+                      return unit.map((id) => indices.get(id) ?? '—').join(' + ');
+                    }
+                    const first = indices.get(unit[0]);
+                    const last = indices.get(unit[unit.length - 1]);
+                    return first === undefined || last === undefined
+                      ? '—'
+                      : `${Math.min(first, last)}–${Math.max(first, last)}`;
+                  })
+                  .join(' → '),
+              })}
             </Text>
           ) : null}
-          {pair ? (
+          {twoUnits ? (
             <>
               <View style={[styles.row, { gap: spacing[2] }]}>
                 <Button
                   title={t('sprayLedSetup.cutCable')}
                   disabled={!edge}
                   onPress={() => {
-                    if (cut && edge) change({ wiring: cut });
+                    if (cut && edge) {
+                      change(cut);
+                    }
                   }}
                 />
                 <Button
                   title={t('sprayLedSetup.connectCable')}
                   disabled={joined === wiring}
                   onPress={() => {
-                    if (joined && joined !== wiring) change({ wiring: joined });
+                    if (joined && joined !== wiring) {
+                      change(joined);
+                    }
                   }}
                 />
               </View>
@@ -515,22 +691,111 @@ function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
       ) : null}
     </View>
   );
+  const rail = (
+    <>
+      <SprayPhotoToolButton
+        icon="pencil.tip"
+        label={t('sprayLedSetup.drawCable')}
+        selected={mode === 'draw'}
+        onPress={() => chooseMode(mode === 'draw' ? null : 'draw')}
+      />
+      {!cableComplete ? (
+        <SprayPhotoToolButton
+          icon="lightbulb"
+          label={t('sprayLedSetup.lightAndTap')}
+          selected={mode === 'light'}
+          onPress={() => chooseMode(mode === 'light' ? null : 'light')}
+        />
+      ) : null}
+      <SprayPhotoToolButton
+        icon="select-two-leds"
+        label={t('sprayLedSetup.selectLeds')}
+        selected={mode === 'select'}
+        onPress={() => chooseMode(mode === 'select' ? null : 'select')}
+      />
+      {mode === 'light' ? (
+        <>
+          {!available || lightError ? (
+            <Text
+              variant="caption2"
+              color={brandColors.error}
+              accessibilityLiveRegion="polite"
+              style={styles.railStatus}
+            >
+              {!available ? t('sprayLedSetup.lightingUnavailable') : lightError}
+            </Text>
+          ) : (
+            <Text variant="footnote" accessibilityLabel={t('sprayLedSetup.lightAndTapHint', { index: litIndex })}>
+              {litIndex}
+            </Text>
+          )}
+          <SprayPhotoToolButton
+            icon="plus"
+            label={t('sprayLedSetup.lightAndTapSkip')}
+            disabled={!available || pendingSkip >= skipBudget}
+            onPress={() => changePendingSkip(1)}
+          />
+          <SprayPhotoToolButton
+            icon="minus"
+            label={t('sprayLedSetup.lightAndTapUnskip')}
+            disabled={!canUnskip}
+            onPress={() => changePendingSkip(-1)}
+          />
+        </>
+      ) : null}
+      {twoUnits ? (
+        <>
+          <SprayPhotoToolButton
+            icon="scissors"
+            label={t('sprayLedSetup.cutCable')}
+            disabled={!edge}
+            onPress={() => {
+              if (cut && edge) {
+                change(cut);
+              }
+            }}
+          />
+          <SprayPhotoToolButton
+            icon="link"
+            label={t('sprayLedSetup.connectCable')}
+            disabled={joined === wiring}
+            onPress={() => {
+              if (joined && joined !== wiring) {
+                change(joined);
+              }
+            }}
+          />
+        </>
+      ) : null}
+    </>
+  );
+  const resolveMode2 = () => {
+    if (mode === 'draw') {
+      return 'draw' as const;
+    }
+    if (mode === 'select' || mode === 'light') {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
   return (
     <>
-      {/* Lay cable is hidden once every LED is wired, so its hint gives way to how to reroute. */}
       <Text>{t(cableComplete ? 'sprayLedSetup.cableComplete' : 'sprayLedSetup.cableEditorHint')}</Text>
       {tools}
       <SprayPhotoStage
         width={width}
         tools={tools}
+        fullScreenRail={rail}
         accessoryTools={accessoryTools}
         overlayTools={
           <SprayUndoButton
             disabled={!canUndo}
             onPress={() => {
+              validatingPair.current = null;
+              acknowledgedIndex.current = null;
               undo();
               setSelected([]);
-              setPendingSkip(0);
+              setPreviewPlan(null);
             }}
           />
         }
@@ -539,29 +804,44 @@ function CableEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
           photoUri,
           onInteractionChange: (active) => {
             // A trace cancelled by a pinch never commits; drop its preview.
-            if (!active) setPreviewWiring(null);
+            if (!active) {
+              setPreviewPlan(null);
+            }
             onInteractionChange(active);
           },
-          mode: mode === 'draw' ? 'draw' : mode === 'select' || mode === 'light' ? 'tap' : 'pan',
+          mode: resolveMode2(),
           onTap: tap,
           onTrace: (points, tolerance) => extend(traceLedPath(leds, points, tolerance)),
           onTraceProgress: previewTrace,
           dragPoints: leds,
           draftColor: SPRAY_CABLE_COLOR,
-          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY) => (
-            <SpraySetupOverlay
-              holes={layout.holes}
-              leds={leds}
-              wiring={previewWiring ?? wiring}
-              ledPairs={pairs}
-              selected={mode === 'select' ? selected : undefined}
-              width={renderWidth}
-              height={renderHeight}
-              zoom={zoom}
-              panX={panX}
-              panY={panY}
-            />
-          ),
+          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY) => {
+            const resolveSelected = () => {
+              if (mode === 'select') {
+                return selectedUnits.flat();
+              }
+              if (mode === 'draw') {
+                return drawSelection;
+              }
+              return undefined;
+            };
+            return (
+              <SpraySetupOverlay
+                holes={layout.holes}
+                leds={leds}
+                wiring={displayedWiring}
+                showSkips={chosenMode === 'light'}
+                distinguishSkips
+                ledPairs={pairs}
+                selected={resolveSelected()}
+                width={renderWidth}
+                height={renderHeight}
+                zoom={zoom}
+                panX={panX}
+                panY={panY}
+              />
+            );
+          },
         }}
       />
       {accessoryTools}
@@ -589,61 +869,110 @@ type Connection = { from: string; to: string };
 /**
  * Skipped LEDs (#7355 item 10): after the cable is laid, pick a connection on it
  * and say how many LEDs the strip has there that are not on the wall. The wall
- * can light just the two LEDs at the ends of that connection to check the count.
+ * lights the wired LEDs or LED pairs at the ends of the connection to check the count.
  */
-function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onInteractionChange }: MapEditorProps) {
+function SkipsEditor({
+  layout,
+  cableHistory,
+  wallUuid,
+  source,
+  photoUri,
+  width,
+  onInteractionChange,
+}: CableEditorProps) {
   const { t } = useTranslation('boards');
+  const isFocused = useIsFocused();
   const { spacing, brandColors } = useTheme();
-  const { change, undo, canUndo } = useEditorHistory(layout, onChange);
+  const { change, undo, canUndo } = cableHistory;
   const [connection, setConnection] = useState<Connection | null>(null);
   const [skipText, setSkipText] = useState<string | null>(null);
-  const [endsLit, setEndsLit] = useState(false);
+  const [endsLit, setEndsLit] = useState(true);
   const leds = layout.ledPositions ?? NO_LEDS;
   const wiring = layout.wiring;
-  const byId = useMemo(() => new Map(leds.map((led) => [led.id, led])), [leds]);
+  const pairs = useMemo(() => ledPairs(layout), [layout]);
+  const unitsById = useMemo(() => mapCableUnitsById(layout), [layout]);
+  const indivisibleMembers = useMemo(() => new Set(stripeCableUnits(layout).flat()), [layout]);
   const indices = useMemo(
     () => new Map(wiring ? assignLedIndices(wiring).map(({ id, index }) => [id, index]) : []),
     [wiring],
   );
-  const connections = useMemo<Connection[]>(
-    () => (wiring?.paths ?? []).flatMap((path) => path.slice(1).map((to, index) => ({ from: path[index], to }))),
-    [wiring],
+  const connections = useMemo(
+    () =>
+      sprayCableDisplayGeometry(leds, wiring, pairs).edges.filter(
+        ({ fromId, toId }) => !indivisibleMembers.has(fromId) || unitsById.get(fromId) !== unitsById.get(toId),
+      ),
+    [leds, wiring, pairs, indivisibleMembers, unitsById],
   );
   // Undo, or a cable changed on the previous step, can remove the selected connection.
-  const selected =
-    connection && connections.some(({ from, to }) => from === connection.from && to === connection.to)
-      ? connection
-      : null;
+  const selected = connection
+    ? connections.find(({ fromId, toId }) => fromId === connection.from && toId === connection.to)
+    : undefined;
   // A stored skip may name the connection's ends in the other order.
-  const gapCount = selected ? wiringSkipCount(wiring, selected.from, selected.to) : 0;
-  const ends = selected ? [indices.get(selected.from), indices.get(selected.to)] : [];
-  const endsKey = endsLit && ends.length === 2 && ends.every((index) => index !== undefined) ? ends.join(',') : '';
+  const gapCount = selected?.skip ?? 0;
+  const endLedIds = selected
+    ? [
+        ...new Set([
+          ...(unitsById.get(selected.fromId) ?? [selected.fromId]),
+          ...(unitsById.get(selected.toId) ?? [selected.toId]),
+        ]),
+      ]
+    : [];
+  const ends = endLedIds
+    .map((id) => indices.get(id))
+    .filter((index) => index !== undefined)
+    .sort((first, second) => first - second);
+  const endsKey = endsLit ? ends.join(',') : '';
 
   const preview = useSprayLedPreview(wallUuid);
   const { available, show, stop } = preview;
   const lastLit = useRef('');
   useEffect(() => {
-    if (!available || endsKey === lastLit.current) return;
+    if (!available || endsKey === lastLit.current) {
+      return;
+    }
     lastLit.current = endsKey;
-    if (endsKey) void show(endsKey.split(',').map(Number));
-    else void stop();
+    if (endsKey) {
+      void show(endsKey.split(',').map(Number));
+    } else {
+      void stop();
+    }
   }, [available, endsKey, show, stop]);
 
   const newSkip = skipText === null ? NaN : Number(skipText);
   const validSkip = skipText !== null && /^\d+$/.test(skipText) && newSkip <= MAX_WIRING_SKIP;
-  const skipped = wiring && selected && validSkip ? setWiringSkip(wiring, selected.from, selected.to, newSkip) : wiring;
+  const skipped =
+    wiring && selected && validSkip ? setWiringSkip(wiring, selected.fromId, selected.toId, newSkip) : wiring;
   const canApplySkip = Boolean(selected) && validSkip && (newSkip === gapCount || skipped !== wiring);
+  const dialog =
+    skipText === null ? null : (
+      <SkipCountDialog
+        value={skipText}
+        onChange={setSkipText}
+        onClose={() => setSkipText(null)}
+        canApply={canApplySkip}
+        onApply={() => {
+          if (!canApplySkip) {
+            return;
+          }
+          if (skipped && newSkip !== gapCount) {
+            change(skipped);
+          }
+          setSkipText(null);
+        }}
+      />
+    );
+  const insertSkips = () => setSkipText(String(gapCount || 1));
+  const toggleEnds = () => setEndsLit((lit) => !lit);
+  const previewEnds = endsLit && Boolean(selected);
+  const endsLabel = t(previewEnds ? 'sprayLedSetup.skipsEndsOff' : 'sprayLedSetup.skipsLightEnds');
 
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
     let best: Connection | null = null;
     let bestDistance = 24;
     for (const candidate of connections) {
-      const from = byId.get(candidate.from),
-        to = byId.get(candidate.to);
-      if (!from || !to) continue;
-      const distance = distanceToConnection(point, from, to, renderWidth, renderHeight);
+      const distance = distanceToConnection(point, candidate.from, candidate.to, renderWidth, renderHeight);
       if (distance < bestDistance) {
-        best = candidate;
+        best = { from: candidate.fromId, to: candidate.toId };
         bestDistance = distance;
       }
     }
@@ -652,17 +981,12 @@ function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
 
   const tools = (
     <View style={[styles.row, { gap: spacing[2] }]}>
+      <Button title={t('sprayLedSetup.insertSkips')} variant="outlined" disabled={!selected} onPress={insertSkips} />
       <Button
-        title={t('sprayLedSetup.insertSkips')}
-        variant="outlined"
-        disabled={!selected}
-        onPress={() => setSkipText(String(gapCount || 1))}
-      />
-      <Button
-        title={t(endsLit ? 'sprayLedSetup.skipsEndsOff' : 'sprayLedSetup.skipsLightEnds')}
-        variant={endsLit ? 'filled' : 'outlined'}
+        title={endsLabel}
+        variant={previewEnds ? 'filled' : 'outlined'}
         disabled={!available || !selected}
-        onPress={() => setEndsLit((lit) => !lit)}
+        onPress={toggleEnds}
       />
     </View>
   );
@@ -673,6 +997,24 @@ function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
       <SprayPhotoStage
         width={width}
         tools={tools}
+        fullScreenDialog={dialog}
+        fullScreenRail={
+          <>
+            <SprayPhotoToolButton
+              icon="insert-skipped-leds"
+              label={t('sprayLedSetup.insertSkips')}
+              disabled={!selected}
+              onPress={insertSkips}
+            />
+            <SprayPhotoToolButton
+              icon={previewEnds ? 'lightbulb.fill' : 'lightbulb'}
+              label={endsLabel}
+              selected={previewEnds}
+              disabled={!available || !selected}
+              onPress={toggleEnds}
+            />
+          </>
+        }
         overlayTools={<SprayUndoButton disabled={!canUndo} onPress={undo} />}
         canvas={{
           source,
@@ -686,7 +1028,9 @@ function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
               compactHoles
               leds={leds}
               wiring={wiring}
-              selected={selected ? [selected.from, selected.to] : []}
+              ledPairs={pairs}
+              distinguishSkips
+              selected={endLedIds}
               width={renderWidth}
               height={renderHeight}
               zoom={zoom}
@@ -699,8 +1043,8 @@ function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
       <Text accessibilityLiveRegion="polite">
         {selected
           ? t('sprayLedSetup.skipsSelected', {
-              from: indices.get(selected.from) ?? '—',
-              to: indices.get(selected.to) ?? '—',
+              from: indices.get(selected.fromId) ?? '—',
+              to: indices.get(selected.toId) ?? '—',
             })
           : t('sprayLedSetup.skipsNoConnection')}
       </Text>
@@ -713,19 +1057,7 @@ function SkipsEditor({ layout, onChange, wallUuid, source, photoUri, width, onIn
           {preview.error === 'invalid-indices' ? t('sprayLedSetup.lightingRangeError') : t('sprayLed.lightFailed')}
         </Text>
       ) : null}
-      {skipText !== null ? (
-        <SkipCountDialog
-          value={skipText}
-          onChange={setSkipText}
-          onClose={() => setSkipText(null)}
-          canApply={canApplySkip}
-          onApply={() => {
-            if (!canApplySkip) return;
-            if (skipped && newSkip !== gapCount) change({ wiring: skipped });
-            setSkipText(null);
-          }}
-        />
-      ) : null}
+      {isFocused ? dialog : null}
     </>
   );
 }
@@ -743,7 +1075,6 @@ function SkipCountDialog({
   onApply: () => void;
   canApply: boolean;
 }) {
-  const focused = useIsFocused();
   const { t } = useTranslation('boards');
   const { systemColors, spacing } = useTheme();
   const count = /^\d+$/.test(value) ? Number(value) : 0;
@@ -751,7 +1082,6 @@ function SkipCountDialog({
     <Modal
       transparent
       animationType="fade"
-      visible={focused}
       onRequestClose={onClose}
       supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
     >
@@ -800,7 +1130,7 @@ function SkipCountDialog({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap' },
-  checkbox: { width: 22, height: 22, borderWidth: 2, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  railStatus: { width: 96, textAlign: 'center' },
   scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.5)' },
   dialog: { width: '100%', maxWidth: 360, borderRadius: 16 },
   skipInput: { flex: 1 },

@@ -1,5 +1,6 @@
 import type { SprayWallVersion } from '@boardsesh/graphql/generated/graphql';
 import { sprayDraftPurpose } from './spray-draft-purpose';
+import { normalizeSprayHoldWriteError } from './spray-hold-write-error';
 
 type MaintenanceVersion = Pick<SprayWallVersion, 'id' | 'number' | 'status' | 'photo' | 'anchors' | 'homography'>;
 
@@ -24,7 +25,7 @@ export type PreparedSprayHoldDraft = {
 export type SprayHoldMaintenanceTransport = {
   fetchWall: (wallUuid: string) => Promise<SprayHoldMaintenanceWall | null>;
   createDraft: (input: { wallUuid: string; sourceVersionId: string }) => Promise<MaintenanceVersion>;
-  publishDraft: (versionId: string) => Promise<MaintenanceVersion>;
+  publishDraft: (input: { versionId: string; preserveClimbLinks: true }) => Promise<MaintenanceVersion>;
 };
 
 /**
@@ -61,12 +62,16 @@ function requireEditableWall(wallUuid: string, wall: SprayHoldMaintenanceWall | 
   if (!wall || wall.uuid !== wallUuid || !wall.viewerCanEdit) {
     throw new SprayHoldMaintenanceError('unavailable');
   }
-  if (wall.archivedAt != null) throw new SprayHoldMaintenanceError('archived');
+  if (wall.archivedAt != null) {
+    throw new SprayHoldMaintenanceError('archived');
+  }
   return wall;
 }
 
 function prepareTarget(wall: SprayHoldMaintenanceWall, version: MaintenanceVersion): PreparedSprayHoldDraft {
-  if (version.status !== 'DRAFT') throw new SprayHoldMaintenanceError('draftUnavailable');
+  if (version.status !== 'DRAFT') {
+    throw new SprayHoldMaintenanceError('draftUnavailable');
+  }
   if (sprayDraftPurpose(version, wall.currentVersion) === 'reset') {
     throw new SprayHoldMaintenanceError('leftoverPhotoDraft', version.id);
   }
@@ -86,8 +91,12 @@ export async function prepareSprayHoldDraft(
 ): Promise<PreparedSprayHoldDraft> {
   const wall = requireEditableWall(wallUuid, await transport.fetchWall(wallUuid));
   const openDraft = wall.versions?.find((version) => version.status === 'DRAFT');
-  if (openDraft) return prepareTarget(wall, openDraft);
-  if (!wall.currentVersion) throw new SprayHoldMaintenanceError('nothingPublished');
+  if (openDraft) {
+    return prepareTarget(wall, openDraft);
+  }
+  if (!wall.currentVersion) {
+    throw new SprayHoldMaintenanceError('nothingPublished');
+  }
 
   try {
     const draft = await transport.createDraft({ wallUuid, sourceVersionId: wall.currentVersion.id });
@@ -103,7 +112,9 @@ export async function prepareSprayHoldDraft(
     }
     const latestWall = requireEditableWall(wallUuid, latestWallSnapshot);
     const createdDraft = latestWall.versions?.find((version) => version.status === 'DRAFT');
-    if (createdDraft) return prepareTarget(latestWall, createdDraft);
+    if (createdDraft) {
+      return prepareTarget(latestWall, createdDraft);
+    }
     throw createError;
   }
 }
@@ -123,14 +134,19 @@ export async function publishSprayHoldDraft(
 ): Promise<void> {
   const wall = requireEditableWall(draft.wallUuid, await transport.fetchWall(draft.wallUuid));
   const version = findPreparedVersion(wall, draft);
-  if (version.status !== 'DRAFT') return;
+  if (version.status !== 'DRAFT') {
+    return;
+  }
   if (sprayDraftPurpose(version, wall.currentVersion) === 'reset') {
     throw new SprayHoldMaintenanceError('leftoverPhotoDraft', version.id);
   }
 
   try {
-    await transport.publishDraft(draft.versionId);
-  } catch (publishError) {
+    // Required even for a resumed draft with no new edits: it may already carry
+    // refinements saved against a newer backend before that backend rolled back.
+    await transport.publishDraft({ versionId: draft.versionId, preserveClimbLinks: true });
+  } catch (error) {
+    const publishError = normalizeSprayHoldWriteError(error);
     let latestWallSnapshot: SprayHoldMaintenanceWall | null;
     try {
       latestWallSnapshot = await transport.fetchWall(draft.wallUuid);
@@ -142,7 +158,9 @@ export async function publishSprayHoldDraft(
     // access failure even if publication landed; future retries must stay gated.
     const latestWall = requireEditableWall(draft.wallUuid, latestWallSnapshot);
     const latestVersion = findPreparedVersion(latestWall, draft);
-    if (latestVersion.status !== 'DRAFT') return;
+    if (latestVersion.status !== 'DRAFT') {
+      return;
+    }
     throw publishError;
   }
 }

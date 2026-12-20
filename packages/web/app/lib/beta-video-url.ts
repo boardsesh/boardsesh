@@ -3,6 +3,7 @@ import {
   betaLinkIdentity as betaLinkIdentityShared,
   dedupeBetaLinks as dedupeBetaLinksShared,
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   mapBetaLinkRow as mapBetaLinkRowShared,
@@ -16,6 +17,7 @@ import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 export {
   BETA_VIDEO_URL_VALIDATION_MESSAGE,
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   betaLinkIdentityShared as betaLinkIdentity,
@@ -38,7 +40,9 @@ function withThumbnailSize(url: string): string {
 }
 
 function absolutizeThumbnail(thumbnail: string | null): string | null {
-  if (!thumbnail || !thumbnail.startsWith('/')) return thumbnail;
+  if (!thumbnail || !thumbnail.startsWith('/')) {
+    return thumbnail;
+  }
   // Use the *browser-reachable* backend origin, not `getBackendHttpUrl`. The
   // home page server-renders these <img src> values (the recent-beta rail is
   // above the fold and is the LCP element on mobile), so the SSR'd URL must be

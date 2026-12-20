@@ -57,7 +57,9 @@ export function useVoteOnProposal() {
       await queryClient.cancelQueries({ queryKey: PROPOSALS_QUERY_KEY });
       let preVote: Proposal | undefined;
       mapProposalCaches(queryClient, (proposal) => {
-        if (proposal.uuid !== proposalUuid) return proposal;
+        if (proposal.uuid !== proposalUuid) {
+          return proposal;
+        }
         // The same proposal sits in several caches; the first copy seen is the
         // pre-image for all of them.
         preVote ??= proposal;
@@ -71,7 +73,9 @@ export function useVoteOnProposal() {
       // been voting on it since, so it is a placeholder until the refetch lands,
       // not the truth.
       const { preVote } = context ?? {};
-      if (preVote) writeProposalToCaches(queryClient, preVote);
+      if (preVote) {
+        writeProposalToCaches(queryClient, preVote);
+      }
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
     },
     // The server's weighted totals win: they account for the voter's role weight
@@ -83,7 +87,9 @@ export function useVoteOnProposal() {
       // it already resolved. From here that is indistinguishable from a
       // moderator's verdict, so it busts exactly the same caches — otherwise the
       // climb the crew just hid stays in the list behind the card.
-      if (proposal.status !== 'open') invalidateAppliedProposalCaches(queryClient);
+      if (proposal.status !== 'open') {
+        invalidateAppliedProposalCaches(queryClient);
+      }
     },
   });
 }

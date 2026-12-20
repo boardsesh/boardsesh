@@ -7,7 +7,8 @@
  * native iOS 26 bottom accessory isn't already owning it),
  * then lays it out per variant via {@link ActiveContextBar}:
  *
- *   Liquid Glass / fallback   [ grade · name ]        [ ✓ tick ]
+ *   Classic iPhone          [ art · name / byline · controls · tick ]
+ *   Other glass fallbacks     [ grade · name ]        [ ✓ tick ]
  *     centered capsule + standalone hero tick (tap = PlayDrawer)
  *
  *   Material                 ╭ ▢ name · byline   ⏭  💡  ✓ ╮
@@ -22,9 +23,8 @@
 import { useSegments } from 'expo-router';
 import { Platform } from 'react-native';
 import { MATERIAL_MINI_PLAYER_CARD_GAP, TOOLBAR_RESERVE, TAB_BAR_HEIGHT, glassSize } from '../../theme/layout';
+import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useQueueSessionId } from '../../providers/queue-provider';
-import { useTheme } from '../../providers/theme-provider';
-import { resolveMiniPlayerHost } from '../../hooks/mini-player-host';
 import { isTopLevelTabRoute, tabsActiveSegment } from '../../lib/route-segments';
 import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { ActiveContextBar } from './ActiveContextBar';
@@ -41,10 +41,8 @@ import { useBarClimb } from './use-bar-climb';
 export { TOOLBAR_RESERVE, TAB_BAR_HEIGHT };
 
 export function PersistentQueueBar() {
-  const { variant } = useTheme();
   const segments = useSegments();
-  const { home, sidebarShell } = useCurrentClimbSurface();
-  const miniPlayerHost = resolveMiniPlayerHost({ home, variant, platformOS: Platform.OS, sidebarShell });
+  const { home, sidebarShell, miniPlayerHost } = useCurrentClimbSurface();
   const browserSidebar = Platform.OS === 'web' && sidebarShell;
   // sessionId-only subscription (mirrors the tab layout's own read) — a "return to
   // session" affordance while a session is live and the user isn't already on the
@@ -54,20 +52,27 @@ export function PersistentQueueBar() {
   // The climber's last pick, or the queue's current when THAT changed after it
   // (owner decision A). Never the wall's lit climb: that lives in the top "On
   // the wall" strip. ✓ logs the climb the bar shows.
-  const { climb: currentClimb, pick } = useBarClimb();
+  const { boardConfig } = useDrawerHost();
+  const { climb: currentClimb, pick } = useBarClimb(boardConfig);
   // A pick logs the flip the bar draws, its own; the queue's current, its slot's.
   const pickMirrored = pick ? pick.mirrored : undefined;
 
   // The desktop bar accompanies its selection pane; native tablet panes and
   // the native accessory still own the climb without a second floating bar.
-  if (home !== 'floatingBar' && miniPlayerHost !== 'materialCard') return null;
-  if (!currentClimb) return null;
+  if (home !== 'floatingBar' && miniPlayerHost !== 'materialCard') {
+    return null;
+  }
+  if (!currentClimb) {
+    return null;
+  }
   // Show the climb bar only on a top-level tab page (a tab's own index), never on a
   // pushed sub-route or any root push/modal. This single gate subsumes the old
   // per-surface bail-outs — auth, gym-discovery, and the player are all non-tab
   // routes, and every in-tab sub-route is ≥ 3 segments deep, so all of them read as
   // not-top-level here.
-  if (!isTopLevelTabRoute(segments)) return null;
+  if (!isTopLevelTabRoute(segments)) {
+    return null;
+  }
 
   if (miniPlayerHost === 'materialCard') {
     // The card logs and lights from its own row, so it needs neither the tick
@@ -94,6 +99,19 @@ export function PersistentQueueBar() {
   const onRecordTab = tabsActiveSegment(segments) === 'record';
   const showReturnToSession = sessionId !== null && !onRecordTab;
 
+  if (miniPlayerHost === 'classicAccessory') {
+    return (
+      <ActiveContextBar
+        fillPrimary
+        primary={
+          <FloatingMiniPlayerCard host="classicAccessory">
+            {showReturnToSession ? <ReturnToSessionButton /> : null}
+          </FloatingMiniPlayerCard>
+        }
+      />
+    );
+  }
+
   // The capsule follows the nav bar too: an Android phone with the Liquid Glass
   // preference still gets the Material bar, which still hides on scroll, and the
   // rest pill above the capsule moves with it. Wrapping both branches keeps every
@@ -107,7 +125,13 @@ export function PersistentQueueBar() {
             endActionSize={showReturnToSession ? glassSize.inline : undefined}
           />
         }
-        trailing={<LogAscentFab climb={currentClimb} isMirror={pickMirrored} />}
+        trailing={
+          <LogAscentFab
+            climb={currentClimb}
+            isMirror={pickMirrored}
+            boardConfigOverride={pick?.boardConfig ?? undefined}
+          />
+        }
       />
     </TabBarHideFollower>
   );

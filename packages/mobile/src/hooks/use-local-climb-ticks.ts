@@ -66,7 +66,9 @@ export function useLocalClimbTicks(
     networkMode: 'always',
     queryFn: async (): Promise<LogbookEntry[] | null> => {
       const db = getDatabaseHandle();
-      if (!db || !climbUuid || !boardName || !viewerId) return null;
+      if (!db || !climbUuid || !boardName || !viewerId) {
+        return null;
+      }
       return readClimbTicksLocal(db, boardName, [climbUuid], viewerId);
     },
   });

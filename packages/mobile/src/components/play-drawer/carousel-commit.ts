@@ -7,6 +7,8 @@ export function carouselCommitDirection(
   'worklet';
   const distanceCommit = Math.abs(offset) > threshold;
   const flickCommit = Math.abs(offset) >= 16 && Math.abs(velocity) >= 800 && Math.sign(offset) === Math.sign(velocity);
-  if (!distanceCommit && !flickCommit) return null;
+  if (!distanceCommit && !flickCommit) {
+    return null;
+  }
   return offset < 0 ? 'next' : 'previous';
 }

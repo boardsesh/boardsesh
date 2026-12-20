@@ -1,1 +1,1 @@
-MoonBoard,Kilter,Tension,arrampicata,bouldering,diario,led,Woods,Spraywall,blocchi,pannello,palestra
+MoonBoard,Kilter,Tension,arrampicata,diario,led,Woods,Spraywall,blocchi,palestra,allenamento

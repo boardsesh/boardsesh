@@ -114,11 +114,11 @@ A `logs` row has no grade. The grade the climber picks when they log a send in K
 Logs and ratings flush in separate transactions in either order, so both phases run the copy over the keys they wrote. The ratings phase runs it over every key in the batch, and because PowerSync redelivers the full snapshot each cycle, that also backfills ticks pulled before the copy existed. A tick is written only when all of these hold:
 
 - it is a send or flash. Attempts never carry a grade (`docs/data/ascents-and-attempts.md`);
-- it has a `kilter_id` and no local edit newer than its last sync (`updated_at <= kilter_synced_at`), so a grade changed in Boardsesh is never overwritten;
+- it has a `kilter_id` and no local edit newer than its last sync (`COALESCE(edited_at, updated_at) <= kilter_synced_at`, the same guard `applyLogs` uses on a re-sync), so a grade changed in Boardsesh is never overwritten. A session regroup is not an edit: see [Edit time versus sync cursor](inferred-sessions.md#edit-time-versus-sync-cursor);
 - it has no grade yet, or its `origin` is `kilter_pull`. A grade changed on Kilter follows a pulled tick, while a native tick keeps the grade its climber gave it;
 - the rating is not detached and carries a grade (`difficulty_grade_id > 1`, the same placeholder rule as the catalog sync). A NULL grade never clears a tick's grade.
 
-The copy restamps `kilter_synced_at` with the later of the worker's clock and the database's `NOW()`. The `set_updated_at` trigger sets `updated_at` to `NOW()`, so the copy never looks like a local edit, even when the database clock runs ahead of the worker's. Changed keys go through the usual `board_climb_stats` recompute. One rating covers every tick on that (climb, angle), because Kilter keeps one grade per climb and angle, not one per log.
+The copy restamps `kilter_synced_at` with the later of the worker's clock and the database's `NOW()`. The tick triggers set `updated_at` and `edited_at` to `NOW()`, so the copy never looks like a local edit, even when the database clock runs ahead of the worker's. Changed keys go through the usual `board_climb_stats` recompute. One rating covers every tick on that (climb, angle), because Kilter keeps one grade per climb and angle, not one per log.
 
 ### Natural-key adoption (design §4.3)
 
@@ -134,6 +134,8 @@ After dedup, the writer does a **three-way match** rather than a straight upsert
 The reason this isn't a plain `onConflictDoUpdate(target: kilterId)` is that PostgreSQL treats `NULL`s as distinct, so the `kilter_id IS NULL` case would never collide and we'd produce duplicates on the natural key. The three-way match has to be explicit.
 
 `REMOVE` ops **soft-detach** the matching row keyed on `(user_id, kilter_id)`: `kilter_id`, `kilter_type`, `kilter_synced_at`, and `kilter_sync_error` all get nulled, but the tick itself stays. PowerSync re-delivers full snapshots on reconnect or schema migration as `REMOVE` before `PUT` for every row — a hard delete here would wipe Boardsesh-side state (status promoted attempt→send, party-session links, computed fields) milliseconds before the row is re-inserted via the natural-key adoption path. The kilter*id gets re-stamped on the subsequent PUT. For a \_real* Kilter-side delete the row stays detached and visible in Boardsesh, which is the safer default until we have a separate "user explicitly deleted on Kilter" signal we can trust.
+
+**Sessions.** At the end of the logs phase, still inside the flush transaction, the writer groups the ticks it inserted or moved into inferred sessions (`reconcileImportedTicks`, one call per run of climbing the flush touched, not per tick). An update passes both the old and the new `climbed_at`, since a moved climb can leave one session and join another. A soft-detach keeps the tick's time, so it is not passed. It needs `INFERRED_SESSIONS_ENABLED=true` in the worker environment, and a grouping failure is logged without rolling the flush back. See [inferred-sessions.md](inferred-sessions.md#rollout).
 
 ### Why `board_climb_ratings` is its own table
 

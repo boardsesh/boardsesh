@@ -115,6 +115,26 @@
       "types": "./src/credential-writer-acl.ts",
       "import": "./src/credential-writer-acl.ts",
       "default": "./src/credential-writer-acl.ts"
+    },
+    "./queries/sitemap": {
+      "types": "./src/queries/sitemap/index.ts",
+      "import": "./src/queries/sitemap/index.ts",
+      "default": "./src/queries/sitemap/index.ts"
+    },
+    "./queries/sessions/inferred": {
+      "types": "./src/queries/sessions/inferred/index.ts",
+      "import": "./src/queries/sessions/inferred/index.ts",
+      "default": "./src/queries/sessions/inferred/index.ts"
+    },
+    "./moonboard": {
+      "types": "./src/moonboard/index.ts",
+      "import": "./src/moonboard/index.ts",
+      "default": "./src/moonboard/index.ts"
+    },
+    "./moonboard-catalog": {
+      "types": "./src/moonboard-catalog/index.ts",
+      "import": "./src/moonboard-catalog/index.ts",
+      "default": "./src/moonboard-catalog/index.ts"
     }
   },
   "scripts": {
@@ -166,7 +186,10 @@
     "@boardsesh/board-look": "workspace:*",
     "@boardsesh/climb-filters": "workspace:*",
     "@boardsesh/kiosk": "workspace:*",
+    "@boardsesh/play-view": "workspace:*",
     "@boardsesh/playlist-generator": "workspace:*",
+    "@boardsesh/privacy": "workspace:*",
+    "@boardsesh/session-inference": "workspace:*",
     "@boardsesh/shared-schema": "workspace:*",
     "@boardsesh/sync-runtime": "workspace:*",
     "drizzle-orm": "^0.45.2",

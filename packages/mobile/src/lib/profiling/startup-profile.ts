@@ -1,3 +1,4 @@
+import { beginDiagnosticOperation, type DiagnosticOperation } from '../mobile-diagnostics';
 import { createStartupCollector, type StartupMarkName, type StartupOutcome } from './startup-collector';
 
 export const STARTUP_PROFILING_ENABLED = process.env.EXPO_PUBLIC_PROFILE_STARTUP === '1';
@@ -37,13 +38,17 @@ function snapshot() {
 }
 
 async function flush(): Promise<void> {
-  if (!STARTUP_PROFILING_ENABLED) return;
+  if (!STARTUP_PROFILING_ENABLED) {
+    return;
+  }
   if (exportInFlight) {
     await exportInFlight;
     return flush();
   }
   const captured = snapshot();
-  if (exportedRevision === captured.marks.length) return;
+  if (exportedRevision === captured.marks.length) {
+    return;
+  }
   exportInFlight = (async () => {
     const { Directory, File, Paths } = await import('expo-file-system');
     const directory = new Directory(Paths.document, 'boardsesh-profile');
@@ -61,7 +66,9 @@ async function flush(): Promise<void> {
 }
 
 function scheduleExport(delayMs: number) {
-  if (exportTimer) clearTimeout(exportTimer);
+  if (exportTimer) {
+    clearTimeout(exportTimer);
+  }
   exportTimer = setTimeout(() => {
     exportTimer = undefined;
     // Local diagnostics must never change startup behavior if disk export fails.
@@ -69,10 +76,30 @@ function scheduleExport(delayMs: number) {
   }, delayMs);
 }
 
+let startupDiagnostic: DiagnosticOperation | undefined;
+const diagnosticMarks = new Set<StartupMarkName>();
 export function markStartup(name: StartupMarkName, outcome?: StartupOutcome): void {
-  if (!collector.mark(name, outcome)) return;
-  if (name === 'home.useful.commit' || name === 'sqlite.recovery.end' || name === 'sqlite.deadhandle.end')
+  // Independent of the opt-in local profiler. Fixed mark names bound volume.
+  if (!diagnosticMarks.has(name)) {
+    diagnosticMarks.add(name);
+    if (!startupDiagnostic) {
+      startupDiagnostic = beginDiagnosticOperation('navigation', 'startup.ready');
+    }
+    if (name.startsWith('sqlite.deadhandle.')) {
+      // Mid-session recovery belongs to data operations, not initial launch.
+    } else {
+      startupDiagnostic.step(name, outcome ? { status: outcome } : undefined);
+      if (name === 'home.useful.commit') {
+        startupDiagnostic.finish(outcome === 'error' ? 'failure' : 'success');
+      }
+    }
+  }
+  if (!collector.mark(name, outcome)) {
+    return;
+  }
+  if (name === 'home.useful.commit' || name === 'sqlite.recovery.end' || name === 'sqlite.deadhandle.end') {
     scheduleExport(1_000);
+  }
 }
 
 if (STARTUP_PROFILING_ENABLED) {

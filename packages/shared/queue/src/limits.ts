@@ -42,8 +42,12 @@ export function clampQueueWindow<Item>(
   anchorIndex: number,
   max: number = MAX_SYNCED_QUEUE_ITEMS,
 ): Item[] {
-  if (items.length <= max) return items;
-  if (anchorIndex < 0 || anchorIndex >= items.length) return items.slice(0, max);
+  if (items.length <= max) {
+    return items;
+  }
+  if (anchorIndex < 0 || anchorIndex >= items.length) {
+    return items.slice(0, max);
+  }
   const windowStart = Math.min(anchorIndex, items.length - max);
   return items.slice(windowStart, windowStart + max);
 }
@@ -58,7 +62,9 @@ export function clampQueueAroundCurrent<Item extends { uuid: string }>(
   currentItem: { uuid: string } | null | undefined,
   max: number = MAX_SYNCED_QUEUE_ITEMS,
 ): Item[] {
-  if (items.length <= max) return items;
+  if (items.length <= max) {
+    return items;
+  }
   const currentIndex = currentItem ? items.findIndex((item) => item.uuid === currentItem.uuid) : -1;
   return clampQueueWindow(items, currentIndex, max);
 }

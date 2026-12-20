@@ -37,7 +37,7 @@ Unmatched starts are **not** proof of terminal download failure. They can reflec
 
 PostHog coverage follows [analytics consent](../analytics/analytics-consent.md). Unreported or never-reconnected clients are absent; these counts are observed people, not a census of the fleet. Native app version does not identify the running JS bundle: OTA IDs and embedded status must accompany any attribution of a fix. No causal experiment establishes that enabling the default improves retention.
 
-Exact SQL, filters and aggregate returned rows are retained in [download cohort evidence](evidence/offline-download-cohorts-2026-11-21.json) and [health evidence](evidence/offline-health-2026-11-21.json). To rerun via execute-sql, supply the saved top-level filters object alongside the query; it fills each `{filters}` placeholder, including internal/test exclusion. Queries can also be opened in the [PostHog SQL editor](https://us.posthog.com/project/412845/sql) with the same filters.
+Exact SQL, filters and aggregate returned rows are retained in [download cohort evidence](https://github.com/boardsesh/boardsesh-science/blob/81e7d9818d4b05438f77ca6278b903980e0ae487/evidence/offline-download-cohorts-2026-11-21.json) and [health evidence](https://github.com/boardsesh/boardsesh-science/blob/81e7d9818d4b05438f77ca6278b903980e0ae487/evidence/offline-health-2026-11-21.json). To rerun via execute-sql, supply the saved top-level filters object alongside the query; it fills each `{filters}` placeholder, including internal/test exclusion. Queries can also be opened in the [PostHog SQL editor](https://us.posthog.com/project/412845/sql) with the same filters.
 
 ## Downloads have improved but the fleet is mixed
 

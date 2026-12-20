@@ -47,16 +47,22 @@ type Options = {
 const optionCalls = (): Options[] => cfg.navigation.setOptions.mock.calls.map(([options]) => options as Options);
 /** The onPress a rendered header element was handed; fails the test if there is no element. */
 function pressOf(element: ReactElement | undefined): () => void {
-  if (!element) throw new Error('the header slot rendered nothing');
+  if (!element) {
+    throw new Error('the header slot rendered nothing');
+  }
   const props = element.props as { onPress?: () => void; trailing?: { onPress: () => void } };
   const onPress = props.onPress ?? props.trailing?.onPress;
-  if (!onPress) throw new Error('the header slot has no action');
+  if (!onPress) {
+    throw new Error('the header slot has no action');
+  }
   return onPress;
 }
 
 /** The trailing action handed to headerRight's group. */
 function trailingOf(element: ReactElement | undefined): object | undefined {
-  if (!element) throw new Error('the header slot rendered nothing');
+  if (!element) {
+    throw new Error('the header slot rendered nothing');
+  }
   return (element.props as { trailing?: object }).trailing;
 }
 

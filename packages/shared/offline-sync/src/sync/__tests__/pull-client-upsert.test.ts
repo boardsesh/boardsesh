@@ -152,16 +152,24 @@ describe('upsertDocuments batching (via pullSync)', () => {
 
   function fetchServingOnly(queryName: string, documents: Record<string, unknown>[]): void {
     graphqlFetch.mockImplementation(async (query: string) => {
-      if (query.includes('syncDeletions')) return makeDeletionsResult();
-      if (query.includes(queryName)) return makeSyncResult(queryName, documents, false);
+      if (query.includes('syncDeletions')) {
+        return makeDeletionsResult();
+      }
+      if (query.includes(queryName)) {
+        return makeSyncResult(queryName, documents, false);
+      }
       for (const config of Object.values(TABLE_CONFIGS)) {
-        if (query.includes(config.queryName)) return makeSyncResult(config.queryName, [], false);
+        if (query.includes(config.queryName)) {
+          return makeSyncResult(config.queryName, [], false);
+        }
       }
       throw new Error(`Unexpected query: ${query}`);
     });
   }
 
-  it('sets busy_timeout on the transaction connection before inserting', async () => {
+  it('sets busy_timeout on the transaction connection before inserting', async ({ onTestFinished }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
     fetchServingOnly('syncTicks', [{ uuid: 'tick-1', attempt_count: 1 }]);
 
     await pullSync(db, queryClient, graphqlFetch);

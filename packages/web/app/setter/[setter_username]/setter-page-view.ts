@@ -64,7 +64,9 @@ async function awaitBoardConfigs(
   try {
     return await Promise.race([pending, deadline]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -73,7 +75,9 @@ export const getSetterPageView = cache(async (username: string, page: number): P
   const startedAt = Date.now();
   const configsPending = startBoardConfigs();
   const data = await getSetterPageData(username, page);
-  if (!data) return null;
+  if (!data) {
+    return null;
+  }
 
   const configs = await awaitBoardConfigs(configsPending, startedAt);
   const links = resolveSetterClimbLinks(data.climbs, configs ?? []);

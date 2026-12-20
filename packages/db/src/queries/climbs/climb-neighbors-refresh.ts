@@ -163,7 +163,9 @@ function isSizeScopedBoard(boardType: BoardName): boolean {
 
 /** The comparison group a climb belongs to, or null when it cannot be placed (a Woods climb with no wall). */
 function groupKeyFor(boardType: BoardName, layoutId: number, compatibleSizeIds: number[] | null): GroupKey | null {
-  if (!isSizeScopedBoard(boardType)) return { layoutId, sizeId: null };
+  if (!isSizeScopedBoard(boardType)) {
+    return { layoutId, sizeId: null };
+  }
   const sizeId = storedWoodsSizeId(compatibleSizeIds);
   return sizeId === null ? null : { layoutId, sizeId };
 }
@@ -175,7 +177,9 @@ function yieldToEventLoop(): Promise<void> {
 
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
-  for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));
+  for (let start = 0; start < items.length; start += size) {
+    chunks.push(items.slice(start, start + size));
+  }
   return chunks;
 }
 
@@ -184,7 +188,9 @@ function groupMapKey(key: GroupKey): string {
 }
 
 function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds)) return '?';
+  if (!Number.isFinite(seconds)) {
+    return '?';
+  }
   const minutes = Math.floor(seconds / 60);
   return minutes > 0 ? `${minutes}m${Math.round(seconds % 60)}s` : `${seconds.toFixed(1)}s`;
 }
@@ -196,7 +202,9 @@ function addToGroup(groups: Map<string, Group>, key: GroupKey, uuid: string | nu
     group = { ...key, members: new Set(), eligibleClimbs: 0 };
     groups.set(mapKey, group);
   }
-  if (uuid) group.members.add(uuid);
+  if (uuid) {
+    group.members.add(uuid);
+  }
 }
 
 async function loadGroupClimbs(
@@ -240,7 +248,9 @@ export async function orderBoardsByClimbCount(
   db: ClimbNeighborRefreshDb,
   boards: readonly BoardName[],
 ): Promise<BoardName[]> {
-  if (boards.length < 2) return [...boards];
+  if (boards.length < 2) {
+    return [...boards];
+  }
   const counts = await db
     .select({ boardType: boardClimbs.boardType, climbs: count() })
     .from(boardClimbs)
@@ -378,10 +388,14 @@ export async function refreshClimbNeighborsForBoard(
       .groupBy(boardClimbs.layoutId, boardClimbs.compatibleSizeIds);
     for (const { layoutId, compatibleSizeIds, climbs } of layouts) {
       const key = groupKeyFor(boardType, layoutId, compatibleSizeIds);
-      if (!key) continue;
+      if (!key) {
+        continue;
+      }
       addToGroup(groups, key, null);
       const group = groups.get(groupMapKey(key));
-      if (group) group.eligibleClimbs += Number(climbs);
+      if (group) {
+        group.eligibleClimbs += Number(climbs);
+      }
     }
     if (resuming) {
       const doneGroups = await db
@@ -400,7 +414,9 @@ export async function refreshClimbNeighborsForBoard(
         .selectDistinct({ uuid: boardClimbNeighbors.climbUuid })
         .from(boardClimbNeighbors)
         .where(and(eq(boardClimbNeighbors.boardType, boardType), gte(boardClimbNeighbors.computedAt, buildStartedAt)));
-      for (const { uuid } of doneClimbs) finishedClimbs.add(uuid);
+      for (const { uuid } of doneClimbs) {
+        finishedClimbs.add(uuid);
+      }
     }
     log(
       `[${boardType}] ${resuming ? 'resuming' : 'starting'} full build over ${groups.size} group(s), ` +
@@ -425,7 +441,9 @@ export async function refreshClimbNeighborsForBoard(
     for (const climb of changed) {
       workSet.add(climb.uuid);
       const key = groupKeyFor(boardType, climb.layoutId, climb.compatibleSizeIds);
-      if (key) addToGroup(groups, key, climb.uuid);
+      if (key) {
+        addToGroup(groups, key, climb.uuid);
+      }
     }
     result.workSetSize = workSet.size;
     log(`[${boardType}] ${workSet.size} climb(s) changed since sync_seq ${previousSyncSeq}`);
@@ -449,7 +467,9 @@ export async function refreshClimbNeighborsForBoard(
         .having(sql`COUNT(*) <> MAX(${boardClimbNeighbors.listSize})`);
       for (const climb of gapped) {
         const key = groupKeyFor(boardType, climb.layoutId, climb.compatibleSizeIds);
-        if (key) addToGroup(groups, key, climb.uuid);
+        if (key) {
+          addToGroup(groups, key, climb.uuid);
+        }
       }
       log(`[${boardType}] gap scan: ${gapped.length} list(s) short of their written size to refill`);
     }
@@ -472,7 +492,9 @@ export async function refreshClimbNeighborsForBoard(
         .where(and(eq(boardClimbNeighbors.boardType, boardType), inArray(boardClimbNeighbors.neighborUuid, uuids)));
       for (const climb of displaced) {
         const key = groupKeyFor(boardType, climb.layoutId, climb.compatibleSizeIds);
-        if (key) addToGroup(groups, key, climb.uuid);
+        if (key) {
+          addToGroup(groups, key, climb.uuid);
+        }
       }
       if (!dryRun) {
         await transact((transaction) =>
@@ -520,7 +542,9 @@ export async function refreshClimbNeighborsForBoard(
     } else {
       let changedInGroup = 0;
       for (const uuid of group.members) {
-        if (workSet.has(uuid) && index.has(uuid)) changedInGroup += 1;
+        if (workSet.has(uuid) && index.has(uuid)) {
+          changedInGroup += 1;
+        }
       }
       if (changedInGroup > index.size * WHOLE_GROUP_SHARE) {
         // Expanding most of a group costs as much as scoring all of it, so
@@ -530,10 +554,16 @@ export async function refreshClimbNeighborsForBoard(
         const touched = new Set<string>();
         let expanded = 0;
         for (const uuid of group.members) {
-          if (!index.has(uuid)) continue;
+          if (!index.has(uuid)) {
+            continue;
+          }
           touched.add(uuid);
-          if (!workSet.has(uuid)) continue;
-          for (const neighbor of index.neighborsOf(uuid)) touched.add(neighbor.neighborUuid);
+          if (!workSet.has(uuid)) {
+            continue;
+          }
+          for (const neighbor of index.neighborsOf(uuid)) {
+            touched.add(neighbor.neighborUuid);
+          }
           expanded += 1;
           // Scoring is synchronous: yield so the heartbeat timer can run.
           if (expanded % expansionYieldEvery === 0) {
@@ -649,7 +679,9 @@ export async function refreshClimbNeighborsForBoard(
         (dryRun ? '' : `, longest write batch ${stat.longestBatchSeconds.toFixed(1)}s`) +
         (result.interrupted ? ' (stopped before the group finished)' : ''),
     );
-    if (result.interrupted) break;
+    if (result.interrupted) {
+      break;
+    }
   }
 
   if (result.interrupted) {

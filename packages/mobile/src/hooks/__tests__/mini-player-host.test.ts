@@ -7,6 +7,12 @@ describe('resolveMiniPlayerHost', () => {
     expect(resolveMiniPlayerHost({ home: 'nativeAccessory', variant: 'material' })).toBe('nativeAccessory');
   });
 
+  it('uses a regular floating player on classic iPhones', () => {
+    expect(resolveMiniPlayerHost({ home: 'floatingBar', variant: 'liquidGlass', classicPhone: true })).toBe(
+      'classicAccessory',
+    );
+  });
+
   it('is the Material card where the JS floating bar holds the climb on Material', () => {
     expect(resolveMiniPlayerHost({ home: 'floatingBar', variant: 'material' })).toBe('materialCard');
   });

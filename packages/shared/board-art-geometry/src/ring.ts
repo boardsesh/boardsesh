@@ -76,7 +76,9 @@ function perpendicularDistance(point: RingPoint, lineStart: RingPoint, lineEnd: 
   const deltaX = lineEnd[0] - lineStart[0];
   const deltaY = lineEnd[1] - lineStart[1];
   const length = Math.hypot(deltaX, deltaY);
-  if (length === 0) return Math.hypot(point[0] - lineStart[0], point[1] - lineStart[1]);
+  if (length === 0) {
+    return Math.hypot(point[0] - lineStart[0], point[1] - lineStart[1]);
+  }
   return (
     Math.abs(deltaY * point[0] - deltaX * point[1] + lineEnd[0] * lineStart[1] - lineEnd[1] * lineStart[0]) / length
   );
@@ -88,7 +90,9 @@ function perpendicularDistance(point: RingPoint, lineStart: RingPoint, lineEnd: 
  * sits alongside were produced by this exact algorithm.
  */
 export function simplifyRing(points: RingPoint[], epsilon: number): RingPoint[] {
-  if (points.length < 3) return points;
+  if (points.length < 3) {
+    return points;
+  }
   let worstIndex = 0;
   let worstDistance = 0;
   for (let index = 1; index < points.length - 1; index += 1) {
@@ -98,7 +102,9 @@ export function simplifyRing(points: RingPoint[], epsilon: number): RingPoint[] 
       worstIndex = index;
     }
   }
-  if (worstDistance <= epsilon) return [points[0], points[points.length - 1]];
+  if (worstDistance <= epsilon) {
+    return [points[0], points[points.length - 1]];
+  }
   return [
     ...simplifyRing(points.slice(0, worstIndex + 1), epsilon).slice(0, -1),
     ...simplifyRing(points.slice(worstIndex), epsilon),
@@ -113,7 +119,9 @@ export function simplifyRing(points: RingPoint[], epsilon: number): RingPoint[] 
  * zero-length final edge.
  */
 export function closeRing(ring: number[]): number[] {
-  if (ring.length < 4) return ring;
+  if (ring.length < 4) {
+    return ring;
+  }
   const firstX = ring[0];
   const firstY = ring[1];
   const lastX = ring[ring.length - 2];
@@ -145,7 +153,9 @@ export function roundRing(ring: number[], decimals: number): number[] {
  */
 export function pointInRing(ring: number[], x: number, y: number): boolean {
   const pointCount = Math.floor(ring.length / 2);
-  if (pointCount < 3) return false;
+  if (pointCount < 3) {
+    return false;
+  }
   let inside = false;
   for (let index = 0, previous = pointCount - 1; index < pointCount; previous = index, index += 1) {
     const currentX = ring[index * 2];
@@ -153,9 +163,13 @@ export function pointInRing(ring: number[], x: number, y: number): boolean {
     const previousX = ring[previous * 2];
     const previousY = ring[previous * 2 + 1];
     const crossesRay = currentY > y !== previousY > y;
-    if (!crossesRay) continue;
+    if (!crossesRay) {
+      continue;
+    }
     const intersectX = ((previousX - currentX) * (y - currentY)) / (previousY - currentY) + currentX;
-    if (x < intersectX) inside = !inside;
+    if (x < intersectX) {
+      inside = !inside;
+    }
   }
   return inside;
 }
@@ -173,7 +187,9 @@ export function pointInRing(ring: number[], x: number, y: number): boolean {
  */
 export function distanceToRing(ring: number[], x: number, y: number): number {
   const pointCount = Math.floor(ring.length / 2);
-  if (pointCount < 2) return Infinity;
+  if (pointCount < 2) {
+    return Infinity;
+  }
   let shortest = Infinity;
   for (let index = 0; index < pointCount; index += 1) {
     const next = (index + 1) % pointCount;
@@ -199,9 +215,15 @@ export function distanceToRing(ring: number[], x: number, y: number): number {
  * caller-specific question (see {@link pointInRing}).
  */
 export function isValidOutlineRing(ring: unknown): ring is number[] {
-  if (!Array.isArray(ring)) return false;
-  if (ring.length % 2 !== 0) return false;
-  if (ring.length < MIN_RING_NUMBERS || ring.length > MAX_RING_NUMBERS) return false;
+  if (!Array.isArray(ring)) {
+    return false;
+  }
+  if (ring.length % 2 !== 0) {
+    return false;
+  }
+  if (ring.length < MIN_RING_NUMBERS || ring.length > MAX_RING_NUMBERS) {
+    return false;
+  }
   return ring.every(
     (value) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_RING_COORDINATE,
   );

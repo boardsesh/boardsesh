@@ -6,6 +6,7 @@ require "uri"
 
 module BoardseshASC
   class Error < StandardError; end
+  class Unauthorized < Error; end
 
   # No credentials or signed upload URLs are written to logs. POST is deliberately
   # not retried: after an ambiguous network failure, the next lane run reconciles
@@ -21,8 +22,9 @@ module BoardseshASC
     ].freeze
     SAFE_ERROR_POINTER = %r{\A/(?:data|included/(?:0|[1-9][0-9]{0,2}))/relationships/(?:#{ERROR_RELATIONSHIPS.join("|")})(?:/data(?:/(?:0|[1-9][0-9]{0,2}))?(?:/(?:id|type))?)?\z}.freeze
 
-    def initialize(token:, sleeper: ->(seconds) { sleep(seconds) }, transport: ->(uri) { Net::HTTP.new(uri.host, uri.port) })
+    def initialize(token:, refresh_token: nil, sleeper: ->(seconds) { sleep(seconds) }, transport: ->(uri) { Net::HTTP.new(uri.host, uri.port) })
       @token = token
+      @refresh_token = refresh_token
       @sleeper = sleeper
       @transport = transport
     end
@@ -30,7 +32,16 @@ module BoardseshASC
     def request(method, path, body = nil)
       uri = URI(path.start_with?("https://") ? path : "#{ORIGIN}#{path}")
       raise Error, "Refusing an App Store Connect URL outside Apple's API" unless uri.scheme == "https" && uri.host == URI(ORIGIN).host
-      response = perform(method, uri, body && JSON.generate(body), { "Authorization" => "Bearer #{@token.call}", "Content-Type" => "application/json" })
+      # Only authenticated API reads may renew their token after Apple rejects it.
+      refresh = @refresh_token if method == "GET"
+      begin
+        response = perform(method, uri, body && JSON.generate(body), { "Authorization" => "Bearer #{@token.call}", "Content-Type" => "application/json" })
+      rescue Unauthorized
+        raise unless refresh
+        refresh.call
+        refresh = nil
+        retry
+      end
       response.body.to_s.empty? ? {} : JSON.parse(response.body)
     end
 
@@ -92,7 +103,8 @@ module BoardseshASC
         raise Net::ReadTimeout if method != "POST" && (code == 429 || code >= 500) && attempts < 3
         # Error details can contain signed asset URLs. Retain only bounded codes
         # and allowlisted structural relationship pointers, never IDs or details.
-        raise Error, "Apple API #{method} failed (HTTP #{code}; #{error_diagnostics(response.body)}). Re-run to reconcile after checking App Store Connect."
+        error_class = code == 401 ? Unauthorized : Error
+        raise error_class, "Apple API #{method} failed (HTTP #{code}; #{error_diagnostics(response.body)}). Re-run to reconcile after checking App Store Connect."
       rescue Net::OpenTimeout, Net::ReadTimeout, IOError, SystemCallError => error
         if method != "POST" && attempts < 3
           @sleeper.call(attempts * 5)

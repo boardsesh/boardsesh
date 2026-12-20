@@ -27,14 +27,20 @@ export function AccessibleBottomSheetTextInput({
   const setInputRef = useCallback(
     (input: TextInputInstance | null) => {
       inputRef.current = input;
-      if (typeof ref === 'function') return ref(input);
-      if (ref) ref.current = input;
+      if (typeof ref === 'function') {
+        return ref(input);
+      }
+      if (ref) {
+        ref.current = input;
+      }
     },
     [ref],
   );
 
   const release = useCallback(() => {
-    if (activeTargetRef.current) scrollIntoView?.release(activeTargetRef.current);
+    if (activeTargetRef.current) {
+      scrollIntoView?.release(activeTargetRef.current);
+    }
     activeTargetRef.current = null;
   }, [scrollIntoView]);
   useEffect(() => release, [release]);
@@ -49,7 +55,9 @@ export function AccessibleBottomSheetTextInput({
       onFocus={(event) => {
         const target = sheetRevealTargetRef?.current ?? inputRef.current;
         activeTargetRef.current = target;
-        if (target) scrollIntoView?.reveal(target);
+        if (target) {
+          scrollIntoView?.reveal(target);
+        }
         onFocus?.(event);
       }}
       onBlur={(event) => {
@@ -57,7 +65,9 @@ export function AccessibleBottomSheetTextInput({
         onBlur?.(event);
       }}
       onContentSizeChange={(event) => {
-        if (activeTargetRef.current) scrollIntoView?.follow(activeTargetRef.current);
+        if (activeTargetRef.current) {
+          scrollIntoView?.follow(activeTargetRef.current);
+        }
         onContentSizeChange?.(event);
       }}
       style={inputStyle}

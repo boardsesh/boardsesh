@@ -20,8 +20,12 @@ type DrawerAction = string | null;
 
 /** Unlike Wall Control Shown's connect-only bulb gate, this describes the rendered UI. */
 export function isPlayDrawerWallControlRendered(layout: ActionBarLayout, state: WallControlState): boolean {
-  if (layout.trailingSlot === 'lightbulb') return true;
-  if (state === null) return false;
+  if (layout.trailingSlot === 'lightbulb') {
+    return true;
+  }
+  if (state === null) {
+    return false;
+  }
   return (
     layout.primaryCenter === 'wallControl' ||
     layout.primaryCenter === 'wallControlFull' ||
@@ -69,18 +73,25 @@ export function buildPlayDrawerActionsContext({
       break;
   }
   const offered = (action: DrawerAction): DrawerAction => {
-    if (action === 'share' && !hasShare) return null;
-    if ((action === 'wallControl' || action === 'lightbulb') && !wallControlVisible) return null;
+    if (action === 'share' && !hasShare) {
+      return null;
+    }
+    if ((action === 'wallControl' || action === 'lightbulb') && !wallControlVisible) {
+      return null;
+    }
     return action;
   };
   primary = primary.map(offered);
-  const secondary = (
-    layout.secondaryRow === 'confirm'
-      ? ['keepTheirs', 'putOnWall']
-      : layout.secondaryRow === 'workoutOutcome'
-        ? ['fell', 'sent']
-        : layout.secondaryRow.filter((action) => action !== 'spacer')
-  )
+  const resolveSecondary = () => {
+    if (layout.secondaryRow === 'confirm') {
+      return ['keepTheirs', 'putOnWall'];
+    }
+    if (layout.secondaryRow === 'workoutOutcome') {
+      return ['fell', 'sent'];
+    }
+    return layout.secondaryRow.filter((action) => action !== 'spacer');
+  };
+  const secondary = resolveSecondary()
     .map(offered)
     .filter((action): action is string => action !== null);
   const visible = [...(primaryVisible ? primary : []), ...(secondaryVisible ? secondary : [])].filter(

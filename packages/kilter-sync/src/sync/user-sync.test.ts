@@ -144,7 +144,7 @@ function createTx(
         values: (rows: Array<Record<string, unknown>>) => {
           calls.push({ kind: 'insert', args: [rows] });
           insertValues.push(rows);
-          return Promise.resolve();
+          return { returning: () => Promise.resolve(rows.map((row) => ({ climbedAt: row.climbedAt }))) };
         },
       };
     },
@@ -195,7 +195,9 @@ function makeLogPutOp(args: {
 
 function aliasCacheFor(uuids: string[]): Map<string, string> {
   const cache = new Map<string, string>();
-  for (const uuid of uuids) cache.set(`kilter:${uuid}`, uuid);
+  for (const uuid of uuids) {
+    cache.set(`kilter:${uuid}`, uuid);
+  }
   return cache;
 }
 
@@ -908,7 +910,7 @@ function existingKilterTick(overrides: Record<string, unknown> = {}): Record<str
     attemptCount: 1,
     climbedAt: '2026-05-01T12:00:00.000Z',
     kilterType: 'logs',
-    updatedAt: '2026-05-01T12:00:00.000Z',
+    editedAt: '2026-05-01T12:00:00.000Z',
     kilterSyncedAt: '2026-05-01T12:00:00.000Z',
     ...overrides,
   };
@@ -1030,10 +1032,10 @@ describe('applyLogs — PR4 offset inference + edit guard', () => {
   });
 
   it('skips overwriting a locally-edited row on a kilter_id re-sync (edit-clobber guard)', async () => {
-    // The row was edited locally (updated_at > kilter_synced_at) after the last
+    // The row was edited locally (edited_at > kilter_synced_at) after the last
     // sync — a pending push-back. Kilter's stale snapshot must not stomp it.
     const { tx, calls, insertValues } = createTx({
-      selectResults: [[existingKilterTick({ updatedAt: '2026-05-02T00:00:00.000Z' })]],
+      selectResults: [[existingKilterTick({ editedAt: '2026-05-02T00:00:00.000Z' })]],
     });
 
     const op = makeLogPutOp({
@@ -1086,7 +1088,7 @@ describe('applyLogs — PR4 offset inference + edit guard', () => {
       kilterId: 'log-B',
       climbUuid: 'climb-2',
       origin: 'native',
-      updatedAt: new Date(Date.now() - 60_000).toISOString(),
+      editedAt: new Date(Date.now() - 60_000).toISOString(),
       kilterSyncedAt: new Date().toISOString(),
     });
     const { tx, calls } = createTx({ selectResults: [[pushedLongAgo, pushedJustNow]] });
@@ -1113,7 +1115,7 @@ describe('applyLogs — PR4 offset inference + edit guard', () => {
             uuid: 'tick-uuid-2',
             kilterId: 'log-B',
             climbUuid: 'climb-2',
-            updatedAt: '2026-05-03T00:00:00.000Z',
+            editedAt: '2026-05-03T00:00:00.000Z',
             kilterSyncedAt: '2026-05-02T00:00:00.000Z',
           }),
         ],
@@ -1138,7 +1140,7 @@ describe('applyLogs — PR4 offset inference + edit guard', () => {
   });
 
   it('still applies a real kilter_id edit (changed status) despite the guards', async () => {
-    // Not locally edited (updated_at <= kilter_synced_at) and the payload
+    // Not locally edited (edited_at <= kilter_synced_at) and the payload
     // differs (attempt → send) → the edit flows through.
     const { tx, calls } = createTx({
       selectResults: [[existingKilterTick({ status: 'attempt', kilterType: 'attempts' })]],
@@ -1219,7 +1221,9 @@ describe('parseKilterTimestamp', () => {
 
 describe('sanitizeKilterRating', () => {
   it('keeps valid 1-5 ratings', () => {
-    for (const r of [1, 2, 3, 4, 5]) expect(sanitizeKilterRating(r)).toBe(r);
+    for (const r of [1, 2, 3, 4, 5]) {
+      expect(sanitizeKilterRating(r)).toBe(r);
+    }
   });
   it('maps 0 (Kilter "cleared") and out-of-range / non-finite to NULL so the CHECK accepts the row', () => {
     expect(sanitizeKilterRating(0)).toBeNull();
@@ -1784,7 +1788,9 @@ describe('applyCircuits — playlist upsert + diff-and-replace', () => {
     // No DELETE on playlist_climbs (diff skipped it), and no INSERT carrying
     // climbUuid (the playlist + ownership inserts don't have that field).
     const climbsInsertCalls = calls.filter((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'climbUuid' in r);
@@ -1823,7 +1829,9 @@ describe('applyCircuits — playlist upsert + diff-and-replace', () => {
     // The angle change must trigger the wipe-and-reinsert path.
     expect(calls.filter((c) => c.kind === 'delete')).toHaveLength(1);
     const climbsInsertCalls = calls.filter((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'climbUuid' in r);
@@ -2014,7 +2022,9 @@ describe('applyCircuits — foreign-owner guard (#3526)', () => {
 
     expect(result.skippedForeignCircuits).toBe(0);
     const ownershipInsert = calls.find((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'role' in r);
@@ -2141,7 +2151,9 @@ describe('applyCircuits — foreign-owner guard (#3526)', () => {
     // The playlist upsert itself fired; nothing after it did.
     expect(calls.filter((c) => c.kind === 'delete')).toHaveLength(0);
     const ownershipOrClimbInserts = calls.filter((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'role' in r || 'climbUuid' in r);
@@ -2273,7 +2285,9 @@ describe('applyCircuits — legacy playlist adoption (#4707)', () => {
   /** Rows a playlist INSERT would carry (the ownership insert has `role`). */
   const playlistInserts = (calls: CallRecord[]) =>
     calls.filter((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'kilterType' in r);
@@ -2325,7 +2339,9 @@ describe('applyCircuits — legacy playlist adoption (#4707)', () => {
     // No climbs wipe, and no climbs re-insert.
     expect(calls.filter((c) => c.kind === 'delete')).toHaveLength(0);
     const climbInserts = calls.filter((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'climbUuid' in r);
@@ -2442,7 +2458,9 @@ describe('applyCircuits — legacy playlist adoption (#4707)', () => {
     expect(playlistInserts(calls)).toHaveLength(1);
     // The rest of the op still ran against the inserted row.
     const ownershipInsert = calls.find((c) => {
-      if (c.kind !== 'insert') return false;
+      if (c.kind !== 'insert') {
+        return false;
+      }
       const arg = c.args[0];
       const rows = Array.isArray(arg) ? arg : [arg];
       return (rows as Array<Record<string, unknown>>).some((r) => 'role' in r);

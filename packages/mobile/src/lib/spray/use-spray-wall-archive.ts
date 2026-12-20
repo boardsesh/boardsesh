@@ -31,7 +31,9 @@ export function useSprayWallArchiveState(
 ): SprayWallArchiveState | null {
   const sprayLayoutId = boardName === 'spray' ? layoutId : null;
   useEffect(() => {
-    if (sprayLayoutId != null) ensureSprayWallLoaded(sprayLayoutId);
+    if (sprayLayoutId != null) {
+      ensureSprayWallLoaded(sprayLayoutId);
+    }
   }, [sprayLayoutId]);
   return useSyncExternalStore(
     subscribeToSprayWalls,
@@ -65,12 +67,16 @@ export function useSprayWallHiddenAt(boardName: string | null | undefined, layou
 export function useSprayWallArchiveSettled(boardName: string | null | undefined, layoutId: number | null): boolean {
   const sprayLayoutId = boardName === 'spray' ? layoutId : null;
   useEffect(() => {
-    if (sprayLayoutId != null) ensureSprayWallLoaded(sprayLayoutId);
+    if (sprayLayoutId != null) {
+      ensureSprayWallLoaded(sprayLayoutId);
+    }
   }, [sprayLayoutId]);
   return useSyncExternalStore(
     subscribeToSprayWalls,
     useCallback(() => {
-      if (sprayLayoutId == null) return true;
+      if (sprayLayoutId == null) {
+        return true;
+      }
       const state = getSprayWallLoadState(sprayLayoutId);
       return state === 'ready' || state === 'unavailable';
     }, [sprayLayoutId]),

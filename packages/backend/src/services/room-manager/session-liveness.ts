@@ -50,7 +50,9 @@ export async function readSessionConnectionLiveness(
 ): Promise<Map<string, SessionConnectionLiveness>> {
   const { sessions: sessionsMap, redisStore, distributedState } = deps;
   const uniqueSessionIds = [...new Set(sessionIds)];
-  if (uniqueSessionIds.length === 0) return new Map();
+  if (uniqueSessionIds.length === 0) {
+    return new Map();
+  }
 
   // Batch check Redis existence to avoid N+1 round trips.
   const redisExistsMap = redisStore ? await redisStore.batchExists(uniqueSessionIds) : new Map<string, boolean>();

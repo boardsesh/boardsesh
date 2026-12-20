@@ -30,8 +30,12 @@ export function usesCncJobQueue(): boolean {
  * manufacturing/licence payload goes in the generic queue or run ledger.
  */
 export async function enqueueCncGenerationOn(transaction: CncOrdersExecutor, order: CncOrder): Promise<CncOrder> {
-  if (!usesCncJobQueue()) return order;
-  if (order.status !== 'queued' && order.status !== 'preview_queued') throw new Error('CNC_ORDER_NOT_QUEUED');
+  if (!usesCncJobQueue()) {
+    return order;
+  }
+  if (order.status !== 'queued' && order.status !== 'preview_queued') {
+    throw new Error('CNC_ORDER_NOT_QUEUED');
+  }
   const deliverable = order.status === 'preview_queued' ? 'preview' : 'full';
   const runId = randomUUID();
   // Defer the registry import: orders are also read by family modules.
@@ -51,7 +55,9 @@ export async function enqueueCncGenerationOn(transaction: CncOrdersExecutor, ord
       and(eq(cncOrders.id, order.id), eq(cncOrders.generation, order.generation), eq(cncOrders.status, order.status)),
     )
     .returning();
-  if (!attached) throw new Error('CNC_ORDER_MOVED_DURING_ENQUEUE');
+  if (!attached) {
+    throw new Error('CNC_ORDER_MOVED_DURING_ENQUEUE');
+  }
   return attached;
 }
 
@@ -61,7 +67,9 @@ export async function enqueueCncGenerationOn(transaction: CncOrdersExecutor, ord
  * A superseded generation/run and a refunded order are never changed.
  */
 export async function reconcileCncGenerationRuns(database: DbInstance): Promise<number> {
-  if (!usesCncJobQueue()) return 0;
+  if (!usesCncJobQueue()) {
+    return 0;
+  }
   let reconciled = await backfillQueuedCncGenerations(database);
   const candidates = await database
     .select({ runId: backgroundJobRuns.id })
@@ -82,7 +90,9 @@ export async function reconcileCncGenerationRuns(database: DbInstance): Promise<
         .from(backgroundJobRuns)
         .where(and(eq(backgroundJobRuns.id, runId), inArray(backgroundJobRuns.status, ['failed', 'cancelled'])))
         .for('update');
-      if (!run) return null;
+      if (!run) {
+        return null;
+      }
       const [order] = await transaction
         .select()
         .from(cncOrders)
@@ -93,7 +103,9 @@ export async function reconcileCncGenerationRuns(database: DbInstance): Promise<
           ),
         )
         .for('update');
-      if (!order) return null;
+      if (!order) {
+        return null;
+      }
       const [updated] = await transaction
         .update(cncOrders)
         .set({
@@ -108,7 +120,9 @@ export async function reconcileCncGenerationRuns(database: DbInstance): Promise<
         .returning();
       return updated ?? null;
     });
-    if (failed) reconciled++;
+    if (failed) {
+      reconciled++;
+    }
   }
   await announcePendingCncGenerations(database);
   return reconciled;
@@ -130,11 +144,15 @@ async function backfillQueuedCncGenerations(database: DbInstance): Promise<numbe
         .orderBy(cncOrders.queuedAt, cncOrders.id)
         .limit(1)
         .for('update', { skipLocked: true });
-      if (!order) return false;
+      if (!order) {
+        return false;
+      }
       await enqueueCncGenerationOn(transaction, order);
       return true;
     });
-    if (!attached) break;
+    if (!attached) {
+      break;
+    }
     enqueued++;
   }
   return enqueued;
@@ -172,7 +190,9 @@ async function announcePendingCncGenerations(database: DbInstance): Promise<void
     .limit(3);
   const { announceCncGenerationComplete, announceCncGenerationFailure } = await import('./generation-completion');
   for (const candidate of candidates) {
-    if (performance.now() >= deadline) break;
+    if (performance.now() >= deadline) {
+      break;
+    }
     const token = randomUUID();
     const [claimed] = await database
       .update(cncOrders)
@@ -187,7 +207,9 @@ async function announcePendingCncGenerations(database: DbInstance): Promise<void
         ),
       )
       .returning();
-    if (!claimed) continue;
+    if (!claimed) {
+      continue;
+    }
     let sent = false;
     try {
       sent = claimed.status.endsWith('ready')

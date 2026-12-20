@@ -61,7 +61,9 @@ vi.mock('react-native', () => {
     ref,
   ) {
     useEffect(() => {
-      if (!onLayout) return;
+      if (!onLayout) {
+        return;
+      }
       responderHarness.trackLayoutCallbacks.add(onLayout);
       return () => {
         responderHarness.trackLayoutCallbacks.delete(onLayout);
@@ -69,7 +71,9 @@ vi.mock('react-native', () => {
     }, [onLayout]);
     useEffect(() => {
       const mountGesture = responderHarness.mountGesture;
-      if (mountGesture === null || !accessible || accessibilityLabel !== mountGesture.label) return;
+      if (mountGesture === null || !accessible || accessibilityLabel !== mountGesture.label) {
+        return;
+      }
       responderHarness.mountGesture = null;
       onPanResponderGrant?.({ nativeEvent: { pageX: mountGesture.grantPageX } });
       onPanResponderRelease?.({ nativeEvent: { pageX: mountGesture.releasePageX } });
@@ -216,18 +220,24 @@ function responderEvent(pageX: number): ResponderEvent {
 
 function responder(label: string): ResponderConfig {
   const config = responderHarness.configsByLabel[label];
-  if (!config) throw new Error(`Missing PanResponder config for ${label}`);
+  if (!config) {
+    throw new Error(`Missing PanResponder config for ${label}`);
+  }
   return config;
 }
 
 function resolveNextMeasurement(width = 300, pageLeft = 0) {
   const callback = responderHarness.measurementCallbacks.shift();
-  if (!callback) throw new Error('Missing deferred measurement callback');
+  if (!callback) {
+    throw new Error('Missing deferred measurement callback');
+  }
   callback(0, 0, width, 14, pageLeft, 0);
 }
 
 function fireTrackLayouts() {
-  for (const onLayout of responderHarness.trackLayoutCallbacks) onLayout();
+  for (const onLayout of responderHarness.trackLayoutCallbacks) {
+    onLayout();
+  }
 }
 
 function grant(label: string, pageX: number) {
@@ -248,7 +258,9 @@ function terminate(label: string, pageX: number) {
 
 function slider(container: HTMLElement, label: string): HTMLElement {
   const element = container.querySelector(`[data-accessibility-label="${label}"]`);
-  if (!(element instanceof HTMLElement)) throw new Error(`Missing slider ${label}`);
+  if (!(element instanceof HTMLElement)) {
+    throw new Error(`Missing slider ${label}`);
+  }
   return element;
 }
 
@@ -696,7 +708,9 @@ describe('OkhslColorPicker invalid hex', () => {
   it('shows the invalid-hex message in the theme error colour', () => {
     const { container, getByText } = render(createElement(OkhslColorPicker, { value: '#336699', onChange: vi.fn() }));
     const hexInput = container.querySelector<HTMLInputElement>(`[aria-label="${HEX_LABEL}"]`);
-    if (!hexInput) throw new Error('Missing hex input');
+    if (!hexInput) {
+      throw new Error('Missing hex input');
+    }
 
     fireEvent.change(hexInput, { target: { value: '#zz' } });
 

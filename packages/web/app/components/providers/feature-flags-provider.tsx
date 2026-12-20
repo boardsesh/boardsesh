@@ -13,7 +13,9 @@ export function FeatureFlagsProvider({ flags, children }: { flags: FeatureFlags;
     let mounted = true;
     const refreshFlags = () => {
       const nextFlags = readPosthogFeatureFlags(FEATURE_FLAG_KEYS);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setPosthogFlags((previousFlags) => (featureFlagsEqual(previousFlags, nextFlags) ? previousFlags : nextFlags));
     };
 
@@ -46,6 +48,8 @@ export function useFeatureFlag<K extends keyof FeatureFlags>(key: K): FeatureFla
 function featureFlagsEqual(leftFlags: FeatureFlags, rightFlags: FeatureFlags): boolean {
   const leftKeys = Object.keys(leftFlags);
   const rightKeys = Object.keys(rightFlags);
-  if (leftKeys.length !== rightKeys.length) return false;
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
   return leftKeys.every((key) => leftFlags[key] === rightFlags[key]);
 }

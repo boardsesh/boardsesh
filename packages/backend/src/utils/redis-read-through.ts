@@ -31,7 +31,9 @@ export async function readThroughRedis<Value>(options: {
   if (redisClientManager.isRedisConnected()) {
     try {
       const cached = await redisClientManager.getClients().publisher.get(key);
-      if (cached !== null && cached !== undefined) return JSON.parse(cached) as Value;
+      if (cached !== null && cached !== undefined) {
+        return JSON.parse(cached) as Value;
+      }
     } catch (error) {
       logger.error(`[${label}] Redis read failed:`, error);
     }

@@ -7,19 +7,17 @@ import {
 import type { CncOrderOptions } from '@boardsesh/db/schema';
 
 /**
- * What Boardsesh will sell a CNC build pack for, and which manufacturing
- * choices the buyer may make.
+ * Which free non-commercial CNC packs Boardsesh offers and which
+ * manufacturing choices the builder may make.
  *
- * This registry is the single gate between a URL tuple and a purchasable pack:
- * checkout, the layout preview and the generator job all resolve through
- * `findCatalogEntry`, so a board/size that is not listed here cannot be bought
- * and cannot reach the worker.
+ * The layout preview, finalisation and generator job all resolve through
+ * `findCatalogEntry`, so an unlisted board/size cannot reach the worker.
  *
  * Bumped whenever an entry, an allowed value or a default changes. Every order
  * stores the version it was priced and configured under, so a regenerate months
- * later rebuilds the pack the buyer paid for rather than today's defaults.
+ * later rebuilds the pack the builder approved rather than today's defaults.
  */
-export const CNC_CATALOG_VERSION = '2026-09-07.5';
+export const CNC_CATALOG_VERSION = '2026-11-26.1';
 
 /**
  * sha256 of `JSON.stringify(CNC_CATALOG)`, pinned so the version above cannot
@@ -36,7 +34,7 @@ export const CNC_CATALOG_VERSION = '2026-09-07.5';
  * Never paste the new hash on its own — a hash change with an unchanged version
  * is exactly the bug this pair exists to catch.
  */
-export const CNC_CATALOG_CONTENT_HASH = '91fe71348a2f41045abdc41a668a664146494fbfc806247c30e81845b8993eb3';
+export const CNC_CATALOG_CONTENT_HASH = '1ff6bfe4571b345303c7099a57e1f118ff3fb831b3594620d255a771a47430af';
 
 export type CncLicenceTier = 'personal' | 'commercial_single';
 
@@ -125,8 +123,7 @@ const KILTER_HOMEWALL_MANUFACTURING_OPTIONS: readonly CncManufacturingOption[] =
 ];
 
 const KILTER_HOMEWALL_TIERS: readonly CncTierPrice[] = [
-  { tier: 'personal', priceCents: 14900, currency: 'AUD', stripePriceEnv: 'STRIPE_PRICE_CNC_PERSONAL' },
-  { tier: 'commercial_single', priceCents: 75000, currency: 'AUD', stripePriceEnv: 'STRIPE_PRICE_CNC_COMMERCIAL' },
+  { tier: 'personal', priceCents: 0, currency: 'AUD', stripePriceEnv: 'STRIPE_PRICE_CNC_PERSONAL' },
 ];
 
 type KilterSize = {
@@ -294,8 +291,12 @@ export const CNC_ALLOWED_ARTWORK_KINDS: readonly CncArtworkKind[] = ['text', 'sv
  * mime has to be added in both places or the two disagree about the same file.
  */
 export function artworkKindForMime(mime: string): CncArtworkKind | null {
-  if (mime === 'image/svg+xml') return 'svg';
-  if (mime === 'image/png') return 'png';
+  if (mime === 'image/svg+xml') {
+    return 'svg';
+  }
+  if (mime === 'image/png') {
+    return 'png';
+  }
   return null;
 }
 
@@ -434,7 +435,9 @@ export function validateCatalogOptions(entry: CncCatalogEntry, options: unknown)
       });
     }
   }
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
   return { ok: true, options: normalisedOptions };
 }
 
@@ -450,9 +453,13 @@ export function parseSetIds(setIds: string): number[] | null {
   const parsed: number[] = [];
   for (const segment of segments) {
     const trimmed = segment.trim();
-    if (!/^\d+$/.test(trimmed)) return null;
+    if (!/^\d+$/.test(trimmed)) {
+      return null;
+    }
     const setId = Number.parseInt(trimmed, 10);
-    if (parsed.includes(setId)) return null;
+    if (parsed.includes(setId)) {
+      return null;
+    }
     parsed.push(setId);
   }
   return parsed.length > 0 ? parsed : null;
@@ -502,9 +509,13 @@ export function validateSetIds(
   }
 
   for (const setId of allowedSetIds) {
-    if (submitted.has(setId)) continue;
+    if (submitted.has(setId)) {
+      continue;
+    }
     const isOptionalKicker = KICKER_SET_IDS.includes(setId) && entry.kickerOptional;
-    if (!isOptionalKicker) errors.push(`Set ${setId} is required for this size.`);
+    if (!isOptionalKicker) {
+      errors.push(`Set ${setId} is required for this size.`);
+    }
   }
 
   // A kicker is both panels or neither: one kicker set on its own would leave
@@ -517,7 +528,9 @@ export function validateSetIds(
     errors.push('A kicker needs both of its sets, or neither.');
   }
 
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) {
+    return { ok: false, errors };
+  }
   return { ok: true, setIds: [...submitted].sort((left, right) => left - right) };
 }
 
@@ -533,8 +546,14 @@ export const CNC_KICKER_SET_IDS: readonly number[] = KICKER_SET_IDS;
  */
 export function describeBoard({ boardName, layoutId, sizeId }: CncBoardTuple): string {
   const entry = findCatalogEntry({ boardName, layoutId, sizeId });
-  if (!entry) return `${boardName} ${String(sizeId)}`;
-  if (boardName === 'kilter' && layoutId === KILTER_ORIGINAL_LAYOUT_ID) return `Kilter Original ${entry.label}`;
-  if (boardName === 'kilter' && layoutId === KILTER_HOMEWALL_LAYOUT_ID) return `Kilter Homewall ${entry.label}`;
+  if (!entry) {
+    return `${boardName} ${String(sizeId)}`;
+  }
+  if (boardName === 'kilter' && layoutId === KILTER_ORIGINAL_LAYOUT_ID) {
+    return `Kilter Original ${entry.label}`;
+  }
+  if (boardName === 'kilter' && layoutId === KILTER_HOMEWALL_LAYOUT_ID) {
+    return `Kilter Homewall ${entry.label}`;
+  }
   return `${boardName} ${entry.label}`;
 }

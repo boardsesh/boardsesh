@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { PressableSurface } from './PressableSurface';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,11 +16,18 @@ import { TabBarHideFollower } from './navigation/TabBarHideFollower';
 
 export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
+/** One tappable word on a toast ("Open"). Tapping it runs `onPress` and dismisses. */
+export type ToastAction = {
+  label: string;
+  onPress: () => void;
+};
+
 export type ToastData = {
   id: string;
   message: string;
   variant: ToastVariant;
   duration: number;
+  action?: ToastAction;
 };
 
 type ToastProps = {
@@ -85,26 +93,44 @@ function ToastMaterial({ toast, onDismiss }: ToastProps) {
     colorScheme === 'dark' ? 0.24 : 0.15,
   );
 
+  const { action } = toast;
+
   return (
     <TabBarHideFollower>
-      <Snackbar
-        visible
-        onDismiss={() => onDismiss(toast.id)}
-        duration={toast.duration}
-        wrapperStyle={wrapperStyle}
-        style={{ backgroundColor }}
-      >
-        {/* role + assertive live region sit on our content node, not the Snackbar
+      {/* A toast with no action takes no touches at all; one with an action
+          takes them on the snackbar only (Paper's wrapper is box-none). */}
+      <View style={StyleSheet.absoluteFill} pointerEvents={action ? 'box-none' : 'none'}>
+        <Snackbar
+          visible
+          onDismiss={() => onDismiss(toast.id)}
+          duration={toast.duration}
+          wrapperStyle={wrapperStyle}
+          style={{ backgroundColor }}
+          action={
+            action
+              ? {
+                  label: action.label,
+                  onPress: () => {
+                    onDismiss(toast.id);
+                    action.onPress();
+                  },
+                  textColor: variantColor as string,
+                }
+              : undefined
+          }
+        >
+          {/* role + assertive live region sit on our content node, not the Snackbar
           root (Paper owns that and sets its own polite region). The glass path
           puts them on its container; here the content View is the equivalent
           announced node, so TalkBack reads the message assertively either way. */}
-        <View style={styles.materialContent} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-          <Icon name={config.icon} size={18} color={variantColor} />
-          <Text variant="subheadline" color={systemColors.label} style={styles.message} numberOfLines={2}>
-            {toast.message}
-          </Text>
-        </View>
-      </Snackbar>
+          <View style={styles.materialContent} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            <Icon name={config.icon} size={18} color={variantColor} />
+            <Text variant="subheadline" color={systemColors.label} style={styles.message} numberOfLines={2}>
+              {toast.message}
+            </Text>
+          </View>
+        </Snackbar>
+      </View>
     </TabBarHideFollower>
   );
 }
@@ -120,7 +146,9 @@ function ToastGlass({ toast, onDismiss }: ToastProps) {
   useEffect(() => {
     timerRef.current = setTimeout(() => onDismiss(toast.id), toast.duration);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
     };
   }, [toast.id, toast.duration, onDismiss]);
 
@@ -128,10 +156,13 @@ function ToastGlass({ toast, onDismiss }: ToastProps) {
   // wash on top carries the variant cue. Bump the wash alpha in dark mode where
   // a 15% tint barely registers.
   const tintColor = withAlpha(variantColor, colorScheme === 'dark' ? 0.24 : 0.15);
+  const { action } = toast;
 
   return (
     <TabBarHideFollower>
       <Animated.View
+        // Only a toast with an action takes touches; a plain one lets taps through.
+        pointerEvents={action ? 'auto' : 'none'}
         entering={FadeIn.duration(200)}
         exiting={FadeOut.duration(200)}
         style={[
@@ -149,6 +180,22 @@ function ToastGlass({ toast, onDismiss }: ToastProps) {
         <Text variant="subheadline" color={systemColors.label} style={styles.message} numberOfLines={2}>
           {toast.message}
         </Text>
+        {action ? (
+          <PressableSurface
+            onPress={() => {
+              onDismiss(toast.id);
+              action.onPress();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            hitSlop={12}
+            style={styles.action}
+          >
+            <Text variant="headline" color={variantColor}>
+              {action.label}
+            </Text>
+          </PressableSurface>
+        ) : null}
       </Animated.View>
     </TabBarHideFollower>
   );
@@ -169,6 +216,11 @@ const styles = StyleSheet.create({
   },
   message: {
     flexShrink: 1,
+  },
+  action: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingStart: spacing[2],
   },
   materialContent: {
     flexDirection: 'row',

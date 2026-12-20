@@ -23,10 +23,14 @@ export function resolveProvisionalSetter(
   editedClimb: EditedClimb | null | undefined,
   saver: Saver | null | undefined,
 ): { userId: string | null; setter_username: string } {
-  if (!editedClimb) return { userId: saver?.id ?? null, setter_username: saver?.displayName ?? '' };
+  if (!editedClimb) {
+    return { userId: saver?.id ?? null, setter_username: saver?.displayName ?? '' };
+  }
 
   const setterName = editedClimb.setter_username ?? '';
-  if (editedClimb.userId) return { userId: editedClimb.userId, setter_username: setterName };
+  if (editedClimb.userId) {
+    return { userId: editedClimb.userId, setter_username: setterName };
+  }
 
   const saverName = saver?.displayName ?? '';
   const saverIsSetterByName = saverName !== '' && saverName === setterName;

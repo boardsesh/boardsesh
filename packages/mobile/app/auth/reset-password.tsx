@@ -34,7 +34,9 @@ export default function ResetPasswordScreen() {
   const canSubmit = !submitting && password.length > 0 && confirmPassword.length > 0;
 
   async function onSubmit() {
-    if (!canSubmit || isLinkInvalid) return;
+    if (!canSubmit || isLinkInvalid) {
+      return;
+    }
 
     let hasError = false;
     if (password.length < PASSWORD_MIN_LENGTH) {
@@ -48,7 +50,9 @@ export default function ResetPasswordScreen() {
       setConfirmPasswordError(t('resetPassword.validation.passwordsMismatch'));
       hasError = true;
     }
-    if (hasError) return;
+    if (hasError) {
+      return;
+    }
 
     setPasswordError(null);
     setConfirmPasswordError(null);
@@ -119,7 +123,9 @@ export default function ResetPasswordScreen() {
                       value: password,
                       onChangeText: (text) => {
                         setPassword(text);
-                        if (passwordError) setPasswordError(null);
+                        if (passwordError) {
+                          setPasswordError(null);
+                        }
                       },
                       secureTextEntry: true,
                       autoCapitalize: 'none',
@@ -137,7 +143,9 @@ export default function ResetPasswordScreen() {
                       value: confirmPassword,
                       onChangeText: (text) => {
                         setConfirmPassword(text);
-                        if (confirmPasswordError) setConfirmPasswordError(null);
+                        if (confirmPasswordError) {
+                          setConfirmPasswordError(null);
+                        }
                       },
                       secureTextEntry: true,
                       autoCapitalize: 'none',

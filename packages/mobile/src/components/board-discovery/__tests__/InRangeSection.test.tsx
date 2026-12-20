@@ -12,6 +12,7 @@ import settingsCatalog from '@boardsesh/i18n/locales/en-US/settings.json';
 import type { DiscoveryBoardItem } from '../BoardDiscoveryCardView';
 import type { PickerScanNotice, PickerTopContent, UnnamedInRangeRow } from '../picker-top-view';
 import type { InRangeLocationHint } from '../InRangeSection';
+import type { BluetoothOffFix } from '../bluetooth-radio';
 
 type Children = { children?: ReactNode };
 const settingsCtrl = vi.hoisted(() => ({ canOpen: true }));
@@ -33,7 +34,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           CATALOGS[namespace],
         );
-      if (typeof value !== 'string') return key;
+      if (typeof value !== 'string') {
+        return key;
+      }
       return value.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => String(params?.[name] ?? placeholder));
     },
   }),
@@ -95,8 +98,30 @@ vi.mock('../../ActivityIndicator', () => ({
 // The Velvet pieces as plain markup: a shelf is a heading and its content.
 vi.mock('../../ShelfHeader', () => ({
   SHELF_SECTION_GAP: 28,
-  ShelfSection: ({ title, trailing, children }: Children & { title: string; trailing?: ReactNode }) =>
-    createElement('section', null, createElement('h2', null, title), trailing, children),
+  ShelfSection: ({
+    title,
+    action,
+    trailing,
+    children,
+  }: Children & {
+    title: string;
+    action?: { label: string; onPress: () => void; accessibilityLabel?: string };
+    trailing?: ReactNode;
+  }) =>
+    createElement(
+      'section',
+      null,
+      createElement('h2', null, title),
+      action
+        ? createElement(
+            'button',
+            { type: 'button', onClick: action.onPress, 'aria-label': action.accessibilityLabel ?? action.label },
+            action.label,
+          )
+        : null,
+      trailing,
+      children,
+    ),
 }));
 vi.mock('../../EmptyState', () => ({
   EmptyState: ({ title, actions }: { title: string; actions?: ReactNode }) =>
@@ -192,6 +217,8 @@ const UNKNOWN_SETUP: UnnamedInRangeRow = {
   key: 'unknown_setup:kilter',
   boardType: 'kilter',
   rssi: -60,
+  serials: ['751737'],
+  serialLessBoxCount: 0,
 };
 type AtGym = Extract<PickerTopContent<DiscoveryBoardItem>, { kind: 'at_gym' }>;
 const AT_CRUX: AtGym = {
@@ -210,6 +237,8 @@ const HERO: PickerTopContent<DiscoveryBoardItem> = { kind: 'hero', board: KILTER
 const handlers = {
   onStart: vi.fn(),
   onOpenSettings: vi.fn(),
+  onTurnOnBluetooth: vi.fn(),
+  onBluetoothNotNow: vi.fn(),
   onRetryLookup: vi.fn(),
   onPickBoard: vi.fn(),
   onUseMyLocation: vi.fn(),
@@ -229,12 +258,16 @@ function renderSlot(
     scanning = false,
     heardNothing = false,
     locationHint = null,
+    bluetoothOffFix = 'control_center',
+    withNotNow = true,
   }: {
     notice?: PickerScanNotice | null;
     unnamed?: UnnamedInRangeRow | null;
     scanning?: boolean;
     heardNothing?: boolean;
     locationHint?: InRangeLocationHint | null;
+    bluetoothOffFix?: BluetoothOffFix;
+    withNotNow?: boolean;
   } = {},
 ) {
   return render(
@@ -242,7 +275,9 @@ function renderSlot(
       view={{ notice, content, unnamed, scanning, heardNothing, loudestBoardKey: null }}
       BoardArt={BoardArt}
       locationHint={locationHint}
+      bluetoothOffFix={bluetoothOffFix}
       {...handlers}
+      onBluetoothNotNow={withNotNow ? handlers.onBluetoothNotNow : undefined}
     />,
   );
 }
@@ -258,7 +293,9 @@ function headings(): string[] {
 beforeEach(() => {
   settingsCtrl.canOpen = true;
   windowCtrl.fontScale = 1;
-  for (const handler of Object.values(handlers)) handler.mockClear();
+  for (const handler of Object.values(handlers)) {
+    handler.mockClear();
+  }
 });
 
 afterEach(() => {
@@ -295,10 +332,17 @@ describe('InRangeSection', () => {
       calls: 'onOpenSettings',
     },
     {
-      name: 'Bluetooth off',
+      name: 'Bluetooth off on iOS',
       notice: { kind: 'blocked_off' },
-      line: 'Turn on Bluetooth to spot the board in front of you.',
+      line: "Turn on Bluetooth in Control Center. We'll look for the board in front of you once it's on.",
       button: 'Scan again',
+      calls: 'onStart',
+    },
+    {
+      name: 'Bluetooth not allowed, after Not now',
+      notice: { kind: 'permission_line' },
+      line: 'Boardsesh needs Bluetooth to light climbs on the wall.',
+      button: 'Allow Bluetooth',
       calls: 'onStart',
     },
     {
@@ -361,8 +405,40 @@ describe('InRangeSection', () => {
     renderSlot({ kind: 'none' }, { notice: { kind: 'permission_card' } });
     expect(headings()).toEqual(['In range']);
     expect(screen.getByText("Spot the board you're at")).toBeTruthy();
+    expect(buttons()).toEqual(['Continue', 'Not now']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(handlers.onStart).toHaveBeenCalledOnce();
+    expect(handlers.onBluetoothNotNow).not.toHaveBeenCalled();
+  });
+
+  it('turns the card into a line from then on with Not now, without asking', () => {
+    renderSlot({ kind: 'none' }, { notice: { kind: 'permission_card' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(handlers.onBluetoothNotNow).toHaveBeenCalledOnce();
+    expect(handlers.onStart).not.toHaveBeenCalled();
+  });
+
+  it('offers no Not now where the screen has nowhere to keep it', () => {
+    renderSlot({ kind: 'none' }, { notice: { kind: 'permission_card' }, withNotNow: false });
+    expect(buttons()).toEqual(['Continue']);
+  });
+
+  // The radio is off five times as often as the permission is blocked: the
+  // line leads with the fix. Android can ask; iOS can only say where.
+  it.each<{ fix: BluetoothOffFix; line: string; button: string; calls: keyof typeof handlers }>([
+    { fix: 'turn_on', line: 'Bluetooth is off.', button: 'Turn on Bluetooth', calls: 'onTurnOnBluetooth' },
+    {
+      fix: 'control_center',
+      line: "Turn on Bluetooth in Control Center. We'll look for the board in front of you once it's on.",
+      button: 'Scan again',
+      calls: 'onStart',
+    },
+  ])('Bluetooth off with $fix leads with "$line"', ({ fix, line, button, calls }) => {
+    renderSlot({ kind: 'none' }, { notice: { kind: 'blocked_off' }, bluetoothOffFix: fix });
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(buttons()).toEqual([button]);
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(handlers[calls]).toHaveBeenCalledOnce();
   });
 
   it('waits for a tap with the Scan card', () => {
@@ -405,6 +481,30 @@ describe('InRangeSection', () => {
     expect(handlers.onPickBoard).toHaveBeenCalledExactlyOnceWith(AT_CRUX.rows[1], 1);
   });
 
+  it("offers See gym on At {gym} only when the picker can open the gym's page", () => {
+    const onSeeGym = vi.fn();
+    const { rerender } = renderSlot(AT_CRUX);
+    expect(screen.queryByRole('button', { name: 'See Crux' })).toBeNull();
+    rerender(
+      <InRangeSection
+        bluetoothOffFix="control_center"
+        view={{
+          notice: null,
+          content: AT_CRUX,
+          unnamed: null,
+          scanning: false,
+          heardNothing: false,
+          loudestBoardKey: null,
+        }}
+        BoardArt={BoardArt}
+        onSeeGym={onSeeGym}
+        {...handlers}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'See Crux' }));
+    expect(onSeeGym).toHaveBeenCalledExactlyOnceWith('gym-crux');
+  });
+
   it('puts the spinner by At {gym} while the scan listens, and nowhere else', () => {
     renderSlot(AT_CRUX, { scanning: true, notice: { kind: 'lookup_failed', besideHeardBoards: false } });
     expect(headings()).toEqual(['In range', 'At Crux']);
@@ -440,6 +540,7 @@ describe('InRangeSection', () => {
   it("offers the card menu only on the climber's own walls", () => {
     render(
       <InRangeSection
+        bluetoothOffFix="control_center"
         view={{
           notice: null,
           content: AT_CRUX,
@@ -450,7 +551,13 @@ describe('InRangeSection', () => {
         }}
         BoardArt={BoardArt}
         {...handlers}
-        atGymMenuCapabilities={{ canPin: true, canDownload: true, canOpenDetails: true, canManage: true }}
+        atGymMenuCapabilities={{
+          canPin: true,
+          canDownload: true,
+          canOpenDetails: true,
+          canManage: true,
+          canReport: false,
+        }}
         onAtGymMenuAction={vi.fn()}
         atGymMenuKeys={new Set(['crux-kilter'])}
       />,
@@ -535,6 +642,19 @@ describe('InRangeSection', () => {
     renderSlot({ ...HERO, strongestSignal: false } as PickerTopContent<DiscoveryBoardItem>);
     expect(screen.getByText('Nearby')).toBeTruthy();
     expect(screen.queryByText('In front of you')).toBeNull();
+  });
+
+  // A friend's private board heard in range (in-range-request-card.ts): ask, not Climb here.
+  it.each([
+    { askToClimb: 'ask' as const, button: 'Ask to climb' },
+    { askToClimb: 'waiting' as const, button: 'Requested' },
+  ])('offers "$button" on a friend\'s board the climber can\'t open', ({ askToClimb, button }) => {
+    const friendBoard = { ...KILTER, title: "Sam's board is here", askToClimb };
+    renderSlot({ kind: 'hero', board: friendBoard, strongestSignal: true });
+    expect(screen.getByText("Sam's board is here")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Climb here' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(handlers.onPickBoard).toHaveBeenCalledWith(friendBoard);
   });
 
   it('asks for signal when serials could not be looked up, with Retry', () => {

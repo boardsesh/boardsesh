@@ -14,7 +14,9 @@ export function resolveCurrentClimbMoverFace({
   participantId,
   sessionUsers,
 }: CurrentClimbMoverInput): CurrentClimbMoverFace | null {
-  if (!currentChangedBy || !participantId || currentChangedBy === participantId) return null;
+  if (!currentChangedBy || !participantId || currentChangedBy === participantId) {
+    return null;
+  }
   const participant = sessionUsers.find(({ id }) => id === currentChangedBy);
   const username = participant?.username?.trim();
   return username ? { username, avatarUrl: participant?.avatarUrl ?? null } : null;

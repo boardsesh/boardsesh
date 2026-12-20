@@ -100,7 +100,9 @@ export function usePinnedPlaylists({
   });
 
   const fetchPinned = useCallback(async () => {
-    if (activeScopeRef.current !== requestScope) return;
+    if (activeScopeRef.current !== requestScope) {
+      return;
+    }
     const requestId = ++pinnedRequestIdRef.current;
     const isCurrentRequest = () => activeScopeRef.current === requestScope && pinnedRequestIdRef.current === requestId;
     if (!requestScope.token) {
@@ -120,10 +122,14 @@ export function usePinnedPlaylists({
         GetMyPinnedPlaylistsQueryResponse,
         GetMyPinnedPlaylistsQueryVariables
       >(GET_MY_PINNED_PLAYLISTS, variables);
-      if (!isCurrentRequest()) return;
+      if (!isCurrentRequest()) {
+        return;
+      }
       setPinnedState({ scope: requestScope, entries: response.myPinnedPlaylists, isLoading: false });
     } catch (err: unknown) {
-      if (!isCurrentRequest()) return;
+      if (!isCurrentRequest()) {
+        return;
+      }
       if (!isExpectedRequestErrorRef.current?.(err)) {
         console.error('Failed to fetch pinned playlists:', err);
       }
@@ -132,7 +138,9 @@ export function usePinnedPlaylists({
   }, [requestScope]);
 
   const fetchRecents = useCallback(async () => {
-    if (activeScopeRef.current !== requestScope) return;
+    if (activeScopeRef.current !== requestScope) {
+      return;
+    }
     const requestId = ++recentsRequestIdRef.current;
     const isCurrentRequest = () => activeScopeRef.current === requestScope && recentsRequestIdRef.current === requestId;
     setRecentsState((previous) => ({
@@ -142,10 +150,14 @@ export function usePinnedPlaylists({
     }));
     try {
       const recentPlaylists = await requestScope.recentsAdapter.getRecentPlaylists();
-      if (!isCurrentRequest()) return;
+      if (!isCurrentRequest()) {
+        return;
+      }
       setRecentsState({ scope: requestScope, entries: recentPlaylists, isLoading: false });
     } catch (err: unknown) {
-      if (!isCurrentRequest()) return;
+      if (!isCurrentRequest()) {
+        return;
+      }
       console.error('Failed to fetch recent playlists:', err);
       setRecentsState({ scope: requestScope, entries: [], isLoading: false });
     }
@@ -192,10 +204,16 @@ export function usePinnedPlaylists({
     const byUuid = new Map(candidatePlaylists.map((playlist) => [playlist.uuid, playlist]));
     const recentMatches: Playlist[] = [];
     for (const entry of recents) {
-      if (boardType && entry.boardType !== boardType) continue;
-      if (layoutId != null && entry.layoutId != null && entry.layoutId !== layoutId) continue;
+      if (boardType && entry.boardType !== boardType) {
+        continue;
+      }
+      if (layoutId != null && entry.layoutId != null && entry.layoutId !== layoutId) {
+        continue;
+      }
       const match = byUuid.get(entry.uuid);
-      if (match) recentMatches.push(match);
+      if (match) {
+        recentMatches.push(match);
+      }
     }
     return recentMatches.length > 0 ? { result: recentMatches, source: 'recent' } : { result: [], source: 'empty' };
   }, [pinned, recents, candidatePlaylists, boardType, layoutId]);

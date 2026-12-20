@@ -4,7 +4,7 @@ import { useRestTimerState } from '../../hooks/use-rest-timer';
 import { useEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
 import { nowMs } from '../../lib/clock';
 import { hapticMedium } from '../../lib/haptics';
-import { pauseRestTimer, resetRestTimer, resumeRestTimer } from '../../lib/rest-timer-store';
+import { resetRestTimer, toggleRestTimer } from '../../lib/rest-timer-store';
 import {
   formatRestTimerElapsed,
   formatRestTimerSigned,
@@ -35,7 +35,9 @@ export function useRestTimerNow(active: boolean, anchorMs: number | null): numbe
   const [now, setNow] = useState<number>(() => nowMs());
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active) {
+      return undefined;
+    }
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     // Sampled straight away: the pill may have been mounted (or resumed) part
     // way through a second.
@@ -46,7 +48,9 @@ export function useRestTimerNow(active: boolean, anchorMs: number | null): numbe
     };
     sample();
     return () => {
-      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
     };
   }, [active, anchorMs]);
 
@@ -79,18 +83,35 @@ export function useRestTimerDisplay(): RestTimerDisplay {
   const remainingSeconds = hasTarget ? targetSeconds - elapsedSeconds : null;
   const leadSeconds = getRestTimerCountdownLeadSeconds(targetSeconds);
 
-  const phase: RestTimerPhase = !isRunning
-    ? 'paused'
-    : anchorMs === null
-      ? 'waiting'
-      : queueEnded
-        ? 'queueEnded'
-        : exceeded
-          ? 'exceeded'
-          : isRestTimerFinalCountdown(remainingSeconds, leadSeconds)
-            ? 'final'
-            : 'running';
+  const resolvePhase = (): RestTimerPhase => {
+    if (anchorMs === null && pausedElapsedSeconds === 0) {
+      return 'waiting' as const;
+    }
+    if (!isRunning) {
+      return 'paused' as const;
+    }
+    if (queueEnded) {
+      return 'queueEnded' as const;
+    }
+    if (exceeded) {
+      return 'exceeded' as const;
+    }
+    if (isRestTimerFinalCountdown(remainingSeconds, leadSeconds)) {
+      return 'final' as const;
+    }
+    return 'running' as const;
+  };
+  const phase: RestTimerPhase = resolvePhase();
 
+  const resolveDisplayLabel = () => {
+    if (phase === 'waiting' && hasTarget) {
+      return formatRestTimerTarget(targetSeconds);
+    }
+    if (remainingSeconds !== null) {
+      return formatRestTimerSigned(remainingSeconds);
+    }
+    return formatRestTimerElapsed(elapsedSeconds);
+  };
   return {
     armed,
     isRunning,
@@ -100,12 +121,7 @@ export function useRestTimerDisplay(): RestTimerDisplay {
     remainingSeconds,
     // Waiting has nothing to count yet, so the number IS the target — a false
     // 0:00 would read as "your rest already started".
-    displayLabel:
-      phase === 'waiting' && hasTarget
-        ? formatRestTimerTarget(targetSeconds)
-        : remainingSeconds !== null
-          ? formatRestTimerSigned(remainingSeconds)
-          : formatRestTimerElapsed(elapsedSeconds),
+    displayLabel: resolveDisplayLabel(),
     targetLabel: hasTarget ? formatRestTimerTarget(targetSeconds) : null,
     listEnded: queueEnded && listEnded,
     leadSeconds,
@@ -127,9 +143,8 @@ export function RestTimerPill(props: RestTimerPillProps) {
   const display = useRestTimerDisplay();
   const togglePause = useCallback(() => {
     hapticMedium();
-    if (display.isRunning) pauseRestTimer(nowMs());
-    else resumeRestTimer(nowMs());
-  }, [display.isRunning]);
+    toggleRestTimer(nowMs());
+  }, []);
   const reset = useCallback(() => resetRestTimer(nowMs()), []);
   return (
     <RestTimerPillView

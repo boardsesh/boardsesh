@@ -1,7 +1,7 @@
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { useNativeClimbRender } from '../../hooks/use-native-climb-render';
 import { usePlayDrawerSurface } from '../../hooks/use-play-drawer-surface';
-import { backgroundImageUri } from '../LayeredClimbImage';
+import { backgroundImageUri } from '../../lib/board-art-uri';
 import { warmBoardArtMemory } from '../../lib/board-render/warm-board-art-memory';
 import { usePlayerGpuBoard } from './use-player-gpu-board';
 import { climbOverlayGpuApiVersion } from '../../lib/board-render/gpu-native-capability';
@@ -54,7 +54,9 @@ const TappedBoardRender = React.memo(function TappedBoardRender({
   // Decode what the drawer is about to show, so its images come out of memory
   // on the frame they mount.
   useEffect(() => {
-    if (overlayUri) warmBoardArtMemory([overlayUri], overlayLoadKey?.split(':')[0]);
+    if (overlayUri) {
+      warmBoardArtMemory([overlayUri], overlayLoadKey?.split(':')[0]);
+    }
   }, [overlayUri, overlayLoadKey]);
   useEffect(() => {
     warmBoardArtMemory(backgroundPaths.map(backgroundImageUri));

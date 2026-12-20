@@ -59,8 +59,17 @@ export default function UserBetaScreen() {
   // `useUserBetaLinks` is a hand-rolled offset-paged store, not a React Query
   // result, so hand the reducer the same three facts in its own shape: it only
   // ever reads status / fetchStatus / data.
+  const resolveStatus = () => {
+    if (hasError) {
+      return 'error' as const;
+    }
+    if (isLoading) {
+      return 'pending' as const;
+    }
+    return 'success' as const;
+  };
   const offlineQuery = useOfflineQueryState({
-    status: hasError ? 'error' : isLoading ? 'pending' : 'success',
+    status: resolveStatus(),
     fetchStatus: isLoading ? 'fetching' : 'idle',
     data: videos.length > 0 ? videos : undefined,
   });

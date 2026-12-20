@@ -15,11 +15,8 @@ vi.mock('expo-crypto', () => ({ randomUUID: cryptoMock.randomUUID }));
 
 import { DEFAULT_WORKOUT_FILTERS } from '../workout-blocks';
 import {
-  BORROW_GRADE_STEPS,
   MAX_BORROW_SEARCHES_PER_BUILD,
   borrowForShortSlots,
-  borrowScaleFor,
-  borrowedGrade,
   buildPoolsReusing,
   poolKeyForSlot,
   refreshSlotInState,
@@ -34,6 +31,7 @@ import {
   type PreviewSlot,
   type WorkoutPreviewData,
 } from '../workout-preview-pool';
+import { BORROW_GRADE_STEPS, borrowScaleFor, borrowedGrade } from '../workout-borrow-grades';
 import { mulberry32 } from '../../../../lib/seeded-random';
 
 const makeClimb = (uuid: string): Climb => ({ uuid, name: uuid }) as Climb;
@@ -118,8 +116,11 @@ describe('borrowScaleFor', () => {
   const originalScreenshotMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
 
   afterEach(() => {
-    if (originalScreenshotMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-    else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+    if (originalScreenshotMode === undefined) {
+      delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+    } else {
+      process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+    }
   });
 
   it('borrows along the board scale in the app', () => {
@@ -493,7 +494,9 @@ describe('borrowForShortSlots', () => {
 
   it('skips a nearby grade whose search fails and tries the next one', async () => {
     const fetchPool = vi.fn<FetchGradePool>(async (grade) => {
-      if (grade === 17) throw new Error('network');
+      if (grade === 17) {
+        throw new Error('network');
+      }
       return allItHas(grade, grade === 18 ? 1 : 4);
     });
     const slots = [slot(18, 0), slot(18, 1), slot(18, 2)];
@@ -507,7 +510,9 @@ describe('borrowForShortSlots', () => {
   it('stops borrowing once the build is superseded', async () => {
     let current = true;
     const fetchPool = vi.fn<FetchGradePool>(async (grade) => {
-      if (grade === 17) current = false; // the climber moves on mid-borrow
+      if (grade === 17) {
+        current = false;
+      } // the climber moves on mid-borrow
       return allItHas(grade, grade === 18 ? 0 : 1);
     });
     const slots = [slot(18, 0), slot(18, 1)];

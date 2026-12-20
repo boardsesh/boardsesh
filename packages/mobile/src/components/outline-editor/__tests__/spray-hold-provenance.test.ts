@@ -43,7 +43,9 @@ function run(state: SprayEditorState, ...actions: SprayEditorAction[]): SprayEdi
 /** The seeded hold that started as find `index`. */
 function holdFor(state: SprayEditorState, index: number): SprayEditorHold {
   const hold = Object.values(state.holds).find((candidate) => candidate.origin?.candidateIndex === index);
-  if (!hold) throw new Error(`no hold for find ${index}`);
+  if (!hold) {
+    throw new Error(`no hold for find ${index}`);
+  }
   return hold;
 }
 

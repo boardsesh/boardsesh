@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { gymClaimResult, gymQrScanned, GYM_FUNNEL_EVENTS } from '@boardsesh/analytics';
 
 const trackMock = vi.hoisted(() => vi.fn());
-vi.mock('@/app/lib/analytics', () => ({ track: trackMock }));
+vi.mock('@/app/lib/analytics-capture', () => ({ track: trackMock }));
 
 const { trackGymFunnelEvent, viewerStateFrom } = await import('../gym-funnel-analytics');
 

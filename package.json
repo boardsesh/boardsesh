@@ -6,6 +6,10 @@
     "test": "vp test",
     "test:run": "vp test run",
     "check": "vp check",
+    "check:file-length": "node scripts/check-file-length.mjs",
+    "test:file-length": "node --test scripts/check-file-length.test.mjs",
+    "release:plan": "node --import tsx scripts/npm-release.ts",
+    "release:pack": "node --import tsx scripts/npm-release.ts --pack",
     "format": "vp fmt",
     "test:layout-screenshots": "pnpm --filter @boardsesh/web exec playwright test --project=layout-screenshots --config=playwright.config.ts",
     "backend:start": "pnpm --filter boardsesh-backend run start",
@@ -30,15 +34,17 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@apple/apple-ads-platform": "1.117.0",
     "@aws-sdk/client-s3": "^3.1101.0",
     "@boardsesh/pr-body": "workspace:*",
     "@boardsesh/text-redaction": "workspace:*",
-    "@expo/cli": "58.1.21",
+    "@expo/cli": "58.1.26",
     "@graphql-codegen/add": "^5.0.3",
     "@graphql-codegen/cli": "^5.0.7",
     "@graphql-codegen/client-preset": "^4.8.3",
     "@graphql-codegen/typescript": "^4.1.6",
     "@graphql-codegen/typescript-resolvers": "^4.5.2",
+    "@playwright/test": "^1.62.1",
     "@types/node": "^25.9.5",
     "@types/semver": "^7.7.1",
     "@types/ws": "^8.18.1",
@@ -49,6 +55,7 @@
     "postgres": "^3.4.9",
     "semver": "^7.8.5",
     "sharp": "^0.34.5",
+    "smol-toml": "^1.9.1",
     "tsx": "^4.23.1",
     "typescript": "~7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
@@ -58,7 +65,8 @@
     "xcode": "^3.0.1",
     "xml2js": "^0.6.2",
     "yaml": "^2.9.0",
-    "yoga-layout": "3.2.1"
+    "yoga-layout": "3.2.1",
+    "zod": "^4.4.3"
   },
   "engines": {
     "node": "22.x"

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { ignoredRepoRelativePaths, services } from '../create-service-docker-context.mjs';
+import { getServiceSourcePackageDirs, ignoredRepoRelativePaths, services } from '../create-service-docker-context.mjs';
 
 // ci.yml's `docker-web` job builds Dockerfile.web now (#4653), so a broken
 // image is caught by a real build. This text pin covers the other half: an
@@ -70,13 +70,11 @@ describe('Dockerfile.web after the /app retirement', () => {
     }
   });
 
-  it('copies the manifest patcher alongside the export script it shells out to', () => {
-    // The export script is dead weight in this context until W-26 (#4442) drops
-    // it, but while it is copied it must stay runnable: it invokes
-    // scripts/lib/patch-expo-web-pwa-manifest.mjs by path.
-    const { extraSourceFiles } = services.web as { extraSourceFiles: string[] };
-    if (extraSourceFiles.includes('scripts/build-expo-web-export.sh')) {
-      expect(extraSourceFiles).toContain('scripts/lib/patch-expo-web-pwa-manifest.mjs');
-    }
+  it('keeps the independently shipped Expo source and exporter out of the Next build', () => {
+    const sources = getServiceSourcePackageDirs('web');
+    expect(sources).toContain('packages/web');
+    expect(sources).not.toContain('packages/mobile');
+    expect(services.web.extraSourceFiles).not.toContain('scripts/build-expo-web-export.sh');
+    expect(services.web.extraSourceFiles).not.toContain('scripts/lib/patch-expo-web-pwa-manifest.mjs');
   });
 });

@@ -62,7 +62,18 @@ function roleChipLabel(t: TFunction, role: GymRoleKind): string {
   }
 }
 
-export default function ManageGymContent({ initialGym }: { initialGym: Gym }) {
+export default function ManageGymContent({
+  initialGym,
+  aiAssistantsAvailable = false,
+  aiAssistantsInvitationRequired = false,
+  reportsEnabled = false,
+}: {
+  initialGym: Gym;
+  aiAssistantsAvailable?: boolean;
+  aiAssistantsInvitationRequired?: boolean;
+  /** The `directory-reports` flag, for the owner's Ask us to remove it. */
+  reportsEnabled?: boolean;
+}) {
   const { t } = useTranslation('kiosk');
   const [gym, setGym] = useState<Gym>(initialGym);
   const searchParams = useSearchParams();
@@ -102,7 +113,9 @@ export default function ManageGymContent({ initialGym }: { initialGym: Gym }) {
   // re-running the effect against the same tab) must not count a second view.
   const lastTrackedTab = useRef<ManageTab | null>(null);
   useEffect(() => {
-    if (lastTrackedTab.current === activeTab) return;
+    if (lastTrackedTab.current === activeTab) {
+      return;
+    }
     lastTrackedTab.current = activeTab;
     trackGymFunnelEvent(gymManageTabViewed({ tab: activeTab }));
   }, [activeTab]);
@@ -207,12 +220,23 @@ export default function ManageGymContent({ initialGym }: { initialGym: Gym }) {
         <Tab value="comments" label={t('manage.tabs.comments')} sx={{ textTransform: 'none' }} />
       </Tabs>
 
-      {activeTab === 'overview' && <OverviewTab gym={gym} />}
+      {activeTab === 'overview' && (
+        <OverviewTab
+          gym={gym}
+          aiAssistantsAvailable={aiAssistantsAvailable}
+          aiAssistantsInvitationRequired={aiAssistantsInvitationRequired}
+        />
+      )}
       {activeTab === 'kiosks' && <KiosksTab gym={gym} onGymChange={setGym} onDirtyChange={setIsActiveTabDirty} />}
       {activeTab === 'insights' && <InsightsTab gym={gym} onGymChange={setGym} />}
       {activeTab === 'branding' && <BrandingTab gym={gym} onGymChange={setGym} onDirtyChange={setIsActiveTabDirty} />}
       {activeTab === 'profile' && (
-        <ProfileTab gym={gym} onGymChange={handleProfileSaved} onDirtyChange={setIsActiveTabDirty} />
+        <ProfileTab
+          gym={gym}
+          onGymChange={handleProfileSaved}
+          onDirtyChange={setIsActiveTabDirty}
+          reportsEnabled={reportsEnabled}
+        />
       )}
       {activeTab === 'boards' && <GymBoardsTab gym={gym} onGymChange={setGym} onDirtyChange={setIsActiveTabDirty} />}
       {activeTab === 'members' && (
@@ -234,7 +258,9 @@ export default function ManageGymContent({ initialGym }: { initialGym: Gym }) {
           const confirmedNavigation = pendingNavigation;
           setPendingNavigation(null);
           setIsActiveTabDirty(false);
-          if (confirmedNavigation) performNavigation(confirmedNavigation);
+          if (confirmedNavigation) {
+            performNavigation(confirmedNavigation);
+          }
         }}
         onClose={() => setPendingNavigation(null)}
       />

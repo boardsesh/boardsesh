@@ -27,7 +27,9 @@ function opensInApp(paths: readonly string[], url: string): boolean {
     const pattern = isExclusion ? entry.slice('NOT '.length) : entry;
     const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
     const matcher = new RegExp(`^${escaped.replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
-    if (matcher.test(pathname)) return !isExclusion;
+    if (matcher.test(pathname)) {
+      return !isExclusion;
+    }
   }
   return false;
 }
@@ -106,6 +108,38 @@ describe('apple-app-site-association paths', () => {
     }
   });
 
+  it('keeps app guides and their locale aliases on the website', () => {
+    for (const prefix of ['', ...nonDefaultLocales.map((locale) => `/${locale}`)]) {
+      for (const route of [
+        '/apps',
+        '/apps/',
+        '/apps/kilter',
+        '/apps/aurora',
+        '/compare/spray-wall-apps',
+        '/compare/spray-wall-apps/',
+      ]) {
+        expect(opensInApp(paths, `${prefix}${route}?ref=search`)).toBe(false);
+      }
+      expect(opensInApp(paths, `${prefix}/app`)).toBe(true);
+    }
+  });
+
+  it('keeps a shared month recap on the website, with or without locale', () => {
+    // The page the app will share, signed query and all; the app has no recap screen yet.
+    for (const prefix of ['', ...nonDefaultLocales.map((locale) => `/${locale}`)]) {
+      expect(opensInApp(paths, `${prefix}/profile/user_123/recap/2026-11?tz=Europe/Amsterdam`)).toBe(false);
+      expect(opensInApp(paths, `${prefix}/profile/user_123/recap/2026-11?tz=UTC&exp=1&sig=abc`)).toBe(false);
+    }
+  });
+
+  it('leaves the rest of a climber profile claimed', () => {
+    expect(opensInApp(paths, '/profile/user_123')).toBe(true);
+    expect(opensInApp(paths, '/profile/user_123/statistics')).toBe(true);
+    for (const locale of nonDefaultLocales) {
+      expect(opensInApp(paths, `/${locale}/profile/user_123`)).toBe(true);
+    }
+  });
+
   it('still opens the login link the verify-email redirect sends in the app', () => {
     expect(opensInApp(paths, '/auth/login?verified=true')).toBe(true);
   });
@@ -178,6 +212,18 @@ describe('apple-app-site-association paths', () => {
       'NOT /de/developers/*',
       'NOT /it/developers/*',
       'NOT /zh-CN/developers/*',
+      'NOT /apps/*',
+      'NOT /es/apps/*',
+      'NOT /fr/apps/*',
+      'NOT /de/apps/*',
+      'NOT /it/apps/*',
+      'NOT /zh-CN/apps/*',
+      'NOT /profile/*/recap/*',
+      'NOT /es/profile/*/recap/*',
+      'NOT /fr/profile/*/recap/*',
+      'NOT /de/profile/*/recap/*',
+      'NOT /it/profile/*/recap/*',
+      'NOT /zh-CN/profile/*/recap/*',
       'NOT /developers',
       'NOT /es/developers',
       'NOT /fr/developers',
@@ -190,6 +236,24 @@ describe('apple-app-site-association paths', () => {
       'NOT /de/auth/error',
       'NOT /it/auth/error',
       'NOT /zh-CN/auth/error',
+      'NOT /apps',
+      'NOT /es/apps',
+      'NOT /fr/apps',
+      'NOT /de/apps',
+      'NOT /it/apps',
+      'NOT /zh-CN/apps',
+      'NOT /compare/spray-wall-apps',
+      'NOT /es/compare/spray-wall-apps',
+      'NOT /fr/compare/spray-wall-apps',
+      'NOT /de/compare/spray-wall-apps',
+      'NOT /it/compare/spray-wall-apps',
+      'NOT /zh-CN/compare/spray-wall-apps',
+      'NOT /compare/spray-wall-apps/',
+      'NOT /es/compare/spray-wall-apps/',
+      'NOT /fr/compare/spray-wall-apps/',
+      'NOT /de/compare/spray-wall-apps/',
+      'NOT /it/compare/spray-wall-apps/',
+      'NOT /zh-CN/compare/spray-wall-apps/',
       '/*',
     ]);
   });

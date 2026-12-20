@@ -53,15 +53,21 @@ function validRevision(revision: string): boolean {
 }
 
 function revisionIsNewer(next: string, current: string): boolean {
-  if (!validRevision(next)) return false;
-  if (!validRevision(current)) return true;
+  if (!validRevision(next)) {
+    return false;
+  }
+  if (!validRevision(current)) {
+    return true;
+  }
   return BigInt(next) > BigInt(current);
 }
 
 function getOrCreateEntry(key: ClimbStatsKey): StoreEntry {
   const serialized = climbStatsKeyString(key);
   const existing = entries.get(serialized);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const entry: StoreEntry = {
     key,
     canonical: null,
@@ -75,7 +81,9 @@ function getOrCreateEntry(key: ClimbStatsKey): StoreEntry {
 }
 
 function deleteIfUnused(serialized: string, entry: StoreEntry): void {
-  if (entry.refCount !== 0 || entry.optimistic.size !== 0) return;
+  if (entry.refCount !== 0 || entry.optimistic.size !== 0) {
+    return;
+  }
   entries.delete(serialized);
 }
 
@@ -89,22 +97,32 @@ function publish(entry: StoreEntry): void {
     return;
   }
   entry.snapshot = next;
-  for (const listener of entry.listeners) listener();
+  for (const listener of entry.listeners) {
+    listener();
+  }
 }
 
 function removeToken(entry: StoreEntry, token: string): void {
   const mutation = entry.optimistic.get(token);
-  if (!mutation) return;
+  if (!mutation) {
+    return;
+  }
   entry.optimistic.delete(token);
   tokenKeys.delete(token);
-  if (mutation.tickUuid) offlineTickTokens.delete(mutation.tickUuid);
+  if (mutation.tickUuid) {
+    offlineTickTokens.delete(mutation.tickUuid);
+  }
 }
 
 function retireSatisfiedAcknowledged(entry: StoreEntry): void {
   const canonicalCount = entry.canonical?.ascensionistCount;
-  if (canonicalCount == null) return;
+  if (canonicalCount == null) {
+    return;
+  }
   for (const [token, mutation] of entry.optimistic) {
-    if (mutation.status === 'acknowledged' && canonicalCount >= mutation.floor) removeToken(entry, token);
+    if (mutation.status === 'acknowledged' && canonicalCount >= mutation.floor) {
+      removeToken(entry, token);
+    }
   }
 }
 
@@ -115,7 +133,9 @@ export function subscribeClimbStats(key: ClimbStatsKey, listener: () => void): (
   entry.listeners.add(listener);
   return () => {
     const current = entries.get(serialized);
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     current.listeners.delete(listener);
     current.refCount = Math.max(0, current.refCount - 1);
     deleteIfUnused(serialized, current);
@@ -159,10 +179,14 @@ export function isClimbStatsReadRetained(boardType: string, climbUuid: string): 
  * retired by an older in-flight response.
  */
 export function getAcknowledgedClimbStatsTokens(boardType: string, climbUuid: string, authEpoch: number): string[] {
-  if (authEpoch !== activeAuthEpoch) return [];
+  if (authEpoch !== activeAuthEpoch) {
+    return [];
+  }
   const acknowledgedTokens: string[] = [];
   for (const entry of entries.values()) {
-    if (entry.key.boardType !== boardType || entry.key.climbUuid !== climbUuid) continue;
+    if (entry.key.boardType !== boardType || entry.key.climbUuid !== climbUuid) {
+      continue;
+    }
     for (const mutation of entry.optimistic.values()) {
       if (mutation.authEpoch === authEpoch && mutation.status === 'acknowledged') {
         acknowledgedTokens.push(mutation.token);
@@ -173,14 +197,20 @@ export function getAcknowledgedClimbStatsTokens(boardType: string, climbUuid: st
 }
 
 export function applyCanonicalClimbStats(payload: CanonicalClimbStats): boolean {
-  if (!validRevision(payload.syncSeq)) return false;
+  if (!validRevision(payload.syncSeq)) {
+    return false;
+  }
   const serialized = climbStatsKeyString(payload);
   const entry = entries.get(serialized);
   // A layout subscription can carry thousands of different climbs over its
   // lifetime. Cache only exact keys a mounted selector or optimistic mutation
   // retained; otherwise the layout stream would become an unbounded map.
-  if (!entry) return false;
-  if (entry.canonical && !revisionIsNewer(payload.syncSeq, entry.canonical.syncSeq)) return false;
+  if (!entry) {
+    return false;
+  }
+  if (entry.canonical && !revisionIsNewer(payload.syncSeq, entry.canonical.syncSeq)) {
+    return false;
+  }
   entry.canonical = payload;
   retireSatisfiedAcknowledged(entry);
   publish(entry);
@@ -194,7 +224,9 @@ export function beginOptimisticAscent(
   authEpoch: number,
   baseAscensionistCount: number,
 ): void {
-  if (authEpoch !== activeAuthEpoch || tokenKeys.has(token)) return;
+  if (authEpoch !== activeAuthEpoch || tokenKeys.has(token)) {
+    return;
+  }
   const entry = getOrCreateEntry(key);
   entry.optimistic.set(token, {
     token,
@@ -215,11 +247,15 @@ export function markOptimisticAscentQueued(
   tickUuid: string,
   authEpoch: number,
 ): SettledOfflineTickAscent | null {
-  if (authEpoch !== activeAuthEpoch) return null;
+  if (authEpoch !== activeAuthEpoch) {
+    return null;
+  }
   const serialized = tokenKeys.get(token);
   const entry = serialized ? entries.get(serialized) : undefined;
   const mutation = entry?.optimistic.get(token);
-  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) return null;
+  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) {
+    return null;
+  }
   mutation.status = 'queued';
   mutation.tickUuid = tickUuid;
   offlineTickTokens.set(tickUuid, token);
@@ -232,11 +268,15 @@ export function markOptimisticAscentQueued(
 }
 
 export function acknowledgeOptimisticAscent(token: string, authEpoch: number): void {
-  if (authEpoch !== activeAuthEpoch) return;
+  if (authEpoch !== activeAuthEpoch) {
+    return;
+  }
   const serialized = tokenKeys.get(token);
   const entry = serialized ? entries.get(serialized) : undefined;
   const mutation = entry?.optimistic.get(token);
-  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) return;
+  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) {
+    return;
+  }
   mutation.status = 'acknowledged';
   retireSatisfiedAcknowledged(entry);
   publish(entry);
@@ -244,11 +284,15 @@ export function acknowledgeOptimisticAscent(token: string, authEpoch: number): v
 }
 
 export function rejectOptimisticAscent(token: string, authEpoch: number): void {
-  if (authEpoch !== activeAuthEpoch) return;
+  if (authEpoch !== activeAuthEpoch) {
+    return;
+  }
   const serialized = tokenKeys.get(token);
   const entry = serialized ? entries.get(serialized) : undefined;
   const mutation = entry?.optimistic.get(token);
-  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) return;
+  if (!serialized || !entry || !mutation || mutation.authEpoch !== authEpoch) {
+    return;
+  }
   removeToken(entry, token);
   publish(entry);
   deleteIfUnused(serialized, entry);
@@ -262,7 +306,9 @@ export function rejectOptimisticAscent(token: string, authEpoch: number): void {
  * touched.
  */
 export function retireAcknowledgedOptimisticAscents(tokens: Iterable<string>, authEpoch: number): void {
-  if (authEpoch !== activeAuthEpoch) return;
+  if (authEpoch !== activeAuthEpoch) {
+    return;
+  }
   const changedEntries = new Map<string, StoreEntry>();
   for (const token of tokens) {
     const serialized = tokenKeys.get(token);
@@ -292,20 +338,27 @@ export function settleOfflineTickAscent(
     // Hold that one settlement until markOptimisticAscentQueued closes the race.
     if (unmatchedOfflineSettlements.size >= 100) {
       const oldest = unmatchedOfflineSettlements.keys().next().value;
-      if (typeof oldest === 'string') unmatchedOfflineSettlements.delete(oldest);
+      if (typeof oldest === 'string') {
+        unmatchedOfflineSettlements.delete(oldest);
+      }
     }
     unmatchedOfflineSettlements.set(tickUuid, status);
     return null;
   }
   const serialized = tokenKeys.get(token);
   const key = serialized ? (entries.get(serialized)?.key ?? null) : null;
-  if (status === 'acknowledged') acknowledgeOptimisticAscent(token, authEpoch);
-  else rejectOptimisticAscent(token, authEpoch);
+  if (status === 'acknowledged') {
+    acknowledgeOptimisticAscent(token, authEpoch);
+  } else {
+    rejectOptimisticAscent(token, authEpoch);
+  }
   return key ? { key, token, status } : null;
 }
 
 export function setClimbStatsAuthEpoch(authEpoch: number): void {
-  if (authEpoch === activeAuthEpoch) return;
+  if (authEpoch === activeAuthEpoch) {
+    return;
+  }
   activeAuthEpoch = authEpoch;
   tokenKeys.clear();
   offlineTickTokens.clear();

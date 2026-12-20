@@ -110,12 +110,16 @@ export function estimateClimbListWidth({
   isPad: boolean;
   regularWidth: boolean;
 }): number {
-  const sidebar =
-    measuredContentColumnLeft > 0
-      ? measuredContentColumnLeft
-      : isPad && regularWidth && windowWidth > windowHeight
-        ? IPAD_LANDSCAPE_SIDEBAR_WIDTH
-        : 0;
+  const resolveSidebar = () => {
+    if (measuredContentColumnLeft > 0) {
+      return measuredContentColumnLeft;
+    }
+    if (isPad && regularWidth && windowWidth > windowHeight) {
+      return IPAD_LANDSCAPE_SIDEBAR_WIDTH;
+    }
+    return 0 as const;
+  };
+  const sidebar = resolveSidebar();
   return windowWidth - Math.max(safeAreaLeft, sidebar) - safeAreaRight;
 }
 
@@ -150,7 +154,7 @@ export function sanitiseClimbListLayout(value: unknown): ClimbListLayoutPreferen
 }
 
 /** The overlay width every list cell renders at, and the MiniPlayer accessory's: the `_w400_` cache key. */
-const LIST_RENDER_WIDTH_FLOOR = 400;
+export const LIST_RENDER_WIDTH_FLOOR = 400;
 
 /**
  * Overlay + background width, in pixels, for a climb list cell: its pixel width

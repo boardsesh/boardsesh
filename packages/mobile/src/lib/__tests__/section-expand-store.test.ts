@@ -10,7 +10,9 @@ vi.mock('@react-native-async-storage/async-storage', () => {
   return {
     default: {
       getItem: vi.fn(async (key: string) => {
-        if (throwOnRead) throw new Error('AsyncStorage read failed');
+        if (throwOnRead) {
+          throw new Error('AsyncStorage read failed');
+        }
         return storage[key] ?? null;
       }),
       setItem: vi.fn(async (key: string, value: string) => {

@@ -88,7 +88,9 @@ async function bounded<Result>(operation: Promise<Result>, milliseconds = 7000):
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -165,7 +167,9 @@ async function rowFor(refreshToken: string) {
     .select()
     .from(mobileRefreshTokens)
     .where(eq(mobileRefreshTokens.tokenHash, createHash('sha256').update(refreshToken).digest('hex')));
-  if (!row) throw new Error('Expected a refresh row for the issued token');
+  if (!row) {
+    throw new Error('Expected a refresh row for the issued token');
+  }
   return row;
 }
 
@@ -200,7 +204,9 @@ async function waitForLock(blockingPid: number, operation: Promise<unknown>) {
       const [state] = await observer<
         { waiting: boolean }[]
       >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ${blockingPid}=ANY(pg_blocking_pids(pid)) AND wait_event_type='Lock') AS waiting`;
-      if (state.waiting) return;
+      if (state.waiting) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   })();
@@ -242,13 +248,17 @@ describe('native credential stamps against the owned primary database', () => {
       httpServer.listen(0, '127.0.0.1', resolve);
     });
     const address = httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Stamp fixture has no TCP port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Stamp fixture has no TCP port');
+    }
     origin = `http://127.0.0.1:${address.port}`;
     expect(await redisClientManager.connect()).toBe(true);
   });
 
   beforeEach(async () => {
-    if (pending.size) throw new Error('Previous stamp fixture did not settle');
+    if (pending.size) {
+      throw new Error('Previous stamp fixture did not settle');
+    }
     vi.stubEnv('NEXTAUTH_SECRET', secret);
     vi.stubEnv('CURRENT_STORE_NATIVE_REGISTRATION_MODE', '');
     vi.stubEnv('AUTH_WATCH_PAIRING_MODE', 'legacy');
@@ -261,7 +271,9 @@ describe('native credential stamps against the owned primary database', () => {
 
   afterEach(async () => {
     await bounded(Promise.allSettled(pending));
-    if (redisKeys.size) await redisClientManager.getClients().publisher.del(...redisKeys);
+    if (redisKeys.size) {
+      await redisClientManager.getClients().publisher.del(...redisKeys);
+    }
     redisKeys.clear();
     vi.unstubAllEnvs();
   });
@@ -271,14 +283,17 @@ describe('native credential stamps against the owned primary database', () => {
     await db.delete(users).where(inArray(users.id, [...createdUserIds]));
     await blocker?.end({ timeout: 3 });
     await observer?.end({ timeout: 3 });
-    if (httpServer)
+    if (httpServer) {
       await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
+    }
     await redisClientManager.disconnect();
   });
 
   it('rotates thirty distinct clients behind one proxy through real HTTP and primary transactions', async () => {
     const clients = Array.from({ length: 30 }, () => ({ userId: randomUUID(), refreshToken: randomUUID() }));
-    for (const client of clients) createdUserIds.add(client.userId);
+    for (const client of clients) {
+      createdUserIds.add(client.userId);
+    }
     await db.insert(users).values(
       clients.map((client) => ({
         id: client.userId,
@@ -427,7 +442,9 @@ describe('native credential stamps against the owned primary database', () => {
       expect((await validateMobileJwt(pair.jwt))?.userId).toBe(userId);
       expect(Number.isSafeInteger(payload.gen)).toBe(true);
       expect(Number.isSafeInteger(payload.ngen)).toBe(true);
-      if (payload.auth_time !== undefined) expect(Number.isSafeInteger(payload.auth_time)).toBe(true);
+      if (payload.auth_time !== undefined) {
+        expect(Number.isSafeInteger(payload.auth_time)).toBe(true);
+      }
       // The stamps never displace or shadow a claim a client or validator reads.
       expect(Object.keys(payload).sort()).toEqual(
         [

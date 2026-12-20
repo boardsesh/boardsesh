@@ -9,7 +9,9 @@ export function useAndroidKeyboardScroll(
 ) {
   const focusedInputRef = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(undefined);
   const reveal = useCallback(() => {
-    if (keyboardHeight === 0 || !focusedInputRef.current) return;
+    if (keyboardHeight === 0 || !focusedInputRef.current) {
+      return;
+    }
     scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(focusedInputRef.current, extraOffset, true);
   }, [scrollRef, keyboardHeight, extraOffset]);
   const onFocus = useCallback(() => {

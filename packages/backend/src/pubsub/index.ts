@@ -7,6 +7,7 @@ import type {
   NewClimbCreatedEvent,
   BoardPresenceEvent,
   BoardPresenceClimb,
+  BoardLayersSnapshot,
   BoardQueuePreview,
   ClimbStatsEvent,
 } from '@boardsesh/shared-schema';
@@ -20,8 +21,11 @@ import {
   type CommitBoardClimbInput,
   type CommitBoardClimbResult,
   type StoredBoardClear,
+  type CommitBoardLayersResult,
+  type BoardLayersStaleResult,
 } from './board-presence-store';
 import { logger } from '../utils/logger';
+import { queueDatabaseEffect } from '../db/client';
 
 // Board-presence gate/commit types live with their implementation in
 // board-presence-store.ts; re-exported here so consumers keep importing them
@@ -31,6 +35,7 @@ export type {
   CommitBoardClimbInput,
   CommitBoardClimbResult,
   StoredBoardClear,
+  CommitBoardLayersResult,
 } from './board-presence-store';
 export { boardReportDedupMarker } from './board-presence-store';
 
@@ -271,7 +276,9 @@ class PubSub {
   }
 
   private setupRedisMessageHandlers(): void {
-    if (!this.redisAdapter) return;
+    if (!this.redisAdapter) {
+      return;
+    }
 
     this.redisAdapter.onQueueMessage((sessionId, event) => {
       this.queueChannel.dispatchLocal(sessionId, event);
@@ -496,6 +503,9 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishNotificationEvent(userId: string, event: NotificationEvent): void {
+    if (queueDatabaseEffect(() => this.publishNotificationEvent(userId, event))) {
+      return;
+    }
     this.notificationChannel.publish(userId, event);
   }
 
@@ -524,6 +534,9 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishCommentEvent(entityKey: string, event: CommentEvent): void {
+    if (queueDatabaseEffect(() => this.publishCommentEvent(entityKey, event))) {
+      return;
+    }
     this.commentChannel.publish(entityKey, event);
   }
 
@@ -588,6 +601,9 @@ class PubSub {
    * readable board + isPublic session) — the channel itself is gate-free.
    */
   publishBoardQueuePreview(boardId: string, preview: BoardQueuePreview): void {
+    if (queueDatabaseEffect(() => this.publishBoardQueuePreview(boardId, preview))) {
+      return;
+    }
     this.boardQueueChannel.publish(boardId, preview);
   }
 
@@ -639,6 +655,30 @@ class PubSub {
     return this.boardPresenceStore.getBoardDiscoveryClimb(boardId);
   }
 
+  /** Read the latest confirmed, sanitized QuantumBoard roster. */
+  async getBoardLayers(boardId: string): Promise<BoardLayersSnapshot | null> {
+    return this.boardPresenceStore.getBoardLayers(boardId);
+  }
+
+  /** Atomically commit a Quantum roster, public holder, and private connection claim. */
+  async commitBoardLayers(
+    boardId: string,
+    snapshot: BoardLayersSnapshot,
+    emitterId: string,
+    claimToken: string,
+  ): Promise<CommitBoardLayersResult> {
+    return this.boardPresenceStore.commitBoardLayers(boardId, snapshot, emitterId, claimToken);
+  }
+
+  /** Stale a roster only if it still belongs to the cleared writer emitter. */
+  async markBoardLayersStaleIfOwned(
+    boardId: string,
+    ownerToken: string,
+    snapshot: BoardLayersSnapshot,
+  ): Promise<BoardLayersStaleResult | null> {
+    return this.boardPresenceStore.markBoardLayersStaleIfOwned(boardId, ownerToken, snapshot);
+  }
+
   /** Record that a user is connected to a board (proof-of-presence). TTL'd; a reconnect re-stamps. */
   async stampBoardMembership(boardId: string, userId: string): Promise<void> {
     return this.boardPresenceStore.stampBoardMembership(boardId, userId);
@@ -659,7 +699,6 @@ class PubSub {
     return this.boardPresenceStore.commitBoardClimb(input);
   }
 
-  /** Clear the board's holder only if `emitterId` still holds it (atomic compare-and-delete). */
   async commitBoardClear(boardId: string, clear: StoredBoardClear): Promise<boolean> {
     return this.boardPresenceStore.commitBoardClear(boardId, clear);
   }
@@ -668,8 +707,8 @@ class PubSub {
     return this.boardPresenceStore.getActiveBoardClear(boardId);
   }
 
-  async clearBoardWriterIf(boardId: string, emitterId: string): Promise<boolean> {
-    return this.boardPresenceStore.clearBoardWriterIf(boardId, emitterId);
+  async clearBoardWriterIf(boardId: string, emitterId: string, layerClaimToken?: string): Promise<number | null> {
+    return this.boardPresenceStore.clearBoardWriterIf(boardId, emitterId, layerClaimToken);
   }
 
   /** The board's current connection holder emitter id, or null when free. */

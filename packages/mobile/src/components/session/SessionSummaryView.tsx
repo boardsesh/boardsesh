@@ -1,3 +1,4 @@
+import { formatDurationMinutes } from '../../lib/format-duration-minutes';
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,20 +30,17 @@ import { workoutFeatured } from './workout/workout-summary-format';
 
 type TFunc = (key: string, opts?: Record<string, unknown>) => string;
 
-function formatDuration(minutes: number | null | undefined, t: TFunc): string {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return t('summary.minutes', { count: minutes });
-  const hours = Math.floor(minutes / 60);
-  const remainingMins = minutes % 60;
-  if (remainingMins === 0) return t('summary.hours', { count: hours });
-  return t('summary.hoursAndMinutes', { hours, mins: remainingMins });
-}
-
 /** Count-based celebratory headline. Deterministic, no historical lookup. */
 function heroHeadline(isParty: boolean, totalSends: number, t: TFunc): string {
-  if (isParty) return t('summary.heroCrewSession');
-  if (totalSends === 0) return t('summary.heroLoggedWork');
-  if (totalSends >= 5) return t('summary.heroCrushedIt');
+  if (isParty) {
+    return t('summary.heroCrewSession');
+  }
+  if (totalSends === 0) {
+    return t('summary.heroLoggedWork');
+  }
+  if (totalSends >= 5) {
+    return t('summary.heroCrushedIt');
+  }
   return t('summary.heroNiceSession');
 }
 
@@ -109,7 +107,9 @@ export function SessionSummaryView({
   // documents), pad the scroll content by it, and scroll the editor into view
   // on focus.
   useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
+    if (Platform.OS !== 'android') {
+      return undefined;
+    }
     const onShow = Keyboard.addListener('keyboardDidShow', (event) => {
       setKeyboardHeight(event.endCoordinates?.height ?? 0);
       // Scroll after the padding from the state update has been laid out.
@@ -133,7 +133,7 @@ export function SessionSummaryView({
   const totalAttempts = summary.totalAttempts;
   const hasSends = totalSends > 0;
 
-  const duration = formatDuration(summary.durationMinutes, t);
+  const duration = formatDurationMinutes(summary.durationMinutes, t);
   const whenLine = [sessionWhen, duration].filter(Boolean).join(' · ');
 
   const isWorkout = workout !== undefined;
@@ -141,11 +141,26 @@ export function SessionSummaryView({
   // zero): the syncing note stands in for them until the ticks land.
   const isSaving = isWorkout && pendingTicks > 0;
   const headline = isWorkout ? t('mobile.workoutRunner.done') : heroHeadline(isParty, totalSends, t);
-  const featured = isWorkout
-    ? workoutFeatured(summary, workout, t)
-    : hasSends
-      ? { value: totalSends, label: t('summary.featuredSendsLabel', { count: totalSends }) }
-      : { value: totalAttempts, label: t('summary.featuredAttemptsLabel', { count: totalAttempts }) };
+  const resolveFeatured = () => {
+    if (isWorkout) {
+      return workoutFeatured(summary, workout, t);
+    }
+    if (hasSends) {
+      return {
+        value: totalSends,
+        label: t('summary.featuredSendsLabel', {
+          count: totalSends,
+        }),
+      };
+    }
+    return {
+      value: totalAttempts,
+      label: t('summary.featuredAttemptsLabel', {
+        count: totalAttempts,
+      }),
+    };
+  };
+  const featured = resolveFeatured();
 
   const hardest = summary.hardestClimb ?? null;
   // Resolve sizeId/setIds (and boardName) from boardType + layoutId, the same
@@ -171,7 +186,9 @@ export function SessionSummaryView({
     tilesTranslate.value = withDelay(
       timing.fast,
       withSpring(0, springs.gentle, (finished) => {
-        if (finished && onPresented) runOnJS(onPresented)();
+        if (finished && onPresented) {
+          runOnJS(onPresented)();
+        }
       }),
     );
   }, [heroOpacity, heroScale, tilesOpacity, tilesTranslate, onPresented]);
@@ -196,6 +213,39 @@ export function SessionSummaryView({
     </Animated.View>
   );
 
+  const renderSessionAchievement = () => {
+    if (hardest) {
+      return (
+        <Card>
+          <View style={styles.hardestRow}>
+            {thumbnail}
+            <View style={styles.hardestInfo}>
+              <Text variant="caption1" color={systemColors.secondaryLabel}>
+                {t('summary.hardestSendTitle')}
+              </Text>
+              <Text variant="title2" color={gradeBadgeColor(hardest.grade)} style={styles.hardestGrade}>
+                {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
+              </Text>
+              <Text variant="body" numberOfLines={1}>
+                {hardest.climbName}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      );
+    }
+    if (!hasSends) {
+      return (
+        <Card style={styles.effortCard}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('summary.effortTitle')}
+          </Text>
+          <Text variant="body">{t('summary.effortBody')}</Text>
+        </Card>
+      );
+    }
+    return null;
+  };
   return (
     <ScrollView
       ref={scrollViewRef}
@@ -243,31 +293,7 @@ export function SessionSummaryView({
           {offlineNudge}
 
           {/* Hardest send — a real achievement card with a board thumbnail */}
-          {hardest ? (
-            <Card>
-              <View style={styles.hardestRow}>
-                {thumbnail}
-                <View style={styles.hardestInfo}>
-                  <Text variant="caption1" color={systemColors.secondaryLabel}>
-                    {t('summary.hardestSendTitle')}
-                  </Text>
-                  <Text variant="title2" color={gradeBadgeColor(hardest.grade)} style={styles.hardestGrade}>
-                    {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
-                  </Text>
-                  <Text variant="body" numberOfLines={1}>
-                    {hardest.climbName}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          ) : !hasSends ? (
-            <Card style={styles.effortCard}>
-              <Text variant="caption1" color={systemColors.secondaryLabel}>
-                {t('summary.effortTitle')}
-              </Text>
-              <Text variant="body">{t('summary.effortBody')}</Text>
-            </Card>
-          ) : null}
+          {renderSessionAchievement()}
 
           {tiles}
         </>

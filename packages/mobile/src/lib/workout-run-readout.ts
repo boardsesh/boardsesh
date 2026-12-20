@@ -60,10 +60,14 @@ export function describeWorkoutRun(
   const positioned: Array<{ stageIndex: number; stage: WorkoutStageReadout }> = [];
   for (const runStage of run.stages) {
     const anyQueuedUuid = runStage.itemUuids.find((uuid) => queued.has(uuid));
-    if (anyQueuedUuid === undefined) continue;
+    if (anyQueuedUuid === undefined) {
+      continue;
+    }
     // Any queued climb of a stage reports that stage's place and queued size.
     const position = locateInRun(run, anyQueuedUuid, queueUuids);
-    if (!position) continue;
+    if (!position) {
+      continue;
+    }
     const isCurrent = current?.stageId === runStage.id;
     positioned.push({
       stageIndex: position.stageIndex,
@@ -77,7 +81,9 @@ export function describeWorkoutRun(
       },
     });
   }
-  if (positioned.length === 0) return null;
+  if (positioned.length === 0) {
+    return null;
+  }
 
   positioned.sort((left, right) => left.stageIndex - right.stageIndex);
   return { stages: positioned.map(({ stage }) => stage), current };
@@ -139,8 +145,14 @@ export function formatWorkoutStagePositionWithGo(
   t: TranslateWorkoutStage,
 ): string {
   if (go?.kind === 'round') {
+    const stage = workoutStageName(position.kind, t);
+    if (go.climbs === 1) {
+      return go.total === 1
+        ? stage
+        : t('mobile.session.workoutStageRoundOnlyPosition', { stage, round: go.number, rounds: go.total });
+    }
     return t('mobile.session.workoutStageRoundPosition', {
-      stage: workoutStageName(position.kind, t),
+      stage,
       round: go.number,
       rounds: go.total,
       climb: go.climb,
@@ -154,7 +166,9 @@ export function formatWorkoutStagePositionWithGo(
     });
   }
   const stagePosition = formatWorkoutStagePosition(position, t);
-  if (go === null) return stagePosition;
+  if (go === null) {
+    return stagePosition;
+  }
   return t('mobile.workoutRunner.positionWithTry', { position: stagePosition, number: go.number });
 }
 
@@ -180,11 +194,22 @@ export function formatWorkoutStageParts(
 ): { stage: string; count: string; accessibilityLabel: string } {
   const stage = workoutStageName(position.kind, t, position.isCoolDown === true);
   if (go?.kind === 'round') {
+    if (go.climbs === 1) {
+      if (go.total === 1) {
+        return { stage, count: '', accessibilityLabel: t('mobile.session.workoutStageTopBarStageAria', { stage }) };
+      }
+      const numbers = { round: go.number, rounds: go.total };
+      return {
+        stage,
+        count: t('mobile.session.workoutStageRoundOnlyCount', numbers),
+        accessibilityLabel: t('mobile.session.workoutStageTopBarRoundOnlyAria', { stage, ...numbers }),
+      };
+    }
     const numbers = { round: go.number, rounds: go.total, climb: go.climb, climbs: go.climbs };
     return {
       stage,
       count: t('mobile.session.workoutStageRoundCount', numbers),
-      accessibilityLabel: t('mobile.session.workoutStageRoundPosition', { stage, ...numbers }),
+      accessibilityLabel: t('mobile.session.workoutStageTopBarRoundAria', { stage, ...numbers }),
     };
   }
   if (go?.kind === 'rep') {
@@ -199,7 +224,9 @@ export function formatWorkoutStageParts(
   // The list's "2 of 5", so a workout and a list read alike.
   const count = t('playView.track.position', numbers);
   const accessibilityLabel = t('mobile.session.workoutStageTopBarAria', { stage, ...numbers });
-  if (go === null) return { stage, count, accessibilityLabel };
+  if (go === null) {
+    return { stage, count, accessibilityLabel };
+  }
   return {
     stage,
     count: t('mobile.workoutRunner.positionWithTry', { position: count, number: go.number }),

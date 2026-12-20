@@ -107,9 +107,15 @@ vi.mock('react-i18next', () => ({
       if (key === 'boardForm.serialReuse.dialogBody') {
         return `Serial ${vars?.serial} is registered to ${vars?.name}`;
       }
-      if (key === 'boardForm.serialReuse.dialogTitle') return 'This wall is already on Boardsesh';
-      if (key === 'boardForm.serialReuse.useExisting') return 'Use the existing board';
-      if (key === 'boardForm.serialReuse.createAnyway') return 'Create a duplicate anyway';
+      if (key === 'boardForm.serialReuse.dialogTitle') {
+        return 'This wall is already on Boardsesh';
+      }
+      if (key === 'boardForm.serialReuse.useExisting') {
+        return 'Use the existing board';
+      }
+      if (key === 'boardForm.serialReuse.createAnyway') {
+        return 'Create a duplicate anyway';
+      }
       return key;
     },
   }),

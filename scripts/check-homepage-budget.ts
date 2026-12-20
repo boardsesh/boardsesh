@@ -1,17 +1,17 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { constants } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { HOMEPAGE_GZIP_BUDGET_BYTES, WWW_CHECKS, type SmokeResponse } from './production-smoke';
 
 const DEADLINE_MS = 60_000;
 const STARTUP_MS = 20_000;
+const REGENERATION_MS = 30_000;
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
 const BLOCKED_CONNECTION = 'HOMEPAGE_BUDGET_BLOCKED_CONNECTION';
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
@@ -26,38 +26,10 @@ const HTML_ENTITIES: Readonly<Record<string, string>> = {
 };
 const NORMAL_USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-export const HOMEPAGE_FIXTURE_ROWS = 20;
-
-export function createHomepageFixture(token = 'homepage-budget-fixture-v1') {
-  const recentBetaLinks = Array.from({ length: HOMEPAGE_FIXTURE_ROWS }, (_, index) => {
-    const digest = createHash('sha256').update(`${token}:${index}`).digest('hex');
-    const climbUuid = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
-    return {
-      climbName: `Budget fixture climb ${index + 1}`,
-      boardType: 'kilter',
-      layoutId: 1,
-      betaLink: {
-        climbUuid,
-        link: `https://www.instagram.com/reel/${digest.slice(0, 12)}/`,
-        foreignUsername: `budget_${token.slice(0, 8)}_row${String(index + 1).padStart(2, '0')}_end`,
-        angle: 40,
-        thumbnail: `http://127.0.0.1/budget-fixture/${climbUuid}.jpg`,
-        isListed: true,
-        createdAt: '2026-01-01T00:00:00.000Z',
-        tickUuid: null,
-        boardId: null,
-      },
-    };
-  });
+export function createHomepageFixture() {
   return {
-    recentBetaLinks,
     communityStats: { climbersLast30Days: 123_400, litLast30Days: 5_678_000, computedAt: '2026-01-01T00:00:00.000Z' },
-    visibleMarkers: [
-      recentBetaLinks[0].betaLink.foreignUsername,
-      recentBetaLinks.at(-1)!.betaLink.foreignUsername,
-      '123,400',
-      '5,678,000',
-    ],
+    visibleMarkers: ['123,400', '5,678,000'],
   };
 }
 
@@ -79,17 +51,85 @@ export function assertHomepageBudget(
   markers: readonly string[],
 ): number {
   const check = WWW_CHECKS.find((candidate) => candidate.path === '/');
-  if (!check) throw new Error('Homepage production-smoke assertion is missing');
+  if (!check) {
+    throw new Error('Homepage production-smoke assertion is missing');
+  }
   const failure = check.assert(response);
-  if (failure) throw new Error(failure);
+  if (failure) {
+    throw new Error(failure);
+  }
+  for (const link of response.body.match(/<link\b[^>]*>/gi) ?? []) {
+    if (/\brel\s*=\s*["']preload["']/i.test(link) && /\bas\s*=\s*["']font["']/i.test(link)) {
+      throw new Error('Homepage must use system fonts without a custom font preload');
+    }
+  }
   const heading = response.body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? '';
-  if (visibleText(heading) !== expectedHeading) throw new Error(`Expected homepage H1: ${expectedHeading}`);
+  if (visibleText(heading) !== expectedHeading) {
+    throw new Error(`Expected homepage H1: ${expectedHeading}`);
+  }
   const main = response.body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? '';
   const rendered = visibleText(main);
   for (const marker of markers) {
-    if (!rendered.includes(marker)) throw new Error(`Homepage is missing visible SSR fixture content: ${marker}`);
+    if (!rendered.includes(marker)) {
+      throw new Error(`Homepage is missing visible SSR fixture content: ${marker}`);
+    }
   }
   return gzipSync(response.body).byteLength;
+}
+
+async function homepagePrerender(runtimeWebDirectory: string) {
+  let manifestSource: string;
+  try {
+    manifestSource = await readFile(join(runtimeWebDirectory, '.next/prerender-manifest.json'), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+  const manifest = JSON.parse(manifestSource) as {
+    routes: Record<string, { initialRevalidateSeconds?: number | false }>;
+  };
+  const homepage = manifest.routes['/'];
+  if (!homepage) {
+    return null;
+  }
+  if (
+    typeof homepage.initialRevalidateSeconds !== 'number' ||
+    !Number.isFinite(homepage.initialRevalidateSeconds) ||
+    homepage.initialRevalidateSeconds <= 0
+  ) {
+    throw new Error('Prerendered homepage needs a finite positive ISR interval for the populated budget check');
+  }
+  const htmlPath = join(runtimeWebDirectory, '.next/server/app/index.html');
+  return { htmlPath, html: await readFile(htmlPath, 'utf8'), revalidateSeconds: homepage.initialRevalidateSeconds };
+}
+
+async function readHomepageResponse(webOrigin: string, signal: AbortSignal): Promise<SmokeResponse> {
+  const response = await fetch(`${webOrigin}/`, {
+    redirect: 'manual',
+    headers: { 'User-Agent': NORMAL_USER_AGENT, 'Accept-Language': 'en-US', Accept: 'text/html' },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  });
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  if (!response.body) {
+    throw new Error('Homepage response has no body');
+  }
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_HTML_BYTES) {
+      throw new Error('Homepage HTML exceeds the 5 MiB read limit');
+    }
+    chunks.push(chunk);
+  }
+  return {
+    status: response.status,
+    contentType: response.headers.get('content-type') ?? '',
+    body: Buffer.concat(chunks).toString('utf8'),
+    headers: Object.fromEntries(response.headers),
+    url: response.url,
+  };
 }
 
 async function listen(server: Server): Promise<number> {
@@ -98,7 +138,9 @@ async function listen(server: Server): Promise<number> {
     server.listen(0, '127.0.0.1', resolveListen);
   });
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Expected a loopback TCP listener');
+  if (!address || typeof address === 'string') {
+    throw new Error('Expected a loopback TCP listener');
+  }
   return address.port;
 }
 
@@ -112,7 +154,9 @@ function isRunning(child: ChildProcess): boolean {
 }
 
 async function stopChild(child: ChildProcess): Promise<void> {
-  if (!child.pid || !isRunning(child)) return;
+  if (!child.pid || !isRunning(child)) {
+    return;
+  }
   const exited = new Promise<void>((resolveExit) => child.once('exit', () => resolveExit()));
   child.kill('SIGTERM');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -133,8 +177,9 @@ async function waitForServer(port: number, child: ChildProcess, signal: AbortSig
   const deadline = Date.now() + STARTUP_MS;
   while (Date.now() < deadline) {
     signal.throwIfAborted();
-    if (!isRunning(child))
+    if (!isRunning(child)) {
       throw new Error(`Next server exited before readiness (${child.exitCode ?? child.signalCode})`);
+    }
     const ready = await new Promise<boolean>((resolveReady) => {
       const socket = createConnection({ host: '127.0.0.1', port });
       socket.setTimeout(500);
@@ -148,7 +193,9 @@ async function waitForServer(port: number, child: ChildProcess, signal: AbortSig
         resolveReady(false);
       });
     });
-    if (ready) return;
+    if (ready) {
+      return;
+    }
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
   }
   throw new Error('Next server did not become ready within 20 seconds');
@@ -177,8 +224,9 @@ export async function checkHomepageBudget(webDirectory: string) {
   try {
     buildId = (await readFile(join(webDirectory, '.next/BUILD_ID'), 'utf8')).trim();
     const copiedBuildId = (await readFile(join(standalone, 'packages/web/.next/BUILD_ID'), 'utf8')).trim();
-    if (!buildId || copiedBuildId !== buildId || !(await stat(join(standalone, relativeEntry))).isFile())
+    if (!buildId || copiedBuildId !== buildId || !(await stat(join(standalone, relativeEntry))).isFile()) {
       throw new Error('incomplete artifact');
+    }
   } catch {
     throw new Error(
       'Existing Next standalone artifact is missing or incomplete. Run the existing typecheck/build task first; this checker never builds.',
@@ -187,8 +235,9 @@ export async function checkHomepageBudget(webDirectory: string) {
   const catalogPath = resolve(webDirectory, '../shared/i18n/locales/en-US/marketing.json');
   const catalog = JSON.parse(await readFile(catalogPath, 'utf8')) as { home?: { hero?: { title?: unknown } } };
   const expectedHeading = catalog.home?.hero?.title;
-  if (typeof expectedHeading !== 'string' || !expectedHeading)
+  if (typeof expectedHeading !== 'string' || !expectedHeading) {
     throw new Error('Expected H1 is missing from the target checkout English catalog');
+  }
   const fixture = createHomepageFixture();
   const operations = new Set<string>();
   const unexpected: string[] = [];
@@ -197,19 +246,27 @@ export async function checkHomepageBudget(webDirectory: string) {
       let body = '';
       for await (const chunk of request) {
         body += String(chunk);
-        if (body.length > 32_768) throw new Error('Fixture request is too large');
+        if (body.length > 32_768) {
+          throw new Error('Fixture request is too large');
+        }
       }
       const payload = JSON.parse(body) as { query?: unknown };
-      if (request.method !== 'POST' || request.url !== '/graphql' || typeof payload.query !== 'string')
+      if (request.method !== 'POST' || request.url !== '/graphql' || typeof payload.query !== 'string') {
         throw new Error('Unexpected fixture request');
+      }
       const operation = /\bquery\s+(\w+)/.exec(payload.query)?.[1];
       operations.add(operation ?? '<missing>');
       let result: unknown;
-      if (operation === 'GetRecentBetaLinks') result = { recentBetaLinks: fixture.recentBetaLinks };
-      else if (operation === 'GetCommunityStats') result = { communityStats: fixture.communityStats };
-      else if (operation === 'SearchGymsDirectory')
+      if (operation === 'GetRecentBetaLinks') {
+        throw new Error('Recent beta must load in the browser, never in cacheable homepage HTML');
+      }
+      if (operation === 'GetCommunityStats') {
+        result = { communityStats: fixture.communityStats };
+      } else if (operation === 'SearchGymsDirectory') {
         result = { searchGyms: { gyms: [], totalCount: 1234, hasMore: false } };
-      else throw new Error(`Unexpected fixture operation: ${operation ?? '<missing>'}`);
+      } else {
+        throw new Error(`Unexpected fixture operation: ${operation ?? '<missing>'}`);
+      }
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ data: result }));
     } catch (error) {
@@ -249,6 +306,27 @@ export async function checkHomepageBudget(webDirectory: string) {
     const fence = join(temporaryDirectory, 'network-fence.cjs');
     await writeFile(fence, networkFenceSource(fixturePort));
     const webOrigin = `http://127.0.0.1:${webPort}`;
+    const prerender = await homepagePrerender(join(runtimeDirectory, 'packages/web'));
+    const prerenderGzipBytes = prerender
+      ? assertHomepageBudget(
+          {
+            status: 200,
+            contentType: 'text/html',
+            body: prerender.html,
+            headers: {},
+            url: `${webOrigin}/`,
+          },
+          expectedHeading,
+          [],
+        )
+      : null;
+    if (prerender) {
+      // Next's filesystem ISR cache uses the HTML mtime. Age ONLY this isolated
+      // copy so ordinary GETs exercise recovery from build-time fallback data.
+      // Keep the HTML bytes, revalidation policy and original build untouched.
+      const expired = new Date(Date.now() - (prerender.revalidateSeconds + 1) * 1_000);
+      await utimes(prerender.htmlPath, expired, expired);
+    }
     child = spawn(process.execPath, ['--require', fence, join(runtimeDirectory, relativeEntry)], {
       cwd: join(runtimeDirectory, 'packages/web'),
       env: {
@@ -273,48 +351,63 @@ export async function checkHomepageBudget(webDirectory: string) {
     });
     const recordLogs = (chunk: Buffer) => {
       logs = (logs + chunk.toString()).slice(-65_536);
-      if (logs.includes(BLOCKED_CONNECTION)) blockedConnection = true;
+      if (logs.includes(BLOCKED_CONNECTION)) {
+        blockedConnection = true;
+      }
     };
     child.stdout?.on('data', recordLogs);
     child.stderr?.on('data', recordLogs);
     await waitForServer(webPort, child, timeout.signal);
-    const response = await fetch(`${webOrigin}/`, {
-      redirect: 'manual',
-      headers: { 'User-Agent': NORMAL_USER_AGENT, 'Accept-Language': 'en-US', Accept: 'text/html' },
-      signal: AbortSignal.any([timeout.signal, AbortSignal.timeout(30_000)]),
-    });
-    const chunks: Uint8Array[] = [];
-    let bytes = 0;
-    if (!response.body) throw new Error('Homepage response has no body');
-    for await (const chunk of response.body) {
-      bytes += chunk.byteLength;
-      if (bytes > MAX_HTML_BYTES) throw new Error('Homepage HTML exceeds the 5 MiB read limit');
-      chunks.push(chunk);
+    const regenerationDeadline = Date.now() + REGENERATION_MS;
+    let response: SmokeResponse;
+    let gzipBytes: number;
+    while (true) {
+      timeout.signal.throwIfAborted();
+      response = await readHomepageResponse(webOrigin, timeout.signal);
+      // Both stale build HTML and populated recovery must retain the real H1
+      // and full payload budget. Never accept numbers hidden in the RSC payload.
+      assertHomepageBudget(response, expectedHeading, []);
+      if (unexpected.length > 0) {
+        throw new Error(unexpected.join('; '));
+      }
+      if (blockedConnection) {
+        throw new Error('Application attempted a database or non-fixture network connection');
+      }
+      let missingMarkers: string | undefined;
+      try {
+        gzipBytes = assertHomepageBudget(response, expectedHeading, fixture.visibleMarkers);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.startsWith('Homepage is missing visible SSR fixture content:')) {
+          throw error;
+        }
+        if (!prerender) {
+          throw error;
+        }
+        missingMarkers = message;
+      }
+      if (!missingMarkers && operations.has('GetCommunityStats')) {
+        break;
+      }
+      if (!prerender || Date.now() >= regenerationDeadline) {
+        throw new Error(missingMarkers ?? 'Required live fixture operation was not requested: GetCommunityStats');
+      }
+      await new Promise((resolveWait) => setTimeout(resolveWait, 100));
     }
-    const html = Buffer.concat(chunks).toString('utf8');
-    const gzipBytes = assertHomepageBudget(
-      {
-        status: response.status,
-        contentType: response.headers.get('content-type') ?? '',
-        body: html,
-        headers: Object.fromEntries(response.headers),
-        url: response.url,
-      },
-      expectedHeading,
-      fixture.visibleMarkers,
-    );
-    for (const operation of ['GetRecentBetaLinks', 'GetCommunityStats']) {
-      if (!operations.has(operation))
-        throw new Error(`Required live fixture operation was not requested: ${operation}`);
+    if (unexpected.length > 0) {
+      throw new Error(unexpected.join('; '));
     }
-    if (unexpected.length > 0) throw new Error(unexpected.join('; '));
-    if (blockedConnection) throw new Error('Application attempted a database or non-fixture network connection');
+    if (blockedConnection) {
+      throw new Error('Application attempted a database or non-fixture network connection');
+    }
     return {
       buildId,
-      rawBytes: Buffer.byteLength(html),
-      gzipBytes,
+      rawBytes: Buffer.byteLength(response.body),
+      gzipBytes: gzipBytes!,
+      prerenderGzipBytes,
+      renderMode: prerender ? 'isr-recovered' : 'dynamic',
       budgetBytes: HOMEPAGE_GZIP_BUDGET_BYTES,
-      betaRows: HOMEPAGE_FIXTURE_ROWS,
+      deferredBeta: true,
       expectedHeading,
     };
   } catch (error) {
@@ -326,15 +419,21 @@ export async function checkHomepageBudget(webDirectory: string) {
     process.removeListener('SIGINT', interrupt);
     process.removeListener('SIGTERM', interrupt);
     clearTimeout(timer);
-    if (child) await stopChild(child);
+    if (child) {
+      await stopChild(child);
+    }
     await closeServer(fixtureServer);
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
 }
 
 export function parseHomepageBudgetArgs(args: readonly string[]): string {
-  if (args.length === 0) return resolve('packages/web');
-  if (args.length === 2 && args[0] === '--web-dir') return resolve(args[1]);
+  if (args.length === 0) {
+    return resolve('packages/web');
+  }
+  if (args.length === 2 && args[0] === '--web-dir') {
+    return resolve(args[1]);
+  }
   throw new Error('Usage: check-homepage-budget.ts [--web-dir <built web directory>]');
 }
 

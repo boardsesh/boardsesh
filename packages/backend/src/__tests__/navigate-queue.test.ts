@@ -352,8 +352,11 @@ describe('navigateQueue mutation', () => {
     describe('F3: nothing current with History', () => {
       const previousPercent = process.env.QUEUE_NOW_SLOT_PERCENT;
       afterEach(() => {
-        if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-        else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+        if (previousPercent === undefined) {
+          delete process.env.QUEUE_NOW_SLOT_PERCENT;
+        } else {
+          process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+        }
       });
 
       const historyAndUpNext = () => {

@@ -64,8 +64,11 @@ export function SprayWallTrainingConsentRow({ wallUuid, isOwner }: { wallUuid: s
   }, [isFocused]);
   const onRefused = useCallback(() => {
     const message = t('mobile.sprayTraining.updateError');
-    if (ownerIsLookingRef.current) setError(message);
-    else noticeOffTheRow(message);
+    if (ownerIsLookingRef.current) {
+      setError(message);
+    } else {
+      noticeOffTheRow(message);
+    }
   }, [t, noticeOffTheRow]);
   const { setConsent, isSaving } = useSetSprayWallTrainingConsent(wallUuid, { onRefused });
 
@@ -73,20 +76,37 @@ export function SprayWallTrainingConsentRow({ wallUuid, isOwner }: { wallUuid: s
     (next: boolean) => {
       // A tap that lands while a flip is still saving is dropped, so it has
       // nothing to clear either.
-      if (setConsent(next)) setError(null);
+      if (setConsent(next)) {
+        setError(null);
+      }
     },
     [setConsent],
   );
 
-  if (!isOwner) return null;
+  if (!isOwner) {
+    return null;
+  }
   const storedConsent = consent.data;
   // Answered, and withheld: the server does not count this viewer as the owner.
-  if (storedConsent === null) return null;
+  if (storedConsent === null) {
+    return null;
+  }
   const hasAnswer = typeof storedConsent === 'boolean';
   // A backend that predates the field has no such switch. There is nothing to
   // load from it, and so nothing it failed to load.
-  if (!hasAnswer && consent.isError && isGraphqlValidationFailedError(consent.error)) return null;
+  if (!hasAnswer && consent.isError && isGraphqlValidationFailedError(consent.error)) {
+    return null;
+  }
 
+  const resolveErrorMessage = () => {
+    if (hasAnswer) {
+      return error;
+    }
+    if (consent.isError) {
+      return t('mobile.sprayTraining.loadError');
+    }
+    return null;
+  };
   return (
     <SprayTrainingConsentField
       // Off while there is no answer: a dimmed, disabled, off switch reads as
@@ -94,7 +114,7 @@ export function SprayWallTrainingConsentRow({ wallUuid, isOwner }: { wallUuid: s
       value={storedConsent === true}
       onValueChange={hasAnswer ? onValueChange : ignorePressOnHeldRow}
       disabled={!hasAnswer || isSaving}
-      errorMessage={hasAnswer ? error : consent.isError ? t('mobile.sprayTraining.loadError') : null}
+      errorMessage={resolveErrorMessage()}
     />
   );
 }

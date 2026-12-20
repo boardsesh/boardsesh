@@ -9,6 +9,7 @@ const willFollowFoundBoardMock = vi.hoisted(() => vi.fn((): boolean => true));
 const dismissToMock = vi.hoisted(() => vi.fn());
 const replaceMock = vi.hoisted(() => vi.fn());
 const linkState = vi.hoisted(() => ({
+  logbook: false,
   enabled: false,
   offline: false,
   authenticated: true,
@@ -49,7 +50,9 @@ vi.mock('../../onboarding/onboarding-storage', () => ({
 }));
 vi.mock('../../error-reporting', () => ({ reportError: reportErrorMock }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: linkState.authenticated }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => linkState.enabled }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useFeatureFlag: (key: string) => (key === 'logbook-import-onboarding' ? linkState.logbook : linkState.enabled),
+}));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => linkState.offline }));
 vi.mock('../../integrations/use-board-account-credentials', () => ({
   useBoardAccountCredentials: () => ({ data: linkState.credentials }),
@@ -74,7 +77,14 @@ describe('useActivateBoard', () => {
     nextViewerCallbacks.adopt = undefined;
     nextViewerCallbacks.willFollow = undefined;
     dismissToMock.mockReset();
-    Object.assign(linkState, { enabled: false, offline: false, authenticated: true, answered: false, credentials: [] });
+    Object.assign(linkState, {
+      logbook: false,
+      enabled: false,
+      offline: false,
+      authenticated: true,
+      answered: false,
+      credentials: [],
+    });
     readAnswered.mockImplementation(async () => linkState.answered);
     setActiveBoardMock.mockResolvedValue(undefined);
     willFollowFoundBoardMock.mockReturnValue(true);
@@ -89,6 +99,24 @@ describe('useActivateBoard', () => {
     expect(setActiveBoardMock).toHaveBeenCalledWith(BOARD);
     expect(dismissToMock).toHaveBeenCalledWith('/(tabs)/climbs');
     expect(adoptFoundBoardMock).toHaveBeenCalledWith(BOARD);
+  });
+
+  // A friend's board: the caller follows it itself (adoption never follows a
+  // private board), so the bind neither adopts it nor says it was followed.
+  it('skips adoption for a caller that follows the board itself', async () => {
+    const onBound = vi.fn(async () => {});
+    const result = activate({ adopt: false, onBound });
+    await result.current(BOARD, { pickSource: 'friends', section: 'friends_boards', position: 2 });
+
+    expect(setActiveBoardMock).toHaveBeenCalledWith(BOARD);
+    expect(dismissToMock).toHaveBeenCalledWith('/(tabs)/climbs');
+    expect(adoptFoundBoardMock).not.toHaveBeenCalled();
+    expect(onBound).toHaveBeenCalledWith(BOARD, {
+      pickSource: 'friends',
+      section: 'friends_boards',
+      position: 2,
+      followed: false,
+    });
   });
 
   // A board that won't survive the next cold start is worse than no board, so a
@@ -167,6 +195,19 @@ describe('useActivateBoard', () => {
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
   });
 
+  // With "Bring your logbook" on, the logbook is offered before the pick
+  // (use-open-first-board.ts), so the pick lands on Climbs with no step after it.
+  describe('"bring your logbook" on', () => {
+    it('goes to Climbs after the first pick, with neither a logbook nor a link step', async () => {
+      Object.assign(linkState, { logbook: true, enabled: true });
+      const result = activate({ source: 'onboarding' });
+      await act(async () => {});
+      await result.current(BOARD);
+      expect(replaceMock).not.toHaveBeenCalled();
+      expect(dismissToMock).toHaveBeenCalledWith('/(tabs)/climbs');
+    });
+  });
+
   describe('optional linking on every onboarding activation path', () => {
     it.each(['picker', 'builder', 'carousel'] as const)('offers linking after a successful %s bind', async (entry) => {
       linkState.enabled = true;
@@ -183,7 +224,9 @@ describe('useActivateBoard', () => {
         params: { step: 'link', boardType: 'kilter' },
       });
       expect(dismissToMock).not.toHaveBeenCalled();
-      if (navigate) expect(navigate).not.toHaveBeenCalled();
+      if (navigate) {
+        expect(navigate).not.toHaveBeenCalled();
+      }
       expect(adoptFoundBoardMock).toHaveBeenCalledWith(BOARD);
     });
 
@@ -193,7 +236,20 @@ describe('useActivateBoard', () => {
         linkState.enabled = reason !== 'disabled';
         linkState.offline = reason === 'offline';
         linkState.answered = reason === 'answered';
-        linkState.credentials = reason === 'unknown' ? undefined : reason === 'linked' ? [{ boardType: 'kilter' }] : [];
+        const resolveCredentialFixture = () => {
+          if (reason === 'unknown') {
+            return undefined;
+          }
+          if (reason === 'linked') {
+            return [
+              {
+                boardType: 'kilter',
+              },
+            ];
+          }
+          return [];
+        };
+        linkState.credentials = resolveCredentialFixture();
         const result = activate({ source: reason === 'ordinary' ? undefined : 'onboarding' });
         await act(async () => {});
         await result.current(reason === 'unsupported' ? { ...BOARD, boardType: 'moonboard' } : BOARD);
@@ -375,5 +431,23 @@ describe('useActivateBoard', () => {
 
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(dismissToMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('refused board activation', () => {
+  it('does not follow, download, track or navigate when the board write is refused', async () => {
+    vi.clearAllMocks();
+    setActiveBoardMock.mockResolvedValueOnce(false);
+    const onBound = vi.fn();
+    const { result } = renderHook(() =>
+      useActivateBoard({ source: 'onboarding', returnTo: '/(tabs)/climbs', onBound }),
+    );
+    await act(async () => result.current(BOARD));
+    expect(adoptFoundBoardMock).not.toHaveBeenCalled();
+    expect(markOnboardingSeenMock).not.toHaveBeenCalled();
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(dismissToMock).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(onBound).not.toHaveBeenCalled();
   });
 });

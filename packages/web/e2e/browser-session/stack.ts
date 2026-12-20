@@ -78,6 +78,8 @@ export interface SetCookieRecord {
 export interface BrowserSessionStack {
   /** The browsers' HTTP proxy. It tunnels only to the hosts above. */
   proxyServer: string;
+  /** Loopback port for backend health checks. It stays the same across restarts. */
+  backendPort: number;
   /** The seeded dev-database account, and a second one made for this run. */
   accounts: { accountA: SeededAccount; accountB: SeededAccount };
   /** This run's NextAuth secret, to mint legacy sessions with. It guards a throwaway database and dies with the run. */

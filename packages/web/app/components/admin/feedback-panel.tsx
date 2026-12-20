@@ -46,6 +46,7 @@ import type {
   AppFeedbackStatusCounts,
   AppFeedbackTypeFilter,
 } from '@boardsesh/shared-schema';
+import { FeedbackDiagnostics } from './feedback-diagnostics';
 import FeedbackConversation from './feedback-conversation';
 
 const PAGE_SIZE = 50;
@@ -109,19 +110,7 @@ function statusChipColor(status: AppFeedbackStatus): 'info' | 'warning' | 'succe
   }
 }
 
-function DetailRow({ label, value }: { label: string; value: string | null | undefined }) {
-  if (!value) return null;
-  return (
-    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-      <Typography variant="caption" sx={{ fontWeight: 600, color: 'var(--neutral-500)', minWidth: 90 }}>
-        {label}
-      </Typography>
-      <Typography variant="caption" sx={{ color: 'var(--neutral-700)', wordBreak: 'break-word' }}>
-        {value}
-      </Typography>
-    </Box>
-  );
-}
+import { DetailRow } from './feedback-detail-row';
 
 export default function FeedbackPanel() {
   const { t } = useTranslation('admin');
@@ -162,7 +151,9 @@ export default function FeedbackPanel() {
 
   const fetchReports = useCallback(
     async (offset = 0) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       const sequence = ++requestSequence.current;
       setLoading(true);
       setErrorOffset(null);
@@ -182,18 +173,24 @@ export default function FeedbackPanel() {
             },
           },
         );
-        if (sequence !== requestSequence.current || currentToken.current !== token) return;
+        if (sequence !== requestSequence.current || currentToken.current !== token) {
+          return;
+        }
         const data = result.adminAppFeedback;
         setReports((prev) => (offset === 0 ? data.reports : [...prev, ...data.reports]));
         setHasMore(data.hasMore);
         setTotalCount(data.totalCount);
         setCounts(data.statusCounts);
       } catch (err) {
-        if (sequence !== requestSequence.current || currentToken.current !== token) return;
+        if (sequence !== requestSequence.current || currentToken.current !== token) {
+          return;
+        }
         console.error('[FeedbackPanel] Failed to fetch feedback:', err);
         setErrorOffset(offset);
       } finally {
-        if (sequence === requestSequence.current && currentToken.current === token) setLoading(false);
+        if (sequence === requestSequence.current && currentToken.current === token) {
+          setLoading(false);
+        }
       }
     },
     [token, type, statusFilter, debouncedSearch, reporterId, needsReply],
@@ -210,7 +207,9 @@ export default function FeedbackPanel() {
 
   const changeStatus = useCallback(
     async (report: AppFeedbackReport, next: AppFeedbackStatus) => {
-      if (!token || report.status === next) return;
+      if (!token || report.status === next) {
+        return;
+      }
       setPendingId(report.id);
       const prevStatus = report.status;
       try {
@@ -227,7 +226,9 @@ export default function FeedbackPanel() {
         setReports((prev) =>
           dropsOut ? prev.filter((r) => r.id !== updated.id) : prev.map((r) => (r.id === updated.id ? updated : r)),
         );
-        if (dropsOut) setTotalCount((current) => Math.max(0, current - 1));
+        if (dropsOut) {
+          setTotalCount((current) => Math.max(0, current - 1));
+        }
 
         // Move the row between count buckets (type/platform/search unchanged).
         if (prevStatus !== updated.status) {
@@ -360,6 +361,33 @@ export default function FeedbackPanel() {
             {reports.map((report) => {
               const isBug = BUG_SOURCES.has(report.source);
               const expanded = expandedId === report.id;
+              const resolveValue = () => {
+                if (report.boardName) {
+                  if (report.angle != null) {
+                    return `${report.boardName} @ ${report.angle}°`;
+                  }
+                  return report.boardName;
+                }
+                return null;
+              };
+              const resolveValue2 = () => {
+                if (report.context?.climbName) {
+                  if (report.context.difficulty) {
+                    return `${report.context.climbName} (${report.context.difficulty})`;
+                  }
+                  return report.context.climbName;
+                }
+                return report.context?.climbUuid;
+              };
+              const resolveCanaryState = (automaticCanary: unknown) => {
+                if (automaticCanary === true) {
+                  return t('feedback.detail.canaryYes');
+                }
+                if (automaticCanary === false) {
+                  return t('feedback.detail.canaryNo');
+                }
+                return t('feedback.detail.canaryUnknown');
+              };
               return (
                 <React.Fragment key={report.id}>
                   <TableRow hover>
@@ -530,26 +558,8 @@ export default function FeedbackPanel() {
                       <Collapse in={expanded} timeout="auto" unmountOnExit>
                         <Box sx={{ py: 2, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
                           <DetailRow label={t('feedback.detail.comment')} value={report.comment} />
-                          <DetailRow
-                            label={t('feedback.detail.board')}
-                            value={
-                              report.boardName
-                                ? report.angle != null
-                                  ? `${report.boardName} @ ${report.angle}°`
-                                  : report.boardName
-                                : null
-                            }
-                          />
-                          <DetailRow
-                            label={t('feedback.detail.climb')}
-                            value={
-                              report.context?.climbName
-                                ? report.context.difficulty
-                                  ? `${report.context.climbName} (${report.context.difficulty})`
-                                  : report.context.climbName
-                                : report.context?.climbUuid
-                            }
-                          />
+                          <DetailRow label={t('feedback.detail.board')} value={resolveValue()} />
+                          <DetailRow label={t('feedback.detail.climb')} value={resolveValue2()} />
                           <DetailRow label={t('feedback.detail.session')} value={report.context?.sessionName} />
                           <DetailRow label={t('feedback.detail.url')} value={report.context?.url} />
                           <DetailRow label={t('feedback.detail.userAgent')} value={report.context?.userAgent} />
@@ -570,13 +580,7 @@ export default function FeedbackPanel() {
                               />
                               <DetailRow
                                 label={t('feedback.detail.automaticCanary')}
-                                value={
-                                  report.releaseContext.automaticCanary === true
-                                    ? t('feedback.detail.canaryYes')
-                                    : report.releaseContext.automaticCanary === false
-                                      ? t('feedback.detail.canaryNo')
-                                      : t('feedback.detail.canaryUnknown')
-                                }
+                                value={resolveCanaryState(report.releaseContext.automaticCanary)}
                               />
                               <DetailRow
                                 label={t('feedback.detail.canaryCheckedAt')}
@@ -584,6 +588,7 @@ export default function FeedbackPanel() {
                               />
                             </>
                           )}
+                          <FeedbackDiagnostics diagnostics={report.context?.diagnostics} setSnackbar={setSnackbar} />
                           {report.screenshotUrls.length > 0 && (
                             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                               <Typography

@@ -88,7 +88,9 @@ export function buildOgClimbCardContent(content: OgCardContent): OgFamilyCardCon
   const setter = content.setter?.trim() ?? '';
   const boardLine = content.boardLine?.trim() ?? '';
   const angleLabel = content.angle === undefined ? '' : `${content.angle}°`;
-  if (!name && !grade && !setter && !boardLine && !angleLabel) return null;
+  if (!name && !grade && !setter && !boardLine && !angleLabel) {
+    return null;
+  }
 
   const withAngle = (line: string) => [line, angleLabel].filter(Boolean).join(OG_CARD_BOARD_LINE_SEPARATOR);
   const rows: OgFamilyRow[] = [];
@@ -120,13 +122,19 @@ export function buildOgClimbCardContent(content: OgCardContent): OgFamilyCardCon
   } else if (boardLine) {
     const [brand, ...details] = boardLine.split(OG_CARD_BOARD_LINE_SEPARATOR);
     hero = { runs: [{ text: brand, color: OG_FAMILY_WHITE }], maxPt: BOARD_HERO_MAX_PT, minPt: 40, wrap: true };
-    if (setter) rows.push(detailRow(setter));
+    if (setter) {
+      rows.push(detailRow(setter));
+    }
     const rest = withAngle(details.join(OG_CARD_BOARD_LINE_SEPARATOR));
-    if (rest) rows.push(detailRow(rest, BOARD_LINE_MAX_LINES));
+    if (rest) {
+      rows.push(detailRow(rest, BOARD_LINE_MAX_LINES));
+    }
     return { slot: 'full', fontFamily: content.fontFamily, hero, rows };
   } else if (angleLabel) {
     hero = { runs: [{ text: angleLabel, color: OG_FAMILY_WHITE }], maxPt: GRADE_HERO_MAX_PT, wrap: false, tight: true };
-    if (setter) rows.push(detailRow(setter));
+    if (setter) {
+      rows.push(detailRow(setter));
+    }
     return { slot: 'full', fontFamily: content.fontFamily, hero, rows };
   } else {
     // Only a setter: the name of who set it leads, the way a setter card leads.
@@ -134,9 +142,13 @@ export function buildOgClimbCardContent(content: OgCardContent): OgFamilyCardCon
     return { slot: 'full', fontFamily: content.fontFamily, hero, rows };
   }
 
-  if (setter) rows.push(detailRow(setter));
+  if (setter) {
+    rows.push(detailRow(setter));
+  }
   const boardRow = withAngle(boardLine);
-  if (boardRow) rows.push(detailRow(boardRow, BOARD_LINE_MAX_LINES));
+  if (boardRow) {
+    rows.push(detailRow(boardRow, BOARD_LINE_MAX_LINES));
+  }
   return { slot: 'full', fontFamily: content.fontFamily, hero, rows };
 }
 
@@ -159,7 +171,9 @@ export async function renderOgCardText(
   content: OgCardContent,
 ): Promise<{ layers: TextLayer[]; iconError: string | null }> {
   const familyContent = buildOgClimbCardContent(content);
-  if (!familyContent) return { layers: [], iconError: null };
+  if (!familyContent) {
+    return { layers: [], iconError: null };
+  }
   const { layers, iconError } = await renderOgFamilyTextLayers(familyContent);
   return { layers, iconError };
 }

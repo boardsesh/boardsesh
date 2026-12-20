@@ -6,9 +6,10 @@ import Typography from '@mui/material/Typography';
 import MuiLink from '@mui/material/Link';
 import type { BoardDiscoveryBoard, BoardDiscoveryClimb } from '@boardsesh/shared-schema';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { catalogueAliasLinkProps } from '@/app/components/climb-front-door/climb-link-props';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { getBoardImageDetailsForBoard } from '@/app/lib/board-image-details';
-import { buildBoardRenderUrl, hasDarkBoardArt } from '@/app/components/board-renderer/util';
+import { boardArtColorScheme, buildBoardRenderUrl } from '@/app/components/board-renderer/util';
 import { constructBoardSlugViewUrl } from '@/app/lib/url-utils';
 
 /** Optional during backend rollout; currentClimb always remains presence-only. */
@@ -27,7 +28,9 @@ export default function GymPopularClimbPreview({
   const preview = useMemo(() => {
     const climb = board.popularClimb;
     const boardName = SUPPORTED_BOARDS.find((name) => name === board.boardType);
-    if (!climb?.frames || !boardName || boardName === 'spray') return null;
+    if (!climb?.frames || !boardName || boardName === 'spray') {
+      return null;
+    }
     try {
       const details = getBoardImageDetailsForBoard({
         board_name: boardName,
@@ -38,7 +41,7 @@ export default function GymPopularClimbPreview({
       return {
         url: buildBoardRenderUrl(details, climb.frames, {
           includeBackground: true,
-          colorScheme: hasDarkBoardArt(boardName) ? 'dark' : undefined,
+          colorScheme: boardArtColorScheme(boardName),
         }),
         href: constructBoardSlugViewUrl(
           encodeURIComponent(board.slug),
@@ -51,7 +54,9 @@ export default function GymPopularClimbPreview({
       return null;
     }
   }, [board]);
-  if (!preview || preview.url === failedUrl) return null;
+  if (!preview || preview.url === failedUrl) {
+    return null;
+  }
   return (
     <Box component="section" sx={{ my: 3 }}>
       <Typography component="h2" variant="h6">
@@ -61,7 +66,12 @@ export default function GymPopularClimbPreview({
       <Typography variant="body2" sx={{ color: 'var(--neutral-500)', mb: 2 }}>
         {description}
       </Typography>
-      <MuiLink component={LocaleLink} href={preview.href} sx={{ display: 'block', width: '100%', maxWidth: 320 }}>
+      <MuiLink
+        component={LocaleLink}
+        href={preview.href}
+        {...catalogueAliasLinkProps}
+        sx={{ display: 'block', width: '100%', maxWidth: 320 }}
+      >
         <Box
           component="img"
           src={preview.url}

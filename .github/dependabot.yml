@@ -20,6 +20,8 @@ updates:
   # hand-opened gated PR, driven by the Dependabot alert.
   - package-ecosystem: 'npm' # Matches the pnpm-lock.yaml at the repo root
     directory: '/'
+    commit-message:
+      prefix: 'chore(deps)'
     schedule:
       interval: 'weekly'
     cooldown:
@@ -29,6 +31,8 @@ updates:
       - dependency-name: '@better-auth/*'
   - package-ecosystem: 'npm' # Isolated Expo web runtime and its nested pnpm-lock.yaml
     directory: '/packages/mobile/web-runtime'
+    commit-message:
+      prefix: 'chore(deps)'
     schedule:
       interval: 'weekly'
     cooldown:

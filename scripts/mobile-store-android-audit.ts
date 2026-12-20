@@ -48,8 +48,12 @@ export async function readProductionReleaseSummaries(
   });
   // Do not include response bodies in errors: only the whitelisted release
   // fields below belong in the retained report or workflow log.
-  if (!response.ok) throw new Error(`Google Play ${track} release audit returned HTTP ${response.status}`);
-  if (response.status === 204) return { releases: [] };
+  if (!response.ok) {
+    throw new Error(`Google Play ${track} release audit returned HTTP ${response.status}`);
+  }
+  if (response.status === 204) {
+    return { releases: [] };
+  }
   try {
     return await response.json();
   } catch {
@@ -117,14 +121,20 @@ async function main(): Promise<number> {
     const track = parseAndroidTrack(process.env['ANDROID_TRACK'] ?? 'production');
     const requirePublished = process.env['ANDROID_REQUIRE_PUBLISHED'] === 'true';
     const outputPath = process.env['STORE_AUDIT_OUTPUT'];
-    if (!outputPath) throw new Error('Missing STORE_AUDIT_OUTPUT');
+    if (!outputPath) {
+      throw new Error('Missing STORE_AUDIT_OUTPUT');
+    }
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const accessToken = await createAuditAccessToken(secret);
     const response = await readProductionReleaseSummaries(accessToken, track);
     const report = buildAndroidReleaseAudit(response, expectedVersionCode, track);
     writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
-    if (report.identityErrors.length > 0) throw new Error(report.identityErrors.join('; '));
+    if (report.identityErrors.length > 0) {
+      throw new Error(report.identityErrors.join('; '));
+    }
     if (requirePublished && report.matchingReleases[0]!.releaseLifecycleState !== 'RELEASE_LIFECYCLE_STATE_PUBLISHED') {
       throw new Error(
         `Android ${track} versionCode ${expectedVersionCode} is not published: ${report.matchingReleases[0]!.releaseLifecycleState}`,

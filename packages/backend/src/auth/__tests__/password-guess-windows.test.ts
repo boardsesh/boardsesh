@@ -6,6 +6,7 @@ import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 import {
   __resetPasswordGuessStateForTests,
+  __passwordGuessTransactionLifetimesForTests,
   clearPasswordGuesses,
   giveBackPasswordGuess,
   PASSWORD_GUESS_EMAIL_KEY_ENV,
@@ -31,7 +32,9 @@ const atHour = (hour: number, minute = 0) =>
 
 function freshEmailSubject(): PasswordGuessSubject {
   const subject = passwordGuessEmailSubject(`${randomUUID()}@guess.test`, environment);
-  if (!subject) throw new Error('Expected an email subject');
+  if (!subject) {
+    throw new Error('Expected an email subject');
+  }
   return subject;
 }
 
@@ -55,9 +58,18 @@ async function windowRows(subject: PasswordGuessSubject) {
 
 async function reserveMany(subject: PasswordGuessSubject, count: number, now: Date) {
   const results: PasswordGuessReservation[] = [];
-  for (let attempt = 0; attempt < count; attempt += 1)
+  for (let attempt = 0; attempt < count; attempt += 1) {
     results.push(await reservePasswordGuess(db, subject, { now, ...PATIENT }));
+  }
   return results;
+}
+
+const releaseHungStores: (() => void)[] = [];
+function hungStore(): PasswordGuessStore {
+  const pending = new Promise<never>((_resolve, reject) => {
+    releaseHungStores.push(() => reject(new Error('Test transaction released')));
+  });
+  return { transaction: vi.fn(() => pending) } as unknown as PasswordGuessStore;
 }
 
 const outcomes = (results: readonly PasswordGuessReservation[]) =>
@@ -68,7 +80,13 @@ const outcomes = (results: readonly PasswordGuessReservation[]) =>
 
 describe('password guess windows (#7656)', () => {
   beforeEach(() => __resetPasswordGuessStateForTests());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    for (const release of releaseHungStores.splice(0)) {
+      release();
+    }
+    await vi.waitFor(() => expect(__passwordGuessTransactionLifetimesForTests()).toBe(0));
+    vi.restoreAllMocks();
+  });
 
   describe('subjects', () => {
     it('digests the normalised email under the key and never stores the address', () => {
@@ -123,12 +141,13 @@ describe('password guess windows (#7656)', () => {
         Array.from({ length: 30 }, () => reservePasswordGuess(db, subject, { now: MORNING, ...PATIENT })),
       );
       expect(outcomes(results)).toEqual({ reserved: 10, refused: 20 });
-      for (const result of results)
+      for (const result of results) {
         if (result.outcome === 'refused') {
           expect(result.window).toBe('hour');
           // Until 11:00 UTC.
           expect(result.retryAfterSeconds).toBe(45 * 60);
         }
+      }
       expect(await windowRows(subject)).toEqual([
         { windowKind: 'day', windowStart: '2026-11-17T00:00:00.000Z', failures: 10 },
         { windowKind: 'hour', windowStart: '2026-11-17T10:00:00.000Z', failures: 10 },
@@ -187,7 +206,9 @@ describe('password guess windows (#7656)', () => {
       const subject = freshEmailSubject();
       await reserveMany(subject, 9, MORNING);
       const right = await reservePasswordGuess(db, subject, { now: MORNING, ...PATIENT });
-      if (right.outcome !== 'reserved') throw new Error('Expected a reservation');
+      if (right.outcome !== 'reserved') {
+        throw new Error('Expected a reservation');
+      }
       expect(await giveBackPasswordGuess(db, right.reservation, PATIENT)).toBe('done');
       expect(await giveBackPasswordGuess(db, right.reservation, PATIENT)).toBe('done');
       expect(await windowRows(subject)).toEqual([
@@ -204,7 +225,9 @@ describe('password guess windows (#7656)', () => {
       const subject = freshEmailSubject();
       await reserveMany(subject, 2, MORNING);
       const right = await reservePasswordGuess(db, subject, { now: MORNING, ...PATIENT });
-      if (right.outcome !== 'reserved') throw new Error('Expected a reservation');
+      if (right.outcome !== 'reserved') {
+        throw new Error('Expected a reservation');
+      }
       const broken = {
         transaction: () => Promise.reject(new Error('connection refused')),
       } as unknown as PasswordGuessStore;
@@ -220,7 +243,9 @@ describe('password guess windows (#7656)', () => {
       const subject = freshEmailSubject();
       await reserveMany(subject, 2, MORNING);
       const right = await reservePasswordGuess(db, subject, { now: MORNING, ...PATIENT });
-      if (right.outcome !== 'reserved') throw new Error('Expected a reservation');
+      if (right.outcome !== 'reserved') {
+        throw new Error('Expected a reservation');
+      }
       expect(
         await Promise.all([
           giveBackPasswordGuess(db, right.reservation, PATIENT),
@@ -234,7 +259,9 @@ describe('password guess windows (#7656)', () => {
       const subject = freshEmailSubject();
       const early = await reservePasswordGuess(db, subject, { now: atHour(10, 59), ...PATIENT });
       await reserveMany(subject, 3, atHour(11));
-      if (early.outcome !== 'reserved') throw new Error('Expected a reservation');
+      if (early.outcome !== 'reserved') {
+        throw new Error('Expected a reservation');
+      }
       await giveBackPasswordGuess(db, early.reservation, PATIENT);
       expect(await windowRows(subject)).toEqual([
         { windowKind: 'day', windowStart: '2026-11-17T00:00:00.000Z', failures: 3 },
@@ -261,7 +288,9 @@ describe('password guess windows (#7656)', () => {
     it('share 20 rejected passwords an hour per account, however many token ids they hold', async () => {
       // Refresh and exchange mint a new token id on every reply, so the bucket is the account's.
       const device = passwordGuessAccountSubject(randomUUID(), environment);
-      if (!device) throw new Error('Expected an account subject');
+      if (!device) {
+        throw new Error('Expected an account subject');
+      }
       const results = await Promise.all(
         Array.from({ length: 30 }, () => reservePasswordGuess(db, device, { now: MORNING, ...PATIENT })),
       );
@@ -308,7 +337,9 @@ describe('password guess windows (#7656)', () => {
       expect(pruned).toMatchObject({ result: 'done', drained: true });
       expect(pruned.batches).toBeGreaterThanOrEqual(3);
       expect(pruned.deleted).toBeGreaterThanOrEqual(25);
-      for (const subject of flood) expect(await windowRows(subject)).toEqual([]);
+      for (const subject of flood) {
+        expect(await windowRows(subject)).toEqual([]);
+      }
       expect(await windowRows(live)).toHaveLength(2);
     });
 
@@ -330,7 +361,9 @@ describe('password guess windows (#7656)', () => {
         drained: false,
       });
       expect(await prunePasswordGuessWindows(db, { now: atHour(10, 30) })).toMatchObject({ drained: true });
-      for (const subject of flood) expect(await windowRows(subject)).toEqual([]);
+      for (const subject of flood) {
+        expect(await windowRows(subject)).toEqual([]);
+      }
     });
   });
 
@@ -364,7 +397,7 @@ describe('password guess windows (#7656)', () => {
 
     it('answers unavailable within the 250 ms deadline when no connection comes free', async () => {
       vi.spyOn(logger, 'warn').mockImplementation(() => logger);
-      const hung = { transaction: () => new Promise(() => {}) } as unknown as PasswordGuessStore;
+      const hung = hungStore();
       const startedAt = Date.now();
       // The transaction never began, so this reads as a pool wait, not a slow statement.
       expect(await reservePasswordGuess(hung, freshEmailSubject())).toEqual({

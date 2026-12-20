@@ -31,6 +31,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (spec: Record<string, unknown>) => spec.ios ?? spec.default },
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ light }: { light: string }) => light,
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -59,7 +60,6 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ brandColors: { primary: '#6D28D9' }, systemColors: { label: '#111', separator: '#ccc' } }),
 }));
 vi.mock('../../../lib/open-url', () => ({ openExternalUrl: openUrl }));
-vi.mock('../../../lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
 const { PreviewFirstSpotlightCard } = await import('../PreviewFirstSpotlightCard');
 const copy = commonCatalog.mobile.changelog.previewFirstSpotlight;
 const KEY = 'changelog_spotlight_preview_first';
@@ -89,7 +89,7 @@ describe('PreviewFirstSpotlightCard', () => {
     render(createElement(PreviewFirstSpotlightCard));
     fireEvent.click(await screen.findByText(copy.cta));
     expect(openUrl).toHaveBeenCalledWith(
-      'https://www.boardsesh.com/es/help/board-and-bluetooth#driving',
+      'https://docs.boardsesh.com/es/help/board-and-bluetooth#driving',
       'whats-new-preview-first',
     );
   });

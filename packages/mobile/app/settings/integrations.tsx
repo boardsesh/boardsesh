@@ -7,6 +7,7 @@ import { BoardAccountsSection } from '../../src/components/integrations/BoardAcc
 import { AppleHealthCard } from '../../src/components/integrations/AppleHealthCard';
 import { StravaCard } from '../../src/components/integrations/StravaCard';
 import { PartnerAppsSection } from '../../src/components/integrations/PartnerAppsSection';
+import { ImportLogbookRow } from '../../src/components/logbook-import/ImportLogbookRow';
 import { getSupportedIntegrations, type IntegrationId } from '../../src/lib/integrations';
 import { scopedRouter as router } from '../../src/lib/routing/scoped-navigation';
 import { useFeatureFlag } from '../../src/providers/feature-flags-provider';
@@ -25,11 +26,10 @@ export default function IntegrationsScreen() {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
   const { scrollBottomPadding } = useBottomChromeMetrics();
-  const stravaEnabled = useFeatureFlag('strava-integration') === true;
   // Pairing a Garmin watch used to be its own row on the Settings root. It is a
   // connected device like the apps below, so it lives here now.
   const garminWatchEnabled = useFeatureFlag('garmin-watch') === true;
-  const integrations = getSupportedIntegrations().filter((integration) => integration.id !== 'strava' || stravaEnabled);
+  const integrations = getSupportedIntegrations();
 
   // Per-id card title. A static switch (not a dynamic `t(integration.titleKey)`)
   // so the i18n checker can see every concrete key — adding an integration adds
@@ -49,6 +49,8 @@ export default function IntegrationsScreen() {
       style={{ backgroundColor: systemColors.groupedBackground }}
       contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding + spacing[4] }]}
     >
+      {/* "Bring your logbook" leads while its flag is on; off, the screen is as it was. */}
+      <ImportLogbookRow style={styles.section} />
       <BoardAccountsSection />
       {integrations.map((integration) => {
         const Card = INTEGRATION_CARDS[integration.id];

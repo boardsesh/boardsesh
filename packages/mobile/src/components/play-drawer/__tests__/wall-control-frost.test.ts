@@ -32,7 +32,9 @@ describe('wall control frost requires physical driving', () => {
       [{ ...EMPTY_WALL_CONTROL, state: 'lit', writing: true }, false],
       [{ ...EMPTY_WALL_CONTROL, state: 'lit', driving: true, pending: true, writing: true }, true],
     ];
-    for (const [model, expected] of busyModels) expect(wallControlUsesFrost(model)).toBe(expected);
+    for (const [model, expected] of busyModels) {
+      expect(wallControlUsesFrost(model)).toBe(expected);
+    }
   });
   // 2.7: Put on board's timed drive is a drive like any other: the same frost,
   // which shrinks as its time runs out.

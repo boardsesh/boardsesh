@@ -40,7 +40,9 @@ export function RestTimerPillHost({ compact = false }: RestTimerPillHostProps) {
   if (pending) {
     return <WorkoutStartPill compact={compact} onPress={startWorkout} firstClimbName={firstItem?.climb.name ?? null} />;
   }
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   return (
     <>
@@ -57,7 +59,7 @@ export type RestTimerPillGateInputs = {
   insideTabs: boolean;
   /** True on the regular-width JS tablet shell, where its rail replaces the tab bar. */
   usesSidebar: boolean;
-  /** `BottomChromeMetrics.restTimerPillHiddenOnRoute`: the Session page while the timer is idle. */
+  /** `BottomChromeMetrics.restTimerPillHiddenOnRoute`: the duplicate workout start on Session. */
   hiddenOnRoute?: boolean;
 };
 

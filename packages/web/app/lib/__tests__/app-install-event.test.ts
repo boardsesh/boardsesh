@@ -102,6 +102,21 @@ describe('buildAppInstallClickProperties', () => {
       'support',
       'run-a-wall',
       'auth-login',
+      'climb-qr-card',
+      'climb-app-module',
+      'climb-list-qr-card',
+      'setter-qr-card',
+      'playlist-qr-card',
+      'home-qr-card',
+      'setup-report',
+      'board-invite',
+      'compare-hub',
+      'compare-kilter',
+      'compare-aurora',
+      'compare-moonboard',
+      'compare-woods',
+      'compare-spray',
+      'recap-share',
     ]);
     expect(new Set(APP_INSTALL_PLACEMENTS).size).toBe(APP_INSTALL_PLACEMENTS.length);
   });

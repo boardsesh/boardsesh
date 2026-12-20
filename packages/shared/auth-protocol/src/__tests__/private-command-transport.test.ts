@@ -23,8 +23,9 @@ function streamedJson(bytes: number, headers: Record<string, string> = {}) {
   return new Response(
     new ReadableStream<Uint8Array>({
       start(controller) {
-        for (let offset = 0; offset < body.length; offset += 4093)
+        for (let offset = 0; offset < body.length; offset += 4093) {
           controller.enqueue(body.slice(offset, offset + 4093));
+        }
         controller.close();
       },
     }),
@@ -55,7 +56,9 @@ it('accepts explicit bounded facade request and response budgets through the com
   const requestBytes = 196_608;
   const responseBytes = 131_072;
   const send = vi.fn(async (_input: string | Request | URL, init?: RequestInit) => {
-    if (typeof init?.body !== 'string') throw new Error('Expected serialized private command');
+    if (typeof init?.body !== 'string') {
+      throw new Error('Expected serialized private command');
+    }
     expect(new TextEncoder().encode(init.body).byteLength).toBe(requestBytes);
     return streamedJson(responseBytes);
   });

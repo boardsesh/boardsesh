@@ -2,8 +2,11 @@ import { createServer } from 'node:http';
 
 let stopAfterDisconnect: (() => void) | undefined;
 process.once('disconnect', () => {
-  if (stopAfterDisconnect) stopAfterDisconnect();
-  else process.exit(1);
+  if (stopAfterDisconnect) {
+    stopAfterDisconnect();
+  } else {
+    process.exit(1);
+  }
 });
 
 // This fixture never imports worker-db (which creates/resets schemas) or a
@@ -24,20 +27,26 @@ function requireOwnedEnvironment() {
     address.pathname !== `/${expectedName}` ||
     process.env.READ_REPLICA_URL ||
     !process.env.NEXTAUTH_SECRET
-  )
+  ) {
     throw new Error('Owned child authority is required');
+  }
   const redis = new URL(process.env.REDIS_URL ?? 'invalid:');
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(redis.hostname) || !/^\/\d{1,2}$/.test(redis.pathname))
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(redis.hostname) || !/^\/\d{1,2}$/.test(redis.pathname)) {
     throw new Error('Owned child Redis is required');
+  }
 }
 
 function send(message: object) {
-  if (process.connected) process.send?.(message);
+  if (process.connected) {
+    process.send?.(message);
+  }
 }
 async function until(predicate: () => boolean, milliseconds = 4000) {
   const deadline = performance.now() + milliseconds;
   while (!predicate()) {
-    if (performance.now() >= deadline) throw new Error('Owned child drain deadline');
+    if (performance.now() >= deadline) {
+      throw new Error('Owned child drain deadline');
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -69,7 +78,9 @@ try {
   const { wss, pingInterval } = setupWebSocketServer(http);
   let stopping = false;
   const stop = async () => {
-    if (stopping) return;
+    if (stopping) {
+      return;
+    }
     stopping = true;
     const watchdog = setTimeout(() => {
       send({ type: 'failure', phase: 'shutdown' });
@@ -77,7 +88,9 @@ try {
     }, 7000);
     try {
       clearInterval(pingInterval);
-      for (const socket of wss.clients) socket.terminate();
+      for (const socket of wss.clients) {
+        socket.terminate();
+      }
       await new Promise<void>((resolve, reject) => wss.close((error) => (error ? reject(error) : resolve())));
       await new Promise<void>((resolve, reject) => http.close((error) => (error ? reject(error) : resolve())));
       await until(() => getConnectionCount() === 0 && pubsub.getRuntimeStats().notification.subscribers === 0);
@@ -85,7 +98,7 @@ try {
       stopClientUsageReporter();
       await redisClientManager.disconnect();
       await Promise.all([closePool(), closeReadPool(), closeAdmissionPool()]);
-      if (process.connected)
+      if (process.connected) {
         await new Promise<void>((resolve, reject) =>
           process.send?.(
             {
@@ -98,8 +111,11 @@ try {
             (error) => (error ? reject(error) : resolve()),
           ),
         );
+      }
       clearTimeout(watchdog);
-      if (process.connected) process.disconnect?.();
+      if (process.connected) {
+        process.disconnect?.();
+      }
       // Runtime imports also own unrelated referenced housekeeping intervals.
       // Exit only after our real resources drained and the receipt was flushed.
       process.exit(0);
@@ -110,16 +126,21 @@ try {
     }
   };
   process.on('message', (message: unknown) => {
-    if (!message || typeof message !== 'object') return;
+    if (!message || typeof message !== 'object') {
+      return;
+    }
     const request = message as { type?: unknown; requestId?: unknown };
-    if (request.type === 'stop') void stop();
-    if (request.type === 'status' && Number.isSafeInteger(request.requestId))
+    if (request.type === 'stop') {
+      void stop();
+    }
+    if (request.type === 'status' && Number.isSafeInteger(request.requestId)) {
       send({
         type: 'status',
         requestId: request.requestId,
         connections: getConnectionCount(),
         notificationSubscribers: pubsub.getRuntimeStats().notification.subscribers,
       });
+    }
   });
   stopAfterDisconnect = () => {
     void stop();
@@ -135,7 +156,9 @@ try {
     http.listen(0, '127.0.0.1', resolve);
   });
   const address = http.address();
-  if (!address || typeof address === 'string') throw new Error('Owned child has no port');
+  if (!address || typeof address === 'string') {
+    throw new Error('Owned child has no port');
+  }
   send({ type: 'ready', url: `ws://127.0.0.1:${address.port}/graphql` });
 } catch {
   send({ type: 'failure', phase: 'startup' });

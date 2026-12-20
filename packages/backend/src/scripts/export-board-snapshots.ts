@@ -60,6 +60,9 @@ import {
   type SnapshotTableName,
 } from '@boardsesh/offline-sync';
 import { createPool, closePool } from '@boardsesh/db/client';
+import { QUANTUM_RELEASED_LAYOUT_IDS } from '@boardsesh/board-constants/quantum';
+import { hidesWithdrawnCatalogClimbs } from '@boardsesh/board-config';
+import { snapshotCatalogEligibility } from './catalog-snapshot-eligibility';
 import { normalizeRow, toIso, type RawRow } from '../graphql/resolvers/sync/row-normalize';
 import { uploadToS3, isS3Configured, getPublicUrl, getFromS3Strict, deleteFromS3, listS3Objects } from '../storage/s3';
 import { logger } from '../utils/logger';
@@ -221,9 +224,15 @@ export const DEFAULT_SNAPSHOT_ARTIFACT_SHAPE: SnapshotArtifactShape = 2;
  */
 export function configuredSnapshotArtifactShape(): SnapshotArtifactShape {
   const configured = process.env.SNAPSHOT_ARTIFACT_SHAPE?.trim();
-  if (!configured) return DEFAULT_SNAPSHOT_ARTIFACT_SHAPE;
-  if (configured === '1') return 1;
-  if (configured === '2') return 2;
+  if (!configured) {
+    return DEFAULT_SNAPSHOT_ARTIFACT_SHAPE;
+  }
+  if (configured === '1') {
+    return 1;
+  }
+  if (configured === '2') {
+    return 2;
+  }
   throw new Error(`SNAPSHOT_ARTIFACT_SHAPE must be 1 or 2, got ${JSON.stringify(configured)}`);
 }
 
@@ -374,12 +383,16 @@ export function boardSnapshotDdlStatements(
   const statements: string[] = [];
   for (const migration of [...migrations].sort((left, right) => left.version - right.version)) {
     for (const statement of migration.statements) {
-      if (!referencesSnapshotTable(statement)) continue;
+      if (!referencesSnapshotTable(statement)) {
+        continue;
+      }
       // Statements the device needs but no artifact carries, in any shape (the
       // sync_seq index on board_climbs, the ascents ranking index on
       // board_climb_stats): dropped by exact text. This has to come before the
       // shape-2 rewrite below, which refuses an index it has no entry for.
-      if (deviceOnlyStatements.has(statement.trim())) continue;
+      if (deviceOnlyStatements.has(statement.trim())) {
+        continue;
+      }
       const deviceOnlyTable = referencedDeviceOnlyTable(statement);
       if (deviceOnlyTable) {
         throw new Error(
@@ -512,7 +525,11 @@ export async function discoverLayoutPairs(sqlClient: Sql, filter?: Partial<Layou
   // `--board-type spray` on the CLI is excluded too, not just a full sweep.
   return rows
     .map((row) => ({ boardType: String(row.board_type), layoutId: Number(row.layout_id) }))
-    .filter((pair) => !SNAPSHOT_EXCLUDED_BOARD_TYPES.has(pair.boardType));
+    .filter(
+      (pair) =>
+        !SNAPSHOT_EXCLUDED_BOARD_TYPES.has(pair.boardType) &&
+        (pair.boardType !== 'quantum' || QUANTUM_RELEASED_LAYOUT_IDS.includes(pair.layoutId)),
+    );
 }
 
 function assertSafeColumns(columns: readonly string[]): void {
@@ -533,6 +550,7 @@ function assertSafeColumns(columns: readonly string[]): void {
 // because a `privacyVersion: 1` import replays the live scope sync from epoch.
 const CLIMBS_WHERE = `board_type = $1 AND layout_id = $2 AND user_id IS NULL AND NOT is_boardsesh_authored
     AND is_draft IS NOT TRUE
+    AND ${snapshotCatalogEligibility()}
     AND updated_at < now() - make_interval(secs => $3)`;
 
 const STATS_WHERE = `board_type = $1
@@ -540,6 +558,7 @@ const STATS_WHERE = `board_type = $1
       SELECT 1 FROM board_climbs bc
       WHERE bc.uuid = board_climb_stats.climb_uuid AND bc.board_type = $1 AND bc.layout_id = $2
         AND bc.user_id IS NULL AND NOT bc.is_boardsesh_authored AND bc.is_draft IS NOT TRUE
+        AND ${snapshotCatalogEligibility('bc.')}
     )
     AND updated_at < now() - make_interval(secs => $3)`;
 
@@ -552,6 +571,7 @@ const GRADES_WHERE = `board_type = $1
       SELECT 1 FROM board_climbs bc
       WHERE bc.uuid = board_climb_grades.climb_uuid AND bc.board_type = $1 AND bc.layout_id = $2
         AND bc.user_id IS NULL AND NOT bc.is_boardsesh_authored AND bc.is_draft IS NOT TRUE
+        AND ${snapshotCatalogEligibility('bc.')}
     )
     AND computed_at < now() - make_interval(secs => $3)`;
 
@@ -622,7 +642,9 @@ async function smallLayoutClimbUuids(sqlClient: Sql, pair: LayoutPair, threshold
       LIMIT ${threshold}
     `;
   });
-  if (rows.length >= threshold) return null;
+  if (rows.length >= threshold) {
+    return null;
+  }
   return rows.map((row) => String(row.uuid));
 }
 
@@ -644,7 +666,9 @@ async function hasSmallLayoutDeltaAtThreshold(params: {
   threshold: number;
 }): Promise<boolean> {
   const { sqlClient, pair, climbUuids, tableName, watermark, threshold } = params;
-  if (climbUuids.length === 0) return false;
+  if (climbUuids.length === 0) {
+    return false;
+  }
   const cursorColumn = cursorColumnFor(tableName);
   const rows = await sqlClient.unsafe(
     `SELECT 1
@@ -684,10 +708,15 @@ async function layoutRefreshReason(params: {
   artifactShape: SnapshotArtifactShape;
 }): Promise<RefreshReason | null> {
   const { sqlClient, pair, previousEntry, threshold, includeGrades, artifactShape } = params;
-  if (!previousEntry) return 'missing-entry';
-  if (previousEntry.privacyVersion !== 1 || (previousEntry.grades && previousEntry.grades.privacyVersion !== 1))
+  if (!previousEntry) {
+    return 'missing-entry';
+  }
+  if (previousEntry.privacyVersion !== 1 || (previousEntry.grades && previousEntry.grades.privacyVersion !== 1)) {
     return 'stale-privacy';
-  if (previousEntry.schemaVersion < LATEST_SCHEMA_VERSION) return 'stale-schema';
+  }
+  if (previousEntry.schemaVersion < LATEST_SCHEMA_VERSION) {
+    return 'stale-schema';
+  }
   if (includeGrades && previousEntry.grades && previousEntry.grades.schemaVersion < LATEST_SCHEMA_VERSION) {
     return 'stale-schema';
   }
@@ -696,7 +725,28 @@ async function layoutRefreshReason(params: {
   // next 15-minute scan in both directions, shipping shape 2 and rolling it
   // back, when the alternative is the fleet reading the old files until the
   // nightly. An entry with no shape at all predates the field and is shape 1.
-  if ((previousEntry.artifactShape ?? 1) !== artifactShape) return 'stale-shape';
+  if ((previousEntry.artifactShape ?? 1) !== artifactShape) {
+    return 'stale-shape';
+  }
+
+  // On a board that hides withdrawn climbs, a withdrawal is excluded from the
+  // ordinary delta threshold. Replace any pre-withdrawal artifact at the next
+  // stable scan, even for an empty layout.
+  if (hidesWithdrawnCatalogClimbs(pair.boardType)) {
+    const [withdrawn] = await sqlClient`
+      SELECT 1 FROM board_climbs
+      WHERE board_type = ${pair.boardType} AND layout_id = ${pair.layoutId}
+        AND user_id IS NULL AND NOT is_boardsesh_authored AND is_draft IS NOT TRUE
+        AND is_listed IS NOT TRUE
+        AND updated_at >= ${previousEntry.builtAt}::timestamp
+          - make_interval(secs => ${DEFAULT_STABILITY_WINDOW_SECONDS})
+        AND updated_at < now() - make_interval(secs => ${DEFAULT_STABILITY_WINDOW_SECONDS})
+      LIMIT 1
+    `;
+    if (withdrawn) {
+      return 'board_climbs';
+    }
+  }
 
   const tableWatermarks: Array<{
     tableName: SnapshotTableName | SnapshotGradesTableName;
@@ -726,7 +776,9 @@ async function layoutRefreshReason(params: {
 
   for (const { tableName, watermark } of tableWatermarks) {
     if (smallLayoutUuids) {
-      if (tableName === 'board_climbs') continue;
+      if (tableName === 'board_climbs') {
+        continue;
+      }
       if (
         await hasSmallLayoutDeltaAtThreshold({
           sqlClient,
@@ -838,7 +890,9 @@ async function streamTableIntoSqlite(
   const watermark = new KeysetWatermarkTracker();
   const pending: RawRow[] = [];
   const flush = (): void => {
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+      return;
+    }
     for (let chunkStart = 0; chunkStart < pending.length; chunkStart += chunkSize) {
       const chunk = pending.slice(chunkStart, chunkStart + chunkSize);
       const values = chunk.flatMap((row) => columns.map((column) => toSqliteValue(row[column])));
@@ -867,10 +921,14 @@ type DeletionReplayProbeRow = {
 };
 
 function normalizedProbeTimestamp(rawTimestamp: unknown): { iso: string; timestampMs: number } | null {
-  if (rawTimestamp === null || rawTimestamp === undefined) return null;
+  if (rawTimestamp === null || rawTimestamp === undefined) {
+    return null;
+  }
   try {
     const timestampMs = Date.parse(toIso(rawTimestamp));
-    if (!Number.isFinite(timestampMs)) return null;
+    if (!Number.isFinite(timestampMs)) {
+      return null;
+    }
     return { iso: new Date(timestampMs).toISOString(), timestampMs };
   } catch {
     return null;
@@ -890,10 +948,14 @@ export function selectDeletionReplayBoundary(params: {
   stabilityWindowSeconds: number;
   visibilityEstablished: boolean;
 }): string | null {
-  if (!params.visibilityEstablished) return null;
+  if (!params.visibilityEstablished) {
+    return null;
+  }
   const artifactBuiltAt = normalizedProbeTimestamp(params.artifactBuiltAt);
   const exportTransactionStartedAt = normalizedProbeTimestamp(params.exportTransactionStartedAt);
-  if (!artifactBuiltAt || !exportTransactionStartedAt) return null;
+  if (!artifactBuiltAt || !exportTransactionStartedAt) {
+    return null;
+  }
 
   const stabilityBoundaryMs =
     exportTransactionStartedAt.timestampMs - Math.max(0, params.stabilityWindowSeconds) * 1000;
@@ -1238,7 +1300,9 @@ export async function exportLayoutSnapshot(params: {
         board_climb_stats: statsResult,
       } satisfies Record<SnapshotTableName, SnapshotTableExportResult>;
 
-      if (!gradesDb) return { tables, gradesTables: null, ...deletionReplayMetadata };
+      if (!gradesDb) {
+        return { tables, gradesTables: null, ...deletionReplayMetadata };
+      }
 
       const gradesResult = await streamTableIntoSqlite(
         tx,
@@ -1308,14 +1372,18 @@ export async function exportLayoutSnapshot(params: {
     gradesDb?.close();
   }
 
-  if (artifactShape === 1) return built;
+  if (artifactShape === 1) {
+    return built;
+  }
 
   // After COMMIT and after both connections are closed: the vacuum needs the
   // rows on disk and replaces each file. A grades file with no rows is skipped
   // because it is never published (the caller deletes it).
   const vacuumStartedAt = Date.now();
   vacuumArtifactFile(filePath);
-  if (built.grades) vacuumArtifactFile(built.grades.filePath);
+  if (built.grades) {
+    vacuumArtifactFile(built.grades.filePath);
+  }
   return { ...built, vacuumMs: Date.now() - vacuumStartedAt };
 }
 
@@ -1381,7 +1449,9 @@ export function parseArgs(argv: string[]): SnapshotExportOptions {
   const options: SnapshotExportOptions = { dryRun: false, gzip: false, keyPrefix: DEFAULT_SNAPSHOT_KEY_PREFIX };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--') continue; // vp forwards a literal `--` into argv
+    if (arg === '--') {
+      continue;
+    } // vp forwards a literal `--` into argv
     if (arg === '--dry-run') {
       options.dryRun = true;
     } else if (arg === '--no-prune') {
@@ -1529,12 +1599,18 @@ export function mergeManifestEntries(params: {
 
   const merged = new Map<string, SnapshotManifestEntry>();
   for (const previousEntry of params.previousEntries) {
-    if (previousEntry.privacyVersion !== 1 || (previousEntry.grades && previousEntry.grades.privacyVersion !== 1))
+    if (previousEntry.privacyVersion !== 1 || (previousEntry.grades && previousEntry.grades.privacyVersion !== 1)) {
       continue;
+    }
+    if (previousEntry.boardType === 'quantum' && !QUANTUM_RELEASED_LAYOUT_IDS.includes(previousEntry.layoutId)) {
+      continue;
+    }
     const entryKey = pairKey(previousEntry.boardType, previousEntry.layoutId);
     // Layout vanished from the DB — drop its entry (unfiltered runs only). A
     // failed layout is still discovered, so its previous entry survives here.
-    if (liveKeys && !liveKeys.has(entryKey)) continue;
+    if (liveKeys && !liveKeys.has(entryKey)) {
+      continue;
+    }
     merged.set(entryKey, previousEntry);
   }
   for (const newEntry of params.newEntries) {
@@ -1581,7 +1657,9 @@ async function fetchPreviousManifest(options: {
   let invalidReason: string | null = null;
   try {
     parsed = parseSnapshotManifest(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-    if (!parsed) invalidReason = 'failed schema validation';
+    if (!parsed) {
+      invalidReason = 'failed schema validation';
+    }
   } catch (error) {
     invalidReason = error instanceof Error ? error.message : String(error);
   }
@@ -1622,7 +1700,9 @@ async function pruneStaleArtifacts(
     // without this the 14-day grace window would start deleting live grades
     // files out from under every client holding the current manifest.
     for (const entry of manifest.entries) {
-      if (entry.grades) referencedKeys.add(entry.grades.key);
+      if (entry.grades) {
+        referencedKeys.add(entry.grades.key);
+      }
     }
     referencedKeys.add(manifestKeyForPrefix(keyPrefix));
     const cutoffMs = nowMs - PRUNE_GRACE_MS;
@@ -1630,8 +1710,12 @@ async function pruneStaleArtifacts(
     const objects = await listS3Objects('snapshots', `${keyPrefix}/`);
     let prunedCount = 0;
     for (const object of objects) {
-      if (referencedKeys.has(object.key)) continue;
-      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) continue;
+      if (referencedKeys.has(object.key)) {
+        continue;
+      }
+      if (!object.lastModified || object.lastModified.getTime() >= cutoffMs) {
+        continue;
+      }
       try {
         await deleteFromS3('snapshots', object.key);
         prunedCount += 1;

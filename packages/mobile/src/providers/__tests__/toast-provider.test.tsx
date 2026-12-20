@@ -53,6 +53,10 @@ vi.mock('../../components/Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
 
+vi.mock('../../components/PressableSurface', () => ({
+  PressableSurface: ({ children }: { children?: ReactNode }) => createElement('button', null, children),
+}));
+
 // The Expo web page latch (#7596). Native resolves the constant-false twin;
 // here it is controllable so a test can prove native never reads it.
 const pageRetirement = vi.hoisted(() => ({ retired: false, isRetired: vi.fn() }));
@@ -105,7 +109,9 @@ function renderWithHandle() {
     </ToastProvider>,
   );
   const handle = (): ToastHandle => {
-    if (!current) throw new Error('ToastProvider never rendered');
+    if (!current) {
+      throw new Error('ToastProvider never rendered');
+    }
     return current;
   };
   return { ...view, handle };
@@ -294,5 +300,24 @@ describe('ToastProvider on phones', () => {
       vi.advanceTimersByTime(1);
     });
     expect(container.textContent).not.toContain('Saved');
+  });
+  it('reads the action word with the message and keeps an action toast up for 5 seconds', () => {
+    vi.useFakeTimers();
+    const { container, handle } = renderWithHandle();
+
+    act(() => {
+      handle().showToast('Saved to your drafts', 'success', undefined, { label: 'Open', onPress: () => {} });
+    });
+    expect(native.announceWithOptions).toHaveBeenCalledWith('Saved to your drafts, Open', { queue: true });
+
+    act(() => {
+      vi.advanceTimersByTime(4999);
+    });
+    expect(container.textContent).toContain('Saved to your drafts');
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.textContent).not.toContain('Saved to your drafts');
   });
 });

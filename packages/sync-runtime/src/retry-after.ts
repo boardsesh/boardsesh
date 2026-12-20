@@ -15,22 +15,32 @@ export const RETRY_AFTER_PARSE_CEILING_MS = 30 * 24 * 60 * 60 * 1000;
  * so a header of twenty nines stays a finite number of milliseconds.
  */
 export function parseRetryAfterMs(header: string | null | undefined, now: number = Date.now()): number | undefined {
-  if (header === null || header === undefined) return undefined;
+  if (header === null || header === undefined) {
+    return undefined;
+  }
   const value = header.trim();
-  if (value === '') return undefined;
+  if (value === '') {
+    return undefined;
+  }
   if (/^\d+$/.test(value)) {
     // Cap before returning: `Number('9'.repeat(20)) * 1000` is past
     // MAX_SAFE_INTEGER, and a long enough string makes Number() Infinity.
     // The product is only compared against the ceiling, never returned when
     // it exceeds it.
     const seconds = Number(value);
-    if (!Number.isFinite(seconds) || seconds * 1000 > RETRY_AFTER_PARSE_CEILING_MS) return RETRY_AFTER_PARSE_CEILING_MS;
+    if (!Number.isFinite(seconds) || seconds * 1000 > RETRY_AFTER_PARSE_CEILING_MS) {
+      return RETRY_AFTER_PARSE_CEILING_MS;
+    }
     return seconds * 1000;
   }
   // An HTTP date always names its weekday and month; anything else numeric-ish
   // (`-5`, `1.5`) is garbage, which Date.parse would happily read as a year.
-  if (!/[a-z]/i.test(value)) return undefined;
+  if (!/[a-z]/i.test(value)) {
+    return undefined;
+  }
   const at = Date.parse(value);
-  if (Number.isNaN(at)) return undefined;
+  if (Number.isNaN(at)) {
+    return undefined;
+  }
   return Math.min(RETRY_AFTER_PARSE_CEILING_MS, Math.max(0, at - now));
 }

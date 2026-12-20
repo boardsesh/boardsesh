@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
@@ -14,6 +14,8 @@ const favorite = vi.hoisted(() => ({
   serverFavorited: undefined as boolean | undefined,
   statusArgs: [] as unknown[],
   mutate: vi.fn(),
+  quantumEnabled: false,
+  isRetired: vi.fn<() => Promise<boolean>>(),
 }));
 const share = vi.hoisted(() => ({ handleShare: vi.fn(), args: null as unknown }));
 const navigation = vi.hoisted(() => ({
@@ -40,8 +42,23 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { angle?: number; name?: string }) =>
-      options?.angle != null ? `${key}:${options.angle}` : options?.name != null ? `${key}:${options.name}` : key,
+    t: (
+      key: string,
+      options?: {
+        angle?: number;
+        name?: string;
+      },
+    ) => {
+      if (options?.angle != null) {
+        return `${key}:${options.angle}`;
+      } else {
+        if (options?.name != null) {
+          return `${key}:${options.name}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../PressableSurface', () => ({
@@ -92,6 +109,22 @@ vi.mock('../../../providers/theme-provider', () => ({
   }),
 }));
 vi.mock('../../../theme/tokens', () => ({ opacity: { disabled: 0.4 } }));
+const mirrorBadge = vi.hoisted(() => ({
+  enabled: true,
+  status: null as 'flash' | 'send' | 'attempt' | null,
+  targets: [] as unknown[],
+}));
+vi.mock('../../../hooks/use-mirror-badge-status', () => ({
+  useMirrorBadgeStatus: (target: unknown) => {
+    mirrorBadge.targets.push(target);
+    return target ? mirrorBadge.status : null;
+  },
+}));
+vi.mock('../../../lib/player-buttons-preference', () => ({ usePlayerMirrorBadge: () => mirrorBadge.enabled }));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useFeatureFlag: (key: string) => key === 'quantum-board' && favorite.quantumEnabled,
+}));
+vi.mock('../../../db/queries/withdrawn-climb', () => ({ isClimbWithdrawn: favorite.isRetired }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: effects.showToast }) }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: queue.sessionId }),
@@ -137,7 +170,7 @@ vi.mock('../use-mini-player-navigation', () => ({
   MiniPlayerTrackPager: () => createElement('span', { 'data-track-pager': true }),
 }));
 
-import { MiniPlayerLeadingButtons } from '../MiniPlayerButtons';
+import { useMiniPlayerFavorite, MiniPlayerLeadingButtons } from '../MiniPlayerButtons';
 import { getLastPick, resetLastPickForTests, setLastPick } from '../../../lib/last-pick-store';
 
 const climb = {
@@ -194,6 +227,8 @@ function renderButtons(
 beforeEach(() => {
   vi.clearAllMocks();
   favorite.serverFavorited = undefined;
+  favorite.quantumEnabled = false;
+  favorite.isRetired.mockResolvedValue(false);
   navigation.canPrevious = true;
   navigation.canNext = false;
   navigation.playerOpen = false;
@@ -250,6 +285,52 @@ describe('MiniPlayerLeadingButtons', () => {
   });
 
   describe('Favorite', () => {
+    const quantumBoard: BoardConfig = { boardName: 'quantum', layoutId: 9104, sizeId: 9204, setIds: '1', angle: 0 };
+    const quantumClimb = { ...climb, boardType: 'quantum' as const, layoutId: 9104, angle: 0, frames: '' };
+
+    it('checks a Quantum heart against the local catalogue at tap time', async () => {
+      favorite.quantumEnabled = true;
+      favorite.isRetired.mockResolvedValueOnce(true);
+      const { getByLabelText } = renderButtons(['favorite'], { climbBoard: quantumBoard, shownClimb: quantumClimb });
+      const heart = getByLabelText('playView.actionBar.addFavoriteAria');
+      await act(async () => fireEvent.click(heart));
+      expect(favorite.mutate).not.toHaveBeenCalled();
+      fireEvent.click(heart);
+      await waitFor(() =>
+        expect(favorite.mutate).toHaveBeenCalledWith(
+          expect.objectContaining({ input: { boardName: 'quantum', climbUuid: climb.uuid, angle: 0 } }),
+          expect.any(Object),
+        ),
+      );
+    });
+
+    it('discards a Quantum heart tap when the flag turns off during the local read', async () => {
+      favorite.quantumEnabled = true;
+      let completeRead: (retired: boolean) => void = () => {};
+      favorite.isRetired.mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeRead = resolve;
+        }),
+      );
+      const { result, rerender } = renderHook(() =>
+        useMiniPlayerFavorite({
+          climb: quantumClimb,
+          climbBoard: quantumBoard,
+          source: 'mini_player',
+          bluetoothConnected: false,
+        }),
+      );
+      const staleToggle = result.current.toggle;
+      act(staleToggle);
+      expect(favorite.isRetired).toHaveBeenCalledOnce();
+      favorite.quantumEnabled = false;
+      rerender();
+      await act(async () => completeRead(false));
+      act(staleToggle);
+      expect(favorite.isRetired).toHaveBeenCalledOnce();
+      expect(favorite.mutate).not.toHaveBeenCalled();
+    });
+
     it('reads the heart for the climb on its own board and angle', () => {
       renderButtons(['favorite']);
       expect(favorite.statusArgs).toEqual(['kilter', 'climb-a', 40, { enabled: true }]);
@@ -496,10 +577,16 @@ describe('MiniPlayerLeadingButtons', () => {
         fireEvent.click(getByLabelText('playView.actionBar.mirrorAria'));
         expect(queue.mirrorCurrentClimb).toHaveBeenCalledOnce();
       } finally {
-        if (previousMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
-        if (previousCommands === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        if (previousMode === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
+        }
+        if (previousCommands === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        }
       }
     });
 
@@ -507,5 +594,44 @@ describe('MiniPlayerLeadingButtons', () => {
       const { container } = renderButtons(['mirror'], { climbBoard: null });
       expect(container.querySelector('button')).toBeNull();
     });
+  });
+});
+
+describe('MiniPlayer Mirror: the mirror result badge', () => {
+  const tension: BoardConfig = { boardName: 'tension', layoutId: 10, sizeId: 1, setIds: '1,2', angle: 40 };
+  const badgeOf = (container: HTMLElement) =>
+    container.querySelector('[data-testid="mini-player-slot-mirror"] [data-testid="toggle-status-badge"]');
+
+  beforeEach(() => {
+    mirrorBadge.enabled = true;
+    mirrorBadge.status = 'send';
+    mirrorBadge.targets = [];
+  });
+
+  it('wears the mirror send on the wide bar and says it', () => {
+    const { container, getByLabelText } = renderButtons(['mirror'], { climbBoard: tension, wideLayout: true });
+    expect(badgeOf(container)?.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('check.small');
+    expect(getByLabelText('playView.actionBar.mirrorBadgeSentAria')).toBeTruthy();
+    expect(mirrorBadge.targets.at(-1)).toEqual({
+      boardName: 'tension',
+      climbUuid: 'climb-a',
+      angle: 40,
+      holdsRevisionNumber: null,
+    });
+  });
+
+  it('never draws it on the iPhone bar', () => {
+    const { container, getByLabelText } = renderButtons(['mirror'], { climbBoard: tension, wideLayout: false });
+    expect(badgeOf(container)).toBeNull();
+    expect(getByLabelText('playView.actionBar.mirrorAria')).toBeTruthy();
+    expect(mirrorBadge.targets.every((target) => target === null)).toBe(true);
+  });
+
+  it('draws nothing with the switch off, or on a board that cannot mirror', () => {
+    mirrorBadge.enabled = false;
+    expect(badgeOf(renderButtons(['mirror'], { climbBoard: tension, wideLayout: true }).container)).toBeNull();
+    mirrorBadge.enabled = true;
+    const layout11: BoardConfig = { ...tension, layoutId: 11 };
+    expect(badgeOf(renderButtons(['mirror'], { climbBoard: layout11, wideLayout: true }).container)).toBeNull();
   });
 });

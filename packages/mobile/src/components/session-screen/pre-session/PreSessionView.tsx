@@ -125,15 +125,21 @@ export function PreSessionView({
   // following visit. Only on the tab (showChrome), not the overlay host.
   const [activeTip, setActiveTip] = useState<'workout' | 'crew' | null>(null);
   useEffect(() => {
-    if (!showChrome || !activeBoard) return;
+    if (!showChrome || !activeBoard) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       if (!(await hasSeenTip(ONBOARDING_TIP_WORKOUT_KEY))) {
-        if (!cancelled) setActiveTip('workout');
+        if (!cancelled) {
+          setActiveTip('workout');
+        }
         return;
       }
       if (!(await hasSeenTip(ONBOARDING_TIP_CREW_KEY))) {
-        if (!cancelled) setActiveTip('crew');
+        if (!cancelled) {
+          setActiveTip('crew');
+        }
       }
     })();
     return () => {
@@ -142,8 +148,11 @@ export function PreSessionView({
   }, [showChrome, activeBoard]);
   const dismissTip = useCallback(() => {
     setActiveTip((current) => {
-      if (current === 'workout') void markTipSeen(ONBOARDING_TIP_WORKOUT_KEY);
-      else if (current === 'crew') void markTipSeen(ONBOARDING_TIP_CREW_KEY);
+      if (current === 'workout') {
+        void markTipSeen(ONBOARDING_TIP_WORKOUT_KEY);
+      } else if (current === 'crew') {
+        void markTipSeen(ONBOARDING_TIP_CREW_KEY);
+      }
       return null;
     });
   }, []);
@@ -169,17 +178,22 @@ export function PreSessionView({
   const [isPublic, setIsPublic] = useState(true);
   const { data: privacySettings } = usePrivacySettings();
   const [sessionAudience, setSessionAudience] = useState<(typeof SESSION_AUDIENCES)[number] | null>(null);
-  const effectiveSessionAudience =
-    sessionAudience ??
-    (privacySettings?.defaultSessionAudience === 'invite_only'
-      ? 'invite_only'
-      : privacySettings?.defaultSessionAudience === 'followers'
-        ? 'followers'
-        : 'public');
+  const resolveEffectiveSessionAudience = () => {
+    if (privacySettings?.defaultSessionAudience === 'invite_only') {
+      return 'invite_only' as const;
+    }
+    if (privacySettings?.defaultSessionAudience === 'followers') {
+      return 'followers' as const;
+    }
+    return 'public' as const;
+  };
+  const effectiveSessionAudience = sessionAudience ?? resolveEffectiveSessionAudience();
   const handleVisibilityChange = useCallback(
     (next: boolean) => {
       // Start has already read the choice; a flip now would change nothing.
-      if (isStartPending) return;
+      if (isStartPending) {
+        return;
+      }
       setIsPublic(next);
       track(SHARED_EVENTS.SessionVisibilityChanged, { isPublic: next, phase: 'pre_session' });
     },
@@ -237,7 +251,9 @@ export function PreSessionView({
 
   // Board context for the preview rows (thumbnails + grade colours).
   const previewBoard = useMemo<QueueItemRowBoard | null>(() => {
-    if (!activeBoard) return null;
+    if (!activeBoard) {
+      return null;
+    }
     return {
       boardName: activeBoard.boardType as BoardName,
       layoutId: activeBoard.layoutId,
@@ -272,7 +288,9 @@ export function PreSessionView({
   );
 
   const handleStart = useCallback(async () => {
-    if (!activeBoard || isStartPending || pendingPartnerWorkout) return;
+    if (!activeBoard || isStartPending || pendingPartnerWorkout) {
+      return;
+    }
     const hasWorkout = hasWorkoutBlocks(selection);
     const { items: generatedItems, run: generatedRun } = hasWorkout ? toStagedQueueItems() : { items: [], run: null };
     if (hasWorkout && (status !== 'ready' || refreshingUuids.size > 0 || generatedItems.length === 0)) {
@@ -324,8 +342,11 @@ export function PreSessionView({
           substitutedCount: planSummary.substituted,
         });
       }
-      if (onStarted) onStarted(hasWorkout);
-      else if (!hasWorkout) browseClimbs();
+      if (onStarted) {
+        onStarted(hasWorkout);
+      } else if (!hasWorkout) {
+        browseClimbs();
+      }
     } catch (error) {
       reportError(error, { tags: { source: 'preSessionStart' } });
       showToast(t('mobile.session.preStartError'), 'error');
@@ -378,18 +399,25 @@ export function PreSessionView({
     hasPaneSlot,
     isFocused,
   });
-  const previewStateMessage =
-    previewItems.length > 0
-      ? null
-      : status === 'loading'
-        ? t('mobile.session.preWorkoutPreviewGenerating')
-        : status === 'error'
-          ? t('mobile.session.preWorkoutPreviewError')
-          : status === 'ready'
-            ? plannedCount === 0
-              ? t('mobile.session.preWorkoutPreviewNothingPlanned')
-              : t('mobile.session.preWorkoutPreviewEmpty')
-            : null;
+  const resolvePreviewStateMessage = () => {
+    if (previewItems.length > 0) {
+      return null;
+    }
+    if (status === 'loading') {
+      return t('mobile.session.preWorkoutPreviewGenerating');
+    }
+    if (status === 'error') {
+      return t('mobile.session.preWorkoutPreviewError');
+    }
+    if (status === 'ready') {
+      if (plannedCount === 0) {
+        return t('mobile.session.preWorkoutPreviewNothingPlanned');
+      }
+      return t('mobile.session.preWorkoutPreviewEmpty');
+    }
+    return null;
+  };
+  const previewStateMessage = resolvePreviewStateMessage();
   const shuffleDisabled = status !== 'ready' || isRefreshingAnyRow || isStartPending;
   const previewSection = useMemo(
     () => (
@@ -418,31 +446,45 @@ export function PreSessionView({
   revealInsetsRef.current = { top: listPaddingTop, bottom: footerHeight + footerBottom + spacing[4] };
   const revealBlock = useCallback((cardView: ViewInstance) => {
     const screen = screenRef.current;
-    if (!screen) return;
+    if (!screen) {
+      return;
+    }
     screen.measureInWindow((_screenX, screenY, _screenWidth, screenHeight) => {
       cardView.measureInWindow((_cardX, cardY, _cardWidth, cardHeight) => {
         const list = listRef.current;
-        if (!list) return;
+        if (!list) {
+          return;
+        }
         const { top, bottom } = revealInsetsRef.current;
         const hiddenBelow = cardY + cardHeight - (screenY + screenHeight - bottom);
         const roomAbove = cardY - (screenY + top);
         const scrollBy = Math.min(hiddenBelow, roomAbove);
-        if (scrollBy <= 0) return;
+        if (scrollBy <= 0) {
+          return;
+        }
         list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + scrollBy, animated: true });
       });
     });
   }, []);
 
-  const listHeader = useMemo(
-    () => (
+  const listHeader = useMemo(() => {
+    const resolvePartnerStartConfig = () => {
+      if (privacySettings === undefined) {
+        return null;
+      }
+      if (privacySettings.enabled) {
+        return {
+          audience: effectiveSessionAudience,
+          isPublic: effectiveSessionAudience === 'public',
+        };
+      }
+      return {
+        isPublic,
+      };
+    };
+    return (
       <PreSessionHeaderView
-        partnerStartConfig={
-          privacySettings === undefined
-            ? null
-            : privacySettings.enabled
-              ? { audience: effectiveSessionAudience, isPublic: effectiveSessionAudience === 'public' }
-              : { isPublic }
-        }
+        partnerStartConfig={resolvePartnerStartConfig()}
         tip={
           activeTip ? (
             <View style={styles.cardInset}>
@@ -498,34 +540,33 @@ export function PreSessionView({
         }
         preview={previewPlacement === 'inline' ? previewSection : null}
       />
-    ),
-    [
-      activeBoard,
-      activeTip,
-      dismissTip,
-      boardQuery.isError,
-      browseClimbs,
-      hasNoBoard,
-      openBoardSwitcher,
-      retryBoard,
-      handleVisibilityChange,
-      isPublic,
-      privacySettings?.enabled,
-      privacySettings === undefined,
-      effectiveSessionAudience,
-      isStartPending,
-      selection,
-      setSelection,
-      revealBlock,
-      previewPlacement,
-      previewSection,
-      showChrome,
-      nativeRootHeader,
-      t,
-      tCommon,
-      variant,
-    ],
-  );
+    );
+  }, [
+    activeBoard,
+    activeTip,
+    dismissTip,
+    boardQuery.isError,
+    browseClimbs,
+    hasNoBoard,
+    openBoardSwitcher,
+    retryBoard,
+    handleVisibilityChange,
+    isPublic,
+    privacySettings?.enabled,
+    privacySettings === undefined,
+    effectiveSessionAudience,
+    isStartPending,
+    selection,
+    setSelection,
+    revealBlock,
+    previewPlacement,
+    previewSection,
+    showChrome,
+    nativeRootHeader,
+    t,
+    tCommon,
+    variant,
+  ]);
 
   // In the phone split the preview fills the leading pane in place of the board;
   // the block cards and Start stay here. Same rows, same heading, same state.

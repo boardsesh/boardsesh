@@ -30,7 +30,9 @@ vi.mock('../../lib/differentiate-without-color', () => ({
 
 function setDifferentiateWithoutColor(state: 'on' | 'off' | 'unknown'): void {
   mocks.differentiateWithoutColor = state;
-  for (const listener of mocks.differentiateWithoutColorListeners) listener(state);
+  for (const listener of mocks.differentiateWithoutColorListeners) {
+    listener(state);
+  }
 }
 
 vi.mock('react-native', () => ({
@@ -76,12 +78,16 @@ function eventNames(): string[] {
 
 function handlerFor(eventName: string): (enabled: boolean) => void {
   const call = mocks.addEventListener.mock.calls.find((entry) => entry[0] === eventName);
-  if (!call) throw new Error(`No listener registered for ${eventName}`);
+  if (!call) {
+    throw new Error(`No listener registered for ${eventName}`);
+  }
   return call[1] as (enabled: boolean) => void;
 }
 
 function sendAppState(state: 'background' | 'active'): void {
-  for (const handler of mocks.appStateHandlers) handler(state);
+  for (const handler of mocks.appStateHandlers) {
+    handler(state);
+  }
 }
 
 beforeEach(() => {

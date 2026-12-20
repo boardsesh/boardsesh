@@ -9,16 +9,37 @@ const settings = vi.hoisted(() => ({
   values: new Map<string, unknown>(),
 }));
 const analytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
-vi.mock('../../../settings/hooks', () => ({
-  subscribeSettings: (listener: (change: SettingsChange) => void) => {
+const flags = vi.hoisted(() => ({ logbookImport: false, profileSummary: false }));
+vi.mock('../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 0 }));
+vi.mock('../../../settings/hooks', async () => {
+  const { useCallback, useSyncExternalStore } = await import('react');
+  const subscribeSettings = (listener: (change: SettingsChange) => void) => {
     settings.listeners.add(listener);
     return () => settings.listeners.delete(listener);
-  },
-  getSetting: (key: string) => settings.values.get(key) ?? null,
-  setSetting: (key: string, value: unknown) => {
+  };
+  const setSetting = (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
-  },
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
+  };
+  return {
+    subscribeSettings,
+    getSetting: (key: string) => settings.values.get(key) ?? null,
+    setSetting,
+    // Boolean switches only here; an unset one reads as on, like its default.
+    useSetting: (key: string) => {
+      const value = useSyncExternalStore(subscribeSettings, () => settings.values.get(key) ?? true);
+      const setValue = useCallback((next: unknown) => setSetting(key, next), [key]);
+      return [value, setValue];
+    },
+  };
+});
+vi.mock('../../../lib/logbook-import/logbook-import-flag', () => ({
+  useLogbookImportOnboardingEnabled: () => flags.logbookImport,
+}));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useProfileSummaryEnabled: () => flags.profileSummary,
 }));
 vi.mock('../../../lib/settings-analytics', () => ({ trackSettingChanged: analytics.trackSettingChanged }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -136,6 +157,8 @@ function switchLabels(): string[] {
 }
 
 beforeEach(() => {
+  flags.logbookImport = false;
+  flags.profileSummary = false;
   settings.values.clear();
   homeSectionsStore.restoreDefaults();
   analytics.trackSettingChanged.mockClear();
@@ -153,12 +176,14 @@ describe('HomeCustomizeSheet', () => {
       `${SECTION_KEY}.session`,
       `${SECTION_KEY}.climbingNow`,
       `${SECTION_KEY}.projects`,
+      `${SECTION_KEY}.newBenchmarks`,
       `${SECTION_KEY}.playlists`,
       `${SECTION_KEY}.board`,
       `${SECTION_KEY}.beta`,
       `${SECTION_KEY}.feed`,
     ]);
     expect(screen.getAllByRole('switch').map((element) => (element as HTMLInputElement).checked)).toEqual([
+      true,
       true,
       true,
       true,
@@ -195,6 +220,7 @@ describe('HomeCustomizeSheet', () => {
       'climbingNow',
       'session',
       'projects',
+      'newBenchmarks',
       'playlists',
       'board',
       'beta',
@@ -235,10 +261,48 @@ describe('HomeCustomizeSheet', () => {
       'session',
       'climbingNow',
       'projects',
+      'newBenchmarks',
       'playlists',
       'beta',
       'board',
       'feed',
     ]);
+  });
+
+  it('offers the logbook card first, fixed in place, only while the import flag is on', () => {
+    flags.logbookImport = true;
+    const { result } = renderHook(() => useHomeSectionControls());
+    expect(result.current.rows[0]).toMatchObject({ id: 'logbookImport', visible: true });
+    expect(result.current.onMove('logbookImport', 1)).toBe(false);
+    act(() => result.current.onVisibleChange('logbookImport', false));
+    expect(settings.values.get('homeLogbookImportCardShown')).toBe(false);
+    expect(homeSectionsStore.getLayout().visible.feed).toBe(true);
+    expect(result.current.canRestoreDefaults).toBe(true);
+    act(() => result.current.restoreDefaults());
+    expect(settings.values.get('homeLogbookImportCardShown')).toBe(true);
+  });
+
+  it('offers the year recap after the logbook card, fixed in place, only while profile-summary is on', () => {
+    flags.logbookImport = true;
+    flags.profileSummary = true;
+    const { result } = renderHook(() => useHomeSectionControls());
+    expect(result.current.rows.slice(0, 3).map((row) => [row.id, row.movable])).toEqual([
+      ['logbookImport', false],
+      ['yearRecap', false],
+      ['week', true],
+    ]);
+    expect(result.current.onMove('yearRecap', -1)).toBe(false);
+    act(() => result.current.onVisibleChange('yearRecap', false));
+    expect(settings.values.get('homeYearRecapCardShown')).toBe(false);
+    expect(analytics.trackSettingChanged).toHaveBeenCalledWith('homeScreen', 'yearRecap', false);
+    expect(settings.values.get('homeLogbookImportCardShown')).toBeUndefined();
+    expect(result.current.canShowAll).toBe(true);
+    expect(result.current.canRestoreDefaults).toBe(true);
+    act(() => result.current.showAll());
+    expect(settings.values.get('homeYearRecapCardShown')).toBe(true);
+
+    flags.profileSummary = false;
+    const { result: flagOff } = renderHook(() => useHomeSectionControls());
+    expect(flagOff.current.rows.map((row) => row.id)).not.toContain('yearRecap');
   });
 });

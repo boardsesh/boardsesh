@@ -1,0 +1,123 @@
+name: Public page startup comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_sha:
+        description: Full baseline commit SHA
+        required: true
+        type: string
+      candidate_sha:
+        description: Full candidate commit SHA
+        required: true
+        type: string
+  # Allows the measurement to run before this workflow lands on main.
+  pull_request:
+    paths:
+      - '.github/workflows/public-page-startup.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-page-startup-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      BASELINE_SHA: ${{ inputs.baseline_sha || github.event.pull_request.base.sha }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha || github.event.pull_request.head.sha }}
+      NEXT_PUBLIC_WS_URL: ws://127.0.0.1:8080/graphql
+      BACKEND_INTERNAL_URL: http://127.0.0.1:8080/graphql
+      NEXT_PUBLIC_NEXT_ASSET_BASE_URL: ''
+      NEXT_PUBLIC_RETAINED_NEXT_ASSETS: ''
+      SENTRY_DSN: ''
+      POSTHOG_API_KEY: ''
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Validate immutable revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          # A dispatch on the default branch runs in that branch's Actions cache scope,
+          # so it builds only commits already on it (untrusted-code-workflow-guard.test.ts).
+          # To measure any other commit, dispatch from a branch, where a run can only
+          # write to that branch's own scope.
+          if [[ "$EVENT_NAME" == workflow_dispatch && "$RUN_REF" == "refs/heads/$DEFAULT_BRANCH" ]]; then
+            for sha in "$BASELINE_SHA" "$CANDIDATE_SHA"; do
+              status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" --jq .status)"
+              if [[ "$status" != ahead && "$status" != identical ]]; then
+                echo "::error::$sha is not on $DEFAULT_BRANCH (compare: $status). Dispatch from a branch to measure it."
+                exit 1
+              fi
+            done
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BASELINE_SHA }}
+          path: baseline
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+          # Checkouts live in subdirectories; installs below select each one.
+          run-install: false
+      # No server runs during compilation; only one build task runs at a time.
+      - name: Install baseline dependencies
+        working-directory: baseline
+        run: vp install --frozen-lockfile
+      - name: Build baseline production output
+        working-directory: baseline
+        timeout-minutes: 20
+        run: |
+          test "$(grep -Fxc "const STAMPED_RELEASE = 'BOARDSESH_BUILD_RELEASE_UNSTAMPED';" packages/web/app/api/health/build-release.ts)" -eq 1
+          sed -i "s/BOARDSESH_BUILD_RELEASE_UNSTAMPED/$BASELINE_SHA/" packages/web/app/api/health/build-release.ts
+          vp run --no-cache --concurrency-limit 1 build:web
+      - name: Install candidate dependencies
+        working-directory: candidate
+        run: vp install --frozen-lockfile
+      - name: Build candidate production output
+        working-directory: candidate
+        timeout-minutes: 20
+        run: |
+          test "$(grep -Fxc "const STAMPED_RELEASE = 'BOARDSESH_BUILD_RELEASE_UNSTAMPED';" packages/web/app/api/health/build-release.ts)" -eq 1
+          sed -i "s/BOARDSESH_BUILD_RELEASE_UNSTAMPED/$CANDIDATE_SHA/" packages/web/app/api/health/build-release.ts
+          vp run --no-cache --concurrency-limit 1 build:web
+      - name: Install fixed Chromium revision
+        working-directory: candidate/packages/web
+        run: vp exec playwright install --with-deps chromium
+      - name: Record runner identity
+        run: |
+          mkdir -p artifacts
+          {
+            printf 'baseline=%s\ncandidate=%s\n' "$BASELINE_SHA" "$CANDIDATE_SHA"
+            uname -a
+            nproc
+            free -m
+          } > artifacts/runner.txt
+      - name: Compare cold mobile page startup
+        working-directory: candidate
+        timeout-minutes: 25
+        run: bash scripts/ci/public-page-startup.sh "$GITHUB_WORKSPACE/baseline" "$GITHUB_WORKSPACE/artifacts"
+      - name: Upload timings, traces, screenshots and module attribution
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-page-startup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          retention-days: 7

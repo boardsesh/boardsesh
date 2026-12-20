@@ -43,7 +43,9 @@ export function createLedPreviewSession(
 
   function leaveLane() {
     lane.users--;
-    if (lane.users === 0 && lanes.get(url) === lane) lanes.delete(url);
+    if (lane.users === 0 && lanes.get(url) === lane) {
+      lanes.delete(url);
+    }
   }
 
   function enqueue(operation: () => Promise<boolean>) {
@@ -53,16 +55,22 @@ export function createLedPreviewSession(
   }
 
   function run(operation: (preview: LedControllerPreviewTransport) => Promise<void>) {
-    if (closed) return Promise.resolve(false);
+    if (closed) {
+      return Promise.resolve(false);
+    }
     const request = ++generation;
     lane.owner = token;
     return enqueue(async () => {
-      if (closed || request !== generation || lane.owner !== token) return false;
+      if (closed || request !== generation || lane.owner !== token) {
+        return false;
+      }
       // The lane records what reached the controller. Queued ownership changes
       // cannot discard the transport while an earlier write is in flight.
       // Changed brightness or auto-off needs a fresh transport: its first write
       // wakes the controller with the new values and repaints the whole strip.
-      if (lane.transport && lane.transportLighting !== lightingKey) lane.transport = null;
+      if (lane.transport && lane.transportLighting !== lightingKey) {
+        lane.transport = null;
+      }
       if (!lane.transport) {
         lane.transport = driver.createPreview(url, resolvedLighting);
         lane.transportLighting = lightingKey;
@@ -72,12 +80,16 @@ export function createLedPreviewSession(
         await operation(transport);
         return !closed && request === generation && lane.owner === token;
       } catch (error) {
-        if (leavesLights) throw error;
+        if (leavesLights) {
+          throw error;
+        }
         // The device may have applied a command whose response was lost. Clear
         // after that request settles, never concurrently with an in-flight POST.
         try {
           await transport.turnOff();
-          if (lane.transport === transport) lane.transport = null;
+          if (lane.transport === transport) {
+            lane.transport = null;
+          }
         } catch {
           // Keep this transport available for a later cleanup retry.
         }
@@ -89,11 +101,17 @@ export function createLedPreviewSession(
   function stop() {
     const request = ++generation;
     return enqueue(async () => {
-      if (request !== generation || lane.owner !== token) return false;
+      if (request !== generation || lane.owner !== token) {
+        return false;
+      }
       const transport = lane.transport;
-      if (transport) await transport.turnOff();
+      if (transport) {
+        await transport.turnOff();
+      }
       lane.transport = null;
-      if (request === generation && lane.owner === token) lane.owner = null;
+      if (request === generation && lane.owner === token) {
+        lane.owner = null;
+      }
       return transport !== null;
     });
   }
@@ -123,7 +141,9 @@ export function createLedPreviewSession(
       }),
     stop,
     async close() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       try {
         await stop();
@@ -133,7 +153,9 @@ export function createLedPreviewSession(
     },
     /** Let go and leave the wall as it is: what is lit may be another phone's by now. */
     async detach() {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
       leavesLights = true;
       try {

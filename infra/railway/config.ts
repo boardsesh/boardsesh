@@ -779,6 +779,12 @@ const railwayHostedState: RailwayDesiredState = {
           name: 'SMTP_PASSWORD',
           reason: 'Required to authenticate the SMTP transport for credential-account emails.',
         },
+        {
+          name: 'EMAIL_FROM',
+          reason:
+            'Required so password-reset and verification emails use the configured Boardsesh sender ' +
+            'instead of falling back to the SMTP login address.',
+        },
       ],
       optionalVars: [
         {
@@ -837,8 +843,12 @@ const railwayHostedState: RailwayDesiredState = {
 
 /** Hosting ownership is explicit. Retained rollback resources are never reconciled. */
 export function railwayStateForHosting(provider: OtaHostingProvider): RailwayDesiredState {
-  if (provider === 'railway') return railwayHostedState;
-  if (provider !== 'homelab') throw new Error('Unknown OTA hosting provider');
+  if (provider === 'railway') {
+    return railwayHostedState;
+  }
+  if (provider !== 'homelab') {
+    throw new Error('Unknown OTA hosting provider');
+  }
   const retired = new Set([OTA_SERVICE_NAME, CLICKHOUSE_SERVICE_NAME, OTA_POSTGRES_SERVICE_NAME]);
   return {
     ...railwayHostedState,

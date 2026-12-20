@@ -191,10 +191,16 @@ describe('createFeedbackGithubIssue', () => {
 
   afterEach(() => {
     installationToken = 'ghs_installation_token';
-    if (originalRepo === undefined) delete process.env.FEEDBACK_GITHUB_REPO;
-    else process.env.FEEDBACK_GITHUB_REPO = originalRepo;
-    if (originalQaRepo === undefined) delete process.env.QA_GITHUB_REPO;
-    else process.env.QA_GITHUB_REPO = originalQaRepo;
+    if (originalRepo === undefined) {
+      delete process.env.FEEDBACK_GITHUB_REPO;
+    } else {
+      process.env.FEEDBACK_GITHUB_REPO = originalRepo;
+    }
+    if (originalQaRepo === undefined) {
+      delete process.env.QA_GITHUB_REPO;
+    } else {
+      process.env.QA_GITHUB_REPO = originalQaRepo;
+    }
   });
 
   it('reports an unconfigured App (and makes no request) rather than returning quietly', async () => {
@@ -258,4 +264,30 @@ describe('createFeedbackGithubIssue', () => {
     expect(outcome.status).toBe('rejected');
     expect((outcome as { cause: Error }).cause).toBeInstanceOf(Error);
   });
+});
+
+it('never mirrors private telemetry identifiers to public issues', () => {
+  const draft = buildFeedbackIssue(
+    bugPayload({
+      context: {
+        diagnostics: {
+          schemaVersion: 1,
+          reportId: 'private-report-id',
+          launchId: 'private-launch-id',
+          previousLaunchId: 'private-previous-id',
+          nativeStartupId: 'private-native-id',
+          posthogDistinctId: 'private-person-id',
+          posthogSessionId: 'private-session-id',
+          easClientId: 'private-device-id',
+          lastUserOperationId: 'private-operation-id',
+          otaUpdateId: 'private-update-id',
+          otaBranch: 'private-branch',
+          otaRuntimeVersion: 'private-runtime',
+        },
+      },
+    }),
+  );
+  expect(draft).not.toBeNull();
+  expect(serialize(draft)).not.toContain('private-');
+  expect(serialize(draft)).not.toContain('diagnostics');
 });

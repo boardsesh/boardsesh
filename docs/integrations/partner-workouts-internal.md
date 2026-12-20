@@ -22,9 +22,11 @@ climbs, and their Sequence logbook fills itself in. What Sequence needs is in
 specific to Sequence; any app with `workouts:write` gets the same thing.
 
 Status: the workout API, mobile handoff, results and webhook completion
-path are implemented. The mobile `app-workouts` flag defaults off; backend
-availability follows `PARTNER_OAUTH_MODE`. This document does not announce
-production activation. The remaining rollout and device checks are below.
+path are implemented, and workouts run in production for Sequence (owner-reported,
+2026-12-02). The mobile `app-workouts` flag defaults off in the code; in
+PostHog it is on for 100% of users (flag id 1100014, 2026-12-02), and 1
+partner workout has completed in production. Backend availability follows
+`PARTNER_OAUTH_MODE`. The device checks that no doc records are below.
 
 The workout runner it uses is
 [epic #5399](https://github.com/boardsesh/boardsesh/issues/5399). The stage
@@ -112,6 +114,18 @@ in a shared session can attach one workout. The session foreign key uses
 the 24-hour idempotency key, body hash, original response, connection generation
 and expiry separately, keyed by app, climber and idempotency key.
 
+`completed_at` is when a workout finished: ended or auto-closed, or, for one
+that never ran (`cancelled`, `expired`, or `revoked` with no session and no
+start), when it stopped. Cancel stamps it; with retention on, the maintenance
+job stamps an expiry, or a revocation written by the connection trigger, the
+first time it sees one. `scrubbed_at` (the partner workout retention migration) is when retention
+removed the workout's text. The partial index `app_workouts_retention_idx`
+holds exactly the rows retention may still scrub, so its scans stay as small as
+a week of stopped workouts. `app_workouts` is in the credential writer's
+reviewed catalog shape (`packages/db/src/credential-writer-partner-lifecycle.ts`),
+which records the new column and index; the shape is checked when a
+credential-writer process starts.
+
 `connection_id` and `connection_generation` bind a workout to the authorization
 that created it. Creating, opening, attaching and starting a workout recheck
 that this generation is active in the same serialized transaction as the
@@ -166,12 +180,70 @@ create when the climber already has 20 unfinished workouts from this app
 answers `409 workout_limit`; the count is one indexed query on
 `(client_id, user_id, status)`.
 
+Every row costs storage on the 4 GB primary whatever its status, so creation
+also has 24-hour limits (`@boardsesh/public-api` `workout-limits.ts`): 50 per
+climber per app, and per app the larger of 2,000 and 8 per
+`oauth_app_policy.max_active_connections`, answered `429 workout_daily_limit`
+with `Retry-After` and the limit in `RateLimit-Limit`. The per-climber count
+reads `app_workouts.created_at` (set from the request clock) under the
+connection lock, so it is exact. It counts every workout created in the last
+24 hours whatever its status, cancelled and expired ones too. The per-app count reads the live idempotency
+receipts, one per creation, by the `(client_id, …)` primary key: that read
+stays as small as the limit, where `app_workouts` keeps every finished
+workout. The policy is read only once an app reaches the 2,000 floor. Creations
+for different climbers of one app can race past it by a few. A replayed key
+returns before either count, so it still answers with its original workout
+when the climber is at 50. A refusal rolls back the whole create, so it leaves
+no idempotency receipt: the key is not replayed as a refusal, and it never
+counts toward the app's total. The per-climber limit refuses in `observe` and
+`enforce` alike (owner decision, 2026-12-07). `PARTNER_API_LIMITS_MODE`
+decides what happens past the per-app limit, and `off` lifts both (below).
+
+Before storing, display text (title, notes, block labels and instructions)
+loses control characters and the bidi embedding, override and isolate
+controls, and is normalized to NFC when the result still fits its field
+(`cleanWorkoutText`); the stored spec must be at most 48 KB of UTF-8 JSON
+(`422 invalid_block`, `field: "body"`). Both apply only on create and are
+always on: stored specs still parse with the unchanged `CreateWorkoutSchema`.
+The idempotency hash is still taken over the parsed body before cleaning.
+
 Expiry is the later of creation plus seven days or `scheduledFor` at 00:00 UTC
 plus two days, preserving the full scheduled local day west of UTC. Request
 paths also refresh expired unstarted workouts, so enforcement does not depend
-on the maintenance schedule. Each minute, `app-workout-expiry` expires at most
-1,000 workouts and deletes at most 1,000 expired idempotency receipts in one
-bounded transaction; later runs continue any backlog.
+on the maintenance schedule. Each minute, `app-workout-expiry` runs batches of
+1,000 (`expireAppWorkoutBatch`), each in its own transaction: expire
+unstarted workouts past `expires_at` and delete expired idempotency receipts.
+It keeps taking batches while any step filled one, for up to 30 seconds, so a
+backlog drains in one run rather than at 1,000 a minute.
+
+Retention (`PARTNER_WORKOUT_RETENTION=on`, off by default until the owner
+decides, and never while `PARTNER_OAUTH_MODE` is `hold` or `off`) adds two
+steps to each batch: stamp `completed_at` on workouts that stopped without
+running, and scrub those stamped more than 7 days ago. Scrubbing keeps the row,
+its status, title, `externalRef`, schedule, board hint and each block's type and
+numbers, and removes `notes` and each block's `label`, `instructions` and
+`externalRef` (`scrubbedWorkoutSpec`). The row stays so its `externalRef` stays
+taken, as the platform decision records ("Workout references remain unique
+after cancellation"): `GET`, the list, the `409` for a reused reference and an
+idempotent `DELETE` all answer as before. Only rows with no session and no
+start are touched, so the `trg_partner_session_app_workout` trigger logs
+nothing and started workouts, including ones revoked after starting, keep
+their text and results.
+
+`PARTNER_API_LIMITS_MODE` (`off` | `observe` | `enforce`, default `observe`)
+governs the refusals added for open registration: both daily creation
+limits, the per-app and per-connection heavy-read turns, the per-app and
+per-connection body slots and the size-scaled body deadline. In `observe`
+every count runs and nothing is refused or delayed except the per-climber
+daily creation limit, which refuses as in `enforce`. What `enforce` would have
+refused is logged as `Partner API limit would refuse` with the app's client id,
+the limit's name and the counts, at most once a minute per app and limit
+(`services/public-api/limits-mode.ts`). `off` counts nothing, the per-climber
+limit included: it is the escape hatch if that limit ever misfires. `observe`
+records nothing for the busy-refusal alert. Under `enforce`, a refused heavy-read turn or body slot is
+counted there as `app_share`, which never pages: it is the app's own limit,
+like `metadata_rate_limited`. A `/v1` permit that does not come free after a
+turn is still `admission_queue`.
 
 Workout list pages have `limit` 1–100 (default 50), `cursor` and `hasMore`.
 They briefly fence the connection to authenticate and expire old rows, build
@@ -179,11 +251,36 @@ the page and its results in a read-only repeatable-read transaction without
 that fence, then revalidate the live bearer, scopes and connection generation
 before returning. All three transactions retain the partner timeout bounds; token
 refresh, Disconnect and session End do not wait for a page of result builds.
+A page stops adding workouts once its results hold 10,000 ticks or have taken
+2 seconds, never before its first workout, and answers `hasMore: true` with
+the last included id as the cursor. One workout's results read at most 2,000
+of the climber's ticks (`WorkoutResultsTooLarge`); past that the workout is
+served without `results` and with `resultsOmitted: "too_large"`, so a list
+page never stalls on it. The same bound applies per session in session
+exports, with 20,000 per request (`PartnerSessionReadTooLarge`, the existing
+`503`).
+
+Workout lists and reads, session reads and logbook pages also take per-app
+turns (`appAdmission` in `auth/partner/admission.ts`): one running per app per
+process, one fewer than the two `/v1` permits, so an app calling from many
+addresses cannot hold both. Waiting turns rotate across the app's connections,
+oldest first within each, and one connection may have 3 in flight, so one
+climber of a shared public client (the training MCP is one client for every
+install) cannot fill the app's 64-place queue. The turn is taken after
+authentication. A request that must wait hands its `/v1` permit back first and
+asks again once it has the turn; it waits at most 5 seconds, then `503`.
+Snapshot work hands the turn back with the permit. Outside `enforce` a turn
+never waits.
 
 Create-body buffering starts only after authentication, scope checks and rate
 limits. The body reader holds no database admission permit while waiting and
-still enforces 64 KB, five seconds, 128 readers globally and eight per client
-address. Unread bodies force `Connection: close`, including early refusals.
+always enforces 64 KB, 128 readers globally and eight per client address. Per
+`PARTNER_API_LIMITS_MODE` it also charges 64 per app and 8 per connection (a
+connection's creates serialize on its lock anyway), and in `enforce` the
+deadline is 1 second plus 1 second per 16 KiB, at most 5 seconds (re-armed as
+bytes arrive when there is no `Content-Length`); otherwise 5 seconds. The gym
+MCP route shares the reader and charges only the address: it bounds its own
+connections. Unread bodies force `Connection: close`, including early refusals.
 
 `support` per block is computed server-side from a static map, so the
 response is stable regardless of which app build the climber has. That map
@@ -277,6 +374,22 @@ grades in its band before any nearby grade (`PreviewSlot.band`). MoonBoard label
 over V grades, then takes turns across the Font grades inside each, so a Kilter
 V0 to V3 warm-up of four reads V0, V1, V2, V3. A Font target is one grade. A target the board cannot express (V0 on a MoonBoard)
 clamps to the nearest grade and the card says so.
+
+A partner `restSeconds` on `volume`, `pyramid`, `ladder` or `gradeFocus` paces
+that block's stage (`lib/partner-workout-preview.ts`). Its optional
+`advanceOn: 'tick' | 'send'` chooses whether a fall moves on after the rest or
+keeps the current climb. Omission preserves `tick`, so existing partner plans
+continue advancing after any logged climb. Every tick starts the rest;
+`restAdvanceAllowed` gates only advancing. A rest of 0 is an immediate rest,
+and an omitted rest leaves the stage unpaced with the climber's own settings.
+The partner card offers this choice per block before Start or Add to this
+session. The chosen rule is captured in the run and committed session plan;
+the original partner request remains the backend's workout specification.
+Saved runs retain their rule after restart, including runs started by older
+bundles. The crew clock already supports both rules through the phone's
+published `advanceOn` and the server's `hasQualifyingTick`. Older app versions
+ignore the new input field and still build `tick` stages. Freeform
+`limitBouldering` and repeated-round `fourByFour` pacing stay unchanged.
 
 The card fills the blocks through the app's own preview pipeline
 (`buildPreview` in `workout-preview-pool.ts`, called from
@@ -391,7 +504,7 @@ Jobs this design needs, and where the older candidates stand:
 | `session-inactivity` | Implemented in `app-workout-maintenance.ts` | Scheduled every minute on an exclusive queue; closes inactive sessions and attached `started` workouts as `auto_closed` |
 | Auth credential cleanup | Existing `startRefreshTokenCleanup` in `native-auth.ts`; #5544 | Coordinate migration with the maintained native/Garmin compatibility API. Better Auth and partner credential cleanup must follow the supported schema and retention policy proven in milestone 1 |
 | `integration-export` | Strava still fire-and-forget; #5545 | Not a workouts dependency |
-| `app-workout-expiry` | Implemented in `app-workout-maintenance.ts` | Scheduled every minute; expires at most 1,000 `created`/`opened` workouts and prunes at most 1,000 expired receipts per run |
+| `app-workout-expiry` | Implemented in `app-workout-maintenance.ts` | Scheduled every minute; batches of 1,000 expire `created`/`opened` workouts and prune expired receipts (with `PARTNER_WORKOUT_RETENTION=on`, also scrub the text of workouts that stopped without running 7 days earlier), until a batch comes back short or 30 seconds pass |
 | webhook delivery | Implemented | Platform-wide; see the platform doc |
 
 Session inactivity and workout expiry register independently at startup, each
@@ -486,12 +599,13 @@ workout scopes; first-party GraphQL requires the climber's credential, except
 for the public app-name lookup. Publishing `workouts:*` in the shared contract
 does not itself activate production access.
 
-Implementation and remaining launch gates:
+Implementation and checks with no recorded result (partner workouts are live
+for Sequence, so these are no longer launch gates):
 
 | Surface | Implemented | Remaining check |
 | --- | --- | --- |
-| Backend | Workout storage, REST routes, results, scopes, completion outbox and maintenance | Complete staged partner rollout and monitor worker registration before activation |
-| Mobile | Link route, persisted active association, card, atomic Start, attachment and plan recovery | Real-device sign-in, cold-start, Resume and session-change QA with the flag enabled |
+| Backend | Workout storage, REST routes, results, scopes, completion outbox and maintenance | Monitor worker registration; stages B and C are owner-reported done (2026-12-02), as is "workouts run for Sequence" |
+| Mobile | Link route, persisted active association, card, atomic Start, attachment and plan recovery | Real-device sign-in, cold-start, Resume and session-change QA with the flag enabled: not recorded |
 | Web | Public source app name, scheme/store links, no private workout content, `noindex` | Verify browser fallback and per-visitor lookup through deployed ingress |
 | Android | `/w/` intent filter in app config | Ship and install a native build containing it; validate verified links |
 | Advanced blocks | Native partner 4×4 rounds and freeform limit bouldering | Real-device round pacing and recovery QA |

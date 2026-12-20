@@ -120,7 +120,6 @@ vi.mock('@/app/lib/board-image-details', async () => ({
 
 // Body/metadata imports pulled in at module load but never exercised on the
 // redirect path; stub the ones that reach server-only or client code.
-vi.mock('@/app/lib/warm-overlay-cache', () => ({ scheduleOgImageWarming: vi.fn() }));
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({ t: (key: string) => key, locale: 'en-US' })),
 }));
@@ -132,18 +131,23 @@ vi.mock('@/app/components/board-renderer/util', () => ({
   buildOverlayUrl: vi.fn(() => '/api/internal/board-render'),
 }));
 vi.mock('@/app/lib/data/front-door-data.server', () => ({
-  getFrontDoorSimilarClimbs: vi.fn(async () => ({ status: 'loaded', items: [] })),
-  getFrontDoorBetaLinks: vi.fn(async () => ({ status: 'loaded', items: [] })),
+  getFrontDoorRelatedContent: vi.fn(async () => ({
+    similarClimbs: { status: 'loaded', items: [] },
+    betaLinks: { status: 'loaded', items: [] },
+  })),
 }));
 vi.mock('@/app/components/climb-front-door/climb-front-door', () => ({ default: () => null }));
 
 function requireRedirectError(outcome: unknown) {
   expect(isRedirectError(outcome)).toBe(true);
-  if (!isRedirectError(outcome)) throw new Error('Expected a Next redirect error');
+  if (!isRedirectError(outcome)) {
+    throw new Error('Expected a Next redirect error');
+  }
   return outcome;
 }
 
-const pageModule = await import('../page');
+const pageModule =
+  await import('@/app/(public-entity)/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/view/[climb_uuid]/page');
 const { getLocale } = await import('@/app/lib/i18n/get-locale');
 const { getClimb } = await import('@/app/lib/data/queries');
 
@@ -238,7 +242,9 @@ describe('resolved alias climb redirects', () => {
 
   it('renders the canonical landing instead of redirecting again', async () => {
     const target = expectedPath();
-    if (!target) throw new Error('Expected canonical URL');
+    if (!target) {
+      throw new Error('Expected canonical URL');
+    }
     const [board_name, layout_id, size_id, set_ids, angle, , climb_uuid] = target.slice(1).split('/');
     const rendered = await pageModule.default({
       params: Promise.resolve({ board_name, layout_id, size_id, set_ids, angle, climb_uuid }),

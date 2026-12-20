@@ -88,14 +88,25 @@ describe('resolvePickBulb', () => {
     expect(result).toEqual({ kind: 'putOnBoard', gymBoardName: 'MoonBoard' });
   });
 
+  // As the player names it: the catalogue's word, never the English "Spray wall".
+  it('names a spray wall at this gym in the climber’s language', () => {
+    const gymSpray = { uuid: 'board-spray', boardType: 'spray', layoutId: 901, name: 'Back wall' } as UserBoard;
+    const sprayPick = inputs({
+      pick: pick({ boardType: 'spray', layoutId: 901 }),
+      gymBoards: [ACTIVE_BOARD, gymSpray],
+      sprayKindLabel: 'Spraywall',
+    });
+    expect(resolvePickBulb(sprayPick)).toEqual({ kind: 'putOnBoard', gymBoardName: 'Spraywall' });
+  });
+
   it('offers nothing for a pick from a board no one can walk to', () => {
     expect(resolvePickBulb(inputs({ pick: pick({ boardType: 'moonboard', layoutId: 2 }) }))).toEqual({
       kind: 'none',
     });
   });
 
-  // A logbook row opened on its own (other) board: the player shows its
-  // switch-board scrim there, with no board control.
+  // A logbook row opened on its own (other) board: the player says Switch to
+  // {board} there, and the bar's bulb offers nothing.
   it('offers nothing for a pick opened on another board model', () => {
     const tension = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '1', angle: 40 };
     expect(

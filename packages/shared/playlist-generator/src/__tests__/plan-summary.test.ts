@@ -27,7 +27,8 @@ describe('summarizePlanFill', () => {
       filled: 9,
       missing: 0,
       substituted: 0,
-      lowestGrade: 16,
+      // The pyramid's base is 18, so the warm-up runs 14 to 17.
+      lowestGrade: 14,
       highestGrade: 20,
       sections: [
         { section: 'warmUp', count: 4 },
@@ -92,7 +93,9 @@ describe('summarizePlanFill', () => {
     const peaks = plan.filter((slot) => slot.section === 'peak');
     // One peak slot borrowed a grade up, the other found nothing at all.
     const filled = plan.flatMap((slot) => {
-      if (slot === peaks[0]) return [{ ...slot, grade: slot.grade + 1 }];
+      if (slot === peaks[0]) {
+        return [{ ...slot, grade: slot.grade + 1 }];
+      }
       return slot === peaks[1] ? [] : [slot];
     });
 

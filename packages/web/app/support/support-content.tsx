@@ -61,7 +61,9 @@ export default function SupportContent({ options, src, thanks }: SupportContentP
   // Someone Stripe just sent back here has given: the homepage's monthly
   // banner must not ask them again.
   useEffect(() => {
-    if (thanks) void setPreference(SUPPORT_BANNER_SUPPORTER_KEY, true);
+    if (thanks) {
+      void setPreference(SUPPORT_BANNER_SUPPORTER_KEY, true);
+    }
   }, [thanks]);
   const trackSponsors = (placement: 'hero' | 'options') =>
     trackSupportCta({ cadence: 'sponsors', currency: 'none', src, option: 1, placement });
@@ -171,7 +173,7 @@ export default function SupportContent({ options, src, thanks }: SupportContentP
                     href={stripeDonateUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    sx={{ borderRadius: 'var(--border-radius-full)', textTransform: 'none', minHeight: 44 }}
+                    sx={{ textTransform: 'none', minHeight: 44 }}
                     onClick={() =>
                       trackSupportCta({ cadence: 'once', currency: onceCurrency, src, option: 1, placement: 'options' })
                     }

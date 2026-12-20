@@ -19,7 +19,7 @@ vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId, isLoading: false }),
 }));
 
-vi.mock('../../../settings', () => ({ getSetting: () => 'afterTick' }));
+vi.mock('../../../settings', () => ({ getSetting: () => 'afterTick', useSetting: () => [false] }));
 
 vi.mock('../../../lib/clock', () => ({ nowMs: () => currentNowMs }));
 
@@ -28,6 +28,8 @@ import {
   armRestTimer,
   getRestTimerState,
   noteRestTimerTick,
+  toggleRestTimer,
+  resetRestTimer,
   resetRestTimerStoreForTests,
 } from '../../../lib/rest-timer-store';
 import { RestTimerSessionSync } from '../RestTimerSessionSync';
@@ -106,6 +108,26 @@ describe('cold-start hydration', () => {
 
     render(<RestTimerSessionSync />);
     expect(getRestTimerState().anchorMs).toBe(Date.parse('2026-09-11T09:59:50.000Z'));
+  });
+
+  it('ignores an older logbook read after manual start, pause and paused reset', () => {
+    sessionId = 'session-1';
+    armRestTimer('afterTick', T0, sessionId);
+    const { rerender } = render(<RestTimerSessionSync />);
+    toggleRestTimer(T0);
+    toggleRestTimer(T0 + 10_000);
+    const older = { userId: 'me', climbedAt: new Date(T0 - 10_000).toISOString() };
+    sessionDetail = { ticks: [older] };
+    rerender(<RestTimerSessionSync />);
+    expect(getRestTimerState()).toMatchObject({ isRunning: false, pausedElapsedSeconds: 10 });
+    resetRestTimer(T0 + 20_000);
+    sessionDetail = { ticks: [older, { userId: 'other', climbedAt: new Date(T0 + 30_000).toISOString() }] };
+    rerender(<RestTimerSessionSync />);
+    expect(getRestTimerState()).toMatchObject({ isRunning: false, anchorMs: null, pausedElapsedSeconds: 0 });
+    currentNowMs = T0 + 40_000;
+    sessionDetail = { ticks: [{ userId: 'me', climbedAt: new Date(currentNowMs).toISOString() }] };
+    rerender(<RestTimerSessionSync />);
+    expect(getRestTimerState()).toMatchObject({ isRunning: true, anchorMs: currentNowMs });
   });
 
   it('does nothing while disarmed', () => {

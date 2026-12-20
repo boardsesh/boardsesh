@@ -67,7 +67,9 @@ vi.mock('react-native', () => ({
       appStateState.listener = listener;
       return {
         remove: vi.fn(() => {
-          if (appStateState.listener === listener) appStateState.listener = null;
+          if (appStateState.listener === listener) {
+            appStateState.listener = null;
+          }
         }),
       };
     }),
@@ -95,7 +97,9 @@ vi.mock('../../lib/auth-token-events', () => ({
     authTokenEventsState.listener = listener;
     authTokenEventsState.subscribe(listener);
     return () => {
-      if (authTokenEventsState.listener === listener) authTokenEventsState.listener = null;
+      if (authTokenEventsState.listener === listener) {
+        authTokenEventsState.listener = null;
+      }
       authTokenEventsState.unsubscribe();
     };
   },
@@ -462,6 +466,7 @@ vi.mock('../../lib/auth-interceptor', () => ({
 
 import { AuthProvider, useAuth } from '../auth-provider';
 import { STORED_USER_ID_QUERY_KEY, useStoredUserId } from '../../hooks/use-current-user-id';
+import { AUTH_TOKEN_QUERY_KEY, useAuthToken } from '../../lib/graphql/use-auth-token';
 import { commitVerifiedAuthResult, getVerifiedAuthResult } from '../../lib/verified-auth-result';
 import {
   clearSprayWallRegistry,
@@ -594,7 +599,9 @@ describe('AuthProvider.signOut', () => {
       expect(authSignOutMock).toHaveBeenCalledTimes(baseline.revoke);
       expect(purgeLocalDataForSignOutMock).toHaveBeenCalledTimes(baseline.purge);
       expect(clearStoredSessionIdMock).toHaveBeenCalledTimes(baseline.clearSession);
-      if (currentGeneration === 2) expect(getAuthTokenMock).toHaveBeenCalledTimes(baseline.tokenReads);
+      if (currentGeneration === 2) {
+        expect(getAuthTokenMock).toHaveBeenCalledTimes(baseline.tokenReads);
+      }
     } finally {
       handoff.dispose();
       commitVerifiedAuthResult(null);
@@ -1046,16 +1053,24 @@ describe('AuthProvider native conversion ownership', () => {
         authSignInWithAppleWebMock,
         authSignInWithGoogleWebMock,
         authRegisterMock,
-      ])
+      ]) {
         authMock.mockResolvedValue(success);
+      }
       const beforeSuccess = Date.now();
       await act(async () => {
-        if (method === 'apple') await result.current.signInWithApple(undefined, registration);
-        else if (method === 'google') await result.current.signInWithGoogle(undefined, registration);
-        else if (method === 'apple-fallback') await result.current.signInWithAppleWeb(registration);
-        else if (method === 'google-fallback') await result.current.signInWithGoogleWeb(registration);
-        else if (method === 'registration') await result.current.register('new@example.com', 'password');
-        else await result.current.signInWithCredentials('new@example.com', 'password');
+        if (method === 'apple') {
+          await result.current.signInWithApple(undefined, registration);
+        } else if (method === 'google') {
+          await result.current.signInWithGoogle(undefined, registration);
+        } else if (method === 'apple-fallback') {
+          await result.current.signInWithAppleWeb(registration);
+        } else if (method === 'google-fallback') {
+          await result.current.signInWithGoogleWeb(registration);
+        } else if (method === 'registration') {
+          await result.current.register('new@example.com', 'password');
+        } else {
+          await result.current.signInWithCredentials('new@example.com', 'password');
+        }
       });
       const afterSuccess = Date.now();
       expect(getConsentSnapshot().record).toBeNull();
@@ -1076,12 +1091,17 @@ describe('AuthProvider native conversion ownership', () => {
       );
       const login = trackMock.mock.calls.find(([event]) => event === 'Login Succeeded')!;
       expect(login[1]).toMatchObject({ provider, flow, screen: registration ? 'register' : 'login' });
-      if (flow === 'web_fallback') expect(login[1]).toHaveProperty('fallback_mechanism', 'browser_deeplink');
+      if (flow === 'web_fallback') {
+        expect(login[1]).toHaveProperty('fallback_mechanism', 'browser_deeplink');
+      }
       const capturedAt = (login[2] as { timestamp: Date }).timestamp.getTime();
       expect(capturedAt).toBeGreaterThanOrEqual(beforeSuccess);
       expect(capturedAt).toBeLessThanOrEqual(afterSuccess);
-      if (method === 'token-only') expect(analyticsCaptureMock).not.toHaveBeenCalled();
-      else await waitFor(() => expect(analyticsCaptureMock).toHaveBeenCalledOnce());
+      if (method === 'token-only') {
+        expect(analyticsCaptureMock).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(analyticsCaptureMock).toHaveBeenCalledOnce());
+      }
       await act(async () => {
         await result.current.refreshAuthState();
       });
@@ -1240,10 +1260,11 @@ describe('AuthProvider.register', () => {
       );
       const { result } = renderHook(() => useAuth(), { wrapper });
       await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
-      if (choice === 'denied')
+      if (choice === 'denied') {
         updateConsentState({
           record: { analytics: 'denied', version: 1, decidedAt: '2026-10-10T00:00:00.000Z', source: 'ios' },
         });
+      }
       let finishCheck: (token: string) => void = () => {};
       getAuthTokenMock.mockImplementationOnce(
         () =>
@@ -1254,10 +1275,11 @@ describe('AuthProvider.register', () => {
       const readsBefore = getAuthTokenMock.mock.calls.length;
       const registration = result.current.register('new@example.com', 'password');
       await vi.waitFor(() => expect(getAuthTokenMock.mock.calls.length).toBeGreaterThan(readsBefore));
-      if (choice === 'withdrawn')
+      if (choice === 'withdrawn') {
         updateConsentState({
           record: { analytics: 'denied', version: 1, decidedAt: '2026-10-10T00:00:00.000Z', source: 'ios' },
         });
+      }
       grantAnalyticsForTest();
       analyticsIdentityMock.mockReturnValue({ distinctId: userId, anonymousId: 'anonymous' });
       await act(async () => {
@@ -1347,6 +1369,36 @@ describe('AuthProvider sign-in and the cached signed-out profile', () => {
 
     // The cached "nobody" is gone, and the reader that was mounted read the new token.
     await waitFor(() => expect(queryClient.getQueryData(STORED_USER_ID_QUERY_KEY)).toBe('user-b'));
+  });
+
+  // NativeTabs mounts Discover signed out, so its token reader caches "no token"
+  // for five minutes and nothing on mobile refetches it. A sign-in has to drop
+  // it, or every token-gated read stays empty until the cache goes stale.
+  it('re-reads the token the signed-out tabs cached once the climber signs in', async () => {
+    routerState.segments = ['auth', 'login'];
+    let storedJwt: string | null = null;
+    getAuthTokenMock.mockImplementation(async () => storedJwt);
+    authSignInWithCredentialsMock.mockImplementation(async () => {
+      storedJwt = 'jwt-after-sign-in';
+      return { success: true };
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => ({ auth: useAuth(), token: useAuthToken() }), { wrapper });
+    await waitFor(() => expect(result.current.auth.isLoading).toBe(false));
+    await waitFor(() => expect(queryClient.getQueryState(AUTH_TOKEN_QUERY_KEY)?.status).toBe('success'));
+    expect(result.current.token.data).toBeNull();
+
+    await act(async () => {
+      await result.current.auth.signInWithCredentials('climber@example.com', 'password');
+    });
+
+    // The cached "no token" is gone, and the reader that was mounted read the new one.
+    await waitFor(() => expect(queryClient.getQueryData(AUTH_TOKEN_QUERY_KEY)).toBe('jwt-after-sign-in'));
   });
 
   it('leaves a signed-in profile alone when the session is only re-checked', async () => {

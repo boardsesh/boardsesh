@@ -25,7 +25,7 @@ vi.mock('../../db/migrations', async (importOriginal) => {
   return { ...original, LATEST_SCHEMA_VERSION: original.ARTIFACT_SCHEMA_VERSION + 1 };
 });
 
-import type { OfflineDatabase, QueryInvalidator } from '../../database';
+import type { QueryInvalidator } from '../../database';
 import {
   pullSync,
   emptyScopeDownloadPhases,
@@ -51,9 +51,7 @@ import {
 import {
   getBootstrapAttempts,
   readBootstrapRetryState,
-  writeBootstrapRetryRows,
   restoreBootstrapRetryBudget,
-  type BootstrapRetryState,
   EMPTY_BOOTSTRAP_RETRY_STATE,
   MAX_BOOTSTRAP_ATTEMPTS,
   MAX_FREE_BACKGROUND_PAUSES,
@@ -62,7 +60,8 @@ import {
 } from '../bootstrap-retry';
 import { getCheckpoint, setCheckpoint, markScopeDownloadComplete, DELETIONS_CHECKPOINT_KEY } from '../checkpoints';
 import { removeBoardScopeData } from '../scope-teardown';
-import { runMigrations, ARTIFACT_SCHEMA_VERSION, LATEST_SCHEMA_VERSION, MIGRATIONS } from '../../db/migrations';
+import { runMigrations, ARTIFACT_SCHEMA_VERSION, LATEST_SCHEMA_VERSION } from '../../db/migrations';
+import { runCoordinatedWrite } from '../../db/write-coordinator';
 import { ensureMutationQueueTable } from '../../mutation-queue/schema';
 import {
   setSigningOut,
@@ -73,18 +72,6 @@ import {
 } from '../../mutation-queue/drainer';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
 import { openSharedMainConnection } from '../../testing/shared-main-connection';
-import { runPullWrite } from '../pull-write';
-
-/** A retry state committed the way the engine commits one (#5851): rows in their own write transaction. */
-function writeRetryState(
-  database: OfflineDatabase,
-  scopeKey: string,
-  retryState: BootstrapRetryState,
-): Promise<BootstrapRetryState> {
-  return runPullWrite(database, (transaction) => writeBootstrapRetryRows(transaction, scopeKey, retryState), {
-    site: 'test-seed',
-  });
-}
 import type { OfflineBoardScope } from '../../offline-board-key';
 import {
   SNAPSHOT_MANIFEST_FORMAT_VERSION,
@@ -92,133 +79,10 @@ import {
   type SnapshotManifest,
   type SnapshotManifestEntry,
 } from '../snapshot-manifest';
+import { writeRetryState } from './bootstrap-retry-fixtures';
+import { buildArtifact, buildGradesArtifact, type Cursor } from './snapshot-artifact-fixtures';
 
-const SNAPSHOT_META_DDL = `
-CREATE TABLE IF NOT EXISTS snapshot_meta (
-  table_name TEXT PRIMARY KEY,
-  watermark_updated_at TEXT,
-  watermark_sync_seq TEXT,
-  row_count INTEGER,
-  built_at TEXT,
-  schema_version INTEGER,
-  format_version INTEGER
-);`;
 const SNAPSHOT_ALIAS = 'bs_snapshot';
-
-type Cursor = { updatedAt: string; syncSeq: string };
-
-type ClimbInput = {
-  uuid: string;
-  boardType?: string;
-  layoutId?: number;
-  compatibleSizeIds: number[] | null;
-  name?: string;
-  updatedAt?: string;
-  syncSeq?: number;
-};
-
-type StatInput = {
-  climbUuid: string;
-  boardType?: string;
-  angle?: number;
-  displayDifficulty?: number | null;
-  updatedAt?: string;
-  syncSeq?: number;
-};
-
-type ArtifactSpec = {
-  filePath: string;
-  climbs: ClimbInput[];
-  stats: StatInput[];
-  climbsWatermark: Cursor;
-  statsWatermark: Cursor;
-  formatVersion?: number;
-  schemaVersion?: number;
-  climbsRowCountOverride?: number;
-  statsRowCountOverride?: number;
-  climbsDdl?: string;
-  statsDdl?: string;
-  builtAt?: string;
-  /** Optional metadata-only replay boundary; omitted to model an old artifact. */
-  deletionsReplayFrom?: string;
-};
-
-/** Builds a gzip-free SQLite artifact carrying board_climbs + stats + meta. */
-function buildArtifact(spec: ArtifactSpec): void {
-  const db = new DatabaseSync(spec.filePath);
-  try {
-    if (spec.climbsDdl || spec.statsDdl) {
-      // Custom DDL for the schema-drift fixtures.
-      db.exec(spec.climbsDdl ?? '');
-      db.exec(spec.statsDdl ?? '');
-    } else {
-      for (const migration of MIGRATIONS) for (const statement of migration.statements) db.exec(statement);
-    }
-    db.exec(SNAPSHOT_META_DDL);
-
-    for (const climb of spec.climbs) {
-      db.prepare(
-        `INSERT OR REPLACE INTO board_climbs
-          (uuid, board_type, layout_id, name, is_draft, is_listed, compatible_size_ids, updated_at, sync_seq)
-         VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)`,
-      ).run(
-        climb.uuid,
-        climb.boardType ?? 'kilter',
-        climb.layoutId ?? 1,
-        climb.name ?? `name-${climb.uuid}`,
-        climb.compatibleSizeIds === null ? null : JSON.stringify(climb.compatibleSizeIds),
-        climb.updatedAt ?? spec.climbsWatermark.updatedAt,
-        climb.syncSeq ?? Number(spec.climbsWatermark.syncSeq),
-      );
-    }
-    for (const stat of spec.stats) {
-      db.prepare(
-        `INSERT OR REPLACE INTO board_climb_stats
-          (board_type, climb_uuid, angle, display_difficulty, updated_at, sync_seq)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      ).run(
-        stat.boardType ?? 'kilter',
-        stat.climbUuid,
-        stat.angle ?? 40,
-        stat.displayDifficulty ?? 20.0,
-        stat.updatedAt ?? spec.statsWatermark.updatedAt,
-        stat.syncSeq ?? Number(spec.statsWatermark.syncSeq),
-      );
-    }
-
-    const meta = db.prepare(
-      `INSERT OR REPLACE INTO snapshot_meta
-        (table_name, watermark_updated_at, watermark_sync_seq, row_count, built_at, schema_version, format_version)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    const formatVersion = spec.formatVersion ?? SNAPSHOT_MANIFEST_FORMAT_VERSION;
-    const schemaVersion = spec.schemaVersion ?? LATEST_SCHEMA_VERSION;
-    const builtAt = spec.builtAt ?? '2026-06-01T00:00:00.000Z';
-    meta.run(
-      'board_climbs',
-      spec.climbsWatermark.updatedAt,
-      spec.climbsWatermark.syncSeq,
-      spec.climbsRowCountOverride ?? spec.climbs.length,
-      builtAt,
-      schemaVersion,
-      formatVersion,
-    );
-    meta.run(
-      'board_climb_stats',
-      spec.statsWatermark.updatedAt,
-      spec.statsWatermark.syncSeq,
-      spec.statsRowCountOverride ?? spec.stats.length,
-      builtAt,
-      schemaVersion,
-      formatVersion,
-    );
-    if (spec.deletionsReplayFrom) {
-      meta.run('sync_deletions', spec.deletionsReplayFrom, '0', 0, builtAt, schemaVersion, formatVersion);
-    }
-  } finally {
-    db.close();
-  }
-}
 
 function makeEntry(overrides: Partial<SnapshotManifestEntry> = {}): SnapshotManifestEntry {
   return {
@@ -260,13 +124,21 @@ function makeSnapshotSource(config: {
   deleteArtifact: ReturnType<typeof vi.fn>;
 } {
   const fetchManifest = vi.fn(async () => {
-    if (config.manifestError !== undefined) throw config.manifestError;
-    if (config.manifestThrows) throw new Error('network down');
+    if (config.manifestError !== undefined) {
+      throw config.manifestError;
+    }
+    if (config.manifestThrows) {
+      throw new Error('network down');
+    }
     return config.manifest ?? null;
   });
   const downloadArtifact = vi.fn(async (entry: SnapshotManifestEntry) => {
-    if (config.downloadError !== undefined) throw config.downloadError;
-    if (config.downloadThrows) throw new Error('download failed');
+    if (config.downloadError !== undefined) {
+      throw config.downloadError;
+    }
+    if (config.downloadThrows) {
+      throw new Error('download failed');
+    }
     const filePath = config.fileForEntry?.(entry) ?? null;
     return filePath ? { filePath } : null;
   });
@@ -289,10 +161,20 @@ function noopQueryClient(): QueryInvalidator {
 function compareCursor(a: Cursor, b: Cursor): number {
   const at = Date.parse(a.updatedAt);
   const bt = Date.parse(b.updatedAt);
-  if (at !== bt) return at < bt ? -1 : 1;
+  if (at !== bt) {
+    return at < bt ? -1 : 1;
+  }
   const as = BigInt(a.syncSeq);
   const bs = BigInt(b.syncSeq);
-  return as < bs ? -1 : as > bs ? 1 : 0;
+  if (as < bs) {
+    return -1;
+  } else {
+    if (as > bs) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 /**
@@ -775,8 +657,9 @@ describe('bootstrapScopeFromSnapshot', () => {
       await db.runAsync(
         "INSERT INTO board_climbs (uuid, board_type, layout_id, compatible_size_ids, updated_at, sync_seq) VALUES ('keep', 'kilter', 1, '[5]', '1970-01-01T00:00:00.000Z', 0)",
       );
-      if (side === 'local') await db.execAsync('ALTER TABLE board_climbs DROP COLUMN is_hidden');
-      else {
+      if (side === 'local') {
+        await db.execAsync('ALTER TABLE board_climbs DROP COLUMN is_hidden');
+      } else {
         const artifact = new DatabaseSync(filePath);
         artifact.exec('ALTER TABLE board_climbs DROP COLUMN is_hidden');
         artifact.close();
@@ -982,6 +865,76 @@ describe('bootstrapScopeFromSnapshot', () => {
 // ---------------------------------------------------------------------------
 
 describe('pullSync snapshot bootstrap', () => {
+  it('correlates a failed physical transfer and its failure with the first scope request', async () => {
+    const firstRequest = { requestId: 'first-request', batchId: 'first-batch' };
+    const source = makeSnapshotSource({ manifest: makeManifest([makeEntry()]), downloadThrows: true });
+    const onSnapshotBootstrapError = vi.fn();
+    await pullSync(db, noopQueryClient(), makeGraphqlFetch().fetch, {
+      enabledBoards: ['kilter:1:5', 'kilter:1:6'],
+      getDownloadRequestContext: (scopeKey) =>
+        scopeKey === 'kilter:1:5' ? firstRequest : { requestId: 'second-request', batchId: 'second-batch' },
+      snapshotSource: source,
+      onSnapshotBootstrapError,
+    });
+    expect(source.downloadArtifact).toHaveBeenCalledOnce();
+    expect(source.downloadArtifact).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        downloadRequest: firstRequest,
+      }),
+    );
+    expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scopeKey: 'kilter:1:5',
+        downloadRequest: firstRequest,
+      }),
+    );
+    expect(onSnapshotBootstrapError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scopeKey: 'kilter:1:6',
+        downloadRequest: { requestId: 'second-request', batchId: 'second-batch' },
+      }),
+    );
+  });
+
+  it('correlates a separately downloaded grades artifact without duplicating the layout transfer', async () => {
+    const request = { requestId: 'grades-request', batchId: 'grades-batch' };
+    const grades: SnapshotGradesArtifact = {
+      key: 'grades',
+      url: 'https://example.test/grades.db',
+      bytes: 1024,
+      contentEncoding: 'identity',
+      builtAt: '2026-06-01T00:00:00.000Z',
+      schemaVersion: LATEST_SCHEMA_VERSION,
+      tables: {
+        board_climb_grades: { watermarkUpdatedAt: '2026-05-01T00:00:00Z', watermarkSyncSeq: '10', rowCount: 0 },
+      },
+    };
+    const filePath = join(workDir, 'correlated-layout.db');
+    buildArtifact({
+      filePath,
+      climbs: [{ uuid: 'c1', compatibleSizeIds: [5, 6] }],
+      stats: [{ climbUuid: 'c1', angle: 40 }],
+      climbsWatermark: CLIMBS_WATERMARK,
+      statsWatermark: STATS_WATERMARK,
+    });
+    const source = {
+      ...makeSnapshotSource({ manifest: makeManifest([makeEntry({ grades })]), fileForEntry: () => filePath }),
+      downloadGradesArtifact: vi.fn(async () => null),
+    };
+    await pullSync(db, noopQueryClient(), makeGraphqlFetch().fetch, {
+      enabledBoards: ['kilter:1:5', 'kilter:1:6'],
+      getDownloadRequestContext: () => request,
+      snapshotSource: source,
+    });
+    expect(source.downloadGradesArtifact).toHaveBeenCalledOnce();
+    expect(source.downloadGradesArtifact).toHaveBeenCalledWith(
+      grades,
+      expect.objectContaining({ downloadRequest: request }),
+    );
+    expect(source.downloadArtifact).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['cleared cursors', null, true],
     ['cleared cursors and a retained lock cooldown', BASE_NOW + 60_000, true],
@@ -1012,11 +965,13 @@ describe('pullSync snapshot bootstrap', () => {
     // Privacy revalidation withdraws visible rows and all board cursors/completion,
     // while preserving the successful artifact marker so an old file cannot restore them.
     await db.withExclusiveTransactionAsync(async (transaction) => {
-      for (const table of ['board_climb_stats', 'board_climb_grades'])
+      for (const table of ['board_climb_stats', 'board_climb_grades']) {
         await transaction.runAsync(`DELETE FROM ${table} WHERE climb_uuid = ?`, ['withdrawn-climb']);
+      }
       await transaction.runAsync('DELETE FROM board_climbs WHERE uuid = ?', ['withdrawn-climb']);
-      for (const table of ['board_climbs', 'board_climb_stats', 'board_climb_grades'])
+      for (const table of ['board_climbs', 'board_climb_stats', 'board_climb_grades']) {
         await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [`checkpoint:${table}:${scopeKey}`]);
+      }
       await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [`scope-complete:${scopeKey}`]);
     });
     await writeRetryState(db, scopeKey, {
@@ -1054,7 +1009,9 @@ describe('pullSync snapshot bootstrap', () => {
       ],
     });
     const fetch = async <Result>(query: string, variables?: Record<string, unknown>): Promise<Result> => {
-      if (!authorized && query.includes('syncClimbs')) throw new Error('Catalogue authorization withheld');
+      if (!authorized && query.includes('syncClimbs')) {
+        throw new Error('Catalogue authorization withheld');
+      }
       return replay.fetch<Result>(query, variables);
     };
     const result = pullSync(db, noopQueryClient(), fetch, {
@@ -1417,7 +1374,9 @@ describe('pullSync snapshot bootstrap', () => {
       getPriorityBoards: () => requestedScopes,
       onScopeDownloadStart: ({ scopeKey }) => {
         started.push(scopeKey);
-        if (started.length === 1) requestedScopes = ['tension:2:10', 'kilter:1:6'];
+        if (started.length === 1) {
+          requestedScopes = ['tension:2:10', 'kilter:1:6'];
+        }
       },
     });
     expect(started).toEqual(['kilter:1:5', 'tension:2:10', 'kilter:1:6']);
@@ -1465,9 +1424,13 @@ describe('pullSync snapshot bootstrap', () => {
       getPriorityBoards: () => requestedScopes,
       snapshotSource: source,
       onProgress: (progress) => {
-        if (!progress.download) return;
+        if (!progress.download) {
+          return;
+        }
         downloads.push(progress);
-        if (downloads.length === 1) requestedScopes = ['tension:2:10'];
+        if (downloads.length === 1) {
+          requestedScopes = ['tension:2:10'];
+        }
       },
     });
     expect(downloads[0].download?.queuedScopes).toBe(0);
@@ -1489,7 +1452,9 @@ describe('pullSync snapshot bootstrap', () => {
     const source: SnapshotSource = {
       fetchManifest: vi.fn(async () => makeManifest(entries)),
       downloadArtifact: vi.fn(async (entry: SnapshotManifestEntry) => {
-        if (entry.boardType === 'kilter') return null;
+        if (entry.boardType === 'kilter') {
+          return null;
+        }
         secondDownloadStarted.resolve();
         return secondDownload.promise;
       }),
@@ -1500,7 +1465,9 @@ describe('pullSync snapshot bootstrap', () => {
     // #4311), so consecutive repeats of the same scope collapse to one entry.
     const events: string[] = [];
     const pushEvent = (event: string): void => {
-      if (events[events.length - 1] !== event) events.push(event);
+      if (events[events.length - 1] !== event) {
+        events.push(event);
+      }
     };
     const { fetch } = makeGraphqlFetch();
 
@@ -1508,8 +1475,9 @@ describe('pullSync snapshot bootstrap', () => {
       enabledBoards: ['kilter:1:5', 'tension:2:10'],
       snapshotSource: source,
       onProgress: (progress) => {
-        if (progress.phase === 'bootstrap' && progress.currentTable && progress.download?.phase !== 'finishing')
+        if (progress.phase === 'bootstrap' && progress.currentTable && progress.download?.phase !== 'finishing') {
           pushEvent(`progress:${progress.currentTable}`);
+        }
       },
       onBootstrapMetadataChanged: ({ scopeKey }) => pushEvent(`settled:${scopeKey}`),
     });
@@ -1919,7 +1887,9 @@ describe('pullSync connectivity gate', () => {
       isOnline: () => online,
       onProgress: (progress) => {
         // Drop the connection the moment the deletions phase starts.
-        if (progress.phase === 'deletions') online = false;
+        if (progress.phase === 'deletions') {
+          online = false;
+        }
       },
     });
 
@@ -2353,7 +2323,9 @@ describe('pullSync bootstrap: healing a scope stranded mid-crawl', () => {
 
     const run1 = makeGraphqlFetch();
     const failingStatsFetch = (async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (query.includes('syncClimbStats')) throw new Error('network dropped mid-delta');
+      if (query.includes('syncClimbStats')) {
+        throw new Error('network dropped mid-delta');
+      }
       return run1.fetch<T>(query, variables);
     }) as GraphqlFetchMock;
     await expect(
@@ -2856,7 +2828,9 @@ describe('pullSync onScopeDownloadComplete', () => {
 
     const run1 = makeGraphqlFetch();
     const failingStatsFetch = (async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (query.includes('syncClimbStats')) throw new Error('network dropped mid-delta');
+      if (query.includes('syncClimbStats')) {
+        throw new Error('network dropped mid-delta');
+      }
       return run1.fetch<T>(query, variables);
     }) as GraphqlFetchMock;
     await expect(
@@ -3186,7 +3160,9 @@ describe('pullSync bootstrap progress frames', () => {
       allFrames,
       onProgress: (progress) => {
         allFrames.push(progress);
-        if (progress.snapshot) frames.push(progress.snapshot);
+        if (progress.snapshot) {
+          frames.push(progress.snapshot);
+        }
       },
     };
   }
@@ -3747,9 +3723,13 @@ function makeRetainingSource(config: {
     fetchManifest: vi.fn(async () => config.manifest),
     downloadArtifact: vi.fn(async (entry: SnapshotManifestEntry, options?: { signal?: AbortSignal }) => {
       const filePath = config.fileForEntry(entry);
-      if (!filePath) return null;
+      if (!filePath) {
+        return null;
+      }
       signals.push(options?.signal);
-      if (config.retained?.has(filePath)) return { filePath, reused: true };
+      if (config.retained?.has(filePath)) {
+        return { filePath, reused: true };
+      }
       downloadedUrls.push(entry.url);
       return { filePath };
     }),
@@ -4187,7 +4167,9 @@ describe('artifact release and reuse', () => {
       }
     };
 
-    for (let pause = 0; pause < MAX_FREE_BACKGROUND_PAUSES; pause += 1) await runSuspendedCycle();
+    for (let pause = 0; pause < MAX_FREE_BACKGROUND_PAUSES; pause += 1) {
+      await runSuspendedCycle();
+    }
 
     const afterFreePauses = await readBootstrapRetryState(db, 'kilter:1:5', { now: BASE_NOW, random: () => 0 }, false);
     expect(afterFreePauses.state.backgroundPauses).toBe(MAX_FREE_BACKGROUND_PAUSES);
@@ -4505,73 +4487,6 @@ describe('pullSync scope-download phase breakdown', () => {
 // Boardsesh grades from the separate artifact (issue #4310)
 // ---------------------------------------------------------------------------
 
-const GRADES_META_DDL = SNAPSHOT_META_DDL;
-
-type GradeInput = {
-  climbUuid: string;
-  boardType?: string;
-  angle?: number;
-  localGrade?: number | null;
-  computedAt?: string;
-  syncSeq?: number;
-};
-
-/** Builds a standalone grades artifact: one data table, one snapshot_meta row. */
-function buildGradesArtifact(spec: {
-  filePath: string;
-  grades: GradeInput[];
-  watermark: Cursor;
-  rowCountOverride?: number;
-  schemaVersion?: number;
-}): void {
-  const artifactDb = new DatabaseSync(spec.filePath);
-  try {
-    // board_climb_grades arrives in a later MIGRATION, not in the v1
-    // SCHEMA_STATEMENTS — the same source the export's DDL builder reads.
-    for (const migration of [...MIGRATIONS].sort((left, right) => left.version - right.version)) {
-      for (const statement of migration.statements) {
-        if (statement.includes('board_climb_grades')) artifactDb.exec(statement);
-      }
-    }
-    artifactDb.exec(GRADES_META_DDL);
-    artifactDb.exec('BEGIN');
-    for (const grade of spec.grades) {
-      artifactDb
-        .prepare(
-          `INSERT OR REPLACE INTO board_climb_grades
-            (board_type, climb_uuid, angle, local_grade, computed_at, sync_seq)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          grade.boardType ?? 'kilter',
-          grade.climbUuid,
-          grade.angle ?? 40,
-          grade.localGrade ?? 20,
-          grade.computedAt ?? spec.watermark.updatedAt,
-          grade.syncSeq ?? Number(spec.watermark.syncSeq),
-        );
-    }
-    artifactDb
-      .prepare(
-        `INSERT OR REPLACE INTO snapshot_meta
-          (table_name, watermark_updated_at, watermark_sync_seq, row_count, built_at, schema_version, format_version)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        'board_climb_grades',
-        spec.watermark.updatedAt,
-        spec.watermark.syncSeq,
-        spec.rowCountOverride ?? spec.grades.length,
-        '2026-06-01T00:00:00.000Z',
-        spec.schemaVersion ?? LATEST_SCHEMA_VERSION,
-        SNAPSHOT_MANIFEST_FORMAT_VERSION,
-      );
-    artifactDb.exec('COMMIT');
-  } finally {
-    artifactDb.close();
-  }
-}
-
 function gradesArtifactBlock(overrides: Partial<SnapshotGradesArtifact> = {}): SnapshotGradesArtifact {
   return {
     key: 'board-snapshots/v1-gzip/kilter/1/2026-06-01-grades.db',
@@ -4598,7 +4513,9 @@ function makeGradesSource(config: {
     downloadArtifact: vi.fn(async () => ({ filePath: config.climbsFile })),
     downloadGradesArtifact: vi.fn(async (artifact: SnapshotGradesArtifact) => {
       gradesDownloads.push(artifact.key);
-      if (config.gradesDownloadThrows) throw new Error('grades download failed');
+      if (config.gradesDownloadThrows) {
+        throw new Error('grades download failed');
+      }
       return config.gradesFile ? { filePath: config.gradesFile } : null;
     }),
     deleteArtifact: vi.fn(async () => {}),
@@ -4658,6 +4575,39 @@ describe('bootstrapScopeGradesFromSnapshot', () => {
     expect(batchCounts).toEqual([1, 2, 3]);
     expect(await countRows('board_climb_grades')).toBe(3);
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).not.toBeNull();
+  });
+
+  it('rechecks a purge that lands while the grades checkpoint waits for a foreground writer', async () => {
+    await seedScopeClimb('c1');
+    const gradesPath = join(workDir, 'grades-checkpoint-queued.db');
+    buildGradesArtifact({
+      filePath: gradesPath,
+      grades: [{ climbUuid: 'c1' }],
+      watermark: { updatedAt: '2026-05-01T00:00:00Z', syncSeq: '10' },
+    });
+    let foregroundWrite: Promise<void> | undefined;
+    const importing = bootstrapScopeGradesFromSnapshot({
+      db,
+      scope: SCOPE,
+      scopeKey: 'kilter:1:5',
+      filePath: gradesPath,
+      onBatch: () => {
+        foregroundWrite = runCoordinatedWrite(
+          db,
+          { site: 'test-foreground', priority: 'foreground', deadlineMs: Date.now() + 2500 },
+          async () => {
+            // The file-backed adapter runs SQL synchronously. Let the importer
+            // reach the checkpoint queue before latching the purge.
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            beginScopePurge('kilter:1')();
+          },
+        );
+      },
+    });
+    await expect(importing).rejects.toBeInstanceOf(SnapshotWipedError);
+    await foregroundWrite;
+    expect(await countRows('board_climb_grades')).toBe(1);
+    expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).toBeNull();
   });
 
   it('leaves no grades checkpoint when a purge lands between batches', async () => {
@@ -4881,7 +4831,9 @@ describe('bootstrapScopeGradesFromSnapshot', () => {
     let commits = 0;
     let failedBegins = 0;
     vi.spyOn(adapterPrototype, 'execAsync').mockImplementation(async function (this: unknown, source: string) {
-      if (source === 'COMMIT') commits += 1;
+      if (source === 'COMMIT') {
+        commits += 1;
+      }
       // The exclusive transaction's COMMIT is the second one — the first closes
       // the wrapper's deferred BEGIN in the preamble. Fail the BEGIN that follows
       // it exactly ONCE, which is the transient shape the restore is for: a
@@ -4968,7 +4920,9 @@ describe('pullSync grades bootstrap', () => {
       downloadGradesArtifact: async (_artifact, options) => {
         setBackgrounded(true);
         setBackgrounded(false);
-        if (foregroundBytes) options?.onProgress?.({ bytesWritten: 100, totalBytes: 1000 });
+        if (foregroundBytes) {
+          options?.onProgress?.({ bytesWritten: 100, totalBytes: 1000 });
+        }
         throw cause;
       },
       deleteArtifact: async () => {},
@@ -4985,7 +4939,11 @@ describe('pullSync grades bootstrap', () => {
     );
   });
 
-  it('shares one grades transfer between sizes and imports only after each layout', async () => {
+  it.each([false, true])('shares one grades transfer between sizes (first size retrofit %s)', async (retrofit) => {
+    if (retrofit) {
+      await seedScopeClimb('c1');
+      await markBootstrapDone(db, 'kilter:1:5');
+    }
     const climbsPath = join(workDir, 'shared-grade-climbs.db');
     buildArtifact({
       filePath: climbsPath,
@@ -5010,6 +4968,10 @@ describe('pullSync grades bootstrap', () => {
       snapshotSource: source,
     });
     expect(gradesDownloads).toHaveLength(1);
+    expect(source.downloadArtifact).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ gradesKeysInUse: retrofit ? [gradesArtifactBlock().key] : [] }),
+    );
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:5')).not.toBeNull();
     expect(await getCheckpoint(db, 'checkpoint:board_climb_grades:kilter:1:6')).not.toBeNull();
     expect(await countRows('board_climb_grades')).toBe(1);
@@ -5019,8 +4981,9 @@ describe('pullSync grades bootstrap', () => {
     'aborts grades prefetch and cleans its file on %s',
     async (interruption) => {
       const climbsPath = join(workDir, 'cancel-grade-climbs.db');
-      if (interruption.startsWith('layout failure')) writeFileSync(climbsPath, 'not sqlite');
-      else
+      if (interruption.startsWith('layout failure')) {
+        writeFileSync(climbsPath, 'not sqlite');
+      } else {
         buildArtifact({
           filePath: climbsPath,
           climbs: [{ uuid: 'c1', compatibleSizeIds: [5] }],
@@ -5028,6 +4991,7 @@ describe('pullSync grades bootstrap', () => {
           climbsWatermark: CLIMBS_WATERMARK,
           statsWatermark: STATS_WATERMARK,
         });
+      }
       const gradesPath = join(workDir, 'cancel-grade-grades.db');
       let gradesSignal: AbortSignal | undefined;
       let gradeTransfers = 0;
@@ -5039,8 +5003,12 @@ describe('pullSync grades bootstrap', () => {
           gradesSignal = options?.signal;
           return new Promise((resolve) => {
             gradesSignal?.addEventListener('abort', () => resolve({ filePath: gradesPath }), { once: true });
-            if (interruption === 'sign-out') setSigningOut(true);
-            if (interruption === 'scope purge') beginScopePurge('kilter:1');
+            if (interruption === 'sign-out') {
+              setSigningOut(true);
+            }
+            if (interruption === 'scope purge') {
+              beginScopePurge('kilter:1');
+            }
           });
         },
         deleteArtifact: vi.fn(async () => {}),
@@ -5096,8 +5064,9 @@ describe('pullSync grades bootstrap', () => {
       snapshotSource: source,
       onProgress: (progress) => {
         downloads.push(progress);
-        if (progress.snapshot?.stage === 'import' && progress.snapshot.fraction === 1)
+        if (progress.snapshot?.stage === 'import' && progress.snapshot.fraction === 1) {
           resolveGrades?.({ filePath: gradesPath });
+        }
       },
     });
     expect(climbsAtGradesStart).toBe(0);
@@ -5293,7 +5262,9 @@ describe('pullSync grades bootstrap', () => {
     // board-data loop starts crawling — the scope does not complete.
     const backgroundingFetch = makeGraphqlFetch();
     const cycleOneFetch = ((query: string, variables?: Record<string, unknown>) => {
-      if (query.includes('syncClimbs')) setBackgrounded(true);
+      if (query.includes('syncClimbs')) {
+        setBackgrounded(true);
+      }
       return backgroundingFetch.fetch(query, variables);
     }) as unknown as typeof backgroundingFetch.fetch;
     const neverCompletes = vi.fn();
@@ -5989,7 +5960,9 @@ describe('pullSync bootstrap funnel invariant', () => {
         snapshotSource: source,
         onSnapshotBootstrapError,
         onProgress: (progress) => {
-          if (progress.snapshot?.stage === 'import') throw lockError;
+          if (progress.snapshot?.stage === 'import') {
+            throw lockError;
+          }
         },
       }),
     ).rejects.toBe(lockError);
@@ -6310,7 +6283,9 @@ describe('pullSync bootstrap purge scoping', () => {
   it("imports the untouched layout while another layout's board is removed mid-download", async () => {
     const files = buildTwoLayoutArtifacts();
     const source = makeTwoLayoutSource(files, (boardType) => {
-      if (boardType === 'kilter') beginScopePurge('tension:2')();
+      if (boardType === 'kilter') {
+        beginScopePurge('tension:2')();
+      }
     });
     const onSnapshotBootstrapError = vi.fn();
 
@@ -6338,7 +6313,9 @@ describe('pullSync bootstrap purge scoping', () => {
   it("aborts the removed layout's own download and still imports the other", async () => {
     const files = buildTwoLayoutArtifacts();
     const source = makeTwoLayoutSource(files, (boardType) => {
-      if (boardType === 'kilter') beginScopePurge('kilter:1')();
+      if (boardType === 'kilter') {
+        beginScopePurge('kilter:1')();
+      }
     });
     const onSnapshotBootstrapError = vi.fn();
 
@@ -6504,7 +6481,9 @@ describe('pullSync bootstrap purge scoping', () => {
   it('emits exactly one terminal event per Started across a mid-flight scope purge', async () => {
     const files = buildTwoLayoutArtifacts();
     const source = makeTwoLayoutSource(files, (boardType) => {
-      if (boardType === 'kilter') beginScopePurge('tension:2')();
+      if (boardType === 'kilter') {
+        beginScopePurge('tension:2')();
+      }
     });
     const started: string[] = [];
     const terminals: string[] = [];
@@ -6529,7 +6508,9 @@ describe('pullSync bootstrap purge scoping', () => {
   it('emits exactly one terminal event per Started across a mid-flight GLOBAL purge', async () => {
     const files = buildTwoLayoutArtifacts();
     const source = makeTwoLayoutSource(files, (boardType) => {
-      if (boardType === 'kilter') beginGlobalPurge();
+      if (boardType === 'kilter') {
+        beginGlobalPurge();
+      }
     });
     const started: string[] = [];
     const terminals: string[] = [];

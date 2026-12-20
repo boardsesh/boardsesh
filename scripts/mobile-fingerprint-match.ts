@@ -24,14 +24,18 @@ import { SHORT_FP_LENGTH } from './lib/release-tags.ts';
 export function fingerprintPrefixMatches(resolved: string, expected: string): boolean {
   const left = normalizeFingerprint(resolved);
   const right = normalizeFingerprint(expected);
-  if (left === null || right === null) return false;
+  if (left === null || right === null) {
+    return false;
+  }
   return left === right;
 }
 
 /** Lowercased {@link SHORT_FP_LENGTH}-char prefix, or null when it isn't a usable fingerprint. */
 export function normalizeFingerprint(value: string): string | null {
   const trimmed = value.trim().toLowerCase();
-  if (!new RegExp(`^[0-9a-f]{${SHORT_FP_LENGTH},}$`).test(trimmed)) return null;
+  if (!new RegExp(`^[0-9a-f]{${SHORT_FP_LENGTH},}$`).test(trimmed)) {
+    return null;
+  }
   return trimmed.slice(0, SHORT_FP_LENGTH);
 }
 
@@ -44,13 +48,23 @@ function main(): void {
   const argv = process.argv.slice(2).filter((arg) => arg !== '--');
   const resolved = readFlag(argv, '--resolved');
   const expected = readFlag(argv, '--expected');
-  // Print the verdict for `>> "$GITHUB_OUTPUT"`. A mismatch is a SKIP, not a
-  // failure — a new binary is already building for the new fingerprint — so this
-  // always exits 0 and lets the workflow decide what to do with `mismatch`.
+  // Only two valid fingerprints can prove a native change. A failed resolve
+  // must still alert even when the workflow treats drift as a successful skip.
+  const fullRuntime = /^[0-9a-f]{40}$/;
+  if (!fullRuntime.test(resolved)) {
+    throw new Error('Expected Expo to resolve a full native fingerprint');
+  }
+  // The manifest probe sends the expected runtime verbatim, so a tag prefix
+  // cannot verify a republish even if it identifies the right build.
+  if (!fullRuntime.test(expected)) {
+    throw new Error('Expected the full native fingerprint from the requesting build');
+  }
   const mismatch = !fingerprintPrefixMatches(resolved, expected);
   process.stdout.write(`mismatch=${mismatch}\n`);
 }
 
 // Only run the CLI when executed directly, so the pure exports stay importable
 // from tests without side effects.
-if (process.argv[1]?.endsWith('mobile-fingerprint-match.ts')) main();
+if (process.argv[1]?.endsWith('mobile-fingerprint-match.ts')) {
+  main();
+}

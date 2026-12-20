@@ -18,6 +18,7 @@
 #include <freertos/semphr.h>
 #include <mbedtls/sha256.h>
 #include <moonboard_protocol.h>
+#include <quantum_protocol.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,6 +29,8 @@ struct CompletedUpdate {
     size_t boardIndex = 0;
     uint64_t sequence = 0;
     std::vector<LedCommand> commands;
+    std::vector<uint32_t> layerColors;
+    std::vector<std::vector<uint16_t>> layerDiodes;
     int angle = 0;
     uint16_t connectionHandle = BLE_HS_CONN_HANDLE_NONE;
     uint64_t connectionGeneration = 0;
@@ -61,7 +64,7 @@ struct QaSnapshot {
     std::vector<QaBoardSnapshot> boards;
 };
 
-// One NUS service backs independent radio identities. Only the local address
+// NUS and Quantum share one GATT database. Only the local address
 // selected by the controller routes a connection; the phone address never does.
 class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCallbacks {
   public:
@@ -69,7 +72,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
     FixtureBle(const FixtureBle&) = delete;
     FixtureBle& operator=(const FixtureBle&) = delete;
 
-    bool begin(JsonVariantConst manifest, String& error) {
+    bool begin(JsonVariantConst manifest, String& error, const std::vector<std::vector<uint16_t>>& diodesByBoard = {}) {
         std::array<Board, MAX_BOARDS> proposed{};
         const JsonArrayConst boards = manifest["boards"].as<JsonArrayConst>();
         const String gymUuid = manifest["gymUuid"].as<String>();
@@ -88,17 +91,44 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             board.angle = source["angle"].as<int>();
             board.rows = source["layoutId"].as<int>() == 6 || source["layoutId"].as<int>() == 7 ? 12 : 18;
             const bool moonboard = board.family == "moonboard";
-            const String expected =
-                moonboard ? String("MoonBoard A#") + board.serial
-                          : String(board.family == "kilter" ? "Kilter" : "Tension") + " Board#" + board.serial + "@3";
-            if ((board.family != "kilter" && board.family != "tension" && !moonboard) || board.uuid.length() == 0 ||
-                board.serial.length() < 4 || board.serial.length() > 32 || board.name != expected ||
-                board.name.length() > 29 || board.angle < 0 || board.angle > 90)
+            const bool isQuantum = board.family == "quantum";
+            String expected;
+            if (isQuantum)
+                expected = String("QB_") + board.serial;
+            else if (moonboard)
+                expected = String("MoonBoard A#") + board.serial;
+            else if (board.family == "kilter" || board.family == "tension")
+                expected = String(board.family == "kilter" ? "Kilter" : "Tension") + " Board#" + board.serial + "@3";
+            else
+                return fail(error, "Unsupported BLE board family");
+            if (board.uuid.length() == 0 || board.serial.length() < 4 || board.serial.length() > 32 ||
+                board.name != expected || board.name.length() > 29 || board.angle < 0 || board.angle > 90)
                 return fail(error, "Unsupported BLE board identity");
             for (char character : board.serial) {
                 if (!((character >= 'A' && character <= 'Z') || (character >= '0' && character <= '9') ||
                       character == ':' || character == '-'))
                     return fail(error, "Invalid BLE board serial");
+            }
+            if (isQuantum) {
+                if (board.serial.length() != 12 || strspn(board.serial.c_str(), "0123456789ABCDEF") != 12 ||
+                    index >= diodesByBoard.size() || diodesByBoard[index].empty() ||
+                    diodesByBoard[index].size() > MAX_COMMANDS)
+                    return fail(error, "Invalid Quantum serial or diode geometry");
+                const int layout = source["layoutId"].as<int>();
+                const int size = source["sizeId"].as<int>();
+                if (layout == 9101 && size == 9201)
+                    board.model = 0;
+                else if (layout == 9101 && size == 9202)
+                    board.model = 4;
+                else if (layout == 9101 && size == 9203)
+                    board.model = 1;
+                else if (layout == 9104 && size == 9204)
+                    board.model = 2;
+                else
+                    return fail(error, "Unsupported Quantum model");
+#ifdef GYM_FIXTURE_QUANTUM_QBB
+                board.name = String("QBB_") + board.serial;
+#endif
             }
             std::string identity(reinterpret_cast<const char*>(deviceMac), sizeof(deviceMac));
             identity += "|";
@@ -107,6 +137,12 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             identity += board.uuid.c_str();
             identity += "|";
             identity += board.serial.c_str();
+#ifdef GYM_FIXTURE_QUANTUM_QBB
+            // Switching the Quantum write property requires a fresh central-side
+            // GATT cache. Keep the standard and legacy fixture addresses stable.
+            if (isQuantum)
+                identity += "|qbb";
+#endif
             uint8_t digest[32];
             if (mbedtls_sha256(reinterpret_cast<const uint8_t*>(identity.data()), identity.size(), digest, 0) != 0)
                 return fail(error, "Cannot derive BLE board address");
@@ -141,6 +177,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             if (!_server)
                 return fail(error, "Cannot create Bluetooth service");
             _server->setCallbacks(this, false);
+            ble_npl_event_init(&_expiryEvent, expiryEvent, this);
             _advertising = NimBLEDevice::getAdvertising();
         }
         if (!_gattReady) {
@@ -159,7 +196,8 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             if (!_tx || !rx)
                 return fail(error, "Cannot create Bluetooth UART characteristics");
             rx->setCallbacks(this);
-            service->start();
+            if (!configureQuantumService())
+                return fail(error, "Cannot create Quantum Bluetooth service");
             if (!_server->start())
                 return fail(error, "Cannot start Bluetooth service");
             _gattReady = true;
@@ -168,6 +206,14 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             Lock lock(_mutex);
             _boards = std::move(proposed);
             _boardCount = boards.size();
+            _controllers = {};
+            _hasQuantum = false;
+            for (size_t index = 0; index < _boardCount; ++index) {
+                if (_boards[index].family == "quantum") {
+                    _controllers[index].setValidDiodes(diodesByBoard[index]);
+                    _hasQuantum = true;
+                }
+            }
             resetConnectionsLocked();
             _pending.fill(false);
             _writes.fill(0);
@@ -237,6 +283,14 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             }
             return;
         }
+        // Serialize expiry with GATT callbacks so a recycled connection handle
+        // can never receive a notification intended for a previous peer.
+        if (_hasQuantum && !_expiryQueued.exchange(true))
+            ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &_expiryEvent);
+        // A full host can refuse new connectable advertisements. Leave all
+        // current links writable and restore missing sets when a slot opens.
+        if (_server->getConnectedCount() >= _connections.size())
+            return;
         for (size_t index = 0; index < _boardCount; ++index) {
             // Query the host, not NimBLE's cached isActive flags, which survive
             // host reset incorrectly in 2.5.2. Reconfigure missing controller data.
@@ -369,9 +423,9 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
                     handles[handleCount++] = connection.handle;
                     releaseConnectionLocked(connection);
                 }
-                // A parsed payload not yet delivered to the display must not
-                // repaint after the targeted transport generation was dropped.
-                _pending[index] = false;
+                // Quantum commits the merged roster independently of its writers.
+                if (_boards[index].family != "quantum")
+                    _pending[index] = false;
             }
         }
         if (!found)
@@ -473,7 +527,9 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
     }
 
   private:
-    static constexpr size_t MAX_BOARDS = 3;
+    static constexpr size_t MAX_BOARDS = 4;
+    // A four-player roster must fit a single notification, including ATT headers.
+    static constexpr size_t MIN_QUANTUM_MTU = 3 + 4 + 4 * 37;
     static constexpr size_t MAX_WRITE_BYTES = 512;
     static constexpr size_t MAX_COMMANDS = 1024;
     static constexpr size_t MAX_MOON_BYTES = 2048;
@@ -483,6 +539,8 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
     static constexpr const char* RX_UUID = "6E400002-B5A3-F393-E0A9-E50E24DCCA9E";
     static constexpr const char* TX_UUID = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E";
     static constexpr const char* AURORA_UUID = "4488B571-7806-4DF6-BCFF-A2897E4953FF";
+
+    static constexpr const char* QUANTUM_UUID = "fff0";
 
     struct Lock {
         explicit Lock(SemaphoreHandle_t mutex) : mutex(mutex) { xSemaphoreTake(mutex, portMAX_DELAY); }
@@ -494,6 +552,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
         NimBLEAddress address{};
         int angle = 0;
         int rows = 18;
+        uint8_t model = 0;
     };
     enum class MoonStage { Idle, Config, Hash, Payload };
     struct Connection {
@@ -501,6 +560,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
         size_t boardIndex = MAX_BOARDS;
         uint64_t generation = 0;
         bool authDropAccepted = false;
+        bool subscribed = false;
         AuroraProtocol aurora;
         MoonBoardProtocol moon;
         std::vector<uint8_t> frame;
@@ -536,6 +596,14 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
     AuthDropRequest _authDrop;
     NimBLEServer* _server = nullptr;
     NimBLECharacteristic* _tx = nullptr;
+    NimBLECharacteristic* _notify = nullptr;
+    NimBLECharacteristic* _write = nullptr;
+    NimBLECharacteristic* _state = nullptr;
+    NimBLECharacteristic* _metadata = nullptr;
+    std::array<quantum::Controller, MAX_BOARDS> _controllers{};
+    bool _hasQuantum = false;
+    ble_npl_event _expiryEvent{};
+    std::atomic<bool> _expiryQueued{false};
     NimBLEExtAdvertising* _advertising = nullptr;
     std::array<Board, MAX_BOARDS> _boards{};
     std::array<Connection, MAX_BOARDS> _connections{};
@@ -641,7 +709,8 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
                 if (connection.handle == handle && connection.generation == generation) {
                     connection.authDropAccepted = true;
                     connection.clearParser();
-                    _pending[connection.boardIndex] = false;
+                    if (_boards[connection.boardIndex].family != "quantum")
+                        _pending[connection.boardIndex] = false;
                     break;
                 }
             }
@@ -703,9 +772,10 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
     // Stock Kilter and Tension controllers keep advertising and drop the
     // earlier phone when another one connects. Current MoonBoard boxes accept
     // several phones at once, so a MoonBoard keeps concurrent links unless a
-    // QA run owns the fixture, which makes every board last-connection-wins.
+    // QA run owns the fixture. Quantum always allows concurrent players.
     bool lastConnectionWinsLocked(size_t boardIndex) const {
-        return _boards[boardIndex].family != "moonboard" || _qaRunId.length() != 0;
+        const String& family = _boards[boardIndex].family;
+        return family != "quantum" && (family != "moonboard" || _qaRunId.length() != 0);
     }
 
     bool configureAll() {
@@ -720,7 +790,9 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             advertisement.setScannable(true);
             advertisement.setAddress(_boards[index].address);
             advertisement.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
-            advertisement.addServiceUUID(_boards[index].family == "moonboard" ? NUS_UUID : AURORA_UUID);
+            advertisement.addServiceUUID(_boards[index].family == "quantum"     ? QUANTUM_UUID
+                                         : _boards[index].family == "moonboard" ? NUS_UUID
+                                                                                : AURORA_UUID);
             NimBLEExtAdvertisement scanResponse;
             scanResponse.setName(_boards[index].name.c_str());
             if (!_advertising->setInstanceData(index, advertisement) ||
@@ -756,6 +828,7 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
                         if (connection.handle != BLE_HS_CONN_HANDLE_NONE)
                             continue;
                         connection.clearParser();
+                        connection.subscribed = false;
                         connection.handle = info.getConnHandle();
                         connection.boardIndex = index;
                         connection.generation = ++_connectionSequence;
@@ -785,10 +858,192 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
         }
     }
 
+    bool configureQuantumService() {
+        NimBLEService* service = _server->getServiceByUUID(QUANTUM_UUID);
+        if (!service)
+            service = _server->createService(QUANTUM_UUID);
+        if (!service)
+            return false;
+        auto configure = [&](const char* uuid, uint32_t properties) {
+            auto* characteristic = service->getCharacteristic(uuid);
+            if (!characteristic)
+                characteristic = service->createCharacteristic(uuid, properties);
+            if (characteristic)
+                characteristic->setCallbacks(this);
+            return characteristic;
+        };
+        _notify = configure("fff1", NIMBLE_PROPERTY::NOTIFY);
+#ifdef GYM_FIXTURE_QUANTUM_QBB
+        _write = configure("fff2", NIMBLE_PROPERTY::WRITE_NR);
+#else
+        _write = configure("fff2", NIMBLE_PROPERTY::WRITE);
+#endif
+        _state = configure("fff4", NIMBLE_PROPERTY::READ);
+        _metadata = configure("fff5", NIMBLE_PROPERTY::READ);
+        if (!_notify || !_write || !_state || !_metadata)
+            return false;
+        return true;
+    }
+
+    Connection* quantumConnectionLocked(uint16_t handle) {
+        if (!_accepting.load())
+            return nullptr;
+        for (auto& peer : _connections) {
+            if (peer.handle == handle && !peer.authDropAccepted && peer.boardIndex < _boardCount &&
+                _boards[peer.boardIndex].family == "quantum")
+                return &peer;
+        }
+        return nullptr;
+    }
+
+    void onSubscribe(NimBLECharacteristic* characteristic, NimBLEConnInfo& info, uint16_t subscription) override {
+        if (characteristic != _notify)
+            return;
+        Lock lock(_mutex);
+        if (auto* peer = quantumConnectionLocked(info.getConnHandle()))
+            peer->subscribed = (subscription & 1) != 0;
+    }
+
+    // Every read sets a fresh value, including empty results for foreign identities.
+    void onRead(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override {
+        std::vector<uint8_t> bytes;
+        Delivery expiry;
+        {
+            Lock lock(_mutex);
+            if (auto* peer = quantumConnectionLocked(info.getConnHandle())) {
+                const size_t index = peer->boardIndex;
+                if (characteristic == _metadata) {
+                    const auto metadata = quantum::metadata(_boards[index].model);
+                    bytes.assign(metadata.begin(), metadata.end());
+                } else if (characteristic == _state) {
+                    const uint32_t now = millis();
+                    expiry = quantumReplyLocked(index, _controllers[index].expire(now), nullptr);
+                    bytes = _controllers[index].roster(now);
+                }
+            }
+        }
+        // NimBLE caches long-read continuations across centrals. Require a
+        // full roster to fit before exposing the controller during setup.
+        if (ble_att_mtu(info.getConnHandle()) < MIN_QUANTUM_MTU)
+            bytes.clear();
+        characteristic->setValue(bytes);
+        deliver(expiry);
+    }
+
+    void publishQuantumLocked(size_t index, const Connection* sender) {
+        const auto& controller = _controllers[index];
+        auto& update = _updates[index];
+        update = {};
+        update.boardIndex = index;
+        update.sequence = ++_sequence;
+        update.angle = _boards[index].angle;
+        if (sender) {
+            update.connectionHandle = sender->handle;
+            update.connectionGeneration = sender->generation;
+        }
+        auto paint = [&](uint32_t color, const std::vector<uint16_t>& diodes) {
+            for (uint16_t position : diodes)
+                update.commands.push_back({position, static_cast<uint8_t>(color >> 16),
+                                           static_cast<uint8_t>(color >> 8), static_cast<uint8_t>(color)});
+        };
+        for (const auto& layer : controller.layers()) {
+            update.layerColors.push_back(layer.color);
+            update.layerDiodes.push_back(layer.diodes);
+            paint(layer.color, layer.diodes);
+        }
+        if (controller.wallLit())
+            paint(controller.wallColor(), controller.validDiodes());
+        _pending[index] = true;
+        ++_completed[index];
+    }
+
+    struct Delivery {
+        std::vector<uint8_t> bytes;
+        quantum::Bytes roster;
+        std::vector<uint16_t> handles;
+    };
+
+    Delivery quantumReplyLocked(size_t index, quantum::Reply reply, const Connection* sender) {
+        if (reply.rejected)
+            ++_rejected[index];
+        if (reply.changed)
+            publishQuantumLocked(index, sender);
+        Delivery delivery;
+        if (!reply.bytes.empty()) {
+            delivery.bytes = std::move(reply.bytes);
+            // The app publishes roster frames, not individual removal events.
+            // Preserve the event and release the colour on all subscribed phones.
+            delivery.roster = std::move(reply.followupRoster);
+            for (const auto& peer : _connections) {
+                if (peer.boardIndex == index && peer.subscribed && !peer.authDropAccepted &&
+                    (reply.changed || sender == &peer))
+                    delivery.handles.push_back(peer.handle);
+            }
+        }
+        return delivery;
+    }
+
+    // Only called on the NimBLE host task, outside the coordinator mutex.
+    void deliver(const Delivery& delivery) {
+        for (const uint16_t handle : delivery.handles) {
+            if (delivery.bytes.size() + 3 <= ble_att_mtu(handle))
+                _notify->notify(delivery.bytes.data(), delivery.bytes.size(), handle);
+            if (!delivery.roster.empty() && delivery.roster.size() + 3 <= ble_att_mtu(handle))
+                _notify->notify(delivery.roster.data(), delivery.roster.size(), handle);
+        }
+    }
+
+    void writeQuantum(uint16_t handle, const uint8_t* bytes, size_t size) {
+        Delivery expiry, result;
+        {
+            Lock lock(_mutex);
+            auto* peer = quantumConnectionLocked(handle);
+            if (!peer)
+                return;
+            const size_t index = peer->boardIndex;
+            const uint32_t now = millis();
+            ++_writes[index];
+            expiry = quantumReplyLocked(index, _controllers[index].expire(now), nullptr);
+            if (ble_att_mtu(handle) < MIN_QUANTUM_MTU) {
+                const uint8_t failed = size > 1 ? bytes[1] : 0;
+                result = quantumReplyLocked(index, {{1, static_cast<uint8_t>(failed | 0x80), 1}, false, true}, peer);
+            } else {
+                result = quantumReplyLocked(index, _controllers[index].write(bytes, size, now), peer);
+            }
+        }
+        deliver(expiry);
+        deliver(result);
+    }
+
+    static void expiryEvent(ble_npl_event* event) {
+        auto* fixture = static_cast<FixtureBle*>(ble_npl_event_get_arg(event));
+        fixture->expireQuantum();
+        fixture->_expiryQueued.store(false);
+    }
+
+    void expireQuantum() {
+        for (size_t index = 0; index < MAX_BOARDS; ++index) {
+            Delivery result;
+            {
+                Lock lock(_mutex);
+                if (!_accepting.load() || index >= _boardCount)
+                    return;
+                if (_boards[index].family != "quantum")
+                    continue;
+                result = quantumReplyLocked(index, _controllers[index].expire(millis()), nullptr);
+            }
+            deliver(result);
+        }
+    }
+
     void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override {
         if (!_accepting.load())
             return;
         const auto payload = characteristic->getValue();
+        if (characteristic == _write) {
+            writeQuantum(info.getConnHandle(), payload.data(), payload.size());
+            return;
+        }
         Lock lock(_mutex);
         if (!_accepting.load())
             return;
@@ -796,6 +1051,8 @@ class FixtureBle : private NimBLEServerCallbacks, private NimBLECharacteristicCa
             if (connection.handle != info.getConnHandle() || connection.boardIndex >= _boardCount ||
                 connection.authDropAccepted)
                 continue;
+            if (_boards[connection.boardIndex].family == "quantum")
+                return;
             ++_writes[connection.boardIndex];
             if (payload.size() == 0)
                 return;

@@ -46,9 +46,13 @@ export type PendingConsentDecision = { record: ConsentRecord; basedOnDecidedAt: 
  * docs/analytics/analytics-consent.md.
  */
 export function parsePendingConsentDecision(candidate: unknown): PendingConsentDecision | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const pendingDecision = candidate as Record<string, unknown>;
-  if (typeof pendingDecision.record !== 'object' || pendingDecision.record === null) return null;
+  if (typeof pendingDecision.record !== 'object' || pendingDecision.record === null) {
+    return null;
+  }
   const record = pendingDecision.record as Record<string, unknown>;
   if (
     !isAnalyticsConsentChoice(record.analytics) ||
@@ -60,12 +64,17 @@ export function parsePendingConsentDecision(candidate: unknown): PendingConsentD
     !Number.isFinite(Date.parse(record.decidedAt)) ||
     // Only an explicit answer is ever pending; a region default must never reach the account.
     (record.basis !== undefined && record.basis !== 'explicit')
-  )
+  ) {
     return null;
+  }
   const stamp = pendingDecision.basedOnDecidedAt;
-  if (stamp !== null && (typeof stamp !== 'string' || !Number.isFinite(Date.parse(stamp)))) return null;
+  if (stamp !== null && (typeof stamp !== 'string' || !Number.isFinite(Date.parse(stamp)))) {
+    return null;
+  }
   // A garbled marker could turn a recovered write unconditional: reject it.
-  if (pendingDecision.conditional !== undefined && pendingDecision.conditional !== true) return null;
+  if (pendingDecision.conditional !== undefined && pendingDecision.conditional !== true) {
+    return null;
+  }
   return {
     record: {
       analytics: record.analytics,
@@ -189,10 +198,14 @@ export function mergeAccountConsent(
     }
     const resolved = resolveConsent(currentLocal, currentServer);
     // Account denial wins (merge rule 2); otherwise the device keeps its own answer.
-    if (resolved !== currentLocal && resolved !== null) return { record: accountCopy(resolved, accountId), push: null };
+    if (resolved !== currentLocal && resolved !== null) {
+      return { record: accountCopy(resolved, accountId), push: null };
+    }
     return { record: currentLocal, push: null };
   }
-  if (currentServer === null) return { record: null, push: null };
+  if (currentServer === null) {
+    return { record: null, push: null };
+  }
   if (currentServer.analytics === 'granted' && currentLocal?.analytics === 'denied') {
     return { record: currentLocal, push: null };
   }
@@ -242,7 +255,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
       if (!pendingLoaded) {
         const loadRevision = revision;
         const stored = parsePendingConsentDecision(await options.loadPendingDecision?.(identity));
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         if (loadRevision === revision && !pending && stored) {
           const local = snapshot.record;
           // Browser cookies round to seconds. A denial in the same second is
@@ -260,7 +275,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
             // read, mergeAccountConsent writes it only if it is this account's
             // unconfirmed decision and the account has not moved on since.
             await persistPending(identity, null);
-            if (!isCurrent()) return;
+            if (!isCurrent()) {
+              return;
+            }
           } else {
             pending = stored;
             // unconfirmedDecision rebuilds the record field by field and binds it
@@ -279,10 +296,16 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
         const readRevision = revision;
         if (decision) {
           await persistPending(identity, decision);
-          if (!isCurrent()) return;
-          if (pending !== decision) continue;
+          if (!isCurrent()) {
+            return;
+          }
+          if (pending !== decision) {
+            continue;
+          }
           const result = await options.writeAccountConsent(identity, syncInput(decision));
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           serverRecord = result;
           if (pending !== decision) {
             // A newer explicit Allow follows our own in-flight withdrawal.
@@ -319,13 +342,19 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
           publish({ record, pending: false, accountResolved: true });
           persistRecord(record);
           await persistPending(identity, null);
-          if (pending) continue;
+          if (pending) {
+            continue;
+          }
           return;
         }
         const result = await options.readAccountConsent(identity);
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         serverRecord = result;
-        if (readRevision !== revision || pending) continue;
+        if (readRevision !== revision || pending) {
+          continue;
+        }
         const merged = mergeAccountConsent(snapshot.record, result, identity);
         publish({ record: merged.record, accountResolved: true });
         persistRecord(merged.record);
@@ -339,17 +368,25 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
         return;
       }
     } catch (error) {
-      if (isCurrent()) report(error);
+      if (isCurrent()) {
+        report(error);
+      }
     }
   }
   function sync(): Promise<void> {
-    if (!accountId) return Promise.resolve();
-    if (running) return running;
+    if (!accountId) {
+      return Promise.resolve();
+    }
+    if (running) {
+      return running;
+    }
     const identity = accountId;
     const requestEpoch = epoch;
     publish({ syncing: true });
     const operation = synchronize(identity, requestEpoch).finally(() => {
-      if (requestEpoch !== epoch) return;
+      if (requestEpoch !== epoch) {
+        return;
+      }
       running = null;
       publish({ syncing: false });
     });
@@ -366,7 +403,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
       };
     },
     setAccount(identity: string | null) {
-      if (identity === accountId) return;
+      if (identity === accountId) {
+        return;
+      }
       accountId = identity;
       epoch += 1;
       revision += 1;
@@ -398,7 +437,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
       explicitPendingGrant = analytics === 'granted' ? pending : null;
       publish({ record, pending: pending !== null });
       persistRecord(record);
-      if (!accountId) return;
+      if (!accountId) {
+        return;
+      }
       const identity = accountId;
       const decision = pending;
       // Persist before attempting the network so an offline withdrawal survives restart.
@@ -412,8 +453,9 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
     replaceLocalRecord(record: DeviceConsentRecord | null) {
       // A denial from the shared browser cookie beats an older in-flight grant too.
       if (pending) {
-        if (!isCurrentConsentRecord(record) || record.analytics !== 'denied' || pending.record.analytics === 'denied')
+        if (!isCurrentConsentRecord(record) || record.analytics !== 'denied' || pending.record.analytics === 'denied') {
           return;
+        }
         revision += 1;
         // Only this account's own unconfirmed decision is written to it. A
         // denial from the shared cookie, another sign-in, or a copy adopted
@@ -433,14 +475,18 @@ export function createConsentSyncCoordinator(options: ConsentSyncOptions) {
         }
         return;
       }
-      if (isSameConsentRecord(snapshot.record, record)) return;
+      if (isSameConsentRecord(snapshot.record, record)) {
+        return;
+      }
       revision += 1;
       // The device cookie is shared across accounts and carries no account id.
       // Only a fresh account read can authorize an external grant for this user.
       const requiresAccountRead =
         accountId !== null && isCurrentConsentRecord(record) && record.analytics === 'granted';
       publish({ record, accountResolved: requiresAccountRead ? false : snapshot.accountResolved });
-      if (requiresAccountRead) void sync();
+      if (requiresAccountRead) {
+        void sync();
+      }
     },
   };
 }

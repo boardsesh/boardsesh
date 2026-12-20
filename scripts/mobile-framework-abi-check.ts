@@ -101,7 +101,9 @@ export function parseNmOutput(nmOutput: string): SymbolTable {
 
   for (const rawLine of nmOutput.split('\n')) {
     const line = rawLine.trimEnd();
-    if (line.trim() === '') continue;
+    if (line.trim() === '') {
+      continue;
+    }
 
     // Strip the trailing source-library clause before tokenizing, so a symbol
     // name can never be confused with it.
@@ -109,7 +111,9 @@ export function parseNmOutput(nmOutput: string): SymbolTable {
     const body = fromClause ? line.slice(0, line.length - fromClause[0].length) : line;
 
     const tokens = body.trim().split(/\s+/);
-    if (tokens.length < 2) continue;
+    if (tokens.length < 2) {
+      continue;
+    }
 
     const name = tokens[tokens.length - 1];
     const descriptor = tokens.slice(0, -1).join(' ');
@@ -128,9 +132,15 @@ export function parseNmOutput(nmOutput: string): SymbolTable {
 
     // `non-external` and `private external` both contain the token `external`,
     // and neither is bindable from another image.
-    if (/(?:^|\s)non-external(?:\s|$)/.test(descriptor)) continue;
-    if (/(?:^|\s)private external(?:\s|$)/.test(descriptor)) continue;
-    if (/(?:^|\s)external(?:\s|$)/.test(descriptor)) defined.add(name);
+    if (/(?:^|\s)non-external(?:\s|$)/.test(descriptor)) {
+      continue;
+    }
+    if (/(?:^|\s)private external(?:\s|$)/.test(descriptor)) {
+      continue;
+    }
+    if (/(?:^|\s)external(?:\s|$)/.test(descriptor)) {
+      defined.add(name);
+    }
   }
 
   return { defined, imports };
@@ -163,26 +173,42 @@ export function findAbiBreaks(
   const inspected = new Set<SymbolTable>();
 
   for (const [client, table] of tables) {
-    if (inspected.has(table)) continue;
+    if (inspected.has(table)) {
+      continue;
+    }
     inspected.add(table);
 
     for (const imported of table.imports) {
-      if (imported.weak) continue;
-      if (imported.fromLibrary === null) continue;
+      if (imported.weak) {
+        continue;
+      }
+      if (imported.fromLibrary === null) {
+        continue;
+      }
 
       const provider = tables.get(imported.fromLibrary);
       // Not embedded in this app — a system dylib. Out of scope by design.
-      if (provider === undefined) continue;
+      if (provider === undefined) {
+        continue;
+      }
 
       checkedEdges += 1;
-      if (provider.defined.has(imported.name)) continue;
-      if (allowed.has(imported.name)) continue;
+      if (provider.defined.has(imported.name)) {
+        continue;
+      }
+      if (allowed.has(imported.name)) {
+        continue;
+      }
 
       const definedElsewhere: string[] = [];
       const reported = new Set<SymbolTable>();
       for (const [name, other] of tables) {
-        if (name === imported.fromLibrary || reported.has(other)) continue;
-        if (!other.defined.has(imported.name)) continue;
+        if (name === imported.fromLibrary || reported.has(other)) {
+          continue;
+        }
+        if (!other.defined.has(imported.name)) {
+          continue;
+        }
         reported.add(other);
         definedElsewhere.push(name);
       }
@@ -219,16 +245,22 @@ export function listAppBinaries(appPath: string): Map<string, string> {
   const binaries = new Map<string, string>();
 
   const executable = join(appPath, basename(appPath).replace(/\.app$/, ''));
-  if (existsSync(executable)) binaries.set(basename(executable), executable);
+  if (existsSync(executable)) {
+    binaries.set(basename(executable), executable);
+  }
 
   const frameworksDir = join(appPath, 'Frameworks');
-  if (!existsSync(frameworksDir)) return binaries;
+  if (!existsSync(frameworksDir)) {
+    return binaries;
+  }
 
   for (const entry of readdirSync(frameworksDir)) {
     const entryPath = join(frameworksDir, entry);
     if (entry.endsWith('.framework')) {
       const frameworkBinary = join(entryPath, entry.replace(/\.framework$/, ''));
-      if (existsSync(frameworkBinary)) binaries.set(basename(frameworkBinary), frameworkBinary);
+      if (existsSync(frameworkBinary)) {
+        binaries.set(basename(frameworkBinary), frameworkBinary);
+      }
       continue;
     }
     if (entry.endsWith('.dylib') && statSync(entryPath).isFile()) {
@@ -254,7 +286,9 @@ export const nmInspector: MachOInspector = {
 
 function parseAppArg(argv: readonly string[]): string | null {
   const index = argv.indexOf('--app');
-  if (index !== -1 && index + 1 < argv.length) return argv[index + 1];
+  if (index !== -1 && index + 1 < argv.length) {
+    return argv[index + 1];
+  }
   const inline = argv.find((arg) => arg.startsWith('--app='));
   return inline ? inline.slice('--app='.length) : null;
 }

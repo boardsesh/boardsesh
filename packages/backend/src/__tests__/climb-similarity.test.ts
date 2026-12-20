@@ -48,7 +48,9 @@ function getRenderedSimilarityQuery(): { sql: string; params: unknown[] } {
   const queryCall = mockTransactionDb.execute.mock.calls.find(
     ([statement]) => !SERIAL_PLAN_GUARD.test(renderStatement(statement)),
   );
-  if (!queryCall) throw new Error('Expected the similarity query to execute');
+  if (!queryCall) {
+    throw new Error('Expected the similarity query to execute');
+  }
   return dialect.sqlToQuery(queryCall[0] as SQL);
 }
 

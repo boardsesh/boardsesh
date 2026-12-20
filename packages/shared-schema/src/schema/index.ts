@@ -1,3 +1,4 @@
+import { instagramArtworkTypeDefs } from './instagram-artwork';
 import { adminBoardsTypeDefs } from './admin-boards';
 import { privacyTypeDefs } from './privacy';
 import { scalarTypeDefs } from './scalars';
@@ -10,15 +11,19 @@ import { favoritesTypeDefs } from './favorites';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
 import { profileStatsTypeDefs } from './profile-stats';
+import { profileSummaryTypeDefs } from './profile-summary';
+import { profileBenchmarksTypeDefs } from './profile-benchmarks';
 import { playlistsTypeDefs } from './playlists';
 import { boardEntitiesTypeDefs } from './board-entities';
 import { gymsTypeDefs } from './gyms';
 import { gymKiosksTypeDefs } from './gym-kiosks';
 import { gymActivityStatsTypeDefs } from './gym-activity-stats';
+import { setterSitemapTypeDefs } from './setter-sitemap';
 import { notificationsTypeDefs } from './notifications';
 import { proposalsTypeDefs } from './proposals';
 import { socialTypeDefs } from './social';
 import { newClimbFeedTypeDefs } from './new-climb-feed';
+import { publicClimbRelatedContentTypeDefs } from './public-climb-related-content';
 import { queriesTypeDefs } from './queries';
 import { mutationsTypeDefs } from './mutations';
 import { subscriptionsTypeDefs } from './subscriptions';
@@ -49,8 +54,14 @@ import { connectedAppsTypeDefs } from './connected-apps';
 import { appleAdsAttributionTypeDefs } from './apple-ads-attribution';
 import { releaseContextTypeDefs } from './release-context';
 import { cncPacksTypeDefs } from './cnc-packs';
+import { offlineWriteDeliveryTypeDefs } from './offline-write-delivery';
+import { directoryReportsTypeDefs } from './directory-reports';
+import { newBenchmarksTypeDefs } from './new-benchmarks';
+import { logbookImportTypeDefs } from './logbook-import';
+import { logbookSessionsTypeDefs } from './logbook-sessions';
 
 export const typeDefs = [
+  offlineWriteDeliveryTypeDefs,
   adminBoardsTypeDefs,
   releaseContextTypeDefs,
   appleAdsAttributionTypeDefs,
@@ -65,15 +76,20 @@ export const typeDefs = [
   ticksTypeDefs,
   activityFeedTypeDefs,
   profileStatsTypeDefs,
+  profileSummaryTypeDefs,
+  instagramArtworkTypeDefs,
+  profileBenchmarksTypeDefs,
   playlistsTypeDefs,
   boardEntitiesTypeDefs,
   gymsTypeDefs,
   gymKiosksTypeDefs,
   gymActivityStatsTypeDefs,
+  setterSitemapTypeDefs,
   notificationsTypeDefs,
   proposalsTypeDefs,
   socialTypeDefs,
   newClimbFeedTypeDefs,
+  publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
@@ -104,4 +120,8 @@ export const typeDefs = [
   partnerWebhooksTypeDefs,
   appWorkoutsTypeDefs,
   connectedAppsTypeDefs,
+  directoryReportsTypeDefs,
+  newBenchmarksTypeDefs,
+  logbookImportTypeDefs,
+  logbookSessionsTypeDefs,
 ];

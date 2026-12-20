@@ -19,10 +19,10 @@ vi.mock('../../../src/components/PressableSurface', async () => {
 // ⋯ and the hold), so this suite pins what the menu offers where, what each row
 // does, and the fact that a picker opened mid-session must still switch boards
 // when the identity lookup fails.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
-import type { UserBoard } from '@boardsesh/shared-schema';
+import type { FriendBoard, FriendBoardAccess, UserBoard } from '@boardsesh/shared-schema';
 import type {
   BoardCardMenuAction,
   BoardCardMenuCapabilities,
@@ -34,7 +34,19 @@ type Children = { children?: ReactNode };
 type ButtonProps = { title: string; onPress?: () => void };
 type CarouselItem = Pick<
   DiscoveryBoardItem,
-  'key' | 'title' | 'isActive' | 'isViewerOwner' | 'isPinned' | 'offlineState' | 'sprayImport'
+  | 'key'
+  | 'title'
+  | 'isActive'
+  | 'isViewerOwner'
+  | 'isPinned'
+  | 'offlineState'
+  | 'sprayImport'
+  | 'accessLocked'
+  | 'badge'
+  | 'canEdit'
+  | 'canDelete'
+  | 'canRemoveFromGym'
+  | 'gymName'
 >;
 type CarouselProps = {
   items: CarouselItem[];
@@ -50,6 +62,9 @@ const clearActiveBoardMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefine
 const clearSessionMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const deleteBoardMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const unfollowBoardMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+const linkBoardToGymMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+const detachBoardFromGymMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+const setActiveBoardIfCurrentMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const pinBoardMock = vi.hoisted(() => vi.fn());
 // The screen passes usePinBoard an onPinError callback; capturing it is how the
 // rollback-on-failure path gets exercised without a real mutation.
@@ -66,8 +81,19 @@ type DetailProps = {
   visible: boolean;
   onClose: () => void;
   onSetActive: (board: UserBoard) => void;
+  onReviewReports?: (board: UserBoard) => void;
+  relistGym?: { uuid: string; name: string | null } | null;
 };
 const detailProps = vi.hoisted(() => ({ last: null as DetailProps | null }));
+// The review sheet the picker hosts: the board it shows and its action hand-off.
+type ReviewProps = {
+  board: UserBoard;
+  onClose: () => void;
+  onAction: (action: 'fix' | 'remove' | 'delete', board: UserBoard) => void;
+};
+const reviewProps = vi.hoisted(() => ({ last: null as ReviewProps | null }));
+// Every read of the board a deep link names: its uuid and options.
+const boardReads = vi.hoisted(() => [] as { boardUuid: string | null; options?: { staleTime?: number } }[]);
 // The last props each carousel was handed, keyed by its first item, so Your
 // boards and Near you can be told apart when both render.
 const carouselProps = vi.hoisted(() => ({
@@ -120,6 +146,14 @@ const state = vi.hoisted(() => ({
   myBoardsInputs: [] as unknown[],
   gymRosters: {} as Record<string, unknown[]>,
   locationStatus: 'idle' as string,
+  // A deep link into the picker (`board`, `details`, `review`, `relistGym*`),
+  // the read of the board it names, and the flag it is gated on.
+  linkParams: {} as Record<string, string>,
+  linkedQuery: { data: undefined as UserBoard | null | undefined, isFetching: false },
+  directoryReports: false,
+  flagsResolved: true,
+  /** `add-board-wizard`. */
+  wizard: false,
 }));
 
 const board = (overrides: Partial<UserBoard> & { uuid: string; name: string }): UserBoard =>
@@ -174,7 +208,7 @@ vi.mock('../../../src/lib/spray/use-spray-import-progress', () => ({
 
 vi.mock('expo-router', () => ({
   useRouter: () => routerMock,
-  useLocalSearchParams: () => ({ source: state.source }),
+  useLocalSearchParams: () => ({ source: state.source, ...state.linkParams }),
   useIsFocused: () => true,
   useNavigation: () => navigationMock,
 }));
@@ -210,13 +244,18 @@ vi.mock('../../../src/components/board-discovery/AddBoardMenu', () => ({
       ),
     ),
 }));
+// With the add-a-board wizard on, the + is one button.
+vi.mock('../../../src/components/board-discovery/AddBoardButton', () => ({
+  AddBoardButton: ({ onPress }: { onPress: () => void }) =>
+    createElement('button', { type: 'button', onClick: onPress }, 'add wizard'),
+}));
 vi.mock('../../../src/components/board-discovery/DiscoveryBoardArt', () => ({ DiscoveryBoardArt: () => null }));
 vi.mock('../../../src/components/board-discovery/NearbyReservedSlot', () => ({
   NearbyReservedSlot: ({ searching, children }: { searching: boolean; children?: ReactNode }) =>
     searching ? createElement('div', { 'data-testid': 'near-you-placeholder' }) : children,
 }));
-vi.mock('../../../src/components/board-discovery/NearbyLocationBanner', () => ({
-  NearbyLocationBanner: ({ permission }: { permission: string }) =>
+vi.mock('../../../src/components/location/LocationAskCard', () => ({
+  LocationAskCard: ({ permission }: { permission: string }) =>
     createElement('div', { 'data-testid': 'location-banner', 'data-permission': permission }),
 }));
 const clearPendingRecognitionMock = vi.hoisted(() => vi.fn());
@@ -229,7 +268,9 @@ vi.mock('../../../src/lib/boards/pending-board-recognition', () => ({
 /** Renders whatever the screen last put in the header's trailing slot. */
 function renderHeaderPlus() {
   const options = navigationMock.setOptions.mock.calls.at(-1)?.[0] as { headerRight?: () => ReactElement } | undefined;
-  if (options?.headerRight) render(options.headerRight());
+  if (options?.headerRight) {
+    render(options.headerRight());
+  }
 }
 
 vi.mock('react-i18next', () => ({
@@ -268,7 +309,21 @@ vi.mock('@boardsesh/offline-sync', () => ({
     `${input.boardType}:${input.layoutId}:${input.sizeId}`,
 }));
 
+// Friends' boards: its sheet's graph is native, and its query is its own module.
+const friendsShelfState = vi.hoisted(() => ({ data: undefined as unknown }));
+const friendBoardPressMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/lib/boards/use-friend-board-action', () => ({
+  useFriendBoardAction: () => ({ onPress: friendBoardPressMock, sheet: null }),
+}));
+vi.mock('../../../src/lib/graphql/hooks/use-friends-boards', () => ({
+  useFriendsBoardsShelf: () => ({ data: friendsShelfState.data }),
+}));
+
 vi.mock('../../../src/lib/graphql/hooks', () => ({
+  useBoard: (boardUuid: string | null, options?: { staleTime?: number }) => {
+    boardReads.push({ boardUuid, options });
+    return boardUuid ? state.linkedQuery : { data: undefined, isFetching: false };
+  },
   useGymBoards: (gymUuid: string | null) => {
     gymBoardsArgs.last = gymUuid;
     return { data: gymUuid ? state.gymRosters[gymUuid] : undefined };
@@ -298,6 +353,8 @@ vi.mock('../../../src/lib/graphql/hooks', () => ({
     isPending: state.unfollowPending !== null,
     variables: state.unfollowPending ?? undefined,
   }),
+  useLinkBoardToGym: () => ({ mutateAsync: linkBoardToGymMock }),
+  useDetachBoardFromGym: () => ({ mutateAsync: detachBoardFromGymMock }),
   usePinBoard: (options?: { onPinError?: (boardUuid: string, error: unknown) => void }) => {
     pinBoardOptions.last = options ?? null;
     return { mutate: pinBoardMock };
@@ -308,6 +365,7 @@ vi.mock('../../../src/lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: state.activeBoard }),
   useSetActiveBoard: () => setActiveBoardMock,
   useClearActiveBoardIfCurrentGeneration: () => clearActiveBoardMock,
+  useSetActiveBoardIfCurrentGeneration: () => setActiveBoardIfCurrentMock,
   getActiveBoardWriteGeneration: () => state.activeBoardGeneration,
 }));
 vi.mock('../../../src/hooks/use-current-user-id', () => ({
@@ -323,6 +381,7 @@ vi.mock('../../../src/lib/use-device-location', () => ({
     status: state.locationStatus,
     // Near you's cards are this suite's subject: location is allowed.
     permission: 'granted',
+    permissionChecked: true,
     coords: undefined,
     request: vi.fn(),
     requestIfAllowed: vi.fn(async () => {}),
@@ -371,9 +430,12 @@ vi.mock('../../../src/offline/use-confirm-board-download', () => ({
   useConfirmBoardDownload: () => ({ confirmAndDownload: confirmAndDownloadMock, armWithoutConfirm: vi.fn() }),
 }));
 vi.mock('../../../src/providers/feature-flags-provider', () => ({
+  useDirectoryReportsEnabled: () => state.directoryReports,
+  useFeatureFlagsResolved: () => state.flagsResolved,
   useFeatureFlag: () => false,
   useOfflineDownloadsEnabled: () => true,
   usePickerAutoScanEnabled: () => true,
+  useAddBoardWizardEnabled: () => state.wizard,
 }));
 vi.mock('../../../src/offline/use-downloaded-scope-keys', () => ({ useDownloadedScopeKeys: () => ({ data: [] }) }));
 vi.mock('../../../src/offline/use-offline-catalog-state', () => ({ useOfflineCatalogState: () => null }));
@@ -403,6 +465,15 @@ vi.mock('../../../src/components/ActivityIndicator', () => ({
 vi.mock('../../../src/components/board-discovery/FirstBoardChoice', () => ({ FirstBoardChoice: () => null }));
 // Captures the props rather than rendering a card, so the item flags and the
 // resolved per-card action are both assertable.
+vi.mock('../../../src/components/report-problem/use-report-problem', () => ({
+  useReportProblemHost: () => ({ openReport: vi.fn(), sheet: null }),
+}));
+vi.mock('../../../src/components/report-problem/ReportReviewSheet', () => ({
+  ReportReviewSheet: (props: ReviewProps) => {
+    reviewProps.last = props;
+    return null;
+  },
+}));
 vi.mock('../../../src/components/board-discovery/BoardDetailSheet', () => ({
   BoardDetailSheet: (props: DetailProps) => {
     detailProps.last = props;
@@ -464,7 +535,9 @@ vi.mock('../../../src/components/board-discovery/BoardCarousel', async () => {
   return {
     BoardCarousel: (props: CarouselProps) => {
       carouselProps.last = props;
-      if (props.items[0]) carouselProps.byFirstKey.set(props.items[0].key, props);
+      if (props.items[0]) {
+        carouselProps.byFirstKey.set(props.items[0].key, props);
+      }
       return createElement(
         'div',
         { 'data-testid': 'carousel' },
@@ -477,6 +550,10 @@ vi.mock('../../../src/components/board-discovery/BoardCarousel', async () => {
                     offlineState: item.offlineState,
                     isViewerOwner: item.isViewerOwner,
                     isImport: item.sprayImport != null,
+                    canEdit: item.canEdit,
+                    canDelete: item.canDelete,
+                    canRemoveFromGym: item.canRemoveFromGym,
+                    gymName: item.gymName,
                   },
                   props.menuCapabilities,
                 )
@@ -512,6 +589,13 @@ beforeEach(() => {
   carouselProps.last = null;
   carouselProps.byFirstKey.clear();
   detailProps.last = null;
+  reviewProps.last = null;
+  boardReads.length = 0;
+  state.linkParams = {};
+  state.linkedQuery = { data: undefined, isFetching: false };
+  state.directoryReports = false;
+  state.flagsResolved = true;
+  state.wizard = false;
   state.isAuthenticated = true;
   scanCtrl.phase = 'hidden';
   scanCtrl.rows = [];
@@ -586,6 +670,7 @@ describe('the card menu on Your boards', () => {
       canDownload: true,
       canOpenDetails: true,
       canManage: true,
+      canReport: false,
     });
     for (const action of ['climb_here', 'pin', 'details', 'edit', 'delete']) {
       expect(screen.getByRole('button', { name: `${action} Marco garage` })).toBeTruthy();
@@ -598,14 +683,22 @@ describe('the card menu on Your boards', () => {
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/boards/edit', params: { boardUuid: 'mine' } });
   });
 
-  // The gym-admin pin: canEdit is true on this board and it must NOT produce an
-  // edit row, because inside myBoards `canEdit && !isViewerOwner` is exactly the
-  // followed-board case.
-  it('offers unfollow, never edit or delete, on a board the viewer only follows', () => {
+  // The gym-admin case: the server says this followed board is editable (it is
+  // at a gym the viewer runs), so Edit follows `canEdit`, and the viewer keeps
+  // their one-tap "Remove from your boards". Delete stays off: it is a
+  // climber's board, and staff can't delete those.
+  it('offers edit by the server flag and unfollow, never delete, on a board the viewer only follows', () => {
+    render(createElement(BoardSelection));
+    expect(screen.getByRole('button', { name: 'unfollow High Point Orlando' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'edit High Point Orlando' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'delete High Point Orlando' })).toBeNull();
+  });
+
+  it('offers no edit on a followed board the server says the viewer cannot edit', () => {
+    state.myBoards = [myWall, { ...gymBoard, canEdit: false }];
     render(createElement(BoardSelection));
     expect(screen.getByRole('button', { name: 'unfollow High Point Orlando' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'edit High Point Orlando' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'delete High Point Orlando' })).toBeNull();
   });
 
   it('picks the board from Climb here, as a tap does', async () => {
@@ -927,8 +1020,12 @@ describe('deleting a board', () => {
     trackMock.mockClear();
 
     // The card itself, in both carousels it appears in, and its Climb here row.
-    for (const card of screen.getAllByRole('button', { name: 'Marco garage' })) fireEvent.click(card);
-    for (const row of screen.getAllByRole('button', { name: 'climb_here Marco garage' })) fireEvent.click(row);
+    for (const card of screen.getAllByRole('button', { name: 'Marco garage' })) {
+      fireEvent.click(card);
+    }
+    for (const row of screen.getAllByRole('button', { name: 'climb_here Marco garage' })) {
+      fireEvent.click(row);
+    }
     await Promise.resolve();
     expect(setActiveBoardMock).not.toHaveBeenCalled();
     expect(routerMock.dismissTo).not.toHaveBeenCalled();
@@ -1186,6 +1283,23 @@ describe('the empty state', () => {
     expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', { kind, surface: 'empty_state' });
   });
 
+  it("sends Set up a board to the wizard's step 1 with the wizard on, and the Spraywall straight to its wizard", () => {
+    state.wizard = true;
+    state.myBoards = [];
+    render(createElement(BoardSelection));
+
+    fireEvent.click(screen.getByRole('button', { name: 'mobile.addBoard.setUp' }));
+    expect(routerMock.push).toHaveBeenLastCalledWith({
+      pathname: '/boards/add',
+      params: { returnTo: '/(tabs)/climbs', entry: 'empty_state' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'mobile.addBoard.sprayWall' }));
+    expect(routerMock.push).toHaveBeenLastCalledWith({
+      pathname: '/boards/spray/new',
+      params: { returnTo: '/(tabs)/climbs' },
+    });
+  });
+
   it('is not shown to a climber with boards', () => {
     render(createElement(BoardSelection));
     expect(screen.queryByText('No boards yet')).toBeNull();
@@ -1225,6 +1339,7 @@ describe('where a pick came from', () => {
       canDownload: false,
       canOpenDetails: true,
       canManage: false,
+      canReport: false,
     });
     expect(screen.getByRole('button', { name: 'climb_here Crux Kilter' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'details Crux Kilter' })).toBeTruthy();
@@ -1386,7 +1501,9 @@ describe('where a pick came from', () => {
     expect([...(slot?.atGymMenuKeys ?? [])]).toEqual(['hp-moon', 'mine']);
     expect(slot?.atGymMenuCapabilities).toMatchObject({ canPin: true, canOpenDetails: true, canManage: true });
     const followedRow = slot?.view.content.rows?.find((row) => row.key === 'hp-moon');
-    if (!followedRow || !slot?.onAtGymMenuAction) throw new Error('no At {gym} row to act on');
+    if (!followedRow || !slot?.onAtGymMenuAction) {
+      throw new Error('no At {gym} row to act on');
+    }
     // The roster's other boards are someone else's: no ownership to read out.
     expect(slot.view.content.rows?.find((row) => row.key === 'hp-kilter')?.isViewerOwner).toBeUndefined();
     expect(followedRow.isViewerOwner).toBe(false);
@@ -1500,7 +1617,7 @@ describe('where a pick came from', () => {
     fireEvent.click(screen.getByRole('button', { name: 'add gym_map' }));
 
     expect(routerMock.push).toHaveBeenCalledWith({
-      pathname: '/gyms',
+      pathname: '/boards/gyms',
       params: { returnTo: '/(tabs)/climbs', source: 'onboarding', from: 'picker' },
     });
     expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', { kind: 'gym_map', surface: 'picker' });
@@ -1522,6 +1639,24 @@ describe('where a pick came from', () => {
       params: { returnTo: '/(tabs)/climbs', source: 'onboarding' },
     });
     expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', { kind, surface: 'picker' });
+  });
+
+  // With the add-a-board wizard on, the + is one button straight to its step
+  // 1, and Find a gym is gone from it (Near you's Map › opens the gym map).
+  it("opens the wizard's Where's the board? from a single + with the wizard on", () => {
+    state.wizard = true;
+    state.source = 'onboarding';
+    render(createElement(BoardSelection));
+    renderHeaderPlus();
+
+    expect(screen.queryByRole('button', { name: 'add gym_map' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'add wizard' }));
+
+    expect(routerMock.push).toHaveBeenCalledWith({
+      pathname: '/boards/add',
+      params: { returnTo: '/(tabs)/climbs', source: 'onboarding', entry: 'picker' },
+    });
+    expect(trackMock).toHaveBeenCalledWith('Board Picker Add Selected', { kind: 'board', surface: 'picker' });
   });
 
   it('offers no + to a signed-out climber', () => {
@@ -1629,7 +1764,9 @@ describe('picking an importing spray wall', () => {
   it("asks the board list for the viewer's unfinished spray walls", () => {
     render(createElement(BoardSelection));
     expect(state.myBoardsInputs.length).toBeGreaterThan(0);
-    for (const input of state.myBoardsInputs) expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    for (const input of state.myBoardsInputs) {
+      expect(input).toEqual({ includeUnfinishedSprayWalls: true });
+    }
   });
 
   it('never activates or downloads a wall the list called unfinished once its live progress is gone', async () => {
@@ -1661,5 +1798,294 @@ describe('picking an importing spray wall', () => {
 
     await Promise.resolve();
     expect(setActiveBoardMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('what delete and remove say, and which mutation they run', () => {
+  const SYSTEM_OWNER = '00000000-0000-0000-0000-000000000000';
+  // A climber's board the viewer follows, at the gym the viewer runs.
+  const samsWall = board({
+    uuid: 'sams',
+    name: 'Sam wall',
+    ownerId: 'sam',
+    ownerDisplayName: 'Sam',
+    isOwned: false,
+    canEdit: true,
+    canDelete: false,
+    canRemoveFromGym: true,
+    gymUuid: 'crux-uuid',
+    gymName: 'Crux',
+  } as Partial<UserBoard> & { uuid: string; name: string });
+  // A board from public board data at the viewer's gym: staff delete it.
+  const syncedWall = board({
+    uuid: 'synced',
+    name: 'Crux Kilter',
+    ownerId: SYSTEM_OWNER,
+    isOwned: false,
+    canEdit: true,
+    canDelete: true,
+    canRemoveFromGym: false,
+    gymUuid: 'crux-uuid',
+    gymName: 'Crux',
+  } as Partial<UserBoard> & { uuid: string; name: string });
+
+  it('says delete is for everyone and that logged sends stay', async () => {
+    render(createElement(BoardSelection));
+    fireEvent.click(screen.getByRole('button', { name: 'delete Marco garage' }));
+    await waitFor(() => expect(deleteBoardMock).toHaveBeenCalledWith('mine'));
+    expect(confirmMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'gymBoards.deleteTitle',
+        message: 'gymBoards.deleteBodyOwn',
+        destructive: true,
+      }),
+    );
+  });
+
+  it('lets gym staff delete a synced board they follow, naming public board data', async () => {
+    state.myBoards = [myWall, syncedWall];
+    render(createElement(BoardSelection));
+    expect(screen.queryByRole('button', { name: 'remove_from_gym Crux Kilter' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'delete Crux Kilter' }));
+    await waitFor(() => expect(deleteBoardMock).toHaveBeenCalledWith('synced'));
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ message: 'gymBoards.deleteBodySynced' }));
+  });
+
+  it("takes a climber's board off the gym with the staff mutation, and keeps it theirs", async () => {
+    state.myBoards = [myWall, samsWall];
+    render(createElement(BoardSelection));
+    expect(screen.queryByRole('button', { name: 'delete Sam wall' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'remove_from_gym Sam wall' }));
+
+    await waitFor(() =>
+      expect(detachBoardFromGymMock).toHaveBeenCalledWith({ boardUuid: 'sams', gymUuid: 'crux-uuid' }),
+    );
+    expect(linkBoardToGymMock).not.toHaveBeenCalled();
+    const confirmation = confirmMock.mock.calls[0]?.[0] as { message: string; destructive?: boolean };
+    expect(confirmation.message).toBe('gymBoards.removeBodyOther');
+    expect(confirmation.destructive).toBeFalsy();
+    await waitFor(() => expect(toastMock.showToast).toHaveBeenCalledWith('gymBoards.removed', 'success'));
+    expect(trackMock).toHaveBeenCalledWith('Board Card Action', expect.objectContaining({ action: 'remove_from_gym' }));
+  });
+
+  it('unlinks your own board from its gym with the owner mutation', async () => {
+    state.myBoards = [
+      { ...myWall, canRemoveFromGym: true, gymUuid: 'crux-uuid', gymName: 'Crux' } as UserBoard,
+      gymBoard,
+    ];
+    render(createElement(BoardSelection));
+    fireEvent.click(screen.getByRole('button', { name: 'remove_from_gym Marco garage' }));
+
+    await waitFor(() => expect(linkBoardToGymMock).toHaveBeenCalledWith({ boardUuid: 'mine', gymUuid: null }));
+    expect(detachBoardFromGymMock).not.toHaveBeenCalled();
+    expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({ message: 'gymBoards.removeBodyOwn' }));
+  });
+
+  // The board you're on leads the picker At {gym}; its row runs the same action
+  // there, and the stored copy must stop naming the gym it just left.
+  it('keeps the stored active board off the gym it just left', async () => {
+    state.myBoards = [myWall, samsWall];
+    state.activeBoard = samsWall;
+    state.gymRosters = { 'crux-uuid': [samsWall] };
+    render(createElement(BoardSelection));
+    const slot = inRangeProps.last;
+    const samsRow = slot?.view.content.rows?.find((row) => row.key === 'sams');
+    if (!samsRow || !slot?.onAtGymMenuAction) {
+      throw new Error('no At {gym} row to act on');
+    }
+    expect(samsRow).toMatchObject({ canRemoveFromGym: true, gymName: 'Crux' });
+
+    act(() => slot.onAtGymMenuAction?.(samsRow, 'remove_from_gym', 'menu_button'));
+
+    await waitFor(() =>
+      expect(detachBoardFromGymMock).toHaveBeenCalledWith({ boardUuid: 'sams', gymUuid: 'crux-uuid' }),
+    );
+    await waitFor(() =>
+      expect(setActiveBoardIfCurrentMock).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ uuid: 'sams', gymUuid: null, gymName: null }),
+      ),
+    );
+  });
+
+  it('says to delete instead when the server refuses to remove a synced board', async () => {
+    state.myBoards = [myWall, samsWall];
+    detachBoardFromGymMock.mockRejectedValueOnce({
+      response: { errors: [{ message: 'no', extensions: { code: 'SYSTEM_BOARD_DELETE_INSTEAD' } }] },
+    });
+    render(createElement(BoardSelection));
+    fireEvent.click(screen.getByRole('button', { name: 'remove_from_gym Sam wall' }));
+
+    await waitFor(() => expect(toastMock.showToast).toHaveBeenCalledWith('gymBoards.removeSyncedError', 'error'));
+  });
+
+  it('asks before removing the active board from your boards, without the destructive tint', async () => {
+    state.activeBoard = gymBoard;
+    render(createElement(BoardSelection));
+    fireEvent.click(screen.getByRole('button', { name: 'unfollow High Point Orlando' }));
+    await waitFor(() => expect(unfollowBoardMock).toHaveBeenCalledWith('gym'));
+    const confirmation = confirmMock.mock.calls[0]?.[0] as { destructive?: boolean };
+    expect(confirmation.destructive).toBeFalsy();
+  });
+});
+
+describe('a board the picker was opened on (notifications, About this board)', () => {
+  // The creator's board, which a gym's staff took off their listing a minute
+  // ago. The cached copy still names the gym.
+  const cachedCopy = board({
+    uuid: 'linked',
+    name: 'Crux Kilter',
+    ownerId: 'me',
+    gymUuid: 'crux-uuid',
+    gymName: 'Crux',
+    openReportCount: 1,
+  } as Partial<UserBoard> & { uuid: string; name: string });
+  const freshCopy = { ...cachedCopy, gymUuid: null, gymName: null } as UserBoard;
+
+  it('reads the board fresh on arrival and opens nothing until that read lands', () => {
+    state.directoryReports = true;
+    state.linkParams = { board: 'linked', review: '1' };
+    state.linkedQuery = { data: cachedCopy, isFetching: true };
+    const mounted = render(createElement(BoardSelection));
+    expect(boardReads.find((read) => read.boardUuid === 'linked')?.options).toEqual({ staleTime: 0 });
+    expect(reviewProps.last).toBeNull();
+    state.linkedQuery = { data: freshCopy, isFetching: false };
+    mounted.rerender(createElement(BoardSelection));
+    expect(reviewProps.last?.board).toBe(freshCopy);
+  });
+
+  it('keeps an open sheet on the board as it is now, not the copy it opened with', () => {
+    state.directoryReports = true;
+    state.linkParams = { board: 'linked', details: '1' };
+    state.linkedQuery = { data: cachedCopy, isFetching: false };
+    const mounted = render(createElement(BoardSelection));
+    expect(detailProps.last?.board).toBe(cachedCopy);
+    state.linkedQuery = { data: freshCopy, isFetching: false };
+    mounted.rerender(createElement(BoardSelection));
+    expect(detailProps.last?.board).toBe(freshCopy);
+    expect(detailProps.last?.visible).toBe(true);
+  });
+
+  it('hands the detail sheet the gym a staff removal notice named', () => {
+    state.directoryReports = true;
+    state.linkParams = { board: 'linked', details: '1', relistGymUuid: 'crux-uuid', relistGym: 'Crux' };
+    state.linkedQuery = { data: freshCopy, isFetching: false };
+    render(createElement(BoardSelection));
+    expect(detailProps.last?.relistGym).toEqual({ uuid: 'crux-uuid', name: 'Crux' });
+  });
+
+  it('opens the plain detail sheet instead of the review sheet while the flag is off', () => {
+    state.directoryReports = false;
+    state.linkParams = { board: 'linked', review: '1' };
+    state.linkedQuery = { data: freshCopy, isFetching: false };
+    render(createElement(BoardSelection));
+    expect(reviewProps.last).toBeNull();
+    expect(detailProps.last?.board).toBe(freshCopy);
+    expect(detailProps.last?.relistGym).toBeNull();
+  });
+
+  it('waits for the flag to resolve before it picks the review or the detail sheet', () => {
+    state.directoryReports = false;
+    state.flagsResolved = false;
+    state.linkParams = { board: 'linked', review: '1' };
+    state.linkedQuery = { data: freshCopy, isFetching: false };
+    const mounted = render(createElement(BoardSelection));
+    expect(reviewProps.last).toBeNull();
+    expect(detailProps.last?.board ?? null).toBeNull();
+    state.directoryReports = true;
+    state.flagsResolved = true;
+    mounted.rerender(createElement(BoardSelection));
+    expect(reviewProps.last?.board).toBe(freshCopy);
+    expect(detailProps.last?.board ?? null).toBeNull();
+  });
+});
+
+describe("the review sheet's Remove and Delete", () => {
+  it('act on the board the sheet showed, even one no list holds', async () => {
+    // The active wall, at a gym the viewer runs, reached from the hero's
+    // details row: neither followed nor near, and no deep link names it.
+    state.directoryReports = true;
+    state.myBoards = [];
+    state.nearbyBoards = [];
+    const wall = board({
+      uuid: 'active-wall',
+      name: 'Crux wall',
+      boardType: 'spray',
+      ownerId: 'sam',
+      isOwned: false,
+      canRemoveFromGym: true,
+      gymUuid: 'crux-uuid',
+      gymName: 'Crux',
+      openReportCount: 1,
+    } as Partial<UserBoard> & { uuid: string; name: string });
+    state.activeBoard = wall;
+    render(createElement(BoardSelection));
+    fireEvent.click(screen.getByText('mobile.boardDetail.activeSprayDetails'));
+    act(() => detailProps.last?.onReviewReports?.(wall));
+    expect(reviewProps.last?.board).toBe(wall);
+    act(() => reviewProps.last?.onAction('remove', wall));
+    await waitFor(() =>
+      expect(detachBoardFromGymMock).toHaveBeenCalledWith({ boardUuid: 'active-wall', gymUuid: 'crux-uuid' }),
+    );
+    expect(toastMock.showToast).not.toHaveBeenCalledWith('Could not switch board', 'error');
+  });
+});
+
+// Friends' boards: right under Your boards, one small page, never a board the
+// climber already has, and See all opens Whose board?.
+describe("Friends' boards shelf", () => {
+  const friend = (uuid: string, viewerAccess: FriendBoardAccess = 'CAN_CLIMB'): FriendBoard => ({
+    viewerAccess,
+    owner: { userId: 'sam', displayName: 'Sam', avatarUrl: null },
+    preview: { uuid, name: `Friend ${uuid}`, boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1', angle: 40 },
+    board: null,
+  });
+
+  afterEach(() => {
+    friendsShelfState.data = undefined;
+  });
+
+  it('lists boards of friends, leaving out the ones already yours', () => {
+    friendsShelfState.data = {
+      items: [friend('mine'), friend('f1'), friend('f2', 'CAN_REQUEST'), friend('f3', 'REQUESTED')],
+      totalCount: 4,
+      hasMore: false,
+    };
+    render(createElement(BoardSelection));
+
+    const shelf = carouselProps.byFirstKey.get('f1');
+    expect(shelf?.items.map((item) => item.key)).toEqual(['f1', 'f2', 'f3']);
+    expect(shelf?.items.map((item) => [item.accessLocked, item.badge])).toEqual([
+      [false, null],
+      [true, null],
+      [false, 'mobile.friendBoards.requested'],
+    ]);
+    // Your boards is still its own list.
+    expect(carouselProps.byFirstKey.get('mine')?.items.map((item) => item.key)).toEqual(['mine', 'gym']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Friend f2' }));
+    expect(friendBoardPressMock).toHaveBeenCalledWith(
+      expect.objectContaining({ preview: expect.objectContaining({ uuid: 'f2' }) }),
+      undefined,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'mobile.friendBoards.seeAll' }));
+    expect(routerMock.push).toHaveBeenCalledWith({
+      pathname: '/boards/add/friend',
+      params: expect.objectContaining({ entry: 'picker', shelf: '1' }),
+    });
+  });
+
+  it('is hidden when every friend board is already yours', () => {
+    friendsShelfState.data = { items: [friend('mine')], totalCount: 1, hasMore: false };
+    render(createElement(BoardSelection));
+    expect(screen.queryByText('mobile.friendBoards.shelfTitle')).toBeNull();
+  });
+
+  it('is hidden signed out', () => {
+    state.isAuthenticated = false;
+    friendsShelfState.data = { items: [friend('f1')], totalCount: 1, hasMore: false };
+    render(createElement(BoardSelection));
+    expect(screen.queryByText('mobile.friendBoards.shelfTitle')).toBeNull();
   });
 });

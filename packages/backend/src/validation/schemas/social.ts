@@ -48,6 +48,20 @@ export const SetterProfileInputSchema = z.object({
   username: z.string().min(1, 'Username cannot be empty').max(100),
 });
 
+/** The most setter names one `setterAvatars` call may ask about: the Discover setter row with room to spare. */
+export const SETTER_AVATARS_MAX_USERNAMES = 24;
+
+/**
+ * `setterAvatars` arguments. A longer list is rejected rather than truncated,
+ * so a client that asks for too many hears about it instead of silently losing faces.
+ */
+export const SetterAvatarsInputSchema = z.object({
+  boardType: BoardNameSchema,
+  usernames: z
+    .array(z.string().min(1, 'Username cannot be empty').max(100))
+    .max(SETTER_AVATARS_MAX_USERNAMES, `At most ${SETTER_AVATARS_MAX_USERNAMES} usernames per request`),
+});
+
 /**
  * Setter climbs input validation schema
  */
@@ -83,6 +97,7 @@ export const UserClimbsInputSchema = z.object({
   sortBy: z.enum(['popular', 'new']).optional().default('popular'),
   limit: z.number().int().min(1).max(100).optional().default(20),
   offset: z.number().int().min(0).optional().default(0),
+  visibility: z.enum(['PUBLISHED', 'DRAFT']).optional().default('PUBLISHED'),
 });
 
 /**

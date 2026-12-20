@@ -1,0 +1,201 @@
+---
+title: "Mets ton mur sur une TV"
+description: "Transforme une TV ou une tablette près de tes boards en écran mural en direct : ce qui est allumé, qui enchaîne et un code à scanner pour participer. Plus des intégrations pour le site de ta salle."
+---
+
+Un écran mural est une page web qui tourne sur n'importe quel écran avec un navigateur. Accroche une TV près du Kilter et les grimpeurs qui attendent leur tour voient le bloc en cours, qui l'a mis et qui enchaîne. Personne ne se connecte sur la TV, et elle se met à jour toute seule.
+
+Boardsesh appelle chacun une borne, c'est donc le mot sur chaque bouton. Tu les configures dans Gérer la salle, dans l'onglet Bornes.
+
+<Screenshot path={"/images/help/gym/kiosk-tv.webp"} variant={"desktop"} width={1600} height={900} alt={"Un écran mural sur une TV : deux boards côte à côte avec les blocs en cours, et un classement sur la droite"} caption={"Deux boards et le classement sur une seule TV."} />
+
+## Ce que voient les grimpeurs [#what]
+
+Chaque board à l'écran montre le bloc en cours, avec sa cotation, son nom, son ouvreur et son inclinaison, et le choix de qui c'était. Un bloc arrive à l'écran quand un grimpeur l'allume sur le mur depuis l'app Boardsesh.
+
+Quand personne n'a de bloc en cours, la board affiche Le mur est libre. Dessous, Dernier sur le mur : donne le nom du bloc qui était là avant.
+
+Tu peux ajouter deux choses de plus :
+
+- Un classement sur le côté qui range tes grimpeurs par croix. Le top 10 s'affiche, et les grimpeurs sans nom d'affichage apparaissent comme Grimpeur anonyme.
+- Un QR code sur chaque board. Un grimpeur le scanne, installe Boardsesh, et son prochain bloc apparaît sur ton écran.
+
+Une barre en haut montre ton logo à gauche, ou le nom de ta salle si tu n'as pas de logo. Le nom de l'écran se place à droite. Chaque écran porte un petit badge Propulsé par Boardsesh, qu'on ne peut pas retirer.
+
+## Qui peut en configurer un [#who]
+
+Toute personne qui peut modifier ta salle : le propriétaire, les admins et les éditeurs. Cela inclut créer, modifier et supprimer des écrans. Commence par [revendiquer ta salle](/fr/help/claim-your-gym) pour que la fiche soit à toi.
+
+Dans l'app, Bornes et TV sur la page de ta salle ouvre le site web. La configuration d'un écran se fait là.
+
+## Crée un écran [#create]
+
+Donne à chaque TV son propre écran, nommé d'après l'endroit où elle est accrochée. Tu sais ainsi toujours lequel corriger.
+
+<Steps>
+<Step>Ouvre la page de ta salle et touche Gérer la salle, puis l'onglet Bornes.</Step>
+<Step>Touche <UiLabel>Configurer une borne</UiLabel>. Dès que tu en as une, le bouton affiche <UiLabel>Nouvelle borne</UiLabel>.</Step>
+<Step>Sous Nom de la borne, tape quelque chose comme TV de l'accueil ou Coin Kilter.</Step>
+<Step>Touche <UiLabel>Créer la borne</UiLabel>. L'éditeur s'ouvre aussitôt pour que tu ajoutes des boards.</Step>
+</Steps>
+
+L'adresse web vient du nom que tu tapes, choisis-le donc avec soin. Tu ne pourras pas renommer un écran plus tard. Pour changer le nom, crée un nouvel écran et supprime l'ancien.
+
+Une salle peut avoir jusqu'à 10 écrans.
+
+<Screenshot path={"/images/help/gym/kiosk-create.webp"} variant={"desktop"} width={888} height={520} alt={"La boîte de dialogue Nouvelle borne avec un champ Nom de la borne et un bouton Créer la borne"} caption={"Nomme-la d'après l'endroit où l'écran est accroché."} />
+
+<Screenshot path={"/images/help/gym/kiosks-tab.webp"} variant={"desktop"} width={1600} height={803} alt={"L'onglet Bornes avec une carte d'écran montrant son adresse, une pastille En direct, Mur unique, 1 board et Avec classement"} caption={"Chaque carte montre l'adresse, si la TV est allumée et la disposition."} />
+
+## Choisis les boards [#boards]
+
+La disposition suit le nombre de boards que tu ajoutes. Une board remplit l'écran, et l'éditeur appelle ça un Mur unique. Deux se placent côte à côte en Mur double, trois en Mur triple, et quatre forment un Mur quadruple deux par deux.
+
+<Steps>
+<Step>Sous Boards sur cet écran, choisis une board dans <UiLabel>Ajouter une board</UiLabel>. Toutes les boards listées dans ta salle y sont.</Step>
+<Step>Ajoutes-en d'autres de la même façon, jusqu'à 4. L'ordre des emplacements est l'ordre à l'écran : l'Emplacement 1 vient en premier, à gauche.</Step>
+<Step>Utilise Monter et Descendre pour les échanger, ou Retirer la board pour en enlever une.</Step>
+<Step>Touche <UiLabel>Enregistrer la disposition</UiLabel>.</Step>
+</Steps>
+
+Une board ne peut occuper qu'un emplacement sur un écran. Tu veux la même board sur deux TV ? Ajoute-la aux deux écrans.
+
+Si une board manque dans la liste, elle n'est pas encore dans ta salle. [Gère les boards de ta salle](/fr/help/gym-boards#add) montre comment l'ajouter.
+
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards sur cet écran avec deux emplacements de board, chacun avec des boutons pour déplacer, intégrer et retirer"} caption={"L'ordre des emplacements est l'ordre à l'écran."} />
+
+<Callout title={"Quatre boards et un classement"}>
+C'est un peu juste. Sur une TV 1080p, chaque board dispose d'environ 740 par 420 pixels. Vérifie que l'aperçu reste lisible depuis l'autre bout de la salle.
+</Callout>
+
+## Ajoute un classement [#leaderboard]
+
+Un classement donne aux grimpeurs une raison d'enregistrer leurs croix et un nom à rattraper.
+
+<Steps>
+<Step>Sous Panneau de classement, active <UiLabel>Afficher le classement</UiLabel>. Il te faut d'abord au moins une board sur l'écran.</Step>
+<Step>Sous Classe les croix sur, garde Toutes les boards de la borne ou choisis une seule board.</Step>
+<Step>Sous Fenêtre de temps, choisis Séance, Dernières 24 heures, Semaine ou Mois.</Step>
+<Step>Touche <UiLabel>Enregistrer la disposition</UiLabel>.</Step>
+</Steps>
+
+Séance classe les croix des 3 dernières heures : elle suit ceux qui grimpent ce soir et se met à jour à chaque croix. Dernières 24 heures, Semaine et Mois conviennent mieux à un mur plus calme. Tant que deux grimpeurs n'ont pas de croix, le panneau affiche Personne sur la board pour l'instant.
+
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Réglages du panneau de classement avec l'interrupteur activé, Classe les croix sur réglé sur Toutes les boards de la borne et Semaine sélectionnée"} caption={"Choisis quelles boards comptent et sur quelle durée."} />
+
+## Clair ou sombre [#appearance]
+
+Sous Apparence, choisis Sombre ou Clair. Sombre est le réglage par défaut. Chaque écran garde son propre réglage : une TV dans une entrée lumineuse peut être claire pendant que celle de la salle des boards reste sombre.
+
+Ton logo et tes couleurs viennent de l'onglet Identité et s'appliquent à tous les écrans. Les logos en PNG transparent rendent le mieux.
+
+## Le code pour rejoindre en scannant [#install-qr]
+
+Sous QR d'installation, active <UiLabel>Afficher le QR d'installation sur chaque board</UiLabel> et enregistre. Chaque board reçoit un code dans un coin avec la légende Scanne pour enregistrer ce mur.
+
+Le code ouvre cette board dans l'app. Un grimpeur sans l'app arrive sur la page de la board sur le site web, qui explique comment l'installer.
+
+## Vérifie avant la mise en ligne [#preview]
+
+L'Aperçu en direct à côté des réglages est l'écran réel, en plus petit. Les croix en direct s'affichent au moment où elles arrivent, et tes modifications se voient avant l'enregistrement.
+
+<Screenshot path={"/images/help/gym/kiosk-preview.webp"} variant={"desktop"} width={966} height={706} alt={"L'Aperçu en direct dans l'éditeur de borne, montrant l'écran tel que la TV l'affichera"} caption={"L'écran réel, en plus petit."} />
+
+L'aperçu montre toutes les boards, même les privées. La TV n'affiche que les boards publiques. Plus de détails dans [Dépannage](#troubleshooting).
+
+## Mets-le sur l'écran [#tv]
+
+N'importe quel écran avec un navigateur web convient : une TV connectée, une tablette sur un support ou un petit ordinateur branché à une TV.
+
+<Steps>
+<Step>Dans l'onglet Bornes, trouve l'adresse de l'écran sur sa carte. Ton premier écran a l'adresse courte, /kiosk/ta-salle. Les autres ajoutent leur nom, /kiosk/ta-salle/tv-de-l-accueil.</Step>
+<Step>Ouvre l'adresse dans le navigateur de l'écran. Taper boardsesh.com/kiosk/ta-salle suffit.</Step>
+<Step>Si le navigateur a un mode plein écran, active-le.</Step>
+<Step>Laisse-le tel quel. L'écran n'a pas besoin de connexion.</Step>
+</Steps>
+
+<UiLabel>Ouvrir la vue TV</UiLabel> sur la carte ouvre la même page sur ton ordinateur, pour la vérifier.
+
+Une fois lancé, l'écran se débrouille tout seul :
+
+- Il demande à l'écran de ne pas se mettre en veille. Certains navigateurs de TV l'ignorent, désactive donc aussi la mise en veille de la TV elle-même.
+- Après un enregistrement, il se recharge avec la nouvelle disposition en 5 minutes environ.
+- Si la connexion saute, une pastille Reconnexion… s'affiche dans la barre du haut jusqu'au retour.
+- Si Boardsesh est injoignable, il affiche Impossible de joindre Boardsesh pour l'instant et réessaie tout seul.
+- Il se recharge tout seul chaque jour à 4 h 00, heure locale de l'écran.
+
+## L'écran est-il allumé ? [#liveness]
+
+Une TV dans un coin peut s'éteindre sans que personne le remarque. Chaque écran se signale toutes les 5 minutes, et sa carte dans l'onglet Bornes montre ce qu'elle a reçu en dernier :
+
+| Pastille | Ce que ça veut dire |
+| --- | --- |
+| En direct | L'écran s'est signalé dans les 10 dernières minutes. |
+| Vu il y a 25 minutes | Silence entre 10 minutes et 2 jours. À surveiller si ça dure. |
+| Aucun signal depuis 3 jours | Silence depuis 2 jours ou plus. Un bouton <UiLabel>Rouvrir sur la TV</UiLabel> apparaît à côté. |
+| Aucun signal pour l'instant | L'écran n'a jamais été ouvert sur une TV. |
+
+Passe le pointeur sur une pastille pour voir l'heure exacte. L'onglet actualise les pastilles chaque minute tant qu'il est ouvert.
+
+<UiLabel>Rouvrir sur la TV</UiLabel> ouvre Remets cet écran en marche : l'adresse complète de l'écran et un QR code. Tape l'adresse dans le navigateur de la TV, ou scanne le code avec ton téléphone pour récupérer le lien.
+
+<Screenshot path={"/images/help/gym/kiosk-tv-qr.webp"} variant={"desktop"} width={888} height={984} alt={"La boîte de dialogue Remets cet écran en marche avec un QR code et l'adresse complète de l'écran"} caption={"Scanne-le, ou tape l'adresse sur la TV."} />
+
+Ouvrir l'écran n'importe où compte comme un signal, y compris sur ton ordinateur portable. L'aperçu de l'éditeur, non.
+
+## L'écran par défaut [#default]
+
+Le premier écran que tu crées porte un badge Par défaut et reçoit l'adresse courte, /kiosk/ta-salle. C'est pratique pour les panneaux imprimés et les favoris.
+
+Si tu le supprimes, l'écran suivant, le plus ancien, devient celui par défaut. Une TV sur l'adresse courte bascule alors sur celui-ci.
+
+## Modifier ou supprimer un écran [#edit]
+
+Touche <UiLabel>Modifier</UiLabel> sur la carte d'un écran pour le changer, puis <UiLabel>Enregistrer la disposition</UiLabel>. Si tu pars sans enregistrer, on te demande Abandonner les modifications ?
+
+Pour en supprimer un, touche <UiLabel>Supprimer</UiLabel>, puis encore <UiLabel>Supprimer</UiLabel>. Une TV qui l'affiche tombe sur une page introuvable. Impossible d'annuler.
+
+Les cartes de l'onglet Bornes résument chaque écran : la disposition, le nombre de boards, et Avec classement ou Sans classement.
+
+## Mets-le sur ton site web [#embed]
+
+Ton site web peut afficher la même board en direct ou le même classement, pour que les grimpeurs regardent le mur avant de venir. Chaque intégration est un court morceau de code à coller dans ton site. Elle reste en direct, et continue de marcher si tu renommes la salle ou une board.
+
+Pour une board :
+
+<Steps>
+<Step>Ouvre dans l'éditeur un écran qui contient la board.</Step>
+<Step>Touche le bouton de code sur l'emplacement de la board. Son infobulle affiche Intégrer cette board.</Step>
+<Step>Touche <UiLabel>Copier</UiLabel> et colle le code dans ta page web.</Step>
+</Steps>
+
+Pour le classement, touche <UiLabel>Intégrer le classement</UiLabel> dans la section Panneau de classement de l'éditeur, ou <UiLabel>Intégrer à ton site web</UiLabel> dans l'onglet Aperçu. Le code montre le classement de la semaine. Pour le changer, modifie la fin de l'adresse dans le code : `period=day`, `period=week` ou `period=month`.
+
+Seules les boards publiques peuvent être intégrées, et seule une salle publique peut intégrer son classement. Les intégrations portent le badge Propulsé par Boardsesh.
+
+<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"La boîte de dialogue d'intégration avec un code iframe d'une ligne et un bouton Copier"} caption={"Colle-le dans n'importe quelle page HTML."} />
+
+## Dépannage [#troubleshooting]
+
+**L'adresse affiche « needs the gym slug » et Ouvrir la vue TV est grisé.** Ta salle n'a pas encore d'adresse web. Remplis Donne une adresse web à cette salle en haut de Gérer la salle et touche Enregistrer le slug. Chaque écran reçoit son adresse aussitôt.
+
+**L'écran affiche Cette borne n'est pas encore configurée.** L'écran n'a aucune board. Ajoutes-en une dans l'éditeur et enregistre. La TV la récupère en 5 minutes environ.
+
+**Une board apparaît dans l'aperçu mais pas sur la TV.** La TV n'affiche que les boards publiques. Une board privée ou non listée reste absente. Passe la board en public, ou utilises-en une autre.
+
+**La TV affiche une page introuvable.** Vérifie l'adresse, au cas où il y aurait une faute de frappe. Un écran supprimé donne aussi ça. Tous les écrans d'une salle réglée sur Privé dans l'onglet Profil aussi.
+
+**L'écran affiche encore l'ancienne disposition.** Laisse-lui 5 minutes après l'enregistrement. Toujours l'ancienne ? Recharge la page sur la TV.
+
+**L'écran affiche encore un ancien bloc.** Une board montre le bloc en cours jusqu'à ce qu'un grimpeur allume le suivant depuis l'app Boardsesh. Quand le mur est libre, elle affiche Le mur est libre.
+
+**La pastille affiche Aucun signal pour l'instant sur une TV qui tournait depuis des semaines.** Après 30 jours sans signal, la pastille oublie le dernier. Rouvre l'adresse sur la TV.
+
+**Un emplacement affiche Cette board n'est plus dans cette salle.** Elle a été retirée de ta salle. Retire-la de l'emplacement pour pouvoir enregistrer.
+
+## Et ensuite [#next]
+
+- [Trouve et revendique ta salle](/fr/help/claim-your-gym)
+- [Gère les boards de ta salle](/fr/help/gym-boards)
+- [Gère ta salle](/fr/help/run-your-gym)
+- [Tous les sujets d'aide](/fr/help)

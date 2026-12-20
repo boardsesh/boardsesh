@@ -69,7 +69,9 @@ export function selectForeignSerialBoards(
   currentBoardUuid?: string | null,
 ): UserBoard[] {
   const foreign = boards.filter((board) => !board.canEdit && board.uuid !== currentBoardUuid);
-  if (!config) return foreign;
+  if (!config) {
+    return foreign;
+  }
   const sameConfig: UserBoard[] = [];
   const otherConfig: UserBoard[] = [];
   for (const board of foreign) {
@@ -140,7 +142,9 @@ export function resolveClimbNoMatch(
   characteristics: readonly string[] | null | undefined,
   description: string | null | undefined,
 ): boolean {
-  if (characteristics != null) return isNoMatch(characteristics);
+  if (characteristics != null) {
+    return isNoMatch(characteristics);
+  }
   return (boardType == null || usesAuroraNoMatchDescription(boardType)) && isNoMatchClimb(description);
 }
 
@@ -206,9 +210,13 @@ export function getDisplayDescription(description: string | null | undefined): s
  * outside 1-3.
  */
 export function convertQuality(auroraQuality: number | null | undefined): number | null {
-  if (auroraQuality == null) return null;
+  if (auroraQuality == null) {
+    return null;
+  }
   const q = Number(auroraQuality);
-  if (!Number.isFinite(q) || q <= 0) return null;
+  if (!Number.isFinite(q) || q <= 0) {
+    return null;
+  }
   const clamped = Math.min(3, Math.max(1, q));
   return Math.round(((clamped - 1) / 2) * 4) + 1;
 }
@@ -231,9 +239,13 @@ export function convertQuality(auroraQuality: number | null | undefined): number
  * silently clamps everything ≥ 3 up to 5.
  */
 export function normalizeQualityTo5(quality: number | null | undefined): number | null {
-  if (quality == null) return null;
+  if (quality == null) {
+    return null;
+  }
   const q = Number(quality);
-  if (!Number.isFinite(q) || q <= 0) return null;
+  if (!Number.isFinite(q) || q <= 0) {
+    return null;
+  }
   const clamped = Math.min(3, Math.max(1, q));
   return 2 * clamped - 1;
 }
@@ -252,9 +264,13 @@ export function normalizeQualityTo5(quality: number | null | undefined): number 
  * ticks are natively 1-5, so converting there silently downscales them.
  */
 export function convertQualityToAurora(quality: number | null | undefined): number | null {
-  if (quality == null) return null;
+  if (quality == null) {
+    return null;
+  }
   const q = Number(quality);
-  if (!Number.isFinite(q) || q <= 0) return null;
+  if (!Number.isFinite(q) || q <= 0) {
+    return null;
+  }
   const clamped = Math.min(5, Math.max(1, q));
   return Math.round(((clamped - 1) / 4) * 2) + 1;
 }
@@ -281,10 +297,14 @@ export function isValidPlaylistColor(color: string): boolean {
  * to a renderer or persisting it.
  */
 export function normalizePlaylistColor(color: string | null | undefined): string | null {
-  if (color == null) return null;
+  if (color == null) {
+    return null;
+  }
 
   const match = /^#?([0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?)$/.exec(color);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
 
   const hexDigits = match[1].toUpperCase();
   const expandedHexDigits =

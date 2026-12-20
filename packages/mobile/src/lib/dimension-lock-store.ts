@@ -49,22 +49,32 @@ function toLocks(overrides: LockOverrides): DimensionLocks {
 
 function notify(): void {
   snapshot = toLocks(current);
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 // Keep only the boolean keys we recognise; anything else is dropped rather than
 // trusting a malformed blob.
 function readOverrides(value: unknown): LockOverrides {
-  if (typeof value !== 'object' || value === null) return EMPTY_OVERRIDES;
+  if (typeof value !== 'object' || value === null) {
+    return EMPTY_OVERRIDES;
+  }
   const record = value as Record<string, unknown>;
   const next: LockOverrides = {};
-  if (typeof record.tall === 'boolean') next.tall = record.tall;
-  if (typeof record.wide === 'boolean') next.wide = record.wide;
+  if (typeof record.tall === 'boolean') {
+    next.tall = record.tall;
+  }
+  if (typeof record.wide === 'boolean') {
+    next.wide = record.wide;
+  }
   return next;
 }
 
 export async function loadDimensionLocks(): Promise<DimensionLocks> {
-  if (hasReadStorage) return snapshot;
+  if (hasReadStorage) {
+    return snapshot;
+  }
   const stored = readOverrides(await getPreference<unknown>(STORAGE_KEY));
   // A setter may have written before/during this read. Persisted is the base; any
   // key a pending setter wrote wins on top (`...current` last), so a setter that
@@ -75,7 +85,9 @@ export async function loadDimensionLocks(): Promise<DimensionLocks> {
   notify();
   // Flush the merged bag: a setter that ran before the read deferred its persist
   // to here, so the persisted key it didn't know about survives the next cold boot.
-  if (hadPendingWrites) void persist();
+  if (hadPendingWrites) {
+    void persist();
+  }
   return snapshot;
 }
 
@@ -111,10 +123,14 @@ export function useDimensionLockUpkeep({
   const reapply = shouldReapplyDimension(state, filterActive, searchReady);
   const clearLock = shouldClearDimensionLock(state);
   useEffect(() => {
-    if (reapply) pin();
+    if (reapply) {
+      pin();
+    }
   }, [reapply, pin]);
   useEffect(() => {
-    if (clearLock) setDimensionLock(key, false);
+    if (clearLock) {
+      setDimensionLock(key, false);
+    }
   }, [clearLock, key]);
 }
 
@@ -129,8 +145,11 @@ export function setDimensionLock(key: DimensionKey, locked: boolean): void {
   // (just this override) and writing it would clobber other persisted locks. Before
   // the read, kick it off instead: loadDimensionLocks() merges the persisted base
   // under this override and flushes the result (its hadPendingWrites branch).
-  if (hasReadStorage) void persist();
-  else void ensureLoaded().catch(() => {});
+  if (hasReadStorage) {
+    void persist();
+  } else {
+    void ensureLoaded().catch(() => {});
+  }
 }
 
 let loadPromise: Promise<DimensionLocks> | null = null;
@@ -175,7 +194,9 @@ export function useDimensionLocks(): {
 // Test-only: reset the module singleton (state + the one-time load promise) so
 // each test starts clean.
 export function resetDimensionLocksForTests(): void {
-  if (process.env.NODE_ENV !== 'test') return;
+  if (process.env.NODE_ENV !== 'test') {
+    return;
+  }
   current = EMPTY_OVERRIDES;
   hasReadStorage = false;
   loadPromise = null;

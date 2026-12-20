@@ -45,9 +45,20 @@ const OPTION_FIELDS = [
 function optionShape(options: SessionUpdate['options']): Record<string, string> {
   return Object.fromEntries(
     OPTION_FIELDS.map((field) => {
-      if (!Object.hasOwn(options, field)) return [field, 'missing'];
+      if (!Object.hasOwn(options, field)) {
+        return [field, 'missing'];
+      }
       const fieldContent = options[field];
-      return [field, fieldContent === null ? 'null' : Array.isArray(fieldContent) ? 'array' : typeof fieldContent];
+      const resolvePresenceFieldType = () => {
+        if (fieldContent === null) {
+          return 'null' as const;
+        }
+        if (Array.isArray(fieldContent)) {
+          return 'array' as const;
+        }
+        return typeof fieldContent;
+      };
+      return [field, resolvePresenceFieldType()];
     }),
   );
 }
@@ -89,8 +100,11 @@ export function useSessionPresenceUpdates(refs: SessionRefs) {
       };
       const attemptUpdate = async (retry: boolean): Promise<void> => {
         try {
-          if (update.method === 'full') await updateLiveActivity(update.options);
-          else await updateLiveActivityClimb(update.options);
+          if (update.method === 'full') {
+            await updateLiveActivity(update.options);
+          } else {
+            await updateLiveActivityClimb(update.options);
+          }
         } catch {
           // The native cause is still unknown. Report a fixed message rather than
           // an arbitrary rejection string, which could contain payload values.
@@ -101,7 +115,9 @@ export function useSessionPresenceUpdates(refs: SessionRefs) {
           if (!retry && stillCurrent()) {
             retryTimerRef.current = setTimeout(() => {
               retryTimerRef.current = null;
-              if (stillCurrent()) void attemptUpdate(true);
+              if (stillCurrent()) {
+                void attemptUpdate(true);
+              }
             }, 1000);
           }
         }

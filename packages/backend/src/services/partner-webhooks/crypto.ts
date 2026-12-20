@@ -7,7 +7,9 @@ const encryptionKey = (secret: PartnerSecret) => createHmac('sha256', secret.val
 
 export function encryptWebhookSecret(secret: string, keys: readonly PartnerSecret[] = webhookEncryptionKeys()): string {
   const key = keys[0];
-  if (!key) throw new Error('Webhook encryption key unavailable');
+  if (!key) {
+    throw new Error('Webhook encryption key unavailable');
+  }
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', encryptionKey(key), iv);
   cipher.setAAD(Buffer.from(`wh1.${key.version}`));
@@ -18,9 +20,13 @@ export function encryptWebhookSecret(secret: string, keys: readonly PartnerSecre
 export function decryptWebhookSecret(sealed: string, keys: readonly PartnerSecret[] = webhookEncryptionKeys()): string {
   const match = /^wh1\.(\d{1,9})\.([A-Za-z0-9_-]+)$/.exec(sealed);
   const key = match && keys.find((candidate) => candidate.version === Number(match[1]));
-  if (!match || !key) throw new Error('Webhook encryption key unavailable');
+  if (!match || !key) {
+    throw new Error('Webhook encryption key unavailable');
+  }
   const bytes = Buffer.from(match[2], 'base64url');
-  if (bytes.length < 29) throw new Error('Invalid encrypted webhook secret');
+  if (bytes.length < 29) {
+    throw new Error('Invalid encrypted webhook secret');
+  }
   const decipher = createDecipheriv('aes-256-gcm', encryptionKey(key), bytes.subarray(0, 12));
   decipher.setAAD(Buffer.from(`wh1.${key.version}`));
   decipher.setAuthTag(bytes.subarray(-16));

@@ -348,7 +348,9 @@ export class DistributedStateManager {
    */
   private async cleanupActiveSessionMembers(): Promise<void> {
     const connectionIds = await this.redis.smembers(KEYS.instanceConnections(this.instanceId));
-    if (connectionIds.length === 0) return;
+    if (connectionIds.length === 0) {
+      return;
+    }
 
     const pipeline = this.redis.pipeline();
     for (const connId of connectionIds) {

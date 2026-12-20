@@ -18,6 +18,7 @@ import { GET_CLIMB_LOGS, GET_FOLLOWING_CLIMB_ASCENTS } from '@boardsesh/graphql/
 import type { Climb } from '@boardsesh/shared-schema';
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
@@ -199,7 +200,9 @@ beforeEach(() => {
   server.request.mockReset();
   server.request.mockImplementation(async (document: unknown) => {
     if (document === GET_FOLLOWING_CLIMB_ASCENTS) {
-      if (server.followedClimbers instanceof Error) throw server.followedClimbers;
+      if (server.followedClimbers instanceof Error) {
+        throw server.followedClimbers;
+      }
       const items = Array.from({ length: server.followedClimbers }, (_, index) => logBy(`friend-${index}`));
       return {
         followingClimbAscents: {

@@ -1,6 +1,18 @@
 import CoreBluetooth
 import Foundation
 import os.log
+#if canImport(Sentry)
+import Sentry
+#endif
+
+private func recordNativeBleBreadcrumb(_ phase: String, operationId: String) {
+    #if canImport(Sentry)
+    let breadcrumb = Breadcrumb(level: .info, category: "mobile.ble.native")
+    breadcrumb.message = phase
+    breadcrumb.data = ["threadId": pthread_mach_thread_np(pthread_self()), "operationId": operationId]
+    SentrySDK.addBreadcrumb(breadcrumb)
+    #endif
+}
 
 struct BoardBleScanResult {
     let deviceId: String
@@ -21,113 +33,9 @@ struct BoardBleScanResult {
     /// GATT UUIDs (d9b1fad4…/191b6169…/73a2a497…) would surface here if the box
     /// advertises them. `nil`/empty when the packet carries none.
     let serviceData: [String: String]?
-}
-
-/// Connect-time BLE write diagnostics, surfaced to JS (Sentry tags + analytics)
-/// so a "bulb lights but the board doesn't respond" report can be diagnosed
-/// without Console.app: we can see whether the characteristic advertised
-/// `.writeWithoutResponse` (firmware) or not (which on iOS 26.x routed Aurora to
-/// the stalling write-with-response path), and the negotiated write lengths.
-struct BoardBleConnectionDiagnostics {
-    let characteristicProperties: Int   // CBCharacteristicProperties.rawValue
-    let supportsWriteWithoutResponse: Bool
-    let chosenWriteType: String         // "withoutResponse" | "withResponse"
-    let maxWriteWithResponse: Int
-    let maxWriteWithoutResponse: Int
-}
-
-/// Who enqueued a write: the JS bridge (`BoardBleModule.write`) or native code
-/// (widget intents, stall-recovery re-lights, clear-on-connect). Surfaced in the
-/// per-write telemetry so PostHog can segment the two populations.
-enum BoardBleWriteOrigin: String {
-    case js
-    case native
-}
-
-/// Who asked for the connection currently being brought up. Stamped at every
-/// `connectOnBleQueue` CALL SITE — never inside it, because that funnel is
-/// shared by the automatic paths, so a flag set there could not tell a human
-/// apart from a retry. Read at the single write-ready success point to decide
-/// whether the wall may be re-lit from the persisted shared queue without
-/// anyone asking for it (#4499).
-enum BoardBleConnectOrigin: String {
-    /// `connect(deviceId:)` over the JS bridge — the in-app device picker or an
-    /// in-app silent reconnect the user triggered.
-    case userConnect
-    /// The Live Activity lightbulb / `ReconnectBoardIntent`.
-    case liveActivityIntent
-    /// Automatic link cycling after a write stall (#3181).
-    case writeStallRecovery
-    /// CoreBluetooth state restoration adopted a link this process never
-    /// requested. Never authorises an implicit re-light.
-    case restored
-}
-
-enum BoardBleWriteTypeSource: String {
-    case defaultWithoutResponse
-    case watchdogFallback
-    case learnedPersistentFallback
-    case moonboardCharacteristic
-    // Woods mandates acknowledged writes up front (spec §8) — its own source so
-    // telemetry doesn't mislabel a Woods write as a MoonBoard characteristic.
-    case woodsProtocol
-    // Proactive: the box advertises a bare Aurora name with no `#serial@apiLevel`
-    // suffix (a mid-2025+ Kilter-built, write-with-response-only box). We start
-    // this connection on with-response instead of eating the without-response
-    // stall first. Name-driven, so a healthy serial'd box never trips it.
-    case bareNameHint
-}
-
-/// Per-write transport telemetry (#3230): how a single queued write moved
-/// through the without-response flow-control machinery. Attached to the JS
-/// write promise (success) or stashed for `getLastWriteDiagnostics` (failure)
-/// so `Climb Sent to Board` events carry a measurable before/after for the
-/// iOS 26.5 `peripheralIsReady` stall.
-struct BoardBleWriteTelemetry {
-    let origin: String
-    let initialWriteType: String
-    var finalWriteType: String
-    var writeTypeSource: String
-    var chunkSize: Int
-    var chunkCount: Int
-    let negotiatedMaxWriteWithoutResponse: Int
-    let startedAt: DispatchTime     // internal timing anchor; not surfaced
-    var parkCount = 0               // times a chunk parked on canSendWriteWithoutResponse
-    var peripheralIsReadyFired = false
-    var lastResumeSource: String?   // "callback" | "poll"
-    var maxParkMs = 0
-    var totalParkMs = 0
-    var watchdogTripped = false
-    var canSendAtTrip: Bool?        // canSendWriteWithoutResponse when the watchdog fired
-    var durationMs = 0
-
-    var writeType: String { finalWriteType }
-
-    var analyticsDictionary: [String: Any] {
-        var dictionary: [String: Any] = [
-            "origin": origin,
-            "writeType": finalWriteType,
-            "initialWriteType": initialWriteType,
-            "finalWriteType": finalWriteType,
-            "writeTypeSource": writeTypeSource,
-            "chunkSize": chunkSize,
-            "chunkCount": chunkCount,
-            "negotiatedMaxWriteWithoutResponse": negotiatedMaxWriteWithoutResponse,
-            "parkCount": parkCount,
-            "peripheralIsReadyFired": peripheralIsReadyFired,
-            "maxParkMs": maxParkMs,
-            "totalParkMs": totalParkMs,
-            "watchdogTripped": watchdogTripped,
-            "durationMs": durationMs,
-        ]
-        if let lastResumeSource {
-            dictionary["lastResumeSource"] = lastResumeSource
-        }
-        if let canSendAtTrip {
-            dictionary["canSendAtTrip"] = canSendAtTrip
-        }
-        return dictionary
-    }
+    var localName: String? = nil
+    var cachedName: String? = nil
+    var scanId: String? = nil
 }
 
 private struct BoardBleWriteTypeResolution {
@@ -266,6 +174,18 @@ private struct BoardBleAssociation: Codable {
 }
 
 final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+    // Accessed only on the serialized BLE queue. Independent connect and write IDs.
+    private var nativeConnectOperationIds: [UInt64: String] = [:]
+    #if DEBUG || BOARDSESH_TESTS
+    private var nativeDiagnosticObserver: ((String, String) -> Void)?
+    #endif
+
+    private func nativeBleBreadcrumb(_ phase: String, operationId: String) {
+        #if DEBUG || BOARDSESH_TESTS
+        nativeDiagnosticObserver?(phase, operationId)
+        #endif
+        recordNativeBleBreadcrumb(phase, operationId: operationId)
+    }
     // Strict-concurrency audit: the manager is bleQueue-confined by design — all state
     // mutation happens on that serial queue — so this global is safe without claiming
     // (and over-claiming) Sendable for the whole class.
@@ -286,6 +206,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
 
     private struct WriteRequest {
+        let diagnosticOperationId: String
         let chunks: [Data]
         // Static preferred write type and chunk size are snapshotted at enqueue
         // so a configureBoard landing mid-request cannot re-chunk a frame. The
@@ -462,6 +383,70 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     // decoy peripheral) or an unknown third controller generation. Clear-on-read
     // via takeLastConnectFailureDiagnostics(). See #3480.
     private var lastConnectFailureDiscoveredServices: [String]?
+    private var evidenceScan: BoardBleEvidenceScan?
+    private var controllerEvidence: [String: Any]?
+    private var controllerEvidenceDeviceId: String?
+    private var controllerEvidenceGeneration: UInt64?
+    private var controllerEvidencePreparationToken: String?
+    private var lastFailureEvidence: (deviceId: String, token: String?, dictionary: [String: Any])?
+
+    func startScanWithEvidence(serviceUuids: [String], scanId: String, completion: @escaping (Result<Void, Error>) -> Void) {
+        runOnBleQueue { [weak self] in
+            guard let self else { return }
+            self.startScanOnBleQueue(serviceUuids: serviceUuids, evidenceScanId: scanId, completion: completion)
+        }
+    }
+
+    func scanEvidence(scanId: String, selectedDeviceId: String) -> [String: Any]? {
+        runOnBleQueueSync {
+            guard let scan = evidenceScan, scan.scanId == scanId else { return nil }
+            return scan.dictionary(selectedDeviceId: selectedDeviceId)
+        }
+    }
+
+    /// Called synchronously from the successful prepared-connect completion on
+    /// the BLE queue, before an initial/native re-light can drop the link.
+    /// Return a value snapshot; JavaScript never needs a live-link lookup.
+    func preparedConnectionEvidence(deviceId: String, preparationToken: String) -> [String: Any]? {
+        runOnBleQueueSync {
+            guard controllerEvidenceDeviceId == deviceId,
+                  controllerEvidenceGeneration == connectionGeneration,
+                  // completePendingConnect consumes the active preparation
+                  // before invoking its callback; the completed evidence keeps
+                  // that request's token independently of the live connection.
+                  controllerEvidencePreparationToken == preparationToken,
+                  let snapshot = controllerEvidence else { return nil }
+            return ["deviceId": deviceId, "preparationToken": preparationToken,
+                    "connectionGeneration": connectionGeneration, "controllerEvidence": snapshot]
+        }
+    }
+
+    func takeConnectEvidence(deviceId: String, preparationToken: String) -> [String: Any]? {
+        runOnBleQueueSync {
+            guard let failure = lastFailureEvidence, failure.deviceId == deviceId,
+                  failure.token == preparationToken else { return nil }
+            lastFailureEvidence = nil
+            lastConnectFailureDiscoveredServices = nil
+            return failure.dictionary
+        }
+    }
+
+    private func beginControllerEvidence(deviceId: String, preparationToken: String?) {
+        var snapshot = evidenceScan?.devices[deviceId]?.dictionary ?? ["deviceId": deviceId, "advertisementStatus": "not_observed"]
+        if let observation = evidenceScan?.devices[deviceId], observation.observedAt < (connectRequestedAt ?? .distantFuture) {
+            snapshot["advertisementStatus"] = "cached"
+        }
+        snapshot["version"] = 1
+        snapshot["connectionGeneration"] = connectionGeneration
+        snapshot["discoveredServices"] = [String]()
+        snapshot["discoveryMode"] = "targeted"
+        snapshot["discoveryOutcome"] = "pending"
+        controllerEvidence = snapshot
+        controllerEvidenceDeviceId = deviceId
+        controllerEvidenceGeneration = connectionGeneration
+        controllerEvidencePreparationToken = preparationToken
+    }
+
     private var writeQueue: [WriteRequest] = []
     private var writeGeneration: UInt64 = 0
     private var isWriting = false
@@ -817,13 +802,14 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     /// nil. Exposed to JS as `getConnectedDevice` so a foregrounding app can
     /// adopt a connection established while it was backgrounded (widget
     /// reconnect) even if the `connected` event was missed.
-    var connectedDeviceInfo: (deviceId: String, name: String?, configKey: String, diagnostics: BoardBleConnectionDiagnostics)? {
+    var connectedDeviceInfo: (deviceId: String, name: String?, configKey: String, diagnostics: BoardBleConnectionDiagnostics, controllerEvidence: [String: Any]?)? {
         runOnBleQueueSync {
             guard let peripheral = connectedPeripheral, let characteristic = writeCharacteristic,
                   hasBinding(for: peripheral.identifier), let association else { return nil }
             let deviceId = peripheral.identifier.uuidString
             let diagnostics = connectionDiagnosticsOnBleQueue(peripheral: peripheral, characteristic: characteristic)
-            return (deviceId, discoveredNames[deviceId] ?? peripheral.name, association.configKey, diagnostics)
+            let evidence = controllerEvidenceDeviceId == deviceId && controllerEvidenceGeneration == connectionGeneration ? controllerEvidence : nil
+            return (deviceId, discoveredNames[deviceId] ?? peripheral.name, association.configKey, diagnostics, evidence)
         }
     }
 
@@ -844,7 +830,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     /// (read right after a `connect` rejection). See #3480.
     func takeLastConnectFailureDiagnostics() -> [String]? {
         runOnBleQueueSync {
-            defer { lastConnectFailureDiscoveredServices = nil }
+            defer { lastConnectFailureDiscoveredServices = nil; lastFailureEvidence = nil }
             return lastConnectFailureDiscoveredServices
         }
     }
@@ -1181,7 +1167,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         return createdCentralManager.state
     }
 
-    private func startScanOnBleQueue(serviceUuids: [String], completion: @escaping (Result<Void, Error>) -> Void) {
+    private func startScanOnBleQueue(serviceUuids: [String], evidenceScanId: String? = nil, completion: @escaping (Result<Void, Error>) -> Void) {
         // An empty list means "scan unfiltered" (withServices: nil): the JS
         // layer filters results itself so MoonBoard controllers — which don't
         // reliably advertise the UART service UUID — still surface. Older JS
@@ -1189,6 +1175,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         let uuids = serviceUuids.compactMap { CBUUID(string: $0) }
         scanServices = uuids
         scanRequested = true
+        evidenceScan = BoardBleEvidenceScan(scanId: evidenceScanId ?? UUID().uuidString)
         emittedScanResults = [:]
 
         // The climber asked to scan, so this is where a phone that has never
@@ -1254,6 +1241,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
 
     private func stopScanOnBleQueue() {
+        evidenceScan?.finish()
         scanRequested = false
         #if DEBUG || BOARDSESH_TESTS
         if let overrideForTesting = stopScanOverrideForTesting {
@@ -1273,8 +1261,17 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         origin: BoardBleConnectOrigin,
         requestedAt: Date,
         preparationToken: String? = nil,
-        completion: @escaping (Result<Void, Error>) -> Void
+        completion originalCompletion: @escaping (Result<Void, Error>) -> Void
     ) {
+        let diagnosticOperationId = UUID().uuidString
+        nativeBleBreadcrumb("connect-request", operationId: diagnosticOperationId)
+        let completion: (Result<Void, Error>) -> Void = { [weak self] result in
+            switch result {
+            case .success: self?.nativeBleBreadcrumb("connect-completed", operationId: diagnosticOperationId)
+            case .failure: self?.nativeBleBreadcrumb("connect-failed", operationId: diagnosticOperationId)
+            }
+            originalCompletion(result)
+        }
         // Check ownership before even the already-connected shortcut. A picker
         // from preparation A cannot use preparation B's configuration.
         if origin == .userConnect {
@@ -1391,7 +1388,12 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         // completePendingConnect also cancels that stale timeout timer.
         completePendingConnect(.failure(BoardBleError.superseded))
         connectionGeneration += 1
+        nativeConnectOperationIds[connectionGeneration] = diagnosticOperationId
+        if nativeConnectOperationIds.count > 8, let oldest = nativeConnectOperationIds.keys.min() {
+            nativeConnectOperationIds.removeValue(forKey: oldest)
+        }
         let generation = connectionGeneration
+        beginControllerEvidence(deviceId: deviceId, preparationToken: preparationToken)
         intentionalDisconnectGenerations.removeValue(forKey: peripheral.identifier)
         pendingConnectCompletion = completion
         if let preparationToken {
@@ -1672,17 +1674,23 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
 
     private func writeOnBleQueue(data: Data, origin: BoardBleWriteOrigin = .native, completion: ((Error?, BoardBleWriteTelemetry?) -> Void)? = nil) {
+        let diagnosticOperationId = UUID().uuidString
+        nativeBleBreadcrumb("write-request", operationId: diagnosticOperationId)
+        let diagnosticCompletion: (Error?, BoardBleWriteTelemetry?) -> Void = { [weak self] error, telemetry in
+            self?.nativeBleBreadcrumb(error == nil ? "write-completed" : "write-failed", operationId: diagnosticOperationId)
+            completion?(error, telemetry)
+        }
         guard let peripheral = connectedPeripheral, let characteristic = writeCharacteristic else {
             // During a write-stall recovery the link is briefly down between the
             // cancel and the reconnect. Surface the self-healing `writeTimedOut`
             // (a warning JS rides out with `isConnected` kept) rather than
             // `notConnected`, which the JS classifier treats as a hard drop and
             // would tear the connection down mid-recovery (#3181).
-            completion?(writeStallRecovery != nil ? BoardBleError.writeTimedOut : BoardBleError.notConnected, nil)
+            diagnosticCompletion(writeStallRecovery != nil ? BoardBleError.writeTimedOut : BoardBleError.notConnected, nil)
             return
         }
         guard hasBinding(for: peripheral.identifier) else {
-            completion?(BoardBleError.notConnected, nil)
+            diagnosticCompletion(BoardBleError.notConnected, nil)
             return
         }
 
@@ -1710,6 +1718,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
         writeQueue.append(
             WriteRequest(
+                diagnosticOperationId: diagnosticOperationId,
                 chunks: chunks,
                 writeType: writeType,
                 writeTypeSource: writeTypeSource,
@@ -1720,7 +1729,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 origin: origin,
                 connectionGeneration: connectionGeneration,
                 writeGeneration: writeGeneration,
-                completion: completion ?? { _, _ in }
+                completion: diagnosticCompletion
             )
         )
         processWriteQueue()
@@ -2119,6 +2128,8 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 }
                 return mapped
             }
+        evidenceScan?.observe(deviceId: deviceId, localName: localName, cachedName: peripheral.name,
+                              serviceUuids: advertisedServiceUuids, manufacturerData: manufacturerData, serviceData: serviceData)
         // Only cross the bridge when something material changed for this device
         // (first sighting, name arriving in a later scan response, a different
         // advertised UUID set, or manufacturer data first *appearing*). Use a
@@ -2137,7 +2148,10 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 rssi: RSSI.intValue,
                 serviceUuids: advertisedServiceUuids,
                 manufacturerData: manufacturerData,
-                serviceData: serviceData
+                serviceData: serviceData,
+                localName: localName,
+                cachedName: peripheral.name,
+                scanId: evidenceScan?.scanId
             ))
         }
 
@@ -2197,6 +2211,9 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             }
             performCancelPeripheralConnection(peripheral)
             return
+        }
+        if let operationId = nativeConnectOperationIds[connectionGeneration] {
+            nativeBleBreadcrumb("connected", operationId: operationId)
         }
         // The live attempt reached didConnect. A displaced cancellation's late
         // terminal callback would have been delivered before this (CoreBluetooth
@@ -2600,6 +2617,9 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         guard connectedPeripheral?.identifier == peripheral.identifier,
               peripheralGenerations[peripheral.identifier] == connectionGeneration
         else { return }
+        if let operationId = nativeConnectOperationIds[connectionGeneration] {
+            nativeBleBreadcrumb(error == nil ? "services-discovered" : "services-failed", operationId: operationId)
+        }
         if let error {
             failConnectionSetup(peripheral, error: error)
             return
@@ -2609,7 +2629,14 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         // original MoonBoard LED box. If a targeted probe finds neither, iOS may
         // be serving a stale/partial GATT cache — re-read the whole table once
         // before failing (#3480).
+        if controllerEvidenceDeviceId != peripheral.identifier.uuidString || controllerEvidenceGeneration != connectionGeneration {
+            beginControllerEvidence(deviceId: peripheral.identifier.uuidString, preparationToken: connectingPreparation?.token)
+        }
         let discoveredUuids = (peripheral.services ?? []).map { $0.uuid }
+        controllerEvidence?["discoveredServices"] = discoveredUuids.prefix(32).map { Self.normalizedUuidString($0) }
+        controllerEvidence?["discoveredServicesOriginalCount"] = discoveredUuids.count
+        if discoveredUuids.count > 32 { controllerEvidence?["truncated"] = true }
+
         switch serviceDiscoveryDecision(
             discoveredServiceUuids: discoveredUuids,
             hasRetriedFullDiscovery: retriedFullServiceDiscovery.contains(peripheral.identifier)
@@ -2627,6 +2654,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             }
             peripheral.discoverCharacteristics([writeCharacteristicUuid(for: service.uuid)], for: service)
         case .retryFullDiscovery:
+            controllerEvidence?["discoveryMode"] = "full"
             retriedFullServiceDiscovery.insert(peripheral.identifier)
             logger.info("BLE service probe found neither UART nor RedBearLab for \(peripheral.identifier.uuidString, privacy: .public); retrying full GATT discovery")
             peripheral.discoverServices(nil)
@@ -2648,6 +2676,11 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         // getLastConnectDiagnostics right after the connect rejection.
         let discoveredServices = (peripheral.services ?? []).map { $0.uuid.uuidString }
         lastConnectFailureDiscoveredServices = discoveredServices
+        if controllerEvidenceDeviceId == peripheral.identifier.uuidString, controllerEvidenceGeneration == connectionGeneration {
+            controllerEvidence?["discoveryOutcome"] = "failed"
+            lastFailureEvidence = (peripheral.identifier.uuidString, controllerEvidencePreparationToken,
+                                   ["discoveredServices": discoveredServices, "controllerEvidence": controllerEvidence ?? [:]])
+        }
         logger.error("BLE connection setup failed for \(peripheral.identifier.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public) discoveredServices=[\(discoveredServices.joined(separator: ","), privacy: .public)]")
         retriedFullServiceDiscovery.remove(peripheral.identifier)
         peripheralGenerations.removeValue(forKey: peripheral.identifier)
@@ -2715,6 +2748,12 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             rejectUnboundReadyConnection(peripheral)
             return
         }
+        if controllerEvidenceDeviceId != peripheralId.uuidString || controllerEvidenceGeneration != connectionGeneration {
+            beginControllerEvidence(deviceId: peripheralId.uuidString, preparationToken: connectingPreparation?.token)
+        }
+        controllerEvidence?["discoveryOutcome"] = "complete"
+        controllerEvidence?["writeCharacteristicUuid"] = Self.normalizedUuidString(characteristic.uuid)
+        if let service = characteristic.service { controllerEvidence?["writeServiceUuid"] = Self.normalizedUuidString(service.uuid) }
         connectedPeripheral = peripheral
         writeCharacteristic = characteristic
         // Any successful (re)connect closes a write-stall recovery window (#3181)
@@ -3095,6 +3134,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             payload.subdata(in: offset..<min(offset + BoardBleEncoding.classicChunkSize, payload.count))
         }
         writeQueue[requestIndex] = WriteRequest(
+            diagnosticOperationId: request.diagnosticOperationId,
             chunks: fallbackChunks,
             writeType: request.writeType,
             writeTypeSource: request.writeTypeSource,
@@ -3288,6 +3328,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 return
             }
 
+            if chunkIndex == 0 { nativeBleBreadcrumb("first-write-without-response", operationId: request.diagnosticOperationId) }
             peripheral.writeValue(request.chunks[chunkIndex], for: characteristic, type: .withoutResponse)
             _ = timerScheduler.scheduleOneShot(after: chunkDelay, label: "chunkDelay") { [weak self] in
                 self?.writeChunk(
@@ -3379,6 +3420,7 @@ final class BoardBleManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
             self.logger.error("BLE write stalled: peripheral never acked write-with-response; attempting recovery")
             self.handleWriteStall()
         }
+        if chunkIndex == 0 { nativeBleBreadcrumb("first-write-with-response", operationId: request.diagnosticOperationId) }
         peripheral.writeValue(request.chunks[chunkIndex], for: characteristic, type: .withResponse)
     }
 
@@ -3791,6 +3833,10 @@ extension BoardBleManager {
                 currentIndex: currentIndex,
                 drainTimeout: drainTimeout
             )
+        }
+
+        func observeNativeDiagnostics(_ observer: @escaping (String, String) -> Void) {
+            manager.runOnBleQueueSync { manager.nativeDiagnosticObserver = observer }
         }
 
         /// Directly seed the connection the write path guards on. No CoreBluetooth

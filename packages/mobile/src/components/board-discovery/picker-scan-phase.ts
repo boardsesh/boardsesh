@@ -98,9 +98,15 @@ export function pickerScanPermissionFromAuthorization(
   authorization: BluetoothAuthorization | null,
   hasNativeRead: boolean,
 ): PickerScanPermission {
-  if (authorization === null) return hasNativeRead ? 'not_asked' : 'granted';
-  if (authorization === 'notDetermined') return 'not_asked';
-  if (authorization === 'denied' || authorization === 'restricted') return 'blocked';
+  if (authorization === null) {
+    return hasNativeRead ? 'not_asked' : 'granted';
+  }
+  if (authorization === 'notDetermined') {
+    return 'not_asked';
+  }
+  if (authorization === 'denied' || authorization === 'restricted') {
+    return 'blocked';
+  }
   return 'granted';
 }
 
@@ -167,7 +173,9 @@ export function listenedLongEnoughForSoleBox({
   endedAtMs: number | null;
   nowMs: number;
 }): boolean {
-  if (startedAtMs === null) return false;
+  if (startedAtMs === null) {
+    return false;
+  }
   return (endedAtMs ?? nowMs) - startedAtMs >= SOLE_BOX_MIN_LISTEN_MS;
 }
 
@@ -179,11 +187,15 @@ export function resolvePickerScan(inputs: PickerScanInputs): PickerScanResolutio
 }
 
 function resolvePhase(inputs: PickerScanInputs, scansByItself: boolean): PickerScanPhase {
-  if (!inputs.canScan || inputs.connectedToBoard) return 'hidden';
+  if (!inputs.canScan || inputs.connectedToBoard) {
+    return 'hidden';
+  }
   // A start on its way (asking, waiting on the radio, held for the app) reads
   // as scanning whatever the last scan ended at: after an Allow, the old
   // refusal's Continue card must not come back while the new start runs.
-  if (inputs.starting) return 'scanning';
+  if (inputs.starting) {
+    return 'scanning';
+  }
   switch (inputs.scanStatus) {
     // Another owner held ble-plx's one scan (the rest timer, an Android
     // connect). "No boards in range" would be untrue; the button tries again.

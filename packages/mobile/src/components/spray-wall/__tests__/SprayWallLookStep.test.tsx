@@ -136,7 +136,9 @@ vi.mock('react-native-safe-area-context', () => ({
 }));
 vi.mock('../../../hooks/use-header-actions', () => ({
   useHeaderActions: ({ trailing }: { trailing?: { label: string; onPress: () => void } | null }) => {
-    if (trailing) controls.headerTrailing = trailing;
+    if (trailing) {
+      controls.headerTrailing = trailing;
+    }
   },
 }));
 vi.mock('react-i18next', () => ({
@@ -355,8 +357,9 @@ describe('spray Look visibility and fallback', () => {
   });
   it('offers every look without a preview and saves the selected non-default look', async () => {
     const { getByRole, onConfirmed } = renderStep();
-    for (const option of SPRAY_WALL_LOOK_OPTIONS)
+    for (const option of SPRAY_WALL_LOOK_OPTIONS) {
       expect(getByRole('radio', { name: option.labelI18nKey })).toBeTruthy();
+    }
     const alternative = SPRAY_WALL_LOOK_OPTIONS.find((option) => option.id !== DEFAULT_SPRAY_WALL_LOOK_OPTION_ID)!;
     fireEvent.click(getByRole('radio', { name: alternative.labelI18nKey }));
     expect(getByRole('radio', { name: alternative.labelI18nKey }).getAttribute('aria-checked')).toBe('true');
@@ -590,7 +593,9 @@ describe('two look steps keep choices local until final confirmation', () => {
 describe('the dim slider row', () => {
   function dimRow() {
     const row = modelRow('dim');
-    if (row?.kind !== 'slider') throw new Error('no dim slider row');
+    if (row?.kind !== 'slider') {
+      throw new Error('no dim slider row');
+    }
     return row;
   }
 
@@ -685,7 +690,9 @@ describe('the preview row height', () => {
     };
     renderStep();
     const row = modelRow('lookCarousel');
-    if (row?.kind !== 'custom') throw new Error('no carousel row');
+    if (row?.kind !== 'custom') {
+      throw new Error('no carousel row');
+    }
     expect(row.height).toBe(496);
   });
 });

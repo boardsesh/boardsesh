@@ -43,7 +43,9 @@ export function useCrewRestConfig(): CrewRestConfig | null {
 /** What the timer's controls show on a crew clock: this phone's unanswered edit, else the crew's config. */
 const getCrewControlsConfig = (): CrewRestConfig | null => {
   const { crew, crewPacingDraft } = getRestTimerState();
-  if (crew?.config == null) return null;
+  if (crew?.config == null) {
+    return null;
+  }
   return crewPacingDraft ?? crew.config;
 };
 
@@ -66,7 +68,9 @@ export type CrewRestStatus = 'none' | 'shared' | 'unsupported';
 
 const getCrewStatus = (): CrewRestStatus => {
   const { crew } = getRestTimerState();
-  if (crew === null) return 'none';
+  if (crew === null) {
+    return 'none';
+  }
   return crew.config === null ? 'unsupported' : 'shared';
 };
 
@@ -91,22 +95,37 @@ export function useEffectiveRestPacing(): EffectiveRestPacing {
   const [targetSeconds] = useSetting('restTimerTargetSeconds');
   const [mode] = useSetting('restTimerMode');
   const [autoAdvance] = useSetting('restTimerAutoAdvance');
+  const [personal] = useSetting('restTimerPersonal');
   const stage = useRestTimerStagePacing();
   const crew = useCrewRestConfig();
 
   return useMemo(
-    () => resolveEffectiveRestPacing({ settings: { targetSeconds, mode, autoAdvance }, stage, crew }),
-    [targetSeconds, mode, autoAdvance, stage, crew],
+    () =>
+      resolveEffectiveRestPacing({
+        settings: timerSettings({ targetSeconds, mode, autoAdvance }, personal),
+        stage,
+        crew,
+      }),
+    [targetSeconds, mode, autoAdvance, personal, stage, crew],
   );
 }
 
-/** The climber's own three rest settings, outside React. */
+// A personal rest waits for a log or a manual start. An automatic move would
+// restart it without a climb. Explicit workout stages still set their own pace.
+function timerSettings(settings: RestPacingSettings, personal: boolean): RestPacingSettings {
+  return personal === true ? { ...settings, mode: 'afterTick', autoAdvance: false } : settings;
+}
+
+/** The climber's own rest settings, outside React. */
 export function getRestPacingSettings(): RestPacingSettings {
-  return {
-    targetSeconds: getSetting('restTimerTargetSeconds'),
-    mode: getSetting('restTimerMode'),
-    autoAdvance: getSetting('restTimerAutoAdvance'),
-  };
+  return timerSettings(
+    {
+      targetSeconds: getSetting('restTimerTargetSeconds'),
+      mode: getSetting('restTimerMode'),
+      autoAdvance: getSetting('restTimerAutoAdvance'),
+    },
+    getSetting('restTimerPersonal'),
+  );
 }
 
 /** The same answer for code outside React: the tick path, the arm switch, a sync effect. */

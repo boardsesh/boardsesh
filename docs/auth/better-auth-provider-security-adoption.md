@@ -24,15 +24,15 @@ reauthentication web seam, owned-account and anonymous Google/Apple sign-in,
 the sign-in ACK, and last the shared web core in `packages/web/app/lib/auth`:
 the server-only command client, the NextAuth candidate issuer, the sealed flow
 cookie, the actor selection, the Settings resume URL and the readiness gate
-itself. Nothing on www calls `/api/internal/auth/current-store/provider-security/v1`
-any more; Google and Apple sign-in on www run through the legacy NextAuth
-handler.
+itself. In `legacy` browser-session mode nothing on www calls
+`/api/internal/auth/current-store/provider-security/v1`, and Google and Apple
+sign-in on www run through the legacy NextAuth handler.
 
 The backend commands, their handler and the shared `provider-security-v1`
-protocol stay. B5 rebuilds the web layer on the shared-domain session
-([better-auth-browser-session.md](better-auth-browser-session.md)). Where
-the sections below mention a broker, a publication factory, Settings wiring or
-a per-selection cookie reader on www, that code no longer exists.
+protocol stay. B5e1 rebuilt the web layer on the shared-domain session: under
+`AUTH_BROWSER_SESSION_MODE=better-auth`, www serves `/api/auth/provider-security/*`
+on these commands, and with the mode unset or `legacy` those routes answer 404
+(see [link, unlink and reauthentication on www](better-auth-browser-session.md#link-unlink-and-reauthentication-on-www-b5e1)).
 
 ## Actual reauthentication
 
@@ -108,23 +108,11 @@ to two minutes and the original proof/intent/source deadlines.
 Since #7596 B5a, a Google or Apple web sign-in is the web OAuth `resolve`
 command with `webSession` (see [better-auth-browser-session.md](better-auth-browser-session.md)):
 it issues a first-party web session in the transaction that resolved the
-identity and revokes the session it arrived with. The browser-binding
-`signin-*` commands and the anonymous-provider protocol are deleted. A sign-in
+identity and revokes the session it arrived with. A sign-in
 never mints a reauthentication receipt and never links a provider to the
 session it arrived with.
 
 ### Checkpoint qualification
-
-The current generated sequence is CNC0311 → browser0312 → provider0313.
-Drizzle regenerated the browser schema with its reviewed physical column order
-and the provider snapshot with the correct ancestry; provider SQL is unchanged.
-The fresh314-entry canonical journal bootstraps successfully. Independent
-protected-catalog equality and immutable historical provenance checks pass.
-The historical fixture retains the original313-entry journal and both original
-browser SQL artifacts, authenticated by their existing full-source digests.
-Its reader rejects the newer canonical journal rather than slicing it into old
-evidence. Complete current restricted-LOGIN and historical tasks remain the
-qualification gates; no production schema or mode is changed here.
 
 The restricted-LOGIN catalog proof covers actual revocation, provider/browser
 receipt writes, forbidden token/owner writes, strict old-profile refusal,
@@ -136,15 +124,7 @@ failure, bounded UTF-8 replies and late revocation-permission rollback.
 
 Ordinary signed-in OAuth in provider mode must admit an already-owned selected
 subject before legacy command claim or intent consumption. An earlier read-only
-preflight is rechecked under the authoritative resolve locks. Anonymous sign-in
-remains separate and cannot create an operation-bound fresh-auth receipt.
+preflight is rechecked under the authoritative resolve locks.
 
-#7596 deleted the request-local NextAuth publication factory, the per-selection
-cookie reader and the Settings wiring before any of them was mounted. B5 builds
-the flow broker, its publication and the whole mounted late-failure callback
-proof on the shared-domain session. Framework JWT/encode/event,
-admission, body/redirect rewriting and cookie-capacity work must finish before the
-identity transaction commits. Any future publication may only return the already
-constructed bytes after finalize. Source qualification does not enable production
-flags or close browser/device, old-writer, issuer, role/pool or hardware rollout
-gates in #7430.
+Source qualification does not enable production flags or close browser/device,
+old-writer, issuer, role/pool or hardware rollout gates in #7430.

@@ -1,4 +1,7 @@
-import { BOARD_BACKGROUND_ASSETS } from './board-backgrounds-manifest';
+// Leaf subpath, not the barrel: the dark-art naming rule is shared with the server
+// renderer and www, and the barrel would pull render pipeline modules into the bundle.
+import { toDarkArtPath } from '@boardsesh/board-render/background';
+import { BOARD_BACKGROUND_ASSETS } from './board-background-assets';
 
 // Which bundled file a piece of board art resolves to: the variant and
 // colour-scheme rules on top of the generated manifest. Kept apart from
@@ -23,13 +26,6 @@ export type BackgroundVariant = 'full' | 'thumb';
 export type BackgroundColorScheme = 'light' | 'dark';
 
 /**
- * Suffix marking a dark-mode sibling, e.g.
- * `moonboard/moonboard2016/holdsetb.webp` -> `moonboard/moonboard2016/holdsetb.dark.webp`.
- * Written by scripts/generate-dark-board-art.ts; keep the two in sync.
- */
-const DARK_VARIANT_SUFFIX = '.dark.webp';
-
-/**
  * Map a full-resolution background manifest key produced by getBoardRenderData
  * to the requested bundled variant. The manifest stores .webp variants —
  * full-quality webp is what we bundle into the IPA/APK for every board
@@ -41,9 +37,13 @@ const DARK_VARIANT_SUFFIX = '.dark.webp';
  * `kilter/product_sizes_layouts_sets/thumbs/36-1.webp`.
  */
 function manifestKeyForVariant(backgroundImageKey: string, variant: BackgroundVariant = 'full'): string {
-  if (variant === 'full') return backgroundImageKey;
+  if (variant === 'full') {
+    return backgroundImageKey;
+  }
   const lastSlash = backgroundImageKey.lastIndexOf('/');
-  if (lastSlash < 0) return `thumbs/${backgroundImageKey}`;
+  if (lastSlash < 0) {
+    return `thumbs/${backgroundImageKey}`;
+  }
   return `${backgroundImageKey.slice(0, lastSlash)}/thumbs/${backgroundImageKey.slice(lastSlash + 1)}`;
 }
 
@@ -72,11 +72,16 @@ export function resolveManifestKey(
   let manifestKey = backgroundImageKey;
   if (variant === 'thumb') {
     const thumbKey = manifestKeyForVariant(backgroundImageKey, 'thumb');
-    if (BOARD_BACKGROUND_ASSETS[thumbKey] !== undefined) manifestKey = thumbKey;
+    if (BOARD_BACKGROUND_ASSETS[thumbKey] !== undefined) {
+      manifestKey = thumbKey;
+    }
   }
   if (colorScheme === 'dark') {
-    const darkKey = `${manifestKey.replace(/\.webp$/, '')}${DARK_VARIANT_SUFFIX}`;
-    if (BOARD_BACKGROUND_ASSETS[darkKey] !== undefined) return darkKey;
+    // e.g. `moonboard/moonboard2016/holdsetb.webp` -> `moonboard/moonboard2016/holdsetb.dark.webp`.
+    const darkKey = toDarkArtPath(manifestKey);
+    if (BOARD_BACKGROUND_ASSETS[darkKey] !== undefined) {
+      return darkKey;
+    }
   }
   return manifestKey;
 }

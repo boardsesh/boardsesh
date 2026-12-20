@@ -172,12 +172,12 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
     // re-crawl every downloaded Kilter and Tension catalogue to write NULLs.
     // Shared drafts were previously filtered out for every other wall viewer;
     // their existing cursors must replay old rows now made readable.
-    refreshRevisionByBoardType: { spray: 3 },
+    refreshRevisionByBoardType: { spray: 3, quantum: 2 },
     refreshColumns: ['is_hidden'],
     // Required on spray pages only. A page from a server that predates the
     // column must not complete the spray replay above, but making it required
     // everywhere would let one such page reopen coverage on every catalogue.
-    refreshColumnsByBoardType: { spray: ['retired_by_reset'] },
+    refreshColumnsByBoardType: { spray: ['retired_by_reset'], quantum: ['controller_route_uuid'] },
     queryName: 'syncClimbs',
     cursorColumn: UPDATED_AT_CURSOR,
     operationKey: 'SYNC_CLIMBS',
@@ -200,6 +200,8 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
       'frames_count',
       'frames_pace',
       'frames',
+      'controller_route_uuid',
+      'is_boardsesh_authored',
       'is_draft',
       'is_listed',
       'is_hidden',
@@ -370,7 +372,9 @@ export const TABLE_CONFIGS: Record<string, TableSyncConfig> = Object.fromEntries
  */
 export function refreshRevisionFor(tableName: string, boardType: string | undefined): number | undefined {
   const config = TABLE_CONFIGS[tableName];
-  if (!config) return undefined;
+  if (!config) {
+    return undefined;
+  }
   const boardRevision = boardType ? config.refreshRevisionByBoardType?.[boardType] : undefined;
   const revision = Math.max(config.refreshRevision ?? 0, boardRevision ?? 0);
   return revision > 0 ? revision : undefined;
@@ -379,7 +383,9 @@ export function refreshRevisionFor(tableName: string, boardType: string | undefi
 /** The refresh columns a board scope of `tableName` requires: the table's, plus that board's. */
 export function refreshColumnsFor(tableName: string, boardType: string | undefined): readonly string[] {
   const config = TABLE_CONFIGS[tableName];
-  if (!config) return [];
+  if (!config) {
+    return [];
+  }
   const boardColumns = boardType ? (config.refreshColumnsByBoardType?.[boardType] ?? []) : [];
   return [...(config.refreshColumns ?? []), ...boardColumns];
 }

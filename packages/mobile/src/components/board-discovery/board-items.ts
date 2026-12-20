@@ -47,7 +47,9 @@ export function userBoardToItem(
   labelOptions?: BoardLabelOptions,
 ): DiscoveryBoardItem | null {
   const boardName = toBoardName(board.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   return {
     key: board.uuid,
     boardName,
@@ -59,6 +61,12 @@ export function userBoardToItem(
     distanceMeters: board.distanceMeters ?? undefined,
     isActive: activeUuid != null && board.uuid === activeUuid,
     isViewerOwner: currentUserId === undefined ? undefined : boardIsOwnedBy(board, currentUserId),
+    canEdit: board.canEdit,
+    canDelete: board.canDelete,
+    canRemoveFromGym: board.canRemoveFromGym,
+    openReportCount: board.openReportCount,
+    viewerHasOpenReport: board.viewerHasOpenReport,
+    gymName: board.gymName,
     isPinned: isPinnedOverride ?? board.isPinnedByMe ?? false,
     offlineState: board.sprayImport ? undefined : offlineState,
     sprayImport: board.sprayImport,
@@ -108,7 +116,9 @@ export function userBoardsToItems(boards: UserBoard[], options: UserBoardItemsOp
       pinnedOverrides?.get(board.uuid),
       labelOptions,
     );
-    if (item !== null) rendered.push({ item: { ...item, importStatusStale }, board });
+    if (item !== null) {
+      rendered.push({ item: { ...item, importStatusStale }, board });
+    }
   }
   const subtitles = disambiguateBoardSubtitles(
     rendered.map((entry) => entry.board),
@@ -159,10 +169,26 @@ export function pickerTopBoardsToItems(
   const topBoardsByKey = new Map(boards.map((topBoard) => [topBoard.key, topBoard]));
   return boardRowsToItems(boards, options).flatMap((item) => {
     const topBoard = topBoardsByKey.get(item.key);
-    if (!topBoard) return [];
+    if (!topBoard) {
+      return [];
+    }
     const placed = { ...item, title: topBoard.title, isActive: topBoard.selected };
-    if (climbersBoardKeys === undefined || climbersBoardKeys.has(item.key)) return [placed];
-    return [{ ...placed, isViewerOwner: undefined, isPinned: false, offlineState: undefined }];
+    if (climbersBoardKeys === undefined || climbersBoardKeys.has(item.key)) {
+      return [placed];
+    }
+    return [
+      {
+        ...placed,
+        isViewerOwner: undefined,
+        isPinned: false,
+        offlineState: undefined,
+        canEdit: undefined,
+        canDelete: undefined,
+        canRemoveFromGym: undefined,
+        openReportCount: undefined,
+        viewerHasOpenReport: undefined,
+      },
+    ];
   });
 }
 

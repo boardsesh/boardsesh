@@ -1,4 +1,4 @@
-import { pgTable, bigserial, text, timestamp, boolean, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, bigserial, text, timestamp, boolean, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
 // Per-user credentials for external platform integrations (Strava today;
@@ -19,7 +19,9 @@ export const integrationCredentials = pgTable(
     externalAccountId: text('external_account_id'),
     externalAccountName: text('external_account_name'),
     scopes: text('scopes'),
-    autoSyncEnabled: boolean('auto_sync_enabled').default(true).notNull(),
+    autoSyncEnabled: boolean('auto_sync_enabled').default(false).notNull(),
+    autoSyncEnabledAt: timestamp('auto_sync_enabled_at'),
+    connectionGeneration: uuid('connection_generation').defaultRandom().notNull(),
     status: text('status').default('active').notNull(), // 'active' | 'expired' | 'error' | 'revoked'
     lastError: text('last_error'),
     lastSyncAt: timestamp('last_sync_at'),

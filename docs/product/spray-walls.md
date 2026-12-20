@@ -20,9 +20,9 @@ photographs, the telemetry, and the flag rollout.
 
 The photo above is the example used in the [climber's spray wall guide](https://www.boardsesh.com/help/spray-walls).
 
-**Sharing lands separately.**
-[SW-14 (#5447)](https://github.com/boardsesh/boardsesh/issues/5447) is in flight
-on the other stack and owns the visibility switch: private / unlisted with a link
+**Sharing.**
+[SW-14 (#5447)](https://github.com/boardsesh/boardsesh/issues/5447) shipped on
+2026-10-06 and owns the visibility switch: private / unlisted with a link
 / public, the QR share sheet, the gym attachment, and — on the storage side —
 copying a published photo out of the `private` bucket into world-readable `media`
 under a random key when a wall goes public, deleting it again when it goes back.
@@ -110,7 +110,8 @@ BOTH the hole id and the placement id).
 ### Why a side table, not columns on `board_placements`
 
 The catalogue rows are immutable identity. A climb's frames string
-(`p<placementId>r<code>`) points at a placement id forever, and every climb ever
+(`p<placementId>r<code>`) references those identities; publication follows explicit
+refinement successors for the same physical hold, and every climb ever
 set on the wall keeps pointing at the same `(board_type, layout_id)` partition.
 Wall state is the opposite — it changes on every hold edit:
 
@@ -128,7 +129,9 @@ frames depend on. Keying side tables by the same ids — the
 frozen and the wall's history append-only. A hold edit therefore stamps a removal
 and appends rows; it never updates published geometry in place and never deletes.
 A correction to an inherited hold is a removal plus an addition, and
-`moved_from_hold_id` links the two.
+`moved_from_hold_id` links the two. New automatic corrections also carry
+`is_refinement`, allowing publication to keep climb references on the refined
+geometry without treating an actual removal as a correction.
 
 ### Every per-wall catalogue row is `is_listed = false`
 
@@ -374,7 +377,7 @@ than a tuned threshold.
 every climber.
 
 The climber-facing guide is `/help/spray-walls`
-(`packages/web/app/help/spray-walls/`). It includes a setup walkthrough and a
+(`packages/docs/content/docs/help/spray-walls.mdx`). It includes a setup walkthrough and a
 separate editor video with real screenshots for adding missed holds, returning
 later, and understanding how published edits affect existing climbs. The guide
 also explains full-width iPad Pencil gestures. Recording and render steps are
@@ -387,7 +390,7 @@ last, so the walkthrough needs re-recording.
 
 Four front doors open it, all in the board picker (`Board Picker Add Selected
 {kind: 'spraywall'}` names which): Add a Spraywall in the + menu of the picker's
-top bar (and of Manage boards), the same button under "No boards yet", and My
+top bar (and of Your boards), the same button under "No boards yet", and My
 Spraywall in the "Where do you climb?" block (#5654, `First Board Path Chosen
 {path: 'spray_wall'}`). That block offers it on both of its showings, the launch
 gate's and Climbs' Find my board. The route carries the picker's `source`
@@ -411,7 +414,7 @@ reset, which has no details step. Publishing is not counted: it runs by itself.
 | `review` | `SprayHoldEditorScreen`. Its one button, "Next", commits the holds (`REVIEW_COMMITTED`) and hands over to the background step. Until its draft has loaded it shows `SprayEditorLoading`, never a bare spinner: the local photo dimmed with a status card and no scan band when the wizard still has the file, a spinner and a status line otherwise, and "Couldn't load your wall" with "Try again" when the read has given up or is parked offline (`useSprayWallDraft`'s `isStalled`; an automatic retry still in flight keeps the plain wait). "Try again" re-probes connectivity before it refetches, because an offline connectivity store refuses requests before they reach the network. The wizard prefetches that draft during `detect` (`prefetchSprayWallDraft`). |
 | `background` → `look` | `SprayWallLookStep` is a settings-style form (`MoreForm`, the Settings pages' rows, #6477) under a short header (step counter, question, one line). Its first phase is a horizontal row of draft previews (`SprayWallBackgroundCarousel`): Photo, Wall only, and Holds only. Swiping or tapping a neighboring card chooses that background; dots show the current choice. The gate's sentence is the footer (`buildSprayBackgroundModel` in `spray-look-model.ts`). Where only the photo can be stored, only its card is offered and the footer says why. Both preview steps render the form model through `MoreFormRN` on iOS and Android, fitting their rows to measured controls and footer text without a native form host around the horizontal list. Next moves to the hold-look step without saving or publishing. |
 | `look` → `details` | The second phase mirrors Settings → Board: a swipeable carousel of full previews of the draft wall (`BoardLookCarousel`, hero-sized for the row, `selectOnSnap`, no descriptions, `RailIndexDots` under it) hosted as one fixed-height full-bleed `custom` row, with ~12 holds lit as a stand-in problem (`samplePreviewHolds`, `useSyntheticSprayWallPreview`), then "Dim the rest of the wall" as a `slider` row (`buildSprayLookModel`). A swipe selects the card it lands on. A dim drag redraws the selected card only: the step swaps just that option, and `buildBoardLookPreviewSettings` hands every unchanged option back the override it already had, so no other card's native render re-fires; the value is committed on release. The row's height is worked out from the form slot's measured height, because a native host pins it in points. On Android both phases render through `MoreFormRN`, because a Compose `RNHostView` row drew nothing on the emulator (the preview and the rail went missing; Settings → Board shows the same symptom). Until a preview can be drawn (loading, or the draft cannot be shown) the plain fallback lists the looks by name with the dim slider and a Try again. Defaults to `DEFAULT_SPRAY_WALL_LOOK_OPTION_ID` (Aura Outline) and has no Skip. Back returns to background with both selections and dimming preserved. The two phases share one mounted component. Its Next stores the look and selected background together with `setSprayWallRenderSettings`, then `LOOK_CONFIRMED`, which goes on to the details step; on a reset the button says Save and the publish follows it directly. A failed save is said at the top of the form with "Keep going anyway" ("Publish anyway" on a reset, whose sentence says publish too). The confirmed choice is kept per draft version, so Back from the details step reopens the look as it was. Leaving still keeps the draft. |
-| `details` → `publish` | "Name your wall", named in the bar like a Settings page and built the same way (`MoreForm` over `buildSprayDetailsModel` in `spray-details-model.ts`; no step counter): a Name row showing the current name (prefilled with the default) that opens a small rename sheet (`SprayWallNameSheet`, which refuses an empty name); who can see it as a segmented Private / Link only / Public row, defaulting to Link only for new walls, with the choice's meaning in its footer; the angle as a slider snapped to `SPRAY_ANGLE_OPTIONS` ("Fixed once you publish."), written to the builder on release only; and a Gym row that opens `GymPickerSheet`, with the wall cap as the last footer. A failed Save is the form's first row. No location fields: picking a gym fills the location from the gym, and Edit board keeps the manual ones. Prefilled from what the server holds (`detailsSeedFromWall`, preferring `pendingVisibility` over the still-private board row), including on a resumed wall. Save sends ONE `updateSprayWall` with only the fields that changed since then (`buildDetailsUpdate`), or nothing at all when nothing did; a failure stays on the step with its message and Save resends the same change. Publishing then runs by itself once — `publishSprayWallVersion`, `invalidateSprayWallRenderData`, and the board bind — and stops on an error with Try again. The after-publish visibility write stays, as an idempotent repair. |
+| `details` → `publish` | "Name your wall", named in the bar like a Settings page and built the same way (`MoreForm` over `buildSprayDetailsModel` in `spray-details-model.ts`; no step counter): a Name row showing the current name (prefilled with the default) that opens a small rename sheet (`SprayWallNameSheet`, which refuses an empty name); who can see it as a segmented Private / Link only / Public row, defaulting to Link only for new walls, with the choice's meaning in its footer; the angle as a slider snapped to `SPRAY_ANGLE_OPTIONS` ("Fixed once you publish."), written to the builder on release only; and a Gym row that pushes the gym picker (`/boards/gym-picker`, the gym step in pick mode, inside the Boards stack), with the wall cap as the last footer. A failed Save is the form's first row. No location fields: picking a gym fills the location from the gym, and Edit board keeps the manual ones. Prefilled from what the server holds (`detailsSeedFromWall`, preferring `pendingVisibility` over the still-private board row), including on a resumed wall. Save sends ONE `updateSprayWall` with only the fields that changed since then (`buildDetailsUpdate`), or nothing at all when nothing did; a failure stays on the step with its message and Save resends the same change. Publishing then runs by itself once — `publishSprayWallVersion`, `invalidateSprayWallRenderData`, and the board bind — and stops on an error with Try again. The after-publish visibility write stays, as an idempotent repair. |
 
 These are independent previews. Background uses the draft's canonical wall
 frame and the existing on-phone photo warp and hold mask. Hold lighting uses
@@ -504,30 +507,20 @@ confirming redispatches the original navigation action. Footer exits use the
 same guard, so they ask once. Both spray routes disable the native back-button
 history menu, which does not support removal prevention.
 
-### Full screen on iPad
+### The spray screens on iPad
 
-On iPad the two spray routes (`spray/new`, which also builds a reset, and `spray/holds`) are a
-`fullScreenModal`, not the page card every other Boards screen is. A card leaves
-the editor a box in the middle of the screen with the app dimmed around it.
-`sprayFlowCoversScreen()` (`src/lib/spray/spray-flow-presentation.ts`) is the
-one switch: `Platform.isPad` on iOS. Phones and Android, tablets included, keep
-the presentation and layout they had, key for key.
+On iPad the two spray routes (`spray/new`, which also builds a reset, and `spray/holds`) and LED
+setup are plain pushes inside the Boards sheet, as on a phone. They used to be presented as a
+`modal` from inside the Boards modal: a card on the Boards card, a sheet on a sheet
+(`docs/mobile/mobile-sheets-vs-routes.md`, "Same-navigator modal inheritance"), and never the
+full-screen cover this section once described. `isIpadSprayFlow()`
+(`src/lib/spray/spray-flow-presentation.ts`) is the one switch for the iPad layout:
+`Platform.isPad` on iOS. Phones and Android, tablets included, keep the layout they had.
 
-- **Two places set it.** Pushed over the picker, a spray screen's own options
-  make it full screen (`sprayFlowScreenOptions`). Opened from the live wall
-  sheet, `/boards/spray/holds` or `/reset` is the FIRST screen of the Boards
-  stack, and a stack's first screen ignores its own presentation. So the root
-  `boards` screen in `app/_layout.tsx` takes an options function and asks
-  `opensIntoSprayFlow(route)` which screen the modal was opened on: the nested
-  navigate's `params.screen`, or the first route of a cold link's state. It reads
-  the ENTRY, so the presentation does not change while the modal is up. With
-  neither, it opens as the card, which still works.
-- **An X on holds and reset.** A full-screen modal has no swipe down and no back
-  chevron, so both need the wizard's header X (`SprayWizardExitButton`). Reset
-  already carries it on every platform (#5960), so iPad only adds the
-  presentation there; holds gets it on iPad only. It calls `router.back()` like
-  the screens' own Back buttons, so the `usePreventRemove` guards above still
-  ask first; with nothing to go back to it dismisses to Climbs.
+- **Opened from the live wall sheet**, `/boards/spray/holds` or a reset is the first screen of the
+  Boards stack: the Boards sheet itself.
+- **The way out is the back chevron**, or the reset's own X (`SprayWizardExitButton`, every
+  platform since #5960). Both go through the `usePreventRemove` guards above.
 - **The home indicator fades** (`autoHideHomeIndicator`). The status bar stays:
   hiding it per screen needs the view-controller-based status bar appearance,
   which Expo turns off.
@@ -546,9 +539,6 @@ the presentation and layout they had, key for key.
   remounting the gesture overlay. The stroke's points are board pixels, so what
   was drawn is not wrong; the rest of it would be. Phones are portrait-locked and
   never resize.
-
-Why iPad may use `fullScreenModal` when `docs/mobile/mobile-sheets-vs-routes.md` rule 2
-bans it: the ban is about the iOS 26 NativeTabs, and iPad never mounts them.
 
 ### The iPad editor and Apple Pencil
 
@@ -1065,7 +1055,7 @@ stored homography that silently becomes the identity renders every hold at the
 wrong place, which is far harder to notice than a failed request.
 
 The homography is a 4-point DLT in pure TS
-(`packages/backend/src/lib/spray-wall-homography.ts`), nine row-major floats, and
+(`packages/shared/spray-wall-geometry/src/homography.ts`), nine row-major floats, and
 the identity matrix when a version has no anchors. A degenerate quad — anchors
 collinear or coincident — also falls back to the identity: a worse map than a
 correct one, and a far better outcome than a matrix of NaN that would render every
@@ -1843,8 +1833,9 @@ What the editor does with a wall is decided by this document rather than by tast
     within 10 screen pt is a tap and drops a circle at the median radius. Add
     captures raw pointer DOWN and matching UP with a Manual gesture, so a
     stationary tap or long press commits without waiting for Pan movement.
-    Cancellation releases that pointer before handing a pinch back. Trace
-    keeps its existing Pan recognizer. If a
+    Cancellation releases that pointer before handing a pinch back. Spray Trace
+    uses the same owned-pointer recognizer, but refuses short outlines instead
+    of placing a circle. The catalogue editor keeps its Pan recognizer. If a
     second finger lands during a finger stroke, the stroke is dropped and the
     pinch zooms (Trace works the same way); a Pencil stroke still ignores a
     resting palm.
@@ -2401,12 +2392,36 @@ hold-edit draft on the published photo (`createSprayWallVersion` with
 
 Removing a hold that climbs use is the owner's call, confirmed in the app first:
 
-1. Before it removes (or moves) holds, the hold editor asks
-   `sprayWallHoldUsage(wallUuid, holdIds)` how many published and draft climbs use
-   each one (see [The `SprayWall` fields](#the-spraywall-fields)).
+1. Before it removes holds, the hold editor asks
+   `sprayWallHoldUsageSummary(wallUuid, holdIds)` how many distinct published
+   and draft climbs use them (see [The `SprayWall` fields](#the-spraywall-fields)).
 2. When published climbs use one, the app asks the climber to confirm.
 3. On yes, the publish stamps the removal, and the recompute in
    `publishDraftUnderLock` raises those climbs' `missing_hold_count`.
+
+Refining an existing hold's outline, centre or radius corrects the marked shape
+of the same physical hold. It does not remove the hold from its climbs. Draft
+saves still create immutable successor geometry, tagged `is_refinement`; at
+publication the wall lock protects an atomic update of affected climbs to the
+alive successors. Roles, frame numbers, climb UUIDs, ticks and grades stay the
+same. Frames, fingerprints, hold memberships and derived bounds are refreshed
+for sync. A discarded draft changes no climbs. An explicit new hold with a
+`movedFromHoldId` is lineage only and does not opt into refinement remapping.
+Actual physical removal still uses removal; a physical reset uses Reset wall.
+
+The new flag defaults to false for existing rows: historical replacements are
+not guessed to be refinements, and this change does not repair climbs already
+marked missing by earlier edits. An older offline authoring request still naming
+a replaced placement is refused as a stale hold; reload the climb before editing
+it again. It never silently restores old placement references. Deploy the
+database migration and backend
+before the mobile update. Correction saves mark both removal and upsert requests
+with `preserveClimbLinks: true`, and maintenance publication always sends the
+same requirement, including a reopened draft with no new edits. Older GraphQL
+schemas reject each marked request before its resolver can write, so safety does
+not depend on a prior capability read or on the backend staying unchanged between
+requests. The marker is optional for older clients and accepts only true.
+Geometry-only edits do not show a removal confirmation.
 
 The usage check is advisory: a climb published between the check and the publish
 is marked lost without a warning. The authoritative after-the-fact count is
@@ -2754,22 +2769,22 @@ costs is said when it applies. Before a save in the hold route takes stored
 holds off the wall, the editor asks the route (`confirmHoldRemoval`), and the
 route asks the server:
 
-- **Which holds count.** Every removal, and every stored hold whose geometry goes
-  out again (`holdIdsLeavingTheWall` in `spray-hold-writes.ts`): the server
-  records a move as a removal plus a new hold, so a climb that used a moved hold
-  loses it just as it would a removed one. A save that only adds holds asks
-  nothing.
-- **The read.** `sprayWallHoldUsage(wallUuid, holdIds)` (`GET_SPRAY_WALL_HOLD_USAGE`),
-  at most 500 ids a call, summed per hold (`fetchSprayHoldUsage` in
-  `spray-hold-usage.ts`). A climb using two of the holds counts twice, so the
-  number can overstate and never understates.
+- **Which holds count.** Actual removals (`holdIdsLeavingTheWall` in
+  `spray-hold-writes.ts`). Refining, resizing or repositioning a marked shape
+  preserves its climb references at publication. A save that only refines or
+  adds holds asks nothing.
+- **The read.** `sprayWallHoldUsageSummary(wallUuid, holdIds)`
+  (`GET_SPRAY_WALL_HOLD_USAGE_SUMMARY`), at most 1500 ids in one call. The server
+  counts distinct climb UUIDs across all requested holds, so two climbs sharing
+  several removed holds still count as two. A saved draft refinement includes
+  its predecessor's usages, so deleting its successor still warns correctly.
 - **The confirm.** Published climbs use the holds: a system alert, "Remove a hold
   that climbs use?", "{{count}} published climbs use these holds. They'll be
   marked as missing a hold until someone remixes them." (and the singular),
-  with "Remove anyway" and "Keep holds". The read failed: the same alert with
-  "Some climbs may use these holds…": it fails toward asking, never toward a
-  silent removal. Only drafts use them, or nothing does: no alert. "Keep holds",
-  or dismissing the alert, leaves every edit where it was and saves nothing.
+  with "Remove anyway" and "Keep editing". The read failed: the same alert with
+  "Some climbs may use these holds…". Only drafts use them, or nothing does:
+  no alert. "Keep editing", or dismissing the alert, leaves every edit and the
+  undo history where they were and saves nothing.
 - **While it is up**, the usage read included, the press owns the screen: Save
   shows its spinner, editing waits and so does the leave guard. The plan is read
   again after each answer, so a confirmed hold is never asked about twice
@@ -3035,7 +3050,14 @@ hold (at most 500 per call): `publishedClimbCount` (listed, non-draft) and
 `draftClimbCount`, from `board_climb_holds` joined to this wall's climbs.
 Hidden climbs and climbs a full reset retired are not counted. It takes the
 same gate as editing the holds and refuses an archived wall with
-`SPRAY_WALL_ARCHIVED`.
+`SPRAY_WALL_ARCHIVED`. This per-hold API remains available to older clients;
+its counts must not be summed to describe a number of climbs.
+
+`sprayWallHoldUsageSummary(wallUuid, holdIds)` accepts up to 1500 ids and
+returns `publishedClimbCount` and `draftClimbCount`, each deduplicated by climb
+UUID over the whole selection. It applies the same wall access, archive and
+visibility rules. Both usage APIs include predecessors of saved refinement
+successors, so a later deletion sees climbs still referencing the predecessor.
 
 The shared `SPRAY_WALL_FIELDS` selection does NOT ask for them: a backend
 without them would fail every wall read. The app asks with
@@ -3122,6 +3144,20 @@ The device still mirrors `missing_hold_count`, `revision_number`,
 `syncClimbs`, tick sync and the snapshot export keep shipping the stored values.
 
 ## Photo privacy
+
+### Board picker previews
+
+The native and browser board pickers request a saved wall's photo by its known
+UUID. A layout-only lookup cannot open another climber's unlisted wall, even
+when the picker already has the share capability. `GetSprayWallThumbnail` reads
+the published photo, or the exact unfinished version named by `sprayImport`.
+It does not register draft holds in the published render registry.
+
+Native previews use the owned spray-photo cache; browser previews use its signed
+URL counterpart. Query and download state follow the wall's privacy and viewer
+generations, and withdrawal removes the thumbnail query alongside render data.
+Signatures refresh within ten minutes, and a renewed source retries a failed
+photo download. Missing or unreadable photos retain the camera placeholder.
 
 ### Device cleanup
 
@@ -3732,7 +3768,7 @@ through `trackSprayEvent`; nothing calls `track` with a spray event name directl
 | `Spray Wall Reset Started` | `source` (`board_sheet`, `board_edit`) | The owner confirmed "Reset this wall?" on the board sheet, or from the edit screen's "Reset wall with a new photo" under a photo too skewed for a generated look. Fired once per confirm tap, whether the reset then makes a new clone or reopens an unfinished one; the wizard fires nothing. Read `Board Created` with `isReset: true` against it for the share of confirms that reached a published replacement. |
 | `Spray Wall Holds Removed In Use` | `holdCount`, `publishedClimbCount`, `usageKnown` | The owner tapped "Remove anyway" on "Remove a hold that climbs use?" in the hold editor. `publishedClimbCount` is the usage read's sum (0 with `usageKnown: false`, when the read failed and the alert used its generic wording). Never fired on "Keep holds". |
 | `Climb Remixed From Broken` | `lostHoldCount`, `source` (`play_drawer`) | A climber tapped Remix on the play drawer's "This climb lost a hold" banner. Fires on the tap, not the save. |
-| `Board QR Scanned` (shared with every board) | `medium` (`board`, `kiosk`), `surface` (`web`, `app`), `boardType: 'spray'` | A Spraywall's printed code was scanned and its page loaded (#4415). On www it is fired once per landing by `BoardQrLandingTracker` on `/b/{slug}/{angle}/list`, which serves catalogue boards too, so filter on `boardType = 'spray'`. `?wall=` stays in the address bar for a reload, so the page URL the SDK stamps on every event (`$current_url`) holds it until the share-link scrub removes it, as for `$pageview`. A phone with the app installed opens the app instead, which fires it with `surface: 'app'` once the board route's hand-off has opened the wall (`trackBoardQrScan`). Its properties name no wall on either surface: no slug, no name, no uuid. Full contract: `docs/analytics/gym-funnel-analytics.md`, "Which code fires which event". |
+| `Board QR Scanned` (shared with every board) | `medium` (`board`, `kiosk`), `surface` (`web`, `app`), `boardType: 'spray'` | A Spraywall's printed code was scanned and its page loaded (#4415). On www it is fired once per landing by `QrLandingTracker` on `/b/{slug}/{angle}/list`, which serves catalogue boards too, so filter on `boardType = 'spray'`. `?wall=` stays in the address bar for a reload, so the page URL the SDK stamps on every event (`$current_url`) holds it until the share-link scrub removes it, as for `$pageview`. A phone with the app installed opens the app instead, which fires it with `surface: 'app'` once the board route's hand-off has opened the wall (`trackBoardQrScan`). Its properties name no wall on either surface: no slug, no name, no uuid. Full contract: `docs/analytics/gym-funnel-analytics.md`, "Which code fires which event". |
 
 Two rules, both enforced by a test in
 `packages/shared/analytics/src/__tests__/spray-wall-events.test.ts`:
@@ -4292,7 +4328,7 @@ whose history list reads it; the server no longer enforces it.
 The create-climb editor is board-agnostic once `create-board-holds.ts` knows the
 holds and `getBoardCapabilities` allows authoring, and SW-07 made both true for a
 wall — so `isAuthorableBoard`
-(`packages/mobile/app/(tabs)/climbs/create.tsx`) already accepts `spray` through
+(`packages/mobile/src/components/create-climb/CreateClimbRoute.tsx`) already accepts `spray` through
 the capability, the brush bar already offers all four roles (`STATE_TO_PRIMARY_CODE.spray`),
 and start/finish still cap at two each. What is left is five rules a wall answers
 differently, and they live as pure functions in
@@ -4327,13 +4363,15 @@ differently, and they live as pure functions in
    `user_boards` row. There is no angle control in this editor to hide.
 4. **`sprayWallUuid` rides every write**, from the same registry entry — see rule
    1 of "Climb writes on a wall" above for why it is sent unconditionally.
-5. **Save publishes.** `defaultIsDraft` starts the "Save as draft" switch off on a
-   wall and on everywhere else (#5954). A draft is left out of the Climbs list,
-   and on a wall a handful of people share, a climb missing from the list read as
-   a climb that was lost. It is only the switch's starting position: an edit
-   session takes the row's own value, and a restored autosave slot takes the one
-   it stored, so work in progress from before this change still restores as a
-   draft.
+5. **The Draft row says who can see it.** The create wizard has no draft switch
+   any more (it replaced #5954's publish-by-default switch): every climb is a
+   draft, autosaved to the account, until the setter picks Public in the Save
+   sheet. On a catalogue board a draft is the setter's alone, but on a wall every
+   climber who can see the wall can see its drafts (the `WALL` draft scope), so
+   the sheet's Draft row reads "Only climbers on this wall can see it" there
+   instead of "Only you can see it" (`saveSheetRowCopy`). An edit session still
+   takes the row's own draft state, and a restored autosave slot the one it
+   stored.
 
 A second save of the same climb (a draft published, a rename) refreshes every
 copy already in the queue through the queue reducer's local-only
@@ -4590,12 +4628,49 @@ property rather than a catalogue:
    open a wall in the app; it is not consent to be crawled. SW-16 (#5449) decides
    whether public walls get an indexing story of their own.
 
-The config-tuple tree stays closed: `boardHasDeepConfigRoute` in
-`packages/web/app/lib/board-route-paths.ts` 404s `/spray/...`, because a wall
-has no layout, size or set NAMES to slug. What www does serve is the wall's
-climbs at `/b/{slug}`, which is the next section.
+The catalogue config-tuple tree stays closed: `boardHasDeepConfigRoute` in
+`packages/web/app/lib/board-route-paths.ts` refuses spray params, because a wall
+has no layout, size or set NAMES to slug. Public climbs render at `/b/{slug}`.
+Older numeric climb links, including links from beta cards, have a static
+`/spray/{layout}/{size}/1/{angle}/view/{climb}` compatibility handler outside
+that tree. It resolves the wall anonymously through `sprayWallByLayout` and
+returns an uncached 307 to its `/b/{slug}` climb page, preserving the locale,
+climb segment and query parameters. Unlisted walls still require the matching
+`?wall=` capability; private or hidden walls still return 404. Backend failures
+return 503. The handler is `noindex, follow` and stays out of the sitemap.
 
 ## The wall on the web (SW-16)
+
+### Finding a public spray wall
+
+`/spraywalls/find` is the public spray-wall directory, linked from `/boards`
+and the Docs spray wall guide (`docs.boardsesh.com/<lang>/help/spray-walls`). It follows the gym directory's compact rows, town search,
+map and optional nearby search. Results link to each wall's existing `/b/{slug}`
+page. Name and angle filters apply to both ordinary and proximity searches.
+The first 24 results are server-rendered, with numbered pagination; nearby
+search shows up to 50 results and offers 10, 25, 50 and 100 km radii.
+
+Both server and browser searches call `publicSprayWalls`, which fixes the
+board type to `spray` and reads anonymously even for a signed-in caller. It
+shares the board-search implementation but has a separate 300-request/minute
+budget because server-rendered visitors share the web server's IP; ordinary
+`searchBoards` retains its 20-request limit. Existing listing and location privacy rules apply:
+private, unlisted, unpublished, hidden, archived and deleted walls are excluded.
+Ordinary results can include a wall without a public location; nearby results
+and map pins require coordinates the anonymous viewer may read. Directory
+results are not stored in a shared page or data cache, so later requests check
+visibility again.
+
+The clean directory and its translated routes are indexable and in the static
+sitemap. Search, filter and pagination variants are `noindex, follow` and
+canonicalize to the clean directory. The setup page moved to the Docs guide on
+2026-12-08, and `/spraywalls` redirects there (`docs/operations/docs-site.md`).
+The `/boards` gallery says “Bring your own spray wall” and offers separate find
+and setup links.
+The [supported-board gallery guide](../web/boards-readability.md)
+documents its image layout and navigation.
+
+### Opening a shared wall
 
 A share link from the app opens on www, so two things are server-rendered: a
 wall's CLIMBS, one page each at `/b/{slug}/{angle}/view/{climb}`, and the WALL
@@ -4723,7 +4798,8 @@ The app's Share button on a wall climb hands out the same URL this page lives at
 `/b/{slug}/{angle}/view/{name-slug}-{uuid}`, built by `buildSprayClimbSharePath`
 (`packages/mobile/src/lib/spray/spray-share.ts`) with the climb segment www's
 `constructBoardSlugViewUrl` emits. It used to share the numeric
-`/spray/{layout}/{size}/1/{angle}/view/...` path, which www 404s by design. The
+`/spray/{layout}/{size}/1/{angle}/view/...` path, which the compatibility handler
+now redirects to the wall's `/b/` climb page. The
 slug, the angle and the two visibility flags come off the registered wall
 (`RegisteredSprayWall.share`, filled by the loader from `sprayWallRenderData`'s
 `wall.board`), so the share costs no request.
@@ -4803,6 +4879,10 @@ those IDs from the frames and their undo history while retaining other work.
 
 The hold editor locally autosaves completed changes, including additions,
 removals and refined outlines, during initial setup and later maintenance.
+The idle delay is 500 ms; continuous edits start a checkpoint within two
+seconds of the first eligible unsaved change while JavaScript can run. Both
+timers use one serialized writer, so slow storage does not build a queue of
+periodic snapshots. The two-second bound is scheduling, not disk durability.
 These recovery copies belong to the authenticated account, wall UUID and exact
 draft-version ID. App backgrounding and browser visibility changes flush them;
 normal Back waits for a durable copy. The status beside the controls reports
@@ -4815,6 +4895,14 @@ edits. The recovery copy remains available until the climber explicitly confirms
 using the server's saved holds. Successful writes retire only acknowledged work;
 failed saving or publishing keeps recoverable edits. Cold recovery restores the
 current work, while undo history remains scoped to the mounted editing session.
+
+For dense walls, live strokes and committed rings use separate native SVG roots.
+Committed paths are split into stable chunks of at most 32 holds, and unchanged
+geometry keeps its cached path. The inactive magnifier retains no native artwork;
+an active magnifier queries an overscanned local spatial index rather than parsing
+the whole wall again. See [hold-editor stability and device QA](../mobile/spray-editor-stability-7957.md)
+for the stroke ownership, rendering and recovery contracts and the limits of
+automated verification.
 
 ### Hold maintenance and photo reset draft ownership
 

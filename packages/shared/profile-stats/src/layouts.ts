@@ -1,6 +1,7 @@
 import { MOONBOARD_LAYOUTS, formatBoardDisplayName, SUPPORTED_BOARDS as PICKER_BOARDS } from '@boardsesh/board-config';
 import { getLayout, ORPHANED_KILTER_LAYOUT_DEFAULTS } from '@boardsesh/board-constants/product-sizes';
 import { SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
+import type { RawLayoutPercentage } from './types';
 
 /**
  * Board types charted on the profile — the SCHEMA list, every board that can
@@ -33,6 +34,7 @@ export const BOARD_TYPES: readonly BoardName[] = SUPPORTED_BOARDS;
  * partition are gated until SW-05 — so it is fetched and charted but not listed
  * here. SW-11 (#5444) gives the filter a real spray story.
  */
+// Quantum ships a bundled catalogue, so the picker list already offers it.
 export const BOARD_FILTER_TYPES: readonly BoardName[] = PICKER_BOARDS;
 
 /** Stable ordering for layout series/legends across charts. */
@@ -48,6 +50,11 @@ export const LAYOUT_ORDER = [
   'moonboard-4',
   'moonboard-5',
   'woods-1',
+  'quantum-9101',
+  'quantum-9102',
+  'quantum-9103',
+  'quantum-9104',
+  'quantum-9105',
 ];
 
 // Display name overrides for layouts whose constant name doesn't match the
@@ -67,6 +74,11 @@ const LAYOUT_DISPLAY_OVERRIDES: Record<string, string> = {
   // Woods is code-driven: no rows in the Aurora layout tables for `getLayout` to
   // read, so without this the profile charts would label it "Woods (Layout 1)".
   'woods-1': 'Woods Board',
+  'quantum-9101': 'Quantum Board XL',
+  'quantum-9102': 'Quantum Board L',
+  'quantum-9103': 'Quantum Board M',
+  'quantum-9104': 'Quantum Board S Fitness',
+  'quantum-9105': 'Quantum Board Belay Board',
 };
 
 export const getLayoutKey = (boardType: string, layoutId: number | null | undefined): string => {
@@ -84,12 +96,16 @@ export const getLayoutDisplayName = (boardType: string, layoutId: number | null 
   const key = getLayoutKey(boardType, layoutId);
 
   // Check display overrides first
-  if (LAYOUT_DISPLAY_OVERRIDES[key]) return LAYOUT_DISPLAY_OVERRIDES[key];
+  if (LAYOUT_DISPLAY_OVERRIDES[key]) {
+    return LAYOUT_DISPLAY_OVERRIDES[key];
+  }
 
   // MoonBoard layouts are defined separately from Aurora layouts
   if (boardType === 'moonboard') {
     const entry = Object.values(MOONBOARD_LAYOUTS).find((layout) => layout.id === layoutId);
-    if (entry) return entry.name;
+    if (entry) {
+      return entry.name;
+    }
   } else {
     // Aurora layouts from board-constants
     const layout = getLayout(boardType as BoardName, layoutId);
@@ -101,7 +117,9 @@ export const getLayoutDisplayName = (boardType: string, layoutId: number | null 
     // Orphaned Kilter layouts not in the main LAYOUTS config
     if (boardType === 'kilter') {
       const orphaned = ORPHANED_KILTER_LAYOUT_DEFAULTS[layoutId];
-      if (orphaned) return orphaned.name;
+      if (orphaned) {
+        return orphaned.name;
+      }
     }
   }
 
@@ -126,9 +144,37 @@ export const sortLayoutKeys = (layoutKeys: string[]): string[] => {
   return [...layoutKeys].sort((a, b) => {
     const indexA = LAYOUT_ORDER.indexOf(a);
     const indexB = LAYOUT_ORDER.indexOf(b);
-    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-    if (indexA !== -1) return -1;
-    if (indexB !== -1) return 1;
+    if (indexA !== -1 && indexB !== -1) {
+      return indexA - indexB;
+    }
+    if (indexA !== -1) {
+      return -1;
+    }
+    if (indexB !== -1) {
+      return 1;
+    }
     return a.localeCompare(b);
   });
+};
+
+/**
+ * The board type the climber has the most climbs on, summed over its layouts.
+ * A tie keeps the board listed first. `null` when nothing has a climb.
+ */
+export const mainBoardTypeOf = (
+  layouts: readonly Pick<RawLayoutPercentage, 'boardType' | 'count'>[],
+): string | null => {
+  const countByBoard = new Map<string, number>();
+  for (const { boardType, count } of layouts) {
+    countByBoard.set(boardType, (countByBoard.get(boardType) ?? 0) + count);
+  }
+  let main: string | null = null;
+  let mainCount = 0;
+  for (const [boardType, count] of countByBoard) {
+    if (count > mainCount) {
+      main = boardType;
+      mainCount = count;
+    }
+  }
+  return main;
 };

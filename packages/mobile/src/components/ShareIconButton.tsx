@@ -1,3 +1,4 @@
+import type { HighlightTarget } from '../hooks/use-highlight-share';
 import type { ColorValue } from 'react-native';
 import { GlassIconButton } from './GlassIconButton';
 import { ChromeIconButton } from './ChromeIconButton';
@@ -6,6 +7,7 @@ import { useShareLinkAction } from '../hooks/use-share-link-action';
 
 type ShareIconButtonProps = {
   url: string;
+  highlight?: HighlightTarget;
   message: string;
   accessibilityLabel: string;
   /** Toast after the browser app copies the link because it has no share menu. */
@@ -21,11 +23,17 @@ type ShareIconButtonProps = {
    */
   prewarmOgImageUrl?: string;
   iconColor?: ColorValue;
+  /** Runs before the sheet opens; the sheet opens only if it resolves true. */
+  prepare?: () => Promise<boolean>;
 };
 
-/** Header icon that opens the system share sheet for a public link. */
+/**
+ * Header icon that opens the system share sheet for a public link, or for one
+ * `prepare` makes public first.
+ */
 export function ShareIconButton({
   url,
+  highlight,
   message,
   accessibilityLabel,
   copiedMessage,
@@ -34,15 +42,18 @@ export function ShareIconButton({
   appearance = 'floating',
   prewarmOgImageUrl,
   iconColor,
+  prepare,
 }: ShareIconButtonProps) {
   const { systemColors } = useTheme();
   const handlePress = useShareLinkAction({
     url,
+    highlight,
     message,
     copiedMessage,
     errorMessage,
     onShare,
     prewarmOgImageUrl,
+    prepare,
   });
 
   if (appearance === 'nativeHeader') {

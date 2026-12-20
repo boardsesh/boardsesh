@@ -15,8 +15,9 @@ export async function sendFirstPasswordConfirmationEmail(
     origin.origin !== canonicalOrigin ||
     !/^[A-Za-z0-9_-]{43}$/.test(confirmationToken) ||
     !/^[a-f0-9]{64}$/.test(operationKey)
-  )
+  ) {
     throw new Error('Invalid first-password delivery plan');
+  }
   const confirmation = new URL('/auth/confirm-first-password', origin);
   confirmation.hash = new URLSearchParams({ token: confirmationToken, operation: operationKey }).toString();
   const link = confirmation.toString();

@@ -166,7 +166,9 @@ export function cncPreviewPrefix(order: ArtifactOrder, deliverable: CncDeliverab
 
 function tb2EngravingMode(options: CncOrderOptions): CncTb2Engraving {
   const mode = options.tb2Engraving;
-  if (mode === 'none' || mode === 'mirror' || mode === 'spray' || mode === 'both') return mode;
+  if (mode === 'none' || mode === 'mirror' || mode === 'spray' || mode === 'both') {
+    return mode;
+  }
   throw new CncJobPayloadError('TB2 engraving mode is missing or invalid');
 }
 
@@ -226,7 +228,9 @@ function toJobPlacement(raw: unknown, index: number): CncWorkerJobPlacement {
 }
 
 function toJobArtwork(artwork: CncOrder['artwork']): CncWorkerJobArtworkItem[] {
-  if (!Array.isArray(artwork)) return [];
+  if (!Array.isArray(artwork)) {
+    return [];
+  }
   return artwork.map((raw, index) => {
     const item = (typeof raw === 'object' && raw !== null ? raw : {}) as StoredArtworkItem;
     return {

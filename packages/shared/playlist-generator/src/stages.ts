@@ -2,7 +2,8 @@
 // queue items belong to which stage once the plan has been filled with climbs.
 // Pure TS and JSON-serialisable: plans and runs are persisted by the apps.
 
-import { generateWarmUp, generateWorkoutPlan } from './generate';
+import { generateWorkoutPlan } from './generate';
+import { coolDownSourcePosition, isRunnableMainStage, warmUpStageSlots } from './warm-up-stages';
 import { pacingForOptions, type WorkoutStagePacing } from './pacing';
 import type { GeneratorGradeScale, GeneratorOptions, PlannedClimbSlot, WarmUpType, WorkoutType } from './types';
 
@@ -64,6 +65,11 @@ export type WarmUpStage = {
   warmUpType: WarmUpStageType;
   targetGrade?: number;
   filters?: WorkoutStageFilters;
+  /**
+   * The board angle this stage's climbs are picked at, set by a Set angle block
+   * before it (`planFromBlocks`). Absent: the session's own angle.
+   */
+  angle?: number;
 };
 
 /** Generator options for one workout type, with warm-up handled by its own stage. */
@@ -80,6 +86,8 @@ type WorkoutStageByKind = {
     kind: Kind;
     options: StageGeneratorOptions<Kind>;
     filters?: WorkoutStageFilters;
+    /** As on `WarmUpStage`. */
+    angle?: number;
   };
 };
 
@@ -95,11 +103,6 @@ export type StagedSlot = PlannedClimbSlot & { stageId: string };
 export type StageIdFactory = (stagePosition: number) => string;
 
 export const isWarmUpStage = (stage: WorkoutStage): stage is WarmUpStage => stage.kind === 'warmUp';
-
-// Persisted data can drift from the types; a workout stage only counts when its
-// kind still names the generator its options are for.
-const isRunnableMainStage = (stage: WorkoutStage | undefined): stage is WorkoutMainStage =>
-  stage !== undefined && !isWarmUpStage(stage) && stage.kind === stage.options.type;
 
 const toMainStage = (options: GeneratorOptions, id: string): WorkoutMainStage => {
   switch (options.type) {
@@ -126,14 +129,37 @@ const toMainStage = (options: GeneratorOptions, id: string): WorkoutMainStage =>
 
 /**
  * One block of a workout as the climber builds it: a warm-up, or a workout of
- * one type. A warm-up has no grade of its own; it ramps to the next workout
- * block after it, or after the last one eases off from the block before it.
- * `filters`, when set, are the block's own climb filters and pass to its stage.
+ * one type. A warm-up ramps to where the next workout block after it starts,
+ * or to its own `targetGrade` when the climber picked one; after the last
+ * workout block it eases off from the block before it, and a picked grade is
+ * ignored there. `filters`, when set, are the block's own climb filters and
+ * pass to its stage. A Set angle block plans no climbs and becomes no stage:
+ * every stage after it is picked at its `angle`, until the next one.
  */
 export type WorkoutBlockSpec = (
-  | { kind: 'warmUp'; warmUpType: WarmUpStageType }
+  | { kind: 'setAngle'; angle: number }
+  | { kind: 'warmUp'; warmUpType: WarmUpStageType; targetGrade?: number }
   | { kind: 'workout'; options: GeneratorOptions }
 ) & { filters?: WorkoutStageFilters };
+
+/**
+ * A warm-up block's stage. Its picked `targetGrade` passes on only while a
+ * workout block follows it: after the last one the warm-up is a cool-down,
+ * which a target would turn back into a ramp.
+ */
+const warmUpStageOf = (
+  block: Extract<WorkoutBlockSpec, { kind: 'warmUp' }>,
+  id: string,
+  blocks: readonly WorkoutBlockSpec[],
+  position: number,
+): WarmUpStage => {
+  const stage: WarmUpStage = { id, kind: 'warmUp', warmUpType: block.warmUpType };
+  const rampsUp = blocks.slice(position + 1).some((later) => later.kind === 'workout');
+  if (block.targetGrade !== undefined && rampsUp) {
+    stage.targetGrade = block.targetGrade;
+  }
+  return stage;
+};
 
 /**
  * Turns an ordered list of blocks into a plan with one stage per block, in the
@@ -144,100 +170,69 @@ export type WorkoutBlockSpec = (
  */
 export const planFromBlocks = (blocks: readonly WorkoutBlockSpec[], makeId: StageIdFactory): WorkoutPlan => {
   const stages: WorkoutStage[] = [];
-  for (const block of blocks) {
+  // The angle the last Set angle block set; undefined until one comes.
+  let angle: number | undefined;
+  for (const [position, block] of blocks.entries()) {
+    if (block.kind === 'setAngle') {
+      angle = block.angle;
+      continue;
+    }
     const id = makeId(stages.length);
     const stage: WorkoutStage =
-      block.kind === 'warmUp' ? { id, kind: 'warmUp', warmUpType: block.warmUpType } : toMainStage(block.options, id);
-    // Left off rather than set to undefined, so a plan without filters reads the same as before.
-    stages.push(block.filters ? { ...stage, filters: { ...block.filters } } : stage);
+      block.kind === 'warmUp' ? warmUpStageOf(block, id, blocks, position) : toMainStage(block.options, id);
+    // Left off rather than set to undefined, so a plan without them reads the same as before.
+    if (block.filters) {
+      stage.filters = { ...block.filters };
+    }
+    if (angle !== undefined) {
+      stage.angle = angle;
+    }
+    stages.push(stage);
   }
   return { stages };
-};
-
-/** The grade a warm-up ramps up to: its own `targetGrade`, else the first runnable workout stage after it. */
-const warmUpRampTarget = (stages: readonly WorkoutStage[], stage: WarmUpStage, stagePosition: number) =>
-  stage.targetGrade ?? stages.slice(stagePosition + 1).find(isRunnableMainStage)?.options.targetGrade;
-
-/**
- * Where the warm-up at `stagePosition` takes a cool-down from: the position of
- * the nearest runnable workout stage before it, skipping warm-ups. -1 when it
- * ramps up instead (`warmUpRampTarget`) or no runnable workout stage comes
- * before it.
- */
-const coolDownSourcePosition = (stages: readonly WorkoutStage[], stage: WarmUpStage, stagePosition: number): number => {
-  if (warmUpRampTarget(stages, stage, stagePosition) !== undefined) return -1;
-  for (let before = stagePosition - 1; before >= 0; before--) {
-    if (isRunnableMainStage(stages[before])) return before;
-  }
-  return -1;
-};
-
-/**
- * A warm-up stage's slots. It ramps up to `warmUpRampTarget`. With nothing to
- * ramp to, it is a cool-down after the nearest workout stage before it: the
- * climbs the same warm-up would plan for the grade that stage ends on, hardest
- * first, in the `coolDown` section. That stage ends on its last planned climb,
- * capped at its target grade (a volume block's spread can end above it), so the
- * cool-down always starts below the climb before it: after a pyramid it carries
- * on down from the last step. A warm-up with no workout on either side plans
- * nothing. `slotsByStagePosition` holds what the stages before it planned.
- */
-const warmUpStageSlots = (
-  stages: readonly WorkoutStage[],
-  stagePosition: number,
-  stage: WarmUpStage,
-  slotsByStagePosition: readonly (readonly PlannedClimbSlot[])[],
-  grades: GeneratorGradeScale,
-): PlannedClimbSlot[] => {
-  const rampTarget = warmUpRampTarget(stages, stage, stagePosition);
-  if (rampTarget !== undefined) return generateWarmUp(rampTarget, stage.warmUpType, grades);
-
-  const sourcePosition = coolDownSourcePosition(stages, stage, stagePosition);
-  const source = stages[sourcePosition];
-  if (!isRunnableMainStage(source)) return [];
-  const sourceSlots = slotsByStagePosition[sourcePosition] ?? [];
-  const lastSourceSlot = sourceSlots[sourceSlots.length - 1];
-  const easeOffFrom = lastSourceSlot
-    ? Math.min(source.options.targetGrade, lastSourceSlot.grade)
-    : source.options.targetGrade;
-  return generateWarmUp(easeOffFrom, stage.warmUpType, grades)
-    .reverse()
-    .map((slot, index): PlannedClimbSlot => ({ ...slot, section: 'coolDown', index }));
 };
 
 /**
  * Generates every stage's slots in plan order. `index` runs across the whole
  * plan, so a warm-up plus one workout yields exactly what `generateWorkoutPlan`
  * yields for the same options. A warm-up stage ramps to its own `targetGrade`,
- * else to the first workout stage after it, skipping any warm-ups in between;
+ * else to the grade the first workout stage after it opens on (`openingGrade`),
+ * skipping any warm-ups in between;
  * after the last workout stage it steps back down from where the nearest one
  * before it ends (a cool-down), and with no workout stage at all it generates
  * nothing. A workout stage whose `kind` no longer matches `options.type`
  * generates nothing rather than throwing on persisted data.
  */
 export const generateStagedPlan = (plan: WorkoutPlan, grades: GeneratorGradeScale): StagedSlot[] => {
-  const stagedSlots: StagedSlot[] = [];
-  // Each stage's own slots, so a cool-down reads what the stage before it
-  // actually planned: a volume block's spread is random.
-  const slotsByStagePosition: PlannedClimbSlot[][] = [];
-
+  // Workout stages first, each one's own slots by position, so a warm-up reads
+  // what the stage after it opens on and a cool-down what the stage before it
+  // ends on: a volume block's spread is random. Warm-ups plan no randomness, so
+  // planning them second leaves every random draw where it was.
+  const slotsByStagePosition: PlannedClimbSlot[][] = plan.stages.map((stage) =>
+    // Force `warmUp: 'none'` in case persisted data carries an older value.
+    isRunnableMainStage(stage) ? generateWorkoutPlan({ ...stage.options, warmUp: 'none' }, grades) : [],
+  );
   plan.stages.forEach((stage, stagePosition) => {
-    let stageSlots: PlannedClimbSlot[];
     if (isWarmUpStage(stage)) {
-      stageSlots = warmUpStageSlots(plan.stages, stagePosition, stage, slotsByStagePosition, grades);
-    } else if (!isRunnableMainStage(stage)) {
-      stageSlots = [];
-    } else {
-      // Force `warmUp: 'none'` in case persisted data carries an older value.
-      stageSlots = generateWorkoutPlan({ ...stage.options, warmUp: 'none' }, grades);
+      slotsByStagePosition[stagePosition] = warmUpStageSlots(
+        plan.stages,
+        stagePosition,
+        stage,
+        slotsByStagePosition,
+        grades,
+      );
     }
-    slotsByStagePosition.push(stageSlots);
+  });
 
+  const stagedSlots: StagedSlot[] = [];
+  plan.stages.forEach((stage, stagePosition) => {
     const indexOffset = stagedSlots.length;
-    for (const slot of stageSlots) {
+    for (const slot of slotsByStagePosition[stagePosition]) {
       const stagedSlot: StagedSlot = { ...slot, index: indexOffset + slot.index, stageId: stage.id };
       // A repeat names its twin within the stage; across the plan it sits at the same offset.
-      if (slot.repeatOfIndex !== undefined) stagedSlot.repeatOfIndex = indexOffset + slot.repeatOfIndex;
+      if (slot.repeatOfIndex !== undefined) {
+        stagedSlot.repeatOfIndex = indexOffset + slot.repeatOfIndex;
+      }
       stagedSlots.push(stagedSlot);
     }
   });
@@ -276,12 +271,14 @@ export type WorkoutRunStage = {
    * reads "Cool-down" however the queue is reordered or extended later.
    */
   coolDown?: true;
+  /** The board angle the stage's climbs were picked at (`WarmUpStage.angle`), so the session can offer to switch to it. */
+  angle?: number;
 };
 
 /** What a run stage says about itself, without its climbs. */
 export type WorkoutRunStageIdentity = Pick<
   WorkoutRunStage,
-  'id' | 'kind' | 'targetGrade' | 'filters' | 'pacing' | 'coolDown'
+  'id' | 'kind' | 'targetGrade' | 'filters' | 'pacing' | 'coolDown' | 'angle'
 >;
 
 /** Stages in workout order. A stage with no items is never kept. */
@@ -305,7 +302,9 @@ export const buildWorkoutRun = (entries: ReadonlyArray<WorkoutRunEntry>, plan: W
   const uuidsByStageId = new Map<string, string[]>();
   const claimedUuids = new Set<string>();
   for (const { uuid, stageId } of entries) {
-    if (!planStageIds.has(stageId) || claimedUuids.has(uuid)) continue;
+    if (!planStageIds.has(stageId) || claimedUuids.has(uuid)) {
+      continue;
+    }
     claimedUuids.add(uuid);
     const stageUuids = uuidsByStageId.get(stageId);
     if (stageUuids) {
@@ -318,21 +317,32 @@ export const buildWorkoutRun = (entries: ReadonlyArray<WorkoutRunEntry>, plan: W
   const stages: WorkoutRunStage[] = [];
   const emittedStageIds = new Set<string>();
   for (const [stagePosition, stage] of plan.stages.entries()) {
-    if (emittedStageIds.has(stage.id)) continue;
+    if (emittedStageIds.has(stage.id)) {
+      continue;
+    }
     emittedStageIds.add(stage.id);
     const itemUuids = uuidsByStageId.get(stage.id);
-    if (!itemUuids || itemUuids.length === 0) continue;
+    if (!itemUuids || itemUuids.length === 0) {
+      continue;
+    }
     // Optional fields are left off rather than set to undefined, so a run
     // without them reads the same as one stored before they existed.
     const runStage: WorkoutRunStage = { id: stage.id, kind: stage.kind, itemUuids };
     if (!isWarmUpStage(stage)) {
       runStage.targetGrade = stage.options.targetGrade;
       const pacing = pacingForOptions(stage.options);
-      if (pacing) runStage.pacing = pacing;
+      if (pacing) {
+        runStage.pacing = pacing;
+      }
     } else if (coolDownSourcePosition(plan.stages, stage, stagePosition) >= 0) {
       runStage.coolDown = true;
     }
-    if (stage.filters) runStage.filters = stage.filters;
+    if (stage.filters) {
+      runStage.filters = stage.filters;
+    }
+    if (stage.angle !== undefined) {
+      runStage.angle = stage.angle;
+    }
     stages.push(runStage);
   }
   return { stages };
@@ -361,18 +371,33 @@ export const appendStageToRun = (
 
   const seenUuids = new Set(run.stages.flatMap((runStage) => runStage.itemUuids));
   const newUuids = uuids.filter((uuid) => {
-    if (seenUuids.has(uuid)) return false;
+    if (seenUuids.has(uuid)) {
+      return false;
+    }
     seenUuids.add(uuid);
     return true;
   });
-  if (newUuids.length === 0) return run;
+  if (newUuids.length === 0) {
+    return run;
+  }
 
   if (existingPosition < 0) {
     const newStage: WorkoutRunStage = { id: stage.id, kind: stage.kind, itemUuids: newUuids };
-    if (stage.targetGrade !== undefined) newStage.targetGrade = stage.targetGrade;
-    if (stage.filters !== undefined) newStage.filters = stage.filters;
-    if (stage.pacing !== undefined) newStage.pacing = stage.pacing;
-    if (stage.coolDown === true) newStage.coolDown = true;
+    if (stage.targetGrade !== undefined) {
+      newStage.targetGrade = stage.targetGrade;
+    }
+    if (stage.filters !== undefined) {
+      newStage.filters = stage.filters;
+    }
+    if (stage.pacing !== undefined) {
+      newStage.pacing = stage.pacing;
+    }
+    if (stage.coolDown === true) {
+      newStage.coolDown = true;
+    }
+    if (stage.angle !== undefined) {
+      newStage.angle = stage.angle;
+    }
     return { stages: [...run.stages, newStage] };
   }
   return {
@@ -391,7 +416,9 @@ export const appendStageToRun = (
  * Keeping stale uuids is harmless because `locateInRun` ignores unqueued ones.
  */
 export const pruneRun = (run: WorkoutRun, queueUuids: readonly string[]): WorkoutRun => {
-  if (queueUuids.length === 0) return run;
+  if (queueUuids.length === 0) {
+    return run;
+  }
   const queued = new Set(queueUuids);
   let changed = false;
   const stages: WorkoutRunStage[] = [];
@@ -403,7 +430,9 @@ export const pruneRun = (run: WorkoutRun, queueUuids: readonly string[]): Workou
       continue;
     }
     changed = true;
-    if (keptUuids.length === 0) continue;
+    if (keptUuids.length === 0) {
+      continue;
+    }
     stages.push({ ...runStage, itemUuids: keptUuids });
   }
 
@@ -429,6 +458,8 @@ export type WorkoutRunPosition = {
    * follows the plan, not the queue order: its climbs step down wherever they sit.
    */
   isCoolDown?: true;
+  /** The stage's board angle (`WorkoutRunStage.angle`), when a Set angle block set one. */
+  angle?: number;
 };
 
 /**
@@ -448,14 +479,20 @@ export const locateInRun = (
 ): WorkoutRunPosition | null => {
   const queuePositionByUuid = new Map<string, number>();
   queueUuids.forEach((uuid, position) => {
-    if (!queuePositionByUuid.has(uuid)) queuePositionByUuid.set(uuid, position);
+    if (!queuePositionByUuid.has(uuid)) {
+      queuePositionByUuid.set(uuid, position);
+    }
   });
-  if (!queuePositionByUuid.has(currentUuid)) return null;
+  if (!queuePositionByUuid.has(currentUuid)) {
+    return null;
+  }
 
   const queuedStages: WorkoutRunStage[] = [];
   for (const runStage of run.stages) {
     const queuedUuids = runStage.itemUuids.filter((uuid) => queuePositionByUuid.has(uuid));
-    if (queuedUuids.length === 0) continue;
+    if (queuedUuids.length === 0) {
+      continue;
+    }
     queuedUuids.sort((left, right) => (queuePositionByUuid.get(left) ?? 0) - (queuePositionByUuid.get(right) ?? 0));
     queuedStages.push({ ...runStage, itemUuids: queuedUuids });
   }
@@ -465,7 +502,9 @@ export const locateInRun = (
   for (let stageIndex = 0; stageIndex < queuedStages.length; stageIndex++) {
     const queuedStage = queuedStages[stageIndex];
     const positionInStage = queuedStage.itemUuids.indexOf(currentUuid);
-    if (positionInStage < 0) continue;
+    if (positionInStage < 0) {
+      continue;
+    }
     const position: WorkoutRunPosition = {
       stageIndex,
       stageCount: queuedStages.length,
@@ -475,7 +514,12 @@ export const locateInRun = (
       stageSize: queuedStage.itemUuids.length,
       remainingInStage: queuedStage.itemUuids.length - positionInStage - 1,
     };
-    if (queuedStage.kind === 'warmUp' && queuedStage.coolDown === true) position.isCoolDown = true;
+    if (queuedStage.kind === 'warmUp' && queuedStage.coolDown === true) {
+      position.isCoolDown = true;
+    }
+    if (queuedStage.angle !== undefined) {
+      position.angle = queuedStage.angle;
+    }
     return position;
   }
   return null;

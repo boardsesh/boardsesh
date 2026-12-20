@@ -39,15 +39,28 @@ type FetchCall = { url: string; init: RequestInit | undefined };
 function stubGitHub(options: { token?: string; expiresAt?: string; failOn?: 'installation' | 'token' } = {}) {
   const calls: FetchCall[] = [];
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
+    const resolveUrl = () => {
+      if (input instanceof URL) {
+        return input.href;
+      }
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     calls.push({ url, init });
 
     if (url.endsWith('/installation')) {
-      if (options.failOn === 'installation') return new Response('nope', { status: 404 });
+      if (options.failOn === 'installation') {
+        return new Response('nope', { status: 404 });
+      }
       return Response.json({ id: 987654 });
     }
     if (url.includes('/access_tokens')) {
-      if (options.failOn === 'token') return new Response('nope', { status: 401 });
+      if (options.failOn === 'token') {
+        return new Response('nope', { status: 401 });
+      }
       return Response.json({
         token: options.token ?? 'ghs_installation_token',
         expires_at: options.expiresAt ?? new Date(NOW + 60 * 60 * 1000).toISOString(),

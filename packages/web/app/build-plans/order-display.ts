@@ -46,14 +46,19 @@ export function tb2ConfigurationLabel(
   ) {
     return translate('configurator.tb2.savedConfigurationUnavailable');
   }
-  const engraving =
-    mode === 'none'
-      ? translate('configurator.options.tb2Engraving.values.none')
-      : mode === 'mirror'
-        ? translate('configurator.options.tb2Engraving.values.mirror')
-        : mode === 'spray'
-          ? translate('configurator.options.tb2Engraving.values.spray')
-          : translate('configurator.options.tb2Engraving.values.both');
+  const resolveEngraving = () => {
+    if (mode === 'none') {
+      return translate('configurator.options.tb2Engraving.values.none');
+    }
+    if (mode === 'mirror') {
+      return translate('configurator.options.tb2Engraving.values.mirror');
+    }
+    if (mode === 'spray') {
+      return translate('configurator.options.tb2Engraving.values.spray');
+    }
+    return translate('configurator.options.tb2Engraving.values.both');
+  };
+  const engraving = resolveEngraving();
   const dimensions =
     standard === 'imperial'
       ? translate('configurator.options.tb2DimensionStandard.values.imperial')
@@ -100,10 +105,15 @@ export function wallLabel(
  * is no such binding in a plain helper module.
  *
  * i18n-keep cnc:orders.previewTier
+ * i18n-keep cnc:tiers.commercial.name
  */
 export function tierLabel(tier: CncLicenceTier | null, translate: (key: string) => string): string {
-  if (tier === null) return translate('orders.previewTier');
-  if (tier === 'personal') return translate('tiers.personal.name');
+  if (tier === null) {
+    return translate('orders.previewTier');
+  }
+  if (tier === 'personal') {
+    return translate('tiers.personal.name');
+  }
   return translate('tiers.commercial.name');
 }
 
@@ -124,8 +134,12 @@ export function previewImageLabel(
 ): string {
   const base = name.replace(/\.[a-z0-9]+$/i, '');
   const panel = /^panel(\d+)$/i.exec(base);
-  if (panel) return translate('order.preview.panel', { number: Number(panel[1]) });
-  if (base.toLowerCase() === 'assembly') return translate('order.preview.assembly');
+  if (panel) {
+    return translate('order.preview.panel', { number: Number(panel[1]) });
+  }
+  if (base.toLowerCase() === 'assembly') {
+    return translate('order.preview.assembly');
+  }
   return base;
 }
 
@@ -157,9 +171,13 @@ export function newestPreviewReadyLicenceId(
 ): string | null {
   let newest: { licenceId: string; createdAt: number } | null = null;
   for (const order of orders) {
-    if (order.status !== 'preview_ready') continue;
+    if (order.status !== 'preview_ready') {
+      continue;
+    }
     const createdAt = new Date(order.createdAt).getTime();
-    if (Number.isNaN(createdAt)) continue;
+    if (Number.isNaN(createdAt)) {
+      continue;
+    }
     if (!newest || createdAt > newest.createdAt) {
       newest = { licenceId: order.licenceId, createdAt };
     }
@@ -186,12 +204,15 @@ export function boardLayoutLabel(
   order: { boardName: string; layoutId: number },
   translate: (key: string, options?: Record<string, unknown>) => string,
 ): string {
-  if (order.boardName === 'tension' && (order.layoutId === 10 || order.layoutId === 11))
+  if (order.boardName === 'tension' && (order.layoutId === 10 || order.layoutId === 11)) {
     return translate('configurator.tb2.boardName');
-  if (order.boardName === 'kilter' && order.layoutId === KILTER_ORIGINAL_LAYOUT_ID)
+  }
+  if (order.boardName === 'kilter' && order.layoutId === KILTER_ORIGINAL_LAYOUT_ID) {
     return translate('configurator.board.original');
-  if (order.boardName === 'kilter' && order.layoutId === KILTER_HOMEWALL_LAYOUT_ID)
+  }
+  if (order.boardName === 'kilter' && order.layoutId === KILTER_HOMEWALL_LAYOUT_ID) {
     return translate('configurator.board.homewall');
+  }
   return translate('configurator.board.unknownLayout', {
     board: getBoardDisplayName(order.boardName),
     layoutId: order.layoutId,

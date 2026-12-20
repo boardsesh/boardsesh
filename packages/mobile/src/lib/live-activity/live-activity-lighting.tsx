@@ -63,7 +63,9 @@ export function useLiveActivityLighting({ sessionId, activityStartCount }: UseLi
   useEffect(() => {
     // Only iOS reads it, and not a binary that predates the window (this JS
     // over the air).
-    if (!sessionPresenceMirrorsKeepLighting) return;
+    if (!sessionPresenceMirrorsKeepLighting) {
+      return;
+    }
     const config = sessionId
       ? buildKeepLightingConfig({
           keepLighting,
@@ -76,13 +78,17 @@ export function useLiveActivityLighting({ sessionId, activityStartCount }: UseLi
     const serialized = JSON.stringify(config);
     const restarted = lastConfigStartRef.current !== activityStartCount;
     lastConfigStartRef.current = activityStartCount;
-    if (!restarted && serialized === lastConfigRef.current) return;
+    if (!restarted && serialized === lastConfigRef.current) {
+      return;
+    }
     lastConfigRef.current = serialized;
     void updateLiveActivityKeepLightingConfig(config);
   }, [sessionId, keepLighting, drivesInSession, isCrewSession, swipeToDriveEnabled, alwaysDrive, activityStartCount]);
 
   useEffect(() => {
-    if (!sessionPresenceSupportsLightingWindow) return undefined;
+    if (!sessionPresenceSupportsLightingWindow) {
+      return undefined;
+    }
     // A new session or a fresh start re-sends whatever the drive is.
     let lastSent: string | undefined;
     const send = () => {
@@ -92,7 +98,9 @@ export function useLiveActivityLighting({ sessionId, activityStartCount }: UseLi
         lighting: getDriveLightingSnapshot(),
       });
       const serialized = JSON.stringify(payload);
-      if (serialized === lastSent) return;
+      if (serialized === lastSent) {
+        return;
+      }
       // A drive the climber started from the Lock Screen that the drive store
       // has not adopted yet is never covered with "off": DriveModeWatcher
       // adopts it the moment it can, or it runs out on its own.

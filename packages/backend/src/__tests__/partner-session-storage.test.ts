@@ -54,8 +54,12 @@ async function settle() {
     const [{ horizon }] = await db.execute<{ horizon: string }>(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     );
-    if (BigInt(horizon) > BigInt(txid)) return;
-    if (Date.now() > deadline) throw new Error('Test transaction horizon did not settle');
+    if (BigInt(horizon) > BigInt(txid)) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('Test transaction horizon did not settle');
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -67,8 +71,9 @@ describe('partner session trigger consistency', () => {
       const guestId = randomUUID();
       await db.insert(users).values({ id: guestId, email: `${guestId}@example.test` });
       const created = await session(true);
-      if (kind !== 'participant')
+      if (kind !== 'participant') {
         await db.insert(boardSessionParticipants).values({ sessionId: created.id, userId: guestId });
+      }
       const initial = await db.transaction(readLogbookFeedState);
       const completion = await writer().reserve();
       const mutation = await writer().reserve();
@@ -95,7 +100,9 @@ describe('partner session trigger consistency', () => {
           cursor: { generation: initial.generation, txid: initial.horizon, seq: '0' },
           limit: 200,
         });
-        if (beforeMutation.status !== 'ok') throw new Error('Unexpected expired cursor');
+        if (beforeMutation.status !== 'ok') {
+          throw new Error('Unexpected expired cursor');
+        }
         await mutation`COMMIT`;
         await settle();
         const afterMutation = await readLogbookFeedPage(db, {
@@ -105,10 +112,11 @@ describe('partner session trigger consistency', () => {
           limit: 200,
         });
         expect(afterMutation.status).toBe('ok');
-        if (afterMutation.status === 'ok')
+        if (afterMutation.status === 'ok') {
           expect(afterMutation.entries).toContainEqual(
             expect.objectContaining({ type: 'session', id: created.exportId }),
           );
+        }
       } finally {
         await completion`ROLLBACK`;
         await mutation`ROLLBACK`;
@@ -139,7 +147,9 @@ describe('partner session trigger consistency', () => {
         cursor: { generation: initial.generation, txid: initial.horizon, seq: '0' },
         limit: 200,
       });
-      if (beforeTick.status !== 'ok') throw new Error('Unexpected expired cursor');
+      if (beforeTick.status !== 'ok') {
+        throw new Error('Unexpected expired cursor');
+      }
       await ticking`COMMIT`;
       await settle();
       const afterTick = await readLogbookFeedPage(db, {
@@ -148,7 +158,9 @@ describe('partner session trigger consistency', () => {
         cursor: { generation: initial.generation, ...beforeTick.next },
         limit: 200,
       });
-      if (afterTick.status !== 'ok') throw new Error('Unexpected expired cursor');
+      if (afterTick.status !== 'ok') {
+        throw new Error('Unexpected expired cursor');
+      }
       expect(afterTick.entries).toContainEqual(expect.objectContaining({ type: 'session', id: created.exportId }));
     } finally {
       await joining`ROLLBACK`;

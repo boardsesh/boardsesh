@@ -8,9 +8,15 @@
 # the file size for data nobody reads by eye. Nested dir, so the `**/generated/**` glob in
 # vite.config.ts fmt.ignore is not enough on its own.
 packages/shared/board-art-geometry/src/generated/
+# The fixed Quantum maps are generator-owned; their drift test compares exact
+# output bytes. The captured input's byte hash is recorded in the metadata.
+packages/board-constants/src/generated/
+docs/quantum-board-geometry/catalogue-snapshot.json
 # The committed public API contract. `scripts/generate-public-api-openapi.ts` writes it with
 # JSON.stringify and `--check` byte-compares, so a formatting pass would red the drift gate.
 packages/shared/public-api/src/generated/
+# Immutable asset maps are emitted and byte-compared by generate-static-assets.
+packages/shared/static-assets/src/generated/
 
 # Local-only board-data exports (gitignored, see .gitignore). If an operator drops an
 # export here to run an importer, don't let `vp check` try to reformat the raw data.
@@ -67,3 +73,12 @@ packages/shared/hold-detection/src/__tests__/fixtures/*.json
 
 # Exact published migration evidence; retain the original journal bytes.
 packages/backend/src/auth/authority/__tests__/fixtures/historical-private-browser-v1/_journal.json
+
+*.mdx
+
+packages/docs/.source/
+packages/docs/public/
+packages/docs/app/velvet.generated.css
+packages/board-renderer/wasm/pkg/**
+packages/mobile/public/wasm/board_renderer_wasm.js
+packages/web/public/wasm/board_renderer_wasm.js

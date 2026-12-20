@@ -6,7 +6,7 @@ import type { SQL } from 'drizzle-orm';
 // cross-source claim exercises the actual matching logic.
 vi.mock('@boardsesh/db/queries', async (importActual) => {
   const actual = await importActual<typeof import('@boardsesh/db/queries')>();
-  return { ...actual, acquireUserTickMutationLock: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
+  return { ...actual, lockUserTicksForImport: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
 });
 
 import { recomputeClimbStatsBulk } from '@boardsesh/db/queries';
@@ -275,7 +275,7 @@ describe('applyAuroraAscents — cross-source claim', () => {
               isBenchmark: false,
               comment: '',
               climbedAt: '2026-05-01T22:00:00.000Z',
-              updatedAt: '2026-05-01T22:00:00.000Z',
+              editedAt: '2026-05-01T22:00:00.000Z',
               auroraSyncedAt: '2026-05-01T22:00:00.000Z',
               origin: 'aurora_pull',
             },
@@ -391,7 +391,7 @@ describe('applyAuroraAscents — edit-clobber guard', () => {
             isBenchmark: false,
             comment: '',
             climbedAt: '2026-05-01T22:00:00.000Z',
-            updatedAt: '2026-05-02T00:00:00.000Z', // ...but locally edited after sync
+            editedAt: '2026-05-02T00:00:00.000Z', // ...but locally edited after sync
             auroraSyncedAt: '2026-05-01T22:05:00.000Z',
             origin: 'aurora_pull',
           },
@@ -424,7 +424,7 @@ describe('applyAuroraAscents — edit-clobber guard', () => {
             isBenchmark: false,
             comment: '',
             climbedAt: '2026-05-01T22:00:00.000Z',
-            updatedAt: '2026-05-01T22:05:00.000Z',
+            editedAt: '2026-05-01T22:05:00.000Z',
             auroraSyncedAt: '2026-05-01T22:05:00.000Z',
             origin: 'aurora_pull',
           },
@@ -456,7 +456,7 @@ describe('applyAuroraAscents — edit-clobber guard', () => {
             isBenchmark: false,
             comment: '',
             climbedAt: '2026-05-01T22:00:00.000Z',
-            updatedAt: '2026-05-01T22:05:00.000Z',
+            editedAt: '2026-05-01T22:05:00.000Z',
             auroraSyncedAt: '2026-05-01T22:05:00.000Z',
             origin: 'aurora_pull',
           },
@@ -658,7 +658,7 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
         isBenchmark: false,
         comment: '',
         climbedAt: '2026-05-01T22:00:00.000Z',
-        updatedAt: '2026-05-01T22:00:00.000Z',
+        editedAt: '2026-05-01T22:00:00.000Z',
         auroraSyncedAt: '2026-05-01T22:30:00.000Z',
         origin: 'aurora_pull',
       });

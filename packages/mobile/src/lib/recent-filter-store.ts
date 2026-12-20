@@ -16,6 +16,13 @@ export type RecentFilter = {
   filters: ClimbFilters;
   searchText: string;
   timestamp: number;
+  /**
+   * The board (`boardGeometryKey`, angle left out) the search was made on. A
+   * recent search replays its filters on any board and angle, but its climb
+   * name only on this board (see recentFiltersForBoard). Missing on entries
+   * written before boards were recorded; those keep their name everywhere.
+   */
+  boardKey?: string;
 };
 
 export const RECENT_FILTERS_KEY = 'boardsesh_recent_filters';
@@ -37,12 +44,20 @@ export const AUTH_GATED_FIELDS = [
 ] as const satisfies ReadonlyArray<keyof ClimbFilters>;
 
 function isValidEntry(entry: unknown): entry is RecentFilter {
-  if (entry == null || typeof entry !== 'object') return false;
+  if (entry == null || typeof entry !== 'object') {
+    return false;
+  }
   const candidate = entry as { filters?: { sortBy?: unknown; status?: unknown }; id?: unknown; label?: unknown };
-  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') return false;
+  if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') {
+    return false;
+  }
   const filters = candidate.filters;
-  if (filters == null) return false;
-  if (typeof filters.sortBy !== 'string' || !(SORT_OPTIONS as readonly string[]).includes(filters.sortBy)) return false;
+  if (filters == null) {
+    return false;
+  }
+  if (typeof filters.sortBy !== 'string' || !(SORT_OPTIONS as readonly string[]).includes(filters.sortBy)) {
+    return false;
+  }
   // If status is present but unknown, drop. Missing status is normalized
   // later (older app versions wrote entries before the field existed); see
   // normalizeEntry.
@@ -96,9 +111,13 @@ function stripAuthGatedFields(filters: ClimbFilters): ClimbFilters {
 export async function getRecentFilters(options?: { isAuthenticated?: boolean }): Promise<RecentFilter[]> {
   try {
     const value = await readSecureValue(RECENT_FILTERS_KEY);
-    if (!value) return [];
+    if (!value) {
+      return [];
+    }
     const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
     const valid = parsed.filter(isValidEntry).map(normalizeEntry).filter(stillFilters).slice(0, MAX_ITEMS);
     if (options?.isAuthenticated === false) {
       return valid.map((entry) => ({ ...entry, filters: stripAuthGatedFields(entry.filters) }));
@@ -109,12 +128,24 @@ export async function getRecentFilters(options?: { isAuthenticated?: boolean }):
   }
 }
 
-export async function addRecentFilter(label: string, filters: ClimbFilters, searchText: string): Promise<void> {
+export async function addRecentFilter(
+  label: string,
+  filters: ClimbFilters,
+  searchText: string,
+  boardKey: string,
+): Promise<void> {
   try {
     const existing = await getRecentFilters();
     const filterKey = getFilterKey(filters, searchText);
 
-    const deduplicated = existing.filter((entry) => getFilterKey(entry.filters, entry.searchText) !== filterKey);
+    // A named search belongs to its board (the name only replays there), so the
+    // same name on another board is a separate recent. Without a name the board
+    // doesn't matter. An entry saved before boards were recorded is replaced.
+    const named = searchText.trim() !== '';
+    const isSameSearch = (entry: RecentFilter) =>
+      getFilterKey(entry.filters, entry.searchText) === filterKey &&
+      (!named || entry.boardKey === undefined || entry.boardKey === boardKey);
+    const deduplicated = existing.filter((entry) => !isSameSearch(entry));
 
     const newEntry: RecentFilter = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -122,6 +153,7 @@ export async function addRecentFilter(label: string, filters: ClimbFilters, sear
       filters,
       searchText,
       timestamp: Date.now(),
+      boardKey,
     };
 
     const updated = [newEntry, ...deduplicated].slice(0, MAX_ITEMS);

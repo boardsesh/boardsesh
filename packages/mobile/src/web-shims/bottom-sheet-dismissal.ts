@@ -11,7 +11,11 @@ export function transitionSheetDismissal(
   state: SheetDismissalState,
   event: 'present' | 'dismiss',
 ): SheetDismissalTransition {
-  if (event === 'present') return { state: 'presented', shouldNotify: false };
-  if (state === 'presented') return { state: 'dismissed', shouldNotify: true };
+  if (event === 'present') {
+    return { state: 'presented', shouldNotify: false };
+  }
+  if (state === 'presented') {
+    return { state: 'dismissed', shouldNotify: true };
+  }
   return { state: 'dismissed', shouldNotify: false };
 }

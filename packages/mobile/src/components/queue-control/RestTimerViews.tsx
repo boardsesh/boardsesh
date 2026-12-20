@@ -104,7 +104,9 @@ export function RestTimerClockView({
   const { systemColors, brandColors } = useTheme();
   const { armed, phase, displayLabel } = display;
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   return (
     <LargeContentViewer title={displayLabel}>
@@ -173,9 +175,18 @@ export function restTimerClockAccessibilityLabel(
   { phase, displayLabel, targetLabel, remainingSeconds }: RestTimerAriaInputs,
   t: TFunction<'session'>,
 ): string {
-  if (phase === 'waiting') return t('mobile.restTimer.noTickAria', { target: targetLabel ?? displayLabel });
-  if (phase === 'paused') return t('mobile.restTimer.pausedAria', { time: displayLabel });
-  if (remainingSeconds === null) return t('mobile.restTimer.runningAria', { time: displayLabel });
+  if (phase === 'waiting') {
+    if (targetLabel) {
+      return t('mobile.restTimer.noTickAria', { target: targetLabel });
+    }
+    return `${t('mobile.restTimer.armLabel')}. ${t('mobile.restTimer.waitingForTick')}`;
+  }
+  if (phase === 'paused') {
+    return t('mobile.restTimer.pausedAria', { time: displayLabel });
+  }
+  if (remainingSeconds === null) {
+    return t('mobile.restTimer.runningAria', { time: displayLabel });
+  }
   if (remainingSeconds < 0) {
     return t('mobile.restTimer.overrunAria', { time: formatRestTimerElapsed(-remainingSeconds) });
   }
@@ -199,37 +210,46 @@ export function restTimerClockAccessibilityLabel(
 export function RestTimerHeroClockView({ display, pacer }: { display: RestTimerDisplay; pacer?: React.ReactNode }) {
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
-  const { armed, phase, displayLabel, targetSeconds, targetLabel, remainingSeconds, listEnded } = display;
+  const { armed, phase, displayLabel, targetSeconds, listEnded } = display;
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
-  // The caption carries what the number cannot: which phase the machine is in,
-  // and — while it is simply running — which rest length it is counting against.
-  // `formatRestTimerElapsed`, so the caption is byte-identical to the rail chip
-  // the climber tapped; `formatRestTimerTarget` would print "2m" beside a "2:00"
-  // chip and read as a different setting.
-  const caption =
-    phase === 'waiting'
-      ? t('mobile.restTimer.waitingForTick')
-      : phase === 'paused'
-        ? t('mobile.restTimer.clockCaptionPaused')
-        : phase === 'queueEnded'
-          ? listEnded
-            ? t('mobile.restTimer.listEnded')
-            : t('mobile.restTimer.queueEnded')
-          : phase === 'exceeded'
-            ? t('mobile.restTimer.clockCaptionOver')
-            : targetSeconds !== null && targetSeconds > 0
-              ? t('mobile.restTimer.clockCaptionRest', { target: formatRestTimerElapsed(targetSeconds) })
-              : t('mobile.restTimer.clockCaptionCountUp');
+  // Match the rest-length chip's 2:00 format in the running caption.
+  const resolveCaption = () => {
+    if (phase === 'waiting') {
+      return t('mobile.restTimer.startHint');
+    }
+    if (phase === 'paused') {
+      return t('mobile.restTimer.clockCaptionPaused');
+    }
+    if (phase === 'queueEnded') {
+      if (listEnded) {
+        return t('mobile.restTimer.listEnded');
+      }
+      return t('mobile.restTimer.queueEnded');
+    }
+    if (phase === 'exceeded') {
+      return t('mobile.restTimer.clockCaptionOver');
+    }
+    if (targetSeconds !== null && targetSeconds > 0) {
+      return t('mobile.restTimer.clockCaptionRest', {
+        target: formatRestTimerElapsed(targetSeconds),
+      });
+    }
+    return t('mobile.restTimer.clockCaptionCountUp');
+  };
+  const caption = resolveCaption();
 
+  const spokenTime = restTimerClockAccessibilityLabel(display, t);
   return (
     <View style={styles.heroGroup}>
       <View
         style={styles.hero}
         accessible
         accessibilityRole="text"
-        accessibilityLabel={`${restTimerClockAccessibilityLabel({ phase, displayLabel, targetLabel, remainingSeconds }, t)}. ${caption}`}
+        accessibilityLabel={`${spokenTime}. ${caption}`}
         testID="rest-timer-hero-clock"
       >
         <Text
@@ -348,32 +368,37 @@ export function RestTimerPillView({
   const reduceMotion = useReduceMotion();
   const { armed, phase, displayLabel, targetLabel, remainingSeconds, listEnded } = display;
 
-  const handleLongPress = onTogglePause;
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === RESET_ACTION) onReset();
+      if (phase !== 'waiting' && event.nativeEvent.actionName === RESET_ACTION) {
+        onReset();
+      }
     },
-    [onReset],
+    [onReset, phase],
   );
 
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   const height = compact ? glassSize.mini : REST_TIMER_PILL_HEIGHT;
   const numberColor = phaseColor(phase, systemColors, brandColors);
   const glyphSize = compact ? 14 : 16;
 
-  // The secondary line exists only to say something the number cannot. Once the
-  // clock counts DOWN, the rest length is implicit in it — a "Rest · 1m" caption
-  // beside a ticking 0:41 just repeats itself — so only the two states with no
-  // meaningful number of their own carry a caption.
-  const secondaryLabel =
-    phase === 'waiting'
-      ? t('mobile.restTimer.waitingForTick')
-      : phase === 'queueEnded'
-        ? listEnded
-          ? t('mobile.restTimer.listEnded')
-          : t('mobile.restTimer.queueEnded')
-        : null;
+  // Only the waiting and queue-ended states need a caption beside the time.
+  const resolveSecondaryLabel = () => {
+    if (phase === 'waiting') {
+      return t('mobile.restTimer.waitingForTick');
+    }
+    if (phase === 'queueEnded') {
+      if (listEnded) {
+        return t('mobile.restTimer.listEnded');
+      }
+      return t('mobile.restTimer.queueEnded');
+    }
+    return null;
+  };
+  const secondaryLabel = resolveSecondaryLabel();
 
   // Shared with the sheet's hero clock — see restTimerClockAccessibilityLabel.
   const accessibilityLabel = restTimerClockAccessibilityLabel(
@@ -385,7 +410,7 @@ export function RestTimerPillView({
     <AccessoryBarSurface height={height} style={compact ? styles.pillCompact : styles.pill}>
       <PressableSurface
         onPress={onPress}
-        onLongPress={handleLongPress}
+        onLongPress={onTogglePause}
         // Reduce Motion: no press spring, no entering animation, no pulse. The
         // colour swap at the target is what carries the moment.
         feedback={reduceMotion ? 'none' : 'scale'}
@@ -393,14 +418,18 @@ export function RestTimerPillView({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={t('mobile.restTimer.openHint')}
-        accessibilityActions={buildResetActions(t('mobile.restTimer.resetAction'))}
+        accessibilityActions={phase === 'waiting' ? undefined : buildResetActions(t('mobile.restTimer.resetAction'))}
         onAccessibilityAction={handleAccessibilityAction}
         testID="rest-timer-pill"
         style={[styles.row, { height, borderRadius: height / 2 }, compact ? styles.rowCompact : null]}
       >
         <Icon maxFontSizeMultiplier={1} name="clock" size={glyphSize} color={systemColors.secondaryLabel} />
         <LargeContentViewer
-          title={!compact && secondaryLabel ? `${accessibilityLabel}. ${secondaryLabel}` : accessibilityLabel}
+          title={
+            !compact && phase !== 'waiting' && secondaryLabel
+              ? `${accessibilityLabel}. ${secondaryLabel}`
+              : accessibilityLabel
+          }
           onActivate={onPress}
           style={styles.labelViewer}
           testID="rest-timer-pill-viewer"

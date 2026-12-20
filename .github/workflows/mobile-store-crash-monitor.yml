@@ -1,0 +1,80 @@
+name: Mobile Store Crash Monitor
+
+on:
+  schedule:
+    - cron: '31 21 * * *'
+  workflow_dispatch:
+    inputs:
+      initialize_reports:
+        description: 'Request ongoing Apple analytics if none is active (requires Admin)'
+        type: boolean
+        default: false
+      crash_count_threshold:
+        description: 'Provisional reported crash-count threshold per app-version/OS cohort'
+        type: number
+        default: 1
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-store-crash-monitor.yml'
+      - 'scripts/mobile-store-crash-monitor.ts'
+      - 'scripts/lib/apple-*.ts'
+      - 'scripts/__tests__/apple-*.test.ts'
+      - 'scripts/mobile-auto-version-bump.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-crash-monitor-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - run: vp test run --project scripts scripts/__tests__/apple- --reporter=agent
+      - run: vp exec tsc --noEmit -p scripts/tsconfig.json
+
+  monitor:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: Production
+    steps:
+      # Never execute a PR or branch dispatch with the store credentials.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.x'
+      - name: Read Apple crash reports independently of app startup
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          INITIALIZE_REPORTS: ${{ github.event_name == 'workflow_dispatch' && inputs.initialize_reports || false }}
+          CRASH_COUNT_THRESHOLD: ${{ inputs.crash_count_threshold || vars.APP_STORE_CRASH_COUNT_THRESHOLD || '1' }}
+        run: |
+          args=(--out .boardsesh/apple-crash-monitor/summary.json --crash-count-threshold "$CRASH_COUNT_THRESHOLD")
+          if [ "$INITIALIZE_REPORTS" = 'true' ]; then args+=(--initialize-reports); fi
+          node --experimental-strip-types scripts/mobile-store-crash-monitor.ts "${args[@]}"
+      - name: Preserve aggregate coverage evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apple-crash-monitor-summary
+          path: .boardsesh/apple-crash-monitor/summary.json
+          if-no-files-found: error
+          retention-days: 14

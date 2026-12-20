@@ -1,4 +1,10 @@
-import { climbDraftVisibilityCondition, privateSafeFirstAscentName } from '@boardsesh/db/queries';
+import {
+  climbDraftVisibilityCondition,
+  hidesWithdrawnClimbsBoardCondition,
+  privateSafeFirstAscentName,
+  withdrawnCatalogClimbCondition,
+} from '@boardsesh/db/queries';
+import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import { sql, type SQL } from 'drizzle-orm';
 import type {
   ConnectionContext,
@@ -8,7 +14,7 @@ import type {
   SyncCursor,
   SyncAudience,
 } from '@boardsesh/shared-schema';
-import { isSizeScopedBoard } from '@boardsesh/board-config';
+import { hidesWithdrawnCatalogClimbs, isSizeScopedBoard } from '@boardsesh/board-config';
 import { db } from '../../../db/client';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { withSerialPlan, aliveHolds, type SerialPlanDb } from '@boardsesh/db/queries';
@@ -98,7 +104,9 @@ function cursorBounds(cursor: SyncCursorInput | null | undefined): { ts: string;
  * stays valid once those are dropped.
  */
 async function deletionResumeTimestamp(userId: string, ts: string, seq: string): Promise<string> {
-  if (seq === EPOCH_SEQ) return ts;
+  if (seq === EPOCH_SEQ) {
+    return ts;
+  }
   const [cursorRow] = rowsFromResult<{ resume_ts: string }>(
     await db.execute(sql`
       SELECT LEAST(${ts}::timestamp, deleted_at)::text AS resume_ts
@@ -233,13 +241,32 @@ function boardClimbsLayoutSizeConditions(
   layoutId: number | null,
   sizeId: number | null,
   prefix: SQL = sql``,
+  includeWithdrawnTombstones = false,
 ): SQL[] {
   const conditions: SQL[] = [];
+  if (boardType === 'quantum') {
+    const allowedLayouts = [
+      ...new Set(
+        QUANTUM_RELEASED_MODELS.map((model) => QUANTUM_MODELS[model])
+          .filter((model) => sizeId === null || model.sizeId === sizeId)
+          .map((model) => model.layoutId),
+      ),
+    ];
+    if (allowedLayouts.length === 0) {
+      return [sql`false`];
+    }
+    conditions.push(sql`${prefix}layout_id IN ${allowedLayouts}`);
+  }
   if (layoutId !== null) {
     conditions.push(sql`${prefix}layout_id = ${layoutId}`);
   }
   if (sizeId !== null && isSizeScopedBoard(boardType)) {
-    conditions.push(sql`${prefix}compatible_size_ids @> ARRAY[${sizeId}]::int[]`);
+    const member = sql`${prefix}compatible_size_ids @> ARRAY[${sizeId}]::int[]`;
+    conditions.push(
+      includeWithdrawnTombstones && hidesWithdrawnCatalogClimbs(boardType)
+        ? sql`(${member} OR ${withdrawnCatalogClimbCondition(prefix)})`
+        : member,
+    );
   }
   return conditions;
 }
@@ -250,9 +277,54 @@ function boardClimbsLayoutSizeConditions(
  */
 function boardClimbsScope(boardType: string, layoutId: number | null, sizeId: number | null): SQL {
   return sql.join(
-    [sql`board_type = ${boardType}`, ...boardClimbsLayoutSizeConditions(boardType, layoutId, sizeId)],
+    [sql`board_type = ${boardType}`, ...boardClimbsLayoutSizeConditions(boardType, layoutId, sizeId, sql``, true)],
     sql` AND `,
   );
+}
+
+/** Deliver a durable replacement for previously downloaded source rows. The
+ * canonical ID keeps tick FKs valid; provider identifiers and climb details
+ * never leave the server once the public catalogue withdraws the route. */
+function syncClimbSelectList(boardType: string): SQL {
+  const redactWithdrawn = hidesWithdrawnCatalogClimbs(boardType);
+  const columns = [
+    'setter_id',
+    'setter_username',
+    'description',
+    'hsm',
+    'edge_left',
+    'edge_right',
+    'edge_bottom',
+    'edge_top',
+    'angle',
+    'frames_count',
+    'frames_pace',
+    'frames',
+    'controller_route_uuid',
+    'created_at',
+    'published_at',
+    'required_set_ids',
+    'compatible_size_ids',
+    'characteristics',
+    'hold_fingerprint',
+    'missing_hold_count',
+  ].map((column) => {
+    const identifier = sql.identifier(column);
+    return redactWithdrawn
+      ? sql`CASE WHEN ${withdrawnCatalogClimbCondition(sql``)} THEN NULL ELSE ${identifier} END AS ${identifier}`
+      : identifier;
+  });
+  const name = redactWithdrawn
+    ? sql`CASE WHEN ${withdrawnCatalogClimbCondition(sql``)} THEN '' ELSE name END AS name`
+    : sql`name`;
+  const isHidden = redactWithdrawn
+    ? sql`(is_hidden OR ${withdrawnCatalogClimbCondition(sql``)}) AS is_hidden`
+    : sql`is_hidden`;
+  const isListed = redactWithdrawn
+    ? sql`CASE WHEN ${withdrawnCatalogClimbCondition(sql``)} THEN false ELSE is_listed END AS is_listed`
+    : sql`is_listed`;
+  return sql`uuid, board_type, layout_id, ${name}, ${isListed}, ${isHidden}, ${sql.join(columns, sql`, `)},
+    is_draft, user_id, is_boardsesh_authored, retired_by_reset, revision_number, holds_revision_number, updated_at, sync_seq`;
 }
 
 /** A supplemental page must name the exact imported climb boundary, never a guessed latest manifest. */
@@ -264,7 +336,9 @@ function prepareSnapshotSupplement(
     throw new Error('Invalid audience: expected ALL or SNAPSHOT_SUPPLEMENTAL');
   }
   const watermark = validateInput(SyncCursorInputSchema, snapshotClimbWatermark, 'snapshotClimbWatermark');
-  if (audience !== 'SNAPSHOT_SUPPLEMENTAL') return undefined;
+  if (audience !== 'SNAPSHOT_SUPPLEMENTAL') {
+    return undefined;
+  }
   if (!watermark?.updatedAt || !watermark.syncSeq) {
     throw new Error('Invalid snapshotClimbWatermark: both updatedAt and syncSeq are required');
   }
@@ -280,14 +354,18 @@ function prepareSnapshotSupplement(
  * export time that became an imported reference climb afterward.
  *
  * Keep this aligned with CLIMBS_WHERE in export-board-snapshots.ts. Published
- * unlisted climbs remain public; the existing draft and spray guards still
- * decide authorization independently of artifact membership.
+ * unlisted climbs stay public except on a board that hides withdrawn climbs; the
+ * existing draft and spray guards still decide authorization independently of
+ * artifact membership.
  */
 function snapshotSupplementCondition(watermark: SyncCursor, prefix: SQL = sql``): SQL {
   return sql`(
     NOT (
       ${prefix}user_id IS NULL AND NOT ${prefix}is_boardsesh_authored
       AND ${prefix}is_draft IS NOT TRUE
+      AND (NOT (${hidesWithdrawnClimbsBoardCondition(sql`${prefix}board_type`)}) OR (
+        ${prefix}is_listed IS TRUE AND ${prefix}controller_route_uuid IS NOT NULL
+      ))
     )
     OR (${prefix}updated_at, ${prefix}sync_seq) > (${watermark.updatedAt}::timestamp, ${watermark.syncSeq}::bigint)
   )`;
@@ -315,6 +393,7 @@ async function runSnapshotSupplementRefPage(params: {
     [
       sql`bc.board_type = ${boardType}`,
       ...boardClimbsLayoutSizeConditions(boardType, layoutId, sizeId, sql`bc.`),
+      ...(hidesWithdrawnCatalogClimbs(boardType) ? [sql`NOT ${withdrawnCatalogClimbCondition(sql`bc.`)}`] : []),
       climbDraftVisibilityCondition(
         { isDraft: sql`bc.is_draft`, userId: sql`bc.user_id`, boardType: sql`bc.board_type` },
         params.viewerUserId,
@@ -395,6 +474,7 @@ async function runScopedBoardRefSyncPage(params: {
   // climb has no audience, so its rows go to everyone whoever set it.
   const scopeConditions = [
     ...boardClimbsLayoutSizeConditions(boardType, layoutId, sizeId, sql`bc.`),
+    ...(hidesWithdrawnCatalogClimbs(boardType) ? [sql`NOT ${withdrawnCatalogClimbCondition(sql`bc.`)}`] : []),
     climbDraftVisibilityCondition(
       { isDraft: sql`bc.is_draft`, userId: sql`bc.user_id`, boardType: sql`bc.board_type` },
       params.viewerUserId,
@@ -714,11 +794,7 @@ export const syncQueries = {
     }
 
     return runSyncPage({
-      selectList: sql`uuid, board_type, layout_id, setter_id, setter_username, name, description,
-        hsm, edge_left, edge_right, edge_bottom, edge_top, angle, frames_count, frames_pace, frames,
-        is_draft, is_listed, is_hidden, created_at, published_at, user_id, required_set_ids, compatible_size_ids,
-        characteristics, hold_fingerprint, missing_hold_count, retired_by_reset, revision_number, holds_revision_number,
-        updated_at, sync_seq`,
+      selectList: syncClimbSelectList(validBoardType),
       fromClause: sql`board_climbs`,
       scope: sql`(${boardClimbsScope(validBoardType, lid, sid)}) AND ${climbDraftVisibilityCondition({ isDraft: sql`board_climbs.is_draft`, userId: sql`board_climbs.user_id`, boardType: sql`board_climbs.board_type` }, ctx.userId)}${supplementalWatermark ? sql` AND ${snapshotSupplementCondition(supplementalWatermark, sql`board_climbs.`)}` : sql``}`,
       updatedAtColumn: sql`updated_at`,

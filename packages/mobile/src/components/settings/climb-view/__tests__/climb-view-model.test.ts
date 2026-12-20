@@ -29,6 +29,10 @@ function makeInput(
       previousNextDescription: 'Swiping still works',
       previousNext: true,
       onPreviousNextChange: vi.fn(),
+      mirrorBadgeLabel: 'Show mirror sends on the button',
+      mirrorBadgeDescription: 'A small mark on Mirror',
+      mirrorBadge: true,
+      onMirrorBadgeChange: vi.fn(),
       controls: [
         { id: 'queue', label: 'Queue', visible: true, movable: true },
         { id: 'mirror', label: 'Mirror', description: 'Only on boards that mirror', visible: false, movable: true },
@@ -71,7 +75,9 @@ function rowsOf(input: ClimbViewModelInput): MoreRow[] {
 
 function findRow(input: ClimbViewModelInput, key: string): MoreRow {
   const row = rowsOf(input).find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -88,23 +94,28 @@ describe('buildClimbViewModel', () => {
   it('hosts the preview at its fixed height above the position control', () => {
     const [preview, position] = buildClimbViewModel(makeInput()).sections[0].rows;
     expect(preview).toEqual({ kind: 'custom', key: 'preview', content: 'preview-node', height: 132 });
-    if (position?.kind !== 'segmented') throw new Error('position is not segmented');
+    if (position?.kind !== 'segmented') {
+      throw new Error('position is not segmented');
+    }
     expect(position.selectedKey).toBe('below');
   });
 
   it('hands a position choice on', () => {
     const onPositionChange = vi.fn();
     const row = findRow(makeInput({ onPositionChange }), 'buttonsPosition');
-    if (row.kind !== 'segmented') throw new Error('position is not segmented');
+    if (row.kind !== 'segmented') {
+      throw new Error('position is not segmented');
+    }
     row.onSelect('above');
     expect(onPositionChange).toHaveBeenCalledWith('above');
   });
 
   // Switches only: the order changes in View options, so the rows simply follow it.
-  it('lists Previous and next, the wall status line, then a switch per button in the saved order, then Restore defaults', () => {
+  it('lists Previous and next, the mirror badge switch, then a switch per button in the saved order, then Restore defaults', () => {
     const rows = buildClimbViewModel(makeInput()).sections[1].rows;
     expect(rows.map((row) => row.key)).toEqual([
       'previousNext',
+      'mirrorBadge',
       'button.queue',
       'button.mirror',
       'button.favorite',
@@ -116,16 +127,32 @@ describe('buildClimbViewModel', () => {
   it('carries each switch state and subtitle, and flips the right button', () => {
     const onVisibleChange = vi.fn();
     const mirror = findRow(makeInput({ onVisibleChange }), 'button.mirror');
-    if (mirror.kind !== 'toggle') throw new Error('not a toggle');
+    if (mirror.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(mirror.value).toBe(false);
     expect(mirror.subtitle).toBe('Only on boards that mirror');
     mirror.onValueChange(true);
     expect(onVisibleChange).toHaveBeenCalledWith('mirror', true);
   });
 
+  it('carries the mirror badge switch and flips it', () => {
+    const onMirrorBadgeChange = vi.fn();
+    const badge = findRow(makeInput({ mirrorBadge: true, onMirrorBadgeChange }), 'mirrorBadge');
+    if (badge.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
+    expect(badge.value).toBe(true);
+    expect(badge.label).toBe('Show mirror sends on the button');
+    badge.onValueChange(false);
+    expect(onMirrorBadgeChange).toHaveBeenCalledWith(false);
+  });
+
   it('greys out Restore defaults while nothing differs', () => {
     const restore = findRow(makeInput({ canRestoreDefaults: false }), 'restoreButtonDefaults');
-    if (restore.kind !== 'button') throw new Error('not a button');
+    if (restore.kind !== 'button') {
+      throw new Error('not a button');
+    }
     expect(restore.disabled).toBe(true);
   });
 
@@ -145,13 +172,17 @@ describe('buildClimbViewModel', () => {
     const onRestoreDefaults = vi.fn();
     const input = makeInput({}, { onVisibleChange, onRestoreDefaults });
     const angle = findRow(input, 'miniPlayer.angle');
-    if (angle.kind !== 'toggle') throw new Error('not a toggle');
+    if (angle.kind !== 'toggle') {
+      throw new Error('not a toggle');
+    }
     expect(angle.value).toBe(false);
     expect(angle.subtitle).toBe('Only on boards with an adjustable angle');
     angle.onValueChange(true);
     expect(onVisibleChange).toHaveBeenCalledWith('angle', true);
     const restore = findRow(input, 'restoreMiniPlayerDefaults');
-    if (restore.kind !== 'button') throw new Error('not a button');
+    if (restore.kind !== 'button') {
+      throw new Error('not a button');
+    }
     restore.onPress();
     expect(onRestoreDefaults).toHaveBeenCalled();
   });

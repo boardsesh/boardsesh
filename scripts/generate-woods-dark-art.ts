@@ -56,8 +56,8 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const IMAGES_DIR = path.join(ROOT_DIR, 'packages/web/public/images');
 
 /**
- * Suffix that marks a dark-mode sibling. Must match `DARK_VARIANT_SUFFIX` in
- * bundled-board-art.ts and `DARK_SUFFIX` in scripts/generate-dark-board-art.ts. Copied
+ * Suffix that marks a dark-mode sibling. Must match `DARK_ART_SUFFIX` in
+ * packages/shared/board-render/src/background.ts and `DARK_SUFFIX` in scripts/generate-dark-board-art.ts. Copied
  * rather than imported because that module runs its own generator on load.
  */
 const DARK_SUFFIX = '.dark.webp';
@@ -101,7 +101,9 @@ type Raster = { data: Buffer; width: number; height: number };
 /** Pull the surviving holds down in brightness and saturation. Keyed pixels are left alone. */
 function dimHolds({ data }: Raster): void {
   for (let offset = 0; offset < data.length; offset += 4) {
-    if (data[offset + 3] === 0) continue;
+    if (data[offset + 3] === 0) {
+      continue;
+    }
 
     const luma = 0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2];
     for (let channel = 0; channel < 3; channel++) {
@@ -131,7 +133,9 @@ function toSharp({ data, width, height }: Raster) {
 /** `woods/woods-8x10-bg.png` -> `woods/woods-8x10-bg.dark.webp`, thumb variant under thumbs/. */
 function darkTargetPath(relativeSource: string, variant: 'full' | 'thumb'): string {
   const withoutExtension = relativeSource.replace(/\.png$/, '');
-  if (variant === 'full') return `${withoutExtension}${DARK_SUFFIX}`;
+  if (variant === 'full') {
+    return `${withoutExtension}${DARK_SUFFIX}`;
+  }
 
   const lastSlash = withoutExtension.lastIndexOf('/');
   return `${withoutExtension.slice(0, lastSlash)}/thumbs/${withoutExtension.slice(lastSlash + 1)}${DARK_SUFFIX}`;
@@ -163,7 +167,9 @@ async function main(): Promise<void> {
     for (const [relativeTarget, rendered] of renders) {
       const absoluteTarget = path.join(IMAGES_DIR, relativeTarget);
       const existing = existsSync(absoluteTarget) ? await readFile(absoluteTarget) : null;
-      if (existing?.equals(rendered)) continue;
+      if (existing?.equals(rendered)) {
+        continue;
+      }
 
       if (checkOnly) {
         stale.push(relativeTarget);

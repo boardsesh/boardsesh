@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createElement, Fragment, Profiler, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,6 +11,7 @@ import {
 import type { SprayWallLedSettings } from '../../../lib/spray/use-spray-wall-led-settings';
 
 const controller = vi.hoisted(() => ({ probe: vi.fn(), lightAll: vi.fn(), turnOff: vi.fn(), show: vi.fn() }));
+const previewTargets = vi.hoisted(() => vi.fn());
 const storage = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), records: new Map<string, unknown>() }));
 const navigation = vi.hoisted(() => ({ push: vi.fn() }));
 const network = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -42,7 +43,13 @@ vi.mock('expo-router', () => ({ useRouter: () => navigation }));
 
 vi.mock('@boardsesh/led-controller', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@boardsesh/led-controller')>()),
-  getLedControllerDriver: () => ({ ...controller, createPreview: () => controller }),
+  getLedControllerDriver: () => ({
+    ...controller,
+    createPreview: (url: string) => {
+      previewTargets(url);
+      return controller;
+    },
+  }),
   createWledDriver: () => ({ probe: (url: string, signal?: AbortSignal) => controller.probe(url, signal) }),
 }));
 vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: network.fetch } }));
@@ -209,6 +216,42 @@ afterEach(async () => {
 });
 
 describe('SprayWallLedSection', () => {
+  it.each(['', 'http://old.local'])(
+    'delivers the first enabled tap to the confirmed controller, previously %s',
+    async (previousUrl) => {
+      storage.records.set(settingsKey, savedSettings(true, previousUrl));
+      const nextUrl = 'http://next.local';
+      let firstTapSent = false;
+      const tapOnFirstEnabledCommit = () => {
+        if (firstTapSent) {
+          return;
+        }
+        const lightingButton = screen.queryByRole('button', { name: 'sprayLed.lightAll' }) as HTMLButtonElement | null;
+        if (!lightingButton || lightingButton.disabled) {
+          return;
+        }
+        firstTapSent = true;
+        // Exercise input at commit, before passive effects can initialize a session.
+        lightingButton.click();
+      };
+      render(
+        createElement(
+          Profiler,
+          { id: 'led-preview-readiness', onRender: tapOnFirstEnabledCommit },
+          createElement(SprayWallLedSection, { wallUuid: 'wall-1' }),
+        ),
+      );
+      await openSection();
+      enterUrl(nextUrl);
+      fireEvent.click(button('confirm'));
+      await waitFor(() => expect(firstTapSent).toBe(true));
+      await waitFor(() => expect(screen.queryByText('sprayLed.lit')).not.toBeNull());
+      expect(controller.lightAll).toHaveBeenCalledTimes(1);
+      expect(previewTargets).toHaveBeenCalledTimes(1);
+      expect(previewTargets).toHaveBeenCalledWith(nextUrl);
+    },
+  );
+
   it('offers firmware installation only to an explicitly identified owner', async () => {
     storage.records.set('sprayWallLedSettings:wall-1', {
       version: 1,
@@ -219,6 +262,17 @@ describe('SprayWallLedSection', () => {
     await openSection();
     expect(screen.queryByText('owner-installer')).toBeNull();
     rerender(createElement(SprayWallLedSection, { wallUuid: 'wall-1', canInstall: true }));
+    expect(screen.queryByText('owner-installer')).not.toBeNull();
+  });
+
+  it('offers the owner an install with no saved address, for the controller-hotspot route', async () => {
+    storage.records.set('sprayWallLedSettings:wall-1', {
+      version: 1,
+      enabled: true,
+      controller: { type: 'wled', url: '' },
+    });
+    render(createElement(SprayWallLedSection, { wallUuid: 'wall-1', canInstall: true }));
+    await openSection();
     expect(screen.queryByText('owner-installer')).not.toBeNull();
   });
 
@@ -258,7 +312,9 @@ describe('SprayWallLedSection', () => {
   it('finds a controller on the Wi-Fi and connects to it with one tap', async () => {
     network.fetch.mockResolvedValue({ type: 'wifi', details: { ipAddress: '192.168.1.50', subnet: '255.255.255.0' } });
     controller.probe.mockImplementation(async (url: string) => {
-      if (url === 'http://192.168.1.40') return controllerInfo;
+      if (url === 'http://192.168.1.40') {
+        return controllerInfo;
+      }
       throw new LedControllerError('unavailable');
     });
     storage.records.set(settingsKey, savedSettings());
@@ -338,7 +394,9 @@ describe('SprayWallLedSection', () => {
   it('lists what the search found in its own virtualized list', async () => {
     network.fetch.mockResolvedValue({ type: 'wifi', details: { ipAddress: '192.168.1.50', subnet: '255.255.255.0' } });
     controller.probe.mockImplementation(async (url: string) => {
-      if (url === 'http://192.168.1.40' || url === 'http://192.168.1.41') return controllerInfo;
+      if (url === 'http://192.168.1.40' || url === 'http://192.168.1.41') {
+        return controllerInfo;
+      }
       throw new LedControllerError('unavailable');
     });
     storage.records.set(settingsKey, savedSettings());
@@ -532,9 +590,15 @@ describe('SprayWallLedSection', () => {
       enterUrl('wled.local');
       fireEvent.click(button('confirm'));
       const signal = controller.probe.mock.calls[0][1] as AbortSignal;
-      if (action === 'collapse') fireEvent.click(button('title'));
-      if (action === 'disable') fireEvent.click(enabledSwitch());
-      if (action === 'unmount') view.unmount();
+      if (action === 'collapse') {
+        fireEvent.click(button('title'));
+      }
+      if (action === 'disable') {
+        fireEvent.click(enabledSwitch());
+      }
+      if (action === 'unmount') {
+        view.unmount();
+      }
       expect(signal.aborted).toBe(true);
       await act(async () => {
         probe.resolve(controllerInfo);

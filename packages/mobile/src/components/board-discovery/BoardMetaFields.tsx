@@ -20,7 +20,7 @@ import { PressableSurface } from '../PressableSurface';
 // them structurally without either importing the other.
 
 import { useCallback, useEffect, useMemo, type ComponentProps } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { OwnPublicGymWarning } from './OwnPublicGymWarning';
 import { useTheme } from '../../providers/theme-provider';
@@ -34,14 +34,14 @@ import { Button } from '../Button';
 import { SegmentedControl } from '../SegmentedControl';
 import { sprayWallVisibility, type SprayWallVisibility } from '../../lib/spray/spray-share';
 import { sprayVisibilityHint } from '../spray-wall/spray-details-model';
-import type { PickedGym } from './GymPickerSheet';
+import type { PickedGym } from '../../lib/boards/gym-pick-handoff';
 import { spacing, borderRadius } from '../../theme/tokens';
 
 /**
  * A gym as the picker hands it back and both builders hold it.
  *
  * Re-exported rather than re-declared: the builders' `setSelectedGym` has to
- * accept exactly what `GymPickerSheet.onSelect` produces, and a second
+ * accept exactly what the gym picker hands back (`GymPick`), and a second
  * structurally-identical declaration is a type that drifts the first time the
  * picker learns a new field.
  */
@@ -114,18 +114,22 @@ export function BoardIdentityFields({
   builder,
   namePlaceholder,
   onOpenGymPicker,
+  gymLocked = false,
+  gymLockedHint,
 }: {
   builder: BoardIdentityBuilder;
   /** Shown while the name is blank — usually the auto-generated default. */
   namePlaceholder: string;
   /**
-   * Open the gym picker.
-   *
-   * The SHEET itself is the host's, deliberately: it has to be a sibling of the
-   * host's ScrollView, not a descendant of it, or it inherits the scroller's
-   * clipping and its pan. This component only draws the row that asks for it.
+   * Open the gym picker: the host pushes `/boards/gym-picker` and takes the
+   * answer back (`useGymPickerRoute`). This component only draws the row that
+   * asks for it.
    */
   onOpenGymPicker: () => void;
+  /** The gym was picked earlier in the add-a-board wizard: shown, not changeable here. */
+  gymLocked?: boolean;
+  /** What a screen reader says about the locked gym: where it was picked, and how to pick another. */
+  gymLockedHint?: string;
 }) {
   const { t } = useTranslation('boards');
 
@@ -145,7 +149,12 @@ export function BoardIdentityFields({
         returnKeyType="done"
       />
 
-      <BoardGymField selectedGym={builder.selectedGym} onOpenGymPicker={onOpenGymPicker} />
+      <BoardGymField
+        selectedGym={builder.selectedGym}
+        onOpenGymPicker={onOpenGymPicker}
+        locked={gymLocked && builder.selectedGym !== null}
+        lockedHint={gymLockedHint}
+      />
     </>
   );
 }
@@ -157,14 +166,46 @@ export function BoardIdentityFields({
 export function BoardGymField({
   selectedGym,
   onOpenGymPicker,
+  locked = false,
+  lockedHint,
 }: {
   selectedGym: { name: string } | null;
-  /** Open the gym picker. The sheet is the host's, as for `BoardIdentityFields`. */
+  /** Open the gym picker. The host pushes it, as for `BoardIdentityFields`. */
   onOpenGymPicker: () => void;
+  /**
+   * The gym the add-a-board wizard's earlier step picked: the row names it with
+   * a lock and opens nothing. Going back a step is how to pick another.
+   */
+  locked?: boolean;
+  /** Overrides the locked row's spoken hint (a gym page's entry has no step to go back to). */
+  lockedHint?: string;
 }) {
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
+
+  if (locked && selectedGym) {
+    return (
+      <>
+        <SectionLabel>{t('mobile.create.gym')}</SectionLabel>
+        <View
+          accessible
+          accessibilityLabel={`${t('mobile.create.gym')}, ${selectedGym.name}`}
+          accessibilityHint={lockedHint ?? t('mobile.addWizard.gymLockedHint')}
+          style={[
+            styles.gymRow,
+            { backgroundColor: systemColors.secondaryBackground, borderColor: systemColors.separator },
+          ]}
+          testID="board-gym-locked"
+        >
+          <Text variant="body" color={systemColors.label} numberOfLines={1} style={styles.gymRowLabel}>
+            {selectedGym.name}
+          </Text>
+          <Icon name="lock" size={16} color={systemColors.tertiaryLabel} />
+        </View>
+      </>
+    );
+  }
 
   return (
     <>
@@ -276,7 +317,9 @@ export function SprayTrainingConsentField({
   // toast provider's rule). Keyed on the message, which the caller clears when
   // the next flip starts, so a second refusal in the same words is said again.
   useEffect(() => {
-    if (errorMessage && Platform.OS === 'ios') announceQueued(errorMessage);
+    if (errorMessage && Platform.OS === 'ios') {
+      announceQueued(errorMessage);
+    }
   }, [errorMessage]);
   return (
     <>
@@ -308,7 +351,9 @@ export function SprayTrainingConsentField({
  * used to leave the button looking exactly as it did before (#5960).
  */
 export function locationRequestFeedback(status: LocationStatus): 'denied' | 'unavailable' | null {
-  if (status === 'denied' || status === 'unavailable') return status;
+  if (status === 'denied' || status === 'unavailable') {
+    return status;
+  }
   return null;
 }
 
@@ -347,7 +392,9 @@ export function BoardVisibilityFields({
   const onOpenSettings = useCallback(() => void openAppSettings(), []);
 
   useEffect(() => {
-    if (location.coords) setCoords(location.coords);
+    if (location.coords) {
+      setCoords(location.coords);
+    }
   }, [location.coords, setCoords]);
 
   return (

@@ -1,3 +1,4 @@
+import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { useCallback, useMemo, useRef } from 'react';
 import { router } from 'expo-router';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -15,6 +16,7 @@ import { trackNudgeAccepted, trackNudgeDismissed, trackNudgeShown } from '../../
 import type { NudgeEventContext } from '../../lib/offline-nudges/nudge-analytics';
 import { offlineBoardKeyForBoard } from '../../settings';
 import { reportError } from '../../lib/error-reporting';
+import type { ListRowKey } from '../../lib/logbook-import/logbook-import-model';
 
 // Module-level so an absent board list keeps a stable identity — a fresh `[]`
 // per render would rebuild the carousel's items on every commit.
@@ -27,7 +29,16 @@ const EMPTY_BOARDS: UserBoard[] = [];
  * list, the downloaded-scope index) mount only while this step is the one on
  * screen — the framing card must not pay for them.
  */
-export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor: string; backgroundColor: string }) {
+export function OnboardingBoardRoute({
+  bodyColor,
+  backgroundColor,
+  preferredRow = null,
+}: {
+  bodyColor: string;
+  backgroundColor: string;
+  /** The logbook brand the climber picked just before, whose boards go first. */
+  preferredRow?: ListRowKey | null;
+}) {
   const { isAuthenticated } = useAuth();
   // Who is looking, so viewer-owned boards lead the row. Same degraded-never-
   // blocked read as `/boards`: the stored id answers with no network, and a
@@ -37,7 +48,11 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
   const currentUserId = profile?.id ?? storedUserId;
 
   const { data: boardConnection, isLoading, isError } = useMyBoards(undefined, { enabled: isAuthenticated });
-  const boards = boardConnection?.boards ?? EMPTY_BOARDS;
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const boards = useMemo(
+    () => (boardConnection?.boards ?? EMPTY_BOARDS).filter((board) => isBoardConfigVisible(board)),
+    [boardConnection?.boards, isBoardConfigVisible],
+  );
 
   const isOffline = useIsOffline();
   const offlineDownloadsEnabled = useOfflineDownloadsEnabled();
@@ -70,14 +85,21 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
    */
   const offerDownload = useCallback(
     async (board: UserBoard) => {
-      if (!offlineDownloadsEnabled || isOffline) return;
-      if (boardOfflineState(board) !== 'off') return;
+      if (!offlineDownloadsEnabled || isOffline) {
+        return;
+      }
+      if (boardOfflineState(board) !== 'off') {
+        return;
+      }
 
       const context = nudgeContextFor(board, 'onboarding');
       trackNudgeShown(context);
       const confirmed = await confirmAndDownload(board, { trigger: 'onboarding', source: 'onboarding' });
-      if (confirmed) trackNudgeAccepted(context, 'download');
-      else trackNudgeDismissed(context, 'once');
+      if (confirmed) {
+        trackNudgeAccepted(context, 'download');
+      } else {
+        trackNudgeDismissed(context, 'once');
+      }
     },
     [offlineDownloadsEnabled, isOffline, boardOfflineState, nudgeContextFor, confirmAndDownload],
   );
@@ -105,7 +127,9 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
   // Keep the selected board stable until its bind and download offer finish.
   const onSelect = useCallback(
     (board: UserBoard) => {
-      if (bindingRef.current) return;
+      if (bindingRef.current) {
+        return;
+      }
       bindingRef.current = true;
       void activateBoard(board)
         .catch(reportError)
@@ -149,6 +173,7 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
       offlineDownloadsEnabled={offlineDownloadsEnabled}
       currentUserId={currentUserId}
       onSkipUnusable={onSkipUnusable}
+      preferredRow={preferredRow}
       onSelect={onSelect}
       onFindBoard={onFindBoard}
     />

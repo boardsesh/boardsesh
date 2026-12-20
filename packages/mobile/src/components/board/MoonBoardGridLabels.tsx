@@ -34,9 +34,13 @@ export const MoonBoardGridLabels = React.memo(function MoonBoardGridLabels({
   visible,
 }: MoonBoardGridLabelsProps) {
   const [showGridLabels] = useSetting('moonboardGridLabels');
-  if (!(visible ?? showGridLabels)) return null;
+  if (!(visible ?? showGridLabels)) {
+    return null;
+  }
   const labelArtSource = bundledBoardArtSource(moonBoardGridLabelsImageKey(layoutId), colorScheme);
-  if (labelArtSource === null) return null;
+  if (labelArtSource === null) {
+    return null;
+  }
   return (
     <Image
       testID="moonboard-grid-labels"

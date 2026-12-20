@@ -11,7 +11,7 @@
 #define BLE_ERR_AUTH_FAIL 5
 #define BLE_HS_ENOTCONN 7
 namespace NIMBLE_PROPERTY {
-constexpr unsigned WRITE = 8, WRITE_NR = 4, NOTIFY = 16;
+constexpr unsigned READ = 2, WRITE = 8, WRITE_NR = 4, NOTIFY = 16;
 }
 struct ble_addr_t {
     uint8_t type = 1;
@@ -21,10 +21,12 @@ struct ble_gap_conn_desc {
     ble_addr_t our_ota_addr;
 };
 namespace fixture_ble_host {
+inline uint16_t mtu = 247;
 inline bool synced = true;
 inline bool deferDisconnects = false;
-inline std::array<bool, 3> active{}, configured{};
-inline std::array<ble_addr_t, 3> addresses{};
+inline std::array<bool, 4> active{}, configured{};
+inline std::array<ble_addr_t, 4> addresses{};
+inline std::array<std::string, 4> names{}, serviceIds{};
 inline std::map<uint16_t, ble_gap_conn_desc> peers;
 struct TerminateCommand {
     uint16_t handle;
@@ -33,6 +35,9 @@ struct TerminateCommand {
 inline std::vector<TerminateCommand> terminateCommands;
 inline int terminateReturnCode = 0;
 }  // namespace fixture_ble_host
+inline uint16_t ble_att_mtu(uint16_t) {
+    return fixture_ble_host::mtu;
+}
 inline int ble_hs_synced() {
     return fixture_ble_host::synced;
 }
@@ -88,12 +93,30 @@ class NimBLEServerCallbacks {
 };
 class NimBLECharacteristicCallbacks {
   public:
+    virtual void onSubscribe(NimBLECharacteristic*, NimBLEConnInfo&, uint16_t) {}
+    virtual void onRead(NimBLECharacteristic*, NimBLEConnInfo&) {}
     virtual void onWrite(NimBLECharacteristic*, NimBLEConnInfo&) {}
 };
 class NimBLECharacteristic {
   public:
     NimBLECharacteristicCallbacks* callbacks = nullptr;
     std::vector<uint8_t> bytes;
+    unsigned properties = 0;
+    std::map<uint16_t, std::vector<std::vector<uint8_t>>> notifications;
+    void subscribe(uint16_t handle, uint16_t subscription = 1) {
+        NimBLEConnInfo info{handle};
+        callbacks->onSubscribe(this, info, subscription);
+    }
+    void setValue(const std::vector<uint8_t>& value) { bytes = value; }
+    std::vector<uint8_t> read(uint16_t handle) {
+        NimBLEConnInfo info{handle};
+        callbacks->onRead(this, info);
+        return bytes;
+    }
+    bool notify(const uint8_t* payload, size_t size, uint16_t handle) {
+        notifications[handle].emplace_back(payload, payload + size);
+        return true;
+    }
     void setCallbacks(NimBLECharacteristicCallbacks* callbacks) { this->callbacks = callbacks; }
     std::vector<uint8_t> getValue() { return bytes; }
     void write(uint16_t handle, const std::vector<uint8_t>& value) {
@@ -105,7 +128,8 @@ class NimBLECharacteristic {
 class NimBLEService {
   public:
     std::map<std::string, NimBLECharacteristic> characteristics;
-    NimBLECharacteristic* createCharacteristic(const char* uuid, unsigned, unsigned = 512) {
+    NimBLECharacteristic* createCharacteristic(const char* uuid, unsigned properties, unsigned = 512) {
+        characteristics[uuid].properties = properties;
         return &characteristics[uuid];
     }
     NimBLECharacteristic* getCharacteristic(const char* uuid) {
@@ -155,8 +179,9 @@ class NimBLEExtAdvertisement {
     void setScannable(bool) {}
     void setAddress(NimBLEAddress address) { this->address = address; }
     void setFlags(unsigned) {}
-    void addServiceUUID(const char*) {}
-    void setName(const char*) {}
+    std::string name, serviceId;
+    void addServiceUUID(const char* uuid) { serviceId = uuid; }
+    void setName(const char* text) { name = text; }
 };
 class NimBLEExtAdvertising {
   public:
@@ -170,10 +195,14 @@ class NimBLEExtAdvertising {
     }
     bool setInstanceData(size_t index, NimBLEExtAdvertisement& advertisement) {
         fixture_ble_host::configured[index] = true;
+        fixture_ble_host::serviceIds[index] = advertisement.serviceId;
         fixture_ble_host::addresses[index] = advertisement.address.address;
         return true;
     }
-    bool setScanResponseData(size_t, NimBLEExtAdvertisement&) { return true; }
+    bool setScanResponseData(size_t index, NimBLEExtAdvertisement& response) {
+        fixture_ble_host::names[index] = response.name;
+        return true;
+    }
     bool start(size_t index) {
         if (!fixture_ble_host::synced || !fixture_ble_host::configured[index])
             return false;

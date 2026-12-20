@@ -92,11 +92,15 @@ function assertSecret(secret: string): void {
 
 /** A shared-domain cookie without `Secure` could be set or replaced from plain http, so neither is ever emitted. */
 function assertDomain(domain: string | undefined, secure: boolean): void {
-  if (domain === undefined) return;
+  if (domain === undefined) {
+    return;
+  }
   if (domain.length > MAX_DOMAIN_LENGTH || !DOMAIN_PATTERN.test(domain)) {
     throw new Error('BROWSER_SESSION_COOKIE_DOMAIN_INVALID');
   }
-  if (!secure) throw new Error('BROWSER_SESSION_COOKIE_DOMAIN_REQUIRES_SECURE');
+  if (!secure) {
+    throw new Error('BROWSER_SESSION_COOKIE_DOMAIN_REQUIRES_SECURE');
+  }
 }
 
 function signatureOf(kind: BrowserSessionCookieKind, token: string, secret: string): string {
@@ -109,17 +113,23 @@ function signatureOf(kind: BrowserSessionCookieKind, token: string, secret: stri
  */
 export function signBrowserSessionCookie(kind: BrowserSessionCookieKind, token: string, secret: string): string {
   assertSecret(secret);
-  if (!TOKEN_PATTERN.test(token)) throw new Error('BROWSER_SESSION_COOKIE_TOKEN_INVALID');
+  if (!TOKEN_PATTERN.test(token)) {
+    throw new Error('BROWSER_SESSION_COOKIE_TOKEN_INVALID');
+  }
   return `${token}.${signatureOf(kind, token, secret)}`;
 }
 
 /** The raw token when the value is well formed and its signature verifies, in constant time; otherwise undefined. */
 function verifiedToken(kind: BrowserSessionCookieKind, cookieValue: string, secret: string): string | undefined {
   const separatorIndex = cookieValue.indexOf('.');
-  if (separatorIndex === -1) return undefined;
+  if (separatorIndex === -1) {
+    return undefined;
+  }
   const token = cookieValue.slice(0, separatorIndex);
   const presentedSignature = cookieValue.slice(separatorIndex + 1);
-  if (!TOKEN_PATTERN.test(token) || !SIGNATURE_PATTERN.test(presentedSignature)) return undefined;
+  if (!TOKEN_PATTERN.test(token) || !SIGNATURE_PATTERN.test(presentedSignature)) {
+    return undefined;
+  }
   // Comparing the canonical encodings (both 43 ASCII bytes) rejects the
   // non-canonical spellings a lenient base64 decoder would accept.
   const expected = Buffer.from(signatureOf(kind, token, secret), 'utf8');
@@ -143,13 +153,20 @@ function valuesByName(cookieHeader: string, wantedNames: ReadonlySet<string>): M
   const values = new Map<string, string[]>();
   for (const pair of cookieHeader.split(';')) {
     const separatorIndex = pair.indexOf('=');
-    if (separatorIndex === -1) continue;
+    if (separatorIndex === -1) {
+      continue;
+    }
     const name = stripCookieWhitespace(pair.slice(0, separatorIndex));
-    if (!wantedNames.has(name)) continue;
+    if (!wantedNames.has(name)) {
+      continue;
+    }
     const cookieValue = stripCookieWhitespace(pair.slice(separatorIndex + 1));
     const existing = values.get(name);
-    if (existing) existing.push(cookieValue);
-    else values.set(name, [cookieValue]);
+    if (existing) {
+      existing.push(cookieValue);
+    } else {
+      values.set(name, [cookieValue]);
+    }
   }
   return values;
 }
@@ -189,22 +206,30 @@ export function readBrowserSessionCookies(
 ): BrowserSessionCookies {
   assertSecret(secret);
   const result: BrowserSessionCookies = { conflicted: [] };
-  if (!cookieHeader) return result;
+  if (!cookieHeader) {
+    return result;
+  }
   const namesByKind = new Map(
     BROWSER_SESSION_COOKIE_KINDS.map((kind) => [kind, browserSessionCookieName(kind, secure)]),
   );
   const values = valuesByName(cookieHeader, new Set(namesByKind.values()));
   for (const [kind, name] of namesByKind) {
     const sentValues = values.get(name);
-    if (!sentValues) continue;
+    if (!sentValues) {
+      continue;
+    }
     const [firstValue] = sentValues;
-    if (firstValue === undefined) continue;
+    if (firstValue === undefined) {
+      continue;
+    }
     if (sentValues.some((sentValue) => sentValue !== firstValue)) {
       result.conflicted.push(kind);
       continue;
     }
     const token = verifiedToken(kind, firstValue, secret);
-    if (token !== undefined) result[kind] = token;
+    if (token !== undefined) {
+      result[kind] = token;
+    }
   }
   return result;
 }
@@ -243,8 +268,9 @@ function clearCookie(name: string, domain: string | undefined, secure: boolean, 
  * value `computeViewerMarker` gives in a browser. Throws for an empty id.
  */
 export function viewerMarkerValue(authSessionId: string): string {
-  if (typeof authSessionId !== 'string' || authSessionId.length === 0)
+  if (typeof authSessionId !== 'string' || authSessionId.length === 0) {
     throw new Error('VIEWER_MARKER_SESSION_ID_INVALID');
+  }
   return createHash('sha256')
     .update(viewerMarkerDigestInput(authSessionId))
     .digest('base64url')
@@ -309,19 +335,29 @@ export function browserSessionCookieClears({
   const clears: string[] = [];
   const appendClears = (name: string, secureClear: boolean) => {
     clears.push(clearCookie(name, undefined, secureClear));
-    if (domain) clears.push(clearCookie(name, domain, secureClear));
+    if (domain) {
+      clears.push(clearCookie(name, domain, secureClear));
+    }
   };
-  for (const kind of BROWSER_SESSION_COOKIE_KINDS) appendClears(browserSessionCookieName(kind, true), true);
+  for (const kind of BROWSER_SESSION_COOKIE_KINDS) {
+    appendClears(browserSessionCookieName(kind, true), true);
+  }
   for (const kind of BROWSER_SESSION_COOKIE_KINDS) {
     const plainName = browserSessionCookieName(kind, false);
-    if (carriedNames.has(plainName)) appendClears(plainName, secure);
+    if (carriedNames.has(plainName)) {
+      appendClears(plainName, secure);
+    }
   }
   const appendMarkerClears = (name: string, secureClear: boolean) => {
     clears.push(clearCookie(name, undefined, secureClear, false));
-    if (domain) clears.push(clearCookie(name, domain, secureClear, false));
+    if (domain) {
+      clears.push(clearCookie(name, domain, secureClear, false));
+    }
   };
   appendMarkerClears(viewerMarkerCookieName(true), true);
   const plainMarker = viewerMarkerCookieName(false);
-  if (carriedNames.has(plainMarker)) appendMarkerClears(plainMarker, secure);
+  if (carriedNames.has(plainMarker)) {
+    appendMarkerClears(plainMarker, secure);
+  }
   return clears;
 }

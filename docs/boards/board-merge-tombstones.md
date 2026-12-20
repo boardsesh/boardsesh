@@ -96,6 +96,15 @@ and concurrent followers' shared locks do not conflict with each other.
 
 ## The dedupe script
 
+Global administrators can also merge explicit UUIDs without a serial through
+`merge_duplicate_gym_boards` on the hosted gym MCP. That supported operation
+uses the extracted `mergeLockedBoards` history migration, with its own explicit
+same-wall confirmation, state checks, public catalogue/privacy preflight,
+report/TV/grade-collection handling and audit. Correct differing setups and
+location visibility as separate operations before consolidation. It does not
+invent a MoonBoard controller serial. See the
+[administrative repair workflow](../integrations/hosted-gym-mcp.md#administrative-duplicate-repairs).
+
 `vp run db:dedupe-serial-boards` (`packages/db/scripts/dedupe-serial-boards.ts`) —
 dry-run by default; `--apply`, `--limit <n>`, `--only-serial <s>`. Uses `DB_URL` first
 (maintainers run it against prod), `DATABASE_URL` otherwise; prefix `DB_URL=` to force
@@ -136,3 +145,23 @@ Set-id normalisation is intentionally mirrored in `@boardsesh/shared-schema`
 (`normalizeSetIdsForCompare`) because board-config depends on shared-schema; the parity
 test in `packages/db/src/queries/boards/__tests__/serial-dedupe.test.ts` fails if the
 two ever disagree.
+
+### Clone-board repair CLI (report-only)
+
+`packages/backend/src/scripts/merge-clone-boards.ts` reports the clone boards
+that the old serial fallback minted before the selection-wins fix. It supports
+report-only discovery with `--backfill-serials` and `--merge --report <csv>`.
+Any `--apply` request fails before any database write. Discovery may read the
+database and write the requested CSV report; it never connects to Redis. No
+production correction or cache reset is authorised.
+
+Its legacy writer predates the current board privacy policy, the board-row then
+serial lock order, canonical merge tombstones and reference handling. Serial
+backfills and clone merges both stay disabled until those contracts are
+integrated and independently reviewed. Moving private history onto a public gym
+board needs an explicit policy decision.
+
+`packages/backend/src/__tests__/merge-clone-boards.test.ts` covers the exported
+legacy algorithm helpers against disposable fixtures. Passing it shows isolated
+behaviour only, not safety against the current production schema or concurrent
+writers.

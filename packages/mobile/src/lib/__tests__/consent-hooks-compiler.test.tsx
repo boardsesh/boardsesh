@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as consentModel from '@boardsesh/consent';
 import * as consentState from '../consent-state';
 import { normalizeScreenPath } from '../analytics-screen-path';
+import { beginDiagnosticOperation } from '../mobile-diagnostics';
 import { trackScreen as trackProductScreen } from '../analytics';
 import { resetScreenSessionGate } from '../analytics-screen-session-gate';
 import { grantedConsent } from '../../../test/consent-fixture';
@@ -55,11 +56,15 @@ function compileProductionModule(filename: string, imports: Record<string, unkno
       expoRequire('@babel/plugin-transform-modules-commonjs'),
     ],
   });
-  if (!compiled?.code) throw new Error(`Compiler produced no code for ${filename}`);
+  if (!compiled?.code) {
+    throw new Error(`Compiler produced no code for ${filename}`);
+  }
   const compiledModule = { exports: {} as Record<string, unknown> };
   compileFunction(compiled.code, ['require', 'module', 'exports'])(
     (specifier: string) => {
-      if (!(specifier in imports)) throw new Error(`Unexpected compiled import: ${specifier}`);
+      if (!(specifier in imports)) {
+        throw new Error(`Unexpected compiled import: ${specifier}`);
+      }
       return imports[specifier];
     },
     compiledModule,
@@ -82,6 +87,7 @@ const { AnalyticsScreenTracker } = compileProductionModule('../../components/ana
   '../../lib/analytics': { trackScreen },
   '../../lib/analytics-screen-path': { normalizeScreenPath },
   '../../lib/consent-hooks': compiledHooks,
+  '../../lib/mobile-diagnostics': { beginDiagnosticOperation },
 }) as { AnalyticsScreenTracker: () => null };
 
 function grantReadyAnalytics(): void {

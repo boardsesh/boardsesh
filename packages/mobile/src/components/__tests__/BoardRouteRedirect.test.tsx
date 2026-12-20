@@ -177,7 +177,9 @@ describe('BoardRouteRedirect', () => {
 describe('Board Route Handoff event', () => {
   /** Fire the hand-off the way the real hook does: from inside its effect. */
   function handOff() {
-    if (!handoff.current) throw new Error('the hook was never handed an onHandedOff callback');
+    if (!handoff.current) {
+      throw new Error('the hook was never handed an onHandedOff callback');
+    }
     act(() => handoff.current?.({ boardType: 'kilter' }));
   }
 
@@ -399,7 +401,9 @@ describe('Board QR Scanned', () => {
   const SLUG_LIST_TARGET = { kind: 'slug-list', slug: 'garage', angle: null } as BoardRouteTarget;
 
   function handOff(boardType: string | null) {
-    if (!handoff.current) throw new Error('the hook was never handed an onHandedOff callback');
+    if (!handoff.current) {
+      throw new Error('the hook was never handed an onHandedOff callback');
+    }
     act(() => handoff.current?.({ boardType }));
   }
 

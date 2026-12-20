@@ -4,14 +4,17 @@ import { createConnection, createServer } from 'node:net';
 type PortBindResult = 'available' | 'in-use' | 'fallback-probe';
 
 function getErrorCode(error: unknown): string | undefined {
-  return error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined;
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+    return error.code;
+  }
+  return undefined;
 }
 
 export function classifyDevServerPortBindError(error: unknown): Exclude<PortBindResult, 'available'> {
   const errorCode = getErrorCode(error);
-  if (errorCode === 'EADDRINUSE') return 'in-use';
+  if (errorCode === 'EADDRINUSE') {
+    return 'in-use';
+  }
   return 'fallback-probe';
 }
 
@@ -63,7 +66,11 @@ export async function resolveDevServerPortInUse(
   bindResult: PortBindResult,
   fallbackProbe: () => Promise<boolean>,
 ): Promise<boolean> {
-  if (bindResult === 'available') return false;
-  if (bindResult === 'in-use') return true;
+  if (bindResult === 'available') {
+    return false;
+  }
+  if (bindResult === 'in-use') {
+    return true;
+  }
   return fallbackProbe();
 }

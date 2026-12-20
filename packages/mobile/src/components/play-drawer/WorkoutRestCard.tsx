@@ -62,6 +62,7 @@ type WorkoutRestCardProps = {
   boardName: string;
   /** This phone's place in the crew (`useSessionTimerDriver`), for who moves the wall when it is not this phone. */
   role: WallDriverRole;
+  personal?: boolean;
   pacerDisplayName: string | null;
   onSkipRest: () => void;
   onGoNow: () => void;
@@ -79,7 +80,9 @@ export const WorkoutRestCard = memo(WorkoutRestCardImpl);
  */
 function RestCardUntilRestRunsOut(props: WorkoutRestCardProps) {
   const { phase } = useRestTimerDisplay();
-  if (phase === 'exceeded') return null;
+  if (phase === 'exceeded') {
+    return null;
+  }
   return <RestCardBody {...props} />;
 }
 
@@ -87,6 +90,7 @@ const RestCardBody = memo(function RestCardBody({
   model,
   boardName,
   role,
+  personal,
   pacerDisplayName,
   onSkipRest,
   onGoNow,
@@ -114,11 +118,50 @@ const RestCardBody = memo(function RestCardBody({
     ? restCardCaptionText(model.caption, t, {
         gradeOf: (caption) => resolveGrade(caption.item.climb, boardName).label,
         role,
+        personal,
         pacerDisplayName,
       })
     : null;
   const nextName = model.caption?.kind === 'nextClimb' ? model.caption.item.climb.name : null;
 
+  const resolveRestCardBody = () => {
+    if (model.action === 'skipRest') {
+      return (
+        // Tonal and told it sits on glass, as the end-of-list card's second
+        // button: a bordered capsule that reads as tappable on the opaque card.
+        <Button
+          title={t('mobile.workoutRunner.skipRest')}
+          accessibilityLabel={
+            nextName
+              ? t('mobile.workoutRunner.skipRestAccessibilityLabel', {
+                  name: nextName,
+                })
+              : t('mobile.workoutRunner.skipRest')
+          }
+          variant="tonal"
+          size="small"
+          over="glass"
+          onPress={onSkipRest}
+          testID="workout-rest-card-skip"
+          style={styles.action}
+        />
+      );
+    }
+    if (model.action === 'goNow') {
+      return (
+        <Button
+          title={t('mobile.workoutRunner.goNow')}
+          variant="tonal"
+          size="small"
+          over="glass"
+          onPress={onGoNow}
+          testID="workout-rest-card-go-now"
+          style={styles.action}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <View pointerEvents="box-none" style={styles.region} testID="workout-rest-card">
       <Animated.View
@@ -126,34 +169,7 @@ const RestCardBody = memo(function RestCardBody({
         style={[styles.card, ...cardSurface]}
       >
         <RestCardSummary heading={heading} caption={caption} />
-        {model.action === 'skipRest' ? (
-          // Tonal and told it sits on glass, as the end-of-list card's second
-          // button: a bordered capsule that reads as tappable on the opaque card.
-          <Button
-            title={t('mobile.workoutRunner.skipRest')}
-            accessibilityLabel={
-              nextName
-                ? t('mobile.workoutRunner.skipRestAccessibilityLabel', { name: nextName })
-                : t('mobile.workoutRunner.skipRest')
-            }
-            variant="tonal"
-            size="small"
-            over="glass"
-            onPress={onSkipRest}
-            testID="workout-rest-card-skip"
-            style={styles.action}
-          />
-        ) : model.action === 'goNow' ? (
-          <Button
-            title={t('mobile.workoutRunner.goNow')}
-            variant="tonal"
-            size="small"
-            over="glass"
-            onPress={onGoNow}
-            testID="workout-rest-card-go-now"
-            style={styles.action}
-          />
-        ) : null}
+        {resolveRestCardBody()}
       </Animated.View>
     </View>
   );
@@ -168,7 +184,9 @@ function RestCardSummary({ heading, caption }: { heading: RestCardLine; caption:
   const { systemColors } = useTheme();
   const display = useRestTimerDisplay();
   const spokenParts = [heading.spoken, restTimerClockAccessibilityLabel(display, t)];
-  if (caption) spokenParts.push(caption.spoken);
+  if (caption) {
+    spokenParts.push(caption.spoken);
+  }
   return (
     <View
       accessible
@@ -213,6 +231,8 @@ export function restCardHeadingText(heading: WorkoutRestCardHeading, t: TFunctio
       return sameLine(t('mobile.workoutRunner.timerPausedLabel'));
     case 'setDone':
       return sameLine(t('mobile.workoutRunner.restCardSetDone', { set: heading.set }));
+    case 'roundDone':
+      return sameLine(t('mobile.workoutRunner.restCardRoundDone', { round: heading.round }));
     case 'stageDone': {
       const stage = workoutStageName(heading.stage, t, heading.isCoolDown);
       return {
@@ -226,6 +246,7 @@ export function restCardHeadingText(heading: WorkoutRestCardHeading, t: TFunctio
 type CaptionContext = {
   gradeOf: (caption: Extract<WorkoutRestCardCaption, { kind: 'nextClimb' }>) => string | null;
   role: WallDriverRole;
+  personal?: boolean;
   pacerDisplayName: string | null;
 };
 
@@ -237,7 +258,7 @@ type CaptionContext = {
 export function restCardCaptionText(
   caption: WorkoutRestCardCaption,
   t: TFunction<'session'>,
-  { gradeOf, role, pacerDisplayName }: CaptionContext,
+  { gradeOf, role, personal, pacerDisplayName }: CaptionContext,
 ): RestCardLine {
   switch (caption.kind) {
     case 'nextRep': {
@@ -255,7 +276,9 @@ export function restCardCaptionText(
     case 'nextClimb': {
       const name = caption.item.climb.name;
       const grade = gradeOf(caption);
-      if (!grade) return sameLine(t('mobile.workoutRunner.restCardNextClimbName', { name }));
+      if (!grade) {
+        return sameLine(t('mobile.workoutRunner.restCardNextClimbName', { name }));
+      }
       return {
         text: t('mobile.workoutRunner.restCardNextClimb', { name, grade }),
         spoken: t('mobile.workoutRunner.restCardNextClimbAccessibilityLabel', { name, grade }),
@@ -268,8 +291,13 @@ export function restCardCaptionText(
         }),
       );
     case 'movedByHolder':
+      if (personal) {
+        return sameLine(t('mobile.restTimer.personalNoAdvance'));
+      }
       // The crew's own lines, so the card and the rest timer sheet agree.
-      if (role === 'unheld') return sameLine(t('mobile.restTimer.crew.autoAdvanceUnheld'));
+      if (role === 'unheld') {
+        return sameLine(t('mobile.restTimer.crew.autoAdvanceUnheld'));
+      }
       return sameLine(
         pacerDisplayName
           ? t('mobile.restTimer.crew.autoAdvanceByName', { name: pacerDisplayName })

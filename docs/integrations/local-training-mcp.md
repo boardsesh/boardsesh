@@ -39,7 +39,7 @@ removes at most 100 older unfinished drafts; saved remote workout identities are
 retained. Users can explicitly remove the profile directory to discard all local
 history and draft records.
 
-The `Local MCP` workflow runs the protocol/security tests and exercises the
+The MCP workflow runs the protocol/security tests and exercises the
 standalone package with native SQLite on Linux, macOS and Windows. A real partner
 consent and phone workout round trip remains a release gate. The default client
 ID comes from the normal developer console and is included in source and release
@@ -50,9 +50,20 @@ registration, including a replacement supplied by a later release; existing
 tokens stay bound to their original client until login. Packaging also supports
 an operator-supplied public client ID.
 
-Merging an MCP change to `main` runs the desktop checks and publishes the tested
-archive, SHA-256 checksum and installation guide as `mcp-v<VERSION>` on GitHub
-Releases. Initial builds are prereleases. PR and manual validation runs never
-publish. Increment the package version for a new download: published versions
-are immutable. Failed uploads remain drafts and can be retried for the same
-commit. The first release's phone round trip must be checked before merging.
+Install the local CLI with `npm install -g @boardsesh/mcp` on Node.js 22.18
+or newer. The npm package includes the bundled public API contract and SQLite
+migrations. Native SQLite and the MCP SDK are registry dependencies.
+
+The release planner calculates the version for qualifying changes on `main`.
+`MCP_RELEASE_VERSION` sets the archive version and MCP handshake at build time.
+Source builds default to the workspace manifest version. The desktop jobs
+install the exact tarball outside the repository and check the CLI shim, stdio
+handshake, SQLite migrations and signed-out behaviour. Once checks pass, npm
+and GitHub Releases receive the same archive. GitHub adds the SHA-256 checksum
+and installation guide to the `mcp-v<VERSION>` prerelease.
+
+PRs and manual validation runs never publish. A failed GitHub upload can leave a
+draft. Retry the original commit to attach missing files. A different commit or
+mismatched digest blocks the retry and requires investigation. Published assets
+remain immutable. Confirm the partner consent and phone workout round trip before
+the first npm release.

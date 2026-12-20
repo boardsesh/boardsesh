@@ -25,7 +25,9 @@ const ws = vi.hoisted(() => {
     getQueueUpdatesSink: () => queueUpdatesSink,
     getSessionUpdatesSink: () => sessionUpdatesSink,
     emit: (eventName: WsEventName) => {
-      for (const listener of listeners[eventName]) listener();
+      for (const listener of listeners[eventName]) {
+        listener();
+      }
     },
     client: {
       on: vi.fn((eventName: WsEventName, listener: () => void) => {
@@ -251,6 +253,7 @@ const user = (overrides: Partial<SessionUser> = {}): SessionUser => ({
 
 const statusResponse = (status: SessionStatus | null = 'active') => ({
   sessionStatus: status,
+  sessionRestoreBoardPath: 'kilter/1/10/1/40',
 });
 
 function createJoinSessionResponse() {
@@ -519,7 +522,9 @@ describe('QueueProvider queue sync gate', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // Baseline via FullSync (sequence 1), then a genuine delta at sequence 2.
     act(() => {
@@ -567,7 +572,9 @@ describe('QueueProvider queue sync gate', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -618,7 +625,9 @@ describe('QueueProvider queue sync gate', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -682,7 +691,9 @@ describe('QueueProvider queue sync gate', () => {
     // Initial mount: queueUpdates + sessionUpdates.
     expect(ws.client.subscribe).toHaveBeenCalledTimes(2);
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -729,7 +740,9 @@ describe('QueueProvider queue sync gate', () => {
     // Initial mount: queueUpdates + sessionUpdates.
     expect(ws.client.subscribe).toHaveBeenCalledTimes(2);
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -789,7 +802,9 @@ describe('QueueProvider queue sync gate', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     // Baseline at sequence 1, then a gap event (sequence 5 ≫ 1) starts the
     // resync fetch — which now suspends on `pendingFetch`.
@@ -845,7 +860,9 @@ describe('QueueProvider queue sync gate', () => {
       expect(snapshots.at(-1)?.subscribeToPlaybackEvents).toBeDefined();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     const received: PlaybackStateChangedEvent[] = [];
     const unsubscribe = snapshots.at(-1)?.subscribeToPlaybackEvents((event) => received.push(event));
@@ -902,7 +919,9 @@ describe('QueueProvider queue sync gate', () => {
         expect(ws.getQueueUpdatesSink()).not.toBeNull();
       });
       const queueUpdatesSink = ws.getQueueUpdatesSink();
-      if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+      if (!queueUpdatesSink) {
+        throw new Error('queue updates sink was not captured');
+      }
 
       act(() => {
         queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'server-hash-locked') } });
@@ -969,7 +988,9 @@ describe('QueueItemRemoved self-echo attribution (issue #3382)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -1048,7 +1069,9 @@ describe('QueueItemRemoved self-echo attribution (issue #3382)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -1113,7 +1136,9 @@ describe('QueueItemAdded self-echo attribution (issue #4042)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -1184,7 +1209,9 @@ describe('QueueItemAdded self-echo attribution (issue #4042)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });
@@ -1237,7 +1264,9 @@ describe('QueueItemAdded self-echo attribution (issue #4042)', () => {
 describe('setQueue baseline sequence wiring (issue #3933)', () => {
   const baseline = () => {
     const deps = queueMutationDeps.current;
-    if (!deps?.getBaselineSequence) throw new Error('getBaselineSequence was not injected into useQueueMutations');
+    if (!deps?.getBaselineSequence) {
+      throw new Error('getBaselineSequence was not injected into useQueueMutations');
+    }
     return deps.getBaselineSequence();
   };
 
@@ -1279,7 +1308,9 @@ describe('setQueue baseline sequence wiring (issue #3933)', () => {
       expect(ws.getQueueUpdatesSink()).not.toBeNull();
     });
     const queueUpdatesSink = ws.getQueueUpdatesSink();
-    if (!queueUpdatesSink) throw new Error('queue updates sink was not captured');
+    if (!queueUpdatesSink) {
+      throw new Error('queue updates sink was not captured');
+    }
 
     act(() => {
       queueUpdatesSink.next({ data: { queueUpdates: wireFullSync(1, 'hash-1') } });

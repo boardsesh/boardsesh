@@ -31,29 +31,34 @@ export async function readHistoricalCredentialWriterMigrations(directory?: strin
     !('entries' in parsed) ||
     !Array.isArray(parsed.entries) ||
     parsed.entries.length !== HISTORICAL_CREDENTIAL_FIXTURE.count
-  )
+  ) {
     throw new Error('HISTORICAL_CREDENTIAL_JOURNAL_PROVENANCE_MISMATCH');
+  }
   const journal = JSON.stringify(parsed, null, 2);
-  if (sha256(journal) !== HISTORICAL_CREDENTIAL_FIXTURE.journalSha256)
+  if (sha256(journal) !== HISTORICAL_CREDENTIAL_FIXTURE.journalSha256) {
     throw new Error('HISTORICAL_CREDENTIAL_JOURNAL_PROVENANCE_MISMATCH');
+  }
   // The fixed digest authenticates the complete structure before paths are read.
   const entries = parsed.entries as HistoricalEntry[];
   const last = entries.at(-1);
-  if (last?.tag !== HISTORICAL_CREDENTIAL_FIXTURE.lastTag || last.when !== HISTORICAL_CREDENTIAL_FIXTURE.lastWhen)
+  if (last?.tag !== HISTORICAL_CREDENTIAL_FIXTURE.lastTag || last.when !== HISTORICAL_CREDENTIAL_FIXTURE.lastWhen) {
     throw new Error('HISTORICAL_CREDENTIAL_JOURNAL_PROVENANCE_MISMATCH');
+  }
   const migrations = await Promise.all(
     entries.map(async (entry, index) => {
       const sourceDirectory = directory ?? (index >= 311 ? historicalDirectory : canonicalDirectory);
       const bytes = await readFile(join(sourceDirectory, `${entry.tag}.sql`));
       const contents = bytes.toString('utf8');
-      if (!Buffer.from(contents, 'utf8').equals(bytes))
+      if (!Buffer.from(contents, 'utf8').equals(bytes)) {
         throw new Error('HISTORICAL_CREDENTIAL_MIGRATION_PROVENANCE_MISMATCH');
+      }
       return Object.freeze({ ...entry, hash: sha256(bytes), contents });
     }),
   );
   const manifest = migrations.map(({ tag, when, hash }) => ({ tag, when, hash }));
-  if (sha256(JSON.stringify(manifest)) !== HISTORICAL_CREDENTIAL_FIXTURE.migrationSetSha256)
+  if (sha256(JSON.stringify(manifest)) !== HISTORICAL_CREDENTIAL_FIXTURE.migrationSetSha256) {
     throw new Error('HISTORICAL_CREDENTIAL_MIGRATION_PROVENANCE_MISMATCH');
+  }
   return Object.freeze({
     journal,
     migrations: Object.freeze(migrations),
@@ -69,8 +74,9 @@ export async function materializeHistoricalCredentialWriterMigrations(
 ) {
   const source = await readHistoricalCredentialWriterMigrations(sourceDirectory);
   const output = await lstat(outputDirectory);
-  if (!output.isDirectory() || output.isSymbolicLink() || (await readdir(outputDirectory)).length)
+  if (!output.isDirectory() || output.isSymbolicLink() || (await readdir(outputDirectory)).length) {
     throw new Error('HISTORICAL_CREDENTIAL_EMPTY_OUTPUT_REQUIRED');
+  }
   await mkdir(join(outputDirectory, 'meta'));
   await writeFile(join(outputDirectory, 'meta', '_journal.json'), source.journal, { flag: 'wx' });
   await Promise.all(

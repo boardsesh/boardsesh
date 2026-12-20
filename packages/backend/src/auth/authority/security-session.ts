@@ -11,24 +11,34 @@ export async function replaceCanonicalAfterSecurityMutation(
   newGeneration: number,
   now = new Date(),
 ): Promise<{ token: string } | undefined> {
-  if (!Number.isSafeInteger(newGeneration) || newGeneration !== actor.generation + 1)
+  if (!Number.isSafeInteger(newGeneration) || newGeneration !== actor.generation + 1) {
     throw new Error('SESSION_REPLACEMENT_GENERATION_MISMATCH');
+  }
   const [denial] = await transaction
     .select()
     .from(authSessionDenials)
     .where(eq(authSessionDenials.sessionId, actor.authSessionId));
-  if (denial) throw new Error('SESSION_REPLACEMENT_DENIED');
+  if (denial) {
+    throw new Error('SESSION_REPLACEMENT_DENIED');
+  }
   const [session] = await transaction.select().from(authSession).where(eq(authSession.id, actor.authSessionId));
-  if (!session) return undefined;
-  if (session.userId !== actor.userId || (session.revocationGeneration ?? 0) !== actor.generation)
+  if (!session) {
+    return undefined;
+  }
+  if (session.userId !== actor.userId || (session.revocationGeneration ?? 0) !== actor.generation) {
     throw new Error('SESSION_REPLACEMENT_SOURCE_MISMATCH');
+  }
   if (session.legacyLineageId) {
     const [lineage] = await transaction
       .select()
       .from(authCredentialLineage)
       .where(eq(authCredentialLineage.id, session.legacyLineageId));
-    if (lineage && (lineage.revokedAt || lineage.userId !== actor.userId || lineage.sessionId !== actor.authSessionId))
+    if (
+      lineage &&
+      (lineage.revokedAt || lineage.userId !== actor.userId || lineage.sessionId !== actor.authSessionId)
+    ) {
       throw new Error('SESSION_REPLACEMENT_LINEAGE_MISMATCH');
+    }
   }
   const { token, stored } = newSessionToken();
   const [replaced] = await transaction
@@ -42,7 +52,9 @@ export async function replaceCanonicalAfterSecurityMutation(
     })
     .where(and(eq(authSession.id, actor.authSessionId), eq(authSession.userId, actor.userId)))
     .returning({ id: authSession.id });
-  if (!replaced) throw new Error('SESSION_REPLACEMENT_SOURCE_MISSING');
+  if (!replaced) {
+    throw new Error('SESSION_REPLACEMENT_SOURCE_MISSING');
+  }
   return { token };
 }
 
@@ -66,13 +78,16 @@ export async function keepCanonicalAfterSecurityMutation(
   newGeneration: number,
   now = new Date(),
 ): Promise<void> {
-  if (!Number.isSafeInteger(newGeneration) || newGeneration !== actor.generation + 1)
+  if (!Number.isSafeInteger(newGeneration) || newGeneration !== actor.generation + 1) {
     throw new Error('SESSION_CONTINUATION_GENERATION_MISMATCH');
+  }
   const [denial] = await transaction
     .select()
     .from(authSessionDenials)
     .where(eq(authSessionDenials.sessionId, actor.authSessionId));
-  if (denial) throw new Error('SESSION_CONTINUATION_DENIED');
+  if (denial) {
+    throw new Error('SESSION_CONTINUATION_DENIED');
+  }
   // Lock first, then read in a fresh statement: a roll or sign-out that was
   // waiting is seen as committed, never overwritten from an older row version.
   await transaction
@@ -89,15 +104,20 @@ export async function keepCanonicalAfterSecurityMutation(
     session.originalAuthenticatedAt?.getTime() !== actor.authenticatedAt?.getTime() ||
     (session.legacyLineageId?.startsWith('credential:') ?? false) !== actor.requiresAccountCutoff ||
     session.expiresAt.getTime() <= now.getTime()
-  )
+  ) {
     throw new Error('SESSION_CONTINUATION_SOURCE_MISMATCH');
+  }
   if (session.legacyLineageId) {
     const [lineage] = await transaction
       .select()
       .from(authCredentialLineage)
       .where(eq(authCredentialLineage.id, session.legacyLineageId));
-    if (lineage && (lineage.revokedAt || lineage.userId !== actor.userId || lineage.sessionId !== actor.authSessionId))
+    if (
+      lineage &&
+      (lineage.revokedAt || lineage.userId !== actor.userId || lineage.sessionId !== actor.authSessionId)
+    ) {
       throw new Error('SESSION_CONTINUATION_LINEAGE_MISMATCH');
+    }
   }
   const [kept] = await transaction
     .update(authSession)
@@ -112,5 +132,7 @@ export async function keepCanonicalAfterSecurityMutation(
       ),
     )
     .returning({ id: authSession.id });
-  if (!kept) throw new Error('SESSION_CONTINUATION_SOURCE_MISSING');
+  if (!kept) {
+    throw new Error('SESSION_CONTINUATION_SOURCE_MISSING');
+  }
 }

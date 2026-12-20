@@ -6,6 +6,7 @@ import type { RawData, WebSocketServer } from 'ws';
 vi.mock('../services/room-manager', () => ({
   roomManager: {
     registerClient: vi.fn().mockResolvedValue('participant-1'),
+    markClientClosing: vi.fn(() => false),
     clearBoardWriterForConnection: vi.fn().mockResolvedValue(undefined),
     disconnectClient: vi.fn().mockResolvedValue(undefined),
     removeClient: vi.fn().mockResolvedValue(undefined),
@@ -44,8 +45,12 @@ function closeWebSocketServer(server: WebSocketServer): Promise<void> {
 }
 
 function decodeMessage(message: RawData): string {
-  if (Array.isArray(message)) return Buffer.concat(message).toString('utf8');
-  if (message instanceof ArrayBuffer) return Buffer.from(message).toString('utf8');
+  if (Array.isArray(message)) {
+    return Buffer.concat(message).toString('utf8');
+  }
+  if (message instanceof ArrayBuffer) {
+    return Buffer.from(message).toString('utf8');
+  }
   return message.toString('utf8');
 }
 
@@ -66,7 +71,9 @@ describe('GraphQL transport authentication', () => {
 
   afterAll(async () => {
     clearInterval(pingInterval);
-    for (const client of webSocketServer.clients) client.terminate();
+    for (const client of webSocketServer.clients) {
+      client.terminate();
+    }
     await closeWebSocketServer(webSocketServer);
     await closeServer(httpServer);
   });

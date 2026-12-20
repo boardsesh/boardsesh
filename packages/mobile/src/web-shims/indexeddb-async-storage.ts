@@ -50,7 +50,9 @@ function defaultFactory(): IDBFactory | undefined {
 }
 
 function errorName(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('name' in error)) return undefined;
+  if (typeof error !== 'object' || error === null || !('name' in error)) {
+    return undefined;
+  }
   return typeof error.name === 'string' ? error.name : undefined;
 }
 
@@ -60,10 +62,13 @@ function isRecoverable(error: unknown): boolean {
 }
 
 function toStorageError(error: unknown): Error {
-  const browserMessage =
-    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
-      ? error.message
-      : String(error);
+  const resolveBrowserMessage = () => {
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+      return error.message;
+    }
+    return String(error);
+  };
+  const browserMessage = resolveBrowserMessage();
   return new Error(`IndexedDB storage error: ${browserMessage}`, { cause: error });
 }
 
@@ -84,7 +89,9 @@ export function createIndexedDbAsyncStorage(
   // Drops the cached connection, but only if it is still the one that failed:
   // a concurrent caller may already have opened a fresh one.
   function forgetConnection(database: IDBDatabase): void {
-    if (openConnection !== database) return;
+    if (openConnection !== database) {
+      return;
+    }
     openConnection = null;
     pendingConnection = null;
   }
@@ -99,9 +106,13 @@ export function createIndexedDbAsyncStorage(
   }
 
   function connect(): Promise<IDBDatabase> {
-    if (pendingConnection) return pendingConnection;
+    if (pendingConnection) {
+      return pendingConnection;
+    }
     const factory = getFactory();
-    if (!factory) return Promise.reject(new Error('IndexedDB is not available'));
+    if (!factory) {
+      return Promise.reject(new Error('IndexedDB is not available'));
+    }
 
     const opening = new Promise<IDBDatabase>((resolve, reject) => {
       let request: IDBOpenDBRequest;
@@ -136,7 +147,9 @@ export function createIndexedDbAsyncStorage(
         // to upgrade; step aside so it is not blocked, and reopen on next use.
         database.onclose = () => forgetConnection(database);
         database.onversionchange = () => discardConnection(database);
-        if (pendingConnection === opening) openConnection = database;
+        if (pendingConnection === opening) {
+          openConnection = database;
+        }
         resolve(database);
       };
       request.onerror = () => {
@@ -148,7 +161,9 @@ export function createIndexedDbAsyncStorage(
     pendingConnection = opening;
     // A failed open must not stay cached, or every later call reuses the failure.
     opening.catch(() => {
-      if (pendingConnection === opening) pendingConnection = null;
+      if (pendingConnection === opening) {
+        pendingConnection = null;
+      }
     });
     return opening;
   }
@@ -203,8 +218,12 @@ export function createIndexedDbAsyncStorage(
         const recoverable = isRecoverable(error);
         // Drop a dead connection even on the last attempt, so the next call
         // opens a fresh one instead of failing on the same handle.
-        if (database && recoverable) discardConnection(database);
-        if (attempt >= maxAttempts || !recoverable) throw toStorageError(error);
+        if (database && recoverable) {
+          discardConnection(database);
+        }
+        if (attempt >= maxAttempts || !recoverable) {
+          throw toStorageError(error);
+        }
       }
     }
   }

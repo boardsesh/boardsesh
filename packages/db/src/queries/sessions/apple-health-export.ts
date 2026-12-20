@@ -1,4 +1,5 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { parseBoardPath } from '@boardsesh/board-config';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   boardClimbAliases,
@@ -17,6 +18,8 @@ export type SessionHealthExportLapRecord = {
   climbUuid: string;
   climbName: string | null;
   grade: string | null;
+  /** Logged difficulty, used to order a personal export's grade distribution. */
+  difficulty?: number | null;
   status: string;
   attemptCount: number;
   boardType: string;
@@ -47,28 +50,46 @@ export type SessionHealthExportRecord = {
 export type GetSessionHealthExportParams = {
   sessionId: string;
   viewerUserId: string;
+  /** External sharing may apply stricter climb visibility than a local Health workout. */
+  tickVisibility?: SQL;
 };
 
-function boardTypeFromPath(boardPath: string | null | undefined): string {
-  const [boardType] = (boardPath ?? '').split('/');
-  return boardType || 'unknown';
+/**
+ * The board type a positional session path names (`/kilter/1/10/1,20/40`). A
+ * `/b/<slug>` path names a board, not its type, so it reads as unknown, as does
+ * anything the shared board-path parser rejects.
+ */
+export function sessionBoardTypeFromPath(boardPath: string | null | undefined): string {
+  return parseBoardPath(boardPath ?? '')?.boardName ?? 'unknown';
 }
 
 function attemptUnits(status: string, attemptCount: number): number {
-  if (status === 'flash') return 1;
-  if (status === 'send') return Math.max(attemptCount, 1);
-  if (status === 'attempt') return Math.max(attemptCount, 0);
+  if (status === 'flash') {
+    return 1;
+  }
+  if (status === 'send') {
+    return Math.max(attemptCount, 1);
+  }
+  if (status === 'attempt') {
+    return Math.max(attemptCount, 0);
+  }
   return 0;
 }
 
 function dateToIso(value: Date | string | null | undefined): string | null {
-  if (!value) return null;
-  if (value instanceof Date) return value.toISOString();
+  if (!value) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
   return new Date(value).toISOString();
 }
 
 function gradeForDifficulty(difficulty: number | null, boardType: string): string | null {
-  if (difficulty === null) return null;
+  if (difficulty === null) {
+    return null;
+  }
   return getGradeLabel(difficulty, boardType) ?? `V${difficulty}`;
 }
 
@@ -81,7 +102,7 @@ function gradeForDifficulty(difficulty: number | null, boardType: string): strin
  */
 export async function getSessionHealthExport(
   db: DrizzleDb,
-  { sessionId, viewerUserId }: GetSessionHealthExportParams,
+  { sessionId, viewerUserId, tickVisibility }: GetSessionHealthExportParams,
 ): Promise<SessionHealthExportRecord | null> {
   const [sessionRows, tickRows, healthKitWorkoutRows] = await Promise.all([
     db.select().from(boardSessions).where(eq(boardSessions.id, sessionId)).limit(1),
@@ -120,7 +141,7 @@ export async function getSessionHealthExport(
           eq(boardDifficultyGrades.boardType, boardseshTicks.boardType),
         ),
       )
-      .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, viewerUserId)))
+      .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, viewerUserId), tickVisibility))
       .orderBy(asc(boardseshTicks.climbedAt)),
     db
       .select({ workoutId: sessionHealthKitWorkouts.workoutId })
@@ -130,13 +151,16 @@ export async function getSessionHealthExport(
   ]);
 
   const session = sessionRows[0];
-  if (!session) return null;
+  if (!session) {
+    return null;
+  }
 
   const laps: SessionHealthExportLapRecord[] = tickRows.map((tick) => ({
     tickUuid: tick.tickUuid,
     climbUuid: tick.climbUuid,
     climbName: tick.climbName ?? null,
     grade: tick.grade ?? gradeForDifficulty(tick.difficulty, tick.boardType),
+    difficulty: tick.difficulty,
     status: tick.status,
     attemptCount: tick.attemptCount,
     boardType: tick.boardType,
@@ -161,7 +185,7 @@ export async function getSessionHealthExport(
     startedAt: dateToIso(session.startedAt),
     endedAt: dateToIso(session.endedAt),
     durationMinutes,
-    boardType: laps[0]?.boardType ?? boardTypeFromPath(session.boardPath),
+    boardType: laps[0]?.boardType ?? sessionBoardTypeFromPath(session.boardPath),
     totalSends,
     totalAttempts,
     hardestClimb: hardestTick

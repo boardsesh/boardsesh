@@ -20,7 +20,9 @@ function safeJSONParse<T>(value: string | undefined | null, fallback: T): T {
 
 /** An integer hash field, or null when it is absent or blank (a hash from before the field existed). */
 function parseOptionalInt(value: string | undefined): number | null {
-  if (value === undefined || value === '') return null;
+  if (value === undefined || value === '') {
+    return null;
+  }
   const parsed = Number.parseInt(value, 10);
   return Number.isNaN(parsed) ? null : parsed;
 }
@@ -467,7 +469,9 @@ export class RedisSessionStore {
     const key = `boardsesh:session:${sessionId}:users`;
     const data = await this.redis.hgetall(key);
 
-    if (!data) return [];
+    if (!data) {
+      return [];
+    }
 
     return Object.values(data)
       .map((json) => safeJSONParse<SessionUser | null>(json, null))

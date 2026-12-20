@@ -49,7 +49,9 @@ function isFiniteNumber(value: unknown): value is number {
 
 function parseZoneBox(raw: string | undefined): ZoneBoxInput | null {
   // Absent or the literal "null" the sheet may have sent for "no zone".
-  if (!raw || raw === 'null') return null;
+  if (!raw || raw === 'null') {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
     if (
@@ -116,7 +118,9 @@ export default function ZoneFilterScreen() {
   selectionRef.current = { zoneBox, zoneMode, holdsFilter };
 
   const boardHolds = useMemo(() => {
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     return getCreateBoardHolds({
       boardName,
       layoutId,
@@ -126,7 +130,9 @@ export default function ZoneFilterScreen() {
   }, [boardName, layoutId, sizeId, setIds]);
 
   const dims = useMemo<BoardDimensions | null>(() => {
-    if (!boardHolds) return null;
+    if (!boardHolds) {
+      return null;
+    }
     return {
       boardWidth: boardHolds.boardWidth,
       boardHeight: boardHolds.boardHeight,
@@ -141,13 +147,17 @@ export default function ZoneFilterScreen() {
   const holdsById = useMemo<HoldPositionLookup>(() => {
     const map = new Map<number, { cx: number; cy: number }>();
     if (boardHolds) {
-      for (const hold of boardHolds.holdTargets) map.set(hold.id, { cx: hold.cx, cy: hold.cy });
+      for (const hold of boardHolds.holdTargets) {
+        map.set(hold.id, { cx: hold.cx, cy: hold.cy });
+      }
     }
     return map;
   }, [boardHolds]);
 
   const boardRender = useMemo(() => {
-    if (!boardHolds) return { width: 0, height: 0 };
+    if (!boardHolds) {
+      return { width: 0, height: 0 };
+    }
     const boardAspect = boardHolds.boardWidth / boardHolds.boardHeight;
     const availWidth = windowWidth - spacing[4] * 2;
     const availHeight = Math.max(200, windowHeight - insets.top - insets.bottom - CHROME_BUDGET);
@@ -173,7 +183,9 @@ export default function ZoneFilterScreen() {
   );
 
   const handleEnable = useCallback(() => {
-    if (!dims) return;
+    if (!dims) {
+      return;
+    }
     const next = buildDefaultZone(dims);
     setZoneBox(next);
     setZoneMode('allHolds');
@@ -192,7 +204,9 @@ export default function ZoneFilterScreen() {
   // so prune them; anyHold keeps them (only one climb hold must intersect).
   const handleCommitZone = useCallback(
     (next: ZoneBoxInput) => {
-      if (!dims) return;
+      if (!dims) {
+        return;
+      }
       setZoneBox(next);
       if (zoneMode === 'allHolds') {
         setHoldsFilter((previous) => pruneHoldsToZone(previous, next, holdsById, dims));
@@ -209,7 +223,9 @@ export default function ZoneFilterScreen() {
 
   const handleModeChange = useCallback(
     (nextMode: ZoneMatchMode) => {
-      if (!dims || !zoneBox) return;
+      if (!dims || !zoneBox) {
+        return;
+      }
       setZoneMode(nextMode);
       if (nextMode === 'allHolds') {
         setHoldsFilter((previous) => pruneHoldsToZone(previous, zoneBox, holdsById, dims));
@@ -247,7 +263,9 @@ export default function ZoneFilterScreen() {
   const renderZoneOverlay = useCallback(
     ({ pinchGesture, scaleSV, renderWidth, renderHeight }: FilterBoardTransformContext) => {
       const currentZoneBox = selectionRef.current.zoneBox;
-      if (!currentZoneBox || !dims) return null;
+      if (!currentZoneBox || !dims) {
+        return null;
+      }
       return (
         <ZoneOverlay
           zoneBox={currentZoneBox}

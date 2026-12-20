@@ -33,7 +33,9 @@ const SNAP_TOLERANCE_PT = 0.5;
  */
 export function railSnapOffsets(layouts: Record<number, RailChipLayout>, leadIn: number): number[] {
   const chipLayouts = Object.values(layouts);
-  if (chipLayouts.length === 0) return [];
+  if (chipLayouts.length === 0) {
+    return [];
+  }
 
   const offsets = new Set<number>([0]);
   for (const layout of chipLayouts) {
@@ -73,13 +75,19 @@ export function railRestOffset({
 }: RailRestOffsetArgs): number | null {
   // A content width of 0 is "not measured yet", not "nothing overflows":
   // resting at 0 on it would park the rail on the first chip (#7062).
-  if (focusId == null || railWidth <= 0 || contentWidth <= 0) return null;
+  if (focusId == null || railWidth <= 0 || contentWidth <= 0) {
+    return null;
+  }
   const focusLayout = layouts[focusId];
-  if (!focusLayout) return null;
+  if (!focusLayout) {
+    return null;
+  }
 
   // Nothing overflows: the rail can only rest at the content start.
   const maxOffset = Math.max(0, contentWidth - railWidth);
-  if (maxOffset === 0) return 0;
+  if (maxOffset === 0) {
+    return 0;
+  }
 
   const centred = focusLayout.x + focusLayout.width / 2 - railWidth / 2;
   const clamped = Math.min(Math.max(centred, 0), maxOffset);
@@ -89,12 +97,18 @@ export function railRestOffset({
   // expect. Only a rail that also snaps while scrolling should come to rest on a
   // chip boundary — otherwise the redesign silently re-positions screens that
   // never opted into it.
-  if (!snapToChipStart) return clamped;
+  if (!snapToChipStart) {
+    return clamped;
+  }
 
   let rest = 0;
   for (const offset of railSnapOffsets(layouts, leadIn)) {
-    if (offset > maxOffset) break;
-    if (offset <= clamped + SNAP_TOLERANCE_PT) rest = offset;
+    if (offset > maxOffset) {
+      break;
+    }
+    if (offset <= clamped + SNAP_TOLERANCE_PT) {
+      rest = offset;
+    }
   }
   return rest;
 }

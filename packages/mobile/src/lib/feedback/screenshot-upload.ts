@@ -64,7 +64,9 @@ const MAX_CACHED_KEYS = FEEDBACK_SCREENSHOT_MAX_COUNT * 4;
 function rememberUploadedKey(uri: string, key: string): void {
   if (uploadedKeysByUri.size >= MAX_CACHED_KEYS) {
     const oldest = uploadedKeysByUri.keys().next();
-    if (!oldest.done) uploadedKeysByUri.delete(oldest.value);
+    if (!oldest.done) {
+      uploadedKeysByUri.delete(oldest.value);
+    }
   }
   uploadedKeysByUri.set(uri, key);
 }
@@ -90,7 +92,9 @@ export async function uploadFeedbackScreenshots(uris: readonly string[]): Promis
   return Promise.all(
     uris.map(async (uri) => {
       const cached = uploadedKeysByUri.get(uri);
-      if (cached) return cached;
+      if (cached) {
+        return cached;
+      }
       const key = await uploadFeedbackScreenshot(uri);
       rememberUploadedKey(uri, key);
       return key;
@@ -101,7 +105,9 @@ export async function uploadFeedbackScreenshots(uris: readonly string[]): Promis
 async function readErrorMessage(response: Response): Promise<string> {
   try {
     const data = (await response.json()) as { error?: string };
-    if (data.error) return data.error;
+    if (data.error) {
+      return data.error;
+    }
   } catch {
     // Non-JSON error body — fall through to the generic message.
   }

@@ -89,7 +89,9 @@ function registerWall(version: number) {
  */
 function renderDataFromRegistry(): MockBoardRenderData | null {
   const wall = getSprayWall(LAYOUT_ID);
-  if (!wall) return null;
+  if (!wall) {
+    return null;
+  }
   return {
     boardWidth: wall.photoWidth,
     boardHeight: wall.photoHeight,
@@ -190,6 +192,22 @@ describe('useNativeClimbRender reacts to the spray registry', () => {
 
     renderHook(() => useNativeClimbRender(SPRAY_BOARD));
 
+    await waitFor(() => expect(loader).toHaveBeenCalledWith(LAYOUT_ID));
+  });
+
+  // A playlist cover draws a wall only while the phone has it, and is no reason
+  // to fetch a climber's wall.
+  it('asks nothing of the loader when the surface opts out', async () => {
+    const loader = vi.fn(async () => {});
+    setSprayWallLoader(loader);
+
+    const { rerender } = renderHook(({ loadSprayWall }) => useNativeClimbRender({ ...SPRAY_BOARD, loadSprayWall }), {
+      initialProps: { loadSprayWall: false },
+    });
+    expect(loader).not.toHaveBeenCalled();
+
+    // The same wall on a surface that may ask: the ask goes through.
+    rerender({ loadSprayWall: true });
     await waitFor(() => expect(loader).toHaveBeenCalledWith(LAYOUT_ID));
   });
 

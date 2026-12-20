@@ -70,10 +70,10 @@ export function buildCreateOverflowMenu(state: CreateOverflowMenuState, t: Trans
 
   rows.push({
     action: 'newClimb',
-    // Moved out of the action bar, where a `+` that discards the whole climb sat
-    // a thumb's width from the `+` that adds a frame to it.
-    label: t('mobile.create.actions.newClimb'),
-    systemIcon: 'plus',
+    // Says what it does: the climb on screen (and its draft) goes, and a blank
+    // board comes back. A trash glyph, never the `+` that adds a frame.
+    label: t('mobile.create.wizard.discard.menu'),
+    systemIcon: 'trash',
     destructive: true,
   });
 

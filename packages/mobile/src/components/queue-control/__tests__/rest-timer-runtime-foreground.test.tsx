@@ -34,7 +34,9 @@ import { RestTimerRuntime } from '../RestTimerRuntime';
 function appState(nextState: string) {
   act(() => {
     runtime.currentState = nextState;
-    for (const listener of runtime.listeners) listener(nextState);
+    for (const listener of runtime.listeners) {
+      listener(nextState);
+    }
   });
 }
 

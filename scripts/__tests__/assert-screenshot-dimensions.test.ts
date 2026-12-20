@@ -211,7 +211,9 @@ describe('findScreenshotTreeOffenders', () => {
         ).map((recipe) => {
           // The Duo set mixes displays, so its size depends on the file.
           const sizes = acceptedSizesForFile(device, recipe.output);
-          if (typeof sizes === 'string') throw new Error(sizes);
+          if (typeof sizes === 'string') {
+            throw new Error(sizes);
+          }
           return { name: `${locale}/${device}/${recipe.output}`, buffer: pngHeader(sizes[0]) };
         });
       }
@@ -233,14 +235,14 @@ describe('findScreenshotTreeOffenders', () => {
       const device = mutation === 'iPad session' ? 'ipad-pro-13-inch-m5' : 'iphone-16-pro';
       const locale = mutation === 'French session' ? 'fr-FR' : 'it';
       const files = tree[locale][device];
-      if (mutation === 'missing session')
+      if (mutation === 'missing session') {
         tree[locale][device] = files.filter((file) => !file.name.endsWith('/07-session-detail.png'));
-      else if (mutation === 'both frames' || mutation === 'iPad session')
+      } else if (mutation === 'both frames' || mutation === 'iPad session') {
         files.push({
           name: `${locale}/${device}/${mutation === 'iPad session' ? '07-session-detail.png' : '07-live-activity.png'}`,
           buffer: pngHeader(ACCEPTED_SIZES[device][0]),
         });
-      else {
+      } else {
         const original = mutation === 'French session' ? '07-live-activity.png' : '07-session-detail.png';
         files.find((file) =>
           file.name.endsWith(`/${original}`),

@@ -24,7 +24,9 @@ vi.mock('../services/board-render', () => ({
     renderGuard.calls += 1;
     // Synchronous throw, exactly like the real one: the saturation check and
     // the enqueue must not be separated by an await.
-    if (renderGuard.saturated) throw new FakeRenderQueueSaturatedError();
+    if (renderGuard.saturated) {
+      throw new FakeRenderQueueSaturatedError();
+    }
     return fn();
   },
 }));
@@ -101,7 +103,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
     );
 
     expect(result.kind).toBe('card');
-    if (result.kind !== 'card') return;
+    if (result.kind !== 'card') {
+      return;
+    }
     expect(result.contentType).toBe('image/jpeg');
     const metadata = await sharp(result.buffer).metadata();
     expect(metadata.format).toBe('jpeg');
@@ -121,7 +125,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
         makeDeps({}, photo),
       );
       expect(result.kind).toBe('card');
-      if (result.kind !== 'card') continue;
+      if (result.kind !== 'card') {
+        continue;
+      }
       expect(result.contentType).toBe(expectedType);
       expect((await sharp(result.buffer).metadata()).format).toBe(format);
     }
@@ -133,7 +139,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
     const finishing = await renderSprayOgCard({ layoutId: publicWall.layoutId, frames: 'p501r3', format: 'png' }, deps);
     expect(starting.kind).toBe('card');
     expect(finishing.kind).toBe('card');
-    if (starting.kind !== 'card' || finishing.kind !== 'card') return;
+    if (starting.kind !== 'card' || finishing.kind !== 'card') {
+      return;
+    }
     const green = await sharp(starting.buffer).ensureAlpha().raw().toBuffer();
     const red = await sharp(finishing.buffer).ensureAlpha().raw().toBuffer();
     // The frosted field is everywhere the photo is not: the family's scrim quiets
@@ -234,7 +242,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
     );
 
     expect(result.kind).toBe('card');
-    if (result.kind !== 'card') return;
+    if (result.kind !== 'card') {
+      return;
+    }
     const metadata = await sharp(result.buffer).metadata();
     expect(metadata.width).toBe(1200);
     expect(metadata.height).toBe(630);
@@ -317,7 +327,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
     const after = await renderSprayOgCard({ layoutId: publicWall.layoutId, frames, format: 'jpeg' }, renamed);
 
     expect(renamed.fetchPhotoBytes).toHaveBeenCalledTimes(1);
-    if (before.kind !== 'card' || after.kind !== 'card') throw new Error('expected two cards');
+    if (before.kind !== 'card' || after.kind !== 'card') {
+      throw new Error('expected two cards');
+    }
     expect(after.buffer.equals(before.buffer)).toBe(false);
   });
 
@@ -329,7 +341,9 @@ describe('renderSprayOgCard — the visibility gate', () => {
         { layoutId: publicWall.layoutId, frames, format: 'png', card },
         makeDeps({}, photo),
       );
-      if (result.kind !== 'card') throw new Error('expected a card');
+      if (result.kind !== 'card') {
+        throw new Error('expected a card');
+      }
       return sharp(result.buffer).extract({ left: 590, top: 0, width: 325, height: 630 }).raw().toBuffer();
     };
 
@@ -425,7 +439,9 @@ describe('buildSprayOverlayMarks / buildSprayOverlaySvg', () => {
 
     expect(recorded.kind).toBe('card');
     expect(decoded.kind).toBe('card');
-    if (recorded.kind !== 'card' || decoded.kind !== 'card') return;
+    if (recorded.kind !== 'card' || decoded.kind !== 'card') {
+      return;
+    }
     // Same photograph either way, so the two cards have to be the same bytes.
     expect(decoded.buffer.equals(recorded.buffer)).toBe(true);
     // And the photo is decoded once per render, not twice.

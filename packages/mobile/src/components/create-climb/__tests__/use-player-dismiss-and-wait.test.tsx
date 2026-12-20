@@ -201,7 +201,7 @@ describe('player-to-create handoff', () => {
 
     expect(router.dismiss).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(tabs)/climbs/create',
+      pathname: '/create-climb',
       params: {
         forkFrames: 'p1129r15p1130r12',
         forkName: 'Sloper Traverse',
@@ -212,6 +212,7 @@ describe('player-to-create handoff', () => {
         sizeId: '17',
         setIds: '26,27',
         angle: '40',
+        source: 'remix',
       },
     });
   });

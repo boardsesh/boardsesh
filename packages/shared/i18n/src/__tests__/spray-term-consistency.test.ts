@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '../config';
 
 const LOCALES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'locales');
 
@@ -30,7 +31,9 @@ function collectStrings(node: unknown, prefix: string, file: string, into: Catal
     into.push({ file, keyPath: prefix, value: node });
     return;
   }
-  if (node === null || typeof node !== 'object') return;
+  if (node === null || typeof node !== 'object') {
+    return;
+  }
   for (const [key, child] of Object.entries(node)) {
     collectStrings(child, prefix ? `${prefix}.${key}` : key, file, into);
   }
@@ -71,7 +74,9 @@ const TB2_SPRAY_LAYOUT_KEYS = new Set([
 
 function isSprayString(entry: CatalogEntry): boolean {
   const key = `${entry.file}:${entry.keyPath}`;
-  if (TB2_SPRAY_LAYOUT_KEYS.has(key)) return false;
+  if (TB2_SPRAY_LAYOUT_KEYS.has(key)) {
+    return false;
+  }
   return /spray/i.test(entry.keyPath) || /spray/i.test(entry.value) || EXTRA_SPRAY_KEYS.has(key);
 }
 
@@ -102,7 +107,9 @@ function loadStoreTexts(locale: Locale): CatalogEntry[] {
     const directories = [join(METADATA_DIR, folder), join(METADATA_DIR, folder, 'changelogs')];
     for (const directory of directories.filter((candidate) => existsSync(candidate))) {
       for (const file of readdirSync(directory, { withFileTypes: true })) {
-        if (!file.isFile() || !file.name.endsWith('.txt') || file.name === 'keywords.txt') continue;
+        if (!file.isFile() || !file.name.endsWith('.txt') || file.name === 'keywords.txt') {
+          continue;
+        }
         const value = readFileSync(join(directory, file.name), 'utf8');
         entries.push({ file: `fastlane/metadata/${folder}`, keyPath: file.name, value });
       }
@@ -115,10 +122,23 @@ function loadStoreTexts(locale: Locale): CatalogEntry[] {
 // prose. Keep native/store conventions, literal controls and other locales intact.
 const ENGLISH_LITERAL_UI_KEYS = new Set(['help.spray.add.step1']);
 function isEnglishWebsiteCopy(entry: CatalogEntry, locale: string): boolean {
-  if (locale !== 'en-US') return false;
-  if (entry.file === 'website.json') return true;
-  if (entry.file === 'marketing.json') return !ENGLISH_LITERAL_UI_KEYS.has(entry.keyPath);
-  if (entry.file === 'common.json') return ['header.nav.spray', 'footer.journeys.setupSpray'].includes(entry.keyPath);
+  // Only English guide URLs are published. Other catalogs are identical copies
+  // for key parity, not localized product prose (asserted below).
+  if (entry.file === 'appGuides.json') {
+    return true;
+  }
+  if (locale !== 'en-US') {
+    return false;
+  }
+  if (entry.file === 'website.json') {
+    return true;
+  }
+  if (entry.file === 'marketing.json') {
+    return !ENGLISH_LITERAL_UI_KEYS.has(entry.keyPath);
+  }
+  if (entry.file === 'common.json') {
+    return ['header.nav.spray', 'footer.journeys.setupSpray'].includes(entry.keyPath);
+  }
   // Audited web front-door subtree; native reads climbs.mobile.*, not these keys.
   return entry.file === 'climbs.json' && entry.keyPath.startsWith('spray.');
 }
@@ -314,6 +334,23 @@ describe('spray wall term pins', () => {
 });
 
 describe('English website spray wall spelling', () => {
+  it('keeps unpublished app-guide catalogs identical to the English source', () => {
+    const english = JSON.parse(readFileSync(join(LOCALES_DIR, 'en-US', 'appGuides.json'), 'utf8'));
+    for (const locale of SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)) {
+      expect(JSON.parse(readFileSync(join(LOCALES_DIR, locale, 'appGuides.json'), 'utf8'))).toEqual(english);
+    }
+  });
+
+  it('holds the app guides to two words too, with no quoted exception left', () => {
+    const fixture = {
+      file: 'appGuides.json',
+      keyPath: 'pages.spray-wall-apps.hero.lead',
+      value: 'Photograph your spray wall.',
+    };
+    expect(hasWrongEnglishWebSpelling(fixture)).toBe(false);
+    expect(hasWrongEnglishWebSpelling({ ...fixture, value: 'Choose Reset this Spraywall.' })).toBe(true);
+  });
+
   it('keeps audited public prose in two words', () => {
     const offenders = loadStrings('en-US')
       .filter((entry) => isEnglishWebsiteCopy(entry, 'en-US'))

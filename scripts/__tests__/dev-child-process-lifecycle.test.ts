@@ -31,7 +31,9 @@ function processExists(pid: number): boolean {
 async function waitForProcessExit(pid: number, timeoutMs = 3_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (processExists(pid)) {
-    if (Date.now() >= deadline) throw new Error(`Process ${pid} survived managed shutdown`);
+    if (Date.now() >= deadline) {
+      throw new Error(`Process ${pid} survived managed shutdown`);
+    }
     await delay(25);
   }
 }
@@ -54,7 +56,9 @@ function waitForGrandchildReady(childProcess: ChildProcess): Promise<GrandchildR
     childProcess.stdout?.on('data', (outputChunk: Buffer) => {
       output += outputChunk.toString();
       const newlineIndex = output.indexOf('\n');
-      if (newlineIndex === -1) return;
+      if (newlineIndex === -1) {
+        return;
+      }
 
       clearTimeout(timeoutId);
       try {
@@ -80,7 +84,9 @@ function waitForGrandchildReady(childProcess: ChildProcess): Promise<GrandchildR
 }
 
 function waitForChildExit(childProcess: ChildProcess): Promise<void> {
-  if (childProcess.exitCode !== null || childProcess.signalCode !== null) return Promise.resolve();
+  if (childProcess.exitCode !== null || childProcess.signalCode !== null) {
+    return Promise.resolve();
+  }
   return new Promise((resolve, reject) => {
     const timeoutId = setTimeout(() => reject(new Error('Timed out waiting for managed wrapper exit')), 5_000);
     childProcess.once('exit', () => {
@@ -91,7 +97,9 @@ function waitForChildExit(childProcess: ChildProcess): Promise<void> {
 }
 
 function forceCleanupProcessTree(childProcess: ChildProcess): void {
-  if (childProcess.pid === undefined) return;
+  if (childProcess.pid === undefined) {
+    return;
+  }
   if (process.platform === 'win32') {
     spawnSync('taskkill.exe', ['/PID', String(childProcess.pid), '/T', '/F'], {
       stdio: 'ignore',

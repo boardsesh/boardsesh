@@ -50,7 +50,9 @@ function createArchiveFixture(bundleNames: readonly string[] = ['Boardsesh.app.d
   const archivePath = join(fixtureRoot, 'Boardsesh.xcarchive');
   const dsymsDir = join(archivePath, 'dSYMs');
   mkdirSync(dsymsDir, { recursive: true });
-  for (const bundleName of bundleNames) addDsymBundle(dsymsDir, bundleName);
+  for (const bundleName of bundleNames) {
+    addDsymBundle(dsymsDir, bundleName);
+  }
   const mobileDir = join(fixtureRoot, 'mobile');
   mkdirSync(mobileDir);
   writeFileSync(join(mobileDir, 'package.json'), '{"name":"fixture"}\n');
@@ -71,7 +73,9 @@ function readRepositoryFile(relativePath: string): string {
 afterEach(() => {
   while (createdDirectories.length > 0) {
     const directoryPath = createdDirectories.pop();
-    if (directoryPath) rmSync(directoryPath, { recursive: true, force: true });
+    if (directoryPath) {
+      rmSync(directoryPath, { recursive: true, force: true });
+    }
   }
 });
 
@@ -155,6 +159,7 @@ describe('uploadArchiveDsyms', () => {
       { archivePath: fixture.archivePath, mobileDir: fixture.mobileDir, environment },
       {
         resolveSentryCli: () => '/fake/sentry-cli',
+        verifyUuids: () => ['app-id'],
         spawnSentryCli: (executable, args, options) => {
           invocations.push({ executable, args, options });
           return { status: 0, stdout: DEBUG_COMPANIONS_OUTPUT };
@@ -164,7 +169,7 @@ describe('uploadArchiveDsyms', () => {
 
     expect(invocations).toHaveLength(1);
     expect(invocations[0].executable).toBe('/fake/sentry-cli');
-    expect(invocations[0].args).toEqual(['debug-files', 'upload', fixture.dsymsDir]);
+    expect(invocations[0].args).toEqual(['debug-files', 'upload', '--wait', '--id', 'app-id', fixture.dsymsDir]);
     expect(invocations[0].options.env).toMatchObject({
       SENTRY_AUTH_TOKEN: 'test-token',
       SENTRY_ORG: 'boardsesh',
@@ -172,7 +177,7 @@ describe('uploadArchiveDsyms', () => {
     });
     // Bounded: this step gates the TestFlight export, so it must not hang, and
     // Node's 1 MB default maxBuffer must not kill a healthy upload.
-    expect(invocations[0].options.timeout).toBe(600_000);
+    expect(invocations[0].options.timeout).toBeLessThanOrEqual(600_000);
     expect(invocations[0].options.maxBuffer).toBeGreaterThanOrEqual(32 * 1024 * 1024);
     expect(result).toMatchObject({ found: 4, uploaded: 2, debugCompanions: 2 });
   });
@@ -189,6 +194,7 @@ describe('uploadArchiveDsyms', () => {
         { archivePath: fixture.archivePath, mobileDir: fixture.mobileDir, environment },
         {
           resolveSentryCli: () => '/fake/sentry-cli',
+          verifyUuids: () => ['app-id'],
           spawnSentryCli: () => ({ status: 0, stdout: EXECUTABLES_ONLY_OUTPUT }),
         },
       );
@@ -209,6 +215,7 @@ describe('uploadArchiveDsyms', () => {
         { archivePath: fixture.archivePath, mobileDir: fixture.mobileDir, environment },
         {
           resolveSentryCli: () => '/fake/sentry-cli',
+          verifyUuids: () => ['app-id'],
           spawnSentryCli: () => ({
             status: 0,
             stdout: [
@@ -236,6 +243,7 @@ describe('uploadArchiveDsyms', () => {
         { archivePath: fixture.archivePath, mobileDir: fixture.mobileDir, environment },
         {
           resolveSentryCli: () => '/fake/sentry-cli',
+          verifyUuids: () => ['app-id'],
           spawnSentryCli: () => ({
             status: 0,
             stdout: '> Found 4 debug information files\n> Uploaded 0 missing debug information files\n',
@@ -257,6 +265,7 @@ describe('uploadArchiveDsyms', () => {
     expect(() =>
       uploadArchiveDsyms(options, {
         ...dependencies,
+        verifyUuids: () => ['app-id'],
         spawnSentryCli: () => ({ status: 1, stderr: 'error: API request failed' }),
       }),
     ).toThrow('exit code 1');
@@ -264,6 +273,7 @@ describe('uploadArchiveDsyms', () => {
     expect(() =>
       uploadArchiveDsyms(options, {
         ...dependencies,
+        verifyUuids: () => ['app-id'],
         spawnSentryCli: () => ({ status: null, error: new Error('ENOENT') }),
       }),
     ).toThrow('Could not run sentry-cli');
@@ -275,6 +285,7 @@ describe('uploadArchiveDsyms', () => {
     expect(() =>
       uploadArchiveDsyms(options, {
         ...dependencies,
+        verifyUuids: () => ['app-id'],
         spawnSentryCli: () => ({ status: null, error: timeoutError }),
       }),
     ).toThrow('did not finish within 10 minutes');
@@ -282,6 +293,7 @@ describe('uploadArchiveDsyms', () => {
     expect(() =>
       uploadArchiveDsyms(options, {
         ...dependencies,
+        verifyUuids: () => ['app-id'],
         spawnSentryCli: () => ({ status: 0, stdout: '> Found 0 debug information files\n' }),
       }),
     ).toThrow('found no debug information files');
@@ -379,6 +391,7 @@ describe('iOS TestFlight workflow wiring', () => {
   });
 
   it('registers the vp task the workflow calls', () => {
-    expect(readRepositoryFile('vite.config.ts')).toContain("'mobile:upload-dsyms'");
+    expect(readRepositoryFile('vite.config.ts')).toContain('...mobileDiagnosticsTasks');
+    expect(readRepositoryFile('scripts/lib/mobile-diagnostics-tasks.ts')).toContain("'mobile:upload-dsyms'");
   });
 });

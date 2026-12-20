@@ -48,7 +48,9 @@ afterEach(async () => {
 describe('isDevServerPortInUse', () => {
   it('detects an IPv6 loopback listener that would block the backend wildcard bind', async () => {
     const listener = await listenOnIpv6Loopback();
-    if (!listener) return;
+    if (!listener) {
+      return;
+    }
 
     await expect(isDevServerPortInUse(listener.port)).resolves.toBe(true);
   });
@@ -60,7 +62,9 @@ describe('isDevServerPortInUse', () => {
       reservation.listen({ host: '127.0.0.1', port: 0, exclusive: true }, () => resolve());
     });
     const address = reservation.address();
-    if (!address || typeof address === 'string') throw new Error('Reservation did not expose a TCP port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Reservation did not expose a TCP port');
+    }
     const port = address.port;
     await new Promise<void>((resolve) => reservation.close(() => resolve()));
 

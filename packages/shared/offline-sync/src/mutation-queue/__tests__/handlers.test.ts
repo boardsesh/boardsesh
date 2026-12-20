@@ -89,13 +89,16 @@ describe('boardsesh_ticks update dispatch', () => {
   it('passes every UpdateTickInput field through, including falsy values', async () => {
     const graphqlFetch = vi.fn().mockResolvedValue({});
     const fullInput = {
+      privacy: { audience: 'only_me', privacyRevision: 8 },
+      boardUuid: null,
       status: 'attempt',
       attemptCount: 0,
       quality: 1,
       difficulty: 10,
       isBenchmark: false,
       comment: '',
-      climbedAt: '2026-05-01T10:00:00Z',
+      climbedAt: '2026-05-01T02:00:00Z',
+      reportingTime: { precision: 'day', date: '2026-04-30', timeZone: 'America/New_York' },
       angle: 0,
     };
     const mutation = pendingMutation({
@@ -118,6 +121,35 @@ describe('boardsesh_ticks update dispatch', () => {
 
     const [, variables] = graphqlFetch.mock.calls[0];
     expect(variables).toEqual({ uuid: 'tick-uuid-3', input: { angle: 25 } });
+  });
+});
+
+describe('boardsesh_ticks reporting time during a backend rollback', () => {
+  it.each([
+    ['create', 'SaveTickInput'],
+    ['update', 'UpdateTickInput'],
+  ] as const)('retries a queued %s without only the rejected reporting metadata', async (operation, inputType) => {
+    const uuid = 'queued-tick';
+    const base = { climbedAt: '2026-05-01T02:00:00Z', comment: 'Keep this edit' };
+    const reportingTime = { precision: 'day', date: '2026-04-30', timeZone: 'America/New_York' };
+    const message = `Variable "$input" got invalid value {}; Field "reportingTime" is not defined by type "${inputType}".`;
+    const unsupportedInput = Object.assign(new Error(message), { response: { status: 200, errors: [{ message }] } });
+    const graphqlFetch = vi.fn().mockRejectedValueOnce(unsupportedInput).mockResolvedValue({});
+    const mutation = pendingMutation({
+      operation,
+      idempotency_key: uuid,
+      payload: JSON.stringify({ ...(operation === 'update' ? { uuid } : {}), ...base, reportingTime }),
+    });
+
+    await expect(processMutation(mutation, graphqlFetch)).resolves.toBeUndefined();
+
+    expect(graphqlFetch).toHaveBeenCalledTimes(2);
+    const expected = operation === 'create' ? { input: { uuid, ...base } } : { uuid, input: base };
+    expect(graphqlFetch.mock.calls[0][1]).toEqual({
+      ...expected,
+      input: { ...expected.input, reportingTime },
+    });
+    expect(graphqlFetch.mock.calls[1][1]).toEqual(expected);
   });
 });
 
@@ -398,5 +430,43 @@ describe('session_workouts dispatch (#6903)', () => {
       ),
     ).rejects.toThrow('Unknown operation "delete" for table "session_workouts"');
     expect(graphqlFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('user_playlist_pins dispatch: Save (#8387)', () => {
+  const playlistUuid = 'playlist-1';
+
+  async function sentFor(operation: 'create' | 'delete', payload: Record<string, unknown>) {
+    const graphqlFetch = vi.fn().mockResolvedValue({});
+    await processMutation(
+      pendingMutation({
+        table_name: 'user_playlist_pins',
+        operation,
+        payload: JSON.stringify(payload),
+        idempotency_key: `${operation === 'create' ? 'add' : 'del'}:user_playlist_pins:${playlistUuid}`,
+      }),
+      graphqlFetch,
+    );
+    expect(graphqlFetch).toHaveBeenCalledTimes(1);
+    return { document: graphqlFetch.mock.calls[0][0] as string, variables: graphqlFetch.mock.calls[0][1] };
+  }
+
+  it('unsaves a queued Save removal, which also drops an older app’s follow', async () => {
+    const { document, variables } = await sentFor('delete', { playlistUuid, via: 'save' });
+    expect(document).toContain('mutation UnsavePlaylist');
+    expect(document).toContain('unsavePlaylist(input: $input)');
+    // The marker is routing, never input: SavePlaylistInput has one field.
+    expect(variables).toEqual({ input: { playlistUuid } });
+  });
+
+  it('saves a queued Save', async () => {
+    const { document, variables } = await sentFor('create', { playlistUuid, via: 'save' });
+    expect(document).toContain('mutation SavePlaylist');
+    expect(variables).toEqual({ input: { playlistUuid } });
+  });
+
+  it('keeps a plain pin write, queued by an older bundle, on the pin mutations', async () => {
+    expect((await sentFor('create', { playlistUuid })).document).toContain('mutation PinPlaylist');
+    expect((await sentFor('delete', { playlistUuid })).document).toContain('mutation UnpinPlaylist');
   });
 });

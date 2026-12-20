@@ -1,6 +1,1405 @@
 {
-  "generatedAt": "2026-11-21T17:03:18.954Z",
+  "generatedAt": "2026-12-18T11:39:29.999Z",
   "entries": [
+    {
+      "prNumber": 8847,
+      "category": "fixed",
+      "title": "Share an Instagram or TikTok link to Boardsesh on Android and pick the climb to attach it to.",
+      "mergedAt": "2026-12-18T08:56:04Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8847"
+    },
+    {
+      "prNumber": 8831,
+      "category": "new",
+      "title": "Filter climbs by rules: Footless, Footless + kickboard, No kickboard and No matching",
+      "mergedAt": "2026-12-18T08:21:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8831",
+      "body": "Footless also finds campus climbs, and you can pick more than one rule at once"
+    },
+    {
+      "prNumber": 7272,
+      "category": "fixed",
+      "title": "Keep the mini player visible while opening its ⋯ menu.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7272"
+    },
+    {
+      "prNumber": 8674,
+      "category": "fixed",
+      "title": "Interrupted board downloads on iPhone can recover in more languages.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8674"
+    },
+    {
+      "prNumber": 8209,
+      "category": "new",
+      "title": "Scan a friend's board code right from Boardsesh.",
+      "mergedAt": "2026-12-18T07:58:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8209"
+    },
+    {
+      "prNumber": 8839,
+      "category": "new",
+      "title": "Scan a board code from Add a board to open an invite or join your crew.",
+      "mergedAt": "2026-12-18T07:58:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8839",
+      "body": "On iPad, the mini player stays visible when you open its menu."
+    },
+    {
+      "prNumber": 8846,
+      "category": "fixed",
+      "title": "Share beta videos over 50 MB to Instagram Reels with your Boardsesh sticker.",
+      "mergedAt": "2026-12-18T06:40:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8846"
+    },
+    {
+      "prNumber": 8842,
+      "category": "fixed",
+      "title": "On older iPhones, the active climb has a wider bar with room for its name and controls. Tabs stay readable as you scroll Home.",
+      "mergedAt": "2026-12-18T05:56:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8842"
+    },
+    {
+      "prNumber": 8841,
+      "category": "fixed",
+      "title": "Paste a beta link right at the top of Add Beta, or choose a video for Instagram with the caption ready to copy.",
+      "mergedAt": "2026-12-18T05:22:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8841"
+    },
+    {
+      "prNumber": 8834,
+      "category": "new",
+      "title": "Share climbs, playlists, profiles and recaps to Instagram Stories and Reels.",
+      "mergedAt": "2026-12-18T01:55:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8834",
+      "body": "Choose a beta clip and open Instagram with a board or text sticker."
+    },
+    {
+      "prNumber": 8836,
+      "category": "new",
+      "title": "Choose Only my climbs so your crew’s laps don’t restart your rest.",
+      "mergedAt": "2026-12-18T01:44:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8836",
+      "body": "Start, pause, resume or reset a rest from the timer sheet."
+    },
+    {
+      "prNumber": 8835,
+      "category": "fixed",
+      "title": "Shared climb links stay available when lots of people open climbs at once.",
+      "mergedAt": "2026-12-18T00:35:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8835"
+    },
+    {
+      "prNumber": 8697,
+      "category": "fixed",
+      "title": "Paste the link from Instagram's Copy link button to add your beta video",
+      "mergedAt": "2026-12-17T20:57:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8697"
+    },
+    {
+      "prNumber": 8814,
+      "category": "new",
+      "title": "Tap a grade in your benchmark progress to see the benchmarks you still have to send",
+      "mergedAt": "2026-12-16T22:42:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8814"
+    },
+    {
+      "prNumber": 8809,
+      "category": "new",
+      "title": "See your installed app version in What’s New, plus how your Android app was installed when detectable.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8809"
+    },
+    {
+      "prNumber": 8577,
+      "category": "fixed",
+      "title": "The mirror button on your lock screen now shows a flip, matching the app",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8577"
+    },
+    {
+      "prNumber": 8432,
+      "category": "fixed",
+      "title": "Scroll between the board and logbook without Android restarting during gesture cancellation.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8432"
+    },
+    {
+      "prNumber": 8798,
+      "category": "fixed",
+      "title": "Boardsesh opens again on iPhones and iPads running iOS 16 or 17.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8798"
+    },
+    {
+      "prNumber": 8821,
+      "category": "fixed",
+      "title": "Finish your session and keep its recap without the app closing.",
+      "mergedAt": "2026-12-16T09:06:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8821"
+    },
+    {
+      "prNumber": 8813,
+      "category": "new",
+      "title": "Your benchmark progress now splits plus grades, so V5 and V5+ each get their own count",
+      "mergedAt": "2026-12-16T00:27:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8813"
+    },
+    {
+      "prNumber": 8807,
+      "category": "fixed",
+      "title": "Resize newly drawn Spraywall holds without a warning interrupting the editor.",
+      "mergedAt": "2026-12-15T22:42:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8807"
+    },
+    {
+      "prNumber": 8789,
+      "category": "new",
+      "title": "Your Logbook now groups climbs under the session you climbed them in; tap a session to see the whole day",
+      "mergedAt": "2026-12-15T22:35:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8789"
+    },
+    {
+      "prNumber": 8802,
+      "category": "new",
+      "title": "Your year recap now shows the board you climbed most, with each board's share of your sends.",
+      "mergedAt": "2026-12-15T11:07:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8802"
+    },
+    {
+      "prNumber": 8750,
+      "category": "new",
+      "title": "Ticks imported from a MoonBoard variant, like \"No kickboard\", say which version you climbed, including ticks you had already logged in Boardsesh",
+      "mergedAt": "2026-12-15T10:46:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8750"
+    },
+    {
+      "prNumber": 8797,
+      "category": "fixed",
+      "title": "Fixes made in the Kilter or Tension app keep reaching your Boardsesh logbook after your climbs get grouped into sessions",
+      "mergedAt": "2026-12-15T10:30:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8797"
+    },
+    {
+      "prNumber": 8749,
+      "category": "new",
+      "title": "MoonBoard problems set without the kickboard now land on their matching climb when you import your logbook",
+      "mergedAt": "2026-12-15T09:22:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8749"
+    },
+    {
+      "prNumber": 8770,
+      "category": "fixed",
+      "title": "More of your MoonBoard logbook comes across, including ticks on older problems.",
+      "mergedAt": "2026-12-15T09:07:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8770"
+    },
+    {
+      "prNumber": 8795,
+      "category": "new",
+      "title": "Your month and year recaps now count the benchmarks you sent for the first time",
+      "mergedAt": "2026-12-15T09:01:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8795",
+      "body": "See every grade you finished, like every V4 benchmark on your board, with the climbs drawn on the wall"
+    },
+    {
+      "prNumber": 8784,
+      "category": "fixed",
+      "title": "Pick a month on your Profile and its recap is that month, even a quiet one",
+      "mergedAt": "2026-12-15T07:58:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8784",
+      "body": "Short months get a recap you can share too"
+    },
+    {
+      "prNumber": 8768,
+      "category": "new",
+      "title": "Your year on the wall, on Home: in December and January, tap to play your recap.",
+      "mergedAt": "2026-12-15T06:30:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8768",
+      "body": "Home shows one notice at a time, so your feed stays near the top."
+    },
+    {
+      "prNumber": 8722,
+      "category": "new",
+      "title": "New to Boardsesh? Bring your old Kilter, Tension or MoonBoard logbook before you pick a board.",
+      "mergedAt": "2026-12-15T02:20:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8722",
+      "body": "Picking your board now has a big button at the bottom of the screen."
+    },
+    {
+      "prNumber": 8717,
+      "category": "fixed",
+      "title": "One unusual entry no longer stops your MoonBoard logbook from coming over",
+      "mergedAt": "2026-12-15T02:20:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8717",
+      "body": "Rated attempts, odd attempt counts and climbs you already logged here all import cleanly\nStars you gave a project on MoonBoard come over as your rating of that climb"
+    },
+    {
+      "prNumber": 8747,
+      "category": "new",
+      "title": "Card buttons now sit on the right, where your thumb already is",
+      "mergedAt": "2026-12-15T02:02:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8747"
+    },
+    {
+      "prNumber": 8737,
+      "category": "new",
+      "title": "MoonBoard problems now show an estimated grade (≈) at the angle they weren't set at",
+      "mergedAt": "2026-12-15T01:30:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8737"
+    },
+    {
+      "prNumber": 8743,
+      "category": "new",
+      "title": "Share links for a monthly recap are ready on the web: friends who open one see your month's card, with a link to get Boardsesh. The app starts sharing these links in a coming update.",
+      "mergedAt": "2026-12-15T01:20:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8743"
+    },
+    {
+      "prNumber": 8685,
+      "category": "fixed",
+      "title": "Done, Cancel and Connect buttons now sit in the top bar on the MoonBoard import, crew join and other sheets, where iOS puts them.",
+      "mergedAt": "2026-12-14T18:47:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8685",
+      "body": "The analytics question on first launch keeps Allow and No thanks together at the bottom of the screen."
+    },
+    {
+      "prNumber": 8676,
+      "category": "new",
+      "title": "Pick the grade your warm-up ramps up to, or leave it on Automatic",
+      "mergedAt": "2026-12-14T04:09:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8676"
+    },
+    {
+      "prNumber": 8677,
+      "category": "new",
+      "title": "Add a Set angle block to your workout: warm up at 25°, then train at 40°, and the app asks before it changes your board's angle",
+      "mergedAt": "2026-12-14T03:40:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8677"
+    },
+    {
+      "prNumber": 8675,
+      "category": "fixed",
+      "title": "Warm-ups now stay below where your workout starts, so a ladder or pyramid gets a real warm-up",
+      "mergedAt": "2026-12-14T02:14:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8675",
+      "body": "Warm-up climbs never come out harder than planned, even on boards with few climbs"
+    },
+    {
+      "prNumber": 8671,
+      "category": "fixed",
+      "title": "Interrupted board downloads can resume without reopening the app.",
+      "mergedAt": "2026-12-13T23:41:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8671"
+    },
+    {
+      "prNumber": 8668,
+      "category": "fixed",
+      "title": "Log a tick while your board downloads with fewer interruptions.",
+      "mergedAt": "2026-12-13T11:39:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8668",
+      "body": "Interrupted downloads can recover on phones running low on space."
+    },
+    {
+      "prNumber": 8666,
+      "category": "fixed",
+      "title": "Help card screenshots keep their phone proportions.",
+      "mergedAt": "2026-12-13T09:47:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8666"
+    },
+    {
+      "prNumber": 8601,
+      "category": "new",
+      "title": "Pick up any draft right from the new-climb screen: open My climbs under the tools and tap one.",
+      "mergedAt": "2026-12-13T09:36:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8601",
+      "body": "Drafts from another board open on that board, at their angle."
+    },
+    {
+      "prNumber": 8665,
+      "category": "improved",
+      "title": "Share your sessions to Strava: it's now open to every climber in the app.",
+      "mergedAt": "2026-12-13T09:35:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8665"
+    },
+    {
+      "prNumber": 8598,
+      "category": "improved",
+      "title": "Anyone can now connect Strava while spots last",
+      "mergedAt": "2026-12-13T06:40:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8598"
+    },
+    {
+      "prNumber": 8602,
+      "category": "improved",
+      "title": "Open your Strava activity straight from your recap once it’s ready. With automatic uploads on, you can skip tapping Share.",
+      "mergedAt": "2026-12-13T06:40:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8602"
+    },
+    {
+      "prNumber": 8594,
+      "category": "new",
+      "title": "Setting a climb is now two steps: paint the holds, then name it and pick who sees it",
+      "mergedAt": "2026-12-13T06:27:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8594",
+      "body": "Your climb saves itself as a draft while you set, so closing never loses it\nPick up any draft from \"Continue a draft\" when you open a blank board\nChanged your mind? Hide a climb again within 24 hours of publishing"
+    },
+    {
+      "prNumber": 8589,
+      "category": "fixed",
+      "title": "Retry a board or climb page after a temporary loading error.",
+      "mergedAt": "2026-12-13T04:09:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8589"
+    },
+    {
+      "prNumber": 8592,
+      "category": "new",
+      "title": "Your drafts now live in My climbs, from every board, one tap from the Climbs menu",
+      "mergedAt": "2026-12-13T04:08:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8592",
+      "body": "Open a draft straight into the editor on the right board, or delete it from its menu"
+    },
+    {
+      "prNumber": 8575,
+      "category": "fixed",
+      "title": "The end of a Boardsesh playlist shows one New benchmarks list for your angle, plus more Boardsesh picks",
+      "mergedAt": "2026-12-13T03:54:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8575"
+    },
+    {
+      "prNumber": 8591,
+      "category": "fixed",
+      "title": "When your connection drops after a climb edit, retrying the same save now confirms it without publishing twice.",
+      "mergedAt": "2026-12-13T03:53:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8591"
+    },
+    {
+      "prNumber": 8588,
+      "category": "fixed",
+      "title": "Wall history now updates live when someone lights a climb from the Tension app.",
+      "mergedAt": "2026-12-13T03:52:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8588"
+    },
+    {
+      "prNumber": 8579,
+      "category": "improved",
+      "title": "See at a glance whether you've sent a climb, its mirror, or both",
+      "mergedAt": "2026-12-13T01:50:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8579",
+      "body": "The Mirror button shows how you did on the mirror, and the logbook line says which way round you sent it"
+    },
+    {
+      "prNumber": 8576,
+      "category": "improved",
+      "title": "The mirror button now shows a flip, so it no longer looks like refresh",
+      "mergedAt": "2026-12-13T01:35:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8576"
+    },
+    {
+      "prNumber": 8586,
+      "category": "fixed",
+      "title": "Get app updates without waiting for the other app store.",
+      "mergedAt": "2026-12-13T01:07:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8586"
+    },
+    {
+      "prNumber": 8339,
+      "category": "improved",
+      "title": "See the climb while nearby climbs and beta finish loading.",
+      "mergedAt": "2026-12-12T22:38:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8339"
+    },
+    {
+      "prNumber": 8497,
+      "category": "improved",
+      "title": "Keep the same logbook when you sign in on two phones at once.",
+      "mergedAt": "2026-12-12T22:38:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8497"
+    },
+    {
+      "prNumber": 8574,
+      "category": "new",
+      "title": "See who made a playlist and how many climbers saved it, right on its cover",
+      "mergedAt": "2026-12-12T05:24:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8574",
+      "body": "Board art on covers now sits straight and see-through, so the climb stands out\nPlaylist pages open with the art blended into the top of the screen"
+    },
+    {
+      "prNumber": 8572,
+      "category": "improved",
+      "title": "Find climbs you haven’t logged in For You. Pick up unfinished climbs in Your Projects.",
+      "mergedAt": "2026-12-11T23:51:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8572"
+    },
+    {
+      "prNumber": 8568,
+      "category": "new",
+      "title": "Playlist covers now show the grade range at a glance, with a climb from the list",
+      "mergedAt": "2026-12-11T22:32:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8568",
+      "body": "Each cover's colours run from its easiest grades to its hardest"
+    },
+    {
+      "prNumber": 8558,
+      "category": "fixed",
+      "title": "If your Quantum color can't light the climb, the color sheet stays open and says why.",
+      "mergedAt": "2026-12-11T22:19:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8558"
+    },
+    {
+      "prNumber": 8565,
+      "category": "improved",
+      "title": "New help page: how to report a board or gym, change a board's setup, and delete a gym you added by mistake.",
+      "mergedAt": "2026-12-11T22:18:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8565"
+    },
+    {
+      "prNumber": 8524,
+      "category": "fixed",
+      "title": "Your MoonBoard copy keeps updating after a connection drop.",
+      "mergedAt": "2026-12-11T08:41:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8524",
+      "body": "Favourites and playlists arrive after a slow copy."
+    },
+    {
+      "prNumber": 8517,
+      "category": "new",
+      "title": "Choose your Quantum color, then keep lighting each climb you pick.",
+      "mergedAt": "2026-12-10T22:10:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8517",
+      "body": "Tap to stop driving; hold for your color and layer controls."
+    },
+    {
+      "prNumber": 8516,
+      "category": "new",
+      "title": "Share Quantum climbs with your crew and see the holds before opening Boardsesh.",
+      "mergedAt": "2026-12-10T22:09:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8516"
+    },
+    {
+      "prNumber": 8529,
+      "category": "fixed",
+      "title": "Sends logged on another board save at that board's angle and stay out of today's session",
+      "mergedAt": "2026-12-10T10:08:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8529"
+    },
+    {
+      "prNumber": 8538,
+      "category": "fixed",
+      "title": "Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友.",
+      "mergedAt": "2026-12-10T01:33:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8538"
+    },
+    {
+      "prNumber": 8523,
+      "category": "improved",
+      "title": "The spray-wall guide now covers desktop setup with a mouse.",
+      "mergedAt": "2026-12-09T23:04:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8523"
+    },
+    {
+      "prNumber": 8526,
+      "category": "fixed",
+      "title": "Your saved playlist covers load again.",
+      "mergedAt": "2026-12-09T20:41:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8526"
+    },
+    {
+      "prNumber": 8511,
+      "category": "fixed",
+      "title": "More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles.",
+      "mergedAt": "2026-12-09T07:04:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8511"
+    },
+    {
+      "prNumber": 8476,
+      "category": "new",
+      "title": "Discover covers show a climb from each playlist, beside its colour",
+      "mergedAt": "2026-12-09T01:11:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8476",
+      "body": "Boardsesh mixes show three of their climbs side by side\nYour playlists keep their covers when you're offline"
+    },
+    {
+      "prNumber": 8219,
+      "category": "new",
+      "title": "Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline.",
+      "mergedAt": "2026-12-09T00:53:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8219"
+    },
+    {
+      "prNumber": 8467,
+      "category": "fixed",
+      "title": "Playlist covers in Discover show their board instead of a plain colour block",
+      "mergedAt": "2026-12-08T22:54:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8467"
+    },
+    {
+      "prNumber": 8471,
+      "category": "improved",
+      "title": "Section titles on Home and the board picker are bigger and bolder, so pages are quicker to scan",
+      "mergedAt": "2026-12-08T21:17:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8471",
+      "body": "Climbers without a profile photo get a quiet grey circle instead of a purple one in dark mode"
+    },
+    {
+      "prNumber": 8356,
+      "category": "improved",
+      "title": "The spray wall page now lives in Docs, in your language, next to the full photo and hold guide.",
+      "mergedAt": "2026-12-08T01:33:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8356"
+    },
+    {
+      "prNumber": 8433,
+      "category": "fixed",
+      "title": "Keep switching climbs and tabs without the app freezing.",
+      "mergedAt": "2026-12-07T23:56:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8433"
+    },
+    {
+      "prNumber": 8464,
+      "category": "fixed",
+      "title": "Drag Android Filters smoothly without the sheet jumping around.",
+      "mergedAt": "2026-12-07T21:59:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8464"
+    },
+    {
+      "prNumber": 8459,
+      "category": "fixed",
+      "title": "Build plans: the logo upload now tells you the real limit, an SVG up to 2 MB.",
+      "mergedAt": "2026-12-07T20:26:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8459"
+    },
+    {
+      "prNumber": 8386,
+      "category": "improved",
+      "title": "Strava pilot: share your sends and save a session card that shows your board, its name and gym, and your top send of the day. Pick square or Story size.",
+      "mergedAt": "2026-12-07T03:47:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8386"
+    },
+    {
+      "prNumber": 8271,
+      "category": "improved",
+      "title": "Manage your gym from its page and finish the missing setup.",
+      "mergedAt": "2026-12-07T02:31:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8271"
+    },
+    {
+      "prNumber": 8363,
+      "category": "fixed",
+      "title": "An app workout link that has finished or been removed now says so instead of asking you to retry.",
+      "mergedAt": "2026-12-07T01:33:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8363"
+    },
+    {
+      "prNumber": 8360,
+      "category": "fixed",
+      "title": "Developer webhooks: new and changed endpoints start receiving events after they answer a signed verification, and each app gets a fair share of delivery time.",
+      "mergedAt": "2026-12-06T23:56:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8360"
+    },
+    {
+      "prNumber": 8402,
+      "category": "new",
+      "title": "Search starts with tiles for your boards, grades and Boardsesh mixes, and puts the best match first.",
+      "mergedAt": "2026-12-06T22:21:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8402"
+    },
+    {
+      "prNumber": 8398,
+      "category": "new",
+      "title": "Search playlists and climbers across every board, with yours first.",
+      "mergedAt": "2026-12-06T22:21:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8398"
+    },
+    {
+      "prNumber": 8397,
+      "category": "new",
+      "title": "Share any of your playlists with one tap. The message says what's in it.",
+      "mergedAt": "2026-12-06T22:20:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8397"
+    },
+    {
+      "prNumber": 8394,
+      "category": "new",
+      "title": "See who made a playlist, save it with one tap, and find every playlist a climber has shared on their profile.",
+      "mergedAt": "2026-12-06T22:19:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8394"
+    },
+    {
+      "prNumber": 8403,
+      "category": "new",
+      "title": "Discover is easier to scan: your playlists up top, one Boardsesh pick, bigger cards for popular playlists and faces for setters.",
+      "mergedAt": "2026-12-06T21:54:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8403"
+    },
+    {
+      "prNumber": 8395,
+      "category": "new",
+      "title": "Discover now tells you which board you're browsing, lets you widen to all boards, and lets you hide shelves you don't use.",
+      "mergedAt": "2026-12-06T21:37:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8395",
+      "body": "A new \"Made by Boardsesh\" shelf on Discover shows the playlists we rebuild every night for your board."
+    },
+    {
+      "prNumber": 8396,
+      "category": "new",
+      "title": "MoonBoard, Grasshopper, Decoy, Touchstone and So iLL now get Boardsesh-made playlists: crowd favourites and hidden gems, plus fresh sets where there are enough new climbs.",
+      "mergedAt": "2026-12-06T20:04:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8396"
+    },
+    {
+      "prNumber": 8389,
+      "category": "fixed",
+      "title": "Playlist links your friends send now open straight in the app on Android.",
+      "mergedAt": "2026-12-06T20:02:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8389"
+    },
+    {
+      "prNumber": 8390,
+      "category": "fixed",
+      "title": "New playlists start public so climbers on your board can find them (followers only if your account is private). Change it right under the name before you create it.",
+      "mergedAt": "2026-12-06T20:01:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8390"
+    },
+    {
+      "prNumber": 8404,
+      "category": "fixed",
+      "title": "Signing in now shows your playlists on Discover and Home straight away.",
+      "mergedAt": "2026-12-06T20:01:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8404"
+    },
+    {
+      "prNumber": 8329,
+      "category": "fixed",
+      "title": "Install Bluetooth firmware through your controller's hotspot while keeping its requests off mobile data.",
+      "mergedAt": "2026-12-06T02:46:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8329"
+    },
+    {
+      "prNumber": 7780,
+      "category": "new",
+      "title": "Use horizontal or vertical LED strips on your Spraywall.",
+      "mergedAt": "2026-12-06T00:04:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7780",
+      "body": "Light large holds from their mounting holes, with optional dim white upper indicators.\nKeep pairs and strips together while cutting, reconnecting and undoing cable.\nKeep your zoomed wall view when rotating your phone.\nKeep saved setups and lighting settings reliable across app updates and offline use."
+    },
+    {
+      "prNumber": 8269,
+      "category": "new",
+      "title": "Building a home wall? Get free CNC files for Kilter and Tension Board 2 layouts from the homepage.",
+      "mergedAt": "2026-12-05T22:45:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8269"
+    },
+    {
+      "prNumber": 8280,
+      "category": "fixed",
+      "title": "Your own queue stays saved when a session you were in can no longer be rejoined.",
+      "mergedAt": "2026-12-05T22:45:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8280"
+    },
+    {
+      "prNumber": 8336,
+      "category": "improved",
+      "title": "Browse public pages with fewer background page downloads.",
+      "mergedAt": "2026-12-05T22:42:55Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8336"
+    },
+    {
+      "prNumber": 8392,
+      "category": "fixed",
+      "title": "Discover only shows playlists that fit your board's layout",
+      "mergedAt": "2026-12-05T22:41:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8392"
+    },
+    {
+      "prNumber": 8384,
+      "category": "fixed",
+      "title": "Customize Home shows its whole list and scrolls to the bottom edge, instead of stopping halfway",
+      "mergedAt": "2026-12-05T05:31:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8384"
+    },
+    {
+      "prNumber": 8378,
+      "category": "fixed",
+      "title": "Climbs you bring over from MoonBoard now reach every phone you use, including one that synced while the import was still running.",
+      "mergedAt": "2026-12-04T03:20:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8378"
+    },
+    {
+      "prNumber": 8377,
+      "category": "fixed",
+      "title": "Your MoonBoard climbs and playlists show up as soon as the copy finishes, even if you closed the screen",
+      "mergedAt": "2026-12-04T03:02:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8377"
+    },
+    {
+      "prNumber": 8375,
+      "category": "new",
+      "title": "Boardsesh forgets your MoonBoard password as soon as your climbs are in",
+      "mergedAt": "2026-12-04T01:32:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8375"
+    },
+    {
+      "prNumber": 8370,
+      "category": "new",
+      "title": "Bring your MoonBoard logbook, favorites and lists over: sign in with your MoonBoard login and we copy them into Boardsesh once. Your lists arrive as playlists. You'll be asked once if a MoonBoard is your active board; you can also start any time from Settings › Connected apps.",
+      "mergedAt": "2026-12-03T22:23:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8370",
+      "body": "The MoonBoard card in Connected apps no longer asks you to email Moon Climbing for your data. Connect your MoonBoard account there instead."
+    },
+    {
+      "prNumber": 8371,
+      "category": "new",
+      "title": "Your MoonBoard favourites and lists come over with your logbook: favourites stay favourites, lists become private playlists.",
+      "mergedAt": "2026-12-03T22:21:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8371"
+    },
+    {
+      "prNumber": 8361,
+      "category": "fixed",
+      "title": "Quantum Board shows up once in your profile board filter",
+      "mergedAt": "2026-12-03T09:28:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8361"
+    },
+    {
+      "prNumber": 8337,
+      "category": "new",
+      "title": "Help pages are easier to read: light by default, with a dark switch that remembers your pick",
+      "mergedAt": "2026-12-02T06:08:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8337"
+    },
+    {
+      "prNumber": 8343,
+      "category": "improved",
+      "title": "Gym and climb pages get you to the details sooner on your phone.",
+      "mergedAt": "2026-12-02T06:08:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8343"
+    },
+    {
+      "prNumber": 8332,
+      "category": "fixed",
+      "title": "Open Boardsesh while your iPhone Duo is folded.",
+      "mergedAt": "2026-12-02T02:30:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8332",
+      "body": "Keep the board angle clear of the current climb in the header."
+    },
+    {
+      "prNumber": 8315,
+      "category": "fixed",
+      "title": "Light every LED on your single-strip Spraywall, including strips with 31–60 LEDs.",
+      "mergedAt": "2026-12-01T22:17:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8315"
+    },
+    {
+      "prNumber": 8324,
+      "category": "fixed",
+      "title": "Connect a gym assistant with five minutes to finish sign-in.",
+      "mergedAt": "2026-12-01T11:47:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8324"
+    },
+    {
+      "prNumber": 8314,
+      "category": "new",
+      "title": "Add boards to your gym and update their setup through your connected assistant.",
+      "mergedAt": "2026-12-01T08:42:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8314"
+    },
+    {
+      "prNumber": 8288,
+      "category": "new",
+      "title": "Installing Bluetooth on a Gledopto controller can now set it to your Spraywall's LED count, so every hold lights.",
+      "mergedAt": "2026-12-01T08:18:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8288"
+    },
+    {
+      "prNumber": 8205,
+      "category": "fixed",
+      "title": "Find nearby boards and gyms with approximate location, allowed only while using Boardsesh.",
+      "mergedAt": "2026-12-01T03:47:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8205"
+    },
+    {
+      "prNumber": 8298,
+      "category": "fixed",
+      "title": "Tab and climb-action icons appear immediately, even when you start offline.",
+      "mergedAt": "2026-12-01T01:24:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8298"
+    },
+    {
+      "prNumber": 8291,
+      "category": "fixed",
+      "title": "Android tab and climb-action icons recover after a temporary loading failure.",
+      "mergedAt": "2026-11-30T22:34:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8291"
+    },
+    {
+      "prNumber": 8272,
+      "category": "new",
+      "title": "Quantum Board climbs now glow around each hold's real shape.",
+      "mergedAt": "2026-11-28T06:54:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8272"
+    },
+    {
+      "prNumber": 4878,
+      "category": "new",
+      "title": "With Quantum Board enabled, browse, save and light climbs on XL, L, M and S Fitness.",
+      "mergedAt": "2026-11-27T21:22:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/4878",
+      "body": "Your session's starting phone controls its color while everyone queues and logs."
+    },
+    {
+      "prNumber": 8268,
+      "category": "new",
+      "title": "Prefer the old tab bar? Turn off Search from the tab bar in the Climbs list's View options.",
+      "mergedAt": "2026-11-27T20:48:40Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8268"
+    },
+    {
+      "prNumber": 8266,
+      "category": "new",
+      "title": "Search climbs by name right from the tab bar on iOS 26. You can turn it off in Settings › Climbs & grades.",
+      "mergedAt": "2026-11-26T22:56:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8266"
+    },
+    {
+      "prNumber": 8263,
+      "category": "improved",
+      "title": "Generate CNC build packs free for your own non-commercial wall.",
+      "mergedAt": "2026-11-26T22:11:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8263",
+      "body": "Support Boardsesh with an optional donation; commercial builders can contact partnerships."
+    },
+    {
+      "prNumber": 8261,
+      "category": "new",
+      "title": "Search climbs by name right from the tab bar on iOS 26. You can turn it off in Settings › Climbs & grades.",
+      "mergedAt": "2026-11-26T19:58:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8261"
+    },
+    {
+      "prNumber": 8260,
+      "category": "new",
+      "title": "Your climb filters now stay put when you change the angle or switch boards",
+      "mergedAt": "2026-11-26T19:33:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8260",
+      "body": "Changing the angle keeps your climb name search too; switching boards clears just the name\nRecent searches work on every board and angle"
+    },
+    {
+      "prNumber": 8210,
+      "category": "new",
+      "title": "Standing at a friend's home board? Boardsesh spots it over Bluetooth and lets you ask to climb.",
+      "mergedAt": "2026-11-26T13:26:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8210"
+    },
+    {
+      "prNumber": 8207,
+      "category": "new",
+      "title": "Climb on a friend's home board. When you follow each other, their boards show up under Friends' boards; invite-only ones get an Ask to climb button.",
+      "mergedAt": "2026-11-26T12:46:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8207",
+      "body": "Owners can say yes right from their notifications."
+    },
+    {
+      "prNumber": 8203,
+      "category": "new",
+      "title": "Show your home board's QR code so a friend can scan it with their camera, and choose whether your friends can find it.",
+      "mergedAt": "2026-11-26T12:41:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8203"
+    },
+    {
+      "prNumber": 8204,
+      "category": "new",
+      "title": "Global admins can place unlinked spray walls on the right gym listing, with an explicit check when gym members would gain access.",
+      "mergedAt": "2026-11-26T08:40:14Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8204"
+    },
+    {
+      "prNumber": 8186,
+      "category": "fixed",
+      "title": "Find beta and nearby climbs on lighter public climb pages. Comments and grade proposals stay in the app.",
+      "mergedAt": "2026-11-26T08:39:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8186"
+    },
+    {
+      "prNumber": 8200,
+      "category": "fixed",
+      "title": "Settings arrows now follow your reading direction on iOS.",
+      "mergedAt": "2026-11-25T23:16:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8200"
+    },
+    {
+      "prNumber": 8168,
+      "category": "fixed",
+      "title": "Light your spray wall on the first tap after confirming its controller.",
+      "mergedAt": "2026-11-25T22:38:16Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8168"
+    },
+    {
+      "prNumber": 8195,
+      "category": "fixed",
+      "title": "Adding your gym: save with the tick up top, and the map stays put while you type.",
+      "mergedAt": "2026-11-25T20:54:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8195"
+    },
+    {
+      "prNumber": 8199,
+      "category": "fixed",
+      "title": "Gym assistants can save gym names and profile changes again.",
+      "mergedAt": "2026-11-25T20:53:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8199"
+    },
+    {
+      "prNumber": 8198,
+      "category": "improved",
+      "title": "Get to your next session faster from the website.",
+      "mergedAt": "2026-11-25T20:32:16Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8198",
+      "body": "Your language and privacy choices stay usable while menus load."
+    },
+    {
+      "prNumber": 8196,
+      "category": "fixed",
+      "title": "See each beta video once, with its climb and filmer intact.",
+      "mergedAt": "2026-11-25T19:18:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8196"
+    },
+    {
+      "prNumber": 8193,
+      "category": "improved",
+      "title": "Open the homepage and board guides with less to download.",
+      "mergedAt": "2026-11-25T18:08:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8193"
+    },
+    {
+      "prNumber": 8182,
+      "category": "new",
+      "title": "Adding a board is now one short flow: say where it is, find your gym on a map or pick your board, then set it up.",
+      "mergedAt": "2026-11-25T12:38:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8182",
+      "body": "The board setup screen is cleaner: fewer chips, clear rows for layout and size."
+    },
+    {
+      "prNumber": 8175,
+      "category": "new",
+      "title": "Bluetooth off? The board picker now has a Turn on button, and starts looking for your board as soon as it's on.",
+      "mergedAt": "2026-11-25T12:23:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8175",
+      "body": "Setting up a board you're standing in front of fills in its serial for you."
+    },
+    {
+      "prNumber": 8177,
+      "category": "fixed",
+      "title": "Sign out from website Settings before the next climber uses your computer.",
+      "mergedAt": "2026-11-25T12:16:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8177"
+    },
+    {
+      "prNumber": 8176,
+      "category": "new",
+      "title": "Adding a board at your gym? Find the gym on a map, or search a town, even with location off.",
+      "mergedAt": "2026-11-25T12:14:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8176"
+    },
+    {
+      "prNumber": 8173,
+      "category": "new",
+      "title": "Boardsesh no longer asks for your location just because you opened a screen. Say \"Not now\" once and it stays quiet for two weeks, and you can still turn it on any time.",
+      "mergedAt": "2026-11-25T12:05:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8173"
+    },
+    {
+      "prNumber": 8178,
+      "category": "fixed",
+      "title": "Spray wall imports no longer get stuck waiting in the queue",
+      "mergedAt": "2026-11-25T10:20:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8178"
+    },
+    {
+      "prNumber": 8156,
+      "category": "fixed",
+      "title": "Shared session and join links show the whole climb in chat previews.",
+      "mergedAt": "2026-11-25T09:43:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8156"
+    },
+    {
+      "prNumber": 8157,
+      "category": "new",
+      "title": "Adding a board at your gym? Find the one your crew already climbs on, so your sends land in the same place.",
+      "mergedAt": "2026-11-25T07:10:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8157"
+    },
+    {
+      "prNumber": 8142,
+      "category": "fixed",
+      "title": "See the last seven days of climbs lit on your wall.",
+      "mergedAt": "2026-11-24T23:35:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8142"
+    },
+    {
+      "prNumber": 8152,
+      "category": "fixed",
+      "title": "Repair merged gym links and keep your gym profile and photos current through your assistant.",
+      "mergedAt": "2026-11-24T21:47:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8152",
+      "body": "Choose MoonBoard setups, including Masters 2019 and screw-on feet."
+    },
+    {
+      "prNumber": 8147,
+      "category": "improved",
+      "title": "Get to your next session faster from the website, and zoom in when you need to.",
+      "mergedAt": "2026-11-24T21:46:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8147"
+    },
+    {
+      "prNumber": 8145,
+      "category": "improved",
+      "title": "Gym search previews include saved locations and publicly listed boards.",
+      "mergedAt": "2026-11-24T21:39:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8145"
+    },
+    {
+      "prNumber": 8153,
+      "category": "fixed",
+      "title": "MoonBoard black holds and grid letters are now easy to see on boardsesh.com",
+      "mergedAt": "2026-11-24T21:37:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8153"
+    },
+    {
+      "prNumber": 8143,
+      "category": "fixed",
+      "title": "Ungraded climbs show clean page titles and share previews.",
+      "mergedAt": "2026-11-24T21:26:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8143"
+    },
+    {
+      "prNumber": 7752,
+      "category": "new",
+      "title": "Follow climbs lit through your board's official app in wall history.",
+      "mergedAt": "2026-11-24T20:41:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7752",
+      "body": "Browse imported climbs with grades and actions at your selected angle."
+    },
+    {
+      "prNumber": 8120,
+      "category": "new",
+      "title": "Admins can combine duplicate gym and board listings while keeping your sends.",
+      "mergedAt": "2026-11-24T20:07:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8120"
+    },
+    {
+      "prNumber": 8112,
+      "category": "new",
+      "title": "Pilot support for managing your gym, boards and TVs from ChatGPT or Claude.",
+      "mergedAt": "2026-11-24T19:26:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8112"
+    },
+    {
+      "prNumber": 8123,
+      "category": "improved",
+      "title": "See a preview and clear progress when bringing your old Aurora logbook across. File errors stay visible so you can choose another export and try again.",
+      "mergedAt": "2026-11-24T19:10:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8123"
+    },
+    {
+      "prNumber": 8124,
+      "category": "new",
+      "title": "Your gym’s local time is picked from its map location or public address. Staff can still choose a different time zone.",
+      "mergedAt": "2026-11-24T18:31:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8124"
+    },
+    {
+      "prNumber": 8119,
+      "category": "fixed",
+      "title": "Open Gym analytics from your gym page without leaving the app. Find reporting time-zone setup above the charts when it is still needed.",
+      "mergedAt": "2026-11-24T18:30:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8119"
+    },
+    {
+      "prNumber": 8127,
+      "category": "fixed",
+      "title": "Tapping the climb in the bar above your tabs now slides the player up like any other climb, and fast open-and-close no longer freezes the app",
+      "mergedAt": "2026-11-24T18:28:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8127"
+    },
+    {
+      "prNumber": 8125,
+      "category": "fixed",
+      "title": "On iPhone Duo, the Climbs buttons on the side no longer overlap the tab bar. Create a climb lives in the ⋯ menu there.",
+      "mergedAt": "2026-11-24T17:30:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8125"
+    },
+    {
+      "prNumber": 8098,
+      "category": "new",
+      "title": "See how Boardsesh compares with the Kilter, Aurora, MoonBoard, Woods and spray wall apps, row by row with sources, before your first session.",
+      "mergedAt": "2026-11-24T17:22:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8098"
+    },
+    {
+      "prNumber": 8111,
+      "category": "improved",
+      "title": "Refine Spraywall holds without breaking your climbs.",
+      "mergedAt": "2026-11-24T14:02:01Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8111",
+      "body": "Removal warnings count each climb once.\nChoose Keep editing to return to your edits before saving."
+    },
+    {
+      "prNumber": 8117,
+      "category": "fixed",
+      "title": "Climb actions open beside the three-dot button or your pointer in the browser.",
+      "mergedAt": "2026-11-24T13:45:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8117"
+    },
+    {
+      "prNumber": 8114,
+      "category": "fixed",
+      "title": "Climb grades line up at the right edge in your browser.",
+      "mergedAt": "2026-11-24T12:41:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8114"
+    },
+    {
+      "prNumber": 8115,
+      "category": "improved",
+      "title": "See the board clearly on light gym screens, including when the lit climb changes.",
+      "mergedAt": "2026-11-24T11:52:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8115"
+    },
+    {
+      "prNumber": 8113,
+      "category": "fixed",
+      "title": "Get an email link to your bug report when using Hide My Email.",
+      "mergedAt": "2026-11-24T11:52:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8113"
+    },
+    {
+      "prNumber": 8087,
+      "category": "new",
+      "title": "Compare your gym’s recorded climbers and sends, then inspect twelve weeks of board activity. See where history is still too short to compare.",
+      "mergedAt": "2026-11-24T11:24:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8087"
+    },
+    {
+      "prNumber": 8110,
+      "category": "improved",
+      "title": "Choose light or dark for each gym screen, with readable logos, climb details and leaderboards.",
+      "mergedAt": "2026-11-24T11:03:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8110"
+    },
+    {
+      "prNumber": 8084,
+      "category": "new",
+      "title": "See recorded board activity at your gym, with local dates and verified wall groups.",
+      "mergedAt": "2026-11-24T07:36:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8084"
+    },
+    {
+      "prNumber": 8053,
+      "category": "new",
+      "title": "Every gym now has its own page in the app: its boards, who runs it, and how to claim it.",
+      "mergedAt": "2026-11-23T22:55:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8053",
+      "body": "Gym staff can take a climber's board off their gym without deleting it, and see who added each board.\nEvery gym shows who runs it, and gym staff can claim their listing from the gym page.\nRemoving a board you follow no longer looks like deleting it. Delete now says it's for everyone, and your logged sends stay.\nCan't edit a board or gym? The screen now says who can."
+    },
+    {
+      "prNumber": 8051,
+      "category": "new",
+      "title": "Gym staff now take a climber's board off their gym's listing instead of deleting it. The climber keeps their board.",
+      "mergedAt": "2026-11-23T22:37:14Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8051",
+      "body": "A board a gym took off its listing stays off, even after the next board sync."
+    },
+    {
+      "prNumber": 8093,
+      "category": "new",
+      "title": "Climbing in German or Italian? Grades now show in Font by default. You can switch back to V-grades in settings.",
+      "mergedAt": "2026-11-23T22:20:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8093"
+    },
+    {
+      "prNumber": 8096,
+      "category": "new",
+      "title": "Climb, board and playlist pages show the official App Store or Google Play badge on your phone",
+      "mergedAt": "2026-11-23T22:20:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8096"
+    },
+    {
+      "prNumber": 8097,
+      "category": "new",
+      "title": "On your phone the header no longer repeats the app link while the page's own store badge is showing.",
+      "mergedAt": "2026-11-23T22:20:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8097"
+    },
+    {
+      "prNumber": 8068,
+      "category": "improved",
+      "title": "Gym kiosk screens match the new near-black look",
+      "mergedAt": "2026-11-23T20:57:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8068"
+    },
+    {
+      "prNumber": 8088,
+      "category": "improved",
+      "title": "Climbing in Spanish or French? Grades now show in Font by default. You can switch back to V-grades in settings.",
+      "mergedAt": "2026-11-23T19:38:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8088"
+    },
+    {
+      "prNumber": 8057,
+      "category": "fixed",
+      "title": "Browse climbs straight from each board layout.",
+      "mergedAt": "2026-11-23T16:21:40Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8057",
+      "body": "Find more climbs around your grade when shared-hold matches run out."
+    },
+    {
+      "prNumber": 8076,
+      "category": "fixed",
+      "title": "Open spray-wall climbs from beta links without hitting a missing page.",
+      "mergedAt": "2026-11-23T15:57:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8076"
+    },
+    {
+      "prNumber": 7839,
+      "category": "fixed",
+      "title": "Training-app 4x4 workouts show clearer round numbers and name your rest between rounds.",
+      "mergedAt": "2026-11-23T13:59:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7839"
+    },
+    {
+      "prNumber": 8049,
+      "category": "new",
+      "title": "Get the app straight from the App Store and Google Play badges on boardsesh.com, and scan the QR code on the home page to get it on your phone.",
+      "mergedAt": "2026-11-23T13:53:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8049"
+    },
+    {
+      "prNumber": 8050,
+      "category": "improved",
+      "title": "Find public spray walls by name, town or nearby location on the website.",
+      "mergedAt": "2026-11-23T13:51:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8050"
+    },
+    {
+      "prNumber": 7935,
+      "category": "fixed",
+      "title": "The climb on the wall now matches the other cards in Board options.",
+      "mergedAt": "2026-11-23T13:50:28Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7935"
+    },
+    {
+      "prNumber": 8041,
+      "category": "new",
+      "title": "Buttons on boardsesh.com have cleaner rounded corners.",
+      "mergedAt": "2026-11-23T13:29:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8041"
+    },
+    {
+      "prNumber": 8018,
+      "category": "fixed",
+      "title": "Browse climbs and log sends with your mouse and keyboard.",
+      "mergedAt": "2026-11-23T09:39:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8018",
+      "body": "Browser forms open within reach, without dragging to expand them."
+    },
+    {
+      "prNumber": 8017,
+      "category": "fixed",
+      "title": "Find climbing venues in the gym directory without personal home walls in the results.",
+      "mergedAt": "2026-11-23T09:22:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8017"
+    },
+    {
+      "prNumber": 7906,
+      "category": "fixed",
+      "title": "Find your board by its real layout, then find a wall.",
+      "mergedAt": "2026-11-23T09:16:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7906"
+    },
+    {
+      "prNumber": 7831,
+      "category": "fixed",
+      "title": "Choose whether each partner workout block moves on after a fall or waits until you send.",
+      "mergedAt": "2026-11-23T08:43:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7831"
+    },
+    {
+      "prNumber": 8027,
+      "category": "fixed",
+      "title": "Climb lists and climb pages on boardsesh.com no longer get stuck on \"page not found\" after a hiccup",
+      "mergedAt": "2026-11-23T08:17:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8027"
+    },
+    {
+      "prNumber": 8026,
+      "category": "new",
+      "title": "Climb pages on the website are easier to read: a darker background, bolder titles and one clear button.",
+      "mergedAt": "2026-11-23T08:17:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8026"
+    },
+    {
+      "prNumber": 8016,
+      "category": "fixed",
+      "title": "Large Tension logbook imports can finish without restarting from scratch. If a board import stops, Connected apps shows an error so you can retry.",
+      "mergedAt": "2026-11-22T21:36:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8016"
+    },
+    {
+      "prNumber": 8014,
+      "category": "improved",
+      "title": "See your Spraywall photos in the board picker on web and mobile, including walls ready for review.",
+      "mergedAt": "2026-11-22T21:03:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8014"
+    },
+    {
+      "prNumber": 8004,
+      "category": "fixed",
+      "title": "Reply to your bug reports without reloading your whole report history.",
+      "mergedAt": "2026-11-22T18:36:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8004"
+    },
+    {
+      "prNumber": 8009,
+      "category": "improved",
+      "title": "Draw holds back to back and keep progress during longer editing sessions.",
+      "mergedAt": "2026-11-22T18:35:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8009"
+    },
+    {
+      "prNumber": 8007,
+      "category": "new",
+      "title": "Clean up your gym's board list with Delete in Manage gym on the website.",
+      "mergedAt": "2026-11-22T17:39:40Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8007"
+    },
+    {
+      "prNumber": 8006,
+      "category": "improved",
+      "title": "Keep Add holds below your painting tools without shrinking the wall.",
+      "mergedAt": "2026-11-22T14:12:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8006"
+    },
+    {
+      "prNumber": 8005,
+      "category": "improved",
+      "title": "Keep your climb and hold edits safe through restarts, account changes and interrupted saves.",
+      "mergedAt": "2026-11-22T14:12:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8005"
+    },
+    {
+      "prNumber": 8002,
+      "category": "improved",
+      "title": "Add missing Spraywall holds while setting without losing your climb.",
+      "mergedAt": "2026-11-22T12:03:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8002",
+      "body": "Pick up unfinished hold edits after locking or restarting your device."
+    },
+    {
+      "prNumber": 7992,
+      "category": "fixed",
+      "title": "Board downloads recover more reliably after interrupted connections.",
+      "mergedAt": "2026-11-21T17:25:06Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7992"
+    },
     {
       "prNumber": 7991,
       "category": "new",
@@ -10252,6 +11651,189 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T08:56:04Z",
+      "sha": "c07747f69b0b3456a7e4df756107c7337e13b61d",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "2297bbd8d143a9a5c81c7eea2d109889d5953c53",
+        "ios": "ab9b5bb4f51fc657aab5d968011ff502cb799efc"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T06:42:38Z",
+      "sha": "e1beb405f8af3d88c581f7e977279d0b7c8b5e91",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "64895df183230deb4acaaa261cc06d95c02be776"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T05:56:46Z",
+      "sha": "0bae65c4314f586d4890b263a52d3be75d7a8177",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "72d57bf823fb5ecd47a9a6be37736faa06bebe0d",
+        "ios": "9da87a71d249d5818c1ed39ff815ae69867e160a"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-18T01:56:41Z",
+      "sha": "233c0378c0da5539bf164c098a7a4a72ff0047f0",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "ad63d4533ba9c5dd814b47a3aadca7e637a2cae2",
+        "ios": "f631565671988d0c5aee3a1f103c8492954ce0bb"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-16T09:06:17Z",
+      "sha": "a47573859a48aef1a8a440a5bbaec96ba9104856",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "e90bbdbe8c84604d6b687c57ca4d6873febd6f6e",
+        "ios": "1fff9d5240857aca3140829affdc4270f51a9936"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-14T09:12:56Z",
+      "sha": "c9b7614e1c80c909c959632f5374876a6667b3f7",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "ff243e3f9e837b327b31f2b1ef749969a9270e49"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-07T23:56:20Z",
+      "sha": "c83ff447f3e385053f91ad93a5698907e098f1db",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "106dfb3d202cdcb79b37e09afac48589bcce57f5",
+        "ios": "d5607914ba72a757d4311c2df614493eacfafb0c"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-07T04:50:27Z",
+      "sha": "ced55bd7a560ade0b049d6fec112203ab6d1f87f",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "7ff146a4e864d620b4141981210d8fa1d023913a",
+        "ios": "f243dd4134b6aeecc69ecc155596fe4a24d12c0e"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T20:04:03Z",
+      "sha": "9810081e9e81bb4a803e1e4c3e022b3f8ab75162",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "7df4023a078935aae7637f8032466ff6ca7d950d",
+        "ios": "ebbbfb534360aa88dc09a34e09ed9fafe5a55b8d"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-06T02:46:18Z",
+      "sha": "5c8831c6c0356cc76f15b0fcfff08a49fcffc286",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "cec5edba5bdf919ae80e7054d61c3b12de510358"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-05T22:46:30Z",
+      "sha": "f29a06b6fadd9621de223824cc1d235d1e2a9c43",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "21275165ed9f70c6c4d77f18dead91030bdcd701",
+        "ios": "f6b65f2914339f9cc57c16121e3b0781e73ba54b"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-05T15:42:21+11:00",
+      "sha": "50ff078224364f26893fa7a71a7ede26e80550ac",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "0d9a6e9eee6c32a9cfc51e9cbb8c05c939a3b44e"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-02T11:16:52+11:00",
+      "sha": "2f9a74415fe46352f9c30b63e28495729c73f38d",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "1f21bcc3e573d786c7f5c0f8de3da42e756df712"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-01T03:48:59Z",
+      "sha": "8faf8f44a0c70c35f93c909b7b3638a64da849b9",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "b86bb66e600fe2566b99f4c50c3bfdd02b0d3dc6"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-01T01:24:34Z",
+      "sha": "27ce261c370c2c66c0c64103f16aeb22cd6deae1",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "f136516511d56dce991a6bfd67d0c579adcb0e18",
+        "ios": "137b88c15bce367d3b4ecd906fce65a775b07bfa"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-11-20T12:20:15Z",

@@ -95,7 +95,9 @@ function cardFor({
     rest: { ...restingOn(currentUuid, log, paused), ...rest },
     canAdvanceQueue,
   });
-  if (!readout) throw new Error('expected a readout');
+  if (!readout) {
+    throw new Error('expected a readout');
+  }
   return resolveWorkoutRestCard({
     readout,
     nextItem: nextUuid === null ? null : item(nextUuid),
@@ -233,7 +235,9 @@ describe('resolveWorkoutRestCard', () => {
       rest: { ...restingOn('b', lastSetLog) },
       canAdvanceQueue: true,
     });
-    if (!readout) throw new Error('expected a readout');
+    if (!readout) {
+      throw new Error('expected a readout');
+    }
 
     expect(readout.phase).toBe('done');
     expect(resolveWorkoutRestCard({ readout, nextItem: null, skipAllowed: true })).toBeNull();

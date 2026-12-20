@@ -12,7 +12,9 @@ import type { ActivityFeedItem, Climb } from '@boardsesh/shared-schema';
  * uuid; the caller then leaves the card inert rather than opening an empty board.
  */
 export function newClimbToClimb(item: ActivityFeedItem): Climb | null {
-  if (!item.frames || !item.climbUuid) return null;
+  if (!item.frames || !item.climbUuid) {
+    return null;
+  }
   return {
     uuid: item.climbUuid,
     // `||`, not `??`: a legacy import can carry an empty name, and a blank

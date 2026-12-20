@@ -10,6 +10,7 @@ export const WEBSITE_JOURNEY_EVENTS = {
   NavLinkClicked: 'Nav Link Clicked',
   GymClaimPathClicked: 'Gym Claim Path Clicked',
   PartnerContactClicked: 'Partner Contact Clicked',
+  BuildPlansPathClicked: 'Build Plans Path Clicked',
 } as const;
 
 export const WEBSITE_JOURNEY_PLACEMENTS = [
@@ -36,6 +37,12 @@ export const WEBSITE_JOURNEY_PLACEMENTS = [
   'gyms-directory',
   'help',
   'run-a-wall',
+  'compare-hub',
+  'compare-kilter',
+  'compare-aurora',
+  'compare-moonboard',
+  'compare-woods',
+  'compare-spray',
 ] as const;
 
 export type WebsiteJourneyPlacement = (typeof WEBSITE_JOURNEY_PLACEMENTS)[number];
@@ -45,6 +52,7 @@ export type WebsiteNavArea = 'header' | 'header-menu' | 'footer';
 export type WebsiteNavTarget =
   | '/'
   | '/boards'
+  | '/apps'
   | '/spraywalls'
   | '/run-a-wall'
   | '/for-gyms'
@@ -111,4 +119,13 @@ export function partnerContactClicked(
   placement: 'home' | 'for-gyms',
 ): WebsiteJourneyEvent {
   return { name: WEBSITE_JOURNEY_EVENTS.PartnerContactClicked, properties: { type, placement } };
+}
+
+/**
+ * A click toward the free build-plan generator at /build-plans. The page's own
+ * `Build Plans Page Viewed` (cnc-funnel.ts) is the arrival; this is only the
+ * click that should lead to it.
+ */
+export function buildPlansPathClicked(placement: 'home'): WebsiteJourneyEvent {
+  return { name: WEBSITE_JOURNEY_EVENTS.BuildPlansPathClicked, properties: { placement } };
 }

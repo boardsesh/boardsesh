@@ -1,3 +1,5 @@
+import { toBoardName } from '@boardsesh/board-config';
+import { projectSessionBoardPath } from '../../../services/board-session-privacy';
 import { redactQueueEvents } from '../../../services/privacy-queue-events';
 import { canAccessResource } from '../../../services/privacy';
 import type {
@@ -14,7 +16,9 @@ import { SessionIdSchema, LatitudeSchema, LongitudeSchema, RadiusMetersSchema } 
 import { generateSessionHealthExport, generateSessionSummary } from './session-summary';
 import { getDistributedState } from '../../../services/distributed-state';
 import { buildSessionPayload } from './helpers';
-import { dbRead } from '../../../db/client';
+import { db } from '../../../db/client';
+import { parseSessionBoardPath } from '../../../services/session-board';
+import { sprayLayoutIsReadableWithCapability } from '../climbs/spray-read-access';
 import { sessions } from '../../../db/schema';
 
 export const sessionQueries = {
@@ -25,7 +29,9 @@ export const sessionQueries = {
   session: async (_: unknown, { sessionId }: { sessionId: string }, ctx: ConnectionContext) => {
     // Validate session ID
     validateInput(SessionIdSchema, sessionId, 'sessionId');
-    if (!(await canAccessResource('session', sessionId, ctx.userId))) return null;
+    if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+      return null;
+    }
 
     // Dormant-session short circuit runs first, before any membership check:
     // an empty live roster means null regardless of who's asking. Mobile
@@ -35,7 +41,9 @@ export const sessionQueries = {
     // Fetch users explicitly so we can early-return without paying for the
     // remaining lookups, then hand the pre-resolved list to the helper.
     const users = await roomManager.getSessionUsers(sessionId);
-    if (users.length === 0) return null;
+    if (users.length === 0) {
+      return null;
+    }
 
     // Real gate: members get the current full payload (queue, leader flag,
     // board serial). Everyone else — including a stranger who only has the
@@ -164,7 +172,9 @@ export const sessionQueries = {
   sessionSummary: async (_: unknown, { sessionId }: { sessionId: string }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     validateInput(SessionIdSchema, sessionId, 'sessionId');
-    if (!(await canAccessResource('session', sessionId, ctx.userId))) return null;
+    if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+      return null;
+    }
     return generateSessionSummary(sessionId, ctx.userId ?? null);
   },
 
@@ -179,8 +189,43 @@ export const sessionQueries = {
   ): Promise<SessionHealthExport | null> => {
     requireAuthenticated(ctx);
     validateInput(SessionIdSchema, sessionId, 'sessionId');
-    if (!ctx.userId) throw new Error('Authentication required to perform this operation');
+    if (!ctx.userId) {
+      throw new Error('Authentication required to perform this operation');
+    }
     return generateSessionHealthExport(sessionId, ctx.userId);
+  },
+
+  /** Read the authorized board geometry without joining or consulting live presence. */
+  sessionRestoreBoardPath: async (_: unknown, { sessionId }: { sessionId: string }, ctx: ConnectionContext) => {
+    // The lifecycle status stays public for compatibility. The board belongs
+    // to an authenticated restore operation and retains normal session access.
+    requireAuthenticated(ctx);
+    if (!ctx.userId) {
+      return null;
+    }
+    validateInput(SessionIdSchema, sessionId, 'sessionId');
+    if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+      return null;
+    }
+    const session = await roomManager.getSessionById(sessionId);
+    if (!session?.boardPath) {
+      return null;
+    }
+    const boardPath = await projectSessionBoardPath(session.boardPath, ctx.userId, { geometryOnly: true });
+    const { config } = parseSessionBoardPath(boardPath);
+    if (!config || !toBoardName(config.boardType)) {
+      return null;
+    }
+
+    // A spray layout identifies one wall. Holding the session link alone does
+    // not grant access to that wall, including when its path was a saved slug.
+    if (
+      config.boardType === 'spray' &&
+      !(await sprayLayoutIsReadableWithCapability(config.boardType, config.layoutId, ctx.userId, undefined, db))
+    ) {
+      return null;
+    }
+    return boardPath;
   },
 
   /**
@@ -192,16 +237,22 @@ export const sessionQueries = {
    * (#2683). No auth: it exposes only existence + ended-state, and auth may not
    * be restored yet at cold start. Returns the bare SessionStatus enum; null
    * means no such session.
+   *
+   * Reads the primary: mobile checks this before every join, including the one
+   * straight after createSession, and treats null as ended. A replica that has
+   * not replayed the new row yet would end the session it just started.
    */
   sessionStatus: async (_: unknown, { sessionId }: { sessionId: string }): Promise<SessionStatus | null> => {
     validateInput(SessionIdSchema, sessionId, 'sessionId');
-    const rows = await dbRead
+    const rows = await db
       .select({ status: sessions.status, endedAt: sessions.endedAt })
       .from(sessions)
       .where(eq(sessions.id, sessionId))
       .limit(1);
     const row = rows[0];
-    if (!row) return null;
+    if (!row) {
+      return null;
+    }
     // Ended-ness is the only durable signal. endedAt is ORed in as insurance
     // against a skewed row (endSession and the inactivity sweep set status and
     // endedAt together, so it can only diverge via manual edits). Everything

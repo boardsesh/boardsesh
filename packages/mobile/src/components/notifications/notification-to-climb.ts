@@ -22,7 +22,9 @@ import { isNoMatch, type Climb, type GroupedNotification } from '@boardsesh/shar
  */
 export function notificationToClimb(notification: GroupedNotification, angle: number): Climb | null {
   const { climbUuid, climbFrames } = notification;
-  if (!climbUuid || !climbFrames) return null;
+  if (!climbUuid || !climbFrames) {
+    return null;
+  }
 
   return {
     uuid: climbUuid,

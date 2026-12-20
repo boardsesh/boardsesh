@@ -1,7 +1,7 @@
 import { ClimbFilterSheetContent } from './ClimbFilterSheetContent';
 import { useCallback, useMemo, useRef, useState, useEffect, type ComponentRef, type SetStateAction } from 'react';
 import { Platform, View, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { BottomSheetModal, BottomSheetScrollView } from '@expo/ui/community/bottom-sheet';
+import { BottomSheetModal, BottomSheetScrollView } from './sheet-presentation';
 import { useWindowBottomInset } from '../hooks/use-window-bottom-inset';
 import { useSheetSubRoute } from '../hooks/use-sheet-sub-route';
 import { useSheetKeyboardInset } from './sheet-keyboard-inset';
@@ -32,6 +32,8 @@ import {
   type ProgressFilter,
   type ClimbTypeFilter,
 } from '@boardsesh/climb-filters';
+import { FilterLayerOverlapSection } from './filter-sheet/FilterLayerOverlapSection';
+import { buildClimbRuleFilterControl } from './filter-sheet/climb-rule-filter-control';
 import { SheetTopBar } from './SheetTopBar';
 import { ClimbFilterForm } from './ClimbFilterForm';
 import { ClimbFilterSurface } from './ClimbFilterSurface';
@@ -63,7 +65,8 @@ import { selectByVariant } from '../theme/variants';
 import { useGrades, useSearchClimbsCount } from '../lib/graphql/hooks';
 import type { BoardName, HoldsFilter } from '@boardsesh/shared-schema';
 import { getTallWideScope } from '@boardsesh/board-constants';
-import { getBoardCapabilities } from '@boardsesh/board-config';
+import { getBoardCapabilities, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
+import { isLayerOverlapFilter, type OccupiedPlacementIndex, type BoardOverlapFilter } from '@boardsesh/board-layers';
 import { buildFilterLabels, formatSettersLabel, progressFilterLabel } from '../lib/filter-labels';
 import { parseSetIdsParam, prewarmCreateBoardHolds } from '../lib/create-board-holds';
 import { subscribeToHoldsFilterSelection } from '../lib/hold-filter-handoff';
@@ -80,6 +83,7 @@ import { spacing } from '../theme/tokens';
 import { GradeRangeRail } from './grade';
 import type { ClimbFilters } from '../lib/climb-filter-types';
 import { DEFAULT_FILTERS, statusForAuth } from '../lib/climb-filter-types';
+import { boardGeometryKey } from '../lib/climb-filter-session-reducer';
 import { NO_LOCKED_DIMENSIONS, withLockedDimensions, type LockedDimensions } from '../lib/dimension-chips';
 
 export type { ClimbFilters };
@@ -107,6 +111,8 @@ export type ClimbFilterSheetSections = {
   liked?: boolean;
   following?: boolean;
   beta?: boolean;
+  /** Rules (footless, no matching...). A playlist hides it: its view has no rule filter. */
+  rules?: boolean;
 };
 
 /**
@@ -200,6 +206,7 @@ const ALL_SECTIONS: Required<ClimbFilterSheetSections> = {
   liked: true,
   following: true,
   beta: true,
+  rules: true,
 };
 const NO_RECENT_FILTERS: readonly RecentFilter[] = [];
 
@@ -262,6 +269,8 @@ export type ClimbFilterSheetProps = {
   namePlaceholder?: string;
   /** Where the picker rows push (see ClimbFilterSheetPickers). Defaults to the Climbs list's. */
   pickers?: ClimbFilterSheetPickers;
+  /** Sanitized live board-layer geometry. Unknown geometry disables overlap filtering. */
+  occupiedPlacements?: OccupiedPlacementIndex;
 };
 
 // The status enum is still driven from the sheet — "My drafts" (Your progress
@@ -278,10 +287,12 @@ export type ClimbFilterSheetProps = {
 // status into one control. undefined = Any; 2 = Established (≥2 ascents). The
 // leading "Unrepeated" bucket (status='projects') is rendered separately.
 
-// A presentation belongs to one board and angle. Late native closes and
-// sub-picker results must not affect a search that replaced that scope.
+// A presentation belongs to one board. Late native closes and sub-picker
+// results must not affect a search that replaced that scope. The angle is left
+// out: an angle change keeps the search, so an open sheet keeps working (the
+// screens that want a fresh sheet per angle remount it through their own key).
 function boardKeyOf(config: BoardSearchConfig | null): string | null {
-  return config ? `${config.boardName}|${config.layoutId}|${config.sizeId}|${config.setIds}|${config.angle}` : null;
+  return config ? boardGeometryKey(config) : null;
 }
 
 export function hasActiveFilters(filters: ClimbFilters): boolean {
@@ -311,6 +322,7 @@ export function ClimbFilterSheet({
   gradeBoardName,
   namePlaceholder,
   pickers = CLIMBS_LIST_PICKERS,
+  occupiedPlacements,
 }: ClimbFilterSheetProps) {
   const { t } = useTranslation('climbs');
   const { t: tCommon } = useTranslation('common');
@@ -393,7 +405,9 @@ export function ClimbFilterSheet({
   // search, the list's name token) — but ignore a trim-only difference, so a
   // mid-typing space isn't yanked out from under the cursor.
   useEffect(() => {
-    if (!visibleSearchTextNeedsSync(nameDraftRef.current, searchName ?? '')) return;
+    if (!visibleSearchTextNeedsSync(nameDraftRef.current, searchName ?? '')) {
+      return;
+    }
     setNameDraft(searchName ?? '');
   }, [searchName]);
   const router = useRouter();
@@ -442,13 +456,17 @@ export function ClimbFilterSheet({
   // Never while suspended: a keyboard on the pushed picker route (the setters
   // search) would otherwise present this hidden sheet over that route.
   const raiseToKeyboardDetent = useCallback(() => {
-    if (isAwaitingReturn() || closingRef.current) return;
+    if (isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     if (Platform.OS === 'android') {
       sheetRef.current?.expand();
       return;
     }
     const next = keyboardDetentIndex(activeIndexRef.current, detentSnapPoints.length - 1);
-    if (next != null) sheetRef.current?.snapToIndex(next);
+    if (next != null) {
+      sheetRef.current?.snapToIndex(next);
+    }
   }, [detentSnapPoints.length, isAwaitingReturn]);
   const {
     keyboardOverlap,
@@ -460,7 +478,9 @@ export function ClimbFilterSheet({
   // A detent change while the keyboard is up moves the column without a layout
   // event once the native animation ends.
   useEffect(() => {
-    if (nativeForm) measureAfterDetentChange();
+    if (nativeForm) {
+      measureAfterDetentChange();
+    }
   }, [nativeForm, activeIndex, measureAfterDetentChange]);
   // Dev-only observers for #3922 — they feed a log line, never layout. This is
   // the sheet #3776 was reported against, so it is the one to capture on an SE 3.
@@ -486,6 +506,7 @@ export function ClimbFilterSheet({
   // There the list keeps to the browsed angle unless the climber asks for the
   // rest; elsewhere a climb is not tied to one angle, so there is nothing to widen.
   const showOtherAnglesControl = shownSections.otherAngles && getBoardCapabilities(boardName).angleBoundClimbs;
+  const supportsLayerOverlap = supportsLayerOverlapFiltering(boardName);
 
   // Matching count for the committed selections.
   // Debounced so rapid chip/toggle taps — and now keystrokes in the name field —
@@ -513,14 +534,17 @@ export function ClimbFilterSheet({
   // Built with the same helper the setters route uses for its own count, so both
   // screens share one React Query key for the same picks.
   const previewInput = useMemo(() => {
-    if (!boardConfig) return null;
+    if (!boardConfig) {
+      return null;
+    }
     return buildCountPreviewInput(
       debouncedEdits.filters,
       debouncedEdits.boardFilters,
       boardConfig,
       debouncedEdits.name,
+      occupiedPlacements,
     );
-  }, [boardConfig, debouncedEdits]);
+  }, [boardConfig, debouncedEdits, occupiedPlacements]);
   // A list with its own live count turns the catalogue count off: it would
   // count the Climbs catalogue, not the list.
   const { data: catalogueCount } = useSearchClimbsCount(
@@ -588,8 +612,12 @@ export function ClimbFilterSheet({
 
   const popularityLabel = useCallback(
     (bucket: number | undefined): string => {
-      if (bucket === undefined) return t('mobile.filter.anyAscents');
-      if (bucket === 2) return t('mobile.filter.established2plus');
+      if (bucket === undefined) {
+        return t('mobile.filter.anyAscents');
+      }
+      if (bucket === 2) {
+        return t('mobile.filter.established2plus');
+      }
       return `${formatMinAscentsFilterCount(bucket)}+`;
     },
     [t],
@@ -597,7 +625,9 @@ export function ClimbFilterSheet({
 
   const publishSelection = useCallback(
     (filters: ClimbFilters, boardFilters: ClimbBoardFilterState) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       const { isAuthenticated: authenticated, lockedDimensions: locked } = normalizationRef.current;
       const nextFilters = withLockedDimensions(statusForAuth(normalizeRetiredFilters(filters), authenticated), locked);
       selectedFiltersRef.current = nextFilters;
@@ -636,7 +666,9 @@ export function ClimbFilterSheet({
   // name is independent of the filter selection, see `nameDraft` above).
   const handleNameTextChange = useCallback(
     (text: string) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       nameDraftRef.current = text;
       setNameDraft(text);
       onNameChange(text);
@@ -648,7 +680,9 @@ export function ClimbFilterSheet({
   // clears the field's own display state and asks the parent to clear the
   // committed name.
   const handleClearNameField = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     nameDraftRef.current = '';
     setNameDraft('');
     onClearName();
@@ -770,13 +804,17 @@ export function ClimbFilterSheet({
   // All selections are committed already. Closing only waits for the native
   // animation before releasing the parent, and can never discard a last edit.
   const handleClose = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) return;
+    if (!isCurrentPresentation() || closingRef.current || isAwaitingReturn()) {
+      return;
+    }
     closingRef.current = true;
     sheetRef.current?.dismiss();
   }, [isCurrentPresentation, isAwaitingReturn]);
 
   const handleSheetDismiss = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || suspended) {
+      return;
+    }
     dismissedRef.current = true;
     closingRef.current = true;
     onDismissRef.current();
@@ -796,14 +834,18 @@ export function ClimbFilterSheet({
   const managedOnChange = managed.onChange;
   const handleSheetChange = useCallback(
     (index: number) => {
-      if (index >= 0) setActiveIndex(index);
+      if (index >= 0) {
+        setActiveIndex(index);
+      }
       managedOnChange(index);
     },
     [managedOnChange],
   );
 
   const handleReset = useCallback(() => {
-    if (!isCurrentPresentation() || closingRef.current) return;
+    if (!isCurrentPresentation() || closingRef.current) {
+      return;
+    }
     hapticSelection();
     const resetList = onResetRef.current;
     if (resetList) {
@@ -825,7 +867,9 @@ export function ClimbFilterSheet({
   // Prewarming is an idempotent cache warm, so a re-run on boardConfig churn is
   // harmless. (Replaces the old expand-triggered PREWARM_..._AFTER_REFINE path.)
   useEffect(() => {
-    if (!boardConfig || !showsPickerRows) return;
+    if (!boardConfig || !showsPickerRows) {
+      return;
+    }
     prewarmCreateBoardHolds({
       boardName: boardConfig.boardName as BoardName,
       layoutId: boardConfig.layoutId,
@@ -839,17 +883,23 @@ export function ClimbFilterSheet({
   // without unmounting (see useSheetSubRoute).
   const openPicker = useCallback(
     async (push: () => void) => {
-      if (pickerOpeningRef.current || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+      if (pickerOpeningRef.current || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+        return;
+      }
       pickerOpeningRef.current = true;
       try {
         if (Platform.OS === 'android') {
           androidScrollRef.current = await androidSurfaceRef.current?.captureScrollPosition();
         }
-        if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+        if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+          return;
+        }
         beginSubPickerSuspend();
         push();
       } catch (error: unknown) {
-        if (__DEV__) console.warn('[filters] picker snapshot unavailable', error);
+        if (__DEV__) {
+          console.warn('[filters] picker snapshot unavailable', error);
+        }
       } finally {
         pickerOpeningRef.current = false;
       }
@@ -858,7 +908,9 @@ export function ClimbFilterSheet({
   );
 
   const openSetters = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     const selectedSetters = JSON.stringify(selectedFiltersRef.current.setter ?? []);
     if (setterList) {
       void openPicker(() =>
@@ -871,8 +923,12 @@ export function ClimbFilterSheet({
     }
     // Discover's setters picker lists one list's setters; with no list there
     // is nothing for it to show, and the catalogue picker lives in Climbs.
-    if (pickers.stack === 'discover') return;
-    if (!boardConfig) return;
+    if (pickers.stack === 'discover') {
+      return;
+    }
+    if (!boardConfig) {
+      return;
+    }
     void openPicker(() =>
       router.push({
         pathname: pickerPaths.setters,
@@ -912,7 +968,9 @@ export function ClimbFilterSheet({
   ]);
 
   const openHoldFilter = useCallback(() => {
-    if (!boardConfig || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!boardConfig || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     void openPicker(() =>
       router.push({
         pathname: pickerPaths.holds,
@@ -951,7 +1009,9 @@ export function ClimbFilterSheet({
   ]);
 
   const openZoneFilter = useCallback(() => {
-    if (!boardConfig || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!boardConfig || !isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     void openPicker(() =>
       router.push({
         pathname: pickerPaths.zone,
@@ -974,7 +1034,9 @@ export function ClimbFilterSheet({
   // device-wide store, so nothing is handed back: the sheet re-presents and the
   // chip row follows the store.
   const openQuickFilters = useCallback(() => {
-    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) return;
+    if (!isCurrentPresentation() || isAwaitingReturn() || closingRef.current) {
+      return;
+    }
     void openPicker(() => router.push(pickerPaths.quickFilters));
   }, [openPicker, isAwaitingReturn, isCurrentPresentation, router, pickerPaths]);
 
@@ -985,7 +1047,9 @@ export function ClimbFilterSheet({
 
   const handleSelectedSettersChange = useCallback(
     (selectedSetters: string[], options: SetterFilterHandoffOptions) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       flushPreviewRef.current = true;
       const setter = selectedSetters.length > 0 ? selectedSetters : undefined;
       updateFilters((previous) => ({ ...previous, setter }));
@@ -1004,7 +1068,9 @@ export function ClimbFilterSheet({
 
   const handleHoldsFilterChange = useCallback(
     (holdsFilter: HoldsFilter) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       flushPreviewRef.current = true;
       updateBoardFilters((previous) => ({
         ...previous,
@@ -1016,7 +1082,9 @@ export function ClimbFilterSheet({
 
   const handleZoneFilterChange = useCallback(
     (selection: ZoneFilterSelection) => {
-      if (!isCurrentPresentation() || closingRef.current) return;
+      if (!isCurrentPresentation() || closingRef.current) {
+        return;
+      }
       flushPreviewRef.current = true;
       updateBoardFilters((previous) => {
         const nextBoardFilters: ClimbBoardFilterState = {
@@ -1034,13 +1102,25 @@ export function ClimbFilterSheet({
     [isCurrentPresentation, updateBoardFilters],
   );
 
+  const handleOverlapChange = useCallback(
+    (overlapFilter: BoardOverlapFilter) => {
+      updateBoardFilters((previous) => ({
+        ...previous,
+        quantumOverlap: overlapFilter === 'off' ? undefined : overlapFilter,
+      }));
+    },
+    [updateBoardFilters],
+  );
+
   // The setter / hold / zone sub-pickers are pushed routes; each hands its result
   // back through these handoffs when it pops (focus-cleanup), committing the
   // picks immediately. The setters route can also ask to return to the list.
   // Kept subscribed while the sheet is suspended so results still arrive with
   // the route on top. Only results addressed to this sheet's id arrive.
   useEffect(() => {
-    if (!showsPickerRows) return;
+    if (!showsPickerRows) {
+      return;
+    }
     const unsubscribeSetters = subscribeToSetterFilterSelection(handoffId, handleSelectedSettersChange);
     const unsubscribeHolds = subscribeToHoldsFilterSelection(handoffId, handleHoldsFilterChange);
     const unsubscribeZone = subscribeToZoneFilterSelection(handoffId, handleZoneFilterChange);
@@ -1053,6 +1133,25 @@ export function ClimbFilterSheet({
 
   const holdFilterCount = countFilteredHolds(selectedBoardFilters.holdsFilter);
   const zoneActive = selectedBoardFilters.zoneBox != null;
+  // Keyed on the rule selection, so the memo'd Rules section skips other filters' re-renders.
+  const { climbRules } = selectedFilters;
+  const ruleFilter = useMemo(
+    () => buildClimbRuleFilterControl({ show: shownSections.rules, boardName, climbRules, t, updateFilters }),
+    [shownSections.rules, boardName, climbRules, t, updateFilters],
+  );
+  const occupiedGeometryAvailable = occupiedPlacements?.geometryKnown === true;
+  const overlapOptions = useMemo(
+    () => [
+      { key: 'off' as const, label: t('mobile.filter.layerOverlap.off') },
+      { key: 'none' as const, label: t('mobile.filter.layerOverlap.none') },
+      { key: 'at_most_one' as const, label: t('mobile.filter.layerOverlap.atMostOne') },
+    ],
+    [t],
+  );
+  const disabledOverlapKeys = useMemo<ReadonlySet<BoardOverlapFilter>>(
+    () => (occupiedGeometryAvailable ? new Set() : new Set(['none', 'at_most_one'])),
+    [occupiedGeometryAvailable],
+  );
 
   // Value-based chip handlers, stable across renders, so the memoised chips only
   // re-render when their own selected state flips.
@@ -1069,13 +1168,22 @@ export function ClimbFilterSheet({
   const { isPinned: isClimbPinned, togglePin: toggleClimbPin } = usePinnedChips();
   const pinToggles = useMemo(() => {
     const toggles = new Map<FilterChipKind, () => void>();
-    if (pins) for (const kind of pins.pinnable) toggles.set(kind, () => pins.togglePin(kind));
-    else for (const kind of PINNABLE_CHIP_KINDS) toggles.set(kind, () => toggleClimbPin(kind));
+    if (pins) {
+      for (const kind of pins.pinnable) {
+        toggles.set(kind, () => pins.togglePin(kind));
+      }
+    } else {
+      for (const kind of PINNABLE_CHIP_KINDS) {
+        toggles.set(kind, () => toggleClimbPin(kind));
+      }
+    }
     return toggles;
   }, [pins, toggleClimbPin]);
   const pinProps = (kind: FilterChipKind) => {
     const onTogglePin = pinToggles.get(kind);
-    if (!onTogglePin) return {};
+    if (!onTogglePin) {
+      return {};
+    }
     const pinned = pins ? pins.isPinned(kind) : isValidChipKind(kind) && isClimbPinned(kind);
     return { pinned, onTogglePin };
   };
@@ -1085,7 +1193,9 @@ export function ClimbFilterSheet({
   // re-renders when its own current state flips.
   const handleSelectRecent = useCallback(
     (id: string) => {
-      if (onApplyRecent) applyRecentFilterById(recentFilters, id, onApplyRecent);
+      if (onApplyRecent) {
+        applyRecentFilterById(recentFilters, id, onApplyRecent);
+      }
     },
     [recentFilters, onApplyRecent],
   );
@@ -1117,6 +1227,30 @@ export function ClimbFilterSheet({
   const formModel = nativeForm
     ? buildClimbFilterFormModel({
         t,
+        layerOverlap: supportsLayerOverlap
+          ? {
+              key: 'layerOverlap',
+              title: t('mobile.filter.layerOverlap.label'),
+              footer: occupiedGeometryAvailable
+                ? t('mobile.filter.layerOverlap.description')
+                : t('mobile.filter.layerOverlap.unavailable'),
+              rows: [
+                {
+                  kind: 'segmented',
+                  key: 'layerOverlap',
+                  label: t('mobile.filter.layerOverlap.label'),
+                  options: overlapOptions,
+                  selectedKey: selectedBoardFilters.quantumOverlap ?? 'off',
+                  disabledKeys: disabledOverlapKeys,
+                  onSelect: (key) => {
+                    if (isLayerOverlapFilter(key)) {
+                      handleOverlapChange(key);
+                    }
+                  },
+                },
+              ],
+            }
+          : undefined,
         filters: selectedFilters,
         isAuthenticated,
         name: {
@@ -1187,6 +1321,7 @@ export function ClimbFilterSheet({
         showFollowing: isAuthenticated && shownSections.following,
         showBeta: shownSections.beta,
         boardFit: boardFit ?? null,
+        rules: ruleFilter,
         pickers: {
           setters: {
             show: shownSections.setters,
@@ -1268,6 +1403,7 @@ export function ClimbFilterSheet({
 
   return (
     <BottomSheetModal
+      surfaceSize="list"
       key={presentEpoch}
       ref={sheetRef}
       index={0}
@@ -1317,6 +1453,17 @@ export function ClimbFilterSheet({
         ) : (
           <ClimbFilterSheetContent
             subRoute={subRoute}
+            layerOverlapControl={
+              supportsLayerOverlap ? (
+                <FilterLayerOverlapSection
+                  geometryAvailable={occupiedGeometryAvailable}
+                  options={overlapOptions}
+                  selected={selectedBoardFilters.quantumOverlap ?? 'off'}
+                  disabledKeys={disabledOverlapKeys}
+                  onSelect={handleOverlapChange}
+                />
+              ) : undefined
+            }
             scrollContentStyle={scrollContentStyle}
             nameDraft={nameDraft}
             handleNameTextChange={handleNameTextChange}
@@ -1376,6 +1523,7 @@ export function ClimbFilterSheet({
             handleReshuffle={handleReshuffle}
             sortOrderOptions={sortOrderOptions}
             handleSortOrderChange={handleSortOrderChange}
+            ruleFilter={ruleFilter}
           />
         )}
       </View>
@@ -1390,11 +1538,5 @@ const styles = StyleSheet.create({
     width: 36,
     height: 5,
     borderRadius: 3,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  followingSection: {
-    marginTop: spacing[4],
   },
 });

@@ -62,6 +62,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: cryptoMock.randomUUID }));
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@tanstack/react-query', () => ({
+  onlineManager: { isOnline: () => true, subscribe: () => () => {} },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 // Partial: the controller now reads @boardsesh/board-config too, which imports
@@ -71,7 +72,8 @@ vi.mock('@boardsesh/shared-schema', async (importOriginal) => ({
   isNoMatchClimb: () => false,
   withNoMatch: (description: string) => description,
 }));
-vi.mock('@boardsesh/create-climb-react', () => ({
+vi.mock('@boardsesh/create-climb-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/create-climb-react')>()),
   useCreateClimb: () => createClimb,
   computeCanUpdate: (savedClimb: unknown) => savedClimb != null,
   computeEditLocked: () => false,
@@ -103,6 +105,10 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../providers/bluetooth-provider', () => ({
   useOptionalBluetoothContext: () => null,
+}));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => null,
+  useOptionalQuantumBluetoothActions: () => null,
 }));
 vi.mock('../../../providers/toast-provider', () => ({
   useToast: () => ({ showToast: toast.showToast }),
@@ -157,8 +163,9 @@ beforeEach(() => {
 });
 
 describe('useCreateClimbScreen working-angle change', () => {
-  it('detaches the saved climb + mints a fresh preview uuid so Set Active tracks the new angle', async () => {
+  it('keeps the saved climb linked across an angle change and moves that row to the new angle', async () => {
     board.saveClimb.mockResolvedValue({ uuid: 'saved-25', createdAt: null, publishedAt: null, isDraft: true });
+    board.updateClimb.mockResolvedValue({ uuid: 'saved-25', createdAt: null, publishedAt: null, isDraft: true });
 
     const { result, rerender } = renderHook(
       (props: { board: ReturnType<typeof boardAt> }) => useCreateClimbScreen(props),
@@ -167,12 +174,7 @@ describe('useCreateClimbScreen working-angle change', () => {
       },
     );
 
-    // Before any save, Set Active uses the WIP preview uuid stamped at 25°.
-    act(() => result.current.handleSetActive());
-    const initialPreview = lastSetActive();
-    expect(initialPreview.angle).toBe(25);
-
-    // Save at 25° → Set Active now rides the saved server row.
+    // Save at 25° → Set Active rides the saved server row.
     act(() => result.current.setName('Slab Project'));
     await act(async () => {
       await result.current.handleSave();
@@ -180,23 +182,19 @@ describe('useCreateClimbScreen working-angle change', () => {
     act(() => result.current.handleSetActive());
     expect(lastSetActive().uuid).toBe('saved-25');
 
-    // Switch the working angle to 40°.
+    // A session sync (or the climber) moves the working angle to 40°.
     rerender({ board: boardAt(40) });
 
-    // Set Active must no longer masquerade as the 25° server climb: fresh uuid
-    // (neither the saved row nor the stale pre-save preview) and the new angle.
+    // Still the same climb, now at the new angle.
     act(() => result.current.handleSetActive());
-    const afterChange = lastSetActive();
-    expect(afterChange.uuid).not.toBe('saved-25');
-    expect(afterChange.uuid).not.toBe(initialPreview.uuid);
-    expect(afterChange.angle).toBe(40);
-    // A save after the angle change creates a NEW climb (no update of the 25° row).
-    board.saveClimb.mockResolvedValue({ uuid: 'saved-40', createdAt: null, publishedAt: null, isDraft: true });
+    expect(lastSetActive()).toMatchObject({ uuid: 'saved-25', angle: 40 });
+
+    // The next save moves the row: no second draft of the same climb.
     await act(async () => {
       await result.current.handleSave();
     });
-    expect(board.saveClimb).toHaveBeenCalledTimes(2);
-    expect(board.updateClimb).not.toHaveBeenCalled();
+    expect(board.saveClimb).toHaveBeenCalledTimes(1);
+    expect(board.updateClimb).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'saved-25', angle: 40 }));
   });
 
   it('clears a stale duplicate banner when the angle changes', async () => {

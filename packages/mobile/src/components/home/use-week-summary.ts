@@ -18,7 +18,9 @@ export function useWeekSummary(enabled: boolean): WeekSummary<ActivityTick> | un
   // midnight on Sunday turns the card over.
   const todayKey = dayjs(nowMs()).format('YYYY-MM-DD');
   return useMemo(() => {
-    if (!ticks) return undefined;
+    if (!ticks) {
+      return undefined;
+    }
     return buildWeekSummary(ticks, {
       today: dayjs(todayKey).hour(12),
       gradeLabel: (difficulty, boardType) => formatGradeByDifficultyId(difficulty, boardType),

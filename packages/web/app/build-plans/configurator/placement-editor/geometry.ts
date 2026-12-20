@@ -128,7 +128,9 @@ export function normaliseRotationDeg(degrees: number): number {
 
 /** Round to the placement grid. Exported because the reducer snaps every drag through it. */
 export function snapToGrid(value: number, stepMm: number = PLACEMENT_GRID_MM): number {
-  if (!Number.isFinite(value) || stepMm <= 0) return value;
+  if (!Number.isFinite(value) || stepMm <= 0) {
+    return value;
+  }
   return Math.round(value / stepMm) * stepMm;
 }
 
@@ -194,9 +196,13 @@ function pointInPolygon(point: PointMm, polygon: readonly PointMm[]): boolean {
     const current = polygon[index];
     const last = polygon[previous];
     const straddles = current.yMm > point.yMm !== last.yMm > point.yMm;
-    if (!straddles) continue;
+    if (!straddles) {
+      continue;
+    }
     const crossingX = ((last.xMm - current.xMm) * (point.yMm - current.yMm)) / (last.yMm - current.yMm) + current.xMm;
-    if (point.xMm < crossingX) inside = !inside;
+    if (point.xMm < crossingX) {
+      inside = !inside;
+    }
   }
   return inside;
 }
@@ -205,7 +211,9 @@ function distanceToSegment(point: PointMm, start: PointMm, end: PointMm): number
   const spanX = end.xMm - start.xMm;
   const spanY = end.yMm - start.yMm;
   const lengthSquared = spanX * spanX + spanY * spanY;
-  if (lengthSquared === 0) return Math.hypot(point.xMm - start.xMm, point.yMm - start.yMm);
+  if (lengthSquared === 0) {
+    return Math.hypot(point.xMm - start.xMm, point.yMm - start.yMm);
+  }
   const along = Math.max(
     0,
     Math.min(1, ((point.xMm - start.xMm) * spanX + (point.yMm - start.yMm) * spanY) / lengthSquared),
@@ -220,12 +228,18 @@ function distanceToSegment(point: PointMm, start: PointMm, end: PointMm): number
  * polygon) or it sits just outside it but closer than its keep-out radius.
  */
 export function circleIntersectsPolygon(centre: PointMm, radiusMm: number, polygon: readonly PointMm[]): boolean {
-  if (polygon.length === 0) return false;
-  if (pointInPolygon(centre, polygon)) return true;
+  if (polygon.length === 0) {
+    return false;
+  }
+  if (pointInPolygon(centre, polygon)) {
+    return true;
+  }
   for (let index = 0; index < polygon.length; index += 1) {
     const start = polygon[index];
     const end = polygon[(index + 1) % polygon.length];
-    if (distanceToSegment(centre, start, end) <= radiusMm) return true;
+    if (distanceToSegment(centre, start, end) <= radiusMm) {
+      return true;
+    }
   }
   return false;
 }
@@ -256,20 +270,26 @@ function seamEnds(line: SeamLineMm): [PointMm, PointMm] {
  * lands exactly on the line is `crosses_seam` to the generator too.
  */
 export function polygonCrossesLine(polygon: readonly PointMm[], line: SeamLineMm): boolean {
-  if (polygon.length === 0) return false;
+  if (polygon.length === 0) {
+    return false;
+  }
 
   const [seamStart, seamEnd] = seamEnds(line);
   for (let index = 0; index < polygon.length; index += 1) {
     const edgeStart = polygon[index];
     const edgeEnd = polygon[(index + 1) % polygon.length];
-    if (segmentIntersectsSegment(edgeStart, edgeEnd, seamStart, seamEnd)) return true;
+    if (segmentIntersectsSegment(edgeStart, edgeEnd, seamStart, seamEnd)) {
+      return true;
+    }
   }
 
   const across = polygon.map((point) => (line.kind === 'vertical' ? point.xMm : point.yMm));
   const along = polygon.map((point) => (line.kind === 'vertical' ? point.yMm : point.xMm));
   const minAcross = Math.min(...across);
   const maxAcross = Math.max(...across);
-  if (minAcross > line.valueMm || maxAcross < line.valueMm) return false;
+  if (minAcross > line.valueMm || maxAcross < line.valueMm) {
+    return false;
+  }
   const [extentStart, extentEnd] = line.extent;
   const seamLow = Math.min(extentStart, extentEnd);
   const seamHigh = Math.max(extentStart, extentEnd);
@@ -389,14 +409,19 @@ export function findCollisions(
 
   const hitHoles: string[] = [];
   for (const hole of holes) {
-    if (circleIntersectsPolygon({ xMm: hole.xMm, yMm: hole.yMm }, hole.keepoutRadiusMm * keepout.keepoutScale, corners))
+    if (
+      circleIntersectsPolygon({ xMm: hole.xMm, yMm: hole.yMm }, hole.keepoutRadiusMm * keepout.keepoutScale, corners)
+    ) {
       hitHoles.push(hole.id);
+    }
   }
 
   const hitSeams: number[] = [];
   if (keepout.cutsThroughSheet) {
     seams.forEach((seam, index) => {
-      if (polygonCrossesLine(corners, seam)) hitSeams.push(index);
+      if (polygonCrossesLine(corners, seam)) {
+        hitSeams.push(index);
+      }
     });
   }
 

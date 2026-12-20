@@ -13,8 +13,20 @@
  */
 export type Semaphore = {
   run<T>(fn: () => Promise<T>): Promise<T>;
-  /** Run background work only after any queued request work. */
-  runLowPriority<T>(fn: () => Promise<T>): Promise<T>;
+  /**
+   * Run background work only after any queued request work.
+   *
+   * `onSlotGranted` runs synchronously at the moment the task takes its slot:
+   * inside this call when a slot is free, or inside the `release` that hands it
+   * one. A caller that tracks whether its task is still queued can clear that
+   * state there, with no microtask gap where `pending` has dropped but the
+   * caller still thinks the task waits.
+   *
+   * Why it exists: the backend's partner lane subtracts its one queued job from
+   * `pending` so partner load never moves the public 503 threshold, and that
+   * subtraction must stop the instant the job leaves the queue.
+   */
+  runLowPriority<T>(fn: () => Promise<T>, onSlotGranted?: () => void): Promise<T>;
   /** Tasks currently holding a slot. */
   readonly active: number;
   /** Tasks waiting for a slot. */
@@ -29,14 +41,18 @@ export function createSemaphore(limit: number): Semaphore {
   const lowPriorityWaiters: Array<() => void> = [];
   let active = 0;
 
-  const acquire = (lowPriority: boolean): Promise<void> =>
+  const acquire = (lowPriority: boolean, onSlotGranted?: () => void): Promise<void> =>
     new Promise<void>((resolve) => {
+      const grant = (): void => {
+        onSlotGranted?.();
+        resolve();
+      };
       if (active < slots) {
         active += 1;
-        resolve();
+        grant();
         return;
       }
-      (lowPriority ? lowPriorityWaiters : waiters).push(resolve);
+      (lowPriority ? lowPriorityWaiters : waiters).push(grant);
     });
 
   const release = (): void => {
@@ -58,8 +74,8 @@ export function createSemaphore(limit: number): Semaphore {
         release();
       }
     },
-    async runLowPriority<T>(fn: () => Promise<T>): Promise<T> {
-      await acquire(true);
+    async runLowPriority<T>(fn: () => Promise<T>, onSlotGranted?: () => void): Promise<T> {
+      await acquire(true, onSlotGranted);
       try {
         return await fn();
       } finally {

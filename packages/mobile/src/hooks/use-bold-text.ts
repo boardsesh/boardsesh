@@ -7,17 +7,25 @@ const listeners = new Set<() => void>();
 let subscriptions: { remove(): void }[] = [];
 
 function publish(enabled: boolean) {
-  if (boldText === enabled) return;
+  if (boldText === enabled) {
+    return;
+  }
   boldText = enabled;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function read() {
-  if (Platform.OS !== 'ios' || !AccessibilityInfo?.isBoldTextEnabled) return;
+  if (Platform.OS !== 'ios' || !AccessibilityInfo?.isBoldTextEnabled) {
+    return;
+  }
   const readRevision = ++revision;
   void AccessibilityInfo.isBoldTextEnabled()
     .then((enabled) => {
-      if (readRevision === revision) publish(enabled);
+      if (readRevision === revision) {
+        publish(enabled);
+      }
     })
     .catch(() => {});
 }
@@ -36,7 +44,9 @@ function subscribe(listener: () => void) {
     if (AppState?.addEventListener) {
       subscriptions.push(
         AppState.addEventListener('change', (state) => {
-          if (state === 'active') read();
+          if (state === 'active') {
+            read();
+          }
         }),
       );
     }
@@ -46,7 +56,9 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     if (listeners.size === 0) {
       revision++;
-      for (const subscription of subscriptions) subscription.remove();
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
       subscriptions = [];
     }
   };

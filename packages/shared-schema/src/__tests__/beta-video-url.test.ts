@@ -7,6 +7,7 @@ import {
   getInstagramMediaId,
   getTikTokVideoId,
   isBetaVideoUrl,
+  isInstagramShareUrl,
   isInstagramUrl,
   isTikTokUrl,
   normalizeBetaVideoUrl,
@@ -21,6 +22,42 @@ const IG_POST = 'https://instagram.com/p/Xyz123/';
 const IG_TV = 'https://www.instagram.com/tv/AbCdE12/';
 const TIKTOK_LONG = 'https://www.tiktok.com/@some.user/video/7359000000000000000';
 const TIKTOK_SHORT = 'https://vm.tiktok.com/ZShortcode/';
+
+const IG_SHARE = 'https://www.instagram.com/share/BAc2efKhvK';
+
+describe('isInstagramShareUrl', () => {
+  it.each([
+    IG_SHARE,
+    `${IG_SHARE}/`,
+    'https://instagram.com/share/reel/BAc2efKhvK/',
+    'https://www.instagram.com/share/p/BAc2efKhvK?igsh=abc',
+  ])('accepts %s', (url) => {
+    expect(isInstagramShareUrl(url)).toBe(true);
+  });
+
+  it.each([
+    IG_REEL,
+    'http://www.instagram.com/share/BAc2efKhvK',
+    'https://www.instagram.com/share/',
+    'https://www.instagram.com/share/BAc2efKhvK/extra',
+    'https://evil.example/share/BAc2efKhvK',
+    'https://instagram.com.evil.example/share/BAc2efKhvK',
+    'javascript:alert(1);https://www.instagram.com/share/BAc2efKhvK',
+  ])('rejects %s', (url) => {
+    expect(isInstagramShareUrl(url)).toBe(false);
+  });
+
+  it('is not a permalink: no media id, so it cannot be used as a dedup identity', () => {
+    expect(isInstagramUrl(IG_SHARE)).toBe(false);
+    expect(getInstagramMediaId(IG_SHARE)).toBeNull();
+  });
+
+  it('is accepted by isBetaVideoUrl and BETA_VIDEO_URL_REGEX', () => {
+    expect(isBetaVideoUrl(IG_SHARE)).toBe(true);
+    expect(BETA_VIDEO_URL_REGEX.test(IG_SHARE)).toBe(true);
+    expect(BETA_VIDEO_URL_REGEX.test('https://www.instagram.com/share/BAc2efKhvK/extra')).toBe(false);
+  });
+});
 
 describe('isInstagramUrl', () => {
   it.each([IG_REEL, IG_POST, IG_TV, 'https://instagr.am/reel/abc/'])('accepts %s', (url) => {

@@ -44,6 +44,7 @@ import {
   removeClient as removeClientFn,
 } from './client-lifecycle';
 import { pubsub } from '../../pubsub/index';
+import { markBoardLayersStale } from '../board-layers-presence';
 import { endLiveActivity } from '../apns/index';
 // Imported from the dedicated tombstone module, NOT from
 // `../board-queue-preview` — that module imports `roomManager` back for
@@ -211,11 +212,15 @@ class RoomManager {
    */
   async shutdown(): Promise<void> {
     await this.flushPendingWrites();
-    for (const timer of this.sessionGraceTimers.values()) clearTimeout(timer);
+    for (const timer of this.sessionGraceTimers.values()) {
+      clearTimeout(timer);
+    }
     this.sessionGraceTimers.clear();
     for (const participants of this.sessionParticipants.values()) {
       for (const participant of participants.values()) {
-        if (participant.reconnectTimer) clearTimeout(participant.reconnectTimer);
+        if (participant.reconnectTimer) {
+          clearTimeout(participant.reconnectTimer);
+        }
       }
     }
     await shutdownDistributedState();
@@ -243,17 +248,19 @@ class RoomManager {
 
   /**
    * Record that this connection is the board-presence holder of `boardId` (set
-   * from reportBoardClimb around the commitBoardClimb writer take). The
+   * from reportBoardClimb/reportBoardLayers around the writer take). The
    * WS-close backstop (clearBoardWriterForConnection) reads this to free the
    * wall if the holder crashes without an explicit reportBoardDisconnect.
    * No-op if the connection isn't registered (e.g. an internal/controller
    * transport without a client).
    */
-  noteBoardWriter(connectionId: string, boardId: number, emitterId: string): void {
+  noteBoardWriter(connectionId: string, boardId: number, emitterId: string, layerClaimToken?: string): boolean {
     const client = this.clients.get(connectionId);
-    if (client) {
-      client.boardWriterEmitter = { boardId, emitterId };
+    if (!client || client.boardWriterCleanupStarted) {
+      return false;
     }
+    client.boardWriterEmitter = { boardId, emitterId, layerClaimToken };
+    return true;
   }
 
   /**
@@ -275,23 +282,29 @@ class RoomManager {
    */
   async clearBoardWriterForConnection(connectionId: string): Promise<void> {
     const client = this.clients.get(connectionId);
+    // This synchronous marker is the close-vs-commit handshake. A Quantum
+    // roster commit can be accepted while this cleanup is between awaits (or
+    // before removeClient deletes the record); its post-commit note then fails
+    // and compensates the exact connection claim itself.
+    if (client) {
+      client.boardWriterCleanupStarted = true;
+    }
     const note = client?.boardWriterEmitter;
-    if (!note) return;
+    if (!note) {
+      return;
+    }
     const sessionId = client?.sessionId ?? null;
     try {
-      const cleared = await pubsub.clearBoardWriterIf(String(note.boardId), note.emitterId);
-      if (cleared) {
-        const seq = await pubsub.nextBoardSeq(String(note.boardId));
-        // `publishBoardPresenceEvent` / `publishSessionEvent` are synchronous
-        // (`: void`): they dispatch to local subscribers inline and internally
-        // `.catch()` the async Redis publish (see PubSub in pubsub/index.ts), so
-        // they neither return a promise nor reject here. The surrounding
-        // try/catch is only for the awaited `clearBoardWriterIf` / `nextBoardSeq`.
+      const seq = await pubsub.clearBoardWriterIf(String(note.boardId), note.emitterId, note.layerClaimToken);
+      if (seq !== null) {
         pubsub.publishBoardPresenceEvent(String(note.boardId), {
           __typename: 'BoardConnectionChanged',
           holder: null,
           seq,
         });
+        if (note.layerClaimToken) {
+          await markBoardLayersStale(note.boardId, note.layerClaimToken, seq);
+        }
         // The board-writer held the wall on behalf of a session. Tell that
         // session's members the wall connection dropped so their lightbulb
         // clears — the explicit reportWallDisconnect mutation is the clean
@@ -320,6 +333,7 @@ class RoomManager {
     participantId?: string | null,
     isPublic?: boolean,
     initialHistoryCount?: number,
+    expectedBoardPath?: string,
   ): Promise<{
     clientId: string;
     users: SessionUser[];
@@ -336,6 +350,7 @@ class RoomManager {
     participantId: string;
     participantWasKnown: boolean;
     participantWasReconnecting: boolean;
+    previousMembership?: SessionLeaveResult | null;
   }> {
     return joinSessionFn(
       this.deps(),
@@ -359,6 +374,7 @@ class RoomManager {
         sessionName,
         participantId,
         isPublic,
+        expectedBoardPath,
       },
     );
   }
@@ -366,6 +382,15 @@ class RoomManager {
   async leaveSession(connectionId: string): Promise<SessionLeaveResult | null> {
     const result = await leaveSessionFn(this.deps(), connectionId);
     return result;
+  }
+
+  markClientClosing(connectionId: string): boolean {
+    const client = this.clients.get(connectionId);
+    if (!client) {
+      return false;
+    }
+    client.isClosing = true;
+    return client.sessionId !== null;
   }
 
   async disconnectClient(connectionId: string): Promise<SessionDisconnectResult | null> {
@@ -418,7 +443,9 @@ class RoomManager {
     }
 
     const sessionClientIds = this.sessions.get(sessionId);
-    if (!sessionClientIds) return [];
+    if (!sessionClientIds) {
+      return [];
+    }
     const users: SessionUser[] = [];
     for (const clientId of sessionClientIds) {
       const client = this.clients.get(clientId);
@@ -455,10 +482,14 @@ class RoomManager {
       return this.distributedState.getSessionLeader(sessionId);
     }
     const clients = this.sessions.get(sessionId);
-    if (!clients) return null;
+    if (!clients) {
+      return null;
+    }
     for (const clientId of clients) {
       const client = this.clients.get(clientId);
-      if (client?.isLeader) return clientId;
+      if (client?.isLeader) {
+        return clientId;
+      }
     }
     return null;
   }
@@ -536,7 +567,9 @@ class RoomManager {
       },
       compareAndSet: async (expectedRevision, nextDoc, minimumRevision) => {
         const stored = local.get(sessionId) ?? { revision: 0, doc: '' };
-        if (stored.revision !== expectedRevision) return { ok: false, ...stored };
+        if (stored.revision !== expectedRevision) {
+          return { ok: false, ...stored };
+        }
         const committed = { revision: Math.max(stored.revision + 1, minimumRevision), doc: nextDoc };
         local.set(sessionId, committed);
         return { ok: true, ...committed };
@@ -553,7 +586,9 @@ class RoomManager {
    * No-op for empty climbUuids (e.g. wall cleared with item: null).
    */
   async pushRecentClimb(sessionId: string, climbUuid: string): Promise<void> {
-    if (!climbUuid) return;
+    if (!climbUuid) {
+      return;
+    }
     if (this.distributedState) {
       await this.distributedState.pushRecentClimb(sessionId, climbUuid);
       return;
@@ -568,7 +603,9 @@ class RoomManager {
    * Used by `confirmClimbOnWall`'s correlation check.
    */
   async isRecentClimb(sessionId: string, climbUuid: string): Promise<boolean> {
-    if (!climbUuid) return false;
+    if (!climbUuid) {
+      return false;
+    }
     if (this.distributedState) {
       return this.distributedState.isRecentClimb(sessionId, climbUuid);
     }
@@ -776,9 +813,13 @@ class RoomManager {
     let emptySessions = 0;
     let participants = 0;
     for (const connections of this.sessions.values()) {
-      if (connections.size === 0) emptySessions += 1;
+      if (connections.size === 0) {
+        emptySessions += 1;
+      }
     }
-    for (const sessionParticipants of this.sessionParticipants.values()) participants += sessionParticipants.size;
+    for (const sessionParticipants of this.sessionParticipants.values()) {
+      participants += sessionParticipants.size;
+    }
     return {
       clients: this.clients.size,
       sessions: this.sessions.size,
@@ -791,12 +832,16 @@ class RoomManager {
 
   async refreshActiveSessionTTLs(): Promise<void> {
     const store = this.redisStore;
-    if (!store) return;
+    if (!store) {
+      return;
+    }
 
     const activeSessions = Array.from(this.sessions)
       .filter(([, connections]) => connections.size > 0)
       .map(([sessionId]) => sessionId);
-    if (activeSessions.length === 0) return;
+    if (activeSessions.length === 0) {
+      return;
+    }
 
     logger.info(`[RoomManager] Refreshing TTL for ${activeSessions.length} active sessions`);
 

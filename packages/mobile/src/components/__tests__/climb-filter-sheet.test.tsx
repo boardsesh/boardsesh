@@ -299,7 +299,9 @@ vi.mock('../../providers/sheet-presentation-provider', () => ({
     managedSheetProps.latest = opts;
     return {
       onChange: (index: number) => {
-        if (index === -1) opts.onClose?.();
+        if (index === -1) {
+          opts.onClose?.();
+        }
       },
       onFullyDismissed: () => {},
       handle: {
@@ -447,10 +449,12 @@ vi.mock('../SegmentedControl', () => ({
     options,
     selectedKey,
     onSelect,
+    disabledKeys,
   }: {
     options: { key: string; label: string }[];
     selectedKey?: string;
     onSelect?: (key: string) => void;
+    disabledKeys?: ReadonlySet<string>;
   }) =>
     createElement(
       'div',
@@ -462,6 +466,7 @@ vi.mock('../SegmentedControl', () => ({
             key: option.key,
             'data-testid': `segment-${option.key}`,
             'data-selected': String(option.key === selectedKey),
+            disabled: disabledKeys?.has(option.key),
             onClick: () => onSelect?.(option.key),
           },
           option.label,
@@ -587,7 +592,9 @@ type FilterSheetProps = Parameters<typeof ClimbFilterSheet>[0];
 // closing. Keep that ownership contract in the component tests, including when
 // a test supplies newer external props through rerender.
 function CommittedSelectionHarness({ children }: { children: ReactNode }) {
-  if (!isValidElement<FilterSheetProps>(children)) throw new Error('Expected a filter sheet');
+  if (!isValidElement<FilterSheetProps>(children)) {
+    throw new Error('Expected a filter sheet');
+  }
   const { currentFilters: filters, currentBoardFilters: boardFilters } = children.props;
   const [selection, setSelection] = useState({ filters, boardFilters });
   useEffect(() => {
@@ -903,7 +910,9 @@ describe('ClimbFilterSheet live selections and dismissal', () => {
     const column = container.querySelector('[data-column="true"]') as HTMLElement;
     expect(JSON.parse(column.getAttribute('data-style') ?? 'null')).toEqual(DETENT_COLUMN);
     const inFlowSiblings = [...(column.parentElement?.children ?? [])].filter((element) => {
-      if (element === column) return false;
+      if (element === column) {
+        return false;
+      }
       const style = JSON.parse(element.getAttribute('data-style') ?? '{}') ?? {};
       return style.position !== 'absolute' && style.height !== 0;
     });
@@ -1066,12 +1075,25 @@ describe('ClimbFilterSheet live selections and dismissal', () => {
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
-  it('ignores a native close after the presentation board or angle changed', () => {
+  it('ignores a native close after the presentation board changed', () => {
     const onDismiss = vi.fn();
     const rendered = renderFilterSheet({ onDismiss });
-    rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, angle: 45 }} />);
+    rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, sizeId: 99 }} />);
     simulateNativeClose();
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  // The search follows the climber across angles, so a crewmate changing the
+  // angle must not leave an open sheet unable to close or edit.
+  it('keeps closing and editing after only the angle changed', () => {
+    const onDismiss = vi.fn();
+    const onNameChange = vi.fn();
+    const rendered = renderFilterSheet({ onDismiss, onNameChange });
+    rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, angle: 45 }} />);
+    fireEvent.change(rendered.getByLabelText('mobile.filter.section.name'), { target: { value: 'crimp' } });
+    expect(onNameChange).toHaveBeenCalledWith('crimp');
+    simulateNativeClose();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1313,25 +1335,32 @@ describe('ClimbFilterSheet sub-pickers', () => {
     const onSelectionChange = vi.fn();
     const onDismiss = vi.fn();
     const rendered = renderFilterSheet({ onSelectionChange, onDismiss });
-    const label =
-      picker === 'setters'
-        ? 'mobile.filter.setters'
-        : picker === 'holds'
-          ? 'mobile.holdFilter.title'
-          : 'mobile.zoneFilter.title';
+    const resolveLabel = () => {
+      if (picker === 'setters') {
+        return 'mobile.filter.setters' as const;
+      }
+      if (picker === 'holds') {
+        return 'mobile.holdFilter.title' as const;
+      }
+      return 'mobile.zoneFilter.title' as const;
+    };
+    const label = resolveLabel();
     fireEvent.click(rendered.getByLabelText(label));
     rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, sizeId: 11 }} />);
     act(() => {
-      if (picker === 'setters')
+      if (picker === 'setters') {
         emitSetterFilterSelection({ handoffId: pushedHandoffId(), setters: ['old-board-setter'], apply: true });
-      if (picker === 'holds')
+      }
+      if (picker === 'holds') {
         emitHoldsFilterSelection({ handoffId: pushedHandoffId(), holdsFilter: { '99': { HAND: 'include' } } });
-      if (picker === 'zone')
+      }
+      if (picker === 'zone') {
         emitZoneFilterSelection({
           handoffId: pushedHandoffId(),
           zoneBox: currentBoardFilters.zoneBox ?? null,
           zoneMode: 'allHolds',
         });
+      }
     });
     simulateScreenRefocus();
     expect(onSelectionChange).not.toHaveBeenCalled();
@@ -1748,6 +1777,37 @@ describe('ClimbFilterSheet count subtitle', () => {
   });
 });
 
+describe('ClimbFilterSheet Quantum overlap', () => {
+  const quantumBoardConfig = { ...boardConfig, boardName: 'quantum' };
+
+  it('applies the selected overlap mode when live geometry is known', () => {
+    const onSelectionChange = vi.fn();
+    const { getByTestId, getByText } = renderFilterSheet({
+      boardConfig: quantumBoardConfig,
+      occupiedPlacements: { geometryKnown: true, placementIds: new Set([1_000_001]) },
+      onSelectionChange,
+    });
+
+    fireEvent.click(getByTestId('segment-at_most_one'));
+    closeAndFinish(getByText('close'));
+
+    expect(onSelectionChange.mock.calls.at(-1)?.[1]).toEqual(
+      expect.objectContaining({ quantumOverlap: 'at_most_one' }),
+    );
+  });
+
+  it('disables overlap modes when live geometry is unknown', () => {
+    const { getByTestId, getByText } = renderFilterSheet({
+      boardConfig: quantumBoardConfig,
+      occupiedPlacements: { geometryKnown: false, placementIds: new Set() },
+    });
+
+    expect((getByTestId('segment-none') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByTestId('segment-at_most_one') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByText('mobile.filter.layerOverlap.off').closest('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe('ClimbFilterSheet random sort', () => {
   it('shows a reshuffle button for random and mints a fresh seed on tap', () => {
     const onSelectionChange = vi.fn();
@@ -1978,11 +2038,11 @@ describe('ClimbFilterSheet name field (#3606)', () => {
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
-  it('ignores name input and inline clear after the board or angle changes', () => {
+  it('ignores name input and inline clear after the board changes', () => {
     const onNameChange = vi.fn();
     const onClearName = vi.fn();
     const rendered = renderFilterSheet({ searchName: 'old-board-name', onNameChange, onClearName });
-    rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, angle: 45 }} />);
+    rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, sizeId: 99 }} />);
     fireEvent.change(rendered.getByLabelText('mobile.filter.section.name'), { target: { value: 'late text' } });
     fireEvent.click(rendered.getByLabelText('actions.clear'));
     expect(onNameChange).not.toHaveBeenCalled();
@@ -2566,14 +2626,18 @@ describe('ClimbFilterSheet native iOS form (#6872)', () => {
     const row = filterFormMock.latest?.sections
       .find((section) => section.key === sectionKey)
       ?.rows.find((entry) => entry.key === rowKey);
-    if (!row) throw new Error(`no ${sectionKey}/${rowKey} row in the form model`);
+    if (!row) {
+      throw new Error(`no ${sectionKey}/${rowKey} row in the form model`);
+    }
     return row;
   }
 
   function lastFormRow() {
     const section = filterFormMock.latest?.sections.at(-1);
     const row = section?.rows.at(-1);
-    if (!section || !row) throw new Error('the form model has no rows');
+    if (!section || !row) {
+      throw new Error('the form model has no rows');
+    }
     return { section, row };
   }
 
@@ -2709,7 +2773,9 @@ describe('Android native filter integration (#7312)', () => {
       .flatMap((section) => section.rows)
       .find((row) => row.key === 'quickFilters');
     await act(async () => {
-      if (picker?.kind === 'nav') picker.onPress();
+      if (picker?.kind === 'nav') {
+        picker.onPress();
+      }
     });
     expect(androidSurfaceMock.capture).toHaveBeenCalledOnce();
     expect(routerPush).toHaveBeenCalledWith('/(tabs)/climbs/quick-filters');
@@ -2737,9 +2803,12 @@ describe('Android native filter integration (#7312)', () => {
     });
     expect(androidSurfaceMock.capture).toHaveBeenCalledOnce();
     expect(routerPush).not.toHaveBeenCalled();
-    if (outcome === 'close') act(() => androidSurfaceMock.latest?.onClosePress());
-    if (outcome === 'board-change')
-      view.rerender(<ClimbFilterSheet {...view.props} boardConfig={{ ...boardConfig, angle: 45 }} />);
+    if (outcome === 'close') {
+      act(() => androidSurfaceMock.latest?.onClosePress());
+    }
+    if (outcome === 'board-change') {
+      view.rerender(<ClimbFilterSheet {...view.props} boardConfig={{ ...boardConfig, sizeId: 99 }} />);
+    }
     await act(async () => {
       resolveCapture?.({ sectionKey: 'quality', offsetDp: 24 });
     });

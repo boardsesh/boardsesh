@@ -16,7 +16,9 @@ let started = false;
  * the signal knows nothing about holds. Called once from the root layout.
  */
 export function startHoldShapeSystemDefaultSync(): void {
-  if (started) return;
+  if (started) {
+    return;
+  }
   started = true;
   startDifferentiateWithoutColorSignal();
   setSystemPrefersRoleShapes(getDifferentiateWithoutColor() === 'on');

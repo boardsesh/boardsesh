@@ -1,6 +1,6 @@
 import { formatTickAbsoluteTime } from '@boardsesh/profile-stats';
 import type { SessionDetailTick, SessionFeedParticipant, SocialEntityType } from '@boardsesh/shared-schema';
-import type { BottomSheet } from '@expo/ui/community/bottom-sheet';
+import type { BottomSheet } from '../sheet-presentation';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,11 +35,11 @@ function plainTickRows(ticks: SessionDetailTick[]): WorkoutClimbsRows {
 }
 
 /**
- * Session detail — hero + stats + ticks list. Mounted from a per-tab route
- * (`home/session/[sessionId]`, `profile/session/[sessionId]`) so it pushes inside
- * the tab stack and keeps the tab bar on screen, rather than a root push that
- * slides it away. Pushed routes are intentionally not accessory surfaces, so the
- * Liquid Glass BottomAccessory unmounts here.
+ * Session detail — hero + stats + ticks list. Mounted from a route in every tab
+ * stack (`<tab>/session/[sessionId]`) and in the Wall display, so it pushes inside
+ * the stack on screen and keeps the tab bar, rather than a root push that slides
+ * it away. `sessionDetailHref` picks the route. Pushed routes are intentionally
+ * not accessory surfaces, so the Liquid Glass BottomAccessory unmounts here.
  */
 export default function SessionDetailScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -87,15 +87,21 @@ export default function SessionDetailScreen() {
 
   // Session name, falling back to a generated "<date>" label when unnamed.
   const title = useMemo(() => {
-    if (!session) return '';
-    if (session.sessionName) return session.sessionName;
+    if (!session) {
+      return '';
+    }
+    if (session.sessionName) {
+      return session.sessionName;
+    }
     return formatTickAbsoluteTime(session.lastTickAt, 'MMM D, YYYY');
   }, [session]);
 
   const isMultiUser = (session?.participants.length ?? 0) > 1;
   const participantById = useMemo(() => {
     const map = new Map<string, SessionFeedParticipant>();
-    for (const participant of session?.participants ?? []) map.set(participant.userId, participant);
+    for (const participant of session?.participants ?? []) {
+      map.set(participant.userId, participant);
+    }
     return map;
   }, [session]);
 
@@ -133,6 +139,7 @@ export default function SessionDetailScreen() {
   // the screen instead: the summary card right under it already leads with the name.
   const headerTitle = useVariantValue({ liquidGlass: title, material: '' }) || t('mobileDetail.title');
   const canShare = !!session && !isPending;
+  const artworkScope = !isDaily && session?.artworkScope;
   useEffect(() => {
     navigation.setOptions({
       headerShown: true,
@@ -141,6 +148,7 @@ export default function SessionDetailScreen() {
         ? () => (
             <ShareIconButton
               appearance="nativeHeader"
+              highlight={artworkScope ? { kind: 'session', id: sessionId, scope: artworkScope } : undefined}
               url={`${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`}
               message={t('detail.shareText')}
               accessibilityLabel={t('detail.share')}
@@ -151,9 +159,9 @@ export default function SessionDetailScreen() {
           )
         : undefined,
     });
-  }, [navigation, headerTitle, canShare, sessionId, isDaily, t]);
+  }, [navigation, headerTitle, canShare, artworkScope, sessionId, isDaily, t]);
 
-  if (isPending || !session)
+  if (isPending || !session) {
     return (
       <SessionDetailView
         loading={isPending}
@@ -163,6 +171,7 @@ export default function SessionDetailScreen() {
         paddingBottom={paddingBottom}
       />
     );
+  }
 
   const header = (
     <View>

@@ -34,6 +34,16 @@ export const CLIMB_CHARACTERISTICS = {
   METHOD_FOOTLESS_KICKBOARD: 'method_footless_kickboard',
   /** MoonBoard "No kickboard": feet follow hands but the kickboard is off-limits. */
   METHOD_NO_KICKBOARD: 'method_no_kickboard',
+  /** Quantum source marks the route as a standard rules climb. */
+  QUANTUM_STANDARD: 'quantum_standard',
+  /** Quantum source positively marks the route for campusing. */
+  QUANTUM_CAMPUSING: 'quantum_campusing',
+  /** Quantum source positively marks use of the board edge. */
+  QUANTUM_EDGE: 'quantum_edge',
+  /** Quantum source positively marks use of the kickplate. */
+  QUANTUM_KICKPLATE: 'quantum_kickplate',
+  /** Quantum source positively allows matching. */
+  QUANTUM_MATCHING: 'quantum_matching',
 } as const;
 
 export type ClimbCharacteristic = (typeof CLIMB_CHARACTERISTICS)[keyof typeof CLIMB_CHARACTERISTICS];
@@ -124,7 +134,9 @@ export const ANY_FEET_CONFLICTS: readonly ClimbCharacteristic[] = [
 export function findCharacteristicConflict(
   characteristics: readonly string[] | null | undefined,
 ): { token: ClimbCharacteristic; conflictsWith: ClimbCharacteristic } | null {
-  if (!characteristics || !characteristics.includes(CLIMB_CHARACTERISTICS.ANY_FEET)) return null;
+  if (!characteristics || !characteristics.includes(CLIMB_CHARACTERISTICS.ANY_FEET)) {
+    return null;
+  }
   const conflict = ANY_FEET_CONFLICTS.find((token) => characteristics.includes(token));
   return conflict ? { token: CLIMB_CHARACTERISTICS.ANY_FEET, conflictsWith: conflict } : null;
 }
@@ -164,13 +176,17 @@ export function usesAuroraNoMatchDescription(boardType: string): boolean {
  * Unknown tokens remain part of the identity for compatibility with newer clients.
  */
 export function buildRuleSignature(characteristics: readonly string[] | null | undefined): string {
-  if (!characteristics || characteristics.length === 0) return '';
+  if (!characteristics || characteristics.length === 0) {
+    return '';
+  }
   return Array.from(new Set(characteristics)).sort().join(',');
 }
 
 /** The MoonBoard method token on a climb, or null for the "feet follow hands" default. */
 export function getMoonBoardMethod(characteristics: readonly string[] | null | undefined): ClimbCharacteristic | null {
-  if (!characteristics) return null;
+  if (!characteristics) {
+    return null;
+  }
   return (
     (characteristics.find((token) => METHOD_CHARACTERISTICS.has(token)) as ClimbCharacteristic | undefined) ?? null
   );
@@ -207,7 +223,9 @@ export function withCharacteristic(
  * against them when extending this mapper.
  */
 export function moonBoardMethodToCharacteristic(method: string | null | undefined): ClimbCharacteristic | null {
-  if (!method) return null;
+  if (!method) {
+    return null;
+  }
   const normalized = method.toLowerCase();
   const noKickboard = normalized.includes('no kickboard') || normalized.includes('no-kickboard');
   const footless = normalized.includes('footless');
@@ -215,9 +233,93 @@ export function moonBoardMethodToCharacteristic(method: string | null | undefine
   // footless problem into the kickboard-allowed token ("Footless, no kickboard"
   // is footless *without* the kickboard).
   const kickboard = normalized.includes('kickboard') && !noKickboard;
-  if (footless && kickboard) return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD;
-  if (footless) return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS;
-  if (noKickboard) return CLIMB_CHARACTERISTICS.METHOD_NO_KICKBOARD;
+  if (footless && kickboard) {
+    return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD;
+  }
+  if (footless) {
+    return CLIMB_CHARACTERISTICS.METHOD_FOOTLESS;
+  }
+  if (noKickboard) {
+    return CLIMB_CHARACTERISTICS.METHOD_NO_KICKBOARD;
+  }
   // "Feet follow hands" (default) and anything else → no method token.
   return null;
+}
+
+/**
+ * A climb rule a search can filter by (#5533). `token` names the rule: it is
+ * what a filter selection stores and what the UI labels. `matches` is every
+ * stored token that says the same rule; a selection searches for any of them.
+ * `boardTypes` lists the boards whose climbs can carry the rule. Null is every
+ * board, because the climb editor writes the generic tokens on any board.
+ */
+export type ClimbRuleFilterOption = {
+  token: ClimbCharacteristic;
+  matches: readonly ClimbCharacteristic[];
+  boardTypes: readonly string[] | null;
+};
+
+/**
+ * The filterable rules, in the order a filter lists them.
+ *
+ * Two rules are stored under two tokens, so each matches both rather than
+ * offering two options for one rule:
+ *  - "Footless": the MoonBoard import writes `method_footless`, the Boardsesh
+ *    editor writes `campus` (no feet at all) on any board. Same rule, so the
+ *    option is on every board.
+ *  - "No kickboard": `method_no_kickboard` from the import, `no_kickboard` from
+ *    the editor.
+ *
+ * "Footless + kickboard" is never merged with Footless: the kickboard may be
+ * used, so it is a different problem on the wall.
+ *
+ * The `quantum_*` tokens are source marks from one catalogue import, not rules a
+ * climber picks between, so they are left out. `any_feet` is left out too: it is
+ * the default on Woods and the product scope for #5533 is the four rules here.
+ */
+export const CLIMB_RULE_FILTER_OPTIONS: readonly ClimbRuleFilterOption[] = [
+  {
+    token: CLIMB_CHARACTERISTICS.METHOD_FOOTLESS,
+    matches: [CLIMB_CHARACTERISTICS.METHOD_FOOTLESS, CLIMB_CHARACTERISTICS.CAMPUS],
+    boardTypes: null,
+  },
+  {
+    token: CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD,
+    matches: [CLIMB_CHARACTERISTICS.METHOD_FOOTLESS_KICKBOARD],
+    boardTypes: ['moonboard'],
+  },
+  {
+    token: CLIMB_CHARACTERISTICS.NO_KICKBOARD,
+    matches: [CLIMB_CHARACTERISTICS.NO_KICKBOARD, CLIMB_CHARACTERISTICS.METHOD_NO_KICKBOARD],
+    boardTypes: null,
+  },
+  { token: CLIMB_CHARACTERISTICS.NO_MATCH, matches: [CLIMB_CHARACTERISTICS.NO_MATCH], boardTypes: null },
+];
+
+/** Every token a rule filter can search for: what `ClimbSearchInput.characteristicsAny` accepts. */
+export const CLIMB_RULE_FILTER_TOKENS: readonly ClimbCharacteristic[] = Array.from(
+  new Set(CLIMB_RULE_FILTER_OPTIONS.flatMap((option) => option.matches)),
+);
+
+/** The rules a search on this board can filter by, in display order. */
+export function climbRuleFilterOptions(boardType: string): ClimbRuleFilterOption[] {
+  return CLIMB_RULE_FILTER_OPTIONS.filter((option) => !option.boardTypes || option.boardTypes.includes(boardType));
+}
+
+/**
+ * The tokens a search sends for a set of selected rules: each rule's `matches`,
+ * deduped and sorted, so one selection always builds one request (and one
+ * cache key). Unknown rules are dropped.
+ */
+export function climbRuleSearchTokens(rules: readonly string[] | null | undefined): ClimbCharacteristic[] {
+  if (!rules || rules.length === 0) {
+    return [];
+  }
+  const tokens = new Set<ClimbCharacteristic>();
+  for (const option of CLIMB_RULE_FILTER_OPTIONS) {
+    if (rules.includes(option.token)) {
+      option.matches.forEach((token) => tokens.add(token));
+    }
+  }
+  return Array.from(tokens).sort();
 }

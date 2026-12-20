@@ -95,9 +95,13 @@ const MS_PER_HOUR = 3_600_000;
 
 /** Whole hours since the account was created, or null when that is unknown. */
 export function accountAgeHours(createdAt: string | null | undefined, atMs: number): number | null {
-  if (!createdAt) return null;
+  if (!createdAt) {
+    return null;
+  }
   const createdMs = Date.parse(createdAt);
-  if (Number.isNaN(createdMs)) return null;
+  if (Number.isNaN(createdMs)) {
+    return null;
+  }
   return Math.max(0, Math.floor((atMs - createdMs) / MS_PER_HOUR));
 }
 
@@ -124,15 +128,23 @@ export function accountAgeHours(createdAt: string | null | undefined, atMs: numb
 export function shouldReportOnboardingGate(
   evaluation: Pick<OnboardingGateEvaluation, 'outcome' | 'hadBoard' | 'seenFlag' | 'topSegment'>,
 ): boolean {
-  if (evaluation.outcome !== 'skipped') return true;
-  if (evaluation.topSegment === 'auth') return false;
+  if (evaluation.outcome !== 'skipped') {
+    return true;
+  }
+  if (evaluation.topSegment === 'auth') {
+    return false;
+  }
   return !(evaluation.hadBoard === true && evaluation.seenFlag !== false);
 }
 
 export function trackOnboardingGateEvaluated(evaluation: OnboardingGateEvaluation): void {
   // Off in the Expo browser build, where every launch reads as a URL launch.
-  if (!REPORTS_LAUNCH_GATE_EVALUATIONS) return;
-  if (!shouldReportOnboardingGate(evaluation)) return;
+  if (!REPORTS_LAUNCH_GATE_EVALUATIONS) {
+    return;
+  }
+  if (!shouldReportOnboardingGate(evaluation)) {
+    return;
+  }
   track(SHARED_EVENTS.OnboardingGateEvaluated, {
     outcome: evaluation.outcome,
     reason: evaluation.reason,

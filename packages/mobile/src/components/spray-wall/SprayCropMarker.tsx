@@ -73,7 +73,9 @@ export function SprayCropMarker(props: SprayCropMarkerProps) {
   );
   // Nothing until there is a real frame: every handle is placed through the
   // frame's size, and a zero-sized one would put all eight on top of each other.
-  if (!fit) return null;
+  if (!fit) {
+    return null;
+  }
   return <FittedCropMarker {...props} renderWidth={fit.width} renderHeight={fit.height} />;
 }
 
@@ -99,7 +101,9 @@ function FittedCropMarker({
   const valueKey = `${value.left},${value.top},${value.right},${value.bottom}`;
   const appliedKey = useRef(valueKey);
   useEffect(() => {
-    if (appliedKey.current === valueKey) return;
+    if (appliedKey.current === valueKey) {
+      return;
+    }
     appliedKey.current = valueKey;
     left.value = value.left;
     top.value = value.top;
@@ -358,6 +362,15 @@ function CropResizeHandle({ offset, label, ...gestureProps }: CropGestureProps &
   const isCorner = handle === 'topLeft' || handle === 'topRight' || handle === 'bottomRight' || handle === 'bottomLeft';
   const isVerticalEdge = handle === 'left' || handle === 'right';
 
+  const resolveStyle = () => {
+    if (isCorner) {
+      return styles.cornerKnob;
+    }
+    if (isVerticalEdge) {
+      return styles.edgeBarVertical;
+    }
+    return styles.edgeBarHorizontal;
+  };
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
@@ -366,9 +379,7 @@ function CropResizeHandle({ offset, label, ...gestureProps }: CropGestureProps &
         accessibilityRole="adjustable"
         accessibilityLabel={label}
       >
-        <View
-          style={isCorner ? styles.cornerKnob : isVerticalEdge ? styles.edgeBarVertical : styles.edgeBarHorizontal}
-        />
+        <View style={resolveStyle()} />
       </Animated.View>
     </GestureDetector>
   );

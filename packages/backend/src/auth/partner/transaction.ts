@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql } from 'drizzle-orm';
 import { logger } from '../../utils/logger';
 import { getPostgresErrorCode } from '../../utils/postgres-errors';
+import { partnerBusyReason, recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
 import type { DedicatedPoolOverrides } from '@boardsesh/db/client';
 import type { PartnerDatabase } from './tables';
 
@@ -43,6 +44,8 @@ export interface PartnerConsentDecision {
 export interface PartnerRequestState {
   /** A lock wait or statement timeout aborted this request's transaction. */
   databaseBusy: boolean;
+  /** The Postgres code that set `databaseBusy`, for the refusal alert. */
+  databaseBusyCode?: string;
   /** The climber approved consent in this request, so a disconnected connection may reconnect. */
   consentApproved: boolean;
   /** Set only by the consent guard, after it has checked and spent the climber's consent link. */
@@ -73,7 +76,9 @@ export class PartnerResponseRollback extends Error {
 export class PartnerRefusal extends PartnerResponseRollback {}
 
 export function rejectPartnerServerFailure(response: Response): Response {
-  if (response.status >= 500) throw new PartnerResponseRollback(response);
+  if (response.status >= 500) {
+    throw new PartnerResponseRollback(response);
+  }
   // An OAuth invalid_grant may need to commit its replay cleanup.
   return response;
 }
@@ -86,7 +91,10 @@ export function isPartnerDatabaseBusy(error: unknown): boolean {
 /** The adapter calls this because stock endpoints can turn a query failure into a generic 500. */
 export function recordPartnerRequestError(error: unknown): void {
   const active = activeTransaction.getStore();
-  if (active && isPartnerDatabaseBusy(error)) active.state.databaseBusy = true;
+  if (active && isPartnerDatabaseBusy(error)) {
+    active.state.databaseBusy = true;
+    active.state.databaseBusyCode ??= getPostgresErrorCode(error);
+  }
 }
 
 export function partnerBusyResponse(): Response {
@@ -103,7 +111,9 @@ export function partnerBusyResponse(): Response {
  */
 export function currentPartnerTransaction(): ActivePartnerTransaction {
   const active = activeTransaction.getStore();
-  if (!active) throw new Error('A partner OAuth guard ran outside a partner request transaction.');
+  if (!active) {
+    throw new Error('A partner OAuth guard ran outside a partner request transaction.');
+  }
   return active;
 }
 
@@ -165,13 +175,19 @@ export async function handlePartnerRequest(
 ): Promise<Response> {
   let requestState: PartnerRequestState | undefined;
   try {
-    if (!transaction) return await handler(request);
+    if (!transaction) {
+      return await handler(request);
+    }
     return await runInPartnerTransaction(root, async (_transaction, state) => {
       requestState = state;
       return rejectPartnerServerFailure(await handler(request));
     });
   } catch (error) {
-    if (requestState?.databaseBusy || isPartnerDatabaseBusy(error)) return partnerBusyResponse();
+    if (requestState?.databaseBusy || isPartnerDatabaseBusy(error)) {
+      const busyCode = isPartnerDatabaseBusy(error) ? getPostgresErrorCode(error) : requestState?.databaseBusyCode;
+      recordPartnerBusyRefusal('oauth', partnerBusyReason(busyCode) ?? 'lock_timeout');
+      return partnerBusyResponse();
+    }
     if (error instanceof PartnerRefusal) {
       logger.info('Partner OAuth request refused', { ...logContext, status: error.response.status });
       return error.response;

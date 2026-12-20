@@ -27,7 +27,9 @@ export function Button({
   testID,
 }: ButtonProps) {
   const handlePress = () => {
-    if (disabled || loading) return;
+    if (disabled || loading) {
+      return;
+    }
     onPress();
   };
 

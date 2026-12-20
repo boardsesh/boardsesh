@@ -199,7 +199,7 @@ from source maps stored with each update. Both need the Enterprise licence.
 | Built by       | `eas build` (`mobile:preview-build`)     | bare `expo prebuild` + xcodebuild/gradle (the `ios-testflight-rn` / `android-apk-rn` workflows)                                                                                 |
 | Hosting        | EAS free tier (`u.expo.dev`)             | self-hosted expo-open-ota V3 (`updates.boardsesh.com`)                                                                                                                          |
 | Channel source | `channel` in `eas.json`                  | `expo-channel-name` request header baked in by `expo prebuild`                                                                                                                  |
-| Publish        | `vp run mobile:publish` (→ `eas update`) | auto on push to `main` (`mobile-ota-production.yml`); manual: publish one platform, then immediately run `mobile:upload-sourcemaps` (→ `eoas publish` + Sentry Debug ID upload) |
+| Publish        | `vp run mobile:publish` (→ `eas update`) | `mobile-ota-production.yml` on push to `main`, or `vp run mobile:publish -- --channel production` manually. Sentry must accept the maps first. |
 
 A third path rides the **same self-hosted server**: per-PR `pr-<number>` branches that let any user
 validate a specific PR on a compatible store/TestFlight build via **Test a PR preview** —
@@ -243,7 +243,7 @@ install, since the device couldn't verify the manifest came from us.
    [What a launch runs](#what-a-launch-runs)).
 3. **runtimeVersion** uses the **`fingerprint`** policy — a hash of the native project (deps,
    config plugins, entitlements, native dirs), resolved by the exact-pinned, patched
-   `@expo/fingerprint@0.21.10` installation behind Expo's `expo/fingerprint` export. An
+   `@expo/fingerprint@0.22.0` installation behind Expo's `expo/fingerprint` export. An
    update only reaches a binary with the **same** fingerprint, so a JS-only change keeps the same
    fingerprint (the OTA lands) while **any native change yields a new fingerprint** — the OTA is
    intrinsically incompatible with old binaries and isn't delivered (they keep their embedded
@@ -257,22 +257,41 @@ install, since the device couldn't verify the manifest came from us.
 
 ## Expo SDK 58 native upgrade
 
-The release train uses Expo 58.0.26, React Native 0.88.1 and React 19.3.0.
-The November patch refresh follows Expo 58.0.26's bundled version map and keeps
-every Expo dependency exact-pinned. Modules Core advances to 58.1.0, Router to
-58.0.32, UI to 58.0.29, SQLite to 58.0.18, and fingerprint to 0.21.10. The root
-Expo CLI stays aligned at 58.1.21. Safe-area-context follows the bundled 5.11.1;
-the existing Reanimated and SVG exclusions allow compatible patches 4.7.2 and
-15.16.1. The isolated browser runtime also pins Reanimated 4.7.2.
+The year-end release follows [Expo 58.1.4's bundled versions](https://unpkg.com/expo@58.1.4/bundledNativeModules.json)
+with React Native 0.88.2, React and ReactDOM 19.3.0, and Screens 4.31.0.
+Keep every Expo dependency exact-pinned, including the root CLI at 58.1.26.
+UI 58.2.0, Modules Core 58.2.3, SQLite 58.0.19, Updates 58.0.24 and Dev
+Launcher 58.1.1 retain their local patches. SQLite speeds up closing connections
+with many open statements. Updates fixes a missed startup state change between
+the first render and listener registration.
 
-React and ReactDOM remain on 19.3.0, Gesture Handler on 3.3.0, Worklets on 0.13.1,
-and DateTimePicker on 9.2.1. React Native 0.88.1 remains the latest stable release
-at this refresh. Preserve the existing Expo exclusions and source builds. The RN
-scheduler, Screens, fingerprint, dev launcher, Updates, image, UI, SQLite and
-modules-core patches are retained for the new versions. Both platforms need
-matching replacement native binaries before receiving bundles for these fingerprints.
-On fresh native builds, check sheet rotation and tab safe areas, Android layout
-animations, SQLite close/reopen, and cold/warm app launch.
+Router 58.1.1 and Metro 0.88.2 affect the native and isolated browser exports.
+Validate all three exports against the custom resolver. Notifications 58.1.12
+reports `Notification.date` in milliseconds on iOS, matching Android. The app
+routes notifications by identifier and payload. Check notification taps on
+both cold and warm launches.
+
+The existing Expo exclusions allow Reanimated 4.8.1 with Worklets 0.14.2,
+SVG 15.16.2 and Sentry 8.37.0. Reanimated's compatibility map supports React
+Native 0.88 with Worklets 0.14. The isolated browser runtime also pins React
+Native 0.88.2 and Reanimated 4.8.1. Keep Gesture Handler at 3.3.0 with its
+Android cancellation guard. MMKV uses Nitro Modules 0.37.2 for the
+[launch fix below iOS 18](mobile-store-release.md#launch-compatibility-below-ios-18).
+
+Preserve the source builds and the RN scheduler, Screens, fingerprint, dev
+launcher, Updates, image, UI, SQLite and Modules Core patches. The UI patch
+retains upstream render-time sheet-index synchronization and Android window
+insets while preserving our dismissal callbacks and gesture fixes. Fingerprint
+0.22.0 switches to code-point sorting, so source ordering can change once even
+without the other native upgrades. Both platforms need matching replacement
+native binaries before receiving bundles for these fingerprints. On fresh native
+builds, check sheet rotation and tab safe areas, Android layout animations,
+SQLite close/reopen, cold/warm app launch, and crash symbolication.
+
+Refresh references:
+[Reanimated 4.8.1](https://github.com/software-mansion/react-native-reanimated/releases/tag/4.8.1),
+[Worklets 0.14.2](https://github.com/software-mansion/react-native-reanimated/releases/tag/worklets-0.14.2),
+and [fingerprint 0.22.0 changelog](https://github.com/expo/expo/blob/sdk-58/packages/@expo/fingerprint/CHANGELOG.md).
 
 Modules Core 58.1.0 supplies the `AsyncFunctionDefinition` compiler fix upstream:
 bind the existing `Exception` directly instead of casting it to `any Error` inside
@@ -319,7 +338,7 @@ ambient React namespace. The compiler regression exercises both declaration
 variants against that mixed context before and after the import.
 
 `with-react-native-source-builds` forces React Native source builds on iOS so the
-scheduler lifetime fix in `patches/react-native@0.88.1.patch` actually compiles.
+scheduler lifetime fix in `patches/react-native@0.88.2.patch` actually compiles.
 React Native 0.88 removed the runtime flag used by our previous workaround for
 #5293 without retaining its delegate invalidation. The compile gate checks the
 source patch and rejects archives linked against prebuilt React. Expect a slower
@@ -495,7 +514,7 @@ crash-reported unhandled rejection.
 
 Rule: any imperative native call that could be OTA-ahead of the native binary must be guarded (a
 `.catch` / capability probe / `requireOptionalNativeModule` null-check) so it degrades to a no-op
-instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.0.29.patch`.
+instead of throwing. For `@expo/ui` sheets the guard lives in `patches/@expo__ui@58.2.0.patch`.
 
 ### Invariant: an OTA can't claim a manifest flag the binary lacks
 
@@ -528,6 +547,21 @@ and leaves production OTA unchanged. Production deploys are serialized, so a
 newer main push waits while the current staged OTA finishes; the next run then
 stages changes since the last successful production deploy. If main advanced,
 the in-flight run leaves its generated changelog for the newer run to publish.
+Staging generates the changelog once during runtime resolution, then passes its
+artifact ID to both platform jobs. iOS and Android run on separate runners
+with independent `mobile-ota-staging-<platform>` locks and transform stores.
+The parent workflow still serializes main pushes. A failed platform leaves the
+other job running for diagnostics and blocks promotion. After both source-map
+gates pass, `assemble-stage` checks each archive against the SHA-256 digest
+its publisher recorded before upload. Both must match before either archive
+is extracted. Each archive carries its accepted Sentry receipt beside the export.
+Assembly checks that both runners used the same runtimes, manifest baselines
+and changelog. It matches each receipt to `pr-staging`, the commit, platform,
+runtime and bundle hash, then records the full file hashes for promotion.
+After both updates appear in the picker, it uploads one `mobile-ota-stage`
+artifact. Measure the time through assembly,
+including transfers, when comparing serial and parallel staging.
+
 The stage records each platform's production manifest ID before publishing;
 promotion refuses to overwrite a manual or native republish that changed either ID.
 The promoter uses each archived export's `metadata.json` for asset media types,
@@ -554,7 +588,7 @@ on that same native line remain eligible; an unstamped native change does not.
 Public-store status and protected native history are read again inside the
 production lock immediately before publication. Missing, malformed or stale
 evidence blocks this route. Existing public runtimes keep the daily stable policy
-and wait until **both** stores offer the candidate runtimes. Early updates and
+and release each platform once its own public store offers the candidate runtime. Early updates and
 native post-upload republishes retain their existing guarded paths. Public store
 submission remains manual, and older runtimes retain their last compatible OTA.
 
@@ -579,34 +613,26 @@ regenerating it, then `changelog-discord-summary.ts` diffs the two snapshots and
 entries grouped as New / Improved / Fixed. When nothing new shipped (changelog unchanged) it falls
 back to the triggering commit's subject.
 
-**Manual** (one branch, ad hoc) — publish exactly one platform, then upload that export's source
-maps before running `eoas` again:
+**Manual publish for one platform.** Set the app-scoped `EOO_TOKEN` from the dashboard and
+`SENTRY_AUTH_TOKEN` in the environment. The V3 server rejects Expo tokens. Start from a clean
+checkout with the release's native build environment.
 
 ```sh
 EXPO_UPDATES_URL=https://updates.boardsesh.com/manifest \
-EOO_TOKEN=eoo_… \
   vp run mobile:publish -- --channel production --platform ios --message "fix: <what>"
-
-SENTRY_AUTH_TOKEN=sntrys_… \
-  vp run mobile:upload-sourcemaps -- --platform ios
 ```
 
-The wrapper translates its `--channel production` selector to `eoas publish --branch production`.
-It deliberately does not pass eoas's deprecated `--channel` option; channel creation and mapping are
-control-plane operations described below. The production publish runs
-`eoas publish --branch production --dumpSourcemap --outputDir dist`, which exports the bundle plus
-its external map and uploads the OTA bundle to our storage via the server. `eoas` reads the server
-URL from `updates.url` in `app.config.ts`, so `EXPO_UPDATES_URL` must be present.
-**Auth is `EOO_TOKEN`, not an Expo token:** the V3 control-plane server rejects Expo tokens, so
-publish/rollback need an app-scoped `eoo_` key minted in the dashboard. The CLI is pinned to
-**`eoas@3.2.6`** via `EOAS_PACKAGE_SPEC` in `scripts/lib/eoas.ts` (V3 routes are app-scoped; a `v2`
-CLI 404s) — see [Versions](#versions-the-cli-pin-and-the-server-image) for the pin↔image rule. Every
-self-hosted publish also passes `--upload-rate 5` to pace its asset uploads; the reasoning is below.
+The wrapper uses `production` as the self-hosted branch. Channel creation and mapping remain
+separate control-plane operations. The publisher exports once, waits for Sentry to process the
+maps and then uploads that exact export to the OTA server. See [OTA source maps and Sentry](#ota-source-maps-and-sentry)
+for receipt verification and recovery.
 
-For Android, use `--platform android` on both commands and provide the same
-`GOOGLE_MAPS_API_KEY` used by the Android native build while publishing. Do not use `--platform all`:
-each `eoas publish` removes and recreates `packages/mobile/dist`, so the second platform would erase
-the first platform's source maps before they reached Sentry.
+For Android, use `--platform android` and provide the same `GOOGLE_MAPS_API_KEY` used by the
+Android native build. With `--platform all`, the publisher removes that key from the iOS
+environment and retains each platform's export separately.
+
+PR previews use **`eoas@3.2.6`** via `EOAS_PACKAGE_SPEC` in `scripts/lib/eoas.ts`.
+See [Versions](#versions-the-cli-pin-and-the-server-image) for the pin and server image rule.
 
 ### The throttle, and what actually fixes it
 
@@ -637,9 +663,9 @@ superseded.
 `eoas`/xprem **3.1.2** (2026-08-19) fixes the first two, and we take both:
 
 - **`--upload-rate`** caps how many uploads start per second, enforced by a token-bucket limiter
-  awaited before each upload. Every self-hosted publish passes `--upload-rate 5`
-  (`SELF_HOSTED_UPLOAD_RATE_PER_SECOND` in `scripts/lib/eoas.ts`) — production and per-PR previews
-  alike, since the previews are the concurrent ones. The CLI default is 10; the limiter is per
+  awaited before each upload. PR previews pass `--upload-rate 5`
+  (`SELF_HOSTED_UPLOAD_RATE_PER_SECOND` in `scripts/lib/eoas.ts`). The trusted archive publisher
+  spaces upload starts by at least 200 ms. The CLI default is 10. The limiter is per
   process, so at 11 concurrent jobs the default would still aim ~110 starts/sec at one bucket. At 5
   that peak is ~55/sec and a lone publish still starts all 380 assets inside ~76 seconds.
 - **Status-aware retries.** `fetchWithRetries` now retries 429 and 5xx, honours `Retry-After`, backs
@@ -652,11 +678,14 @@ superseded.
   branch. **It needs the Railway image on `xprem:v3.2.6`**; until then the CLI-side halves above are
   what we have. It degrades safely (an unavailable copy just falls back to a normal upload).
 
-The whole-command retry ladder below is therefore now a **backstop**, not the first line of defence.
+Trusted releases retry transient publication failures from the retained export, preserving the
+exact bytes Sentry accepted. PR previews use the whole-command retry ladder below.
 
-**Transient upload failures** are retried only when eoas output contains the exact S3 SlowDown XML
-response or an explicit HTTP 5xx status. Each platform gets at most six attempts, with 1, 3, 5, 10,
-and 15 minute waits — 34 minutes of backoff per platform. HTTP 4xx, authentication, configuration,
+**Transient preview upload failures** are retried only when eoas output contains the exact S3 SlowDown XML
+response or an explicit HTTP 429 or 5xx status. This includes an object-store `HeadObject`
+429 during final verification, as seen in Production Deploy run `45073152969`.
+Each platform gets at most six attempts, with 1, 3, 5, 10,
+and 15 minute waits — 34 minutes of backoff per platform. Other HTTP 4xx, authentication, configuration,
 export/build errors, unknown failures, and mixed permanent/retryable evidence fail immediately.
 Child output stays live and is not echoed again from a captured tail. The EAS-hosted preview path
 (`eas update`) is unchanged and does not use these retries.
@@ -671,14 +700,14 @@ ladder converts a hard failure into a slow success, because each retry re-runs a
 and re-fires the identical burst. Do not shorten the ladder on the strength of 3.1.2 until a week of
 publishes says so — and note that three workflows' `timeout-minutes` floors are derived from it.
 
-Because both budgets are spent sequentially, a fully throttled production run can take ~98 minutes
+Because direct publishes spend both budgets sequentially, a fully throttled direct run can take ~98 minutes
 before it reports failure. The publish jobs' `timeout-minutes` must stay above that: a job killed
 mid-backoff dies by timeout, losing both the `s3-slowdown` diagnosis and the failure notification.
 `scripts/mobile-ota-publish-workflow.test.ts` derives each floor from the ladder via
 `minimumPublishJobTimeoutMinutes()`, so widening the budget again fails CI until the timeouts follow.
 None of this costs anything on a healthy publish, which never sleeps and finishes in under 10 minutes.
 
-When both platforms are requested, iOS then Android publish sequentially and Android still runs if
+When a direct dispatch requests both platforms, iOS then Android publish in sequence. Android still runs if
 iOS fails. The run fails unless every requested platform succeeds, but it does not automatically
 roll back a platform that already published. A single eoas invocation can still upload some objects
 before its server-row write fails; making that internal PUT/database operation atomic requires an
@@ -720,8 +749,8 @@ speedup; a green run with no compatible preview is not a cache benchmark.
 
 Before this cache, every OTA export started cold. The iOS export alone logged `Bundled 141682ms`
 for 6,545 modules, about 142 s of a 3 min 15 s publish step, and Android paid the same again.
-The `publish` job of `mobile-ota-production.yml` now starts its two exports from a warm Metro
-transform store left by an earlier successful publish, and leaves one for the next. `ci.yml`'s
+Each `publish` runner in `mobile-ota-production.yml` can reuse a signed Metro transform store
+from an earlier successful publish in the same lane. `ci.yml`'s
 `mobile-bundle` job measured 178 s cold against 90 s warm for the same exports. Expect each publish
 step to lose roughly half its bundle time once warm; the first warm staging run is the measurement
 to check.
@@ -739,7 +768,8 @@ to check.
   `packages/mobile/.env`, on top of the lockfile, workspace, Metro config, babel config,
   `app.config.ts` and `patches/**`. The publish steps must not set an `EXPO_PUBLIC_*` of their own,
   because the key step would not see it.
-- **Key and artifact name.** The key is `metro-ota-<os>-<inputs hash>-<inlined env hash>-`. The
+- **Key and artifact name.** The key is `metro-ota-<os>-<lane>-<inputs hash>-<inlined env hash>-`.
+  The lane is `ios`, `android` or `direct` so simultaneous writes have distinct names. The
   store travels as the artifact `metro-ota-store-<first 40 hex of sha256(key)>`, so a dependency
   bump or any `EXPO_PUBLIC_*` change starts cold.
 - **Who makes it.** Only `publish` runs on `main` (the staging call from `production-deploy.yml`,
@@ -844,42 +874,32 @@ oversized store.
 
 ### OTA source maps and Sentry
 
-Production and approved-release backport workflows publish and upload in this order: iOS OTA → iOS
-maps → Android OTA → Android maps. Before either platform publishes, a shared compatibility
-preflight checks the installed uploader and its dependencies; it needs neither a Sentry token nor
-an Expo export. The audited SDK versions are exactly `7.11.0`, `8.24.0`, `8.32.0`
-and `8.33.0`; other versions stop the
-workflow before publishing. The wrapper derives executable bundles from the requested
-platform in `dist/metadata.json` (the primary bundle plus declared DOM component JavaScript), then
-validates each bundle/map pair and map Debug ID. Public-folder JavaScript is not update executable
-metadata and is ignored. Only validated pairs are copied into an isolated working directory for
-the installed official Expo uploader, whose recursive scan cannot see other files in `dist`.
-SDKs 8.24.0, 8.32.0 and 8.33.0 delegate to `@sentry/expo-upload-sourcemaps`; all audited versions use the same exact
-bundle/map pairing and Debug ID contract. These SDKs' native build phases also resolve their own
-CLI dependency. The native dependency check follows that resolution instead of requiring it to
-match the direct CLI used by the standalone dSYM uploader. The 8.33.0 SDK's Expo
-uploader entrypoint, delegated CLI and Xcode wrapper retain the 8.32.0 contract:
-adjacent bundle/map pairing, Debug ID conversion, Hermes Debug ID references and
-nonzero upload exit propagation. Sentry matches the running
-OTA bundle to its map by Debug ID. It deliberately receives no synthetic release or dist, so the
-SDK's native release/dist continue to describe the installed store binary.
+Production, staging and approved-release backports require Sentry acceptance **before**
+publication. The shared preflight checks the installed uploader and its dependencies without
+a Sentry token or an Expo export. The audited SDK versions are `7.11.0`, `8.24.0`, `8.28.0`,
+`8.32.0`, `8.33.0`, `8.35.0` and `8.37.0`. Other versions stop before publication.
+
+For each platform the publisher reads executable bundles from `dist/metadata.json`, including
+declared DOM component JavaScript. It ignores unrelated public-folder JavaScript. It validates
+each bundle/map pair and Debug ID, then stages only those pairs in an isolated directory.
+The installed Sentry CLI runs `sourcemaps upload --wait --strict` for each pair, with
+`--debug-id-reference` for Hermes bytecode. Debug IDs link each OTA bundle to its map.
+The native release and dist continue to identify the installed store binary.
 
 Expo 57 declares DOM component JavaScript under `www.bundle`, but independently content-hashes its
 map filename. All audited uploaders require an exact adjacent `<bundle>.map`, so the wrapper rejects
 such an export with an actionable error instead of silently omitting executable code. Boardsesh does
 not currently use Expo DOM components; add an audited pairing/upload path before introducing one.
 
-Publishing and source-map acceptance are **not atomic**. The OTA can already be live when Sentry
-rejects its map. CI therefore lets changelog, deployment notice, and health reporting finish, warns
-that crash frames may remain minified, and then fails the workflow. For a manual retry, return to the
-exact same commit/tree, platform, and build environment that produced the live OTA, rerun that one
-platform's publish to regenerate `dist`, and immediately run `mobile:upload-sourcemaps` before any
-other `eoas publish`. A newer tree or different environment can produce a different Debug ID and
-cannot repair the already-published artifact. When the failed run retained no exact export
-artifacts, recover the current main runtime by publishing a fresh OTA from main with
-the fixed uploader and require successful uploads for both platforms. That gives the fresh
-update readable crash frames; repairing a historical update still requires its exact bundle/map
-artifacts and matching Debug IDs.
+If Sentry rejects the maps, publication stops for that platform. To retry from a retained
+export, follow the [diagnostic publication gate](#diagnostic-publication-gate). A new export
+can produce different Debug IDs and cannot repair a historical bundle.
+
+After a successful publication, the workflow verifies the receipt offline before the next
+export replaces `dist`. It checks `mapsAccepted`, branch, platform and commit, then compares
+the hashes of both the retained export and `dist` against the receipt. If this check fails,
+the OTA may already be live. Inspect the private diagnostic artifact and the published update
+before deciding on recovery. The check makes no second Sentry upload.
 
 **Progressive rollouts** are a control-plane feature: `eoas publish --branch production
 --rollout-percentage N` ships to only `N%` of the channel's installs. Finish or revert
@@ -1274,17 +1294,30 @@ unlock blocks the publish. Staging exports do not unlock or replace production.
 
 #### Daily stable runbook
 
-**Only current public runtimes soak.** Preparation and every controller tick
-read the newest live iOS and Android store builds and verify both candidate
-fingerprints. If either differs, a new candidate waits without production
-writes. After a native change lands on main, staging and early updates continue
-while the stores review the new binaries. Eligible unreleased native lines receive
-immediate staged production OTAs through the production-deploy pipeline described
-above; this controller continues to hold those candidates. Production soaks resume once both
-public stores offer the matching runtimes. There are no automatic backports.
-An urgent fix for the older fleet uses the existing explicit backport workflow.
-A public runtime change during a canary stops its progression and reconciles
-only the controller's owned rows, preserving external publications.
+**Only current public runtimes soak, independently by platform.** Preparation reads
+the newest live iOS and Android store builds and freezes the compatible platform
+subset. For example, an iOS candidate matching the App Store can release while its
+Android sibling waits for Google Play. Neither platform receives bytes under a
+different runtime. Missing store evidence still pauses publication.
+
+Both frozen exports still pass the native boot checks and navigation smokes. At
+start, the controller selects eligible platforms from that frozen scope and records
+them before acquiring upload leases. Production baseline reads, uploads, health
+checks, completion and recovery use only those recorded participants. An excluded
+platform is not an unchanged-platform attestation and cannot join a running canary.
+If its store catches up, a new preparation can qualify that platform, including
+when its sibling already released the same commit. Start allowances, completed
+commits and rejected commits are recorded per platform; old checkpoints retain
+their existing two-platform scope and migrate their history on the next write.
+
+The controller still owns one active release at a time. When both platforms are
+eligible together, their existing shared soak and health policy applies. A store
+runtime change on an active participant reconciles the owned release; a change
+on an excluded sibling does not interrupt it. External publications remain protected.
+Staging, early updates and eligible unreleased native publication continue through
+their existing paths. Older store binaries retain their last compatible OTA;
+there are no automatic backports. An urgent older-fleet fix uses the explicit
+backport workflow.
 
 The deployments Discord channel receives frozen-candidate QA results, canary
 starts, rollout percentage changes, completion, rollback, abort and failures.
@@ -1317,6 +1350,8 @@ repository variable does not satisfy or bypass the controller's native and navig
 
 Relevant `main` pushes always publish to staging, wait for deployment and backend-schema readiness,
 then promote those exact exported bytes to `pr-beta`. This supplies early-update store QA before cutover.
+Changes under `packages/web/e2e/expo-web/` also stage a fresh source: frozen navigation QA checks out
+the staged commit, so a browser smoke correction must reach that commit before preparation can use it.
 Before `OTA_STABLE_RELEASE_ENABLED=true`, successful deployments additionally keep the existing
 per-merge production promotion. Once enabled, publicly released runtimes receive the daily qualified
 canary. A validated unreleased native line receives immediate per-merge production promotion after
@@ -1356,11 +1391,11 @@ jobs retain their read scopes.
 | Minute 37 hourly | Recheck health and apply at most one timed step. Delays do not skip soak periods. |
 
 The release cycle runs from 22:00 UTC to the next day's 22:00 UTC. Automatic checks may start
-one candidate anywhere in that cycle; 22:00 is a cycle boundary, not a one-hour start or finish
+one candidate per platform anywhere in that cycle; 22:00 is a cycle boundary, not a one-hour start or finish
 window. A candidate that finishes QA after the scheduled check starts on the post-QA check,
-provided the cycle has no previous start and no canary is active. The hourly check retries a missed
+provided that platform has no previous start in the cycle and no canary is active. The hourly check retries a missed
 or failed post-QA dispatch. An eligible active canary can finish at any hour. When a canary finishes,
-a later check can start a waiting candidate if that cycle has not already started one.
+a later check can start a waiting platform if it has not already started in that cycle.
 
 Each of 5%, 10%, 25% and 50% must soak for at least four hours. Completion additionally needs at
 least 20 hours overall, eight hours at 50%, and healthy evidence on every changed platform.
@@ -1482,7 +1517,8 @@ interrupted start using the same candidate and leases, but cannot replace an act
 its timed steps. When automatic releases are disabled, later automatic progression waits for the
 activation switch; enable automatic checks or explicitly force the qualified release as below.
 Both manual commands require fresh store evidence that the candidate matches the current public
-runtime on each platform. A runtime hold fails the manual command after safely reconciling any owned
+runtime on each selected platform. Neither command can widen an active release to its excluded sibling.
+A runtime hold fails the manual command after safely reconciling any owned
 canaries; `abort` remains available without store evidence.
 
 **Release the qualified candidate to stable immediately.** `force-release` requires that same full
@@ -1668,8 +1704,8 @@ fingerprint sources. Those were the only source differences between the approved
 iOS 2.5.0 runtime (`b71bdb600c5a`) and main (`b1058ef575fa`). No mobile native
 feature caused that drift.
 
-Main pins both datasets to the approved versions in `pnpm-workspace.yaml`, while
-keeping Next.js 16.3.5. Advance these dependencies on `main`; the native-release
+Main pins both datasets to the approved versions in `pnpm-workspace.yaml`.
+Advance these dependencies on `main`; the native-release
 coordinator bumps the patch and starts replacement tester builds. Do not exclude their files from fingerprinting or override the
 runtime hash to force an OTA through. Compare actual fingerprint sources when a
 web dependency update unexpectedly changes mobile compatibility; a matching PR
@@ -1777,7 +1813,7 @@ leaves the path untouched, over-triggering a build rather than hiding a native c
 
 Expo's default `**/node_modules/**/node_modules/**` ignore also mistakes the isolated-store wrapper
 for a genuine nested dependency. The exact-pinned patch
-`patches/@expo__fingerprint@0.21.10.patch` collapses
+`patches/@expo__fingerprint@0.22.0.patch` collapses
 `node_modules/.<store>/<entry>/node_modules/` wrappers when matching ignores and building
 file/directory hash ids. Its dot-prefixed store match cannot collide with a real npm package name,
 and pnpm's hoisted-compat directory does not have the required `<entry>/node_modules/` shape.
@@ -1995,11 +2031,12 @@ reads the fleet as healthy (the same blind spot noted for the V2 cutover above).
 **The fix is an ordering invariant:** for a given fingerprint, at least one publish must happen
 strictly *after* the last binary carrying it finished bundling. Each native workflow therefore
 dispatches `mobile-ota-production.yml` once its store upload lands, passing `expect_fingerprint`
-(the value it just tagged and embedded). The dispatched run re-resolves the fingerprint and
+(the full 40-character lowercase hash embedded in the binary). The dispatched run re-resolves the fingerprint and
 **skips** if `main` has since moved to a new native change — publishing under the new fingerprint
-would ship JS assuming native code that binary lacks. That leaves the just-shipped binary
-permanently on its embedded bundle, which is correct: its replacement is already building, and
-`mobile-ota-backport.yml` is the escape hatch if that cohort needs a JS fix meanwhile.
+would ship JS assuming native code that binary lacks. A verified mismatch records the skip in the
+run summary and exits successfully without generating a changelog or sending a deployment alert.
+A failed or incomplete fingerprint resolution still fails the job. The older binary keeps its
+embedded bundle and compatible updates. Use `mobile-ota-backport.yml` if that cohort needs a JS fix.
 
 Two details that make it hold:
 
@@ -2022,7 +2059,7 @@ publish step exited 0" is a proxy; the 2026-09-01 stranding had a green publish 
 
 #### The root fix: `commitTime` is the commit's date
 
-The rail above routes around the defect; `patches/expo-updates@58.0.22.patch` removes it (#5021).
+The rail above routes around the defect; `patches/expo-updates@58.0.24.patch` removes it (#5021).
 The patched `resolveEmbeddedCommitTime` in `utils/build/createManifestForBuildAsync.js` embeds
 **HEAD's committer date** instead of the moment the build bundled, so ordering follows commit order
 — the semantics everyone already assumed. It required replacement native builds, because `patches/**` is a
@@ -2176,11 +2213,22 @@ the latest Android build.
    `main`, so an unmerged fix cannot be backported.
 2. Run the **Mobile OTA Backport** workflow (`mobile-ota-backport.yml`, `workflow_dispatch`) with the
    approved `version` (e.g. `2.1.0`), the `platform` (`all`/`ios`/`android`), and the fix commit
-   SHA(s). Leave `dry_run` on for the first pass.
-3. It checks out `release/<platform>-v<version>-<shortfp>`, cherry-picks the fix, overlays the exact
-   workflow commit's dependency-light publish/source-map tooling, and commits that overlay so `eoas`
-   sees a clean tree. It then verifies the resolved fingerprint's 12-char prefix equals the anchor's
-   `<shortfp>`. A mismatch means the cherry-pick or tooling changed native inputs — it aborts,
+   SHA(s). Leave `dry_run` on for the first pass. If that binary already received newer OTAs,
+   set `source_sha` to the full SHA of its current deployed source, proven by the live bundle
+   hash and the publish receipt or source-map Debug ID. This preserves intervening fixes instead
+   of replacing them with the older embedded source. The SHA must already be on main and descend
+   from the approved anchor. Without `source_sha`, the frozen release anchor remains the baseline.
+   If an older release uses a different documentation layout, set `omit_docs=true` to omit
+   only Markdown files under `docs/` from every fix. Code and configuration still use Git
+   three-way application and any code conflict aborts. Root Markdown and non-Markdown files
+   under `docs/` are retained. The option defaults off and does not change either fingerprint
+   check or the reviewed-main requirement. Each replay records the original fix SHA.
+3. It verifies the baseline's full native runtime against the approved anchor before applying any
+   fixes. An explicit source requires the anchor's full native fingerprint trailer; legacy anchors
+   without a trailer can use only their own frozen source, whose resolved full hash must match the
+   tag prefix. It then cherry-picks the fix, overlays the exact workflow commit's dependency-light
+   publish/source-map tooling, and commits that overlay so `eoas` sees a clean tree. The final tree
+   must resolve to the same full runtime as the verified baseline. A mismatch aborts,
    because an OTA would resolve a fingerprint no shipped binary has and silently never land. Anchors
    without an audited `@sentry/react-native` uploader (`7.11.0`, `8.24.0`, `8.32.0` or `8.33.0`) or its required
    dependencies also abort in the shared compatibility preflight, before publishing. Do not change that
@@ -3484,13 +3532,27 @@ Every PR with React Native changes can publish its JS bundle to its own self-hos
 above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.yml` (sweep:
 `mobile-ota-preview-sweep.yml`).
 
+- **Shared build-input policy.** `scripts/lib/app-build-inputs.mjs` classifies native OTA and
+  browser app inputs for previews and automatic production builds. Backend/database-only changes,
+  documentation, tests/mocks, Maestro flows and recorded screenshot fixtures skip app exports and
+  uploads. Browser-only source forks, browser shims/runtime and public web assets skip native OTAs.
+  Shared code/schema, board catalogue/art, root manifests/lockfiles and patches stay conservative:
+  they still trigger app builds. Generic runtime fixture directories remain inputs. Gate logs name
+  the qualifying paths. Manual production recovery still builds every target.
 - **Reconcile, then publish.** Every same-repository PR synchronization runs, even after the last
   mobile file leaves the diff. A no-longer-mobile revision removes its preview. A mobile revision
   runs `eoas publish --branch pr-<number>` for each compatible platform. The production channel stays
   baked in app config and no same-named channel or map job is created. Xprem exposes the branch
   through `/branch_lists` when it matches the production channel's `pr-*` surfing pattern and the
   running binary's exact runtimeVersion/platform.
-- **Reset before every new revision.** A JS-only commit can conflict on one base or fail one upload.
+- **Reuse a proven unchanged preview.** An automatic same-repository push can keep the last
+  successful preview when the complete revision comparison has no native app inputs and the pinned
+  main/source bases match. The gate validates the prior automatic run, its unexpired receipt artifact
+  and both public device manifests against the frozen update IDs and bundle hashes, then rechecks
+  the live PR and deployment state. It skips reset, export and upload and retains the actual served
+  SHA. Missing/legacy/partial proof, expired receipts, uncertain comparisons and changed bases rebuild.
+  Explicit `/ota-preview` and manual dispatch requests still retry publication.
+- **Reset before every changed app revision.** A JS-only commit can conflict on one base or fail one upload.
   Clearing the previous revision first prevents an omitted runtime from keeping old code surfable.
   Native changes and base advances also reset. Historical dual-base records reset once during migration.
   The gate scans the PR diff for
@@ -3499,7 +3561,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   `locales/`, `targets/`, `ios/`, `android/`, `packages/mobile/package.json`, `patches/`, the root
   manifest and lockfile — every repo-local source
   `vp exec expo-updates fingerprint:generate --platform <p> --debug` lists) and emits
-  a native-change signal. Every run also compares the pinned main SHA and the PR's base
+  a native-change signal. Every publishing run also compares the pinned main SHA and the PR's base
   ref/SHA against the latest per-PR deployment's versioned `otaPreviewBases` payload. That deployment
   must have completed successfully, and its SHA must match the current PR head. Only a retry of
   that same revision with identical bases can skip the reset. New revisions, changed bases, missing
@@ -3518,6 +3580,22 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   candidate, and a native fingerprint delta skips that platform. Both compatible platforms
   publish to `pr-<number>` and the installed app sees its matching runtime. New deployment
   payloads use `otaPreviewBases` version 2 with main and source-PR base identity only.
+- **Test a fix on a specific approved iOS binary.** Dispatch `mobile-ota-preview.yml`
+  with `pr=<number>` and `release_tag=release/ios-v<version>-<12-character fingerprint>`.
+  The gate resolves that tag before publish credentials enter scope, requires its adoption
+  commit's full `Native-iOS-Fingerprint` trailer to match the tag, and checks the commit
+  belongs to main's history. It replays only the PR delta onto that frozen release.
+  Both the unmodified release and the candidate must resolve the full recorded runtime;
+  a mismatch stops publication. This path publishes iOS only to the same `pr-<number>`
+  branch and never changes production or submits a native build.
+  The deployment records the tag, source SHA and full runtime in `otaPreviewBases`
+  version 3. Subsequent PR pushes preserve that target; main-driven refreshes leave it
+  pinned. An explicit dispatch with an empty `release_tag` returns to the main preview.
+  Release receipts retain the generated source and accept only that one iOS candidate.
+  For example, App Store 2.8.1 build 2 uses `release/ios-v2.8.1-137b88c15bce`
+  (`27ce261c370c2c66c0c64103f16aeb22cd6deae1`), even though later main commits also
+  used the marketing version 2.8.1 with different native runtimes. A branch rebase alone
+  does not select this runtime because normal previews replay onto pinned latest main.
 - **Publication proof includes the replayed source.** Preview receipt v2 records
   the original head, target base, generated commit/tree, runtime, update UUID and
   bundle hash. Retained source bundles let native boot checks test that exact
@@ -3525,7 +3603,10 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   PR head. Native boot checks select the pinned main candidate per platform;
   all published variants retain their source and verified manifest receipts.
   Retained v1 receipts remain readable. The receipt resolver allows 60 minutes
-  for two sequential preview exports.
+  for two sequential preview exports. While the newest validated PR preview is
+  unfinished, older attempts cannot supply or refuse its boot proof. A newer
+  trusted dispatch can still supply recovery proof through the same receipt and
+  deployment checks; an unrelated active dispatch does not delay a valid PR preview.
 - **An identical export is skipped, and the publish says so.** Xprem refuses to create an update whose
   bundle matches the latest update on that branch/runtime/platform (`There is no change in the update for android, ignored` /
   `No changes found in the update, nothing to deploy`) and `eoas` exits **0** either way. Ordinarily
@@ -3577,10 +3658,9 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   reach the same timeout, which the in-app picker showed as "building" for the whole time (the chip
   reads the `pr-preview` deployment, which the publish job holds open). Any other 5xx, and a 524 seen
   next to permanent-error evidence, still walk the full backoff ladder.
-- **Source maps stay local to the runner.** The shared publisher generates external maps for these
-  exports, but the preview workflow intentionally has no `SENTRY_AUTH_TOKEN` and never uploads them.
-  It runs PR-authored code, so granting a Sentry upload credential would cross the preview security
-  boundary. The next platform publish replaces `dist`; the runner discards the final copy.
+- **PR previews run without Sentry credentials.** The isolated `eoas` path runs PR-authored
+  code. It neither requests external source maps nor uploads them to Sentry. The boot receipt
+  can still retain the preview export in `dist` until the next platform publish.
 - **Fingerprint parity.** A native-change PR resolves a new fingerprint no shipped binary has, so
   that platform is **skipped** — `vp run check:mobile-ota-compat` (the same engine as
   `mobile-ota-check.yml`) gates each platform, and the PR comment says so. The env is held
@@ -3643,6 +3723,11 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   leave the old `success` describing a branch that no longer exists. `reset` therefore first sets
   that deployment to `error` ("Reset, republish pending"), which rule 1 re-dispatches; if it cannot,
   it stops before the delete.
+  The reset and publish jobs use the GitHub App for PR head checks and deployment writes. If GitHub
+  explicitly rejects one of those requests because the App's primary REST quota is exhausted,
+  the job retries that request once with its scoped `GITHUB_TOKEN`. Secondary limits and
+  ambiguous write failures surface to Actions. The deployment status links to its preview run.
+  The announcement job uses its scoped `GITHUB_TOKEN` to update the Actions bot's PR comment.
   Each PR gets one line in the run summary (`PR #123: unchanged runtime, skipped`). The `plan` job
   checks out the workflow's own commit (`github.workflow_sha`, sparse `scripts/`, no credentials),
   installs nothing, and holds only read scopes. The `dispatch` job holds `actions: write`, runs no
@@ -3657,7 +3742,7 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   A failed refresh on a push to main posts to the Discord deploy channel from a
   `notify` job. So does a
   green run that dispatched more than 10 PRs for a missing, unreadable, failed or stuck record
-  (`conservative` in the plan output), which means previews are not landing at all. The
+  (`conservative` in the plan output). The plan log names the PRs and their reasons. The
   webhook is a `Production` environment secret, so `notify` declares that environment and holds no
   token scope. The refresh lane's concurrency group sits on `plan`, not the workflow, so a `notify`
   parked at the environment gate cannot hold it.
@@ -3851,3 +3936,34 @@ Captured on an iPhone 17 Pro simulator running iOS 26.5:
 [automatic canary](images/whats-new-release-controls/canary-ios.png),
 [active preview](images/whats-new-release-controls/preview-ios.png), and
 [expanded options](images/whats-new-release-controls/options-ios.png).
+
+## Diagnostic publication gate
+
+A trusted self-hosted publish exports once with source maps, validates each bundle's
+Debug ID against its map, and waits for Sentry map acceptance before acquiring
+the publication lease. It publishes the same exported bytes using the archived
+protocol uploader. Production, staging and release backports share this gate.
+PR previews on `pr-<number>` use the isolated eoas publisher. Their workflow
+withholds `SENTRY_AUTH_TOKEN` from branch code. The existing schema compatibility,
+native fingerprint, signing, trust and concurrency checks remain required.
+
+Failed uploads/publication retain private diagnostic artifacts for 30 days.
+`vp run mobile:ota-retry --
+packages/mobile/diagnostic-artifacts/ios/receipt.json` verifies the archived
+hashes and Debug IDs, retries acceptance, and publishes the archive without
+running Metro again. Keep receipts and artifacts private and untracked. A retry
+preserves its original branch, runtime, commit, and message. A fresh publish
+replaces the platform archive after verifying the copy against its receipt,
+so files left by a previous export cannot enter a retry. Do not rebuild an
+archive and assume its maps describe previously exported bytes.
+
+Existing v1 controller checkpoints without export file hashes remain readable
+for monitoring and rollback. Starting a new publication requires its original
+verified file-hash manifest; restage an older candidate with current tooling.
+Do not create trusted receipts by hashing an unverified retained archive.
+
+Native SDK/capture changes alter the native runtime and require store binaries.
+Older release backports retain the audited Sentry 7.11 uploader; new binaries
+use SDK 8.37. Neither path may publish when required artifacts are missing or
+uploads fail. Deploy the feedback GraphQL SDL before clients adding diagnostic
+fields; the nullable JSONB fields themselves require no database migration.

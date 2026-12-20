@@ -70,7 +70,9 @@ export const SprayEditorKeyScope = React.memo(function SprayEditorKeyScope({
   const handleShortcut = useCallback(
     (event: NativeSyntheticEvent<{ id: string }>) => {
       const { id } = event.nativeEvent;
-      if (isSprayShortcutId(id)) onShortcut(id);
+      if (isSprayShortcutId(id)) {
+        onShortcut(id);
+      }
     },
     [onShortcut],
   );

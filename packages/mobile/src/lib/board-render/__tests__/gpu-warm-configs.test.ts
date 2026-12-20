@@ -12,7 +12,9 @@ describe('process-warm GPU drawings', () => {
   });
 
   it('keeps at most sixteen drawings, forgetting the oldest', () => {
-    for (let index = 0; index < 17; index += 1) markGpuConfigWarm(`drawing-${index}`);
+    for (let index = 0; index < 17; index += 1) {
+      markGpuConfigWarm(`drawing-${index}`);
+    }
     expect(isGpuConfigWarm('drawing-0')).toBe(false);
     expect(isGpuConfigWarm('drawing-1')).toBe(true);
     expect(isGpuConfigWarm('drawing-16')).toBe(true);

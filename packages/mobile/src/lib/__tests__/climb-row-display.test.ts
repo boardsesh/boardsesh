@@ -85,7 +85,9 @@ describe('presets', () => {
   it.each(CLIMB_ROW_PRESET_IDS)('%s decides every content field, and only those', (presetId) => {
     const preset: Record<string, unknown> = CLIMB_ROW_PRESETS[presetId];
     expect(Object.keys(preset).sort()).toEqual([...CLIMB_ROW_PRESET_FIELD_IDS].sort());
-    for (const fieldId of CLIMB_ROW_PRESET_FIELD_IDS) expect(typeof preset[fieldId]).toBe('boolean');
+    for (const fieldId of CLIMB_ROW_PRESET_FIELD_IDS) {
+      expect(typeof preset[fieldId]).toBe('boolean');
+    }
   });
 
   it('default is the default row', () => {

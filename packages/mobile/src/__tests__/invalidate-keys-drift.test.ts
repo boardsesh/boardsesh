@@ -34,16 +34,24 @@ function collectSourceFiles(directory: string, collected: string[]): void {
   }
   for (const entry of entries) {
     const fullPath = `${directory}/${entry}`;
-    if (SKIP_DIRECTORIES.has(entry)) continue;
+    if (SKIP_DIRECTORIES.has(entry)) {
+      continue;
+    }
     const stats = statSync(fullPath);
     if (stats.isDirectory()) {
       collectSourceFiles(fullPath, collected);
       continue;
     }
-    if (!SOURCE_EXTENSIONS.some((extension) => entry.endsWith(extension))) continue;
-    if (entry.endsWith('.test.ts') || entry.endsWith('.test.tsx')) continue;
+    if (!SOURCE_EXTENSIONS.some((extension) => entry.endsWith(extension))) {
+      continue;
+    }
+    if (entry.endsWith('.test.ts') || entry.endsWith('.test.tsx')) {
+      continue;
+    }
     // The two map consumers would otherwise vouch for their own keys.
-    if (entry === 'invalidate-keys.ts' || entry === 'table-config.ts' || entry === 'drainer.ts') continue;
+    if (entry === 'invalidate-keys.ts' || entry === 'table-config.ts' || entry === 'drainer.ts') {
+      continue;
+    }
     collected.push(fullPath);
   }
 }
@@ -86,7 +94,9 @@ for (const source of scannedSources) {
   }
   for (const match of source.matchAll(CONSTANT_ARRAY_HEAD)) {
     const segment = stringConstants.get(match[2]);
-    if (segment) readerKeySegments.add(segment);
+    if (segment) {
+      readerKeySegments.add(segment);
+    }
   }
 }
 
@@ -102,7 +112,9 @@ describe('invalidation-key drift', () => {
     for (const [tableName, keys] of Object.entries(TABLE_INVALIDATE_KEYS)) {
       for (const key of keys) {
         const firstSegment = key[0];
-        if (!readerKeySegments.has(firstSegment)) orphans.push(`${tableName} → ['${firstSegment}']`);
+        if (!readerKeySegments.has(firstSegment)) {
+          orphans.push(`${tableName} → ['${firstSegment}']`);
+        }
       }
     }
     expect(orphans).toEqual([]);

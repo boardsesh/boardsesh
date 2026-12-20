@@ -87,12 +87,15 @@ function harness() {
   const source: Record<Role, number> = { ios: 0, android: 0 };
   const deliver = (role: Role) => {
     const index = selected[role];
-    for (const [otherIndex, other] of status.boards.entries())
+    for (const [otherIndex, other] of status.boards.entries()) {
       if (otherIndex !== index) {
         other.connections = 0;
         other.handles = [];
-        snapshots[otherIndex].holder = null;
+        if (other.boardType !== 'quantum') {
+          snapshots[otherIndex].holder = null;
+        }
       }
+    }
     const actual = status.boards[index];
     actual.connections = 1;
     actual.connectionGeneration++;
@@ -120,11 +123,18 @@ function harness() {
       phone: EXAMPLE_CONFIG.phones[role],
       flow: vi.fn<Driver['flow']>().mockImplementation(async (name, variables) => {
         timeline.push(`${role}:${basename(name)}`);
-        if (name === 'open-climb')
+        if (name === 'open-climb') {
           selected[role] = boards.findIndex((board) => variables?.CLIMB_URL.includes(`/b/${board.slug}/`));
-        if (name === 'connect') source[role] = selected[role];
-        if (name === 'previous') selected[role] = source[role];
-        if (name === 'connect' || name === 'put') deliver(role);
+        }
+        if (name === 'connect') {
+          source[role] = selected[role];
+        }
+        if (name === 'previous') {
+          selected[role] = source[role];
+        }
+        if (name === 'connect' || name === 'put') {
+          deliver(role);
+        }
         if (name === 'disconnect') {
           status.boards[selected[role]].connections = 0;
           status.boards[selected[role]].handles = [];
@@ -168,15 +178,18 @@ describe('independent physical case boundaries', () => {
     expect(current.evidence.results.every((result) => result.verdict === 'passed')).toBe(true);
     expect(current.phones.ios.restart).toHaveBeenCalledTimes(6);
     expect(current.phones.android.restart).toHaveBeenCalledTimes(6);
-    for (const role of ['ios', 'android'] as const)
+    for (const role of ['ios', 'android'] as const) {
       expect(current.phones[role].flow.mock.calls.filter(([name]) => name === 'inspect-account')).toEqual(
         Array.from({ length: 6 }, () => [
           'inspect-account',
           { ACCOUNT_URL: `${EXAMPLE_CONFIG.phones[role].scheme}://account`, USER_ID: `user-${role}` },
         ]),
       );
+    }
     const boundaries = current.timeline.reduce<number[]>((indices, step, index) => {
-      if (step === 'ios:inspect-inactive-record.yaml') indices.push(index);
+      if (step === 'ios:inspect-inactive-record.yaml') {
+        indices.push(index);
+      }
       return indices;
     }, []);
     for (const [caseIndex, boundary] of boundaries.entries()) {
@@ -250,6 +263,71 @@ describe('independent physical case boundaries', () => {
     expect(current.phones.ios.restart).toHaveBeenCalledOnce();
     expect(current.phones.android.restart).not.toHaveBeenCalled();
   });
+  it('allows an idle Quantum fourth board without driving it or tolerating another connection', async () => {
+    const current = harness();
+    const extra = {
+      ...current.status.boards[0],
+      uuid: '00000000-0000-4000-8000-000000000003',
+      boardType: 'quantum' as const,
+      policy: 'concurrent' as const,
+      layers: [],
+    };
+    current.status.boards.push(extra);
+    await current.suite.mixedBoards();
+    expect(current.evidence.results).toHaveLength(6);
+    expect(extra.writes).toBe(0);
+    extra.connections = 1;
+    await expect(current.suite.mixedBoards()).rejects.toMatchObject({ kind: 'blocked' });
+  });
+
+  it.each([false, true])('distinguishes Quantum expiry during a drive from an extra write (%s)', async (write) => {
+    const current = harness();
+    const quantum = {
+      ...current.status.boards[0],
+      uuid: '00000000-0000-4000-8000-000000000003',
+      boardType: 'quantum' as const,
+      policy: 'concurrent' as const,
+      writes: 1,
+      updates: 1,
+      sequence: 1,
+      connectionHandle: 9,
+      connectionGeneration: 1,
+      layers: [{ color: 255, diodes: [12] }],
+      commands: [{ position: 12, r: 0, g: 0, b: 255 }],
+    };
+    current.status.boards.push(quantum);
+    const request = current.fixture.request.getMockImplementation()!;
+    current.fixture.request.mockImplementation(async (...args) => {
+      if (quantum.layers.length && current.status.boards[0].writes) {
+        Object.assign(quantum, {
+          updates: 2,
+          sequence: 2,
+          connectionHandle: 65535,
+          connectionGeneration: 0,
+          commands: [],
+          layers: [],
+        });
+        if (write) {
+          quantum.writes++;
+        }
+      }
+      return request(...args);
+    });
+    if (write) {
+      await expect(current.suite.mixedBoards()).rejects.toThrow('unrelated board');
+    } else {
+      await current.suite.mixedBoards();
+    }
+    expect(quantum.layers).toEqual([]);
+  });
+
+  it('rejects an unknown fourth board', async () => {
+    const current = harness();
+    current.status.boards.push({ ...current.status.boards[0], uuid: '00000000-0000-4000-8000-000000000003' });
+    await expect(current.suite.mixedBoards()).rejects.toMatchObject({ kind: 'blocked' });
+    expect(current.phones.ios.restart).not.toHaveBeenCalled();
+  });
+
   it('blocks a missing configured fixture board before any restart', async () => {
     const current = harness();
     current.status.boards.pop();
@@ -276,10 +354,22 @@ describe('independent physical case boundaries', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        if (new URL(url).pathname !== '/session/readiness-test/elements' || init?.method !== 'POST')
+        const resolveUrl = () => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          if (input instanceof URL) {
+            return input.href;
+          }
+          return input.url;
+        };
+        const url = resolveUrl();
+        if (new URL(url).pathname !== '/session/readiness-test/elements' || init?.method !== 'POST') {
           throw new Error('Unexpected readiness request');
-        if (typeof init.body !== 'string') throw new Error('Expected a literal JSON readiness request');
+        }
+        if (typeof init.body !== 'string') {
+          throw new Error('Expected a literal JSON readiness request');
+        }
         const body = JSON.parse(init.body) as { using: string; value: string };
         expect(body.using).toBe('predicate string');
         queried.push(body.value);

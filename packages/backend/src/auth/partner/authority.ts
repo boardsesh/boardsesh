@@ -12,7 +12,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { createDbOnPool, createDedicatedPool, withConnectRetry } from '@boardsesh/db/client';
 import { oauthConnections, oauthRefreshToken } from '@boardsesh/db/schema/auth';
 import { guardPartnerAdapter } from './adapter-guard';
-import { createPartnerAdmissionGate, type PartnerAdmissionGate, type PartnerAdmissionLimits } from './admission';
+import {
+  createPartnerAdmissionGate,
+  createPartnerAppAdmission,
+  type PartnerAdmissionGate,
+  type PartnerAdmissionLimits,
+  type PartnerAppAdmission,
+  type PartnerAppAdmissionLimits,
+} from './admission';
 import { createPartnerApiAccess, type PartnerApiAccess } from './api-access';
 import {
   assertPartnerTelemetryOff,
@@ -31,6 +38,7 @@ import {
 } from './logbook-access';
 import { createPartnerOriginDirectory, type PartnerRegisteredOrigins } from './registered-origins';
 import { sendPartnerAppChangeEmail } from '../../email/partner-app-emails';
+import { observePartnerLimit, readPartnerApiLimitsMode } from '../../services/public-api/limits-mode';
 import {
   createPartnerRegistration,
   partnerRegistrationActorPlugin,
@@ -38,6 +46,14 @@ import {
   type PartnerRegistration,
 } from './registration';
 import { PARTNER_DISABLED_PATHS } from './routes';
+import {
+  createGymMcpClientDiscovery,
+  NOT_A_METADATA_CLIENT,
+  type GymMcpClientDiscovery,
+  type GymMcpMetadataPreparation,
+} from './gym-mcp-clients';
+import { GYM_MCP_RESOURCE, GYM_MCP_SCOPES } from '../../mcp/gyms/configuration';
+import { gymMcpConsentGuard } from './gym-mcp-guard';
 import { partnerAdapterSchema, type PartnerDatabase } from './tables';
 import {
   createPartnerDatabaseHandle,
@@ -46,6 +62,8 @@ import {
   partnerPoolOverrides,
   type PartnerRequestOptions,
 } from './transaction';
+
+export type PartnerHandleOptions = PartnerRequestOptions & { preparation?: GymMcpMetadataPreparation };
 
 export type PartnerAuthorityOptions = BetterAuthOptions & {
   plugins: [ReturnType<typeof oauthProvider>, ...BetterAuthPlugin[]];
@@ -64,10 +82,22 @@ export interface PartnerAuthorityRuntime {
   database: PartnerDatabase;
   configuration: PartnerAuthorityConfiguration;
   admission: PartnerAdmissionGate;
+  /** Per-app turns for heavy `/v1` reads, taken after the bearer lookup. */
+  appAdmission: PartnerAppAdmission;
   registeredOrigins: PartnerRegisteredOrigins;
   /** The developer console's backend, reached through the GraphQL entry point. */
   registration: PartnerRegistration;
-  handleRequest(request: Request, options?: PartnerRequestOptions): Promise<Response>;
+  /**
+   * The network I/O a request needs before it may hold an admission permit:
+   * today, fetching a gym MCP client's metadata document. Call it first, then
+   * pass the result to `handleRequest`. A `refused` result is the whole answer.
+   */
+  prepareRequest(request: Request, requester?: string): Promise<GymMcpMetadataPreparation>;
+  /**
+   * Serves one request. Without `preparation` it prepares inline, which is
+   * only right for a caller holding no permit; the HTTP routes always pass one.
+   */
+  handleRequest(request: Request, options?: PartnerHandleOptions): Promise<Response>;
   /** The published RFC 8414 document, built once. Reads no table. */
   discoveryResponse(logContext?: PartnerRequestOptions['logContext']): Promise<Response>;
   /**
@@ -78,6 +108,8 @@ export interface PartnerAuthorityRuntime {
   findRefreshConnection(refreshToken: string): Promise<PartnerRefreshConnection | null>;
   /** The `/v1` resource server: bearer check, `/v1/me` and `DELETE /v1/connection`. */
   api: PartnerApiAccess;
+  /** Distinct resource access; existing training tokens cannot authenticate here. */
+  gymMcpApi?: PartnerApiAccess;
   /** The logbook routes' databases, snapshot admission and cursor secrets. */
   logbook: PartnerLogbookAccess;
   close(): Promise<void>;
@@ -103,6 +135,21 @@ export const PARTNER_ADMISSION_LIMITS: PartnerAdmissionLimits = {
 };
 
 /**
+ * Heavy reads per app per process: one fewer than the `/v1` permits leaves a
+ * permit to every other app. Each connection may have one running and two
+ * waiting, and turns rotate across connections, so one climber of a shared
+ * public client cannot fill the app's queue. 64 waiting for 5 seconds covers
+ * an app syncing many climbers at once: each read is bounded (results, ticks
+ * and list pages are capped). Applied as `PARTNER_API_LIMITS_MODE` says.
+ */
+export const PARTNER_APP_ADMISSION_LIMITS: PartnerAppAdmissionLimits = {
+  readsPerApp: PARTNER_ADMISSION_LIMITS.apiPermits - 1,
+  readsPerConnection: 3,
+  queuePerApp: 64,
+  queueDeadlineMs: 5000,
+};
+
+/**
  * Only what is reachable. Stock also advertises `introspection_endpoint`,
  * `private_key_jwt`, signing algorithms and DPoP, none of which this server offers.
  */
@@ -117,6 +164,7 @@ const PUBLISHED_METADATA_FIELDS = [
   'grant_types_supported',
   'code_challenge_methods_supported',
   'authorization_response_iss_parameter_supported',
+  'client_id_metadata_document_supported',
 ] as const;
 
 /** `docs/integrations/partner-api.md` section 2: confidential apps use Basic or POST, public apps `none`. */
@@ -128,7 +176,9 @@ export function publishedPartnerMetadata(stockMetadata: object): Record<string, 
   const published: Record<string, unknown> = {};
   for (const field of PUBLISHED_METADATA_FIELDS) {
     const value = (stockMetadata as Record<string, unknown>)[field];
-    if (value !== undefined) published[field] = value;
+    if (value !== undefined) {
+      published[field] = value;
+    }
   }
   published.token_endpoint_auth_methods_supported = PARTNER_CLIENT_AUTH_METHODS;
   published.revocation_endpoint_auth_methods_supported = PARTNER_CLIENT_AUTH_METHODS;
@@ -143,8 +193,8 @@ export function partnerOAuthOptions(configuration: PartnerAuthorityConfiguration
     allowDynamicClientRegistration: false,
     allowUnauthenticatedClientRegistration: false,
     grantTypes: ['authorization_code', 'refresh_token'],
-    scopes: PARTNER_SCOPES,
-    resources: [configuration.resource],
+    scopes: configuration.gymMcp ? [...new Set([...PARTNER_SCOPES, ...GYM_MCP_SCOPES])] : PARTNER_SCOPES,
+    resources: configuration.gymMcp ? [configuration.resource, GYM_MCP_RESOURCE] : [configuration.resource],
     enforcePerClientResources: true,
     accessTokenExpiresIn: 3600,
     refreshTokenExpiresIn: 90 * 24 * 60 * 60,
@@ -173,10 +223,13 @@ export function partnerOAuthOptions(configuration: PartnerAuthorityConfiguration
 export function createPartnerAuthority(
   database: PartnerDatabase,
   configuration: PartnerAuthorityConfiguration,
-  { plugins = [], disabledPaths = PARTNER_DISABLED_PATHS }: PartnerAuthorityBuildOptions = {},
+  { plugins = [], disabledPaths = PARTNER_DISABLED_PATHS, gymMcpClients }: PartnerAuthorityBuildOptions = {},
 ): PartnerAuthority {
   assertPartnerTelemetryOff();
-  const oauthOptions = partnerOAuthOptions(configuration);
+  const oauthOptions = {
+    ...partnerOAuthOptions(configuration),
+    ...(gymMcpClients ? { extensions: [{ clientDiscovery: gymMcpClients.discovery }] } : {}),
+  };
   const authorityOptions: PartnerAuthorityOptions = {
     appName: 'Boardsesh partner OAuth',
     baseURL: configuration.issuer,
@@ -217,6 +270,7 @@ export function createPartnerAuthority(
       partnerSessionBridge(configuration),
       partnerRegistrationActorPlugin(),
       ...plugins,
+      ...(configuration.gymMcp ? [gymMcpConsentGuard(configuration, oauthOptions)] : []),
       partnerConsentGuard(configuration, oauthOptions),
       partnerFencePlugin(oauthOptions),
     ],
@@ -227,6 +281,7 @@ export function createPartnerAuthority(
 interface PartnerAuthorityBuildOptions {
   plugins?: BetterAuthPlugin[];
   disabledPaths?: readonly string[];
+  gymMcpClients?: GymMcpClientDiscovery;
 }
 
 /**
@@ -248,7 +303,10 @@ export async function createPartnerAuthorityRuntime(
     notifyDeveloper?: PartnerAppChangeNotifier;
   },
 ): Promise<PartnerAuthorityRuntime> {
-  const authority = createPartnerAuthority(database, configuration, buildOptions);
+  const gymMcpClients = configuration.gymMcp
+    ? (buildOptions.gymMcpClients ?? createGymMcpClientDiscovery(database, { configuration: configuration.gymMcp }))
+    : undefined;
+  const authority = createPartnerAuthority(database, configuration, { ...buildOptions, gymMcpClients });
   await authority.$context;
   const oauthOptions = partnerOAuthOptions(configuration);
   // hashToken never reads the endpoint context; only client authentication does.
@@ -262,9 +320,23 @@ export async function createPartnerAuthorityRuntime(
     database,
     configuration,
     admission: createPartnerAdmissionGate(PARTNER_ADMISSION_LIMITS),
+    appAdmission: createPartnerAppAdmission(PARTNER_APP_ADMISSION_LIMITS, {
+      mode: () => readPartnerApiLimitsMode(),
+      observe: (clientId, { limit, counts }) => observePartnerLimit(clientId, limit, counts),
+    }),
     registeredOrigins,
     registration: createPartnerRegistration({ authority, configuration, registeredOrigins, notifyDeveloper }),
-    handleRequest: (request, options) => handlePartnerRequest(database, request, authority.handler, options),
+    prepareRequest: async (request, requester) =>
+      gymMcpClients ? gymMcpClients.prepareMetadata(request, requester) : NOT_A_METADATA_CLIENT,
+    handleRequest: (request, { preparation, ...options } = {}) => {
+      const serve = () => handlePartnerRequest(database, request, authority.handler, options);
+      if (!gymMcpClients) {
+        return preparation?.kind === 'refused' ? Promise.resolve(preparation.response) : serve();
+      }
+      return preparation
+        ? gymMcpClients.runPrepared(preparation, serve)
+        : gymMcpClients.withPreparedMetadata(request, serve);
+    },
     discoveryResponse: (logContext) =>
       handlePartnerRequest(
         database,
@@ -302,6 +374,15 @@ export async function createPartnerAuthorityRuntime(
       resource: configuration.resource,
       hashAccessToken: async (accessToken) => tokenHasher.hashToken(accessToken, 'access_token'),
     }),
+    ...(gymMcpClients
+      ? {
+          gymMcpApi: createPartnerApiAccess({
+            database,
+            resource: GYM_MCP_RESOURCE,
+            hashAccessToken: async (accessToken) => tokenHasher.hashToken(accessToken, 'access_token'),
+          }),
+        }
+      : {}),
     logbook: createPartnerLogbookAccess(logbook, configuration.secrets),
     close,
   };

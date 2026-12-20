@@ -7,9 +7,11 @@ import reviewedProviderRelationShapes from './credential-writer-private-provider
 import reviewedFirstPasswordRelationShapes from './credential-writer-private-first-password-v1';
 import reviewedBrowserRenewalRelationShapes from './credential-writer-private-browser-renewal-v1';
 import reviewedSessionSyncRelationShapes from './credential-writer-partner-session-sync';
+import reviewedRegistrationUsersShape from './credential-writer-registration-users';
 
 export const CREDENTIAL_WRITER_ROLE = 'boardsesh_identity_writer';
 export type CredentialWriterContract =
+  | 'private-registration-v1'
   | 'private-web-v1'
   | 'private-browser-v1'
   | 'private-provider-v1'
@@ -44,7 +46,9 @@ export const PRIVATE_WEB_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readon
     auth_web_oauth_intents: ['SELECT', 'INSERT', 'UPDATE'],
     auth_web_oauth_commands: ['SELECT', 'INSERT'],
   });
-for (const privileges of Object.values(PRIVATE_WEB_CREDENTIAL_CAPABILITIES)) Object.freeze(privileges);
+for (const privileges of Object.values(PRIVATE_WEB_CREDENTIAL_CAPABILITIES)) {
+  Object.freeze(privileges);
+}
 
 /** Browser correlation/intent commands share the credential LOGIN. Expiry
  * maintenance is a separate principal: no browser table DELETE is granted. */
@@ -189,6 +193,7 @@ export async function qualifyCredentialWriter(
   if (
     requested.expectedRole !== CREDENTIAL_WRITER_ROLE ||
     ![
+      'private-registration-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -197,36 +202,54 @@ export async function qualifyCredentialWriter(
       'private-browser-renewal-v1',
     ].includes(requested.contract) ||
     !requested.expectedDatabase
-  )
+  ) {
     refuse('CREDENTIAL_WRITER_CONTRACT_REQUIRED');
+  }
   const browserRenewal = requested.contract === 'private-browser-renewal-v1';
   const nativeHandoff = requested.contract === 'private-native-handoff-v1' || browserRenewal;
   const firstPassword = requested.contract === 'private-first-password-v1' || nativeHandoff;
   const directPartnerRevocation = requested.contract === 'private-provider-v1' || firstPassword;
-  const capabilities = browserRenewal
-    ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES
-    : nativeHandoff
-      ? PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES
-      : firstPassword
-        ? PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES
-        : directPartnerRevocation
-          ? PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES
-          : requested.contract === 'private-browser-v1'
-            ? PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES
-            : PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
-  const columnCapabilities = browserRenewal
-    ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES
-    : directPartnerRevocation
-      ? PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES
-      : PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  const registration = requested.contract === 'private-registration-v1';
+  // Current trigger closure can be qualified without granting the LOGIN direct
+  // partner revocation. Historical web/browser profiles retain their snapshots.
+  const currentClosure = directPartnerRevocation || registration;
+  const resolveCapabilities = () => {
+    if (browserRenewal) {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
+    }
+    if (nativeHandoff) {
+      return PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES;
+    }
+    if (firstPassword) {
+      return PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES;
+    }
+    if (directPartnerRevocation) {
+      return PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES;
+    }
+    if (requested.contract === 'private-browser-v1') {
+      return PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
+  };
+  const capabilities = resolveCapabilities();
+  const resolveColumnCapabilities = () => {
+    if (browserRenewal) {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    if (directPartnerRevocation) {
+      return PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  };
+  const columnCapabilities = resolveColumnCapabilities();
   // Historical web/browser receipts pin the pre-0313 schema. The current
   // provider profiles also follow the two lifecycle triggers into their sinks;
   // those tables belong to the closure without granting the LOGIN access.
-  const lifecycleRelations = directPartnerRevocation ? reviewedPartnerLifecycleShapes.map(({ name }) => name) : [];
-  const sessionSyncRelations = directPartnerRevocation ? reviewedSessionSyncRelationShapes.map(({ name }) => name) : [];
+  const lifecycleRelations = currentClosure ? reviewedPartnerLifecycleShapes.map(({ name }) => name) : [];
+  const sessionSyncRelations = currentClosure ? reviewedSessionSyncRelationShapes.map(({ name }) => name) : [];
   // The revocation logger SELECTs sessions but cannot mutate them. Triggers on
   // this read source are not executable paths of the credential writer.
-  const readOnlyClosureRelations = directPartnerRevocation ? ['board_sessions'] : [];
+  const readOnlyClosureRelations = currentClosure ? ['board_sessions'] : [];
   const closureRelations = [
     ...new Set([
       ...Object.keys(capabilities),
@@ -250,23 +273,34 @@ export async function qualifyCredentialWriter(
       .filter(([, columns]) => Object.values(columns).some((privileges) => privileges.includes('UPDATE')))
       .map(([table]) => table),
     'oauth_connections',
-    ...(directPartnerRevocation ? ['app_workouts'] : []),
+    ...(currentClosure ? ['app_workouts'] : []),
   ];
-  const reviewedRelationShapes = directPartnerRevocation
-    ? [
-        ...reviewedPrivateWebRelationShapes.filter((relation) => relation.name !== 'auth_security_mutation_events'),
-        ...reviewedBrowserRelationShapes,
-        ...reviewedProviderRelationShapes,
+  const resolveReviewedRelationShapes = () => {
+    if (currentClosure) {
+      return [
+        ...reviewedPrivateWebRelationShapes.filter(
+          (relation) =>
+            relation.name !== 'auth_security_mutation_events' && (!registration || relation.name !== 'users'),
+        ),
+        ...(registration ? reviewedRegistrationUsersShape : []),
+        ...(registration ? [] : reviewedBrowserRelationShapes),
+        ...reviewedProviderRelationShapes.filter(
+          (relation) => !registration || relation.name === 'auth_security_mutation_events',
+        ),
         ...reviewedPartnerLifecycleShapes,
         ...reviewedSessionSyncRelationShapes,
         ...(firstPassword ? reviewedFirstPasswordRelationShapes : []),
         ...(browserRenewal ? reviewedBrowserRenewalRelationShapes : []),
-      ].sort((left, right) => left.name.localeCompare(right.name))
-    : requested.contract === 'private-browser-v1'
-      ? [...reviewedPrivateWebRelationShapes, ...reviewedBrowserRelationShapes].sort((left, right) =>
-          left.name.localeCompare(right.name),
-        )
-      : reviewedPrivateWebRelationShapes;
+      ].sort((left, right) => left.name.localeCompare(right.name));
+    }
+    if (requested.contract === 'private-browser-v1') {
+      return [...reviewedPrivateWebRelationShapes, ...reviewedBrowserRelationShapes].sort((left, right) =>
+        left.name.localeCompare(right.name),
+      );
+    }
+    return reviewedPrivateWebRelationShapes;
+  };
+  const reviewedRelationShapes = resolveReviewedRelationShapes();
   const [identity] = await client<
     {
       role: string;
@@ -295,10 +329,12 @@ export async function qualifyCredentialWriter(
     identity.role !== requested.expectedRole ||
     identity.sessionRole !== requested.expectedRole ||
     identity.database !== requested.expectedDatabase
-  )
+  ) {
     refuse('CREDENTIAL_WRITER_CONNECTION_MISMATCH');
-  if (!identity.safe || JSON.stringify(identity.schemas) !== JSON.stringify(['pg_catalog', 'public']))
+  }
+  if (!identity.safe || JSON.stringify(identity.schemas) !== JSON.stringify(['pg_catalog', 'public'])) {
     refuse('UNSAFE_CREDENTIAL_WRITER_ROLE');
+  }
 
   const relations = await client<
     {
@@ -332,12 +368,14 @@ export async function qualifyCredentialWriter(
     const allowedColumns = relation.schema === 'public' ? columnCapabilities[relation.name] : undefined;
     if (allowed || allowedColumns) {
       required.delete(relation.name);
-      if (relation.kind !== 'r' || allowed?.some((privilege) => !relation.privileges.includes(privilege)))
+      if (relation.kind !== 'r' || allowed?.some((privilege) => !relation.privileges.includes(privilege))) {
         refuse('CREDENTIAL_WRITER_REQUIRED_GRANT_MISSING');
+      }
       for (const [column, privileges] of Object.entries(allowedColumns ?? {})) {
         const effective = relation.columnPrivileges.find((entry) => entry.name === column)?.privileges;
-        if (!effective || privileges.some((privilege) => !effective.includes(privilege)))
+        if (!effective || privileges.some((privilege) => !effective.includes(privilege))) {
           refuse('CREDENTIAL_WRITER_REQUIRED_COLUMN_GRANT_MISSING');
+        }
       }
     }
     if (
@@ -351,10 +389,13 @@ export async function qualifyCredentialWriter(
             !allowedColumns?.[column.name]?.includes(privilege as CredentialColumnPrivilege),
         ),
       )
-    )
+    ) {
       refuse('CREDENTIAL_WRITER_EXCESS_RELATION_GRANT');
+    }
   }
-  if (required.size) refuse('CREDENTIAL_WRITER_RELATION_MISSING');
+  if (required.size) {
+    refuse('CREDENTIAL_WRITER_RELATION_MISSING');
+  }
 
   const directRoutineGrant = directPartnerRevocation
     ? (
@@ -387,10 +428,15 @@ export async function qualifyCredentialWriter(
       )[0]
     : undefined;
   if (directPartnerRevocation) {
-    if (!directRoutineGrant?.executable) refuse('CREDENTIAL_WRITER_REQUIRED_ROUTINE_GRANT_MISSING');
-    if (directRoutineGrant.public || directRoutineGrant.grantOption || !directRoutineGrant.reviewedSignature)
+    if (!directRoutineGrant?.executable) {
+      refuse('CREDENTIAL_WRITER_REQUIRED_ROUTINE_GRANT_MISSING');
+    }
+    if (directRoutineGrant.public || directRoutineGrant.grantOption || !directRoutineGrant.reviewedSignature) {
       refuse('CREDENTIAL_WRITER_UNREVIEWED_ROUTINE_PATH');
-    if (!directRoutineGrant.direct) refuse('CREDENTIAL_WRITER_REQUIRED_ROUTINE_GRANT_MISSING');
+    }
+    if (!directRoutineGrant.direct) {
+      refuse('CREDENTIAL_WRITER_REQUIRED_ROUTINE_GRANT_MISSING');
+    }
   }
 
   const [paths] = await client<
@@ -442,7 +488,7 @@ export async function qualifyCredentialWriter(
         OR EXISTS (SELECT 1 FROM pg_attribute attribute JOIN pg_type type ON type.oid=attribute.atttypid
           WHERE attribute.attrelid=relation.oid AND attribute.attnum>0 AND NOT attribute.attisdropped
           AND ((type.typnamespace<>'pg_catalog'::regnamespace AND NOT (
-            ${directPartnerRevocation} AND relation.relname='board_sessions' AND attribute.attname='origin'
+            ${currentClosure} AND relation.relname='board_sessions' AND attribute.attname='origin'
             AND type.typnamespace='public'::regnamespace AND type.typname='session_origin' AND type.typtype='e'
             AND type.typinput='pg_catalog.enum_in'::regproc AND type.typoutput='pg_catalog.enum_out'::regproc
             AND type.typreceive='pg_catalog.enum_recv'::regproc AND type.typsend='pg_catalog.enum_send'::regproc
@@ -465,9 +511,14 @@ export async function qualifyCredentialWriter(
         WHERE routine.pronamespace<>'pg_catalog'::regnamespace AND source.typnamespace='pg_catalog'::regnamespace AND target.typnamespace='pg_catalog'::regnamespace)
       OR EXISTS (SELECT 1 FROM pg_proc routine WHERE routine.pronamespace='public'::regnamespace
         AND routine.proname IN ('clock_timestamp','current_setting','now')) AS shadow`;
-  if (!paths) refuse('CREDENTIAL_WRITER_CATALOG_UNAVAILABLE');
-  for (const [path, unsafe] of Object.entries(paths))
-    if (unsafe) refuse(`CREDENTIAL_WRITER_UNREVIEWED_${path.toUpperCase()}_PATH`);
+  if (!paths) {
+    refuse('CREDENTIAL_WRITER_CATALOG_UNAVAILABLE');
+  }
+  for (const [path, unsafe] of Object.entries(paths)) {
+    if (unsafe) {
+      refuse(`CREDENTIAL_WRITER_UNREVIEWED_${path.toUpperCase()}_PATH`);
+    }
+  }
 
   // Pinned builtins are omitted from pg_depend. Exact shapes also refuse a
   // builtin pg_notify/set_config side effect hidden in a new default or CHECK.
@@ -480,10 +531,11 @@ export async function qualifyCredentialWriter(
         'constraints',(SELECT json_agg(pg_get_constraintdef(oid) ORDER BY conname) FROM pg_constraint WHERE conrelid=relation.oid AND contype<>'n')) AS shape
     FROM pg_class relation WHERE relation.relnamespace='public'::regnamespace
       AND relation.relname IN (SELECT jsonb_array_elements_text(${JSON.stringify(closureRelations)}::text::jsonb)) ORDER BY relation.relname`;
-  if (JSON.stringify([...relationShapes]) !== JSON.stringify(reviewedRelationShapes))
+  if (JSON.stringify([...relationShapes]) !== JSON.stringify(reviewedRelationShapes)) {
     refuse('CREDENTIAL_WRITER_UNREVIEWED_RELATION_SHAPE');
+  }
 
-  const sessionSyncSequence = directPartnerRevocation
+  const sessionSyncSequence = currentClosure
     ? (
         await client<{ reviewed: boolean }[]>`
     SELECT sequence_relation.relkind='S' AND sequence_relation.relnamespace='public'::regnamespace
@@ -499,8 +551,9 @@ export async function qualifyCredentialWriter(
     WHERE sequence_relation.oid=to_regclass('public.logbook_changes_seq_seq')`
       )[0]
     : undefined;
-  if (directPartnerRevocation && !sessionSyncSequence?.reviewed)
+  if (currentClosure && !sessionSyncSequence?.reviewed) {
     refuse('CREDENTIAL_WRITER_UNREVIEWED_SESSION_SYNC_SEQUENCE');
+  }
 
   const routines = await client<
     {
@@ -522,11 +575,11 @@ export async function qualifyCredentialWriter(
     FROM pg_proc routine JOIN pg_language language ON language.oid=routine.prolang
     WHERE routine.pronamespace='public'::regnamespace AND routine.oid IN
       (to_regprocedure('public.partner_revoke_on_credential_change()'),to_regprocedure('public.partner_revoke_user(text)'),
-       CASE WHEN ${directPartnerRevocation} THEN to_regprocedure('public.log_partner_session_from_workout()') END,
-       CASE WHEN ${directPartnerRevocation} THEN to_regprocedure('public.partner_account_deletion_events()') END,
-       CASE WHEN ${directPartnerRevocation} THEN to_regprocedure('public.partner_connection_lifecycle_events()') END) ORDER BY 1`;
+       CASE WHEN ${currentClosure} THEN to_regprocedure('public.log_partner_session_from_workout()') END,
+       CASE WHEN ${currentClosure} THEN to_regprocedure('public.partner_account_deletion_events()') END,
+       CASE WHEN ${currentClosure} THEN to_regprocedure('public.partner_connection_lifecycle_events()') END) ORDER BY 1`;
   const expectedRoutines = [
-    ...(directPartnerRevocation
+    ...(currentClosure
       ? [
           {
             name: 'log_partner_session_from_workout',
@@ -536,7 +589,7 @@ export async function qualifyCredentialWriter(
           },
         ]
       : []),
-    ...(directPartnerRevocation
+    ...(currentClosure
       ? [
           {
             name: 'partner_account_deletion_events',
@@ -580,14 +633,15 @@ export async function qualifyCredentialWriter(
         createHash('sha256').update(routine.source).digest('hex') !== expected.sha256
       );
     })
-  )
+  ) {
     refuse('CREDENTIAL_WRITER_UNREVIEWED_PARTNER_REVOKE');
+  }
   const triggers = await client<{ definition: string; enabled: string }[]>`
     SELECT pg_get_triggerdef(trigger.oid) AS definition, trigger.tgenabled AS enabled FROM pg_trigger trigger
     WHERE NOT trigger.tgisinternal AND trigger.tgrelid IN (SELECT relation.oid FROM pg_class relation JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       WHERE namespace.nspname='public' AND relation.relname IN (SELECT jsonb_array_elements_text(${JSON.stringify(triggerRelations)}::text::jsonb))) ORDER BY trigger.tgname`;
   const expectedTriggers = [
-    ...(directPartnerRevocation
+    ...(currentClosure
       ? [
           {
             definition:
@@ -617,8 +671,9 @@ export async function qualifyCredentialWriter(
       enabled: 'O',
     },
   ];
-  if (JSON.stringify([...triggers]) !== JSON.stringify(expectedTriggers))
+  if (JSON.stringify([...triggers]) !== JSON.stringify(expectedTriggers)) {
     refuse('CREDENTIAL_WRITER_UNREVIEWED_TRIGGER_PATH');
+  }
   return Object.freeze({
     contract: requested.contract,
     role: CREDENTIAL_WRITER_ROLE,

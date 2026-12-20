@@ -68,7 +68,9 @@ export function subscribeClimbStatsStream(
   };
 
   const scheduleRetry = () => {
-    if (disposed || retryTimer) return;
+    if (disposed || retryTimer) {
+      return;
+    }
     // Don't arm a timer during an outage — the connectivity listener
     // below is a better wake-up than a 30s ladder that can only fail.
     if (getConnectivitySnapshot().effectiveOffline) {
@@ -84,7 +86,9 @@ export function subscribeClimbStatsStream(
   };
 
   const startSubscription = () => {
-    if (disposed) return;
+    if (disposed) {
+      return;
+    }
     if (getConnectivitySnapshot().effectiveOffline) {
       deferredForConnectivity = true;
       return;
@@ -99,19 +103,27 @@ export function subscribeClimbStatsStream(
       },
       {
         next: (result) => {
-          if (generation !== subscriptionGeneration) return;
+          if (generation !== subscriptionGeneration) {
+            return;
+          }
           retryAttempt = 0;
           const event = result.data?.climbStatsUpdated;
-          if (event) handlers.next(event);
+          if (event) {
+            handlers.next(event);
+          }
         },
         error: (error) => {
-          if (generation !== subscriptionGeneration) return;
+          if (generation !== subscriptionGeneration) {
+            return;
+          }
           unsubscribeStats = null;
           handlers.error(error);
           scheduleRetry();
         },
         complete: () => {
-          if (generation !== subscriptionGeneration) return;
+          if (generation !== subscriptionGeneration) {
+            return;
+          }
           unsubscribeStats = null;
           scheduleRetry();
         },
@@ -124,9 +136,13 @@ export function subscribeClimbStatsStream(
   // edge, on the client current then. Any other dispose (a sign-in to another
   // account) takes the normal retry ladder onto the next client.
   const unsubscribeClientDisposed = subscribeWsClientDisposed((disposedClient) => {
-    if (disposed || disposedClient !== boundClient) return;
+    if (disposed || disposedClient !== boundClient) {
+      return;
+    }
     releaseBoundClient();
-    if (retryTimer) clearTimeout(retryTimer);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+    }
     retryTimer = null;
     retryAttempt = 0;
     if (getConnectivitySnapshot().effectiveOffline) {
@@ -150,7 +166,9 @@ export function subscribeClimbStatsStream(
   startSubscription();
   return () => {
     disposed = true;
-    if (retryTimer) clearTimeout(retryTimer);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+    }
     retryTimer = null;
     releaseBoundClient();
     unsubscribeClientDisposed();

@@ -8,6 +8,7 @@ import { useTheme } from '../providers/theme-provider';
 import { spacing } from '../theme/tokens';
 import { ArtRow } from './ArtRow';
 import { Icon } from './Icon';
+import { InsetGroupedActionRow } from './InsetGroupedActionRow';
 import { InsetGroupedList, insetGroupedRowStyles } from './InsetGroupedList';
 import { PressableSurface } from './PressableSurface';
 import { StatusPill } from './StatusPill';
@@ -199,8 +200,12 @@ function StoryBoardRow({
   );
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(row.key);
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${row.fixture}`));
+      if (readiness === 'ready') {
+        onDisplayed(row.key);
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${row.fixture}`));
+      }
     },
     [onDisplayed, onError, row.key, row.fixture],
   );
@@ -251,6 +256,28 @@ function BoardRows({ onReady, onError }: StoryRenderControls) {
   );
 }
 
+/** Secondary and destructive actions at the end of a sheet's content, Settings-style. */
+function ActionRows() {
+  return (
+    <StoryPage ground="grouped">
+      <StoryPageLabel>Action rows</StoryPageLabel>
+      <View style={styles.inset}>
+        <InsetGroupedList separatorInset="gutter">
+          <InsetGroupedActionRow label="Finish testing" onPress={noop} />
+          <InsetGroupedActionRow label="Leave preview" onPress={noop} loading />
+          <InsetGroupedActionRow label="Open on GitHub" onPress={noop} disabled />
+        </InsetGroupedList>
+      </View>
+      <StoryPageLabel>Destructive</StoryPageLabel>
+      <View style={styles.inset}>
+        <InsetGroupedList separatorInset="gutter">
+          <InsetGroupedActionRow label="Unlink MoonBoard" onPress={noop} destructive />
+        </InsetGroupedList>
+      </View>
+    </StoryPage>
+  );
+}
+
 const styles = StyleSheet.create({
   inset: {
     paddingHorizontal: spacing[4],
@@ -261,6 +288,7 @@ const stories: StoryModule = {
   title: 'Velvet / Inset grouped list',
   stories: {
     rows: { name: 'Art rows', layout: 'fullscreen', render: () => <RowStates /> },
+    actions: { name: 'Action rows', layout: 'fullscreen', render: () => <ActionRows /> },
     boards: {
       name: 'Board rows',
       layout: 'fullscreen',

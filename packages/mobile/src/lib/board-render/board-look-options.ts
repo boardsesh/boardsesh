@@ -55,7 +55,9 @@ export type BoardLookOption = {
 
 function presetValues(id: BoardRenderPresetId): BoardRenderSettings {
   const preset = BOARD_RENDER_PRESETS.find((entry) => entry.id === id);
-  if (!preset) throw new Error(`Unknown board render preset: ${id}`);
+  if (!preset) {
+    throw new Error(`Unknown board render preset: ${id}`);
+  }
   return preset.values;
 }
 
@@ -237,7 +239,9 @@ export function boardLookOptionWallDefault(
   options: readonly BoardLookOption[] = SPRAY_WALL_LOOK_OPTIONS,
 ): BoardRenderDefault | null {
   const settings = options.find((option) => option.id === id)?.previewSettings;
-  if (!settings || settings.mode === 'default') return null;
+  if (!settings || settings.mode === 'default') {
+    return null;
+  }
   return { mode: settings.mode, boardsesh: settings.boardsesh };
 }
 
@@ -254,7 +258,9 @@ export const SPRAY_WALL_DIM_STEP = 0.05;
  */
 export function sprayWallDimLevel(option: BoardLookOption): number | null {
   const settings = option.previewSettings;
-  if (!settings || settings.mode === 'classic') return null;
+  if (!settings || settings.mode === 'classic') {
+    return null;
+  }
   const { veil, veilOpacity } = settings.boardsesh;
   switch (veil) {
     case 'soft':
@@ -281,10 +287,14 @@ export function sprayWallDimLevel(option: BoardLookOption): number | null {
  * card's render, and a fresh one redraws it.
  */
 export function withSprayWallDim(options: readonly BoardLookOption[], dim: number | null): readonly BoardLookOption[] {
-  if (dim === null) return options;
+  if (dim === null) {
+    return options;
+  }
   return options.map((option) => {
     const settings = option.previewSettings;
-    if (!settings || settings.mode === 'classic') return option;
+    if (!settings || settings.mode === 'classic') {
+      return option;
+    }
     return {
       ...option,
       previewSettings: {
@@ -364,7 +374,9 @@ export type BoardLookPreviewSettingsMemo = {
  * it, so the accessibility relaxation cannot drift between the two.
  */
 export function matchingBoardLookOptionId(settings: BoardRenderSettings): BoardLookOptionId {
-  if (settings.mode === 'classic') return 'classic';
+  if (settings.mode === 'classic') {
+    return 'classic';
+  }
   return matchingPresetId(settings.mode === 'default' ? { ...settings, mode: 'aura' } : settings);
 }
 

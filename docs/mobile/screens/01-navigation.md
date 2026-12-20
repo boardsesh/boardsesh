@@ -38,14 +38,37 @@ stored active board, unless the climber chose **Home** under Settings › Home �
 The bar itself depends on the device:
 
 - **Native iPhone:** Liquid Glass uses `NativeTabs` (the system UIKit tab bar) on
-  every iPhone, iOS 18 included. Climbs is an ordinary labelled tab, like Apple
-  Music's Search tab, not `role="search"`: since SDK 58 that role is a
-  UISearchTab, which iOS 26 sets apart from the other tabs and which brings a
-  search field into the bar. The queue accessory and scroll minimization ride
-  the iOS 26 bar. On an iOS 27 iPhone Climbs is also the bar's prominent tab, so
+  every iPhone, iOS 18 included. On the iOS 26 iPhone bar Climbs is, by default,
+  the bar's search tab (`role="search"`, a UISearchTab on iOS 26.1+), like Apple
+  Music's Search: iOS sets it apart at the right of the bar and brings the Climbs
+  screen's climb-name search field into the bar (see "Climbs search" below).
+  iOS 18, iOS 26.0 (react-native-screens builds a UISearchTab only from 26.1)
+  the iPad sidebar, and iPhone Duo keep an ordinary labelled tab. The climber can turn
+  the search tab off in the Climbs list's View options (Climbs ⋯ › View options
+  › Tab bar › Search from the tab bar, the same page as Settings › Climbs &
+  grades › Climb list), which brings back the bar from before #8261.
+  Flipping it asks to restart now (`useTabBarSearchSwitch`, `restartApp`);
+  Later keeps the choice for the next start
+  (`climbsTabBarSearch`, on by default; `useClimbsTabBarSearch` is the one
+  answer the tab layout and the Climbs screen both read). It is read once per
+  launch, so a flip applies after the app restarts: changing a tab's role remounts
+  the tab, and Settings can be open inside the Climbs stack. The queue accessory and scroll minimization ride
+  the iOS 26 bar. On an iOS 27 iPhone other than Duo, Climbs is the bar's prominent tab, search tab or not, so
   it stays on screen at the right when the bar collapses, as Music's Search does;
   the collapsed accessory fills the room left between it and the selected tab. On iOS 18 the bar has neither, and the current climb rides
   the floating JS queue bar just above the native bar.
+iPhone Duo (`iPhone19,4`) keeps the ordinary Climbs tab in every fold state.
+Sentry [BOARDSESH-135](https://boardsesh.sentry.io/issues/BOARDSESH-135) recorded
+27 native launch crashes on this model in 2.8.0 and 2.8.1: attaching the screen's
+search controller makes UIKit build a floating-tab morph preview before its
+container reaches a window. `useClimbsTabBarSearchAvailable` excludes the hardware
+ID synchronously, before tabs mount; it disables the search role, header search
+controller, prominent placement and the setting together. Do not gate the role
+on live rail insets or fold geometry: the initial measurement can be zero and a
+role change remounts the Climbs stack. A second tap opens Filters, where climb-name
+search remains available. This workaround needs real Duo cold-launch and folding
+QA before removing it.
+
 - **Platter controls (iOS 26):** the open platter shows the lightbulb and the tick. The
   collapsed platter has one 44pt slot: the bulb while a board is bound and nobody holds it,
   otherwise the tick. A mark on the thumbnail's top-trailing corner shows who holds the board in
@@ -65,10 +88,21 @@ The bar itself depends on the device:
   (`HIDDEN_HEADER_TITLE_STYLE`), not with an empty title view: the native stack keeps one
   centre view per screen, and a capsule swapped into an empty one kept its zero size and
   stayed invisible until the tab was left and re-entered.
-- **Climbs search, every platform:** the Climbs screen has no search field and
-  its header draws no "Climbs" title (`NativeRootHeader` `titleHidden`; the tab
-  names the screen). The climb-name search is the first row of the Filters
-  sheet, as in the Logbook. A second tap on the Climbs tab with the list showing
+- **Climbs search:** the Climbs header draws no "Climbs" title
+  (`NativeRootHeader` `titleHidden`; the tab names the screen). The climb-name
+  search is the first row of the Filters sheet on every platform, as in the
+  Logbook. When Climbs is the iOS 26 bar's search tab, the screen also sets
+  `headerSearchBarOptions` (`useClimbsTabBarSearchField`), which iOS moves into
+  the tab bar. Selecting the tab shows the list and leaves the field alone
+  (`disableAutomaticSearchActivation`; tapping it straight into the keyboard
+  shipped in #8261 and was reverted in #8265). Tapping the field focuses it, typing
+  searches as you type, throttled like the Filters row (the first keystroke at
+  once, then at most every 300 ms, always ending on the last text), Cancel empties it, and a
+  name set elsewhere (Filters, a recent filter, a board switch) is written back
+  into the field unless the climber is mid-typing. A second tap on the tab
+  focuses the field instead of opening Filters. iOS 26.x sets a search tab apart
+  on its own; iOS 27 does only while activation is on, hence `prominent` there. Everywhere else the screen has no
+  search field, and a second tap on the Climbs tab with the list showing
   opens Filters without the keyboard (`useTabReselect`, which listens for the tab
   bar's re-press; the JS tablet rails navigate without one, so there the Filters
   chip is the way in). On a collapsed bar that tap also expands the bar. That is UIKit, not
@@ -83,7 +117,7 @@ The bar itself depends on the device:
   the phone tab bar in a narrow Split View. Each tab is one content column, with
   no player pane or wall column beside it. The current climb rides the bottom
   accessory, as on iPhone (Music's MiniPlayer), and tapping it or any climb opens
-  the full-screen `/play` player (the accessory zooms into it). Five tabs, as
+  the full-screen `/play` player (it slides up, like a climb row). Five tabs, as
   on iPhone (HIG Tab bars: "aim for a default list of five or fewer"): the
   iPad-only On the Wall tab became the **Wall display**, below. One resolver,
   `resolveCurrentClimbSurface`
@@ -151,20 +185,23 @@ The bar itself depends on the device:
 
 The picker emits `Board Picker Opened` once after the active-board read settles
 and `Board Picker Selection Completed` after an existing-board selection is
-persisted. The opening carries `locationStatus` as known then (`idle`,
-`loading`, `granted`, `denied` or `unavailable`; mostly `idle`, since the
-"already allowed?" read is still out). The pick carries `nearbyResultCount`,
+persisted. The opening waits for the picker's "already allowed?" read (a few
+milliseconds; not under "Where do you climb?", which reads nothing on open) and
+carries `locationStatus` as known then (`idle`, `loading`, `granted`, `denied`
+or `unavailable`: `loading` or `granted` for a climber who allowed location,
+`idle` for everyone else) and `locationPermission`, the read itself (`ask`,
+`blocked`, `granted`, or `unknown` when nothing was read). Before the location
+re-ask OTA it fired before that read came back, so `locationStatus` always
+said `idle`. The pick carries `nearbyResultCount`,
 how many boards the Near you search had returned by then (after a board-type
 filter, before boards shown elsewhere in the picker are left out): `0` for "Nothing
 within 20 km", `null` when the picker did not search (location not allowed, or
 first-board mode before "At a gym"), is still searching, or the search failed.
 `First Board Picker Skipped` carries the same count as it stood when the picker
 closed. Near you shows only once location is allowed, above Your boards; without
-it the foot of the picker has a banner instead, with Allow location while the
-system prompt can still ask and Open Settings once only Settings can (in a
-browser, a refusal is final: the line shows alone). Its button sends no event of
-its own: the opening's `locationStatus` and the picks' `section` tell the two
-layouts apart. While Near you searches, placeholder cards as tall as its cards
+it the foot of the picker has the "See gyms near you" card instead
+(`LocationAskCard`, the same card the gym map shows). See "Asking for location"
+below. While Near you searches, placeholder cards as tall as its cards
 hold its space, so Your boards never moves under a pick that lands as the search
 answers: cards keep at least that height, and a quiet line (nothing new within
 20 km, a failed search) keeps it too, centred, once the climber has touched the
@@ -187,11 +224,66 @@ finder binds through the same `useActivateBoard` path, so its picks report this 
 forwarded `source=onboarding`). Pushed from the picker's "Find gym" (which adds
 `from=picker`), it reports no opening of its own, because the picker already
 did, and its picks carry the picker's `source`. Opened on its own from Home or
-My gyms, it reports its own opening, and both events say `source: gym_finder`,
+Gyms you run, it reports its own opening, and both events say `source: gym_finder`,
 so those picks never count against the picker's openings. Creation
 flows retain their existing creation/activation events. Screen-event deduplication
 is unchanged, so these events diagnose reselection without restoring a per-screen
 navigation stream. They do not establish a retrospective before/after baseline.
+
+### Asking for location
+
+Location is never needed: searching works without it. A climber who said no,
+or was never asked, still gets a clear second ask, without being nagged.
+
+- **Nothing asks on open.** The picker, the gym map (`/gyms`) and the gym
+  picker sheet call `requestIfAllowed`: they use an earlier yes and read the
+  permission, and the system prompt only follows a tap. The gym map used to
+  show the prompt on every open, and the onboarding handoff to the picker
+  showed it on arrival. The gym map and the gym picker sheet read the
+  permission again when the app comes back, so a grant made in Settings from
+  their buttons takes effect with no second tap.
+- **One card** (`src/components/location/LocationAskCard.tsx`): "See boards
+  near you" in the picker (its Near you lists boards), "See gyms near you" on
+  the gym map, then "Sorts by distance. Search works without it.", with Allow
+  and Not now. Allow shows the system prompt while it can still ask, and is
+  disabled until the prompt answers. Once only Settings can turn location on
+  (`blocked`: iOS after one no, Android "Don't ask again"), the button reads
+  Open Settings, and the permission is read again when the app comes back to
+  the foreground, so a grant there fills Near you or centres the map with no
+  second tap. In a browser nothing can open the site's settings, so the line
+  says where to turn it on and only Not now shows.
+- **One snooze.** Not now on any surface hides the card on every surface for
+  14 days (`lib/location-ask.ts`, the `locationAskSnoozedUntil` setting, per
+  device). A stored time further out than 14 days means the clock went back,
+  and reads as expired. The gym map's panel then says to search a town, with a
+  quiet Use my location under it: the climber opened the map on purpose, so
+  that tap asks (or opens Settings) whatever the snooze says. In a browser that
+  has said no it is left out, as it could do nothing.
+- **Never while allowed**, and never before the permission is read, so it
+  never flashes.
+- **Events:** `Location Ask Shown` `{ surface: board_picker | gym_finder,
+  permission: ask | blocked }`, once per card per screen visit (on the gym
+  map the card stays up while its own prompt is out, so a no does not show it
+  twice), and `Location Ask Answered` `{ surface, answer: allow |
+  open_settings | not_now, permission }`, the permission after the answer.
+  `allow` is sent as the prompt closes, not after the fix. `open_settings` is
+  sent when the app comes back to the foreground, so a climber who never comes
+  back sends nothing. The gym map's quiet Use my location sends neither.
+
+What the app may ask for:
+
+Nearby board and gym searches accept Android Approximate location and iOS
+Precise Location switched off. A granted foreground permission is sufficient;
+the apps never request Always/background location access or a precise-location
+upgrade. Device location comes from one-shot foreground requests. Gym name
+search and map placement remain available when access is denied.
+
+The native configuration disables the location plugin's Always and temporary
+full-accuracy prompts, and blocks Android background-location and location
+foreground-service permissions. Background board connections use the separate
+Bluetooth connected-device service. Android 12+ Bluetooth discovery needs only
+Nearby devices access; Android 11 and earlier still require fine location for
+Bluetooth scanning because of the operating system's BLE permission rules.
 
 A pick follows the board unless the climber built it (`ownerId` matches them) or
 already follows it. `UserBoard.isOwned` plays no part: it is the creator's "a

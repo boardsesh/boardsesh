@@ -122,7 +122,9 @@ function swipeLook(scenario: Scenario, maxSwipes = 40): ClimbQueueItem[] {
       undefined,
       historyCount,
     );
-    if (!targets.canNext || !targets.nextItem) break;
+    if (!targets.canNext || !targets.nextItem) {
+      break;
+    }
     previewSource = resolvePreviewStepSource(navigationSource, targets.nextTrackResume, {
       steppedOffQueueItemUuid: displayed?.uuid,
       offWall: previewItem === null,
@@ -164,7 +166,9 @@ function driveNext(scenario: Scenario, maxSteps = 40): string[] {
       undefined,
       state.historyCount,
     );
-    if (!item) break;
+    if (!item) {
+      break;
+    }
     if (walkedSource && trackResume !== undefined) {
       source = withPlaylistTrackResume(walkedSource, trackResume, state.currentClimbQueueItem?.uuid);
     }
@@ -178,7 +182,9 @@ function driveNext(scenario: Scenario, maxSteps = 40): string[] {
       currentClimbQueueItem: placed.currentClimbQueueItem,
       historyCount: placed.historyCount ?? 0,
     };
-    if (!state.currentClimbQueueItem) break;
+    if (!state.currentClimbQueueItem) {
+      break;
+    }
     reached.push(state.currentClimbQueueItem.climb.uuid);
   }
   return reached;
@@ -389,15 +395,21 @@ describe('Then from rows: parity with the swipe walk', () => {
       const dropFlag = (entries: ClimbQueue, uuid: string) =>
         entries.map((item) => (item.uuid === uuid ? withoutListWalkFlag(item) : item));
       let next: ClimbQueue;
-      if (plan.kind === 'replace') next = plan.queue;
-      else if (plan.kind === 'unflag') next = dropFlag(queue, plan.uuid);
-      else if (plan.kind === 'move') {
+      if (plan.kind === 'replace') {
+        next = plan.queue;
+      } else if (plan.kind === 'unflag') {
+        next = dropFlag(queue, plan.uuid);
+      } else if (plan.kind === 'move') {
         // One reorder, a splice out and back in, and the flag dropped by uuid.
         next = [...queue];
         const [moved] = next.splice(plan.oldIndex, 1);
         next.splice(plan.newIndex, 0, moved);
-        if (plan.dropListWalkFlag) next = dropFlag(next, plan.uuid);
-      } else throw new Error(`Play next planned ${plan.kind}`);
+        if (plan.dropListWalkFlag) {
+          next = dropFlag(next, plan.uuid);
+        }
+      } else {
+        throw new Error(`Play next planned ${plan.kind}`);
+      }
       return { queue: next, current, source: projects(S1), historyCount: lineOf(next, current) };
     }
 

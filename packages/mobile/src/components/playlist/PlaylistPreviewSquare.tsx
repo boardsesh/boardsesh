@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { iosSystemColors } from '../../theme/ios-colors';
@@ -24,7 +25,58 @@ export type PlaylistPreviewSquareProps = {
   /** Opt in to the board-image backdrop. Off by default so dense card lists
    *  stay cheap; enable on the detail hero where it renders once. */
   showBoardBackdrop?: boolean;
+  /**
+   * What a playlist without an emoji shows: the tag glyph (the default), or
+   * its own board, sharp and tinted in the playlist colour (Discover's cards,
+   * #8387), so a shelf of icon-less playlists is not one glyph over and over.
+   * Needs `boardType`; falls back to the glyph without one.
+   */
+  emptyCover?: 'glyph' | 'board';
+  /** Overrides the corner radius (a quick tile's art sits flush in its tile: 0). */
+  cornerRadius?: number;
+  /** Overrides the height for a cover that is not square (Discover's hero). Defaults to `size`. */
+  height?: number;
 };
+
+/** `#RRGGBB` plus a two-digit alpha, or null when the colour is not plain hex. */
+function withAlpha(hexColor: string, alpha: string): string | null {
+  return /^#[0-9a-f]{6}$/i.test(hexColor) ? `${hexColor}${alpha}` : null;
+}
+
+/**
+ * A playlist's own board under a wash of its colour: lighter at the top, so the
+ * holds show, and deeper at the bottom.
+ */
+function TintedBoardCover({
+  boardType,
+  layoutId,
+  color,
+  zoom,
+}: {
+  boardType: string;
+  layoutId: number | null | undefined;
+  color: string;
+  zoom: number;
+}) {
+  const top = withAlpha(color, '59');
+  const bottom = withAlpha(color, 'D9');
+  return (
+    <>
+      <PlaylistBoardBackdrop boardType={boardType} layoutId={layoutId} blurRadius={0} opacity={1} zoom={zoom} />
+      {top && bottom ? (
+        <LinearGradient
+          colors={[top, bottom]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.6 }]} pointerEvents="none" />
+      )}
+    </>
+  );
+}
 
 /**
  * Square playlist thumbnail: a colour-tinted background with a centered emoji.
@@ -41,6 +93,9 @@ export function PlaylistPreviewSquare({
   boardType,
   layoutId,
   showBoardBackdrop = false,
+  emptyCover = 'glyph',
+  cornerRadius,
+  height,
 }: PlaylistPreviewSquareProps) {
   const backgroundColor = useMemo(() => {
     return normalizePlaylistColor(color) ?? PLAYLIST_COLORS[index % PLAYLIST_COLORS.length];
@@ -53,12 +108,44 @@ export function PlaylistPreviewSquare({
   const emojiIcon = resolvePlaylistEmojiIcon(icon);
 
   const withBackdrop = showBoardBackdrop && !!boardType;
+  const boardCover = !emojiIcon && emptyCover === 'board' && !!boardType;
+  const coverHeight = height ?? size;
+
+  if (boardCover) {
+    return (
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor,
+            width: size,
+            height: coverHeight,
+            borderRadius: cornerRadius ?? (size >= 80 ? borderRadius.xl : borderRadius.lg),
+          },
+          style,
+        ]}
+      >
+        {/* A small cover crops harder, so its holds still read as holds. */}
+        <TintedBoardCover
+          boardType={boardType}
+          layoutId={layoutId}
+          color={backgroundColor}
+          zoom={size > 80 ? 2.2 : 1.6}
+        />
+      </View>
+    );
+  }
 
   return (
     <View
       style={[
         styles.container,
-        { backgroundColor, width: size, height: size, borderRadius: size >= 80 ? borderRadius.xl : borderRadius.lg },
+        {
+          backgroundColor,
+          width: size,
+          height: coverHeight,
+          borderRadius: cornerRadius ?? (size >= 80 ? borderRadius.xl : borderRadius.lg),
+        },
         style,
       ]}
     >

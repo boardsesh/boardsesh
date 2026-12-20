@@ -7,7 +7,9 @@ function roundTrip(filter: GymBoardFilter): GymBoardFilter {
   const params = new URLSearchParams();
   appendGymBoardFilterParams(params, filter);
   const asSearchParams: Record<string, string[]> = {};
-  for (const key of new Set(params.keys())) asSearchParams[key] = params.getAll(key);
+  for (const key of new Set(params.keys())) {
+    asSearchParams[key] = params.getAll(key);
+  }
   return parseGymBoardFilter(asSearchParams);
 }
 

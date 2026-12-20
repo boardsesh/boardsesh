@@ -29,9 +29,13 @@ export class Runtime {
   ): Promise<Result> {
     return this.withStore((store, client) => {
       const current = store.getProfile();
-      if (!current) throw new McpError('login_required', 'Run boardsesh-mcp login in a terminal, then try again.');
+      if (!current) {
+        throw new McpError('login_required', 'Run boardsesh-mcp login in a terminal, then try again.');
+      }
       const profile = store.assertProfile(current.generation);
-      if (scope) requireScope(profile, scope);
+      if (scope) {
+        requireScope(profile, scope);
+      }
       return operation(store, client, profile);
     });
   }
@@ -42,31 +46,35 @@ export class Runtime {
     try {
       store = new LocalStore(this.dataDir, undefined, { readOnly: true });
     } catch (error) {
-      if (error instanceof McpError && error.code === 'history_unavailable')
+      if (error instanceof McpError && error.code === 'history_unavailable') {
         return { connected: false, authStatus: 'logged_out', nextAction: 'Run boardsesh-mcp login in a terminal.' };
+      }
       throw error;
     }
     try {
       const profile = store.getProfile();
-      if (!profile)
+      if (!profile) {
         return { connected: false, authStatus: 'logged_out', nextAction: 'Run boardsesh-mcp login in a terminal.' };
+      }
       if (profile.authStatus === 'connected') {
         try {
           await assertCachedCredentials({ dataDir: this.dataDir, store });
         } catch (error) {
-          if (error instanceof McpError && error.code === 'reconnect_required')
+          if (error instanceof McpError && error.code === 'reconnect_required') {
             return {
               connected: false,
               authStatus: 'reconnect_required',
               nextAction: 'Run boardsesh-mcp login in a terminal.',
             };
+          }
           throw error;
         }
       }
       return store.db.transaction(() => {
         const current = store.getProfile();
-        if (!current || current.generation !== profile.generation)
+        if (!current || current.generation !== profile.generation) {
           throw new McpError('profile_changed', 'The connected account changed. Retry the status check.');
+        }
         return {
           connected: current.authStatus === 'connected',
           authStatus: current.authStatus,

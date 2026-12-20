@@ -20,7 +20,21 @@ vi.mock('@/app/lib/db/db', () => ({
 }));
 vi.mock('@/app/lib/server-popular-configs', () => ({ getAllBoardConfigsOrThrow: async () => [] }));
 
-const { buildSetterClimbsQuery, buildSetterProfileQuery, fetchSetterIdentity } = await import('../server-setter-data');
+const { buildSetterClimbsQuery, buildSetterProfileQuery, fetchSetterIdentity, orderSetterBoardTypes } =
+  await import('../server-setter-data');
+
+describe('orderSetterBoardTypes', () => {
+  it('puts the board with the most visible climbs first, and breaks ties alphabetically', () => {
+    expect(
+      orderSetterBoardTypes([
+        { boardType: 'kilter', climbCount: 3 },
+        { boardType: 'tension', climbCount: '41' },
+        { boardType: null, climbCount: 99 },
+        { boardType: 'decoy', climbCount: 3 },
+      ]),
+    ).toEqual(['tension', 'decoy', 'kilter']);
+  });
+});
 // From the module that owns it: a re-export hop only gives a grep two answers.
 const { SETTER_PAGE_SIZE } = await import('@/app/lib/seo/sitemap/setter-page-contract');
 const { buildTier2ClimbQuery } = await import('@/app/lib/seo/sitemap/climb-query');
@@ -179,7 +193,9 @@ describe('the setter page queries', () => {
       // Boards sharing an angle list share a branch, so the array follows the
       // last name in the group rather than this one.
       let arrayStart = nameIndex + 1;
-      while (typeof climbs.params[arrayStart] === 'string') arrayStart += 1;
+      while (typeof climbs.params[arrayStart] === 'string') {
+        arrayStart += 1;
+      }
 
       expect(
         climbs.params.slice(arrayStart, arrayStart + routable.length),
@@ -190,14 +206,18 @@ describe('the setter page queries', () => {
     // The invariant the CASE exists for, stated directly.
     const grasshopperIndex = climbs.params.indexOf('grasshopper');
     let grasshopperArray = grasshopperIndex + 1;
-    while (typeof climbs.params[grasshopperArray] === 'string') grasshopperArray += 1;
+    while (typeof climbs.params[grasshopperArray] === 'string') {
+      grasshopperArray += 1;
+    }
     expect(
       climbs.params.slice(grasshopperArray, grasshopperArray + getRoutableBoardAngles('grasshopper').length),
     ).toContain(-5);
 
     const kilterIndex = climbs.params.indexOf('kilter');
     let kilterArray = kilterIndex + 1;
-    while (typeof climbs.params[kilterArray] === 'string') kilterArray += 1;
+    while (typeof climbs.params[kilterArray] === 'string') {
+      kilterArray += 1;
+    }
     expect(climbs.params.slice(kilterArray, kilterArray + getRoutableBoardAngles('kilter').length)).not.toContain(-5);
   });
 

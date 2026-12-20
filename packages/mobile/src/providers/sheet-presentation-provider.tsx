@@ -37,19 +37,10 @@
  */
 
 import { publishSheetVisibility } from '../lib/sheet-visibility-store';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import type { BottomSheetMethods } from '@expo/ui/community/bottom-sheet';
+import { getOpeningInput } from '../lib/opening-input';
+import { beginDiagnosticOperation, type DiagnosticOperation } from '../lib/mobile-diagnostics';
 
 export type PresenterGroup = 'root' | (string & {});
 
@@ -100,6 +91,7 @@ type Registration = {
 };
 
 type InFlight = {
+  diagnostic: DiagnosticOperation;
   op: 'present' | 'dismiss';
   id: string;
   timer: ReturnType<typeof setTimeout>;
@@ -142,6 +134,8 @@ export type SheetCoordinator = {
    * over the still-animating dismiss. */
   notifyClosed: (id: string) => void;
   isPresented: (id: string) => boolean;
+  /** A physically involved host has a pending close, so focus cannot reopen it. */
+  isClosing: (id: string) => boolean;
   isBusy: (group?: PresenterGroup) => boolean;
 };
 
@@ -149,7 +143,9 @@ const SheetPresentationContext = createContext<SheetCoordinator | null>(null);
 
 export function useSheetPresentation(): SheetCoordinator {
   const context = useContext(SheetPresentationContext);
-  if (!context) throw new Error('useSheetPresentation must be used within SheetPresentationProvider');
+  if (!context) {
+    throw new Error('useSheetPresentation must be used within SheetPresentationProvider');
+  }
   return context;
 }
 
@@ -192,8 +188,12 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
       let bestId: string | null = null;
       let bestSeq = -1;
       for (const [id, want] of desired.current) {
-        if (!want.open) continue;
-        if (registrations.current.get(id)?.group !== group) continue;
+        if (!want.open) {
+          continue;
+        }
+        if (registrations.current.get(id)?.group !== group) {
+          continue;
+        }
         if (want.seq > bestSeq) {
           bestSeq = want.seq;
           bestId = id;
@@ -204,32 +204,48 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
     function settleDismissWaiters(id: string, result: DismissAndWaitResult): void {
       const waiters = dismissWaiters.current.get(id);
-      if (!waiters) return;
+      if (!waiters) {
+        return;
+      }
       dismissWaiters.current.delete(id);
-      for (const resolve of waiters) resolve(result);
+      for (const resolve of waiters) {
+        resolve(result);
+      }
     }
 
     function settlePresentationWaiters(id: string, result: WaitForPresentationResult): void {
       const waiters = presentationWaiters.current.get(id);
-      if (!waiters) return;
+      if (!waiters) {
+        return;
+      }
       presentationWaiters.current.delete(id);
-      for (const resolve of waiters) resolve(result);
+      for (const resolve of waiters) {
+        resolve(result);
+      }
     }
 
     function abortSupersededPresentationWaiters(group: PresenterGroup): void {
       const want = computeWant(group);
       for (const id of presentationWaiters.current.keys()) {
-        if (groupOf(id) === group && id !== want) settlePresentationWaiters(id, PRESENTATION_ABORTED_RESULT);
+        if (groupOf(id) === group && id !== want) {
+          settlePresentationWaiters(id, PRESENTATION_ABORTED_RESULT);
+        }
       }
     }
 
     function isDescendant(id: string, ancestorId: string): boolean {
-      if (id === ancestorId) return false;
+      if (id === ancestorId) {
+        return false;
+      }
       const visited = new Set<string>();
       let parentId = parentIds.current.get(id);
       while (parentId) {
-        if (parentId === ancestorId) return true;
-        if (visited.has(parentId)) return false;
+        if (parentId === ancestorId) {
+          return true;
+        }
+        if (visited.has(parentId)) {
+          return false;
+        }
         visited.add(parentId);
         parentId = parentIds.current.get(parentId);
       }
@@ -249,17 +265,25 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     }
 
     function pruneAncestry(id: string): void {
-      if (registrations.current.has(id) || nativeInvolved(id) || [...parentIds.current.values()].includes(id)) return;
+      if (registrations.current.has(id) || nativeInvolved(id) || [...parentIds.current.values()].includes(id)) {
+        return;
+      }
       const parentId = parentIds.current.get(id);
       parentIds.current.delete(id);
       displacedPending.current.delete(id);
-      if (parentId) pruneAncestry(parentId);
+      if (parentId) {
+        pruneAncestry(parentId);
+      }
     }
 
     function pruneGroups(): void {
       for (const [group, state] of groups.current) {
-        if (group === 'root' || state.presentedId !== null || state.inFlight !== null) continue;
-        if ([...registrations.current.values()].some((registration) => registration.group === group)) continue;
+        if (group === 'root' || state.presentedId !== null || state.inFlight !== null) {
+          continue;
+        }
+        if ([...registrations.current.values()].some((registration) => registration.group === group)) {
+          continue;
+        }
         groups.current.delete(group);
       }
     }
@@ -268,13 +292,18 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
       const visited = new Set([id]);
       let parentId = parentIds.current.get(id);
       while (parentId) {
-        if (visited.has(parentId)) return false;
+        if (visited.has(parentId)) {
+          return false;
+        }
         visited.add(parentId);
         const parent = registrations.current.get(parentId);
-        if (!parent || desired.current.get(parentId)?.open !== true || computeWant(parent.group) !== parentId)
+        if (!parent || desired.current.get(parentId)?.open !== true || computeWant(parent.group) !== parentId) {
           return false;
+        }
         const state = groupState(parent.group);
-        if (requireSettled && (state.presentedId !== parentId || state.inFlight !== null)) return false;
+        if (requireSettled && (state.presentedId !== parentId || state.inFlight !== null)) {
+          return false;
+        }
         parentId = parentIds.current.get(parentId);
       }
       return true;
@@ -287,16 +316,23 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     function cancelChildRequest(id: string): void {
       const previous = desired.current.get(id);
       settlePresentationWaiters(id, PRESENTATION_ABORTED_RESULT);
-      if (previous?.open !== true) return;
+      if (previous?.open !== true) {
+        return;
+      }
       desired.current.set(id, { open: false, seq: previous.seq });
-      if (nativeInvolved(id)) displacedPending.current.add(id);
-      else notifyDisplaced(id);
+      if (nativeInvolved(id)) {
+        displacedPending.current.add(id);
+      } else {
+        notifyDisplaced(id);
+      }
       reconcileAgain = true;
     }
 
     function closeDescendants(id: string): void {
       for (const childId of registrations.current.keys()) {
-        if (isDescendant(childId, id)) cancelChildRequest(childId);
+        if (isDescendant(childId, id)) {
+          cancelChildRequest(childId);
+        }
       }
     }
 
@@ -309,7 +345,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     function onSettle(group: PresenterGroup, viaCeiling: boolean): void {
       const state = groupState(group);
       const inFlight = state.inFlight;
-      if (!inFlight) return;
+      if (!inFlight) {
+        return;
+      }
       clearTimeout(inFlight.timer);
       if (inFlight.op === 'dismiss' && hasNativeDescendants(inFlight.id)) {
         // A native pan-down or unmount can finish before a child teardown. Keep
@@ -318,6 +356,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         pumpAll();
         return;
       }
+      inFlight.diagnostic.finish('success', { source: viaCeiling ? 'ceiling' : 'native' });
       state.inFlight = null;
       if (inFlight.op === 'present') {
         state.presentedId = inFlight.id;
@@ -352,16 +391,28 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     function startTransition(group: PresenterGroup, op: 'present' | 'dismiss', id: string): void {
       const state = groupState(group);
       const timer = setTimeout(() => onSettle(group, true), SETTLE_MS);
-      state.inFlight = { op, id, timer, expectNative: op === 'dismiss' && Platform.OS === 'ios' };
+      const diagnostic = beginDiagnosticOperation('navigation', `sheet.${op}`, { attributes: { source: group } });
+      diagnostic.step('native_transition');
+      state.inFlight = { op, id, timer, diagnostic, expectNative: op === 'dismiss' && Platform.OS === 'ios' };
       publishVisibility();
       const registration = registrations.current.get(id);
-      if (op === 'present') registration?.present();
-      else registration?.dismiss();
+      try {
+        if (op === 'present') {
+          registration?.present();
+        } else {
+          registration?.dismiss();
+        }
+      } catch (error) {
+        diagnostic.finish('failure');
+        throw error;
+      }
     }
 
     function pump(group: PresenterGroup): void {
       const state = groupState(group);
-      if (state.inFlight) return; // a transition is animating; re-pump on settle
+      if (state.inFlight) {
+        return;
+      } // a transition is animating; re-pump on settle
       let want = computeWant(group);
       while (want !== null && !parentsPermit(want, false)) {
         cancelChildRequest(want);
@@ -369,7 +420,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         want = computeWant(group);
       }
       const have = state.presentedId;
-      if (have === want) return; // settled
+      if (have === want) {
+        return;
+      } // settled
       if (have !== null) {
         // Must clear the currently-presented sheet first (plain close OR the
         // dismiss half of a handoff). present(want) runs after this settles.
@@ -386,7 +439,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           displacedPending.current.add(have);
         }
         closeDescendants(have);
-        if (hasNativeDescendants(have)) return;
+        if (hasNativeDescendants(have)) {
+          return;
+        }
         startTransition(group, 'dismiss', have);
         // Notify via microtask, AFTER the dismiss is in flight. Deferring keeps
         // the parent's setState (onDisplaced → onClose) out of whatever context
@@ -399,9 +454,13 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         // legitimate re-present after the displacer closes — that's the
         // deliberate escape hatch for a sheet that truly must resume; nothing
         // uses it today.
-        if (displacedPending.current.delete(have)) notifyDisplaced(have);
+        if (displacedPending.current.delete(have)) {
+          notifyDisplaced(have);
+        }
       } else {
-        if (want !== null && !parentsPermit(want, true)) return;
+        if (want !== null && !parentsPermit(want, true)) {
+          return;
+        }
         startTransition(group, 'present', want as string);
       }
     }
@@ -456,6 +515,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           const involved = state.presentedId === reg.id || state.inFlight?.id === reg.id;
           if (state.inFlight?.id === reg.id) {
             clearTimeout(state.inFlight.timer);
+            state.inFlight.diagnostic.finish('cancelled');
             state.inFlight = null;
           }
           desired.current.delete(reg.id);
@@ -470,7 +530,15 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
             const timer = setTimeout(() => onSettle(reg.group, true), SETTLE_MS);
             // The registration is already gone, so no native onDismiss can match
             // here — the ceiling is the only possible settle; don't warn on it.
-            state.inFlight = { op: 'dismiss', id: reg.id, timer, expectNative: false };
+            state.inFlight = {
+              op: 'dismiss',
+              id: reg.id,
+              timer,
+              expectNative: false,
+              diagnostic: beginDiagnosticOperation('navigation', 'sheet.teardown', {
+                attributes: { source: reg.group },
+              }),
+            };
             publishVisibility();
           }
           pruneAncestry(reg.id);
@@ -483,14 +551,18 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         const seq = open ? (seqCounter.current += 1) : (prev?.seq ?? 0);
         desired.current.set(id, { open, seq });
         displacedPending.current.delete(id);
-        if (!open) closeDescendants(id);
+        if (!open) {
+          closeDescendants(id);
+        }
         // A caller waits for this exact request, not any future presentation
         // of the same host after a close/reopen or a fresh imperative request.
         settlePresentationWaiters(id, PRESENTATION_ABORTED_RESULT);
         // A fresh open supersedes an in-flight caller-owned dismissal. Resolve
         // those waiters as aborted so the caller does not navigate away while
         // the source surface is being deliberately re-presented.
-        if (open) settleDismissWaiters(id, ABORTED_RESULT);
+        if (open) {
+          settleDismissWaiters(id, ABORTED_RESULT);
+        }
         const group = groupOf(id);
         if (group) {
           abortSupersededPresentationWaiters(group);
@@ -509,8 +581,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           return Promise.resolve(PRESENTATION_ABORTED_RESULT);
         }
         const state = groupState(registration.group);
-        if (state.presentedId === id && state.inFlight === null && parentsPermit(id, true))
+        if (state.presentedId === id && state.inFlight === null && parentsPermit(id, true)) {
           return Promise.resolve(PRESENTED_RESULT);
+        }
         return new Promise<WaitForPresentationResult>((resolve) => {
           let waiters = presentationWaiters.current.get(id);
           if (!waiters) {
@@ -525,7 +598,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         const registration = registrations.current.get(id);
         // No registration and no transition owned by this id means there is no
         // native surface left to wait for.
-        if (!registration) return Promise.resolve(DISMISSED_RESULT);
+        if (!registration) {
+          return Promise.resolve(DISMISSED_RESULT);
+        }
 
         const state = groupState(registration.group);
         const involved = state.presentedId === id || state.inFlight?.id === id;
@@ -559,7 +634,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
       notifyFullyDismissed(id) {
         const group = groupOf(id);
-        if (!group) return;
+        if (!group) {
+          return;
+        }
         const state = groupState(group);
         if (state.inFlight && state.inFlight.op === 'dismiss' && state.inFlight.id === id) {
           onSettle(group, false);
@@ -568,7 +645,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
       notifyClosed(id) {
         const group = groupOf(id);
-        if (!group) return;
+        if (!group) {
+          return;
+        }
         const prev = desired.current.get(id);
         desired.current.set(id, { open: false, seq: prev?.seq ?? 0 });
         displacedPending.current.delete(id);
@@ -582,7 +661,13 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           const timer = setTimeout(() => onSettle(group, true), SETTLE_MS);
           // A user pan-down / backdrop tap still fires SwiftUI's onDismiss on iOS,
           // so the native settle is expected to early-resolve this window there.
-          state.inFlight = { op: 'dismiss', id, timer, expectNative: Platform.OS === 'ios' };
+          state.inFlight = {
+            op: 'dismiss',
+            id,
+            timer,
+            expectNative: Platform.OS === 'ios',
+            diagnostic: beginDiagnosticOperation('navigation', 'sheet.dismiss', { attributes: { source: group } }),
+          };
           publishVisibility();
         }
         pumpAll();
@@ -590,8 +675,14 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
       isPresented(id) {
         const group = groupOf(id);
-        if (!group) return false;
+        if (!group) {
+          return false;
+        }
         return groupState(group).presentedId === id;
+      },
+
+      isClosing(id) {
+        return nativeInvolved(id) && desired.current.get(id)?.open !== true;
       },
 
       isBusy(group = 'root') {
@@ -603,47 +694,8 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
   return <SheetPresentationContext.Provider value={coordinator}>{children}</SheetPresentationContext.Provider>;
 }
 
-/** The imperative shim a wrapper exposes via `forwardRef`. Source-compatible with
- * `@expo/ui` `BottomSheetMethods` for the methods our call sites use, but
- * present/dismiss/close route through the coordinator instead of the native ref. */
-export type ManagedSheetHandle = Pick<
-  BottomSheetMethods,
-  'present' | 'dismiss' | 'close' | 'forceClose' | 'snapToIndex' | 'snapToPosition' | 'expand' | 'collapse'
-> & {
-  dismissAndWait: () => Promise<DismissAndWaitResult>;
-};
-
-/** Await a mounted managed sheet, or succeed immediately when no native
- * surface exists. `aborted` is reserved for a registered host disappearing
- * while its dismissal is already in flight. */
-export function dismissManagedSheetAndWait(
-  handle: Pick<ManagedSheetHandle, 'dismissAndWait'> | null | undefined,
-): Promise<DismissAndWaitResult> {
-  return handle ? handle.dismissAndWait() : Promise.resolve(DISMISSED_RESULT);
-}
-
-type UseManagedSheetOptions = {
-  /** Controlled open state. Pass a boolean to drive the sheet declaratively;
-   * leave `undefined` for purely imperative consumers (drive via the returned
-   * `handle` / a forwarded ref) — then the prop never fights the ref. */
-  open?: boolean;
-  group?: PresenterGroup;
-  /** Native child sheets use a distinct group and their presenter's managed id. */
-  parentId?: string;
-  /** The native `@expo/ui` sheet ref the wrapper renders. */
-  sheetRef: RefObject<BottomSheetMethods | null>;
-  /** Fired when the user closes the sheet themselves (pan-down / backdrop), so
-   * the parent can clear the state that drove `open`. Not fired for coordinator-
-   * initiated closes (the parent already drove those). */
-  onClose?: () => void;
-  /** Fired when the coordinator displaced this sheet to present another one in
-   * its group. Defaults to `onClose`, which suits a sheet that simply closes; a
-   * sheet that must survive displacement (the BLE picker while it searches for
-   * the saved board) tells the two apart here. */
-  onDisplaced?: () => void;
-  /** Fired AFTER the dismiss animation has really settled. */
-  onFullyDismissed?: () => void;
-};
+import type { ManagedSheetHandle, UseManagedSheetOptions } from './managed-sheet-handle';
+export { dismissManagedSheetAndWait, type ManagedSheetHandle } from './managed-sheet-handle';
 
 /**
  * The bridge every sheet wrapper uses: registers with the coordinator, reconciles
@@ -716,12 +768,26 @@ export function useManagedSheet({
     [coordinator, id, group, parentId, present, dismiss, fireFullyDismissed, fireDisplaced],
   );
 
+  const requestOpen = useCallback(() => {
+    const sheet = sheetRef.current;
+    if (sheet && 'preparePresentation' in sheet && typeof sheet.preparePresentation === 'function') {
+      sheet.preparePresentation(getOpeningInput());
+    }
+    coordinator.setDesiredOpen(id, true);
+  }, [coordinator, id, sheetRef]);
+
   // Controlled mode only: an imperative consumer leaves `open` undefined so this
   // effect never overrides a ref-driven present/dismiss.
   useEffect(() => {
-    if (open === undefined) return;
-    coordinator.setDesiredOpen(id, open);
-  }, [coordinator, id, open]);
+    if (open === undefined) {
+      return;
+    }
+    if (open) {
+      requestOpen();
+    } else {
+      coordinator.setDesiredOpen(id, false);
+    }
+  }, [coordinator, id, open, requestOpen]);
 
   const handleNativeChange = useCallback(
     (index: number) => {
@@ -749,26 +815,40 @@ export function useManagedSheet({
 
   const handle = useMemo<ManagedSheetHandle>(
     () => ({
-      present: () => coordinator.setDesiredOpen(id, true),
-      dismiss: () => coordinator.setDesiredOpen(id, false),
-      dismissAndWait: () => coordinator.dismissAndWait(id),
-      close: () => coordinator.setDesiredOpen(id, false),
-      forceClose: () => coordinator.setDesiredOpen(id, false),
+      present: requestOpen,
+      dismiss: () => {
+        coordinator.setDesiredOpen(id, false);
+      },
+      dismissAndWait: () => {
+        return coordinator.dismissAndWait(id);
+      },
+      close: () => {
+        coordinator.setDesiredOpen(id, false);
+      },
+      forceClose: () => {
+        coordinator.setDesiredOpen(id, false);
+      },
       snapToIndex: (index: number) => {
         if (index < 0) {
           coordinator.setDesiredOpen(id, false);
           return;
         }
+        if (coordinator.isClosing(id)) {
+          return;
+        }
         desiredIndexRef.current = index;
         // Already up → just change the detent live; otherwise open at this index.
-        if (coordinator.isPresented(id)) sheetRef.current?.snapToIndex(index);
-        else coordinator.setDesiredOpen(id, true);
+        if (coordinator.isPresented(id)) {
+          sheetRef.current?.snapToIndex(index);
+        } else {
+          requestOpen();
+        }
       },
       snapToPosition: (position: string | number) => sheetRef.current?.snapToPosition(position),
       expand: () => sheetRef.current?.expand(),
       collapse: () => sheetRef.current?.collapse(),
     }),
-    [coordinator, id, sheetRef],
+    [coordinator, id, sheetRef, requestOpen],
   );
 
   return {

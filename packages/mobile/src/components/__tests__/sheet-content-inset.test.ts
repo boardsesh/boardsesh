@@ -5,12 +5,16 @@ import { describe, it, expect, vi } from 'vitest';
 // (arrays merge left-to-right; falsy entries skipped) is all this helper needs.
 type Style = Record<string, unknown> | undefined | false | null | Style[];
 function flatten(style: Style): Record<string, unknown> | undefined {
-  if (style == null || style === false) return undefined;
+  if (style == null || style === false) {
+    return undefined;
+  }
   if (Array.isArray(style)) {
     const out: Record<string, unknown> = {};
     for (const entry of style) {
       const flat = flatten(entry);
-      if (flat) Object.assign(out, flat);
+      if (flat) {
+        Object.assign(out, flat);
+      }
     }
     return out;
   }

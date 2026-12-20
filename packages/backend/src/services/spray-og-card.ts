@@ -226,12 +226,18 @@ export function buildSprayOverlayMarks(params: {
   const marks: SprayOverlayMark[] = [];
   for (const hold of holds) {
     const lit = litByHoldId[hold.holdId];
-    if (!lit) continue;
+    if (!lit) {
+      continue;
+    }
 
     const [photoX, photoY] = mapPoint(canonicalToPhoto, hold.cx, hold.cy);
-    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) continue;
+    if (!Number.isFinite(photoX) || !Number.isFinite(photoY)) {
+      continue;
+    }
     const radius = hold.r * mapRadius(canonicalToPhoto, hold.cx, hold.cy) * photoToPlaced;
-    if (!Number.isFinite(radius) || radius <= 0) continue;
+    if (!Number.isFinite(radius) || radius <= 0) {
+      continue;
+    }
 
     let points: number[] | null = null;
     if (hold.outline && hold.outline.length >= 6) {
@@ -249,7 +255,9 @@ export function buildSprayOverlayMarks(params: {
         }
         mapped.push(outlineX * photoToPlaced, outlineY * photoToPlaced);
       }
-      if (everyPointFinite) points = mapped;
+      if (everyPointFinite) {
+        points = mapped;
+      }
     }
 
     marks.push({
@@ -352,30 +360,44 @@ export async function renderSprayOgCard(
 
   // 1. No wall, a soft-deleted wall, or a soft-deleted board.
   const wall = await deps.loadWall(layoutId);
-  if (!wall) return { kind: 'not-found' };
+  if (!wall) {
+    return { kind: 'not-found' };
+  }
 
   // 2. Public only. An unlisted wall is reachable by uuid inside the app and
   // still gets no card: an OG image is fetched by a crawler that holds no
   // capability at all, so "hard to guess" would be the whole access control.
-  if (wall.isPublic !== true) return { kind: 'not-found' };
+  if (wall.isPublic !== true) {
+    return { kind: 'not-found' };
+  }
 
   // 2b. Hidden by an admin. Hidden means private for everybody but the owner,
   // and a crawler is never the owner, so the answer is the private wall's
   // answer: the same not-found, before a photo URL is even derived.
-  if (wall.hiddenAt !== null) return { kind: 'not-found' };
+  if (wall.hiddenAt !== null) {
+    return { kind: 'not-found' };
+  }
 
   // 3. A wall nobody has published has no photograph any climber has seen.
-  if (wall.currentVersionId === null) return { kind: 'not-found' };
+  if (wall.currentVersionId === null) {
+    return { kind: 'not-found' };
+  }
 
   // 4. The public copy SW-14 makes on promotion. Absent key, or no media bucket
   // in this environment, means there is nothing an unfurler could fetch.
-  if (wall.publicPhotoKey === null) return { kind: 'not-found' };
+  if (wall.publicPhotoKey === null) {
+    return { kind: 'not-found' };
+  }
   const photoUrl = deps.publicPhotoUrl(wall.publicPhotoKey);
-  if (photoUrl === null) return { kind: 'not-found' };
+  if (photoUrl === null) {
+    return { kind: 'not-found' };
+  }
 
   // 5. The published version carries the photo's pixel frame and its matrix.
   const version = await deps.loadPublishedVersion(wall.wallId);
-  if (!version) return { kind: 'not-found' };
+  if (!version) {
+    return { kind: 'not-found' };
+  }
 
   // Built only after every gate: the wall's name is drawn, and a wall that is
   // not public must never reach a byte of the card.
@@ -506,7 +528,9 @@ export async function renderSprayOgCard(
     const composeMs = performance.now() - composeT0;
 
     // Without its icon the card answers this request only; the next one retries.
-    if (!cardText.iconMissing) cardCache.set(cacheKey, { buffer, contentType });
+    if (!cardText.iconMissing) {
+      cardCache.set(cacheKey, { buffer, contentType });
+    }
     return { kind: 'card', buffer, contentType, timings: { photoMs, composeMs }, iconMissing: cardText.iconMissing };
   });
 }
@@ -652,7 +676,9 @@ export function createSprayOgCardDeps(): SprayOgCardDeps {
     // is cached for a day, so the only URL that can appear here is the public
     // `media` copy promotion writes.
     publicPhotoUrl: (photoKey) => {
-      if (!isS3Configured('media')) return null;
+      if (!isS3Configured('media')) {
+        return null;
+      }
       try {
         return getPublicUrl('media', photoKey);
       } catch {

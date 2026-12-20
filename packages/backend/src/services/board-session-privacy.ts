@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { filterRecentBoardHistory } from '@boardsesh/board-presence';
 import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { parseNamedBoardPath } from '@boardsesh/board-config';
@@ -72,7 +73,9 @@ export function withSummaryParticipantSession<T extends SessionParticipant>(part
 /** Session protocol IDs must never double as profile IDs. */
 export function sessionParticipantId(sessionId: string, userId: string): string {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error('NEXTAUTH_SECRET is required for authenticated session identity');
+  if (!secret) {
+    throw new Error('NEXTAUTH_SECRET is required for authenticated session identity');
+  }
   return createHmac('sha256', secret).update(`boardsesh:session-participant:v1:${sessionId}:${userId}`).digest('hex');
 }
 
@@ -82,7 +85,9 @@ export function sessionParticipantId(sessionId: string, userId: string): string 
  */
 export function anonymousLogAuthorId(tickUuid: string): string {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error('NEXTAUTH_SECRET is required for anonymous log identity');
+  if (!secret) {
+    throw new Error('NEXTAUTH_SECRET is required for anonymous log identity');
+  }
   return createHmac('sha256', secret).update(`boardsesh:anonymous-log-author:v1:${tickUuid}`).digest('hex');
 }
 
@@ -110,7 +115,9 @@ type SessionRows = readonly { session: SessionBoardSource; userIds: readonly (st
  */
 async function sessionBoardRows(rows: SessionRows, viewerId: ViewerId, boards?: ReadonlyMap<string, number>) {
   const candidates = rows.map(({ session, userIds }) => ({ session, userIds: distinctIds(userIds) }));
-  if (candidates.every(({ userIds }) => userIds.length === 0)) return { candidates, queryRows: [] };
+  if (candidates.every(({ userIds }) => userIds.length === 0)) {
+    return { candidates, queryRows: [] };
+  }
   const boardBySession =
     boards ??
     (await resolveSessionBoards(candidates.flatMap(({ session, userIds }) => (userIds.length ? [session] : []))));
@@ -126,7 +133,9 @@ async function sessionBoardRows(rows: SessionRows, viewerId: ViewerId, boards?: 
 function mergeRows(count: number, queryRows: readonly { rowIndex: number }[], found: readonly Set<string>[]) {
   const merged = Array.from({ length: count }, () => new Set<string>());
   queryRows.forEach(({ rowIndex }, queryIndex) => {
-    for (const userId of found[queryIndex]) merged[rowIndex].add(userId);
+    for (const userId of found[queryIndex]) {
+      merged[rowIndex].add(userId);
+    }
   });
   return merged;
 }
@@ -176,7 +185,9 @@ type CoMemberRows = readonly { sessionId: string; userIds: readonly (string | nu
  */
 export async function sessionsCoMemberIds(rows: CoMemberRows, viewerId: ViewerId): Promise<Set<string>[]> {
   const found = rows.map(() => new Set<string>());
-  if (!viewerId) return found;
+  if (!viewerId) {
+    return found;
+  }
   const candidates = rows.flatMap(({ sessionId, userIds }, rowIndex) =>
     sessionId.startsWith('daily:')
       ? []
@@ -184,7 +195,9 @@ export async function sessionsCoMemberIds(rows: CoMemberRows, viewerId: ViewerId
           .filter((userId) => userId !== viewerId)
           .map((userId) => ({ rowIndex, userId, sessionId })),
   );
-  if (candidates.length === 0) return found;
+  if (candidates.length === 0) {
+    return found;
+  }
   // One session: bind it, so the viewer's half of the test runs once.
   const sessionIds = new Set(candidates.map(({ sessionId }) => sessionId));
   const sessionIdSql = sessionIds.size === 1 ? sql`${candidates[0].sessionId}::text` : sql`co_row.session_id`;
@@ -196,7 +209,9 @@ export async function sessionsCoMemberIds(rows: CoMemberRows, viewerId: ViewerId
     .from(sql`(VALUES ${sql.join(values, sql`, `)}) AS co_row(row_index, user_id, session_id)`)
     .innerJoin(accounts, eq(accounts.id, sql`co_row.user_id`))
     .where(sessionCoMemberCondition(accounts.id, sessionIdSql, viewerId));
-  for (const { rowIndex, userId } of matches) found[Number(rowIndex)]?.add(userId);
+  for (const { rowIndex, userId } of matches) {
+    found[Number(rowIndex)]?.add(userId);
+  }
   return found;
 }
 
@@ -222,14 +237,20 @@ export async function sessionAnonymousUserIds(
   sessionId: string,
 ): Promise<ReadonlySet<string>> {
   const others = distinctIds(userIds).filter((userId) => userId !== viewerId);
-  if (others.length === 0) return new Set();
+  if (others.length === 0) {
+    return new Set();
+  }
   const { queryRows } = await sessionBoardRows(
     [{ session: await loadSessionBoardSource(sessionId), userIds: others }],
     viewerId,
   );
   const anonymous = mergeRows(1, queryRows, await anonymousOnBoardUserIdsByBoard(queryRows, viewerId))[0];
-  if (anonymous.size === 0) return anonymous;
-  for (const userId of await sessionCoMemberIds([...anonymous], viewerId, sessionId)) anonymous.delete(userId);
+  if (anonymous.size === 0) {
+    return anonymous;
+  }
+  for (const userId of await sessionCoMemberIds([...anonymous], viewerId, sessionId)) {
+    anonymous.delete(userId);
+  }
   return anonymous;
 }
 
@@ -249,19 +270,29 @@ export async function sessionVisibleUserIds(
 ): Promise<ReadonlySet<string>> {
   const candidates = distinctIds(userIds);
   const self = viewerId && candidates.includes(viewerId) ? [viewerId] : [];
-  if (candidates.length === self.length) return new Set(self);
+  if (candidates.length === self.length) {
+    return new Set(self);
+  }
   if (!sessionId) {
     const visible = await visibleActivityUserIds(candidates, viewerId);
-    for (const userId of self) visible.add(userId);
+    for (const userId of self) {
+      visible.add(userId);
+    }
     return visible;
   }
   const visible = (
     await sessionsVisibleUserIds([{ session: await loadSessionBoardSource(sessionId), userIds: candidates }], viewerId)
   )[0];
-  for (const userId of self) visible.add(userId);
+  for (const userId of self) {
+    visible.add(userId);
+  }
   const unnamed = candidates.filter((userId) => !visible.has(userId));
-  if (unnamed.length === 0) return visible;
-  for (const userId of await sessionCoMemberIds(unnamed, viewerId, sessionId)) visible.add(userId);
+  if (unnamed.length === 0) {
+    return visible;
+  }
+  for (const userId of await sessionCoMemberIds(unnamed, viewerId, sessionId)) {
+    visible.add(userId);
+  }
   return visible;
 }
 
@@ -276,13 +307,19 @@ export async function sessionsOwnSurfaceVisibleUserIds(rows: SessionRows, viewer
   const visible = await sessionsVisibleUserIds(rows, viewerId);
   const unnamed = rows.map(({ session, userIds }, rowIndex) => {
     const candidates = distinctIds(userIds);
-    if (viewerId && candidates.includes(viewerId)) visible[rowIndex].add(viewerId);
+    if (viewerId && candidates.includes(viewerId)) {
+      visible[rowIndex].add(viewerId);
+    }
     return { sessionId: session.id, userIds: candidates.filter((userId) => !visible[rowIndex].has(userId)) };
   });
-  if (unnamed.every(({ userIds }) => userIds.length === 0)) return visible;
+  if (unnamed.every(({ userIds }) => userIds.length === 0)) {
+    return visible;
+  }
   const coMembers = await sessionsCoMemberIds(unnamed, viewerId);
   coMembers.forEach((members, rowIndex) => {
-    for (const userId of members) visible[rowIndex].add(userId);
+    for (const userId of members) {
+      visible[rowIndex].add(userId);
+    }
   });
   return visible;
 }
@@ -315,7 +352,9 @@ export function batchedSessionCoMemberIds(
   viewerId: ViewerId,
   sessionId: string,
 ): Promise<ReadonlySet<string>> {
-  if (!viewerId) return Promise.resolve(new Set());
+  if (!viewerId) {
+    return Promise.resolve(new Set());
+  }
   return batchedLookup(pendingSessionCoMembers, JSON.stringify([viewerId, sessionId]), userIds, (ids) =>
     sessionCoMemberIds(ids, viewerId, sessionId),
   );
@@ -382,9 +421,15 @@ export function redactBoardIdentity<T extends Partial<Record<BoardIdentityField,
   item: T,
   boardIdentityVisible: boolean,
 ): T {
-  if (boardIdentityVisible) return item;
+  if (boardIdentityVisible) {
+    return item;
+  }
   const redacted: Record<string, unknown> = { ...item };
-  for (const field of BOARD_IDENTITY_FIELDS) if (field in redacted) redacted[field] = null;
+  for (const field of BOARD_IDENTITY_FIELDS) {
+    if (field in redacted) {
+      redacted[field] = null;
+    }
+  }
   return redacted as T;
 }
 
@@ -418,10 +463,17 @@ export function redactBoardIdentity<T extends Partial<Record<BoardIdentityField,
 export async function projectSessionBoardPath(
   boardPath: string,
   viewerId: string | null | undefined,
-  linkHolders: { presentedByViewer?: boolean; discovery?: boolean } = {},
+  linkHolders: {
+    presentedByViewer?: boolean;
+    discovery?: boolean;
+    geometryOnly?: boolean;
+    lockGeometry?: boolean;
+  } = {},
 ): Promise<string> {
   const named = parseNamedBoardPath(boardPath);
-  if (!named) return boardPath;
+  if (!named) {
+    return boardPath;
+  }
   const columns = {
     id: userBoards.id,
     uuid: userBoards.uuid,
@@ -432,23 +484,31 @@ export async function projectSessionBoardPath(
     setIds: userBoards.setIds,
     angle: userBoards.angle,
   };
-  const [live] = await db
+  const liveQuery = db
     .select(columns)
     .from(userBoards)
     .where(and(eq(userBoards.slug, named.slug), isNull(userBoards.deletedAt)))
     .limit(1);
+  const [live] = await (linkHolders.lockGeometry ? liveQuery.for('share', { noWait: true }) : liveQuery);
   // Slugs are unique among live boards only: the latest deletion is the board
   // this path last named.
-  const [deleted] = live
-    ? []
-    : await db
-        .select(columns)
-        .from(userBoards)
-        .where(and(eq(userBoards.slug, named.slug), isNotNull(userBoards.deletedAt)))
-        .orderBy(desc(userBoards.deletedAt))
-        .limit(1);
-  const board = live ?? deleted;
-  if (!board) return '';
+  let board = live;
+  if (!board) {
+    const deletedQuery = db
+      .select(columns)
+      .from(userBoards)
+      .where(and(eq(userBoards.slug, named.slug), isNotNull(userBoards.deletedAt)))
+      .orderBy(desc(userBoards.deletedAt))
+      .limit(1);
+    [board] = await (linkHolders.lockGeometry ? deletedQuery.for('share', { noWait: true }) : deletedQuery);
+  }
+  if (!board) {
+    return '';
+  }
+  const geometry = `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${named.angle ?? board.angle}`;
+  if (linkHolders.geometryOnly) {
+    return geometry;
+  }
   const mayName = live
     ? (await sessionMayNameLiveBoard(live.id, viewerId, linkHolders.discovery === true)) ||
       (await holdsLiveBoardLink(live, viewerId, linkHolders)) ||
@@ -456,8 +516,7 @@ export async function projectSessionBoardPath(
       // Discovery holds no session.
       (linkHolders.discovery !== true && (await isLiveSessionMemberOnHomeWall(live.uuid, viewerId)))
     : await holdsDeletedBoard(board, viewerId);
-  if (mayName) return boardPath;
-  return `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${named.angle ?? board.angle}`;
+  return mayName ? boardPath : geometry;
 }
 
 /**
@@ -553,8 +612,12 @@ async function holdsDeletedBoard(
   board: { uuid: string; ownerId: string },
   viewerId: string | null | undefined,
 ): Promise<boolean> {
-  if (!viewerId) return false;
-  if (board.ownerId === viewerId) return true;
+  if (!viewerId) {
+    return false;
+  }
+  if (board.ownerId === viewerId) {
+    return true;
+  }
   const [grant] = await db
     .select({ userId: resourceGrants.userId })
     .from(resourceGrants)
@@ -595,7 +658,9 @@ export async function canReadClimbContent(
 }
 
 export async function redactQueueClimb(climb: Climb, viewerId: string | null | undefined): Promise<Climb> {
-  if (await canReadClimbContent(climb.uuid, viewerId)) return climb;
+  if (await canReadClimbContent(climb.uuid, viewerId)) {
+    return climb;
+  }
   return {
     uuid: climb.uuid,
     name: '',
@@ -704,7 +769,9 @@ export async function redactBoardClimbs(
 
 /** Board membership can release default identity, never an explicit tick restriction. */
 export async function canViewBoardTickOverride(userId: string, tickUuid: string, viewerId: ViewerId): Promise<boolean> {
-  if (viewerId === userId) return true;
+  if (viewerId === userId) {
+    return true;
+  }
   const [policy] = await db
     .select({ ownerId: contentPrivacy.ownerId })
     .from(contentPrivacy)
@@ -726,12 +793,24 @@ export async function canViewBoardHardestSendIdentity(
   boardId: number,
 ): Promise<boolean> {
   const userId = send.sentByUserId;
-  if (!userId) return false;
-  if (userId === viewerId) return true;
-  if (!send.tickUuid) return false;
-  if (!(await canViewBoardTickOverride(userId, send.tickUuid, viewerId))) return false;
-  if ((await visibleActivityUserIds([userId], viewerId, { boardId })).has(userId)) return true;
-  if ((await anonymousOnBoardUserIds([userId], { boardId }, viewerId)).has(userId)) return false;
+  if (!userId) {
+    return false;
+  }
+  if (userId === viewerId) {
+    return true;
+  }
+  if (!send.tickUuid) {
+    return false;
+  }
+  if (!(await canViewBoardTickOverride(userId, send.tickUuid, viewerId))) {
+    return false;
+  }
+  if ((await visibleActivityUserIds([userId], viewerId, { boardId })).has(userId)) {
+    return true;
+  }
+  if ((await anonymousOnBoardUserIds([userId], { boardId }, viewerId)).has(userId)) {
+    return false;
+  }
   return canViewActivityIdentity(userId, viewerId, { entityType: 'tick', entityId: send.tickUuid });
 }
 
@@ -744,7 +823,9 @@ export async function redactBoardStats(
   contentViewerId: ViewerId = viewerId,
 ): Promise<BoardPresenceStats> {
   const hardest = stats.hardestSend;
-  if (!hardest) return stats;
+  if (!hardest) {
+    return stats;
+  }
   // Featured only when the viewer may see the climb in a list: published and
   // listed whoever set it, or their own, and not on a wall they cannot see (a
   // held link opens its own wall). A draft or an unlisted climb is named to its
@@ -780,13 +861,16 @@ export async function redactBoardHolder(
   viewerId: string | null | undefined,
   boardId: number,
 ): Promise<BoardConnectionHolder | null> {
-  if (!holder) return null;
+  if (!holder) {
+    return null;
+  }
   if (
     holder.userId &&
     (holder.userId === viewerId ||
       (await visibleActivityUserIds([holder.userId], viewerId, { boardId })).has(holder.userId))
-  )
+  ) {
     return holder;
+  }
   return { ...holder, userId: null, displayName: null, avatarUrl: null };
 }
 
@@ -810,7 +894,16 @@ export async function redactBoardEvent(
         climb: (await redactBoardClimbs([event.climb], viewerId, boardId, wallUuid, contentViewerId))[0],
       };
     case 'BoardHistoryUpdated':
-      return { ...event, climbs: await redactBoardClimbs(event.climbs, viewerId, boardId, wallUuid, contentViewerId) };
+      return {
+        ...event,
+        climbs: await redactBoardClimbs(
+          filterRecentBoardHistory(event.climbs, Date.now()),
+          viewerId,
+          boardId,
+          wallUuid,
+          contentViewerId,
+        ),
+      };
     case 'BoardStatsUpdated':
       return { ...event, stats: await redactBoardStats(event.stats, viewerId, boardId, wallUuid, contentViewerId) };
     case 'BoardConnectionChanged': {
@@ -831,7 +924,9 @@ export async function notifyResourcePrivacyChanged(kind: 'board' | 'session', re
       .from(userBoards)
       .where(eq(userBoards.uuid, resourceId))
       .limit(1);
-    if (board) await publishBoardQueuePreviewTombstoneForBoard(Number(board.id));
+    if (board) {
+      await publishBoardQueuePreviewTombstoneForBoard(Number(board.id));
+    }
   } else {
     const [session] = await db
       .select({ boardId: boardSessions.boardId })

@@ -97,6 +97,12 @@ The party session system uses a GraphQL-over-WebSocket architecture with the fol
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
+### Shared GraphQL validation
+
+HTTP Yoga and `graphql-ws` use the same rules from `packages/backend/src/graphql/query-validation.ts`: maximum depth 10 and GraphQL Armor cost 5000, with the existing Armor counting defaults. These rules inspect every operation in a document, including aliased fields and named or inline fragments, alongside GraphQL's standard schema and fragment-cycle validation. WebSocket requests use the validator hook, preserving connection admission, authentication, and context construction. Limit failures return operation errors without closing the socket.
+
+Credential sanitization still surrounds validation: board-share request errors are redacted over both transports, and Apple Ads attribution remains HTTP-only with its existing token-privacy plugin. WebSocket parse errors retain their separate sanitization before the protocol library can log them. Compatibility coverage includes shared operations, generated and raw web requests, mobile requests, native iOS and controller documents, and the retained legacy session operations.
+
 ### Context Split Pattern
 
 > Removed from web in W-16 (#4435) — the mobile client keeps the split.
@@ -466,7 +472,7 @@ Board presence powers the mobile "now on the wall" feed, board sheet history, an
 
 The web gym kiosk (`/kiosk/{gym-slug}`, `packages/web/app/components/kiosk/presence/kiosk-presence-hub.tsx`) is a second consumer of the same feed: one graphql-ws client per TV (`connectionName: 'kiosk'`) multiplexes one `boardNowPlaying` subscription per kiosk board through one `BoardPresenceProvider` each. It never resolves board ids itself — the `gymKiosk` query returns each board's presence-channel `boardId` pre-resolved (public boards only for anonymous viewers). Since #4408 that client is **login-less**: the default `KioskPresenceHub` the display routes mount connects with `authToken: null` and never touches `/api/internal/ws-auth` at all, and its presence client is read-only (writes reject with `KioskReadOnlyPresenceError`). The one authenticated consumer of the same hub is the gym-manage kiosk preview, which mounts `ViewerKioskPresenceHub` (`kiosk/presence/viewer-kiosk-presence-hub.tsx`) because `gymKiosk`'s edit branch hands it private gym boards that an anonymous read masks as `NOT_FOUND`. Kiosk reliability (5-minute manual catch-ups, config-poll reload) sits on top of the same reconnect/catch-up machinery described below. Since W-16 (#4435) the kiosk client is the only web graphql-ws consumer besides `social/comment-section.tsx` and `hooks/use-notification-subscription.ts` — the root `'session'` client that used to open a second socket on every route, kiosk TVs included, came out with `PersistentSessionWrapper`, so an anonymous kiosk TV now holds exactly one socket and an `/embed/…` page holds none. A _signed-in_ viewer additionally holds the notification socket: `NotificationSubscriptionManager` is mounted at the root on every route (`app/layout.tsx`) and `use-notification-subscription.ts` opens its own client whenever there is an auth token — unchanged by W-16, and irrelevant to the kiosk/embed case, which is anonymous.
 
-External wall devices (laser projectors, custom LED rigs) are a third consumer: they subscribe with an ESP32 controller API key in `connectionParams.controllerApiKey`. The key's owner rides in the read-only `controllerOwnerUserId` context field, which only `readViewerIdForBoard` honours, and only on a board that owner owns while the controller registration still exists (re-read at most every 30 s, so deleting a controller cuts an open socket within that window). It feeds the access gates and the climb-content half of the redaction of `boardNowPlaying` (re-judged per event) and the `boardRecentClimbs` / `boardRecentHistory` backfill, and the visibility check of `sprayWall` / `sprayWallRenderData`. Sender names, owner-only wall fields, rate-limit buckets and the Kilter live-sync lease stay on the signed-out reading. `controllerBoards` lists the owner's own boards for a device's setup screen. The socket keeps no `userId`, so the key cannot write or read account data. The developer guide is `docs/boards/wall-devices.md`.
+External wall devices (laser projectors, custom LED rigs) are a third consumer: they subscribe with an ESP32 controller API key in `connectionParams.controllerApiKey`. The key's owner rides in the read-only `controllerOwnerUserId` context field, which only `readViewerIdForBoard` honours, and only on a board that owner owns while the controller registration still exists (re-read at most every 30 s, so deleting a controller cuts an open socket within that window). It feeds the access gates and the climb-content half of the redaction of `boardNowPlaying` (re-judged per event) and the `boardRecentClimbs` / `boardRecentHistory` backfill, and the visibility check of `sprayWall` / `sprayWallRenderData`. Sender names, owner-only wall fields, rate-limit buckets and the Kilter live-sync lease stay on the signed-out reading. `controllerBoards` lists the owner's own boards for a device's setup screen. The socket keeps no `userId`, so the key cannot write or read account data. The developer guide is the public help page [help/wall-devices](https://docs.boardsesh.com/en/help/wall-devices); maintainer notes are in `docs/boards/wall-devices.md`.
 
 Mobile resolves the feed board id in this order:
 
@@ -613,28 +619,9 @@ On the server side (SSR), only the build-time env var is used.
 
 ### Preview Deploy Infrastructure
 
-```
-                                Internet
-                                   │
-                       ┌───────────▼───────────┐
-                       │   Main Traefik Proxy   │
-                       │  (boardsesh.com infra) │
-                       └───────┬───────┬────────┘
-                               │       │
-        *.preview.boardsesh.com│       │*.ws.preview.boardsesh.com
-                               │       │
-                       ┌───────▼───────▼────────┐
-                       │  Branch-Deploy VM       │
-                       │  Traefik Proxy          │
-                       └───────┬───────┬────────┘
-                               │       │
-                    ┌──────────▼──┐ ┌──▼──────────┐
-                    │ PR #42 Web  │ │ PR #42 WS   │
-                    │ Container   │ │ Container    │
-                    └─────────────┘ └──────────────┘
-```
-
-The main Traefik instance routes `*.preview.boardsesh.com` and `*.ws.preview.boardsesh.com` traffic to a dedicated branch-deploy VM. A second Traefik instance on that VM routes to the per-PR containers using the numeric prefix as the routing key.
+Branch deploys are dormant until #5012 and #5132 restore them. The routing to
+the per-PR containers and the restoration plan live in
+[branch-deploys.md](../operations/branch-deploys.md).
 
 ### Local dev: WSS via Tailscale cert
 
@@ -779,10 +766,10 @@ The mobile app persists the active session id (expo-secure-store) and tries to r
 
 The `sessionStatus(sessionId)` query exists solely for this disambiguation:
 
-- It is a plain SELECT of the durable `board_sessions` row on the read path — no Redis, no room-manager involvement, so it can never resurrect hot state. It returns the two-value `SessionStatus` enum directly (`active` | `ended`), or `null` for an unknown id.
+- It is a plain SELECT of the durable `board_sessions` row on the primary — no Redis, no room-manager involvement, so it can never resurrect hot state. Not the read replica: mobile reads it before the first join, one round trip after `createSession` commits, and a `null` there ends the session. It returns the two-value `SessionStatus` enum directly (`active` | `ended`), or `null` for an unknown id.
 - The resolver owns the ended-ness reading: a row is `ended` when `status = 'ended'` **or** `endedAt` is set (insurance against a manually skewed row — both writers set the two together). Everything else reads as `active`, including the `'inactive'` value the legacy DB CHECK from backend migration `0005_session_status_tracking.sql` still permits but nothing has ever written (presence moved to Redis) — a dormant row is the restore-safe case this query exists to preserve.
 - It requires no auth by design: it exposes only existence + ended-state, and auth may not be restored yet at cold start. This is also why mobile can't reuse the web flow described above — the `GET_SESSION_SUMMARY` pre-flight requires an authenticated caller.
-- Client behaviour (`packages/mobile/src/providers/queue-provider.tsx`): anything but `active` (so `ended` or `null`) → clear the stored id; `active` → restore; fetch failure (offline cold start) → restore optimistically so the queue still comes back, since a dead session stays escapable via End Session.
+- Client behaviour (`packages/mobile/src/lib/boards/session-restore-board.ts`, read on cold start by `use-queue-persistence.ts` and before every ordinary join by `queue-provider.tsx`): mobile sends it beside `sessionRestoreBoardPath`. `ended` or `null` → clear the stored id. `active` with a board this account may see → rejoin with that board as `expectedBoardPath`. On cold start, `active` with no visible board, or a server error → keep the stored id, bring the solo queue back and keep saving it; before a join, either one refuses the join. No answer (offline) → keep both and retry on reconnect.
 
 ### Session Query Membership Gate (`session`)
 
@@ -1890,7 +1877,7 @@ presence:board:{boardId}:user:{id}  # String - proof-of-presence stamp for repor
 
 Board presence is a separate pub/sub domain from party sessions. `resolveBoardForSerial` maps a BLE serial to one active `user_boards.id`; `resolveBoardForConfig` maps serial-less hardware to one hidden system-owned board per normalized `(boardType, layoutId, sizeId, setIds)` config. `reportBoardClimb` requires a live proof-of-presence stamp for that board before it publishes a `BoardClimbSet` event. The report path is pipelined: `pubsub.getBoardReportGate` reads membership + first-seen + the dedup marker + the current writer in one round trip, and `pubsub.commitBoardClimb` writes the history append, the writer hand-off (atomic `SET ... GET`), the dedup marker, and the session→board mapping in another. An identical retry (same emitter, climb, angle, and orientation) within the 10 s dedup window is accepted as a no-op while that emitter still holds the wall. `BoardPresenceClimb.mirrored` is the orientation the reporter says it wrote to the wall (the phone sends the committed queue occurrence's orientation, which its auto-sender actually lit). It is part of the dedup marker, so flipping a lit climb is a new report with its own history entry. Null means unknown: an older reporter that sent nothing, or a durable `board_climb_events` row, which has no orientation column. Undo and kiosk relight prefer the recorded orientation, including an explicit un-mirrored value. When it is absent, they use a matching queue occurrence only if its climb UUID is unambiguous, then fall back to un-mirrored.
 
-Redis-backed deployments keep the last 50 climbs for 1 week (`BOARD_HISTORY_TTL`) so late subscribers can backfill before listening to `boardsesh:board:{boardId}`; the Redis seq counter shares that TTL, but PostgreSQL `user_boards.presence_seq` is the production authority for every reservation, including stats and connection events without durable climb rows. Redis INCR only supplies a candidate; counter expiry, flush, or failover cannot regress the published sequence. Local-only deployments dispatch live board-presence events in process and keep proof-of-presence in memory with scheduled TTL cleanup; they do not provide board history backfill across process restarts.
+Redis-backed deployments keep the last 50 climbs with a 1-week key TTL (`BOARD_HISTORY_TTL`). History reads additionally enforce a rolling seven-day display-time cutoff per entry, so a refreshed Redis key cannot expose older rows. The raw store remains available to current-climb, clear, and holder resolution. Late subscribers can backfill before listening to `boardsesh:board:{boardId}`; the Redis seq counter shares that TTL, but PostgreSQL `user_boards.presence_seq` is the production authority for every reservation, including stats and connection events without durable climb rows. Redis INCR only supplies a candidate; counter expiry, flush, or failover cannot regress the published sequence. Local-only deployments dispatch live board-presence events in process and keep proof-of-presence in memory with scheduled TTL cleanup; they do not provide board history backfill across process restarts.
 
 ### Graceful Shutdown
 
@@ -2602,7 +2589,7 @@ cleanup, not part of the climbing teardown.
 
 With `KILTER_LIVE_SYNC_ENABLED=1`, authenticated `boardNowPlaying` subscribers with linked Kilter accounts keep one cluster-coordinated REST poller alive for an exactly mapped public Kilter wall. Viewer leases renew every 15 seconds and expire after 60 seconds; polling starts immediately and repeats after 30–35 seconds. Subscription cancellation, socket close, unlink, and shutdown release eligibility. No upstream activity is published.
 
-`BoardHistoryUpdated { climbs, seq }` merges imported history without changing current climb, holder, queue, or statistics. `boardRecentHistory` merges recent native/imported history; `boardHistoryPage(boardId, limit, before)` returns durable chronological `entries` and opaque `nextCursor`. Both carry the same board access checks as existing presence reads. Legacy `boardRecentClimbs` and `boardHistory` remain native-only.
+`BoardHistoryUpdated { climbs, seq }` merges imported history and rechecks its seven-day window at delivery. `boardRecentHistory` merges recent native/imported history; `boardHistoryPage(boardId, limit, before)` returns chronological `entries` and an opaque `nextCursor`. Both carry the same board access checks as existing presence reads. Legacy `boardRecentClimbs` and `boardHistory` remain native-only. All four history reads use a rolling seven-day display-time window; durable queries filter before pagination. An expired chronological cursor returns an empty final page. Live climb, clear, holder, and statistics events retain their existing behavior. Public climber logbooks, aggregate data, CDN snapshots, and partner integrations are unchanged.
 
 The shared pagination hook loads one first durable page independently of Redis history, retries failures, and refreshes on reconnect/pull-to-refresh. See [Kilter live integration](../data/kilter-live-history.md) for source matching, occurrence identity, credentials, and deployment order.
 

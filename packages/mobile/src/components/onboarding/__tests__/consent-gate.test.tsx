@@ -544,7 +544,9 @@ describe('ConsentGate regions', () => {
     );
     region.expire.mockReturnValue(true);
     await act(async () => {
-      for (const listener of [...appState.listeners]) listener('active');
+      for (const listener of [...appState.listeners]) {
+        listener('active');
+      }
     });
     await flushEffects();
     expect(region.lookup).toHaveBeenCalledTimes(2);
@@ -585,7 +587,9 @@ describe('ConsentGate regions', () => {
       region.lookup.mockImplementation(lookup.lookUp);
       region.expire.mockImplementation(lookup.expire);
       region.isCurrent.mockImplementation(lookup.isCurrent);
-      if (storedDefault) updateConsentState({ record: createRegionDefaultConsent('ios') });
+      if (storedDefault) {
+        updateConsentState({ record: createRegionDefaultConsent('ios') });
+      }
       render(<ConsentGate />);
       await flushEffects();
       expect(request).toHaveBeenCalledOnce();
@@ -596,14 +600,19 @@ describe('ConsentGate regions', () => {
           // The cache settles before either gate callback consumes the answer.
           await Promise.resolve();
         }
-        for (const listener of appState.listeners) listener('active');
-        for (const listener of appState.listeners) listener('active');
+        for (const listener of appState.listeners) {
+          listener('active');
+        }
+        for (const listener of appState.listeners) {
+          listener('active');
+        }
       });
       expect(isConsentAuthorityGranted()).toBe(false);
-      if (!settleBeforeResume)
+      if (!settleBeforeResume) {
         await act(async () => {
           oldAnswer(false);
         });
+      }
       await flushEffects();
       expect(request).toHaveBeenCalledTimes(2);
       expect(getConsentSnapshot().regionConfirmed).toBe(false);

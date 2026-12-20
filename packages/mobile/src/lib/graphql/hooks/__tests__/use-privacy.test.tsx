@@ -19,8 +19,9 @@ vi.mock('../../client', () => ({
         document !== null &&
         'document' in document &&
         document.document === GET_PRIVACY_SETTINGS
-      )
+      ) {
         return state.readSettings();
+      }
       return state.request(document, ...arguments_);
     },
   }),
@@ -206,8 +207,11 @@ describe('privacy writes', () => {
       { wrapper },
     );
     act(() => {
-      if (action === 'account') result.current.account.mutate({ isPrivate: true }, { onSuccess: succeeded });
-      else result.current.anonymous.mutate(true, { onSuccess: succeeded });
+      if (action === 'account') {
+        result.current.account.mutate({ isPrivate: true }, { onSuccess: succeeded });
+      } else {
+        result.current.anonymous.mutate(true, { onSuccess: succeeded });
+      }
     });
     await waitFor(() => expect(state.request).toHaveBeenCalledTimes(1));
     state.viewerId = 'replacement-viewer';
@@ -243,8 +247,11 @@ describe('privacy writes', () => {
         { wrapper },
       );
       act(() => {
-        if (action === 'account') result.current.account.mutate({ isPrivate: true }, { onSuccess: succeeded });
-        else result.current.anonymous.mutate(true, { onSuccess: succeeded });
+        if (action === 'account') {
+          result.current.account.mutate({ isPrivate: true }, { onSuccess: succeeded });
+        } else {
+          result.current.anonymous.mutate(true, { onSuccess: succeeded });
+        }
       });
       await waitFor(() => expect(beforeRequest).toHaveBeenCalledTimes(1));
       expect(state.request).not.toHaveBeenCalled();

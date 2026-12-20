@@ -11,7 +11,9 @@ interface WidgetTakeControlBody {
 }
 
 function isValidBody(body: unknown): body is WidgetTakeControlBody {
-  if (typeof body !== 'object' || body === null) return false;
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
   const candidate = body as Record<string, unknown>;
   return typeof candidate.sessionId === 'string' && candidate.sessionId.length > 0;
 }
@@ -56,7 +58,9 @@ function readBody(req: IncomingMessage): Promise<string> {
  * cannot map them to a stable participant id.
  */
 export async function handleWidgetTakeControl(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': 'application/json' });

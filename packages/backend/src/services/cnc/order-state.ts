@@ -28,7 +28,7 @@ export type CncOrderStatus =
  *
  * The order row is one queue carrying both, so almost everything downstream —
  * the claim, the job payload, the completion report, the download route — takes
- * this rather than re-deriving it from a status. `full` is the paid pack;
+ * this rather than re-deriving it from a status. `full` is the licensed manufacturing pack;
  * `preview` is the free watermarked raster the buyer iterates on.
  */
 export type CncDeliverable = 'full' | 'preview';
@@ -47,6 +47,7 @@ export type CncOrderEvent =
   | 'previewComplete'
   | 'previewFail'
   | 'finalise'
+  | 'finaliseFree'
   | 'finaliseFailed'
   | 'checkoutCompleted'
   | 'checkoutExpired'
@@ -95,6 +96,12 @@ export const CNC_ORDER_TRANSITIONS: readonly CncOrderTransition[] = [
     from: ['preview_generating'],
     to: null,
     why: 'Back to the preview queue for another attempt, or terminal once the same three-attempt budget is spent.',
+  },
+  {
+    event: 'finaliseFree',
+    from: ['preview_ready'],
+    to: 'queued',
+    why: 'An approved preview receives its accepted licence and enters the full-pack queue for free, without a payment record.',
   },
   {
     event: 'finalise',
@@ -214,7 +221,9 @@ export function nextStatusAfterFailure(
   deliverable: CncDeliverable = 'full',
 ): CncOrderStatus {
   const spent = attempts >= maxAttempts;
-  if (deliverable === 'preview') return spent ? 'preview_failed' : 'preview_queued';
+  if (deliverable === 'preview') {
+    return spent ? 'preview_failed' : 'preview_queued';
+  }
   return spent ? 'failed' : 'queued';
 }
 
@@ -244,7 +253,9 @@ export const CNC_LEASE_MS = 10 * 60 * 1000;
  * leaving it unreclaimable would strand a paid order forever.
  */
 export function isLeaseStale(heartbeatAt: Date | null, now: Date, leaseMs = CNC_LEASE_MS): boolean {
-  if (!heartbeatAt) return true;
+  if (!heartbeatAt) {
+    return true;
+  }
   return now.getTime() - heartbeatAt.getTime() > leaseMs;
 }
 
@@ -280,7 +291,11 @@ export function isDownloadable(
   order: { status: CncOrderStatus; refundedAt: Date | null },
   kind: CncDeliverable = 'full',
 ): boolean {
-  if (order.refundedAt !== null) return false;
-  if (kind === 'preview') return PREVIEW_DOWNLOADABLE_STATUSES.includes(order.status);
+  if (order.refundedAt !== null) {
+    return false;
+  }
+  if (kind === 'preview') {
+    return PREVIEW_DOWNLOADABLE_STATUSES.includes(order.status);
+  }
   return order.status === 'ready';
 }
