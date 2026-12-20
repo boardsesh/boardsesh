@@ -77,9 +77,8 @@ export function PhoneSplitPaneView({
   // Only the focused tab's pane takes over the full-screen player's scroll
   // position; the other visited tabs' panes mount in the same commit.
   // The MiniPlayer is a centred capsule that spans both halves of the split, so
-  // the pane docks its controls above it like a fixed footer: the accessory's
-  // height plus its gap, and the rest-timer pill when it floats there too. The
-  // in-tab inset alone ends flush with the capsule's top edge.
+  // the player keeps space above it for the rest pill throughout the session.
+  // A custom preview uses the regular footer clearance instead.
   const paneBottom = Math.max(insets.bottom, fixedFooterBottom);
   const paneInsets = useMemo(() => ({ ...insets, left: 0, right: 0, bottom: paneBottom }), [insets, paneBottom]);
   return (

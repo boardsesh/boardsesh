@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { REST_TIMER_RESERVE } from '../../../theme/layout';
 import { render } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode } from 'react';
 
@@ -18,6 +19,7 @@ const cfg = vi.hoisted(() => ({
   // Where a docked footer sits above the bottom chrome: the MiniPlayer capsule
   // plus its gap (bottom-chrome metrics' `fixedFooterBottom`).
   fixedFooterBottom: 90,
+  tabBarBottom: 90,
 }));
 const captured = vi.hoisted(() => ({
   contentInsets: [] as Array<{ left: number; right: number }>,
@@ -55,7 +57,12 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => true }));
 vi.mock('../../../hooks/use-phone-split', () => ({ usePhoneSplit: () => cfg.phoneSplit }));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
-  useBottomChromeMetrics: () => ({ fixedFooterBottom: cfg.fixedFooterBottom }),
+  useBottomChromeMetrics: () => ({
+    fixedFooterBottom: cfg.fixedFooterBottom,
+    tabBarBottom: cfg.tabBarBottom,
+    nativeAccessoryReserve: 0,
+    jsQueueReserve: 0,
+  }),
 }));
 vi.mock('../../play-drawer/IpadPlayPane', async () => {
   const { useSafeAreaInsets } = await import('react-native-safe-area-context');
@@ -92,6 +99,7 @@ describe('NativeTabletContent on iPhone, across the phone split', () => {
     cfg.phoneSplit = false;
     cfg.isPad = false;
     cfg.fixedFooterBottom = 90;
+    cfg.insets.bottom = 21;
     captured.contentInsets = [];
     captured.paneInsets = null;
     captured.paneProps = null;
@@ -138,17 +146,23 @@ describe('NativeTabletContent on iPhone, across the phone split', () => {
     expect(paneColumn?.getAttribute('data-style')).not.toContain('"paddingRight"');
   });
 
-  it('docks the pane above the MiniPlayer capsule, so its ♡ / share row stays in view', () => {
+  it('keeps the board above the MiniPlayer and one pill slot throughout a rest', () => {
     cfg.phoneSplit = true;
-    renderTab();
-    expect(captured.paneInsets?.bottom).toBe(90);
+    const view = renderTab();
+    const initialBottom = captured.paneInsets?.bottom;
+    for (const reserve of [REST_TIMER_RESERVE, 0]) {
+      cfg.fixedFooterBottom = cfg.tabBarBottom + reserve;
+      view.rerender(createElement(NativeTabletContent, null, createElement(TabStack)));
+      expect(captured.paneInsets?.bottom).toBe(initialBottom);
+    }
+    expect(initialBottom).toBe(cfg.tabBarBottom + REST_TIMER_RESERVE);
   });
 
   it('keeps the tab inset when it already clears more than the bottom chrome', () => {
     cfg.phoneSplit = true;
-    cfg.fixedFooterBottom = 0;
+    cfg.insets.bottom = 160;
     renderTab();
-    expect(captured.paneInsets?.bottom).toBe(21);
+    expect(captured.paneInsets?.bottom).toBe(160);
   });
 
   it("shows a screen's own content in the pane instead of the player, and the player again after", () => {

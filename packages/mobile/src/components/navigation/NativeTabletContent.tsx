@@ -5,6 +5,7 @@ import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { usePhoneSplit } from '../../hooks/use-phone-split';
 import { useHingePartiallyOpen } from '../../lib/device-hinge-store';
+import { REST_TIMER_RESERVE } from '../../theme/layout';
 import { IpadPlayPane } from '../play-drawer/IpadPlayPane';
 import { NativeTabletContentView, PhoneSplitPaneView } from './NativeTabletContentView';
 export function NativeTabletContent({ children }: { children: ReactNode }) {
@@ -25,12 +26,15 @@ function PhoneSplitContentHost({ children }: { children: ReactNode }) {
 }
 function PhoneSplitPane({ content }: { content: ReactNode | null }) {
   const partiallyFolded = useHingePartiallyOpen();
-  const { fixedFooterBottom } = useBottomChromeMetrics();
+  const { fixedFooterBottom, tabBarBottom, nativeAccessoryReserve, jsQueueReserve } = useBottomChromeMetrics();
+  // On the native split the tab inset includes the MiniPlayer. Reserve one
+  // pill slot even between rests so fitting the board never changes its scale.
+  const playerBottom = tabBarBottom + Math.max(nativeAccessoryReserve, jsQueueReserve) + REST_TIMER_RESERVE;
   const isFocused = useIsFocused();
   return (
     <PhoneSplitPaneView
       partiallyFolded={partiallyFolded}
-      fixedFooterBottom={fixedFooterBottom}
+      fixedFooterBottom={content == null ? playerBottom : fixedFooterBottom}
       content={content ?? <IpadPlayPane variant="phoneSplit" acceptsScrollHandoff={isFocused} />}
     />
   );
