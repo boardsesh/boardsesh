@@ -22,7 +22,7 @@ Construye solo sobre estas operaciones:
 | `sprayWallRenderData` | Las presas y la foto de un Spraywall. Mira [Spraywalls](/es/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Posiciones de las presas para una configuración de Kilter, Tension o MoonBoard. Mira [Kilter, Tension y MoonBoard](/es/help/wall-device-holds#board-coordinates). |
 
-El resto del esquema GraphQL es interno de las apps de Boardsesh y puede cambiar sin aviso, así que no construyas sobre él.
+La clave solo permite las operaciones de GraphQL que Boardsesh autoriza para dispositivos. La lista anterior recoge las que tienen soporte para dispositivos de terceros.
 
 ## De dónde salen los bloques [#source]
 
@@ -51,12 +51,14 @@ El dispositivo nunca inicia sesión como persona. Usa una clave de controlador q
 </Steps>
 
 - La clave se muestra una sola vez. Si la pierdes, toca Eliminar controlador, luego Sí, eliminar, y registra una nueva.
-- Tipo de plafón no limita la clave. Spraywall no pide nada más. Kilter y Tension piden un Diseño, un Tamaño y Conjuntos de presas, y vale cualquier opción válida. El plafón que sigue el dispositivo sale del id de plafón al que se suscribe.
-- La clave pertenece a la cuenta que la creó. En los plafones de esa cuenta lee lo mismo que lee el dueño, incluidos los Spraywalls privados. Cualquier otro plafón se lee como lo vería una persona sin sesión, aunque el dueño lo siga o llegue a él por un rocódromo.
+- Para las operaciones de esta guía sirve cualquier combinación válida de tipo de plafón, diseño, tamaño y conjuntos de presas. Para un Spraywall basta con el tipo. Elige el plafón que quieres seguir con el `boardId` que devuelve `controllerBoards`.
+- La clave solo puede leer los plafones de la cuenta que la creó, incluidos los Spraywalls privados. Los plafones de otras personas quedan fuera aunque sean públicos, los sigas o tengas acceso mediante un enlace, una invitación o un rocódromo.
 - La clave no puede registrar bloques, editar un plafón ni leer la cuenta del dueño.
-- Trátala como una contraseña. Eliminar controlador en Ajustes la revoca. Un socket que ya está abierto pierde los plafones del dueño en menos de 30 segundos. Un socket nuevo con esa clave sigue conectando, pero solo como persona sin sesión.
+- Trata la clave como una contraseña. Para revocarla, toca Eliminar controlador en Ajustes. Los feeds abiertos pierden el acceso en un máximo de 30 segundos.
 
 ## Conéctate [#connect]
+
+Usa `controllerApiKey` como única credencial. Boardsesh rechaza las conexiones que también incluyen un token de usuario.
 
 | Ajuste | Valor |
 | --- | --- |
@@ -77,9 +79,9 @@ El `ws` de Node no envía user agent, así que pasa. El `websockets` de Python e
 
 ### Una clave mala conecta igualmente [#bad-key]
 
-Una clave incorrecta o eliminada no hace fallar la conexión. Tampoco un error del servidor mientras se comprueba la clave. Recibes un socket que funciona y que se lee como una persona sin sesión: `controllerBoards` responde `UNAUTHENTICATED`, un plafón privado responde `Board not found` y los plafones públicos siguen funcionando.
+El socket puede abrirse aunque la clave sea incorrecta o se haya eliminado. Las operaciones de GraphQL devuelven `UNAUTHENTICATED`, incluso para plafones públicos. Si el servidor no puede comprobar la clave, cierra el socket con el código `1013`. Vuelve a intentarlo más tarde.
 
-El socket se queda así hasta que se reconecta. Toma cualquiera de las dos respuestas como motivo para conectarte otra vez, con espera creciente.
+Comprueba la clave y vuelve a conectarte con una espera creciente. Boardsesh comprueba la clave en cada conexión nueva.
 
 ### Un cliente que funciona [#example]
 
@@ -239,7 +241,7 @@ Para mostrar el bloque actual enseguida, lee `boardRecentClimbs(boardId, boardUu
 
 ### Cuando el feed termina [#feed-ends]
 
-- `Board not found` (código `NOT_FOUND`) significa que la clave no puede leer este plafón, o que el plafón no existe. Comprueba el `boardId` contra `controllerBoards`: puede que el plafón se haya eliminado. También puede que el socket esté sin sesión (mira [Una clave mala conecta igualmente](#bad-key)), así que conéctate otra vez antes de decidir.
+- `Board not found` (código `NOT_FOUND`) significa que el plafón no existe o que la clave no puede leerlo. Busca el `boardId` en la lista de `controllerBoards`. Si recibes `UNAUTHENTICATED`, consulta [Una clave mala conecta igualmente](#bad-key).
 - Si la clave pierde el acceso mientras estás suscrito, por ejemplo cuando el plafón cambia de dueño, el feed termina en el siguiente evento. Termina con `Board not found` o sin ningún error (`complete`). No te reconectes en un bucle apretado. Espera y vuelve a intentarlo con espera creciente.
 
 Si no queda nada que escuchar, graphql-ws cierra el socket, así que el reintento abre uno nuevo y se vuelve a comprobar la clave. Si tu cliente mantiene el socket abierto, ciérralo tú antes.

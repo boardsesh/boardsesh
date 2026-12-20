@@ -22,7 +22,7 @@ description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 
 | `sprayWallRenderData` | Spraywall（喷点墙）的岩点和照片。见[Spraywall](/zh-CN/help/wall-device-holds#spray-coordinates)。 |
 | `/render/controller-preview` | Kilter、Tension 或 MoonBoard 配置的岩点位置。见 [Kilter、Tension 和 MoonBoard](/zh-CN/help/wall-device-holds#board-coordinates)。 |
 
-GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随时变化，请不要基于它们开发。
+控制器密钥只能调用 Boardsesh 向设备开放的 GraphQL 操作。上表列出了支持第三方硬件的操作。
 
 ## 线路从哪里来 [#source]
 
@@ -51,12 +51,14 @@ GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随
 </Steps>
 
 - 密钥只显示一次。丢失后，点击删除控制器，再点击确认删除，然后重新注册一个。
-- 训练板类型不限制密钥的用途。选择 Spraywall 不需要再填别的内容。Kilter 和 Tension 需要填写布局、尺寸和岩点套装，任何有效的选择都可以。设备跟随哪块训练板，由它订阅时使用的训练板 ID 决定。
-- 密钥属于创建它的账号。在这个账号自己的训练板上，它能读取所有者能读取的内容，包括私密的 Spraywall。其他任何训练板，只按未登录访客的权限读取，即使所有者关注了它，或通过岩馆能访问它也一样。
+- 使用本指南中的操作时，训练板类型、布局、尺寸和岩点套装只要组合有效即可。选择 Spraywall 时只需指定类型。用 `controllerBoards` 返回的 `boardId` 选择要跟随的训练板。
+- 密钥只能读取创建该密钥的账号所拥有的训练板，包括私密的 Spraywall。即使他人的训练板是公开的、你关注了它，或你能通过链接、邀请或岩馆访问它，密钥也无法读取。
 - 密钥不能记录线路、编辑训练板，也不能读取所有者的账号。
-- 请像对待密码一样对待它。在设置中点击删除控制器即可吊销。已经打开的 socket 会在 30 秒内失去所有者的训练板。使用该密钥的新 socket 仍然能连上，但只是未登录访客。
+- 请像保护密码一样保护密钥。在设置中点击删除控制器即可吊销密钥。已打开的数据流会在 30 秒内失去访问权限。
 
 ## 连接 [#connect]
+
+请仅使用 `controllerApiKey` 进行身份验证。如果同时提供用户令牌，Boardsesh 会拒绝连接。
 
 | 设置 | 值 |
 | --- | --- |
@@ -77,9 +79,9 @@ Node 的 `ws` 不发送 User-Agent，所以能通过。Python 的 `websockets` �
 
 ### 密钥错误也能连上 [#bad-key]
 
-密钥错误或已删除，不会导致连接失败。检查密钥时服务器出错，也不会。你会得到一个能用的 socket，但身份是未登录访客：`controllerBoards` 返回 `UNAUTHENTICATED`，私密训练板返回 `Board not found`，公开训练板仍可使用。
+即使密钥错误或已删除，socket 仍可连接。这时所有 GraphQL 操作都会返回 `UNAUTHENTICATED`，即使访问的是公开训练板也一样。如果服务器无法验证密钥，就会以状态码 `1013` 关闭连接。请稍后重试。
 
-这个 socket 会一直保持这种状态，直到重新连接。遇到这两种返回，都应该用退避策略重新连接。
+请检查密钥，采用退避策略重新连接。每次建立新连接时，Boardsesh 都会重新验证密钥。
 
 ### 一个可用的客户端 [#example]
 
@@ -239,7 +241,7 @@ query MyBoards {
 
 ### 数据流结束时 [#feed-ends]
 
-- `Board not found`（代码 `NOT_FOUND`）表示密钥无权读取这块训练板，或训练板不存在。请用 `controllerBoards` 核对 `boardId`：训练板可能已被删除。socket 也可能处于未登录状态（见[密钥错误也能连上](#bad-key)），所以先重新连接，再下结论。
+- `Board not found`（代码 `NOT_FOUND`）表示训练板不存在，或密钥无权读取它。请在 `controllerBoards` 返回的列表中核对 `boardId`。如果收到 `UNAUTHENTICATED`，请参阅[密钥错误也能连上](#bad-key)。
 - 如果订阅期间密钥失去了访问权限，例如训练板换了所有者，数据流会在下一个事件时结束。结束时会返回 `Board not found`，或者没有任何错误（`complete`）。不要在紧密循环里重连。先等待，再用退避策略重试。
 
 没有可监听的内容时，graphql-ws 会关闭 socket，所以重试会打开一个新的 socket，并重新检查密钥。如果你的客户端让 socket 一直开着，请先自己关闭它。

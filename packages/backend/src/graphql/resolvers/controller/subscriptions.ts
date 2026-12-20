@@ -11,9 +11,6 @@ import type {
 } from '@boardsesh/shared-schema';
 import { buildBoardPath } from '@boardsesh/board-config';
 import { logger } from '../../../utils/logger';
-import { db } from '../../../db/client';
-import { esp32Controllers } from '@boardsesh/db/schema/app';
-import { eq } from 'drizzle-orm';
 import { pubsub } from '../../../pubsub/index';
 import { roomManager } from '../../../services/room-manager';
 import { createAsyncIterator } from '../shared/async-iterators';
@@ -24,7 +21,9 @@ import {
   accumulatedMapsToFrameStrings,
   flattenFramesToUnion,
 } from '@boardsesh/board-constants/hold-states';
-import { requireControllerAuth } from '../shared/helpers';
+import { applyRateLimit } from '../shared/helpers';
+import { requireControllerAuthorizedForSession, touchController } from './access';
+import { projectControllerItems } from './queue-content';
 import { getGradeColor } from './grade-colors';
 import { buildNavigationContext, findClimbIndex } from './navigation-helpers';
 
@@ -53,9 +52,7 @@ function buildControllerQueueItem(item: ClimbQueueItem): ControllerQueueItem {
 /**
  * Build a ControllerQueueSync event from current queue state
  */
-function buildControllerQueueSync(queue: ClimbQueueItem[], currentItemUuid: string | undefined): ControllerQueueSync {
-  const currentIndex = currentItemUuid ? queue.findIndex((item) => item.uuid === currentItemUuid) : -1;
-
+function buildControllerQueueSync(queue: ClimbQueueItem[], currentIndex: number): ControllerQueueSync {
   return {
     __typename: 'ControllerQueueSync',
     queue: queue.map(buildControllerQueueItem),
@@ -146,19 +143,9 @@ export const controllerSubscriptions = {
       { sessionId }: { sessionId: string },
       ctx: ConnectionContext,
     ): AsyncGenerator<{ controllerEvents: ControllerEvent }> {
-      // Validate API key from context
-      const { controllerId } = requireControllerAuth(ctx);
-
-      // Single DB query: fetch controller and update lastSeenAt + authorizedSessionId
-      const [controller] = await db
-        .update(esp32Controllers)
-        .set({ lastSeenAt: new Date(), authorizedSessionId: sessionId })
-        .where(eq(esp32Controllers.id, controllerId))
-        .returning();
-
-      if (!controller) {
-        throw new Error('Controller not registered. Register via web UI first.');
-      }
+      await applyRateLimit(ctx, 60, 'controllerEvents');
+      const controller = await requireControllerAuthorizedForSession(ctx, sessionId);
+      await touchController(ctx);
 
       const boardPath = buildBoardPath(controller.boardName, controller.layoutId, controller.sizeId, controller.setIds);
 
@@ -168,8 +155,7 @@ export const controllerSubscriptions = {
 
       // Helper to build LedUpdate with navigation context
       const buildLedUpdateWithNavigation = async (
-        climb: { uuid: string; name: string; difficulty: string; angle: number; frames: string } | null | undefined,
-        currentItemUuid?: string,
+        current: ClimbQueueItem | null | undefined,
         clientId?: string | null,
         fallbackFrames?: string | null,
       ): Promise<LedUpdate> => {
@@ -180,37 +166,35 @@ export const controllerSubscriptions = {
           controller.sizeId,
         );
 
-        if (!climb) {
-          // No current climb - could be clearing or unknown climb from BLE
-          // Get queue state for navigation context so ESP32 can navigate back
-          const queueState = await roomManager.getQueueState(sessionId);
-          const navigation = buildNavigationContext(queueState.queue, -1);
-
+        const { queue } = await roomManager.getQueueState(sessionId);
+        const projected = await projectControllerItems(controller, current ? [...queue, current] : queue);
+        const climb = current ? projected.pop()?.climb : undefined;
+        const currentIndex = findClimbIndex(queue, current?.uuid);
+        const navigation = buildNavigationContext(projected, currentIndex);
+        if (!climb?.uuid) {
+          // Unmatched hardware input has no item. A hidden item must never
+          // leak a fallback frame or be mistaken for a new hardware input.
+          const unknownInput = !current && clientId;
           return {
             __typename: 'LedUpdate',
             commands: [],
             boardPath,
-            frames: toThumbnailFrames(fallbackFrames, controller.boardName as BoardName),
+            frames: toThumbnailFrames(current ? null : fallbackFrames, controller.boardName as BoardName),
             clientId,
             // If clientId matches controller, this is an unknown BLE climb - show "Unknown Climb"
-            climbName: clientId ? 'Unknown Climb' : undefined,
-            climbGrade: clientId ? '?' : undefined,
-            gradeColor: clientId ? '#888888' : undefined,
+            climbName: unknownInput ? 'Unknown Climb' : undefined,
+            climbGrade: unknownInput ? '?' : undefined,
+            gradeColor: unknownInput ? '#888888' : undefined,
             navigation,
           };
         }
 
         const commands = climbToLedCommands(climb, controller.boardName as BoardName, ledPlacements);
 
-        // Get queue state for navigation context
-        const queueState = await roomManager.getQueueState(sessionId);
-        const currentIndex = findClimbIndex(queueState.queue, currentItemUuid);
-        const navigation = buildNavigationContext(queueState.queue, currentIndex);
-
         return {
           __typename: 'LedUpdate',
           commands,
-          queueItemUuid: currentItemUuid,
+          queueItemUuid: current?.uuid,
           climbUuid: climb.uuid,
           climbName: climb.name,
           climbGrade: climb.difficulty,
@@ -252,17 +236,15 @@ export const controllerSubscriptions = {
       // Send initial queue sync first (so ESP32 has queue state before LED update)
       const initialQueueState = await roomManager.getQueueState(sessionId);
       const initialQueueSync = buildControllerQueueSync(
-        initialQueueState.queue,
-        initialQueueState.currentClimbQueueItem?.uuid,
+        await projectControllerItems(controller, initialQueueState.queue),
+        findClimbIndex(initialQueueState.queue, initialQueueState.currentClimbQueueItem?.uuid),
       );
+      await requireControllerAuthorizedForSession(ctx, sessionId);
       yield { controllerEvents: initialQueueSync };
 
       // Send initial LED state
-      const initialClimb = initialQueueState.currentClimbQueueItem?.climb;
-      const initialLedUpdate = await buildLedUpdateWithNavigation(
-        initialClimb,
-        initialQueueState.currentClimbQueueItem?.uuid,
-      );
+      const initialLedUpdate = await buildLedUpdateWithNavigation(initialQueueState.currentClimbQueueItem);
+      await requireControllerAuthorizedForSession(ctx, sessionId);
       yield { controllerEvents: initialLedUpdate };
 
       // Yield events from subscription
@@ -279,15 +261,17 @@ export const controllerSubscriptions = {
             queueEvent.__typename === 'QueueReordered'
           ) {
             const queueState = await roomManager.getQueueState(sessionId);
-            event = buildControllerQueueSync(queueState.queue, queueState.currentClimbQueueItem?.uuid);
+            event = buildControllerQueueSync(
+              await projectControllerItems(controller, queueState.queue),
+              findClimbIndex(queueState.queue, queueState.currentClimbQueueItem?.uuid),
+            );
           } else if (queueEvent.__typename === 'CurrentClimbChanged' || queueEvent.__typename === 'FullSync') {
             const currentItem =
               queueEvent.__typename === 'CurrentClimbChanged'
                 ? queueEvent.item
                 : queueEvent.state.currentClimbQueueItem;
             event = await buildLedUpdateWithNavigation(
-              currentItem?.climb,
-              currentItem?.uuid,
+              currentItem,
               queueEvent.__typename === 'CurrentClimbChanged' ? queueEvent.clientId : null,
               queueEvent.__typename === 'CurrentClimbChanged' ? queueEvent.frames : null,
             );
@@ -301,14 +285,14 @@ export const controllerSubscriptions = {
         if (lifetime.closed) {
           return;
         }
+        // Recheck after asynchronous queue reads and outside the recoverable
+        // transform catch. Denial must close even a buffered stream.
+        await requireControllerAuthorizedForSession(ctx, sessionId);
         // Update lastSeenAt periodically (fire-and-forget, non-blocking)
         const now = Date.now();
         if (now - lastSeenUpdate > LAST_SEEN_INTERVAL_MS) {
           lastSeenUpdate = now;
-          db.update(esp32Controllers)
-            .set({ lastSeenAt: new Date() })
-            .where(eq(esp32Controllers.id, controller.id))
-            .catch((err) => logger.error('[Controller] lastSeenAt update failed:', err));
+          void touchController(ctx).catch((err) => logger.error('[Controller] lastSeenAt update failed:', err));
         }
 
         yield { controllerEvents: event };

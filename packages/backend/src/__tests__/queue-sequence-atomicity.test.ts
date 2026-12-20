@@ -26,7 +26,8 @@ import { pubsub } from '../pubsub';
 import { WriteScheduler, writeQueueStateToPostgres } from '../services/room-manager/write-scheduler';
 import { db } from '../db/client';
 import { sessionQueues } from '../db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { registerSessionController } from './helpers/controller-session';
 import type { ClimbQueueItem } from '@boardsesh/shared-schema';
 import { createMockRedis, type MockRedis } from './helpers/mock-redis';
 
@@ -151,49 +152,6 @@ const lastPublishedEvent = (
   return matching[matching.length - 1];
 };
 
-const CONTROLLER_TEST_USER_ID = 'test-user-queue-atomicity';
-
-/**
- * Register an ESP32 controller and authorize it for `sessionId`, returning a
- * connection context that passes `requireControllerAuthorizedForSession`.
- * `navigateQueue` verifies the controller row really exists, so this has to be
- * a genuine DB row rather than a hand-built context.
- */
-const registerControllerFor = async (sessionId: string) => {
-  await db.execute(sql`
-    INSERT INTO users (id, email, name, created_at, updated_at)
-    VALUES (${CONTROLLER_TEST_USER_ID}, 'test@queue-atomicity.test', 'Test User', now(), now())
-    ON CONFLICT (id) DO NOTHING
-  `);
-
-  const ownerCtx = {
-    connectionId: `owner-${Date.now()}`,
-    isAuthenticated: true,
-    userId: CONTROLLER_TEST_USER_ID,
-  } as unknown as Parameters<typeof controllerMutations.registerController>[2];
-
-  const registered = await controllerMutations.registerController(
-    undefined,
-    { input: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2,3', name: 'Atomicity Controller' } },
-    ownerCtx,
-  );
-
-  await controllerMutations.authorizeControllerForSession(
-    undefined,
-    { controllerId: registered.controllerId, sessionId },
-    ownerCtx,
-  );
-
-  return {
-    connectionId: `controller-${Date.now()}`,
-    isAuthenticated: false,
-    controllerId: registered.controllerId,
-    controllerApiKey: registered.apiKey,
-    rateLimitTokens: 60,
-    rateLimitLastReset: Date.now(),
-  } as unknown as Parameters<typeof controllerMutations.navigateQueue>[2];
-};
-
 describe('queue state atomicity (#3906)', () => {
   let mockRedis: MockRedis;
 
@@ -208,7 +166,6 @@ describe('queue state atomicity (#3906)', () => {
     // install, so a later test can't inherit a silenced publisher.
     vi.restoreAllMocks();
     vi.clearAllTimers();
-    await db.execute(sql`DELETE FROM esp32_controllers WHERE user_id = ${CONTROLLER_TEST_USER_ID}`);
   });
 
   describe('expectedVersion is actually enforced', () => {
@@ -437,7 +394,7 @@ describe('queue state atomicity (#3906)', () => {
     it('navigateQueue: retried navigation targets the post-add queue', async () => {
       const sessionId = uuidv4();
       await createDurableSession('client-1', sessionId, '/kilter/1/2/3/40');
-      const controllerCtx = await registerControllerFor(sessionId);
+      const controllerCtx = await registerSessionController(sessionId);
 
       const climbA = createTestClimb('climb-A');
       const climbB = createTestClimb('climb-B');

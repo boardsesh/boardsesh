@@ -22,7 +22,7 @@ Bau nur auf diesen Operationen auf:
 | `sprayWallRenderData` | Griffe und Foto einer Spraywall. Siehe [Spraywalls](/de/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Griffpositionen für ein Kilter-, Tension- oder MoonBoard-Setup. Siehe [Kilter, Tension und MoonBoard](/de/help/wall-device-holds#board-coordinates). |
 
-Der Rest des GraphQL-Schemas ist intern für die Boardsesh-Apps und kann sich ohne Ankündigung ändern, also bau nicht darauf auf.
+Mit einem Controller-Key kannst du nur die GraphQL-Operationen nutzen, die Boardsesh für Geräte freigibt. Die Tabelle zeigt, welche davon Boardsesh für externe Hardware unterstützt.
 
 ## Woher die Boulder kommen [#source]
 
@@ -51,12 +51,14 @@ Das Gerät meldet sich nie als Person an. Es nutzt einen Controller-Key, den die
 </Steps>
 
 - Der Key wird nur einmal angezeigt. Hast du ihn verloren, tipp auf Controller löschen, dann auf Ja, löschen, und registrier einen neuen.
-- Board-Typ schränkt den Key nicht ein. Bei Spraywall wird nichts weiter abgefragt. Kilter und Tension fragen nach Layout, Größe und Griff-Sets, und jede gültige Wahl funktioniert. Welchem Board das Gerät folgt, ergibt sich aus der Board-ID, die es abonniert.
-- Der Key gehört dem Konto, das ihn erstellt hat. Bei den eigenen Boards dieses Kontos liest er, was auch die Besitzer\*in liest, private Spraywalls eingeschlossen. Jedes andere Board liest sich wie für eine abgemeldete Person, auch eines, dem die Besitzer\*in folgt oder das sie über eine Halle erreicht.
+- Für die hier beschriebenen Funktionen funktioniert jede gültige Kombination aus Board-Typ, Layout, Größe und Griff-Sets. Bei einer Spraywall genügt der Board-Typ. Wähle das Board über die `boardId` aus `controllerBoards` aus.
+- Der Key kann nur Boards lesen, die dem Konto gehören, das ihn erstellt hat, einschließlich privater Spraywalls. Andere Boards bleiben gesperrt, selbst wenn sie öffentlich sind, du ihnen folgst oder du über einen Link, eine Einladung oder eine Halle Zugriff hast.
 - Der Key kann keine Boulder loggen, kein Board bearbeiten und das Konto nicht lesen.
-- Behandle ihn wie ein Passwort. Controller löschen in den Einstellungen widerruft ihn. Ein Socket, der schon offen ist, verliert die Boards der Besitzer\*in innerhalb von 30 Sekunden. Ein neuer Socket mit diesem Key verbindet sich zwar noch, aber nur als abgemeldete Person.
+- Behandle den Key wie ein Passwort. Tippe in den Einstellungen auf Controller löschen, um ihn zu widerrufen. Offene Feeds verlieren innerhalb von 30 Sekunden den Zugriff.
 
 ## Verbinden [#connect]
+
+Verwende zur Anmeldung nur `controllerApiKey`. Boardsesh lehnt Verbindungen ab, die zusätzlich ein Benutzertoken enthalten.
 
 | Einstellung | Wert |
 | --- | --- |
@@ -77,9 +79,9 @@ Das Node-Paket `ws` sendet keinen User-Agent und kommt durch. Python-`websockets
 
 ### Ein falscher Key verbindet trotzdem [#bad-key]
 
-Ein falscher oder gelöschter Key lässt die Verbindung nicht scheitern. Ein Serverfehler bei der Prüfung des Keys auch nicht. Du bekommst einen funktionierenden Socket, der als abgemeldete Person gilt: `controllerBoards` antwortet mit `UNAUTHENTICATED`, ein privates Board antwortet mit `Board not found`, und öffentliche Boards funktionieren weiter.
+Der Socket kann sich auch mit einem falschen oder gelöschten Key verbinden. GraphQL antwortet dann mit `UNAUTHENTICATED`, auch bei öffentlichen Boards. Wenn der Server den Key nicht prüfen kann, schließt er den Socket mit dem Code `1013`. Versuche es später erneut.
 
-Der Socket bleibt so, bis er sich neu verbindet. Nimm jede der beiden Antworten als Grund, dich mit Backoff erneut zu verbinden.
+Prüf den Key und verbinde dich mit Backoff erneut. Boardsesh prüft den Key bei jeder neuen Verbindung.
 
 ### Ein funktionierender Client [#example]
 
@@ -239,7 +241,7 @@ Um den aktuellen Boulder sofort zu zeigen, lies `boardRecentClimbs(boardId, boar
 
 ### Wenn der Feed endet [#feed-ends]
 
-- `Board not found` (Code `NOT_FOUND`) heißt, der Key darf dieses Board nicht lesen oder das Board gibt es nicht. Prüf die `boardId` gegen `controllerBoards`: Das Board kann gelöscht worden sein. Der Socket kann auch abgemeldet sein (siehe [Ein falscher Key verbindet trotzdem](#bad-key)), also verbinde dich nochmal, bevor du entscheidest.
+- `Board not found` (Code `NOT_FOUND`) bedeutet, dass das Board fehlt oder der Key es nicht lesen darf. Vergleiche die `boardId` mit der Liste aus `controllerBoards`. Bei `UNAUTHENTICATED` siehe [Ein falscher Key verbindet trotzdem](#bad-key).
 - Verliert der Key während des Abos den Zugriff, zum Beispiel weil das Board die Besitzer\*in wechselt, endet der Feed beim nächsten Event. Er endet mit `Board not found` oder ganz ohne Fehler (`complete`). Verbinde dich nicht in einer engen Schleife neu. Warte und versuch es dann mit Backoff nochmal.
 
 Gibt es nichts mehr zu hören, schließt graphql-ws den Socket, der neue Versuch öffnet also einen neuen und der Key wird erneut geprüft. Hält dein Client den Socket offen, schließ ihn vorher selbst.

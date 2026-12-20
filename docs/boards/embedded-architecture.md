@@ -162,7 +162,7 @@ All setter methods (`setString`, `setBool`, `setInt`, `setBytes`) return `bool` 
 The device connects to the BoardSesh backend via a WebSocket GraphQL subscription (`graphql-ws-client`):
 
 1. **Connection**: When `backend_sync` is enabled, establishes WebSocket to the configured backend with API key in `connection_init`
-2. **Subscription**: Subscribes to `controllerEvents` for the configured session ID
+2. **Subscription**: The owner joins the session on their saved board to [assign matching controllers](../backend/websocket-implementation.md#authorization-flow). The device subscribes to `controllerEvents` for that session ID.
 3. **Events received**:
    - `LedUpdate` — LED commands, climb metadata, navigation context
    - `ControllerQueueSync` — Full queue state (up to 150 items with current index)

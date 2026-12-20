@@ -22,7 +22,7 @@ Build only on these operations:
 | `sprayWallRenderData` | A spray wall's holds and photo. See [Spray walls](/en/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Hold positions for a Kilter, Tension or MoonBoard setup. See [Kilter, Tension and MoonBoard](/en/help/wall-device-holds#board-coordinates). |
 
-The rest of the GraphQL schema is internal to the Boardsesh apps and can change without notice, so don't build on it.
+Controller keys can use only the GraphQL operations Boardsesh allows for devices. The table lists the ones supported for third-party hardware.
 
 ## Where the climbs come from [#source]
 
@@ -51,12 +51,14 @@ The device never signs in as a person. It uses a controller key that the board's
 </Steps>
 
 - The key is shown once. If you lose it, tap Delete Controller, then Yes, delete, and register a new one.
-- Board Type doesn't limit the key. Spraywall asks for nothing else. Kilter and Tension ask for a Layout, Size and Hold Sets, and any valid choice works. The board the device follows comes from the board id it subscribes to.
-- The key belongs to the account that made it. On that account's own boards it reads what the owner reads, private spray walls included. Any other board reads as it would for a signed-out visitor, even one the owner follows or reaches through a gym.
+- Any valid Board Type, Layout, Size and Hold Sets work for the operations in this guide. Spraywall only needs the board type. Choose the board to follow by its `boardId` from `controllerBoards`.
+- The key can read only boards owned by the account that created it, including private spray walls. Other people's boards are off limits even if they're public, you follow them, or you have access through a link, invitation or gym.
 - The key cannot log climbs, edit a board or read the owner's account.
-- Treat it like a password. Delete Controller in Settings revokes it. A socket that is already open loses the owner's boards within 30 seconds. A new socket with that key still connects, but only as a signed-out visitor.
+- Treat the key like a password. To revoke it, tap Delete Controller in Settings. Open feeds lose access within 30 seconds.
 
 ## Connect [#connect]
+
+Use `controllerApiKey` as the only credential. Boardsesh refuses connections that also include a user token.
 
 | Setting | Value |
 | --- | --- |
@@ -77,9 +79,9 @@ Node's `ws` sends no user agent, so it gets through. Python's `websockets` sends
 
 ### A bad key still connects [#bad-key]
 
-A wrong or deleted key does not fail the connection. Neither does a server error while the key is checked. You get a working socket that reads as a signed-out visitor: `controllerBoards` answers `UNAUTHENTICATED`, a private board answers `Board not found`, and public boards keep working.
+A wrong or deleted key can still open a socket. GraphQL operations return `UNAUTHENTICATED`, even for public boards. If the server cannot check the key, it closes the socket with code `1013`. Retry later.
 
-The socket stays that way until it reconnects. Treat either answer as a reason to connect again, with backoff.
+Check the key and reconnect with backoff. Boardsesh checks the key again on each new connection.
 
 ### A working client [#example]
 
@@ -239,7 +241,7 @@ To show the current climb straight away, read `boardRecentClimbs(boardId, boardU
 
 ### When the feed ends [#feed-ends]
 
-- `Board not found` (code `NOT_FOUND`) means the key may not read this board, or the board doesn't exist. Check the `boardId` against `controllerBoards`: the board may have been deleted. The socket may also be signed out (see [A bad key still connects](#bad-key)), so connect again before you decide.
+- `Board not found` (code `NOT_FOUND`) means the board is missing or the key cannot read it. Check the `boardId` against `controllerBoards`. If you get `UNAUTHENTICATED`, see [A bad key still connects](#bad-key).
 - If the key loses access while subscribed, for example when the board changes owner, the feed ends at the next event. It ends with `Board not found` or with no error at all (`complete`). Don't reconnect in a tight loop. Wait, then try again with backoff.
 
 With nothing left to listen to, graphql-ws closes the socket, so the retry opens a new one and the key is checked again. If your client keeps its socket open, close it yourself first.

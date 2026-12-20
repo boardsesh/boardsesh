@@ -41,7 +41,6 @@ import {
   type SwiftQueueEvent,
   type SwiftQueueState,
 } from '@boardsesh/queue/testing';
-import { sql } from 'drizzle-orm';
 
 vi.mock('../db/queries/climbs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../db/queries/climbs')>();
@@ -56,7 +55,7 @@ import { controllerMutations } from '../graphql/resolvers/controller/mutations';
 import { buildBoardQueuePreview } from '../services/board-queue-preview';
 import { buildContentStateFromQueueState } from '../services/apns/content-state';
 import { pubsub } from '../pubsub/index';
-import { db } from '../db/client';
+import { registerSessionController } from './helpers/controller-session';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6380';
 const BOARD_PATH = '/kilter/1/2/3/40';
@@ -612,26 +611,7 @@ describe.skipIf(!redisAvailable)('F3 mixed crew against the real resolvers and R
   it('S10: the ESP32 reads C off the LEDs: the queued C is reused, the controller event follows', async () => {
     const crew = await createCrew();
     const { C } = await standardStart(crew);
-    await db.execute(sql`
-      INSERT INTO users (id, email, name, created_at, updated_at)
-      VALUES ('f3-controller-owner', 'f3@controller.test', 'F3 Owner', now(), now())
-      ON CONFLICT (id) DO NOTHING
-    `);
-    const ownerCtx = {
-      connectionId: `owner-${uuidv4()}`,
-      isAuthenticated: true,
-      userId: 'f3-controller-owner',
-    } as unknown as Parameters<typeof controllerMutations.registerController>[2];
-    const registered = await controllerMutations.registerController(
-      undefined,
-      { input: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2,3', name: 'F3 Controller' } },
-      ownerCtx,
-    );
-    await controllerMutations.authorizeControllerForSession(
-      undefined,
-      { controllerId: registered.controllerId, sessionId: crew.sessionId },
-      ownerCtx,
-    );
+    const controller = await registerSessionController(crew.sessionId);
     vi.mocked(matchClimbByFrames).mockResolvedValue({ uuid: C.climb.uuid, name: C.climb.name } as Awaited<
       ReturnType<typeof matchClimbByFrames>
     >);
@@ -639,15 +619,7 @@ describe.skipIf(!redisAvailable)('F3 mixed crew against the real resolvers and R
     await controllerMutations.setClimbFromLedPositions(
       undefined,
       { sessionId: crew.sessionId, frames: C.climb.frames },
-      {
-        connectionId: `controller-${uuidv4()}`,
-        isAuthenticated: false,
-        controllerId: registered.controllerId,
-        controllerApiKey: registered.apiKey,
-        controllerMac: 'AA:BB:CC:DD:EE:FF',
-        rateLimitTokens: 60,
-        rateLimitLastReset: Date.now(),
-      } as unknown as Parameters<typeof controllerMutations.setClimbFromLedPositions>[2],
+      { ...controller, controllerMac: 'AA:BB:CC:DD:EE:FF' },
     );
     crew.deliver();
     const state = await crew.assertConverged('S10');

@@ -22,7 +22,7 @@ Costruisci solo su queste operazioni:
 | `sprayWallRenderData` | Le prese e la foto di una Spraywall. Vedi [Spraywall](/it/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Le posizioni delle prese per una configurazione Kilter, Tension o MoonBoard. Vedi [Kilter, Tension e MoonBoard](/it/help/wall-device-holds#board-coordinates). |
 
-Il resto dello schema GraphQL è interno alle app Boardsesh e può cambiare senza preavviso, quindi non costruirci sopra.
+La chiave del controller permette solo le operazioni GraphQL che Boardsesh autorizza per i dispositivi. La tabella indica quali sono supportate per i dispositivi di terze parti.
 
 ## Da dove arrivano i blocchi [#source]
 
@@ -51,12 +51,14 @@ Il dispositivo non accede mai come persona. Usa una chiave del controller che il
 </Steps>
 
 - La chiave si vede una volta sola. Se la perdi, tocca Elimina controller, poi Sì, elimina, e registrane una nuova.
-- Tipo di pannello non limita la chiave. Spraywall non chiede altro. Kilter e Tension chiedono Layout, Dimensione e Set di prese, e va bene qualsiasi scelta valida. Il pannello che il dispositivo segue dipende dall'id del pannello a cui si iscrive.
-- La chiave appartiene all'account che l'ha creata. Sui pannelli di quell'account legge ciò che legge il proprietario, comprese le Spraywall private. Qualsiasi altro pannello si legge come lo vedrebbe un visitatore senza accesso, anche se il proprietario lo segue o ci arriva tramite una palestra.
+- Per le operazioni di questa guida va bene qualsiasi combinazione valida di tipo di pannello, layout, dimensione e set di prese. Per una Spraywall basta il tipo. Scegli il pannello da seguire usando il `boardId` che trovi in `controllerBoards`.
+- La chiave può leggere solo i pannelli di proprietà dell'account che l'ha creata, comprese le Spraywall private. I pannelli altrui restano inaccessibili anche se sono pubblici, li segui o vi accedi tramite un link, un invito o una palestra.
 - La chiave non può registrare blocchi, modificare un pannello né leggere l'account del proprietario.
-- Trattala come una password. Elimina controller nelle Impostazioni la revoca. Un socket già aperto perde i pannelli del proprietario entro 30 secondi. Un nuovo socket con quella chiave si connette ancora, ma solo come visitatore senza accesso.
+- Proteggi la chiave come una password. Per revocarla, tocca Elimina controller nelle Impostazioni. I feed aperti perdono l'accesso entro 30 secondi.
 
 ## Connettiti [#connect]
+
+Usa `controllerApiKey` come unica credenziale. Boardsesh rifiuta le connessioni che includono anche un token utente.
 
 | Impostazione | Valore |
 | --- | --- |
@@ -77,9 +79,9 @@ Il pacchetto `ws` di Node non invia nessuno user agent, quindi passa. `websocket
 
 ### Una chiave sbagliata si connette comunque [#bad-key]
 
-Una chiave sbagliata o eliminata non fa fallire la connessione. Nemmeno un errore del server durante il controllo della chiave. Ottieni un socket funzionante che si legge come visitatore senza accesso: `controllerBoards` risponde `UNAUTHENTICATED`, un pannello privato risponde `Board not found` e i pannelli pubblici continuano a funzionare.
+Il socket può aprirsi anche con una chiave errata o eliminata. Le operazioni GraphQL restituiscono `UNAUTHENTICATED`, anche per i pannelli pubblici. Se il server non può verificare la chiave, chiude il socket con il codice `1013`. Riprova più tardi.
 
-Il socket resta così finché non si riconnette. Considera entrambe le risposte un motivo per connetterti di nuovo, con backoff.
+Controlla la chiave e riconnettiti con intervalli di attesa crescenti. Boardsesh verifica la chiave a ogni nuova connessione.
 
 ### Un client funzionante [#example]
 
@@ -239,7 +241,7 @@ Per mostrare subito il blocco attuale, leggi `boardRecentClimbs(boardId, boardUu
 
 ### Quando il feed finisce [#feed-ends]
 
-- `Board not found` (codice `NOT_FOUND`) vuol dire che la chiave non può leggere questo pannello, oppure che il pannello non esiste. Controlla il `boardId` con `controllerBoards`: il pannello potrebbe essere stato eliminato. Il socket potrebbe anche essere senza accesso (vedi [Una chiave sbagliata si connette comunque](#bad-key)), quindi connettiti di nuovo prima di decidere.
+- `Board not found` (codice `NOT_FOUND`) significa che il pannello non esiste o che la chiave non può leggerlo. Cerca il `boardId` nella lista di `controllerBoards`. Se ricevi `UNAUTHENTICATED`, consulta [Una chiave sbagliata si connette comunque](#bad-key).
 - Se la chiave perde l'accesso mentre sei iscritto, per esempio quando il pannello cambia proprietario, il feed finisce all'evento successivo. Finisce con `Board not found` oppure senza nessun errore (`complete`). Non riconnetterti in un ciclo stretto. Aspetta, poi riprova con backoff.
 
 Quando non c'è più niente da ascoltare, graphql-ws chiude il socket, quindi il nuovo tentativo apre un socket nuovo e la chiave viene controllata di nuovo. Se il tuo client tiene aperto il socket, chiudilo tu prima.

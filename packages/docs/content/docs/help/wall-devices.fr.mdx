@@ -22,7 +22,7 @@ Ne construis que sur ces opérations :
 | `sprayWallRenderData` | Les prises et la photo d'un Spraywall. Voir [Spraywalls](/fr/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | La position des prises pour une configuration Kilter, Tension ou MoonBoard. Voir [Kilter, Tension et MoonBoard](/fr/help/wall-device-holds#board-coordinates). |
 
-Le reste du schéma GraphQL est interne aux apps Boardsesh et peut changer sans préavis : ne construis pas dessus.
+Une clé de contrôleur ne donne accès qu'aux opérations GraphQL que Boardsesh autorise pour les appareils. Le tableau indique celles que Boardsesh prend en charge pour le matériel tiers.
 
 ## D'où viennent les blocs [#source]
 
@@ -51,12 +51,14 @@ L'appareil ne se connecte jamais comme une personne. Il utilise une clé de cont
 </Steps>
 
 - La clé ne s'affiche qu'une fois. Si tu la perds, touche Supprimer le contrôleur, puis Oui, supprimer, et enregistres-en un nouveau.
-- Type de board ne limite pas la clé. Spraywall ne demande rien d'autre. Kilter et Tension demandent un Layout, une Taille et des Sets de prises, et n'importe quel choix valide convient. La board que suit l'appareil vient de l'identifiant de board auquel il s'abonne.
-- La clé appartient au compte qui l'a créée. Sur les boards de ce compte, elle lit ce que lit le propriétaire, Spraywalls privés compris. Toute autre board se lit comme pour un visiteur déconnecté, même si le propriétaire la suit ou y accède par une salle.
+- Pour les opérations de ce guide, toute combinaison valide de type de board, de layout, de taille et de sets de prises convient. Pour un Spraywall, le type suffit. Choisis la board à suivre avec le `boardId` fourni par `controllerBoards`.
+- La clé ne peut lire que les boards du compte qui l'a créée, Spraywalls privés compris. Les boards des autres restent inaccessibles, même si elles sont publiques, si tu les suis ou si tu y as accès via un lien, une invitation ou une salle.
 - La clé ne peut ni enregistrer de blocs, ni modifier une board, ni lire le compte du propriétaire.
-- Traite-la comme un mot de passe. Supprimer le contrôleur dans Paramètres la révoque. Un socket déjà ouvert perd les boards du propriétaire en 30 secondes. Un nouveau socket avec cette clé se connecte encore, mais seulement comme visiteur déconnecté.
+- Protège la clé comme un mot de passe. Pour la révoquer, touche Supprimer le contrôleur dans Paramètres. Les flux ouverts perdent l'accès en 30 secondes au maximum.
 
 ## Connecte-toi [#connect]
+
+Utilise uniquement `controllerApiKey` pour t'authentifier. Boardsesh refuse les connexions qui incluent aussi un jeton utilisateur.
 
 | Réglage | Valeur |
 | --- | --- |
@@ -77,9 +79,9 @@ Le `ws` de Node ne transmet pas de user agent, donc il passe. Le `websockets` de
 
 ### Une mauvaise clé se connecte quand même [#bad-key]
 
-Une clé fausse ou supprimée ne fait pas échouer la connexion. Une erreur serveur pendant la vérification de la clé non plus. Tu obtiens un socket qui fonctionne et se lit comme un visiteur déconnecté : `controllerBoards` répond `UNAUTHENTICATED`, une board privée répond `Board not found`, et les boards publiques continuent de marcher.
+Le socket peut s'ouvrir même si la clé est incorrecte ou supprimée. Les opérations GraphQL retournent `UNAUTHENTICATED`, même pour les boards publiques. Si le serveur ne peut pas vérifier la clé, il ferme le socket avec le code `1013`. Réessaie plus tard.
 
-Le socket reste ainsi jusqu'à sa reconnexion. Prends l'une ou l'autre réponse comme une raison de te reconnecter, avec un délai croissant.
+Vérifie la clé et reconnecte-toi avec un délai croissant. Boardsesh vérifie la clé à chaque nouvelle connexion.
 
 ### Un client qui fonctionne [#example]
 
@@ -239,7 +241,7 @@ Pour afficher tout de suite le bloc actuel, lis `boardRecentClimbs(boardId, boar
 
 ### Quand le flux se termine [#feed-ends]
 
-- `Board not found` (code `NOT_FOUND`) veut dire que la clé n'a pas le droit de lire cette board, ou que la board n'existe pas. Vérifie le `boardId` avec `controllerBoards` : la board a peut-être été supprimée. Le socket peut aussi être déconnecté (voir [Une mauvaise clé se connecte quand même](#bad-key)) : reconnecte-toi avant de conclure.
+- `Board not found` (code `NOT_FOUND`) signifie que la board n'existe pas ou que la clé ne peut pas la lire. Cherche le `boardId` dans la liste de `controllerBoards`. Si tu obtiens `UNAUTHENTICATED`, consulte [Une mauvaise clé se connecte quand même](#bad-key).
 - Si la clé perd l'accès pendant l'abonnement, par exemple quand la board change de propriétaire, le flux se termine à l'événement suivant. Il se termine avec `Board not found` ou sans aucune erreur (`complete`). Ne te reconnecte pas en boucle serrée. Attends, puis réessaie avec un délai croissant.
 
 Quand il n'y a plus rien à écouter, graphql-ws ferme le socket : la reconnexion en ouvre donc un autre, et la clé est revérifiée. Si ton client garde son socket ouvert, ferme-le toi-même d'abord.

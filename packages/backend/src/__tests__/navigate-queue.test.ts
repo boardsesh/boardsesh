@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 import { v4 as uuidv4 } from 'uuid';
 import { roomManager } from '../services/room-manager';
-import { db } from '../db/client';
-import { sql } from 'drizzle-orm';
+import { registerSessionController, seedControllerClimb } from './helpers/controller-session';
 import { controllerMutations } from '../graphql/resolvers/controller/mutations';
 import type { ConnectionContext, ClimbQueueItem, Climb } from '@boardsesh/shared-schema';
 import { pubsub } from '../pubsub/index';
 
 // Test IDs
-const TEST_USER_ID = 'test-user-navigate-queue';
 const TEST_SESSION_ID = 'test-session-navigate-queue';
 
 // Helper to create a mock climb
@@ -40,77 +38,15 @@ function createMockQueueItem(overrides: Partial<ClimbQueueItem> = {}): ClimbQueu
   };
 }
 
-// Helper to create mock authenticated user context
-function createMockContext(overrides: Partial<ConnectionContext> = {}): ConnectionContext {
-  return {
-    connectionId: `conn-${Date.now()}`,
-    isAuthenticated: true,
-    userId: TEST_USER_ID,
-    sessionId: TEST_SESSION_ID,
-    ...overrides,
-  };
-}
-
-// Helper to create controller context
-function createControllerContext(
-  controllerId: string,
-  controllerApiKey: string,
-  overrides: Partial<ConnectionContext> = {},
-): ConnectionContext {
-  return {
-    connectionId: `conn-${Date.now()}`,
-    isAuthenticated: false,
-    userId: undefined,
-    sessionId: undefined,
-    controllerId,
-    controllerApiKey,
-    ...overrides,
-  };
-}
-
 describe('navigateQueue mutation', () => {
   let publishSpy: ReturnType<typeof vi.spyOn>;
   let getQueueStateSpy: ReturnType<typeof vi.spyOn>;
   let updateQueueStateSpy: ReturnType<typeof vi.spyOn>;
-  let registeredController: { controllerId: string; apiKey: string };
+  let controllerCtx: Awaited<ReturnType<typeof registerSessionController>>;
 
   beforeEach(async () => {
-    // Reset room manager
     roomManager.reset();
-
-    // Create test user if not exists (needed for FK constraint)
-    await db.execute(sql`
-      INSERT INTO users (id, email, name, created_at, updated_at)
-      VALUES (${TEST_USER_ID}, 'test@navigate-queue.test', 'Test User', now(), now())
-      ON CONFLICT (id) DO NOTHING
-    `);
-
-    // Clean up test data
-    await db.execute(sql`DELETE FROM esp32_controllers WHERE user_id = ${TEST_USER_ID}`);
-
-    // Register a controller for testing
-    const userCtx = createMockContext();
-    const result = await controllerMutations.registerController(
-      undefined,
-      {
-        input: {
-          boardName: 'kilter',
-          layoutId: 1,
-          sizeId: 10,
-          setIds: '1,2,3',
-          name: 'Test Controller',
-        },
-      },
-      userCtx,
-    );
-    registeredController = { controllerId: result.controllerId, apiKey: result.apiKey };
-
-    // Authorize controller for test session
-    await controllerMutations.authorizeControllerForSession(
-      undefined,
-      { controllerId: result.controllerId, sessionId: TEST_SESSION_ID },
-      userCtx,
-    );
+    controllerCtx = await registerSessionController(TEST_SESSION_ID);
 
     // Spy on pubsub.publishQueueEvent
     publishSpy = vi.spyOn(pubsub, 'publishQueueEvent').mockImplementation(() => {});
@@ -123,7 +59,6 @@ describe('navigateQueue mutation', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     vi.clearAllTimers();
-    await db.execute(sql`DELETE FROM esp32_controllers WHERE user_id = ${TEST_USER_ID}`);
   });
 
   describe('Direct navigation via queueItemUuid', () => {
@@ -132,6 +67,7 @@ describe('navigateQueue mutation', () => {
       const item2 = createMockQueueItem({ climb: createMockClimb({ name: 'Climb 2' }) });
       const item3 = createMockQueueItem({ climb: createMockClimb({ name: 'Climb 3' }) });
       const queue = [item1, item2, item3];
+      await seedControllerClimb(item3.climb.uuid);
 
       // Mock roomManager methods
       getQueueStateSpy.mockResolvedValue({
@@ -142,8 +78,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       // Navigate directly to item3
       const result = await controllerMutations.navigateQueue(
@@ -170,8 +104,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       // Navigate with non-existent queueItemUuid - should fall back to direction
       const result = await controllerMutations.navigateQueue(
@@ -202,8 +134,6 @@ describe('navigateQueue mutation', () => {
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       const result = await controllerMutations.navigateQueue(
         undefined,
         { sessionId: TEST_SESSION_ID, direction: 'next' },
@@ -226,8 +156,6 @@ describe('navigateQueue mutation', () => {
         sequence: 1,
         stateHash: 'test-hash',
       });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       const result = await controllerMutations.navigateQueue(
         undefined,
@@ -256,8 +184,6 @@ describe('navigateQueue mutation', () => {
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       const result = await controllerMutations.navigateQueue(
         undefined,
         { sessionId: TEST_SESSION_ID, direction: 'previous' },
@@ -280,8 +206,6 @@ describe('navigateQueue mutation', () => {
         sequence: 1,
         stateHash: 'test-hash',
       });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       const result = await controllerMutations.navigateQueue(
         undefined,
@@ -309,8 +233,6 @@ describe('navigateQueue mutation', () => {
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       const result = await controllerMutations.navigateQueue(
         undefined,
         { sessionId: TEST_SESSION_ID, direction: 'next' },
@@ -335,8 +257,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       const result = await controllerMutations.navigateQueue(
         undefined,
@@ -376,7 +296,6 @@ describe('navigateQueue mutation', () => {
 
       it('"next" starts at the head of Up next, not the oldest History climb', async () => {
         const { upNext } = historyAndUpNext();
-        const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
         const result = await controllerMutations.navigateQueue(
           undefined,
           { sessionId: TEST_SESSION_ID, direction: 'next' },
@@ -388,7 +307,6 @@ describe('navigateQueue mutation', () => {
 
       it('"previous" goes to History\'s last entry', async () => {
         const { history } = historyAndUpNext();
-        const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
         const result = await controllerMutations.navigateQueue(
           undefined,
           { sessionId: TEST_SESSION_ID, direction: 'previous' },
@@ -416,7 +334,6 @@ describe('navigateQueue mutation', () => {
           stateHashOrdered: 'new-ordered',
           historyCount: 2,
         });
-        const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
         const result = await controllerMutations.navigateQueue(
           undefined,
           { sessionId: TEST_SESSION_ID, direction: 'next', currentClimbUuid: orphan.uuid },
@@ -446,7 +363,6 @@ describe('navigateQueue mutation', () => {
           sequence: 1,
           stateHash: 'test-hash',
         });
-        const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
         const result = await controllerMutations.navigateQueue(
           undefined,
           { sessionId: TEST_SESSION_ID, direction: 'next' },
@@ -469,8 +385,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       const result = await controllerMutations.navigateQueue(
         undefined,
         { sessionId: TEST_SESSION_ID, direction: 'next' },
@@ -491,8 +405,6 @@ describe('navigateQueue mutation', () => {
         sequence: 1,
         stateHash: 'test-hash',
       });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       // Navigate next - should stay at same position
       const result = await controllerMutations.navigateQueue(
@@ -518,8 +430,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       await expect(
         controllerMutations.navigateQueue(
           undefined,
@@ -544,8 +454,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       await controllerMutations.navigateQueue(
         undefined,
@@ -578,8 +486,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 6, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       await controllerMutations.navigateQueue(
         undefined,
@@ -622,8 +528,6 @@ describe('navigateQueue mutation', () => {
         };
       });
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       // Fire 3 navigation requests concurrently
       const results = await Promise.all([
         controllerMutations.navigateQueue(undefined, { sessionId: TEST_SESSION_ID, direction: 'next' }, controllerCtx),
@@ -651,8 +555,6 @@ describe('navigateQueue mutation', () => {
         stateHash: 'test-hash',
       });
       updateQueueStateSpy.mockResolvedValue({ version: 2, sequence: 2, stateHash: 'new-hash' });
-
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
 
       // Navigate to same target item concurrently
       const results = await Promise.all([
@@ -689,8 +591,6 @@ describe('navigateQueue mutation', () => {
       });
       updateQueueStateSpy.mockRejectedValue(new Error('Update failed'));
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       await expect(
         controllerMutations.navigateQueue(undefined, { sessionId: TEST_SESSION_ID, direction: 'next' }, controllerCtx),
       ).rejects.toThrow('Update failed');
@@ -710,8 +610,6 @@ describe('navigateQueue mutation', () => {
       });
       updateQueueStateSpy.mockRejectedValue(new Error('Update failed'));
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       try {
         await controllerMutations.navigateQueue(
           undefined,
@@ -728,8 +626,6 @@ describe('navigateQueue mutation', () => {
     it('should handle getQueueState failure gracefully', async () => {
       getQueueStateSpy.mockRejectedValue(new Error('Failed to get queue state'));
 
-      const controllerCtx = createControllerContext(registeredController.controllerId, registeredController.apiKey);
-
       await expect(
         controllerMutations.navigateQueue(undefined, { sessionId: TEST_SESSION_ID, direction: 'next' }, controllerCtx),
       ).rejects.toThrow('Failed to get queue state');
@@ -739,63 +635,29 @@ describe('navigateQueue mutation', () => {
   describe('Authorization', () => {
     it('should require controller authentication', async () => {
       // User context without controller auth
-      const userCtx = createMockContext();
+      const userCtx: ConnectionContext = {
+        connectionId: uuidv4(),
+        userId: controllerCtx.controllerOwnerUserId,
+        isAuthenticated: true,
+      };
 
       await expect(
         controllerMutations.navigateQueue(undefined, { sessionId: TEST_SESSION_ID, direction: 'next' }, userCtx),
       ).rejects.toThrow('Controller authentication required');
     });
 
-    it('should allow any valid controller to navigate any session', async () => {
-      // Create test user for a second controller
-      await db.execute(sql`
-        INSERT INTO users (id, email, name, created_at, updated_at)
-        VALUES ('test-user-2', 'test2@navigate-queue.test', 'Test User 2', now(), now())
-        ON CONFLICT (id) DO NOTHING
-      `);
-
-      // Register a second controller (no explicit session authorization needed)
-      const userCtx = createMockContext({ userId: 'test-user-2' });
-      const secondController = await controllerMutations.registerController(
-        undefined,
-        {
-          input: {
-            boardName: 'kilter',
-            layoutId: 1,
-            sizeId: 10,
-            setIds: '1,2,3',
-            name: 'Second Controller',
-          },
-        },
-        userCtx,
-      );
-
-      const item1 = createMockQueueItem();
-      const queue = [item1];
-
-      getQueueStateSpy.mockResolvedValue({
-        queue,
-        currentClimbQueueItem: item1,
-        version: 1,
-        sequence: 1,
-        stateHash: 'test-hash',
-      });
-
-      const controllerCtx = createControllerContext(secondController.controllerId, secondController.apiKey);
-
-      // Controller should be able to navigate any session (authorization is just API key)
-      const result = await controllerMutations.navigateQueue(
-        undefined,
-        { sessionId: TEST_SESSION_ID, direction: 'next' },
-        controllerCtx,
-      );
-
-      // Should succeed - returns the climb at current position
-      expect(result).not.toBeNull();
-      expect(result!.uuid).toBe(item1.uuid);
-
-      // Cleanup
-      await db.execute(sql`DELETE FROM esp32_controllers WHERE user_id = 'test-user-2'`);
+    it("rejects another user's registered controller before reading or changing the queue", async () => {
+      const otherController = await registerSessionController(uuidv4());
+      await expect(
+        controllerMutations.navigateQueue(
+          undefined,
+          { sessionId: TEST_SESSION_ID, direction: 'next' },
+          otherController,
+        ),
+      ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
+      expect(getQueueStateSpy).not.toHaveBeenCalled();
+      expect(updateQueueStateSpy).not.toHaveBeenCalled();
+      expect(publishSpy).not.toHaveBeenCalled();
     });
   });
 });
