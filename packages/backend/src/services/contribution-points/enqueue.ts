@@ -25,7 +25,6 @@ import { CONTRIBUTION_POINTS_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { senderGroupKey } from '@boardsesh/contribution-points';
 import type { db } from '../../db/client';
 import { logger } from '../../utils/logger';
-import { getJobQueue } from '../job-queue';
 
 /** A worker run this long after the latest key: long enough for the writer to commit. */
 export const CONTRIBUTION_NUDGE_DELAY_MS = 2_000;
@@ -39,10 +38,12 @@ export function nudgeContributionPoints(): void {
   }
   nudgeTimer = setTimeout(() => {
     nudgeTimer = null;
-    const boss = getJobQueue();
-    boss?.send(CONTRIBUTION_POINTS_QUEUE, {}).catch((error: unknown) => {
-      logger.warn('[ContributionPoints] Could not nudge the worker; the cron runs it within a minute', { error });
-    });
+    // Loaded on first use: a static import would pull pg-boss into every resolver that enqueues.
+    import('../job-queue')
+      .then(({ getJobQueue }) => getJobQueue()?.send(CONTRIBUTION_POINTS_QUEUE, {}))
+      .catch((error: unknown) => {
+        logger.warn('[ContributionPoints] Could not nudge the worker; the cron runs it within a minute', { error });
+      });
   }, CONTRIBUTION_NUDGE_DELAY_MS);
   nudgeTimer.unref();
 }
