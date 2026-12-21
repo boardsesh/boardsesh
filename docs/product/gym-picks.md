@@ -29,13 +29,15 @@ All three live outside the `Gym` type, so an older backend without them only hid
 - `gymPickOptions(input: { gymUuid, boardUuid, search, cursor })`: lists staff can pick for one board, 20 a page, newest first. Staff and the flag only. 30 a minute.
 - `setGymPicks(input: { gymUuid, picks: [{ boardUuid, playlistUuid }] })`: replaces the gym's whole ordered list and returns it as staff see it. An empty list removes every pick. Staff and the flag only. 10 saves a minute.
 
-A `GymPick` carries `position`, `board` (a regular `UserBoard`), `playlist` (a regular `Playlist`, so the grade band, creator and climb count come with it), `fitCount`, `angle`, `isVisibleToClimbers` and `shownToViewer`. A `GymPickOption` carries `playlist`, `fitCount` and `angle`.
+A `GymPick` carries `position`, `board` (a regular `UserBoard`), `playlist` (a regular `Playlist`, so the grade band, creator and climb count come with it), `fitCount`, `angle`, `isVisibleToClimbers` and `shownToViewer`. `fitCount` and `angle` are filled only for staff; everyone else gets null (see Fit). A `GymPickOption` carries `playlist`, `fitCount` and `angle`, always filled.
 
 ## Fit
 
 `fitCount` is how many of the list's climbs light on the board. It reuses the grade comparison's check (`ledInventoryVariantsSql` in `gym-inventory.ts`): the climb's board type, layout, size and sets must match the board, its angle must be one the board type can route, and a fixed board needs the climb at the board's own angle. A climb stored without an angle counts at the board's angle. The count is over list rows, the way `climbCount` counts them, and stops at 4,096 so a list that grew after it was picked cannot make the read slow.
 
-`angle` is the one angle all fitting climbs share, or null when they are at more than one angle or none fit. It is there because an adjustable board accepts any routable angle: a list built at 20° "fits" a board the gym keeps at 40°, and the row tells the climber which angle the list is for.
+`angle` is the one angle all fitting climbs share, or null when they are at more than one angle or none fit. It is there because an adjustable board accepts any routable angle: a list built at 20° "fits" a board the gym keeps at 40°, and the row tells staff which angle the list is for.
+
+Only staff pay for this check. `gymPicks` runs on every gym page view, and with 50 picks the count could read 50 × 4,096 rows per request. So `gymPicks` computes `fitCount` and `angle` only for a viewer with gym edit access, and `gymPickOptions` always computes them; climbers get null for both. Climbers rely on the check `setGymPicks` makes when a pick is added (rule 4). A pick that stops fitting later (the board's sets or fixed angle change, or the list's climbs are swapped) keeps showing to climbers; staff see its `fitCount` drop to 0 in the editor and can remove it. The app's cards show the board, the grade band and the climb count, none of which needs the fit.
 
 ## Rules
 
@@ -55,7 +57,7 @@ Errors that point at one row carry `boardUuid` and, where it applies, `playlistU
 
 Every pick needs a live board still on this gym (`user_boards.gym_id` equal to the pick's gym, not deleted, not merged away) that the viewer may see in the gym's board list, and a list the viewer may see (`playlistVisibilityCondition` with the real viewer, which also applies the owner's content rules).
 
-- **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the pick's board type, below). They also never get a pick none of whose climbs light now.
+- **Climbers** get only picks where `isVisibleToClimbers` is true (the board is listed for a signed-out climber and the list is public to one) and `shownToViewer` is true (they are new to the pick's board type, below).
 - **Staff** (anyone who can edit the gym) get every pick: those hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now", and those meant for climbers newer than the staffer, with their own `shownToViewer` false, so the editor can mark "Only climbers new to this board see this". A list its owner hides even from the staffer drops out of the staff read too; the next save removes it.
 
 `position` in the answer is counted over the picks that viewer receives, so it always runs 0, 1, 2 without gaps.
@@ -67,9 +69,11 @@ Picks are for climbers new to a board, so "New here?" never clutters the gym pag
 - **Signed out:** true for every pick.
 - **Signed in:** true while the climber has ticks on that board type on fewer than 3 distinct days (`GYM_PICKS_FAMILIAR_DAYS`), false from the 3rd day on. A newcomer keeps the list through their first two sessions; an experienced climber never sees it. Ticks on other board types do not count.
 
-Every tick counts whatever its origin, imports included (`aurora_pull`, `kilter_pull`, `json_import`, `moonboard_import`), so a climber who brought their logbook over is not treated as new. A day is the day the app files the tick under (`tickDay` in `profile-summary/tick-facts.ts`): the reported day for a day-precision tick, otherwise the UTC date of `climbed_at`.
+A board type is the brand, not the model: Tension Board 1 and Tension Board 2 are both `tension`, every MoonBoard set is `moonboard`, and Kilter Original and Homewall are both `kilter`. A climber with three days on a Tension Board 1 does not get a gym's Tension Board 2 picks. Ticks carry no layout, so telling models apart would mean joining every probed tick to its climb, which the bounded walk below avoids.
 
-The read is one statement per request, whatever the number of picks: a recursive walk per board type over `boardsesh_ticks_user_board_idx` (user_id, board_type). Each step takes the first tick on a day not found yet, at most 3 steps, each reading at most 200 index entries (`GYM_PICKS_TICK_PROBE`). A climber whose walk stops short of 3 days gets one more probe of the same index at offset 199: one with 200 or more ticks on that board type counts as familiar however few days they span, which keeps the walk bounded. It runs in the read-only transaction of the fit count, under its 2-second statement timeout. EXPLAIN on 2M synthetic ticks with the production indexes (E): 30 buffers for a familiar climber, 22 for a newcomer, all through that index. Signed out, nothing is read.
+Every tick counts whatever its origin, imports included (`aurora_pull`, `kilter_pull`, `json_import`, `moonboard_import`), so a climber who brought their logbook over is not treated as new. A day is the day the app files the tick under (`tickDay` in `profile-summary/tick-facts.ts`): the reported day for a day-precision tick, otherwise the UTC date of `climbed_at` (a `timestamp` without zone holding UTC, so the session time zone never shifts it). The profile and the year recap file ticks under the same day. Because it is the UTC date, a session that crosses UTC midnight (late afternoon on the US west coast, morning in eastern Australia) counts as two days; at worst a newcomer stops getting picks one session early.
+
+The read is one statement per request, whatever the number of picks: a recursive walk per board type over `boardsesh_ticks_user_board_idx` (user_id, board_type). Each step takes the first tick on a day not found yet, at most 3 steps, each reading at most 200 index entries (`GYM_PICKS_TICK_PROBE`). A climber whose walk stops short of 3 days gets one more probe of the same index at offset 199: one with 200 or more ticks on that board type counts as familiar however few days they span, which keeps the walk bounded. It runs in a read-only transaction under a 2-second statement timeout (shared with the staff fit count when the viewer is staff). EXPLAIN on 2M synthetic ticks with the production indexes (E): 30 buffers for a familiar climber, 22 for a newcomer, all through that index. Signed out, nothing is read.
 
 Staff get their own answer too, from their own ticks; staff with 3 days on a board type see that board's picks marked for newer climbers.
 

@@ -47,14 +47,16 @@ describe('gym picks', () => {
     for (const viewer of [STRANGER, null]) {
       const picks = await read(home.uuid, viewer);
       expect(picks.map(({ playlist }) => playlist.uuid)).toEqual([second.uuid, list.uuid]);
+      // Climbers never pay for the fit check: the save already made it.
       expect(picks[1]).toMatchObject({
         board: { uuid: wall.uuid },
         playlist: { name: 'Intro list', climbCount: 2 },
-        fitCount: 2,
-        angle: 40,
+        fitCount: null,
+        angle: null,
         isVisibleToClimbers: true,
       });
     }
+    expect((await read(home.uuid, OWNER))[1]).toMatchObject({ fitCount: 2, angle: 40 });
     const reordered = await save(home.uuid, [{ boardUuid: wall.uuid, playlistUuid: list.uuid }]);
     expect(reordered.map(({ playlist }) => playlist.uuid)).toEqual([list.uuid]);
     expect(await save(home.uuid, [])).toEqual([]);
@@ -168,6 +170,14 @@ describe('gym picks', () => {
       { fitCount: 2, angle: 25 },
       { fitCount: 2, angle: null },
     ]);
+  });
+
+  it('keeps showing climbers a pick that stopped fitting, and shows staff its fit of 0', async () => {
+    const { home, wall, list } = await world();
+    await save(home.uuid, [{ boardUuid: wall.uuid, playlistUuid: list.uuid }]);
+    await db.execute(sql`UPDATE user_boards SET angle = 45 WHERE id = ${wall.id}`);
+    expect(await read(home.uuid)).toMatchObject([{ fitCount: null, angle: null }]);
+    expect(await read(home.uuid, OWNER)).toMatchObject([{ fitCount: 0, angle: null }]);
   });
 
   it('takes any number of picks up to 50 per gym, and refuses the same list twice on one board', async () => {

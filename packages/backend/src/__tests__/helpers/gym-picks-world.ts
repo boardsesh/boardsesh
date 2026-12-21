@@ -18,7 +18,8 @@ export const ctx = (userId: string | null = OWNER): ConnectionContext =>
 
 export type Picked = {
   position: number;
-  fitCount: number;
+  /** Staff only; null for everyone else. */
+  fitCount: number | null;
   angle: number | null;
   isVisibleToClimbers: boolean;
   shownToViewer: boolean;

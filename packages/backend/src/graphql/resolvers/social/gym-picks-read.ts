@@ -137,12 +137,50 @@ function visibleToClimbersSql(): SQL<boolean> {
   return sql<boolean>`(${and(...gymBoardListingConditions(undefined, false))} AND ${playlistVisibilityCondition(null)})`;
 }
 
+/** What a viewer who is not staff gets in place of the fit. */
+const NO_FIT = { fitCount: null, angle: null } as const;
+
+/**
+ * The fit of every pick (staff only, null otherwise) and the board types the
+ * viewer already knows (signed in only), in one read-only transaction under a
+ * 2-second statement timeout. A signed-out climber reads nothing here.
+ */
+async function readFitsAndFamiliarity(
+  rows: { board: typeof dbSchema.userBoards.$inferSelect; playlist: { id: bigint } }[],
+  viewerId: string | null,
+  canEdit: boolean,
+): Promise<{ fits: Map<string, GymPickFit> | null; familiar: Set<string> }> {
+  if (!canEdit && !viewerId) {
+    return { fits: null, familiar: new Set() };
+  }
+  return db.transaction(
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '2000ms'`);
+      return {
+        fits: canEdit
+          ? await readFits(
+              tx,
+              rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
+            )
+          : null,
+        familiar: viewerId
+          ? await readFamiliarBoardTypes(tx, viewerId, [...new Set(rows.map(({ board }) => board.boardType))])
+          : new Set<string>(),
+      };
+    },
+    { accessMode: 'read only' },
+  );
+}
+
 /**
  * A gym's picks as this viewer sees them (docs/product/gym-picks.md#who-sees-what).
  * Every row needs a live board still on this gym that the viewer may see there,
  * and a list the viewer may see. Staff (`canEdit`) also get rows hidden from
- * climbers and rows meant for climbers newer than them (`shownToViewer` false);
- * climbers get none of those, nor a pick none of whose climbs light.
+ * climbers and rows meant for climbers newer than them (`shownToViewer` false).
+ *
+ * Only staff get `fitCount` and `angle`: this runs on every gym page view, and
+ * the fit check can read GYM_INVENTORY_MAX_REFS rows per pick. Climbers get
+ * null and rely on the check `setGymPicks` made when the pick was saved.
  */
 export async function readGymPicks(gymId: number, viewerId: string | null, canEdit: boolean) {
   const joins = viewerPlaylistJoins(viewerId);
@@ -174,28 +212,10 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
   if (rows.length === 0) {
     return [];
   }
-  const { fits, familiar } = await db.transaction(
-    async (tx) => {
-      await tx.execute(sql`SET LOCAL statement_timeout = '2000ms'`);
-      return {
-        fits: await readFits(
-          tx,
-          rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
-        ),
-        // Signed out reads as new to every board.
-        familiar: viewerId
-          ? await readFamiliarBoardTypes(tx, viewerId, [...new Set(rows.map(({ board }) => board.boardType))])
-          : new Set<string>(),
-      };
-    },
-    { accessMode: 'read only' },
-  );
+  const { fits, familiar } = await readFitsAndFamiliarity(rows, viewerId, canEdit);
   const shown = rows
     .map((row) => ({ ...row, shownToViewer: !familiar.has(row.board.boardType) }))
-    .filter(
-      ({ board, playlist, shownToViewer }) =>
-        canEdit || (shownToViewer && (fits.get(fitKey(board.id, playlist.id))?.fitCount ?? 0) > 0),
-    );
+    .filter(({ shownToViewer }) => canEdit || shownToViewer);
   const [boards, playlists] = await Promise.all([
     enrichBoards(
       shown.map(({ board }) => ({ board })),
@@ -213,7 +233,8 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
       if (!enriched) {
         return [];
       }
-      const fit = fits.get(fitKey(board.id, playlists[index].id)) ?? { fitCount: 0, angle: null };
+      // Staff always have a fit row; climbers never ask for one.
+      const fit = fits ? (fits.get(fitKey(board.id, playlists[index].id)) ?? { fitCount: 0, angle: null }) : NO_FIT;
       return [{ board: enriched, playlist: playlists[index], ...fit, isVisibleToClimbers, shownToViewer }];
     })
     .map((pick, position) => ({ position, ...pick }));

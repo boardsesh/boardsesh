@@ -5275,12 +5275,19 @@ export type GymOwnershipUserSummary = {
 /** One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds. */
 export type GymPick = {
   __typename?: 'GymPick';
-  /** The one angle the fitting climbs share. Null when they are at more than one angle, or none fit. */
+  /**
+   * The one angle the fitting climbs share. Null when they are at more than one
+   * angle, or none fit, and always null for a viewer who is not staff.
+   */
   angle?: Maybe<Scalars['Int']['output']>;
   /** The gym board a tap on this pick binds. */
   board: UserBoard;
-  /** How many of the list's climbs light on this board: the same check as when it was picked. */
-  fitCount: Scalars['Int']['output'];
+  /**
+   * How many of the list's climbs light on this board: the same check as when it
+   * was picked. Staff only (gym edit access); null for everyone else, who rely on
+   * the check made when the pick was saved.
+   */
+  fitCount?: Maybe<Scalars['Int']['output']>;
   /**
    * Whether a signed-out climber could open the list and see the board. Climbers
    * only ever receive picks where this is true; staff also get the others, to

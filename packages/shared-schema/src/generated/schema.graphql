@@ -15740,9 +15740,16 @@ type GymPick {
   "The gym board a tap on this pick binds."
   board: UserBoard!
   playlist: Playlist!
-  "How many of the list's climbs light on this board: the same check as when it was picked."
-  fitCount: Int!
-  "The one angle the fitting climbs share. Null when they are at more than one angle, or none fit."
+  """
+  How many of the list's climbs light on this board: the same check as when it
+  was picked. Staff only (gym edit access); null for everyone else, who rely on
+  the check made when the pick was saved.
+  """
+  fitCount: Int
+  """
+  The one angle the fitting climbs share. Null when they are at more than one
+  angle, or none fit, and always null for a viewer who is not staff.
+  """
   angle: Int
   """
   Whether a signed-out climber could open the list and see the board. Climbers
