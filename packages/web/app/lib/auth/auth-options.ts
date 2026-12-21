@@ -11,10 +11,11 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
+import { checkPasswordOwner, passwordEmailAdmission } from './password-email-proof.server';
 import { compare } from 'bcryptjs';
 import { ABSENT_PASSWORD_HASH } from '@boardsesh/auth-protocol/password-hash';
 import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import { accountEmailProofsEnabled, findAccountsByEmail } from '@boardsesh/db/queries/account-email';
 import { nativeOAuthTransferSpentMarker, verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
 import { isSecureCookieContext, sessionCookieDomain } from '@/app/lib/auth/secure-cookies';
 import { isAllowedAppOrigin } from '@/app/lib/auth/app-origin-allowlist';
@@ -244,8 +245,12 @@ providers.push(
         }
         await admission.settle('accepted');
         const [account] = matched;
-
+        const confirmed = accountEmailProofsEnabled() ? await checkPasswordOwner(account) : undefined;
+        if (confirmed === null) {
+          return null;
+        }
         return {
+          ...(confirmed !== undefined ? { confirmed } : {}),
           id: account.id,
           email: account.email,
           name: account.name,
@@ -483,8 +488,8 @@ export const authOptions: NextAuthOptions = {
           }
         }
 
-        // Mark email as verified if not already (provider already verified it)
-        if (user.id) {
+        // Required mode waits for the final adapter owner. This ID can still be a provider ID.
+        if (!accountEmailProofsEnabled() && user.id) {
           try {
             const db = getDb();
             await db
@@ -504,24 +509,7 @@ export const authOptions: NextAuthOptions = {
         return true;
       }
 
-      // For credentials, check if email is verified
-      if (!user.email) {
-        return false;
-      }
-
-      // By the ID authorize proved, never by address: another account can
-      // share this address in different capitals or even as the same text.
-      const db = getDb();
-      const existingUser = await db.select().from(schema.users).where(eq(schema.users.id, user.id)).limit(1);
-
-      // Check if email verification is enabled (disabled by default until Fastmail auth is set up)
-      const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
-      if (emailVerificationEnabled && existingUser.length > 0 && !existingUser[0].emailVerified) {
-        // Redirect to verification page with error
-        return '/auth/verify-request?error=EmailNotVerified';
-      }
-
-      return true;
+      return passwordEmailAdmission(user);
     },
     async session({ session, token }) {
       session.authGeneration = token.gen ?? 0;

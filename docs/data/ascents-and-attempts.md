@@ -274,6 +274,31 @@ then refresh statistics for both the old and new boards. Delayed ascent feed fan
 reads current attribution under the same user mutation lock. No historical records
 are automatically repaired.
 
+### Deleting an entry from a connected board
+
+Deleting an entry removes it from Boardsesh. The original board app keeps its
+copy. The delete confirmation explains this for Kilter, Tension, Decoy,
+Touchstone, Grasshopper and So iLL. Cancelling or using Undo before the delete
+runs leaves both copies intact.
+
+For a connected account, `deleteTick` records each real log ID on the affected
+rows in `user_deleted_upstream_ticks` in the same transaction as the delete.
+The key includes the climber, board and provider. It covers attempts and
+every ID behind a collapsed Aurora ascent, including provider links acquired
+by a native or file-imported entry. Synthetic JSON IDs and unlinked entries
+have no live log to suppress. The separate `sync_deletions` records tell offline
+devices which local UUIDs to remove and can expire normally.
+
+The importers check the IDs under the same per-user tick lock before matching
+a log to a local tick. Editing a deleted log upstream cannot restore it.
+Logging another lap with a new ID still works. Unlinking clears the list for
+that board under the same lock, so reconnecting can import those entries again.
+Account deletion cascades. Earlier local deletions have no retained source ID,
+so a returned entry needs to be deleted once after rollout.
+
+MoonBoard's one-time account import already keeps a receipt after a tick is
+deleted. Deliberately importing an export file remains a separate action.
+
 ### Client logbook caches after edits and deletes
 
 `useUpdateTick` and `useDeleteTick` reconcile the addressed tick UUID into both the

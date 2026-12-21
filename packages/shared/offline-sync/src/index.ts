@@ -62,6 +62,7 @@ export type {
   EnqueueOptions,
   OutboxSummary,
 } from './mutation-queue/queue';
+export { repairRejectedSprayTick } from './mutation-queue/spray-tick-recovery';
 export { parseQueueTimestamp, queueTimestampAgeDays } from './mutation-queue/queue-timestamps';
 export {
   drainMutationQueue,
@@ -280,6 +281,9 @@ export {
 } from './sync/checkpoints';
 export type { SyncCheckpoint } from './sync/checkpoints';
 export { TABLE_CONFIGS, USER_DATA_TABLES, BOARD_DATA_TABLES } from './sync/table-config';
+export { graphqlErrorRejectsUnknownInputField } from './mutation-queue/error-classification';
+export { OPINION_MODE_SQL, writeSyncedClimbOpinion } from './sync/climb-opinions';
+export { runGuardedPullWrite } from './sync/pull-write';
 export type { TableSyncConfig } from './sync/table-config';
 export {
   TABLE_INVALIDATE_KEYS,

@@ -109,6 +109,8 @@ A single `logs` row maps to either a flash/send tick or an attempt tick, with `k
 
 ### The tick's grade comes from `climb_ratings`
 
+Legacy readers still need this copy in the [climb opinion rollout](climb-opinions.md) while `BOARDSESH_CLIMB_OPINIONS=write`. In `read` mode a Kilter rating updates the climber’s current opinion and historical ticks keep their existing grades.
+
 A `logs` row has no grade. The grade the climber picks when they log a send in Kilter lands on their `climb_ratings` row for that (climb, angle) as `difficulty_grade_id`, on the same difficulty-id scale as `boardsesh_ticks.difficulty`. `applyRatingGradesToTicks` copies it onto the tick. Without the copy a pulled tick keeps `difficulty` NULL and every surface falls back to the climb's consensus grade (#6182).
 
 Logs and ratings flush in separate transactions in either order, so both phases run the copy over the keys they wrote. The ratings phase runs it over every key in the batch, and because PowerSync redelivers the full snapshot each cycle, that also backfills ticks pulled before the copy existed. A tick is written only when all of these hold:
@@ -137,6 +139,17 @@ The reason this isn't a plain `onConflictDoUpdate(target: kilterId)` is that Pos
 
 **Sessions.** At the end of the logs phase, still inside the flush transaction, the writer groups the ticks it inserted or moved into inferred sessions (`reconcileImportedTicks`, one call per run of climbing the flush touched, not per tick). An update passes both the old and the new `climbed_at`, since a moved climb can leave one session and join another. A soft-detach keeps the tick's time, so it is not passed. It needs `INFERRED_SESSIONS_ENABLED=true` in the worker environment, and a grouping failure is logged without rolling the flush back. See [inferred-sessions.md](inferred-sessions.md#rollout).
 
+### Local logbook deletions
+
+After deduplication, each flush skips PUTs matching this climber's
+[deleted log IDs](ascents-and-attempts.md#deleting-an-entry-from-a-connected-board)
+before either lookup. REMOVEs still detach their matching rows. The detach
+saves the old log UUID in `kilter_detached_id` so a delete between flushes can
+remember the right log. A replacement PUT can change the angle and link that
+UUID to a different tick. After the new link succeeds, sync clears the old
+copy's detached ID while preserving its notes and detached timestamp. Deleting
+that copy during a later replay leaves the replacement alone.
+
 ### Why `board_climb_ratings` is its own table
 
 Kilter exposes ratings as a first-class resource, separate from logs, with their own UUID (`climb_rating_uuid`). The 2.10.1 package contains a `/api/v2/climb-rating/` URL, but its write contract remains unchecked. We need a stable home for both pulled and pushed rows, with surrogate keys (`kilter_id` and `aurora_id`) that are **partial-unique on NOT NULL** so a Boardsesh-originated rating can later be adopted by either backend without colliding with other not-yet-synced rows.
@@ -144,6 +157,16 @@ Kilter exposes ratings as a first-class resource, separate from logs, with their
 The conflict target on insert is the natural key `(board_type, climb_uuid, angle, user_id)`, not `kilter_id` — same reasoning as the ticks path. Kilter's per-rating payload doesn't carry `weight`, so kilter-origin rows leave that column NULL.
 
 Two timestamp invariants are easy to break by accident (issue #3524). **`created_at` comes from the upstream rating date** (`raw.created_at`, parsed by `parseKilterTimestamp`), not from the column default — without it every historical rating collapses onto the day our sync first saw it. It is deliberately absent from the `DO UPDATE` SET, so a Boardsesh-originated rating that a later sync adopts keeps its own original date rather than being re-stamped with Kilter's. **The `DO UPDATE` is change-guarded** by a row-wise `IS DISTINCT FROM` over `(rating, difficulty_grade_id, comment, kilter_id)`, comparing the existing row against the _effective_ new value (`COALESCE(EXCLUDED.…, existing)` for the COALESCE'd columns, not bare `EXCLUDED`). PowerSync redelivers a full snapshot every cycle, so without the guard the update fires for every rating on every run and `updated_at` degrades into "when the sync last ran".
+
+### Independent rating sources and moves
+
+During a log snapshot, keep the last operation per provider log UUID until the checkpoint, then apply up to 500 records per statement. With opinion writes enabled, the checkpoint holds the user lock across these batches. It checks vacated angles only after all logs have landed, so replacement ticks preserve their opinions. A failed batch rolls the checkpoint back. Memory and transaction duration grow with the number of distinct logs. A replacement PUT cancels a removal and retains the adopted log UUID. A final REMOVE never applies an intermediate move, even across batch boundaries.
+
+With opinion writes enabled, two records can supply different votes on one canonical climb and angle. `rating_kilter_id` tracks the stars and `difficulty_kilter_id` tracks the grade, even across separate flushes. Only valid, dated votes can replace a decision. Track active suppliers across every angle and account. A correction with the same supplier and date changes only the corrected fields. The live writer marks raw metadata as checked, including undated payloads, so a repeat backfill cannot reuse a prior record’s date. Missing or future dates provide no vote. The newest record owns the shared `kilter_id` link. Its `kilter_created_at` follows the link so a replacement can be compared with later snapshots without changing the original row’s `created_at`.
+
+A rating `REMOVE` or move clears only the removed supplier’s values and origins. It preserves each decision time and supplier ID for an exact replay. A native edit or withdrawal clears that field’s supplier ID, preventing an older snapshot from restoring the vote. When the shared link goes away, a surviving supplier takes it. Only losing the last link stamps `kilter_detached_at`.
+
+A log `REMOVE` can be a transient snapshot detach. It leaves opinions alone. A `PUT` that actually moves a linked log checks the old canonical climb and angle after the whole batch lands. Only an empty source loses its opinions. A skipped update or another remaining tick keeps both votes.
 
 ### Circuits → playlists
 

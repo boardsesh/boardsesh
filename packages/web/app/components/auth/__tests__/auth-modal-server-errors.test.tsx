@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 
 vi.mock('react-i18next', () => ({
@@ -25,6 +25,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('../social-login-buttons', () => ({
   default: () => null,
 }));
+vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.com' }));
 
 const mockShowMessage = vi.fn();
 vi.mock('../../providers/snackbar-provider', () => ({
@@ -63,6 +64,45 @@ describe('AuthModal — login server errors', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['login', 'register'])(
+    'ignores a late %s reply after dismissing and reopening the dialog',
+    async (intent) => {
+      const deferred = Promise.withResolvers<Response>();
+      const transport = vi.fn().mockReturnValue(deferred.promise);
+      vi.stubGlobal('fetch', transport);
+      if (intent === 'login') {
+        mockSignIn.mockReturnValueOnce(deferred.promise.then(() => ({ error: 'EmailNotVerified' })));
+      }
+      const onClose = vi.fn();
+      const { rerender } = render(<AuthModal open onClose={onClose} />);
+      if (intent === 'login') {
+        submitLogin();
+      } else {
+        submitRegister();
+      }
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledOnce();
+      rerender(<AuthModal open={false} onClose={onClose} />);
+      rerender(<AuthModal open onClose={onClose} />);
+      await act(async () => deferred.resolve(Response.json({ requiresVerification: true, emailSent: true })));
+      expect(screen.queryByText(/climber@example.com/)).toBeNull();
+      expect(screen.getByLabelText('Email')).toHaveProperty('value', '');
+      expect(transport).toHaveBeenCalledTimes(intent === 'login' ? 0 : 1);
+      mockSignIn.mockReset();
+    },
+  );
+
+  it.each([true, false])('honors registration address correction support (%s)', async (canCorrectEmail) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ requiresVerification: true, emailSent: true, canCorrectEmail })),
+    );
+    render(<AuthModal open onClose={vi.fn()} />);
+    submitRegister();
+    await screen.findByRole('status');
+    expect(!!screen.queryByRole('button', { name: 'Use a different email' })).toBe(canCorrectEmail);
+  });
+
   it('shows the invalid-credentials alert when signIn reports an auth error', async () => {
     mockSignIn.mockResolvedValueOnce({ error: 'CredentialsSignin', ok: false });
     const onClose = vi.fn();
@@ -73,6 +113,18 @@ describe('AuthModal — login server errors', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Invalid email or password/i);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps a verification redirect in the dialog even if the response code was 200', async () => {
+    const onSuccess = vi.fn();
+    mockSignIn.mockResolvedValueOnce({ url: '/auth/verify-request?error=EmailNotVerified', ok: true });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ status: 'sent' })));
+    render(<AuthModal open onClose={vi.fn()} onSuccess={onSuccess} />);
+    submitLogin();
+    expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
+    expect(onSuccess).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByDisplayValue('climber@example.com')).toBeTruthy();
   });
 
   it('shows retryable authentication failure for backend unavailability, keeping the form open', async () => {

@@ -5,7 +5,12 @@ import {
   type PasswordReply,
 } from '@boardsesh/auth-protocol';
 import { ACCOUNT_EMAIL_CANDIDATE_LIMIT } from '@boardsesh/auth-protocol/account-email';
-import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailCandidates,
+  accountEmailProof,
+  accountEmailProofsEnabled,
+  accountEmailRequired,
+} from '@boardsesh/db/queries/account-email';
 import { users } from '@boardsesh/db/schema/auth';
 import { compare } from 'bcryptjs';
 import { sql } from 'drizzle-orm';
@@ -89,6 +94,13 @@ export async function authenticatePasswordBeforeEnforcement(
     if (!selected || selected.deleted || !sameCredentialMembers(prepared.snapshot, current)) {
       return { ...base, outcome: 'invalid_credentials' };
     }
+    const proof = accountEmailProofsEnabled()
+      ? await accountEmailProof(transaction, selected.userId, selected.email)
+      : null;
+    if (proof?.requiresPasswordReset) {
+      return { ...base, outcome: 'invalid_credentials' };
+    }
+    const verified = accountEmailRequired() ? !!proof : selected.emailVerified !== null;
     const credentialProof = await issueVerifiedWebCredentialProof(transaction, selected.userId, selected.generation);
     await revalidatePreEnforcementContext(transaction, prepared.context);
     assertFresh(issuedAt);
@@ -99,9 +111,10 @@ export async function authenticatePasswordBeforeEnforcement(
       credentialProof,
       user: { id: selected.userId, email: selected.email, name: selected.name, image: selected.image },
       verification: {
+        ...(accountEmailRequired() ? { policy: 'address-v1' as const } : {}),
         userId: selected.userId,
-        required: emailVerificationEnabled,
-        verified: selected.emailVerified !== null,
+        required: accountEmailRequired() || emailVerificationEnabled,
+        verified,
       },
     };
   });

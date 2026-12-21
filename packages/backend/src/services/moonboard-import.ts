@@ -1,9 +1,20 @@
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { v5 as uuidv5 } from 'uuid';
-import { MOONBOARD_GRADES, MOONBOARD_LAYOUTS } from '@boardsesh/board-config';
+import { moonBoardGradeToDifficultyId, moonBoardLayoutIdForSetup } from './moonboard-export-scale';
+export { moonBoardGradeToDifficultyId, moonBoardLayoutIdForSetup };
 import { boardseshTicks } from '@boardsesh/db/schema';
-import { recomputeClimbStatsBulk, rowsOf, type ClimbStatsKey } from '@boardsesh/db/queries';
+import {
+  acquireUserTickMutationLock,
+  climbOpinionWritesEnabled,
+  syncImportedTickOpinions,
+  climbOpinionReadsEnabled,
+  markClimbStatsRecomputePending,
+  recomputeClimbStatsBulk,
+  resolvedAliasUuid,
+  rowsOf,
+  type ClimbStatsKey,
+} from '@boardsesh/db/queries';
 import { reconcileCommittedImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 import {
   DEFAULT_MOONBOARD_IMPORT_ANGLE,
@@ -27,7 +38,6 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 type ClassifiedMoonBoardLogRow = {
   row: MoonBoardExportLogRow;
-  /** Set for rows with a name: the key into the batched name lookup. */
   nameLookupKey?: string;
   angle: number;
   climbedAt: string;
@@ -109,42 +119,8 @@ type PendingInsertRow = {
 };
 
 const MOONBOARD_CLIMB_UUID_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
-// Moon only exports logs from its 25° and 40° boards.
 const MOONBOARD_IMPORT_ANGLES = new Set([25, 40]);
 const INSERT_BATCH_SIZE = 100;
-const GRADE_TO_DIFFICULTY_ID = new Map<string, number>(
-  MOONBOARD_GRADES.flatMap((grade) => [
-    [grade.value.toUpperCase(), grade.difficultyId],
-    [grade.label.split('/')[0].toUpperCase(), grade.difficultyId],
-  ]),
-);
-
-// Grades the MoonBoard picker no longer offers but an older export can still
-// carry; keep them importable on the shared ids the catalog importer uses.
-GRADE_TO_DIFFICULTY_ID.set('5A', 13);
-GRADE_TO_DIFFICULTY_ID.set('5B', 14);
-GRADE_TO_DIFFICULTY_ID.set('5C', 15);
-// Moon's 25° 2024 problems export their easiest grade as a bare "5"; the
-// catalogue stores those climbs at the same difficulty as 5+.
-GRADE_TO_DIFFICULTY_ID.set('5', 13);
-
-export function moonBoardGradeToDifficultyId(grade: string): number | undefined {
-  return GRADE_TO_DIFFICULTY_ID.get(grade.trim().toUpperCase());
-}
-
-function normalizeLayoutName(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-const LAYOUT_ID_BY_SETUP_NAME = new Map<string, number>(
-  Object.values(MOONBOARD_LAYOUTS).map((layout) => [normalizeLayoutName(layout.name), layout.id]),
-);
-
-/** Maps Moon's "Setup" column ("MoonBoard 2016", "MoonBoard Masters 2017") to our layout id. */
-export function moonBoardLayoutIdForSetup(setup: string): number | undefined {
-  return LAYOUT_ID_BY_SETUP_NAME.get(normalizeLayoutName(setup));
-}
-
 // Applied to both the export's names and the catalogue's, so case, padding and
 // curly-vs-straight apostrophes don't stop a match.
 function normalizeProblemName(name: string): string {
@@ -187,8 +163,7 @@ function parseMoonBoardDate(date: string): string | null {
 }
 
 function importTickUuid(userId: string, row: ResolvedMoonBoardLogRow): string {
-  // Id-based 40° rows keep the key earlier imports used, so re-importing an old
-  // export stays a no-op.
+  // Keep the original key for 40° rows.
   const climbIdentity = row.row.problemId ?? row.climbUuid;
   const keyParts: (string | number)[] = [
     'moonboard-import',
@@ -236,7 +211,7 @@ async function resolveClimbUuidById(
     )
     SELECT
       candidate_input.candidate_uuid AS "candidateUuid",
-      COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid) AS "canonicalUuid",
+      board_climbs.uuid AS "canonicalUuid",
       board_climbs.angle AS "climbAngle",
       board_climb_stats.display_difficulty AS "displayDifficulty"
     FROM candidate_input
@@ -245,7 +220,7 @@ async function resolveClimbUuidById(
      AND board_climb_aliases.alias_uuid = candidate_input.candidate_uuid
     LEFT JOIN board_climbs
       ON board_climbs.board_type = 'moonboard'
-     AND board_climbs.uuid = COALESCE(board_climb_aliases.canonical_uuid, candidate_input.candidate_uuid)
+     AND board_climbs.uuid = CASE WHEN board_climb_aliases.alias_uuid IS NULL THEN candidate_input.candidate_uuid ELSE ${resolvedAliasUuid} END
     LEFT JOIN board_climb_stats
       ON board_climb_stats.board_type = 'moonboard'
      AND board_climb_stats.climb_uuid = board_climbs.uuid
@@ -274,18 +249,11 @@ function nameLookupKey(name: string, layoutId: number | null, angle: number): st
   return `${layoutId ?? '*'}:${angle}:${normalizeProblemName(name)}`;
 }
 
-// Moon's export writes every character Windows-1252 can't hold as "?", so
-// "紙一重 -KAMI HITOE-" arrives as "??? -KAMI HITOE-" and "鏡花水月" as "????".
-// Each "?" therefore stands for exactly one character that Windows-1252 can't
-// encode (or a literal "?"), never an ordinary letter: "????" can match "鏡花水月"
-// but not "WU 2". Windows-1252 holds ASCII, U+00A0-U+00FF and these 27 extras.
+// Each '?' replaces exactly one unrepresentable character in Moon's
+// Windows-1252 export. Never match a wildcard against an ordinary letter.
 const WINDOWS_1252_EXTRA_CHARACTERS = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 const LOST_CHARACTER_PATTERN = `(\\?|[^\u0001-\u007F\u00A0-\u00FF${WINDOWS_1252_EXTRA_CHARACTERS}])`;
 
-/**
- * Anchored Postgres regex for a name with "?" placeholders, or null when it has
- * none. Every other character must match literally.
- */
 export function lossyNamePattern(normalizedName: string): string | null {
   if (!normalizedName.includes('?')) {
     return null;
@@ -313,8 +281,7 @@ async function queryNameCandidates(
     }),
     sql`, `,
   );
-  // Kept as two queries so the exact batch can hash-join on the name; a regex
-  // in the same join would force a nested loop over every row in the file.
+  // Isolate regex lookups so the exact batch can still hash-join names.
   const nameCondition =
     mode === 'exact'
       ? sql`${NORMALIZED_CLIMB_NAME_SQL} = name_input.lookup_value`
@@ -325,7 +292,7 @@ async function queryNameCandidates(
     )
     SELECT DISTINCT
       name_input.lookup_key AS "lookupKey",
-      COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid) AS "canonicalUuid",
+      COALESCE(${resolvedAliasUuid}, board_climbs.uuid) AS "canonicalUuid",
       ${NORMALIZED_CLIMB_NAME_SQL} = name_input.lookup_name AS "exactName",
       board_climbs.setter_username AS "setterUsername",
       board_climb_stats.display_difficulty AS "displayDifficulty"
@@ -340,16 +307,13 @@ async function queryNameCandidates(
      AND board_climb_aliases.alias_uuid = board_climbs.uuid
     LEFT JOIN board_climb_stats
       ON board_climb_stats.board_type = 'moonboard'
-     AND board_climb_stats.climb_uuid = COALESCE(board_climb_aliases.canonical_uuid, board_climbs.uuid)
+     AND board_climb_stats.climb_uuid = COALESCE(${resolvedAliasUuid}, board_climbs.uuid)
      AND board_climb_stats.angle = name_input.angle
+    WHERE board_climb_aliases.alias_uuid IS NULL OR ${resolvedAliasUuid} IS NOT NULL
   `);
   return rowsOf<MoonBoardNameMatchRow>(matchResult);
 }
 
-/**
- * Loads every catalogue climb that shares a row's name, at the row's angle and
- * within its layout when the export names one.
- */
 async function findNameCandidates(
   db: DrizzleDb,
   lookups: MoonBoardNameLookup[],
@@ -367,8 +331,7 @@ async function findNameCandidates(
     const candidates = candidatesByKey.get(match.lookupKey) ?? [];
     candidates.push({
       climbUuid: match.canonicalUuid,
-      // A name with "?" may be one the export mangled, so even a literal match
-      // (a catalogue climb really named "????") isn't trusted on name alone.
+      // A literal "?" can also stand for an unrepresentable character.
       exactName: match.exactName && !lossyKeys.has(match.lookupKey),
       setter: match.setterUsername,
       difficultyId: match.displayDifficulty == null ? null : Number(match.displayDifficulty),
@@ -388,10 +351,7 @@ type NameMatchStrategy = {
   accepts: (row: { setter?: string; difficultyId: number }) => ((candidate: MoonBoardNameCandidate) => boolean) | null;
 };
 
-// Most specific first. A strategy only wins when exactly one climb passes it, so
-// "12 Monkeys" set twice by the same setter still needs the grade to pick one.
-// The name-only fallback never trusts a wildcard match: without the grade,
-// "wu ??" would happily pick "WU #1".
+// Prefer unique matches and disallow name-only wildcard matches.
 const NAME_MATCH_STRATEGIES: readonly NameMatchStrategy[] = [
   {
     method: 'nameSetterGrade',
@@ -449,21 +409,14 @@ async function findExistingTickKeys(
   const climbUuids = [...new Set(rows.map((row) => row.climbUuid))];
   const climbedOnValues = [...new Set(rows.map((row) => climbedOn(row)))];
   const angleValues = [...new Set(rows.map((row) => row.angle))];
-  const climbUuidArraySql = sql.join(
-    climbUuids.map((climbUuid) => sql`${climbUuid}`),
-    sql`, `,
-  );
-  const climbedOnArraySql = sql.join(
-    climbedOnValues.map((climbedOnValue) => sql`${climbedOnValue}`),
-    sql`, `,
-  );
-  const angleArraySql = sql.join(
-    angleValues.map((angle) => sql`${angle}`),
-    sql`, `,
-  );
+  const parameters = (entries: (string | number)[]) =>
+    sql.join(
+      entries.map((entry) => sql`${entry}`),
+      sql`, `,
+    );
   const existingResult = await db.execute<ExistingTickRow>(sql`
     SELECT
-      COALESCE(board_climb_aliases.canonical_uuid, boardsesh_ticks.climb_uuid) AS "climbUuid",
+      COALESCE(${resolvedAliasUuid}, boardsesh_ticks.climb_uuid) AS "climbUuid",
       boardsesh_ticks.angle AS "angle",
       to_char(boardsesh_ticks.climbed_at::date, 'YYYY-MM-DD') AS "climbedOn"
     FROM boardsesh_ticks
@@ -472,9 +425,9 @@ async function findExistingTickKeys(
      AND board_climb_aliases.alias_uuid = boardsesh_ticks.climb_uuid
     WHERE boardsesh_ticks.user_id = ${userId}
       AND boardsesh_ticks.board_type = 'moonboard'
-      AND boardsesh_ticks.angle = ANY(ARRAY[${angleArraySql}]::integer[])
-      AND COALESCE(board_climb_aliases.canonical_uuid, boardsesh_ticks.climb_uuid) = ANY(ARRAY[${climbUuidArraySql}]::text[])
-      AND boardsesh_ticks.climbed_at::date = ANY(ARRAY[${climbedOnArraySql}]::date[])
+      AND boardsesh_ticks.angle = ANY(ARRAY[${parameters(angleValues)}]::integer[])
+      AND COALESCE(${resolvedAliasUuid}, boardsesh_ticks.climb_uuid) = ANY(ARRAY[${parameters(climbUuids)}]::text[])
+      AND boardsesh_ticks.climbed_at::date = ANY(ARRAY[${parameters(climbedOnValues)}]::date[])
   `);
 
   return new Set(
@@ -568,7 +521,7 @@ export async function importMoonBoardExportData(
       attemptCount: classifiedRow.attemptCount,
       difficulty,
       climbUuid,
-      quality: classifiedRow.status === 'attempt' ? null : row.rating,
+      quality: classifiedRow.status === 'attempt' && !climbOpinionWritesEnabled() ? null : row.rating,
     });
   }
 
@@ -625,16 +578,38 @@ export async function importMoonBoardExportData(
       continue;
     }
 
-    const insertedRows = await db
-      .insert(boardseshTicks)
-      .values(rowsToInsert.map((pendingRow) => pendingRow.insert))
-      .onConflictDoNothing()
-      .returning({
-        uuid: boardseshTicks.uuid,
-        climbUuid: boardseshTicks.climbUuid,
-        angle: boardseshTicks.angle,
-        status: boardseshTicks.status,
-      });
+    const insert = (tx: DrizzleDb) =>
+      tx
+        .insert(boardseshTicks)
+        .values(rowsToInsert.map((pendingRow) => pendingRow.insert))
+        .onConflictDoNothing()
+        .returning({
+          uuid: boardseshTicks.uuid,
+          climbUuid: boardseshTicks.climbUuid,
+          angle: boardseshTicks.angle,
+          status: boardseshTicks.status,
+        });
+
+    const insertedRows = climbOpinionWritesEnabled()
+      ? await db.transaction(async (tx) => {
+          await acquireUserTickMutationLock(tx, userId);
+          const inserted = await insert(tx);
+          const changed = await syncImportedTickOpinions(
+            tx,
+            userId,
+            'moonboard',
+            'moonboard_csv',
+            inserted.map((tick) => tick.uuid),
+          );
+          if (climbOpinionReadsEnabled()) {
+            await markClimbStatsRecomputePending(tx, changed);
+          }
+          for (const key of changed) {
+            recomputeKeys.set(`${key.climbUuid}:${key.angle}`, key);
+          }
+          return inserted;
+        })
+      : await insert(db);
 
     const uncountedInsertedIds = new Set(insertedRows.map((insertedRow) => insertedRow.uuid));
 
@@ -647,7 +622,7 @@ export async function importMoonBoardExportData(
       uncountedInsertedIds.delete(pendingRow.insert.uuid);
       insertedClimbedAts.push(pendingRow.insert.climbedAt);
       countImportedResult(result, pendingRow.source);
-      if (pendingRow.source.status !== 'attempt') {
+      if (pendingRow.source.status !== 'attempt' || climbOpinionWritesEnabled()) {
         recomputeKeys.set(`${pendingRow.source.climbUuid}:${pendingRow.source.angle}`, {
           boardType: 'moonboard',
           climbUuid: pendingRow.source.climbUuid,

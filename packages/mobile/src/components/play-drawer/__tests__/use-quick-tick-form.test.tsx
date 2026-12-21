@@ -5,12 +5,8 @@ import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry } from '@boardsesh/board-react';
 import { MIN_ATTEMPT_COUNT } from '@boardsesh/play-view';
 
-// The behavioural half of the create-tick sheet: flash-vs-send derivation, the
-// tries clamp, the climbedAt rule, the analytics events and the save-error
-// channel. These used to live in quick-tick-bar.test.tsx; they moved with the
-// logic when the form state was lifted into this hook, so QuickTickBar could
-// become the presentational field stack and LogAscentSheet could put the same
-// form's actions in ModalSheet's pinned footer.
+// The form owns status, tries, climbedAt, analytics and save errors. QuickTickBar
+// renders the fields and LogAscentSheet keeps the same form's actions pinned.
 
 const CLIMB_UUID = 'climb-1';
 const ANGLE = 40;
@@ -19,8 +15,7 @@ const boardState = vi.hoisted(() => ({
   current: null as unknown,
 }));
 
-// Grades list returned by useGrades — empty by default (matches most tests,
-// which don't exercise grade selection), overridable per-test.
+vi.mock('../../../hooks/use-climb-opinion', () => ({ useClimbOpinion: () => null }));
 const gradesState = vi.hoisted(() => ({
   current: [] as Array<{ difficultyId: number; name: string }>,
 }));
@@ -54,7 +49,10 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useGrades: () => ({ data: gradesState.current }) }));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useGrades: () => ({ data: gradesState.current }),
+  useClimb: () => ({}),
+}));
 // Partial mock: keep the real exports (BOULDER_GRADES et al., pulled in
 // transitively via climbed-at.ts → @boardsesh/profile-stats) and override only
 // the board-name normaliser.
@@ -118,11 +116,9 @@ vi.mock('../../../lib/haptics', () => ({ hapticSuccess: vi.fn(), hapticError: vi
 // plus a populated `logbookByClimbAngle` Map (the correct O(1) index).
 vi.mock('@boardsesh/board-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@boardsesh/board-react')>();
-  // The hook reads `getLogbook` from the stable actions context and the
-  // `logbookByClimbAngle` index from the volatile logbook context. The fixture
-  // object carries both fields, so both hooks resolve to it.
   return {
     ...actual,
+    useEffectiveClimbStats: (...args: unknown[]) => args[4],
     useOptionalBoardActions: () => boardState.current,
     useOptionalBoardLogbook: () => boardState.current,
     useSaveTick: () => ({ mutateAsync: saveMock.mutateAsync, isPending: false }),
@@ -404,7 +400,7 @@ describe('useQuickTickForm grade value on Tick Logged', () => {
 });
 
 describe('useQuickTickForm first ascent of a spray climb (#5971)', () => {
-  const FIRST_ASCENT = { boardName: 'spray', baseAscensionistCount: 0, consensusGradeName: 'V5' } as const;
+  const FIRST_ASCENT = { boardName: 'spray', baseAscensionistCount: 0, consensusGradeName: '' } as const;
 
   it('needs a grade for a send, and saves once one is picked', () => {
     boardState.current = null;
@@ -435,11 +431,12 @@ describe('useQuickTickForm first ascent of a spray climb (#5971)', () => {
     expect(saveMock.mutateAsync.mock.calls[0][0]).toMatchObject({ status: 'attempt', difficulty: null });
   });
 
-  it('is not a first ascent once somebody has sent it, nor on another board', () => {
+  it('allows a send without a grade when already graded, sent or on another board', () => {
     boardState.current = null;
     gradesState.current = [{ difficultyId: 5, name: 'V5' }];
     for (const overrides of [
       { boardName: 'spray', baseAscensionistCount: 1, consensusGradeName: 'V5' },
+      { boardName: 'spray', baseAscensionistCount: 0, consensusGradeName: 'V5' },
       { boardName: 'kilter', baseAscensionistCount: 0, consensusGradeName: 'V5' },
     ]) {
       const { getByTestId, unmount } = renderForm(overrides);
@@ -502,13 +499,12 @@ describe('useQuickTickForm angle', () => {
     expect(saveLabel(container)).toBe('playView.tickBar.flashSaveLabel');
   });
 
-  it('is not a first ascent at another angle: the zero send count is the opening angle\u2019s', () => {
+  it('requires a grade offline when another angle has neither stats nor a grade', () => {
     boardState.current = null;
-    const { getByTestId } = renderForm({ boardName: 'spray', baseAscensionistCount: 0 });
-    expect(getByTestId('first-ascent').textContent).toBe('true');
-
-    fireEvent.click(getByTestId('angle-45'));
+    const { getByTestId } = renderForm({ boardName: 'spray', baseAscensionistCount: 1, consensusGradeName: 'V6' });
     expect(getByTestId('first-ascent').textContent).toBe('false');
+    fireEvent.click(getByTestId('angle-45'));
+    expect(getByTestId('save-blocked').textContent).toBe('true');
   });
 
   it('goes back to the opening angle when the next climb loads', () => {

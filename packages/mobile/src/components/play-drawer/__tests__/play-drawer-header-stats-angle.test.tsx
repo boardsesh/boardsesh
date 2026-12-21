@@ -80,7 +80,7 @@ vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => createE
 vi.mock('../../DraftChip', () => ({ DraftChip: () => createElement('i', { 'data-chip': 'draft' }) }));
 vi.mock('../../ProjectChip', () => ({ ProjectChip: () => createElement('i', { 'data-chip': 'project' }) }));
 
-import { PlayDrawerHeader } from '../PlayDrawerHeader';
+import { PlayDrawerHeader } from '../PlayDrawerHeaderView';
 
 const baseProps = {
   name: 'Hueco Madness',

@@ -10,6 +10,11 @@ export const emailSchema = z
     'Recipient is unavailable.',
   );
 
+/** Registration must accept only mailboxes that can receive and resend a link. */
+export function canVerifyAccountEmail(address: string): boolean {
+  return address.length <= 320 && emailSchema.safeParse(address).success;
+}
+
 /**
  * Inline style values for HTML emails. These were lifted verbatim from the web
  * design tokens (`themeTokens`) when this code moved into the shared package, so

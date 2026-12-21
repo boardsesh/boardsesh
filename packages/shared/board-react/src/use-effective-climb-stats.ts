@@ -625,6 +625,7 @@ async function refreshRetainedClimbStats(adapter: BoardAdapter, boardType: strin
 }
 
 export type EffectiveClimbStats = {
+  hasCanonical: boolean;
   ascensionistCount: number;
   qualityAverage: string | null;
   difficulty: string | null;
@@ -680,16 +681,8 @@ export function useEffectiveClimbStats(
   const canonical = snapshot.canonical;
   const canonicalCount = canonical?.ascensionistCount ?? 0;
   const baseCount = base.ascensionistCount ?? 0;
-  const resolveQualityAverage = () => {
-    if (canonical) {
-      if (canonical.qualityAverage == null) {
-        return null;
-      }
-      return String(canonical.qualityAverage);
-    }
-    return base.qualityAverage ?? null;
-  };
   return {
+    hasCanonical: canonical != null,
     // The list/search base is only bootstrap data. Once a revision-gated
     // canonical row exists it is authoritative even when the count decreased
     // to zero; only an outstanding mutation floor may temporarily exceed it.
@@ -698,7 +691,7 @@ export function useEffectiveClimbStats(
       : Math.max(baseCount, snapshot.optimisticFloor ?? baseCount),
     // Once a canonical object exists, its nulls are authoritative removals.
     // Falling back field-by-field would resurrect a stale list/search value.
-    qualityAverage: resolveQualityAverage(),
+    qualityAverage: canonical ? (canonical.qualityAverage?.toString() ?? null) : (base.qualityAverage ?? null),
     difficulty: canonical ? canonical.difficulty : (base.difficulty ?? null),
   };
 }

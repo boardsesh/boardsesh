@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { NextRequest } from 'next/server';
 import { POST } from '../route';
 
@@ -71,6 +71,10 @@ function createRequest(body: Record<string, unknown>, expectedViewer: string | n
 }
 
 describe('POST /api/internal/set-password', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetClientIp.mockReturnValue('127.0.0.1');
@@ -81,6 +85,27 @@ describe('POST /api/internal/set-password', () => {
     mockSelect.mockReturnValue({ from: mockFrom });
     mockFrom.mockReturnValue({ where: mockWhere });
     mockWhere.mockReturnValue({ limit: mockLimit });
+  });
+
+  it.each(['legacy', 'backend-staging'])('blocks session-only password setup before any %s write', async (mode) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.stubEnv('CURRENT_STORE_SET_PASSWORD_MODE', mode);
+    vi.stubEnv('CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE', 'required');
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-1' } });
+    const response = await POST(
+      createRequest({
+        password: 'testpass123',
+        confirmPassword: 'testpass123',
+        expectedUserId: 'user-1',
+        expectedAuthSessionId: 'pending-login-identity',
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'email_confirmation_required' });
+    expect(mockBcryptHash).not.toHaveBeenCalled();
+    expect(mockSelect).not.toHaveBeenCalled();
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
 
   it('returns 401 when not authenticated', async () => {

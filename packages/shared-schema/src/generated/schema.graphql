@@ -1698,6 +1698,27 @@ input RemoveFavoriteInput {
   angle: Int
 }
 
+extend type Query {
+  "The signed-in climber's current votes. Null when the feature is off."
+  getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
+  "Whether the signed-in climber should use synced opinions, even when the current page is empty."
+  climbOpinionReadsEnabled: Boolean!
+  "Pull the signed-in climber's current votes, including withdrawn fields."
+  syncClimbOpinions(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
+}
+
+type ClimbOpinion {
+  boardType: String!
+  climbUuid: String!
+  angle: Int!
+  quality: Int
+  difficulty: Int
+  ratingUpdatedAt: String
+  difficultyUpdatedAt: String
+  "Server row revision in UTC, including provider removals and relinks."
+  updatedAt: String
+}
+
 type TickBoardOption {
   uuid: ID!
   name: String!
@@ -1733,6 +1754,8 @@ enum TickStatus {
 A recorded climb attempt or completion.
 """
 type Tick {
+  "Live votes, available only on the signed-in climber’s own ticks query."
+  currentOpinion: ClimbOpinion
   "Unique identifier for this tick"
   uuid: ID!
   "User who recorded this tick"
@@ -1816,6 +1839,13 @@ input TickReportingTimeInput {
 }
 
 input SaveTickInput {
+  "True to set or explicitly clear the star vote, false to keep it."
+  qualityEdited: Boolean
+  "True to set or explicitly clear the grade vote, false to keep it."
+  difficultyEdited: Boolean
+  "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+  opinionAt: String
+  qualityOpinionAt: String
   privacy: PrivacyPublicationInput
   "Optional client-generated UUID for offline idempotent replay"
   uuid: ID
@@ -1865,6 +1895,15 @@ Input for updating an existing tick.
 All fields are optional — only provided fields are updated.
 """
 input UpdateTickInput {
+  "Angle where the opinion was made. Reject a stale vote if the tick has since moved."
+  opinionAngle: Int
+  "True to set or explicitly clear the star vote, false to keep it."
+  qualityEdited: Boolean
+  "True to set or explicitly clear the grade vote, false to keep it."
+  difficultyEdited: Boolean
+  "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+  opinionAt: String
+  qualityOpinionAt: String
   privacy: PrivacyPublicationInput
   "Omit to preserve attribution; null clears it; a UUID selects a compatible physical board."
   boardUuid: String
@@ -16415,4 +16454,99 @@ extend type Subscription {
   boardComp(boardUuid: ID!): CompLiveSnapshot
   "The staff snapshot of one comp, every name included. Hosts and judges only; null for anyone else."
   compLive(compUuid: ID!): CompLiveSnapshot
+}
+
+"One list a gym's staff picked for climbers new to the gym, tied to the gym board a tap binds."
+type GymPick {
+  "0-based place in the gym's order, counted over the picks this viewer receives."
+  position: Int!
+  "The gym board a tap on this pick binds."
+  board: UserBoard!
+  playlist: Playlist!
+  """
+  How many of the list's climbs light on this board: the same check as when it
+  was picked. Staff only (gym edit access); null for everyone else, who rely on
+  the check made when the pick was saved.
+  """
+  fitCount: Int
+  """
+  The one angle the fitting climbs share. Null when they are at more than one
+  angle, or none fit, and always null for a viewer who is not staff.
+  """
+  angle: Int
+  """
+  Whether a signed-out climber could open the list and see the board. Climbers
+  only ever receive picks where this is true; staff also get the others, to
+  show them as "Private now".
+  """
+  isVisibleToClimbers: Boolean!
+  """
+  Whether this viewer is new enough to the gym to get its picks, the same for
+  every pick of the gym: true signed out, and for a climber with ticks on the
+  gym's boards on fewer than 3 days. Climbers only ever receive picks where this
+  is true; staff get every pick with their own value, to mark "Only climbers new
+  to this gym see this".
+  """
+  shownToViewer: Boolean!
+}
+
+"A public list staff could pick for one board, with how much of it fits."
+type GymPickOption {
+  playlist: Playlist!
+  "How many of its climbs light on the board. 0 means it cannot be picked for that board."
+  fitCount: Int!
+  "The one angle the fitting climbs share. Null when mixed or none fit."
+  angle: Int
+}
+
+type GymPickOptionPage {
+  options: [GymPickOption!]!
+  "Pass back as cursor for the next page. Null on the last page."
+  nextCursor: String
+}
+
+input GymPickOptionsInput {
+  gymUuid: ID!
+  "The gym board the list is for."
+  boardUuid: ID!
+  "Matches the list name, case ignored."
+  search: String
+  cursor: String
+}
+
+input GymPickInput {
+  boardUuid: ID!
+  playlistUuid: ID!
+}
+
+input SetGymPicksInput {
+  gymUuid: ID!
+  "The whole ordered list. It replaces what the gym had; an empty list removes every pick."
+  picks: [GymPickInput!]!
+}
+
+extend type Query {
+  """
+  A gym's picks in order. Open to everyone, signed out included. Climbers get
+  only picks whose board they can see at the gym, whose list is public and
+  visible to them, and that are meant for them (shownToViewer). Staff also get
+  the others. Empty for a missing gym or one the viewer cannot see.
+  """
+  gymPicks(gymUuid: ID!): [GymPick!]!
+  """
+  Public lists for one gym board, newest first, each with its fit count.
+  Staff only, behind the gym-picks flag.
+  """
+  gymPickOptions(input: GymPickOptionsInput!): GymPickOptionPage!
+}
+
+extend type Mutation {
+  """
+  Replace a gym's picks with this ordered list and return them as staff see
+  them. Staff only, behind the gym-picks flag. At most 50 per gym. A newly
+  added list must be public to a signed-out climber, match the
+  board, and have at least one climb that lights on it; a list already picked
+  stays even if it is private now.
+  """
+  setGymPicks(input: SetGymPicksInput!): [GymPick!]!
 }

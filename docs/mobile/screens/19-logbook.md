@@ -80,7 +80,7 @@ User-initiated export is a separate settings task documented in
 - `userLoggedSetters` / `GET_USER_LOGGED_SETTERS` -- Setters of the climbs in a user's logbook, most-logged first (`setterUsername`, `tickCount`), for the setter filter. Scoped by `boardTypes` / `layoutIds`, optional case-insensitive `search`, `limit` 1-200 (default 50). Same visibility as the feed, and each `tickCount` equals the feed's `totalCount` for that setter. Public.
 - `saveTick` -- Creates a new tick/ascent.
 - `updateTick` / `useUpdateTick` -- Updates an existing tick (quality, grade, attempts, comment).
-- `deleteTick` / `DELETE_TICK` -- Deletes a tick.
+- `deleteTick` / `DELETE_TICK` -- Deletes a tick in Boardsesh. The app explains [what stays in the original board app](../../data/ascents-and-attempts.md#deleting-an-entry-from-a-connected-board) for connected board types.
 - `attachBetaLink` -- Attaches a beta video URL to a tick.
 - `followingClimbAscents` / `GET_FOLLOWING_CLIMB_ASCENTS` -- The 100 newest logs from followed users on a specific climb, plus `hasMore` and a `summary` of climber and sender counts (overall and per angle) that covers all of them. Signed-in only, 120 requests a minute.
 - `climbLogs` / `GET_CLIMB_LOGS` -- Everyone's logs on a specific climb, newest first, 1 to 50 per page with a keyset cursor. Optional filters: angle, notes only, sends only, one row per climber, and (signed in) leaving out your own logs and the people you follow. Public, 60 requests a minute.

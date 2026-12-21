@@ -94,7 +94,10 @@ export async function handleCurrentStorePasswordLogin(
     requestId: command.requestId,
     outcome: 'error',
   } as const;
-  const policy = { emailVerificationEnabled: process.env.EMAIL_VERIFICATION_ENABLED === 'true' };
+  const policy = {
+    emailVerificationEnabled:
+      process.env.ACCOUNT_EMAIL_VERIFICATION === 'required' || process.env.EMAIL_VERIFICATION_ENABLED === 'true',
+  };
   const deadline = performance.now() + PASSWORD_LOGIN_COMMAND_MS;
   const execute = async () => {
     let attempt: PasswordLoginAttempt | undefined;

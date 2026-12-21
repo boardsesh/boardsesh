@@ -288,26 +288,19 @@ describe('Expo web credentials auth', () => {
     await expect(getAuthToken()).resolves.toBe('restored-user-jwe');
   });
 
-  it('keeps verification-required registration distinct from an authenticated result', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ requiresVerification: true, emailSent: true }));
-
+  it.each([
+    [true, true],
+    [true, false],
+    [true, undefined],
+    [false, undefined],
+  ])('keeps signup anonymous with delivery %s and correction %s', async (emailSent, canCorrectEmail) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ requiresVerification: true, emailSent, canCorrectEmail }));
     await expect(registerWithCredentials('climber@example.com', 'password', 'Climber')).resolves.toEqual({
       success: true,
       authenticated: false,
       requiresVerification: true,
-      emailSent: true,
-    });
-    await expect(getAuthToken()).resolves.toBeNull();
-  });
-
-  it('preserves a failed verification-email delivery on a successful registration', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ requiresVerification: true, emailSent: false }));
-
-    await expect(registerWithCredentials('climber@example.com', 'password', 'Climber')).resolves.toEqual({
-      success: true,
-      authenticated: false,
-      requiresVerification: true,
-      emailSent: false,
+      emailSent,
+      canCorrectEmail: canCorrectEmail === true,
     });
     await expect(getAuthToken()).resolves.toBeNull();
   });
