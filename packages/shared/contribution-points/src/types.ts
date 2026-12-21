@@ -12,8 +12,12 @@ import type { ContributionCategory, ContributionKind, ContributionSourceType } f
 /** `content_privacy.audience` for a tick or a beta row. A row with no privacy row reads as `public`. */
 export type ContentAudience = 'public' | 'followers' | 'only_me';
 
-/** `boardsesh_ticks.origin`. Only `native` ticks earn; other sends only block first sends. */
-export type TickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import';
+/**
+ * `boardsesh_ticks.origin`. Only `native` ticks earn; other sends only block
+ * first sends. That includes `comp`, the ticks the comp logbook writer files
+ * from a judge's scoring: they block first sends but earn nothing here.
+ */
+export type TickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import' | 'comp';
 
 export type TickStatus = 'flash' | 'send' | 'attempt';
 
