@@ -1378,6 +1378,7 @@
   "ascents": {
     "deleteTitle": "Eliminar encadene",
     "deleteDescription": "¿Seguro? No se puede deshacer.",
+    "deleteConfirmBoardApp": "Esto elimina el registro de Boardsesh. Si también lo tienes en {{boardName}}, seguirá allí.",
     "statusFlash": "flash",
     "statusSend": "encadene",
     "statusAttempt": "intento",

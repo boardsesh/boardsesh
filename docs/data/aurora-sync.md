@@ -138,6 +138,12 @@ playlists on its own `json-import-…` ids. Kilter follows the same rule; see
 
 ### Logbook writes (`ascents`/`bids`): timezone, claim, soft-delete
 
+Live ascents and bids skip [entries deleted in Boardsesh](ascents-and-attempts.md#deleting-an-entry-from-a-connected-board)
+before matching by ID or claiming a local entry. These IDs count as handled
+for quarantine cleanup and cursor advancement. Upstream tombstones still
+run first. Unlinking allows the IDs again when Aurora next sends them.
+An incremental pull may have no reason to send an old entry again.
+
 Both pull implementations (the daemon `packages/aurora-sync/src/sync/user-sync.ts`
 and the web cron `packages/web/app/lib/data-sync/aurora/user-sync.ts`) route
 `ascents`/`bids` through the shared `applyAuroraAscents` / `applyAuroraBids`

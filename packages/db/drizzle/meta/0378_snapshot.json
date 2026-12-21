@@ -1,6 +1,6 @@
 {
-  "id": "21c0371b-9e9b-4dda-8d9a-10650e7c459d",
-  "prevId": "7fba16d5-c732-4757-8d87-89eda0b5c0c3",
+  "id": "d80c59fd-a9fa-4ac6-8855-c8da402bf88a",
+  "prevId": "4cc30cdc-6abb-48e3-97df-2a91e8080f8e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14431,6 +14431,12 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
+        },
+        "kilter_detached_id": {
+          "name": "kilter_detached_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -16048,6 +16054,75 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_deleted_upstream_ticks": {
+      "name": "user_deleted_upstream_ticks",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "board_type": {
+          "name": "board_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upstream_source": {
+          "name": "upstream_source",
+          "type": "upstream_tick_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "upstream_id": {
+          "name": "upstream_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "user_deleted_upstream_ticks_user_id_users_id_fk": {
+          "name": "user_deleted_upstream_ticks_user_id_users_id_fk",
+          "tableFrom": "user_deleted_upstream_ticks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "user_deleted_upstream_ticks_pk": {
+          "name": "user_deleted_upstream_ticks_pk",
+          "columns": [
+            "user_id",
+            "board_type",
+            "upstream_source",
+            "upstream_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -29914,159 +29989,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.comp_logbook_ticks": {
-      "name": "comp_logbook_ticks",
-      "schema": "",
-      "columns": {
-        "tick_uuid": {
-          "name": "tick_uuid",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entrant_id": {
-          "name": "entrant_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rung_id": {
-          "name": "rung_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_stamp": {
-          "name": "content_stamp",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "comp_logbook_ticks_entrant_rung_idx": {
-          "name": "comp_logbook_ticks_entrant_rung_idx",
-          "columns": [
-            {
-              "expression": "entrant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "rung_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "comp_logbook_ticks_user_idx": {
-          "name": "comp_logbook_ticks_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "comp_logbook_ticks_entrant_id_comp_entrants_id_fk": {
-          "name": "comp_logbook_ticks_entrant_id_comp_entrants_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "comp_entrants",
-          "columnsFrom": [
-            "entrant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_rung_id_comp_rungs_id_fk": {
-          "name": "comp_logbook_ticks_rung_id_comp_rungs_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "comp_rungs",
-          "columnsFrom": [
-            "rung_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_user_id_users_id_fk": {
-          "name": "comp_logbook_ticks_user_id_users_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_recorded_by_users_id_fk": {
-          "name": "comp_logbook_ticks_recorded_by_users_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.comp_rungs": {
       "name": "comp_rungs",
       "schema": "",
@@ -30754,8 +30676,7 @@
         "aurora_pull",
         "kilter_pull",
         "json_import",
-        "moonboard_import",
-        "comp"
+        "moonboard_import"
       ]
     },
     "public.tick_status": {
@@ -30773,6 +30694,14 @@
       "values": [
         "kilter",
         "aurora"
+      ]
+    },
+    "public.upstream_tick_source": {
+      "name": "upstream_tick_source",
+      "schema": "public",
+      "values": [
+        "aurora",
+        "kilter"
       ]
     },
     "public.hold_type": {
