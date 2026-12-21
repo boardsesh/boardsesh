@@ -41,6 +41,8 @@ export function compNeedsLiveStream(upcoming: BoardUpcomingComp | null, nowMs: n
  * `serverNow()` reads the server's clock once a snapshot has arrived, else the
  * phone's. `settled` is true once both reads have answered (or failed, or are
  * parked offline), so a caller can tell "no comp" from "not known yet".
+ * `fresh` is true while the snapshot is one this watch's stream received since
+ * it last (re)subscribed (`useBoardComp`), never a copy from before a drop.
  * Everything is off while `enabled` (the `gym-comps` flag) is false.
  *
  * `boardUpcomingComp` never answers with a finished comp, so once the board's
@@ -56,13 +58,14 @@ export function useBoardCompWatch(boardUuid: string | null | undefined, options:
   // Day-level precision: a render's clock is plenty to decide whether to stream.
   const streaming =
     options.enabled && Boolean(boardUuid) && (compNeedsLiveStream(upcoming, nowMs()) || cachedPhase === 'finished');
-  const { snapshot, serverNow, isLoading } = useBoardComp(boardUuid, { enabled: streaming });
+  const { snapshot, serverNow, isLoading, fresh: streamFresh } = useBoardComp(boardUuid, { enabled: streaming });
   // A disabled query still hands back its cached copy; once the stream is shut
   // that copy can be hours old, so it is never read as the board's state.
   const liveSnapshot = streaming ? snapshot : null;
   const settled = upcomingSettled && (!streaming || !isLoading);
+  const fresh = streaming && streamFresh;
   return useMemo(
-    () => ({ upcoming, snapshot: liveSnapshot, serverNow, settled }),
-    [upcoming, liveSnapshot, serverNow, settled],
+    () => ({ upcoming, snapshot: liveSnapshot, serverNow, settled, fresh }),
+    [upcoming, liveSnapshot, serverNow, settled, fresh],
   );
 }

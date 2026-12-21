@@ -130,6 +130,40 @@ describe('useBoardComp', () => {
     expect(result.current.snapshot?.revision).toBe(1);
   });
 
+  it('is fresh only once its own stream answers, and stale again when the stream reopens', async () => {
+    requestMock.mockResolvedValue({ boardComp: snapshot(2, 5) });
+    const { queryClient, wrapper } = createWrapper();
+    // A copy another screen cached hours ago is not this stream's answer.
+    queryClient.setQueryData(['boardComp', 'board-1'], { snapshot: snapshot(1, 1), serverClockOffsetMs: 0 });
+    const { result } = renderHook(() => useBoardComp('board-1', { enabled: true }), { wrapper });
+    await waitFor(() => expect(result.current.snapshot?.revision).toBe(2));
+    expect(result.current.fresh).toBe(false);
+
+    act(() => streams.opened[0].onSnapshot(snapshot(3, 0), Date.now()));
+    expect(result.current.fresh).toBe(true);
+    act(() => streams.opened[0].onStale?.());
+    expect(result.current.fresh).toBe(false);
+    expect(result.current.snapshot?.revision).toBe(3);
+    act(() => streams.opened[0].onGone());
+    expect(result.current.fresh).toBe(true);
+  });
+
+  it('forgets freshness when the stream closes and reopens', () => {
+    requestMock.mockResolvedValue({ boardComp: null });
+    const { wrapper } = createWrapper();
+    const { result, rerender } = renderHook(({ enabled }) => useBoardComp('board-1', { enabled }), {
+      wrapper,
+      initialProps: { enabled: true },
+    });
+    act(() => streams.opened[0].onSnapshot(snapshot(3, 0), Date.now()));
+    expect(result.current.fresh).toBe(true);
+    rerender({ enabled: false });
+    expect(result.current.fresh).toBe(false);
+    rerender({ enabled: true });
+    expect(streams.opened).toHaveLength(2);
+    expect(result.current.fresh).toBe(false);
+  });
+
   it('opens nothing while the flag is off and closes the stream on unmount', () => {
     const { wrapper } = createWrapper();
     const off = renderHook(() => useBoardComp('board-1', { enabled: false }), { wrapper });

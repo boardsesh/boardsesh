@@ -42,7 +42,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { configKey, getQueueBoardKey, isClimbOnReachableBoard } from '@boardsesh/queue';
 import type { ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue';
-import { boardSupportsMirroring } from '@boardsesh/play-view';
+import { boardSupportsMirroring, type ActiveSubDrawer, type TrackLabelModel } from '@boardsesh/play-view';
 import { BoardPresenceClientContext } from '@boardsesh/board-presence-react';
 import {
   formatBoardKindLabel,
@@ -57,7 +57,6 @@ import {
 } from '../../lib/boards/gym-board-for-climb';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
 import { useCrewGymBoardHeld } from '../../lib/boards/use-crew-gym-board-held';
-import type { ActiveSubDrawer, TrackLabelModel } from '@boardsesh/play-view';
 import {
   SHARED_EVENTS,
   wallControlPreviewReason,
@@ -248,6 +247,7 @@ import {
 } from './wall-control';
 import { useWallControl, type DriveStartOutcome } from './use-wall-control';
 import { useCompWallControl } from './use-comp-wall-control';
+import { holdBoardForComp } from '../../lib/comps/comp-board-hold';
 import { useDriveLightingMode, useDriveModePhase, useDrivingStoppedForLink } from './drive-mode-store';
 import { startDrive, startKeepLighting } from './drive-runner';
 import { formatCrewPutUp, useCrewPutUp } from './crew-put-up-store';
@@ -1007,13 +1007,13 @@ export function PlayCore({
     canRelay: canRelayToHolder,
   });
   // A spray wall's connect is taking the wall: no radio and no picker, and the
-  // auto-sender's first send on the hold lights the climb.
+  // auto-sender's first send on the hold lights the climb. A comp's hold stops it.
   const connectLightbulb = useCallback<LightbulbControl['connect']>(
     (surface, climb) => {
       if (!sprayLedWall) {
         return connectRadio(surface, climb);
       }
-      if (lightbulbPressAction !== 'connect') {
+      if (lightbulbPressAction !== 'connect' || holdBoardForComp()) {
         return Promise.resolve(false);
       }
       bluetooth?.takeVirtualWall();

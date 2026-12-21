@@ -14,8 +14,13 @@ import { requestCompSheet } from './comp-sheet-store';
 // board with `useCompBoardHold(boardUuid)` and the runtime adds a watcher.
 // With no runtime mounted (the flag off, a test), nothing is ever held.
 
-/** One board's answer. `settled` is false while what decides it is still loading. */
-export type CompBoardHoldEntry = { gate: CompWallGate | null; settled: boolean };
+/**
+ * One board's answer. `settled` is false while what decides it is still
+ * loading. `fresh` is true while the snapshot behind it is one the runtime's
+ * own stream received since it last (re)subscribed: a copy from before a
+ * dropped socket may be hours old.
+ */
+export type CompBoardHoldEntry = { gate: CompWallGate | null; settled: boolean; fresh: boolean };
 
 /** How long Put on {board} waits for the board it moved to before it connects anyway. */
 export const COMP_BOARD_HOLD_WAIT_MS = 3000;
@@ -82,7 +87,12 @@ export function setCompBoardHoldContext(next: { flagEnabled: boolean; activeBoar
 /** Runtime only: one board's answer. Keeps the stored object when nothing changed, so readers don't re-render. */
 export function publishCompBoardHold(boardUuid: string, entry: CompBoardHoldEntry): void {
   const current = entries.get(boardUuid);
-  if (current && current.settled === entry.settled && sameGate(current.gate, entry.gate)) {
+  if (
+    current &&
+    current.settled === entry.settled &&
+    current.fresh === entry.fresh &&
+    sameGate(current.gate, entry.gate)
+  ) {
     return;
   }
   entries.set(boardUuid, entry);
@@ -138,6 +148,27 @@ export function useCompBoardHold(boardUuid?: string | null): CompWallGate | null
   const target = boardUuid === undefined ? null : boardUuid;
   useEffect(() => (target === null ? undefined : addInterest(target)), [target]);
   const read = useCallback(() => getCompBoardHold(boardUuid), [boardUuid]);
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+/**
+ * The comp whose hold should take a link away from this phone on `boardUuid`,
+ * or null. Stricter than `getCompBoardHold`, because letting go of a link
+ * interrupts a climber mid-session: only a settled answer resting on a fresh
+ * snapshot counts. Never the active board by default: the caller names the
+ * board the link belongs to.
+ */
+export function getCompBoardRelease(boardUuid: string | null): CompWallGate | null {
+  if (!flagEnabled || boardUuid === null) {
+    return null;
+  }
+  const entry = entries.get(boardUuid);
+  return entry?.settled && entry.fresh ? entry.gate : null;
+}
+
+/** `getCompBoardRelease`, kept current. Watches nothing: the board must already be watched. */
+export function useCompBoardRelease(boardUuid: string | null): CompWallGate | null {
+  const read = useCallback(() => getCompBoardRelease(boardUuid), [boardUuid]);
   return useSyncExternalStore(subscribe, read, read);
 }
 

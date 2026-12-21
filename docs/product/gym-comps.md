@@ -95,7 +95,7 @@ One answer per board. `CompBoardHoldRuntime` (mounted inside the Bluetooth provi
 | Path | What a held climber gets |
 | --- | --- |
 | Wall button in the player and its bar | "Comp on this board"; a tap opens the sheet (`withCompWallControl`) |
-| Bulb in the toolbar, the Climbs header, the app bar, the board control indicator and the first-connect card | Connect, take a wall with no lights and relay open the sheet (`useLightbulbControl`) |
+| Bulb in the toolbar, the Climbs header, the app bar, the board control indicator and the first-connect card | Connect, take a wall with no lights and relay open the sheet (`useLightbulbControl`; a spray wall's bulb in `PlayCore`) |
 | Put on {board} (`move_to_board`) | The board moves; before connecting, the phone waits up to 3 s for the new board's answer (`holdBoardForCompOnArrival`) |
 | Create climb's light-up | Connect and take a wall open the sheet (`useAuthoringWallControl`) |
 | Swipe to drive | The swipe does nothing and opens the sheet (`drive-runner.ts`) |
@@ -103,10 +103,14 @@ One answer per board. `CompBoardHoldRuntime` (mounted inside the Bluetooth provi
 | iPad wall display: Connect, Take the wall, the empty state | Open the sheet |
 | A link or wall this phone already holds (auto-send on a climb change, a reconnect) | `CompBoardHoldRelease` lets go of the link and the wall once, and opens the sheet once |
 
+Letting go cuts a climber off mid-session, so the release asks more than the paths do (`getCompBoardRelease`). The answer must be settled, the snapshot behind it must be one the runtime's own stream received since it last (re)subscribed (a socket drop or a stream retry makes it stale until the server answers again), and it must be about the board the link belongs to: the active board when the link came up. In the render between a board switch and the provider tearing the old link down, the link is still the old board's.
+
+It cannot ping-pong. The app never brings a link back by itself: after a deliberate disconnect, a return to the foreground adopts only a link the iOS Live Activity bulb made, a dropped link is not retried, and the serial and switch-board reconnects run only from a press that asks the store first. Each link someone does bring back is let go once.
+
 Never held:
 
 - the comp's staff (judges, hosts), read from the viewer's role on the gym's comp list. While that read is loading, parked offline or failed, the viewer counts as staff;
-- the comp's lighting device, the phone the host marks (slice 6, `useLightingCompUuid`);
+- the comp's lighting device: the phone a host marked with "This phone lights the board" for this comp (`useLightingCompUuid`, per account), even when the role read says that account is not staff. Its follower connects and drives on its own, and nothing here stops it;
 - a phone that is offline: the snapshot it has may be stale, so the rule fails open;
 - every flag-off phone;
 - the let-go actions (disconnect, release a wall, stop driving) and Switch board, which light nothing.
@@ -116,7 +120,7 @@ A board the phone cannot answer for in 3 seconds is not held. The sheet says wha
 What the rule cannot stop:
 
 - Other apps and older Boardsesh builds can still connect and light the board. Nothing on the board enforces the rule.
-- The iOS lock-screen Reconnect button connects in Swift before JS runs. The release then lets go of the link once JS sees it, but the board can light once.
+- The iOS lock-screen Reconnect button connects in Swift before JS runs. A hang-up keeps that pairing for 10 minutes, so each tap can light the board once before the release lets go of it. Forgetting the pairing on a comp release needs a change in the Bluetooth code (`lib/ble`), which this slice does not make.
 
 ### The lead-up
 

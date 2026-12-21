@@ -16,6 +16,7 @@ const reads = vi.hoisted(() => ({
   upcomingSettled: true,
   snapshot: null as unknown,
   streamLoading: false,
+  streamFresh: true,
   streamEnabled: [] as boolean[],
 }));
 
@@ -25,7 +26,12 @@ vi.mock('../use-board-upcoming-comp', () => ({
 vi.mock('../use-comp-snapshots', () => ({
   useBoardComp: (_board: string | null | undefined, options: { enabled: boolean }) => {
     reads.streamEnabled.push(options.enabled);
-    return { snapshot: reads.snapshot, serverNow: () => 0, isLoading: options.enabled && reads.streamLoading };
+    return {
+      snapshot: reads.snapshot,
+      serverNow: () => 0,
+      isLoading: options.enabled && reads.streamLoading,
+      fresh: options.enabled && reads.streamFresh,
+    };
   },
 }));
 
@@ -47,6 +53,7 @@ beforeEach(() => {
   reads.upcomingSettled = true;
   reads.snapshot = null;
   reads.streamLoading = false;
+  reads.streamFresh = true;
   reads.streamEnabled = [];
 });
 
@@ -78,6 +85,18 @@ describe('useBoardCompWatch', () => {
     const result = watch({ snapshot: STORY_COMP_LIVE, serverClockOffsetMs: 0 });
     expect(reads.streamEnabled.at(-1)).toBe(false);
     expect(result.snapshot).toBeNull();
+  });
+
+  it('is fresh only while its own stream has answered since it last reopened', () => {
+    reads.upcoming = storyUpcomingComp('2027-01-16T18:00:00.000Z', 'live');
+    reads.snapshot = STORY_COMP_LIVE;
+    expect(watch().fresh).toBe(true);
+    reads.streamFresh = false;
+    expect(watch()).toMatchObject({ snapshot: STORY_COMP_LIVE, fresh: false });
+  });
+
+  it('is never fresh with no stream open', () => {
+    expect(watch().fresh).toBe(false);
   });
 
   it('is not settled while the upcoming read has no answer', () => {

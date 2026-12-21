@@ -4,9 +4,8 @@ import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { BoardPresenceCurrentContext } from '@boardsesh/board-presence-react';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import type { CompBoardHoldEntry } from '../../../lib/comps/comp-board-hold';
 import { ClimbBoardConnectContext, type ClimbBoardConnectValue } from '../../../lib/boards/climb-board-connect-context';
-import { resolveCompWallGate, type CompWallSnapshot, type CompWallViewer } from '../../play-drawer/wall-control-comp';
+import type { CompWallSnapshot } from '../../play-drawer/wall-control-comp';
 
 // Every path in the app that lights or takes a board, × who is looking, × the
 // comp's phase (epic #8916, slice 7). The one rule: a climber who is not the
@@ -14,8 +13,10 @@ import { resolveCompWallGate, type CompWallSnapshot, type CompWallViewer } from 
 // not a break; staff and the comp's lighting device always can; with the flag
 // off nothing changes. A held path lands on the Comp sheet and lights nothing.
 //
-// The comp runtime publishes each row's answer through the real store, from
-// the real rule (`resolveCompWallGate`); each path then runs its real handler.
+// The comp runtime works out each row's answer with the real rule
+// (`useCompBoardGate`: the board's snapshot, the viewer's role on the comp and
+// this phone's lighting mark) and publishes it through the real store; each
+// path then runs its real handler.
 
 const BOARD = 'board-comp';
 const COMP = 'comp-winter';
@@ -24,7 +25,9 @@ const GYM = 'gym-sandbox';
 type Fake = ReturnType<typeof makeBluetooth>;
 const ctrl = vi.hoisted(() => ({
   flagEnabled: true,
-  verdict: { gate: null, settled: true } as CompBoardHoldEntry,
+  snapshot: null as CompWallSnapshot | null,
+  viewerRole: null as string | null,
+  lightingCompUuid: null as string | null,
   bluetooth: null as Fake | null,
   activeBoard: { uuid: 'board-comp' } as Partial<UserBoard>,
   climbBoardConnect: null as ClimbBoardConnectValue | null,
@@ -65,13 +68,15 @@ vi.mock('../../../lib/ble/use-ble-frame-writer', () => ({ useBleFrameWriter: () 
 vi.mock('../../../lib/spray/use-spray-wall-leds-enabled', () => ({ useSprayWallLedsEnabled: () => false }));
 vi.mock('../../../lib/comps/use-gym-comps-enabled', () => ({ useGymCompsEnabled: () => ctrl.flagEnabled }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: ctrl.activeBoard }) }));
-vi.mock('../../../lib/comps/use-board-comp-watch', () => ({ useBoardCompWatch: () => ({}) }));
-vi.mock('../../../lib/comps/use-gym-comps', () => ({ useGymComps: () => ({}) }));
-// The runtime's per-board answer is the row's, worked out by the real rule below.
-vi.mock('../../play-drawer/use-comp-wall-control', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../play-drawer/use-comp-wall-control')>()),
-  useCompBoardGate: () => ctrl.verdict,
+// The row's inputs to the real rule: the board's snapshot, heard live from the stream.
+vi.mock('../../../lib/comps/use-board-comp-watch', () => ({
+  useBoardCompWatch: () => ({ snapshot: ctrl.snapshot, settled: true, fresh: true }),
 }));
+vi.mock('../../../lib/comps/use-gym-comps', () => ({
+  useGymComps: () => ({ hasData: true, settled: true, comps: [{ uuid: COMP, viewerRole: ctrl.viewerRole }] }),
+}));
+vi.mock('../../../lib/comps/comp-lighting-device', () => ({ useLightingCompUuid: () => ctrl.lightingCompUuid }));
+vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
 vi.mock('../../board-presence/wall-kiosk/WallScrubberView', () => ({
   WallScrubberView: (props: { onConnect?: () => void; takeVirtualWall?: () => void }) => {
     ctrl.scrubberProps = props;
@@ -303,25 +308,20 @@ const PHASES: Array<[string, CompWallSnapshot | null, boolean]> = [
   ['flag off', snapshot('live', 'live'), false],
 ];
 
-const CLIMBER: CompWallViewer = { kind: 'known', userId: 'me', role: null };
-const VIEWERS: Array<[string, CompWallViewer, boolean]> = [
-  // [name, viewer, the comp's lighting device]
-  ['climber', CLIMBER, false],
-  ['staff', { kind: 'known', userId: 'me', role: 'judge' }, false],
-  ['lighting device', CLIMBER, true],
+const VIEWERS: Array<[string, string | null, string | null, boolean]> = [
+  // [name, role on the comp, the comp this phone is marked to light, held while live]
+  ['climber', null, null, true],
+  ['staff', 'judge', null, false],
+  // Marked to light this comp, though the role read says the account is not staff.
+  ['lighting device', null, COMP, false],
+  ['lighting device for another comp', null, 'comp-other', true],
 ];
 
-function arrange(snap: CompWallSnapshot | null, flagEnabled: boolean, viewer: CompWallViewer, lighting: boolean) {
+function arrange(snap: CompWallSnapshot | null, flagEnabled: boolean, role: string | null, lighting: string | null) {
   ctrl.flagEnabled = flagEnabled;
-  const gate = resolveCompWallGate({
-    flagEnabled,
-    boardUuid: BOARD,
-    snapshot: snap,
-    viewer,
-    lightingDevice: lighting,
-    offline: false,
-  });
-  ctrl.verdict = { gate, settled: true };
+  ctrl.snapshot = snap;
+  ctrl.viewerRole = role;
+  ctrl.lightingCompUuid = lighting;
 }
 
 beforeEach(() => {
@@ -341,11 +341,11 @@ afterEach(() => {
 
 describe('every path that lights a board × viewer × phase', () => {
   for (const [entryPoint, run] of ENTRY_POINTS) {
-    for (const [viewerName, viewer, lighting] of VIEWERS) {
+    for (const [viewerName, role, lighting, heldWhileLive] of VIEWERS) {
       for (const [phaseName, snap, flagEnabled] of PHASES) {
-        const held = viewerName === 'climber' && phaseName === 'live';
+        const held = heldWhileLive && phaseName === 'live';
         it(`${entryPoint}: ${viewerName}, ${phaseName} → ${held ? 'Comp sheet' : 'lights'}`, async () => {
-          arrange(snap, flagEnabled, viewer, lighting);
+          arrange(snap, flagEnabled, role, lighting);
           render(createElement(CompBoardHoldRuntime));
           const lit = await run();
           expect(outcomeOf(lit)).toBe(held ? 'comp_sheet' : 'lit');
@@ -356,11 +356,11 @@ describe('every path that lights a board × viewer × phase', () => {
 });
 
 describe('auto-send: a link held when the category goes live', () => {
-  for (const [viewerName, viewer, lighting] of VIEWERS) {
+  for (const [viewerName, role, lighting, heldWhileLive] of VIEWERS) {
     for (const [phaseName, snap, flagEnabled] of PHASES) {
-      const held = viewerName === 'climber' && phaseName === 'live';
+      const held = heldWhileLive && phaseName === 'live';
       it(`${viewerName}, ${phaseName} → ${held ? 'lets go, Comp sheet' : 'keeps writing'}`, () => {
-        arrange(snap, flagEnabled, viewer, lighting);
+        arrange(snap, flagEnabled, role, lighting);
         ctrl.bluetooth = makeBluetooth({ isConnected: true });
         render(createElement(CompBoardHoldRuntime));
         // Keeping the link is what lets the auto-sender write the next climb.
@@ -371,7 +371,7 @@ describe('auto-send: a link held when the category goes live', () => {
   }
 
   it('releases a wall with no lights the same way', () => {
-    arrange(PHASES[0][1], true, CLIMBER, false);
+    arrange(PHASES[0][1], true, null, null);
     ctrl.bluetooth = makeBluetooth({ virtualWallHeld: true });
     render(createElement(CompBoardHoldRuntime));
     expect((ctrl.bluetooth as Fake).releaseVirtualWall).toHaveBeenCalledTimes(1);

@@ -19,6 +19,12 @@ export type CompSnapshotStreamOptions<Field extends string> = {
   onGone: () => void;
   /** The stream failed; it opens again by itself after a wait. */
   onError?: (error: Error) => void;
+  /**
+   * The last snapshot may be out of date: the stream is reopening (a retry, a
+   * swapped client, Offline mode) or its socket dropped and graphql-ws is
+   * resubscribing. The next snapshot, or `onGone`, makes it current again.
+   */
+  onStale?: () => void;
 };
 
 /**
@@ -36,11 +42,17 @@ export function openCompSnapshotStream<Field extends string>(options: CompSnapsh
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let retryDelayMs = COMP_STREAM_RETRY_FIRST_MS;
   let parkedForOfflineMode = false;
+  let unbindClosed: (() => void) | null = null;
 
   const release = () => {
+    unbindClosed?.();
+    unbindClosed = null;
     releaseStream?.();
     releaseStream = null;
     boundClient = null;
+    if (!closed) {
+      options.onStale?.();
+    }
   };
 
   const start = () => {
@@ -53,6 +65,16 @@ export function openCompSnapshotStream<Field extends string>(options: CompSnapsh
     }
     const client = getWsClient();
     boundClient = client;
+    // A dropped socket: graphql-ws reconnects and resubscribes by itself, and
+    // until the server's first answer the last snapshot may be out of date.
+    unbindClosed =
+      typeof client.on === 'function'
+        ? client.on('closed', () => {
+            if (!closed && boundClient === client) {
+              options.onStale?.();
+            }
+          })
+        : null;
     releaseStream = client.subscribe<Record<Field, CompLiveSnapshot | null>>(
       { query: options.query, variables: options.variables },
       {
