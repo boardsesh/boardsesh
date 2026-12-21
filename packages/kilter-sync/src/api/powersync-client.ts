@@ -181,6 +181,8 @@ export async function streamKilterPowerSync(args: {
   streams: KilterStream[];
   onOp: (op: PowerSyncOp) => void | Promise<void>;
   onCheckpoint?: (checkpoint: CheckpointEnvelope['checkpoint']) => void;
+  /** A truncated reference snapshot is not evidence that a table was removed. */
+  requireCheckpointComplete?: boolean;
   signal?: AbortSignal;
 }): Promise<void> {
   const { accessToken, streams, onOp, onCheckpoint, signal } = args;
@@ -289,6 +291,9 @@ export async function streamKilterPowerSync(args: {
       try {
         parsed = JSON.parse(line) as StreamLine;
       } catch {
+        if (args.requireCheckpointComplete) {
+          throw new KilterApiError('powersync', 'Invalid PowerSync reference snapshot');
+        }
         // Skip un-parseable lines instead of aborting; they're rare and
         // usually an empty keepalive in well-formed PowerSync streams.
         continue;
@@ -337,6 +342,9 @@ export async function streamKilterPowerSync(args: {
           }
         }
       }
+    }
+    if (args.requireCheckpointComplete) {
+      throw new KilterApiError('powersync', 'PowerSync stream ended before checkpoint_complete');
     }
   } catch (err) {
     // Aborting an in-flight fetch surfaces as DOMException/AbortError in

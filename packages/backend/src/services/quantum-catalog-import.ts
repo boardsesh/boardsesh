@@ -47,6 +47,11 @@ import {
   type EwallsVisibilityWithdrawal,
   type PreparedQuantumCatalog,
 } from './ewalls-catalog-mapping';
+import {
+  QuantumRouteGeometryDriftError,
+  resolveEwallsRevisions,
+  type StoredEwallsRouteVersion,
+} from './ewalls-catalog-revisions';
 import { releasedEwallsModel, RELEASED_EWALLS_BOARD_TYPES } from './ewalls-catalog-scope';
 
 const QUANTUM_IMPORT_BATCH_SIZE = 500;
@@ -65,6 +70,7 @@ export type QuantumCatalogImportResult = Readonly<{
   modelsUpserted: number;
   diodesUpserted: number;
   climbsUpserted: number;
+  geometryWithdrawals: number;
   holdsUpserted: number;
   statsUpserted: number;
 }>;
@@ -81,17 +87,7 @@ export class QuantumHardwareFingerprintDriftError extends Error {
   }
 }
 
-export class QuantumRouteGeometryDriftError extends Error {
-  readonly code = 'QUANTUM_ROUTE_GEOMETRY_DRIFT';
-
-  constructor(readonly climbUuid: string) {
-    super(
-      `Quantum source route ${climbUuid} changed its layout, controller UUID, or canonical holds; ` +
-        'catalog mutation was refused. Publish a new route identity for changed geometry.',
-    );
-    this.name = 'QuantumRouteGeometryDriftError';
-  }
-}
+export { QuantumRouteGeometryDriftError };
 
 export class EwallsCheckpointChangedError extends Error {
   constructor() {
@@ -193,49 +189,19 @@ export async function importPreparedEwallsCatalog(
       }
       otherScopes.push({ tableName: row.tableName, state: other });
     }
-    const withdrawalRecords = { ...prior?.visibilityWithdrawals };
-    const withdrawalFences = new Map<string, string>();
-    for (const scope of [prior, ...otherScopes.map(({ state }) => state)]) {
-      for (const [routeId, withdrawnAt] of Object.entries(scope?.visibilityWithdrawals ?? {})) {
-        advanceRouteFence(withdrawalFences, routeId, withdrawnAt);
-      }
-    }
+    // Validate ownership even for a route whose new holds require withdrawing it.
+    await assertNoForeignClimbUuidCollisions(transaction, incomingCatalog, options.signal);
     const storedRoutes = await loadEwallsRouteVersions(transaction, layoutId, upserts, options.signal);
-    for (const [routeId, stored] of storedRoutes) {
-      if (stored.legacyWithdrawal) {
-        const priorWithdrawal = withdrawalFences.get(routeId);
-        if (priorWithdrawal === undefined || stored.legacyWithdrawal > priorWithdrawal) {
-          advanceRouteFence(withdrawalFences, routeId, stored.legacyWithdrawal);
-          withdrawalRecords[routeId] = stored.legacyWithdrawal;
-        }
-      }
-    }
-    const routeIds = new Set(batch.kind === 'bootstrap' ? [] : (prior?.routeIds ?? []));
-    const priorRouteIds = new Set(prior?.routeIds ?? []);
-    const visibilityWithdrawals = new Set<string>();
-    const observedAt = importedAt.toISOString();
-    for (const { routeId, updatedAt } of input.withdrawals ?? []) {
-      const stored = storedRoutes.get(routeId);
-      const latestPublicVersion = stored?.publicVersion;
-      if (updatedAt && latestPublicVersion && updatedAt < latestPublicVersion) {
-        if (stored?.isListed && priorRouteIds.has(routeId)) {
-          routeIds.add(routeId);
-        }
-        continue;
-      }
-      const withdrawnAt =
-        updatedAt ?? (latestPublicVersion && latestPublicVersion > observedAt ? latestPublicVersion : observedAt);
-      advanceRouteFence(withdrawalFences, routeId, withdrawnAt);
-      withdrawalRecords[routeId] = withdrawalFences.get(routeId)!;
-      visibilityWithdrawals.add(routeId);
-      routeIds.delete(routeId);
-    }
-    const catalog = filterEwallsPublicRevisions(
-      incomingCatalog,
-      storedRoutes,
-      withdrawalFences,
-      priorRouteIds,
-      routeIds,
+    const { catalog, routeIds, visibilityWithdrawals, withdrawalRecords, geometryWithdrawals } = resolveEwallsRevisions(
+      {
+        catalog: incomingCatalog,
+        prior,
+        siblings: otherScopes.map(({ state }) => state),
+        bootstrap: batch.kind === 'bootstrap',
+        withdrawals: input.withdrawals ?? [],
+        observedAt: importedAt.toISOString(),
+        storedRoutes,
+      },
     );
     for (const routeId of deletions) {
       routeIds.delete(routeId);
@@ -260,7 +226,6 @@ export async function importPreparedEwallsCatalog(
         ...visibilityWithdrawals,
       ]),
     ].map((routeId) => quantumCanonicalClimbUuid(layoutId, routeId));
-    await assertNoForeignClimbUuidCollisions(transaction, catalog, options.signal);
     const existing = await assertExistingQuantumRouteGeometry(transaction, catalog, options.signal);
     if (!prior) {
       await upsertQuantumReferenceCatalog(transaction, catalog, options.signal);
@@ -295,24 +260,12 @@ export async function importPreparedEwallsCatalog(
       modelsUpserted: catalog.layouts.length,
       diodesUpserted: catalog.placements.length,
       climbsUpserted: catalog.climbs.length,
+      geometryWithdrawals,
       holdsUpserted: catalog.holds.length,
       statsUpserted: catalog.stats.length,
     });
   });
 }
-
-function advanceRouteFence(fences: Map<string, string>, routeId: string, timestamp: string): void {
-  const previous = fences.get(routeId);
-  if (previous === undefined || timestamp > previous) {
-    fences.set(routeId, timestamp);
-  }
-}
-
-type StoredEwallsRouteVersion = {
-  isListed: boolean | null;
-  publicVersion: string | null;
-  legacyWithdrawal: string | null;
-};
 
 async function loadEwallsRouteVersions(
   transaction: QuantumCatalogTransaction,
@@ -327,6 +280,8 @@ async function loadEwallsRouteVersions(
       .select({
         uuid: boardClimbs.uuid,
         routeId: boardClimbs.controllerRouteUuid,
+        layoutId: boardClimbs.layoutId,
+        frames: boardClimbs.frames,
         isListed: boardClimbs.isListed,
         publicVersion: sql<string | null>`${boardClimbs.sourceMetadata}->>'updatedAt'`,
         legacyWithdrawal: sql<string | null>`${boardClimbs.sourceMetadata}->>'visibilityWithdrawnAt'`,
@@ -340,12 +295,17 @@ async function loadEwallsRouteVersions(
             batch.map((routeId) => quantumCanonicalClimbUuid(layoutId, routeId)),
           ),
         ),
-      );
+      )
+      // A withdrawal skips the guarded climb upsert. Keep its identity and
+      // version stable from this read until the delist and checkpoint commit.
+      .for('update');
     for (const row of storedRoutes) {
-      if (!row.routeId || row.uuid !== quantumCanonicalClimbUuid(layoutId, row.routeId)) {
-        continue;
+      if (!row.routeId || row.layoutId !== layoutId || row.uuid !== quantumCanonicalClimbUuid(layoutId, row.routeId)) {
+        throw new QuantumRouteGeometryDriftError(row.uuid);
       }
       versions.set(row.routeId, {
+        uuid: row.uuid,
+        frames: row.frames,
         isListed: row.isListed,
         publicVersion: normalizeEwallsTimestamp(row.publicVersion),
         legacyWithdrawal: normalizeEwallsTimestamp(row.legacyWithdrawal),
@@ -353,46 +313,6 @@ async function loadEwallsRouteVersions(
     }
   });
   return versions;
-}
-
-/** A model feed can attest membership without replacing newer public content.
- * A revision preceding a withdrawal cannot establish any new membership. */
-function filterEwallsPublicRevisions(
-  catalog: PreparedQuantumCatalog,
-  storedRoutes: ReadonlyMap<string, StoredEwallsRouteVersion>,
-  withdrawalFences: ReadonlyMap<string, string>,
-  priorRouteIds: ReadonlySet<string>,
-  routeIds: Set<string>,
-): PreparedQuantumCatalog {
-  const excluded = new Set<string>();
-  for (const climb of catalog.climbs) {
-    const routeId = climb.controllerRouteUuid;
-    const stored = storedRoutes.get(routeId);
-    const revision = normalizeEwallsTimestamp(climb.sourceMetadata.updatedAt);
-    const withdrawnAt = withdrawalFences.get(routeId);
-    const predatesWithdrawal = withdrawnAt !== undefined && (revision === null || revision <= withdrawnAt);
-    const latestPublicVersion = stored?.publicVersion;
-    const olderThanPublic = latestPublicVersion != null && (revision === null || revision < latestPublicVersion);
-    const sameAlreadyPublic = stored?.isListed && latestPublicVersion != null && revision === latestPublicVersion;
-    if (predatesWithdrawal || olderThanPublic || sameAlreadyPublic) {
-      excluded.add(climb.uuid);
-      if (stored?.isListed && (priorRouteIds.has(routeId) || (!predatesWithdrawal && revision !== null))) {
-        routeIds.add(routeId);
-      }
-    } else {
-      routeIds.add(routeId);
-    }
-  }
-  if (excluded.size === 0) {
-    return catalog;
-  }
-  return {
-    ...catalog,
-    climbs: catalog.climbs.filter((climb) => !excluded.has(climb.uuid)),
-    holds: catalog.holds.filter((hold) => !excluded.has(hold.climbUuid)),
-    stats: catalog.stats.filter((stat) => !excluded.has(stat.climbUuid)),
-    aliases: catalog.aliases.filter((alias) => !excluded.has(alias.canonicalUuid)),
-  };
 }
 
 async function assertNoForeignClimbUuidCollisions(

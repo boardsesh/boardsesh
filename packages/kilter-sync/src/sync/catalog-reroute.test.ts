@@ -214,6 +214,70 @@ beforeEach(() => {
   deletionMocks.reconcileDeletions.mockResolvedValue({});
 });
 
+describe('catalogue layout discovery', () => {
+  it('reads climbs and stats for saved layouts when the complete stream drops product_layouts', async () => {
+    const { db } = createFakeDb(baseQueues());
+    restMocks.fetchLayoutClimbs
+      .mockResolvedValueOnce([catalogClimb({ climbConcat: SOURCE_CONCAT })])
+      .mockResolvedValue([]);
+    const stream = vi.fn(async () => new Response('{"checkpoint_complete":{}}\n'));
+    vi.stubGlobal('fetch', stream);
+    try {
+      const result = await syncKilterCatalog({ db, tokenProvider: async () => 'token' });
+      expect(result.gripsLayoutsProcessed).toBe(2);
+      expect(result.canonicalsInserted).toBe(1);
+      expect(stream).toHaveBeenCalledOnce();
+      expect(restMocks.fetchLayoutClimbs.mock.calls.map((call) => call[1])).toEqual(['27', '17']);
+      expect(restMocks.fetchLayoutClimbStats.mock.calls.map((call) => call[1])).toEqual(['27', '17']);
+      expect(locationMocks.syncKilterLocations).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['truncated', '{"data":{"data":[]}}\n', 200, 'powersync'],
+    ['malformed', 'bad line\n{"checkpoint_complete":{}}\n', 200, 'powersync'],
+    ['unauthorized', '', 401, 'unauthorized'],
+    ['rate limited', '', 429, 'rate_limited'],
+  ] as const)('does not replace a %s stream with stored aliases', async (_, body, status, code) => {
+    const { db } = createFakeDb(baseQueues());
+    vi.stubGlobal('fetch', async () => new Response(body, { status }));
+    try {
+      await expect(syncKilterCatalog({ db, tokenProvider: async () => 'token' })).rejects.toMatchObject({ code });
+      expect(restMocks.fetchLayoutClimbs).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('refuses an empty catalogue when there are no mappings', async () => {
+    const { db } = createFakeDb(baseQueues({ board_layout_aliases: [[]] }));
+    await expect(
+      syncKilterCatalog({
+        db,
+        tokenProvider: async () => 'token',
+        reference: { ...referencePull(), productLayouts: [] },
+      }),
+    ).rejects.toThrow(/No mapped Kilter layouts/);
+    expect(restMocks.fetchDeletedClimbUuids).not.toHaveBeenCalled();
+  });
+
+  it('stops before deletion reconciliation if none of the stored layouts return listed climbs', async () => {
+    const { db } = createFakeDb(baseQueues());
+    restMocks.fetchLayoutClimbs.mockResolvedValue([]);
+    restMocks.fetchDeletedClimbUuids.mockResolvedValue(['removed']);
+    await expect(
+      syncKilterCatalog({
+        db,
+        tokenProvider: async () => 'token',
+        reference: { ...referencePull(), productLayouts: [] },
+      }),
+    ).rejects.toThrow(/no listed climbs/);
+    expect(deletionMocks.reconcileDeletions).not.toHaveBeenCalled();
+  });
+});
+
 void describe('reroute pass — a candidate that cannot be ingested', () => {
   it('declines a uuid that already lives on a third layout and keeps its original skip row', () => {
     restMocks.fetchLayoutClimbs.mockResolvedValue([catalogClimb()]);

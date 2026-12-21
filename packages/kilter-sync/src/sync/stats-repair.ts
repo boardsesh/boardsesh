@@ -6,8 +6,8 @@ import { commandCountFromResult, rowsFromResult } from '@boardsesh/db/client';
 import type { KilterTokenProvider } from '../api/token-provider';
 import { fetchLayoutClimbStats } from '../api/kilter-rest';
 import { KilterApiError } from '../api/errors';
-import { pullKilterReference, type KilterReferencePull } from './reference-pull';
-import { buildLayoutResolver } from './layout-resolver';
+import type { KilterReferencePull } from './reference-pull';
+import { loadCatalogLayouts } from './catalog-layouts';
 import { catalogStatSourceKey, foldCatalogStat, shouldSkipEmptyCatalogStat, type StatAccum } from './catalog-sync';
 import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 
@@ -324,29 +324,14 @@ async function recomputeMaterializedTotals(db: DrizzleDb): Promise<number> {
 export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Promise<KilterStatsRepairSummary> {
   const log = args.log ?? (() => {});
   const state: TokenState = { provider: args.tokenProvider, token: await args.tokenProvider() };
-  const reference =
-    args.reference ?? (await pullKilterReference({ accessToken: state.token, log, signal: args.signal }));
-  const resolver = await buildLayoutResolver(args.db);
-  const wantedLayoutUuids = args.layoutUuids ? new Set(args.layoutUuids) : null;
-
-  const byBoardLayout = new Map<number, string[]>();
-  let layoutsUnmapped = 0;
-  for (const layout of reference.productLayouts) {
-    if (!layout.isListed) {
-      continue;
-    }
-    if (wantedLayoutUuids && !wantedLayoutUuids.has(layout.productLayoutUuid)) {
-      continue;
-    }
-    const layoutId = resolver.resolve(layout.productLayoutUuid, layout.productName);
-    if (layoutId === null) {
-      layoutsUnmapped += 1;
-      continue;
-    }
-    const group = byBoardLayout.get(layoutId) ?? [];
-    group.push(layout.productLayoutUuid);
-    byBoardLayout.set(layoutId, group);
-  }
+  const { byBoardLayout, layoutsUnmapped, reference } = await loadCatalogLayouts({
+    db: args.db,
+    accessToken: state.token,
+    log,
+    reference: args.reference,
+    layoutUuids: args.layoutUuids,
+    signal: args.signal,
+  });
 
   const topBefore = await loadTopStats(args.db);
   const statsByCanonicalAngle = new Map<string, StatAccum>();
@@ -381,6 +366,9 @@ export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Pro
     }
   }
 
+  if (!reference && !args.layoutUuids && statsByCanonicalAngle.size === 0) {
+    throw new KilterApiError('powersync', 'Stored Kilter layouts returned no mapped stats');
+  }
   // Grips emits empty rows for unclimbed layout angles. Do not create new
   // phantom board_climb_stats rows for them, but retain an empty row when its
   // key already exists so this authoritative repair can lower a stale upstream

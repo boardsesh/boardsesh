@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { logger } from '../../utils/logger';
 import { quantumCatalogSyncFlag } from '../../services/quantum-catalog-sync-flag';
+import { RELEASED_EWALLS_BOARD_TYPES } from '../../services/ewalls-catalog-scope';
 import { BOARD_WIDE_FAN_OUT_DEADLINE_SECONDS, QUANTUM_CATALOG_SYNC_BUDGET } from './fan-out-budget';
 import type { BackgroundJobFamilyModule } from './types';
 
@@ -30,11 +31,19 @@ export const quantumCatalogSyncFamily: BackgroundJobFamilyModule<Record<string, 
       return;
     }
     const { syncQuantumCatalogOnce } = await import('../../services/ewalls-catalog-sync');
-    await syncQuantumCatalogOnce({
+    const result = await syncQuantumCatalogOnce({
       database: context.database,
       transaction: (run) => context.transaction(run),
       signal: context.signal,
       log: (message) => logger.info(message, { runId: context.runId, family: context.family }),
     });
+    // A flag change can return an empty result. Only a full refresh resets the alert.
+    if (result.scopes.length > 0 && result.scopes.length === RELEASED_EWALLS_BOARD_TYPES.length) {
+      logger.info('[worker] catalog sync finished', {
+        runId: context.runId,
+        family: context.family,
+        scopes: result.scopes.length,
+      });
+    }
   },
 };

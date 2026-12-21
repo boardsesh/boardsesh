@@ -114,6 +114,8 @@ const nullableBool = (value: unknown): boolean | null => (value == null ? null :
 export async function pullKilterReference(args: {
   accessToken: string;
   log?: (message: string) => void;
+  /** Only the catalogue reader can enumerate layouts from stored aliases. */
+  allowMissingLayouts?: boolean;
   /** Cancels the reference stream (a background job's shutdown or lost lease). */
   signal?: AbortSignal;
 }): Promise<KilterReferencePull> {
@@ -134,6 +136,7 @@ export async function pullKilterReference(args: {
     accessToken: args.accessToken,
     signal: args.signal,
     streams: ['global', 'global_gyms'],
+    requireCheckpointComplete: true,
     onOp: (op: PowerSyncOp) => {
       if (op.op !== 'PUT' || !op.data) {
         return;
@@ -220,9 +223,8 @@ export async function pullKilterReference(args: {
     },
   });
 
-  // An empty product_layouts pull means we can't enumerate the catalog at
-  // all — fail loud rather than silently sync nothing.
-  if (productLayouts.size === 0) {
+  args.signal?.throwIfAborted();
+  if (productLayouts.size === 0 && !args.allowMissingLayouts) {
     throw new KilterApiError(
       'powersync',
       'Kilter reference pull returned no product_layouts — cannot enumerate the catalog',

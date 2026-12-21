@@ -289,8 +289,10 @@ async function settleFailure(
   boss: PgBoss,
   job: JobWithMetadata<BackgroundJobPayload>,
   token: string,
+  family: string | undefined,
   { errorCode, retryable }: FailureOutcome,
 ): Promise<'failed' | 'stale'> {
+  let terminal = !retryable;
   const settled = await settleBackgroundJobRun(database, job.id, token, async (transaction) => {
     const adapter = enqueueOn(transaction);
     if (!retryable) {
@@ -299,8 +301,13 @@ async function settleFailure(
     }
     requireSettlement(await boss.fail(job.name, job.id, { code: errorCode }, { db: adapter }));
     const retry = await boss.getJobById(job.name, job.id, { db: adapter });
-    return { status: retry?.state === 'failed' ? 'failed' : 'retrying', errorCode };
+    terminal = retry?.state === 'failed';
+    return { status: terminal ? 'failed' : 'retrying', errorCode };
   });
+  // Alert only after the ledger and queue have committed the final failure.
+  if (settled && terminal && (family === 'kilter-catalog-sync' || family === 'quantum-catalog-sync')) {
+    logger.warn('[worker] catalog sync failed', { runId: job.id, family, code: errorCode });
+  }
   return settled ? 'failed' : 'stale';
 }
 
@@ -338,12 +345,12 @@ export async function executeBackgroundJob(
   const family = run ? handler.resolveFamily(run.family) : undefined;
   if (!run || !family) {
     logger.warn('[worker] job rejected', { runId, role: workerRole, code: 'UNKNOWN_FAMILY' });
-    return settleFailure(database, boss, job, token, { errorCode: 'UNKNOWN_FAMILY', retryable: false });
+    return settleFailure(database, boss, job, token, run?.family, { errorCode: 'UNKNOWN_FAMILY', retryable: false });
   }
   const parsed = family.payload.safeParse(run.payload);
   if (!parsed.success) {
     logger.warn('[worker] job rejected', { runId, family: family.name, code: 'INVALID_PAYLOAD' });
-    return settleFailure(database, boss, job, token, { errorCode: 'INVALID_PAYLOAD', retryable: false });
+    return settleFailure(database, boss, job, token, family.name, { errorCode: 'INVALID_PAYLOAD', retryable: false });
   }
   const familyName = family.name;
   const lostAttempt = new AbortController();
@@ -451,7 +458,7 @@ export async function executeBackgroundJob(
     });
     return settled ? 'succeeded' : 'stale';
   } catch (error) {
-    return await settleFailure(database, boss, job, token, failureOutcome(error));
+    return await settleFailure(database, boss, job, token, familyName, failureOutcome(error));
   } finally {
     clearInterval(heartbeat);
     await heartbeatPending;

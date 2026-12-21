@@ -23,9 +23,9 @@ import {
   type KilterCuratedStat,
 } from '../api/kilter-rest';
 import { KilterApiError } from '../api/errors';
-import { pullKilterReference, type KilterReferencePull } from './reference-pull';
+import type { KilterReferencePull } from './reference-pull';
 import { correctGripsQualityAverage } from './quality-scale';
-import { buildLayoutResolver } from './layout-resolver';
+import { loadCatalogLayouts } from './catalog-layouts';
 import { sanitizeFirstAscent } from '@boardsesh/sync-runtime';
 import {
   decodeGripsClimbConcat,
@@ -1539,38 +1539,15 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   const state: TokenState = { provider: args.tokenProvider, token: await args.tokenProvider(), signal: args.signal };
   const write: CatalogWriteRunner = args.transaction ?? ((callback) => callback(args.db));
 
-  const reference =
-    args.reference ?? (await pullKilterReference({ accessToken: state.token, log, signal: args.signal }));
-  const resolver = await buildLayoutResolver(args.db);
+  const { byBoardLayout, layoutsUnmapped, allLayoutIds, resolver, reference } = await loadCatalogLayouts({
+    db: args.db,
+    accessToken: state.token,
+    log,
+    reference: args.reference,
+    layoutUuids: args.layoutUuids,
+    signal: args.signal,
+  });
 
-  const allListedLayouts = reference.productLayouts.filter((layout) => layout.isListed);
-  let listed = allListedLayouts;
-  if (args.layoutUuids) {
-    const wanted = new Set(args.layoutUuids);
-    listed = listed.filter((layout) => wanted.has(layout.productLayoutUuid));
-  }
-
-  // Group Grips layouts by the board_layouts.id they resolve to, so we load the
-  // existing catalog once per board layout and dedup across size variants.
-  const byBoardLayout = new Map<number, string[]>();
-  let layoutsUnmapped = 0;
-  for (const layout of listed) {
-    const layoutId = resolver.resolve(layout.productLayoutUuid, layout.productName);
-    if (layoutId === null) {
-      layoutsUnmapped += 1;
-      continue;
-    }
-    const group = byBoardLayout.get(layoutId) ?? [];
-    group.push(layout.productLayoutUuid);
-    byBoardLayout.set(layoutId, group);
-  }
-
-  // hole_id → placement_id for every board layout the FULL listed set resolves
-  // to, not just the layouts --layouts kept: the reroute resolver has to be able
-  // to see the layout a mis-tagged climb really belongs to, and on a partial run
-  // that layout is often outside the filter. Resolving the wider set also
-  // persists those layout aliases and reports them as unmapped, which is why
-  // `layoutsUnmapped` above stays counted over the filtered set only.
   const holeToPlacementByLayout = new Map<number, Map<number, number>>();
   const holeToPlacementFor = async (layoutId: number): Promise<Map<number, number>> => {
     const cached = holeToPlacementByLayout.get(layoutId);
@@ -1581,11 +1558,8 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
     holeToPlacementByLayout.set(layoutId, loaded);
     return loaded;
   };
-  for (const layout of allListedLayouts) {
-    const layoutId = resolver.resolve(layout.productLayoutUuid, layout.productName);
-    if (layoutId !== null) {
-      await holeToPlacementFor(layoutId);
-    }
+  for (const layoutId of allLayoutIds) {
+    await holeToPlacementFor(layoutId);
   }
   const rerouteCandidates = new Map<string, RerouteCandidate>();
 
@@ -1739,6 +1713,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   }
 
   args.signal?.throwIfAborted();
+  if (!reference && !args.layoutUuids && summary.climbsSeen === 0) {
+    throw new KilterApiError('powersync', 'Stored Kilter layouts returned no listed climbs');
+  }
   // Reroute pass: climbs Kilter tagged with the wrong layout, ingested onto the
   // layout their holds actually place on. It runs after every group, so a climb
   // seen under several Grips layouts is rerouted once, and before the backlog
@@ -1799,20 +1776,22 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
     );
   }
 
-  try {
-    summary.locations = await syncKilterLocations({
-      db: args.db,
-      reference,
-      resolver,
-      log,
-      transaction: args.transaction,
-      signal: args.signal,
-    });
-  } catch (error) {
-    if (mustStop(error, args.signal)) {
-      throw error;
+  if (reference) {
+    try {
+      summary.locations = await syncKilterLocations({
+        db: args.db,
+        reference,
+        resolver,
+        log,
+        transaction: args.transaction,
+        signal: args.signal,
+      });
+    } catch (error) {
+      if (mustStop(error, args.signal)) {
+        throw error;
+      }
+      log(`[kilter-locations] failed: ${error instanceof Error ? error.message : String(error)}`);
     }
-    log(`[kilter-locations] failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   if (allNewCanonicals.length > 0 && args.suppressNotifications) {

@@ -116,6 +116,11 @@ export const kilterCatalogSyncFamily: BackgroundJobFamilyModule<KilterCatalogSyn
         return;
       }
       if (isTransientKilterError(error)) {
+        logger.warn('[worker] catalog provider unavailable', {
+          ...logContext,
+          providerCode: error.code,
+          httpStatus: error.httpStatus,
+        });
         throw new BackgroundJobError('PROVIDER_UNAVAILABLE');
       }
       throw new BackgroundJobError('CATALOG_SYNC_FAILED', { retryable: false });
