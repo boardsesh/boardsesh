@@ -105,11 +105,11 @@ describe('UserBoard.setupSource', () => {
     });
     expected[wall] = 'AURORA_CRAWL';
 
-    // The gym's decoy alias was crawled, so its system decoy board is crawl data too.
+    // A crawl stamp on the gym alone confirms nothing: that crawl found no listed decoy wall.
     await db
       .insert(locationSyncGymSources)
       .values({ sourceKey: `decoy:${randomUUID()}`, gymId: gym.id, wallsCrawledAt: new Date() });
-    expected[await addBoard('decoy')] = 'AURORA_CRAWL';
+    expected[await addBoard('decoy')] = 'DEFAULT';
     expected[await addBoard('grasshopper')] = 'DEFAULT';
     expected[await addBoard('kilter', person)] = 'OWNER';
     expected[await addBoard('moonboard')] = 'MOONBOARD_SYNC';
