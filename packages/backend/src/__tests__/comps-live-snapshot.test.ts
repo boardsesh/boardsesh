@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
+import { pubsub } from '../pubsub/index';
+import { redisClientManager } from '../redis/client';
 import { compQueries, compSubscriptions } from '../graphql/resolvers/comps';
 import {
   COMP_USERS,
@@ -23,6 +25,21 @@ import { control, fall, judge, liveWorld, owner, score, top } from './helpers/co
  */
 
 let seed: CompSeed;
+
+// The streams run over Redis wherever it is configured (CI sets REDIS_URL), as
+// the server does after pubsub.initialize(); without it they stay in-process.
+beforeAll(async () => {
+  await pubsub.initialize();
+  if (process.env.REDIS_URL) {
+    expect(pubsub.isRedisConnected()).toBe(true);
+  }
+});
+
+afterAll(async () => {
+  if (pubsub.isRedisConnected()) {
+    await redisClientManager.disconnect().catch(() => {});
+  }
+});
 
 beforeEach(async () => {
   seed = await seedCompWorld();
