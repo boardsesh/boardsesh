@@ -87,7 +87,7 @@ Synced gyms store `address1, city, country`; Kilter sends the country as a code
 text.
 
 - **`locality`**: remove invisible format characters, split the address on commas, drop the first part of a multi-part address (it is the street line in every format we write), drop every part containing a digit (house and unit numbers, postcodes), and keep the last two parts left. Too long: the last part alone, cut to 40 characters. Nothing left: null. A two-part `city, country` therefore reads as just the country.
-- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address has `cc: null`. That is most synced MoonBoard listings, which store no address, and most rounded listings. A rounded listing whose address names a country ("Lyon, France") keeps that code. The bounding-box checks read the point the file ships, never the precise one. A client that groups by country needs a fallback for gyms without a code.
+- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. `CA` is also Canada's code, and the US box covers Toronto, Montreal and Vancouver, so the box does not decide it: `CA` is California only with a ZIP (`CA 94110`) in the same part or a `US` / `USA` / `United States` part, and Canada otherwise or whenever a Canadian postal code (`V6B 1A1`) appears. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address has `cc: null`. That is most synced MoonBoard listings, which store no address, and most rounded listings. A rounded listing whose address names a country ("Lyon, France") keeps that code. The bounding-box checks read the point the file ships, never the precise one. A client that groups by country needs a fallback for gyms without a code.
 
 ### Board entries and `src`
 
@@ -106,7 +106,8 @@ in GraphQL.
 | `d` | `DEFAULT` | Anything else: a synced board on a pin sync guess, or one a person corrected. |
 
 - `layoutId` and `sizeId` are sent for `k`, `a` and `o` only; `d` and `m` send 0.
-- `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 (otherwise 0, which clients read as no angle), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
+- `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 and not 40 (otherwise 0, which clients read as "fixed angle" with no number), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
+- Why not 40: Aurora often reports 0 or nothing for a fixed wall, and the crawl then stores 40 (`DEFAULT_ANGLE` in `@boardsesh/location-sync`) without recording that it did. A number is published only when it was measured, so a real fixed 40° wall shows no number until the crawl keeps the angle it read (#8970).
 - A `d` or `m` entry carries nothing but its type, so repeats of an identical one at the same gym collapse into one entry. Confirmed boards stay one entry each.
 
 Why the second `a` row compares against the guess: the crawl writes
@@ -144,6 +145,7 @@ cases, both read `d`:
 Known gaps:
 
 - The two understatements above.
+- A crawled fixed wall at exactly 40° is published with no number (#8970).
 - Quantum synced boards have no provenance table yet and read as `d`.
 
 ## What it never holds

@@ -9,6 +9,10 @@ const TBILISI = { latitude: 41.72, longitude: 44.78 };
 const TORONTO = { latitude: 43.65, longitude: -79.38 };
 const SYDNEY = { latitude: -33.87, longitude: 151.21 };
 const LIMA = { latitude: -12.05, longitude: -77.04 };
+const MONTREAL = { latitude: 45.5, longitude: -73.57 };
+const VANCOUVER = { latitude: 49.28, longitude: -123.12 };
+const SAN_FRANCISCO = { latitude: 37.77, longitude: -122.42 };
+const LOS_ANGELES = { latitude: 34.05, longitude: -118.24 };
 
 describe('localityFromAddress', () => {
   it.each([
@@ -65,6 +69,16 @@ describe('countryCodeFromAddress', () => {
     ['Foo, Sydney, NSW 2000', SYDNEY, 'AU'],
     ['Foo, Lima, PE', LIMA, 'PE'],
     ['Foo, Bogotá, CO', LIMA, 'CO'],
+    // "CA" is Canada unless a ZIP or a United States part says California.
+    ['1 Road, Toronto, CA', TORONTO, 'CA'],
+    ['1 Rue, Montréal, QC, CA', MONTREAL, 'CA'],
+    ['12 Main St, Vancouver, BC V6B 1A1, CA', VANCOUVER, 'CA'],
+    ['12 Main St, Vancouver, CA V6B 1A1', VANCOUVER, 'CA'],
+    ['123 Main St, San Francisco, CA 94110', SAN_FRANCISCO, 'US'],
+    ['123 Main St, San Francisco, CA 94110-1234', SAN_FRANCISCO, 'US'],
+    ['123 Main St, Los Angeles, CA 90012, US', LOS_ANGELES, 'US'],
+    ['123 Main St, Los Angeles, CA, United States', LOS_ANGELES, 'US'],
+    ['12345 Yonge St, Toronto, CA', TORONTO, 'CA'],
   ])('%s → %s', (address, point, code) => {
     expect(countryCodeFromAddress(address, point)).toBe(code);
   });
