@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('../../client', () => ({ getHttpClient: () => ({ request }) }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => randomUUID() }));
+vi.mock('../../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
 // The hooks barrel re-exports siblings that pull in react-native / expo-router.
 // The gym mutations touch none of them, so stub the heavy re-exports.
 vi.mock('react-native', () => ({}));
@@ -43,8 +44,19 @@ vi.mock('../use-integrations', () => ({
   useSyncSessionToIntegration: vi.fn(),
 }));
 
-import { useDeleteGym, useDetachBoardFromGym, useLinkBoardToGym, useRequestGymClaim, useUpdateGym } from '../index';
+import {
+  useCreateBoard,
+  useDeleteBoard,
+  useDeleteGym,
+  useDetachBoardFromGym,
+  useLinkBoardToGym,
+  useRequestGymClaim,
+  useUpdateBoard,
+  useUpdateGym,
+  useUpdateSprayWall,
+} from '../index';
 import { useCreateGym } from '../use-create-gym';
+import { refreshAfterOwnPrivacyChange } from '../../../privacy/privacy-cache';
 
 // One cached entry per gym list the finder and the add-a-board gym step read.
 const GYM_LIST_KEYS = [
@@ -109,15 +121,52 @@ const GYM_WRITES: GymWrite[] = [
       return () => mutateAsync({ gymUuid: 'gym-1' } as never);
     },
   },
+  {
+    name: 'adding a board',
+    response: { createBoard: { uuid: 'board-1' } },
+    useWrite: () => {
+      const { mutateAsync } = useCreateBoard();
+      return () => mutateAsync({ boardType: 'kilter', gymUuid: 'gym-1' } as never);
+    },
+  },
+  {
+    name: 'editing a board',
+    response: { updateBoard: { uuid: 'board-1' } },
+    useWrite: () => {
+      const { mutateAsync } = useUpdateBoard();
+      return () => mutateAsync({ boardUuid: 'board-1', isUnlisted: true } as never);
+    },
+  },
+  {
+    name: 'editing a spray wall',
+    response: { updateSprayWall: { uuid: 'wall-1', layoutId: 5 } },
+    useWrite: () => {
+      const { mutateAsync } = useUpdateSprayWall();
+      return () => mutateAsync({ uuid: 'wall-1', isPublic: false } as never);
+    },
+  },
+  {
+    name: 'deleting a board',
+    response: { deleteBoard: true },
+    useWrite: () => {
+      const { mutateAsync } = useDeleteBoard();
+      return () => mutateAsync('board-1');
+    },
+  },
 ];
 
-describe('gym writes refresh every gym list', () => {
+function seededClient(): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  for (const key of GYM_LIST_KEYS) {
+    client.setQueryData(key, { gyms: [] });
+  }
+  return client;
+}
+
+describe('gym and board writes refresh every gym list', () => {
   it.each(GYM_WRITES)('$name marks the finder rows, its name matches and nearbyGyms stale', async (gymWrite) => {
     request.mockReset().mockResolvedValueOnce(gymWrite.response);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    for (const key of GYM_LIST_KEYS) {
-      client.setQueryData(key, { gyms: [] });
-    }
+    const client = seededClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
@@ -125,6 +174,14 @@ describe('gym writes refresh every gym list', () => {
     await act(async () => {
       await result.current();
     });
+    expect(GYM_LIST_KEYS.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true]);
+  });
+
+  // Board visibility and access go through the privacy screens, which refresh
+  // everything but a short list of roots. The gym lists must stay off it.
+  it('a board privacy change marks every gym list stale', async () => {
+    const client = seededClient();
+    await refreshAfterOwnPrivacyChange(client);
     expect(GYM_LIST_KEYS.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true]);
   });
 });

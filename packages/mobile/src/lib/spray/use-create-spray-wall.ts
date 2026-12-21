@@ -34,6 +34,7 @@ import type {
 } from '@boardsesh/graphql/generated/graphql';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../graphql/client';
+import { invalidateGymFinderQueries } from '../graphql/hooks/directory-invalidation';
 import { normalizeSprayHoldWriteError } from './spray-hold-write-error';
 import type { BoardRenderDefault } from '../board-render-settings';
 import { clearSprayWallPrivateCaches } from './spray-privacy-cleanup';
@@ -279,6 +280,8 @@ export function useUpdateSprayWallVisibility() {
       void queryClient.invalidateQueries({ queryKey: mySprayWallsQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['sprayImportProgress'] });
+      // A shared wall now lists on its gym.
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }
@@ -307,6 +310,8 @@ export function useUpdateSprayWallDetails() {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['sprayImportProgress'] });
       void queryClient.invalidateQueries({ queryKey: sprayWallWithVersionsQueryKey(uuid) });
+      // The gym, angle or visibility may have changed, and gym rows list their walls.
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }
@@ -335,6 +340,8 @@ export function usePublishSprayWallVersion() {
       void queryClient.invalidateQueries({ queryKey: mySprayWallsQueryKey });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['sprayImportProgress'] });
+      // A first publish makes the wall listable on its gym.
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }
