@@ -148,6 +148,7 @@ vi.mock('../GymBoardRow', () => ({
     createElement('div', { 'data-testid': `board-${item.key}`, 'data-position': position }, item.title),
 }));
 vi.mock('../GymPageHeaderActions', () => ({ GymPageHeaderActions: () => null }));
+vi.mock('../GymCompsSection', () => ({ GymCompsSection: () => null }));
 vi.mock('../GymPageSections', () => {
   const block = (name: string) => () => createElement('div', { 'data-testid': `block-${name}` });
   return {
@@ -207,42 +208,7 @@ vi.mock('../use-gym-report-action', () => ({ useGymReportAction: () => state.rep
 
 import GymPageScreen from '../GymPageScreen';
 import { GymRouteStackContext } from '../use-gym-route-stack';
-
-function makeGym(overrides: Partial<Gym> = {}): Gym {
-  return {
-    uuid: 'gym-uuid-1',
-    slug: 'crux',
-    ownerId: 'owner-1',
-    ownerDisplayName: 'Sam',
-    name: 'Crux',
-    address: '1 Crag St',
-    isPublic: true,
-    isFollowedByMe: false,
-    myRole: null,
-    canEdit: false,
-    canClaim: true,
-    listingState: 'CLIMBER_LISTED',
-    hours: null,
-    website: null,
-    contactPhone: null,
-    contactEmail: null,
-    ...overrides,
-  } as unknown as Gym;
-}
-
-function makeBoard(uuid: string, name: string): UserBoard {
-  return {
-    uuid,
-    name,
-    boardType: 'kilter',
-    layoutId: 1,
-    sizeId: 10,
-    setIds: '1,20',
-    angle: 40,
-    ownerId: 'someone',
-    gymName: 'Crux',
-  } as unknown as UserBoard;
-}
+import { makeBoard, makeGym } from './gym-page-screen-fixtures';
 
 function kinds(): string[] {
   return Array.from(screen.getByTestId('list').querySelectorAll('[data-testid]')).map(

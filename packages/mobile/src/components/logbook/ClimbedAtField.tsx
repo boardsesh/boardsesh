@@ -5,7 +5,8 @@ import { PressableSurface } from '../PressableSurface';
 // timestamp. Controlled + stateless: it merges the picked part onto `value`,
 // clamps to now (a tick can't be in the future), and reports the clamp via
 // `onFutureAdjusted` so the parent can surface a toast in its own namespace —
-// the field itself stays free of provider/i18n coupling.
+// the field itself stays free of provider/i18n coupling. `allowFuture` drops
+// the clamp for a planned time (a comp's start, which the comp setup reuses).
 import React, { useCallback } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -19,7 +20,10 @@ import { openAndroidDatePicker } from './native-date-picker';
 type ClimbedAtFieldProps = {
   value: Date;
   mode: 'date' | 'time';
-  maximumDate: Date;
+  maximumDate?: Date;
+  minimumDate?: Date;
+  /** A planned time (a comp's start) may be in the future: no clamp to now. */
+  allowFuture?: boolean;
   /** Receives the fully-merged, clamped `Date`. */
   onChange: (next: Date) => void;
   /** Fired when the clamp pulled a future selection back to now. */
@@ -31,6 +35,8 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
   value,
   mode,
   maximumDate,
+  minimumDate,
+  allowFuture = false,
   onChange,
   onFutureAdjusted,
   accessibilityLabel,
@@ -43,13 +49,13 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
         mode === 'date'
           ? applyDatePart(value, picked, { clampToPresent: false })
           : applyTimePart(value, picked, { clampToPresent: false });
-      const clamped = clampToNow(requested);
+      const clamped = allowFuture ? requested : clampToNow(requested);
       if (clamped.getTime() !== requested.getTime()) {
         onFutureAdjusted?.();
       }
       onChange(clamped);
     },
-    [mode, value, onChange, onFutureAdjusted],
+    [mode, value, allowFuture, onChange, onFutureAdjusted],
   );
 
   const handleIosChange = useCallback(
@@ -63,8 +69,8 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
   );
 
   const openAndroid = useCallback(() => {
-    openAndroidDatePicker({ value, mode, maximumDate, onPicked: commitPicked });
-  }, [value, mode, maximumDate, commitPicked]);
+    openAndroidDatePicker({ value, mode, maximumDate, minimumDate, onPicked: commitPicked });
+  }, [value, mode, maximumDate, minimumDate, commitPicked]);
 
   if (Platform.OS === 'ios') {
     // The compact UIKit picker keeps its own fill and ~8pt corner — these two
@@ -78,6 +84,7 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
         mode={mode}
         display="compact"
         maximumDate={maximumDate}
+        minimumDate={minimumDate}
         accentColor={brandColors.primary}
         themeVariant={colorScheme}
         accessibilityLabel={accessibilityLabel}

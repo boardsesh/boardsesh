@@ -49,6 +49,7 @@ export {
   useSnapshotBootstrapEnabled,
   useOfflineDownloadProgressEnabled,
 } from './offline-download-flags';
+export { useBackendOutageDetectionEnabled, useInteractiveRequestDeadlineEnabled } from './connectivity-flags';
 export { useQueueNowSlotEnabled, useStaleCurrentHoldEnabled } from './queue-flags';
 export {
   useWallFrostMotionEnabled,
@@ -365,6 +366,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Moving frost on the driving wall button',
     description:
       "While you drive the wall, the wall button's frost is drawn by a native GPU shader: its lights breathe slowly and slide to the next climb's holds on Next. iOS and Android 13+ builds with the native module; older Android versions, the web and older binaries keep the still frost. Reduce Motion keeps it still too. A POSITIVE rollout flag: unresolved or off is today's still frost. Dev builds read it as on unless it is set to off here.",
+  },
+  {
+    key: 'gym-comps',
+    label: 'Gym comps',
+    description:
+      'Comps on the gym page (#8916): the Comps section, and for gym staff the setup screens (comp, categories, climbs from a playlist, roster, judges). The backend has its own gym-comps flag; with that off the section stays empty and setup writes are refused. A POSITIVE rollout flag: unresolved or off hides everything comp-related.',
+    defaultEnabled: false,
   },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
@@ -751,34 +759,6 @@ export function useFirstConnectCtaEnabled(): boolean {
  */
 export function useBoardseshGradeEnabled(): boolean {
   return useFeatureFlag('boardsesh-grade') === true;
-}
-
-/**
- * Kill switch for backend outage detection (issue #4862). A KILL switch, and the
- * direction is the whole point: PostHog flags resolve asynchronously, so a
- * positive flag reads as OFF for the first frames of a cold open — which here
- * would mean the app spends the start of every launch unable to tell an outage
- * from a working server. Missing/undefined therefore reads as ON, and setting
- * the flag to `false` in PostHog turns the probe and the fail-fast path off
- * fleet-wide without a store release.
- *
- * Turning it off does NOT strand queued work: the drainer is never gated on
- * this, and the store keeps its device-level offline signal either way. It only
- * stops the app CONCLUDING that our server is down.
- */
-export function useBackendOutageDetectionEnabled(): boolean {
-  return useFeatureFlag('backend-outage-detection') !== false;
-}
-
-/**
- * The 20 s interactive GraphQL deadline (#4862). Same kill-switch shape as the
- * outage detection above — shipped on, and only an explicit `false` turns it
- * off — but a separate flag, because a device on a marginal link (3G, a gym
- * basement) can legitimately see >20 s responses while the server is healthy,
- * and the escape hatch for that must not also disable outage detection.
- */
-export function useInteractiveRequestDeadlineEnabled(): boolean {
-  return useFeatureFlag('interactive-request-deadline') !== false;
 }
 
 /**

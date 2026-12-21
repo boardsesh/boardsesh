@@ -46,9 +46,10 @@ import {
   gymMapsUrl,
   isGymViewerResolved,
   shouldLoadPendingClaim,
-  type GymBoardsState,
+  gymBoardsState,
   type GymPageViewer,
 } from './gym-page-view-model';
+import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
 import { GymPageHeaderActions } from './GymPageHeaderActions';
 import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-item';
 import { useGymPageActions } from './use-gym-page-actions';
@@ -60,16 +61,8 @@ import { useGymReportAction } from './use-gym-report-action';
 const keyExtractor = (item: GymPageListItem) => item.key;
 const getItemType = (item: GymPageListItem) => item.kind;
 
-const resolveMAPS_PLATFORM = (): 'ios' | 'android' | 'web' => {
-  if (Platform.OS === 'ios') {
-    return 'ios' as const;
-  }
-  if (Platform.OS === 'android') {
-    return 'android' as const;
-  }
-  return 'web' as const;
-};
-const MAPS_PLATFORM: 'ios' | 'android' | 'web' = resolveMAPS_PLATFORM();
+const MAPS_PLATFORM: 'ios' | 'android' | 'web' =
+  Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 
 /**
  * A gym's page in the app: who runs it, its boards, its details, and a way to
@@ -231,17 +224,8 @@ function GymPageContent({
       }),
     [boards, gym.name, activeBoard?.uuid, viewerId, gymLabelOptions, model.staffRole],
   );
-  // Cached-roster placeholder rows are not the gym's list: the count waits for the server.
-  const resolveBoardsState = (): GymBoardsState => {
-    if (boardsQuery.isError) {
-      return 'error' as const;
-    }
-    if (boardsQuery.isPending || boardsQuery.isPlaceholderData) {
-      return 'loading' as const;
-    }
-    return 'ready' as const;
-  };
-  const boardsState: GymBoardsState = resolveBoardsState();
+  const boardsState = gymBoardsState(boardsQuery);
+  const compsEnabled = useGymCompsEnabled();
   const boardMenu = useGymBoardMenu({
     gymUuid: gym.uuid,
     gymName: gym.name,
@@ -269,8 +253,9 @@ function GymPageContent({
         boardsState,
         canReport: reportAction !== null,
         picks: picks.section,
+        showComps: compsEnabled,
       }),
-    [model, boardItems, boardsState, reportAction, picks.section],
+    [model, boardItems, boardsState, reportAction, picks.section, compsEnabled],
   );
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---

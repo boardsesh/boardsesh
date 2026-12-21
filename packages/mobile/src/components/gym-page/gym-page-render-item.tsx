@@ -3,6 +3,7 @@ import type { Gym } from '@boardsesh/shared-schema';
 import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardView';
 import type { GymPageItem, GymPageViewModel } from './gym-page-view-model';
 import { GymBoardRow } from './GymBoardRow';
+import { GymCompsSection } from './GymCompsSection';
 import { GymPagePicksSection, type GymPagePicksProps } from './GymPagePicks';
 import {
   GymBoardsEmpty,
@@ -52,6 +53,8 @@ export function useGymPageRenderItem({
           return <GymPagePicksSection section={item} {...picks} />;
         case 'start':
           return <GymStartHereSection rows={item.rows} actions={actions} />;
+        case 'comps':
+          return <GymCompsSection gymUuid={gym.uuid} canCreate={model.staffRole !== null} />;
         case 'boardsHeader':
           return <GymBoardsHeader count={item.count} />;
         case 'board':

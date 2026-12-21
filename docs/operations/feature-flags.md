@@ -339,6 +339,11 @@ diagnostic) applies on native. The whole surface lives in three files:
   unresolved, staff still see their gym's picks, with no way into the editor,
   because the backend refuses the editor's options and save while it is off.
   Target both by `distinct_id`. See `docs/product/gym-picks.md`, "The app".
+  `gym-comps` is a POSITIVE flag (read through `useGymCompsEnabled`, `=== true`,
+  unresolved or off = off, default off) for gym comps in the app
+  (`docs/product/gym-comps.md`): on, the gym page shows its Comps shelf and staff
+  reach the setup screens. Off, no comp surface draws and no comp query runs.
+  The backend's server flag of the same name still decides whether the API answers.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

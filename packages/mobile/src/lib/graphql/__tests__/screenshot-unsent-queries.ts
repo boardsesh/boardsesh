@@ -54,6 +54,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetAngles',
   'GetBetaLinks',
   'GetBoardBySlug',
+  // Gym comps: every comp read is behind the gym-comps flag, off in every capture.
+  'GetBoardComp',
   // Report a problem: only the report review sheet asks, behind a report notification or a menu row.
   'GetBoardReports',
   'GetBoardsBySerialNumbers',
@@ -61,6 +63,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetClimbLostHolds',
   'GetClimbProposals',
   'GetComments',
+  'GetCompSetup', // Gym comps (gym-comps flag, off in every capture).
   // Screenshot mode skips the consent gate, so the region is never asked.
   'GetConsentRegion',
   'GetDeleteAccountInfo',
@@ -72,6 +75,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGym',
   // The gym page: only a pasted gym link asks by slug, and no capture flow opens the page.
   'GetGymBySlug',
+  'GetGymComps', // Gym comps (gym-comps flag, off in every capture).
   'GetGymDeleteState', // Only the gym-edit screen asks, and no capture flow opens it.
   'GetGymMembers',
   'GetGymPendingClaim',

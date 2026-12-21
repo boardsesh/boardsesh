@@ -78,6 +78,12 @@ import auroraFr from '@boardsesh/i18n/locales/fr/aurora.json';
 import auroraDe from '@boardsesh/i18n/locales/de/aurora.json';
 import auroraIt from '@boardsesh/i18n/locales/it/aurora.json';
 
+import compsEn from '@boardsesh/i18n/locales/en-US/comps.json';
+import compsEs from '@boardsesh/i18n/locales/es/comps.json';
+import compsFr from '@boardsesh/i18n/locales/fr/comps.json';
+import compsDe from '@boardsesh/i18n/locales/de/comps.json';
+import compsIt from '@boardsesh/i18n/locales/it/comps.json';
+
 import commonZh from '@boardsesh/i18n/locales/zh-CN/common.json';
 import consentZh from '@boardsesh/i18n/locales/zh-CN/consent.json';
 import authZh from '@boardsesh/i18n/locales/zh-CN/auth.json';
@@ -91,6 +97,7 @@ import feedZh from '@boardsesh/i18n/locales/zh-CN/feed.json';
 import youZh from '@boardsesh/i18n/locales/zh-CN/you.json';
 import boardsZh from '@boardsesh/i18n/locales/zh-CN/boards.json';
 import auroraZh from '@boardsesh/i18n/locales/zh-CN/aurora.json';
+import compsZh from '@boardsesh/i18n/locales/zh-CN/comps.json';
 
 export const resources = {
   'zh-CN': {
@@ -107,6 +114,7 @@ export const resources = {
     you: youZh,
     boards: boardsZh,
     aurora: auroraZh,
+    comps: compsZh,
   },
   'en-US': {
     common: commonEn,
@@ -122,6 +130,7 @@ export const resources = {
     you: youEn,
     boards: boardsEn,
     aurora: auroraEn,
+    comps: compsEn,
   },
   es: {
     common: commonEs,
@@ -137,6 +146,7 @@ export const resources = {
     you: youEs,
     boards: boardsEs,
     aurora: auroraEs,
+    comps: compsEs,
   },
   fr: {
     common: commonFr,
@@ -152,6 +162,7 @@ export const resources = {
     you: youFr,
     boards: boardsFr,
     aurora: auroraFr,
+    comps: compsFr,
   },
   de: {
     common: commonDe,
@@ -167,6 +178,7 @@ export const resources = {
     you: youDe,
     boards: boardsDe,
     aurora: auroraDe,
+    comps: compsDe,
   },
   it: {
     common: commonIt,
@@ -182,5 +194,6 @@ export const resources = {
     you: youIt,
     boards: boardsIt,
     aurora: auroraIt,
+    comps: compsIt,
   },
 } as const;

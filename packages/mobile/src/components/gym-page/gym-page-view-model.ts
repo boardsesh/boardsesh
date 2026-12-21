@@ -7,6 +7,16 @@
 
 import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema';
 import type { GymPicksSection } from './gym-picks-section';
+import { present } from './gym-page-links';
+
+export {
+  gymEmailUrl,
+  gymMapsUrl,
+  gymPhoneUrl,
+  gymWebsiteLabel,
+  gymWebsiteUrl,
+  isGymPageExternalUrl,
+} from './gym-page-links';
 
 /**
  * Whether we know who is looking: signed out, or signed in with an id. Reads
@@ -105,10 +115,6 @@ export type GymPageGym = Pick<
   | 'contactPhone'
   | 'contactEmail'
 >;
-
-function present(value: string | null | undefined): boolean {
-  return typeof value === 'string' && value.trim().length > 0;
-}
 
 export function gymViewerRole(gym: GymPageGym, viewer: GymPageViewer): GymViewerRole {
   if (!viewer.isAuthenticated) {
@@ -287,6 +293,18 @@ export function groupedCellPosition(index: number, count: number): GroupedCellPo
 /** Where the boards list stands. `error` keeps the rest of the page up. */
 export type GymBoardsState = 'loading' | 'ready' | 'error';
 
+/** Cached-roster placeholder rows are not the gym's list: the count waits for the server. */
+export function gymBoardsState(query: {
+  isError: boolean;
+  isPending: boolean;
+  isPlaceholderData: boolean;
+}): GymBoardsState {
+  if (query.isError) {
+    return 'error';
+  }
+  return query.isPending || query.isPlaceholderData ? 'loading' : 'ready';
+}
+
 /**
  * One cell of the page's list, top to bottom. Every board is its own cell, so
  * a gym with forty walls scrolls like one with four (the mobile performance
@@ -297,6 +315,7 @@ export type GymPageItem<Board> =
   | { kind: 'top'; key: 'top' }
   | ({ kind: 'gym-picks'; key: 'gym-picks' } & GymPicksSection)
   | { kind: 'start'; key: 'start'; rows: readonly GymStartRow[] }
+  | { kind: 'comps'; key: 'comps' }
   | { kind: 'boardsHeader'; key: 'boardsHeader'; count: number | null }
   | { kind: 'board'; key: string; board: Board; position: GroupedCellPosition }
   | { kind: 'boardsLoading'; key: 'boardsLoading' }
@@ -315,6 +334,8 @@ export type GymPageItemsInput<Board extends { key: string }> = {
   canReport: boolean;
   /** "New here?" (`gymPicksSectionFor`); null leaves it out. */
   picks?: GymPicksSection | null;
+  /** The mobile `gym-comps` flag: the Comps shelf, which hides itself when it has nothing to say. */
+  showComps?: boolean;
 };
 
 /** A denial the climber just tapped through to reads first, not under every board. */
@@ -336,6 +357,7 @@ export function buildGymPageItems<Board extends { key: string }>({
   boardsState,
   canReport,
   picks = null,
+  showComps = false,
 }: GymPageItemsInput<Board>): GymPageItem<Board>[] {
   const items: GymPageItem<Board>[] = [{ kind: 'top', key: 'top' }];
   const claimItem: GymPageItem<Board> | null =
@@ -348,6 +370,9 @@ export function buildGymPageItems<Board extends { key: string }>({
   }
   if (model.startHere.length > 0) {
     items.push({ kind: 'start', key: 'start', rows: model.startHere });
+  }
+  if (showComps) {
+    items.push({ kind: 'comps', key: 'comps' });
   }
 
   const showRows = boards.length > 0;
@@ -404,86 +429,4 @@ export function shouldLoadPendingClaim(gym: GymPageGym, viewer: GymPageViewer): 
     return false;
   }
   return gym.listingState !== 'RUN_BY_GYM' && gym.isPublic;
-}
-
-// --- links the page hands to the system ---
-
-const HTTP_URL = /^https?:\/\//i;
-/** A host with at least one dot and nothing a URL can't carry, then an optional path. */
-const WEB_ADDRESS = /^https?:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#][^\s]*)?$/i;
-
-/**
- * The gym's website as a web link. A gym types its own website, often without
- * a scheme ("crux.com"); anything that isn't a plain web address is refused
- * rather than handed to the system. String checks rather than `URL`: React
- * Native's `URL` leaves several getters unimplemented.
- */
-export function gymWebsiteUrl(website: string | null | undefined): string | null {
-  if (!present(website)) {
-    return null;
-  }
-  const trimmed = (website ?? '').trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !HTTP_URL.test(trimmed)) {
-    return null;
-  }
-  const candidate = HTTP_URL.test(trimmed) ? trimmed : `https://${trimmed}`;
-  return WEB_ADDRESS.test(candidate) ? candidate : null;
-}
-
-/** The website as people say it: no scheme, no trailing slash. */
-export function gymWebsiteLabel(website: string): string {
-  return website
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/$/, '');
-}
-
-/** A `tel:` link with only the characters a dialler reads. */
-export function gymPhoneUrl(phone: string | null | undefined): string | null {
-  if (!present(phone)) {
-    return null;
-  }
-  const dial = (phone ?? '').replace(/[^\d+]/g, '');
-  return /\d{3,}/.test(dial) ? `tel:${dial}` : null;
-}
-
-/** A `mailto:` link for an address that looks like one. */
-export function gymEmailUrl(email: string | null | undefined): string | null {
-  if (!present(email)) {
-    return null;
-  }
-  const trimmed = (email ?? '').trim();
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? `mailto:${trimmed}` : null;
-}
-
-/**
- * A maps search for the gym: Apple Maps on iOS, Google Maps elsewhere (its
- * https link opens the app on Android). Coordinates win over the address, which
- * a gym types by hand; the name rides along so the pin is labelled.
- */
-export function gymMapsUrl(
-  gym: { name: string; address?: string | null; latitude?: number | null; longitude?: number | null },
-  platform: 'ios' | 'android' | 'web',
-): string | null {
-  const hasCoordinates =
-    typeof gym.latitude === 'number' &&
-    typeof gym.longitude === 'number' &&
-    Number.isFinite(gym.latitude) &&
-    Number.isFinite(gym.longitude);
-  if (!hasCoordinates && !present(gym.address)) {
-    return null;
-  }
-  if (platform === 'ios') {
-    const where = hasCoordinates
-      ? `ll=${gym.latitude},${gym.longitude}`
-      : `address=${encodeURIComponent((gym.address ?? '').trim())}`;
-    return `https://maps.apple.com/?q=${encodeURIComponent(gym.name)}&${where}`;
-  }
-  const query = hasCoordinates ? `${gym.latitude},${gym.longitude}` : `${gym.name}, ${(gym.address ?? '').trim()}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
-
-/** Only the schemes the page builds are ever opened (a gym's own website may still be http). */
-export function isGymPageExternalUrl(url: string): boolean {
-  return /^(https?:\/\/|tel:|mailto:)/i.test(url);
 }

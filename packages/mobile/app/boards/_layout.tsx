@@ -143,6 +143,19 @@ function BoardsLayout() {
         <Stack.Screen name="gyms" />
         <Stack.Screen name="gyms/edit" />
         <Stack.Screen name="gyms/analytics" />
+        {/* Comp setup, pushed from the gym page's Comps shelf (comp-setup-route.ts). */}
+        <Stack.Screen name="gyms/comps/details" />
+        <Stack.Screen name="gyms/comps/overview" />
+        <Stack.Screen name="gyms/comps/category" />
+        <Stack.Screen name="gyms/comps/division" />
+        <Stack.Screen name="gyms/comps/ladder" />
+        <Stack.Screen name="gyms/comps/rung" />
+        <Stack.Screen name="gyms/comps/playlists" />
+        <Stack.Screen name="gyms/comps/spare" />
+        <Stack.Screen name="gyms/comps/roster" />
+        <Stack.Screen name="gyms/comps/entrant" />
+        <Stack.Screen name="gyms/comps/paste" />
+        <Stack.Screen name="gyms/comps/judges" />
         {/* Edit board's "Manage access", the same screen as Settings' copy. */}
         <Stack.Screen name="privacy-access" options={{ title: tSettings('privacy.manageAccess') }} />
         {/* "Whose board?"'s Find people, the same screen as Home's climber

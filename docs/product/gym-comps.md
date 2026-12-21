@@ -1,6 +1,6 @@
 # Gym comps
 
-A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); and climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8). Comp screens come in later slices and will be added here.
+A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8); and the setup screens in the app (slice 5). The judge pad and the climber's comp screen come in later slices and will be added here.
 
 Code: `packages/db/src/schema/app/comps.ts` (tables), `packages/shared-schema/src/schema/comps.ts` and `comp-live.ts` (GraphQL), `packages/backend/src/graphql/resolvers/comps/` (resolvers), `packages/backend/src/validation/schemas/comps.ts` and `comp-live.ts` (input rules), `packages/backend/src/pubsub/comp-live-channel.ts` (live streams), `packages/backend/src/services/comp-stale-sweep.ts` (sweep), `packages/backend/src/services/gym-comps-flag.ts` (flag). Climbers' entries: `packages/shared-schema/src/schema/comp-entries.ts`, `resolvers/comps/entry-mutations.ts` and `entry-queries.ts`. Logbook ticks and claim codes: `packages/backend/src/services/comp-logbook/`.
 
@@ -31,7 +31,20 @@ Off:
 
 This is the kill switch for a comp in progress: turning the flag off blanks every kiosk and phone at their next event and stops all scoring at once. Nothing is lost; turning it back on carries on from the same state.
 
-The mobile app will read a flag with the same key when it gets comp screens.
+The mobile app reads its own `gym-comps` flag (a positive flag in the mobile catalogue, off by default; `useGymCompsEnabled`). Off, the gym page has no Comps shelf and nothing calls the comp API. Both flags must be on for a host to set up a comp in the app.
+
+## Setup in the app
+
+Slice 5 gives gym staff the setup screens in the mobile app (`packages/mobile/src/components/comp-setup/`, data layer in `packages/mobile/src/lib/comps/`). They are pushed routes under `app/gyms/comps/`, each copied into the board picker's stack like the other gym screens (`comp-setup-route.ts`).
+
+- The gym page's Comps shelf lists the gym's comps (`orderGymComps`: live, upcoming soonest first, drafts for staff, the last three finished). Climbers see it only when a comp is listed; staff always see it, with New comp.
+- A comp's overview holds its details, its categories in order and its judges. The host schedules a draft from the header and cancels it at the bottom.
+- A category holds its name, angle (the board's angle table), lives (1 to 5, default 3), planned start, divisions with their starting climb, and Mark ready. The three readiness checks run on the phone first (`categoryReadinessProblems`) so the host reads them in their language; the server's message shows inline for anything else.
+- The ladder screen copies a playlist in (add to the end or replace), orders climbs, edits grade labels, mirrors climbs on boards that mirror, and adds spares from a playlist. Each climb is one row with its own board render.
+- The roster adds one climber or pastes a list (`parseRosterPaste`: one per line, "name, division", every problem named by line before anything is sent), shuffles or moves the running order, and checks climbers in. Screen names count characters as Postgres does (`screenNameLength`). Turning on "Show name on screens" asks the host once per comp, while the app is open, to confirm the climbers agreed.
+- Judges are invited through the app's climber search.
+
+Reordering uses each row's ⋯ menu (and the same actions for screen readers), not drag handles. Times show in the phone's time zone, said under the pickers: the API has no gym time zone yet.
 
 ## Tables
 
@@ -434,5 +447,5 @@ The ticks belong to the climber like any other:
 
 ## Not built yet
 
-- Comp screens in the app, and the wall button that keeps a board for the comp while a category is live. The kiosk screens are built (see "On the kiosk").
+- The judge pad, the host's console and the climber's comp screen in the app (slices 6 and 7), and the wall button that keeps a board for the comp while a category is live. The kiosk screens are built (see "On the kiosk").
 - A public comp page on www, for the kiosk's QR and "Full results".

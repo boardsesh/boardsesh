@@ -255,6 +255,8 @@ export const ArtRow = memo(function ArtRow({
         accessible
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={handleAccessibilityAction}
         style={targetStyle}
         testID={testID}
       >

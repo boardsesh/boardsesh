@@ -60,6 +60,7 @@ export const ALL_NAMESPACES = [
   'developers',
   'cnc',
   'cnc-legal',
+  'comps',
 ] as const;
 export type Namespace = (typeof ALL_NAMESPACES)[number];
 
@@ -81,6 +82,7 @@ export const MOBILE_NAMESPACES = [
   'you',
   'boards',
   'aurora',
+  'comps',
 ] as const;
 export type MobileNamespace = (typeof MOBILE_NAMESPACES)[number];
 
