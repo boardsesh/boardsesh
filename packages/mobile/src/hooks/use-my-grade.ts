@@ -69,6 +69,8 @@ export type UseMyGradeOptions = {
    * is for single-climb surfaces (the play drawer), never per list row.
    */
   localFallback?: boolean;
+  /** Current Kilter grade fetched for a single-climb view without a tick. */
+  standalone?: { difficulty: number | null; difficultyUpdatedAt: string | null } | null;
 };
 
 /**
@@ -105,7 +107,7 @@ export type UseMyGradeOptions = {
  * climber's own grade used by on-device filtering and sorting.
  */
 export function useMyGrade(climbUuid: string, angle: number, options: UseMyGradeOptions = {}): MyGrade {
-  const { rowDifficulty, localFallback = false } = options;
+  const { rowDifficulty, localFallback = false, standalone } = options;
   const logbook = useOptionalBoardLogbook();
   const display = useClimbListTickDisplay();
   const displayEntries = display?.entriesByClimbAngle.get(logbookClimbAngleKey(climbUuid, angle));
@@ -159,6 +161,15 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
         climbedAt: logbookGrade.climbed_at,
       };
     }
+    if (standalone) {
+      return standalone.difficulty == null
+        ? NONE
+        : {
+            status: 'set',
+            difficultyId: clampToBoulderScale(standalone.difficulty),
+            climbedAt: standalone.difficultyUpdatedAt,
+          };
+    }
     // A queue entry can outlive a move or deletion of the final tick. Its
     // projected grade is just a fallback if the mirror has no answer.
     if (localGrade !== undefined) {
@@ -178,7 +189,7 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
     }
     // Next, the number the search row was filtered and sorted by.
     if (rowDifficulty !== undefined) {
-      if (rowDifficulty == null) {
+      if (rowDifficulty === null) {
         return NONE;
       }
       return { status: 'set', difficultyId: clampToBoulderScale(rowDifficulty), climbedAt: null };
@@ -191,5 +202,14 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
       };
     }
     return logbookResolved || displayCovered ? NONE : UNKNOWN;
-  }, [personalGradesEnabled, logbookGrade, logbookResolved, rowDifficulty, displayEntries, displayCovered, localGrade]);
+  }, [
+    personalGradesEnabled,
+    logbookGrade,
+    logbookResolved,
+    rowDifficulty,
+    displayEntries,
+    displayCovered,
+    localGrade,
+    standalone,
+  ]);
 }

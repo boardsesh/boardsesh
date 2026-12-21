@@ -1,12 +1,9 @@
 /**
  * Pure queue state machine types. No React, no DOM, no web-specific imports.
  *
- * The queue package defines its OWN Climb / ClimbQueueItem / QueueItemUser
- * types that are wide enough for both the web app (non-nullable optionals,
- * e.g. `mirrored?: boolean`) and shared-schema (nullable optionals, e.g.
- * `mirrored?: boolean | null`).  The reducer only reads `uuid` and `mirrored`
- * on a climb and spreads the rest opaquely, so consumers can pass either
- * variant without double-casting.
+ * Climb, ClimbQueueItem and QueueItemUser accept both web optionals and
+ * the nullable optionals in shared-schema. The reducer reads only `uuid`
+ * and `mirrored` and passes the other climb fields through unchanged.
  *
  * Web-specific types like QueueContextType, QueueDataType, and
  * QueueActionsType stay in the web app.
@@ -31,6 +28,8 @@ export type Climb = {
   frames: string;
   controllerRouteUuid?: string | null;
   angle: number;
+  /** Local provenance for grade and send count. Omitted by queue peers. */
+  statsAngle?: number | null;
   ascensionist_count: number;
   difficulty: string;
   quality_average: string;

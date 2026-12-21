@@ -194,6 +194,11 @@ The pinned `GetTicks` responses predate current climb opinions. Replay accepts t
 exact `currentOpinion` selection and returns null for it on every tick. Recorded
 stars and grades stay on the historical tick. Any other change still fails.
 
+For `SearchClimbs`, `GetPlaylistClimbs` and `GetSmartPlaylist`, replay fills
+the new `myDifficulty` selection with null. Old playlist recordings also
+receive a null `statsAngle`. Replay preserves search results’ recorded angles
+and never infers a private grade from the public grade.
+
 The pinned `GetSessionDetail`, `GetSessionGroupedFeed` and
 `GetUserGroupedAscentsFeed` recordings predate each tick's nullable
 `characteristics` (#5245). Replay accepts the current document only when it is the

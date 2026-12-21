@@ -41,6 +41,14 @@ describe('earlier tick schema', () => {
     expect(request).toHaveBeenLastCalledWith(UPDATE_TICK, { input: raw });
   });
 
+  it('keeps current opinions when an older API lacks only the row revision', async () => {
+    expect(GET_TICKS).toContain('updatedAt');
+    request.mockRejectedValueOnce(rejection('Cannot query field "updatedAt" on type "ClimbOpinion".'));
+    await requestBoardOperation(GET_TICKS, variables);
+    expect(request.mock.calls[1][0]).not.toContain('updatedAt');
+    expect(request.mock.calls[1][0]).toContain('currentOpinion');
+  });
+
   it('retains historical fields in a legacy logbook query', async () => {
     request.mockRejectedValueOnce(rejection('Cannot query field "currentOpinion" on type "Tick".'));
     await requestBoardOperation(GET_TICKS, variables);

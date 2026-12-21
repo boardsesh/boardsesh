@@ -11,7 +11,7 @@ import { type BoardName, type Climb } from '@boardsesh/shared-schema';
 import { useEffectiveClimbStats } from '@boardsesh/board-react';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
-import { useMyGrade } from '../../hooks/use-my-grade';
+import { useDrawerMyGrade } from '../../hooks/use-drawer-my-grade';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useBoldText } from '../../hooks/use-bold-text';
 import { renderDifficulty } from '../../lib/boardsesh-grade-display';
@@ -70,10 +70,12 @@ export function useLivePlayDrawerHeaderModel({
   // inside it — that resolver's contract is community-grades-only.
   // A provider can supply a grade without any logbook entry. Only carry the
   // search result on the angle it was filtered by.
-  const myGrade = useMyGrade(climb?.uuid ?? '', angle, {
-    rowDifficulty: climb?.angle === angle ? climb.myDifficulty : undefined,
-    localFallback: climb !== null,
-  });
+  const myGrade = useDrawerMyGrade(
+    boardName,
+    climb?.uuid ?? '',
+    angle,
+    climb?.angle === angle ? climb.myDifficulty : undefined,
+  );
   const mine = myGrade.status === 'set' ? renderDifficulty(myGrade.difficultyId, gradeFormat, boardName) : null;
   const personal = derivePersonalGradeDisplay(mine?.label ?? null, displayedGrade.label);
   const showsMine = personal.source === 'personal' && mine !== null;

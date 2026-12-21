@@ -18,7 +18,7 @@ import { spacing, borderRadius } from '../../theme/tokens';
 import { getBoardCapabilities } from '@boardsesh/board-config';
 import { buildBoardseshGradeView, buildCorrection, buildTrustBand } from './boardsesh-grade-utils';
 import { ESTIMATE_PREFIX, renderDifficulty } from '../../lib/boardsesh-grade-display';
-import { useMyGrade } from '../../hooks/use-my-grade';
+import { useDrawerMyGrade } from '../../hooks/use-drawer-my-grade';
 import type { IconName } from '../icon-map';
 import type { GradeDisplayFormat } from '@boardsesh/play-view';
 
@@ -110,7 +110,7 @@ const YourGradeBlock = memo(function YourGradeBlock({
   // Falls back to the device's own ticks table while the logbook is unresolved,
   // so the drawer shows the climber's grade offline too — the same grade the
   // on-device search placed this climb by.
-  const myGrade = useMyGrade(climbUuid, angle, { localFallback: true });
+  const myGrade = useDrawerMyGrade(boardName, climbUuid, angle);
   const mine = myGrade.status === 'set' ? renderDifficulty(myGrade.difficultyId, gradeFormat, boardName) : null;
 
   if (!mine) {

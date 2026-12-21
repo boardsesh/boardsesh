@@ -2,7 +2,8 @@ import { expect, it } from 'vite-plus/test';
 import { replayCompatibleFixtureResponse, type GraphqlFixtureFile } from '../lib/screenshot-fixtures';
 
 const query = 'query GetTicks { ticks { uuid quality effectiveQuality difficulty } }';
-const selection = 'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
+const selection =
+  'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt updatedAt }';
 const current = query.replace('quality effectiveQuality', `quality ${selection} effectiveQuality`);
 
 function recording(ticks: unknown): GraphqlFixtureFile {
@@ -41,4 +42,33 @@ it('keeps other document drift, malformed snapshots and existing decisions visib
   ).toBeNull();
   expect(replayCompatibleFixtureResponse(current, recording([null]))).toBeNull();
   expect(replayCompatibleFixtureResponse(current, recording([{ currentOpinion: null }]))).toBeNull();
+});
+
+it.each([
+  ['SearchClimbs', 'searchClimbs'],
+  ['GetPlaylistClimbs', 'playlistClimbs'],
+  ['GetSmartPlaylist', 'smartPlaylist'],
+])('replays %s with no invented personal grade and preserves other selections', (operationName, root) => {
+  const search = operationName === 'SearchClimbs';
+  const legacy = `query ${operationName} { ${root} { climbs { uuid angle ${search ? 'statsAngle ' : ''}ascensionist_count difficulty quality_average } } }`;
+  const request = legacy
+    .replace('difficulty quality_average', 'difficulty myDifficulty quality_average')
+    .replace('angle ascensionist_count', 'angle statsAngle ascensionist_count');
+  const row = {
+    uuid: 'climb',
+    angle: 40,
+    ...(search ? { statsAngle: 30 } : {}),
+    ascensionist_count: 0,
+    difficulty: 'V6',
+    quality_average: '3',
+  };
+  const fixture = { ...recording([]), operationName, query: legacy, response: { data: { [root]: { climbs: [row] } } } };
+  expect(replayCompatibleFixtureResponse(request, fixture)).toEqual({
+    response: { data: { [root]: { climbs: [{ ...row, myDifficulty: null, statsAngle: search ? 30 : null }] } } },
+  });
+  expect(row).not.toHaveProperty('myDifficulty');
+  expect(replayCompatibleFixtureResponse(request.replace('uuid', 'uuid frames'), fixture)).toBeNull();
+  expect(
+    replayCompatibleFixtureResponse(request.replace('myDifficulty', 'myDifficulty myDifficulty'), fixture),
+  ).toBeNull();
 });

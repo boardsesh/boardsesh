@@ -9,7 +9,7 @@
  * vitest project without dragging Node builtins into that graph.
  */
 
-import { replayUserTicksWithoutGrades } from './screenshot-tick-replay';
+import * as tickReplay from './screenshot-tick-replay';
 
 /** Prefix every line the screenshot backend logs, so a tee'd capture log is greppable. */
 export const SCREENSHOT_BACKEND_LOG_PREFIX = '[screenshot-backend]';
@@ -287,35 +287,32 @@ export function replayCompatibleFixtureResponse(
     return controllerRouteAdaptation;
   }
   if (operationName === 'GetTicks') {
-    // These logbooks predate current opinions. Preserve each tick's own snapshot.
-    const selection =
-      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
-    const response = fixture.response;
-    const requested = normalizeDocument(requestQuery);
-    const recorded = normalizeDocument(fixture.query);
-    const location = ' quality effectiveQuality ';
-    if (
-      recorded.split(location).length !== 2 ||
-      requested !== recorded.replace(location, ` quality ${selection} effectiveQuality `)
-    ) {
-      return null;
+    return tickReplay.replayTicksWithoutOpinions(
+      normalizeDocument(requestQuery),
+      normalizeDocument(fixture.query),
+      fixture.response,
+    );
+  }
+  if (
+    operationName === 'SearchClimbs' ||
+    operationName === 'GetSmartPlaylist' ||
+    operationName === 'GetPlaylistClimbs'
+  ) {
+    const adapted = tickReplay.replayClimbListGrades(operationName, normalizeDocument(requestQuery), (legacy) =>
+      legacy === normalizeDocument(fixture.query)
+        ? { response: fixture.response }
+        : replayCompatibleFixtureResponse(legacy, fixture, evidence),
+    );
+    if (adapted) {
+      return adapted;
     }
-    if (!isRecord(response) || !isRecord(response.data)) {
-      return null;
-    }
-    const { ticks } = response.data;
-    if (!Array.isArray(ticks) || !ticks.every(isRecord) || ticks.some((tick) => 'currentOpinion' in tick)) {
-      return null;
-    }
-    const rows = ticks.map((tick) => ({ ...tick, currentOpinion: null }));
-    return { response: { ...response, data: { ...response.data, ticks: rows } } };
   }
   if (operationName === 'GetIntegrations') {
     return replayUnreleasedStravaAvailability(requestQuery, fixture);
   }
   if (operationName === 'GetUserTicks') {
     const recorded = normalizeDocument(fixture.query);
-    return replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
+    return tickReplay.replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
   }
   if (operationName === 'GetSession') {
     return replayGetSessionWithPermanence(requestQuery, fixture, evidence);

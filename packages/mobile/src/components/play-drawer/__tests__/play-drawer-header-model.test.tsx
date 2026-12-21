@@ -49,8 +49,8 @@ vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gra
 vi.mock('../../../hooks/use-display-grade', () => ({
   useDisplayGrade: () => ({ resolveGrade: () => ({ label: reads.resolved, color: '#abc' }) }),
 }));
-vi.mock('../../../hooks/use-my-grade', () => ({
-  useMyGrade: (...args: unknown[]) => {
+vi.mock('../../../hooks/use-drawer-my-grade', () => ({
+  useDrawerMyGrade: (...args: unknown[]) => {
     reads.myGrade(...args);
     return reads.personal ? { status: 'set', difficultyId: 20 } : { status: 'none' };
   },
@@ -168,9 +168,9 @@ describe('prepared live header geometry identity', () => {
     const { rerender } = renderHook((angle: number) => useLivePlayDrawerHeaderModel({ ...args, climb: row, angle }), {
       initialProps: 40,
     });
-    expect(reads.myGrade).toHaveBeenLastCalledWith(climb.uuid, 40, { localFallback: true, rowDifficulty: 22 });
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', climb.uuid, 40, 22);
     rerender(45);
-    expect(reads.myGrade).toHaveBeenLastCalledWith(climb.uuid, 45, { localFallback: true, rowDifficulty: undefined });
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', climb.uuid, 45, undefined);
   });
   it('includes draft, hidden, rule/attribute, setter and stats-angle outputs', () => {
     const { result, rerender } = renderHook(
@@ -204,7 +204,7 @@ describe('prepared live header geometry identity', () => {
     );
     expect(result.current).toBeNull();
     expect(reads.stats).toHaveBeenLastCalledWith('kilter', 1, '', 40, expect.any(Object), { enabled: false });
-    expect(reads.myGrade).toHaveBeenLastCalledWith('', 40, { localFallback: false });
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', '', 40, undefined);
     rerender({ current: climb });
     expect(result.current).not.toBeNull();
     expect(reads.stats).toHaveBeenLastCalledWith('kilter', 1, climb.uuid, 40, expect.any(Object), { enabled: true });

@@ -13,12 +13,15 @@ type Entry = {
 
 const ctrl = vi.hoisted(() => ({
   board: null as { logbookByClimbAngle: Map<string, Entry[]>; fetchedLogbookClimbUuids: Set<string> } | null,
+  opinion: vi.fn(),
   personalGrades: true,
   boardName: 'kilter' as string | null,
   // What the device's own ticks table answers; `undefined` = not read.
   localGrade: undefined as { difficulty: number; climbedAt: string } | null | undefined,
   localGradeEnabled: [] as boolean[],
 }));
+
+vi.mock('../use-climb-opinion', () => ({ useClimbOpinion: ctrl.opinion }));
 
 vi.mock('../use-personal-grades', () => ({
   usePersonalGradesActive: () => ctrl.personalGrades,
@@ -40,6 +43,7 @@ vi.mock('@boardsesh/board-react', () => ({
 // The pure helpers are NOT stubbed here on purpose. This suite exists to prove
 // the hook actually routes through them — a stub would let the very refactor it
 // guards against (dropping the clamp) stay green.
+import { useDrawerMyGrade } from '../use-drawer-my-grade';
 import { useMyGrade } from '../use-my-grade';
 import { BOULDER_SCALE_MAX_ID, BOULDER_SCALE_MIN_ID } from '@boardsesh/logbook';
 
@@ -65,6 +69,7 @@ function setLogbook(entries: Entry[], fetched: string[] = ['a']) {
 describe('useMyGrade', () => {
   beforeEach(() => {
     ctrl.board = null;
+    ctrl.opinion.mockReset();
     ctrl.personalGrades = true;
     ctrl.boardName = 'kilter';
     ctrl.localGrade = undefined;
@@ -112,6 +117,28 @@ describe('useMyGrade', () => {
     rerender(null);
     expect(result.current.status).toBe('none');
     expect(ctrl.localGradeEnabled.every((enabled) => !enabled)).toBe(true);
+  });
+
+  it('resolves a standalone online Kilter grade and withdrawal for the drawer only', () => {
+    setLogbook([]);
+    const changedAt = '2026-08-01T00:00:00Z';
+    ctrl.opinion.mockReturnValue({ difficulty: 22, difficultyUpdatedAt: changedAt });
+    const { result, rerender } = renderHook(() => useDrawerMyGrade('kilter', 'a', 40, 20));
+    expect(ctrl.opinion).toHaveBeenCalledWith({ boardType: 'kilter', climbUuid: 'a', angle: 40 }, true);
+    expect(result.current).toEqual({ status: 'set', difficultyId: 22, climbedAt: changedAt });
+    ctrl.opinion.mockReturnValue({ difficulty: null, difficultyUpdatedAt: changedAt });
+    rerender();
+    expect(result.current.status).toBe('none');
+    setLogbook([entry({ difficulty: 19 })]);
+    rerender();
+    expect(ctrl.opinion).toHaveBeenLastCalledWith(expect.anything(), false);
+    expect(result.current).toMatchObject({ status: 'set', difficultyId: 19 });
+    setLogbook([]);
+    renderHook(() => useDrawerMyGrade('kilter', '', 40));
+    expect(ctrl.opinion).toHaveBeenLastCalledWith(expect.anything(), false);
+    ctrl.opinion.mockClear();
+    renderHook(() => useMyGrade('a', 40));
+    expect(ctrl.opinion).not.toHaveBeenCalled();
   });
 
   it('respects an explicit grade withdrawal over an older search row and tick', () => {

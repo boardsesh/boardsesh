@@ -8,7 +8,7 @@ import { useAuth } from '../providers/auth-provider';
 import { useOfflineDownloadsEnabled } from '../providers/feature-flags-provider';
 import { useStoredUserId } from './use-current-user-id';
 
-/** The log form is the only single-climb reader. Lists use batched tick data. */
+/** Quick Tick and the drawer share this single-climb read. Lists use batched data. */
 export function useClimbOpinion(key: GetMyClimbOpinionQueryVariables, visible: boolean) {
   const { isAuthenticated } = useAuth();
   const offline = useOfflineDownloadsEnabled();
