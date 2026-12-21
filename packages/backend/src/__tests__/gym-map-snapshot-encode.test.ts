@@ -35,6 +35,7 @@ function board(gymId: number, overrides: Partial<GymMapBoardRow> = {}): GymMapBo
     isAngleAdjustable: true,
     hasKilterSource: true,
     hasAuroraWallSource: false,
+    gymWallsCrawled: false,
     ...overrides,
   };
 }
@@ -44,11 +45,15 @@ function encode(gyms: GymMapGymRow[], boards: GymMapBoardRow[], flags: Record<st
 }
 
 describe('classifyBoardSetupSource', () => {
+  // The hourly pin sync's Tension guess (resolveDefaultAuroraLocationConfig).
+  const tensionDefault = { layoutId: 10, sizeId: 6, setIds: '12,13', angle: 40, isAngleAdjustable: true };
   const facts = (overrides: Partial<BoardSetupSourceFacts>): BoardSetupSourceFacts => ({
     boardType: 'tension',
     ownerId: SYSTEM_BOARD_OWNER_ID,
+    ...tensionDefault,
     hasKilterSource: false,
     hasAuroraWallSource: false,
+    gymWallsCrawled: false,
     ...overrides,
   });
 
@@ -56,10 +61,16 @@ describe('classifyBoardSetupSource', () => {
     ['k', { boardType: 'kilter', hasKilterSource: true, ownerId: PERSON }],
     ['a', { hasAuroraWallSource: true }],
     ['a', { hasAuroraWallSource: true, ownerId: PERSON }],
-    ['o', { ownerId: PERSON }],
-    ['o', { boardType: 'kilter', ownerId: PERSON }],
+    ['a', { gymWallsCrawled: true, layoutId: 11 }],
+    ['a', { gymWallsCrawled: true, angle: 45, isAngleAdjustable: false }],
+    ['d', { gymWallsCrawled: true }],
+    ['d', { gymWallsCrawled: true, setIds: '13, 12' }],
+    ['d', { layoutId: 11 }],
     ['d', {}],
-    ['d', { boardType: 'kilter' }],
+    ['o', { ownerId: PERSON }],
+    ['o', { ownerId: PERSON, gymWallsCrawled: true, layoutId: 11 }],
+    ['o', { boardType: 'kilter', ownerId: PERSON }],
+    ['d', { boardType: 'kilter', gymWallsCrawled: true, layoutId: 8 }],
     ['m', { boardType: 'moonboard', hasAuroraWallSource: true }],
     ['o', { boardType: 'moonboard', ownerId: PERSON }],
   ] as const)('%s for %o', (expected, overrides) => {

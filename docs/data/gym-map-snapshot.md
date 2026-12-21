@@ -102,19 +102,29 @@ in GraphQL.
 | `o` | `OWNER` | A MoonBoard owned by a person. |
 | `a` | `AURORA_CRAWL` | A listed `aurora_wall_sources` row of the same board type points at the board: the crawl read this exact wall. |
 | `o` | `OWNER` | Owned by a person (not the system user). |
-| `d` | `DEFAULT` | Anything else: a synced board on the pin sync's default config. |
+| `a` | `AURORA_CRAWL` | A system board of a crawled type (the Aurora boards but Kilter) at a gym whose `location_sync_gym_sources` row for that type has `walls_crawled_at` set, and whose setup differs from the pin sync's guess (`resolveDefaultAuroraLocationConfig`). |
+| `d` | `DEFAULT` | Anything else: a synced board on the pin sync's guess as far as we can tell. |
 
 - `layoutId` and `sizeId` are sent for `k`, `a` and `o` only; `d` and `m` send 0.
 - `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 (otherwise 0, which clients read as no angle), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
 - A `d` or `m` entry carries nothing but its type, so repeats of an identical one at the same gym collapse into one entry. Confirmed boards stay one entry each.
 
-A crawl stamp on the gym (`walls_crawled_at` in `location_sync_gym_sources`)
-is not enough for `a`. A crawl that found no listed wall still stamps the gym
-and leaves the default board, so that board stays `d`.
+Why the second `a` row compares against the guess: the crawl writes
+`aurora_wall_sources` only for listed walls with a serial number, but it
+publishes the real setup of walls without one too. A crawl stamp on the gym is
+not enough on its own, because a crawl that found no listed wall still stamps
+the gym and leaves the guessed board in place. A synced board whose setup is no
+longer the guess was changed by the crawl, so it reads `a`.
+
+"Setup" here is layout, size, set ids (order ignored), angle and whether the
+angle is adjustable. The rule never overstates, and it understates in one case:
+a crawled wall whose real setup equals the guess (for Tension: layout 10, size
+6, sets 12 and 13, adjustable, 40°) reads `d` until the crawl records per-board
+provenance.
 
 Known gaps:
 
-- The crawl writes `aurora_wall_sources` only for listed walls with a serial number. A board it updated from a wall without a serial reads as `d` even though its setup was read.
+- The understatement above.
 - Quantum synced boards have no provenance table yet and read as `d`.
 
 ## What it never holds

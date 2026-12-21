@@ -22,14 +22,7 @@ export type GymMapGymRow = {
 };
 
 /** One board an anonymous visitor may see listed at a gym in scope, spray and flag-gated types included. */
-export type GymMapBoardRow = BoardSetupSourceFacts & {
-  gymId: number;
-  layoutId: number;
-  sizeId: number;
-  setIds: string;
-  angle: number;
-  isAngleAdjustable: boolean;
-};
+export type GymMapBoardRow = BoardSetupSourceFacts & { gymId: number };
 
 /**
  * Public, listed, live, unmerged gyms with a slug and a pin. The same population
@@ -73,11 +66,6 @@ export async function loadGymMapRows(): Promise<{ gyms: GymMapGymRow[]; boards: 
     db
       .select({
         gymId: userBoards.gymId,
-        layoutId: userBoards.layoutId,
-        sizeId: userBoards.sizeId,
-        setIds: userBoards.setIds,
-        angle: userBoards.angle,
-        isAngleAdjustable: userBoards.isAngleAdjustable,
         ...boardSetupSourceColumns(),
       })
       .from(userBoards)
