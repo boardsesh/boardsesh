@@ -141,6 +141,27 @@ afterEach(() => {
 afterAll(() => vi.restoreAllMocks());
 
 describe('public NextAuth App Router password delegation', () => {
+  it('observes only exact session reads and logs no visitor or path details', async () => {
+    const proof = 'session-observation-fixture-at-least-32-bytes';
+    vi.stubEnv('CLOUDFLARE_ORIGIN_PROOF_SECRET', proof);
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const observe = (path: string, visitor: string) =>
+      invoke(path, undefined, path.split('/'), '192.0.2.40', {
+        'CF-Connecting-IP': visitor,
+        'X-Boardsesh-Origin-Proof': proof,
+      });
+    try {
+      await observe('providers', '203.0.113.1');
+      await observe('session/extra', '203.0.113.1');
+      await observe('session', '203.0.113.2');
+      expect(log).not.toHaveBeenCalled();
+      await observe('session', '203.0.113.3');
+      expect(log.mock.calls).toEqual([[JSON.stringify({ event: 'auth_distinct_visitor_buckets', count: 2 })]]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('issues a real NextAuth cookie for the backend-selected UID without local authorize or verification lookup', async () => {
     const fetchMock = backendResponse();
     vi.stubGlobal('fetch', fetchMock);
@@ -159,7 +180,9 @@ describe('public NextAuth App Router password delegation', () => {
   it('uses the UID-bound unverified verdict and emits no login cookie', async () => {
     vi.stubGlobal('fetch', backendResponse({ verified: false }));
     const response = await password();
-    expect(((await response.json()) as { url: string }).url).toContain('/auth/verify-request?error=EmailNotVerified');
+    expect(((await response.json()) as { url: string }).url).toBe(
+      `${baseUrl}/auth/verify-request?error=EmailNotVerified`,
+    );
     expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('next-auth.session-token='))).toBe(false);
     expect(legacySignIn).not.toHaveBeenCalled();
   });
@@ -290,10 +313,18 @@ describe('public NextAuth App Router password delegation', () => {
       expect(await sentClientAddress(proven(), fetchMock)).toBeUndefined();
     });
 
-    it('is left out for a direct caller that forges a Cloudflare hop, visitor header and proof', async () => {
+    it('uses the proven visitor when Railway appends its proxy after Cloudflare', async () => {
+      const proxied = password(`${CLOUDFLARE_EDGE}, 192.0.2.40`, selected.email, {
+        'CF-Connecting-IP': clientAddress,
+        'X-Boardsesh-Origin-Proof': originProofSecret,
+      });
+      expect(await sentClientAddress(proxied, fetchMock)).toBe(clientAddress);
+    });
+
+    it('is left out for an earlier Cloudflare hop and an invalid proof', async () => {
       const spoofed = password(`${CLOUDFLARE_EDGE}, ${clientAddress}`, selected.email, {
         'CF-Connecting-IP': '203.0.113.200',
-        'X-Boardsesh-Origin-Proof': originProofSecret,
+        'X-Boardsesh-Origin-Proof': 'incorrect-visitor-proof',
       });
       expect(await sentClientAddress(spoofed, fetchMock)).toBeUndefined();
     });

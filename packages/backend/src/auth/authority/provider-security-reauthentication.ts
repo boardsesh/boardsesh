@@ -115,7 +115,9 @@ export async function reauthenticateProviderWithPassword(
   const submittedPassword = input.password;
   const before = await withReceipt(database, runtime, async (transaction, authority) => {
     const bound = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
-    const password = await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId);
+    const password = bound.passwordBlocked
+      ? null
+      : await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId);
     if (!isUsableProviderPassword(password, bound.session.userId, bound.session.generation)) {
       throw new ProviderSecurityRefusal('reauthentication_unavailable', 'invalid_proof');
     }
@@ -133,7 +135,9 @@ export async function reauthenticateProviderWithPassword(
   return withReceipt(database, runtime, async (transaction, authority) => {
     await revalidateIdentityAuthority(transaction, before.authority);
     const bound = await loadProviderIntentInTransaction(transaction, authority, command, ['pending']);
-    const password = await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId, 'update');
+    const password = bound.passwordBlocked
+      ? null
+      : await bindIdentityAuthority(transaction, authority).readPassword(bound.session.userId, 'update');
     if (!samePassword(password, before.password)) {
       throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
     }

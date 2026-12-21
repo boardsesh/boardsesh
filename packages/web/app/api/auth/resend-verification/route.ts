@@ -1,3 +1,4 @@
+import { requestVerificationDelivery } from '@/app/lib/auth/verification-delivery.server';
 import { type NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { getDb } from '@/app/lib/db/db';
@@ -5,7 +6,11 @@ import * as schema from '@/app/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { soleAccount } from '@boardsesh/auth-protocol/account-email';
-import { findAccountsByEmail, lockAccountEmailSnapshot } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailRequired,
+  findAccountsByEmail,
+  lockAccountEmailSnapshot,
+} from '@boardsesh/db/queries/account-email';
 import { sendVerificationEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
@@ -55,6 +60,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (accountEmailRequired()) {
+      const parsed = resendVerificationSchema.safeParse(await request.json());
+      if (!parsed.success) {
+        return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+      }
+      const sent = await requestVerificationDelivery(request, parsed.data.email);
+      await consistentDelay(startTime);
+      return sent ? NextResponse.json({ message: genericMessage }) : passwordCommandUnavailableResponse();
+    }
     if (webPasswordMode() === 'backend-staging') {
       const response = await resendVerificationWithCommand(request);
       await consistentDelay(startTime);

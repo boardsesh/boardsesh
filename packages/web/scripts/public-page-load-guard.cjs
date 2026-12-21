@@ -10,6 +10,7 @@ const v8 = require('node:v8');
 
 const INSTALLED = Symbol.for('boardsesh.public-page-load-guard');
 const DEFAULT_MAX_CONCURRENCY = 16;
+const DEFAULT_CRAWLER_CONCURRENCY = 8;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const REPORT_INTERVAL_MS = 30_000;
 const PRESSURE_ALERT_MS = 5 * 60_000;
@@ -85,7 +86,42 @@ function matchesPublicCataloguePath(pathname) {
   return (segments.length === 6 && segments[5] === 'list') || (segments.length === 7 && segments[5] === 'view');
 }
 
-function sendUnavailable(response) {
+// The standalone preload runs before Next and its TypeScript access policy.
+// Only apply a tighter limit to declared indexers. Headers never grant access
+// or extra capacity. Tests check this subset against CRAWLER_ALLOW_TOKENS.
+const INDEXERS = Object.freeze([
+  'googlebot',
+  'storebot-google',
+  'google-pagerenderer',
+  'bingbot',
+  'bingpreview',
+  'duckduckbot',
+  'brave-search',
+  'bravebot',
+  'applebot',
+  'baiduspider',
+  'qwantify',
+  'duckduckgo-favicons-bot',
+  'duckassistbot',
+  'kagibot',
+  'adsbot-google',
+  'msnbot-media',
+  'archive.org_bot',
+  'oai-searchbot',
+  'claude-searchbot',
+  'perplexitybot',
+  'amzn-searchbot',
+]);
+
+function isIndexer(userAgent) {
+  if (!userAgent) {
+    return false;
+  }
+  const normalized = userAgent.toLowerCase();
+  return INDEXERS.some((token) => normalized.includes(token));
+}
+
+function sendRejection(response, status) {
   if (response.destroyed || response.writableEnded) {
     return;
   }
@@ -97,13 +133,13 @@ function sendUnavailable(response) {
   for (const header of response.getHeaderNames()) {
     response.removeHeader(header);
   }
-  response.writeHead(503, {
+  response.writeHead(status, {
     'Content-Type': 'text/plain; charset=utf-8',
     'Content-Length': '0',
     'Cache-Control': 'no-store',
     'CDN-Cache-Control': 'no-store',
     'Vercel-CDN-Cache-Control': 'no-store',
-    'Retry-After': '5',
+    'Retry-After': status === 429 ? '10' : '5',
   });
   response.end();
 }
@@ -112,6 +148,11 @@ function createPublicPageLoadGuard(options = {}) {
   const maximum =
     options.maxConcurrency ??
     positiveInteger(process.env.WEB_PUBLIC_RENDER_MAX_CONCURRENCY, DEFAULT_MAX_CONCURRENCY, 256);
+  const crawlerMaximum = Math.min(
+    maximum,
+    options.maxCrawlerConcurrency ??
+      positiveInteger(process.env.WEB_PUBLIC_CRAWLER_MAX_CONCURRENCY, DEFAULT_CRAWLER_CONCURRENCY, 256),
+  );
   const timeoutMs =
     options.timeoutMs ?? positiveInteger(process.env.WEB_PUBLIC_RENDER_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 60_000);
   const readHeap =
@@ -125,6 +166,9 @@ function createPublicPageLoadGuard(options = {}) {
   const counters = {
     active: 0,
     peakActive: 0,
+    activeCrawlers: 0,
+    peakCrawlers: 0,
+    crawlerRejected: 0,
     admitted: 0,
     completed: 0,
     capacity: 0,
@@ -219,11 +263,12 @@ function createPublicPageLoadGuard(options = {}) {
     ) {
       void requestCollection();
     }
-    const activity = counters.admitted + counters.capacity + counters.pressureRejected;
+    const activity = counters.admitted + counters.capacity + counters.pressureRejected + counters.crawlerRejected;
     if (activity !== lastActivity || counters.active > 0 || pressure) {
       log({
         ...counters,
         maximum,
+        crawlerMaximum,
         heapUsedBytes: heap.used,
         heapLimitBytes: heap.limit,
         pressure,
@@ -254,8 +299,18 @@ function createPublicPageLoadGuard(options = {}) {
         } else {
           counters.capacity += 1;
         }
-        sendUnavailable(response);
+        sendRejection(response, 503);
         return;
+      }
+      const crawler = isIndexer(request.headers['user-agent']);
+      if (crawler && counters.activeCrawlers >= crawlerMaximum) {
+        counters.crawlerRejected += 1;
+        sendRejection(response, 429);
+        return;
+      }
+      if (crawler) {
+        counters.activeCrawlers += 1;
+        counters.peakCrawlers = Math.max(counters.peakCrawlers, counters.activeCrawlers);
       }
       counters.active += 1;
       counters.admitted += 1;
@@ -271,6 +326,9 @@ function createPublicPageLoadGuard(options = {}) {
         }
         released = true;
         counters.active -= 1;
+        if (crawler) {
+          counters.activeCrawlers -= 1;
+        }
         counters.completed += 1;
       }
 
@@ -286,7 +344,7 @@ function createPublicPageLoadGuard(options = {}) {
       response.once('close', ended);
       deadline = setTimeout(() => {
         counters.deadline += 1;
-        sendUnavailable(response);
+        sendRejection(response, 503);
       }, timeoutMs);
       deadline.unref();
 
@@ -296,7 +354,7 @@ function createPublicPageLoadGuard(options = {}) {
         handled = context ? context.run(request, render) : render();
       } catch (error) {
         handlerSettled = true;
-        sendUnavailable(response);
+        sendRejection(response, 503);
         release();
         throw error;
       }
@@ -342,4 +400,4 @@ function installPublicPageLoadGuard() {
   return guard;
 }
 
-module.exports = { createPublicPageLoadGuard, installPublicPageLoadGuard, isPublicCatalogueRequest };
+module.exports = { createPublicPageLoadGuard, installPublicPageLoadGuard, isPublicCatalogueRequest, INDEXERS };

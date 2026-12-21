@@ -6,7 +6,7 @@ import { playlists } from './playlists';
 
 /**
  * Gym picks (docs/product/gym-picks.md): public lists a gym's staff chose for
- * climbers new to its boards, each tied to the board a tap binds, in one
+ * climbers new to the gym, each tied to the board a tap binds, in one
  * gym-wide order.
  *
  * `setGymPicks` replaces a gym's rows in one transaction, so `position` is

@@ -1,4 +1,5 @@
 import { createTimeoutSignal } from './abort-timeout';
+import { pendingVerification, type AnonymousRegistration } from './registration-result';
 import {
   broadcastConfirmedSignOut,
   broadcastCredentialRotation,
@@ -31,11 +32,7 @@ export type OAuthSignInResult =
   | { success: false; redirecting: true }
   | AuthFailure;
 export type CredentialsSignInResult = { success: true } | AuthFailure;
-export type RegistrationResult =
-  | { success: true; authenticated?: true }
-  | { success: true; authenticated: false; requiresVerification: true; emailSent: boolean }
-  | { success: true; authenticated: false; requiresVerification: false; autoLoginUnavailable: true }
-  | AuthFailure;
+export type RegistrationResult = { success: true; authenticated?: true } | AnonymousRegistration | AuthFailure;
 export type PasswordResetResult = { success: true } | AuthFailure;
 
 type CsrfResult = { success: true; token: string } | AuthFailure;
@@ -275,12 +272,7 @@ export async function registerWithCredentials(
     };
   }
   if (responseBody.requiresVerification === true) {
-    return {
-      success: true,
-      authenticated: false,
-      requiresVerification: true,
-      emailSent: responseBody.emailSent === true,
-    };
+    return pendingVerification(responseBody.emailSent === true, responseBody.canCorrectEmail === true);
   }
 
   try {
