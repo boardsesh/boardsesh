@@ -51,6 +51,7 @@ export function tick(overrides: Partial<TickFact> = {}): TickFact {
     origin: 'native',
     quality: null,
     difficulty: null,
+    opinionManaged: false,
     createdAt,
     climbedAt: createdAt,
     audience: 'public',

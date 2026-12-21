@@ -98,6 +98,31 @@ describe('privacy and origin (test_sql.py:87-98)', () => {
   });
 });
 
+describe('managed ticks (D13: opinion_managed carries no opinion)', () => {
+  it('a managed send with quality and grade earns nothing and takes no slot', () => {
+    const managed = tick({ quality: 4, difficulty: 20, opinionManaged: true });
+    expect(planRatingRows({ climbs: [climb()], ticks: [managed] })).toEqual([]);
+  });
+
+  it('a managed send is still the opportunity; a later own opinion earns in its week', () => {
+    const managed = tick({ quality: 4, difficulty: 20, opinionManaged: true });
+    const own = tick({ quality: 5, createdAt: daysAfter(NOON, 8) });
+    const rows = planRatingRows({ climbs: [climb()], ticks: [...crowdedRaters(), managed, own] });
+    expect(rowsOf(rows, 'climber')).toEqual([
+      expect.objectContaining({ kind: 'help_rating_quality', tickUuid: own.tickUuid, bucket: NOON_WEEK }),
+    ]);
+  });
+
+  it('a managed rater does not count toward scarcity', () => {
+    const managedRaters = Array.from({ length: 10 }, (_, index) =>
+      tick({ userId: `managed-${index}`, quality: 3, opinionManaged: true, createdAt: daysAfter(NOON, -1) }),
+    );
+    const rows = planRatingRows({ climbs: [climb()], ticks: [...managedRaters, tick({ quality: 4 })] });
+    expect(kinds(rows).sort()).toEqual(['help_rating_quality', 'help_rating_quality_scarce']);
+    expect(rowsOf(rows, 'managed-0')).toEqual([]);
+  });
+});
+
 describe('scarcity (D4: award time, per dimension, distinct raters)', () => {
   const raters = (count: number, field: Partial<TickFact>) =>
     Array.from({ length: count }, (_, index) =>

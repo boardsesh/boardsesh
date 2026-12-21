@@ -56,6 +56,13 @@ export type TickFact = {
   quality: number | null;
   /** The climber's grade opinion, null when they gave none. */
   difficulty: number | null;
+  /**
+   * `boardsesh_ticks.opinion_managed`: the tick was saved while climb opinions
+   * live in `board_climb_ratings`, so `quality` and `difficulty` may be
+   * untouched prefills. Until the planners read the real opinion from there,
+   * a managed tick carries no opinion and earns no rating rows.
+   */
+  opinionManaged: boolean;
   /** Server `created_at`: `earned_at`, cap buckets and the rank inside a cap. */
   createdAt: Date;
   /** Client `climbed_at` in UTC: only picks which tick counts (pick order). */

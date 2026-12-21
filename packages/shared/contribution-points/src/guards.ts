@@ -80,14 +80,23 @@ export function isCountedSend(tick: TickFact): boolean {
   return isEligibleTick(tick) && isSend(tick);
 }
 
+/**
+ * A counted send whose `quality` and `difficulty` are the climber's own. A
+ * managed tick's fields may be untouched prefills, so it carries no opinion:
+ * it earns no rating field and counts as no earlier rater (deviation D13).
+ */
+function carriesOwnOpinion(tick: TickFact): boolean {
+  return isCountedSend(tick) && !tick.opinionManaged;
+}
+
 /** A counted send carrying a quality opinion (1-5 stars). */
 export function hasQualityOpinion(tick: TickFact): boolean {
-  return isCountedSend(tick) && tick.quality !== null && tick.quality >= 1 && tick.quality <= 5;
+  return carriesOwnOpinion(tick) && tick.quality !== null && tick.quality >= 1 && tick.quality <= 5;
 }
 
 /** A counted send carrying a grade opinion. */
 export function hasGradeOpinion(tick: TickFact): boolean {
-  return isCountedSend(tick) && tick.difficulty !== null;
+  return carriesOwnOpinion(tick) && tick.difficulty !== null;
 }
 
 /** `rated` everywhere in the DAG: the tick carries a quality or a grade opinion. */
