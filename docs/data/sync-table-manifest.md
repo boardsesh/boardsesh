@@ -153,6 +153,16 @@ composite-keyed sync table must keep this true (or version the encoding).
   every import, every tick older than the column, and locally also every tick this phone pulled before schema v11,
   whatever the server holds for it: a tick is only re-delivered when it changes, so those rows stay NULL.
 
+### `board_climb_ratings` — `syncClimbOpinions` (user data)
+
+Pull only the signed-in climber’s current votes, ordered by `(updated_at, id)`. The local key is
+`(board_type, climb_uuid, angle)` within that account. The document contains `user_id`, `board_type`,
+`climb_uuid`, `angle`, `quality`, `difficulty`, `rating_updated_at`, `difficulty_updated_at` and `updated_at`.
+
+Each decision time applies to one field. An explicit withdrawal sends a null vote and its decision
+time, even after the last tick disappears. A delayed pull must preserve newer pending edits. While
+opinion reads are disabled the server returns an empty page with the incoming cursor unchanged.
+
 ### `playlists` — `syncPlaylists` (user data)
 
 - Scope: join `playlist_ownership po ON po.playlist_id = playlists.id AND po.user_id = $userId AND po.role='owner'`.

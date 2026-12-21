@@ -197,14 +197,8 @@ export type ReplayCompatibilityEvidence = {
   getSessionFixtures?: () => readonly GraphqlFixtureFile[];
 };
 
-/**
- * The operations whose pinned recordings predate a tick's nullable
- * `characteristics` (#5245). Every tick object in them selects it straight
- * after `isNoMatch`, sometimes twice in one document (a session's highlights
- * and its grouped items), so the single-copy `matchesWithoutSelection` rule does
- * not fit. Replayed as null on every tick, which is what the drawer showed for
- * these climbs when the set was recorded. GetCrewFeed was recorded with the current fragment in the additive overlay.
- */
+// A session can contain several tick lists. Replay characteristics as null
+// after each isNoMatch (#5245). GetCrewFeed has a current recording.
 const TICK_CHARACTERISTICS_OPERATIONS = new Set([
   'GetSessionDetail',
   'GetSessionGroupedFeed',
@@ -212,27 +206,13 @@ const TICK_CHARACTERISTICS_OPERATIONS = new Set([
 ]);
 const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 
-/**
- * The operations whose pinned recordings predate each board's
- * `litByWallDevice`, selected straight after `hasLeds` on every board object.
- * The field is non-null, so it replays as `false`, never null: that is the
- * value the column (`NOT NULL DEFAULT false`) gave every board row that existed
- * when these sets were recorded, so it is a fact about the recorded boards, not
- * an invented one. A recording that already holds the field is not this case.
- */
+// Existing boards received the column default false when litByWallDevice
+// was introduced. Its selection follows hasLeds on every board.
 const BOARD_WALL_DEVICE_OPERATIONS = new Set(['GetBoard', 'GetMyBoards', 'GetGymBoardsForSwitcher']);
 const BOARD_WALL_DEVICE_SELECTION = 'hasLeds litByWallDevice';
 
-/**
- * The same three operations predate each board's `canDelete` and
- * `canRemoveFromGym` (#8043), which every board object now selects as a pair
- * (after `isPinnedByMe` in BOARD_FIELDS, after `canEdit` in GYM_BOARD_FIELDS).
- * Both are non-null and say what the viewer may do, which the recording cannot
- * tell us, so they replay as `false`: the conservative answer, under which a
- * screen offers no staff action the recording never showed. No capture opens a
- * board card's menu, so no shot changes. A recording that already holds either
- * field is not this case.
- */
+// The recordings predate the two staff permissions (#8043). Replay both as
+// false to preserve the original actions visible on each board.
 const BOARD_STAFF_ACTION_SELECTION = ' canDelete canRemoveFromGym';
 
 /**
@@ -289,31 +269,9 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
 }
 
 /**
- * Pinned recordings that predate a change to the current selection.
- * Adapt those responses in memory; never rewrite their bytes or hashes. A
- * nullable field may replay as null; a non-null one only as a value the same
- * set recorded. An exact selection match keeps every other document/schema
- * change detectable.
- *
- * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
- *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
- *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
- *   composes with the grade adapter.
- * - GetSmartPlaylist: the list's `unfilteredCount`.
- * - SessionUpdates: the crew rest clock's union member, which the recorded
- *   roster frame never is.
- * - GetSession: the non-null `isPermanent`, taken from what the set recorded
- *   (`replayGetSessionWithPermanence`), never defaulted.
- * - SessionStatus: the active board geometry, from a same-session GetSession
- *   recording with a positional board path.
- * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
- *   tick's `characteristics`.
- * - GetUserTicks drops two unused grade fields and keeps effectiveDifficulty.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher compose the board adapters
- *   with `sprayImport`. Replay `litByWallDevice`, `canDelete`, `canRemoveFromGym`
- *   as false and nullable `openReportCount`, `viewerHasOpenReport` as null.
- * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
+ * Adapt only documented selection changes in memory. Pinned bytes and
+ * hashes stay intact. A nullable field can replay as null. Other fields
+ * need evidence from the recorded set. See docs/qa/mobile-screenshot-fixtures.md.
  */
 export function replayCompatibleFixtureResponse(
   requestQuery: string,
@@ -327,6 +285,30 @@ export function replayCompatibleFixtureResponse(
   const controllerRouteAdaptation = replayWithoutControllerRoute(requestQuery, fixture, evidence);
   if (controllerRouteAdaptation) {
     return controllerRouteAdaptation;
+  }
+  if (operationName === 'GetTicks') {
+    // These logbooks predate current opinions. Preserve each tick's own snapshot.
+    const selection =
+      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
+    const response = fixture.response;
+    const requested = normalizeDocument(requestQuery);
+    const recorded = normalizeDocument(fixture.query);
+    const location = ' quality effectiveQuality ';
+    if (
+      recorded.split(location).length !== 2 ||
+      requested !== recorded.replace(location, ` quality ${selection} effectiveQuality `)
+    ) {
+      return null;
+    }
+    if (!isRecord(response) || !isRecord(response.data)) {
+      return null;
+    }
+    const { ticks } = response.data;
+    if (!Array.isArray(ticks) || !ticks.every(isRecord) || ticks.some((tick) => 'currentOpinion' in tick)) {
+      return null;
+    }
+    const rows = ticks.map((tick) => ({ ...tick, currentOpinion: null }));
+    return { response: { ...response, data: { ...response.data, ticks: rows } } };
   }
   if (operationName === 'GetIntegrations') {
     return replayUnreleasedStravaAvailability(requestQuery, fixture);

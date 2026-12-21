@@ -190,6 +190,10 @@ no longer requests. Replay drops only `boardseshDifficulty` and
 the effective grade and recorded errors. A different selection or argument
 still requires a matching recording.
 
+The pinned `GetTicks` responses predate current climb opinions. Replay accepts the
+exact `currentOpinion` selection and returns null for it on every tick. Recorded
+stars and grades stay on the historical tick. Any other change still fails.
+
 The pinned `GetSessionDetail`, `GetSessionGroupedFeed` and
 `GetUserGroupedAscentsFeed` recordings predate each tick's nullable
 `characteristics` (#5245). Replay accepts the current document only when it is the
@@ -637,19 +641,19 @@ recorded Tension batch with one id fewer.
 
 So replay composes them. **The exact key is still tried first** — a batch that
 was recorded verbatim replays its own recorded bytes. Only when that misses does
-the backend build (lazily, once per operation) an index over EVERY recorded
+the backend build an index for the requested operation and document over each compatible
 fixture of that operation, decomposed into `id -> its recorded items`, and answer
 with the items for the requested ids **in request order**, inside a recorded
 response's own envelope. It logs `HIT graphql <Op> <hash12> composed=<n>`, where
 `n` is the number of ids answered, and that counts as a GraphQL hit like any
 other.
 
-Two rules keep it honest:
+The following rules apply to composed batches.
 
-- **Everything outside the id list must match exactly.** The scope key is the
-  recorded document hash plus the canonical variables with the id path removed,
-  so a Kilter recording can never answer a Tension request and a fixture
-  recorded against an older selection set can never answer today's query.
+- **Everything outside the id list must match.** Kilter recordings can never
+  answer Tension requests. For each ID, exact documents take priority, even
+  for an empty result. Only `GetTicks` can use the legacy `currentOpinion`
+  adapter above when an exact document has no coverage for that ID.
 - **An id the recording asked for but the backend had nothing for is a recorded
   fact, not a gap** — it composes to zero items.
 - **An id no recorded batch covers is TOLERATED**, as long as at least one
