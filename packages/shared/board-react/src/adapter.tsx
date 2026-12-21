@@ -121,7 +121,9 @@ export type BoardAdapter = {
   updateTickOffline?: (
     variables: UpdateTickVariables,
     queryClient: QueryClient,
-  ) => Promise<(UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion; preserveBoard: boolean }) | null>;
+  ) => Promise<
+    (UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion | null; preserveBoard: boolean }) | null
+  >;
   /** Capture the source of a direct write. Apply its result (null for a confirmed deletion) before invalidation. */
   prepareTickMirror?: (
     uuid: string,

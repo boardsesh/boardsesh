@@ -203,7 +203,10 @@ it('rejects blank edits and untouched historical grades without changing the loc
 it('will not repair a different rejection or an edit across accounts', async () => {
   await seed();
   await reject('unrelated');
-  await updateTickLocal(db, 'owner', { uuid: 'tick', input: correction });
+  await expect(updateTickLocal(db, 'owner', { uuid: 'tick', input: correction })).rejects.toThrow(
+    'Retry the rejected tick',
+  );
+  expect(await db.getAllAsync('SELECT id FROM pending_mutations')).toHaveLength(1);
   expect(await peekPending(db)).toEqual([]);
   expect(await getDeadLetters(db)).toMatchObject([{ last_error: 'unrelated' }]);
   await db.runAsync(

@@ -794,7 +794,7 @@ const LiveClimbGrade = React.memo(function LiveClimbGrade({
   hasComputedDetailLine,
   reserveSetAngleLine,
 }: ClimbRowGradeLeafProps) {
-  const liveStats = useEffectiveClimbStats(boardName, layoutId, climb.uuid, angle, {
+  const stats = useEffectiveClimbStats(boardName, layoutId, climb.uuid, angle, {
     ascensionistCount: climb.ascensionist_count,
     qualityAverage: climb.quality_average,
     difficulty: climb.difficulty,
@@ -806,14 +806,14 @@ const LiveClimbGrade = React.memo(function LiveClimbGrade({
     climbUuid: climb.uuid,
     angle,
     boardName,
-    difficulty: liveStats.difficulty,
+    difficulty: stats.difficulty,
     myDifficulty: climb.myDifficulty,
     boardseshDifficulty: climb.boardseshDifficulty,
     boardseshConfidence: climb.boardseshConfidence,
   });
   const isProject = isProjectClimb({
     boardName,
-    ascensionistCount: liveStats.ascensionistCount,
+    ascensionistCount: stats.hasCanonical || climb.statsAngle !== undefined ? stats.ascensionistCount : undefined,
     gradeLabel: grade.label,
     isDraft: climb.is_draft,
     statsKnown: climbStatsKnown(boardName, climb.statsAngle),

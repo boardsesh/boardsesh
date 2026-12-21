@@ -1331,19 +1331,19 @@ describe('ClimbListItemContent project chip (#5971)', () => {
 
   const chip = (container: HTMLElement) => container.querySelector('[aria-label^="mobile.project.chip"]');
 
-  it('shows Project until the first send on an ungraded spray climb', () => {
+  it('keeps a grade label even when the final grade disappears after a spray send', () => {
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
     const { container } = renderProjectRow({ ascensionist_count: 0, difficulty: '', boardseshDifficulty: null });
     expect(chip(container)?.textContent).toBe('mobile.project.chip');
     expect(gradeNode(container)).toBeNull();
-    expect(
-      chip(renderProjectRow({ difficulty: '', boardseshDifficulty: null, ascensionist_count: 1 }).container),
-    ).toBeNull();
+    const sent = renderProjectRow({ difficulty: '', boardseshDifficulty: null, ascensionist_count: 1 });
+    expect(chip(sent.container)?.textContent).toBe('mobile.project.chip');
   });
 
   it('keeps the attempt grade beside Project until the first send', () => {
     resolveGrade.mockReturnValue({ label: 'V6', color: '#111111', isBoardsesh: false });
-    const unsent = renderProjectRow({ ascensionist_count: 0 });
+    expect(chip(renderProjectRow({ ascensionist_count: 0 }).container)).toBeNull();
+    const unsent = renderProjectRow({ ascensionist_count: 0, statsAngle: 40 });
     expect(chip(unsent.container)?.textContent).toBe('mobile.project.chip · V6');
     expect(gradeNode(renderProjectRow({ ascensionist_count: 1 }).container)?.textContent).toBe('V6');
   });

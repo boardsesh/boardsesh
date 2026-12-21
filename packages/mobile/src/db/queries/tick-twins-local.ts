@@ -25,8 +25,13 @@ const sameAscent = ascentKey.map((column) => `t.${column} IS target.${column}`).
 
 /** A queued write owns every copy of this logical tick until reconciliation. */
 export function readPendingTickWrite(db: SqlExecutor, uuid: string) {
-  return db.getFirstAsync<{ idempotency_key: string; entity_key: string | null; status: string }>(
-    `SELECT idempotency_key, entity_key, status FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
+  return db.getFirstAsync<{
+    idempotency_key: string;
+    entity_key: string | null;
+    status: string;
+    last_error: string | null;
+  }>(
+    `SELECT idempotency_key, entity_key, status, last_error FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
       AND (idempotency_key = ? OR entity_key = ? OR
         ? IN (SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids')))
       ORDER BY id DESC LIMIT 1`,

@@ -1,13 +1,19 @@
-import { it, expect, vi } from 'vitest';
+import { it, expect, onTestFinished, vi } from 'vitest';
+import { GET_MY_CLIMB_OPINION, type UpdateTickVariables } from '@boardsesh/graphql/operations';
+import type { QueryClient } from '@tanstack/react-query';
 import { db, notifyOutboxChangedMock } from './offline-mutation-fixture';
 import { readActivityTicksLocal } from '../../db/queries/get-activity-ticks-local';
 import {
+  getDeadLetters,
   markUserDataComplete,
   peekPending,
+  retryDeadLetter,
   runMigrations,
   stampLocalUserId,
   writeSyncedClimbOpinion,
 } from '@boardsesh/offline-sync';
+import * as authStore from '../../lib/auth-store';
+import { drainMutationQueue } from '../../offline/offline-sync-adapter';
 import { readClimbOpinionLocal } from '../../db/queries/get-climb-opinion-local';
 import { updateTickLocal, hasPendingTickWrite } from '../../offline/update-tick-local';
 
@@ -141,4 +147,172 @@ it('declines an edit made across accounts', async () => {
     updateTickLocal(db, 'other', { uuid: 'old', input: { difficultyEdited: true, difficulty: null } }),
   ).rejects.toThrow('Account changed');
   expect(await hasPendingTickWrite(db, 'old')).toBe(false);
+});
+
+it('keeps the historical grade through a note edit when opinion reads are off', async () => {
+  await seed();
+  await db.execAsync("INSERT INTO sync_meta(key,value) VALUES ('checkpoint:climb-opinions-mode','off')");
+  const edited = await updateTickLocal(db, 'owner', { uuid: 'old', input: { comment: 'Foot swap' } });
+  expect(edited).toMatchObject({ difficulty: 17, currentOpinion: null });
+});
+
+it('requires retry before correction so the older edit chain cannot overwrite it', async () => {
+  await seed();
+  const edit = (comment: string) => updateTickLocal(db, 'owner', { uuid: 'old', input: { comment } });
+  await edit('First');
+  await edit('Second');
+  const [root] = await peekPending(db);
+  await db.runAsync(
+    "UPDATE pending_mutations SET status='dead_letter', retry_count=max_retries, last_error='Server unavailable' WHERE id=?",
+    [root.id],
+  );
+  expect(await hasPendingTickWrite(db, 'old')).toBe(true);
+  await expect(edit('Correction')).rejects.toThrow('Retry the rejected tick');
+  expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Second' });
+
+  await retryDeadLetter(db, root.id);
+  await edit('Correction');
+  for (const comment of ['First', 'Second', 'Correction']) {
+    const [next] = await peekPending(db);
+    expect(JSON.parse(next.payload)).toMatchObject({ comment });
+    await db.runAsync('DELETE FROM pending_mutations WHERE id=?', [next.id]);
+  }
+  await retryDeadLetter(db, root.id);
+  expect(await peekPending(db)).toEqual([]);
+  expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Correction' });
+});
+
+it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
+  'corrects %s in place and preserves dependent votes',
+  async (code) => {
+    await seed();
+    const edit = (input: Parameters<typeof updateTickLocal>[2]['input']) =>
+      updateTickLocal(db, 'owner', { uuid: 'old', input });
+    await edit({ boardUuid: 'wrong-wall', comment: 'First', quality: 5, qualityEdited: true, opinionAt: now });
+    const childAt = '2026-11-02T00:01:00Z';
+    await edit({ comment: 'Second', difficulty: 20, difficultyEdited: true, opinionAt: childAt });
+    const [root] = await peekPending(db);
+    const error = Object.assign(new Error('Invalid board'), {
+      response: { status: 200, errors: [{ extensions: { code } }] },
+    });
+    const ownerToken = `header.${btoa(JSON.stringify({ sub: 'owner' }))}.signature`;
+    const tokenRead = vi.spyOn(authStore, 'getAuthToken').mockResolvedValue(ownerToken);
+    onTestFinished(() => tokenRead.mockRestore());
+    const queryClient = { invalidateQueries: vi.fn() } as unknown as QueryClient;
+    const fetch = vi.fn().mockRejectedValueOnce(error).mockResolvedValue({ getMyClimbOpinion: null });
+    const drain = () => drainMutationQueue(db, queryClient, fetch);
+    await drain();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(await getDeadLetters(db)).toMatchObject([
+      { id: root.id, retry_count: 0 },
+      { last_error: 'BLOCKED_TICK_EDIT' },
+    ]);
+    await runMigrations(db);
+    await expect(edit({ qualityEdited: false, quality: 1 })).rejects.toThrow('Retry the rejected tick');
+    expect(await peekPending(db)).toEqual([]);
+    const correctionAt = '2026-11-02T00:02:00Z';
+    await edit({ boardUuid: null, comment: 'Corrected', qualityEdited: false, quality: 1, opinionAt: correctionAt });
+    const [revived] = await peekPending(db);
+    expect(revived.id).toBe(root.id);
+    expect(JSON.parse(revived.payload)).toMatchObject({
+      boardUuid: null,
+      quality: 5,
+      qualityEdited: true,
+      opinionAt: now,
+    });
+    await drain();
+    // The mobile adapter also reads the current opinion after accepting each vote.
+    const reads = fetch.mock.calls.filter(([document]) => document === GET_MY_CLIMB_OPINION);
+    expect(reads.map(([, variables]) => variables)).toEqual([key, key]);
+    const writes = fetch.mock.calls.filter(([document]) => document !== GET_MY_CLIMB_OPINION);
+    expect(writes.every(([, variables]) => variables.uuid === 'old')).toBe(true);
+    expect(writes.map(([, variables]) => variables.input)).toMatchObject([
+      { boardUuid: 'wrong-wall' },
+      { boardUuid: null, quality: 5, qualityEdited: true, opinionAt: now },
+      { comment: 'Second', difficulty: 20, difficultyEdited: true, opinionAt: childAt },
+      { comment: 'Corrected', boardUuid: null, opinionAt: correctionAt },
+    ]);
+    await retryDeadLetter(db, root.id);
+    expect(await peekPending(db)).toEqual([]);
+    expect(await getDeadLetters(db)).toEqual([]);
+    expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Corrected' });
+  },
+);
+
+it('does not move rejected votes when correcting the status and angle', async () => {
+  await seed();
+  await updateTickLocal(db, 'owner', {
+    uuid: 'old',
+    input: { angle: 30, status: 'attempt', difficulty: 19, difficultyEdited: true },
+  });
+  await db.execAsync("UPDATE pending_mutations SET status='dead_letter', last_error='BAD_USER_INPUT'");
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { angle: 40, status: 'send', difficultyEdited: false } });
+  const [root] = await peekPending(db);
+  expect(JSON.parse(root.payload)).toMatchObject({ angle: 40, status: 'send', difficultyEdited: false });
+  expect(JSON.parse(root.payload)).not.toHaveProperty('vacatedAngle');
+  expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ difficulty: 22 });
+});
+
+it('rebases parked note snapshots when undoing a rejected move to another angle', async () => {
+  await seed();
+  const edit = (input: UpdateTickVariables['input']) => updateTickLocal(db, 'owner', { uuid: 'old', input });
+  await edit({ angle: 30, boardUuid: 'wrong', comment: 'Move' });
+  await edit({ angle: 30, comment: 'Note' });
+  await edit({ angle: 30, quality: 2, qualityEdited: true, comment: 'Second' });
+  await db.execAsync(`UPDATE pending_mutations SET status='dead_letter', last_error='BAD_USER_INPUT'
+    WHERE id=(SELECT MIN(id) FROM pending_mutations)`);
+  await runMigrations(db);
+  await edit({ angle: 40, boardUuid: null, comment: 'Fixed', qualityEdited: false, difficultyEdited: false });
+  const queued = await db.getAllAsync<{ payload: string }>('SELECT payload FROM pending_mutations ORDER BY id');
+  const payloads = queued.map(({ payload }) => JSON.parse(payload));
+  expect(payloads.map((update) => update.comment)).toEqual(['Fixed', 'Note', 'Second', 'Fixed']);
+  for (const update of payloads) {
+    expect(update).toMatchObject({ uuid: 'old', previousAngle: 40, angle: 40 });
+    expect(update.vacatedAngle).toBeUndefined();
+    expect(update.qualityEdited).toBeFalsy();
+  }
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ quality: 4, difficulty: 22 });
+  expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
+});
+
+it.each(['attempt', 'send', 'flash'])(
+  'records the status before the offline %s edit for spray stats',
+  async (status) => {
+    await seed();
+    await db.runAsync("UPDATE boardsesh_ticks SET board_type='spray', status=? WHERE uuid='old'", [status]);
+    await updateTickLocal(db, 'owner', { uuid: 'old', input: { status: 'send', angle: 40, boardUuid: 'wrong' } });
+    const [root] = await peekPending(db);
+    expect(JSON.parse(root.payload)).toMatchObject({ previousStatus: status, previousAngle: 40 });
+  },
+);
+
+it('does not visit the correction angle before a deliberate parked move', async () => {
+  await seed();
+  const target = { ...key, angle: 45 };
+  await writeSyncedClimbOpinion(db, 'owner', {
+    ...target,
+    quality: 3,
+    difficulty: 20,
+    ratingUpdatedAt: now,
+    difficultyUpdatedAt: now,
+  });
+  const edit = (input: UpdateTickVariables['input']) => updateTickLocal(db, 'owner', { uuid: 'old', input });
+  await edit({ angle: 30, boardUuid: 'wrong' });
+  await edit({ angle: 30, comment: 'Parked' });
+  await edit({ angle: 35, quality: 2, qualityEdited: true, opinionAt: now });
+  await db.execAsync(`UPDATE pending_mutations SET status='dead_letter', last_error='TICK_BOARD_INCOMPATIBLE'
+    WHERE id=(SELECT MIN(id) FROM pending_mutations)`);
+  await edit({ angle: 45, boardUuid: null, qualityEdited: false, difficultyEdited: false });
+  const queued = await db.getAllAsync<{ payload: string }>('SELECT payload FROM pending_mutations ORDER BY id');
+  const edits = queued.map(({ payload }) => JSON.parse(payload));
+  expect(edits.map(({ previousAngle, angle }) => [previousAngle, angle])).toEqual([
+    [40, 40],
+    [40, 40],
+    [40, 35],
+    [35, 45],
+  ]);
+  expect(edits[2]).toMatchObject({ qualityEdited: true, quality: 2, opinionAt: now, vacatedAngle: 40 });
+  expect(edits[3]).toMatchObject({ vacatedAngle: 35 });
+  expect(await readClimbOpinionLocal(db, 'owner', target)).toMatchObject({ quality: 3, difficulty: 20 });
 });
