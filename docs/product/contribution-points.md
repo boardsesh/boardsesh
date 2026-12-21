@@ -222,11 +222,14 @@ Codex's referral writers take the `referral_accounts` row first too
 the page instead of cascading under it. An inviter whose account is gone is
 skipped: their cohorts plan to nothing and the keys clear.
 
-With the `contribution-points` flag on, a page then records the inviter's
-referral progress (`recordProgress`). A tail page that writes an activation
+A page then records the inviter's referral progress (`recordProgress`).
+With the `contribution-points` flag on, a tail page that writes an activation
 row earned within 48 hours of the cutoff may alert; historic credit and every
 rebuild page are silent, so a backfill moves the stages without a burst of
-pushes.
+pushes. With the flag off (shadow writes) every page records silently: the
+launch backfill runs then, and its stages must already be at their marks when
+the flag turns on, or the first invite event after it would alert for goals
+reached long ago.
 
 ## Turning writes off and on
 
@@ -478,8 +481,14 @@ nothing is credited.
      vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts referral-cutoff init
      ```
      (Route B). It sets the cutoff, writes a key for every cohort and prints
-     how many; normal worker pages credit them and log
-     `[ContributionPoints] Referral cohorts credited` until the outbox drains.
+     how many; normal worker pages credit them. The pass is done once no
+     invite key is left in the outbox:
+     ```sql
+     SELECT count(*) FROM contribution_dirty WHERE group_key LIKE 'referral%';
+     ```
+     The worker's `[ContributionPoints] Referral cohorts replanned` line counts
+     cohorts planned, not rows written, and the daily backstop logs it for
+     every cohort, so it never says when the pass is done.
      It refuses to run twice, and before the worker's first run.
 5. Verify on the replica, read-only:
    ```sql

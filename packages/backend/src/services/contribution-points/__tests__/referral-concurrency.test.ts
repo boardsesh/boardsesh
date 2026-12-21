@@ -8,7 +8,11 @@
  * - `claimReferral` beside the worker commits;
  * - a deleted inviter's cohort key clears on a tail page and in a rebuild,
  *   and `lockInviters` skips the missing account instead of recreating it;
- * - an account deletion waits for a page that holds the inviter, then runs.
+ * - an account deletion waits for a page that holds the inviter, then runs;
+ * - a page that holds the inviter can still make a foreign-key write for them
+ *   (`referral_progress`, totals, ledger) while that deletion waits: the
+ *   `users` `KEY SHARE` lock makes the deletion wait before it locks the
+ *   `users` row, so the two never deadlock.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -21,9 +25,16 @@ vi.mock('../../referrals/activity', async (importOriginal) => ({
   readReferralActivity: vi.fn(),
 }));
 
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { contributionDirty, referralAccounts, referralNames, referrals, users } from '@boardsesh/db/schema';
+import {
+  contributionDirty,
+  referralAccounts,
+  referralNames,
+  referralProgress,
+  referrals,
+  users,
+} from '@boardsesh/db/schema';
 import { referralCohortGroupKey, referralGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
@@ -112,6 +123,20 @@ async function holdInviters(ids: string[]) {
 }
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Wait until some session of this test database waits on a lock (the deletion). */
+async function untilLockWait(): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const [row] = await db.execute<{ waiting: number }>(
+      sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if ((row?.waiting ?? 0) > 0) {
+      return;
+    }
+    await pause(25);
+  }
+  throw new Error('No session started waiting on a lock');
+}
 
 async function referralKeys(): Promise<string[]> {
   const rows = await db.select().from(contributionDirty).where(like(contributionDirty.groupKey, 'referral%'));
@@ -232,6 +257,28 @@ describe('invite points beside the referral writers', () => {
       expect(await referralKeys()).toEqual([]);
       const live = (await snapshotLedger()).live.map((row) => row.userId);
       expect(live.filter((userId) => userId === INVITER || userId === SECOND_INVITER)).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'lets a page that holds the inviter write for them while their deletion waits',
+    async () => {
+      // The page's foreign-key write below inserts, so the inviter has no progress row yet.
+      await db.delete(referralProgress).where(eq(referralProgress.userId, INVITER));
+      let deletion: Promise<void> = Promise.resolve();
+      await db.transaction(async (tx) => {
+        // Detect a deadlock here first, so it fails this transaction instead of a retried deletion.
+        await tx.execute(sql`select set_config('deadlock_timeout', '50ms', true)`);
+        expect([...(await lockInviters(tx, [INVITER]))]).toEqual([INVITER]);
+        deletion = deleteAccount(INVITER);
+        await untilLockWait();
+        // `recordProgress`'s insert: its foreign-key check needs `KEY SHARE` on the inviter's `users` row.
+        await tx.insert(referralProgress).values({ userId: INVITER, stages: {} });
+      });
+      await deletion;
+      expect(await db.select().from(users).where(eq(users.id, INVITER))).toEqual([]);
+      expect(await db.select().from(referralProgress).where(eq(referralProgress.userId, INVITER))).toEqual([]);
     },
     TIMEOUT_MS,
   );

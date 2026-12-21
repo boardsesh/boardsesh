@@ -35,7 +35,7 @@ import { dryRunContributionRebuild } from '../services/contribution-points/dry-r
 import { parseScienceBaseline, type ScienceBaseline } from '../services/contribution-points/dry-run-baseline';
 import { readContributionRebuild, startContributionRebuild } from '../services/contribution-points/rebuild';
 import type { RebuildCursor } from '../services/contribution-points/rebuild-cursor';
-import { initReferralCutoff } from '../services/contribution-points/referral-cutoff';
+import { databaseNow, initReferralCutoff } from '../services/contribution-points/referral-cutoff';
 
 const LOG_PREFIX = '[contribution-points-rebuild]';
 
@@ -142,7 +142,8 @@ async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   if (command.action === 'start') {
-    const status = await startContributionRebuild(db, { planOnly: command.planOnly });
+    // The first referral cutoff comes from the database clock, not this machine's.
+    const status = await startContributionRebuild(db, { planOnly: command.planOnly, now: await databaseNow(db) });
     let outcome = status.started ? 'started' : 'not started';
     if (status.factsIncomplete) {
       outcome = 'not started, the facts are not complete; run `start` without --plan-only';
@@ -155,7 +156,7 @@ async function main(argv: readonly string[]): Promise<void> {
     return;
   }
   if (command.action === 'referral-cutoff') {
-    const { cutoff, cohorts } = await initReferralCutoff(db);
+    const { cutoff, cohorts } = await initReferralCutoff(db, await databaseNow(db));
     process.stdout.write(`${LOG_PREFIX} referral cutoff set to ${cutoff.toISOString()}; ${cohorts} cohorts queued\n`);
     return;
   }

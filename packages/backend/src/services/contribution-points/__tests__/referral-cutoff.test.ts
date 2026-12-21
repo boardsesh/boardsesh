@@ -15,7 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 
-import { eq, like } from 'drizzle-orm';
+import { eq, like, sql } from 'drizzle-orm';
 import { contributionDirty, contributionState } from '@boardsesh/db/schema';
 import { referralCohortGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../../db/client';
@@ -24,6 +24,7 @@ import { startContributionRebuild } from '../rebuild';
 import {
   advanceReferralCutoff,
   containsBackstopBoundary,
+  databaseNow,
   initReferralCutoff,
   readReferralCutoff,
   referralCutoffHour,
@@ -218,6 +219,21 @@ describe('the hourly referral cutoff step', () => {
       const [row] = (await snapshotLedger()).live.filter((candidate) => candidate.userId === INVITER);
       expect(row?.earnedAt).toBe(at('2026-04-07T10:00Z').toISOString());
       expect(await referralKeys()).toEqual([]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'sets an operator’s first cutoff from the database clock, not the machine’s',
+    async () => {
+      // The script clock (2026-03-02) stands in for a skewed operator laptop.
+      await db.update(contributionState).set({ referralCutoff: null });
+      const { cutoff } = await initReferralCutoff(db, await databaseNow(db));
+      const [database] = await db.execute<{ hour: Date | string }>(
+        sql`SELECT to_timestamp(floor(extract(epoch FROM now()) / 3600) * 3600) AS hour`,
+      );
+      expect(cutoff).toEqual(new Date(database?.hour ?? 0));
+      expect(cutoff).not.toEqual(referralCutoffHour(new Date()));
     },
     TIMEOUT_MS,
   );

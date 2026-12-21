@@ -19,7 +19,11 @@
  *   worker idle through the whole 04:00 hour still runs it on its next advance.
  *
  * Times come from the caller's clock (`now`), truncated to the UTC hour, so
- * tests can drive it. The crossing query adds fixed-length hours: Postgres
+ * tests can drive it. The operator commands that set the first cutoff run on
+ * an operator's machine, so they pass the database clock (`databaseNow`), as
+ * the spec's `date_trunc('hour', now())` does; a skewed laptop clock would
+ * otherwise credit invites early or stall the hourly step until the worker's
+ * clock caught up. The crossing query adds fixed-length hours: Postgres
  * adds `interval '7 days'` in the session TimeZone, which is 167 or 169 hours
  * across a DST change, while the planner adds exactly 7 × 24 hours.
  */
@@ -51,6 +55,15 @@ export const REFERRAL_WINDOW_HOURS = [
 /** The start of `now`'s UTC hour: every cutoff this file writes. */
 export function referralCutoffHour(now: Date): Date {
   return new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS);
+}
+
+/** The database's clock, for operator commands: the machine they run on may be skewed. */
+export async function databaseNow(database: Pick<Database, 'execute'>): Promise<Date> {
+  const [row] = await database.execute<{ now: Date | string }>(sql`select now() as now`);
+  if (!row) {
+    throw new Error('The database returned no clock reading');
+  }
+  return new Date(row.now);
 }
 
 /** Whether `(from, to]` contains a `REFERRAL_BACKSTOP_HOUR_UTC` boundary. More than 24 hours always does. */

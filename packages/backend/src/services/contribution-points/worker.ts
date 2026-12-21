@@ -143,8 +143,9 @@ export async function startContributionPoints(boss: PgBoss): Promise<void> {
         '[ContributionPoints] A full rebuild waits for an operator; no ledger rows are written until it starts (docs/product/contribution-points.md)',
       );
     }
+    // Cohorts replanned, not rows written: the daily backstop replans every cohort and may write nothing.
     if (summary.referralCohorts > 0) {
-      logger.info('[ContributionPoints] Referral cohorts credited', {
+      logger.info('[ContributionPoints] Referral cohorts replanned', {
         cohorts: summary.referralCohorts,
         cutoff: summary.referralCutoff,
       });

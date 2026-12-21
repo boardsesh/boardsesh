@@ -10,7 +10,8 @@
  * 2. drops the cohorts of inviters it did not lock: their account is gone,
  *    and their `referrals` and ledger rows cascaded with it;
  * 3. after `applyLedgerPlan`, records each changed inviter's referral
- *    progress (`recordInviterProgress`), loud or silent per 6.3.
+ *    progress (`recordInviterProgress`), loud or silent per 6.3, and always
+ *    silent while the `contribution-points` flag is off.
  *
  * The `users` lock comes first so an account deletion of an inviter waits at
  * its first statement until the page commits; otherwise the deletion's
@@ -75,22 +76,24 @@ export type InviterProgress = { userId: string; silent: boolean };
  * `getCounts` and `recordProgress(tx, inviter, counts, null, { silent })` per
  * inviter, in id order. Takes only ids `lockInviters` returned, so two callers
  * never read the same old stage. With `paid` null no deal goal is evaluated,
- * so cash never moves here. Does nothing while the ledger is not readable
- * (`contributorsEnabled` false): `contributors` would be null, and the four
- * Codex achievements already record their own progress.
+ * so cash never moves here.
+ *
+ * It records even while the ledger is not readable (`contributorsEnabled`
+ * false, shadow writes), but always silently. The launch backfill runs in
+ * shadow mode, and stages are high-water marks: skipping them then would leave
+ * every historic Community builder stage at 0, and the first loud
+ * `recordProgress` after the flag turns on would alert for goals reached
+ * months earlier. The ledger is complete in shadow mode, so the count is right.
  */
 export async function recordInviterProgress(
   transaction: FeedTransaction,
   inviters: readonly InviterProgress[],
   contributorsEnabled: boolean,
 ): Promise<void> {
-  if (!contributorsEnabled) {
-    return;
-  }
   const sorted = [...inviters].sort((left, right) => (left.userId < right.userId ? -1 : 1));
   for (const { userId, silent } of sorted) {
     const counts = await getCounts(transaction, userId, undefined, { contributors: true });
-    await recordProgress(transaction, userId, counts, null, { silent });
+    await recordProgress(transaction, userId, counts, null, { silent: silent || !contributorsEnabled });
   }
 }
 
@@ -155,9 +158,9 @@ export async function applyWithReferralProgress(
   options: ProgressOptions,
 ): Promise<AppliedCounts> {
   const counts = await applyLedgerPlan(transaction, scoped.plan);
-  if (locked.size > 0 && options.contributorsEnabled) {
+  if (locked.size > 0) {
     const inviters = changedInviters(scoped.plan, scoped.existing, locked, scoped.referralCutoff, options.alwaysSilent);
-    await recordInviterProgress(transaction, inviters, true);
+    await recordInviterProgress(transaction, inviters, options.contributorsEnabled);
   }
   return counts;
 }
