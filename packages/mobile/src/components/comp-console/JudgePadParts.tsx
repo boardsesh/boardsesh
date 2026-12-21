@@ -14,8 +14,6 @@ import { padName, reasonText } from './judge-pad-copy';
 // The pieces of the judge pad: lives as discs, the climber up now, the queue
 // behind them, the waiting banner and one row of the tap history.
 
-export { climbLabel, padName } from './judge-pad-copy';
-
 const DISC_SIZE = 18;
 
 /** Filled discs for lives left, hollow for lives lost. Read as one sentence. */

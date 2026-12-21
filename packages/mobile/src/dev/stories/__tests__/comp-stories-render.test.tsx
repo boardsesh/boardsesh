@@ -108,6 +108,10 @@ vi.mock('../../../components/StatusPill', () => ({ StatusPill: () => null }));
 vi.mock('../../../components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../../../components/TextAction', () => ({ TextAction: () => null }));
 vi.mock('../../../components/ShelfHeader', () => ({ ShelfSection: passthrough }));
+// The console's rows and the lighting card's switch (slice 6).
+vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
+vi.mock('../../../components/InsetGroupedActionRow', () => ({ InsetGroupedActionRow: () => null }));
+vi.mock('../../../components/SwitchRow', () => ({ SwitchRow: () => null }));
 vi.mock('../../../components/InsetGroupedList', () => ({
   InsetGroupedList: passthrough,
   insetGroupedRowStyles: anyStyle,
@@ -131,7 +135,14 @@ afterEach(cleanup);
 describe('comp stories', () => {
   it('finds the setup stories', () => {
     expect(registry.map((entry) => entry.id)).toEqual(
-      expect.arrayContaining(['comp-ladder-view--ready', 'comp-roster-view--host', 'gym-comps-section-view--staff']),
+      expect.arrayContaining([
+        'comp-ladder-view--ready',
+        'comp-roster-view--host',
+        'gym-comps-section-view--staff',
+        'comp-console-view--live',
+        'comp-console-view--conflict',
+        'comp-follower-card--board-taken',
+      ]),
     );
   });
 

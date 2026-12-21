@@ -71,7 +71,7 @@ vi.mock('../../comp-setup/CompHeaderAction', () => ({
 vi.mock('../../comp-setup/CompSetupScreenState', () => ({ CompSetupScreenState: () => null }));
 vi.mock('../../comp-setup/comp-confirm', () => ({ confirmCompAction: vi.fn(async () => true) }));
 vi.mock('../comp-control-confirm', () => ({ confirmControlMove: vi.fn(async () => true) }));
-vi.mock('../JudgePadParts', () => ({
+vi.mock('../judge-pad-copy', () => ({
   padName: (_t: unknown, entrant: { name: string | null }) => entrant.name ?? 'climber',
 }));
 vi.mock('../JudgePadView', () => ({

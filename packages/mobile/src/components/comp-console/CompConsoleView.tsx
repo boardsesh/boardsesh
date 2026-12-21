@@ -10,7 +10,7 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { Text } from '../Text';
 import { CompFootnote, CompFormScroll, CompGroup, CompGroupLabel } from '../comp-setup/CompFormParts';
 import { CompCategoryStatusPill } from '../comp-setup/CompStatusPill';
-import { climbLabel, padName } from './JudgePadParts';
+import { climbLabel, padName } from './judge-pad-copy';
 
 export type ConsolePendingMove = { categoryUuid: string; move: CompControlMove };
 

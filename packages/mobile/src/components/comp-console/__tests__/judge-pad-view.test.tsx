@@ -63,8 +63,6 @@ vi.mock('../JudgePadParts', () => ({
   UpNextList: () => null,
   UpNowCard: () => null,
   WaitingBanner: () => null,
-  climbLabel: () => 'climb',
-  padName: () => 'name',
 }));
 vi.mock('../JudgePadRefusals', () => ({
   RefusalNotices: ({ refusals }: { refusals: { id: string }[] }) =>

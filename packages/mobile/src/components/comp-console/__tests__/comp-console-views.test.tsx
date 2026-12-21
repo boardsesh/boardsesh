@@ -55,7 +55,7 @@ vi.mock('../../comp-setup/CompFormParts', () => ({
   CompFootnote: ({ children }: Children) => createElement('small', null, children),
 }));
 vi.mock('../../comp-setup/CompStatusPill', () => ({ CompCategoryStatusPill: () => null }));
-vi.mock('../JudgePadParts', () => ({
+vi.mock('../judge-pad-copy', () => ({
   padName: (_t: unknown, entrant: { name: string | null }) => entrant.name ?? 'climber',
   climbLabel: (_t: unknown, climb: { position: number }) => `climb ${climb.position}`,
 }));

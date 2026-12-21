@@ -13,7 +13,8 @@ import { InsetGroupedCell } from '../gym-page/InsetGroupedCell';
 import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { UndoSnackbar } from '../UndoSnackbar';
-import { TapRow, UpNextList, UpNowCard, WaitingBanner, climbLabel, padName } from './JudgePadParts';
+import { TapRow, UpNextList, UpNowCard, WaitingBanner } from './JudgePadParts';
+import { climbLabel, padName } from './judge-pad-copy';
 import { RefusalNotices } from './JudgePadRefusals';
 
 /** How long Undo stays up after a tap. */

@@ -12,7 +12,7 @@ import { CompHeaderAction } from '../comp-setup/CompHeaderAction';
 import { CompSetupScreenState } from '../comp-setup/CompSetupScreenState';
 import { confirmCompAction } from '../comp-setup/comp-confirm';
 import { useCompSetupScreen } from '../comp-setup/use-comp-setup-screen';
-import { padName } from './JudgePadParts';
+import { padName } from './judge-pad-copy';
 import { JudgePadView, type PadUndoNotice } from './JudgePadView';
 import { confirmControlMove } from './comp-control-confirm';
 
