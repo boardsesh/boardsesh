@@ -102,13 +102,18 @@ async function reconcileTickInLogbooks(
 
 /** Edit an existing tick (status / date / grade / quality / attempts / comment). */
 export function useUpdateTick() {
-  const { isAuthenticated, executeHttp } = useBoardAdapter();
+  const { isAuthenticated, executeHttp, updateTickOffline } = useBoardAdapter();
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'offlineFirst',
     mutationFn: async (variables: { uuid: string; input: UpdateTickInput }) => {
       if (!isAuthenticated) {
         throw new Error('Not authenticated');
+      }
+      const queued = await updateTickOffline?.(variables, queryClient);
+      if (queued) {
+        return queued;
       }
       const response = await executeHttp<UpdateTickResponse, UpdateTickVariables>(UPDATE_TICK, variables);
       return response.updateTick;
@@ -117,6 +122,11 @@ export function useUpdateTick() {
       await reconcileTickInLogbooks(queryClient, updatedTick.uuid, (entry) => ({
         ...entry,
         angle: updatedTick.angle,
+        // A move does not carry the original angle's opinion into the new bucket.
+        ...(entry.angle !== updatedTick.angle ? { currentOpinion: undefined } : {}),
+        ...('currentOpinion' in updatedTick
+          ? { currentOpinion: updatedTick.currentOpinion as LogbookEntry['currentOpinion'] }
+          : {}),
         tries: updatedTick.attemptCount,
         quality: updatedTick.quality,
         // A new personal rating wins immediately. Clearing an existing one
@@ -131,8 +141,13 @@ export function useUpdateTick() {
       }));
       // Write-through first so the row is right immediately, then invalidate so
       // the background refetch reconciles anything derived server-side.
-      patchTickInAscentFeeds(queryClient, updatedTick);
+      patchTickInAscentFeeds(
+        queryClient,
+        updatedTick,
+        'preserveBoard' in updatedTick && updatedTick.preserveBoard === true,
+      );
       invalidateTickDependents(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['localTicks'] });
     },
   });
 }
@@ -146,7 +161,11 @@ export function useUpdateTick() {
  * correctly before any refetch lands. Not optimistic: this is the server's own
  * response, so there is nothing to roll back.
  */
-function patchTickInAscentFeeds(queryClient: QueryClient, updatedTick: UpdateTickResponse['updateTick']) {
+function patchTickInAscentFeeds(
+  queryClient: QueryClient,
+  updatedTick: UpdateTickResponse['updateTick'],
+  preserveBoard: boolean,
+) {
   // Concrete AscentFeedItem in/out — both feed caches carry exactly that item
   // type, and a narrower cast here would hide a future shape drift. Only the
   // status needs narrowing: the mutation response types it as plain string
@@ -165,10 +184,13 @@ function patchTickInAscentFeeds(queryClient: QueryClient, updatedTick: UpdateTic
           comment: updatedTick.comment,
           climbedAt: updatedTick.climbedAt,
           angle: updatedTick.angle,
-          boardId: updatedTick.boardId,
-          boardDisplayName: updatedTick.boardDisplayName,
-          // A physical-board change invalidates the old rendering dimensions.
-          renderBoard: item.boardId === updatedTick.boardId ? item.renderBoard : null,
+          ...(!preserveBoard
+            ? {
+                boardId: updatedTick.boardId,
+                boardDisplayName: updatedTick.boardDisplayName,
+                renderBoard: item.boardId === updatedTick.boardId ? item.renderBoard : null,
+              }
+            : {}),
         }
       : item;
 
@@ -334,6 +356,7 @@ export function useDeleteTick() {
       await reconcileTickInLogbooks(queryClient, uuid, () => null);
       stripTickFromAscentFeeds(queryClient, uuid);
       invalidateTickDependents(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['localTicks'] });
     },
   });
 }

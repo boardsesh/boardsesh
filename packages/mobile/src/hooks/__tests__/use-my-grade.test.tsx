@@ -2,7 +2,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
-type Entry = { climb_uuid: string; angle: number; difficulty: number | null; climbed_at: string; uuid: string };
+type Entry = {
+  currentOpinion?: { difficulty: number | null; difficultyUpdatedAt: string | null };
+  climb_uuid: string;
+  angle: number;
+  difficulty: number | null;
+  climbed_at: string;
+  uuid: string;
+};
 
 const ctrl = vi.hoisted(() => ({
   board: null as { logbookByClimbAngle: Map<string, Entry[]>; fetchedLogbookClimbUuids: Set<string> } | null,
@@ -89,6 +96,12 @@ describe('useMyGrade', () => {
 
   it('reports none when the climb is fetched but carries no graded tick', () => {
     setLogbook([entry({ difficulty: null })]);
+    const { result } = renderHook(() => useMyGrade('a', 40));
+    expect(result.current.status).toBe('none');
+  });
+
+  it('treats a present but empty opinion as authoritative over an imported or moved tick', () => {
+    setLogbook([entry({ difficulty: 24, currentOpinion: { difficulty: null, difficultyUpdatedAt: null } })]);
     const { result } = renderHook(() => useMyGrade('a', 40));
     expect(result.current.status).toBe('none');
   });

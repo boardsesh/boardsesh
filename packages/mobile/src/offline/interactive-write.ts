@@ -36,7 +36,7 @@ import { takeInjectedWriteFault } from './dev/write-fault-injection';
 export function runLocalWrite(
   db: OfflineDatabase,
   tableName: string,
-  operation: 'create' | 'delete',
+  operation: 'create' | 'update' | 'delete',
   task: (txn: SqlExecutor) => Promise<void>,
   {
     writeWindow = captureLocalWriteWindow(),

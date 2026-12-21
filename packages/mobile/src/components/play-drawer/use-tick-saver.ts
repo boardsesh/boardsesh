@@ -75,7 +75,7 @@ export type UseTickSaverInput = {
 };
 
 /** What one tick says. The saver adds the climb, board, session and privacy. */
-export type TickSaveFields = {
+export type TickSaveFields = Pick<SaveTickOptions, 'qualityEdited' | 'difficultyEdited'> & {
   status: TickStatus;
   /** The tries the climber was shown. Clamped to the server's rules inside (a flash is one try). */
   attemptCount: number;
@@ -258,6 +258,9 @@ export function useTickSaver({
           attemptCount,
           quality,
           difficulty: fields.difficulty,
+          qualityEdited: fields.qualityEdited ?? false,
+          difficultyEdited: fields.difficultyEdited ?? false,
+          opinionAt: new Date().toISOString(),
           isBenchmark: fields.isBenchmark,
           baseAscensionistCount: fields.baseAscensionistCount,
           comment: fields.comment,
@@ -456,12 +459,7 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
   }, [boardLogbook, climbUuid, angle, localPendingTicks]);
 }
 
-/**
- * The first ascent of a spray climb (#5971): nobody has sent it, so the
- * climber's grade becomes the climb's grade. Spray only, where the climbers'
- * vote is the grade. `baseAscensionistCount` belongs to one angle, so a caller
- * logging at another angle must not treat this as a first ascent.
- */
+/** Only an ungraded first send at this angle requires the grade picker. */
 export function isFirstAscentTick(boardName: string | undefined, baseAscensionistCount: number): boolean {
   return boardName === 'spray' && baseAscensionistCount === 0;
 }

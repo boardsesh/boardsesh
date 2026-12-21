@@ -22,18 +22,25 @@ import { useQueueSessionId } from './queue-provider';
 import { useToast } from './toast-provider';
 import { getDatabaseHandle } from '../db';
 import { getHttpClient } from '../lib/graphql/client';
-import { offlineAwareRequest } from '../lib/graphql/offline-request';
+import { requestBoardOperation } from '../lib/graphql/request-board-operation';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../lib/auth-store';
 import { reportHandledError } from '../lib/error-reporting';
 import { getWsClient } from '../lib/graphql/ws-client';
 import { subscribeClimbStatsStream } from '../lib/climb-stats/subscribe-climb-stats-stream';
-import { drainMutationQueue, isOnline, subscribeMutationDelivery, triggerSync } from '../offline/offline-sync-adapter';
+import {
+  drainMutationQueue,
+  isOnline,
+  readSignedInUserIdOrNull,
+  subscribeMutationDelivery,
+  triggerSync,
+} from '../offline/offline-sync-adapter';
 import { mirrorWrittenClimb } from '../offline/mirror-written-climb';
 import { saveClimbLocal, updateClimbLocal } from '../offline/write-climb-local';
 import { useSnapshotSource } from '../offline/use-snapshot-source';
 import { getSetting } from '../settings';
 import { notifyBootstrapMetadataChanged, notifyScopeDownloadComplete, setSyncProgress } from '../sync';
 import { enqueueTickOutboxOnly, writeTickLocal } from '../hooks/use-offline-mutations';
+import { updateTickLocal, hasPendingTickWrite } from '../offline/update-tick-local';
 import { captureLocalWriteWindow } from '../offline/local-write-window';
 import { getLocalUserId, getWriteLockSource, type GraphQLFetch } from '@boardsesh/offline-sync';
 import { readTickRevisionsLocal } from '../db/queries/climb-revisions-local';
@@ -121,7 +128,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
     () => ({
       isAuthenticated,
       isAuthLoading: isLoading,
-      executeHttp: (query, variables) => offlineAwareRequest(query, variables),
+      executeHttp: requestBoardOperation,
       executeWs: (operation, options) => {
         if (!options) {
           return execute(getWsClient, operation);
@@ -207,6 +214,39 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         const timer = setTimeout(callback, delayMs);
         return () => clearTimeout(timer);
       },
+      updateTickOffline: !offlineEnabled
+        ? undefined
+        : async (variables, queryClient) => {
+            const db = getDatabaseHandle();
+            if (!db) {
+              return null;
+            }
+            const writeWindow = captureLocalWriteWindow();
+            // An edit of an undelivered create/update must follow it even if the
+            // device has just come back online.
+            const useQueue = !isOnline() || (await hasPendingTickWrite(db, variables.uuid));
+            writeWindow.assertCurrent();
+            if (!useQueue) {
+              return null;
+            }
+            const owner = await readSignedInUserIdOrNull();
+            writeWindow.assertCurrent();
+            if (!owner) {
+              throw new Error('Account unavailable while editing a tick');
+            }
+            const edited = await updateTickLocal(db, owner, variables, writeWindow);
+            writeWindow.assertCurrent();
+            if (edited) {
+              const drain = () => drainMutationQueue(db, queryClient, offlineWriteFetch);
+              triggerSync(db, queryClient, offlineWriteFetch, () => getSetting('syncEnabledBoards'), drain, {
+                onProgress: setSyncProgress,
+                onBootstrapMetadataChanged: notifyBootstrapMetadataChanged,
+                onScopeDownloadComplete: notifyScopeDownloadComplete,
+                snapshotSource,
+              });
+            }
+            return edited;
+          },
       // Undefined when the offline flag is off: useSaveTick optional-chains it
       // and falls through to the direct network save — pre-offline behavior.
       saveTickOffline: !offlineEnabled
@@ -296,7 +336,10 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 if (fallbackError === null) {
                   return null;
                 }
-                return fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+                if (fallbackError instanceof Error) {
+                  return fallbackError.message;
+                }
+                return typeof fallbackError === 'string' ? fallbackError : 'Tick fallback failed';
               };
               reportHandledError(error, {
                 tags: {
@@ -326,9 +369,10 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 return null;
               }
 
-              // Deliberately NO invalidateQueries(['localTicks', …]) here: with no
-              // local tick row the badge query's JOIN returns 0 either way, so it
-              // would be a no-op that reads as intent.
+              // The opinion query reads pending payloads even without a tick mirror.
+              void queryClient.invalidateQueries({
+                queryKey: ['localTicks', variables.input.climbUuid, variables.input.boardType, 'opinion'],
+              });
               startSyncCycle();
               return toSavedTickShape(variables.input, tickUuid);
             }

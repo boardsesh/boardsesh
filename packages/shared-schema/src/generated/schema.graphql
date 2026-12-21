@@ -1701,6 +1701,8 @@ input RemoveFavoriteInput {
 extend type Query {
   "The signed-in climber's current votes. Null when the feature is off."
   getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
+  "Whether the signed-in climber should use synced opinions, even when the current page is empty."
+  climbOpinionReadsEnabled: Boolean!
   "Pull the signed-in climber's current votes, including withdrawn fields."
   syncClimbOpinions(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
 }

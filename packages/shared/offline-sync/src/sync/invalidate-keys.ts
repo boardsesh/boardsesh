@@ -62,6 +62,17 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['mySmartPlaylistCounts'],
   ],
 
+  // A rating-only change can arrive without a tick changing at all.
+  board_climb_ratings: [
+    ['logbook'],
+    ['localTicks'],
+    ['climb'],
+    ['searchClimbs'],
+    ['infiniteSearchClimbs'],
+    ['searchClimbsCount'],
+    ['playlistClimbs'],
+  ],
+
   // ['sessionWorkouts'] / ['sessionWorkoutHeadlines'] — the workout a session
   //   was climbed to (#6903): its summary, detail and feed-card line.
   session_workouts: [['sessionWorkouts'], ['sessionWorkoutHeadlines']],
