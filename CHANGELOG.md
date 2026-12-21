@@ -12,6 +12,11 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- New at a gym? The gym's starter lists now sit at the top of Climbs. Tap one to start, or tap ✕ to hide them. ([#8929](https://github.com/boardsesh/boardsesh/pull/8929))
+  On a gym board, the first tip now just says how to light a climb: tap it, then Put on board.
+- Gyms can now pick lists for climbers new to their boards, shown at the top of the gym page ([#8928](https://github.com/boardsesh/boardsesh/pull/8928))
+  Not for you? Tap ✕ to hide them for that gym, and bring them back from the ⋯ menu
+- Gym staff can pick and order the lists climbers new to your boards see first. ([#8925](https://github.com/boardsesh/boardsesh/pull/8925))
 - Share a shorter link to a climb and bring your crew straight to the same board and angle. ([#8913](https://github.com/boardsesh/boardsesh/pull/8913))
 
 ### Fixed

@@ -1,4 +1,5 @@
 import { gql } from 'graphql-request';
+import { GYM_BOARD_FIELDS, GYM_SWITCHER_BOARD_FIELDS } from './gym-board-fields';
 import type {
   Gym,
   GymAddressCoordinates,
@@ -265,36 +266,6 @@ export const GET_GYM_MEMBERS = gql`
 `;
 
 // Board fields the manage-gym board pickers and the leaderboard embed read from
-// gymBoards. `boardId` is the numeric board-presence channel id (null unless the
-// board is public or the viewer can edit it) — it feeds boardNowPlaying(boardId).
-// `canDelete` and `canRemoveFromGym` are the server's word on the staff actions,
-// so no client rebuilds the permission rule. Both read false for an anonymous
-// viewer, so they are safe in the leaderboard embed. `ownerDisplayName` is not:
-// see GET_GYM_BOARDS_FOR_MANAGE.
-const GYM_BOARD_FIELDS = `
-  uuid
-  slug
-  ownerId
-  name
-  boardType
-  layoutId
-  sizeId
-  setIds
-  angle
-  isAngleAdjustable
-  hasLeds
-  litByWallDevice
-  isPublic
-  isUnlisted
-  locationName
-  gymId
-  gymUuid
-  boardId
-  canEdit
-  canDelete
-  canRemoveFromGym
-`;
-
 export const GET_GYM_BOARDS = gql`
   query GetGymBoards($gymUuid: ID!) {
     gymBoards(gymUuid: $gymUuid) {
@@ -380,21 +351,7 @@ export const GET_GYM_BOARDS_FOR_MANAGE = gql`
 export const GET_GYM_BOARDS_FOR_SWITCHER = gql`
   query GetGymBoardsForSwitcher($gymUuid: ID!) {
     gymBoards(gymUuid: $gymUuid) {
-      ${GYM_BOARD_FIELDS}
-      openReportCount
-      viewerHasOpenReport
-      hideLocation
-      isOwned
-      createdAt
-      totalAscents
-      uniqueClimbers
-      followerCount
-      commentCount
-      isFollowedByMe
-      isPinnedByMe
-      gymName
-      serialNumber
-      timerName
+      ${GYM_SWITCHER_BOARD_FIELDS}
     }
   }
 `;

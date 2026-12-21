@@ -23,12 +23,15 @@ type GymPageHeaderActionsProps = {
   onSignIn: () => void;
   /** Report a problem, once the report sheet is wired (`useGymReportAction`). Absent hides the row. */
   onReport?: () => void;
+  /** "Show New here? lists", only while this climber has hidden the gym's picks. */
+  onRestorePicks?: () => void;
 };
 
 /**
  * The gym page's trailing header items: the gym's share button (public gyms
- * with a page on the website) and a ⋯ menu with Follow or Unfollow, Edit gym
- * details for anyone who can edit it, and Report a problem for everyone else.
+ * with a page on the website) and a ⋯ menu with Follow or Unfollow, Show New
+ * here? lists after a climber hid them, Edit gym details for anyone who can
+ * edit it, and Report a problem for everyone else.
  * One element for `useHeaderActions`' accessory slot, so on iOS 26 both sit in
  * one custom bar item.
  */
@@ -40,6 +43,7 @@ export const GymPageHeaderActions = memo(function GymPageHeaderActions({
   onEdit,
   onSignIn,
   onReport,
+  onRestorePicks,
 }: GymPageHeaderActionsProps) {
   const { t } = useTranslation('boards');
   const { variant } = useTheme();
@@ -73,6 +77,9 @@ export const GymPageHeaderActions = memo(function GymPageHeaderActions({
         run: onToggleFollow,
       },
     ];
+    if (onRestorePicks) {
+      list.push({ action: { label: t('mobile.gymPicks.restore'), systemIcon: 'eye' }, run: onRestorePicks });
+    }
     if (canEdit) {
       list.push({ action: { label: t('mobile.gymPage.editDetails'), systemIcon: 'pencil' }, run: onEdit });
     }
@@ -83,7 +90,7 @@ export const GymPageHeaderActions = memo(function GymPageHeaderActions({
       });
     }
     return list;
-  }, [isFollowing, onToggleFollow, canEdit, onEdit, onReport, t]);
+  }, [isFollowing, onToggleFollow, canEdit, onEdit, onReport, onRestorePicks, t]);
   const actions = useMemo(() => entries.map((entry) => entry.action), [entries]);
   const handleSelect = useCallback((index: number) => entries[index]?.run(), [entries]);
 

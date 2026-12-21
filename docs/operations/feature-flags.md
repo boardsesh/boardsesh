@@ -10,7 +10,7 @@ Two kinds, and they fail in different ways.
 
 The registry holds `developer-console` for the signed-in partner console at `/developers/apps`, `cnc-packs` for `/build-plans`, and `directory-reports` for the Report a problem entry points. `cnc-packs` resolves with `allowAnonymous: true` so visitors can discover build packs before signing in. `/gyms` and its facet routes render for everyone; their former `gyms-directory` gate is gone. The diagnostics endpoint answers any key you name.
 
-`developer-console` is also one of seven flags the backend reads: before every developer console operation it asks PostHog the same question for the same `users.id` (`packages/backend/src/auth/partner/developer-access.ts`; the key is `PARTNER_DEVELOPER_CONSOLE_FLAG` in `@boardsesh/auth-protocol`, so the two cannot drift). Target it by `distinct_id` only, never by email, a cohort or another person property: anyone holding the public project token can set those on their own person. The backend's rules are in "Who is invited" in [integration-platform.md](../integrations/integration-platform.md#what-the-backend-does-today-f12).
+`developer-console` is also one of eight flags the backend reads: before every developer console operation it asks PostHog the same question for the same `users.id` (`packages/backend/src/auth/partner/developer-access.ts`; the key is `PARTNER_DEVELOPER_CONSOLE_FLAG` in `@boardsesh/auth-protocol`, so the two cannot drift). Target it by `distinct_id` only, never by email, a cohort or another person property: anyone holding the public project token can set those on their own person. The backend's rules are in "Who is invited" in [integration-platform.md](../integrations/integration-platform.md#what-the-backend-does-today-f12).
 
 The second is `directory-reports`, the switch for Report a problem on boards and gyms. It is one answer for the whole service (PostHog evaluates it for the fixed id `system:directory-reports`, so turn it on with a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. www reads it too, for the same id (`isDirectoryReportsEnabled`, in `SERVER_FEATURE_FLAG_KEYS`), and renders the Report a problem entry points only while it is on; set the override on both the backend and the web deployment. See "The `directory-reports` flag" in [directory-reports.md](../product/directory-reports.md#the-directory-reports-flag).
 
@@ -23,6 +23,8 @@ The fifth, `moonboard-logbook-import`, opens the once-off MoonBoard logbook impo
 The sixth, `partner-climb-images`, opens the partner climb image API (`packages/backend/src/services/partner-climb-images-flag.ts`), backend only. Same shape: one answer for the whole service (the fixed id `system:partner-climb-images`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. Off, `GET /v1/logbook/images` and every image URL it minted (`GET /v1/images/{token}.{ext}`) answer `404 not_found`, as if neither existed; the rest of `/v1` never reads it. Turning it off does not reach images the Cloudflare edge already holds: they stay served until their cache time runs out, at most a day, unless purged (see "Partner climb image cache rule" in [cloudflare.md](./cloudflare.md#partner-climb-image-cache-rule)). On is not enough by itself: an app that has not accepted the developer terms named by `PARTNER_IMAGE_TERMS_VERSION` in `@boardsesh/auth-protocol` (`2026-12-07`, the first with "Climb images") gets `403 terms_required`. See "Climb images" in [partner-api.md](../integrations/partner-api.md#climb-images).
 
 The seventh, `year-recap-push`, is the switch for the once-a-year "Your {year} on the wall is ready" push (`packages/backend/src/services/year-recap-push/flag.ts`), backend only. Same shape: one answer for the whole service (the fixed id `system:year-recap-push`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, it fails closed, and only a boolean `true` opens it. Off, the sweep reads no climber and queues nothing, and a push already queued is dropped when its turn comes; while PostHog does not answer, a queued push waits and retries instead of being dropped. Rules, the dry run and how to turn it off: [year-recap-push.md](../product/year-recap-push.md).
+
+The eighth, `gym-comps`, is the switch for gym competitions (`packages/backend/src/services/gym-comps-flag.ts`), backend only for now. Same shape: one answer for the whole service (the fixed id `system:gym-comps`, so a plain 100% condition), `FEATURE_FLAG_OVERRIDES` decides it on or off in every environment, and it fails closed. Off, every comp read (`gymComps`, `compSetup`, `comp`) answers an empty list or null and every comp write is refused with `FEATURE_DISABLED`; the comp rows stay where they are, so turning it back on brings them back unchanged. See [gym-comps.md](../product/gym-comps.md#the-gym-comps-flag).
 
 `logbook-import-onboarding` is read per person, not per service: the backend asks PostHog for the climber's `users.id` (`createPersonServerFlag`, as `cnc-packs` does) before it queues a logbook arrival push, `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed. The app gates the screens with the same key; the backend leaves the offer, status and arrival reads ungated so a tester's in-app override works. Target it by `distinct_id` only. See [logbook-import-onboarding.md](../product/logbook-import-onboarding.md#the-flag).
 
@@ -94,7 +96,7 @@ Read it like this:
 
 `FEATURE_FLAG_OVERRIDES` is a comma-separated list, `some-flag` (forces ON) or `some-flag=false` (forces OFF). The parser is `parseFeatureFlagOverrides` in `@boardsesh/analytics`, shared by www and the backend.
 
-**The backend's whole-service flags (`directory-reports`, `directory-setup-suggestions`, `developer-registration`, `moonboard-logbook-import`, `partner-climb-images`, `year-recap-push`) take it either way in every environment; for `developer-console` it trusts an "on" only off production.** `developer-console=false` refuses every console operation in every environment, production included, in `allowlist` mode, so www's kill switch closes the operations with the pages. In `open` mode neither service asks `developer-console`, so `developer-console=false` restricts nothing there; use `developer-registration` off to pause new registration or set the backend to `hold`. `developer-console` (on) lets every account in without PostHog only when the backend's `DATABASE_URL` is on this machine, a container or a private network; that is how backend tests, CI, the partner e2e journey and a laptop register apps. Anywhere else, whatever `SENTRY_ENVIRONMENT` or `NODE_ENV` say, the backend ignores the "on" and logs a warning once, because it would open app registration to every account. www's "on" still works in production, so it can show the console pages, but the backend then decides who registers from PostHog alone.
+**The backend's whole-service flags (`directory-reports`, `directory-setup-suggestions`, `developer-registration`, `moonboard-logbook-import`, `partner-climb-images`, `year-recap-push`, `gym-comps`) take it either way in every environment; for `developer-console` it trusts an "on" only off production.** `developer-console=false` refuses every console operation in every environment, production included, in `allowlist` mode, so www's kill switch closes the operations with the pages. In `open` mode neither service asks `developer-console`, so `developer-console=false` restricts nothing there; use `developer-registration` off to pause new registration or set the backend to `hold`. `developer-console` (on) lets every account in without PostHog only when the backend's `DATABASE_URL` is on this machine, a container or a private network; that is how backend tests, CI, the partner e2e journey and a laptop register apps. Anywhere else, whatever `SENTRY_ENVIRONMENT` or `NODE_ENV` say, the backend ignores the "on" and logs a warning once, because it would open app registration to every account. www's "on" still works in production, so it can show the console pages, but the backend then decides who registers from PostHog alone.
 
 Locally it is the only way in: the browser PostHog client refuses to initialise off a production hostname, so on localhost there is no person and nothing to evaluate against.
 
@@ -253,7 +255,9 @@ diagnostic) applies on native. The whole surface lives in three files:
 
 - **Catalog**: `FEATURE_FLAG_DEFINITIONS` in
   `packages/mobile/src/providers/feature-flags-provider.tsx` — `{ key, label,
-  description, variants? }`. Add a flag once here and it shows up in the live
+  description, variants? }`. `useFeatureFlag` itself lives in
+  `feature-flag-context.ts`, so a flag hook in its own module (`queue-flags.ts`, `wall-button-flags.ts`,
+  `lib/gym-picks/gym-picks-flags.ts`) reads the bag without an import cycle. Add a flag once here and it shows up in the live
   PostHog read AND the tester-only Feature Flags screen (Settings → Developer → Feature Flags).
   Two of them steer telemetry rather than UI: `observe-dispatch-enabled` is the
   kill switch for expo-observe, and `observe-sample-rate` is the live
@@ -325,6 +329,16 @@ diagnostic) applies on native. The whole surface lives in three files:
   `useProfileSummaryChoice`: until this launch's `/flags` answer arrives, a
   launch draws the Profile it drew last (kept per account, cleared at sign-out),
   so neither one flashes before the other; with nothing kept it draws the tabs.
+  `gym-picks-kill` is a kill switch (read through `useGymPicksEnabled` in
+  `packages/mobile/src/lib/gym-picks/gym-picks-flags.ts`, unresolved = shown)
+  for the "New here?" lists a gym's staff pick (#8915): on, the gym page shelf,
+  its + card and Edit, and the "Show New here? lists" row in the gym page's ⋯
+  menu all go, and `gymPicks` is not read. `gym-picks` is the app's copy of the
+  backend flag of the same name, POSITIVE and fail-closed
+  (`useGymPicksEditingEnabled`): on, staff get the + card and Edit; off or
+  unresolved, staff still see their gym's picks, with no way into the editor,
+  because the backend refuses the editor's options and save while it is off.
+  Target both by `distinct_id`. See `docs/product/gym-picks.md`, "The app".
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

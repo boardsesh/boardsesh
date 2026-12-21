@@ -383,7 +383,7 @@ describe('account email ownership', () => {
       { purpose: 'change', recipient: address(), token, locale: 'fr-FR' },
       'https://www.boardsesh.com',
     );
-    expect(message.text).toContain('https://www.boardsesh.com/auth/confirm-email#token=' + token);
+    expect(message.text).toContain('https://www.boardsesh.com/api/links/auth/confirm-email#token=' + token);
     expect(message.subject).toContain('Confirme');
     expect(message.html).not.toContain('?token');
   });

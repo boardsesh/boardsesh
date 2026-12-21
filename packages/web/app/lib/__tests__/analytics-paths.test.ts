@@ -82,6 +82,11 @@ describe('isPartnerOAuthAnalyticsUrl', () => {
 });
 
 describe('isProductAnalyticsFreeUrl', () => {
+  it.each(['confirm-email', 'confirm-first-password'])('excludes the browser-only %s link', (name) => {
+    expect(isProductAnalyticsFreeUrl(`/api/links/auth/${name}#token=private`)).toBe(true);
+    expect(isProductAnalyticsFreeUrl(`/api/links/auth/${name}-other`)).toBe(false);
+  });
+
   it('covers embeds, the kiosk and the partner OAuth pages, and nothing else', () => {
     expect(isProductAnalyticsFreeUrl('/embed/board/abc')).toBe(true);
     expect(isProductAnalyticsFreeUrl('/kiosk/some-gym')).toBe(true);

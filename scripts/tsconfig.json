@@ -104,6 +104,7 @@
     "__tests__/mobile-store-creatives-workflow.test.ts",
     "marketing-video*.ts",
     "lib/video-tasks.ts",
+    "lib/shared-typecheck-tasks.ts",
     "lib/marketing-video/**/*.ts",
     "__tests__/marketing-video*.test.ts",
     "store-videos-gate.ts",

@@ -375,6 +375,44 @@
       "hours": "营业时间",
       "hoursPlaceholder": "周一至周五 10:00-22:00，周末 9:00-20:00"
     },
+    "gymPicksEditor": {
+      "screenTitle": "初来乍到？",
+      "footer_one": "{{count, number}} 个精选。第一次来这家岩馆的攀岩者会看到它。",
+      "footer_other": "{{count, number}} 个精选。第一次来这家岩馆的攀岩者会按此顺序看到它们。",
+      "emptyBody": "为第一次来你们岩馆的攀岩者挑选公开线路清单。他们会按你在这里设置的顺序看到。",
+      "addList": "添加线路清单",
+      "privateNow": "现为私密",
+      "privateLine": "在重新公开之前，攀岩者看不到它。",
+      "climbCount_one": "{{count, number}} 条线路",
+      "climbCount_other": "{{count, number}} 条线路",
+      "angle": "{{angle}}°",
+      "partialFit": "{{total, number}} 条中有 {{fit, number}} 条可在这块训练板上点亮",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "移除",
+      "rowActions": "{{name}} 的操作",
+      "loadError": "无法加载你的精选。",
+      "retry": "重试",
+      "sheet": {
+        "boardStepTitle": "哪块训练板？",
+        "listStepTitle": "{{board}} 的线路清单",
+        "searchPlaceholder": "搜索公开线路清单",
+        "clearSearch": "清除搜索",
+        "picked": "已选",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "还没有适合这块训练板的公开线路清单。可在你的线路清单页面将其设为公开。",
+        "noBoards": "请先为你的岩馆添加训练板。",
+        "showOlder": "显示更早的线路清单"
+      },
+      "errors": {
+        "limit": "最多可选 50 个线路清单。移除一个后才能再添加。",
+        "closed": "岩馆精选尚未向你的岩馆开放。",
+        "rateLimited": "一次改动太多。请等一分钟再试。",
+        "notPublic": "该线路清单已不再公开，攀岩者无法打开。",
+        "doesNotFit": "该线路清单中没有可在这块训练板上点亮的线路。",
+        "generic": "无法保存你的精选，请重试。"
+      }
+    },
     "manage": {
       "ownedHeader": "你添加的",
       "followingHeader": "已关注",
@@ -425,6 +463,7 @@
         "titleNoName": "在训练板上点亮线路",
         "body": "连接此手机，点一下线路，再点击“点亮训练板”。",
         "bodyAlwaysDrive": "将此手机连接训练板，选中的每条线路都会点亮。",
+        "bodyGymBoard": "点一下线路，再点击“点亮训练板”。手机会在这时连接训练板。",
         "connect": "连接",
         "tryAgain": "重试",
         "noLights": "这面墙没有灯",
@@ -841,6 +880,17 @@
       "claimRetry": "再试一次",
       "notFound": "找不到这家岩馆",
       "report": "报告问题"
+    },
+    "gymPicks": {
+      "title": "第一次来？",
+      "captionClimber": "由 {{gym}} 团队挑选。",
+      "captionStaff": "只有第一次来这家岩馆的人能看到。",
+      "edit": "编辑",
+      "addCard": "挑选线路清单",
+      "dismissAria": "隐藏“第一次来？”",
+      "hiddenToast": "已隐藏。可在 ⋯ 菜单中恢复。",
+      "restore": "显示“第一次来？”线路清单",
+      "switchedTo": "已切换到 {{board}}"
     },
     "myGyms": {
       "moreRowTitle": "你运营的岩馆",

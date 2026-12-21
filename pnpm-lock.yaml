@@ -254,6 +254,9 @@ importers:
       '@boardsesh/community-roles':
         specifier: workspace:*
         version: link:../shared/community-roles
+      '@boardsesh/comp-scoring':
+        specifier: workspace:*
+        version: link:../shared/comp-scoring
       '@boardsesh/consent':
         specifier: workspace:*
         version: link:../shared/consent
@@ -1610,6 +1613,12 @@ importers:
         version: 7.0.2
 
   packages/shared/community-roles:
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
+  packages/shared/comp-scoring:
     devDependencies:
       typescript:
         specifier: ~7.0.2

@@ -7,10 +7,11 @@ import { boardClimbRatings, boardSharedSyncs } from '../../schema/boards/unified
 import {
   CLIMB_OPINION_BASELINE,
   climbOpinionWritesEnabled,
-  gradeBaselineProtected,
+  opinionBaseline,
   RolloutError,
 } from '../climb-opinion-rollout';
-import { acquireUserTickMutationLock } from '../ticks/user-tick-mutation-lock';
+import { retryOpinionBatch, BusyTickBatch } from './retry-batch';
+import { USER_TICK_MUTATION_LOCK_SEED } from '../ticks/user-tick-mutation-lock';
 import { conflictSetEntries } from '../util/conflict-guard';
 import { rowsOf } from '../util/rows';
 import { climbAliasTarget } from '../aliases';
@@ -74,7 +75,9 @@ function candidates(userIds: SQL): SQL {
       SELECT t.*, (c.loaded OR t.user_id <= c.through_user) IS TRUE AS processed,
         t.updated_at > c.date AS touched_after_cutoff
       FROM boardsesh_ticks AS t CROSS JOIN cutoff c
-      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL
+      -- New native writes and moves already applied only explicitly edited
+      -- fields. Their tick copies may contain stale prefills during handover.
+      WHERE t.user_id IN (${userIds}) AND t.kilter_detached_at IS NULL AND NOT t.opinion_managed
         AND (t.quality IS NOT NULL OR t.difficulty IS NOT NULL) AND t.created_at <= c.date
     ),
     eligible_ticks AS (
@@ -147,12 +150,12 @@ function candidates(userIds: SQL): SQL {
         AND created_at <= (SELECT date FROM cutoff) AT TIME ZONE 'UTC'
     ),
     moon_ticks AS (
-      SELECT id, uuid AS tick_uuid, user_id, climb_uuid, angle, status, origin, quality, climbed_at::date AS day, created_at
+      SELECT id, uuid AS tick_uuid, user_id, climb_uuid, angle, status, origin, quality, opinion_managed, climbed_at::date AS day, created_at
       FROM boardsesh_ticks WHERE user_id IN (${userIds}) AND user_id IN (SELECT user_id FROM moon_owners)
         AND board_type = 'moonboard'
     ),
     moon_entries AS MATERIALIZED (
-      SELECT user_id, tick_uuid, t.id, t.climb_uuid, t.angle, t.status, t.origin, t.quality, t.day, t.created_at,
+      SELECT user_id, tick_uuid, t.id, t.climb_uuid, t.angle, t.status, t.origin, t.quality, t.opinion_managed, t.day, t.created_at,
         m.account_id, m.entry_id, m.received IS NOT NULL AND l.last_change IS DISTINCT FROM m.received AS uncertain
       FROM moon_ticks t FULL JOIN moon_receipts m USING (user_id, tick_uuid)
       FULL JOIN moon_changes l USING (user_id, tick_uuid)
@@ -176,7 +179,7 @@ function candidates(userIds: SQL): SQL {
     -- A full join keeps both inputs in a single pass even if the planner
     -- estimates just one rating. Discard unmatched attempts in moon_matches.
     moon_pairs AS MATERIALIZED (
-      SELECT r.*, t.id AS tick_id, t.quality, t.tick_uuid AS uuid, t.account_id, t.entry_id,
+      SELECT r.*, t.id AS tick_id, t.quality, t.opinion_managed, t.tick_uuid AS uuid, t.account_id, t.entry_id,
         -- Only the candidate itself can lack a clean change record.
         t.uncertain_entries = t.uncertain::int AS no_uncertain_sibling
       FROM legacy_moon r FULL JOIN (
@@ -199,7 +202,7 @@ function candidates(userIds: SQL): SQL {
           AND uuid = uuid_generate_v5(uuid_ns_url(), array_to_json(
             ARRAY['moonboard-logbook', user_id, account_id, entry_id]
           )::text)::text
-          AND no_uncertain_sibling THEN uuid END AS matched_uuid
+          AND NOT opinion_managed AND no_uncertain_sibling THEN uuid END AS matched_uuid
       FROM moon_matches
     ),
     missing_attempt_stars AS (
@@ -379,8 +382,8 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     if (!climbOpinionWritesEnabled()) {
       throw new Error('Deploy and enable all opinion writers before applying.');
     }
-    if (!(await gradeBaselineProtected(db))) {
-      throw new RolloutError('Run --prepare before enabling writers and applying history.');
+    if (!(await opinionBaseline(db))?.cutoff) {
+      throw new RolloutError('Seal the live cutoff or run --prepare before applying history.');
     }
     if (options.afterUserId !== undefined) {
       const [safe] = await db
@@ -427,24 +430,34 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
         await pause(pauseMs);
       }
       const last = accounts[accounts.length - 1];
-      const batch = await db.transaction(async (tx) => {
-        await limitBatch(tx);
-        if (apply) {
-          // Match the tick/import writers' lock order. Select history after
-          // acquiring locks so a concurrent withdrawal or move is visible.
-          for (const userId of accounts) {
-            await acquireUserTickMutationLock(tx, userId);
+      const batch = await retryOpinionBatch(() =>
+        db.transaction(async (tx) => {
+          await limitBatch(tx);
+          // Recursive alias lookups inflate the estimated cost even when no aliases
+          // match. JIT compilation alone can exhaust the 5s budget for a batch.
+          await tx.execute(sql`SET LOCAL jit = off`);
+          if (apply) {
+            // Take the same locks as live writers in one round trip. Yield the
+            // entire batch to busy accounts before reading any tick history.
+            const ids = sql.join(
+              accounts.map((id) => sql`${id}`),
+              sql`, `,
+            );
+            const locks = await tx.execute(sql`
+            SELECT pg_try_advisory_xact_lock(hashtextextended(user_id, ${USER_TICK_MUTATION_LOCK_SEED}::bigint)) AS locked
+            FROM (SELECT unnest(ARRAY[${ids}]::text[]) AS user_id ORDER BY user_id) ordered`);
+            const rows = rowsOf<{ locked: boolean }>(locks);
+            if (rows.length !== accounts.length || rows.some((row) => !row.locked)) {
+              throw new BusyTickBatch('A tick is being saved. Retry this batch.');
+            }
           }
-        }
-        // Recursive alias lookups inflate the estimated cost even when no aliases
-        // match. JIT compilation alone can exhaust the 5s budget for a batch.
-        await tx.execute(sql`SET LOCAL jit = off`);
-        const result = await tx.execute(batchStatement(accounts, apply));
-        if (apply) {
-          await advanceHistory(tx, last);
-        }
-        return rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
-      });
+          const result = await tx.execute(batchStatement(accounts, apply));
+          if (apply) {
+            await advanceHistory(tx, last);
+          }
+          return rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
+        }),
+      );
       counts.accounts += accounts.length;
       counts.keys += batch.keys;
       counts.historicalStars += batch.historicalStars;
