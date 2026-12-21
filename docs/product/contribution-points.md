@@ -100,9 +100,9 @@ groups against the facts as they stand when the page reads them
 | --- | --- | --- |
 | `tick:<uuid>` | `setContentPrivacy` on a tick that already existed (`updateTick`, `setContentAudience`). A tick created in the same transaction writes none: the tail replans it | the tick's fact as a tick change with the same before and after (facts carry no audience), so every bucket it earns or blocks in; and the beta rows on the climb of any beta attached to it, attempts included |
 | `climb-state:<board>:<climb>` | an approved or reverted hide proposal (`social/proposals/effects.ts`); `updateClimb` when a climb goes back to drafts or is republished | nothing directly: it becomes the `climb_state:` key of the canonical climb, which later pages walk |
-| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); account deletion, for beta the account posted or holds on its sends; the Aurora shared sync for every climb a batch inserts or changes, listing toggles included | the beta rows of every poster on any member of the canonical climb (`poster_climb`) |
-| `grade:<board>:<climb>:<angle>` | the 0385 trigger on `board_climb_grades` and MoonBoard `board_climb_stats.benchmark_difficulty` (below) | the week of every first send at that climb-angle |
-| `canon:<board>:<climb>` | the 0385 trigger on `board_climb_aliases` (below) | re-syncs the facts and blockers stored on the climb and every tick on its members, in pages |
+| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); account deletion, for beta the account posted or holds on its sends; the Aurora shared sync for every climb a batch inserts or changes, listing toggles included; the direct-Aurora board re-import (`clearAuroraBoardData`) for every climb whose unattributed rows it clears; `db:dedupe-beta-links --apply` for every climb it touches | the beta rows of every poster on any member of the canonical climb (`poster_climb`) |
+| `grade:<board>:<climb>:<angle>` | the grade trigger on `board_climb_grades` and MoonBoard `board_climb_stats.benchmark_difficulty` (below) | the week of every first send at that climb-angle |
+| `canon:<board>:<climb>` | the alias trigger on `board_climb_aliases` (below) | re-syncs the facts and blockers stored on the climb and every tick on its members, in pages; the first page also replans the beta on the climb's members (`poster_climb`), which no tick change names |
 | `account:<user>` | `deleteAccount` (below) | closes the account |
 
 A source key names the climb the writer touched, which may be an alias; the
@@ -115,7 +115,16 @@ climb, even one holding Aurora rows only: a climber's video may sit on another
 alias of the climb, which that login cannot see. No other worker role can
 touch the ledger, and the web login is fenced off it.
 
-### Catalogue triggers (0385)
+- A key no planner in this version reads stays in the outbox with a warning
+  ("Left outbox keys for a later page or version"). During a rolling deploy
+  an older replica may run the job. A replica from before source keys leaves
+  `tick:`, `climb-state:` and `beta:` keys in place with that warning; the
+  newer one replans them.
+- `referral:<user>` keys wait unread for the referral planner (#8934).
+
+### Catalogue triggers
+
+The migration `*_contribution_points_triggers.sql` adds them.
 
 Two writes the planners read never reach `logbook_changes`, so deferred
 `SECURITY DEFINER` triggers write their keys at commit, with the grant model of
@@ -126,9 +135,13 @@ Two writes the planners read never reach `logbook_changes`, so deferred
   (`local_grade`, `confidence`) and on MoonBoard `board_climb_stats`
   (`benchmark_difficulty`). It computes the strength bonus and its source
   before and after, the way `strengthGradeFor` does (a NaN benchmark is no
-  grade), and writes `grade:` only when either moved and the climb-angle has a
-  send fact. The stats triggers filter in their `WHEN` clause, so the stats
-  recompute every tick save runs queues nothing.
+  grade, a tie rounds half to even), and writes `grade:` only when either
+  moved. It does not ask whether the climb-angle has a send: a worker page
+  writes a first send's fact and reads its grade in one transaction, and a
+  grade committing in between could not see that fact, so the bonus would
+  stay priced at the old grade. A key with no send behind it replans nothing.
+  The stats triggers filter in their `WHEN` clause, so the stats recompute
+  every tick save runs queues nothing.
 - **Aliases.** `log_contribution_alias_change` runs on `board_climb_aliases`
   rows that are not self-aliases. For the old and the new row it writes
   `canon:` for the alias climb and for the climb its `canonical_uuid` resolves
@@ -136,12 +149,16 @@ Two writes the planners read never reach `logbook_changes`, so deferred
   ticks on the alias row's own climb; the `canon:` keys reach the ticks further
   up the chain.
 
-- A key no planner in this version reads stays in the outbox with a warning
-  ("Left outbox keys no planner here reads"). During a rolling deploy an older
-  replica may run the job. A replica from before source keys leaves `tick:`,
-  `climb-state:` and `beta:` keys in place with that warning; the newer one
-  replans them.
-- `referral:<user>` keys wait unread for the referral planner (#8934).
+### Writers without a hook
+
+- The direct-Aurora board re-import (`clearAuroraBoardData`) deletes and
+  re-inserts the board's `board_difficulty_grades`, which map a difficulty to
+  the V grade behind every strength bonus. No trigger covers that table. The
+  dump carries the same names each time; a re-import that renames one needs a
+  rebuild before the ledger matches it.
+- The board merge tool moves `board_beta_links.board_id` to the surviving
+  board. No planner reads that column (a beta row's board comes from its
+  tick), so it needs no key.
 
 ## Admin vetoes
 

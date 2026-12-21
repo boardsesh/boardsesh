@@ -78,23 +78,28 @@ export function parseContributionSourceKey(groupKey: string): ContributionSource
 /** The value every outbox write gives `seq`, so a key mid-replan survives the worker's delete. */
 export const nextContributionDirtySeq = sql<number>`nextval(pg_get_serial_sequence('contribution_dirty', 'seq'))`;
 
-/** Upsert outbox keys. Duplicates are fine; each key is written once and its `seq` bumped. */
+/** Keys per upsert, well under Postgres's 65,535 bind parameters at two per key. */
+const ENQUEUE_BATCH_SIZE = 1_000;
+
+/**
+ * Upsert outbox keys. Duplicates are fine; each key is written once and its
+ * `seq` bumped. Large lists (a maintenance script's) go in batches.
+ */
 export async function enqueueContributionDirty(
   executor: ContributionDirtyExecutor,
   groupKeys: readonly string[],
   reason: string,
 ): Promise<void> {
   const unique = [...new Set(groupKeys)].sort();
-  if (unique.length === 0) {
-    return;
+  for (let start = 0; start < unique.length; start += ENQUEUE_BATCH_SIZE) {
+    await executor
+      .insert(contributionDirty)
+      .values(unique.slice(start, start + ENQUEUE_BATCH_SIZE).map((groupKey) => ({ groupKey, reason })))
+      .onConflictDoUpdate({
+        target: contributionDirty.groupKey,
+        set: { seq: nextContributionDirtySeq, reason: sql`excluded.reason` },
+      });
   }
-  await executor
-    .insert(contributionDirty)
-    .values(unique.map((groupKey) => ({ groupKey, reason })))
-    .onConflictDoUpdate({
-      target: contributionDirty.groupKey,
-      set: { seq: nextContributionDirtySeq, reason: sql`excluded.reason` },
-    });
 }
 
 /** A subquery of distinct keys: `selectDistinct({ groupKey: <text>.as('group_key') })…as(name)`. */

@@ -35,6 +35,8 @@ import type { ContributionPageSizes } from '../outbox-pages';
 import { runContributionPoints } from '../worker';
 
 export const BOARD = 'kilter';
+/** The one board whose catalogue benchmark is a strength grade. */
+export const MOONBOARD = 'moonboard';
 export const ANGLE = 40;
 export const LAYOUT = 1;
 export const SENDER = 'cp-sender';
@@ -44,13 +46,28 @@ export const ALL_USERS = [SENDER, ...SETTERS];
 /** A climb uuid the alias tests point at a test climb. */
 export const ALIAS_CLIMB = 'cp-climb-alias';
 /**
- * Difficulties far above any real board grade, so the strength test owns their
- * `board_difficulty_grades` names outright and removes them again.
+ * Difficulties far above any real board grade, so the strength tests own their
+ * `board_difficulty_grades` names outright on both boards and `resetLedger`
+ * removes exactly those rows again.
  */
 export const STRENGTH_TEST_GRADES = new Map([
   [90, 'test/V6'],
+  // V7 is skipped, so a tie at 90.5 moves the bonus (3 or 4) with the rounding rule.
+  [91, 'test/V8'],
   [96, 'test/V10'],
 ]);
+const STRENGTH_TEST_BOARDS = [BOARD, MOONBOARD];
+
+/** Name the strength test difficulties on a board. */
+export async function nameTestGrades(boardType: string): Promise<void> {
+  await db
+    .insert(boardDifficultyGrades)
+    .values([...STRENGTH_TEST_GRADES].map(([difficulty, boulderName]) => ({ boardType, difficulty, boulderName })))
+    .onConflictDoUpdate({
+      target: [boardDifficultyGrades.boardType, boardDifficultyGrades.difficulty],
+      set: { boulderName: sql`excluded.boulder_name` },
+    });
+}
 
 let nextTick = 0;
 
@@ -111,15 +128,15 @@ export async function finishRebuild(): Promise<void> {
  */
 export async function resetLedger(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
-  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS]));
-  await db.delete(betaLinkRemovals).where(inArray(betaLinkRemovals.climbUuid, [...CLIMBS]));
+  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS, ALIAS_CLIMB]));
+  await db.delete(betaLinkRemovals).where(inArray(betaLinkRemovals.climbUuid, [...CLIMBS, ALIAS_CLIMB]));
   await db.delete(boardClimbAliases).where(eq(boardClimbAliases.aliasUuid, ALIAS_CLIMB));
   await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, [...CLIMBS]));
   await db
     .delete(boardDifficultyGrades)
     .where(
       and(
-        eq(boardDifficultyGrades.boardType, BOARD),
+        inArray(boardDifficultyGrades.boardType, STRENGTH_TEST_BOARDS),
         inArray(boardDifficultyGrades.difficulty, [...STRENGTH_TEST_GRADES.keys()]),
       ),
     );

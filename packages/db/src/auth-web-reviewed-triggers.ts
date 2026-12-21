@@ -49,11 +49,12 @@ export const REVIEWED_WEB_TRIGGERS: Readonly<Record<string, ReviewedWebTrigger>>
     relation: 'board_climb_aliases',
     sha256: '6a594cadf5b21735e2cacb4c51860503c4ad2b54911354184725a87f67230c1b',
   },
-  // 0385 (#8409): each writes only `grade:` / `canon:` keys into the backend-only
-  // contribution_dirty outbox, and reads catalogue tables and contribution_tick_facts.
+  // The contribution points triggers migration (#8409, `*_contribution_points_triggers.sql`):
+  // each writes only `grade:` / `canon:` keys into the backend-only contribution_dirty
+  // outbox, and reads only catalogue tables.
   log_contribution_grade_change: {
     relation: ['board_climb_grades', 'board_climb_stats'],
-    sha256: '2bf0b489f11694aa26af1f662032983f5c7da7ce3593fbce16873cdbfa4fca05',
+    sha256: 'fd7b08922d8a52476d579636bc1565fa1c97eb01e78a5e1691e571be2fca63bb',
   },
   log_contribution_alias_change: {
     relation: 'board_climb_aliases',

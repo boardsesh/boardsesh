@@ -20,7 +20,6 @@ import {
   boardClimbAliases,
   boardClimbGrades,
   boardClimbs,
-  boardDifficultyGrades,
   boardseshTicks,
   contentPrivacy,
   contributionDirty,
@@ -45,12 +44,12 @@ import {
   insertPastSend,
   ledgerRows,
   livePoints,
+  nameTestGrades,
   resetLedger,
   seedAccountsAndClimbs,
   SENDER,
   SETTERS,
   settleAndRun,
-  STRENGTH_TEST_GRADES,
 } from './fixtures';
 
 beforeAll(async () => {
@@ -255,7 +254,7 @@ describe('climb state and catalogue changes', () => {
       canonicalUuid: CLIMBS[0],
       source: 'backfill',
     });
-    // The alias trigger (0385) names the alias climb and the climb it now resolves to.
+    // The alias trigger names the alias climb and the climb it now resolves to.
     expect(await dirtyKeys()).toEqual([canonGroupKey(BOARD, ALIAS_CLIMB), canonGroupKey(BOARD, CLIMBS[0])].sort());
     await settleAndRun();
 
@@ -268,15 +267,7 @@ describe('climb state and catalogue changes', () => {
   });
 
   it('pays strength from the current grade and reprices it from a grade key', async () => {
-    await db
-      .insert(boardDifficultyGrades)
-      .values(
-        [...STRENGTH_TEST_GRADES].map(([difficulty, boulderName]) => ({ boardType: BOARD, difficulty, boulderName })),
-      )
-      .onConflictDoUpdate({
-        target: [boardDifficultyGrades.boardType, boardDifficultyGrades.difficulty],
-        set: { boulderName: sql`excluded.boulder_name` },
-      });
+    await nameTestGrades(BOARD);
     await db.insert(boardClimbGrades).values({
       boardType: BOARD,
       climbUuid: CLIMBS[0],
@@ -295,7 +286,7 @@ describe('climb state and catalogue changes', () => {
       .update(boardClimbGrades)
       .set({ localGrade: 96 })
       .where(and(eq(boardClimbGrades.boardType, BOARD), eq(boardClimbGrades.climbUuid, CLIMBS[0])));
-    // The grade trigger (0385) saw the bonus move at a climb-angle with a send.
+    // The grade trigger saw the bonus move.
     expect(await dirtyKeys()).toEqual([gradeGroupKey(BOARD, CLIMBS[0], ANGLE)]);
     await settleAndRun();
 

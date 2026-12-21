@@ -110,7 +110,7 @@ describe('paged climb_state and canon keys', () => {
     await db
       .insert(boardClimbAliases)
       .values({ boardType: BOARD, aliasUuid: ALIAS_CLIMB, canonicalUuid: CLIMBS[0], source: 'backfill' });
-    // The alias trigger (0385) writes the canon keys; no writer has to.
+    // The alias trigger writes the canon keys; no writer has to.
     expect((await outbox()).map((entry) => entry.groupKey)).toContain(canonGroupKey(BOARD, CLIMBS[0]));
     const summary = await settleAndRun({}, ONE_AT_A_TIME);
 

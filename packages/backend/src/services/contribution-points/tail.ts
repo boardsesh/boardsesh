@@ -395,11 +395,14 @@ export async function runContributionPage(
       });
     }
     // An alias change re-syncs the facts of one page of the climb's ticks; the rest wait in the key.
+    // Its first page also replans the climb's beta, which the fact sync never names.
     const keptCursors: { entry: DirtyEntry; cursor: string }[] = [];
     const canonTickUuids: string[] = [];
+    const canonGroupKeys: string[] = [];
     for (const entry of outbox.canon) {
       const canonPage = await readCanonPage(transaction, entry, pageSizes.canonTicks);
       canonTickUuids.push(...canonPage.tickUuids);
+      canonGroupKeys.push(...canonPage.groupKeys);
       if (canonPage.nextCursor !== null) {
         keptCursors.push({ entry, cursor: canonPage.nextCursor });
       }
@@ -430,6 +433,7 @@ export async function runContributionPage(
         ...[...tickSync.changes, ...closed.changes, ...sources.changes].flatMap(expandChange),
         ...tickSync.blockerGroupKeys,
         ...sources.groupKeys,
+        ...canonGroupKeys,
       ]);
       counts = replanned.counts;
       groups = replanned.groups;

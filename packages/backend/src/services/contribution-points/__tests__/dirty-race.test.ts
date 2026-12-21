@@ -6,10 +6,14 @@
  *
  * The replan is wrapped so a second writer commits, on its own connection,
  * after the worker has read its facts and before it clears the outbox.
+ *
+ * The same window holds for the grade trigger: a grade that commits after the
+ * page read the old one cannot see the page's uncommitted first-send fact, so
+ * it must write its key without asking whether a send exists.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { inArray } from 'drizzle-orm';
-import { users } from '@boardsesh/db/schema';
+import { boardClimbGrades, users } from '@boardsesh/db/schema';
 
 const { midReplan } = vi.hoisted(() => ({ midReplan: { hook: null as null | (() => Promise<void>) } }));
 
@@ -42,7 +46,13 @@ import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { setContentPrivacy } from '../../privacy';
 import {
   ALL_USERS,
+  ANGLE,
+  BOARD,
+  CLIMBS,
   dirtyKeys,
+  insertPastSend,
+  livePoints,
+  nameTestGrades,
   resetLedger,
   rowStates,
   saveThirdSetterSend,
@@ -91,6 +101,30 @@ describe('contribution outbox race', () => {
     // The third setter's one row: the sender's early send on their climb.
     const thirdSetterRows = (await rowStates()).filter(([userId]) => userId === SETTERS[2]);
     expect(thirdSetterRows).toEqual([[SETTERS[2], 'setting_early', true, 'send_private']]);
+    expect(await dirtyKeys()).toEqual([]);
+  });
+
+  it('reprices a first send whose grade commits while the page prices it', async () => {
+    await nameTestGrades(BOARD);
+    await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 0 });
+    // The page synced the send's fact and read no grade; a grade job commits V6 before the page does.
+    midReplan.hook = async () => {
+      await db.insert(boardClimbGrades).values({
+        boardType: BOARD,
+        climbUuid: CLIMBS[0],
+        angle: ANGLE,
+        localGrade: 90,
+        confidence: 'confirmed',
+        modelVersion: 'test',
+        coeffVersion: 'test',
+      });
+    };
+    await settleAndRun();
+    expect(midReplan.hook).toBeNull();
+
+    await settleAndRun();
+    // floor(6 / 2) = 3, as a rebuild would price it.
+    expect((await livePoints()).get(`${SENDER}:climb_strength`)).toBe(3);
     expect(await dirtyKeys()).toEqual([]);
   });
 });
