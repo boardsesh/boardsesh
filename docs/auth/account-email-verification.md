@@ -10,6 +10,11 @@ insufficient. Older signups could set it without the climber opening a message.
 - A one-hour email link requires a button press on the website. Opening the page
   never consumes a token or creates a session. The browser clears the fragment
   before submission. A resend replaces the previous link for that purpose.
+- New verification and change links open `/api/links/auth/confirm-email` on www.
+  First-password mail uses `/api/links/auth/confirm-first-password`. Both serve
+  HTML directly under the longstanding iOS `/api/*` exclusion. This keeps older
+  installs in the browser and preserves the www session. Previously sent
+  `/auth/confirm-*` links still work on the website.
 - A completed reset to the current inbox counts. Requesting a reset changes nothing.
 - Apple and Google can vouch for the matching address. A new subject can open
   one unambiguous existing account using a verified address. A linked subject
@@ -66,12 +71,21 @@ check that Settings → Account shows the email under Edit profile without an
 error. An idle account has no Change email row in legacy or drain mode. A
 pending change can still be cancelled in drain mode.
 
+Deploy the www pages before updating a backend that already sends verification
+mail. For a routing check, send the two URLs without fragments. The email page
+shows an invalid link. In legacy browser mode the first-password page returns
+404 by design. Test actual first-password delivery only with
+`AUTH_BROWSER_SESSION_MODE=better-auth` and
+`CURRENT_STORE_FIRST_PASSWORD_MODE=backend-staging` in the
+[first-password rehearsal](better-auth-first-password-email.md#web-layer).
+
 ## Rollout
 
 1. Apply the generated migration and deploy compatible backend, web and app
-   versions with `ACCOUNT_EMAIL_VERIFICATION` unset or `legacy`. Verify that
-   iOS opens both confirmation paths in the browser after the updated association
-   file propagates. Check older apps, the watch and a device with unsynced climbs.
+   versions with `ACCOUNT_EMAIL_VERIFICATION` unset or `legacy`. Confirm the
+   responses above on the deployed website before enabling delivery. Tap both
+   links from email on an iPhone with Boardsesh already installed. Both must
+   stay in the browser. Check older apps, the watch and a device with unsynced climbs.
    Older apps can show a generic error on HTTP 403. A new sign-in needs a
    compatible app or the website to finish verification.
 2. Configure the backend's `BOARDSESH_WEB_URL` to the canonical HTTPS website

@@ -55,6 +55,7 @@ import {
 } from './tick-mutation-concurrency';
 import {
   climbOpinionReadsEnabled,
+  climbOpinionWritesEnabled,
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
@@ -1491,11 +1492,7 @@ export const tickMutations = {
             reportingGymId: reportingAttribution ? lockedBoard?.gymId : null,
             ...reportingTime,
             reportingClimbedAt: reportingTime.reportingTimePrecision ? climbedAt : null,
-            // Aurora sync fields are null - will be populated by periodic sync job
-            auroraType: null,
-            auroraId: null,
-            auroraSyncedAt: null,
-            auroraSyncError: null,
+            opinionManaged: climbOpinionWritesEnabled(),
           })
           .onConflictDoNothing({
             target: dbSchema.boardseshTicks.uuid,
@@ -1887,6 +1884,9 @@ export const tickMutations = {
         }
         if (validatedInput.angle !== undefined) {
           updates.angle = validatedInput.angle;
+          if (validatedInput.angle !== targetTick.angle && climbOpinionWritesEnabled()) {
+            updates.opinionManaged = true;
+          }
         }
 
         const finalStatus = validatedInput.status ?? targetTick.status;

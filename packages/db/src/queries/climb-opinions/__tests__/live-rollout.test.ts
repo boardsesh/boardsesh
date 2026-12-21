@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { sql } from 'drizzle-orm';
+import postgres from 'postgres';
+import { v5 as uuidv5 } from 'uuid';
+import type { JobDatabase } from '../../../jobs/types';
+import { USER_TICK_MUTATION_LOCK_SEED } from '../../ticks/user-tick-mutation-lock';
+import { BusyTickBatch } from '../retry-batch';
+import { boardClimbRatings } from '../../../schema/boards/unified';
+import {
+  canPublishLegacyGrades,
+  holdGradePublication,
+  opinionBaseline,
+  protectGradeBaseline,
+  sealOpinionHistory,
+} from '../../climb-opinion-rollout';
+import { rebuildOpinionStats } from '../../climb-stats/opinion-rebuild';
+import { backfillClimbOpinions } from '../backfill';
+import { upsertClimbOpinion } from '../index';
+import { opinionStage, runOpinionStage } from '../live-rollout';
+import { key, withHistory } from './opinion-fixture';
+
+const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
+const silent = () => {};
+
+void test('only named rollout stages are accepted', () => {
+  for (const invalid of [undefined, '', 'apply', 'read', 'hold ', 'toString']) {
+    assert.throws(() => opinionStage(invalid), /Unknown/);
+  }
+  for (const stage of ['hold', 'backfill', 'rebuild', 'rollback']) {
+    assert.equal(opinionStage(stage), stage);
+  }
+});
+
+void test('hold requires fresh worker proof and cannot be bypassed with the older CLI', local, async () => {
+  await withHistory(async (tx) => {
+    await assert.rejects(runOpinionStage(tx, 'backfill', silent), /Hold grade/);
+    await tx.execute(sql`UPDATE board_shared_syncs SET last_synchronized_at='2000-01-01'`);
+    await assert.rejects(holdGradePublication(tx), /36 hours/);
+    assert.equal(await canPublishLegacyGrades(tx), true);
+  });
+
+  await withHistory(async (tx) => {
+    await runOpinionStage(tx, 'hold', silent);
+    await runOpinionStage(tx, 'hold', silent);
+    assert.equal(await canPublishLegacyGrades(tx), false);
+    assert.equal((await opinionBaseline(tx)).cutoff, null);
+    await assert.rejects(protectGradeBaseline(tx), /different preparation/);
+    await assert.rejects(backfillClimbOpinions(tx, { apply: true }), /Seal/);
+    await assert.rejects(runOpinionStage(tx, 'rollback', silent), /both history passes/);
+    await tx.execute(sql`UPDATE board_shared_syncs SET metadata=metadata || '{"throughUser":"climber"}'::jsonb
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    await assert.rejects(sealOpinionHistory(tx), /partially processed/);
+  });
+});
+
+void test('a legacy preparation can never move its cutoff into a rolling deployment', local, async () => {
+  await withHistory(async (tx) => {
+    await protectGradeBaseline(tx);
+    const marker = await opinionBaseline(tx);
+    await assert.rejects(holdGradePublication(tx), /already has a cutoff/);
+    await assert.rejects(sealOpinionHistory(tx), /previous cutoff/);
+    assert.deepEqual(await opinionBaseline(tx), marker);
+  });
+});
+
+void test('include saves during deployment, preserve withdrawals and ignore post-cutoff prefills', local, async () => {
+  await withHistory(async (tx) => {
+    const messages: string[] = [];
+    const log = (message: string) => messages.push(message);
+    await runOpinionStage(tx, 'hold', log);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (quality, difficulty, climbed_at, created_at)
+      VALUES (4, 22, '2025-02-01', clock_timestamp() AT TIME ZONE 'UTC')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (quality, difficulty, climbed_at, created_at, opinion_managed)
+      VALUES (5, 16, '2025-02-03', clock_timestamp() AT TIME ZONE 'UTC', true)`);
+    await upsertClimbOpinion(tx, { ...key, rating: null, decidedAt: new Date('2025-02-02') });
+    await sealOpinionHistory(tx);
+    const { cutoff } = await opinionBaseline(tx);
+    assert.ok(cutoff);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (quality, difficulty, climbed_at, created_at)
+      VALUES (5, 28, '2025-02-03', clock_timestamp() AT TIME ZONE 'UTC')`);
+    await runOpinionStage(tx, 'backfill', log);
+    assert.ok(messages.some((line) => line.includes('Replaying')));
+    assert.doesNotMatch(messages.join(' '), /climber|problem/);
+    const [vote] = await tx.select().from(boardClimbRatings);
+    assert.equal(vote.rating, null);
+    assert.equal(vote.difficulty, 22);
+    assert.equal((await opinionBaseline(tx)).metadata?.historyVerified, true);
+    await runOpinionStage(tx, 'backfill', log);
+    assert.equal((await opinionBaseline(tx)).cutoff, cutoff);
+    assert.equal(await canPublishLegacyGrades(tx), false);
+    await assert.rejects(runOpinionStage(tx, 'rebuild', silent), /Stats mode/);
+  });
+});
+
+void test('a first pass alone cannot unlock public stats, even after a restart', local, async () => {
+  await withHistory(async (tx) => {
+    await holdGradePublication(tx);
+    await sealOpinionHistory(tx);
+    await backfillClimbOpinions(tx, { apply: true });
+    await assert.rejects(runOpinionStage(tx, 'rebuild', silent), /both history passes/);
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'read';
+    await assert.rejects(rebuildOpinionStats(tx, true), /live replay/);
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+    const messages: string[] = [];
+    await runOpinionStage(tx, 'backfill', (line) => messages.push(line));
+    assert.match(messages[0], /Replaying/);
+    await tx.execute(sql`CREATE TEMP TABLE board_climb_stats(board_type text, climb_uuid text, angle int)`);
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'read';
+    await runOpinionStage(tx, 'rebuild', silent);
+    await assert.rejects(runOpinionStage(tx, 'rollback', silent), /Stats mode/);
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+    await runOpinionStage(tx, 'rollback', silent);
+    assert.equal(await canPublishLegacyGrades(tx), false);
+  });
+});
+
+void test('a busy writer releases the other accounts before retrying the batch', local, async () => {
+  const writer = postgres(process.env.MIGRATION_REPLAY_DB_URL!, { max: 1 });
+  const seed = USER_TICK_MUTATION_LOCK_SEED;
+  try {
+    await withHistory(async (tx) => {
+      await protectGradeBaseline(tx);
+      await tx.execute(sql`INSERT INTO users VALUES ('other')`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks (quality) VALUES (3)`);
+      await writer`SELECT pg_advisory_lock(hashtextextended('other', ${seed}::bigint))`;
+      let conflicts = 0;
+      const wrapped = new Proxy(tx, {
+        get(target, property, receiver) {
+          if (property !== 'transaction') {
+            return Reflect.get(target, property, receiver);
+          }
+          return async (run: (batch: JobDatabase) => Promise<unknown>) => {
+            try {
+              return await target.transaction(run);
+            } catch (error) {
+              if (error instanceof BusyTickBatch) {
+                conflicts++;
+                const [result] =
+                  await writer`SELECT pg_try_advisory_xact_lock(hashtextextended('climber', ${seed}::bigint)) AS available`;
+                assert.equal(result.available, true);
+                assert.equal((await opinionBaseline(tx)).metadata?.throughUser, undefined);
+                await writer`SELECT pg_advisory_unlock(hashtextextended('other', ${seed}::bigint))`;
+              }
+              throw error;
+            }
+          };
+        },
+      });
+      const counts = await backfillClimbOpinions(wrapped, { apply: true });
+      assert.equal(conflicts, 1);
+      assert.equal(counts.accounts, 2);
+      assert.equal(counts.changes, 1);
+    });
+  } finally {
+    await writer.end();
+  }
+});
+
+void test('a managed MoonBoard move cannot receive old attempt stars from its new angle', local, async () => {
+  await withHistory(async (tx) => {
+    const uuid = uuidv5(JSON.stringify(['moonboard-logbook', 'climber', 'account', '1']), uuidv5.URL);
+    await tx.execute(sql`INSERT INTO board_climb_ratings (board_type, climb_uuid, angle, user_id, rating, created_at)
+      VALUES ('moonboard', 'problem', 40, 'climber', 4, '2025-01-03 12:00')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (uuid, board_type, origin, climbed_at, opinion_managed)
+      VALUES (${uuid}, 'moonboard', 'moonboard_import', '2025-01-03 12:00', true)`);
+    await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES (${uuid}, 'climber', 'account', '1')`);
+    await protectGradeBaseline(tx);
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).restoredMoonAttempts, 0);
+    const [vote] = await tx.select().from(boardClimbRatings);
+    assert.equal(vote.rating, 4);
+    assert.equal(vote.ratingOrigin, 'moonboard_import');
+    assert.equal(vote.ratingTickUuid, null);
+  });
+});

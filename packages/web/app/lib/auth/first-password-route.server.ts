@@ -25,7 +25,7 @@ import { sameSecret } from './provider-security-flow.server';
  * (#7596 B5e2), on the backend's `first-password-v1` commands (B5c2). An
  * account with no password and a Google or Apple identity asks for an email
  * (decision of 2026-11-18 on #7596); the emailed link opens
- * `/auth/confirm-first-password` in the same browser, where the same session
+ * `/api/links/auth/confirm-first-password` in the same browser, where the same session
  * chooses the password. See docs/auth/better-auth-browser-session.md.
  *
  * - Mode unset, empty or `legacy`: 404. `better-auth` unavailable, or www's

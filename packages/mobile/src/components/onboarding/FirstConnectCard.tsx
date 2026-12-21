@@ -10,6 +10,7 @@ import { useLightbulbControl } from '../ble/use-lightbulb-control';
 import { track } from '../../lib/analytics';
 import { nowMs } from '../../lib/clock';
 import { reportError } from '../../lib/error-reporting';
+import type { FirstConnectCardPresentation } from '../../lib/onboarding/first-connect-card-presentation';
 import {
   firstConnectAlwaysDrives,
   isConnectStepTreatmentLive,
@@ -41,6 +42,13 @@ type FirstConnectCardProps = {
    * no lights, and not lit by a wall device (`drivesWithoutBluetooth`).
    */
   boardHasLights: boolean;
+  /**
+   * `connect` (default): Connect and "This wall has no lights". `instruction`:
+   * a signed-in climber on a gym board, where Put on board connects by itself,
+   * so the card only says how, with ✕ as its one button
+   * (`firstConnectCardPresentation`). Visibility and the connect are the same.
+   */
+  presentation?: FirstConnectCardPresentation;
   /** Layout (margins) from the host list. */
   style?: StyleProp<ViewStyle>;
 };
@@ -71,7 +79,7 @@ function trackCardAction(action: FirstRunCardAction): void {
  * Self-gating: renders nothing outside the treatment. Opaque on Liquid Glass
  * (glass stays on the chrome) and tonal on Material.
  */
-function FirstConnectCardComponent({ boardName, boardHasLights, style }: FirstConnectCardProps) {
+function FirstConnectCardComponent({ boardName, boardHasLights, presentation, style }: FirstConnectCardProps) {
   const enabled = useFirstConnectCtaEnabled();
   // Only the treatment mounts the body, so every other climber pays for one
   // store read here and none of the Bluetooth and presence subscriptions.
@@ -81,7 +89,14 @@ function FirstConnectCardComponent({ boardName, boardHasLights, style }: FirstCo
   if (!boardHasLights || !treatmentLive) {
     return null;
   }
-  return <FirstConnectCardBody boardName={boardName} boardHasLights={boardHasLights} style={style} />;
+  return (
+    <FirstConnectCardBody
+      boardName={boardName}
+      boardHasLights={boardHasLights}
+      presentation={presentation}
+      style={style}
+    />
+  );
 }
 
 /**
@@ -106,7 +121,7 @@ export function useFirstConnectCardExpected(boardHasLights: boolean): boolean {
   );
 }
 
-function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnectCardProps) {
+function FirstConnectCardBody({ boardName, boardHasLights, presentation = 'connect', style }: FirstConnectCardProps) {
   const { t } = useTranslation('boards');
   const { variant, systemColors, brandColors, m3SurfaceContainers } = useTheme();
   const { device, enrolment, cardDismissedThisLaunch } = useFirstConnectSnapshot();
@@ -208,6 +223,13 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
   const title = boardName
     ? t('mobile.firstConnect.card.title', { board: boardName })
     : t('mobile.firstConnect.card.titleNoName');
+  const instructionOnly = presentation === 'instruction';
+  let body = t('mobile.firstConnect.card.body');
+  if (instructionOnly) {
+    body = t('mobile.firstConnect.card.bodyGymBoard');
+  } else if (alwaysDrives) {
+    body = t('mobile.firstConnect.card.bodyAlwaysDrive');
+  }
 
   return (
     <View style={[styles.surface, surface, style]}>
@@ -218,7 +240,7 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
             {title}
           </Text>
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {alwaysDrives ? t('mobile.firstConnect.card.bodyAlwaysDrive') : t('mobile.firstConnect.card.body')}
+            {body}
           </Text>
         </View>
         <PressableSurface
@@ -246,25 +268,28 @@ function FirstConnectCardBody({ boardName, boardHasLights, style }: FirstConnect
           late), and an iOS button host that mounts off screen keeps a ~50pt
           inset on its label. The fix for any list-header button that
           mounts while the list is scrolled. */}
-      <CardActionRow
-        primary={{
-          title: attempt === 'failed' ? t('mobile.firstConnect.card.tryAgain') : t('mobile.firstConnect.card.connect'),
-          variant: 'filled',
-          size: 'small',
-          icon: 'lightbulb',
-          loading: busy,
-          disabled: busy,
-          onPress: handleConnect,
-          ignoreContainerSafeArea: true,
-        }}
-        secondary={{
-          title: t('mobile.firstConnect.card.noLights'),
-          variant: 'text',
-          size: 'small',
-          onPress: handleNoLights,
-          ignoreContainerSafeArea: true,
-        }}
-      />
+      {instructionOnly ? null : (
+        <CardActionRow
+          primary={{
+            title:
+              attempt === 'failed' ? t('mobile.firstConnect.card.tryAgain') : t('mobile.firstConnect.card.connect'),
+            variant: 'filled',
+            size: 'small',
+            icon: 'lightbulb',
+            loading: busy,
+            disabled: busy,
+            onPress: handleConnect,
+            ignoreContainerSafeArea: true,
+          }}
+          secondary={{
+            title: t('mobile.firstConnect.card.noLights'),
+            variant: 'text',
+            size: 'small',
+            onPress: handleNoLights,
+            ignoreContainerSafeArea: true,
+          }}
+        />
+      )}
     </View>
   );
 }

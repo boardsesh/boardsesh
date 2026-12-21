@@ -71,6 +71,12 @@ export function isPartnerOAuthAnalyticsUrl(url: string, baseUrl = DEFAULT_ANALYT
   return pathname === '/oauth' || pathname.startsWith('/oauth/');
 }
 
+/** Old emails and the browser-only aliases must have identical privacy rules. */
+function confirmationPathname(url: string, baseUrl: string): string {
+  const pathname = stripAnalyticsLocalePrefix(analyticsPathname(url, baseUrl)).toLowerCase();
+  return pathname.startsWith('/api/links/auth/') ? pathname.slice('/api/links'.length) : pathname;
+}
+
 /**
  * /auth/confirm-first-password — the first-password email's landing page
  * (#7596 B5e2). Its fragment carries a confirmation token; the page removes it
@@ -78,7 +84,7 @@ export function isPartnerOAuthAnalyticsUrl(url: string, baseUrl = DEFAULT_ANALYT
  * nothing ever depends on either.
  */
 export function isFirstPasswordConfirmationUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
-  const pathname = stripAnalyticsLocalePrefix(analyticsPathname(url, baseUrl)).toLowerCase();
+  const pathname = confirmationPathname(url, baseUrl);
   return pathname === '/auth/confirm-first-password' || pathname.startsWith('/auth/confirm-first-password/');
 }
 
@@ -88,7 +94,7 @@ export function isFirstPasswordConfirmationUrl(url: string, baseUrl = DEFAULT_AN
  * the email and first-password confirmation pages.
  */
 export function isProductAnalyticsFreeUrl(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_URL): boolean {
-  const pathname = stripAnalyticsLocalePrefix(analyticsPathname(url, baseUrl)).toLowerCase();
+  const pathname = confirmationPathname(url, baseUrl);
   return (
     pathname === '/auth/confirm-email' ||
     pathname.startsWith('/auth/confirm-email/') ||

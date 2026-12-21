@@ -80,6 +80,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetGymDeleteState', // Only the gym-edit screen asks, and no capture flow opens it.
   'GetGymMembers',
   'GetGymPendingClaim',
+  'GetGymPicks', // "New here?" on the gym page, which no capture flow opens.
   'GetIntegrationSessionPreview', // The Strava card preview sheet is never opened in capture flows.
   // The library list with chips (#8387): only /discover/all sends it, reached from Discover or the
   // My playlists "See all"; no capture flow opens either (store shots are view stories, the
@@ -162,6 +163,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetUserLoggedSetters',
   // Scoped offline registration only; mobile library/picker use GetAllUserPlaylists.
   'GetUserPlaylists',
+  // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.
+  'GymPickOptions',
+  'GymPicksForEditor',
   'HoldHeatmap',
   'HoldOutlines',
   'IncomingFollowRequests',

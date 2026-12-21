@@ -18,7 +18,7 @@ export async function sendFirstPasswordConfirmationEmail(
   ) {
     throw new Error('Invalid first-password delivery plan');
   }
-  const confirmation = new URL('/auth/confirm-first-password', origin);
+  const confirmation = new URL('/api/links/auth/confirm-first-password', origin);
   confirmation.hash = new URLSearchParams({ token: confirmationToken, operation: operationKey }).toString();
   const link = confirmation.toString();
   await sendEmail({

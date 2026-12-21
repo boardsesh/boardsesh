@@ -892,6 +892,20 @@ Signing in to an Aurora board or Kilter from the import list sends `Board Accoun
 `Board Account Linked` / `Board Account Link Failed` with `source: 'import_logbook'`, so the funnel has no
 sign-in event of its own; MoonBoard's copy step is `Logbook Import Requested`.
 
+## Gym picks (mobile, #8915)
+
+One event from the "New here?" lists a gym's staff pick, typed in `packages/shared/analytics/src/gym-pick-events.ts`
+(`GYM_PICK_EVENTS`, `gymPickOpened`) and sent from `packages/mobile/src/lib/gym-picks/use-open-gym-pick.ts` through the
+app's consent-gated `track`. It carries no id: not the gym, the board, the list or the climber. The server's
+`gym_featured_playlists` rows say what was picked; this says how picks get used.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Gym Pick Opened` | `surface` (`gym_page` / `climbs`), `bind` (`same` / `switched` / `bound`), `position` (0-based card place as drawn, capped at 49) | On each tap on a pick card. `bind` is what the tap did to the climber's board: already on it, switched from another board, or bound with none before. Sent on the tap; a bind that then fails shows the switch-failed toast |
+
+Expected volume is small: a climber taps a pick a handful of times while new to a gym. Hiding the shelf and
+bringing it back send no event.
+
 ## Support page clicks (www)
 
 One www-only event from `/support`, built by `supportCtaClicked` in
