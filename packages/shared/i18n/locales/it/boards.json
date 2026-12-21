@@ -224,6 +224,44 @@
       "hours": "Orari",
       "hoursPlaceholder": "Lun-Ven 10-22, Sab-Dom 9-20"
     },
+    "gymPicksEditor": {
+      "screenTitle": "Prima volta qui?",
+      "footer_one": "{{count, number}} scelta. La vede chi è nuovo in questa palestra.",
+      "footer_other": "{{count, number}} scelte. Chi è nuovo in questa palestra le vede in questo ordine.",
+      "emptyBody": "Scegli playlist pubbliche per chi è nuovo nella tua palestra. Le vedrà nell'ordine che imposti qui.",
+      "addList": "Aggiungi una playlist",
+      "privateNow": "Ora privata",
+      "privateLine": "Nascosta ai climber finché non torna pubblica.",
+      "climbCount_one": "{{count, number}} blocco",
+      "climbCount_other": "{{count, number}} blocchi",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} su {{total, number}} si illuminano su questo pannello",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "remove": "Rimuovi",
+      "rowActions": "Azioni per {{name}}",
+      "loadError": "Impossibile caricare le tue scelte.",
+      "retry": "Riprova",
+      "sheet": {
+        "boardStepTitle": "Quale pannello?",
+        "listStepTitle": "Playlist per {{board}}",
+        "searchPlaceholder": "Cerca playlist pubbliche",
+        "clearSearch": "Cancella ricerca",
+        "picked": "Scelta",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "Ancora nessuna playlist pubblica adatta a questo pannello. Rendi pubblica la tua dalla sua pagina.",
+        "noBoards": "Aggiungi prima un pannello alla tua palestra.",
+        "showOlder": "Mostra playlist più vecchie"
+      },
+      "errors": {
+        "limit": "Puoi scegliere fino a 50 playlist. Rimuovine una per aggiungerne un'altra.",
+        "closed": "Le scelte della palestra non sono ancora aperte alla tua palestra.",
+        "rateLimited": "Troppe modifiche in una volta. Aspetta un minuto e riprova.",
+        "notPublic": "Quella playlist non è più pubblica, quindi i climber non possono aprirla.",
+        "doesNotFit": "Nessun blocco di quella playlist si illumina su questo pannello.",
+        "generic": "Impossibile salvare le tue scelte. Riprova."
+      }
+    },
     "manage": {
       "ownedHeader": "Aggiunti da te",
       "followingHeader": "Pannelli che segui",

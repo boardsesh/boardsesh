@@ -224,6 +224,44 @@
       "hours": "Horario",
       "hoursPlaceholder": "Lun-Vie 10-22, Sáb-Dom 9-20"
     },
+    "gymPicksEditor": {
+      "screenTitle": "¿Primera vez aquí?",
+      "footer_one": "{{count, number}} selección. La ve quien aún no conoce este rocódromo.",
+      "footer_other": "{{count, number}} selecciones. Quien aún no conoce este rocódromo las ve en este orden.",
+      "emptyBody": "Elige playlists públicas para quienes aún no conocen tu rocódromo. Las verán en el orden que pongas aquí.",
+      "addList": "Añadir una playlist",
+      "privateNow": "Ahora privada",
+      "privateLine": "Oculta para los escaladores hasta que vuelva a ser pública.",
+      "climbCount_one": "{{count, number}} bloque",
+      "climbCount_other": "{{count, number}} bloques",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} de {{total, number}} se iluminan en este plafón",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "remove": "Quitar",
+      "rowActions": "Acciones de {{name}}",
+      "loadError": "No se pudieron cargar tus selecciones.",
+      "retry": "Reintentar",
+      "sheet": {
+        "boardStepTitle": "¿Qué plafón?",
+        "listStepTitle": "Playlists para {{board}}",
+        "searchPlaceholder": "Buscar playlists públicas",
+        "clearSearch": "Borrar búsqueda",
+        "picked": "Elegida",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "Aún no hay playlists públicas que encajen en este plafón. Haz pública la tuya desde su página.",
+        "noBoards": "Primero añade un plafón a tu rocódromo.",
+        "showOlder": "Ver playlists más antiguas"
+      },
+      "errors": {
+        "limit": "Puedes elegir hasta 50 playlists. Quita una para añadir otra.",
+        "closed": "Las selecciones del rocódromo aún no están abiertas para tu rocódromo.",
+        "rateLimited": "Demasiados cambios a la vez. Espera un minuto y vuelve a intentarlo.",
+        "notPublic": "Esa playlist ya no es pública, así que los escaladores no pueden abrirla.",
+        "doesNotFit": "Ningún bloque de esa playlist se ilumina en este plafón.",
+        "generic": "No se pudieron guardar tus selecciones. Inténtalo de nuevo."
+      }
+    },
     "manage": {
       "ownedHeader": "Añadidos por ti",
       "followingHeader": "Siguiendo",
