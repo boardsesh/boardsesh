@@ -9,6 +9,15 @@ import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema'
 import type { GymPicksSection } from './gym-picks-section';
 
 /**
+ * Whether we know who is looking: signed out, or signed in with an id. Reads
+ * that differ per viewer (the page-view event, the gym's picks) wait for it, so
+ * a signed-in climber is not first read as nobody and then read again.
+ */
+export function isGymViewerResolved(authLoading: boolean, isAuthenticated: boolean, viewerId: string | undefined) {
+  return !authLoading && (!isAuthenticated || viewerId !== undefined);
+}
+
+/**
  * Who is looking, as the gym page and its analytics see them.
  *
  * - `owner`, `admin`, `editor`: the gym's staff (owner by `ownerId`; the server

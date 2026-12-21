@@ -29,6 +29,7 @@ function section(overrides: Partial<GymPicksSectionInput>) {
     isStaff: false,
     canAuthor: false,
     enabled: true,
+    loaded: true,
     dismissed: false,
     ...overrides,
   });
@@ -61,6 +62,12 @@ describe('gymPicksSectionFor', () => {
   it('shows nothing to anyone while the kill switch is on', () => {
     expect(section({ enabled: false })).toBeNull();
     expect(section({ enabled: false, isStaff: true, canAuthor: true })).toBeNull();
+  });
+
+  it('stays off until the read answers, and after a first read that failed', () => {
+    // An older backend without gymPicks, or no connection: no lone + card for staff.
+    expect(section({ loaded: false, pickCount: 0, isStaff: true, canAuthor: true })).toBeNull();
+    expect(section({ loaded: false, pickCount: 0 })).toBeNull();
   });
 });
 
