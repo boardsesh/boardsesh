@@ -587,6 +587,16 @@ Party queues live in membership-gated sessions keyed by session UUID; a public g
 - **Seed on first bind**: the producer only fires on queue events, but the binding itself is created by `reportBoardClimb` — so after the first wall report of a session, kiosks would otherwise see nothing until the next queue mutation. `commitBoardClimb` therefore reports `sessionBindingChanged` (SET..GET on the reverse key; in-memory diff in the Redis-less fallback), and `reportBoardClimb` fires a one-off `publishBoardQueuePreviewForSession` when a send just bound a new session to the wall (first bind or a session hand-off). Same gates + superseded-binding re-check as every producer publish; fire-and-forget; publisher-instance-only.
 - **Tombstone on session end**: the producer only re-gates on queue events, so a session that stops being previewable without a queue mutation would leave its last snapshot on kiosks indefinitely. Every session-end path (`RoomManager.endSession` behind the explicit `endSession` mutation, and the inactivity sweep) therefore calls `publishBoardQueuePreviewTombstoneForSession(sessionId)`, which publishes an **empty** preview (`current: null, upNext: [], queueLength: 0`) — but only while the board's reverse binding still points at that session (a superseded session must not clobber the new session's preview), only for anon-readable boards, and only when the session genuinely is no longer publicly previewable. There is currently no mutation that flips `board_sessions.is_public` after creation; if one is added it must call the same tombstone when flipping to private.
 
+### Live comp snapshot (gym comps)
+
+A gym comp's kiosk and phones follow one board, like the queue preview, but on their own channels and resolvers so nothing joins the `BoardPresenceEvent` union. Product rules (what a snapshot holds, who may read it, which comp a board shows) are in `docs/product/gym-comps.md`, "Live snapshot". Code: `packages/backend/src/graphql/resolvers/comps/live-*.ts` and `packages/backend/src/pubsub/comp-live-channel.ts`.
+
+- **Two streams.** `boardComp(boardUuid)` (query and subscription, auth-optional) carries the public snapshot. `compLive(compUuid)` (subscription) carries the same snapshot with every screen name, for the comp's hosts and judges only. Each has its own pub/sub prefix: `boardsesh:board-comp:{boardUuid}` and `boardsesh:comp-staff:{compUuid}`, so a staff copy never travels on a board channel.
+- **Full snapshot per event.** Latest wins: no deltas, no replay. Each subscription eagerly subscribes, then yields a seed snapshot it reads itself, so a publish during setup queues instead of being lost.
+- **Producer.** There is no hook: the comp resolvers publish after their own commit. `notifyCompChanged(compId)` (`live-publish.ts`) runs after every control move, accepted score batch, setup write (check-ins, no-shows and late entries included) and every category the stale sweep ends. It reads the comp once, publishes the staff snapshot, drops the board's cached `boardUpcomingComp` entry, and publishes the public snapshot of whatever comp the board now shows, or null when it shows none. Inside a delegated transaction it waits for the commit (`deferDatabaseEffect`). A failed publish is logged and never fails the write.
+- **Per-event recheck.** Before yielding each event, `boardComp` checks the flag, the board's no-link readability and the comp's gym for this viewer; `compLive` checks the flag and the viewer's comp role. Losing access yields null and ends the stream. A comp at a gym the viewer cannot see reads as null without ending it. `serverTime` is stamped again as each copy leaves, for the screen's clock offset.
+- **Cross-instance.** One `subscriber.on('message')` listener per Redis subscriber routes both prefixes; the envelope carries the publishing instance's id so an instance never delivers its own publish twice. Redis is required when the main pubsub's `initialize()` connected it at startup (`pubsub.isRedisRequired()`); subscribing during an outage then throws "Redis is required but not connected", exactly as `boardQueuePreview` does, while publishing still reaches local subscribers. Tests bring it up with `pubsub.initialize()` in `beforeAll`, like the queue-preview tests.
+
 ---
 
 ## Backend URL Resolution
@@ -1361,6 +1371,8 @@ sequenceDiagram
 - Notification events: `boardsesh:notifications:{userId}` (per-user, authenticated)
 - Comment live updates: `boardsesh:comments:{entityType}:{entityId}` (per-entity, public)
 - Board presence: `boardsesh:board:{boardId}` (per physical or shared board feed, authenticated publish)
+- Board queue preview: `boardsesh:board-queue:{boardId}` (redacted, public)
+- Live comp snapshot: `boardsesh:board-comp:{boardUuid}` (public) and `boardsesh:comp-staff:{compUuid}` (hosts and judges)
 
 ### Event Buffer for Delta Sync
 

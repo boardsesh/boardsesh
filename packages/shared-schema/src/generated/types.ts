@@ -1569,6 +1569,21 @@ export type BoardTickCount = {
   count: Scalars['Int']['output'];
 };
 
+/** The comp a board is getting: one live now, or the next one within 7 days. */
+export type BoardUpcomingComp = {
+  __typename?: 'BoardUpcomingComp';
+  boardUuid: Scalars['ID']['output'];
+  categoryCount: Scalars['Int']['output'];
+  gymUuid: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  registrationUrl?: Maybe<Scalars['String']['output']>;
+  /** ISO 8601. */
+  startsAt?: Maybe<Scalars['String']['output']>;
+  /** live or scheduled. */
+  status: CompStatus;
+  uuid: Scalars['ID']['output'];
+};
+
 /**
  * The Boardsesh grade for a climb at one angle: the data-science-backed grade
  * produced by the nightly refresh job, or — for an angle nobody has climbed yet
@@ -2862,6 +2877,18 @@ export type Comp = {
   uuid: Scalars['ID']['output'];
 };
 
+export type CompCallKind =
+  /** A fall with lives left. */
+  | 'life_lost'
+  /** A fall that cost the last life. */
+  | 'out'
+  /** A top. */
+  | 'sent'
+  /** A top on the last rung of the ladder. */
+  | 'through_all'
+  /** A top that leaves everyone else in the division out. */
+  | 'winner';
+
 export type CompCategory = {
   __typename?: 'CompCategory';
   angle: Scalars['Int']['output'];
@@ -2886,6 +2913,27 @@ export type CompCategoryFormat =
 
 /** Where a category stands. Setup changes only while draft; finished may return to live. */
 export type CompCategoryStatus = 'draft' | 'finished' | 'live' | 'paused' | 'published' | 'ready';
+
+/** A control move on one category. expectedRevision is the category's revision the console last saw. */
+export type CompControlInput = {
+  categoryUuid: Scalars['ID']['input'];
+  expectedRevision: Scalars['Int']['input'];
+};
+
+export type CompControlResult = {
+  __typename?: 'CompControlResult';
+  /** The category's revision now: send it with the next move. */
+  revision: Scalars['Int']['output'];
+  /** The staff snapshot after the move, every name included. */
+  snapshot: CompLiveSnapshot;
+  status: CompControlStatus;
+};
+
+export type CompControlStatus =
+  /** The move was made. */
+  | 'applied'
+  /** expectedRevision was stale. Nothing changed; snapshot is the state that won. */
+  | 'conflict';
 
 /** A podium inside a category. Its entrants start at startRungPosition. */
 export type CompDivision = {
@@ -2921,6 +2969,9 @@ export type CompEntrantStatus =
   /** Set by scoring (a withdraw event), never by setStatus. */
   | 'withdrawn';
 
+/** What the host's console suggests next. Only while the category is live. */
+export type CompHostPrompt = 'end_category' | 'next_rung';
+
 /** A judge invited to one comp. */
 export type CompJudge = {
   __typename?: 'CompJudge';
@@ -2941,6 +2992,142 @@ export type CompLadderImport = {
   skipped: Scalars['Int']['output'];
 };
 
+/** The most recent counted go, so every screen shows the same call. Show it for 6 seconds from at, against serverTime. */
+export type CompLastCall = {
+  __typename?: 'CompLastCall';
+  /** ISO 8601, the server's clock when the go was recorded. */
+  at: Scalars['String']['output'];
+  entrantUuid: Scalars['ID']['output'];
+  kind: CompCallKind;
+  rungUuid: Scalars['ID']['output'];
+};
+
+/** One category's folded state. */
+export type CompLiveCategory = {
+  __typename?: 'CompLiveCategory';
+  categoryUuid: Scalars['ID']['output'];
+  /** By running order. */
+  entrants: Array<CompLiveEntrant>;
+  /** ISO 8601. The actual start once started, else the estimate. */
+  estimatedStartAt?: Maybe<Scalars['String']['output']>;
+  hostPrompt?: Maybe<CompHostPrompt>;
+  /** The newest score event's seq. Null before the first. A judge's unsent events take seqs above it. */
+  lastSeq?: Maybe<Scalars['Int']['output']>;
+  /** The newest event an Undo button would void: a top, fall or withdraw that counts, or a swap or skip that stands. */
+  lastUndoableEventId?: Maybe<Scalars['ID']['output']>;
+  liveRung?: Maybe<CompLiveRung>;
+  /** The expectedRevision the next control move on this category must send. */
+  revision: Scalars['Int']['output'];
+  /** One entry per division, in division order. */
+  standings: Array<CompLiveDivisionStandings>;
+  status: CompCategoryStatus;
+  /** The next two in rotation, if nobody tops or drops out. */
+  upNext: Array<Scalars['ID']['output']>;
+  /** The entrant on the mat. */
+  upNow?: Maybe<Scalars['ID']['output']>;
+};
+
+export type CompLiveDivisionStandings = {
+  __typename?: 'CompLiveDivisionStandings';
+  divisionUuid: Scalars['ID']['output'];
+  /** Best first, equal places by running order, no-shows last. */
+  rows: Array<CompLiveStandingRow>;
+};
+
+export type CompLiveEntrant = {
+  __typename?: 'CompLiveEntrant';
+  entrantUuid: Scalars['ID']['output'];
+  /** Goes so far on the live rung. */
+  goesOnLiveRung: Scalars['Int']['output'];
+  highestToppedPosition?: Maybe<Scalars['Int']['output']>;
+  livesLeft: Scalars['Int']['output'];
+  outReason?: Maybe<CompOutReason>;
+  /** Where they went out. Null while they are not out, or when that rung is not shown to everyone. */
+  outRungUuid?: Maybe<Scalars['ID']['output']>;
+  status: CompLiveEntrantStatus;
+};
+
+/** Where an entrant stands in the fold. */
+export type CompLiveEntrantStatus =
+  /** On the live rung, not yet topped, lives left. */
+  | 'in'
+  | 'no_show'
+  | 'out'
+  /** Topped the live rung, or between rungs the last one climbed. */
+  | 'through'
+  /** Their division's start rung has not been reached. */
+  | 'waiting';
+
+/** Where the comp on a board stands, read from its categories. */
+export type CompLivePhase =
+  /** A category has finished and the next has not started. */
+  | 'between_categories'
+  /** A category is paused. The board is free until it resumes. */
+  | 'break'
+  /** Every category has finished or been published. */
+  | 'finished'
+  /** A category is live. */
+  | 'live'
+  /** No category has started yet. */
+  | 'upcoming';
+
+/** The rung being climbed. Its climb is in the category's revealedRungs. */
+export type CompLiveRung = {
+  __typename?: 'CompLiveRung';
+  /** Nobody is left climbing it. */
+  complete: Scalars['Boolean']['output'];
+  /** A later rung that is not skipped exists. */
+  hasNextRung: Scalars['Boolean']['output'];
+  /** Entrants still climbing it. */
+  inCount: Scalars['Int']['output'];
+  position: Scalars['Int']['output'];
+  rungUuid: Scalars['ID']['output'];
+  /** Entrants who topped it. */
+  throughCount: Scalars['Int']['output'];
+};
+
+/**
+ * Everything a screen needs to show a comp, sent whole on every change. The
+ * public stream (boardComp) carries the public Comp: rungs only once lit, names
+ * only with consent. The staff stream (compLive) carries every name.
+ */
+export type CompLiveSnapshot = {
+  __typename?: 'CompLiveSnapshot';
+  /** By category position. */
+  categories: Array<CompLiveCategory>;
+  comp: Comp;
+  lastCall?: Maybe<CompLastCall>;
+  /** lastSeq of the live or paused category, else of the category that started last. */
+  lastSeq?: Maybe<Scalars['Int']['output']>;
+  /** The category that is live or paused, if any. */
+  liveCategoryUuid?: Maybe<Scalars['ID']['output']>;
+  phase: CompLivePhase;
+  /** The comp's revision. It moves on with every control move, so (revision, lastSeq) orders snapshots. */
+  revision: Scalars['Int']['output'];
+  /** ISO 8601. The server's clock when this snapshot was sent. */
+  serverTime: Scalars['String']['output'];
+};
+
+export type CompLiveStandingRow = {
+  __typename?: 'CompLiveStandingRow';
+  entrantUuid: Scalars['ID']['output'];
+  /** Goes on the rungs they topped: the tie-break. */
+  goesOnToppedRungs: Scalars['Int']['output'];
+  highestToppedPosition?: Maybe<Scalars['Int']['output']>;
+  /** Competition ranking: 1, 2, =3, =3, 5. Null for a no-show. */
+  place?: Maybe<Scalars['Int']['output']>;
+  /** Another entrant has the same place. */
+  sharedPlace: Scalars['Boolean']['output'];
+  status: CompLiveEntrantStatus;
+};
+
+export type CompOutReason =
+  /** Lost their last life. */
+  | 'lives'
+  /** The host moved past a rung they had not topped. */
+  | 'rung_closed'
+  | 'withdrawn';
+
 /** A rung everyone may see: it is lit now or was climbed. Rungs still to come are never sent. */
 export type CompRevealedRung = {
   __typename?: 'CompRevealedRung';
@@ -2955,6 +3142,67 @@ export type CompRevealedRung = {
 };
 
 export type CompRungState = 'done' | 'live' | 'pending' | 'skipped';
+
+export type CompScoreEventInput = {
+  /** top, fall and withdraw. */
+  entrantUuid?: InputMaybe<Scalars['ID']['input']>;
+  /** A uuid made on the device. It is the event's id: sending it again records nothing new. */
+  id: Scalars['ID']['input'];
+  kind: CompScoreEventInputKind;
+  /** top, fall and withdraw: a rung that is live or was climbed. */
+  rungUuid?: InputMaybe<Scalars['ID']['input']>;
+  /** void only. */
+  targetEventId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** What a judge's device may record. Swaps and skips are host control moves. */
+export type CompScoreEventInputKind =
+  | 'fall'
+  | 'top'
+  /** Cancels targetEventId. Voiding a void restores the original. */
+  | 'void'
+  | 'withdraw';
+
+export type CompScoreEventResult = {
+  __typename?: 'CompScoreEventResult';
+  /** Recorded, now or on an earlier send of the same id. */
+  accepted: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  /** Set when not accepted. */
+  reason?: Maybe<CompScoreRejection>;
+  /** Set when accepted. */
+  seq?: Maybe<Scalars['Int']['output']>;
+};
+
+/** Why an event was not recorded. */
+export type CompScoreRejection =
+  | 'already_skipped'
+  | 'already_topped'
+  | 'below_start_rung'
+  /** The category is not live or paused (voids: not live, paused or finished). */
+  | 'category_closed'
+  | 'duplicate_id'
+  | 'entrant_no_show'
+  | 'entrant_out'
+  /** Only a host may undo a swap or skip. */
+  | 'host_only'
+  /** The ladder moved on since that swap or skip. */
+  | 'ladder_moved_on'
+  /** A swap or skip is undone once, by voiding it directly. Swap or skip again instead. */
+  | 'ladder_redo'
+  | 'missing_entrant'
+  | 'missing_rung'
+  | 'missing_target'
+  | 'no_spare'
+  | 'not_through'
+  | 'rung_not_active'
+  | 'rung_not_reached'
+  | 'target_not_earlier'
+  | 'unknown_entrant'
+  | 'unknown_kind'
+  | 'unknown_rung'
+  | 'unknown_target'
+  | 'wrong_category';
 
 /** A comp as its staff see it. Only hosts and judges of the comp can read it. */
 export type CompSetup = {
@@ -6512,6 +6760,8 @@ export type Mutation = {
   addQueueItem: ClimbQueueItem;
   /** Edit active board metadata as a global admin; privacy and credentials remain owner-only. */
   adminUpdateBoard: AdminBoard;
+  /** The live rung is done and the next rung that is not skipped goes live. Hosts only. */
+  advanceCompRung: CompControlResult;
   approveFollowRequest: Scalars['Boolean']['output'];
   /** Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved). */
   approveResourceAccess: Scalars['Boolean']['output'];
@@ -6777,6 +7027,8 @@ export type Mutation = {
    * not a duplicate so the review queue hides it. Touches no gym row.
    */
   dismissGymCluster: Scalars['Boolean']['output'];
+  /** live or paused to finished. Hosts only. */
+  endCompCategory: CompControlResult;
   /**
    * End a session (active participant only). The optional `notes` is a
    * free-text end-of-session recap persisted on the session and echoed back on
@@ -6881,6 +7133,8 @@ export type Mutation = {
   /** Toggle mirrored display for the current climb. */
   mirrorCurrentClimb?: Maybe<ClimbQueueItem>;
   navigateQueue?: Maybe<ClimbQueueItem>;
+  /** live to paused: the board is free during the break. Hosts only. */
+  pauseCompCategory: CompControlResult;
   /**
    * Pin a board to the front of the viewer's board list. Idempotent — re-pinning
    * an already-pinned board keeps its original pin time, so pinning something
@@ -6893,6 +7147,8 @@ export type Mutation = {
    * Only playlists the user can access (own or public) may be pinned.
    */
   pinPlaylist: Scalars['Boolean']['output'];
+  /** finished to published: the results are final. Hosts only. */
+  publishCompCategory: CompControlResult;
   /**
    * Broadcast the current playback state for a variable-speed climb so
    * other party members converge to the same frame/playing/speed. The
@@ -6938,6 +7194,12 @@ export type Mutation = {
    * Returns null when a saved board already matches the connect (nothing to record).
    */
   recordBoardSerial?: Maybe<BoardSerialConfig>;
+  /**
+   * Record up to 50 events from a judge's device, in order. Each is checked
+   * against the fold; a refused one reports why and the rest still land. Hosts
+   * and judges.
+   */
+  recordCompScoreEvents: RecordCompScoreEventsResult;
   /** Record what the climber did with the import offer. Requires sign-in. Returns true. */
   recordLogbookImportOffer: Scalars['Boolean']['output'];
   /** Private account-scoped delivery evidence, independent of product analytics consent. */
@@ -7004,6 +7266,8 @@ export type Mutation = {
    * it has to stay findable and countable. Owner only.
    */
   removeSprayWallHolds: Scalars['Int']['output'];
+  /** finished back to live, on the rung it ended on. Hosts only. */
+  reopenCompCategory: CompControlResult;
   /** The full list of the comp's category uuids in their new order. */
   reorderCompCategories: CompSetup;
   /** The full list of the ladder's rung uuids (no spares) in their new order. Spares follow their rung. */
@@ -7185,6 +7449,8 @@ export type Mutation = {
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
   resolveProposal: Proposal;
+  /** paused to live. Hosts only. */
+  resumeCompCategory: CompControlResult;
   /**
    * Update the triage status of a feedback row from the admin dashboard. Admin
    * only. Moving to `resolved`/`wont_fix` stamps the resolver + timestamp;
@@ -7366,11 +7632,15 @@ export type Mutation = {
   setSprayWallRenderSettings: SprayWall;
   /** Setter override: directly set community status for your own climb. */
   setterOverrideCommunityStatus: ClimbCommunityStatus;
+  /** Drop the live rung; goes on it stop counting and nothing is live until advanceCompRung. Hosts only. */
+  skipCompRung: CompControlResult;
   /**
    * HTTP cron credentials only. Counts one UTC day's DAU and the trailing WAU and MAU, and sends one aggregate PostHog event.
    * day (YYYY-MM-DD) re-runs a missed day, from yesterday back to 30 days ago; without it, yesterday.
    */
   snapshotActiveUsers: ActiveUsersSnapshotResult;
+  /** ready to live: lights rung 1. One category of a comp, and one comp per board, at a time. Hosts only. */
+  startCompCategory: CompControlResult;
   /**
    * Submit in-app rating + optional comment. Public — unauthenticated testers
    * can still rate. If the request has a valid auth token, the feedback row is
@@ -7388,6 +7658,8 @@ export type Mutation = {
   /** Subscribe to new climbs for a board type and layout. */
   subscribeNewClimbs: Scalars['Boolean']['output'];
   suspendPartnerApp: AdminPartnerAppModerationResult;
+  /** Replace the live rung with its next spare. Goes on the old rung stop counting. Hosts only. */
+  swapCompRung: CompControlResult;
   /**
    * Export an ended session to an external platform. Idempotent: returns the
    * existing export when the session was already uploaded (e.g. by auto-sync).
@@ -7602,6 +7874,11 @@ export type MutationAddQueueItemArgs = {
 /** Root mutation type for all write operations. */
 export type MutationAdminUpdateBoardArgs = {
   input: UpdateBoardInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAdvanceCompRungArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7893,6 +8170,11 @@ export type MutationDismissGymClusterArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationEndCompCategoryArgs = {
+  input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationEndSessionArgs = {
   notes?: InputMaybe<Scalars['String']['input']>;
   sessionId: Scalars['ID']['input'];
@@ -8033,6 +8315,11 @@ export type MutationNavigateQueueArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationPauseCompCategoryArgs = {
+  input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationPinBoardArgs = {
   input: PinBoardInput;
 };
@@ -8040,6 +8327,11 @@ export type MutationPinBoardArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPinPlaylistArgs = {
   input: PinPlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPublishCompCategoryArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8076,6 +8368,12 @@ export type MutationRecordBoardOpenedArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRecordBoardSerialArgs = {
   input: RecordBoardSerialInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRecordCompScoreEventsArgs = {
+  categoryUuid: Scalars['ID']['input'];
+  events: Array<CompScoreEventInput>;
 };
 
 /** Root mutation type for all write operations. */
@@ -8173,6 +8471,11 @@ export type MutationRemoveQueueItemArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRemoveSprayWallHoldsArgs = {
   input: RemoveSprayWallHoldsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReopenCompCategoryArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8348,6 +8651,11 @@ export type MutationResolveDirectoryReportArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveProposalArgs = {
   input: ResolveProposalInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResumeCompCategoryArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8571,8 +8879,18 @@ export type MutationSetterOverrideCommunityStatusArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSkipCompRungArgs = {
+  input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSnapshotActiveUsersArgs = {
   day?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationStartCompCategoryArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8593,6 +8911,11 @@ export type MutationSubscribeNewClimbsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSuspendPartnerAppArgs = {
   input: SuspendPartnerAppInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSwapCompRungArgs = {
+  input: CompControlInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -10711,6 +11034,8 @@ export type Query = {
    * `boardHistory`; a board the caller may not read is masked as NOT_FOUND.
    */
   boardClimbRecentSenders: Array<BoardClimbRecentSender>;
+  /** The comp on a board: live, starting within a day, or finished within 12 hours. Null when there is none the caller may read. */
+  boardComp?: Maybe<CompLiveSnapshot>;
   /**
    * The board's current connection holder — who's connected and writing right now
    * (the most recent confirmed sender), or null when the board is free. For
@@ -10809,6 +11134,8 @@ export type Query = {
   boardShareLink?: Maybe<BoardShareLink>;
   /** The board name behind an active share link, for a signed-out visitor. Null when the link does not open anything. */
   boardShareLinkPreview?: Maybe<BoardShareLinkPreview>;
+  /** The comp live on a board, or the next one within 7 days. Cached for 5 minutes per board. */
+  boardUpcomingComp?: Maybe<BoardUpcomingComp>;
   /**
    * Look up boards by controller serial numbers.
    * Searches all boards (including unlisted/non-public).
@@ -11886,6 +12213,11 @@ export type QueryBoardClimbRecentSendersArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryBoardCompArgs = {
+  boardUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryBoardConnectionArgs = {
   boardId: Scalars['Int']['input'];
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
@@ -11976,6 +12308,11 @@ export type QueryBoardShareLinkArgs = {
 /** Root query type for all read operations. */
 export type QueryBoardShareLinkPreviewArgs = {
   token: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryBoardUpcomingCompArgs = {
+  boardUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13160,6 +13497,14 @@ export type RecordBoardSerialInput = {
   setIds: Scalars['String']['input'];
   /** Size ID at connect */
   sizeId: Scalars['Int']['input'];
+};
+
+export type RecordCompScoreEventsResult = {
+  __typename?: 'RecordCompScoreEventsResult';
+  /** One per event sent, in the order sent. */
+  results: Array<CompScoreEventResult>;
+  /** The staff snapshot after the batch. */
+  snapshot: CompLiveSnapshot;
 };
 
 export type RecordOfflineWriteObservationsInput = {
@@ -16117,6 +16462,8 @@ export type Subscription = {
    * and GitHub issue status. Ownership is rechecked before every event.
    */
   appBugReportChanged: AppBugReportChangedEvent;
+  /** boardComp, sent whole on every change. Null when the board has no comp the caller may read. */
+  boardComp?: Maybe<CompLiveSnapshot>;
   /**
    * Subscribe to the live "now on the wall" feed for a shared board (board_id
    * resolved from the BLE serial). Membership-free; the board's policy decides.
@@ -16150,6 +16497,8 @@ export type Subscription = {
   climbStatsUpdated: ClimbStatsEvent;
   /** Subscribe to real-time comment updates on an entity. */
   commentUpdates: CommentEvent;
+  /** The staff snapshot of one comp, every name included. Hosts and judges only; null for anyone else. */
+  compLive?: Maybe<CompLiveSnapshot>;
   controllerEvents: ControllerEvent;
   /** Subscribe to new climbs for a board type and layout. */
   newClimbCreated: NewClimbCreatedEvent;
@@ -16163,6 +16512,11 @@ export type Subscription = {
   queueUpdates: QueueEvent;
   /** Subscribe to real-time session events (membership, lifecycle, and live stats). */
   sessionUpdates: SessionEvent;
+};
+
+/** Root subscription type for real-time updates. */
+export type SubscriptionBoardCompArgs = {
+  boardUuid: Scalars['ID']['input'];
 };
 
 /** Root subscription type for real-time updates. */
@@ -16188,6 +16542,11 @@ export type SubscriptionClimbStatsUpdatedArgs = {
 export type SubscriptionCommentUpdatesArgs = {
   entityId: Scalars['String']['input'];
   entityType: SocialEntityType;
+};
+
+/** Root subscription type for real-time updates. */
+export type SubscriptionCompLiveArgs = {
+  compUuid: Scalars['ID']['input'];
 };
 
 /** Root subscription type for real-time updates. */
@@ -17530,6 +17889,7 @@ export type ResolversTypes = ResolversObject<{
   BoardShareLinkRedemption: ResolverTypeWrapper<BoardShareLinkRedemption>;
   BoardStatsUpdated: ResolverTypeWrapper<BoardStatsUpdated>;
   BoardTickCount: ResolverTypeWrapper<BoardTickCount>;
+  BoardUpcomingComp: ResolverTypeWrapper<BoardUpcomingComp>;
   BoardseshGrade: ResolverTypeWrapper<BoardseshGrade>;
   BoardseshGradeForAngle: ResolverTypeWrapper<BoardseshGradeForAngle>;
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
@@ -17595,17 +17955,36 @@ export type ResolversTypes = ResolversObject<{
   CommunitySetting: ResolverTypeWrapper<CommunitySetting>;
   CommunityStats: ResolverTypeWrapper<CommunityStats>;
   Comp: ResolverTypeWrapper<Comp>;
+  CompCallKind: CompCallKind;
   CompCategory: ResolverTypeWrapper<CompCategory>;
   CompCategoryFormat: CompCategoryFormat;
   CompCategoryStatus: CompCategoryStatus;
+  CompControlInput: CompControlInput;
+  CompControlResult: ResolverTypeWrapper<CompControlResult>;
+  CompControlStatus: CompControlStatus;
   CompDivision: ResolverTypeWrapper<CompDivision>;
   CompEntrant: ResolverTypeWrapper<CompEntrant>;
   CompEntrantLineInput: CompEntrantLineInput;
   CompEntrantStatus: CompEntrantStatus;
+  CompHostPrompt: CompHostPrompt;
   CompJudge: ResolverTypeWrapper<CompJudge>;
   CompLadderImport: ResolverTypeWrapper<CompLadderImport>;
+  CompLastCall: ResolverTypeWrapper<CompLastCall>;
+  CompLiveCategory: ResolverTypeWrapper<CompLiveCategory>;
+  CompLiveDivisionStandings: ResolverTypeWrapper<CompLiveDivisionStandings>;
+  CompLiveEntrant: ResolverTypeWrapper<CompLiveEntrant>;
+  CompLiveEntrantStatus: CompLiveEntrantStatus;
+  CompLivePhase: CompLivePhase;
+  CompLiveRung: ResolverTypeWrapper<CompLiveRung>;
+  CompLiveSnapshot: ResolverTypeWrapper<CompLiveSnapshot>;
+  CompLiveStandingRow: ResolverTypeWrapper<CompLiveStandingRow>;
+  CompOutReason: CompOutReason;
   CompRevealedRung: ResolverTypeWrapper<CompRevealedRung>;
   CompRungState: CompRungState;
+  CompScoreEventInput: CompScoreEventInput;
+  CompScoreEventInputKind: CompScoreEventInputKind;
+  CompScoreEventResult: ResolverTypeWrapper<CompScoreEventResult>;
+  CompScoreRejection: CompScoreRejection;
   CompSetup: ResolverTypeWrapper<CompSetup>;
   CompSetupCategory: ResolverTypeWrapper<CompSetupCategory>;
   CompSetupEntrant: ResolverTypeWrapper<CompSetupEntrant>;
@@ -18002,6 +18381,7 @@ export type ResolversTypes = ResolversObject<{
   RecentBetaLink: ResolverTypeWrapper<RecentBetaLink>;
   RecordBoardOpenedInput: RecordBoardOpenedInput;
   RecordBoardSerialInput: RecordBoardSerialInput;
+  RecordCompScoreEventsResult: ResolverTypeWrapper<RecordCompScoreEventsResult>;
   RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
   RecordOfflineWriteObservationsResult: ResolverTypeWrapper<RecordOfflineWriteObservationsResult>;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
@@ -18362,6 +18742,7 @@ export type ResolversParentTypes = ResolversObject<{
   BoardShareLinkRedemption: BoardShareLinkRedemption;
   BoardStatsUpdated: BoardStatsUpdated;
   BoardTickCount: BoardTickCount;
+  BoardUpcomingComp: BoardUpcomingComp;
   BoardseshGrade: BoardseshGrade;
   BoardseshGradeForAngle: BoardseshGradeForAngle;
   Boolean: Scalars['Boolean']['output'];
@@ -18420,12 +18801,23 @@ export type ResolversParentTypes = ResolversObject<{
   CommunityStats: CommunityStats;
   Comp: Comp;
   CompCategory: CompCategory;
+  CompControlInput: CompControlInput;
+  CompControlResult: CompControlResult;
   CompDivision: CompDivision;
   CompEntrant: CompEntrant;
   CompEntrantLineInput: CompEntrantLineInput;
   CompJudge: CompJudge;
   CompLadderImport: CompLadderImport;
+  CompLastCall: CompLastCall;
+  CompLiveCategory: CompLiveCategory;
+  CompLiveDivisionStandings: CompLiveDivisionStandings;
+  CompLiveEntrant: CompLiveEntrant;
+  CompLiveRung: CompLiveRung;
+  CompLiveSnapshot: CompLiveSnapshot;
+  CompLiveStandingRow: CompLiveStandingRow;
   CompRevealedRung: CompRevealedRung;
+  CompScoreEventInput: CompScoreEventInput;
+  CompScoreEventResult: CompScoreEventResult;
   CompSetup: CompSetup;
   CompSetupCategory: CompSetupCategory;
   CompSetupEntrant: CompSetupEntrant;
@@ -18757,6 +19149,7 @@ export type ResolversParentTypes = ResolversObject<{
   RecentBetaLink: RecentBetaLink;
   RecordBoardOpenedInput: RecordBoardOpenedInput;
   RecordBoardSerialInput: RecordBoardSerialInput;
+  RecordCompScoreEventsResult: RecordCompScoreEventsResult;
   RecordOfflineWriteObservationsInput: RecordOfflineWriteObservationsInput;
   RecordOfflineWriteObservationsResult: RecordOfflineWriteObservationsResult;
   RecordSessionWorkoutInput: RecordSessionWorkoutInput;
@@ -19975,6 +20368,21 @@ export type BoardTickCountResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type BoardUpcomingCompResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BoardUpcomingComp'] = ResolversParentTypes['BoardUpcomingComp'],
+> = ResolversObject<{
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  categoryCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  registrationUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  startsAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type BoardseshGradeResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['BoardseshGrade'] = ResolversParentTypes['BoardseshGrade'],
@@ -20596,6 +21004,16 @@ export type CompCategoryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type CompControlResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompControlResult'] = ResolversParentTypes['CompControlResult'],
+> = ResolversObject<{
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  snapshot?: Resolver<ResolversTypes['CompLiveSnapshot'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompControlStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CompDivisionResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['CompDivision'] = ResolversParentTypes['CompDivision'],
@@ -20640,6 +21058,101 @@ export type CompLadderImportResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type CompLastCallResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLastCall'] = ResolversParentTypes['CompLastCall'],
+> = ResolversObject<{
+  at?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  entrantUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['CompCallKind'], ParentType, ContextType>;
+  rungUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveCategoryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveCategory'] = ResolversParentTypes['CompLiveCategory'],
+> = ResolversObject<{
+  categoryUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  entrants?: Resolver<Array<ResolversTypes['CompLiveEntrant']>, ParentType, ContextType>;
+  estimatedStartAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hostPrompt?: Resolver<Maybe<ResolversTypes['CompHostPrompt']>, ParentType, ContextType>;
+  lastSeq?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  lastUndoableEventId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  liveRung?: Resolver<Maybe<ResolversTypes['CompLiveRung']>, ParentType, ContextType>;
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  standings?: Resolver<Array<ResolversTypes['CompLiveDivisionStandings']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompCategoryStatus'], ParentType, ContextType>;
+  upNext?: Resolver<Array<ResolversTypes['ID']>, ParentType, ContextType>;
+  upNow?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveDivisionStandingsResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveDivisionStandings'] =
+    ResolversParentTypes['CompLiveDivisionStandings'],
+> = ResolversObject<{
+  divisionUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  rows?: Resolver<Array<ResolversTypes['CompLiveStandingRow']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveEntrantResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveEntrant'] = ResolversParentTypes['CompLiveEntrant'],
+> = ResolversObject<{
+  entrantUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  goesOnLiveRung?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  highestToppedPosition?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  livesLeft?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  outReason?: Resolver<Maybe<ResolversTypes['CompOutReason']>, ParentType, ContextType>;
+  outRungUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompLiveEntrantStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveRungResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveRung'] = ResolversParentTypes['CompLiveRung'],
+> = ResolversObject<{
+  complete?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  hasNextRung?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  inCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  rungUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  throughCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveSnapshotResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveSnapshot'] = ResolversParentTypes['CompLiveSnapshot'],
+> = ResolversObject<{
+  categories?: Resolver<Array<ResolversTypes['CompLiveCategory']>, ParentType, ContextType>;
+  comp?: Resolver<ResolversTypes['Comp'], ParentType, ContextType>;
+  lastCall?: Resolver<Maybe<ResolversTypes['CompLastCall']>, ParentType, ContextType>;
+  lastSeq?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  liveCategoryUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  phase?: Resolver<ResolversTypes['CompLivePhase'], ParentType, ContextType>;
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  serverTime?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLiveStandingRowResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLiveStandingRow'] = ResolversParentTypes['CompLiveStandingRow'],
+> = ResolversObject<{
+  entrantUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  goesOnToppedRungs?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  highestToppedPosition?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  place?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sharedPlace?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompLiveEntrantStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CompRevealedRungResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['CompRevealedRung'] = ResolversParentTypes['CompRevealedRung'],
@@ -20652,6 +21165,17 @@ export type CompRevealedRungResolvers<
   position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   state?: Resolver<ResolversTypes['CompRungState'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompScoreEventResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompScoreEventResult'] = ResolversParentTypes['CompScoreEventResult'],
+> = ResolversObject<{
+  accepted?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  reason?: Resolver<Maybe<ResolversTypes['CompScoreRejection']>, ParentType, ContextType>;
+  seq?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -22586,6 +23110,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationAdminUpdateBoardArgs, 'input'>
   >;
+  advanceCompRung?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAdvanceCompRungArgs, 'input'>
+  >;
   approveFollowRequest?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -22911,6 +23441,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationDismissGymClusterArgs, 'input'>
   >;
+  endCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationEndCompCategoryArgs, 'input'>
+  >;
   endSession?: Resolver<
     Maybe<ResolversTypes['SessionSummary']>,
     ParentType,
@@ -23052,12 +23588,24 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationNavigateQueueArgs, 'direction' | 'sessionId'>
   >;
+  pauseCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPauseCompCategoryArgs, 'input'>
+  >;
   pinBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationPinBoardArgs, 'input'>>;
   pinPlaylist?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
     ContextType,
     RequireFields<MutationPinPlaylistArgs, 'input'>
+  >;
+  publishCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPublishCompCategoryArgs, 'input'>
   >;
   publishPlaybackState?: Resolver<
     ResolversTypes['Boolean'],
@@ -23101,6 +23649,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRecordBoardSerialArgs, 'input'>
+  >;
+  recordCompScoreEvents?: Resolver<
+    ResolversTypes['RecordCompScoreEventsResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRecordCompScoreEventsArgs, 'categoryUuid' | 'events'>
   >;
   recordLogbookImportOffer?: Resolver<
     ResolversTypes['Boolean'],
@@ -23215,6 +23769,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRemoveSprayWallHoldsArgs, 'input'>
+  >;
+  reopenCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReopenCompCategoryArgs, 'input'>
   >;
   reorderCompCategories?: Resolver<
     ResolversTypes['CompSetup'],
@@ -23400,6 +23960,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResolveProposalArgs, 'input'>
+  >;
+  resumeCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResumeCompCategoryArgs, 'input'>
   >;
   retryAppBugReportMessage?: Resolver<
     ResolversTypes['AppBugReportMessage'],
@@ -23642,11 +24208,23 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationSetterOverrideCommunityStatusArgs, 'input'>
   >;
+  skipCompRung?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSkipCompRungArgs, 'input'>
+  >;
   snapshotActiveUsers?: Resolver<
     ResolversTypes['ActiveUsersSnapshotResult'],
     ParentType,
     ContextType,
     Partial<MutationSnapshotActiveUsersArgs>
+  >;
+  startCompCategory?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationStartCompCategoryArgs, 'input'>
   >;
   submitAppFeedback?: Resolver<
     ResolversTypes['Boolean'],
@@ -23671,6 +24249,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSuspendPartnerAppArgs, 'input'>
+  >;
+  swapCompRung?: Resolver<
+    ResolversTypes['CompControlResult'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSwapCompRungArgs, 'input'>
   >;
   syncSessionToIntegration?: Resolver<
     ResolversTypes['IntegrationExportResult'],
@@ -25170,6 +25754,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryBoardClimbRecentSendersArgs, 'angle' | 'boardId' | 'climbUuid'>
   >;
+  boardComp?: Resolver<
+    Maybe<ResolversTypes['CompLiveSnapshot']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardCompArgs, 'boardUuid'>
+  >;
   boardConnection?: Resolver<
     Maybe<ResolversTypes['BoardConnectionHolder']>,
     ParentType,
@@ -25259,6 +25849,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryBoardShareLinkPreviewArgs, 'token'>
+  >;
+  boardUpcomingComp?: Resolver<
+    Maybe<ResolversTypes['BoardUpcomingComp']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardUpcomingCompArgs, 'boardUuid'>
   >;
   boardsBySerialNumbers?: Resolver<
     Array<ResolversTypes['UserBoard']>,
@@ -26447,6 +27043,16 @@ export type RecentBetaLinkResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type RecordCompScoreEventsResultResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['RecordCompScoreEventsResult'] =
+    ResolversParentTypes['RecordCompScoreEventsResult'],
+> = ResolversObject<{
+  results?: Resolver<Array<ResolversTypes['CompScoreEventResult']>, ParentType, ContextType>;
+  snapshot?: Resolver<ResolversTypes['CompLiveSnapshot'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -27758,6 +28364,13 @@ export type SubscriptionResolvers<
     ParentType,
     ContextType
   >;
+  boardComp?: SubscriptionResolver<
+    Maybe<ResolversTypes['CompLiveSnapshot']>,
+    'boardComp',
+    ParentType,
+    ContextType,
+    RequireFields<SubscriptionBoardCompArgs, 'boardUuid'>
+  >;
   boardNowPlaying?: SubscriptionResolver<
     ResolversTypes['BoardPresenceEvent'],
     'boardNowPlaying',
@@ -27785,6 +28398,13 @@ export type SubscriptionResolvers<
     ParentType,
     ContextType,
     RequireFields<SubscriptionCommentUpdatesArgs, 'entityId' | 'entityType'>
+  >;
+  compLive?: SubscriptionResolver<
+    Maybe<ResolversTypes['CompLiveSnapshot']>,
+    'compLive',
+    ParentType,
+    ContextType,
+    RequireFields<SubscriptionCompLiveArgs, 'compUuid'>
   >;
   controllerEvents?: SubscriptionResolver<
     ResolversTypes['ControllerEvent'],
@@ -28274,6 +28894,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   BoardShareLinkRedemption?: BoardShareLinkRedemptionResolvers<ContextType>;
   BoardStatsUpdated?: BoardStatsUpdatedResolvers<ContextType>;
   BoardTickCount?: BoardTickCountResolvers<ContextType>;
+  BoardUpcomingComp?: BoardUpcomingCompResolvers<ContextType>;
   BoardseshGrade?: BoardseshGradeResolvers<ContextType>;
   BoardseshGradeForAngle?: BoardseshGradeForAngleResolvers<ContextType>;
   ClearLocationSyncFreezeResult?: ClearLocationSyncFreezeResultResolvers<ContextType>;
@@ -28318,11 +28939,20 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CommunityStats?: CommunityStatsResolvers<ContextType>;
   Comp?: CompResolvers<ContextType>;
   CompCategory?: CompCategoryResolvers<ContextType>;
+  CompControlResult?: CompControlResultResolvers<ContextType>;
   CompDivision?: CompDivisionResolvers<ContextType>;
   CompEntrant?: CompEntrantResolvers<ContextType>;
   CompJudge?: CompJudgeResolvers<ContextType>;
   CompLadderImport?: CompLadderImportResolvers<ContextType>;
+  CompLastCall?: CompLastCallResolvers<ContextType>;
+  CompLiveCategory?: CompLiveCategoryResolvers<ContextType>;
+  CompLiveDivisionStandings?: CompLiveDivisionStandingsResolvers<ContextType>;
+  CompLiveEntrant?: CompLiveEntrantResolvers<ContextType>;
+  CompLiveRung?: CompLiveRungResolvers<ContextType>;
+  CompLiveSnapshot?: CompLiveSnapshotResolvers<ContextType>;
+  CompLiveStandingRow?: CompLiveStandingRowResolvers<ContextType>;
   CompRevealedRung?: CompRevealedRungResolvers<ContextType>;
+  CompScoreEventResult?: CompScoreEventResultResolvers<ContextType>;
   CompSetup?: CompSetupResolvers<ContextType>;
   CompSetupCategory?: CompSetupCategoryResolvers<ContextType>;
   CompSetupEntrant?: CompSetupEntrantResolvers<ContextType>;
@@ -28555,6 +29185,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   QueueState?: QueueStateResolvers<ContextType>;
   ReassignGymOwnerResult?: ReassignGymOwnerResultResolvers<ContextType>;
   RecentBetaLink?: RecentBetaLinkResolvers<ContextType>;
+  RecordCompScoreEventsResult?: RecordCompScoreEventsResultResolvers<ContextType>;
   RecordOfflineWriteObservationsResult?: RecordOfflineWriteObservationsResultResolvers<ContextType>;
   ReleaseContext?: ReleaseContextResolvers<ContextType>;
   RenderBoardConfig?: RenderBoardConfigResolvers<ContextType>;

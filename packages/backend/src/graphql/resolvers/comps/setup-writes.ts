@@ -14,12 +14,16 @@ import {
   requireCompHost,
   requireCompsEnabled,
 } from './access';
+import { notifyCompChanged } from './live-publish';
 import { loadCompSetupById } from './staff-view';
 
 /**
  * The frame every setup write runs in: the flag, a signed-in caller, the rate
  * limit, one transaction that locks what it changes and checks the caller is a
- * host, then the staff shape read after the commit.
+ * host, then the staff shape read after the commit. Every write also
+ * publishes the comp's live snapshots after the commit (live-publish.ts), so a
+ * check-in, a no-show or a late add reaches the kiosk, and drops the board's
+ * cached upcoming comp.
  */
 
 /** Per caller and minute, shared by every setup write. Pasting a roster counts once. */
@@ -74,6 +78,7 @@ export async function runCompWrite(
     await work({ tx, userId, comp });
     return comp.id;
   });
+  await notifyCompChanged(compId);
   return loadCompSetupById(compId, 'host');
 }
 
@@ -114,5 +119,6 @@ export async function runCategoryWrite<Result = void>(
     }
     return { compId: locked.comp.id, role: locked.role, result: workResult };
   });
+  await notifyCompChanged(compId);
   return { comp: await loadCompSetupById(compId, role), result };
 }

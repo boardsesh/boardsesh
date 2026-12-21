@@ -25,6 +25,7 @@ import { startClimbPopularityRefresh } from './services/climb-popularity-refresh
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
+import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
 import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
 import { startPlaylistGradeSummaryRefresh } from './services/playlist-grade-summary-refresh';
@@ -117,6 +118,10 @@ async function main() {
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {
     logger.error('[YearRecapPush] Could not register the sweep job', { error });
+  });
+  // Not fatal: without it a comp category nobody ended stays live until a host ends it.
+  await startCompStaleSweep(jobQueue).catch((error: unknown) => {
+    logger.error('[CompStaleSweep] Could not register the sweep job', { error });
   });
   // Not fatal: without the job, summaries still follow every climb added or
   // removed through the app; only upstream grade drift and synced circuits wait.

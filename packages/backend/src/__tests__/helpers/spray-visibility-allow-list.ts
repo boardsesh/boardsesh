@@ -149,6 +149,12 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'staff LED playlist picker. selectorBoard rejects spray before the playlist lookup, and the response contains only collection UUIDs and names. gym-grade-comparison.test.ts proves the owner can find a compatible private Kilter collection.',
   'Query.gymComps':
     "comp summaries: name, board name, start time, status and category count, never a climb, and the seed creates no comp. A comp's climbs come only from compSetup (staff) and comp (lit rungs only), which take a comp uuid; comps-setup-access.test.ts pins both.",
+  'Query.boardComp':
+    "a comp's live snapshot. It names a climb only through the comp's lit rungs (the public Comp from public-view.ts), the seed creates no comp, and the gym-comps flag is off here. The board gate is comp()'s canAccessResourceWithoutLink reading; comps-live-snapshot.test.ts pins a private board answering null and pending climbs staying out.",
+  'Query.boardUpcomingComp':
+    "the board's next comp: name, start time, status and category count, never a climb; same gate as boardComp",
+  'Subscription.boardComp':
+    "same as Query.boardComp; with the gym-comps flag off every viewer's stream sends null and closes, so the owner half cannot be told apart",
   'Query.gymPicks':
     'gym picks. setGymPicks ties a list only to a board selectableGymBoard accepts, which rejects spray, so a wall never carries a pick; the answer is board and playlist rows, never a climb. gym-picks.test.ts pins the read rules.',
   'Query.gymPickOptions':
