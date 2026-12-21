@@ -167,7 +167,34 @@ than the change feed's 90-day retention. After a longer pause the worker
 starts a full rebuild by itself (next section).
 
 The switch stops writes only. Reads are gated separately by the
-`contribution-points` server flag.
+`contribution-points` server flag (next section).
+
+## Reading points
+
+Two GraphQL queries serve the signed-in climber, and only them: neither takes a
+user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
+answer null when signed out or while the `contribution-points` server flag is
+off ([feature-flags.md](../operations/feature-flags.md)).
+
+- `myContributionStanding` reads `contribution_totals`, sums this UTC month's
+  live rows, and places the total on the rung ladder (`rungFor`).
+  `pointsStartOn` is the day the 14-day age gate opens, null once it has.
+- `myContributionHistory(first, after)` groups the climber's rows in SQL by the
+  same rules as `buildHistoryGroups` (`history-model.ts`): UTC day (month for
+  referrals), climb, kind group, live or taken back, and the shown reason.
+  `superseded` rows are left out. A test feeds the same rows to both and
+  compares them. Pages are keyset: `cursor` is opaque and `first` is clamped
+  to 1..50.
+
+What the history never shows: `actor_id`, `tick_uuid` or `source_id`; the
+stored revoke reason (another climber's choice always reads `sendRemoved`);
+a climb the climber can no longer read (`climbReferenceReadableCondition`,
+spray never), which comes back as `climb: null, unreadableClimb: true`.
+
+Community points and referral groups stay at zero and absent until the
+inviter has 5 counted signups. Until the referrals table ships (#8934) nobody
+does, so `referral-floor.ts` answers no; the referral ledger step replaces
+it with Codex's signup count.
 
 ## The cursor and `rebuild_cursor`
 

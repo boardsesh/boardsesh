@@ -75,6 +75,7 @@ import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
 import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
+import { contributionsTypeDefs } from './contributions';
 
 export const typeDefs = [
   referralTypeDefs,
@@ -156,4 +157,5 @@ export const typeDefs = [
   compEntriesTypeDefs,
   gymPicksTypeDefs,
   boardSetupSourceTypeDefs,
+  contributionsTypeDefs,
 ];

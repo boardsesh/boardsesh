@@ -3856,6 +3856,110 @@ export type ConsentRegion = {
   promptRequired: Scalars['Boolean']['output'];
 };
 
+/** The climb a history group is about: enough to name it, draw it and open it. */
+export type ContributionClimbSummary = {
+  __typename?: 'ContributionClimbSummary';
+  boardType: Scalars['String']['output'];
+  /** Encoded holds. Null when the catalogue has none. */
+  frames?: Maybe<Scalars['String']['output']>;
+  layoutId: Scalars['Int']['output'];
+  /** Null when the climb has no name. */
+  name?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
+
+/**
+ * One row of the points history: the rows of one period, climb and kind group
+ * that were all live, or all taken back for the same reason. Never names or
+ * points to the climber whose action caused it.
+ */
+export type ContributionHistoryGroup = {
+  __typename?: 'ContributionHistoryGroup';
+  /** The angle every row shares, else null. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** The board type every row shares, else null. */
+  boardType?: Maybe<Scalars['String']['output']>;
+  /**
+   * The group's one climb, when you may read it. Null for a group over several
+   * climbs (ratings, referrals) and for a climb you may no longer read, such as
+   * one its setter pulled back to drafts.
+   */
+  climb?: Maybe<ContributionClimbSummary>;
+  /** Sends, climbs (ratings) or invited climbers, by kind. */
+  count: Scalars['Int']['output'];
+  kind: ContributionKindGroup;
+  /** YYYY-MM-DD (UTC day of the server time the points were earned), or YYYY-MM for referral groups. */
+  period: Scalars['String']['output'];
+  points: Scalars['Int']['output'];
+  /** Set exactly when revoked is true. */
+  revokeReason?: Maybe<ContributionRevokeReason>;
+  revoked: Scalars['Boolean']['output'];
+  /** True when the group's one climb exists but you may not read it: show it as 'A climb'. */
+  unreadableClimb: Scalars['Boolean']['output'];
+};
+
+/** A page of the points history, newest period first. */
+export type ContributionHistoryPage = {
+  __typename?: 'ContributionHistoryPage';
+  /** Pass as after to read the next page. Null on the last page. */
+  cursor?: Maybe<Scalars['String']['output']>;
+  groups: Array<ContributionHistoryGroup>;
+  hasMore: Scalars['Boolean']['output'];
+};
+
+/**
+ * What a history group counts, the same names as the app's history model
+ * (@boardsesh/contribution-points): other climbers' sends of your climbs, your
+ * first beta, your stars on climbs you sent, and climbers you invited.
+ */
+export type ContributionKindGroup = 'firstBeta' | 'ratings' | 'referral' | 'sends';
+
+/**
+ * Why points were taken back, as the earner may see it. A cause that is another
+ * climber's choice (their send deleted, made private, or their account closed)
+ * always reads sendRemoved; the specific send reasons appear only on your own
+ * sends. An invite that stops counting always reads inviteRemoved.
+ */
+export type ContributionRevokeReason =
+  | 'climbDraft'
+  | 'climbHidden'
+  | 'corrected'
+  | 'inviteRemoved'
+  | 'sendDeleted'
+  | 'sendPrivate'
+  | 'sendRemoved'
+  | 'videoRemoved';
+
+/**
+ * The signed-in climber's contribution points (#8409): points earned when other
+ * climbers use their work. Private to the climber. See
+ * docs/product/contribution-points.md.
+ */
+export type ContributionStanding = {
+  __typename?: 'ContributionStanding';
+  /** Points from climbers you invited. 0 until you have 5 counted signups. */
+  communityPoints: Scalars['Int']['output'];
+  /** Points from your beta and your ratings (karma). */
+  helpPoints: Scalars['Int']['output'];
+  /** Live points across every category: setting + help + community. */
+  lifetimePoints: Scalars['Int']['output'];
+  /** Points at which the next rung starts. */
+  nextRungAt: Scalars['Int']['output'];
+  /**
+   * YYYY-MM-DD (UTC): the day points start, 14 days after the account was made.
+   * Null once the account is 14 days old.
+   */
+  pointsStartOn?: Maybe<Scalars['String']['output']>;
+  /** Live points earned this UTC month (server time). */
+  pointsThisMonth: Scalars['Int']['output'];
+  /** Your rung. Null below the first rung (10 points): there is no rung 0. */
+  rung?: Maybe<Scalars['Int']['output']>;
+  /** Points at which your current rung starts. Null below the first rung. */
+  rungFloor?: Maybe<Scalars['Int']['output']>;
+  /** Points from other climbers' sends of your climbs. */
+  settingPoints: Scalars['Int']['output'];
+};
+
 /**
  * One board owned by the account a controller API key belongs to, for a wall
  * device's setup screen (`controllerBoards`). Read-only identity and config.
@@ -12504,6 +12608,14 @@ export type Query = {
   myCompEntries: Array<MyCompEntry>;
   /** The signed-in climber's connected apps, in every PARTNER_OAUTH_MODE. */
   myConnectedApps: ConnectedApps;
+  /**
+   * Your points history, grouped (period, climb, kind, taken back, reason).
+   * Only ever your own: there is no user argument. Null when signed out or while
+   * the contribution-points server flag is off. first is clamped to 1..50.
+   */
+  myContributionHistory?: Maybe<ContributionHistoryPage>;
+  /** Your contribution points. Null when signed out or while the contribution-points server flag is off. */
+  myContributionStanding?: Maybe<ContributionStanding>;
   myControllers: Array<ControllerInfo>;
   /**
    * Reports the viewer can act on: about boards they created, and routed to the
@@ -13762,6 +13874,12 @@ export type QueryMyBoardsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyCompEntriesArgs = {
   compUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryMyContributionHistoryArgs = {
+  after?: InputMaybe<Scalars['String']['input']>;
+  first?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -19293,6 +19411,12 @@ export type ResolversTypes = ResolversObject<{
   ConnectedApp: ResolverTypeWrapper<ConnectedApp>;
   ConnectedApps: ResolverTypeWrapper<ConnectedApps>;
   ConsentRegion: ResolverTypeWrapper<ConsentRegion>;
+  ContributionClimbSummary: ResolverTypeWrapper<ContributionClimbSummary>;
+  ContributionHistoryGroup: ResolverTypeWrapper<ContributionHistoryGroup>;
+  ContributionHistoryPage: ResolverTypeWrapper<ContributionHistoryPage>;
+  ContributionKindGroup: ContributionKindGroup;
+  ContributionRevokeReason: ContributionRevokeReason;
+  ContributionStanding: ResolverTypeWrapper<ContributionStanding>;
   ControllerBoard: ResolverTypeWrapper<ControllerBoard>;
   ControllerEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['ControllerEvent']>;
   ControllerGymBoard: ResolverTypeWrapper<ControllerGymBoard>;
@@ -20170,6 +20294,10 @@ export type ResolversParentTypes = ResolversObject<{
   ConnectedApp: ConnectedApp;
   ConnectedApps: ConnectedApps;
   ConsentRegion: ConsentRegion;
+  ContributionClimbSummary: ContributionClimbSummary;
+  ContributionHistoryGroup: ContributionHistoryGroup;
+  ContributionHistoryPage: ContributionHistoryPage;
+  ContributionStanding: ContributionStanding;
   ControllerBoard: ControllerBoard;
   ControllerEvent: ResolversUnionTypes<ResolversParentTypes>['ControllerEvent'];
   ControllerGymBoard: ControllerGymBoard;
@@ -22950,6 +23078,63 @@ export type ConsentRegionResolvers<
   countryCode?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   globalPrivacyControl?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   promptRequired?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ContributionClimbSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ContributionClimbSummary'] =
+    ResolversParentTypes['ContributionClimbSummary'],
+> = ResolversObject<{
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ContributionHistoryGroupResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ContributionHistoryGroup'] =
+    ResolversParentTypes['ContributionHistoryGroup'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  boardType?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climb?: Resolver<Maybe<ResolversTypes['ContributionClimbSummary']>, ParentType, ContextType>;
+  count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['ContributionKindGroup'], ParentType, ContextType>;
+  period?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  points?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  revokeReason?: Resolver<Maybe<ResolversTypes['ContributionRevokeReason']>, ParentType, ContextType>;
+  revoked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  unreadableClimb?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ContributionHistoryPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ContributionHistoryPage'] = ResolversParentTypes['ContributionHistoryPage'],
+> = ResolversObject<{
+  cursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  groups?: Resolver<Array<ResolversTypes['ContributionHistoryGroup']>, ParentType, ContextType>;
+  hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ContributionStandingResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ContributionStanding'] = ResolversParentTypes['ContributionStanding'],
+> = ResolversObject<{
+  communityPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  helpPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  lifetimePoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  nextRungAt?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pointsStartOn?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  pointsThisMonth?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  rung?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  rungFloor?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  settingPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -28257,6 +28442,13 @@ export type QueryResolvers<
     RequireFields<QueryMyCompEntriesArgs, 'compUuid'>
   >;
   myConnectedApps?: Resolver<ResolversTypes['ConnectedApps'], ParentType, ContextType>;
+  myContributionHistory?: Resolver<
+    Maybe<ResolversTypes['ContributionHistoryPage']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMyContributionHistoryArgs, 'first'>
+  >;
+  myContributionStanding?: Resolver<Maybe<ResolversTypes['ContributionStanding']>, ParentType, ContextType>;
   myControllers?: Resolver<Array<ResolversTypes['ControllerInfo']>, ParentType, ContextType>;
   myDirectoryReportsToReview?: Resolver<
     Array<ResolversTypes['DirectoryReport']>,
@@ -31106,6 +31298,10 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ConnectedApp?: ConnectedAppResolvers<ContextType>;
   ConnectedApps?: ConnectedAppsResolvers<ContextType>;
   ConsentRegion?: ConsentRegionResolvers<ContextType>;
+  ContributionClimbSummary?: ContributionClimbSummaryResolvers<ContextType>;
+  ContributionHistoryGroup?: ContributionHistoryGroupResolvers<ContextType>;
+  ContributionHistoryPage?: ContributionHistoryPageResolvers<ContextType>;
+  ContributionStanding?: ContributionStandingResolvers<ContextType>;
   ControllerBoard?: ControllerBoardResolvers<ContextType>;
   ControllerEvent?: ControllerEventResolvers<ContextType>;
   ControllerGymBoard?: ControllerGymBoardResolvers<ContextType>;
