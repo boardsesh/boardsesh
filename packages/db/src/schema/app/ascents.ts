@@ -98,6 +98,9 @@ export const boardseshTicks = pgTable(
     // Every sync/import writer stamps its own value. Drives the ascensionist
     // double-count guard in recomputeClimbStats (see tickOriginEnum docs).
     origin: tickOriginEnum('origin').notNull().default('native'),
+    // Live saves and angle moves already resolved opinion intent. Their
+    // historical fields may be untouched prefills, even before the cutoff.
+    opinionManaged: boolean('opinion_managed').notNull().default(false),
 
     // Tick details
     status: tickStatusEnum('status').notNull(), // flash, send, or attempt

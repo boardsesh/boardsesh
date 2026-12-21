@@ -383,3 +383,15 @@ export {
   type LogbookFileImportProps,
   type LogbookImportRequestedProps,
 } from './logbook-import-events';
+
+// "New here?" gym picks (mobile). Out of SHARED_EVENTS: www has no picks.
+export {
+  GYM_PICK_EVENTS,
+  GYM_PICK_SURFACES,
+  GYM_PICK_BINDS,
+  gymPickOpened,
+  type GymPickEventName,
+  type GymPickSurface,
+  type GymPickBindProperty,
+  type GymPickOpenedProps,
+} from './gym-pick-events';
