@@ -17,6 +17,8 @@ Every row has a kind, a price, a source and a bucket. The source names what
 the row is for, and at most one live row exists per earner, kind and source.
 An invite row has a second guard: at most one live row per invited climber
 and kind across every inviter (`contribution_points_referral_once_idx`).
+The worker skips an invite restore or insert that index would refuse, so a
+moved invite never rolls back a page.
 The bucket is the ISO week (UTC) the row is capped in, read from server time.
 
 | Kind | Category | Source | Points | When |

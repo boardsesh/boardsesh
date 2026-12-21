@@ -4,26 +4,34 @@
  *
  * - `contribution_points_referral_once_idx` allows one live row per invited
  *   climber and kind across every inviter, and leaves revoked rows and other
- *   kinds alone;
+ *   kinds alone. Its predicate names exactly `CONTRIBUTION_KIND_FAMILIES.referral`,
+ *   so a new referral kind fails here until a migration widens the index;
+ * - a restore or insert the index would refuse is skipped, never thrown, so a
+ *   reassigned inviter cannot roll back a worker page (5.3);
  * - `contribution_override_events` accepts only the two audit actions.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { contributionOverrideEvents, contributionPoints } from '@boardsesh/db/schema';
+import { eq, isNull, sql } from 'drizzle-orm';
+import { contributionOverrideEvents, contributionPoints, contributionTotals } from '@boardsesh/db/schema';
+import { CONTRIBUTION_KIND_FAMILIES, type DesiredRow, type ReferralKind } from '@boardsesh/contribution-points';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
+import { applyLedgerPlan } from '../apply';
 import { resetLedger, seedAccountsAndClimbs, SENDER, SETTERS } from './fixtures';
 
 const [INVITER_A, INVITER_B] = SETTERS;
 const INVITEE = SENDER;
 
+const REFERRAL_ONCE_INDEX = 'contribution_points_referral_once_idx';
+
 function inviteRow(
   userId: string,
-  kind: 'community_referral_activation' | 'community_referral_retention',
+  kind: ReferralKind,
   revoked = false,
-): typeof contributionPoints.$inferInsert {
+): DesiredRow & typeof contributionPoints.$inferInsert {
   return {
     userId,
     actorId: INVITEE,
@@ -37,8 +45,25 @@ function inviteRow(
     earnedAt: new Date('2026-11-08T00:00:00Z'),
     revokedAt: revoked ? new Date('2026-11-20T00:00:00Z') : null,
     revokeReason: revoked ? 'invite_removed' : null,
+    boardType: null,
+    layoutId: null,
+    boardId: null,
+    gymId: null,
+    climbUuid: null,
+    tickUuid: null,
   };
 }
+
+/** Inviter A holds the live row; inviter B a revoked exact match. Returns B's id. */
+async function seedMovedInvite(kind: ReferralKind): Promise<number> {
+  const [, inviterB] = await db
+    .insert(contributionPoints)
+    .values([inviteRow(INVITER_A, kind), inviteRow(INVITER_B, kind, true)])
+    .returning({ id: contributionPoints.id });
+  return inviterB.id;
+}
+
+const emptyPlan = { insert: [], revoke: [], supersede: [], restore: [] };
 
 beforeAll(async () => {
   await setupWorkerDatabase();
@@ -54,11 +79,25 @@ afterAll(async () => {
 });
 
 describe('one live invite row per invited climber and kind', () => {
-  it('refuses a second live row for the same invitee under another inviter', async () => {
-    await db.insert(contributionPoints).values(inviteRow(INVITER_A, 'community_referral_activation'));
-    await expect(
-      db.insert(contributionPoints).values(inviteRow(INVITER_B, 'community_referral_activation')),
-    ).rejects.toMatchObject({ cause: { code: '23505', constraint_name: 'contribution_points_referral_once_idx' } });
+  it.each(CONTRIBUTION_KIND_FAMILIES.referral)(
+    'refuses a second live %s row for the same invitee under another inviter',
+    async (kind) => {
+      await db.insert(contributionPoints).values(inviteRow(INVITER_A, kind));
+      await expect(db.insert(contributionPoints).values(inviteRow(INVITER_B, kind))).rejects.toMatchObject({
+        cause: { code: '23505', constraint_name: REFERRAL_ONCE_INDEX },
+      });
+    },
+  );
+
+  it('names exactly the referral family in its predicate', async () => {
+    const result = await db.execute(
+      sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = ${REFERRAL_ONCE_INDEX}`,
+    );
+    const [definition] = Array.from(result as Iterable<{ indexdef: string }>);
+    expect(definition?.indexdef).toMatch(/^CREATE UNIQUE INDEX .* \(kind, source_id\) WHERE /);
+    const predicate = definition.indexdef.slice(definition.indexdef.indexOf(' WHERE '));
+    const kinds = [...predicate.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]).sort();
+    expect(kinds).toEqual([...CONTRIBUTION_KIND_FAMILIES.referral].sort());
   });
 
   it('allows a live row beside revoked ones, and one row of each kind', async () => {
@@ -79,6 +118,52 @@ describe('one live invite row per invited climber and kind', () => {
       { ...inviteRow(INVITER_B, 'community_referral_activation'), ...help },
     ]);
     expect(await db.select().from(contributionPoints)).toHaveLength(2);
+  });
+});
+
+describe('a moved invite never makes a worker page throw', () => {
+  it('pins the hazard: a plain restore beside a live row breaks the index', async () => {
+    const inviterBRow = await seedMovedInvite('community_referral_activation');
+    await expect(
+      db
+        .update(contributionPoints)
+        .set({ revokedAt: null, revokeReason: null })
+        .where(eq(contributionPoints.id, inviterBRow)),
+    ).rejects.toMatchObject({ cause: { code: '23505', constraint_name: REFERRAL_ONCE_INDEX } });
+  });
+
+  it.each(CONTRIBUTION_KIND_FAMILIES.referral)('skips a %s restore while another inviter is live', async (kind) => {
+    const inviterBRow = await seedMovedInvite(kind);
+    const counts = await db.transaction((transaction) =>
+      applyLedgerPlan(transaction, { ...emptyPlan, restore: [inviterBRow] }),
+    );
+    expect(counts.restored).toBe(0);
+    const live = await db
+      .select({ userId: contributionPoints.userId })
+      .from(contributionPoints)
+      .where(isNull(contributionPoints.revokedAt));
+    expect(live).toEqual([{ userId: INVITER_A }]);
+    expect(await db.select().from(contributionTotals)).toEqual([]);
+  });
+
+  it('still restores an invite row once no other inviter holds it', async () => {
+    const [inviterBRow] = await db
+      .insert(contributionPoints)
+      .values([inviteRow(INVITER_B, 'community_referral_activation', true)])
+      .returning({ id: contributionPoints.id });
+    const counts = await db.transaction((transaction) =>
+      applyLedgerPlan(transaction, { ...emptyPlan, restore: [inviterBRow.id] }),
+    );
+    expect(counts.restored).toBe(1);
+  });
+
+  it('skips an insert the index refuses instead of throwing', async () => {
+    await db.insert(contributionPoints).values(inviteRow(INVITER_A, 'community_referral_retention'));
+    const counts = await db.transaction((transaction) =>
+      applyLedgerPlan(transaction, { ...emptyPlan, insert: [inviteRow(INVITER_B, 'community_referral_retention')] }),
+    );
+    expect(counts.inserted).toBe(0);
+    expect(await db.select().from(contributionPoints)).toHaveLength(1);
   });
 });
 

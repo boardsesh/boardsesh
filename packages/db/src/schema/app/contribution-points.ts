@@ -329,8 +329,12 @@ export const contributionOverrides = pgTable(
  * holds only the veto in force; each change to it adds one row here, so the
  * history survives a restore. Rows are never updated or deleted, with one
  * exception: when a referred account is deleted, the worker rewrites the
- * `source_id` of its referral-family rows to `closed:<id>`, because there
- * `source_id` names a person. No foreign keys, like `contribution_overrides`.
+ * `source_id` of its referral-family rows here and in `contribution_overrides`,
+ * because there `source_id` names a person. The new value never contains the
+ * account id: it is `'closed:' || min(id)` over this table's rows for that
+ * inviter and invitee, the same token in both tables, so each pair stays
+ * distinct and an override still matches its history. No foreign keys, like
+ * `contribution_overrides`.
  */
 export const contributionOverrideEvents = pgTable(
   'contribution_override_events',
