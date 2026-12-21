@@ -2675,6 +2675,13 @@
       "when": 1797830423609,
       "tag": "0381_kilter_opinion_lookups",
       "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797830577595,
+      "tag": "0382_personal_opinion_filters",
+      "breakpoints": true
     }
   ]
 }

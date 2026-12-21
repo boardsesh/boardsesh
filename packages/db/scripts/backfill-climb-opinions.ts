@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { climbOpinionWritesEnabled, protectGradeBaseline } from '../src/queries/climb-opinion-rollout';
+import { climbOpinionWritesEnabled, protectGradeBaseline, RolloutError } from '../src/queries/climb-opinion-rollout';
 import { backfillClimbOpinions } from '../src/queries/climb-opinions/backfill';
 import { createScriptDb, getScriptDatabaseUrl } from './db-connection';
 
@@ -11,6 +11,7 @@ const { values } = parseArgs({
     prepare: { type: 'boolean' },
     'dry-run': { type: 'boolean' },
     resume: { type: 'boolean' },
+    'pause-ms': { type: 'string', default: '100' },
     'batch-size': { type: 'string', default: '25' },
   },
 });
@@ -81,6 +82,7 @@ async function main() {
     const counts = await backfillClimbOpinions(db, {
       apply,
       batchSize,
+      pauseMs: Number(values['pause-ms']),
       afterUserId: values.resume ? cursor.read() : undefined,
       checkpoint(last, progress) {
         cursor.save(last);
@@ -96,6 +98,11 @@ async function main() {
 }
 
 void main().catch((error: unknown) => {
+  if (error instanceof RolloutError) {
+    console.error(error.message);
+    process.exitCode = 1;
+    return;
+  }
   // Drizzle errors can embed SQL and all bound account IDs.
   const cause = error instanceof Error ? (error.cause ?? error) : error;
   const code = cause && typeof cause === 'object' && 'code' in cause ? String(cause.code) : '';

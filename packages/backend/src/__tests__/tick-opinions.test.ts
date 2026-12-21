@@ -194,8 +194,19 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await read()).toMatchObject({ quality: 3, difficulty: 17 });
     await remove(send.uuid);
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
-    await save({ quality: 5, difficulty: 20, climbedAt: third });
+    // An old replay cannot restore the withdrawn opinion.
+    await save({ quality: 5, difficulty: 20, climbedAt: first });
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
+    // A newer offline send must survive a delete delivered in the same drain.
+    await save({
+      quality: 5,
+      difficulty: 20,
+      climbedAt: third,
+      opinionAt: third,
+      qualityEdited: true,
+      difficultyEdited: true,
+    });
+    expect(await read()).toMatchObject({ quality: 5, difficulty: 20 });
   });
 
   it('keeps a shared vote until the last of the canonical and retired ticks is gone', async () => {
@@ -226,14 +237,17 @@ describe('one current opinion per climber, climb and angle', () => {
       { ...route, uuid: old.uuid },
     ]);
     await edit(old.uuid, { quality: 5, qualityEdited: true, opinionAt: third });
-    expect(recomputeClimbStatsNow).toHaveBeenLastCalledWith(route.boardType, route.climbUuid, route.angle);
+    expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, retired, route.angle);
+    expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, route.climbUuid, route.angle);
     expect(await read()).toMatchObject({ quality: 5, difficulty: 17 });
     await remove(canonical.uuid);
     expect(await read()).toMatchObject({ quality: 5, difficulty: 17 });
     await edit(old.uuid, { angle: 25, difficulty: 20, difficultyEdited: true });
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
     expect(await read(25)).toMatchObject({ quality: null, difficulty: 20 });
+    vi.mocked(recomputeClimbStatsNow).mockClear();
     await remove(old.uuid);
+    expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, retired, 25);
     expect(await read(25)).toMatchObject({ quality: null, difficulty: null });
     expect(recomputeClimbStatsNow).toHaveBeenLastCalledWith(route.boardType, route.climbUuid, 25);
     const page = await syncQueries.syncClimbOpinions(undefined, { limit: 10 }, owner);
