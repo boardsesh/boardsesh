@@ -33,7 +33,16 @@
  * partial, and planning from them would grant rows the rebuild then takes
  * back. Its plan phase replans everyone afterwards. The page reads and clears
  * only `account:` keys, because closing a deleted account still runs (nothing
- * may name it). Every other key stays for the first page that replans again.
+ * may name it), and the referral keys (`referral:`, `referral_cohort:`): the
+ * referral planner reads only `referrals`, the overrides and the stored
+ * cutoff, never a tick fact, so an admin exclusion or veto lands within
+ * minutes instead of after a backfill of hours. Every other key stays for the
+ * first page that replans again.
+ *
+ * While any rebuild runs (requested, facts, plan or totals), referral progress
+ * is recorded silently: a rebuild credits history silently (spec 4, 6.3), and
+ * the tail replanning a cohort before the plan phase reaches it must not turn
+ * that history loud.
  *
  * Referral cohorts (`referral-integration.md` 8.3) ride the same page: a
  * `referral:` key expands to its cohorts, a closed account adds the cohorts of
@@ -121,6 +130,8 @@ type CursorRead = {
   horizon: string;
   restarted: boolean;
   rebuildPending: boolean;
+  /** A rebuild is requested or running: referral progress is recorded silently. */
+  rebuildActive: boolean;
 };
 
 const NOTHING_APPLIED: AppliedCounts = { inserted: 0, revoked: 0, superseded: 0, restored: 0 };
@@ -164,6 +175,7 @@ async function requestRebuild(
     horizon: feed.horizon,
     restarted: true,
     rebuildPending: true,
+    rebuildActive: true,
   };
 }
 
@@ -189,6 +201,7 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
     horizon: feed.horizon,
     restarted: false,
     rebuildPending: holdsLedgerWrites(cursor.rebuildCursor),
+    rebuildActive: parseRebuildCursor(cursor.rebuildCursor).state !== 'idle',
   };
 }
 
@@ -233,6 +246,8 @@ async function readChanges(transaction: FeedTransaction) {
 
 /** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */
 const PAGED_KEY_PATTERNS = ['canon:%', 'climb\\_state:%'];
+/** What a page reads while a rebuild holds ledger writes: account closures and referral replans. */
+const HELD_PAGE_KEY_PATTERNS = [`${closedAccountKey('')}%`, 'referral:%', 'referral\\_cohort:%'];
 
 async function readOutboxKeys(transaction: FeedTransaction, where: SQL | undefined, limit: number) {
   return transaction
@@ -249,19 +264,16 @@ type DirtyEntry = Awaited<ReturnType<typeof readOutboxKeys>>[number];
  * Oldest keys first. Paged keys are read apart, one more
  * of each type than a page works, so a long queue of them can't hold back the
  * keys behind it and a page still knows when some are left. While a rebuild
- * is pending, only the keys that close an account.
+ * is pending, only the keys that close an account or replan a referral cohort.
  */
 async function readDirtyPage(
   transaction: FeedTransaction,
   pagedKeys: number,
-  accountsOnly: boolean,
+  heldOnly: boolean,
 ): Promise<DirtyEntry[]> {
-  if (accountsOnly) {
-    return readOutboxKeys(
-      transaction,
-      like(contributionDirty.groupKey, `${closedAccountKey('')}%`),
-      CONTRIBUTION_DIRTY_PAGE_SIZE,
-    );
+  if (heldOnly) {
+    const held = or(...HELD_PAGE_KEY_PATTERNS.map((pattern) => like(contributionDirty.groupKey, pattern)));
+    return readOutboxKeys(transaction, held, CONTRIBUTION_DIRTY_PAGE_SIZE);
   }
   const otherKeys = await readOutboxKeys(
     transaction,
@@ -395,6 +407,7 @@ async function replanKeys(
   transaction: FeedTransaction,
   groupKeys: readonly string[],
   options: ContributionPageOptions,
+  alwaysSilent: boolean,
 ) {
   const parsed = unique(groupKeys).flatMap((groupKey) => {
     const key = parseGroupKey(groupKey);
@@ -413,7 +426,7 @@ async function replanKeys(
   }
   const scoped = await replanScopes(transaction, scopes);
   const counts = await applyWithReferralProgress(transaction, scoped, locked, {
-    alwaysSilent: false,
+    alwaysSilent,
     contributorsEnabled: options.contributorsEnabled,
   });
   return { counts, groups: bucketKeys.length, referralCohorts };
@@ -483,10 +496,15 @@ export async function runContributionPage(
           ...(await referralCohortsOfActors(transaction, closed.userIds)),
         ],
         options,
+        cursor.rebuildActive,
       );
       counts = replanned.counts;
       groups = replanned.groups;
       referralCohorts = replanned.referralCohorts;
+    } else if (outbox.planned.length > 0) {
+      // Held page: only referral keys were read; they plan from `referrals` alone, never tick facts.
+      const replanned = await replanKeys(transaction, outbox.planned, options, true);
+      ({ counts, groups, referralCohorts } = replanned);
     }
     const closedRows = await anonymiseClosedAccounts(transaction, closed.userIds);
     await clearDirtyKeys(transaction, outbox.handled);

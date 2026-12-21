@@ -185,7 +185,7 @@ describe('the hourly referral cutoff step', () => {
   );
 
   it(
-    'keeps the keys in the outbox during a rebuild, and clears them after',
+    'replans invite keys during a facts backfill, since invites never read tick facts',
     async () => {
       await seedInvite();
       await startContributionRebuild(db);
@@ -193,9 +193,10 @@ describe('the hourly referral cutoff step', () => {
       await advanceReferralCutoff(db);
       const cohort = referralCohortGroupKey(INVITER, '2026-03');
       expect(await referralKeys()).toEqual([cohort]);
-      // A tail page while the rebuild backfills facts reads only account keys.
+      // A tail page while the rebuild backfills facts reads account and invite keys, nothing else.
       await runContributionPage(db);
-      expect(await referralKeys()).toEqual([cohort]);
+      expect(await referralKeys()).toEqual([]);
+      expect(await inviteKinds()).toEqual(['community_referral_activation']);
 
       await runWorker();
       expect(await referralKeys()).toEqual([]);

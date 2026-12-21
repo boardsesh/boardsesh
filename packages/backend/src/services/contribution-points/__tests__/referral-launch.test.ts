@@ -347,8 +347,10 @@ describe('the invite points launch', () => {
       expect(await advanceReferralCutoff(db)).toMatchObject({ to: new Date('2026-03-03T06:00:00Z'), backstop: true });
       // The facts are whole, so the tail replans again (holdsLedgerWrites) and credits the backstop's
       // cohorts before the plan page reaches the inviters; the plan page then finds nothing to change.
-      // Silence here comes from the 48-hour rule (and the flag being off), not from the rebuild.
-      expect((await runContributionPage(db, undefined, flagOff)).inserted).toBe(WITH_MID.length);
+      // The flag is on for this one page: MID's row is inside the 48-hour window, yet a running
+      // rebuild records progress silently, so Route A stays as quiet as its plan pages.
+      expect((await runContributionPage(db, undefined, flagOn)).inserted).toBe(WITH_MID.length);
+      expect(await alerts()).toEqual([]);
       const plan = await runRebuildPage(db, flagOff);
       expect(plan).toMatchObject({ phase: 'plan', inserted: 0 });
       for (let runs = 0; (await readContributionRebuild(db))?.state !== 'idle'; runs++) {
@@ -395,6 +397,31 @@ describe('the invite points launch', () => {
       await expect(initReferralCutoff(db, new Date())).rejects.toThrow(/already set/);
       expect(writesOf([await runAt('2026-03-03T06:40:00Z', flagOn)])).toBe(0);
       await expectQuietThenOneAlert();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'Route B: a fresh invite on a page of old ones alerts only a goal the fresh row crosses',
+    async () => {
+      // BIG's 13 historic contributors reached Community builder months ago. One more invite's
+      // activation was earned 8 hours before the first cutoff: BIG's page is loud, for nothing new.
+      const [fresh] = EQ_CROWD.slice(5);
+      const signedUpAt = new Date('2026-02-23T22:00:00Z');
+      await db.insert(referrals).values({
+        userId: fresh,
+        referrerId: BIG,
+        signedUpAt,
+        checkAfter: null,
+        activatedAt: new Date(signedUpAt.getTime() + DAY_MS),
+      });
+      vi.setSystemTime(new Date('2026-03-03T06:10:00Z'));
+      await initReferralCutoff(db, new Date());
+      await runAt('2026-03-03T06:10:00Z', flagOn);
+      expect((await everyReferralRow()).filter((row) => row.sourceId === fresh)).toHaveLength(1);
+      expect(await stagesOf(BIG)).toMatchObject({ communityBuilder: 100 });
+      expect((await alerts()).filter((alert) => alert.userId === BIG)).toEqual([]);
+      expect(await alerts()).toEqual([{ userId: SECOND, items: [{ key: 'communityBuilder', stage: 50 }] }]);
     },
     TIMEOUT_MS,
   );
