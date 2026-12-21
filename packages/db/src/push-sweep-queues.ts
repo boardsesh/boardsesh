@@ -1,6 +1,7 @@
 /**
- * The backend's product sweeps: pg-boss queues the migrator creates
- * (job-queue-schema.ts) and the backend schedules and works. Each sweep is
+ * The backend's product sweeps, plus the comp logbook writer at the end:
+ * pg-boss queues the migrator creates (job-queue-schema.ts) and the backend
+ * schedules and works. Each sweep is
  * `exclusive` (one job queued or running), so overlapping cron ticks collapse.
  * The push sweeps keep their own once-only marks, so a retried run sends
  * nothing twice; the comp sweep reads what is due, so a retry ends nothing twice.
@@ -39,3 +40,31 @@ export const PUSH_SWEEP_QUEUE_OPTIONS = {
   retryLimit: 1,
   retryDelay: 60,
 } as const;
+
+/**
+ * The comp logbook writer (backend services/comp-logbook): one job per change
+ * to a comp category's results, keyed by the category uuid, that writes them to
+ * its competitors' logbooks (docs/product/gym-comps.md). `singleton` runs one
+ * job per category at a time and keeps every job queued behind it. Each job
+ * plans from the state at its own start, and it was queued inside the
+ * transaction that changed the results, so the last job always sees the last
+ * change. `stately` would drop a job while one waits, and the waiting one can
+ * start before the dropping transaction commits. The writer is idempotent, so
+ * extra jobs and retries write nothing twice.
+ */
+export const COMP_LOGBOOK_QUEUE = 'comp-logbook-write';
+
+/** A category's write is a few hundred rows at most; retries back off from 30 s. */
+export const COMP_LOGBOOK_QUEUE_OPTIONS = {
+  policy: 'singleton',
+  expireInSeconds: 300,
+  retryLimit: 5,
+  retryDelay: 30,
+  retryBackoff: true,
+} as const;
+
+/** Every queue here with the options the migrator creates it with. */
+export const PRODUCT_QUEUES = [
+  ...PRODUCT_SWEEP_QUEUES.map((queue) => [queue, PUSH_SWEEP_QUEUE_OPTIONS] as const),
+  [COMP_LOGBOOK_QUEUE, COMP_LOGBOOK_QUEUE_OPTIONS] as const,
+];

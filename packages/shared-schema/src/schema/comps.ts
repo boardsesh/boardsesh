@@ -93,6 +93,8 @@ export const compsTypeDefs = /* GraphQL */ `
     "From 1, contiguous inside the category."
     runningOrder: Int!
     status: CompEntrantStatus!
+    "The entry is linked to a climber's account (they joined or claimed it), so a claim code would be refused. Staff only; never on a public shape."
+    hasAccount: Boolean!
   }
 
   type CompSetupCategory {

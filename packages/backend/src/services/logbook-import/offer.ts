@@ -3,6 +3,7 @@ import type { LogbookImportAudience, LogbookImportOffer } from '@boardsesh/share
 import {
   auroraCredentials,
   boardseshTicks,
+  isImportedTickOrigin,
   moonboardImportJobs,
   userBoardMappings,
   userLogbookImportOffers,
@@ -140,7 +141,7 @@ async function readOfferGuards(userId: string) {
 async function readTickFacts(userId: string) {
   const [row] = await db
     .select({
-      hasImportedTick: sql<boolean>`COALESCE(bool_or(${boardseshTicks.origin} <> 'native'), false)`,
+      hasImportedTick: sql<boolean>`COALESCE(bool_or(${boardseshTicks.origin} NOT IN ('native', 'comp')), false)`,
       tickCount: sql<number>`count(*)::int`,
       sendCount: sql<number>`(count(*) FILTER (WHERE ${boardseshTicks.status} IN ('flash', 'send')))::int`,
       climbingDays: sql<number>`count(DISTINCT (${boardseshTicks.climbedAt})::date)::int`,
@@ -197,7 +198,7 @@ async function readOfferFacts(userId: string, now: Date): Promise<LogbookImportO
     return null;
   }
   const oldest = await readOldestTicks(userId);
-  if (oldest.some((row) => row.origin !== 'native')) {
+  if (oldest.some((row) => isImportedTickOrigin(row.origin))) {
     return null;
   }
   if (oldest.length < OFFER_TICK_PAGE) {

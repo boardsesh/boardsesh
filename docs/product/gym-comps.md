@@ -1,8 +1,8 @@
 # Gym comps
 
-A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3), and the setup screens in the app (slice 5). The judge pad, the climber's comp screen and logbook ticks come in later slices and will be added here.
+A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); the setup screens in the app (slice 5); and climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8). The judge pad and the climber's comp screen come in later slices and will be added here.
 
-Code: `packages/db/src/schema/app/comps.ts` (tables), `packages/shared-schema/src/schema/comps.ts` and `comp-live.ts` (GraphQL), `packages/backend/src/graphql/resolvers/comps/` (resolvers), `packages/backend/src/validation/schemas/comps.ts` and `comp-live.ts` (input rules), `packages/backend/src/pubsub/comp-live-channel.ts` (live streams), `packages/backend/src/services/comp-stale-sweep.ts` (sweep), `packages/backend/src/services/gym-comps-flag.ts` (flag).
+Code: `packages/db/src/schema/app/comps.ts` (tables), `packages/shared-schema/src/schema/comps.ts` and `comp-live.ts` (GraphQL), `packages/backend/src/graphql/resolvers/comps/` (resolvers), `packages/backend/src/validation/schemas/comps.ts` and `comp-live.ts` (input rules), `packages/backend/src/pubsub/comp-live-channel.ts` (live streams), `packages/backend/src/services/comp-stale-sweep.ts` (sweep), `packages/backend/src/services/gym-comps-flag.ts` (flag). Climbers' entries: `packages/shared-schema/src/schema/comp-entries.ts`, `resolvers/comps/entry-mutations.ts` and `entry-queries.ts`. Logbook ticks and claim codes: `packages/backend/src/services/comp-logbook/`.
 
 ## Words
 
@@ -24,7 +24,9 @@ Off:
 - `gymComps` answers an empty list; `compSetup`, `comp`, `boardComp` and `boardUpcomingComp` answer null.
 - The `boardComp` and `compLive` subscriptions send null and end. An open stream does the same at its next event after the flag goes off.
 - Every comp mutation, control moves and score batches included, is refused with `FEATURE_DISABLED` before it reads anything.
+- `myCompEntries` answers an empty list.
 - The stale sweep does nothing.
+- The logbook job writes nothing and finishes. Turning the flag back on does not write those ticks by itself; the category's next publish, void or End does.
 - The rows stay. Turning it back on shows them unchanged.
 
 This is the kill switch for a comp in progress: turning the flag off blanks every kiosk and phone at their next event and stops all scoring at once. Nothing is lost; turning it back on carries on from the same state.
@@ -46,7 +48,7 @@ Reordering uses each row's ⋯ menu (and the same actions for screen readers), n
 
 ## Tables
 
-Seven tables, all named `comp*`. Deleting a gym, its board or a comp removes everything under it: comps, categories and the rows below them cascade. Nothing in slice 2 deletes a comp; cancelling keeps it. Deleting a user account clears `user_id` on entrants and the user columns on comps and score events, and removes their staff rows.
+Eight tables, all named `comp*`. Deleting a gym, its board or a comp removes everything under it: comps, categories and the rows below them cascade. Nothing in slice 2 deletes a comp; cancelling keeps it. Deleting a user account clears `user_id` on entrants and the user columns on comps and score events, and removes their staff rows.
 
 | Table | Holds | Notes |
 | --- | --- | --- |
@@ -57,6 +59,7 @@ Seven tables, all named `comp*`. Deleting a gym, its board or a comp removes eve
 | `comp_entrants` | division, `screen_name`, `user_id`, `name_consent`, running order, status | Status `registered`, `checked_in`, `no_show`, `withdrawn`. Postgres refuses a name of 0 or more than 16 characters. A division with entrants cannot be deleted. One account holds at most one entry per category (a partial unique index on `(category_id, user_id)`); typed entries with no account can repeat. |
 | `comp_staff` | comp, user, role, who invited them | Role `host` or `judge`. |
 | `comp_score_events` | one row per thing that happened during a category | Written by `recordCompScoreEvents` (top, fall, withdraw, void) and by the swap and skip moves. The primary key is the uuid the judge's phone makes, so a retried send is the same row; `(category_id, seq)` is unique. A `void` must name the event it cancels and no other kind may. `top`, `fall` and `withdraw` must name an entrant. Nothing is ever updated or deleted. |
+| `comp_logbook_ticks` | one row per logbook tick the writer created: tick uuid, entrant, rung, climber, `recorded_by`, `content_stamp` | The writer's ledger (see "Logbook ticks"). One row per entrant and rung. Deleting the comp, entrant or rung removes the row, not the tick. Deleting the climber's account removes both. Deleting the recorder's account clears `recorded_by`. |
 
 `revision` is the compare-and-set token for running a comp. On `comp_categories` it guards the category's control moves (see "Running a category"): it goes up by one when the category's own fields, its divisions or its ladder change, and with every control move. Entrant writes (adds, names, running order, check-in, no-show) leave it alone, so a check-in during a live category never makes the host's "Next rung" fail. On `comps` it goes up with every write to the comp row or its list of categories. Setup writes do not check either one.
 
@@ -92,10 +95,10 @@ Moving a board to another gym without a merge leaves its comps with the gym that
 
 Two GraphQL shapes, kept apart so the staff one can never leak:
 
-- `compSetup(compUuid)` → `CompSetup`, for staff only. Every rung in every state with its climb and grade, every entrant with their screen name whatever their consent, the judges, and the caller's role. Null for anyone who is not staff.
+- `compSetup(compUuid)` → `CompSetup`, for staff only. Every rung in every state with its climb and grade, every entrant with their screen name whatever their consent and `hasAccount` (the entry is linked to an account, so it needs no claim code), the judges, and the caller's role. Null for anyone who is not staff.
 - `comp(compUuid)` → `Comp`, for everyone who can see the gym and read the board without a link. Null while the comp is a draft.
   - `revealedRungs` holds only rungs in state `live` or `done`. The filter is in the SQL query, so a pending climb never leaves the database for a non-staff reader. Before a category starts the list is empty.
-  - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent.
+  - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent, nor whether an entry has an account.
 - `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. A gym lists the comps that belong to it by "The comp's gym" above, including those of gyms merged into it.
 
 ### Draft climbs on a ladder
@@ -167,7 +170,7 @@ A category's ladder, divisions, angle, lives and name change only while it is `d
 
 Every other status (`finished`, `published`) refuses these with `CONFLICT`. None of them moves the category's `revision`.
 
-A category holds up to 200 entrants. Names are trimmed, and names with control characters are refused. Withdrawing happens through a `withdraw` score event, not here; the entrant row keeps its status and the fold puts the climber out.
+A category holds up to 200 entrants. Names are trimmed, and names with control characters are refused. A judge withdraws a climber with a `withdraw` score event, not here; the entrant row keeps its status and the fold puts the climber out.
 
 Every setup write, check-ins, no-shows and late entries included, publishes the comp's live snapshots after it commits (see "Live snapshot").
 
@@ -280,11 +283,135 @@ A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live
 
 "No activity" is the category's `updated_at`: every accepted score batch and every control move stamps it; check-ins do not. Each category ends in its own transaction after its rows are locked and the hour read again, so a judge scoring at that moment wins. One run ends at most 100 categories. It does nothing while the flag is off. If the job cannot be registered at startup the backend still boots and logs it.
 
+## Joining a comp
+
+A climber enters themselves with `joinComp({ categoryUuid, divisionUuid, screenName, nameConsent })` and gets back a `MyCompEntry`.
+
+**Joining a comp lets its hosts and judges log the climber's goes into the climber's logbook.** Joining is the climber's consent, and it is the one case where someone else writes a climber's logbook; `saveTick` itself stays the caller's own. The join screen says so in one line, and so does the description of `joinComp` in the schema. Claiming an entry (below) is the same consent.
+
+The checks run in one transaction that locks the category row:
+
+1. The caller is signed in and can see the comp under the public rules (not a draft, the gym visible, the board readable without a link). Otherwise `NOT_FOUND`.
+2. The comp is `scheduled` or `live`. Otherwise `CONFLICT` ("This comp is not taking entries.").
+3. One entry per category per account. A second join answers `CONFLICT`, and the partial unique index on `(category_id, user_id)` backs this up.
+4. The category takes the entry the way it takes a host's add (see "Entrants"): `draft` or `ready`, or `live` or `paused` into a division whose start rung has not been lit. A late join goes to the end of the running order.
+5. The screen name follows the host's rules: 1 to 16 characters, trimmed, no control characters. The climber chooses `nameConsent`; nothing sets it for them.
+
+`leaveComp(categoryUuid)` works only before the category starts (`draft` or `ready`): the entry is deleted and the running order closes up. Once the category has started (`live`, `paused`, `finished`, `published`) it answers `CONFLICT` and changes nothing. The judges' record is not the climber's to detach mid-comp: a judge can withdraw them with a `withdraw` event, and once the category is over the climber's way out is deleting the ticks from their logbook. It answers `false` when the caller has no entry in the category.
+
+`myCompEntries(compUuid)` lists the caller's own entries in one comp, one per category, in category order, with the screen name whatever the consent. Signed out, or with the flag off, it answers an empty list. It reads only the caller's own rows, so it does not check the comp's visibility again: an entry stays listed after the board goes private.
+
+Joining, leaving and claiming publish the comp's live snapshots after they commit, like a host's entrant writes. They share a rate limit of 20 a minute per caller (`compEntry`).
+
+## Claiming an entry
+
+A host can type in a climber who has no account or has not signed in. To link that entry to an account later:
+
+1. A host or judge calls `createCompEntryClaimToken(entrantUuid)`, and the app shows the token as a QR code.
+2. The climber scans it, and their app calls `claimCompEntry(token)`.
+
+The token:
+
+- is signed with HMAC-SHA256 under a key derived (HKDF) from the existing `NEXTAUTH_SECRET` with its own label, so it never passes as another kind of token and no new secret is deployed. Without the secret, minting answers `SERVICE_UNAVAILABLE`;
+- lives 15 minutes;
+- names one entrant. It is not single-use, but an entry links only once, so a replay does nothing: the same climber claiming again gets their entry back, and anyone else gets `CONFLICT`.
+
+Minting answers `NOT_FOUND` to anyone who is not staff of the comp and `CONFLICT` for an entry that already has an account; the staff view's `hasAccount` says which entries those are, so the app offers a code only where it can work. It has its own rate limit of 60 a minute per caller (`compClaimToken`), for a judge handing out codes at the desk.
+
+A claim works before, during and after the comp, unless the comp was cancelled. It refuses:
+
+- an expired, altered or forged token (`BAD_USER_INPUT`, "This code has expired or is not valid. Ask a judge for a new one.");
+- an entry already linked to another account (`CONFLICT`);
+- a caller who already has an entry in that category (`CONFLICT`). A claim and a join run under the same category lock, so a climber claiming and joining at once gets one entry and `CONFLICT` for the rest, never a database error.
+
+The claimant does not need to be able to see the comp; a code a judge handed them is enough. A claim on a category that is already `finished` or `published` queues the logbook write in the same transaction, so the climber gets their ticks straight away.
+
+## Logbook ticks
+
+When a category is over, every entrant with an account gets one tick per rung they went on, written to `boardsesh_ticks` with origin `comp`. Entrants without an account get nothing; their results stay on the comp.
+
+Code: `packages/backend/src/services/comp-logbook/` (`plan.ts` reads, `apply.ts` writes one climber, `writer.ts` runs a category, `enqueue.ts` and `worker.ts` are the job).
+
+### What is written
+
+`entrantLogbookTicks` in `@boardsesh/comp-scoring` turns the folded events into one row per rung:
+
+| On the rung | Status | `attempt_count` |
+| --- | --- | --- |
+| Topped on the first go | `flash` | 1 |
+| Topped after one or more falls | `send` | goes on that rung |
+| Never topped | `attempt` | goes on that rung |
+
+Voided goes and goes the fold rejected do not count. The rest of the tick:
+
+- climb and mirror flag from the rung, angle from the category, board from the comp;
+- `climbed_at`: when the server recorded the climber's last counted go on that rung;
+- grade, stars, comment and benchmark empty, for the climber to fill in.
+
+The tick's uuid is a UUIDv5 of (climber, entrant, rung) in a fixed namespace, so the same result always names the same tick.
+
+### When it runs
+
+The pg-boss job `comp-logbook-write` writes one category. It is queued in the same transaction as:
+
+- End, including the stale sweep's end;
+- Publish;
+- a score batch that voids a go while the category is `finished` (a correction before publishing);
+- a claim on a category that is `finished` or `published`.
+
+The queue uses pg-boss's `singleton` policy with the category uuid as the key: one run at a time per category, and a send during a run queues one more, so the latest state is always written. A failed run retries 5 times, 30 seconds apart and backing off. A run on a category that is no longer over (it was reopened) writes nothing; the next End writes it. With no job queue (tests, a backend that could not start pg-boss) the send is logged and skipped.
+
+Nothing is written per tap. A judge's mis-tap and its undo never reach the logbook, climb stats or the grade model.
+
+### Running it again
+
+The writer is idempotent. Each run reads the whole category in one REPEATABLE READ snapshot and plans every tick. Then it writes each climber in a transaction of their own, under the climber's tick lock, in user-id order:
+
+- a tick it has not written before is inserted;
+- a tick it wrote that nobody touched since is updated to the plan if they differ (a reopen added goes, or a void changed the outcome);
+- a tick it wrote that nobody touched since, and that the plan no longer owes, is deleted with its likes, comments and beta links, as `deleteTick` does;
+- a second run over the same results changes nothing.
+
+If one climber's write fails, the others are still written; the job then fails, and its retry finishes the rest.
+
+### What it never does
+
+**It never writes over a tick the climber edited, and never brings back a tick the climber deleted.** The ledger `comp_logbook_ticks` holds a row for each tick the writer created, with `content_stamp`: the tick's `COALESCE(edited_at, updated_at)` at the end of the writer's transaction. On the next run:
+
+| Ledger row | Tick | Meaning | The writer |
+| --- | --- | --- | --- |
+| none | none | not written yet | inserts the tick and the ledger row |
+| yes | gone | the climber deleted it | leaves it gone for good |
+| yes | stamp differs | the climber edited it | leaves it as it is for good |
+| yes | stamp matches | still the writer's | updates or deletes it |
+
+A trigger sets `edited_at` on any change to the tick's content (migration 0374), and a session regroup leaves it alone, so grouping sessions never makes a tick look edited. Any other change to the tick does, so a Kilter pull that adopts a comp tick as the same ascent, or a MoonBoard import that claims it, hands the tick to the climber as well. An edited tick stays even if a later void means its go no longer counts.
+
+It also never:
+
+- writes a tick for an entrant without an account, or for a category that is not over;
+- touches a tick with the planned uuid that is not in the ledger. It skips it with a warning.
+
+### After the write
+
+The ticks belong to the climber like any other:
+
+- They appear in the climber's logbook and ascent feeds and in inferred sessions. Each write passes the times it touched to `reconcileImportedTicks` (see `docs/data/inferred-sessions.md`).
+- The climber can edit or delete them with `updateTick` and `deleteTick`.
+- They reach the offline pull. A written tick's `updated_at` moves to `clock_timestamp()` before commit, and a deleted one leaves a `sync_deletions` tombstone.
+- They count as ascents in climb stats, recomputed after the write, like a tick saved in the app. The Logbook does not label them as imported.
+- They do not send the follower activity event that a tick saved in the app sends. Imported ticks do not send it either, and one comp writes many ticks for many climbers at once.
+- Gym reporting, community and active-user stats, the year recap and the Boardsesh grade model count `native` ticks only, so they leave comp ticks out, as they leave imports out.
+
+**Kilter and Tension.** Comp ticks go to a linked Kilter or Tension account exactly as a tick saved in the app does. Today that means they do not go at all: no tick is pushed to Aurora or Kilter. Kilter's `pushPendingTicks` is off (`KILTER_SYNC_PUSH_ENABLED`) and nothing calls it, and the Aurora pull claims only `native` and `json_import` ticks.
+
+**Privacy.** The ticks follow the climber's normal logbook privacy. `recorded_by`, the account that recorded the go a tick is dated from, is stored only in the ledger. No GraphQL or partner shape reads it, so the judge's identity never reaches a public shape.
+
 ## Limits
 
 | Limit | Value |
 | --- | --- |
-| Requests per connection | Setup writes 120 a minute (`compSetup` bucket); `compSetup` and `comp` reads 120 a minute each; `gymComps` 60 a minute; control moves 60 a minute (`compControl`); score batches 240 a minute (`compScore`); `boardComp`, `boardUpcomingComp` and `compLive` 30 a minute each |
+| Requests per connection | Setup writes 120 a minute (`compSetup` bucket); `compSetup` and `comp` reads 120 a minute each; `gymComps` 60 a minute; control moves 60 a minute (`compControl`); score batches 240 a minute (`compScore`); `boardComp`, `boardUpcomingComp` and `compLive` 30 a minute each; joining, leaving and claiming 20 a minute together (`compEntry`); claim codes 60 a minute (`compClaimToken`); `myCompEntries` 120 a minute |
 | Score events per batch | 50 |
 | Comps not finished or cancelled, per gym | 20 |
 | Categories per comp | 10 |
@@ -294,8 +421,10 @@ A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live
 | Entrants per category | 200 |
 | Judges per comp | 20 |
 | Screen name | 16 characters |
+| Entries per account per category | 1 |
+| Claim code lifetime | 15 minutes |
+| Logbook job retries | 5, from 30 seconds apart, backing off |
 
 ## Not built yet
 
 - The judge pad, the host's console and the climber's comp screen in the app (slices 6 and 7), the kiosk, and the wall button that keeps a board for the comp while a category is live.
-- Climbers joining with their account (`user_id`) and the logbook ticks written at the end of a category (slice 8).

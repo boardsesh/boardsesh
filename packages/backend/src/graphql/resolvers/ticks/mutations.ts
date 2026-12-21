@@ -27,6 +27,7 @@ import { queueBoardStatsPublish } from '../board-presence/stats';
 import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
+import { deleteTickSocialRows } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
 import { getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
@@ -992,45 +993,8 @@ export const tickMutations = {
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
-      // Collect comment IDs across the logical ascent so their notifications
-      // are removed before the comments themselves.
-      const tickComments = await tx
-        .select({ id: dbSchema.comments.id })
-        .from(dbSchema.comments)
-        .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, affectedUuids)));
-      const commentIds = tickComments.map((c) => c.id);
-
-      // Delete notifications referencing these comments (commentId FK is SET NULL, so we must delete explicitly)
-      if (commentIds.length > 0) {
-        await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));
-      }
-
-      // Delete related social data for the tick itself
-      await tx
-        .delete(dbSchema.feedItems)
-        .where(and(eq(dbSchema.feedItems.entityType, 'tick'), inArray(dbSchema.feedItems.entityId, affectedUuids)));
-      await tx
-        .delete(dbSchema.votes)
-        .where(and(eq(dbSchema.votes.entityType, 'tick'), inArray(dbSchema.votes.entityId, affectedUuids)));
-      await tx
-        .delete(dbSchema.voteCounts)
-        .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, affectedUuids)));
-      await tx
-        .delete(dbSchema.comments)
-        .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, affectedUuids)));
-      await tx
-        .delete(dbSchema.notifications)
-        .where(
-          and(eq(dbSchema.notifications.entityType, 'tick'), inArray(dbSchema.notifications.entityId, affectedUuids)),
-        );
-      // Detach explicitly instead of relying only on ON DELETE SET NULL, so a
-      // successful-ascent beta disappearing from its tick invalidates the
-      // 24-hour recent-beta cache after commit.
-      const detachedBetaLinks = await tx
-        .update(dbSchema.boardBetaLinks)
-        .set({ tickUuid: null })
-        .where(inArray(dbSchema.boardBetaLinks.tickUuid, affectedUuids))
-        .returning({ link: dbSchema.boardBetaLinks.link });
+      // Social rows other people attached across the logical ascent go first.
+      const { detachedBetaLinks } = await deleteTickSocialRows(tx, affectedUuids);
 
       // The trigger writes one offline tombstone per UUID.
       await tx.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids));
@@ -1048,7 +1012,7 @@ export const tickMutations = {
         await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
-      return { affectedTicks, detachedBetaLinks: detachedBetaLinks.length > 0 };
+      return { affectedTicks, detachedBetaLinks };
     });
 
     const { affectedTicks: deletedTicks, detachedBetaLinks } = mutationResult;

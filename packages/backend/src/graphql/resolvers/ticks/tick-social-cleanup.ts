@@ -1,0 +1,56 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import * as dbSchema from '@boardsesh/db/schema';
+import type { DbTransaction } from '../../../db/after-commit';
+
+/**
+ * Removes what other people attached to ticks that are about to be deleted:
+ * feed items, votes, comments and the notifications that point at them, and
+ * the tick link on beta videos. Run it inside the transaction that deletes the
+ * ticks, before the delete. Used by `deleteTick` and by the comp logbook writer
+ * when it takes back a tick of its own.
+ *
+ * Returns whether a beta link lost its tick, so the caller can invalidate the
+ * recent-beta cache once the transaction has committed.
+ */
+export async function deleteTickSocialRows(
+  tx: DbTransaction,
+  tickUuids: string[],
+): Promise<{ detachedBetaLinks: boolean }> {
+  if (tickUuids.length === 0) {
+    return { detachedBetaLinks: false };
+  }
+  // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
+  const tickComments = await tx
+    .select({ id: dbSchema.comments.id })
+    .from(dbSchema.comments)
+    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)));
+  const commentIds = tickComments.map((comment) => comment.id);
+  if (commentIds.length > 0) {
+    await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));
+  }
+
+  await tx
+    .delete(dbSchema.feedItems)
+    .where(and(eq(dbSchema.feedItems.entityType, 'tick'), inArray(dbSchema.feedItems.entityId, tickUuids)));
+  await tx
+    .delete(dbSchema.votes)
+    .where(and(eq(dbSchema.votes.entityType, 'tick'), inArray(dbSchema.votes.entityId, tickUuids)));
+  await tx
+    .delete(dbSchema.voteCounts)
+    .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids)));
+  await tx
+    .delete(dbSchema.comments)
+    .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)));
+  await tx
+    .delete(dbSchema.notifications)
+    .where(and(eq(dbSchema.notifications.entityType, 'tick'), inArray(dbSchema.notifications.entityId, tickUuids)));
+  // Detach explicitly instead of relying only on ON DELETE SET NULL, so a
+  // successful-ascent beta disappearing from its tick invalidates the 24-hour
+  // recent-beta cache after commit.
+  const detachedBetaLinks = await tx
+    .update(dbSchema.boardBetaLinks)
+    .set({ tickUuid: null })
+    .where(inArray(dbSchema.boardBetaLinks.tickUuid, tickUuids))
+    .returning({ link: dbSchema.boardBetaLinks.link });
+  return { detachedBetaLinks: detachedBetaLinks.length > 0 };
+}

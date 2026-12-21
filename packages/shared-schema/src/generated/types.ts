@@ -2956,6 +2956,14 @@ export type CompEntrantStatus =
   /** Set by scoring (a withdraw event), never by setStatus. */
   | 'withdrawn';
 
+/** A short-lived code a judge shows as a QR code, so the climber can claim the entry a host typed in for them. */
+export type CompEntryClaimToken = {
+  __typename?: 'CompEntryClaimToken';
+  /** ISO 8601. About 15 minutes after it was made. */
+  expiresAt: Scalars['String']['output'];
+  token: Scalars['String']['output'];
+};
+
 /** What the host's console suggests next. Only while the category is live. */
 export type CompHostPrompt = 'end_category' | 'next_rung';
 
@@ -3243,6 +3251,8 @@ export type CompSetupCategory = {
 export type CompSetupEntrant = {
   __typename?: 'CompSetupEntrant';
   divisionUuid: Scalars['ID']['output'];
+  /** The entry is linked to a climber's account (they joined or claimed it), so a claim code would be refused. Staff only; never on a public shape. */
+  hasAccount: Scalars['Boolean']['output'];
   /** Whether the host confirmed the climber agreed to show this name on gym screens. */
   nameConsent: Scalars['Boolean']['output'];
   /** From 1, contiguous inside the category. */
@@ -6218,6 +6228,15 @@ export type IntegrationStatus = {
   unavailableReason?: Maybe<Scalars['String']['output']>;
 };
 
+export type JoinCompInput = {
+  categoryUuid: Scalars['ID']['input'];
+  divisionUuid: Scalars['ID']['input'];
+  /** Whether the climber agrees to show this name on the gym's screens. */
+  nameConsent: Scalars['Boolean']['input'];
+  /** 1 to 16 characters. */
+  screenName: Scalars['String']['input'];
+};
+
 /**
  * Input for a kiosk check-in. Sent by the PUBLIC kiosk TV pages (unauthenticated)
  * on load and on each config-poll tick so owners can see which screens are live.
@@ -6715,6 +6734,14 @@ export type Mutation = {
    */
   chooseBoardForSerial: ResolvedBoard;
   /**
+   * Link an entry a host typed in to your account, with the code a judge showed
+   * you. Works before, during and after the comp. Claiming lets the comp's
+   * judges log your goes into your logbook, as joining does; a claim after the
+   * category is over writes them straight away. Refused when the entry already
+   * has an account or you already have an entry in that category.
+   */
+  claimCompEntry: MyCompEntry;
+  /**
    * Clear a gym or board's human-curation freeze (global admin only). This does
    * not run a source sync, reverse ownership, or restore a soft-deleted row; it
    * only permits a later matching source refresh and writes an audit record.
@@ -6781,6 +6808,8 @@ export type Mutation = {
   createCncPreview: CncOrder;
   /** Create a draft comp on a board of the gym. Requires gym edit access. */
   createComp: CompSetup;
+  /** Hosts and judges: a claim code for an entrant with no account yet. */
+  createCompEntryClaimToken: CompEntryClaimToken;
   /** Create a new gym. */
   createGym: Gym;
   /**
@@ -7009,6 +7038,14 @@ export type Mutation = {
   importCompLadder: CompLadderImport;
   inviteResourceMember: Scalars['Boolean']['output'];
   /**
+   * Join a comp category as yourself: one entry per category per account. Open
+   * while the comp is scheduled or live and the category is a draft, ready, or
+   * running with your division's first climb not yet lit. Joining lets the
+   * comp's judges log your goes into your logbook: once the category is over,
+   * every go that counts becomes a tick you can edit or delete.
+   */
+  joinComp: MyCompEntry;
+  /**
    * Join an existing session or create it if it doesn't exist.
    * Returns the session with current state.
    */
@@ -7021,6 +7058,12 @@ export type Mutation = {
    * kiosk/gym pair doesn't resolve to a live kiosk. Rate-limited per client.
    */
   kioskHeartbeat: Scalars['Boolean']['output'];
+  /**
+   * Leave a category before it starts: your entry is removed. Refused (CONFLICT)
+   * once it has started; after it is over you can delete its ticks from your
+   * logbook. False when you had no entry.
+   */
+  leaveComp: Scalars['Boolean']['output'];
   /** Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout. */
   leaveSession: Scalars['Boolean']['output'];
   /**
@@ -7856,6 +7899,11 @@ export type MutationChooseBoardForSerialArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClaimCompEntryArgs = {
+  token: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearLocationSyncFreezeArgs = {
   input: ClearLocationSyncFreezeInput;
 };
@@ -7900,6 +7948,11 @@ export type MutationCreateCncPreviewArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateCompArgs = {
   input: CreateCompInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateCompEntryClaimTokenArgs = {
+  entrantUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8163,6 +8216,11 @@ export type MutationInviteResourceMemberArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationJoinCompArgs = {
+  input: JoinCompInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationJoinSessionArgs = {
   avatarUrl?: InputMaybe<Scalars['String']['input']>;
   boardPath: Scalars['String']['input'];
@@ -8179,6 +8237,11 @@ export type MutationJoinSessionArgs = {
 /** Root mutation type for all write operations. */
 export type MutationKioskHeartbeatArgs = {
   input: KioskHeartbeatInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationLeaveCompArgs = {
+  categoryUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9073,6 +9136,22 @@ export type MyBoardsInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Offset for pagination */
   offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** The signed-in climber's own entry in one comp category. */
+export type MyCompEntry = {
+  __typename?: 'MyCompEntry';
+  categoryUuid: Scalars['ID']['output'];
+  compUuid: Scalars['ID']['output'];
+  divisionUuid: Scalars['ID']['output'];
+  entrantUuid: Scalars['ID']['output'];
+  /** Whether the name may show on the gym's screens. Without it they show a stand-in from the running order. */
+  nameConsent: Scalars['Boolean']['output'];
+  /** From 1, contiguous inside the category. */
+  runningOrder: Scalars['Int']['output'];
+  /** At most 16 characters. */
+  screenName: Scalars['String']['output'];
+  status: CompEntrantStatus;
 };
 
 /**
@@ -11426,6 +11505,8 @@ export type Query = {
   myBoards: UserBoardConnection;
   /** The signed-in buyer's own orders, newest first. Requires authentication. */
   myCncOrders: Array<CncOrder>;
+  /** The caller's own entries in a comp, in category order. Empty when signed out. */
+  myCompEntries: Array<MyCompEntry>;
   /** The signed-in climber's connected apps, in every PARTNER_OAUTH_MODE. */
   myConnectedApps: ConnectedApps;
   myControllers: Array<ControllerInfo>;
@@ -12580,6 +12661,11 @@ export type QueryMyBoardSerialConfigsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyBoardsArgs = {
   input?: InputMaybe<MyBoardsInput>;
+};
+
+/** Root query type for all read operations. */
+export type QueryMyCompEntriesArgs = {
+  compUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -17808,6 +17894,7 @@ export type ResolversTypes = ResolversObject<{
   CompEntrant: ResolverTypeWrapper<CompEntrant>;
   CompEntrantLineInput: CompEntrantLineInput;
   CompEntrantStatus: CompEntrantStatus;
+  CompEntryClaimToken: ResolverTypeWrapper<CompEntryClaimToken>;
   CompHostPrompt: CompHostPrompt;
   CompJudge: ResolverTypeWrapper<CompJudge>;
   CompLadderImport: ResolverTypeWrapper<CompLadderImport>;
@@ -18046,6 +18133,7 @@ export type ResolversTypes = ResolversObject<{
   IntegrationSessionPreview: ResolverTypeWrapper<IntegrationSessionPreview>;
   IntegrationStatus: ResolverTypeWrapper<IntegrationStatus>;
   JSON: ResolverTypeWrapper<Scalars['JSON']['output']>;
+  JoinCompInput: JoinCompInput;
   KioskHeartbeatInput: KioskHeartbeatInput;
   KioskSlugWarning: ResolverTypeWrapper<KioskSlugWarning>;
   LayoutStats: ResolverTypeWrapper<LayoutStats>;
@@ -18078,6 +18166,7 @@ export type ResolversTypes = ResolversObject<{
   MoonBoardMethod: MoonBoardMethod;
   Mutation: ResolverTypeWrapper<{}>;
   MyBoardsInput: MyBoardsInput;
+  MyCompEntry: ResolverTypeWrapper<MyCompEntry>;
   MyGymClaim: ResolverTypeWrapper<MyGymClaim>;
   MyGymsInput: MyGymsInput;
   NewBenchmarkClimb: ResolverTypeWrapper<NewBenchmarkClimb>;
@@ -18641,6 +18730,7 @@ export type ResolversParentTypes = ResolversObject<{
   CompDivision: CompDivision;
   CompEntrant: CompEntrant;
   CompEntrantLineInput: CompEntrantLineInput;
+  CompEntryClaimToken: CompEntryClaimToken;
   CompJudge: CompJudge;
   CompLadderImport: CompLadderImport;
   CompLastCall: CompLastCall;
@@ -18831,6 +18921,7 @@ export type ResolversParentTypes = ResolversObject<{
   IntegrationSessionPreview: IntegrationSessionPreview;
   IntegrationStatus: IntegrationStatus;
   JSON: Scalars['JSON']['output'];
+  JoinCompInput: JoinCompInput;
   KioskHeartbeatInput: KioskHeartbeatInput;
   KioskSlugWarning: KioskSlugWarning;
   LayoutStats: LayoutStats;
@@ -18857,6 +18948,7 @@ export type ResolversParentTypes = ResolversObject<{
   MoonBoardHoldsInput: MoonBoardHoldsInput;
   Mutation: {};
   MyBoardsInput: MyBoardsInput;
+  MyCompEntry: MyCompEntry;
   MyGymClaim: MyGymClaim;
   MyGymsInput: MyGymsInput;
   NewBenchmarkClimb: NewBenchmarkClimb;
@@ -20851,6 +20943,15 @@ export type CompEntrantResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type CompEntryClaimTokenResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompEntryClaimToken'] = ResolversParentTypes['CompEntryClaimToken'],
+> = ResolversObject<{
+  expiresAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  token?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type CompJudgeResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['CompJudge'] = ResolversParentTypes['CompJudge'],
@@ -21040,6 +21141,7 @@ export type CompSetupEntrantResolvers<
   ParentType extends ResolversParentTypes['CompSetupEntrant'] = ResolversParentTypes['CompSetupEntrant'],
 > = ResolversObject<{
   divisionUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  hasAccount?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   nameConsent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   runningOrder?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   screenName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
@@ -22963,6 +23065,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationChooseBoardForSerialArgs, 'boardId' | 'serial'>
   >;
+  claimCompEntry?: Resolver<
+    ResolversTypes['MyCompEntry'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationClaimCompEntryArgs, 'token'>
+  >;
   clearLocationSyncFreeze?: Resolver<
     ResolversTypes['ClearLocationSyncFreezeResult'],
     ParentType,
@@ -23016,6 +23124,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationCreateCompArgs, 'input'>
+  >;
+  createCompEntryClaimToken?: Resolver<
+    ResolversTypes['CompEntryClaimToken'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateCompEntryClaimTokenArgs, 'entrantUuid'>
   >;
   createGym?: Resolver<ResolversTypes['Gym'], ParentType, ContextType, RequireFields<MutationCreateGymArgs, 'input'>>;
   createGymKiosk?: Resolver<
@@ -23313,6 +23427,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationInviteResourceMemberArgs, 'kind' | 'resourceId' | 'userId'>
   >;
+  joinComp?: Resolver<
+    ResolversTypes['MyCompEntry'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationJoinCompArgs, 'input'>
+  >;
   joinSession?: Resolver<
     ResolversTypes['Session'],
     ParentType,
@@ -23324,6 +23444,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationKioskHeartbeatArgs, 'input'>
+  >;
+  leaveComp?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationLeaveCompArgs, 'categoryUuid'>
   >;
   leaveSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationLeaveSessionArgs>>;
   linkBoardToGym?: Resolver<
@@ -24297,6 +24423,21 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationVoteOnProposalArgs, 'input'>
   >;
+}>;
+
+export type MyCompEntryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['MyCompEntry'] = ResolversParentTypes['MyCompEntry'],
+> = ResolversObject<{
+  categoryUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  compUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  divisionUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  entrantUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  nameConsent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  runningOrder?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  screenName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompEntrantStatus'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
 export type MyGymClaimResolvers<
@@ -26032,6 +26173,12 @@ export type QueryResolvers<
   >;
   myBoards?: Resolver<ResolversTypes['UserBoardConnection'], ParentType, ContextType, Partial<QueryMyBoardsArgs>>;
   myCncOrders?: Resolver<Array<ResolversTypes['CncOrder']>, ParentType, ContextType>;
+  myCompEntries?: Resolver<
+    Array<ResolversTypes['MyCompEntry']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryMyCompEntriesArgs, 'compUuid'>
+  >;
   myConnectedApps?: Resolver<ResolversTypes['ConnectedApps'], ParentType, ContextType>;
   myControllers?: Resolver<Array<ResolversTypes['ControllerInfo']>, ParentType, ContextType>;
   myDirectoryReportsToReview?: Resolver<
@@ -28690,6 +28837,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CompControlResult?: CompControlResultResolvers<ContextType>;
   CompDivision?: CompDivisionResolvers<ContextType>;
   CompEntrant?: CompEntrantResolvers<ContextType>;
+  CompEntryClaimToken?: CompEntryClaimTokenResolvers<ContextType>;
   CompJudge?: CompJudgeResolvers<ContextType>;
   CompLadderImport?: CompLadderImportResolvers<ContextType>;
   CompLastCall?: CompLastCallResolvers<ContextType>;
@@ -28836,6 +28984,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   MergeGymsResult?: MergeGymsResultResolvers<ContextType>;
   MoonBoardClimbDuplicateMatch?: MoonBoardClimbDuplicateMatchResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
+  MyCompEntry?: MyCompEntryResolvers<ContextType>;
   MyGymClaim?: MyGymClaimResolvers<ContextType>;
   NewBenchmarkClimb?: NewBenchmarkClimbResolvers<ContextType>;
   NewBenchmarkShelf?: NewBenchmarkShelfResolvers<ContextType>;

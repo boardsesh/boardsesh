@@ -61,6 +61,7 @@ import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
 import { compsTypeDefs } from './comps';
 import { compLiveTypeDefs } from './comp-live';
+import { compEntriesTypeDefs } from './comp-entries';
 
 export const typeDefs = [
   offlineWriteDeliveryTypeDefs,
@@ -128,4 +129,5 @@ export const typeDefs = [
   logbookSessionsTypeDefs,
   compsTypeDefs,
   compLiveTypeDefs,
+  compEntriesTypeDefs,
 ];

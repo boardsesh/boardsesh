@@ -38,11 +38,14 @@ export const tickStatusEnum = pgEnum('tick_status', ['flash', 'send', 'attempt']
  *   upstream_ascensionist_count.
  * - moonboard_import: imported from a MoonBoard account export CSV. Already
  *   inside upstream_ascensionist_count.
+ * - comp: written by the gym comp logbook writer from a judge's scoring, for a
+ *   climber who joined the comp (docs/product/gym-comps.md). Made in Boardsesh,
+ *   so it counts like 'native' (BOARDSESH_TICK_ORIGINS).
  *
  * The tick recompute counts a user toward boardsesh_ascensionist_count only
- * when ALL their ticks at a (board, climb, angle) key are 'native' — a user
- * with any imported tick is already represented in the upstream count, so
- * counting them again would double-count the ascent.
+ * when ALL their sends at a (board, climb, angle) key are Boardsesh-made
+ * ('native' or 'comp') — a user with any imported send is already represented
+ * in the upstream count, so counting them again would double-count the ascent.
  */
 export const tickOriginEnum = pgEnum('tick_origin', [
   'native',
@@ -50,6 +53,7 @@ export const tickOriginEnum = pgEnum('tick_origin', [
   'kilter_pull',
   'json_import',
   'moonboard_import',
+  'comp',
 ]);
 
 /**
@@ -300,6 +304,17 @@ export const boardseshTicks = pgTable(
 export type BoardseshTick = typeof boardseshTicks.$inferSelect;
 export type NewBoardseshTick = typeof boardseshTicks.$inferInsert;
 export type TickStatus = 'flash' | 'send' | 'attempt';
-export type TickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import';
+export type TickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import' | 'comp';
+/**
+ * Origins made inside Boardsesh, never part of an upstream (manufacturer)
+ * count. Every other origin is an import. Read "imported" as NOT IN this list,
+ * never as `<> 'native'`, so a comp tick is not mistaken for an import.
+ */
+export const BOARDSESH_TICK_ORIGINS = ['native', 'comp'] as const satisfies readonly TickOrigin[];
+
+/** Whether a tick came from outside Boardsesh (an upstream pull, an export, a MoonBoard import). */
+export function isImportedTickOrigin(origin: string): boolean {
+  return !(BOARDSESH_TICK_ORIGINS as readonly string[]).includes(origin);
+}
 export type AuroraTableType = 'ascents' | 'bids';
 export type KilterTableType = 'logs' | 'attempts';

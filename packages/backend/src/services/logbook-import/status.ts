@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 import type { LogbookImportState, LogbookImportStatus } from '@boardsesh/shared-schema/generated';
 import { AURORA_BOARDS } from '@boardsesh/shared-schema';
 import { notAuroraTwinDuplicateWithin } from '@boardsesh/db/queries';
 import { MOONBOARD_MIGRATION_ATTENTION_REASONS } from '@boardsesh/db/moonboard';
 import {
+  BOARDSESH_TICK_ORIGINS,
   auroraCredentials,
   backgroundJobRuns,
   boardseshTicks,
@@ -107,7 +108,7 @@ export async function readImportedTickTotals(
       .where(
         and(
           scope(boardseshTicks),
-          ne(boardseshTicks.origin, 'native'),
+          notInArray(boardseshTicks.origin, [...BOARDSESH_TICK_ORIGINS]),
           notAuroraTwinDuplicateWithin(boardseshTicks, scope),
         ),
       )
