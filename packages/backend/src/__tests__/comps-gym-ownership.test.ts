@@ -79,12 +79,13 @@ describe('the gym a comp belongs to', () => {
 
     // A's editors still list and host both.
     const forEditorOfA = await compQueries.gymComps(null, { gymUuid: seed.gym.uuid }, authCtx(COMP_USERS.editor));
-    expect(forEditorOfA.map((summary) => [summary.uuid, summary.viewerRole]).sort()).toEqual(
-      [
+    expect(forEditorOfA.map((summary) => [summary.uuid, summary.viewerRole])).toEqual(
+      expect.arrayContaining([
         [draft.uuid, 'host'],
         [scheduled.uuid, 'host'],
-      ].sort(),
+      ]),
     );
+    expect(forEditorOfA).toHaveLength(2);
     const setupForA = await compQueries.compSetup(null, { compUuid: draft.uuid }, authCtx(COMP_USERS.editor));
     expect(setupForA).toMatchObject({ viewerRole: 'host', gymUuid: seed.gym.uuid });
   });
