@@ -51,6 +51,7 @@
     "@boardsesh/email": "workspace:*",
     "@boardsesh/graphql": "workspace:*",
     "@boardsesh/gym-claim": "workspace:*",
+    "@boardsesh/gym-finder": "workspace:*",
     "@boardsesh/i18n": "workspace:*",
     "@boardsesh/kilter-sync": "workspace:*",
     "@boardsesh/kiosk": "workspace:*",

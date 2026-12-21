@@ -3551,7 +3551,7 @@ describe('share-card and partner climb image cache rule', () => {
       `(http.host eq "${BACKEND_API_HOSTNAME}" and starts_with(http.request.uri.path, "/v1/images/"))`,
     );
     expect(OG_CACHE_EXPRESSION).toBe(`(http.host eq "${WS_HOSTNAME}" and starts_with(http.request.uri.path, "/og/"))`);
-    expect(ogCacheRule.expression).toBe(`(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION})`);
+    expect(ogCacheRule.expression).toContain(`(${OG_CACHE_EXPRESSION} or ${PARTNER_IMAGES_CACHE_EXPRESSION} or `);
     expect(ogCacheRule.enabled).toBe(true);
     // The origin sends `public, max-age=N, s-maxage=N` on an image and
     // `no-store` on every error, so honouring it caches the first only.

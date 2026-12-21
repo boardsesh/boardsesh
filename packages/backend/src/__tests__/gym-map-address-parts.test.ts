@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { countryCodeFromAddress, localityFromAddress } from '../lib/gym-map-snapshot/address-parts';
+
+const LONDON = { latitude: 51.5, longitude: -0.12 };
+const BERLIN = { latitude: 52.52, longitude: 13.4 };
+const BOULDER = { latitude: 40.01, longitude: -105.27 };
+const ATLANTA = { latitude: 33.75, longitude: -84.39 };
+const TBILISI = { latitude: 41.72, longitude: 44.78 };
+const TORONTO = { latitude: 43.65, longitude: -79.38 };
+const SYDNEY = { latitude: -33.87, longitude: 151.21 };
+const LIMA = { latitude: -12.05, longitude: -77.04 };
+
+describe('localityFromAddress', () => {
+  it.each([
+    ['1 Climb Street, Sydney, Australia', 'Sydney, Australia'],
+    ['Unit 4, 12 Foo Road, Berlin, DE', 'Berlin, DE'],
+    ['12, High Street, Bristol, City of Bristol, England, BS1 4XX, United Kingdom', 'England, United Kingdom'],
+    ['Bristol', 'Bristol'],
+    ['  Foo Road , Leeds ,  United   Kingdom ', 'Leeds, United Kingdom'],
+  ])('%s → %s', (address, locality) => {
+    expect(localityFromAddress(address)).toBe(locality);
+  });
+
+  it.each([null, '', '   ', '42', '12 Main Street 3', ', ,'])('has no locality for %o', (address) => {
+    expect(localityFromAddress(address)).toBeNull();
+  });
+
+  it('never returns the street line or a part with a house number or postcode', () => {
+    expect(localityFromAddress('221B Baker Street, London NW1 6XE')).toBeNull();
+    expect(localityFromAddress('Baker Street, London NW1 6XE')).toBeNull();
+    expect(localityFromAddress('Baker Street, London')).toBe('London');
+    expect(localityFromAddress('Sheffield, United Kingdom')).toBe('United Kingdom');
+  });
+
+  it('keeps 40 characters or fewer, preferring the last part whole', () => {
+    const locality = localityFromAddress('9 Road, Llanfairpwllgwyngyll Village Centre, Isle of Anglesey County');
+    expect(locality).toBe('Isle of Anglesey County');
+    const long = localityFromAddress('Road, A Very Long Region Name That Goes On And On Forever');
+    expect(Array.from(long ?? '').length).toBeLessThanOrEqual(40);
+    expect(long?.endsWith('…')).toBe(true);
+  });
+});
+
+describe('countryCodeFromAddress', () => {
+  it.each([
+    ['1 Climb Street, Sydney, Australia', SYDNEY, 'AU'],
+    ['Some St 12, Berlin, DE', BERLIN, 'DE'],
+    ['Foo, London, United Kingdom', LONDON, 'GB'],
+    ['Foo, London, UK', LONDON, 'GB'],
+    ['Foo, London, England', LONDON, 'GB'],
+    ['Foo, Wien, Österreich', BERLIN, 'AT'],
+    ['Foo, New York, U.S.A.', BOULDER, 'US'],
+    ['Foo, Boulder, CO 80301', BOULDER, 'US'],
+    ['Foo, Boulder, CO', BOULDER, 'US'],
+    ['Foo, Atlanta, Georgia', ATLANTA, 'US'],
+    ['Foo, Tbilisi, Georgia', TBILISI, 'GE'],
+    ['Foo, Toronto, ON', TORONTO, 'CA'],
+    ['Foo, Sydney, NSW 2000', SYDNEY, 'AU'],
+    ['Foo, Lima, PE', LIMA, 'PE'],
+    ['Foo, Bogotá, CO', LIMA, 'CO'],
+  ])('%s → %s', (address, point, code) => {
+    expect(countryCodeFromAddress(address, point)).toBe(code);
+  });
+
+  it.each([null, '', 'Bristol', 'Foo, Berlin, EU', 'Foo, Belgrade, YU', 'Foo, Earth', 'Foo, ZZ'])(
+    'is null for %o',
+    (address) => {
+      expect(countryCodeFromAddress(address, LONDON)).toBeNull();
+    },
+  );
+});

@@ -1511,6 +1511,23 @@ export type BoardSetupReviewReason =
   | 'RECENT_CHANGE';
 
 /**
+ * Where a board's setup (layout, size, sets, angle) came from, so a screen can
+ * say how far to trust it. Decided from sync provenance with joins only. See
+ * docs/data/gym-map-snapshot.md.
+ */
+export type BoardSetupSource =
+  /** The Aurora wall crawl read this board: layout, size, sets and angle are confirmed. */
+  | 'AURORA_CRAWL'
+  /** Public board data put a default setup here and nobody has read the real one yet. */
+  | 'DEFAULT'
+  /** A Kilter wall import names this board: layout, size and sets are confirmed. */
+  | 'KILTER_IMPORT'
+  /** The MoonBoard location sync put it here: the layout and angle are unknown. */
+  | 'MOONBOARD_SYNC'
+  /** A person set this board up on Boardsesh: layout and size are theirs, the angle is not confirmed. */
+  | 'OWNER';
+
+/**
  * A home board's share link. A signed-in climber who opens it and chooses Join
  * becomes an approved member of the board; opening it alone grants nothing.
  */
@@ -17444,6 +17461,8 @@ export type UserBoard = {
   setIds: Scalars['String']['output'];
   /** Human-readable set names */
   setNames?: Maybe<Array<Scalars['String']['output']>>;
+  /** Where this board's setup came from. Null when the board can no longer be read. */
+  setupSource?: Maybe<BoardSetupSource>;
   /** Human-readable size description */
   sizeDescription?: Maybe<Scalars['String']['output']>;
   /** Size ID */
@@ -17972,6 +17991,7 @@ export type ResolversTypes = ResolversObject<{
   BoardSetupInput: BoardSetupInput;
   BoardSetupOutcome: BoardSetupOutcome;
   BoardSetupReviewReason: BoardSetupReviewReason;
+  BoardSetupSource: BoardSetupSource;
   BoardShareLink: ResolverTypeWrapper<BoardShareLink>;
   BoardShareLinkPreview: ResolverTypeWrapper<BoardShareLinkPreview>;
   BoardShareLinkRedemption: ResolverTypeWrapper<BoardShareLinkRedemption>;
@@ -28807,6 +28827,7 @@ export type UserBoardResolvers<
   serialNumber?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   setIds?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   setNames?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
+  setupSource?: Resolver<Maybe<ResolversTypes['BoardSetupSource']>, ParentType, ContextType>;
   sizeDescription?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   sizeId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   sizeName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
