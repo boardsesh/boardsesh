@@ -478,6 +478,8 @@
         "pendingMessage_other": "还有 {{count}} 项更改未同步。我们会先尝试上传，其余未同步内容将丢弃。",
         "failedMessage_one": "有 1 项更改无法同步，退出登录会将其删除。如需保留，请取消并先点按重试同步。",
         "failedMessage_other": "有 {{count}} 项更改无法同步，退出登录会将其删除。如需保留，请取消并先点按重试同步。",
+        "compTapsMessage_one": "有 1 次比赛点按还没发送。它会留在这部手机上，用这个账号重新登录后发送。",
+        "compTapsMessage_other": "有 {{count}} 次比赛点按还没发送。它们会留在这部手机上，用这个账号重新登录后发送。",
         "confirm": "退出登录",
         "cancel": "取消",
         "downgradeMessage": "此手机需要先更新应用，才能打开离线数据。如果更新前有其他人在这里登录，手机上尚未同步的完攀记录将丢失。",

@@ -51,6 +51,10 @@ const BOTTOM_ACTION_BAR_ALLOWLIST = new Set([
   // asked for Find my board (and the offline skip, when there is nothing to
   // pick) as large buttons at the bottom instead of the top bar.
   'src/components/onboarding/OnboardingBoardStepView.tsx',
+  // The comp judge pad (#8916): a judge taps Fell or Sent for every go while
+  // watching the wall, dozens of times a category, so both stay under the
+  // thumb. Close and Next climb stay in the top bar.
+  'src/components/comp-console/JudgePadView.tsx',
 ]);
 
 /** Where BottomActionBar is defined: not a use of it. */

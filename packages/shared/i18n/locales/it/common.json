@@ -478,6 +478,8 @@
         "pendingMessage_other": "{{count}} modifiche non sono ancora sincronizzate. Proveremo prima a inviarle; quello che resta verrà scartato.",
         "failedMessage_one": "1 modifica non si è sincronizzata e uscendo viene eliminata. Annulla e tocca Riprova la sincronizzazione prima, se vuoi tenerla.",
         "failedMessage_other": "{{count}} modifiche non si sono sincronizzate e uscendo vengono eliminate. Annulla e tocca Riprova la sincronizzazione prima, se vuoi tenerle.",
+        "compTapsMessage_one": "1 tocco della gara non è ancora stato inviato. Resta su questo telefono e parte quando accedi di nuovo con questo account.",
+        "compTapsMessage_other": "{{count}} tocchi della gara non sono ancora stati inviati. Restano su questo telefono e partono quando accedi di nuovo con questo account.",
         "confirm": "Esci",
         "cancel": "Annulla",
         "downgradeMessage": "Questo telefono aspetta un aggiornamento dell'app prima di poter aprire i tuoi dati offline. Se qualcun altro accede qui prima di quell'aggiornamento, le ripetizioni ancora in attesa di sincronizzazione su questo telefono vanno perse.",

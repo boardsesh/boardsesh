@@ -43,8 +43,10 @@ export type CompScoreOutbox<Base> = {
   getOwner: () => string | null;
   /** False when no account is signed in: a tap needs an owner to be kept. */
   enqueue: (tap: CompTap) => boolean;
-  /** Send now, ending a wait or a block. */
+  /** Send now, ending a wait or a block (the judge pressed Try again). */
   flush: () => void;
+  /** Send now if only a wait holds it back (the phone came online, the app came back). A block stays. */
+  wake: () => void;
   discard: (categoryUuid: string) => void;
   getState: () => CompOutboxState<Base>;
   subscribe: (listener: () => void) => () => void;
@@ -164,6 +166,12 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
     },
     flush() {
       commit(clearWait(state));
+      pump();
+    },
+    wake() {
+      if (state.retryAt !== null) {
+        commit({ ...state, retryAt: null });
+      }
       pump();
     },
     discard(categoryUuid) {

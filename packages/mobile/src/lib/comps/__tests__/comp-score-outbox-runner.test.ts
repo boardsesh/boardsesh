@@ -163,6 +163,20 @@ describe('createCompScoreOutbox', () => {
     expect(sends[1].taps).toHaveLength(2);
   });
 
+  it('wakes from a wait at once but leaves a refused block alone', async () => {
+    const { outbox, sends } = harness();
+    outbox.setOwner('judge-1');
+    outbox.enqueue(tap());
+    sends[0].reject(new Error('network'));
+    await flush();
+    outbox.wake();
+    expect(sends).toHaveLength(2);
+    sends[1].reject(new Error('forbidden'));
+    await flush();
+    outbox.wake();
+    expect(sends).toHaveLength(2);
+  });
+
   it('keeps taps across sign-out and sends them again for the same account', async () => {
     const { outbox, sends, storage } = harness();
     outbox.setOwner('judge-1');
