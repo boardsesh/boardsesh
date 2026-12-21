@@ -14,7 +14,7 @@ Rehearse the history pass and stats comparison on a private writable copy. Use `
 
 ## Live cutover
 
-Keep tick saves, edits and imports running. Only [legacy grade publication](boardsesh-grade.md#keeping-the-published-estimate-independent-during-8719) stops. Dispatch [Climb opinion rollout](../../.github/workflows/climb-opinion-rollout.yml) manually on protected `main`. Enter the full reviewed current SHA and the matching confirmation below. The Production job checks the runtime login, direct endpoint, schema and indexes. The runtime `DATABASE_URL` must match `DATABASE_DIRECT_ENDPOINT`. Never substitute a migrator URL.
+Keep tick saves and edits available throughout. [Legacy grade publication](boardsesh-grade.md#keeping-the-published-estimate-independent-during-8719) stays on hold across the rollout. Imports may briefly queue during worker replacement. Dispatch [Climb opinion rollout](../../.github/workflows/climb-opinion-rollout.yml) manually on protected `main`. Enter the full reviewed current SHA and the matching confirmation below. The Production job checks the runtime login, direct endpoint, schema and indexes. The runtime `DATABASE_URL` must match `DATABASE_DIRECT_ENDPOINT`. Never substitute a migrator URL.
 
 The confirmations attest to checks outside GitHub. The workflow cannot change or inspect the running service modes. Complete each stage before starting the next. Never queue a later stage, overlap a deployment with a stage, or start a second CLI job.
 
@@ -25,6 +25,12 @@ The confirmations attest to checks outside GitHub. The workflow cannot change or
 5. **Roll back reads if needed.** Return every instance to `write`, verify and drain `read` jobs, then dispatch `rollback` with `all-back-in-write`. Leave the hold, votes and withdrawal timestamps in place. The replacement grade model has its own validation and release.
 
 Worker modes require a reviewed inventory change and a verified deployment on both hosts. Wait for the deployment controller to accept the configuration, then use a newer qualifying worker image built on a push to `main`. A same-image poll or manual image build cannot apply the change. Check all four roles, including batch and maintenance. An automatic image recovery retains the new inventory mode. Stop if a host or replica reports a different mode.
+
+### Brief worker downtime
+
+Keep the existing workers running while waiting for builds, approvals and database migrations. A worker stop cannot replace the pre-merge image hold. Once the compatible release is ready, allow a brief stop during the mode change. Let active imports finish where possible. Keep Railway serving ticks. A worker shutdown can take 120 seconds. The batch worker has taken over six minutes to start cold, so avoid an extra full-fleet restart.
+
+Verify the expected digest, opinion mode and `WORKER_PAUSED=false` on every role. Paused workers can report healthy. Check that imports resume and investigate interrupted jobs before advancing. If startup fails, stop the rollout and recover compatible workers in the intended mode. Run both history passes and the stats rebuild with workers online.
 
 ### What can change during the two passes
 
