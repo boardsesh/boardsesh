@@ -880,6 +880,17 @@
       "notFound": "找不到这家岩馆",
       "report": "报告问题"
     },
+    "gymPicks": {
+      "title": "第一次来？",
+      "captionClimber": "由 {{gym}} 团队挑选。",
+      "captionStaff": "只有第一次来这家岩馆的人能看到。",
+      "edit": "编辑",
+      "addCard": "挑选线路清单",
+      "dismissAria": "隐藏“第一次来？”",
+      "hiddenToast": "已隐藏。可在 ⋯ 菜单中恢复。",
+      "restore": "显示“第一次来？”线路清单",
+      "switchedTo": "已切换到 {{board}}"
+    },
     "myGyms": {
       "moreRowTitle": "你运营的岩馆",
       "screenTitle": "你运营的岩馆",

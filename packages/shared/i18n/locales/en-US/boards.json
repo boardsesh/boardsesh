@@ -729,6 +729,17 @@
       "notFound": "We couldn't find that gym",
       "report": "Report a problem"
     },
+    "gymPicks": {
+      "title": "New here?",
+      "captionClimber": "Chosen by the {{gym}} team.",
+      "captionStaff": "Only climbers new to this gym see this.",
+      "edit": "Edit",
+      "addCard": "Pick a list",
+      "dismissAria": "Hide New here?",
+      "hiddenToast": "Hidden. Bring it back from the ⋯ menu.",
+      "restore": "Show New here? lists",
+      "switchedTo": "Switched to {{board}}"
+    },
     "myGyms": {
       "moreRowTitle": "Gyms you run",
       "screenTitle": "Gyms you run",

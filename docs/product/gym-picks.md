@@ -93,4 +93,14 @@ Handled the way the grade comparison collection is:
 
 To let a gym set picks, add its owner's (and editors') `users.id` to the flag's `distinct_id` condition. With the flag off for everyone, gyms keep and show the picks they already have; nobody can change them.
 
-The app has its own kill switch, `gym-picks-kill`, that hides every surface (slice 2b).
+The app has its own kill switch, `gym-picks-kill`, that hides every surface, and reads `gym-picks` itself to decide whether staff get the + card and Edit (see "The app").
+
+## The app
+
+The gym page shows "New here?" under the gym's name, above Start here (slice 2b). Code: `packages/mobile/src/components/gym-page/GymPagePicks.tsx` (the read, who sees what, the taps), `gym-picks-section.ts` (the rule as a pure function), `packages/mobile/src/components/gym-picks/GymPicksShelf.tsx` (the shelf, shared with Climbs), `AddGymPickCard.tsx`, and `packages/mobile/src/lib/gym-picks/` (the tap, the dismissal store, the flags, the editor link). The document is `GET_GYM_PICKS` in `packages/shared/graphql/src/operations/gym-picks.ts`.
+
+- **Cards:** the Discover cards on a horizontal shelf, 160 pt on the gym page (104 pt on Climbs). Each cover draws the list's grade band and its first climb on the pick's own board; the line under the title gives the climb count.
+- **Climbers** see the section only when the read returns picks for them. The caption reads "Chosen by the {gym} team." A ✕ in the header hides the shelf for that gym on every surface (MMKV `boardsesh-gym-picks-dismissed-v1`, key `gymPicksDismissed:{gymUuid}`, through `useGymPicksDismissed`) and says "Hidden. Bring it back from the ⋯ menu." The gym page's ⋯ menu then offers "Show New here? lists" while the gym has picks for them.
+- **Staff** (anyone who can edit the gym) see every pick under "Only climbers new to this gym see this." With the `gym-picks` flag on they get Edit in the header (while there are picks) and a "Pick a list" + card at the end of the shelf; with no picks the shelf is the + card alone. Edit opens the picks editor (`/gyms/picks?gymUuid=…`, or `/boards/gyms/picks` inside the board picker), the + card the same with `&add=1` (`gymPicksHref` in `gym-page-route.ts`). Staff have no ✕. With the flag off, staff see their picks with no + card and no Edit, and nothing when there are none.
+- **A tap** (`useOpenGymPick`, shared by every surface): already on the pick's board, the list opens. On another board, the app binds the pick's board the way a tap on a gym board row does (`useActivateBoard`: write, follow, offer the download), says "Switched to {board}", then opens the list. With no board yet, it binds without the toast. The list opens in Discover; from inside the board picker the picker closes onto it.
+- **Analytics:** one event, `Gym Pick Opened { surface: 'gym_page' | 'climbs', bind: 'same' | 'switched' | 'bound', position }`, sent on the tap. No ids. See `POSTHOG_INVENTORY.md`.
