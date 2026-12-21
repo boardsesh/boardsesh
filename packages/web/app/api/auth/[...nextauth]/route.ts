@@ -24,7 +24,7 @@ import {
   createPasswordCommandAuthRequest,
   unavailablePasswordAuthResponse,
 } from '@/app/lib/auth/password-command-auth.server';
-import { cloudflareVouchedVisitorAddress } from '@/app/lib/auth/trusted-client-ip.server';
+import { cloudflareVouchedVisitorAddress, observeSessionVisitor } from '@/app/lib/auth/trusted-client-ip.server';
 import { browserSessionRouteMode } from '@/app/lib/auth/browser-session-mode.server';
 import { routeBrowserSessionAuth } from '@/app/lib/auth/browser-session-route.server';
 import { withLegacyModeFirstPartyClears } from '@/app/lib/auth/browser-session.server';
@@ -344,6 +344,9 @@ async function routeAuth(request: NextRequest, context: NextAuthRouteContext): P
   // Check both route authorities before a delegate can exchange a code or write a cookie.
   // The stored Facebook identity and an existing session remain readable.
   const { nextauth } = await context.params;
+  if (request.method === 'GET' && nextauth.length === 1 && nextauth[0] === 'session') {
+    observeSessionVisitor(request);
+  }
   let pathname = request.nextUrl.pathname;
   try {
     pathname = decodeURIComponent(pathname);

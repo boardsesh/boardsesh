@@ -8,142 +8,26 @@ import reviewedFirstPasswordRelationShapes from './credential-writer-private-fir
 import reviewedBrowserRenewalRelationShapes from './credential-writer-private-browser-renewal-v1';
 import reviewedSessionSyncRelationShapes from './credential-writer-partner-session-sync';
 import reviewedRegistrationUsersShape from './credential-writer-registration-users';
+import reviewedAccountEmailRelationShapes from './credential-writer-private-account-email-v1';
+import {
+  type CredentialColumnPrivilege,
+  type CredentialPrivilege,
+  type CredentialWriterContract,
+  PRIVATE_REGISTRATION_EMAIL_CREDENTIAL_CAPABILITIES,
+  PRIVATE_ACCOUNT_EMAIL_CREDENTIAL_CAPABILITIES,
+  PRIVATE_WEB_CREDENTIAL_CAPABILITIES,
+  PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES,
+  PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES,
+  PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES,
+  PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES,
+  PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES,
+  PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES,
+  PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES,
+  PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES,
+} from './credential-writer-capabilities';
+export * from './credential-writer-capabilities';
 
 export const CREDENTIAL_WRITER_ROLE = 'boardsesh_identity_writer';
-export type CredentialWriterContract =
-  | 'private-registration-v1'
-  | 'private-web-v1'
-  | 'private-browser-v1'
-  | 'private-provider-v1'
-  | 'private-first-password-v1'
-  | 'private-native-handoff-v1'
-  | 'private-browser-renewal-v1';
-export type CredentialPrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
-export type CredentialColumnPrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'REFERENCES';
-
-/** The three private web commands only. Provisioning is deliberately separate. */
-export const PRIVATE_WEB_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    users: ['SELECT', 'INSERT', 'UPDATE'],
-    accounts: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-    user_credentials: ['SELECT', 'INSERT', 'UPDATE'],
-    user_profiles: ['INSERT'],
-    verificationTokens: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-    mobile_refresh_tokens: ['SELECT', 'UPDATE'],
-    auth_account: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-    auth_session: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-    auth_credential_lineage: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_session_denials: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_email_projection: ['SELECT'],
-    auth_email_reservations: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_email_reservation_members: ['SELECT', 'INSERT'],
-    auth_subject_cutoffs: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_security_mutation_events: ['SELECT', 'INSERT'],
-    auth_password_recovery_state: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_password_recovery_tokens: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_email_verification_state: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_email_verification_tokens: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_web_oauth_intents: ['SELECT', 'INSERT', 'UPDATE'],
-    auth_web_oauth_commands: ['SELECT', 'INSERT'],
-  });
-for (const privileges of Object.values(PRIVATE_WEB_CREDENTIAL_CAPABILITIES)) {
-  Object.freeze(privileges);
-}
-
-/** Browser correlation/intent commands share the credential LOGIN. Expiry
- * maintenance is a separate principal: no browser table DELETE is granted. */
-export const PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    ...PRIVATE_WEB_CREDENTIAL_CAPABILITIES,
-    auth_browser_bindings: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-    auth_browser_intents: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-  });
-
-/** PostgreSQL row locks require UPDATE on at least one column. Keep member
- * identity keys immutable: only its observation timestamp gets that capability. */
-export const PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES: Readonly<
-  Record<string, Readonly<Record<string, readonly CredentialColumnPrivilege[]>>>
-> = Object.freeze({
-  auth_email_reservation_members: Object.freeze({ observed_at: Object.freeze(['UPDATE'] as const) }),
-});
-
-/** Explicit provider security commands may revoke existing partner credentials.
- * They cannot mint grants/tokens, read token contents, or delete connections. */
-export const PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    ...PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES,
-    auth_provider_security_intents: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-    auth_provider_reauthentication_receipts: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-    oauth_verification: Object.freeze(['DELETE'] as const),
-    oauth_grants: Object.freeze(['DELETE'] as const),
-    oauth_access_token: Object.freeze(['DELETE'] as const),
-    oauth_refresh_token: Object.freeze(['DELETE'] as const),
-    oauth_consent: Object.freeze(['DELETE'] as const),
-    oauth_refresh_ancestors: Object.freeze(['DELETE'] as const),
-    oauth_consent_interactions: Object.freeze(['DELETE'] as const),
-    oauth_session: Object.freeze(['DELETE'] as const),
-  });
-const selectOnly = Object.freeze(['SELECT'] as const);
-const updateOnly = Object.freeze(['UPDATE'] as const);
-const selectAndUpdate = Object.freeze(['SELECT', 'UPDATE'] as const);
-export const PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES: Readonly<
-  Record<string, Readonly<Record<string, readonly CredentialColumnPrivilege[]>>>
-> = Object.freeze({
-  ...PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES,
-  oauth_connections: Object.freeze({
-    id: selectOnly,
-    user_id: selectOnly,
-    generation: selectAndUpdate,
-    revoked_at: selectAndUpdate,
-    revocation_reason: selectAndUpdate,
-    updated_at: updateOnly,
-  }),
-  oauth_verification: Object.freeze({ identifier: selectOnly }),
-  oauth_grants: Object.freeze({ authorization_code_id: selectOnly, connection_id: selectOnly }),
-  oauth_access_token: Object.freeze({ user_id: selectOnly }),
-  oauth_refresh_token: Object.freeze({ user_id: selectOnly }),
-  oauth_consent: Object.freeze({ user_id: selectOnly }),
-  oauth_refresh_ancestors: Object.freeze({ user_id: selectOnly }),
-  oauth_consent_interactions: Object.freeze({ user_id: selectOnly }),
-  oauth_session: Object.freeze({ user_id: selectOnly }),
-});
-
-/** UID-bound first-password confirmation adds one hash-only receipt relation.
- * Expiry scrubbing uses its reviewed UPDATE; deletion and other maintenance
- * remain outside this credential principal. */
-export const PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    ...PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES,
-    auth_first_password_challenges: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-  });
-
-/** Native browser handoff adds native credential creation explicitly. Old
- * contracts continue to refuse this grant; no native DELETE is permitted. */
-export const PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    ...PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES,
-    mobile_refresh_tokens: Object.freeze(['SELECT', 'INSERT', 'UPDATE'] as const),
-  });
-
-/** Renewal records cannot be deleted or have their frozen identity/evidence
- * rewritten. Only completion fields receive column-level UPDATE permission. */
-export const PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES: Readonly<Record<string, readonly CredentialPrivilege[]>> =
-  Object.freeze({
-    ...PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES,
-    auth_browser_renewals: Object.freeze(['SELECT', 'INSERT'] as const),
-  });
-export const PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES: Readonly<
-  Record<string, Readonly<Record<string, readonly CredentialColumnPrivilege[]>>>
-> = Object.freeze({
-  ...PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES,
-  auth_browser_renewals: Object.freeze({
-    candidate_hash: updateOnly,
-    result_version: updateOnly,
-    completed_at: updateOnly,
-    acknowledge_until: updateOnly,
-  }),
-});
-
 // All profiles review the existing password-trigger closure. The provider
 // profile and its explicit supersets permit the pinned invoker and narrow grants.
 const partnerRevocationRelations = [
@@ -194,6 +78,8 @@ export async function qualifyCredentialWriter(
     requested.expectedRole !== CREDENTIAL_WRITER_ROLE ||
     ![
       'private-registration-v1',
+      'private-registration-email-v1',
+      'private-account-email-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -205,15 +91,23 @@ export async function qualifyCredentialWriter(
   ) {
     refuse('CREDENTIAL_WRITER_CONTRACT_REQUIRED');
   }
-  const browserRenewal = requested.contract === 'private-browser-renewal-v1';
+  const accountEmail = requested.contract === 'private-account-email-v1';
+  const registrationEmail = requested.contract === 'private-registration-email-v1';
+  const browserRenewal = requested.contract === 'private-browser-renewal-v1' || accountEmail;
   const nativeHandoff = requested.contract === 'private-native-handoff-v1' || browserRenewal;
   const firstPassword = requested.contract === 'private-first-password-v1' || nativeHandoff;
   const directPartnerRevocation = requested.contract === 'private-provider-v1' || firstPassword;
-  const registration = requested.contract === 'private-registration-v1';
+  const registration = requested.contract === 'private-registration-v1' || registrationEmail;
   // Current trigger closure can be qualified without granting the LOGIN direct
   // partner revocation. Historical web/browser profiles retain their snapshots.
   const currentClosure = directPartnerRevocation || registration;
   const resolveCapabilities = () => {
+    if (accountEmail) {
+      return PRIVATE_ACCOUNT_EMAIL_CREDENTIAL_CAPABILITIES;
+    }
+    if (registrationEmail) {
+      return PRIVATE_REGISTRATION_EMAIL_CREDENTIAL_CAPABILITIES;
+    }
     if (browserRenewal) {
       return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
     }
@@ -291,6 +185,7 @@ export async function qualifyCredentialWriter(
         ...reviewedSessionSyncRelationShapes,
         ...(firstPassword ? reviewedFirstPasswordRelationShapes : []),
         ...(browserRenewal ? reviewedBrowserRenewalRelationShapes : []),
+        ...(accountEmail || registrationEmail ? reviewedAccountEmailRelationShapes : []),
       ].sort((left, right) => left.name.localeCompare(right.name));
     }
     if (requested.contract === 'private-browser-v1') {

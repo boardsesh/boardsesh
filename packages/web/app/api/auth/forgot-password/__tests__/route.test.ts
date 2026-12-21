@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
+const mockSession = vi.fn();
+vi.mock('@/app/lib/auth/admitted-session.server', () => ({
+  getAdmittedServerSession: () => mockSession(),
+}));
 
 const mockCheckRateLimit = vi.fn();
 const mockGetClientIp = vi.fn();
@@ -36,8 +40,13 @@ const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
 const mockValues = vi.fn().mockResolvedValue(undefined);
 const mockTxDelete = vi.fn(() => ({ where: mockDeleteWhere }));
 const mockTxInsert = vi.fn(() => ({ values: mockValues }));
+const mockIdentities = vi.fn();
 const mockTransaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
-  return await fn({ delete: mockTxDelete, insert: mockTxInsert });
+  return await fn({
+    select: () => ({ from: () => ({ where: () => ({ limit: mockIdentities }) }) }),
+    delete: mockTxDelete,
+    insert: mockTxInsert,
+  });
 });
 
 vi.mock('@/app/lib/db/db', () => ({
@@ -48,6 +57,7 @@ vi.mock('@/app/lib/db/db', () => ({
 
 vi.mock('@/app/lib/db/schema', () => ({
   verificationTokens: { identifier: 'verificationTokens.identifier' },
+  accounts: { userId: 'accounts.userId', provider: 'accounts.provider' },
 }));
 
 import type { StoredAccount } from '@/app/test-utils/account-email-lookup';
@@ -79,6 +89,76 @@ describe('POST /api/auth/forgot-password', () => {
     lookup.stored = [];
     mockGetClientIp.mockReturnValue('127.0.0.1');
     mockCheckRateLimit.mockReturnValue({ limited: false, retryAfterSeconds: 0 });
+  });
+
+  describe('first password for a signed-in provider account', () => {
+    const setup = { email: 'test@example.com', firstPassword: true };
+    const headers = { 'X-Boardsesh-Expected-Viewer': 'user-1:session-1' };
+    beforeEach(() => {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+      vi.stubEnv('BASE_URL', 'https://www.boardsesh.com');
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+      mockSession.mockResolvedValue({ user: { id: 'user-1' }, authSessionId: 'session-1' });
+      mockIdentities.mockResolvedValue([{ provider: 'apple' }]);
+      lookup.stored = [{ id: 'user-1', email: 'Test@example.com', passwordHash: null }];
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('sends a reset link to the stored inbox with the configured origin, leaving the password unset', async () => {
+      const response = await POST(createRequest(setup, 'https://untrusted.test', headers));
+      expect(response.status).toBe(200);
+      expect(mockSendPasswordResetEmail).toHaveBeenCalledExactlyOnceWith(
+        'Test@example.com',
+        expect.any(String),
+        'https://www.boardsesh.com',
+      );
+      const token = mockSendPasswordResetEmail.mock.calls[0][1];
+      expect(mockValues).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          identifier: 'password-reset:Test@example.com',
+          token: `sha256:${token}`,
+        }),
+      );
+      expect(await response.text()).not.toContain(token);
+    });
+
+    it('does not widen anonymous password recovery to passwordless accounts', async () => {
+      const response = await POST(createRequest({ email: setup.email }));
+      expect(response.status).toBe(200);
+      expect(mockSession).not.toHaveBeenCalled();
+      expect(mockValues).not.toHaveBeenCalled();
+      expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('requires the expected viewer and the owning session', async () => {
+      expect((await POST(createRequest(setup))).status).toBe(409);
+      mockSession.mockResolvedValueOnce(null);
+      expect((await POST(createRequest(setup))).status).toBe(401);
+      lookup.stored = [{ id: 'other', email: setup.email, passwordHash: null }];
+      expect((await POST(createRequest(setup, undefined, headers))).status).toBe(409);
+      expect(mockValues).not.toHaveBeenCalled();
+      expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('refuses absent provider identity, stale email or an existing password', async () => {
+      mockIdentities.mockResolvedValueOnce([]);
+      expect((await POST(createRequest(setup, undefined, headers))).status).toBe(409);
+      vi.mocked(lockAccountEmailSnapshot).mockResolvedValueOnce(false);
+      expect((await POST(createRequest(setup, undefined, headers))).status).toBe(409);
+      lookup.stored = [passwordAccount];
+      expect((await POST(createRequest(setup, undefined, headers))).status).toBe(409);
+      expect(mockValues).not.toHaveBeenCalled();
+      expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('cannot use the legacy fallback for a staged credential store', async () => {
+      vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
+      expect((await POST(createRequest(setup, undefined, headers))).status).toBe(503);
+      expect(mockTransaction).not.toHaveBeenCalled();
+      expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+    });
   });
 
   it('does not issue or mail a link after the account address changed', async () => {

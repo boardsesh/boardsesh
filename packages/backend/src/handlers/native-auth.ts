@@ -1,3 +1,6 @@
+import { isNativeAuthInfrastructureFailure } from './native-auth-errors';
+import { checkPasswordEmail, UnverifiedAccountEmail, verificationRequired } from '../auth/account-email/native';
+import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
 import {
   captureRegistrationContext,
   insertPreEnforcementPasswordIdentity,
@@ -24,14 +27,13 @@ import {
 } from '../auth/authority/native-revocation-configuration';
 import { legacyBridgeMode } from '../auth/authority/bridge';
 import { readAuthTimeClaim } from '@boardsesh/auth-protocol/auth-time';
-import { cleanupNativeRefreshRows } from '../auth/authority/native-refresh-retention';
 import { bindNativeRefreshSession } from '../auth/authority/native-session';
 import { revokeNativeCredentials } from '../auth/authority/native-revocation';
 import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import { parseAccountCreationReceipt, type AccountCreationReceipt } from '@boardsesh/analytics';
-import { eq, and, isNull, DrizzleQueryError, sql } from 'drizzle-orm';
+import { eq, and, isNull, sql } from 'drizzle-orm';
 import type { DbInstance } from '@boardsesh/db/client';
 import { mobileRefreshTokens, authSessionDenials } from '@boardsesh/db/schema/auth';
 import { db } from '../db/client';
@@ -546,7 +548,12 @@ type NativeCredentialOrigin =
    * null for a transfer token or watch code, which carry a sign-in made elsewhere.
    * `passwordProof` is what bcrypt checked, compared again under the user lock.
    */
-  | { readonly kind: 'sign-in'; readonly authenticatedAt: Date | null; readonly passwordProof?: PasswordProof }
+  | {
+      readonly kind: 'sign-in';
+      readonly authenticatedAt: Date | null;
+      readonly passwordProof?: PasswordProof;
+      readonly email?: string;
+    }
   /** The refresh row this request consumed, under the same user lock. */
   | { readonly kind: 'refresh'; readonly parent: RefreshStamps }
   /** A legacy UID-only pending code is valid only before staged authority/cutoffs exist. */
@@ -666,6 +673,9 @@ async function generateTokenPair(
       }
     }
     generations = await requireHumanSubjectForIssuance(transaction, userId, passwordProof);
+    if (origin.kind === 'sign-in' && passwordProof) {
+      await checkPasswordEmail(transaction, userId, origin.email);
+    }
   }
   if (origin.kind === 'legacy-pairing' && !legacyPairingStateAllowed(generations)) {
     throw new AuthSubjectDeniedError();
@@ -1015,6 +1025,7 @@ export async function handleNativeAuthCredentials(req: IncomingMessage, res: Ser
     // account's under the user lock: a check that passed just before a reset
     // must not mint a credential after it (BA-04 section 4).
     const tokenPair = await issueTokenPair(authenticatedUserId, {
+      email,
       kind: 'sign-in',
       authenticatedAt: new Date(),
       passwordProof: {
@@ -1027,6 +1038,9 @@ export async function handleNativeAuthCredentials(req: IncomingMessage, res: Ser
     const accountCreation = accountCreationReceipt(authenticatedUserId, false, 'email', authenticatedUser.createdAt);
     sendJson(res, 200, await withNativeDeviceToken({ ...tokenPair, ...(accountCreation ? { accountCreation } : {}) }));
   } catch (error) {
+    if (error instanceof UnverifiedAccountEmail) {
+      return verificationRequired(res, db, email, req.headers['accept-language'], error.userId);
+    }
     if (error instanceof PasswordProofStaleError) {
       sendJson(res, 401, { error: INVALID_CREDENTIALS_ERROR });
       return;
@@ -1044,23 +1058,8 @@ export async function handleNativeAuthCredentials(req: IncomingMessage, res: Ser
 // ---------------------------------------------------------------------------
 // POST /auth/native/register — create a Boardsesh account from the mobile app
 //
-// Mirrors the web register route (packages/web/app/api/auth/register/route.ts):
-// it creates the same users + userCredentials + userProfiles rows. The
-// difference is that on success we mint a mobile JWT pair and return it, so the
-// app logs the user straight in (no web browser, no email round-trip) — the same
-// auto-login behaviour the native OAuth and credentials handlers already have.
-//
-// Email verification: this adapter does not deliver verification email, and
-// handleNativeAuthCredentials never checks emailVerified, so the new user is
-// auto-logged-in on the device regardless. We still honour
-// EMAIL_VERIFICATION_ENABLED for the stored emailVerified value, mirroring the
-// web register route: when the flag is on, accounts are created UNVERIFIED
-// (emailVerified: null) so this native path can't mint verified accounts for
-// arbitrary emails and thereby bypass web's verification gate
-// (auth-options.ts blocks unverified credentials login when the flag is on).
-// When the flag is off (the default), accounts are created verified.
-// ---------------------------------------------------------------------------
-
+// Required verification commits the account without issuing session credentials.
+// A delivery error leaves resend available and never grants access.
 export async function handleNativeAuthRegister(
   req: IncomingMessage,
   res: ServerResponse,
@@ -1117,7 +1116,13 @@ export async function handleNativeAuthRegister(
     return;
   }
   if (configuration.mode === 'reserved-staging') {
-    await handleReservedNativeRegistration(res, database, configuration.authority, validation.registration);
+    await handleReservedNativeRegistration(
+      res,
+      database,
+      configuration.authority,
+      validation.registration,
+      req.headers['accept-language'],
+    );
     return;
   }
 
@@ -1132,7 +1137,7 @@ export async function handleNativeAuthRegister(
     });
     const prepared = await prepareCurrentStorePasswordRegistration(database, validation.registration);
     // Mirror web: unverified when the verification gate is on, verified otherwise.
-    const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
+    const emailVerificationEnabled = accountEmailRequired() || process.env.EMAIL_VERIFICATION_ENABLED === 'true';
 
     const origin = signedInNow();
     const result = await database.transaction(async (tx) => {
@@ -1148,6 +1153,10 @@ export async function handleNativeAuthRegister(
         return inserted;
       }
       const { identity } = inserted;
+      if (accountEmailRequired()) {
+        await revalidateRegistrationContext(tx, context);
+        return { outcome: 'verify' as const, userId: identity.userId };
+      }
       if (emailVerificationEnabled) {
         const receipt = await issuePreEnforcementVerification(tx, context, identity.userId);
         if (!receipt) {
@@ -1172,6 +1181,15 @@ export async function handleNativeAuthRegister(
       });
       return;
     }
+    if (result.outcome === 'verify') {
+      return verificationRequired(
+        res,
+        database,
+        validation.registration.email,
+        req.headers['accept-language'],
+        result.userId,
+      );
+    }
     logger.info('[NativeAuth] Registration successful');
     sendJson(res, 201, await withNativeDeviceToken({ ...result.tokenPair, accountCreation: result.accountCreation }));
   } catch (error) {
@@ -1190,35 +1208,12 @@ export async function handleNativeAuthRegister(
   }
 }
 
-const nativeAuthDriverCodes = new Set([
-  'CONNECT_TIMEOUT',
-  'CONNECTION_CLOSED',
-  'CONNECTION_ENDED',
-  'CONNECTION_DESTROYED',
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ETIMEDOUT',
-  'EPIPE',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-]);
-
-function isNativeAuthInfrastructureFailure(error: unknown): boolean {
-  const code = getPostgresErrorCode(error);
-  return (
-    error instanceof CurrentStoreFoundationError ||
-    error instanceof DrizzleQueryError ||
-    (code !== undefined && (/^[0-9A-Z]{5}$/.test(code) || nativeAuthDriverCodes.has(code)))
-  );
-}
-
 async function handleReservedNativeRegistration(
   response: ServerResponse,
   database: DbInstance,
   authorityInput: WebPasswordAuthority,
   registration: Parameters<typeof prepareCurrentStorePasswordRegistration>[1],
+  language?: string,
 ) {
   const configuredAuthority = { ...authorityInput };
   const capturedRegistration = { ...registration };
@@ -1248,6 +1243,10 @@ async function handleReservedNativeRegistration(
         return inserted;
       }
       const { identity } = inserted;
+      if (accountEmailRequired()) {
+        await revalidateIdentityAuthority(transaction, receipt);
+        return { outcome: 'verify' as const, userId: identity.userId };
+      }
       // This remains the installed native issuer, bound to the identity's tx.
       const tokenPair = await generateTokenPair(identity.userId, transaction, origin);
       await revalidateIdentityAuthority(transaction, receipt);
@@ -1262,6 +1261,9 @@ async function handleReservedNativeRegistration(
         error: 'An account with this email already exists. Please sign in with your existing account.',
       });
       return;
+    }
+    if (result.outcome === 'verify') {
+      return verificationRequired(response, database, capturedRegistration.email, language, result.userId);
     }
     logger.info('[NativeAuth] Reserved registration successful', { category: 'created' });
     sendJson(
@@ -2230,68 +2232,11 @@ export async function handleWatchPair(req: IncomingMessage, res: ServerResponse)
   }
 }
 
-// ---------------------------------------------------------------------------
-// Periodic cleanup of expired / revoked refresh tokens
-// ---------------------------------------------------------------------------
-
-/** How often to run the cleanup (every 6 hours). */
-const REFRESH_TOKEN_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-/** Revoked tokens older than this are deleted (7 days). */
-const REVOKED_TOKEN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
-
-let refreshTokenCleanupHandle: ReturnType<typeof setInterval> | null = null;
-
-async function runRefreshTokenCleanup(): Promise<void> {
-  try {
-    const removedCount = await cleanupNativeRefreshRows(db);
-    if (removedCount > 0) {
-      logger.info(`[NativeAuth Cleanup] Removed ${String(removedCount)} expired/revoked refresh token(s)`);
-    }
-  } catch {
-    logger.error('[NativeAuth Cleanup] Failed to remove expired refresh tokens', { code: 'REFRESH_CLEANUP_FAILED' });
-  }
-}
-
-/** Start the periodic refresh token cleanup loop. */
-export function startRefreshTokenCleanup(): void {
-  if (refreshTokenCleanupHandle !== null) {
-    return;
-  }
-  logger.info(
-    `[NativeAuth Cleanup] Started (interval=${String(REFRESH_TOKEN_CLEANUP_INTERVAL_MS)}ms, ` +
-      `revokedRetention=${String(REVOKED_TOKEN_RETENTION_MS / (24 * 60 * 60 * 1000))}d)`,
-  );
-
-  // Run once shortly after startup, then on the regular interval.
-  const initialDelay = setTimeout(() => {
-    runRefreshTokenCleanup().catch(() => {
-      logger.error('[NativeAuth Cleanup] Initial tick failed', { code: 'REFRESH_CLEANUP_INITIAL_FAILED' });
-    });
-  }, 60 * 1000);
-  if (typeof initialDelay.unref === 'function') {
-    initialDelay.unref();
-  }
-
-  refreshTokenCleanupHandle = setInterval(() => {
-    runRefreshTokenCleanup().catch(() => {
-      logger.error('[NativeAuth Cleanup] Tick failed', { code: 'REFRESH_CLEANUP_TICK_FAILED' });
-    });
-  }, REFRESH_TOKEN_CLEANUP_INTERVAL_MS);
-
-  if (typeof refreshTokenCleanupHandle.unref === 'function') {
-    refreshTokenCleanupHandle.unref();
-  }
-}
-
-export function stopRefreshTokenCleanup(): void {
-  if (refreshTokenCleanupHandle === null) {
-    return;
-  }
-  clearInterval(refreshTokenCleanupHandle);
-  refreshTokenCleanupHandle = null;
-  logger.info('[NativeAuth Cleanup] Stopped');
-}
+export {
+  startRefreshTokenCleanup,
+  stopRefreshTokenCleanup,
+  __runRefreshTokenCleanupForTests,
+} from './native-auth-cleanup';
 
 // ---------------------------------------------------------------------------
 // Test-only utilities
@@ -2336,9 +2281,4 @@ export function __fillInvalidRefreshRateLimitMapForTests(count: number): void {
   for (let index = 0; index < count; index++) {
     invalidRefreshRateLimitMap.set(`refresh:invalid-test-${String(index)}`, { count: 1, resetAt: futureReset });
   }
-}
-
-/** Run the refresh token cleanup tick directly. Test-only. */
-export async function __runRefreshTokenCleanupForTests(): Promise<void> {
-  await runRefreshTokenCleanup();
 }

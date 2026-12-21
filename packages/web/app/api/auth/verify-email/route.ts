@@ -1,14 +1,19 @@
 import { type NextRequest } from 'next/server';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, gt } from 'drizzle-orm';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import {
   emailVerificationTokenSchema,
   isReservedAuthRecordIdentifier,
   isVersionedEmailVerificationToken,
 } from '@boardsesh/auth-protocol';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailProofsEnabled,
+  recordAccountEmailProof,
+  lockAccountEmailSnapshot,
+  findAccountsByEmail,
+} from '@boardsesh/db/queries/account-email';
 import { webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import {
   emailVerificationRedirect,
@@ -116,13 +121,35 @@ export async function GET(request: NextRequest) {
 
   // Update user and delete token atomically. Only the one account this link
   // names, never every row that stores the same text.
-  await db.transaction(async (tx) => {
+  const applied = await db.transaction(async (tx) => {
+    // The password comparison or token lookup can race a completed address change.
+    if (!(await lockAccountEmailSnapshot(tx, account))) {
+      return false;
+    }
+    const [consumed] = await tx
+      .delete(schema.verificationTokens)
+      .where(
+        and(
+          eq(schema.verificationTokens.identifier, email),
+          eq(schema.verificationTokens.token, token),
+          gt(schema.verificationTokens.expires, new Date()),
+        ),
+      )
+      .returning({ expires: schema.verificationTokens.expires });
+    if (!consumed) {
+      return false;
+    }
+    if (accountEmailProofsEnabled()) {
+      await recordAccountEmailProof(tx, account.id, account.email, 'confirmation');
+    }
+
     await tx.update(schema.users).set({ emailVerified: new Date() }).where(eq(schema.users.id, account.id));
 
-    await tx
-      .delete(schema.verificationTokens)
-      .where(and(eq(schema.verificationTokens.identifier, email), eq(schema.verificationTokens.token, token)));
+    return true;
   });
+  if (applied === false) {
+    return emailVerificationRedirect(request, '/auth/verify-request?error=InvalidToken');
+  }
 
   // Redirect to login with success message
   return emailVerificationRedirect(request, '/auth/login?verified=true');

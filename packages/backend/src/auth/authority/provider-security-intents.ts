@@ -71,9 +71,9 @@ export async function readProviderSecurityMethods(
   const runtime = captureProviderSecurityRuntime(runtimeInput);
   const actor = captureProviderActor(input, runtime.legacySecret);
   return withProviderSecurityAuthority(database, runtime, async (transaction, authority) => {
-    const { session } = await admitProviderActorInTransaction(transaction, authority, actor);
+    const { session, passwordBlocked } = await admitProviderActorInTransaction(transaction, authority, actor);
     const identity = bindIdentityAuthority(transaction, authority);
-    const password = await identity.readPassword(session.userId);
+    const password = passwordBlocked ? null : await identity.readPassword(session.userId);
     const providers = await identity.listProviders(session.userId);
     const passwordUsable = isUsableProviderPassword(password, session.userId, session.generation);
     const usable = providers.filter((provider) =>

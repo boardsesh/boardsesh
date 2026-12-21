@@ -168,6 +168,7 @@ const SETTINGS_PAGES = [
   'storage',
   'privacy-access',
   'edit',
+  'change-email',
   'export',
   'watch-pair',
   'connected-app',
