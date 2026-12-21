@@ -289,6 +289,8 @@ jobs:
               - 'scripts/lib/patch-expo-web-pwa-manifest.mjs'
               - 'Dockerfile.web'
               - 'Dockerfile.backend'
+              - 'Dockerfile.worker'
+              - 'scripts/__tests__/dockerfile-worker.test.ts'
               - 'packages/web/app/api/health/build-release.ts'
               - 'packages/backend/src/build-release.ts'
               - 'scripts/__tests__/docker-build-release-stamp.test.ts'
@@ -506,6 +508,12 @@ jobs:
               - 'scripts/__tests__/ci-location-sync-workflow.test.ts'
               - 'scripts/__tests__/pg18-artifact-drift.test.ts'
             dbMigrations:
+              - 'packages/db/src/queries/climb-opinions/**'
+              - 'packages/db/src/queries/climb-opinion-rollout.ts'
+              - 'packages/db/src/queries/climb-stats/opinion-*.ts'
+              - 'packages/db/src/queries/__tests__/climb-opinion-rollout.test.ts'
+              - 'packages/db/src/queries/climbs/__tests__/opinion-filters.test.ts'
+              - 'packages/db/src/queries/climb-stats/__tests__/*opinion*.test.ts'
               - 'packages/db/drizzle/**'
               - 'packages/db/src/schema/**'
               - 'packages/db/src/user-reference-catalog.ts'
@@ -650,6 +658,10 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install dependencies
         run: vp install --frozen-lockfile
+      # The type-aware lint pass covers the isolated Devvit workspace too.
+      - name: Install Reddit lint dependencies
+        working-directory: integrations/kilter-links
+        run: vp install --frozen-lockfile --ignore-scripts
       - name: Install Expo web lint dependencies
         # Unconditional: the lint step below lints the WHOLE repo, so
         # packages/mobile/src/web-shims/bottom-sheet.tsx is always in scope and
@@ -1028,6 +1040,7 @@ jobs:
           vp test run --project deploy-app-subdomain --project deploy-docs-subdomain
           vp test run --project scripts \
             scripts/__tests__/dockerfile-web-no-expo-export.test.ts \
+            scripts/__tests__/dockerfile-worker.test.ts \
             scripts/__tests__/build-expo-web-export.test.ts \
             scripts/__tests__/docker-build-release-stamp.test.ts
           vp test run --project scripts \
@@ -1348,6 +1361,10 @@ jobs:
           MIGRATION_REPLAY_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
         run: >-
           vp exec tsx --test
+          src/queries/climb-opinions/__tests__/*.test.ts
+          src/queries/climb-stats/__tests__/opinion-rebuild.test.ts
+          src/queries/__tests__/climb-opinion-rollout.test.ts
+          src/queries/climbs/__tests__/opinion-filters.test.ts
           scripts/moonboard-reconciliation-report.test.ts
           scripts/report-moonboard-reconciliation.test.ts
           scripts/moonboard-reconciliation-report.integration.test.ts

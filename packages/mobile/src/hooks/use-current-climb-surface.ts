@@ -15,7 +15,6 @@ export function useCurrentClimbSurface() {
   const { nativeTabBar, nativeAccessory } = useTabChrome();
   const phoneSplit = usePhoneSplit();
   const { sidebarShell, home } = resolveCurrentClimbSurface({
-    isTablet,
     widthClass,
     windowWidth,
     nativeTabBar,

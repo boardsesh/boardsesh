@@ -21,8 +21,8 @@ import {
 } from '../../db/queries/board-download-status';
 import { getClimbStatsHistoryLocal } from '../../db/queries/get-climb-stats-history-local';
 import { getHttpClient } from './client';
-import { createAbortError } from './request-timeout';
-import { isGraphqlRequestTimeoutError } from './request-timeout';
+import { createAbortError, isGraphqlRequestTimeoutError } from './request-timeout';
+import { normalizeClimbListGrades } from './climb-list-grades';
 import { isBackendUnavailableError } from '../connectivity/backend-unavailable-error';
 import {
   isNetworkError,
@@ -672,7 +672,7 @@ export async function offlineAwareRequest<TResponse>(
     if (operation && !localAllowed()) {
       throw createAbortError('Privacy changed during climb request');
     }
-    return response;
+    return normalizeClimbListGrades(document, sentVariables, response);
   } catch (networkError) {
     assertNotCancelled();
     if (

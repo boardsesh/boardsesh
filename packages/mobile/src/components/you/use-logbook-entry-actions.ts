@@ -11,6 +11,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useLogbookDeleteActions, usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
 import type { BottomSheet } from '../sheet-presentation';
+import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
 import type { LogbookGroupUnit } from './logbook-list-rows';
 
 type EntryGestureMethod = 'swipe' | 'a11y';
@@ -82,7 +83,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
   );
 
   // Swipe right-to-left (or the a11y action) → delete this tick, owner-only and
-  // confirm-guarded: DELETE_TICK is a real server-side delete synced to Aurora,
+  // confirm-guarded: DELETE_TICK permanently removes the Boardsesh entry,
   // so a one-gesture commit is banned. The uuid is captured BEFORE the await —
   // the dialog blocks touches, not data, and FlashList can recycle the source
   // row onto a different ascent while it's up. The optimistic removal from the
@@ -99,27 +100,11 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
   // Delete all: confirm dialog, then DELETE_TICK per entry. Callers own the
   // single-flight flag transitions into this function; it owns them out.
   const startGuardedDelete = useCallback(
-    (targetUuids: readonly string[], method: EntryGestureMethod, viaChooser = false) => {
+    (entries: readonly AscentFeedItem[], method: EntryGestureMethod, viaChooser = false) => {
       const originScope = getDeleteScope();
-      const count = targetUuids.length;
+      const targetUuids = entries.map((entry) => entry.uuid);
       const runGuardedDelete = async () => {
-        const confirmed = await confirmDialog(
-          count > 1
-            ? {
-                title: t('mobile.logbook.deleteAllTitle', { count }),
-                message: t('mobile.logbook.deleteAllConfirm', { count }),
-                confirmLabel: t('mobile.logbook.deleteAll'),
-                cancelLabel: t('mobile.cancel'),
-                destructive: true,
-              }
-            : {
-                title: t('mobile.logbook.deleteTitle'),
-                message: t('mobile.logbook.deleteConfirm'),
-                confirmLabel: t('mobile.logbook.delete'),
-                cancelLabel: t('mobile.cancel'),
-                destructive: true,
-              },
-        );
+        const confirmed = await confirmDialog(logbookDeleteConfirmation(t, entries));
         deleteFlowActiveRef.current = false;
         if (!confirmed) {
           return;
@@ -168,7 +153,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
         return;
       }
       deleteFlowActiveRef.current = true;
-      startGuardedDelete([ascent.uuid], method);
+      startGuardedDelete([ascent], method);
     },
     [startGuardedDelete],
   );
@@ -194,7 +179,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
         return;
       }
       deleteFlowActiveRef.current = true;
-      startGuardedDelete([entry.uuid], active.method, true);
+      startGuardedDelete([entry], active.method, true);
     },
     [chooser, openEditSheet, startGuardedDelete],
   );
@@ -209,11 +194,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
       return;
     }
     deleteFlowActiveRef.current = true;
-    startGuardedDelete(
-      visibleChooserEntries.map((chooserEntry) => chooserEntry.uuid),
-      chooser.method,
-      true,
-    );
+    startGuardedDelete(visibleChooserEntries, chooser.method, true);
   }, [chooser, visibleChooserEntries, startGuardedDelete]);
 
   // Long press → open the climb actions sheet. For the owner it carries an

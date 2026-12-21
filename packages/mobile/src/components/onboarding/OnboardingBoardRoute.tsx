@@ -12,9 +12,7 @@ import { useOfflineDownloadsEnabled } from '../../providers/feature-flags-provid
 import { useConfirmBoardDownload } from '../../offline/use-confirm-board-download';
 import { useDownloadedScopeKeys } from '../../offline/use-downloaded-scope-keys';
 import { useBoardOfflineState } from '../board-discovery/use-board-offline-state';
-import { trackNudgeAccepted, trackNudgeDismissed, trackNudgeShown } from '../../lib/offline-nudges/nudge-analytics';
-import type { NudgeEventContext } from '../../lib/offline-nudges/nudge-analytics';
-import { offlineBoardKeyForBoard } from '../../settings';
+import { offerBoardDownload } from '../../lib/offline-nudges/offer-board-download';
 import { reportError } from '../../lib/error-reporting';
 import type { ListRowKey } from '../../lib/logbook-import/logbook-import-model';
 
@@ -60,17 +58,6 @@ export function OnboardingBoardRoute({
   const { data: downloadedScopeKeys } = useDownloadedScopeKeys();
   const boardOfflineState = useBoardOfflineState();
 
-  const nudgeContextFor = useCallback(
-    (board: UserBoard, surface: NudgeEventContext['surface']): NudgeEventContext => ({
-      surface,
-      boardType: board.boardType,
-      layoutId: board.layoutId,
-      scopeKey: offlineBoardKeyForBoard(board),
-      downloadedBoardCount: (downloadedScopeKeys ?? []).length,
-    }),
-    [downloadedScopeKeys],
-  );
-
   /**
    * The download offer, run after the board is bound and before we leave.
    *
@@ -92,16 +79,9 @@ export function OnboardingBoardRoute({
         return;
       }
 
-      const context = nudgeContextFor(board, 'onboarding');
-      trackNudgeShown(context);
-      const confirmed = await confirmAndDownload(board, { trigger: 'onboarding', source: 'onboarding' });
-      if (confirmed) {
-        trackNudgeAccepted(context, 'download');
-      } else {
-        trackNudgeDismissed(context, 'once');
-      }
+      await offerBoardDownload('onboarding', board, downloadedScopeKeys?.length ?? 0, confirmAndDownload);
     },
-    [offlineDownloadsEnabled, isOffline, boardOfflineState, nudgeContextFor, confirmAndDownload],
+    [offlineDownloadsEnabled, isOffline, boardOfflineState, downloadedScopeKeys, confirmAndDownload],
   );
 
   // `dismissTo`, like the picker and the link step: onboarding is a full-screen

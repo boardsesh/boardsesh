@@ -1537,11 +1537,13 @@ hardware identifier is introduced.
 
 The snapshot-only transfer classifier recognizes the observed localized iOS
 decode and Android connection signatures, without changing mutation replay
-classification. Retryability and expected severity are separate: HTTP 416 gets
-`reason: http-range`, bounded transport retries, and `expected: false`; observed
-decode/connection interruptions retain expected treatment. Missing artifact files
-are distinguished without inferring the cause of cache loss. Watermark refusal,
-the separate lock budget, and fallback paging remain in force.
+classification. HTTP 416 gets `reason: http-range` and `expected: false` on
+both platforms. Expo Android can wrap `HTTP 416` twice as a download error.
+The existing transport budget allows three attempts with cooldowns, then
+falls back to paging. Known decode and connection interruptions remain
+expected. Missing artifact files are distinguished without inferring the
+cause of cache loss. Watermark refusal and the separate lock budget remain
+in force.
 
 Offline mode's whole value proposition is "you can still climb when the signal
 can't". Until issue #4317 nothing in the telemetry could tell an offline-served
@@ -1761,7 +1763,7 @@ of those stopped at one. The engine was not the problem — nothing in the app e
 _suggested_ a download. Before this, offline was reachable from exactly two
 places: the per-row toggle on My Boards and a switch buried in More.
 
-### Four surfaces, two kinds
+### Offline offers and prompt caps
 
 The split matters more than the count.
 
@@ -1784,6 +1786,9 @@ bounded by eligibility and dismiss-forever only.
 | `no_catalog` | boards-picker `isLocalOnly` empty state + a new climbs branch |
 | `board_card` | Download for offline in a Your Boards card menu (⋯ or hold)   |
 | `whats_new`  | curated card pinned above the generated changelog timeline    |
+| `onboarding` | size dialog after choosing the first board                  |
+| `similar_climbs` | expanded Similar Climbs section in Play                 |
+| `hold_heatmap` | heatmap download line                                     |
 
 ### Arming is not downloading
 
@@ -1819,15 +1824,9 @@ captures never sprout nudge cards.
 
 ### Events
 
-`Offline Nudge Shown / Accepted / Dismissed`, split by `surface`, with
-`{ boardType, layoutId, scopeKey, downloadedBoardCount }` plus `armedOnly` on
-accept and `dismissKind` on dismiss. State lives in one AsyncStorage key,
-`offlineNudgeStateV1`.
-
-`board_card` is the exception: the glyph emits `Accepted` only. A card scrolling
-past in a carousel is not a suggestion the way a prompt is, so there is no
-impression event to divide by — read that surface as accepts joined to
-`Offline Board Download Completed`, not as a conversion rate.
+The [offline offer funnel](offline-offer-funnel.md) describes the impression rule,
+the unique-person query and the link to requested, deferred and resolved boards.
+The existing cooldown and dismissal settings stay in `offlineNudgeStateV1`.
 
 ### Flag ramp
 
@@ -1924,3 +1923,25 @@ showed the board available offline. Hiding persisted through relaunch while an
 unfinished checkpoint kept advancing. With Offline mode enabled, a cold launch
 still displayed the downloaded MoonBoard climbs:
 [cold-start simulator capture](images/issue-6653-offline-cold-start.png).
+
+## Personal climb opinions
+
+The account pull requests `syncClimbOpinions` alongside `climbOpinionReadsEnabled`. Each row describes one climb at one angle. A decision timestamp without a value means the climber withdrew that field. A completed, enabled pull makes an empty opinion authoritative too. A disabled or older server uses the legacy logbook view.
+
+Quick Tick reads the current account's cache and pending edits. Manual changes to stars and grade stay independent through angle changes, late responses and retries. Editing a locally stored tick while disconnected queues that edit behind any earlier write for the same tick. A tick absent from the local logbook needs a connection to edit.
+
+SQLite keeps the server result in `board_climb_ratings`. The `pending_climb_opinions` view reads each field's last queued edit, including withdrawals on a move. The `local_climb_opinions` view combines those edits with the server result for downloaded searches and logbook reads. When a write leaves the pending queue, the latest downloaded decision reappears without waiting for a second delivery. Historical stars and grade stay on each tick.
+
+Direct edits and deletes capture the original angle, then refresh the affected opinions after success. Outbox delivery refreshes edited votes and both sides of a move before acknowledgement. Each refresh checks the account and credential generation again under the SQLite write lock. If the follow-up request fails, the next pull repairs the mirror. A failed refresh cannot turn an accepted tick into a rejected one.
+
+Targeted reads and incremental pulls compare the same UTC row timestamp to microsecond precision. A late response cannot roll back a newer vote or provider unlink. A previous server without row revisions falls back to field timestamps.
+
+When an offline first send reaches an ungraded spray project, the server may require a grade. The outbox marks that rejection and restores a missing local tick from its queued create. The owner sees the oldest such entry in Logbook and can correct it without creating another tick. The retry keeps the original star decision time in `qualityOpinionAt` unless the climber deliberately edits those stars. If an older server rejects that field, the retry keeps the historical stars and leaves the current rating untouched.
+
+A rejected edit pauses its dependent edits on the same tick. A definitive validation failure restores the last local snapshot when available and rewinds only the tick cursor. The next pull recovers remote edits that arrived while the local write was pending. A grade-required first send stays visible for correction. Other ticks can still sync. When the server reports `TICK_BOARD_INCOMPATIBLE` or `TICK_BOARD_UNAVAILABLE`, choose a compatible board or clear that selection in Logbook. Saving replaces the invalid fields on the rejected edit, resumes dependent edits in order, then sends the correction. A change to just one opinion keeps the other field’s decision time. After a transport failure exhausts retries, use **Retry** before editing again. An update to a tick already deleted on the server is acknowledged so the remaining queue can drain.
+
+Downloaded spray climbs count a local send at the same angle after a restart. A rejected send stays available for correction and does not count as the first ascent. Losing local coverage resets the opinion mode so historical grades remain visible until an enabled pull completes.
+
+When correcting a rejected move, a queued note inherits the repaired angle. A later deliberate angle change keeps its destination and vote time. The last correction runs after the queued edits, so an intermediate move cannot clear a vote at the final destination. Rejected spray sends use the original status and angle to distinguish a failed conversion from an edit to a confirmed send. A parked edit has never reached the server and cannot cancel a confirmed send.
+
+The SQLite views and nullable `mutation_group_uuid` column keep schema version 16. Only a server-confirmed group can expand one local edit to other tick UUIDs. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).

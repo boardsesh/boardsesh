@@ -25,7 +25,7 @@ import {
 // exactly one event saying which of the two happened.
 describe('BoardAdapterWrapper tick degrade + telemetry', () => {
   function makeVariables() {
-    return { input: { climbUuid: 'climb-1', angle: 40 } } as unknown as Parameters<
+    return { input: { boardType: 'kilter', climbUuid: 'climb-1', angle: 40 } } as unknown as Parameters<
       NonNullable<BoardAdapter['saveTickOffline']>
     >[0];
   }
@@ -180,9 +180,9 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
       error: expect.any(String),
       outcome: 'queued',
     });
-    // No local tick row exists, so the badge query's JOIN returns 0 either way —
-    // invalidating it would be a no-op that reads as intent.
-    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['localTicks', 'climb-1', 'kilter', 'opinion'],
+    });
     // The queued row should not wait for the next app-driven trigger — and the
     // cycle pulls as well as drains, so the stats row the server grades for the
     // tick's angle reaches SQLite (issue #4798). The drain now happens through

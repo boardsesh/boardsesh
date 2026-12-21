@@ -31,6 +31,12 @@ describe('Android Sharesheet', () => {
   });
 });
 
+describe('iOS Universal Links', () => {
+  it('claims only the existing Boardsesh domains', () => {
+    expect(resolveConfig().ios?.associatedDomains).toEqual(['applinks:www.boardsesh.com', 'applinks:boardsesh.com']);
+  });
+});
+
 describe('Android verified App Links', () => {
   it('opens board shares on www.boardsesh.com', () => {
     const host = 'www.boardsesh.com';
@@ -50,7 +56,7 @@ describe('Android verified App Links', () => {
     }
   });
 
-  it('leaves the apex host to the browser', () => {
+  it('claims only www.boardsesh.com', () => {
     // boardsesh.com answers /.well-known/assetlinks.json with a redirect to www,
     // which Google's verifier rejects. On Android 11 and older one unverified
     // host stops every host in the app from verifying, so the apex must stay
@@ -59,7 +65,6 @@ describe('Android verified App Links', () => {
     const hosts = resolveIntentFilters()
       .filter((filter) => filter.action === 'VIEW')
       .flatMap((filter) => (Array.isArray(filter.data) ? filter.data : [filter.data]).map((entry) => entry?.host));
-    expect(hosts).not.toContain('boardsesh.com');
     expect(new Set(hosts)).toEqual(new Set(['www.boardsesh.com']));
   });
 });

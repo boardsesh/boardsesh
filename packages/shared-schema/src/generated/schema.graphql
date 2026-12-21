@@ -1698,6 +1698,27 @@ input RemoveFavoriteInput {
   angle: Int
 }
 
+extend type Query {
+  "The signed-in climber's current votes. Null when the feature is off."
+  getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
+  "Whether the signed-in climber should use synced opinions, even when the current page is empty."
+  climbOpinionReadsEnabled: Boolean!
+  "Pull the signed-in climber's current votes, including withdrawn fields."
+  syncClimbOpinions(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
+}
+
+type ClimbOpinion {
+  boardType: String!
+  climbUuid: String!
+  angle: Int!
+  quality: Int
+  difficulty: Int
+  ratingUpdatedAt: String
+  difficultyUpdatedAt: String
+  "Server row revision in UTC, including provider removals and relinks."
+  updatedAt: String
+}
+
 type TickBoardOption {
   uuid: ID!
   name: String!
@@ -1733,6 +1754,8 @@ enum TickStatus {
 A recorded climb attempt or completion.
 """
 type Tick {
+  "Live votes, available only on the signed-in climber’s own ticks query."
+  currentOpinion: ClimbOpinion
   "Unique identifier for this tick"
   uuid: ID!
   "User who recorded this tick"
@@ -1816,6 +1839,13 @@ input TickReportingTimeInput {
 }
 
 input SaveTickInput {
+  "True to set or explicitly clear the star vote, false to keep it."
+  qualityEdited: Boolean
+  "True to set or explicitly clear the grade vote, false to keep it."
+  difficultyEdited: Boolean
+  "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+  opinionAt: String
+  qualityOpinionAt: String
   privacy: PrivacyPublicationInput
   "Optional client-generated UUID for offline idempotent replay"
   uuid: ID
@@ -1865,6 +1895,15 @@ Input for updating an existing tick.
 All fields are optional — only provided fields are updated.
 """
 input UpdateTickInput {
+  "Angle where the opinion was made. Reject a stale vote if the tick has since moved."
+  opinionAngle: Int
+  "True to set or explicitly clear the star vote, false to keep it."
+  qualityEdited: Boolean
+  "True to set or explicitly clear the grade vote, false to keep it."
+  difficultyEdited: Boolean
+  "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+  opinionAt: String
+  qualityOpinionAt: String
   privacy: PrivacyPublicationInput
   "Omit to preserve attribution; null clears it; a UUID selects a compatible physical board."
   boardUuid: String
@@ -11530,9 +11569,9 @@ type Mutation {
   createSession(input: CreateSessionInput!): Session!
 
   """
-  Leave the current session.
+  Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout.
   """
-  leaveSession: Boolean!
+  leaveSession(finishGuestWorkoutIn: ID): Boolean!
 
   """
   End a session (active participant only). The optional `notes` is a
@@ -15733,7 +15772,7 @@ extend type GroupedAscentFeedResult {
   sessions: [LogbookSession!]!
 }
 
-"One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds."
+"One list a gym's staff picked for climbers new to the gym, tied to the gym board a tap binds."
 type GymPick {
   "0-based place in the gym's order, counted over the picks this viewer receives."
   position: Int!
@@ -15758,10 +15797,11 @@ type GymPick {
   """
   isVisibleToClimbers: Boolean!
   """
-  Whether this viewer is new enough to the pick's board type to get it: true
-  signed out, and for a climber with ticks on that board type on fewer than 3
-  days. Climbers only ever receive picks where this is true; staff get every
-  pick with their own value, to mark "Only climbers new to this board see this".
+  Whether this viewer is new enough to the gym to get its picks, the same for
+  every pick of the gym: true signed out, and for a climber with ticks on the
+  gym's boards on fewer than 3 days. Climbers only ever receive picks where this
+  is true; staff get every pick with their own value, to mark "Only climbers new
+  to this gym see this".
   """
   shownToViewer: Boolean!
 }

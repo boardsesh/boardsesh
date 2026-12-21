@@ -884,7 +884,7 @@
     "gymPicks": {
       "title": "第一次来？",
       "captionClimber": "由 {{gym}} 团队挑选。",
-      "captionStaff": "只有刚开始用这些训练板的人能看到。",
+      "captionStaff": "只有第一次来这家岩馆的人能看到。",
       "edit": "编辑",
       "addCard": "挑选线路清单",
       "dismissAria": "隐藏“第一次来？”",

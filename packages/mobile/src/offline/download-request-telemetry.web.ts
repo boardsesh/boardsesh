@@ -4,7 +4,7 @@ import type { AnalyticsEventProperties } from '@boardsesh/analytics';
 
 export function recordDownloadRequests(
   _scopes: readonly string[],
-  _options: { trigger: string; source: string; replaceDisabled?: boolean },
+  _options: { trigger: string; source: string; replaceDisabled?: boolean; nudgeExposureId?: string },
 ): void {}
 export function getDownloadRequestContext(_scopeKey: string): DownloadRequestCorrelation | undefined {
   return undefined;

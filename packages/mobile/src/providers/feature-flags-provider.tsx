@@ -41,8 +41,8 @@ import {
   type AuraGpuRollout,
 } from '../lib/board-render/gpu-rollout';
 
-import { DEFAULT_FEATURE_FLAGS, FeatureFlagsContext, useFeatureFlag, type FeatureFlags } from './feature-flags-context';
-export { useFeatureFlag, useFeatureFlags, type FeatureFlags } from './feature-flags-context';
+import { DEFAULT_FEATURE_FLAGS, FeatureFlagsContext, useFeatureFlag, type FeatureFlags } from './feature-flag-context';
+export { useFeatureFlag, useFeatureFlags, type FeatureFlags } from './feature-flag-context';
 export type { FeatureFlagDefinition } from './feature-flag-definition';
 export {
   useOfflineDownloadsEnabled,
@@ -50,12 +50,24 @@ export {
   useOfflineDownloadProgressEnabled,
 } from './offline-download-flags';
 export { useQueueNowSlotEnabled, useStaleCurrentHoldEnabled } from './queue-flags';
+export {
+  useWallFrostMotionEnabled,
+  useWallSwipeToDriveEnabled,
+  wallFrostMotionOffered,
+  wallSwipeToDriveOffered,
+} from './wall-button-flags';
 
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
 // Add a flag once, here, and it shows up in both. Labels/descriptions are
 // tester-facing English only — this never reaches a non-tester surface.
 export const FEATURE_FLAG_DEFINITIONS = [
+  {
+    key: 'short-share-links',
+    label: 'Short public links',
+    description: 'Share public links on bse.sh. Off or unresolved keeps the full link. Existing links always open.',
+    defaultEnabled: false,
+  },
   {
     key: QUANTUM_BOARD_FLAG,
     label: 'Quantum Board',
@@ -808,28 +820,6 @@ export function useAppWorkoutsFlag(): boolean {
 }
 
 /**
- * Swipe the wall button left to drive the wall (#7113): the gesture, its
- * chevrons and peek, the "Light every climb" screen-reader action and the board
- * sheet's row. A POSITIVE rollout flag read strictly: unresolved or off is
- * today's button, so the first frames of a cold open never offer a swipe a
- * flag then takes back. Dev builds read it as on unless a tester turns it off
- * on the Feature Flags screen.
- */
-export function useWallSwipeToDriveEnabled(): boolean {
-  return wallSwipeToDriveOffered(useFeatureFlag('wall-swipe-to-drive'));
-}
-
-/**
- * The driving wall button's moving frost: the GPU-drawn lights that breathe
- * and change climbs with the board's swap. A POSITIVE rollout flag read strictly, like
- * `wall-swipe-to-drive`: unresolved or off is today's still frost. Dev builds
- * read it as on unless a tester turns it off.
- */
-export function useWallFrostMotionEnabled(): boolean {
-  return wallFrostMotionOffered(useFeatureFlag('wall-frost-motion'));
-}
-
-/**
  * Check the driver and the saved setting synchronously so even the first
  * render uses PNG when required. Rollout overrides cannot bypass either.
  */
@@ -844,16 +834,6 @@ export function useGpuClimbOverlayEnabled(boardName?: string, layoutId?: number)
 export function useGpuAccelerationSettingOffered(): boolean {
   const flag = useFeatureFlag(AURA_GPU_FLAG);
   return climbOverlayGpuApiVersion > 0 && !isBoardGpuDriverBlocked() && flag !== false;
-}
-
-/** The rule behind `useWallFrostMotionEnabled`, for tests. */
-export function wallFrostMotionOffered(flag: boolean | string | undefined): boolean {
-  return __DEV__ ? flag !== false : flag === true;
-}
-
-/** The rule behind `useWallSwipeToDriveEnabled`, for tests. */
-export function wallSwipeToDriveOffered(flag: boolean | string | undefined): boolean {
-  return __DEV__ ? flag !== false : flag === true;
 }
 
 /** The "Get updates early" switch; the three-answer rule is in early-updates-flag-state.ts. */

@@ -14,6 +14,11 @@
 /** Which stack the opener is standing in. */
 export type GymPageStack = 'root' | 'boards';
 
+/** The gym route accepts a UUID from the app or a slug from a pasted link. */
+export function isGymUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
 /** `?claim=denied`: opened from a "we couldn't confirm you run it" notice. */
 export const GYM_PAGE_CLAIM_DENIED = 'denied';
 

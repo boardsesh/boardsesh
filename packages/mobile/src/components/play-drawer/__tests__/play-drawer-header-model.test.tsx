@@ -49,8 +49,8 @@ vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gra
 vi.mock('../../../hooks/use-display-grade', () => ({
   useDisplayGrade: () => ({ resolveGrade: () => ({ label: reads.resolved, color: '#abc' }) }),
 }));
-vi.mock('../../../hooks/use-my-grade', () => ({
-  useMyGrade: (...args: unknown[]) => {
+vi.mock('../../../hooks/use-drawer-my-grade', () => ({
+  useDrawerMyGrade: (...args: unknown[]) => {
     reads.myGrade(...args);
     return reads.personal ? { status: 'set', difficultyId: 20 } : { status: 'none' };
   },
@@ -65,7 +65,12 @@ vi.mock('@boardsesh/board-react', () => ({
   },
 }));
 
-import { LivePlayDrawerHeader, PreparedPlayDrawerHeader, useLivePlayDrawerHeaderModel } from '../PlayDrawerHeader';
+import {
+  describePlayDrawerGrade,
+  LivePlayDrawerHeader,
+  PreparedPlayDrawerHeader,
+  useLivePlayDrawerHeaderModel,
+} from '../PlayDrawerHeader';
 const climb = {
   uuid: 'climb-1',
   name: 'Original',
@@ -91,6 +96,27 @@ describe('prepared live header geometry identity', () => {
     reads.personal = false;
     reads.reduceMotion = false;
     reads.boldText = false;
+  });
+  it('speaks the project grade only for a confirmed zero, with a fallback after withdrawal', () => {
+    reads.count = 0;
+    const speak = (statsAngle?: number) => {
+      const { result } = renderHook(() =>
+        useLivePlayDrawerHeaderModel({
+          ...args,
+          boardName: 'spray',
+          climb: { ...climb, statsAngle, ascensionist_count: 0 },
+        }),
+      );
+      return describePlayDrawerGrade(
+        result.current!.headerProps,
+        (() => 'Project') as Parameters<typeof describePlayDrawerGrade>[1],
+      );
+    };
+    expect(speak()).toBe('V6');
+    expect(speak(40)).toBe('Project · V6');
+    reads.count = 1;
+    reads.resolved = '';
+    expect(speak(40)).toBe('Project');
   });
   it('uses the actual live stats and derived grade instead of the raw climb projection', () => {
     const { result } = renderHook(() => useLivePlayDrawerHeaderModel(args));
@@ -137,6 +163,15 @@ describe('prepared live header geometry identity', () => {
     }
     expect(result.current?.headerProps).toMatchObject({ difficulty: '7B', markedAsMine: true, secondaryGrade: 'V7' });
   });
+  it('only forwards the search row’s personal grade at the original angle', () => {
+    const row = { ...climb, angle: 40, myDifficulty: 22 };
+    const { rerender } = renderHook((angle: number) => useLivePlayDrawerHeaderModel({ ...args, climb: row, angle }), {
+      initialProps: 40,
+    });
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', climb.uuid, 40, 22);
+    rerender(45);
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', climb.uuid, 45, undefined);
+  });
   it('includes draft, hidden, rule/attribute, setter and stats-angle outputs', () => {
     const { result, rerender } = renderHook(
       ({ current }: { current: Climb }) => useLivePlayDrawerHeaderModel({ ...args, climb: current }),
@@ -169,7 +204,7 @@ describe('prepared live header geometry identity', () => {
     );
     expect(result.current).toBeNull();
     expect(reads.stats).toHaveBeenLastCalledWith('kilter', 1, '', 40, expect.any(Object), { enabled: false });
-    expect(reads.myGrade).toHaveBeenLastCalledWith('', 40, { localFallback: false });
+    expect(reads.myGrade).toHaveBeenLastCalledWith('kilter', '', 40, undefined);
     rerender({ current: climb });
     expect(result.current).not.toBeNull();
     expect(reads.stats).toHaveBeenLastCalledWith('kilter', 1, climb.uuid, 40, expect.any(Object), { enabled: true });

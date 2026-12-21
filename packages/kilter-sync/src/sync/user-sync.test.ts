@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getTableName, type Table } from 'drizzle-orm';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import type { PowerSyncOp } from '../api/powersync-client';
 
@@ -10,7 +11,7 @@ vi.mock('@boardsesh/db/queries', async (importActual) => {
   return { ...actual, acquireUserTickMutationLock: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
 });
 
-import { recomputeClimbStatsBulk, type ClimbStatsKey } from '@boardsesh/db/queries';
+import { acquireUserTickMutationLock, recomputeClimbStatsBulk, type ClimbStatsKey } from '@boardsesh/db/queries';
 import { applyLogs } from './user-sync';
 
 const recomputeMock = vi.mocked(recomputeClimbStatsBulk);
@@ -22,25 +23,10 @@ function recomputedKeys(): Array<{ climbUuid: string; angle: number }> {
 }
 
 /**
- * Tests for the natural-key adoption path in applyLogs — the highest-risk
- * piece of kilter-sync. The function makes three categories of DB calls:
- *
- *   1. `tx.select(...).from(boardseshTicks).where(...)` — TWICE per call
- *      with PUT ops: once keyed on kilter_id, once on the natural-key set.
- *   2. `tx.execute(sql`...`)` — ONE bulk UPDATE for all hits (kilter-id +
- *      natural-key adoptions).
- *   3. `tx.insert(boardseshTicks).values(...)` — ONE bulk INSERT for the
- *      remaining misses.
- *   4. `tx.delete(boardseshTicks).where(...)` — ONE bulk DELETE for REMOVE
- *      ops.
- *
- * The mock tx records every call and returns the seeded SELECT result sets
- * in order, so each test can assert on the exact call counts and payload
- * shape.
- *
- * Alias cache: the function calls resolveCanonicalClimbUuid for every PUT
- * op. If we pre-seed the cache with `{board}:{uuid} → uuid` mappings we
- * skip the alias-table SELECT entirely.
+ * Each PUT batch probes deleted log IDs before the existing-tick and
+ * natural-key lookups. Only those last two reads consume selectResults.
+ * The alias cache avoids extra reads for climb IDs. REMOVEs soft-detach
+ * ticks in one UPDATE.
  */
 
 type CallRecord = {
@@ -93,6 +79,7 @@ type SelectResult = Array<Record<string, unknown>>;
 function createTx(
   opts: {
     selectResults?: SelectResult[];
+    deletedIds?: string[];
     removeResult?: SelectResult;
     executeResults?: unknown[];
     gradeCopyResult?: SelectResult;
@@ -108,14 +95,16 @@ function createTx(
 
   const tx = {
     select(cols: unknown) {
-      calls.push({ kind: 'select', args: [cols] });
-      const next = selectResults[selectIdx++] ?? [];
-      // Each select chain ends with .where(...). The fluent shim treats
-      // .from(...).where(...) as the terminal awaitable returning the
-      // seeded row set.
       return {
-        from: (_table: unknown) => ({
-          where: (_cond: unknown) => Promise.resolve(next),
+        from: (table: Table) => ({
+          where: (condition: unknown) => {
+            if (getTableName(table) === 'user_deleted_upstream_ticks') {
+              calls.push({ kind: 'deletedLookup', args: [condition] });
+              return Promise.resolve((opts.deletedIds ?? []).map((upstreamId) => ({ upstreamId })));
+            }
+            calls.push({ kind: 'select', args: [cols, condition] });
+            return Promise.resolve(selectResults[selectIdx++] ?? []);
+          },
         }),
       };
     },
@@ -193,6 +182,15 @@ function makeLogPutOp(args: {
   };
 }
 
+function sameClimbLog(logUuid: string): PowerSyncOp {
+  return makeLogPutOp({
+    log_uuid: logUuid,
+    climb_uuid: 'climb-1',
+    angle: 40,
+    created_at: '2026-05-01T12:00:00.000Z',
+  });
+}
+
 function aliasCacheFor(uuids: string[]): Map<string, string> {
   const cache = new Map<string, string>();
   for (const uuid of uuids) {
@@ -224,16 +222,45 @@ describe('applyLogs — natural-key adoption', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('filters a deleted log before matching but still imports a second log at the same climb, angle and time', async () => {
+    const { tx, calls, insertValues } = createTx({ deletedIds: ['deleted'] });
+    const ops = [sameClimbLog('deleted'), sameClimbLog('repeat'), sameClimbLog('deleted')];
+    vi.mocked(acquireUserTickMutationLock).mockImplementationOnce(async (transaction, userId) => {
+      calls.push({ kind: 'lock', args: [transaction, userId] });
+    });
+
+    await applyLogs(tx as unknown as TxArg, 'user-1', ops, aliasCacheFor(['climb-1']), logSpy);
+
+    expect(calls[0]).toEqual({ kind: 'lock', args: [tx, 'user-1'] });
+    expect(calls[1].kind).toBe('deletedLookup');
+    expect(new PgDialect().sqlToQuery(calls[1].args[0] as never).params).toEqual([
+      'user-1',
+      'kilter',
+      'kilter',
+      'deleted',
+      'repeat',
+    ]);
+    expect(new PgDialect().sqlToQuery(calls[2].args[1] as never).params).toEqual(['repeat']);
+    expect(insertValues[0].map((tick) => tick.kilterId)).toEqual(['repeat']);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it('recomputes a REMOVE even when every PUT in the flush was deleted in Boardsesh', async () => {
+    const { tx, calls } = createTx({ deletedIds: ['deleted'], removeResult: [{ climbUuid: 'other', angle: 50 }] });
+    const remove: PowerSyncOp = { op_id: '1', op: 'REMOVE', object_type: 'logs', object_id: 'removed' };
+
+    await applyLogs(tx as unknown as TxArg, 'user-1', [remove, sameClimbLog('deleted')], new Map(), logSpy);
+
+    expect(calls.map((call) => call.kind)).toEqual(['update', 'deletedLookup', 'gradeCopy']);
+    expect(recomputedKeys()).toEqual([{ climbUuid: 'other', angle: 50 }]);
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
   it('inserts when there is no match by kilter_id or natural key', async () => {
     // Both SELECTs return empty → straight insert path.
     const { tx, calls, insertValues } = createTx({ selectResults: [[], []] });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
@@ -265,12 +292,7 @@ describe('applyLogs — natural-key adoption', () => {
       selectResults: [[{ uuid: 'tick-uuid-1', kilterId: 'log-A', ownerUserId: 'user-1' }]],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
@@ -292,19 +314,14 @@ describe('applyLogs — natural-key adoption', () => {
       executeResults: [[{ climb_uuid: 'climb-old', angle: 45 }], [{ climb_uuid: 'climb-1', angle: 40 }]],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
     expect(recomputeMock).toHaveBeenCalledTimes(1);
     expect(recomputedKeys()).toEqual([
-      { climbUuid: 'climb-old', angle: 45 },
       { climbUuid: 'climb-1', angle: 40 },
+      { climbUuid: 'climb-old', angle: 45 },
     ]);
   });
 
@@ -355,17 +372,14 @@ describe('applyLogs — natural-key adoption', () => {
       ],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
     expect(calls.filter((c) => c.kind === 'select')).toHaveLength(2);
-    expect(calls.filter((c) => c.kind === 'execute')).toHaveLength(2);
+    const writes = calls.filter((call) => call.kind === 'execute');
+    expect(writes).toHaveLength(2);
+    expect(new PgDialect().sqlToQuery(writes[1].args[0] as never).sql).toContain('kilter_detached_id = NULL');
     expect(calls.filter((c) => c.kind === 'insert')).toHaveLength(0);
     expect(insertValues).toHaveLength(0);
     expect(logSpy).not.toHaveBeenCalled();
@@ -387,12 +401,7 @@ describe('applyLogs — natural-key adoption', () => {
       ],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
@@ -431,6 +440,7 @@ describe('applyLogs — natural-key adoption', () => {
     expect(updateCalls).toHaveLength(1);
     expect(updateCalls[0].args[0]).toMatchObject({
       kilterId: null,
+      kilterDetachedId: boardseshTicks.kilterId,
       kilterType: null,
       kilterSyncedAt: null,
       kilterSyncError: null,
@@ -465,12 +475,7 @@ describe('applyLogs — natural-key adoption', () => {
       ],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
@@ -503,12 +508,7 @@ describe('applyLogs — natural-key adoption', () => {
       ],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 
@@ -637,8 +637,8 @@ describe('applyLogs — natural-key adoption', () => {
       logSpy,
     );
 
-    // Exactly the documented 3 round trips: kilter-id SELECT, natural-key
-    // SELECT, single bulk UPDATE + single bulk INSERT (2 writes).
+    // After the deletion lookup, both tick reads and writes stay batched.
+    expect(calls.filter((call) => call.kind === 'deletedLookup')).toHaveLength(1);
     expect(calls.filter((c) => c.kind === 'select')).toHaveLength(2);
     expect(calls.filter((c) => c.kind === 'execute')).toHaveLength(2);
     expect(calls.filter((c) => c.kind === 'insert')).toHaveLength(1);
@@ -928,12 +928,7 @@ describe('applyLogs — copies the climber’s Kilter grade (#6182)', () => {
 
   it('runs the grade copy once over the keys the flush wrote', async () => {
     const { tx, calls } = createTx({ selectResults: [[], []] });
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), () => {});
 
@@ -1017,12 +1012,7 @@ describe('applyLogs — PR4 offset inference + edit guard', () => {
       ],
     });
 
-    const op = makeLogPutOp({
-      log_uuid: 'log-A',
-      climb_uuid: 'climb-1',
-      angle: 40,
-      created_at: '2026-05-01T12:00:00.000Z',
-    });
+    const op = sameClimbLog('log-A');
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [op], aliasCacheFor(['climb-1']), logSpy);
 

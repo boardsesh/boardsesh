@@ -1,3 +1,11 @@
+import { applyLogDeletions, type RawLog } from './log-deletions';
+import {
+  mergeKilterRatings,
+  detachKilterRatings,
+  foldKilterDecisions,
+  mergeUnlinkedDecisions,
+  withdrawMovedLogOpinions,
+} from './managed-climb-ratings';
 import { randomUUID } from 'crypto';
 import { and, eq, exists, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
@@ -11,6 +19,8 @@ import {
   boardClimbAliases,
 } from '@boardsesh/db/schema';
 import {
+  climbOpinionWritesEnabled,
+  climbOpinionReadsEnabled,
   resolveCanonicalClimbUuid,
   recomputeClimbStatsBulk,
   inferUserUtcOffsetSeconds,
@@ -101,11 +111,9 @@ function ratingBeats(
  * crash recovery is a re-run, not a partial-state cleanup. Keeping the
  * transactions narrow keeps lock-held time bounded as the buffers grow.
  *
- * Stream-and-flush: per-type buffers flush eagerly once they reach
- * STREAM_FLUSH_THRESHOLD rows so we don't hold the entire snapshot in JS
- * memory for a heavy account. Circuits intentionally do NOT flush mid-
- * stream because their child circuit_climbs arrive in a separate bucket
- * and must be applied together with their parent.
+ * Ratings flush during streaming. Logs keep one final operation per
+ * provider ID until the checkpoint, then use bounded statements.
+ * Circuits and their children arrive in separate buckets and apply together.
  */
 
 /**
@@ -127,11 +135,8 @@ const NATURAL_KEY_TIME_TOLERANCE_SECONDS = 60;
 const NATURAL_KEY_FETCH_WINDOW_SECONDS = MAX_USER_UTC_OFFSET_SECONDS + NATURAL_KEY_TIME_TOLERANCE_SECONDS;
 
 /**
- * Maximum rows held in a per-type buffer before we flush mid-stream.
- * Picked to bound peak memory while still amortising the per-phase fixed
- * cost (alias pre-prime, jsonb_to_recordset round trip) across enough
- * rows to matter. Circuits are excluded from mid-stream flushing because
- * their child circuit_climbs ride a separate bucket.
+ * Limit rows per log or rating transaction while amortising the cost
+ * of alias lookup and the jsonb_to_recordset round trip.
  */
 const STREAM_FLUSH_THRESHOLD = 500;
 
@@ -220,21 +225,6 @@ async function decodeAccessTokenSub(accessToken: string): Promise<string> {
   }
 }
 
-type RawLog = {
-  id: string;
-  log_uuid: string;
-  climb_uuid: string;
-  user_uuid: string;
-  gym_uuid: string | null;
-  wall_uuid: string | null;
-  product_layout_uuid: string | null;
-  angle: number;
-  flashed: 0 | 1;
-  topped: 0 | 1;
-  attempts: number;
-  created_at: string;
-};
-
 type RawClimbRating = {
   id: string;
   climb_rating_uuid: string;
@@ -281,13 +271,9 @@ export async function syncKilterUserData({
 }: SyncKilterUserDataArgs): Promise<SyncKilterUserDataResult> {
   const runBatch: SyncBatchRunner = transaction ?? ((callback) => db.transaction(callback));
   const deferredStats = (deferStatsRecompute ?? transaction !== undefined) ? new DeferredClimbStatsRecompute() : null;
-  // Buffer ops by object_type so we can apply them in dependency order.
-  // PowerSync delivers ops as a snapshot; each PUT carries the full row,
-  // so we don't need to preserve the wire ordering — only the FK
-  // ordering. logs / climb_ratings can flush mid-stream once a buffer
-  // grows past STREAM_FLUSH_THRESHOLD; circuits / circuit_climbs cannot
-  // because the parent circuit and its children arrive in separate
-  // buckets and must be applied together.
+  // Each PUT is a full row. Keep the latest log op per ID until the
+  // checkpoint, so PUT/REMOVE and REMOVE/PUT never span two commits.
+  const latestLogs = new Map<string, PowerSyncOp>();
   const buffer: {
     logs: PowerSyncOp[];
     climb_ratings: PowerSyncOp[];
@@ -303,7 +289,6 @@ export async function syncKilterUserData({
   // tie-break spans flush boundaries — see the claimedNaturalKeys parameter on
   // applyClimbRatings for why per-flush alone does not converge.
   const claimedRatingKeys: RatingClaims = new Map();
-
   // Defensive scoping: the `circuit_buckets` stream is parameterised on
   // the Kilter server by circuit_uuid. Subscribing with empty
   // `parameters: {}` works against the production sync rules today (the
@@ -394,11 +379,7 @@ export async function syncKilterUserData({
   // cycle and each apply is idempotent, so whatever a failed phase dropped
   // lands on the next successful turn.
   //
-  // Keyed by phase NAME rather than appended per failure: logs and climb_ratings
-  // each run once per mid-stream threshold flush AND once at end-of-stream, so
-  // one repeatedly-failing phase would otherwise report as several distinct
-  // failed phases ("failed in 3 phase(s)") and misdescribe the blast radius.
-  // First failure per phase wins — later ones are the same cause re-hit.
+  // Report only the first failure per phase, even across multiple batches.
   const phaseErrors = new Map<string, Error>();
   async function runPhase(name: string, phase: () => Promise<void>): Promise<void> {
     signal?.throwIfAborted();
@@ -432,12 +413,10 @@ export async function syncKilterUserData({
               break;
             }
           }
-          buffer.logs.push(op);
-          if (buffer.logs.length >= STREAM_FLUSH_THRESHOLD) {
-            await runPhase('logs', async () => {
-              await primeAliasCacheForOps(db, aliasCache, buffer.logs, extractLogClimbUuid);
-              await flushLogs();
-            });
+          if (op.op === 'REMOVE') {
+            latestLogs.set(op.object_id, op);
+          } else if (op.op === 'PUT' && op.data) {
+            latestLogs.set((op.data as RawLog).log_uuid, op);
           }
           break;
         case 'climb_ratings':
@@ -495,10 +474,28 @@ export async function syncKilterUserData({
   // about to apply, then run each phase in its own transaction. The
   // per-phase tx boundary matters more than cross-phase atomicity —
   // every apply is independently idempotent via ON CONFLICT.
-  await runPhase('logs', async () => {
-    await primeAliasCacheForOps(db, aliasCache, buffer.logs, extractLogClimbUuid);
-    await flushLogs();
-  });
+  const atomicLogs = climbOpinionWritesEnabled();
+  for (const op of latestLogs.values()) {
+    buffer.logs.push(op);
+    if (buffer.logs.length % STREAM_FLUSH_THRESHOLD === 0) {
+      await runPhase('logs', async () => {
+        await primeAliasCacheForOps(db, aliasCache, buffer.logs.slice(-STREAM_FLUSH_THRESHOLD), extractLogClimbUuid);
+        if (!atomicLogs) {
+          await flushLogs();
+        }
+      });
+    }
+  }
+  latestLogs.clear();
+  if (buffer.logs.length) {
+    await runPhase('logs', async () => {
+      const tail = buffer.logs.length % STREAM_FLUSH_THRESHOLD;
+      if (tail) {
+        await primeAliasCacheForOps(db, aliasCache, buffer.logs.slice(-tail), extractLogClimbUuid);
+      }
+      await flushLogs();
+    });
+  }
 
   await runPhase('climb_ratings', async () => {
     await primeAliasCacheForOps(db, aliasCache, buffer.climb_ratings, extractRatingClimbUuid);
@@ -730,18 +727,9 @@ function kilterPayloadDiffers(incoming: LogTickFields, stored: ExistingKilterTic
 }
 
 /**
- * Apply a batch of `logs` ops in three round trips:
- *   1. Single SELECT to find existing ticks by kilter_id (the
- *      idempotent re-sync case).
- *   2. Single SELECT to find Boardsesh-originated ticks matching the
- *      natural key for rows not found in step 1.
- *   3. Bulk UPDATE for hits (steps 1+2) + bulk INSERT for misses.
- *
- * Replaces the previous 1-3 SELECTs + 1 INSERT/UPDATE per row, which
- * was O(N) round trips inside one transaction and dominated phase time
- * at thousands of pending logs.
- *
- * Per-row REMOVE ops fall through to a single bulk DELETE.
+ * Apply a log checkpoint in bounded chunks. Match by Kilter ID, then
+ * adopt matching local ticks by natural key before inserting new rows.
+ * Recheck vacated angles only after processing all moves.
  */
 export async function applyLogs(
   tx: DrizzleDb,
@@ -757,106 +745,82 @@ export async function applyLogs(
     return;
   }
 
-  // Global logbook lock order is user advisory lock before any tick row read
-  // or write. updateTick/deleteTick and Aurora's ascents/bids use this exact
-  // same transaction-scoped key.
+  // Log UUID is object_id for a REMOVE. Apply only its final operation.
+  // Keep the link on a REMOVE followed by a moved PUT so the original
+  // adopted tick is updated in place, preserving its notes and history.
+  const latest = new Map<string, PowerSyncOp>();
+  for (const op of ops) {
+    if (op.op === 'REMOVE') {
+      latest.set(op.object_id, op);
+    } else if (op.op === 'PUT' && op.data) {
+      latest.set((op.data as RawLog).log_uuid, op);
+    }
+  }
+  // A move can temporarily empty an angle that a different provider log
+  // fills in a later chunk. Apply the whole checkpoint under the same user
+  // lock, including the final vacancy check, so a failed chunk rolls back
+  // its earlier moves too. Keep individual statements bounded.
   await acquireUserTickMutationLock(tx, userId);
+  const movedFrom = new Map<string, ClimbStatsKey>();
+  const pending = [...latest.values()];
+  const touchedClimbedAts: string[] = [];
+  const touched = new Map<string, ClimbStatsKey>();
+  for (let offset = 0; offset < pending.length; offset += STREAM_FLUSH_THRESHOLD) {
+    await applyLogChunk(
+      tx,
+      userId,
+      pending.slice(offset, offset + STREAM_FLUSH_THRESHOLD),
+      aliasCache,
+      log,
+      movedFrom,
+      touched,
+      touchedClimbedAts,
+    );
+  }
+  for (const [id, key] of movedFrom) {
+    if (await withdrawMovedLogOpinions(tx, { ...key, userId })) {
+      touched.set(id, key);
+    }
+  }
+  // Give each recompute implementation the entire checkpoint in one lock
+  // order. Both batch their own writes, including pending markers.
+  const keys = [...touched.values()].sort((left, right) => {
+    if (left.climbUuid === right.climbUuid) {
+      return left.angle - right.angle;
+    }
+    return left.climbUuid < right.climbUuid ? -1 : 1;
+  });
+  for (let offset = 0; offset < keys.length; offset += STREAM_FLUSH_THRESHOLD) {
+    await applyRatingGradesToTicks(tx, userId, keys.slice(offset, offset + STREAM_FLUSH_THRESHOLD));
+  }
+  if (keys.length) {
+    await recompute(tx, keys);
+  }
+  // Session windows can span chunks. Reconcile after the final moves.
+  await reconcileImportedTicks(tx, userId, touchedClimbedAts, { logger: { warn: log } });
+}
 
-  // Distinct (climb, angle) keys touched this flush — inserts, updates,
-  // adoptions, and soft-detached removes can all change what
-  // board_climb_stats should show, so recompute every one at the end.
-  const touchedKeys = new Map<string, ClimbStatsKey>();
+async function applyLogChunk(
+  tx: DrizzleDb,
+  userId: string,
+  ops: PowerSyncOp[],
+  aliasCache: Map<string, string>,
+  log: (msg: string) => void,
+  movedFrom: Map<string, ClimbStatsKey>,
+  touchedKeys: Map<string, ClimbStatsKey>,
+  touchedClimbedAts: string[],
+) {
   const addTouchedKey = (climbUuid: string, angle: number) => {
     touchedKeys.set(`${climbUuid} ${angle}`, { boardType: KILTER_BOARD_TYPE, climbUuid, angle });
   };
-
-  const removeIds: string[] = [];
-  const puts: PowerSyncOp[] = [];
-  for (const op of ops) {
-    if (op.op === 'REMOVE') {
-      // PowerSync REMOVE ops carry no `data`, only `object_id`. For the
-      // `logs` object_type that object_id IS the row's primary key,
-      // `log_uuid` — the same value PUT ops carry as `op.data.log_uuid` and
-      // that we write into `kilter_id`. So matching the soft-detach below on
-      // `kilter_id IN (object_ids)` is correct. This equivalence
-      // (object_id === data.log_uuid) is the one PowerSync-protocol
-      // assumption the dedup + insert paths also rely on; if it ever broke,
-      // REMOVE matching and the dedup key would silently drift.
-      removeIds.push(op.object_id);
-    } else if (op.op === 'PUT' && op.data) {
-      puts.push(op);
-    }
-  }
-
-  if (removeIds.length > 0) {
-    // Kilter signals deletion by sending REMOVE for the log_uuid. We
-    // SOFT-detach the matching boardsesh_ticks rows: clear the Kilter
-    // surrogate keys but keep the row itself.
-    //
-    // Why not hard-delete: PowerSync re-delivers full snapshots on
-    // reconnect or schema migration, and during that re-delivery it
-    // sends REMOVE before PUT for every row. A hard DELETE here would
-    // wipe Boardsesh-side state (status promoted attempt→send,
-    // notes, party-session links, computed fields) even though the row
-    // is about to be re-inserted milliseconds later. The natural-key
-    // adoption path below will re-claim the row and stamp a fresh
-    // kilter_id back onto it on the subsequent PUT. Net effect for a
-    // *real* Kilter-side delete: kilter_id NULL'd; the row stays
-    // detached but visible in Boardsesh, which is the safer default
-    // until we have a separate "user explicitly deleted on Kilter"
-    // signal we can trust.
-    const removed = await tx
-      .update(boardseshTicks)
-      .set({
-        kilterId: null,
-        kilterType: null,
-        kilterSyncedAt: null,
-        kilterSyncError: null,
-        // Mark the row upstream-deleted. Clearing kilter_id alone would make it
-        // look never-pushed — push-back would re-push it (echo loop) and the
-        // recompute would keep counting it. The marker (excluded from both) is
-        // reset if a later PUT re-links the same log (adoption path below).
-        kilterDetachedAt: new Date().toISOString(),
-        // boardsesh_ticks.updated_at is `timestamp({ mode: 'string' })`
-        // in the schema, so the writer must hand drizzle an ISO string,
-        // not a Date.
-        updatedAt: new Date().toISOString(),
-      })
-      .where(and(eq(boardseshTicks.userId, userId), inArray(boardseshTicks.kilterId, removeIds)))
-      .returning({ climbUuid: boardseshTicks.climbUuid, angle: boardseshTicks.angle });
-    for (const row of removed) {
-      addTouchedKey(row.climbUuid, row.angle);
-    }
-  }
-
-  if (puts.length === 0) {
-    await recompute(tx, [...touchedKeys.values()]);
+  const puts = await applyLogDeletions(tx, userId, ops, addTouchedKey);
+  if (puts.size === 0) {
     return;
   }
 
-  // PowerSync's oplog can carry MORE THAN ONE op for the same row
-  // (object_id = log_uuid) within a single snapshot — an edited or
-  // re-logged climb surfaces as several PUTs with ascending op_id. The
-  // reference PowerSync client collapses these into a local table keyed by
-  // id; our hand-rolled stream (api/powersync-client.ts) forwards every op
-  // verbatim, so we dedupe here. Keyed by log_uuid, last-op-wins (later
-  // op_id = freshest state, and logs ride a single bucket so buffer order
-  // is op_id order). applyClimbRatings now does the same on
-  // climb_rating_uuid — it used to dedupe only the CONFLICT key, which is
-  // exactly how a duplicate kilter_id reached its INSERT and wedged the user
-  // sync. Without this, two PUTs for the same log_uuid both
-  // reach the INSERT below carrying the same kilter_id and violate the
-  // GLOBAL boardsesh_ticks_kilter_id_unique index, aborting the flush.
-  const dedupedPutsByLogUuid = new Map<string, PowerSyncOp>();
-  for (const op of puts) {
-    dedupedPutsByLogUuid.set((op.data as RawLog).log_uuid, op);
-  }
-  const dedupedPuts = Array.from(dedupedPutsByLogUuid.values());
-
   const now = new Date().toISOString();
   const normalised: NormalisedLog[] = [];
-  for (const op of dedupedPuts) {
-    const raw = op.data as RawLog;
+  for (const raw of puts.values()) {
     const canonical = await resolveCanonicalClimbUuid(tx, KILTER_BOARD_TYPE, raw.climb_uuid, aliasCache);
     normalised.push({ raw, canonical, fields: buildLogTickFields(raw, canonical, now) });
   }
@@ -876,14 +840,6 @@ export async function applyLogs(
   //     drop or reassign them onto the other user. We skip-and-log in the
   //     categorise step below so the situation is visible, not a crash.
   const incomingKilterIds = normalised.map((n) => n.raw.log_uuid);
-  // Explicit empty-guard: drizzle's inArray([]) emits invalid `IN ()` SQL
-  // that throws at the DB. incomingKilterIds is non-empty here (puts.length
-  // === 0 returned above, and normalised mirrors dedupedPuts 1:1), so this is
-  // belt-and-suspenders that keeps the invariant local and robust to a future
-  // refactor that could thin `normalised` between here and the early return.
-  if (incomingKilterIds.length === 0) {
-    return;
-  }
   // Select the compared columns + sync-tracking timestamps so the categorise
   // step can apply the edit-clobber guard (skip a locally-edited row) and skip
   // no-op re-syncs (payload unchanged) — see §work-item 7.
@@ -1124,7 +1080,7 @@ export async function applyLogs(
   }
 
   // (d) Bulk UPDATE…FROM jsonb_to_recordset for hits and one bulk
-  // INSERT for misses. Two round trips instead of N.
+  // INSERT for misses.
   //
   // Drizzle's `db.update(...).set(...).where(...)` only generates a
   // single-table UPDATE — it can't emit `UPDATE … FROM <subquery>` with
@@ -1140,7 +1096,7 @@ export async function applyLogs(
     ...adoptions.map((a) => ({ uuid: a.uuid, kilter_id: a.kilterId, fields: a.fields })),
   ];
 
-  const touchedClimbedAts: string[] = [];
+  const linkedIds = inserts.map((entry) => entry.raw.log_uuid);
   if (updateRows.length > 0) {
     const payload = JSON.stringify(
       updateRows.map((u) => ({
@@ -1160,11 +1116,14 @@ export async function applyLogs(
     // new key is collected below from `normalised`, but the row's PRIOR key and
     // climb time matter too — capture them before the UPDATE (stats, sessions).
     const priorKeyResult = await tx.execute(sql`
-      SELECT DISTINCT t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
+      SELECT t.uuid, t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at, COALESCE(a.canonical_uuid, t.climb_uuid) AS canonical
         FROM boardsesh_ticks t
         JOIN jsonb_to_recordset(${payload}::jsonb) AS u(uuid text) ON t.uuid = u.uuid
+        LEFT JOIN board_climb_aliases a ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
     `);
     const priorKeys = (Array.isArray(priorKeyResult) ? priorKeyResult : []) as Array<{
+      uuid: string;
+      canonical: string;
       climb_uuid: string;
       angle: number;
       climbed_at: string;
@@ -1188,6 +1147,7 @@ export async function applyLogs(
         -- and the adopted row is live again. A plain kilter_id re-sync (already
         -- linked, never detached) leaves it NULL — a harmless no-op.
         kilter_detached_at = NULL,
+        kilter_detached_id = NULL,
         updated_at = u.updated_at::timestamp,
         kilter_id = COALESCE(u.kilter_id, t.kilter_id)
       FROM jsonb_to_recordset(${payload}::jsonb) AS u(
@@ -1207,18 +1167,34 @@ export async function applyLogs(
         -- advisory-lock protocol may have made a local edit after our SELECT.
         -- Keep this comparison inside Postgres so microseconds are not lost.
         AND (t.kilter_synced_at IS NULL OR COALESCE(t.edited_at, t.updated_at) <= t.kilter_synced_at)
-      RETURNING t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at
+      RETURNING t.uuid, t.climb_uuid, t.angle, t.climbed_at::text AS climbed_at, u.kilter_id
     `);
     // The NEW key of each row the UPDATE actually wrote (the guard above can
     // skip a locally edited one).
     const updatedKeys = (Array.isArray(updatedKeyResult) ? updatedKeyResult : []) as Array<{
+      uuid: string;
       climb_uuid: string;
       angle: number;
       climbed_at: string;
+      kilter_id: string | null;
     }>;
+    const byUuid = new Map(priorKeys.map((row) => [row.uuid, row]));
     for (const row of updatedKeys) {
+      if (row.kilter_id) {
+        linkedIds.push(row.kilter_id);
+      }
       addTouchedKey(row.climb_uuid, Number(row.angle));
       touchedClimbedAts.push(row.climbed_at);
+      // A REMOVE or an update skipped by the edit guard cannot vacate a
+      // key. Compare only the rows the guarded PUT actually moved.
+      const prior = byUuid.get(row.uuid);
+      if (climbOpinionWritesEnabled() && prior && (prior.canonical !== row.climb_uuid || prior.angle !== row.angle)) {
+        movedFrom.set(`${prior.canonical} ${prior.angle}`, {
+          boardType: KILTER_BOARD_TYPE,
+          climbUuid: prior.canonical,
+          angle: Number(prior.angle),
+        });
+      }
     }
   }
 
@@ -1248,59 +1224,40 @@ export async function applyLogs(
     touchedClimbedAts.push(...inserted.map((row) => row.climbedAt));
   }
 
-  // Recompute board_climb_stats for every (climb, angle) this flush wrote — new
-  // pulls, updates/adoptions (old and new key), and removed rows. A log skipped
-  // above (identical re-sync, local edit pending push-back, divergent or foreign
-  // kilter_id) wrote nothing, so its key has nothing to recompute. PowerSync
-  // redelivers whole logbooks, so most of a typical flush is identical re-syncs.
+  // A moved log can land on a different tick. Leave the old copy detached,
+  // but don't let deleting it during a later REMOVE/PUT suppress the new one.
+  if (linkedIds.length) {
+    const retired = await tx
+      .update(boardseshTicks)
+      .set({ kilterDetachedId: null })
+      .where(and(eq(boardseshTicks.userId, userId), inArray(boardseshTicks.kilterDetachedId, linkedIds)))
+      .returning({ climbUuid: boardseshTicks.climbUuid, angle: boardseshTicks.angle });
+    // A REMOVE in an earlier checkpoint was provisional. Only a successful
+    // relink confirms the move, after which the old angle may be empty.
+    if (climbOpinionWritesEnabled()) {
+      for (const { climbUuid, angle } of retired) {
+        const canonical = await resolveCanonicalClimbUuid(tx, KILTER_BOARD_TYPE, climbUuid, aliasCache);
+        movedFrom.set(`${canonical} ${angle}`, { boardType: KILTER_BOARD_TYPE, climbUuid: canonical, angle });
+      }
+    }
+  }
+
+  // Record inserts alongside adoptions, moves and removals. A full snapshot
+  // mostly redelivers unchanged ticks, which need no further stats writes.
   for (const n of inserts) {
     addTouchedKey(n.canonical, n.raw.angle);
   }
-  // A log carries no grade; the climber's grade arrived with their rating,
-  // possibly in an earlier sync. Copy it onto the rows this flush wrote.
-  await applyRatingGradesToTicks(tx, userId, [...touchedKeys.values()]);
-  await recompute(tx, [...touchedKeys.values()]);
-  // Group what this flush moved (old and new time) or added into sessions, once per
-  // window, in the flush transaction. Inert unless INFERRED_SESSIONS_ENABLED; never throws.
-  await reconcileImportedTicks(tx, userId, touchedClimbedAts, { logger: { warn: log } });
 }
 
-/**
- * Copy the climber's own Kilter grade onto their Kilter-linked ticks (#6182).
- *
- * A Kilter `logs` row has no grade column. The grade the climber picked when
- * they logged the send lives on their `climb_ratings` row for the same
- * (climb, angle) — `difficulty_grade_id`, on the same difficulty-id scale as
- * `boardsesh_ticks.difficulty` — which applyClimbRatings stores in
- * board_climb_ratings. Without this copy a pulled tick keeps `difficulty`
- * NULL, and every surface (logbook, feeds, sessions, the offline SQLite
- * mirror) falls back to the climb's consensus grade.
- *
- * Logs and ratings flush in separate transactions in either order, so both
- * phases call this for the keys they wrote. A tick is written only when:
- *   - it is a send or flash (attempts never carry a grade —
- *     docs/data/ascents-and-attempts.md);
- *   - it is linked to Kilter (`kilter_id` set) and has no local edit since
- *     its last sync (`COALESCE(edited_at, updated_at) <= kilter_synced_at`,
- *     applyLogs' guard) — a Boardsesh-side grade edit is never stomped;
- *   - it has no grade yet, or it came from a Kilter pull, so a grade changed
- *     on Kilter follows while a native tick's own grade stays;
- *   - the rating is live (not detached) and carries a grade (> 1, the same
- *     placeholder rule as catalog-sync). A NULL grade never clears one.
- *
- * kilter_synced_at is restamped with max(this host's clock, the DB's NOW()),
- * so it stays >= the updated_at the set_updated_at trigger writes (NOW()).
- * Otherwise the copy itself would read as a local edit.
- *
- * Returns the (climb, angle) keys whose ticks changed, for the caller's
- * board_climb_stats recompute.
- */
+/** Legacy tick projection for pre-cutover clients. Only matching Kilter
+ * sends are eligible. Return the changed keys for stats recomputation. */
 export async function applyRatingGradesToTicks(
   tx: DrizzleDb,
   userId: string,
   keys: ReadonlyArray<Pick<ClimbStatsKey, 'climbUuid' | 'angle'>>,
 ): Promise<ClimbStatsKey[]> {
-  if (keys.length === 0) {
+  // Legacy readers still use the provider grade throughout dual writes.
+  if (climbOpinionReadsEnabled() || keys.length === 0) {
     return [];
   }
   const syncedAt = new Date().toISOString();
@@ -1392,83 +1349,47 @@ export async function applyClimbRatings(
     return new Map();
   }
 
-  // Serialize concurrent same-user ratings applies. The repoint below reads
-  // who owns each kilter_id and then writes based on that read, so without a
-  // lock a racing writer between the two turns the detach into a no-op and the
-  // upsert back into a duplicate-key abort. Reuses the per-user tick lock key
-  // rather than minting a ratings-specific one: a second key would create a
-  // lock-ordering hazard the day one writer touches both tables. This phase
-  // runs in its own transaction and takes the lock as its first statement, so
-  // it can't invert order against applyLogs.
+  // Share the user lock with log imports and tick edits across the entire repoint.
+  const changed: ClimbStatsKey[] = [];
   await acquireUserTickMutationLock(tx, userId);
 
-  const removeIds: string[] = [];
-  const puts: PowerSyncOp[] = [];
+  const managed = climbOpinionWritesEnabled();
+  // Keep the final op for each provider UUID, including PUT followed
+  // by REMOVE in the same flush. Redelivery in the opposite order is
+  // already a PUT, so an unchanged link never has to be detached.
+  const latest = new Map<string, PowerSyncOp>();
   for (const op of ops) {
     if (op.op === 'REMOVE') {
-      removeIds.push(op.object_id);
+      latest.set(op.object_id, op);
     } else if (op.op === 'PUT' && op.data) {
-      puts.push(op);
+      latest.set((op.data as RawClimbRating).climb_rating_uuid, op);
     }
   }
 
-  if (removeIds.length > 0) {
-    // Ratings SOFT-detach on REMOVE, exactly like logs (see the long REMOVE
-    // comment in applyLogs). This used to be a hard DELETE, justified by the
-    // claim that `kilter_id IN (removeIds)` can only ever match kilter-origin
-    // rows. That claim was wrong: the upsert below deliberately ADOPTS a
-    // kilter_id onto a pre-existing Boardsesh-origin row (its conflict target
-    // is the natural key, not kilter_id), so an adopted row matches this
-    // predicate and the DELETE took the whole row with it — including the
-    // fields Kilter's payload can never restore (`weight` is always null on a
-    // kilter PUT, `comment` is overwritten with the upstream value).
-    //
-    // Detaching instead clears the surrogate key and stamps the
-    // upstream-deleted marker. The marker is load-bearing twice over:
-    //   1. The ascents feeds LEFT JOIN board_climb_ratings for the
-    //      `effectiveQuality` fallback. A rating deleted upstream must stop
-    //      feeding that COALESCE, and kilter_id alone can't say so — Kilter
-    //      never sends another PUT for a row it deleted, so nothing would ever
-    //      clear it.
-    //   2. Push-back selects ratings on `kilter_id IS NULL`. Without the
-    //      marker a detached row looks never-pushed and would be re-created
-    //      upstream once the POST is wired.
-    // On PowerSync snapshot re-delivery (REMOVE-before-PUT) the upsert below
-    // re-adopts the row and clears the marker, so the round-trip is lossless.
-    await tx
-      .update(boardClimbRatings)
-      .set({
-        kilterId: null,
-        // board_climb_ratings stores timestamps in Date mode (unlike
-        // boardsesh_ticks, which is `mode: 'string'`) — hand drizzle a Date.
-        kilterDetachedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(and(eq(boardClimbRatings.userId, userId), inArray(boardClimbRatings.kilterId, removeIds)));
+  const removeIds: string[] = [];
+  const puts: PowerSyncOp[] = [];
+  for (const [id, op] of latest) {
+    if (op.op === 'REMOVE') {
+      removeIds.push(id);
+    } else {
+      puts.push(op);
+    }
+  }
+  if (removeIds.length) {
+    changed.push(...(await detachKilterRatings(tx, userId, removeIds)));
   }
 
   if (puts.length === 0) {
+    if (changed.length) {
+      await recompute(tx, changed);
+    }
     return new Map();
   }
 
-  // (a) Dedupe by climb_rating_uuid — the SURROGATE, not the conflict key.
-  // PowerSync's oplog can carry several ops for one rating inside a single
-  // snapshot, and an upstream angle/climb edit re-delivers the same
-  // climb_rating_uuid under a DIFFERENT natural key. The conflict-key dedupe
-  // in (d) cannot see that: both copies survive it, reach one INSERT carrying
-  // the same kilter_id, and violate the GLOBAL partial-unique index
-  // board_climb_ratings_kilter_id_unique — aborting the whole flush. That is
-  // half of what wedged the kilter user sync for 30+ days. applyLogs has done
-  // this on log_uuid all along; ratings never had it.
-  //
-  // Last-op-wins: a later op_id is the freshest state, and ratings ride a
-  // single bucket so buffer order is op_id order.
-  const dedupedPutsByRatingUuid = new Map<string, PowerSyncOp>();
-  for (const op of puts) {
-    dedupedPutsByRatingUuid.set((op.data as RawClimbRating).climb_rating_uuid, op);
-  }
-
+  // (a) Normalize after deduplication. An angle edit can send the same
+  // surrogate under two natural keys, violating the global unique index.
   type NormalisedRating = {
+    clearStars: boolean;
     kilterId: string;
     canonical: string;
     angle: number;
@@ -1476,11 +1397,13 @@ export async function applyClimbRatings(
   };
 
   const normalised: NormalisedRating[] = [];
-  for (const op of dedupedPutsByRatingUuid.values()) {
+  for (const op of puts) {
     const raw = op.data as RawClimbRating;
     const canonical = await resolveCanonicalClimbUuid(tx, KILTER_BOARD_TYPE, raw.climb_uuid, aliasCache);
+    const createdAt = parseKilterTimestamp(raw.created_at);
     normalised.push({
       kilterId: raw.climb_rating_uuid,
+      clearStars: raw.rating === 0,
       canonical,
       angle: raw.angle,
       values: {
@@ -1499,16 +1422,8 @@ export async function applyClimbRatings(
         // itself. Leave null for kilter-origin rows.
         weight: null,
         kilterId: raw.climb_rating_uuid,
-        // When the user actually rated the climb upstream. Without this the
-        // insert falls through to the column's defaultNow(), so created_at
-        // recorded when OUR sync first saw the row — every historical rating
-        // collapsed onto the day the Kilter sync started. Kilter sends an ISO
-        // string with an offset; Date.parse normalises it to UTC, matching the
-        // ::timestamptz-on-both-sides treatment applyLogs gives created_at.
-        // Unparseable input falls back to the column default rather than
-        // writing an Invalid Date (which Postgres rejects and which would abort
-        // the whole ratings batch).
-        createdAt: parseKilterTimestamp(raw.created_at),
+        // Only an upstream timestamp establishes when the climber voted.
+        createdAt: managed && createdAt && createdAt.getTime() > Date.now() ? undefined : createdAt,
       },
     });
   }
@@ -1532,14 +1447,28 @@ export async function applyClimbRatings(
   //     Boardsesh accounts. Writing those rows would collide on the global
   //     index; adopting them would stamp a globally-taken id onto this user.
   //     Skip-and-log so the situation stays visible instead of crashing.
-  // The same query also fetches THIS user's rows at the incoming natural keys,
-  // so the DO UPDATE's `COALESCE(EXCLUDED.kilter_id, …)` can be reported when it
-  // replaces a different surrogate (see the divergence log below). One widened
-  // round trip rather than a second query: both arms are index-served, and the
-  // natural-key arm is bounded to one user and one board.
+  // A split supplier is also globally owned, even if the incoming UUID
+  // moved to another climb or angle. It may be promoted to kilter_id later.
+  const supplier = managed
+    ? or(
+        and(
+          eq(boardClimbRatings.ratingOrigin, 'kilter_pull'),
+          inArray(boardClimbRatings.ratingKilterId, incomingKilterIds),
+        ),
+        and(
+          eq(boardClimbRatings.difficultyOrigin, 'kilter_pull'),
+          inArray(boardClimbRatings.difficultyKilterId, incomingKilterIds),
+        ),
+      )
+    : undefined;
   const existingRows = await tx
     .select({
       kilterId: boardClimbRatings.kilterId,
+      ratingKilterId: boardClimbRatings.ratingKilterId,
+      difficultyKilterId: boardClimbRatings.difficultyKilterId,
+      ratingOrigin: boardClimbRatings.ratingOrigin,
+      difficultyOrigin: boardClimbRatings.difficultyOrigin,
+      kilterCreatedAt: boardClimbRatings.kilterCreatedAt,
       ownerUserId: boardClimbRatings.userId,
       boardType: boardClimbRatings.boardType,
       climbUuid: boardClimbRatings.climbUuid,
@@ -1555,6 +1484,7 @@ export async function applyClimbRatings(
     .where(
       or(
         inArray(boardClimbRatings.kilterId, incomingKilterIds),
+        supplier,
         and(
           eq(boardClimbRatings.boardType, KILTER_BOARD_TYPE),
           eq(boardClimbRatings.userId, userId),
@@ -1580,13 +1510,25 @@ export async function applyClimbRatings(
     if (row.ownerUserId === userId) {
       ownRowsByNaturalKey.set(`${row.boardType}:${row.climbUuid}:${row.angle}:${row.ownerUserId}`, row);
     }
-    if (!row.kilterId) {
-      continue;
-    }
-    if (row.ownerUserId === userId) {
-      ownRowsByKilterId.set(row.kilterId, row);
-    } else {
-      foreignKilterIds.add(row.kilterId);
+    const links = [
+      row.kilterId,
+      managed && row.ratingOrigin === 'kilter_pull' && row.ratingKilterId,
+      managed && row.difficultyOrigin === 'kilter_pull' && row.difficultyKilterId,
+    ];
+    for (const id of links) {
+      if (!id) {
+        continue;
+      }
+      if (row.ownerUserId === userId) {
+        // A backfilled canonical copy can reference a supplier whose
+        // unique link still lives on the retired key. Always move that
+        // link first, independent of PostgreSQL's result order.
+        if (id === row.kilterId || !ownRowsByKilterId.has(id)) {
+          ownRowsByKilterId.set(id, row);
+        }
+      } else {
+        foreignKilterIds.add(id);
+      }
     }
   }
 
@@ -1600,32 +1542,18 @@ export async function applyClimbRatings(
     }
     writable.push(entry);
   }
-  if (writable.length === 0) {
-    return new Map();
-  }
+  // Even if every PUT was foreign, the empty-survivors path below must
+  // refresh any local ratings removed in this flush.
 
   // (c) Dedupe by the conflict key (board_type, climb_uuid, angle, user_id).
   // Distinct source UUIDs can alias to one canonical climb_uuid
   // (resolveCanonicalClimbUuid), so two PUTs at the same angle+user can
   // collapse to the same conflict key. Postgres rejects an ON CONFLICT DO
   // UPDATE that touches the same target row twice in one statement ("command
-  // cannot affect row a second time"). Last write wins — PowerSync delivers a
-  // full snapshot per cycle, so the final PUT carries the freshest state.
+  // cannot affect row a second time"). Fold votes before choosing a link.
   //
-  // Ordered BEFORE the repoint below so a row dropped here never triggers a
-  // pointless detach.
-  //
-  // The winner is chosen DETERMINISTICALLY, not by arrival order. Plain
-  // last-op-wins looks equivalent and is not: PowerSync does not guarantee a
-  // stable op order between snapshots, so when two upstream ratings collapse to
-  // one natural key the winner flips every cycle. Each flip genuinely changes
-  // kilter_id, so the setWhere guard fires, updated_at churns, the row is
-  // re-shipped to offline clients, and the pair ping-pongs forever without ever
-  // converging. Observed in production on one account: 254 natural keys
-  // alternating between the same two rating UUIDs on every pass.
-  //
-  // Newest upstream rating wins, with the surrogate as a stable tie-break so
-  // the outcome is total and identical on every run.
+  // Sort by provider date with a stable surrogate tie-break. Snapshot
+  // redelivery order is arbitrary. Only the winner owns the provider link.
   const byConflictKey = new Map<string, NormalisedRating[]>();
   for (const entry of writable) {
     const key = `${KILTER_BOARD_TYPE}:${entry.canonical}:${entry.angle}:${userId}`;
@@ -1641,6 +1569,7 @@ export async function applyClimbRatings(
   let crossFlushSkips = 0;
   let staleSkips = 0;
   const stagedClaims = new Map<string, { kilterId: string; createdAtMs: number }>();
+  const unlinked: Array<typeof boardClimbRatings.$inferInsert> = [];
   for (const bucket of byConflictKey.values()) {
     if (bucket.length > 1) {
       collapsedDuplicates += bucket.length - 1;
@@ -1657,27 +1586,28 @@ export async function applyClimbRatings(
       });
     }
     const winner = bucket[0]!;
+    if (managed) {
+      winner.values = foldKilterDecisions(bucket);
+    }
     const key = `${KILTER_BOARD_TYPE}:${winner.canonical}:${winner.angle}:${userId}`;
     const claimed = claimedNaturalKeys.get(key);
     const winnerCreatedMs = winner.values.createdAt?.getTime() ?? 0;
     const winnerKey = { createdAtMs: winnerCreatedMs, kilterId: winner.kilterId };
-    if (claimed) {
+    const stored = ownRowsByNaturalKey.get(key);
+    // A REMOVE or move in an earlier flush can invalidate a prior claim.
+    if (claimed && (!managed || stored?.kilterId === claimed.kilterId)) {
       // An earlier flush already wrote this climb/angle. Only displace it if
       // this candidate really is newer; otherwise skip, because writing it
       // would undo the better choice and restart the churn.
       if (!ratingBeats(winnerKey, claimed)) {
+        unlinked.push(winner.values);
         crossFlushSkips += 1;
         continue;
       }
     } else {
-      // Nothing claimed this key yet in this sync, so compare against what is
-      // already STORED. A duplicate pair split across flushes leaves the earlier
-      // flush holding only the older candidate; without this it writes anyway
-      // and the later flush corrects it, costing a redundant UPDATE and an
-      // updated_at bump on every single sync. Measured at 369 per run on one
-      // production account after the cross-flush claim fix.
-      const stored = ownRowsByNaturalKey.get(key);
-      const storedCreatedAt = stored?.createdAt ? new Date(stored.createdAt).getTime() : null;
+      // Compare with an earlier sync as well as this cycle's claims.
+      const linkedAt = managed ? (stored?.kilterCreatedAt ?? stored?.createdAt) : stored?.createdAt;
+      const storedCreatedAt = linkedAt ? new Date(linkedAt).getTime() : null;
       // Only when the incumbent is STAYING PUT. If its surrogate is also in this
       // batch it is being relocated — an upstream swap, where two ratings trade
       // climb/angle — and deferring to it would block half the swap and leave
@@ -1687,16 +1617,13 @@ export async function applyClimbRatings(
       const incumbentIsMoving = stored?.kilterId ? incomingKilterIdSet.has(stored.kilterId) : false;
       if (stored?.kilterId && stored.kilterId !== winner.kilterId && storedCreatedAt !== null && !incumbentIsMoving) {
         if (!ratingBeats(winnerKey, { createdAtMs: storedCreatedAt, kilterId: stored.kilterId })) {
+          unlinked.push(winner.values);
           staleSkips += 1;
           continue;
         }
       }
     }
-    // Staged, NOT written into the shared map yet. applyClimbRatings runs
-    // INSIDE db.transaction, so a claim recorded here would survive a rollback
-    // that discarded the write it describes — and the next flush in the same
-    // sync would then skip that climb/angle as "already claimed", leaving no
-    // row at all. The caller merges these only after the transaction commits.
+    // Publish claims only after commit so a failed batch cannot mask a retry.
     stagedClaims.set(key, { kilterId: winner.kilterId, createdAtMs: winnerCreatedMs });
     survivors.push(winner);
   }
@@ -1718,10 +1645,6 @@ export async function applyClimbRatings(
       `[kilter-sync] ${collapsedDuplicates} upstream rating(s) collapse onto an already-claimed climb/angle for user ${userId} — keeping the newest per climb/angle`,
     );
   }
-  if (survivors.length === 0) {
-    return new Map();
-  }
-
   // The upsert's `kilterId: COALESCE(EXCLUDED.kilter_id, …)` overwrites whatever
   // surrogate the natural-key row already carries, orphaning the old one. That
   // is deliberate — for a rating the natural key genuinely is the identity, and
@@ -1766,23 +1689,13 @@ export async function applyClimbRatings(
   // first. Freeing the id in this same transaction leaves no window where it
   // is unowned.
   //
-  // kilter_detached_at IS stamped, and that is load-bearing rather than
-  // cosmetic. push-back selects Boardsesh-origin ratings to POST upstream with
-  // `kilter_id IS NULL AND kilter_detached_at IS NULL` (push-back.ts,
-  // pushPendingRatings). Nulling the surrogate without the marker would make
-  // the stale row look never-pushed, and the day the POST is wired push-back
-  // would re-create it upstream as a duplicate rating. The ascents feed reads
-  // the same marker to drop the row from the effectiveQuality fallback, which
-  // is also right: upstream no longer asserts a rating at the old
-  // (climb, angle) and will never PUT there again.
-  //
-  // The marker's contract is "not backed by a live upstream rating", which
-  // covers both an upstream delete and a moved link — the cause differs, the
-  // required behaviour doesn't. The log line below carries the distinction.
-  // It self-heals: if upstream ever rates that key again the DO UPDATE clears
-  // the marker on re-adoption.
+  // The old key follows the same detach rules as REMOVE. A surviving
+  // supplier keeps it live. Losing its last link marks it detached so
+  // pushPendingRatings cannot recreate the moved rating upstream.
   const staleKilterIds: string[] = [];
-  for (const entry of survivors) {
+  // A losing link can still be the active supplier of one field on the
+  // old key. Repoint all such records before merging the destination.
+  for (const entry of managed ? writable : survivors) {
     const existing = ownRowsByKilterId.get(entry.kilterId);
     if (!existing) {
       continue;
@@ -1802,18 +1715,17 @@ export async function applyClimbRatings(
     );
     staleKilterIds.push(entry.kilterId);
   }
-  if (staleKilterIds.length > 0) {
-    const detachedAt = new Date();
-    // Keyed on (user_id, kilter_id) rather than the row's primary key: the
-    // predicate is self-verifying — it can only null a row that STILL carries
-    // that exact surrogate — and it lands on board_climb_ratings_user_kilter_idx.
-    // The user_id term is redundant (the partition already dropped foreign-owned
-    // ids) but is kept so the never-cross-users invariant is enforced at the
-    // write, not only by the partition above.
-    await tx
-      .update(boardClimbRatings)
-      .set({ kilterId: null, kilterDetachedAt: detachedAt, updatedAt: detachedAt })
-      .where(and(eq(boardClimbRatings.userId, userId), inArray(boardClimbRatings.kilterId, staleKilterIds)));
+  if (staleKilterIds.length) {
+    changed.push(...(await detachKilterRatings(tx, userId, staleKilterIds)));
+  }
+  if (managed) {
+    changed.push(...(await mergeUnlinkedDecisions(tx, unlinked)));
+  }
+  if (survivors.length === 0) {
+    if (changed.length) {
+      await recompute(tx, changed);
+    }
+    return new Map();
   }
 
   // (e) Upsert, chunked. One refused row costs its chunk, not the buffer.
@@ -1826,6 +1738,7 @@ export async function applyClimbRatings(
       userId,
       log,
       skippedKilterIds,
+      changed,
     );
   }
 
@@ -1850,7 +1763,7 @@ export async function applyClimbRatings(
     userId,
     survivors.map((entry) => ({ climbUuid: entry.canonical, angle: entry.angle })),
   );
-  await recompute(tx, gradedKeys);
+  await recompute(tx, [...gradedKeys, ...changed]);
 
   return stagedClaims;
 }
@@ -1870,13 +1783,14 @@ async function upsertClimbRatingChunk(
   userId: string,
   log: (msg: string) => void,
   skippedKilterIds: Set<string>,
+  changed: ClimbStatsKey[],
 ): Promise<void> {
   if (chunk.length === 0) {
     return;
   }
   try {
     await tx.transaction(async (savepoint) => {
-      await writeClimbRatings(savepoint as unknown as DrizzleDb, chunk);
+      await writeClimbRatings(savepoint as unknown as DrizzleDb, chunk, changed);
     });
     return;
   } catch (batchError) {
@@ -1890,7 +1804,7 @@ async function upsertClimbRatingChunk(
   for (const row of chunk) {
     try {
       await tx.transaction(async (savepoint) => {
-        await writeClimbRatings(savepoint as unknown as DrizzleDb, [row]);
+        await writeClimbRatings(savepoint as unknown as DrizzleDb, [row], changed);
       });
     } catch (rowError) {
       if (row.kilterId) {
@@ -1906,7 +1820,15 @@ async function upsertClimbRatingChunk(
 }
 
 /** The ratings upsert statement itself. Conflict target is the natural key. */
-async function writeClimbRatings(tx: DrizzleDb, values: Array<typeof boardClimbRatings.$inferInsert>): Promise<void> {
+async function writeClimbRatings(
+  tx: DrizzleDb,
+  values: Array<typeof boardClimbRatings.$inferInsert>,
+  changed: ClimbStatsKey[],
+): Promise<void> {
+  if (climbOpinionWritesEnabled()) {
+    changed.push(...(await mergeKilterRatings(tx, values)));
+    return;
+  }
   await tx
     .insert(boardClimbRatings)
     .values(values)

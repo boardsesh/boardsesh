@@ -105,10 +105,11 @@ export async function climber() {
   return id;
 }
 
-/** One tick by `userId` on `boardType`, climbed at the naive UTC `climbedAt`. */
-export async function tick(userId: string, boardType: string, climbedAt: string, origin = 'native') {
+/** One Kilter tick by `userId` at the naive UTC `climbedAt`, on `boardId` (null: no board, like most imports). */
+export async function tick(userId: string, boardId: number | null, climbedAt: string, origin = 'native') {
   await db.execute(sql`
-    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, origin)
-    VALUES (${randomUUID()}, ${userId}, ${boardType}, ${randomUUID()}, 40, 'send', ${climbedAt}, ${origin}::tick_origin)
+    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, origin, board_id)
+    VALUES (${randomUUID()}, ${userId}, 'kilter', ${randomUUID()}, 40, 'send', ${climbedAt}, ${origin}::tick_origin,
+      ${boardId})
   `);
 }

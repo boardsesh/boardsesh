@@ -1,3 +1,6 @@
+export * from './climb-opinions/index';
+export * from './climb-opinions/import-ticks';
+export * from './climb-opinion-rollout';
 export * from './boards/clear-aurora-board';
 export * from './boards/index';
 export * from './climbs/index';
@@ -7,6 +10,7 @@ export * from './sync/credential-fleet-snapshot';
 export * from './sync/weekly-gate';
 export * from './sync/upstream-playlist-owners';
 export * from './sync/deleted-upstream-playlists';
+export * from './sync/deleted-upstream-ticks';
 export * from './sync/claim-credential';
 export * from './sync/provider-sync-control';
 export * from './sync/daemon-lease';

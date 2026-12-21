@@ -1,4 +1,5 @@
-import { upNextStart } from '@boardsesh/queue';
+import type { PlaylistSuggestionSource } from '@boardsesh/queue';
+import { projectUpNext, type QueueWalkBoard } from '@boardsesh/play-view';
 import type { QueueNavigationFrom } from '@boardsesh/analytics';
 import type { QueueContentSnapshot } from './queue-undo';
 import { getLastPick, resolveBarPick } from './last-pick-store';
@@ -16,12 +17,24 @@ import { getLastPick, resolveBarPick } from './last-pick-store';
  * sheet subscribes nothing.
  */
 export function queueSheetOpenContext(
-  { queue, currentClimbQueueItem, historyCount }: QueueContentSnapshot,
+  {
+    queue,
+    currentClimbQueueItem,
+    historyCount,
+    playlistSuggestionSource,
+    walkBoard,
+  }: QueueContentSnapshot & {
+    playlistSuggestionSource?: PlaylistSuggestionSource | null;
+    walkBoard?: QueueWalkBoard;
+  },
   showsPreview?: boolean,
 ): { from: QueueNavigationFrom; upNextCount: number } {
   const preview = showsPreview ?? resolveBarPick(getLastPick(), currentClimbQueueItem?.uuid ?? null) !== null;
   return {
     from: preview ? 'preview' : 'current',
-    upNextCount: Math.max(0, queue.length - upNextStart(queue, currentClimbQueueItem, historyCount)),
+    upNextCount: projectUpNext(queue, currentClimbQueueItem, playlistSuggestionSource ?? null, {
+      ...walkBoard,
+      historyCount,
+    }).count,
   };
 }

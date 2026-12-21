@@ -118,6 +118,20 @@ afterEach(() => {
 });
 
 describe('useBoardDownloads', () => {
+  it('ties only the newly enabled scopes to the offer, including an offline arm', () => {
+    const existing = makeBoard('garage', 'kilter', 1, 10);
+    const next = makeBoard('gym', 'tension', 2, 11);
+    const { result } = renderHook(() => useBoardDownloads());
+    spies.getSetting.mockReturnValue(['kilter:1:10']);
+    result.current.armBoardsOffline([existing, next], { nudgeExposureId: 'prompt-1' });
+    expect(spies.recordDownloadRequests).toHaveBeenCalledWith(
+      ['tension:2:11'],
+      expect.objectContaining({
+        nudgeExposureId: 'prompt-1',
+      }),
+    );
+  });
+
   it('advances bootstrap and completion revisions for every scope in one ad-hoc multi-board sync', () => {
     const boards = [makeBoard('garage', 'kilter', 1, 10), makeBoard('gym', 'tension', 2, 11)];
     const { result } = renderHook(() => useBoardDownloads());

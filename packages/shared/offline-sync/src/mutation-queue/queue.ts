@@ -43,6 +43,8 @@ export type EnqueueResult = {
 export type EnqueueOptions = {
   /** Frozen enqueue evidence, durably committed with this queue entry. */
   delivery?: OfflineWriteEnqueueContext;
+  /** Device-only recap evidence. Null means the ended workout could not be measured. */
+  endedWorkoutDigest?: string | null;
   /**
    * When a DEAD-LETTERED row already owns this idempotency key, reset it to
    * `pending` and overwrite it with this write instead of dropping the write.
@@ -113,7 +115,9 @@ export async function enqueue(
           ...dependencyParams,
           delivery.deliveryId,
           JSON.stringify(delivery),
-          JSON.stringify(offlineWriteReconciliationTarget(tableName, operation, payload, idempotencyKey)),
+          JSON.stringify(
+            offlineWriteReconciliationTarget(tableName, operation, payload, idempotencyKey, options.endedWorkoutDigest),
+          ),
         ],
       )
     : await db.runAsync(
@@ -453,7 +457,8 @@ export async function getDeadLetters(db: SqlExecutor, limit?: number): Promise<P
 
 export async function retryDeadLetter(db: SqlExecutor, id: number): Promise<void> {
   await db.runAsync(
-    `UPDATE pending_mutations SET status = 'pending', retry_count = 0, last_error = NULL WHERE id = ?`,
+    `UPDATE pending_mutations SET status = 'pending', retry_count = 0, last_error = NULL WHERE id = ?
+       AND (table_name <> 'boardsesh_ticks' OR last_error IS NOT 'BLOCKED_TICK_EDIT')`,
     [id],
   );
 }

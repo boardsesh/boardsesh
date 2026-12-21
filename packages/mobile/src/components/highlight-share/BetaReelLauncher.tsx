@@ -2,7 +2,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { materialSurfaces } from '@boardsesh/velvet-tokens';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import type { ClimbHighlight } from '../../lib/climb-share-target';
@@ -13,10 +13,16 @@ import { Text } from '../Text';
 import { useHighlightArtwork } from './use-highlight-artwork';
 
 type StickerChoice = 'beta' | 'text' | 'none';
-type Props = { target: ClimbHighlight; caption: string; cameraButton: ReactNode; actionVariant: 'filled' | 'outlined' };
+type Props = {
+  target: ClimbHighlight;
+  caption: string;
+  captionCard: ReactNode;
+  cameraButton: ReactNode;
+  actionVariant: 'filled' | 'outlined';
+};
 
 /** Keep the beta sheet mounted for attaching the posted link when the climber returns. */
-export default function BetaReelLauncher({ target, caption, cameraButton, actionVariant }: Props) {
+export default function BetaReelLauncher({ target, caption, captionCard, cameraButton, actionVariant }: Props) {
   const { t } = useTranslation('session');
   const { t: common } = useTranslation('common');
   const [generation] = useState(captureAuthCredentialGeneration);
@@ -37,14 +43,16 @@ export default function BetaReelLauncher({ target, caption, cameraButton, action
     { reelCaption: caption },
   );
 
-  if (!available) {
-    return <ActivityIndicator accessibilityLabel={common('mobile.highlightShare.loading')} />;
-  }
-  if (!available.reel) {
-    return cameraButton;
+  if (!available?.reel) {
+    return (
+      <>
+        {captionCard}
+        {available ? cameraButton : <ActivityIndicator accessibilityLabel={common('mobile.highlightShare.loading')} />}
+      </>
+    );
   }
   const showBoard = choice === 'beta' && image !== null;
-  let hint = t('mobile.betaVideos.stickerHint');
+  let hint = Platform.OS === 'ios' ? t('mobile.betaVideos.stickerHintIos') : t('mobile.betaVideos.stickerHint');
   if (feedback === 'invalidClip') {
     hint = common('mobile.highlightShare.clip');
   } else if (image === null || feedback === 'failed') {
@@ -69,9 +77,7 @@ export default function BetaReelLauncher({ target, caption, cameraButton, action
           }
         }}
       />
-      {choice === 'none' ? (
-        cameraButton
-      ) : (
+      {choice !== 'none' && (
         <>
           <View style={showBoard ? styles.boardRow : undefined}>
             {image !== null && (
@@ -106,6 +112,8 @@ export default function BetaReelLauncher({ target, caption, cameraButton, action
           />
         </>
       )}
+      {captionCard}
+      {choice === 'none' && cameraButton}
     </>
   );
 }

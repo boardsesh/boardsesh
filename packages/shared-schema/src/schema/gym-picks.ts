@@ -1,10 +1,10 @@
 /**
  * Gym picks (docs/product/gym-picks.md): public lists a gym's staff chose for
- * climbers new to its boards. Kept out of the Gym type on purpose, so an older
+ * climbers new to the gym. Kept out of the Gym type on purpose, so an older
  * backend without these fields only hides the section.
  */
 export const gymPicksTypeDefs = /* GraphQL */ `
-  "One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds."
+  "One list a gym's staff picked for climbers new to the gym, tied to the gym board a tap binds."
   type GymPick {
     "0-based place in the gym's order, counted over the picks this viewer receives."
     position: Int!
@@ -29,10 +29,11 @@ export const gymPicksTypeDefs = /* GraphQL */ `
     """
     isVisibleToClimbers: Boolean!
     """
-    Whether this viewer is new enough to the pick's board type to get it: true
-    signed out, and for a climber with ticks on that board type on fewer than 3
-    days. Climbers only ever receive picks where this is true; staff get every
-    pick with their own value, to mark "Only climbers new to this board see this".
+    Whether this viewer is new enough to the gym to get its picks, the same for
+    every pick of the gym: true signed out, and for a climber with ticks on the
+    gym's boards on fewer than 3 days. Climbers only ever receive picks where this
+    is true; staff get every pick with their own value, to mark "Only climbers new
+    to this gym see this".
     """
     shownToViewer: Boolean!
   }

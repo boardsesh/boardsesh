@@ -133,8 +133,6 @@ packages/web/app/lib/auth/web-session-events.ts
 packages/web/app/lib/partner-oauth/sign-in-failure-return.ts
 packages/web/app/lib/partner-oauth/sign-in-session.server.ts
 packages/web/app/profile/[user_id]/__tests__/profile-page-content.test.tsx
-packages/web/app/profile/[user_id]/hooks/__tests__/use-profile-data.test.tsx
-packages/web/app/profile/[user_id]/hooks/use-profile-data.ts
 packages/web/app/profile/[user_id]/sessions/sessions-content.tsx
 packages/web/app/session/[sessionId]/__tests__/session-climb-list-ssr.test.tsx
 packages/web/app/session/[sessionId]/session-detail-content.tsx

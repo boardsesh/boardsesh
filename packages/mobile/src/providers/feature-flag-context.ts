@@ -1,13 +1,9 @@
 import { createContext, useContext } from 'react';
 
-// The flag bag's context and its readers, apart from the provider so small flag
-// modules (queue-flags.ts) can read a flag without importing the provider that
-// re-exports them. FeatureFlagsProvider in feature-flags-provider.tsx fills it.
-
+// Readers outside the main app tree (e.g. standalone share surfaces) only
+// need the flag bag. Keep analytics and native settings in the provider.
 export type FeatureFlags = Record<string, boolean | string | undefined>;
-
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
-
 export const FeatureFlagsContext = createContext<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
 
 export function useFeatureFlags(): FeatureFlags {

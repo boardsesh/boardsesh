@@ -30,6 +30,12 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0372_year_recap_push'))};
   ${migration('0373_tick_edited_at')};
   ${migration('0374_tick_edited_at_trigger')};
+  DROP TABLE IF EXISTS public_share_links;
+  ${migration('0376_public_share_links')};
+  DROP TABLE IF EXISTS user_deleted_upstream_ticks;
+  DROP TYPE IF EXISTS upstream_tick_source;
+  ${migration('0377_user_deleted_upstream_ticks')};
+  ${migration('0383_opinion_tick_sources')};
   DROP TABLE IF EXISTS gym_featured_playlists;
-  ${migration('0376_gym_featured_playlists')};
+  ${migration('0384_gym_featured_playlists')};
 `;

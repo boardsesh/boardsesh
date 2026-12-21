@@ -373,6 +373,24 @@ export async function setCheckpoint(db: SqlExecutor, key: string, checkpoint: Sy
   await db.runAsync('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)', [key, JSON.stringify(checkpoint)]);
 }
 
+// Called in the page transaction. A rejected edit or failed opinion
+// confirmation may have rewound the cursor while this request was in flight.
+// Never let that stale page reinstate the old high-water mark.
+export async function advancePageCheckpoint(
+  db: SqlExecutor,
+  key: string,
+  next: SyncCheckpoint,
+  requested?: SyncCheckpoint,
+): Promise<void> {
+  if (requested && (key === getCheckpointKey('boardsesh_ticks') || key === getCheckpointKey('board_climb_ratings'))) {
+    const current = await getCheckpoint(db, key);
+    if (current?.updatedAt !== requested.updatedAt || current.syncSeq !== requested.syncSeq) {
+      return;
+    }
+  }
+  await setCheckpoint(db, key, next);
+}
+
 export async function deleteCheckpoint(db: SqlExecutor, key: string): Promise<void> {
   await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [key]);
 }

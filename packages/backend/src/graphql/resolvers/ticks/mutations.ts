@@ -43,6 +43,7 @@ import { logger } from '../../../utils/logger';
 import { canAttributeTickToBoard } from '@boardsesh/board-config';
 import { findTickClimb, tickBoardFitsClimb } from './board-options';
 import { parseClimbedAt, reconcileInferredSessions } from '@boardsesh/db/queries/sessions/inferred';
+import { rememberDeletedLogs } from '../../../services/deleted-upstream-ticks';
 import { tickReportingTime } from '../../../services/reporting-time';
 import { publishSessionWallChangedByTick } from '../../../services/session-wall-refresh';
 import {
@@ -52,12 +53,15 @@ import {
   retryTickMutationOnChangedSurface,
 } from './tick-mutation-concurrency';
 import {
+  climbOpinionReadsEnabled,
   isDirectAuroraTwin,
   isRealAuroraPullRow,
   lockBoardSerialWrite,
   notAuroraTwinDuplicate,
   resolveCanonicalClimbUuid,
 } from '@boardsesh/db/queries';
+
+import { reconcileTickOpinions, saveTickOpinion } from './climb-opinion-writes';
 
 type TickBoardLockDb = Pick<typeof db, 'execute'>;
 
@@ -948,22 +952,6 @@ async function lockUpdateTickMutationSurface(
   return { snapshotTicks, selectedBoard, selectedByLink };
 }
 
-function distinctTickStatsKeys(ticks: dbSchema.BoardseshTick[]): Array<{
-  boardType: string;
-  climbUuid: string;
-  angle: number;
-}> {
-  const keys = new Map<string, { boardType: string; climbUuid: string; angle: number }>();
-  for (const tick of ticks) {
-    keys.set(`${tick.boardType}\u0000${tick.climbUuid}\u0000${tick.angle}`, {
-      boardType: tick.boardType,
-      climbUuid: tick.climbUuid,
-      angle: tick.angle,
-    });
-  }
-  return [...keys.values()];
-}
-
 function distinctTickSessions(ticks: dbSchema.BoardseshTick[]): string[] {
   return [...new Set(ticks.flatMap((tick) => (tick.sessionId ? [tick.sessionId] : [])))];
 }
@@ -979,10 +967,7 @@ function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: n
 }
 
 export const tickMutations = {
-  /**
-   * Delete a tick (climb attempt/ascent) for the authenticated user.
-   * Only the owner can delete their own ticks.
-   */
+  /** Delete the owner's logical ascent and remember its upstream IDs atomically. */
   deleteTick: async (_: unknown, { uuid }: { uuid: string }, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
     const userId = ctx.userId!;
@@ -990,6 +975,7 @@ export const tickMutations = {
     const mutationResult = await db.transaction(async (tx) => {
       await lockTicksForLiveMutation(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
+      await rememberDeletedLogs(tx, userId, affectedTicks);
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
       // Collect comment IDs across the logical ascent so their notifications
@@ -1034,6 +1020,7 @@ export const tickMutations = {
 
       // The trigger writes one offline tombstone per UUID.
       await tx.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids));
+      const touchedStatsKeys = await reconcileTickOpinions(tx, affectedTicks);
 
       const sessionIds = distinctTickSessions(affectedTicks);
       if (sessionIds.length > 0) {
@@ -1048,7 +1035,7 @@ export const tickMutations = {
         await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
-      return { affectedTicks, detachedBetaLinks: detachedBetaLinks.length > 0 };
+      return { affectedTicks, touchedStatsKeys, detachedBetaLinks: detachedBetaLinks.length > 0 };
     });
 
     const { affectedTicks: deletedTicks, detachedBetaLinks } = mutationResult;
@@ -1058,7 +1045,10 @@ export const tickMutations = {
       `[deleteTick] user=${userId} tick=${uuid} ${targetTick.boardType}/${targetTick.climbUuid.slice(0, 8)}/${targetTick.angle} rows=${deletedTicks.length}`,
     );
 
-    for (const key of distinctTickStatsKeys(deletedTicks)) {
+    for (const key of mutationResult.touchedStatsKeys) {
+      if (climbOpinionReadsEnabled()) {
+        await recomputeClimbStatsNow(key.boardType, key.climbUuid, key.angle);
+      }
       queueClimbStatsRecompute(key.boardType, key.climbUuid, key.angle);
     }
     if (detachedBetaLinks) {
@@ -1113,30 +1103,8 @@ export const tickMutations = {
       }
     }
 
-    // Observation only — never rejects, never throws. See the function's docs.
-    //
-    // Started here but settled after the insert below, so its lookup overlaps
-    // the board/session resolution and the transaction instead of adding a
-    // serial round-trip to the hot path. Deliberately not fire-and-forget:
-    // settling it keeps the counter deterministic, so a test can assert the
-    // event fired — or, more to the point, that it did NOT fire for a
-    // deduped-away alias UUID. It self-catches, so awaiting it cannot fail the
-    // tick.
-    //
-    // The event fires from inside the helper the moment the probe resolves —
-    // it is NOT conditional on the tick going on to commit. That is the
-    // intended reading: what's being counted is "a client sent a climb_uuid the
-    // catalog has never heard of", which is equally true whether the tick then
-    // succeeded or failed on something unrelated (a beta-link rejection, a
-    // constraint violation). A UUID we can't resolve is worth knowing about
-    // either way, so #3942 should read a hit as "this client sent an unknown
-    // UUID", not "an unknown-UUID tick was saved".
-    //
-    // Consequently, if something between here and the await throws, the promise
-    // is simply no longer awaited — it still runs to completion on its own, and
-    // the event may already have fired. Nothing leaks: the helper never
-    // rejects, so an un-awaited promise cannot surface as an unhandled
-    // rejection.
+    // Probe the submitted UUID before alias resolution. This non-blocking
+    // observation runs alongside the write even if the tick later fails.
     const catalogPresenceReport = reportTickClimbCatalogPresence(
       userId,
       validatedInput.boardType,
@@ -1162,8 +1130,8 @@ export const tickMutations = {
     // here: a silent fallback would let a wave of ticks land on retired rows,
     // which is the failure this resolves.
     //
-    // updateTick needs no counterpart: UpdateTickInputSchema carries no
-    // climbUuid, so an edit can never move a tick to a different climb.
+    // Edits to pre-dedup ticks retain their log UUID. reconcileTickOpinions
+    // resolves its canonical key inside the transaction for votes and stats.
     const climbUuid = await resolveCanonicalClimbUuid(db, validatedInput.boardType, validatedInput.climbUuid);
     const catalogClimb = await findTickClimb(db, validatedInput.boardType, climbUuid);
     const attributionConfig =
@@ -1573,6 +1541,7 @@ export const tickMutations = {
         if (!createdTick) {
           return [];
         }
+        await saveTickOpinion(tx, createdTick, validatedInput);
         if (validatedInput.privacy) {
           await setContentPrivacy(
             tx,
@@ -1932,10 +1901,10 @@ export const tickMutations = {
         if (validatedInput.attemptCount !== undefined) {
           updates.attemptCount = validatedInput.attemptCount;
         }
-        if (validatedInput.quality !== undefined) {
+        if (validatedInput.quality !== undefined && validatedInput.qualityEdited !== false) {
           updates.quality = validatedInput.quality;
         }
-        if (validatedInput.difficulty !== undefined) {
+        if (validatedInput.difficulty !== undefined && validatedInput.difficultyEdited !== false) {
           updates.difficulty = validatedInput.difficulty;
         }
         if (validatedInput.isBenchmark !== undefined) {
@@ -1977,6 +1946,11 @@ export const tickMutations = {
           .where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids))
           .returning();
         const updatedTarget = updatedTicks.find((tick) => tick.uuid === uuid)!;
+        const touchedStatsKeys = await reconcileTickOpinions(tx, existingTicks, {
+          tick: updatedTarget,
+          input: validatedInput,
+          original: targetTick,
+        });
         if (validatedInput.privacy) {
           for (const affectedUuid of affectedUuids) {
             await setContentPrivacy(
@@ -2058,6 +2032,7 @@ export const tickMutations = {
           existingTicks,
           updatedTicks,
           updatedTarget,
+          touchedStatsKeys,
           movedBetaLinks,
           boardDisplayName: attributedBoard?.name ?? null,
         };
@@ -2071,7 +2046,7 @@ export const tickMutations = {
     // each recompute is its own transaction, so they run concurrently: both
     // must finish before the response, but the wall-clock cost is the slower
     // of the two rather than their sum.
-    const touchedStatsKeys = distinctTickStatsKeys([...mutationResult.existingTicks, ...mutationResult.updatedTicks]);
+    const { touchedStatsKeys } = mutationResult;
     await Promise.all(touchedStatsKeys.map((key) => recomputeClimbStatsNow(key.boardType, key.climbUuid, key.angle)));
     for (const key of touchedStatsKeys) {
       queueClimbStatsRecompute(key.boardType, key.climbUuid, key.angle);

@@ -2637,8 +2637,64 @@
     {
       "idx": 376,
       "version": "7",
-      "when": 1797810583522,
-      "tag": "0376_gym_featured_playlists",
+      "when": 1797775664317,
+      "tag": "0376_public_share_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797824387404,
+      "tag": "0377_user_deleted_upstream_ticks",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797830260610,
+      "tag": "0378_climb_opinions",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797830332605,
+      "tag": "0379_opinion_sync_cursor",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797830417488,
+      "tag": "0380_kilter_opinion_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797830423609,
+      "tag": "0381_kilter_opinion_lookups",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797830577595,
+      "tag": "0382_personal_opinion_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797830622838,
+      "tag": "0383_opinion_tick_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1797833495858,
+      "tag": "0384_gym_featured_playlists",
       "breakpoints": true
     }
   ]

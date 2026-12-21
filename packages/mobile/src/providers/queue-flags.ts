@@ -1,4 +1,4 @@
-import { useFeatureFlag } from './feature-flags-context';
+import { useFeatureFlag } from './feature-flag-context';
 
 // The queue's rollout flags (docs/product/current-climb-outside-queue.md), re-exported from feature-flags-provider.tsx.
 

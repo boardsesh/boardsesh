@@ -188,6 +188,25 @@ describe('file imports group imported ticks into sessions', () => {
       expect(await groupingSnapshot(JSON_USER)).toEqual(before);
     });
 
+    it('keeps a locally moved tick and its new stars when the same JSON file returns', async () => {
+      vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
+      await importJson([EVENING], [EVENING + HOUR]);
+      await db.execute(
+        sql`UPDATE boardsesh_ticks SET angle=45, quality=2, updated_at=now() WHERE user_id=${JSON_USER}`,
+      );
+      await db.execute(sql`DELETE FROM board_climb_ratings WHERE user_id=${JSON_USER}`);
+      const replay = await importJson([EVENING], [EVENING + HOUR]);
+      expect(replay.ascents).toMatchObject({ imported: 0, skipped: 1 });
+      expect(replay.attempts).toMatchObject({ imported: 0, skipped: 1 });
+      const rows = await db.execute(sql`SELECT angle, quality FROM boardsesh_ticks WHERE user_id=${JSON_USER}`);
+      expect([...rows]).toEqual([
+        { angle: 45, quality: 2 },
+        { angle: 45, quality: 2 },
+      ]);
+      const votes = await db.execute(sql`SELECT angle FROM board_climb_ratings WHERE user_id=${JSON_USER}`);
+      expect([...votes]).toEqual([]);
+    });
+
     it('puts an imported climb inside an explicit session into that session', async () => {
       const explicitId = await insertExplicitSession(JSON_USER, 'tension', OTHER_CLIMB_UUID, EVENING - HOUR / 2);
       await importJson([EVENING], [EVENING + HOUR]);

@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import IosShare from '@mui/icons-material/IosShare';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
-import { shareWithFallback } from '@/app/lib/share-utils';
+import { usePublicShare } from '@/app/hooks/use-public-share-url';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
@@ -16,6 +16,7 @@ import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import ChatBubbleOutlineOutlined from '@mui/icons-material/ChatBubbleOutlineOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import LocaleLink from '@/app/components/i18n/locale-link';
+import { useLogbookDeleteMessage } from '@/app/hooks/use-logbook-delete-message';
 import { useTranslation } from 'react-i18next';
 import { useSession } from 'next-auth/react';
 import type { SessionDetail, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
@@ -48,9 +49,7 @@ type SessionDetailContentProps = {
   workouts?: SessionWorkoutResult[] | null;
   fallbackBoardDetails?: BoardImageDetails | null;
   afterParticipants?: React.ReactNode;
-  /** Current board angle for display in the board preview */
   currentAngle?: number;
-  /** Callback when user changes the angle via the angle selector */
   onAngleChange?: (angle: number) => void;
   /** User-facing name of the named board (e.g., "My Home Wall") */
   namedBoardName?: string;
@@ -226,6 +225,7 @@ function SessionTickItem({
 }) {
   const { t } = useTranslation('session');
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const deleteMessage = useLogbookDeleteMessage(tick.boardType, t('detail.deleteAscentConfirm'));
   const attemptText = formatAttemptText(tick, t);
 
   return (
@@ -276,7 +276,7 @@ function SessionTickItem({
           {currentUserId && tick.userId === currentUserId && onDelete && (
             <ConfirmPopover
               title={t('detail.deleteAscent')}
-              description={t('detail.deleteAscentConfirm')}
+              description={deleteMessage}
               onConfirm={() => onDelete(tick.uuid)}
               okText={t('detail.delete')}
               okButtonProps={{ color: 'error' }}
@@ -451,11 +451,10 @@ export default function SessionDetailContent({
   );
   const effectiveBoardDetails = defaultBoardDetails ?? fallbackBoardDetails;
 
+  const sharePublicLink = usePublicShare(`/session/${sessionId}`, !!sessionId && !isDailyGroup);
   const handleShare = useCallback(async () => {
-    const shareUrl = `${window.location.origin}/session/${sessionId}`;
     const name = sessionName || t('detail.shareTitle');
-    await shareWithFallback({
-      url: shareUrl,
+    await sharePublicLink({
       title: name,
       text: t('detail.shareText'),
       trackingEvent: 'Session Shared',
@@ -463,7 +462,7 @@ export default function SessionDetailContent({
       onClipboardSuccess: () => showMessage(t('detail.shareSuccess'), 'success'),
       onError: () => showMessage(t('detail.shareError'), 'error'),
     });
-  }, [sessionId, sessionName, showMessage, t]);
+  }, [sessionId, sessionName, showMessage, t, sharePublicLink]);
 
   const handleDeleteTick = useCallback(
     (uuid: string) => {

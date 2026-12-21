@@ -1,3 +1,4 @@
+import { NudgeViewport, useNudgeViewport } from '../../lib/offline-nudges/nudge-viewport';
 import { formatDurationMinutes } from '../../lib/format-duration-minutes';
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -97,6 +98,8 @@ export function SessionSummaryView({
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
+  const offlineViewport = useNudgeViewport();
+  const offer = <NudgeViewport.Provider value={offlineViewport}>{offlineNudge}</NudgeViewport.Provider>;
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
@@ -249,6 +252,7 @@ export function SessionSummaryView({
   return (
     <ScrollView
       ref={scrollViewRef}
+      onScroll={offlineViewport.onScroll}
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing[6] + keyboardHeight }]}
       // The modal's native header floats over the scroll surface on iOS.
@@ -286,11 +290,11 @@ export function SessionSummaryView({
           {isSaving ? <WorkoutSyncingNote pendingTicks={pendingTicks} offline={offline} /> : null}
           <WorkoutSummarySection workout={workout} initiallyExpandedStageId={initiallyExpandedStageId} />
           {isSaving ? null : tiles}
-          {offlineNudge}
+          {offer}
         </>
       ) : (
         <>
-          {offlineNudge}
+          {offer}
 
           {/* Hardest send — a real achievement card with a board thumbnail */}
           {renderSessionAchievement()}

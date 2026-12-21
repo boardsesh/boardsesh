@@ -24,13 +24,8 @@ import {
 } from '@boardsesh/graphql/operations/gyms';
 import type { MyGymClaim } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../../lib/graphql/client';
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The route takes a gym uuid (every in-app entry point) or a slug (a link someone pasted). */
-export function isGymUuid(value: string): boolean {
-  return UUID_PATTERN.test(value);
-}
+import { isGymUuid } from './gym-page-route';
+export { isGymUuid } from './gym-page-route';
 
 /**
  * The gym behind the route's param. A uuid reads under the same `['gym', uuid]`
