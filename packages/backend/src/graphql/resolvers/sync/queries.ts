@@ -587,7 +587,7 @@ function userTablePage(fromClause: SQL, selectList: SQL, ownerColumn: SQL, enabl
       selectList,
       fromClause,
       scope: sql`${ownerColumn} = ${userId}`,
-      updatedAtColumn: sql`updated_at`,
+      updatedAtColumn: sql`${fromClause}.updated_at`,
       seqColumn: sql`id`,
       cursor,
       limit: lim,

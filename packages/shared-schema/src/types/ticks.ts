@@ -10,12 +10,15 @@ export type ClimbOpinion = {
   difficulty: number | null;
   ratingUpdatedAt: string | null;
   difficultyUpdatedAt: string | null;
+  updatedAt?: string | null;
 };
 
 export type TickOpinionIntent = {
   qualityEdited?: boolean;
   difficultyEdited?: boolean;
   opinionAt?: string;
+  /** Original star decision when correcting a queued grade later. */
+  qualityOpinionAt?: string;
 };
 
 export type Tick = {
