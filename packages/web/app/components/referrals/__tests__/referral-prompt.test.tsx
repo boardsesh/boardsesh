@@ -9,8 +9,8 @@ import ReferralPrompt from '../referral-prompt';
 
 const request = vi.fn();
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { user: { id: 'climber' } }, status: 'authenticated' }),
+vi.mock('@/app/components/providers/session-provider', () => ({
+  useBrowserSession: () => ({ data: { user: { id: 'climber' } }, status: 'authenticated' }),
 }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: 'token' }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request }) }));

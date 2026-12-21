@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { useSession } from 'next-auth/react';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -24,7 +24,7 @@ import DealCard from './deal-card';
 import ReviewDialog, { type ReviewSelection } from './review-dialog';
 
 export default function AffiliateDashboard({ adminId }: { adminId: string }) {
-  const { data: session } = useSession();
+  const { data: session } = useBrowserSession();
   const { token, isLoading } = useWsAuthToken();
   const { t } = useTranslation('referralAdmin');
   if (isLoading) {

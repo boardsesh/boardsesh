@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { REFERRAL_ELIGIBILITY, type ReferralEligibility } from '@boardsesh/shared-schema/referrals';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
@@ -16,7 +16,7 @@ const Invitation = dynamic(() => import('./referral-invitation'), { ssr: false }
 /** Only mount the prompt on regular pages. Settings has its own manual entry. */
 export default function ReferralPrompt({ settings = false }: { settings?: boolean }) {
   const pathname = usePathname();
-  const { data: session, status } = useSession();
+  const { data: session, status } = useBrowserSession();
   const { strippedPath } = detectLocale(pathname ?? '/');
   if (
     status !== 'authenticated' ||

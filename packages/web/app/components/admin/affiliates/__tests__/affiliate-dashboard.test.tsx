@@ -22,7 +22,9 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'en-US' },
   }),
 }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'admin' } } }) }));
+vi.mock('@/app/components/providers/session-provider', () => ({
+  useBrowserSession: () => ({ data: { user: { id: 'admin' } } }),
+}));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: 'admin-token' }) }));
 vi.mock('@/app/lib/graphql/client', () => ({ createGraphQLHttpClient: () => ({ request }) }));
 
