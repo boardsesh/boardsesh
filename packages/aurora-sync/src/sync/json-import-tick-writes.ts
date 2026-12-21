@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import type { AuroraBoardName } from '@boardsesh/shared-schema';
@@ -45,26 +45,28 @@ export async function getExistingTickKeys(
 export async function batchInsertTicks(
   db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
   rows: (typeof boardseshTicks.$inferInsert)[],
-  conflictSet: Record<string, ReturnType<typeof sql>>,
   step: 'ascents' | 'attempts',
   fallbackTotal: number,
   onProgress?: (event: TickWriteProgress) => void,
-): Promise<number> {
+): Promise<string[]> {
   if (rows.length === 0) {
     onProgress?.({ type: 'progress', step, current: fallbackTotal, total: fallbackTotal });
-    return 0;
+    return [];
   }
 
-  let imported = 0;
+  const imported: string[] = [];
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const batch = rows.slice(i, i + BATCH_SIZE);
 
-    await db.insert(boardseshTicks).values(batch).onConflictDoUpdate({
-      target: boardseshTicks.auroraId,
-      set: conflictSet,
-    });
+    // The deterministic id still identifies the original export after a local
+    // edit changes its angle or time. Never move an edited tick back on replay.
+    const accepted = await db
+      .insert(boardseshTicks)
+      .values(batch)
+      .onConflictDoNothing({ target: boardseshTicks.auroraId })
+      .returning({ auroraId: boardseshTicks.auroraId });
 
-    imported += batch.length;
+    imported.push(...accepted.flatMap((row) => row.auroraId ?? []));
     onProgress?.({
       type: 'progress',
       step,

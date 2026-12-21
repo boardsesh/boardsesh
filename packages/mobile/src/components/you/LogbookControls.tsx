@@ -4,7 +4,7 @@
 // a heading sits above them; in a composed profile header the selected
 // Logbook tab already names the page, and on the Logbook screen its bar does.
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { LogbookPinnableChipKind } from '../../lib/logbook-pinnable-chips';
@@ -27,6 +27,7 @@ export type LogbookControlsProps = {
    * no top inset of its own.
    */
   heading: boolean;
+  gradeRecovery?: ReactNode;
   /** With the heading, the measured chrome height the controls rest below. */
   topInset: number;
   /**
@@ -46,6 +47,7 @@ export type LogbookControlsProps = {
 
 export function LogbookControls({
   heading,
+  gradeRecovery,
   topInset,
   searchInBar = false,
   viewerIsOwner,
@@ -111,6 +113,7 @@ export function LogbookControls({
   return (
     <ReadableColumn>
       <View style={[styles.controls, { paddingTop: heading ? topInset : 0 }]}>
+        {gradeRecovery}
         {/* In a composed profile header the selected Logbook tab already names
             the page, and on the Logbook screen the bar does. In flow (someone
             else's profile) the heading stays, and its scope line names the

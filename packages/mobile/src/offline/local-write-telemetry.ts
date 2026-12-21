@@ -24,7 +24,7 @@ import { getJsRestartCount } from '../lib/launch-reload-window';
 /** A failed report must never change a write's result or strand a waiter. */
 export function reportLocalWriteFailure(
   tableName: string,
-  operation: 'create' | 'delete',
+  operation: 'create' | 'update' | 'delete',
   failure: LocalWriteRetryOutcome | { error: WriteQueueTimeoutError; elapsedMs: number },
   outboxOnly = false,
 ): void {
@@ -53,7 +53,7 @@ export function reportLocalWriteFailure(
 
 export function localWriteRetryOptions(
   tableName: string,
-  operation: 'create' | 'delete',
+  operation: 'create' | 'update' | 'delete',
   outboxOnly = false,
 ): Pick<LocalWriteRetryOptions, 'onSettled'> {
   return { onSettled: (outcome) => reportLocalWriteFailure(tableName, operation, outcome, outboxOnly) };

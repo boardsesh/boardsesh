@@ -64,6 +64,17 @@ beforeEach(async () => {
 });
 
 describe('readClimbTicksLocal', () => {
+  it('uses the visible payload and leaves stale copies on other angles separate', async () => {
+    await insertTick({ uuid: 'a', quality: 1, difficulty: 12, comment: 'old' });
+    await insertTick({ uuid: 'z', quality: 5, difficulty: 20, comment: 'edited' });
+    await insertTick({ uuid: 'other', angle: 25, quality: 3 });
+    await db.runAsync("UPDATE boardsesh_ticks SET mutation_group_uuid='z'");
+    const rows = await readTicks();
+    expect(rows).toHaveLength(2);
+    expect(rows?.find((row) => row.uuid === 'z')).toMatchObject({ quality: 5, difficulty: 20, comment: 'edited' });
+    expect(rows?.find((row) => row.uuid === 'other')).toMatchObject({ angle: 25 });
+  });
+
   it('serves all angles, mirrors and results without a downloaded board', async () => {
     await insertTick({ uuid: 'flash', status: 'flash', angle: 30, quality: 4, difficulty: 18 });
     await insertTick({ uuid: 'send', status: 'send', angle: 40, isMirror: 1, difficulty: 20 });
@@ -90,7 +101,7 @@ describe('readClimbTicksLocal', () => {
     expect(entries).toHaveLength(950);
     expect(new Set(entries?.map((entry) => entry.climb_uuid)).size).toBe(950);
     expect(reads).toHaveBeenCalledTimes(3);
-    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([402, 402, 152]);
+    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([403, 403, 153]);
   });
 
   it('returns a valid empty answer for no requested climbs, without tick queries', async () => {

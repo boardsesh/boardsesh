@@ -148,7 +148,7 @@
     "title": "Boardsesh 难度",
     "moonboardBody": "我们暂时没有 MoonBoard 的社区难度数据。在 Boardsesh 上记录 MoonBoard 完攀，帮助积累数据。",
     "woodsBody": "我们暂时没有 Woods Board 的社区难度数据。在 Boardsesh 上记录 Woods 完攀，帮助积累数据。",
-    "sprayBody": "Spraywall 的每条线路由岩友共同评定难度。首次完攀者设定初始难度，此后每位攀爬者的评定都会影响它。",
+    "sprayBody": "Spraywall 的每条线路都由岩友共同评定难度。即使还没人完攀，你也可以在记录尝试时给出难度。",
     "loadError": "暂时无法加载难度。",
     "byAngle": "不同角度的攀爬难度",
     "summaryLocal": "本地",
@@ -372,7 +372,7 @@
       "dateLabel": "日期",
       "timeLabel": "时间",
       "gradeLabel": "我的难度",
-      "gradeHelp": "此线路向你显示的难度，无需先完攀。",
+      "gradeHelp": "以你在这个角度下最近评定的难度为准，尝试时的评分也算。",
       "starsLabel": "星级",
       "triesLabel": "尝试次数",
       "noteLabel": "备注",
@@ -405,7 +405,7 @@
       "setTriesAria_one": "设为 {{count}} 次尝试",
       "setTriesAria_other": "设为 {{count}} 次尝试",
       "moreTriesAria": "再试一次",
-      "firstAscent": "首次完攀：请设置线路难度，再记录完攀。",
+      "firstAscent": "这条线路还没有难度。请选择难度以记录首次完攀。",
       "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {

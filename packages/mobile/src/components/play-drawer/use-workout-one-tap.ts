@@ -41,7 +41,8 @@ import { hapticSuccess } from '../../lib/haptics';
 import { getWorkoutRunLog } from '../../lib/workout-run-store';
 import { nowDate } from '../../lib/clock';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
-import { isFirstAscentTick, useHasPriorTickHistory, useTickSaver } from './use-tick-saver';
+import { useSprayTickStats } from './use-spray-tick-stats';
+import { useHasPriorTickHistory, useTickSaver } from './use-tick-saver';
 import { WALL_MOVED_GRACE_MS, type WorkoutOutcomeTarget } from './workout-outcome';
 import {
   claimOneTapGuard,
@@ -103,7 +104,7 @@ export type WorkoutOneTap = {
 
 /**
  * Fell and Sent for the climb on the wall. `openLogSheet` is the player's own
- * Log ascent opener: a spray climb nobody has sent needs a grade, which only the
+ * Log ascent opener: an ungraded spray project needs a grade, which only the
  * sheet asks for, so its Sent opens the sheet instead of logging.
  *
  * `wallLeftAtMs` is set while the player holds the row for a climb the wall has
@@ -253,6 +254,15 @@ function useOneTapLogger(
   });
   const hasPriorHistory = useHasPriorTickHistory(climb.uuid, tickBoardName, angle);
   const boardLogbook = useOptionalBoardLogbook();
+  const { requiresGrade } = useSprayTickStats({
+    boardName,
+    layoutId,
+    climbUuid: climb.uuid,
+    angle,
+    statsAngle: climb.statsAngle,
+    ascensionistCount: climb.ascensionist_count,
+    difficulty: climb.difficulty,
+  });
 
   const saveGo = useCallback(
     (status: TickStatus) => {
@@ -271,6 +281,8 @@ function useOneTapLogger(
           isBenchmark: climb.benchmark_difficulty != null,
           quality: null,
           difficulty: null,
+          qualityEdited: false,
+          difficultyEdited: false,
           comment: '',
           climbedAtIso: nowDate().toISOString(),
           reportingTime: { precision: 'instant' },
@@ -324,7 +336,7 @@ function useOneTapLogger(
 
   const logSent = useCallback(() => {
     const runLogHere = getWorkoutRunLog(sessionId).filter((entry) => entry.queueItemUuid === queueItemUuid);
-    if (isFirstAscentTick(boardName, climb.ascensionist_count ?? 0)) {
+    if (requiresGrade) {
       // The queue's copy of the climb never learns of a send, so it still reads
       // "nobody has sent it" after the climber's own first ascent. Their send in
       // this block, or in the logbook at this angle, says otherwise.
@@ -351,7 +363,7 @@ function useOneTapLogger(
   }, [
     sessionId,
     queueItemUuid,
-    boardName,
+    requiresGrade,
     climb,
     angle,
     boardLogbook,

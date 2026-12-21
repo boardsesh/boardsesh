@@ -84,7 +84,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   }),
 }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
-vi.mock('../../../hooks/use-my-grade', () => ({ useMyGrade: () => myGradeOverride.current }));
+vi.mock('../../../hooks/use-drawer-my-grade', () => ({ useDrawerMyGrade: () => myGradeOverride.current }));
 
 vi.mock('../../../lib/graphql/hooks', () => ({
   useBoardseshGrade: () => ({ data: hookState.grade, isLoading: false, isError: false, refetch: vi.fn() }),

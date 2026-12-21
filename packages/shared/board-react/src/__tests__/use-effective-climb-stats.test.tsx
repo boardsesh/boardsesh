@@ -220,8 +220,8 @@ describe('useEffectiveClimbStats', () => {
         syncSeq: '10',
       });
     });
-
     expect(result.current).toEqual({
+      hasCanonical: true,
       ascensionistCount: 5,
       qualityAverage: null,
       difficulty: null,

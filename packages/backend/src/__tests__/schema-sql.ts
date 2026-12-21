@@ -726,10 +726,7 @@ export const schemaSQL = `
     PRIMARY KEY ("board_type", "climb_uuid", "angle")
   );
 
-  -- Per-user, per-(board, climb, angle) star rating pulled from the climber's
-  -- own Kilter account. The tick resolvers LEFT JOIN this to fall back to the
-  -- synced rating when a tick's own quality is null. Mirrors board_climb_ratings
-  -- in packages/db/src/schema/boards/unified.ts.
+  -- Current independent stars and grade for each climber, climb and angle.
   CREATE TABLE IF NOT EXISTS "board_climb_ratings" (
     "id" bigserial PRIMARY KEY NOT NULL,
     "board_type" text NOT NULL,
@@ -737,33 +734,35 @@ export const schemaSQL = `
     "angle" integer NOT NULL,
     "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
     "rating" integer,
+    "difficulty" integer,
+    "rating_updated_at" timestamptz,
+    "rating_origin" text,
+    "rating_kilter_id" text,
+    "difficulty_updated_at" timestamptz,
+    "difficulty_origin" text,
+    "difficulty_kilter_id" text,
+    "difficulty_status" text,
+    "difficulty_board_id" bigint,
     "difficulty_grade_id" integer,
     "comment" text DEFAULT '',
     "weight" double precision,
     "kilter_id" text,
+    "kilter_created_at" timestamptz, "kilter_source_checked" BOOLEAN NOT NULL DEFAULT false,
     "aurora_id" text,
-    -- Upstream-deleted marker (kilter-sync REMOVE soft-detach). Read paths
-    -- exclude a stamped row from the effectiveQuality fallback.
     "kilter_detached_at" timestamp,
     "created_at" timestamp DEFAULT now() NOT NULL,
     "updated_at" timestamp DEFAULT now() NOT NULL,
     CONSTRAINT "board_climb_ratings_rating_range" CHECK ("rating" IS NULL OR ("rating" >= 1 AND "rating" <= 5))
   );
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_user_climb_angle_idx" ON "board_climb_ratings" ("board_type", "climb_uuid", "angle", "user_id");
-  -- The two surrogate uniques are PARTIAL (NOT NULL only) so a Boardsesh-originated
-  -- rating can sit unsynced without colliding with every other unsynced row. They are
-  -- GLOBAL, not user-scoped: one climb_rating_uuid lives on at most one row table-wide.
+  -- Surrogate uniqueness is global for linked rows only. One provider ID
+  -- belongs to at most one row across all users.
   -- kilter-sync's ratings upsert can only name ONE conflict target, so it has to make
   -- these unreachable before the statement runs (see applyClimbRatings). Leaving them
   -- out of this test schema is what let a duplicate-key regression reach production and
   -- wedge the kilter user sync for 30+ days.
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_kilter_id_unique" ON "board_climb_ratings" ("kilter_id") WHERE "kilter_id" IS NOT NULL;
-  -- aurora_id has the same structural hazard as kilter_id, but no writer today:
-  -- board_climb_ratings is written ONLY by kilter-sync's applyClimbRatings, and
-  -- nothing anywhere sets aurora_id. The column and index exist so an Aurora
-  -- rating can be adopted later. Whoever adds that writer needs the same
-  -- reconcile-before-upsert treatment kilter_id got — a single-target
-  -- ON CONFLICT on the natural key does NOT cover this index.
+  -- Writers assigning aurora_id must reconcile this second conflict target too.
   CREATE UNIQUE INDEX IF NOT EXISTS "board_climb_ratings_aurora_id_unique" ON "board_climb_ratings" ("aurora_id") WHERE "aurora_id" IS NOT NULL;
 
   -- Mirrors packages/db schema/boards/unified.ts boardClimbStatsHistory. The

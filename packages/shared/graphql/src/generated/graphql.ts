@@ -1996,6 +1996,19 @@ export type ClimbMirrored = {
   uuid?: Maybe<Scalars['ID']['output']>;
 };
 
+export type ClimbOpinion = {
+  __typename?: 'ClimbOpinion';
+  angle: Scalars['Int']['output'];
+  boardType: Scalars['String']['output'];
+  climbUuid: Scalars['String']['output'];
+  difficulty?: Maybe<Scalars['Int']['output']>;
+  difficultyUpdatedAt?: Maybe<Scalars['String']['output']>;
+  quality?: Maybe<Scalars['Int']['output']>;
+  ratingUpdatedAt?: Maybe<Scalars['String']['output']>;
+  /** Server row revision in UTC, including provider removals and relinks. */
+  updatedAt?: Maybe<Scalars['String']['output']>;
+};
+
 /** Playlist membership for a single climb in a batch query. */
 export type ClimbPlaylistMembership = {
   __typename?: 'ClimbPlaylistMembership';
@@ -11175,6 +11188,8 @@ export type Query = {
    * logged.
    */
   climbLogs: ClimbLogsResult;
+  /** Whether the signed-in climber should use synced opinions, even when the current page is empty. */
+  climbOpinionReadsEnabled: Scalars['Boolean']['output'];
   /** Get proposals for a specific climb. */
   climbProposals: ProposalConnection;
   /**
@@ -11343,6 +11358,8 @@ export type Query = {
    * deliberately resurrect them. Merged gyms are excluded.
    */
   frozenLocationSyncEntities: FrozenLocationSyncEntityConnection;
+  /** The signed-in climber's current votes. Null when the feature is off. */
+  getMyClimbOpinion?: Maybe<ClimbOpinion>;
   /**
    * Get global activity feed of all recent ascents.
    * No authentication required.
@@ -11926,6 +11943,8 @@ export type Query = {
    * Optional layoutId/sizeId scope grades to the climbs of that layout/size via board_climbs.
    */
   syncClimbGrades: SyncResult;
+  /** Pull the signed-in climber's current votes, including withdrawn fields. */
+  syncClimbOpinions: SyncResult;
   /**
    * Pull board climb stats for a board type, changed since the cursor (reference data).
    * Optional layoutId/sizeId scope stats to the climbs of that layout/size via board_climbs.
@@ -12518,6 +12537,13 @@ export type QueryFrozenLocationSyncEntitiesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryGetMyClimbOpinionArgs = {
+  angle: Scalars['Int']['input'];
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryGlobalAscentsFeedArgs = {
   input?: InputMaybe<FollowingAscentsFeedInput>;
 };
@@ -13079,6 +13105,12 @@ export type QuerySyncClimbGradesArgs = {
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   snapshotClimbWatermark?: InputMaybe<SyncCursorInput>;
   sprayWallUuid?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QuerySyncClimbOpinionsArgs = {
+  cursor?: InputMaybe<SyncCursorInput>;
+  limit?: Scalars['Int']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13947,15 +13979,22 @@ export type SaveTickInput = {
   comment: Scalars['String']['input'];
   /** Difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the grade vote, false to keep it. */
+  difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark climb */
   isBenchmark: Scalars['Boolean']['input'];
   /** Whether climb was mirrored */
   isMirror: Scalars['Boolean']['input'];
   /** Layout ID for board resolution */
   layoutId?: InputMaybe<Scalars['Int']['input']>;
+  /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
+  opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** Quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the star vote, false to keep it. */
+  qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Session ID if in a session */
   sessionId?: InputMaybe<Scalars['String']['input']>;
@@ -16622,6 +16661,8 @@ export type Tick = {
   commentCount?: Maybe<Scalars['Int']['output']>;
   /** When this record was created (ISO 8601) */
   createdAt: Scalars['String']['output'];
+  /** Live votes, available only on the signed-in climber’s own ticks query. */
+  currentOpinion?: Maybe<ClimbOpinion>;
   /** User's personal grade override as a difficulty_id. Null means the user did not attach a personal grade — read `effectiveDifficulty` for the value to display (it falls back to the climb's consensus). See docs/data/ascents-and-attempts.md. */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Number of downvotes on this tick. Null unless populated by a read query. */
@@ -17149,11 +17190,20 @@ export type UpdateTickInput = {
   comment?: InputMaybe<Scalars['String']['input']>;
   /** User's difficulty rating */
   difficulty?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the grade vote, false to keep it. */
+  difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark ascent */
   isBenchmark?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Angle where the opinion was made. Reject a stale vote if the tick has since moved. */
+  opinionAngle?: InputMaybe<Scalars['Int']['input']>;
+  /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
+  opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;
   /** User's quality rating (1-5) */
   quality?: InputMaybe<Scalars['Int']['input']>;
+  /** True to set or explicitly clear the star vote, false to keep it. */
+  qualityEdited?: InputMaybe<Scalars['Boolean']['input']>;
+  qualityOpinionAt?: InputMaybe<Scalars['String']['input']>;
   reportingTime?: InputMaybe<TickReportingTimeInput>;
   /** Result of the attempt */
   status?: InputMaybe<TickStatus>;
@@ -20510,8 +20560,10 @@ export type GetPlaylistClimbsQuery = {
       framesPace?: number | null;
       controllerRouteUuid?: string | null;
       angle: number;
+      statsAngle?: number | null;
       ascensionist_count: number;
       difficulty: string;
+      myDifficulty?: number | null;
       quality_average: string;
       stars: number;
       difficulty_error: string;
@@ -20704,8 +20756,10 @@ export type GetSmartPlaylistQuery = {
       framesPace?: number | null;
       controllerRouteUuid?: string | null;
       angle: number;
+      statsAngle?: number | null;
       ascensionist_count: number;
       difficulty: string;
+      myDifficulty?: number | null;
       quality_average: string;
       stars: number;
       difficulty_error: string;
@@ -22832,6 +22886,27 @@ export type SprayWallImportProgressQuery = {
   }>;
 };
 
+export type GetMyClimbOpinionQueryVariables = Exact<{
+  boardType: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+  angle: Scalars['Int']['input'];
+}>;
+
+export type GetMyClimbOpinionQuery = {
+  __typename?: 'Query';
+  getMyClimbOpinion?: {
+    __typename?: 'ClimbOpinion';
+    boardType: string;
+    climbUuid: string;
+    angle: number;
+    quality?: number | null;
+    difficulty?: number | null;
+    ratingUpdatedAt?: string | null;
+    difficultyUpdatedAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
+};
+
 export type GetTicksQueryVariables = Exact<{
   input: GetTicksInput;
 }>;
@@ -22857,6 +22932,17 @@ export type GetTicksQuery = {
     upvotes?: number | null;
     downvotes?: number | null;
     commentCount?: number | null;
+    currentOpinion?: {
+      __typename?: 'ClimbOpinion';
+      boardType: string;
+      climbUuid: string;
+      angle: number;
+      quality?: number | null;
+      difficulty?: number | null;
+      ratingUpdatedAt?: string | null;
+      difficultyUpdatedAt?: string | null;
+      updatedAt?: string | null;
+    } | null;
   }>;
 };
 
@@ -30665,8 +30751,10 @@ export const GetPlaylistClimbsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'myDifficulty' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
@@ -31178,8 +31266,10 @@ export const GetSmartPlaylistDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'myDifficulty' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
@@ -36441,6 +36531,72 @@ export const SprayWallImportProgressDocument = {
     },
   ],
 } as unknown as DocumentNode<SprayWallImportProgressQuery, SprayWallImportProgressQueryVariables>;
+export const GetMyClimbOpinionDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyClimbOpinion' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'getMyClimbOpinion' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardType' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardType' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'climbUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'ratingUpdatedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'difficultyUpdatedAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyClimbOpinionQuery, GetMyClimbOpinionQueryVariables>;
 export const GetTicksDocument = {
   kind: 'Document',
   definitions: [
@@ -36478,6 +36634,23 @@ export const GetTicksDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'status' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'currentOpinion' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'ratingUpdatedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficultyUpdatedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
+                    ],
+                  },
+                },
                 { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'boardseshDifficulty' } },
