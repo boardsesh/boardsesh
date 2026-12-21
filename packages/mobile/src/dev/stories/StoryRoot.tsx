@@ -23,6 +23,7 @@ import { resources } from '../../lib/i18n/catalogs';
 import { loadRequiredFonts } from '../../lib/required-fonts';
 import { StoryRenderModeContext, parseStoryRenderMode } from '../fixtures/board-render-style';
 import { storyRouteName } from './story-route-name';
+import { StoryBottomChromeMetricsProvider } from './StoryBottomChromeMetrics';
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });
 
@@ -116,21 +117,23 @@ export default function StoryRoot() {
                     <DialogProvider>
                       <SheetPresentationProvider>
                         <BottomSheetModalProvider>
-                          <ThemedNavigation>
-                            <NavigationEntryProvider href="/dev/stories">
-                              <Stack screenOptions={{ headerShown: false }}>
-                                <Stack.Screen name="index" />
-                                <Stack.Screen name="dev/stories/index" />
-                                <Stack.Screen name="dev/stories/[id]" />
-                                <Stack.Screen name="dev/story-tabs" />
-                                <Stack.Protected guard={false} redirectTo="/dev/stories">
-                                  {applicationRoutes.map((name) => (
-                                    <Stack.Screen key={name} name={name} />
-                                  ))}
-                                </Stack.Protected>
-                              </Stack>
-                            </NavigationEntryProvider>
-                          </ThemedNavigation>
+                          <StoryBottomChromeMetricsProvider>
+                            <ThemedNavigation>
+                              <NavigationEntryProvider href="/dev/stories">
+                                <Stack screenOptions={{ headerShown: false }}>
+                                  <Stack.Screen name="index" />
+                                  <Stack.Screen name="dev/stories/index" />
+                                  <Stack.Screen name="dev/stories/[id]" />
+                                  <Stack.Screen name="dev/story-tabs" />
+                                  <Stack.Protected guard={false} redirectTo="/dev/stories">
+                                    {applicationRoutes.map((name) => (
+                                      <Stack.Screen key={name} name={name} />
+                                    ))}
+                                  </Stack.Protected>
+                                </Stack>
+                              </NavigationEntryProvider>
+                            </ThemedNavigation>
+                          </StoryBottomChromeMetricsProvider>
                         </BottomSheetModalProvider>
                       </SheetPresentationProvider>
                     </DialogProvider>
