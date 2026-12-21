@@ -96,7 +96,7 @@
     "claimCta": "认领这家岩馆",
     "claimCtaAria": "认领 {{gym}}",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "距离 {{distance}}"
+    "distance": "距离{{distance}}"
   },
   "distance": {
     "m": "{{value}} 米",
@@ -126,7 +126,7 @@
     },
     "loading": "正在查找附近的岩馆…",
     "error": "未能完成搜索。请稍后重试。",
-    "empty": "此范围内没有标注地图位置的岩馆。请扩大范围，或按城镇搜索。",
+    "empty": "此范围内没有岩馆。请扩大范围，或按城镇搜索。",
     "resultsHeading_one": "{{radius}}内有 {{formattedCount}} 家岩馆",
     "resultsHeading_other": "{{radius}}内有 {{formattedCount}} 家岩馆",
     "resultsHeadingCapped_one": "显示 {{radius}}内 {{formattedCount}} 家岩馆中最近的一家",

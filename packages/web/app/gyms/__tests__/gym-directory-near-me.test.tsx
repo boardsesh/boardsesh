@@ -555,6 +555,6 @@ describe('the proximity query itself', () => {
     renderNearMe();
     fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
 
-    expect(screen.getByText(/No gyms with a map pin in that radius/)).toBeTruthy();
+    expect(screen.getByText(/No gyms in that radius/)).toBeTruthy();
   });
 });

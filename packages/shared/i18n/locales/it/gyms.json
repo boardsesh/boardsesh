@@ -96,7 +96,7 @@
     "claimCta": "Rivendica questa palestra",
     "claimCtaAria": "Rivendica {{gym}}",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "{{distance}} da qui"
+    "distance": "{{distance}} di distanza"
   },
   "distance": {
     "m": "{{value}} m",
@@ -126,7 +126,7 @@
     },
     "loading": "Cerchiamo palestre vicino a te…",
     "error": "Impossibile eseguire la ricerca. Aspetta un attimo e riprova.",
-    "empty": "Nessuna palestra con un segnaposto sulla mappa in quel raggio. Allargalo, o cerca per città.",
+    "empty": "Nessuna palestra in quel raggio. Allargalo, o cerca per città.",
     "resultsHeading_one": "{{formattedCount}} palestra entro {{radius}}",
     "resultsHeading_other": "{{formattedCount}} palestre entro {{radius}}",
     "resultsHeadingCapped_one": "La più vicina tra {{formattedCount}} palestra entro {{radius}}",

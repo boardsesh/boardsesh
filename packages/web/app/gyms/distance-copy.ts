@@ -1,31 +1,8 @@
-'use client';
-
-import { useEffect, useState } from 'react';
-import { formatDistance, unitsFor, type DistanceUnits, type FormattedDistance } from '@boardsesh/gym-finder';
+import { formatDistance, type DistanceUnits, type FormattedDistance } from '@boardsesh/gym-finder';
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 const KILOMETERS_PER_MILE = 1.609344;
-/** A BCP 47 tag that names a region: `en-GB`, `zh-Hans-CN`, `en_US`. A bare `en` does not. */
-const REGION_TAG = /[-_][a-z]{2}(?:$|[-_])/i;
-
-/**
- * Miles or kilometres for this visitor.
- *
- * The first render (server and hydration) goes by the page locale, so the HTML
- * matches. After mount the browser's own language wins when it names a region:
- * `en-GB` reads miles on the root `en-US` page, `de-DE` reads kilometres.
- */
-export function useDistanceUnits(locale: string): DistanceUnits {
-  const [units, setUnits] = useState<DistanceUnits>(() => unitsFor({ localeTag: locale }));
-  useEffect(() => {
-    const browserTag = navigator.languages?.[0] ?? navigator.language;
-    if (browserTag && REGION_TAG.test(browserTag)) {
-      setUnits(unitsFor({ localeTag: browserTag }));
-    }
-  }, []);
-  return units;
-}
 
 /**
  * The words around a formatted distance. A switch rather than

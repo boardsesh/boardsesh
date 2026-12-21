@@ -19,7 +19,8 @@ import type { Locale } from '@/app/lib/i18n/config';
 import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
 import { themeTokens } from '@/app/theme/theme-config';
 import { boardChips, cardClaimHref, cardListingState, cardLocation, distanceChipKm } from './directory-card-model';
-import { distanceLabel, useDistanceUnits } from './distance-copy';
+import { distanceLabel } from './distance-copy';
+import { useDistanceUnits } from './use-distance-units';
 import styles from './gym-directory-card.module.css';
 
 type GymDirectoryCardProps = {
