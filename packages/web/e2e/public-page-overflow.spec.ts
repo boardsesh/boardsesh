@@ -27,6 +27,7 @@ const PUBLIC_PAGES = [
   '/',
   '/boards',
   '/spraywalls/find',
+  '/gyms?lat=51.45&lng=-2.59&radius=50&place=Bristol',
   '/for-gyms',
   '/about',
   '/support',

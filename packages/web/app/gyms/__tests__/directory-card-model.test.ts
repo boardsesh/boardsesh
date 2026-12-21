@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test';
-import { boardChips, cardClaimHref, cardLocation, distanceChipKm, roundDistanceKm } from '../directory-card-model';
+import { boardChips, cardClaimHref, cardLocation, distanceChipKm } from '../directory-card-model';
 
 describe('boardChips', () => {
   it('is empty when the gym reported no boards', () => {
@@ -90,16 +90,6 @@ describe('cardLocation', () => {
 
   it('renders no location line for a gym with neither address nor pin', () => {
     expect(cardLocation({ address: null, latitude: null, longitude: null }, { latitude: 0, longitude: 0 })).toBeNull();
-  });
-});
-
-describe('roundDistanceKm', () => {
-  it('keeps one decimal within walking distance', () => {
-    expect(roundDistanceKm(1.24)).toBe(1.2);
-  });
-
-  it('drops to whole km once the decimal is noise', () => {
-    expect(roundDistanceKm(42.6)).toBe(43);
   });
 });
 

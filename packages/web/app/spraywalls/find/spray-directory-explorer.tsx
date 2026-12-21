@@ -329,13 +329,7 @@ export default function SprayDirectoryExplorer({
             },
           }}
         >
-          <GymDirectoryMap
-            pins={pins}
-            pinnedCount={pins.length}
-            shownCount={shownWalls.length}
-            locale={locale}
-            labels={mapLabels}
-          />
+          <GymDirectoryMap pins={pins} locale={locale} labels={mapLabels} />
         </Box>
       </Box>
     </>

@@ -95,6 +95,14 @@ describe('place suggestions', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('is a text field with search keyboard hints, so only the Autocomplete clear icon shows', () => {
+    render(<GymPlaceSearch facet="all" query={parseDirectoryQuery('all', {})} locale="en-US" />);
+    const input = screen.getByRole('combobox');
+    expect(input.getAttribute('type')).toBe('text');
+    expect(input.getAttribute('inputmode')).toBe('search');
+    expect(input.getAttribute('enterkeyhint')).toBe('search');
+  });
+
   it('preserves legacy geographic filters when editing a gym-name query', () => {
     render(
       <GymPlaceSearch

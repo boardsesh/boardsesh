@@ -164,7 +164,7 @@ afterEach(() => {
 
 describe('map initialisation', () => {
   it('constructs nothing from leaflet while the container has no size', async () => {
-    render(<GymDirectoryMap pins={[pin(1, 51, -2)]} pinnedCount={1} shownCount={1} locale="en-US" />);
+    render(<GymDirectoryMap pins={[pin(1, 51, -2)]} locale="en-US" />);
     await grow(0, 0);
 
     // Not "renders grey tiles" — nothing is built, and the bundle is not even
@@ -176,7 +176,7 @@ describe('map initialisation', () => {
   });
 
   it('builds the map once the container reports a real size', async () => {
-    render(<GymDirectoryMap pins={[]} pinnedCount={0} shownCount={0} locale="en-US" />);
+    render(<GymDirectoryMap pins={[]} locale="en-US" />);
     await grow();
 
     await waitFor(() => expect(leaflet.mapFn).toHaveBeenCalledTimes(1));
@@ -184,7 +184,7 @@ describe('map initialisation', () => {
   });
 
   it('adds the tile layer WITH an OpenStreetMap attribution', async () => {
-    render(<GymDirectoryMap pins={[]} pinnedCount={0} shownCount={0} locale="en-US" />);
+    render(<GymDirectoryMap pins={[]} locale="en-US" />);
     await grow();
 
     await waitFor(() => expect(leaflet.tileLayerFn).toHaveBeenCalledTimes(1));
@@ -195,7 +195,7 @@ describe('map initialisation', () => {
   });
 
   it('invalidates size on a later resize instead of building a second map', async () => {
-    render(<GymDirectoryMap pins={[]} pinnedCount={0} shownCount={0} locale="en-US" />);
+    render(<GymDirectoryMap pins={[]} locale="en-US" />);
     await grow();
     await waitFor(() => expect(leaflet.mapFn).toHaveBeenCalledTimes(1));
 
@@ -206,7 +206,7 @@ describe('map initialisation', () => {
   });
 
   it('tears the map and the observer down on unmount', async () => {
-    const view = render(<GymDirectoryMap pins={[]} pinnedCount={0} shownCount={0} locale="en-US" />);
+    const view = render(<GymDirectoryMap pins={[]} locale="en-US" />);
     await grow();
     await waitFor(() => expect(leaflet.mapFn).toHaveBeenCalledTimes(1));
 
@@ -223,8 +223,6 @@ describe('markers', () => {
     const view = render(
       <GymDirectoryMap
         pins={[pin(7, 51, -2, { href: '/b/garage-wall', description: '40° <script>bad</script>' })]}
-        pinnedCount={1}
-        shownCount={2}
         locale="fr"
         labels={{
           region: 'Spray-wall map',
@@ -243,28 +241,14 @@ describe('markers', () => {
   });
 
   it('does not allow an external popup destination through the directory adapter', async () => {
-    render(
-      <GymDirectoryMap
-        pins={[pin(7, 51, -2, { href: '//example.com/steal' })]}
-        pinnedCount={1}
-        shownCount={1}
-        locale="en-US"
-      />,
-    );
+    render(<GymDirectoryMap pins={[pin(7, 51, -2, { href: '//example.com/steal' })]} locale="en-US" />);
     await grow();
     await waitFor(() => expect(leaflet.markers).toHaveLength(1));
     expect(leaflet.markers[0].popup).toContain('href="/gym/gym-7"');
   });
 
   it('draws one divIcon marker per pin — never leaflet default icons', async () => {
-    render(
-      <GymDirectoryMap
-        pins={[pin(1, 51, -2), pin(2, 52, -1), pin(3, 48, 11)]}
-        pinnedCount={3}
-        shownCount={5}
-        locale="en-US"
-      />,
-    );
+    render(<GymDirectoryMap pins={[pin(1, 51, -2), pin(2, 52, -1), pin(3, 48, 11)]} locale="en-US" />);
     await grow();
 
     await waitFor(() => expect(leaflet.markerFn).toHaveBeenCalledTimes(3));
@@ -277,7 +261,7 @@ describe('markers', () => {
   });
 
   it('links each popup at the gym page, locale-prefixed', async () => {
-    render(<GymDirectoryMap pins={[pin(7, 51, -2)]} pinnedCount={1} shownCount={1} locale="de" />);
+    render(<GymDirectoryMap pins={[pin(7, 51, -2)]} locale="de" />);
     await grow();
 
     await waitFor(() => expect(leaflet.markers).toHaveLength(1));
@@ -286,7 +270,7 @@ describe('markers', () => {
   });
 
   it('keeps the default locale unprefixed', async () => {
-    render(<GymDirectoryMap pins={[pin(7, 51, -2)]} pinnedCount={1} shownCount={1} locale="en-US" />);
+    render(<GymDirectoryMap pins={[pin(7, 51, -2)]} locale="en-US" />);
     await grow();
 
     await waitFor(() => expect(leaflet.markers).toHaveLength(1));
@@ -297,8 +281,6 @@ describe('markers', () => {
     render(
       <GymDirectoryMap
         pins={[pin(1, 51, -2, { name: 'Bob & "Als"', boardSummaries: [{ boardType: 'kilter', angle: 40 }] })]}
-        pinnedCount={1}
-        shownCount={1}
         locale="en-US"
       />,
     );
@@ -311,7 +293,7 @@ describe('markers', () => {
 
   it('clusters instead of rendering an unbounded number of markers', async () => {
     const pins = Array.from({ length: 260 }, (_, index) => pin(index, -80 + (index % 160) * 0.9, -170 + index));
-    render(<GymDirectoryMap pins={pins} pinnedCount={260} shownCount={260} locale="en-US" />);
+    render(<GymDirectoryMap pins={pins} locale="en-US" />);
     await grow();
 
     await waitFor(() => expect(leaflet.markerFn).toHaveBeenCalled());
@@ -320,13 +302,11 @@ describe('markers', () => {
   });
 
   it('redraws markers when the result set changes, without rebuilding the map', async () => {
-    const view = render(<GymDirectoryMap pins={[pin(1, 51, -2)]} pinnedCount={1} shownCount={1} locale="en-US" />);
+    const view = render(<GymDirectoryMap pins={[pin(1, 51, -2)]} locale="en-US" />);
     await grow();
     await waitFor(() => expect(leaflet.markerFn).toHaveBeenCalledTimes(1));
 
-    view.rerender(
-      <GymDirectoryMap pins={[pin(2, 48, 11), pin(3, 47, 8)]} pinnedCount={2} shownCount={2} locale="en-US" />,
-    );
+    view.rerender(<GymDirectoryMap pins={[pin(2, 48, 11), pin(3, 47, 8)]} locale="en-US" />);
 
     await waitFor(() => expect(leaflet.markerFn).toHaveBeenCalledTimes(3));
     expect(leaflet.layerGroup.clearLayers).toHaveBeenCalled();
@@ -334,18 +314,21 @@ describe('markers', () => {
   });
 });
 
-describe('pinned-count pill', () => {
-  it('states how many of the gyms on screen have a pin', () => {
-    const { container } = render(
-      <GymDirectoryMap pins={[pin(1, 51, -2)]} pinnedCount={15} shownCount={24} locale="en-US" />,
-    );
-    expect(container.textContent).toContain('15 of 24 gyms here have a map pin');
+describe('coverage pill', () => {
+  const labels = {
+    region: 'Map of walls',
+    coverage: '1 of 2 walls has a map pin',
+    cluster: (count: number) => `${count}`,
+  };
+
+  it('draws no pill unless the caller states a coverage', () => {
+    const { container } = render(<GymDirectoryMap pins={[pin(1, 51, -2)]} locale="en-US" />);
+    expect(container.querySelector('.MuiChip-root')).toBeNull();
+    expect(container.textContent).not.toContain('map pin');
   });
 
   it('sits outside the map so it cannot cover zoom controls or wrapping credits', () => {
-    const { container } = render(
-      <GymDirectoryMap pins={[pin(1, 51, -2)]} pinnedCount={15} shownCount={24} locale="en-US" />,
-    );
+    const { container } = render(<GymDirectoryMap pins={[pin(1, 51, -2)]} locale="en-US" labels={labels} />);
     const pill = container.querySelector('.MuiChip-root');
     if (!(pill instanceof HTMLElement)) {
       throw new Error('no pill rendered');
