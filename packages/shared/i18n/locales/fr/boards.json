@@ -312,6 +312,7 @@
         "titleNoName": "Allume les blocs sur ta board",
         "body": "Connecte ce téléphone, touche un bloc, puis Allumer sur la board.",
         "bodyAlwaysDrive": "Connecte ce téléphone à la board et chaque bloc que tu choisis s'allume.",
+        "bodyGymBoard": "Touche un bloc, puis Allumer sur la board. Ton téléphone se connecte à la board à ce moment-là.",
         "connect": "Connecte la board",
         "tryAgain": "Réessayer",
         "noLights": "Ce mur n'a pas de LED",

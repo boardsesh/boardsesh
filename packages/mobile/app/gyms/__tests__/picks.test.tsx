@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   picks: [] as GymPickForEditor[],
   boards: [] as UserBoard[],
   params: {} as Record<string, string>,
+  picksEnabled: true,
+  editingEnabled: true,
   mutate: vi.fn(),
   showToast: vi.fn(),
   sheetProps: null as null | {
@@ -24,7 +26,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
-  View: ({ children }: Children) => createElement('div', null, children),
+  View: ({ children, testID }: Children & { testID?: string }) =>
+    createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('expo-router', () => ({
@@ -77,6 +80,10 @@ vi.mock('../../../src/providers/theme-provider', () => ({
 }));
 vi.mock('../../../src/hooks/use-stack-screen-options', () => ({ useStackScreenOptions: () => ({}) }));
 vi.mock('../../../src/lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../../src/lib/gym-picks/gym-picks-flags', () => ({
+  useGymPicksEnabled: () => state.picksEnabled,
+  useGymPicksEditingEnabled: () => state.editingEnabled,
+}));
 vi.mock('../../../src/theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32 } }));
 vi.mock('../../../src/components/Text', () => ({
   Text: ({ children }: Children) => createElement('span', null, children),
@@ -169,6 +176,24 @@ describe('GymPicksRoute', () => {
     state.mutate.mockReset();
     state.showToast.mockReset();
     state.sheetProps = null;
+    state.picksEnabled = true;
+    state.editingEnabled = true;
+  });
+
+  it('shows the closed state, not the editor, while the kill switch is on', () => {
+    state.picksEnabled = false;
+    render(<GymPicksRoute />);
+    expect(screen.getByTestId('gym-picks-editor-closed')).toBeTruthy();
+    expect(screen.getByText('mobile.gymPicksEditor.errors.closed')).toBeTruthy();
+    expect(screen.queryByTestId('row-0')).toBeNull();
+  });
+
+  it('shows the closed state while staff authoring is not open to this account', () => {
+    state.editingEnabled = false;
+    state.params = { gymUuid: 'gym-1', add: '1' };
+    render(<GymPicksRoute />);
+    expect(screen.getByTestId('gym-picks-editor-closed')).toBeTruthy();
+    expect(state.sheetProps).toBeNull();
   });
 
   it('shows who runs the listing, not the editor, to someone without edit access', () => {

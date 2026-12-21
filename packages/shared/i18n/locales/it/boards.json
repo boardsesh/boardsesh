@@ -312,6 +312,7 @@
         "titleNoName": "Illumina i blocchi sul tuo pannello",
         "body": "Collega questo telefono, tocca un blocco, poi tocca Illumina il pannello.",
         "bodyAlwaysDrive": "Collega questo telefono al pannello e si illumina ogni blocco che scegli.",
+        "bodyGymBoard": "Tocca un blocco, poi tocca Illumina il pannello. Il tuo telefono si collega al pannello in quel momento.",
         "connect": "Connetti",
         "tryAgain": "Riprova",
         "noLights": "Questo pannello non ha luci",

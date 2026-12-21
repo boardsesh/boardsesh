@@ -312,6 +312,7 @@
         "titleNoName": "Light climbs on your board",
         "body": "Connect this phone, tap a climb, then tap Put on board.",
         "bodyAlwaysDrive": "Connect this phone to the board and every climb you pick lights.",
+        "bodyGymBoard": "Tap a climb, then tap Put on board. Your phone connects to the board then.",
         "connect": "Connect",
         "tryAgain": "Try again",
         "noLights": "This wall has no lights",

@@ -48,3 +48,25 @@ export function gymPicksSectionFor({
   }
   return { mode: 'climber' };
 }
+
+/**
+ * Whether the gym page's ⋯ menu offers "Show New here? lists": this viewer hid
+ * the shelf and it has a pick to bring back.
+ *
+ * Staff have no ✕ on the gym page, but Climbs gives them one, with the same
+ * toast pointing here. Their own page shows every pick whatever they hid, so
+ * for them the row brings the Climbs shelf back, and counts only the picks
+ * they would get there as a climber.
+ */
+export function canRestoreGymPicks({
+  enabled,
+  dismissed,
+  isStaff,
+  pickCount,
+  climberPickCount,
+}: Pick<GymPicksSectionInput, 'enabled' | 'dismissed' | 'isStaff' | 'pickCount'> & {
+  /** Picks this viewer would get as a climber (`climbsGymPicks`). */
+  climberPickCount: number;
+}): boolean {
+  return enabled && dismissed && (isStaff ? climberPickCount : pickCount) > 0;
+}

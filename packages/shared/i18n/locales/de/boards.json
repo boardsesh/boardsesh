@@ -312,6 +312,7 @@
         "titleNoName": "Boulder am Board beleuchten",
         "body": "Verbinde dieses Handy, tipp einen Boulder an und dann auf Am Board beleuchten.",
         "bodyAlwaysDrive": "Verbinde dieses Handy mit dem Board, dann wird jeder Boulder beleuchtet, den du wählst.",
+        "bodyGymBoard": "Tipp einen Boulder an und dann auf Am Board beleuchten. Dein Handy verbindet sich dann mit dem Board.",
         "connect": "Verbinde das Board",
         "tryAgain": "Nochmal versuchen",
         "noLights": "Diese Wand hat kein Licht",
