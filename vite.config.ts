@@ -1,4 +1,5 @@
 import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
+import { selfContainedTypecheckTaskNames, selfContainedTypecheckTasks } from './scripts/lib/shared-typecheck-tasks';
 import { videoTasks } from './scripts/lib/video-tasks';
 import { defineConfig } from 'vite-plus';
 
@@ -206,6 +207,7 @@ export default defineConfig({
       './packages/shared/playback-react/vite.config.ts',
       './packages/shared/profile-stats/vite.config.ts',
       './packages/shared/session-inference/vite.config.ts',
+      './packages/shared/comp-scoring/vite.config.ts',
       './packages/shared/playlist-generator/vite.config.ts',
       './packages/shared/workout-summary/vite.config.ts',
       './packages/shared/new-benchmarks/vite.config.ts',
@@ -1164,24 +1166,7 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/gym-filters run typecheck',
         dependsOn: ['codegen'],
       },
-      'typecheck:community-roles': {
-        command: 'pnpm --filter @boardsesh/community-roles run typecheck',
-      },
-      'typecheck:directory-moderation': {
-        command: 'pnpm --filter @boardsesh/directory-moderation run typecheck',
-      },
-      'typecheck:consent': {
-        command: 'pnpm --filter @boardsesh/consent run typecheck',
-      },
-      'typecheck:kiosk': {
-        command: 'pnpm --filter @boardsesh/kiosk run typecheck',
-      },
-      'typecheck:i18n': {
-        command: 'pnpm --filter @boardsesh/i18n run typecheck',
-      },
-      'typecheck:email': {
-        command: 'pnpm --filter @boardsesh/email run typecheck',
-      },
+      ...selfContainedTypecheckTasks,
       'typecheck:graphql': {
         command: 'pnpm --filter @boardsesh/graphql run typecheck',
         dependsOn: ['codegen'],
@@ -1315,12 +1300,7 @@ export default defineConfig({
           'typecheck:connected-apps',
           'typecheck:climb-filters',
           'typecheck:gym-filters',
-          'typecheck:community-roles',
-          'typecheck:directory-moderation',
-          'typecheck:consent',
-          'typecheck:kiosk',
-          'typecheck:i18n',
-          'typecheck:email',
+          ...selfContainedTypecheckTaskNames,
           'typecheck:graphql',
           'typecheck:graphql-client',
           'typecheck:mobile',

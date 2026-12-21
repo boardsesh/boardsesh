@@ -1615,6 +1615,12 @@ importers:
         specifier: ~7.0.2
         version: 7.0.2
 
+  packages/shared/comp-scoring:
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/shared/connected-apps:
     devDependencies:
       typescript:
