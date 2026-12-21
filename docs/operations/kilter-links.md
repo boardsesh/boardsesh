@@ -11,11 +11,13 @@ vp exec vitest run --reporter=agent
 node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=e5de1310-b226-42f8-a2e0-96c32454f2f4'
 ```
 
+Replay a public playlist or setter link too. Verify that `/v1/previews/share?path=%2Fsetter%2FMatthiashas` returns a matching public graphic and that signed or invitation links are skipped.
+
 The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [public preview API](../integrations/partner-api.md#public-kilter-link-previews) returns Open Graph metadata at the shared angle, even when the webpage uses a different canonical angle.
 
 ## Before requesting a domain review
 
-1. Deploy the partner API and [developer guide](https://docs.boardsesh.com/en/developers#kilter-previews) first. Check that the [OpenAPI document](https://api.boardsesh.com/v1/openapi.json) lists both preview routes. Run the preview above and check that the returned image opens as a 1200 × 630 JPEG. The `partner-climb-images` flag controls the graphic. When off, metadata has a null image and the JPEG returns 404.
+1. Deploy the partner API and [developer guide](https://docs.boardsesh.com/en/developers#kilter-previews) first. Check that the [OpenAPI document](https://api.boardsesh.com/v1/openapi.json) lists the four preview routes. Run the preview above and check that the returned image opens as a 1200 × 630 JPEG. The `partner-climb-images` flag controls the graphic. When off, metadata has a null image and the JPEG returns 404.
 2. Check the app details on Reddit for the [terms](../../integrations/kilter-links/TERMS.md) and [privacy policy](../../integrations/kilter-links/PRIVACY.md). Link the exact reviewed revision on GitHub. Update these links when the policy changes.
 3. Confirm that the app README’s **Fetch Domains** section and the single domain in `devvit.json` match. The [HTTP Fetch policy](https://developers.reddit.com/docs/capabilities/server/http-fetch-policy) applies to private uploads too.
 

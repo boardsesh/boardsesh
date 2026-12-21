@@ -1,3 +1,4 @@
+import { resolvePublicCard } from './public-card.ts';
 import { type Share, uuidPattern, validAngle } from './match.ts';
 
 const preview = 'https://api.boardsesh.com/v1/previews/kilter';
@@ -20,6 +21,9 @@ function safeText(s: unknown): s is string {
 }
 
 export async function resolveShare(share: Share, request = fetch): Promise<Card | undefined> {
+  if ('path' in share) {
+    return resolvePublicCard(share.path, request);
+  }
   const { uuid, angle, boardseshLayout } = share;
   if (
     typeof uuid !== 'string' ||

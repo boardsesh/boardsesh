@@ -115,6 +115,58 @@ describe('Reddit delivery', () => {
       vi.fn(async () => Response.json(row)),
     );
   });
+  it.each([
+    '/playlists/abc',
+    '/setter/Some%20Setter',
+    '/profile/climber_1',
+    '/profile/climber_1/recap/2026-08?tz=Europe%2FBerlin&board=kilter',
+    '/gym/downtown',
+    '/b/home',
+    '/b/play/35/list',
+    '/profile/play/recap/2026-08',
+    '/b/home/35/list',
+    '/session/abc',
+    '/moonboard/layout/size/sets/40/view/' + compact,
+    '/b/wall/35/view/' + compact,
+  ])('replies to %s with only the matching graphic', async (path) => {
+    const url = 'https://www.boardsesh.com' + path;
+    const query = new URLSearchParams({ path });
+    const base = 'https://api.boardsesh.com/v1/previews/share';
+    const image = base + '.jpg?' + query;
+    const current = { ...comment, body: 'Try this! ' + url };
+    sdk.getCommentById.mockResolvedValue(current);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ url, image, title: 'Test', description: 'Test' }));
+    await trigger({ ...event, comment: current });
+    expect(fetch).toHaveBeenCalledWith(base + '?' + query, expect.objectContaining({ redirect: 'error' }));
+    expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+    expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
+      document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
+    });
+  });
+  it.each([
+    '/profile/a/recap/2025',
+    '/join/123',
+    '/setter/%zz',
+    '/setter/a%2Fb',
+    '/b/home?wall=x',
+    '/session/daily:abc:2026-01-01',
+    '/playlists/a?invite=abc',
+    '/profile/u/recap/2026-08?tz=UTC&exp=123&sig=abc',
+    '/settings',
+    '/playlists/abc ' + home,
+  ])('does not request %s', async (path) => {
+    const current = { ...comment, body: 'https://boardsesh.com' + path };
+    sdk.getCommentById.mockResolvedValue(current);
+    await trigger({ ...event, comment: current });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sdk.submitComment).not.toHaveBeenCalled();
+  });
+  it('strips tracking and rejects a substituted image', async () => {
+    const url = 'https://www.boardsesh.com/playlists/training';
+    const share = matchShare({ title: '', url: url + '?utm_source=email' });
+    expect(share).toEqual({ path: '/playlists/training' });
+    expect(await resolveShare(share!, async () => Response.json({ ...row, url }))).toBeUndefined();
+  });
   it('does not route unknown events to the parent post', async () => {
     await trigger({ post });
     await trigger({ ...event, type: 'CommentUpdate' });

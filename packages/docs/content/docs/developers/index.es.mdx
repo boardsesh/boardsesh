@@ -32,6 +32,10 @@ La [respuesta JSON](/es/api/partner/operations/get-v1-previews-kilter) incluye e
 
 <CodeSample id="kilterPreview" title={"Vista previa de un bloque de Kilter compartido"} />
 
+Para otras tarjetas públicas, pasa la ruta codificada a la [API de vistas previas](/es/api/partner/operations/get-v1-previews-share). Admite bloques, listas, equipadores, perfiles, resúmenes mensuales y de sesiones, rocódromos y tablas. Usa `image` para el JPEG. Todas las vistas previas comparten el límite. Omite invitaciones y enlaces firmados.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
+
 ## Cómo funciona [#steps]
 
 1. Registra una app en la consola de desarrolladores y guarda el client ID.

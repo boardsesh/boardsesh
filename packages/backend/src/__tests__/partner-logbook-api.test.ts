@@ -1313,8 +1313,7 @@ describe('the logbook routes', () => {
         '/v1/images/{token}.{ext}',
         '/v1/workouts',
         '/v1/workouts/{id}',
-        '/v1/previews/kilter',
-        '/v1/previews/kilter.jpg',
+        ...['/v1/previews/kilter', '/v1/previews/share'].flatMap((path) => [path, path + '.jpg']),
       ]);
     });
     it('answers 503 with the rest of the API while the mode is hold', async () => {

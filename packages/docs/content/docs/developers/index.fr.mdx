@@ -32,6 +32,10 @@ La [réponse JSON](/fr/api/partner/operations/get-v1-previews-kilter) indique le
 
 <CodeSample id="kilterPreview" title={"Voir un bloc Kilter partagé"} />
 
+Pour les autres cartes publiques, envoie le chemin encodé à [l’API des aperçus](/fr/api/partner/operations/get-v1-previews-share). Elle accepte les blocs, listes, ouvreurs, profils, bilans mensuels et de séance, salles et pans. Utilise `image` pour le JPEG. La limite est commune à tous les aperçus. Exclus les invitations et les liens signés.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
+
 ## Comment ça marche [#steps]
 
 1. Enregistre une app dans la console développeur et garde le client ID.

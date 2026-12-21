@@ -32,6 +32,10 @@ The [JSON response](/en/api/partner/operations/get-v1-previews-kilter) includes 
 
 <CodeSample id="kilterPreview" title={"Preview a shared Kilter climb"} />
 
+For other public Boardsesh cards, pass the encoded page path to [the smartlink API](/en/api/partner/operations/get-v1-previews-share). It supports climbs, playlists, setters, profiles, monthly recaps, session recaps, gyms and boards. Use the returned `image` for the JPEG. All preview requests share the same limit. Omit invitations and signed links.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
+
 ## How it works [#steps]
 
 1. Register an app in the developer console and keep the client ID.

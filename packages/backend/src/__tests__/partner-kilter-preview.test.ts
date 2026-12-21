@@ -5,7 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { boardClimbAliases, boardClimbs, boardClimbStats } from '@boardsesh/db/schema';
+import {
+  users,
+  playlists,
+  playlistOwnership,
+  boardClimbAliases,
+  boardClimbs,
+  boardClimbStats,
+} from '@boardsesh/db/schema';
 import { KilterPreviewSchema, ApiErrorResponseSchema } from '@boardsesh/public-api';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../auth/partner/authority';
 import {
@@ -136,9 +143,14 @@ describe('public Kilter preview metadata and image', () => {
       .insert(boardClimbAliases)
       .values({ boardType: 'kilter', aliasUuid: id, canonicalUuid: uuid, source: 'kilter' });
     const target = path + query.replace(uuid, id);
+    const link =
+      '/v1/previews/share?' +
+      new URLSearchParams({ path: '/kilter/original/12x14-commercial/screw_bolt/35/view/' + id });
+    expect((await get(link)).json().name).toBe('New version');
     expect((await get(target)).json().name).toBe('New version');
     await db.update(boardClimbs).set({ isHidden: true }).where(eq(boardClimbs.uuid, id));
     expect((await get(target)).status).toBe(404);
+    expect((await get(link)).status).toBe(404);
   });
   it('rechecks visibility on every JPEG request, including cache hits', async () => {
     const id = randomUUID();
@@ -198,6 +210,59 @@ describe('public Kilter preview metadata and image', () => {
     expect((await get(path + query, { mode: 'off', loadRuntime })).handled).toBe(false);
     expect((await get(path + query, { loadRuntime }, 'POST')).handled).toBe(false);
     expect((await get(path + query, { loadRuntime }, 'GET', 'ws.boardsesh.com')).handled).toBe(false);
+    expect(loadRuntime).not.toHaveBeenCalled();
+  });
+});
+
+describe('public smartlink previews', () => {
+  const endpoint = '/v1/previews/share';
+  it('renders a playlist and withdraws both responses after a privacy change', async () => {
+    const owner = randomUUID();
+    const id = randomUUID();
+    await db.insert(users).values({ id: owner, email: owner + '@example.com', name: 'Tester' });
+    const [list] = await db
+      .insert(playlists)
+      .values({ uuid: id, boardType: 'kilter', layoutId: 1, name: 'Training day', isPublic: true })
+      .returning({ id: playlists.id });
+    await db.insert(playlistOwnership).values({ playlistId: list.id, role: 'owner', userId: owner });
+    const share = '/playlists/' + id;
+    const search = '?' + new URLSearchParams({ path: share });
+    const metadata = await get(endpoint + search);
+    expect(metadata.status).toBe(200);
+    expect(metadata.json()).toMatchObject({
+      name: 'Training day',
+      url: 'https://www.boardsesh.com' + share,
+      image: 'https://api.boardsesh.com' + endpoint + '.jpg' + search,
+    });
+    const graphic = await get(endpoint + '.jpg' + search);
+    expect(graphic.status).toBe(200);
+    expect(await sharp(graphic.bytes).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 630 });
+    expect((await get(endpoint + search, { climbImagesEnabled: async () => false })).json().image).toBeNull();
+    await db.update(playlists).set({ isPublic: false }).where(eq(playlists.id, list.id));
+    expect((await get(endpoint + search)).status).toBe(404);
+    expect((await get(endpoint + '.jpg' + search)).status).toBe(404);
+  });
+  it.each(['/setter/Test%20Setter', '/kilter/original/12x14-commercial/screw_bolt/35/view/' + uuid])(
+    'renders %s from the public catalogue',
+    async (path) => {
+      const search = '?' + new URLSearchParams({ path });
+      const response = await get(endpoint + search);
+      expect(response.status).toBe(200);
+      expect(response.json().name).toBe(path.startsWith('/setter') ? 'Test Setter' : 'A good day');
+      const jpeg = await get(endpoint + '.jpg' + search);
+      expect(jpeg.status).toBe(200);
+      expect(await sharp(jpeg.bytes).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 630 });
+    },
+  );
+  it.each([
+    '?path=/join/abc',
+    '?path=/profile/a&path=/profile/b',
+    '?path=/b/wall%3Finvite%3Dsecret',
+    '?path=https://other.example/profile/a',
+    '?path=/session/daily:abc:2026-01-01',
+  ])('rejects %s before opening the runtime', async (query) => {
+    const loadRuntime = vi.fn();
+    expect((await get(endpoint + query, { loadRuntime })).status).toBe(400);
     expect(loadRuntime).not.toHaveBeenCalled();
   });
 });

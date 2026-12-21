@@ -6,7 +6,7 @@ import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-ut
 import { KilterPreviewSchema } from '@boardsesh/public-api';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { runInPartnerTransaction } from '../../auth/partner/transaction';
-import { canonicalClimbUuidSql } from '../../graphql/resolvers/shared/sql-expressions';
+import { sharedClimbUuidSql } from '../../graphql/resolvers/shared/sql-expressions';
 import { resolveCardGrade } from '../og-family/card-model';
 import { PARTNER_CARD_THEME, type PartnerRenderRequest } from '../partner-render';
 
@@ -36,12 +36,7 @@ function statsSentence(row: {
 
 /** An exact public catalogue link, independent of logbook or OAuth identity. */
 export async function readKilterPreview(database: PartnerDatabase, uuid: string, angle: number, images: boolean) {
-  // Match www's fetchClimbFromDb. A listed UUID can have a stale alias after
-  // its holds change. Never show the old fold target in place of that climb.
-  const resolved = sql<string>`CASE WHEN EXISTS (
-    SELECT 1 FROM ${boardClimbs} requested
-    WHERE requested.uuid = ${uuid} AND requested.board_type = 'kilter' AND requested.is_listed
-  ) THEN ${uuid} ELSE ${canonicalClimbUuidSql('kilter', uuid)} END`;
+  const resolved = sharedClimbUuidSql('kilter', uuid);
   const [row] = await runInPartnerTransaction(
     database,
     async (tx) =>

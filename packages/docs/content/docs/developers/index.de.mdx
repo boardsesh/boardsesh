@@ -32,6 +32,10 @@ Die [JSON-Antwort](/de/api/partner/operations/get-v1-previews-kilter) enthält N
 
 <CodeSample id="kilterPreview" title={"Vorschau einer geteilten Kilter-Route"} />
 
+Für weitere öffentliche Boardsesh-Karten übergib den kodierten Seitenpfad an die [Vorschau-API](/de/api/partner/operations/get-v1-previews-share). Sie unterstützt Boulder, Playlists, Routenschrauber, Profile, Monats- und Sessionrückblicke, Hallen und Boards. `image` liefert die JPEG-URL. Das Limit gilt für alle Vorschauen zusammen. Keine Einladungen oder signierten Links senden.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
+
 ## So läuft es ab [#steps]
 
 1. Registriere in der Entwickler-Konsole eine App und behalte die Client-ID.

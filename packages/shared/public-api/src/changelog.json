@@ -2,9 +2,10 @@
   "entries": [
     {
       "date": "2026-12-21",
-      "documentSha256": "8b389e296ccc9a6bf4df3f41d2a6f30fcc572201f5400d70b9cd436f71c926d1",
+      "documentSha256": "6b5e5a394c223ec1a63ce5c49c03bf2c677281d107de99ecb876b72fc2b757e6",
       "changes": [
-        "Boardsesh Links can preview a shared public Kilter climb with GET /v1/previews/kilter and GET /v1/previews/kilter.jpg. Both take only uuid and angle, without OAuth, and share a limit of 60 requests per minute per client address. The JSON response includes Open Graph metadata. When images are disabled or unavailable, image is null and the JPEG route returns 404. These routes do not grant access to logbooks or change how partner apps may use tick images."
+        "Boardsesh Links can preview a shared public Kilter climb with GET /v1/previews/kilter and GET /v1/previews/kilter.jpg. Both take only uuid and angle, without OAuth, and share a limit of 60 requests per minute per client address. The JSON response includes Open Graph metadata. When images are disabled or unavailable, image is null and the JPEG route returns 404. These routes do not grant access to logbooks or change how partner apps may use tick images.",
+        "Use GET /v1/previews/share with a public Boardsesh path for playlists, setters, profiles, unsigned recaps, sessions, gyms, walls and climbs. GET /v1/previews/share.jpg repeats the public visibility checks. All preview routes share the same rate limit."
       ]
     },
     {

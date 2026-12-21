@@ -61,3 +61,28 @@ export const KilterPreviewSchema = z
     },
   });
 export type KilterPreview = z.infer<typeof KilterPreviewSchema>;
+
+export const PublicShareQuerySchema = z.strictObject({
+  path: z.string().min(2).max(2048).startsWith('/').openapi({
+    description: 'Public Boardsesh share path. No host, private link or credentials.',
+    example: '/setter/Matthiashas',
+  }),
+});
+export const PublicSharePreviewSchema = z
+  .strictObject({
+    name: z.string().min(1),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    url: z.string().url().startsWith('https://www.boardsesh.com/'),
+    image: z.string().url().startsWith('https://api.boardsesh.com/v1/previews/share.jpg?').nullable(),
+  })
+  .openapi('PublicSharePreview', {
+    additionalProperties: true,
+    example: {
+      name: 'Training day',
+      title: 'Training day · 12',
+      description: '12 climbs · Kilter playlist',
+      url: 'https://www.boardsesh.com/playlists/62c90c59-f077-47ec-8fa9-d8b427bc78f6',
+      image: 'https://api.boardsesh.com/v1/previews/share.jpg?path=%2Fplaylists%2F62c90c59-f077-47ec-8fa9-d8b427bc78f6',
+    },
+  });

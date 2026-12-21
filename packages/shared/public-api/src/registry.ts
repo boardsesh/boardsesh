@@ -4,7 +4,13 @@
  */
 import { OpenAPIRegistry, type ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { KILTER_PREVIEWS_PER_ADDRESS, KilterPreviewQuerySchema, KilterPreviewSchema } from './kilter-previews';
+import {
+  PublicShareQuerySchema,
+  PublicSharePreviewSchema,
+  KILTER_PREVIEWS_PER_ADDRESS,
+  KilterPreviewQuerySchema,
+  KilterPreviewSchema,
+} from './kilter-previews';
 import {
   CreateWorkoutSchema,
   WorkoutCreatedSchema,
@@ -374,7 +380,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     responses: { 204: { description: 'Cancelled.', headers: RateLimitHeadersSchema }, ...workoutErrors },
   });
   const previewErrors = {
-    400: publicErrorResponse('Send exactly one uuid and one angle, with no other parameters.'),
+    400: publicErrorResponse('Supply only the parameters defined for this preview route, once each.'),
     404: publicErrorResponse('No suitable public preview. The JPEG also returns 404 when image is null.'),
     429: {
       ...publicErrorResponse('Rate limited. Wait for Retry-After before retrying.'),
@@ -389,7 +395,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   const previewRequest = {
     method: 'get' as const,
     security: [],
-    description: `Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. Both preview routes share a limit of ${KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address.`,
+    description: `Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. All preview routes share a limit of ${KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address.`,
     request: { query: KilterPreviewQuerySchema },
   };
   registry.registerPath({
@@ -414,6 +420,41 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     responses: {
       200: {
         description: 'The Boardsesh smartlink graphic at the requested angle.',
+        headers: PublicHeadersSchema,
+        content: { 'image/jpeg': { schema: BINARY_SCHEMA } },
+      },
+      ...previewErrors,
+    },
+  });
+  const publicRequest = {
+    method: 'get' as const,
+    security: [],
+    description:
+      'Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned profile recap, session recap, gym or board. Private and link-only content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.',
+    request: { query: PublicShareQuerySchema },
+  };
+  registry.registerPath({
+    ...publicRequest,
+    path: '/v1/previews/share',
+    operationId: 'getPublicSharePreview',
+    summary: 'Preview a public Boardsesh link',
+    responses: {
+      200: {
+        description: 'Public card text, page URL and optional JPEG URL.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(PublicSharePreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...publicRequest,
+    path: '/v1/previews/share.jpg',
+    operationId: 'getPublicSharePreviewImage',
+    summary: 'Show a public Boardsesh smartlink graphic',
+    responses: {
+      200: {
+        description: 'The public smartlink card, with visibility rechecked.',
         headers: PublicHeadersSchema,
         content: { 'image/jpeg': { schema: BINARY_SCHEMA } },
       },

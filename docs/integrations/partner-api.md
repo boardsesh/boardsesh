@@ -35,6 +35,17 @@ Everything is HTTPS.
 | `https://www.boardsesh.com` | App registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), and workout launch links (`/w/…`) |
 | `https://docs.boardsesh.com` | Help, FAQ and developer guides, plus the REST and internal GraphQL references |
 
+## Public Boardsesh smartlinks
+
+Send one URL-encoded public path to get the card’s `name`, `title`, `description`, `url` and nullable `image`. The card text comes from the anonymous preview and can differ from the web page title. Pass the image URL through unchanged. All four preview routes share a limit of 60 requests per minute per address. They require no credentials.
+
+```http
+GET /v1/previews/share?path=%2Fsetter%2FMatthiashas
+GET /v1/previews/share.jpg?path=%2Fsetter%2FMatthiashas
+```
+
+Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invites, signatures or other access parameters. Daily feed groups and join links are excluded. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
+
 ## Public Kilter link previews
 
 Boardsesh Links uses two public requests to preview a single shared climb.

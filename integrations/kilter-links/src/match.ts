@@ -1,9 +1,7 @@
+import { publicPath, validAngle, uuidPattern } from './public-card.ts';
+export { validAngle, uuidPattern };
 export type Submission = { title: string; body?: string; url?: string };
-export type Share = { uuid: string; angle: number; boardseshLayout?: 1 | 8 };
-export const uuidPattern = /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
-
-export const validAngle = (s: string) => /^(?:0|5|[1-6][05]|70)$/.test(s);
-
+export type Share = { path: string } | { uuid: string; angle: number; boardseshLayout?: 1 | 8 };
 function parseShare(href: string): Share | undefined {
   const { hostname, pathname, searchParams } = new URL(href);
   if (hostname === 'portal.kiltergrips.com') {
@@ -21,18 +19,25 @@ function parseShare(href: string): Share | undefined {
     }
     return { uuid: uuid.toLowerCase(), angle: Number(angle) };
   }
-  const path = /^\/kilter\/(original|homewall)\/[a-z0-9-]+\/[a-z0-9_-]+\/(\d+)\/view\/([^/]+)\/?$/i.exec(pathname);
-  if (!path || !validAngle(path[2])) {
+  const clean = publicPath(new URL(href));
+  if (!clean) {
     return;
   }
-  const uuid = /^(?:[a-z0-9_-]+-)?([a-f0-9-]{36}|[a-f0-9]{32})$/i.exec(path[3])?.[1];
+  const path =
+    /^\/kilter\/(?:(original)\/12x14-commercial\/screw_bolt|(homewall)\/10x12-full-ride\/main-kicker_main_aux-kicker_aux)\/(\d+)\/view\/([^/]+)$/i.exec(
+      clean,
+    );
+  if (!path) {
+    return { path: clean };
+  }
+  const uuid = /^(?:[a-z0-9_-]+-)?([a-f0-9-]{36}|[a-f0-9]{32})$/i.exec(path[4])?.[1];
   if (!uuid || !uuidPattern.test(uuid)) {
     return;
   }
   return {
     uuid: uuid.toLowerCase(),
-    angle: Number(path[2]),
-    boardseshLayout: path[1].toLowerCase() === 'original' ? 1 : 8,
+    angle: Number(path[3]),
+    boardseshLayout: path[1] ? 1 : 8,
   };
 }
 
@@ -58,12 +63,16 @@ export function matchShare({ title, body = '', url = '' }: Submission): Share | 
   for (const [, href] of text.matchAll(
     /(?:^|[\s(<])(https:\/\/(?:portal\.kiltergrips\.com|(?:www\.)?boardsesh\.com)\/[^\s<>()[\]]+)/gi,
   )) {
-    const next = parseShare(href.replace(/[.,!;]+$/, ''));
-    if (
-      !next ||
-      (share &&
-        (share.uuid !== next.uuid || share.angle !== next.angle || share.boardseshLayout !== next.boardseshLayout))
-    ) {
+    let next: Share | undefined;
+    try {
+      if (/\\|\/(?:\.|%2e){1,2}(?:\/|$)/i.test(href)) {
+        return;
+      }
+      next = parseShare(href.replace(/[.,!;]+$/, ''));
+    } catch {
+      return;
+    }
+    if (!next || (share && JSON.stringify(share) !== JSON.stringify(next))) {
       return;
     }
     share = next;

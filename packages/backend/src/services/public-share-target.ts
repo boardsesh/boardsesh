@@ -1,3 +1,4 @@
+import { sharedClimbUuidSql } from '../graphql/resolvers/shared/sql-expressions';
 import {
   classifyClimbBoardCompatibility,
   findUnknownSetupField,
@@ -25,11 +26,11 @@ import { resolveBoardBySlug } from '../graphql/resolvers/shared/board-lookup';
 import { resolveCanonicalGymBySlug, resolveCanonicalGymByUuid } from '../graphql/resolvers/social/gyms';
 import { canAccessResourceWithoutLink, canViewUserActivity } from './privacy';
 
-type PublicDestination = { target: ShareTarget; path: string };
+type PublicDestination = { target: ShareTarget; path: string; playlistName?: string };
 
 // Check the current public listing on the primary, even for a previously issued
 // code. By-reference reads admit unlisted climbs and even drafts on a shared wall.
-function listedClimb() {
+export function listedClimb() {
   return and(
     publicClimbCondition(boardClimbs),
     eq(boardClimbs.isHidden, false),
@@ -39,7 +40,11 @@ function listedClimb() {
 }
 
 async function readClimb(boardName: string, layoutId: number, climbUuid: string) {
-  const canonicalUuid = await resolveCanonicalClimbUuid(db, boardName, climbUuid);
+  // Retired MoonBoard angle IDs can point through several aliases.
+  const canonicalUuid =
+    boardName === 'moonboard'
+      ? await resolveCanonicalClimbUuid(db, boardName, climbUuid)
+      : sharedClimbUuidSql(boardName, climbUuid);
   const [climb] = await db
     .select({
       uuid: boardClimbs.uuid,
@@ -190,11 +195,13 @@ export async function getPublicShareTarget(target: ShareTarget): Promise<PublicD
     }
     case 'playlist': {
       const [playlist] = await db
-        .select({ uuid: playlists.uuid })
+        .select({ uuid: playlists.uuid, name: playlists.name })
         .from(playlists)
         .where(and(eq(playlists.uuid, target.id), eq(playlists.isPublic, true), playlistVisibilityCondition(null)))
         .limit(1);
-      return playlist ? { target, path: `/playlists/${encodeURIComponent(playlist.uuid)}` } : null;
+      return playlist
+        ? { target, playlistName: playlist.name, path: `/playlists/${encodeURIComponent(playlist.uuid)}` }
+        : null;
     }
     case 'session': {
       // Anonymous recap access alone allows an unlisted session to anyone with

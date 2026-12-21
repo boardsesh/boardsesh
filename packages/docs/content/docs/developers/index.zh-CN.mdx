@@ -32,6 +32,10 @@ Boardsesh Links 只发送公开线路链接中的 UUID 和角度，无需注册�
 
 <CodeSample id="kilterPreview" title={"预览分享的 Kilter 线路"} />
 
+如需其他公开卡片，请将编码后的页面路径传给[预览 API](/zh-CN/api/partner/operations/get-v1-previews-share)。支持线路、列表、定线员、个人主页、月度和训练总结、岩馆及攀岩板。使用 `image` 获取 JPEG。所有预览请求共享同一限额。请勿发送邀请或签名链接。
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
+
 ## 使用流程 [#steps]
 
 1. 在开发者管理台注册应用，保存客户端 ID。

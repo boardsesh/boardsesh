@@ -1,4 +1,4 @@
-import { KilterPreviewSchema } from '../kilter-previews';
+import { PublicSharePreviewSchema, KilterPreviewSchema } from '../kilter-previews';
 import { describe, expect, it } from 'vite-plus/test';
 import type { z } from 'zod';
 import committedDocument from '../generated/openapi.json';
@@ -54,7 +54,12 @@ const everyOperation = Object.entries(paths).flatMap(([path, methods]) =>
 );
 /** Served with no token and cached at the edge, so it names no per-app limit. */
 const IMAGE_BYTES_PATH = '/v1/images/{token}.{ext}';
-const PREVIEW_PATHS = ['/v1/previews/kilter', '/v1/previews/kilter.jpg'];
+const PREVIEW_PATHS = [
+  '/v1/previews/kilter',
+  '/v1/previews/kilter.jpg',
+  '/v1/previews/share',
+  '/v1/previews/share.jpg',
+];
 const authenticatedOperations = everyOperation.filter(
   ({ path }) => path !== IMAGE_BYTES_PATH && !PREVIEW_PATHS.includes(path),
 );
@@ -88,6 +93,8 @@ describe('the OpenAPI routes', () => {
       'delete /v1/workouts/{id}',
       'get /v1/previews/kilter',
       'get /v1/previews/kilter.jpg',
+      'get /v1/previews/share',
+      'get /v1/previews/share.jpg',
     ]);
   });
 
@@ -123,10 +130,12 @@ describe('the OpenAPI routes', () => {
     ]);
     expect(operation.responses['429'].headers?.['Retry-After']?.required).toBe(true);
     expect(operation).toMatchObject({
-      parameters: [
-        { name: 'uuid', in: 'query', required: true },
-        { name: 'angle', in: 'query', required: true },
-      ],
+      parameters: path.startsWith('/v1/previews/share')
+        ? [{ name: 'path', in: 'query', required: true }]
+        : [
+            { name: 'uuid', in: 'query', required: true },
+            { name: 'angle', in: 'query', required: true },
+          ],
     });
   });
 
@@ -194,6 +203,7 @@ describe('the OpenAPI schemas', () => {
     ClimbImagesResponse: ClimbImagesResponseSchema,
     Grade: GradeSchema,
     KilterPreview: KilterPreviewSchema,
+    PublicSharePreview: PublicSharePreviewSchema,
     LogbookChangesResponse: LogbookChangesResponseSchema,
     MeResponse: MeResponseSchema,
     Tick: TickSchema,

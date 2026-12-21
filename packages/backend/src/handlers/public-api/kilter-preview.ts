@@ -1,3 +1,8 @@
+import { parsePreviewPath } from '../../services/og-family/preview-path';
+import { readSharePreview } from '../../services/og-family/preview';
+import { RenderQueueSaturatedError } from '../../services/board-render';
+import { CardReadsSaturatedError } from '../../services/og-family/card-read-limit';
+import { PlacePhotoTemporarilyUnavailableError } from '../../services/og-family/place-photo';
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { KILTER_PREVIEWS_PER_ADDRESS, KilterPreviewQuerySchema } from '@boardsesh/public-api';
@@ -40,8 +45,9 @@ export async function handleKilterPreview(
   }
   const target = req.url ?? '';
   const [pathname] = target.split('?', 1);
-  const image = pathname === path + '.jpg';
-  if (!image && pathname !== path) {
+  const share = pathname === '/v1/previews/share' || pathname === '/v1/previews/share.jpg';
+  const image = pathname === '/v1/previews/share.jpg' || pathname === path + '.jpg';
+  if (!share && !image && pathname !== path) {
     return false;
   }
 
@@ -56,9 +62,17 @@ export async function handleKilterPreview(
       return unavailable(requestId, { retryAfterSeconds: 60 });
     }
     const query = new URLSearchParams(target.slice(pathname.length));
+    const pathValue = query.get('path') ?? '';
+    const targetPath = share && query.size === 1 ? parsePreviewPath(pathValue) : null;
     const parsed = KilterPreviewQuerySchema.safeParse(Object.fromEntries(query));
-    if (hasBody || query.size !== 2 || !parsed.success) {
-      return errorOutcome(400, 'invalid_request', 'Supply one Kilter uuid and one angle.', requestId);
+    const climb = !share && query.size === 2 && parsed.success ? parsed.data : null;
+    if (hasBody || (!targetPath && !climb)) {
+      return errorOutcome(
+        400,
+        'invalid_request',
+        share ? 'Supply one public Boardsesh path.' : 'Supply one Kilter uuid and one angle.',
+        requestId,
+      );
     }
     const identity = getPartnerLimitIdentity(req);
     await consumePerAddress(ledger, identity, 'api-kilter-preview', KILTER_PREVIEWS_PER_ADDRESS);
@@ -77,7 +91,18 @@ export async function handleKilterPreview(
     }
     let result;
     try {
-      result = await readKilterPreview(runtime.database, parsed.data.uuid, Number(parsed.data.angle), images);
+      if (targetPath) {
+        result = await readSharePreview(targetPath, pathValue, images);
+      } else if (climb) {
+        const card = await readKilterPreview(runtime.database, climb.uuid, Number(climb.angle), images);
+        const render = card?.render;
+        if (card) {
+          result = {
+            preview: card.preview,
+            draw: render ? async () => (await renderPartnerImage(render)).image.bytes : null,
+          };
+        }
+      }
     } catch (error) {
       if (runtime.api.isDatabaseBusy(error)) {
         return unavailable(requestId);
@@ -92,11 +117,7 @@ export async function handleKilterPreview(
     if (!image) {
       return { status: 200, body: result.preview };
     }
-    if (!result.render) {
-      return missing();
-    }
-    const rendered = await renderPartnerImage(result.render);
-    return rendered.image.bytes;
+    return (await result.draw?.()) ?? missing();
   }
 
   let outcome: ApiOutcome | Buffer;
@@ -107,10 +128,15 @@ export async function handleKilterPreview(
       outcome = errorOutcome(429, 'rate_limited', 'Too many requests. Wait for Retry-After.', requestId, {
         headers: partnerRateLimitedHeaders(error),
       });
-    } else if (error instanceof PartnerRenderQueueSaturatedError) {
+    } else if (
+      error instanceof PartnerRenderQueueSaturatedError ||
+      error instanceof RenderQueueSaturatedError ||
+      error instanceof CardReadsSaturatedError ||
+      error instanceof PlacePhotoTemporarilyUnavailableError
+    ) {
       outcome = unavailable(requestId, { retryAfterSeconds: PARTNER_RENDER_RETRY_AFTER_SECONDS });
     } else {
-      logger.error('Kilter preview failed', { requestId, errorName: error instanceof Error ? error.name : 'unknown' });
+      logger.error('Share preview failed', { requestId, errorName: error instanceof Error ? error.name : 'unknown' });
       outcome = serverError(requestId);
     }
   }
