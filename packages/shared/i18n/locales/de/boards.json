@@ -694,7 +694,7 @@
     "gymPicks": {
       "title": "Neu hier?",
       "captionClimber": "Ausgewählt vom Team von {{gym}}.",
-      "captionStaff": "Nur wer an diesen Boards neu ist, sieht das.",
+      "captionStaff": "Nur wer in dieser Halle neu ist, sieht das.",
       "edit": "Bearbeiten",
       "addCard": "Playlist auswählen",
       "dismissAria": "„Neu hier?“ ausblenden",

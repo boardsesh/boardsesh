@@ -694,7 +694,7 @@
     "gymPicks": {
       "title": "New here?",
       "captionClimber": "Chosen by the {{gym}} team.",
-      "captionStaff": "Only climbers new to these boards see this.",
+      "captionStaff": "Only climbers new to this gym see this.",
       "edit": "Edit",
       "addCard": "Pick a list",
       "dismissAria": "Hide New here?",
