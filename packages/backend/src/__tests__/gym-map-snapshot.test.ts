@@ -241,23 +241,43 @@ describe('setup sources', () => {
     );
   });
 
-  it('treats a crawled gym of the same provider as a, and another provider or no stamp as d', async () => {
-    const crawled = await makeGym();
-    const otherProvider = await makeGym();
-    const notYet = await makeGym();
-    const tension = { boardType: 'tension', layoutId: 10, sizeId: 6, isAngleAdjustable: true };
-    for (const gym of [crawled, otherProvider, notYet]) {
-      await addBoard(gym.id, tension);
-    }
-    await db.insert(locationSyncGymSources).values([
-      { sourceKey: `tension:${randomUUID()}`, gymId: crawled.id, wallsCrawledAt: new Date() },
-      { sourceKey: `decoy:${randomUUID()}`, gymId: otherProvider.id, wallsCrawledAt: new Date() },
-      { sourceKey: `tension:${randomUUID()}`, gymId: notYet.id, wallsCrawledAt: null },
-    ]);
+  it('is a only when a listed wall row of the same type names the board, never for a crawl stamp alone', async () => {
+    const tension = { boardType: 'tension', layoutId: 10, sizeId: 6, angle: 40, isAngleAdjustable: false };
+    const wallRow = (sourceBoardUuid: string, overrides: Partial<typeof auroraWallSources.$inferInsert> = {}) => ({
+      sourceKey: `tension:${randomUUID()}`,
+      sourceBoardUuid,
+      boardType: 'tension',
+      gymUserId: 1,
+      wallUuid: randomUUID(),
+      serialNumber: 'SERIAL',
+      layoutId: 10,
+      sizeId: 6,
+      setIds: '1',
+      ...overrides,
+    });
+    // The crawl read this gym and found no listed wall, so the default board stayed.
+    const emptyCrawl = await makeGym();
+    await addBoard(emptyCrawl.id, tension);
+    await db
+      .insert(locationSyncGymSources)
+      .values({ sourceKey: `tension:${randomUUID()}`, gymId: emptyCrawl.id, wallsCrawledAt: new Date() });
+    const unlistedWall = await makeGym();
+    const otherTypeWall = await makeGym();
+    const listedWall = await makeGym();
+    await db
+      .insert(auroraWallSources)
+      .values([
+        wallRow(await addBoard(unlistedWall.id, tension), { isListed: false }),
+        wallRow(await addBoard(otherTypeWall.id, tension), { boardType: 'decoy' }),
+        wallRow(await addBoard(listedWall.id, tension)),
+      ]);
+
     const rows = await snapshotRows();
-    expect(rows.get(crawled.slug ?? '')?.boards[0]?.slice(1)).toEqual([10, 6, 'a', AngleState.ADJUSTABLE, 0]);
-    expect(rows.get(otherProvider.slug ?? '')?.boards[0]?.slice(1)).toEqual([0, 0, 'd', AngleState.UNKNOWN, 0]);
-    expect(rows.get(notYet.slug ?? '')?.boards[0]?.slice(1)).toEqual([0, 0, 'd', AngleState.UNKNOWN, 0]);
+    const unconfirmed = [0, 0, 'd', AngleState.UNKNOWN, 0];
+    expect(rows.get(emptyCrawl.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
+    expect(rows.get(unlistedWall.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
+    expect(rows.get(otherTypeWall.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
+    expect(rows.get(listedWall.slug ?? '')?.boards[0]?.slice(1)).toEqual([10, 6, 'a', AngleState.FIXED, 40]);
   });
 });
 

@@ -35,7 +35,6 @@ function board(gymId: number, overrides: Partial<GymMapBoardRow> = {}): GymMapBo
     isAngleAdjustable: true,
     hasKilterSource: true,
     hasAuroraWallSource: false,
-    gymWallsCrawled: false,
     ...overrides,
   };
 }
@@ -50,7 +49,6 @@ describe('classifyBoardSetupSource', () => {
     ownerId: SYSTEM_BOARD_OWNER_ID,
     hasKilterSource: false,
     hasAuroraWallSource: false,
-    gymWallsCrawled: false,
     ...overrides,
   });
 
@@ -58,12 +56,11 @@ describe('classifyBoardSetupSource', () => {
     ['k', { boardType: 'kilter', hasKilterSource: true, ownerId: PERSON }],
     ['a', { hasAuroraWallSource: true }],
     ['a', { hasAuroraWallSource: true, ownerId: PERSON }],
-    ['a', { gymWallsCrawled: true }],
-    ['o', { ownerId: PERSON, gymWallsCrawled: true }],
+    ['o', { ownerId: PERSON }],
     ['o', { boardType: 'kilter', ownerId: PERSON }],
     ['d', {}],
-    ['d', { boardType: 'kilter', gymWallsCrawled: true }],
-    ['m', { boardType: 'moonboard', gymWallsCrawled: true }],
+    ['d', { boardType: 'kilter' }],
+    ['m', { boardType: 'moonboard', hasAuroraWallSource: true }],
     ['o', { boardType: 'moonboard', ownerId: PERSON }],
   ] as const)('%s for %o', (expected, overrides) => {
     expect(classifyBoardSetupSource(facts(overrides))).toBe(expected);
@@ -89,7 +86,7 @@ describe('encodeGymMapSnapshot', () => {
     const snapshot = encode(
       [gym(1)],
       [
-        board(1, { ...tension, gymWallsCrawled: true, isAngleAdjustable: false, angle: 45 }),
+        board(1, { ...tension, hasAuroraWallSource: true, isAngleAdjustable: false, angle: 45 }),
         board(1, { ...tension, hasAuroraWallSource: true, isAngleAdjustable: true, angle: 30 }),
         board(1, { ...tension, ownerId: PERSON, angle: 25 }),
         board(1, { ...tension }),
@@ -111,13 +108,24 @@ describe('encodeGymMapSnapshot', () => {
     [95, 0],
     [Number.NaN, 0],
   ])('writes a fixed crawled angle of %s as %s', (angle, wireAngle) => {
-    const crawled = { boardType: 'tension', hasKilterSource: false, gymWallsCrawled: true, isAngleAdjustable: false };
+    const crawled = {
+      boardType: 'tension',
+      hasKilterSource: false,
+      hasAuroraWallSource: true,
+      isAngleAdjustable: false,
+    };
     const [entry] = encode([gym(1)], [board(1, { ...crawled, angle })]).gyms[0].boards;
     expect(entry.slice(4)).toEqual([AngleState.FIXED, wireAngle]);
   });
 
   it('writes six-entry tuples the shared v1 reader takes at face value', () => {
-    const crawled = { boardType: 'tension', hasKilterSource: false, gymWallsCrawled: true, layoutId: 10, sizeId: 6 };
+    const crawled = {
+      boardType: 'tension',
+      hasKilterSource: false,
+      hasAuroraWallSource: true,
+      layoutId: 10,
+      sizeId: 6,
+    };
     const snapshot = encode([gym(1)], [board(1), board(1, { ...crawled, isAngleAdjustable: false, angle: 45 })]);
     const decoded = snapshot.gyms[0].boards.map((entry) => {
       expect(entry).toHaveLength(6);

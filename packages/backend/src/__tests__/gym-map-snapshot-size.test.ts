@@ -76,7 +76,6 @@ function syntheticRows(): { gyms: GymMapGymRow[]; boards: GymMapBoardRow[] } {
     isAngleAdjustable: true,
     hasKilterSource: false,
     hasAuroraWallSource: false,
-    gymWallsCrawled: false,
   };
   for (let id = 1; id <= GYM_COUNT; id++) {
     const town = pick(towns);
@@ -105,7 +104,7 @@ function syntheticRows(): { gyms: GymMapGymRow[]; boards: GymMapBoardRow[] } {
         angle: Math.floor(random() * 14) * 5,
         isAngleAdjustable: random() < 0.8,
         hasKilterSource: boardType === 'kilter' && random() < 0.69,
-        gymWallsCrawled: boardType === 'tension' && random() < 0.95,
+        hasAuroraWallSource: boardType === 'tension' && random() < 0.95,
       });
     }
   }

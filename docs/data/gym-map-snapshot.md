@@ -100,18 +100,21 @@ in GraphQL.
 | `k` | `KILTER_IMPORT` | A `kilter_wall_sources` row points at the board. |
 | `m` | `MOONBOARD_SYNC` | A MoonBoard owned by the system user (the public-locations sync). |
 | `o` | `OWNER` | A MoonBoard owned by a person. |
-| `a` | `AURORA_CRAWL` | A listed `aurora_wall_sources` row of the same board type points at the board. |
+| `a` | `AURORA_CRAWL` | A listed `aurora_wall_sources` row of the same board type points at the board: the crawl read this exact wall. |
 | `o` | `OWNER` | Owned by a person (not the system user). |
-| `a` | `AURORA_CRAWL` | A system board of a crawled type (Aurora boards but Kilter) at a gym whose `location_sync_gym_sources` row for that type has `walls_crawled_at` set. |
-| `d` | `DEFAULT` | Anything else: an Aurora default nobody has read yet. |
+| `d` | `DEFAULT` | Anything else: a synced board on the pin sync's default config. |
 
 - `layoutId` and `sizeId` are sent for `k`, `a` and `o` only; `d` and `m` send 0.
 - `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 (otherwise 0, which clients read as no angle), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
 - A `d` or `m` entry carries nothing but its type, so repeats of an identical one at the same gym collapse into one entry. Confirmed boards stay one entry each.
 
+A crawl stamp on the gym (`walls_crawled_at` in `location_sync_gym_sources`)
+is not enough for `a`. A crawl that found no listed wall still stamps the gym
+and leaves the default board, so that board stays `d`.
+
 Known gaps:
 
-- A crawl that found no listed wall still stamps `walls_crawled_at` and leaves the default board, which then reads as `a`. Its layout and size are the default's.
+- The crawl writes `aurora_wall_sources` only for listed walls with a serial number. A board it updated from a wall without a serial reads as `d` even though its setup was read.
 - Quantum synced boards have no provenance table yet and read as `d`.
 
 ## What it never holds
