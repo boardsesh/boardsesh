@@ -30,7 +30,7 @@
     "ambassador": "Ambassador · Started"
   },
   "contribution": "Your referrals are recorded. Contributor points aren’t available yet.",
-  "contributionFootnote": "Each month, your first {{full}} invited climbers who start climbing earn you {{activation}} points each, and {{retention}} more when they come back. Points land a week after they join.",
+  "contributionFootnote": "Each month, your first {{full}} invited climbers who start climbing earn you {{activation}} points each, and {{retention}} more when they come back. The first points land {{activationDays}} days after they join, the come-back points {{retentionDays}} days after.",
   "seeYourPoints": "See your points",
   "deal": "Partnership · @{{handle}}",
   "dealStatus": {

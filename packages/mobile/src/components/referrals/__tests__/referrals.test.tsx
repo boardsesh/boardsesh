@@ -229,8 +229,9 @@ describe('Referrals', () => {
   it('names the first tier of the taper in force and opens Your points', () => {
     render(<PersonalProgress dashboard={{ ...dashboard, contributorPoints: true }} />, { wrapper });
     expect(screen.queryByText('contribution')).toBeNull();
-    // The first 3 invites of a month earn 10 when they start climbing and 20 more when they come back.
-    expect(screen.getByText('contributionFootnote 3 10 20')).toBeDefined();
+    // The first 3 invites of a month earn 10 when they start climbing and 20 more when they come back;
+    // the 10 land 7 days after signup and the 20 land 28 days after, whenever they came back.
+    expect(screen.getByText('contributionFootnote 3 10 20 7 28')).toBeDefined();
     fireEvent.click(screen.getByText('seeYourPoints'));
     expect(calls.push).toHaveBeenCalledWith('/contributions');
   });

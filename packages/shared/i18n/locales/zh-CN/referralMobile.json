@@ -30,7 +30,7 @@
     "ambassador": "推广大使 · 已活跃"
   },
   "contribution": "邀请记录已保存，贡献积分暂未开放。",
-  "contributionFootnote": "每个月，你邀请的前 {{full}} 位岩友开始攀爬后，每位为你赢得 {{activation}} 积分，回来时再得 {{retention}} 积分。积分会在他们注册一周后到账。",
+  "contributionFootnote": "每个月，你邀请的前 {{full}} 位岩友开始攀爬后，每位为你赢得 {{activation}} 积分，回来时再得 {{retention}} 积分。首笔积分在他们注册 {{activationDays}} 天后到账，回来的积分在 {{retentionDays}} 天后到账。",
   "seeYourPoints": "查看你的积分",
   "deal": "合作 · @{{handle}}",
   "dealStatus": {
