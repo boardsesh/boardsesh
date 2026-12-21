@@ -41,6 +41,7 @@ describe('kiosk editor appearance', () => {
       kiosk,
       gymBoards: [],
       gymBoardsLoadFailed: false,
+      gymHasComps: false,
       onBack: vi.fn(),
       onSaved,
       onDirtyChange,
