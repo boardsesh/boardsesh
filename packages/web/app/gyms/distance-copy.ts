@@ -17,11 +17,11 @@ const REGION_TAG = /[-_][a-z]{2}(?:$|[-_])/i;
  * `en-GB` reads miles on the root `en-US` page, `de-DE` reads kilometres.
  */
 export function useDistanceUnits(locale: string): DistanceUnits {
-  const [units, setUnits] = useState<DistanceUnits>(() => unitsFor(locale));
+  const [units, setUnits] = useState<DistanceUnits>(() => unitsFor({ localeTag: locale }));
   useEffect(() => {
     const browserTag = navigator.languages?.[0] ?? navigator.language;
     if (browserTag && REGION_TAG.test(browserTag)) {
-      setUnits(unitsFor(browserTag));
+      setUnits(unitsFor({ localeTag: browserTag }));
     }
   }, []);
   return units;
