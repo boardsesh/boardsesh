@@ -195,7 +195,11 @@ function climbKeyOf(row: HistoryLedgerRow): string | null {
   return row.boardType && row.climbUuid ? `${row.boardType}:${row.climbUuid}` : null;
 }
 
-function copyKeyFor(group: HistoryGroup): HistoryCopyKey {
+/** The fields a group's title depends on, as the model and the GraphQL group both carry them. */
+export type HistoryCopyInput = Pick<HistoryGroup, 'kindGroup' | 'revoked' | 'reason' | 'unreadableClimb'>;
+
+/** The `contributions:row.*` key for a group's title, from the model or from a served group. */
+export function historyCopyKeyFor(group: HistoryCopyInput): HistoryCopyKey {
   if (SETTING_GROUPS.has(group.kindGroup) && group.revoked && group.reason === 'corrected') {
     return 'row.corrected';
   }
@@ -217,7 +221,7 @@ function finishGroup(accumulator: GroupAccumulator): HistoryGroup {
     unreadableClimb: groupedUnreadable || (singleClimbKey !== null && singleClimb === null),
     angle: angles.size === 1 ? [...angles][0] : null,
   };
-  return { ...finished, copyKey: copyKeyFor(finished) };
+  return { ...finished, copyKey: historyCopyKeyFor(finished) };
 }
 
 function periodOf(kindGroup: HistoryKindGroup, earnedAt: Date): { period: string; periodKind: HistoryPeriodKind } {
@@ -319,13 +323,27 @@ function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
   );
 }
 
-/** Groups in month sections, each with the month's live points ("December · 38 points"). */
-export function buildHistorySections(
-  rows: readonly HistoryLedgerRow[],
-  options: HistoryModelOptions,
-): HistorySection[] {
-  const sections: HistorySection[] = [];
-  for (const group of buildHistoryGroups(rows, options)) {
+/** What sectioning reads from a group: the model's own or one the GraphQL reader served. */
+export type HistorySectionInput = Pick<HistoryGroup, 'period' | 'points' | 'revoked'>;
+
+export type HistoryMonthSection<Group extends HistorySectionInput> = {
+  /** `YYYY-MM`. */
+  month: string;
+  /** Points of the month's live groups. */
+  livePoints: number;
+  groups: Group[];
+};
+
+/**
+ * Already ordered groups (newest month first, as `buildHistoryGroups` and the
+ * history query return them) in month sections. A month split over two pages
+ * comes back as one section, since the pages are joined before this runs.
+ */
+export function groupHistorySections<Group extends HistorySectionInput>(
+  groups: readonly Group[],
+): HistoryMonthSection<Group>[] {
+  const sections: HistoryMonthSection<Group>[] = [];
+  for (const group of groups) {
     const month = group.period.slice(0, 7);
     let section = sections[sections.length - 1];
     if (!section || section.month !== month) {
@@ -336,4 +354,12 @@ export function buildHistorySections(
     section.livePoints += group.revoked ? 0 : group.points;
   }
   return sections;
+}
+
+/** Groups in month sections, each with the month's live points ("December · 38 points"). */
+export function buildHistorySections(
+  rows: readonly HistoryLedgerRow[],
+  options: HistoryModelOptions,
+): HistorySection[] {
+  return groupHistorySections(buildHistoryGroups(rows, options));
 }

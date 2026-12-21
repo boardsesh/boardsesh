@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "Deine Punkte"
+  },
+  "screen": {
+    "title": "Deine Punkte",
+    "explainA11y": "So funktionieren Punkte",
+    "errorTitle": "Deine Punkte konnten nicht geladen werden"
+  },
+  "standing": {
+    "rung": "Stufe {{rung}}",
+    "firstRung": "Erste Stufe ab {{count}} Punkten",
+    "progress": "{{points}} Punkte · noch {{remaining}} bis Stufe {{next}}",
+    "split": "Routenbau {{setting}} · Hilfe {{help}} · Einladungen {{community}}",
+    "splitNoInvites": "Routenbau {{setting}} · Hilfe {{help}}",
+    "pending": "Neue Punkte erscheinen innerhalb weniger Minuten."
+  },
+  "month": {
+    "total_one": "{{count}} Punkt",
+    "total_other": "{{count}} Punkte"
+  },
+  "row": {
+    "sends_one": "{{count}} Begehung",
+    "sends_other": "{{count}} Begehungen",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "Erste Beta zu {{climb}}",
+    "ratings_one": "Deine Sterne für {{climb}}",
+    "ratings_other": "Deine Sterne für {{count}} Boulder",
+    "ratingsHidden": "Deine Sterne für einen Boulder",
+    "referral_one": "Eine von dir eingeladene Person hilft jetzt mit",
+    "referral_other": "{{count}} von dir eingeladene Personen helfen jetzt mit",
+    "unreadableClimb": "Ein Boulder",
+    "corrected_one": "Korrigiert · {{count}} Begehung",
+    "corrected_other": "Korrigiert · {{count}} Begehungen",
+    "points": "+{{count}}",
+    "takenBack": "Zurückgenommen",
+    "takenBackA11y_one": "{{count}} Punkt, zurückgenommen. {{reason}}",
+    "takenBackA11y_other": "{{count}} Punkte, zurückgenommen. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Begehung entfernt",
+    "sendDeleted": "Begehung gelöscht",
+    "sendPrivate": "Begehung privat gestellt",
+    "climbHidden": "Boulder ausgeblendet",
+    "climbDraft": "Boulder wieder im Entwurf",
+    "videoRemoved": "Video entfernt",
+    "inviteRemoved": "Einladung zählt nicht mehr",
+    "corrected": "Korrigiert"
+  },
+  "empty": {
+    "title": "Noch keine Punkte",
+    "body": "Punkte kommen von dem, was andere mit deiner Arbeit machen: deine Boulder toppen, deine Beta ansehen und deine Sterne für Boulder, die du toppst.",
+    "action": "So funktionieren Punkte"
+  },
+  "ageGate": "Deine Punkte starten am {{date}}, 14 Tage nach deiner Anmeldung.",
+  "explain": {
+    "title": "So funktionieren Punkte",
+    "intro": "Du bekommst Punkte, wenn andere nutzen, was du beiträgst.",
+    "ownClimbing": "Dein eigenes Klettern bringt keine Punkte.",
+    "setting": {
+      "title": "Routenbau",
+      "body": "Wenn jemand anderes einen Boulder toppt, den du geschraubt hast. Frühe Begehungen und Begehungen mit 4★ oder mehr zählen mehr."
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "Als Erste*r ein Video deiner eigenen Begehung zu einem fremden Boulder posten."
+    },
+    "stars": {
+      "title": "Sterne",
+      "body": "Einen Boulder bewerten, den du getoppt und nicht selbst geschraubt hast. Boulder mit wenigen Bewertungen zählen mehr."
+    },
+    "invites": {
+      "title": "Einladungen",
+      "body": "Wenn eine von dir eingeladene Person anderen Kletterer*innen hilft."
+    },
+    "notCounted": {
+      "title": "Was nicht zählt",
+      "own": "Deine eigenen Begehungen und Boulder und wie viel du kletterst",
+      "newAccounts": "Konten in ihren ersten zwei Wochen",
+      "bursts": "Viele Begehungen, die auf einmal eingetragen werden",
+      "ratings": "Bewertungen über einem Tageslimit oder Bewertungen, die alle gleich sind",
+      "private": "Private Begehungen, Entwürfe und ausgeblendete Boulder"
+    },
+    "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung entfernt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
+    "rungs": {
+      "title": "Stufen",
+      "body": "Deine Stufe steigt mit deiner Gesamtpunktzahl, über alle Boards hinweg."
+    }
+  }
+}

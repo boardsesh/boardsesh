@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "I tuoi punti"
+  },
+  "screen": {
+    "title": "I tuoi punti",
+    "explainA11y": "Come funzionano i punti",
+    "errorTitle": "Impossibile caricare i tuoi punti"
+  },
+  "standing": {
+    "rung": "Gradino {{rung}}",
+    "firstRung": "Primo gradino a {{count}} punti",
+    "progress": "{{points}} punti · ancora {{remaining}} al gradino {{next}}",
+    "split": "Tracciatura {{setting}} · Aiuto {{help}} · Inviti {{community}}",
+    "splitNoInvites": "Tracciatura {{setting}} · Aiuto {{help}}",
+    "pending": "I nuovi punti arrivano entro pochi minuti."
+  },
+  "month": {
+    "total_one": "{{count}} punto",
+    "total_other": "{{count}} punti"
+  },
+  "row": {
+    "sends_one": "{{count}} ripetizione",
+    "sends_other": "{{count}} ripetizioni",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "Prima beta su {{climb}}",
+    "ratings_one": "Le tue stelle su {{climb}}",
+    "ratings_other": "Le tue stelle su {{count}} blocchi",
+    "ratingsHidden": "Le tue stelle su un blocco",
+    "referral_one": "Una persona che hai invitato ha iniziato ad aiutare",
+    "referral_other": "{{count}} persone che hai invitato hanno iniziato ad aiutare",
+    "unreadableClimb": "Un blocco",
+    "corrected_one": "Corretto · {{count}} ripetizione",
+    "corrected_other": "Corretto · {{count}} ripetizioni",
+    "points": "+{{count}}",
+    "takenBack": "Ritirati",
+    "takenBackA11y_one": "{{count}} punto, ritirato. {{reason}}",
+    "takenBackA11y_other": "{{count}} punti, ritirati. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Ripetizione rimossa",
+    "sendDeleted": "Ripetizione eliminata",
+    "sendPrivate": "Ripetizione resa privata",
+    "climbHidden": "Blocco nascosto",
+    "climbDraft": "Blocco tornato in bozza",
+    "videoRemoved": "Video rimosso",
+    "inviteRemoved": "L'invito non conta più",
+    "corrected": "Corretto"
+  },
+  "empty": {
+    "title": "Ancora nessun punto",
+    "body": "I punti arrivano da quello che altri climber fanno con il tuo lavoro: chiudere i tuoi blocchi, guardare la tua beta e le tue stelle sui blocchi che chiudi.",
+    "action": "Come funzionano i punti"
+  },
+  "ageGate": "I tuoi punti partono il {{date}}, 14 giorni dopo la tua iscrizione.",
+  "explain": {
+    "title": "Come funzionano i punti",
+    "intro": "Guadagni punti quando altri climber usano quello che aggiungi.",
+    "ownClimbing": "Le tue salite non ti danno punti.",
+    "setting": {
+      "title": "Tracciatura",
+      "body": "Quando qualcun altro chiude un blocco che hai tracciato. Le prime ripetizioni e quelle da 4★ in su valgono di più."
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "Essere il primo a pubblicare un video della tua ripetizione su un blocco di qualcun altro."
+    },
+    "stars": {
+      "title": "Stelle",
+      "body": "Valutare un blocco che hai chiuso e non hai tracciato. I blocchi con poche valutazioni valgono di più."
+    },
+    "invites": {
+      "title": "Inviti",
+      "body": "Quando una persona che hai invitato inizia ad aiutare altri climber."
+    },
+    "notCounted": {
+      "title": "Cosa non conta",
+      "own": "Le tue ripetizioni e i tuoi blocchi, e quanto arrampichi",
+      "newAccounts": "Gli account nelle prime due settimane",
+      "bursts": "Una raffica di ripetizioni registrate tutte insieme",
+      "ratings": "Le valutazioni oltre un limite giornaliero, o valutazioni tutte uguali",
+      "private": "Salite private, bozze e blocchi nascosti"
+    },
+    "takenBack": "I punti vengono ritirati se una ripetizione viene rimossa, un blocco nascosto o un video rimosso.",
+    "rungs": {
+      "title": "Gradini",
+      "body": "Il tuo gradino sale con il totale dei tuoi punti, su tutti i pannelli."
+    }
+  }
+}

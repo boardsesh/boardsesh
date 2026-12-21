@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "Tus puntos"
+  },
+  "screen": {
+    "title": "Tus puntos",
+    "explainA11y": "Cómo funcionan los puntos",
+    "errorTitle": "No se pudieron cargar tus puntos"
+  },
+  "standing": {
+    "rung": "Peldaño {{rung}}",
+    "firstRung": "Primer peldaño a los {{count}} puntos",
+    "progress": "{{points}} puntos · {{remaining}} para el peldaño {{next}}",
+    "split": "Apertura {{setting}} · Ayuda {{help}} · Invitaciones {{community}}",
+    "splitNoInvites": "Apertura {{setting}} · Ayuda {{help}}",
+    "pending": "Los puntos nuevos aparecen en unos minutos."
+  },
+  "month": {
+    "total_one": "{{count}} punto",
+    "total_other": "{{count}} puntos"
+  },
+  "row": {
+    "sends_one": "{{count}} encadene",
+    "sends_other": "{{count}} encadenes",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "Primera beta en {{climb}}",
+    "ratings_one": "Tus estrellas en {{climb}}",
+    "ratings_other": "Tus estrellas en {{count}} bloques",
+    "ratingsHidden": "Tus estrellas en un bloque",
+    "referral_one": "Una persona que invitaste empezó a ayudar",
+    "referral_other": "{{count}} personas que invitaste empezaron a ayudar",
+    "unreadableClimb": "Un bloque",
+    "corrected_one": "Corregido · {{count}} encadene",
+    "corrected_other": "Corregido · {{count}} encadenes",
+    "points": "+{{count}}",
+    "takenBack": "Retirados",
+    "takenBackA11y_one": "{{count}} punto, retirado. {{reason}}",
+    "takenBackA11y_other": "{{count}} puntos, retirados. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Encadene eliminado",
+    "sendDeleted": "Encadene borrado",
+    "sendPrivate": "Encadene hecho privado",
+    "climbHidden": "Bloque oculto",
+    "climbDraft": "Bloque devuelto a borradores",
+    "videoRemoved": "Vídeo eliminado",
+    "inviteRemoved": "La invitación ya no cuenta",
+    "corrected": "Corregido"
+  },
+  "empty": {
+    "title": "Aún no tienes puntos",
+    "body": "Los puntos salen de lo que otras personas hacen con tu trabajo: encadenar tus bloques, ver tu beta y tus estrellas en los bloques que encadenas.",
+    "action": "Cómo funcionan los puntos"
+  },
+  "ageGate": "Tus puntos empiezan el {{date}}, 14 días después de unirte.",
+  "explain": {
+    "title": "Cómo funcionan los puntos",
+    "intro": "Ganas puntos cuando otras personas usan lo que aportas.",
+    "ownClimbing": "Tu propia escalada no da puntos.",
+    "setting": {
+      "title": "Apertura",
+      "body": "Cuando otra persona encadena un bloque que abriste. Los primeros encadenes y los de 4★ o más cuentan más."
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "Ser la primera persona en subir un vídeo de tu propio encadene en el bloque de otra persona."
+    },
+    "stars": {
+      "title": "Estrellas",
+      "body": "Valorar un bloque que encadenaste y no abriste. Los bloques con pocas valoraciones cuentan más."
+    },
+    "invites": {
+      "title": "Invitaciones",
+      "body": "Cuando alguien a quien invitaste empieza a ayudar a otras personas."
+    },
+    "notCounted": {
+      "title": "Lo que no cuenta",
+      "own": "Tus propios encadenes y bloques, y cuánto escalas",
+      "newAccounts": "Cuentas en sus dos primeras semanas",
+      "bursts": "Una ráfaga de encadenes registrados de golpe",
+      "ratings": "Valoraciones por encima de un límite diario, o valoraciones que dicen todas lo mismo",
+      "private": "Registros privados, borradores y bloques ocultos"
+    },
+    "takenBack": "Los puntos se retiran si se elimina un encadene, se oculta un bloque o se elimina un vídeo.",
+    "rungs": {
+      "title": "Peldaños",
+      "body": "Tu peldaño sube con tus puntos totales, en todos tus plafones."
+    }
+  }
+}

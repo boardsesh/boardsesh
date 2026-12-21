@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "Tes points"
+  },
+  "screen": {
+    "title": "Tes points",
+    "explainA11y": "Comment marchent les points",
+    "errorTitle": "Impossible de charger tes points"
+  },
+  "standing": {
+    "rung": "Échelon {{rung}}",
+    "firstRung": "Premier échelon à {{count}} points",
+    "progress": "{{points}} points · encore {{remaining}} pour l'échelon {{next}}",
+    "split": "Ouverture {{setting}} · Aide {{help}} · Invitations {{community}}",
+    "splitNoInvites": "Ouverture {{setting}} · Aide {{help}}",
+    "pending": "Les nouveaux points arrivent en quelques minutes."
+  },
+  "month": {
+    "total_one": "{{count}} point",
+    "total_other": "{{count}} points"
+  },
+  "row": {
+    "sends_one": "{{count}} croix",
+    "sends_other": "{{count}} croix",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "Première beta sur {{climb}}",
+    "ratings_one": "Tes étoiles sur {{climb}}",
+    "ratings_other": "Tes étoiles sur {{count}} blocs",
+    "ratingsHidden": "Tes étoiles sur un bloc",
+    "referral_one": "Une personne que tu as invitée a commencé à aider",
+    "referral_other": "{{count}} personnes que tu as invitées ont commencé à aider",
+    "unreadableClimb": "Un bloc",
+    "corrected_one": "Corrigé · {{count}} croix",
+    "corrected_other": "Corrigé · {{count}} croix",
+    "points": "+{{count}}",
+    "takenBack": "Retirés",
+    "takenBackA11y_one": "{{count}} point, retiré. {{reason}}",
+    "takenBackA11y_other": "{{count}} points, retirés. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Croix supprimée",
+    "sendDeleted": "Croix effacée",
+    "sendPrivate": "Croix passée en privé",
+    "climbHidden": "Bloc masqué",
+    "climbDraft": "Bloc repassé en brouillon",
+    "videoRemoved": "Vidéo supprimée",
+    "inviteRemoved": "L'invitation ne compte plus",
+    "corrected": "Corrigé"
+  },
+  "empty": {
+    "title": "Pas encore de points",
+    "body": "Les points viennent de ce que les autres grimpeurs font de ton travail : enchaîner tes blocs, regarder ta beta, et tes étoiles sur les blocs que tu enchaînes.",
+    "action": "Comment marchent les points"
+  },
+  "ageGate": "Tes points démarrent le {{date}}, 14 jours après ton inscription.",
+  "explain": {
+    "title": "Comment marchent les points",
+    "intro": "Tu gagnes des points quand d'autres grimpeurs utilisent ce que tu ajoutes.",
+    "ownClimbing": "Ta propre grimpe ne rapporte aucun point.",
+    "setting": {
+      "title": "Ouverture",
+      "body": "Quand quelqu'un d'autre enchaîne un bloc que tu as ouvert. Les premières croix et les croix à 4★ et plus comptent davantage."
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "Être le premier à publier une vidéo de ta propre croix sur le bloc de quelqu'un d'autre."
+    },
+    "stars": {
+      "title": "Étoiles",
+      "body": "Noter un bloc que tu as enchaîné sans l'avoir ouvert. Les blocs peu notés comptent davantage."
+    },
+    "invites": {
+      "title": "Invitations",
+      "body": "Quand une personne que tu as invitée commence à aider d'autres grimpeurs."
+    },
+    "notCounted": {
+      "title": "Ce qui ne compte pas",
+      "own": "Tes propres croix et tes blocs, et la quantité que tu grimpes",
+      "newAccounts": "Les comptes dans leurs deux premières semaines",
+      "bursts": "Une rafale de croix enregistrées d'un coup",
+      "ratings": "Les notes au-delà d'une limite par jour, ou des notes qui disent toutes la même chose",
+      "private": "Les croix privées, les brouillons et les blocs masqués"
+    },
+    "takenBack": "Les points sont retirés si une croix est supprimée, un bloc masqué ou une vidéo supprimée.",
+    "rungs": {
+      "title": "Échelons",
+      "body": "Ton échelon monte avec ton total de points, sur toutes les boards."
+    }
+  }
+}

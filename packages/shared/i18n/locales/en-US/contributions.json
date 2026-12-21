@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "Your points"
+  },
+  "screen": {
+    "title": "Your points",
+    "explainA11y": "How points work",
+    "errorTitle": "Couldn't load your points"
+  },
+  "standing": {
+    "rung": "Rung {{rung}}",
+    "firstRung": "First rung at {{count}} points",
+    "progress": "{{points}} points · {{remaining}} to Rung {{next}}",
+    "split": "Setting {{setting}} · Help {{help}} · Invites {{community}}",
+    "splitNoInvites": "Setting {{setting}} · Help {{help}}",
+    "pending": "New points show up within a few minutes."
+  },
+  "month": {
+    "total_one": "{{count}} point",
+    "total_other": "{{count}} points"
+  },
+  "row": {
+    "sends_one": "{{count}} send",
+    "sends_other": "{{count}} sends",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "First beta on {{climb}}",
+    "ratings_one": "Your stars on {{climb}}",
+    "ratings_other": "Your stars on {{count}} climbs",
+    "ratingsHidden": "Your stars on a climb",
+    "referral_one": "A climber you invited started helping",
+    "referral_other": "{{count}} climbers you invited started helping",
+    "unreadableClimb": "A climb",
+    "corrected_one": "Corrected · {{count}} send",
+    "corrected_other": "Corrected · {{count}} sends",
+    "points": "+{{count}}",
+    "takenBack": "Taken back",
+    "takenBackA11y_one": "{{count}} point, taken back. {{reason}}",
+    "takenBackA11y_other": "{{count}} points, taken back. {{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "Send removed",
+    "sendDeleted": "Send deleted",
+    "sendPrivate": "Send made private",
+    "climbHidden": "Climb hidden",
+    "climbDraft": "Climb back in drafts",
+    "videoRemoved": "Video removed",
+    "inviteRemoved": "Invite no longer counts",
+    "corrected": "Corrected"
+  },
+  "empty": {
+    "title": "No points yet",
+    "body": "Points come from what other climbers do with your work: sending your climbs, watching your beta, and your stars on climbs you send.",
+    "action": "How points work"
+  },
+  "ageGate": "Points start on {{date}}, 14 days after you joined.",
+  "explain": {
+    "title": "How points work",
+    "intro": "You earn points when other climbers use what you add.",
+    "ownClimbing": "Your own climbing earns no points.",
+    "setting": {
+      "title": "Setting",
+      "body": "When someone else sends a climb you set. Early senders and 4★+ sends count more."
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "Being first to post a video of your own send on someone else's climb."
+    },
+    "stars": {
+      "title": "Stars",
+      "body": "Rating a climb you sent and didn't set. Climbs with few ratings count more."
+    },
+    "invites": {
+      "title": "Invites",
+      "body": "When a climber you invited starts helping other climbers."
+    },
+    "notCounted": {
+      "title": "What doesn't count",
+      "own": "Your own sends and climbs, and how much you climb",
+      "newAccounts": "Accounts in their first two weeks",
+      "bursts": "A burst of sends logged all at once",
+      "ratings": "Ratings past a daily limit, or ratings that all say the same thing",
+      "private": "Private ticks, drafts and hidden climbs"
+    },
+    "takenBack": "Points are taken back if a send is removed, a climb is hidden or a video is removed.",
+    "rungs": {
+      "title": "Rungs",
+      "body": "Your rung goes up with your total points, across every board."
+    }
+  }
+}

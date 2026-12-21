@@ -95,6 +95,12 @@ import videoDe from '@boardsesh/i18n/locales/de/video.json';
 import gymFinderIt from '@boardsesh/i18n/locales/it/gymFinder.json';
 import videoIt from '@boardsesh/i18n/locales/it/video.json';
 
+import contributionsEn from '@boardsesh/i18n/locales/en-US/contributions.json';
+import contributionsEs from '@boardsesh/i18n/locales/es/contributions.json';
+import contributionsFr from '@boardsesh/i18n/locales/fr/contributions.json';
+import contributionsDe from '@boardsesh/i18n/locales/de/contributions.json';
+import contributionsIt from '@boardsesh/i18n/locales/it/contributions.json';
+
 import commonZh from '@boardsesh/i18n/locales/zh-CN/common.json';
 import consentZh from '@boardsesh/i18n/locales/zh-CN/consent.json';
 import authZh from '@boardsesh/i18n/locales/zh-CN/auth.json';
@@ -111,6 +117,7 @@ import auroraZh from '@boardsesh/i18n/locales/zh-CN/aurora.json';
 import compsZh from '@boardsesh/i18n/locales/zh-CN/comps.json';
 import gymFinderZh from '@boardsesh/i18n/locales/zh-CN/gymFinder.json';
 import videoZh from '@boardsesh/i18n/locales/zh-CN/video.json';
+import contributionsZh from '@boardsesh/i18n/locales/zh-CN/contributions.json';
 
 import referralMobileEn from '@boardsesh/i18n/locales/en-US/referralMobile.json';
 import referralMobileEs from '@boardsesh/i18n/locales/es/referralMobile.json';
@@ -137,6 +144,7 @@ export const resources = {
     gymFinder: gymFinderZh,
     video: videoZh,
     referralMobile: referralMobileZh,
+    contributions: contributionsZh,
   },
   'en-US': {
     common: commonEn,
@@ -156,6 +164,7 @@ export const resources = {
     gymFinder: gymFinderEn,
     video: videoEn,
     referralMobile: referralMobileEn,
+    contributions: contributionsEn,
   },
   es: {
     common: commonEs,
@@ -175,6 +184,7 @@ export const resources = {
     gymFinder: gymFinderEs,
     video: videoEs,
     referralMobile: referralMobileEs,
+    contributions: contributionsEs,
   },
   fr: {
     common: commonFr,
@@ -194,6 +204,7 @@ export const resources = {
     gymFinder: gymFinderFr,
     video: videoFr,
     referralMobile: referralMobileFr,
+    contributions: contributionsFr,
   },
   de: {
     common: commonDe,
@@ -213,6 +224,7 @@ export const resources = {
     gymFinder: gymFinderDe,
     video: videoDe,
     referralMobile: referralMobileDe,
+    contributions: contributionsDe,
   },
   it: {
     common: commonIt,
@@ -232,5 +244,6 @@ export const resources = {
     gymFinder: gymFinderIt,
     video: videoIt,
     referralMobile: referralMobileIt,
+    contributions: contributionsIt,
   },
 } as const;

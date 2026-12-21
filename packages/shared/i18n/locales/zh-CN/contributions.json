@@ -1,0 +1,90 @@
+{
+  "drawer": {
+    "row": "我的积分"
+  },
+  "screen": {
+    "title": "我的积分",
+    "explainA11y": "积分规则",
+    "errorTitle": "无法加载你的积分"
+  },
+  "standing": {
+    "rung": "第 {{rung}} 阶",
+    "firstRung": "{{count}} 积分达到第一阶",
+    "progress": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
+    "split": "定线 {{setting}} · 帮助 {{help}} · 邀请 {{community}}",
+    "splitNoInvites": "定线 {{setting}} · 帮助 {{help}}",
+    "pending": "新积分会在几分钟内显示。"
+  },
+  "month": {
+    "total_one": "{{count}} 积分",
+    "total_other": "{{count}} 积分"
+  },
+  "row": {
+    "sends_one": "{{count}} 次完攀",
+    "sends_other": "{{count}} 次完攀",
+    "boardAngle": "{{board}} {{angle}}°",
+    "firstBeta": "{{climb}} 的首个 Beta",
+    "ratings_one": "你给 {{climb}} 的评星",
+    "ratings_other": "你给 {{count}} 条线路的评星",
+    "ratingsHidden": "你给一条线路的评星",
+    "referral_one": "一位你邀请的岩友开始帮助他人",
+    "referral_other": "{{count}} 位你邀请的岩友开始帮助他人",
+    "unreadableClimb": "一条线路",
+    "corrected_one": "已更正 · {{count}} 次完攀",
+    "corrected_other": "已更正 · {{count}} 次完攀",
+    "points": "+{{count}}",
+    "takenBack": "已收回",
+    "takenBackA11y_one": "{{count}} 积分，已收回。{{reason}}",
+    "takenBackA11y_other": "{{count}} 积分，已收回。{{reason}}"
+  },
+  "reason": {
+    "sendRemoved": "完攀已移除",
+    "sendDeleted": "完攀已删除",
+    "sendPrivate": "完攀已设为私密",
+    "climbHidden": "线路已隐藏",
+    "climbDraft": "线路已退回草稿",
+    "videoRemoved": "视频已移除",
+    "inviteRemoved": "邀请不再计入",
+    "corrected": "已更正"
+  },
+  "empty": {
+    "title": "还没有积分",
+    "body": "积分来自其他岩友如何使用你的成果：完攀你的线路、观看你的 Beta，以及你给自己完攀的线路评星。",
+    "action": "积分规则"
+  },
+  "ageGate": "积分将从 {{date}} 开始计算，即你加入 14 天后。",
+  "explain": {
+    "title": "积分规则",
+    "intro": "其他岩友使用你添加的内容时，你会获得积分。",
+    "ownClimbing": "你自己的攀爬不计积分。",
+    "setting": {
+      "title": "定线",
+      "body": "当其他人完攀你定的线路时。较早的完攀和 4★ 及以上的完攀计分更多。"
+    },
+    "beta": {
+      "title": "Beta",
+      "body": "在别人的线路上，第一个发布你自己完攀的视频。"
+    },
+    "stars": {
+      "title": "评星",
+      "body": "给你完攀过、但不是你定的线路评星。评分较少的线路计分更多。"
+    },
+    "invites": {
+      "title": "邀请",
+      "body": "当你邀请的岩友开始帮助其他岩友时。"
+    },
+    "notCounted": {
+      "title": "不计分的情况",
+      "own": "你自己的完攀和线路，以及你攀爬的多少",
+      "newAccounts": "注册未满两周的账号",
+      "bursts": "一次性集中记录的大量完攀",
+      "ratings": "超过每日上限的评分，或全部相同的评分",
+      "private": "私密记录、草稿和已隐藏的线路"
+    },
+    "takenBack": "如果完攀被移除、线路被隐藏或视频被移除，积分会被收回。",
+    "rungs": {
+      "title": "阶",
+      "body": "你的阶会随总积分提升，涵盖所有训练板。"
+    }
+  }
+}

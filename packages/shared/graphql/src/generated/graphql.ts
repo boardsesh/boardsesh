@@ -20976,6 +20976,58 @@ export type DisconnectAppMutationVariables = Exact<{
 
 export type DisconnectAppMutation = { __typename?: 'Mutation'; disconnectApp: boolean };
 
+export type GetMyContributionStandingQueryVariables = Exact<{ [key: string]: never }>;
+
+export type GetMyContributionStandingQuery = {
+  __typename?: 'Query';
+  myContributionStanding?: {
+    __typename?: 'ContributionStanding';
+    lifetimePoints: number;
+    settingPoints: number;
+    helpPoints: number;
+    communityPoints: number;
+    pointsThisMonth: number;
+    rung?: number | null;
+    rungFloor?: number | null;
+    nextRungAt: number;
+    pointsStartOn?: string | null;
+  } | null;
+};
+
+export type GetMyContributionHistoryQueryVariables = Exact<{
+  first?: InputMaybe<Scalars['Int']['input']>;
+  after?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type GetMyContributionHistoryQuery = {
+  __typename?: 'Query';
+  myContributionHistory?: {
+    __typename?: 'ContributionHistoryPage';
+    cursor?: string | null;
+    hasMore: boolean;
+    groups: Array<{
+      __typename?: 'ContributionHistoryGroup';
+      period: string;
+      kind: ContributionKindGroup;
+      unreadableClimb: boolean;
+      boardType?: string | null;
+      angle?: number | null;
+      count: number;
+      points: number;
+      revoked: boolean;
+      revokeReason?: ContributionHistoryReason | null;
+      climb?: {
+        __typename?: 'ContributionClimbSummary';
+        uuid: string;
+        boardType: string;
+        name?: string | null;
+        frames?: string | null;
+        layoutId: number;
+      } | null;
+    }>;
+  } | null;
+};
+
 export type CreateSessionMutationVariables = Exact<{
   input: CreateSessionInput;
 }>;
@@ -30509,6 +30561,121 @@ export const DisconnectAppDocument = {
     },
   ],
 } as unknown as DocumentNode<DisconnectAppMutation, DisconnectAppMutationVariables>;
+export const GetMyContributionStandingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionStanding' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionStanding' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'settingPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'helpPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'communityPoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pointsThisMonth' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'pointsStartOn' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionStandingQuery, GetMyContributionStandingQueryVariables>;
+export const GetMyContributionHistoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMyContributionHistory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myContributionHistory' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'first' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'first' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'after' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'after' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'groups' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'period' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'climb' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'unreadableClimb' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'points' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revoked' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revokeReason' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMyContributionHistoryQuery, GetMyContributionHistoryQueryVariables>;
 export const CreateSessionDocument = {
   kind: 'Document',
   definitions: [
