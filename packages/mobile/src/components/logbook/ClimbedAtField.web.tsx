@@ -6,7 +6,9 @@ import { applyDatePart, applyTimePart, clampToNow, formatDateForDisplay, formatT
 type ClimbedAtFieldProps = {
   value: Date;
   mode: 'date' | 'time';
-  maximumDate: Date;
+  maximumDate?: Date;
+  minimumDate?: Date;
+  allowFuture?: boolean;
   onChange: (next: Date) => void;
   onFutureAdjusted?: () => void;
   accessibilityLabel: string;
@@ -53,6 +55,8 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
   value,
   mode,
   maximumDate,
+  minimumDate,
+  allowFuture = false,
   onChange,
   onFutureAdjusted,
   accessibilityLabel,
@@ -65,13 +69,13 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
         mode === 'date'
           ? applyDatePart(value, picked, { clampToPresent: false })
           : applyTimePart(value, picked, { clampToPresent: false });
-      const clamped = clampToNow(requested);
+      const clamped = allowFuture ? requested : clampToNow(requested);
       if (clamped.getTime() !== requested.getTime()) {
         onFutureAdjusted?.();
       }
       onChange(clamped);
     },
-    [mode, value, onChange, onFutureAdjusted],
+    [mode, value, allowFuture, onChange, onFutureAdjusted],
   );
 
   const handleChange = useCallback(
@@ -98,11 +102,15 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
     width: '100%',
   };
 
-  const maximumTime = isSameCalendarDay(value, maximumDate) ? formatTimeForDisplay(maximumDate) : undefined;
+  const maximumTime =
+    maximumDate && isSameCalendarDay(value, maximumDate) ? formatTimeForDisplay(maximumDate) : undefined;
+  const minimumTime =
+    minimumDate && isSameCalendarDay(value, minimumDate) ? formatTimeForDisplay(minimumDate) : undefined;
   return createElement('input', {
     type: mode,
     value: mode === 'date' ? formatDateForDisplay(value) : formatTimeForDisplay(value),
-    max: mode === 'date' ? formatDateForDisplay(maximumDate) : maximumTime,
+    max: mode === 'date' && maximumDate ? formatDateForDisplay(maximumDate) : maximumTime,
+    min: mode === 'date' && minimumDate ? formatDateForDisplay(minimumDate) : minimumTime,
     step: mode === 'time' ? 60 : undefined,
     onChange: handleChange,
     'aria-label': accessibilityLabel,

@@ -251,6 +251,26 @@ describe('buildGymPageItems', () => {
     expect(items[1]).toMatchObject({ kind: 'claim', card: 'denied' });
   });
 
+  it('puts the Comps shelf after Start here and before the boards, only with the gym-comps flag', () => {
+    const model = deriveGymPageViewModel(gym({ myRole: 'admin', canEdit: true, listingState: 'RUN_BY_GYM' }), CLIMBER);
+    const withFlag = buildGymPageItems({
+      model,
+      boards: [boards[0]],
+      boardsState: 'ready',
+      canReport: false,
+      showComps: true,
+    });
+    expect(withFlag.map((item) => item.kind).slice(0, 4)).toEqual(['top', 'start', 'comps', 'boardsHeader']);
+    const withoutFlag = buildGymPageItems({ model, boards: [boards[0]], boardsState: 'ready', canReport: false });
+    expect(withoutFlag.some((item) => item.kind === 'comps')).toBe(false);
+  });
+
+  it('gives a climber the Comps shelf straight under the top block', () => {
+    const model = deriveGymPageViewModel(gym(), CLIMBER);
+    const items = buildGymPageItems({ model, boards, boardsState: 'ready', canReport: false, showComps: true });
+    expect(items.map((item) => item.kind).slice(0, 3)).toEqual(['top', 'comps', 'boardsHeader']);
+  });
+
   it('puts Report a problem last, only once the seam is wired', () => {
     const model = deriveGymPageViewModel(gym({ canClaim: true }), CLIMBER);
     const items = buildGymPageItems({ model, boards, boardsState: 'ready', canReport: true });

@@ -277,6 +277,18 @@ export function groupedCellPosition(index: number, count: number): GroupedCellPo
 /** Where the boards list stands. `error` keeps the rest of the page up. */
 export type GymBoardsState = 'loading' | 'ready' | 'error';
 
+/** Cached-roster placeholder rows are not the gym's list: the count waits for the server. */
+export function gymBoardsState(query: {
+  isError: boolean;
+  isPending: boolean;
+  isPlaceholderData: boolean;
+}): GymBoardsState {
+  if (query.isError) {
+    return 'error';
+  }
+  return query.isPending || query.isPlaceholderData ? 'loading' : 'ready';
+}
+
 /**
  * One cell of the page's list, top to bottom. Every board is its own cell, so
  * a gym with forty walls scrolls like one with four (the mobile performance
@@ -286,6 +298,7 @@ export type GymBoardsState = 'loading' | 'ready' | 'error';
 export type GymPageItem<Board> =
   | { kind: 'top'; key: 'top' }
   | { kind: 'start'; key: 'start'; rows: readonly GymStartRow[] }
+  | { kind: 'comps'; key: 'comps' }
   | { kind: 'boardsHeader'; key: 'boardsHeader'; count: number | null }
   | { kind: 'board'; key: string; board: Board; position: GroupedCellPosition }
   | { kind: 'boardsLoading'; key: 'boardsLoading' }
@@ -302,6 +315,8 @@ export type GymPageItemsInput<Board extends { key: string }> = {
   boardsState: GymBoardsState;
   /** Whether Report a problem is wired (the hook seam returns an action). */
   canReport: boolean;
+  /** The mobile `gym-comps` flag: the Comps shelf, which hides itself when it has nothing to say. */
+  showComps?: boolean;
 };
 
 /** A denial the climber just tapped through to reads first, not under every board. */
@@ -322,6 +337,7 @@ export function buildGymPageItems<Board extends { key: string }>({
   boards,
   boardsState,
   canReport,
+  showComps = false,
 }: GymPageItemsInput<Board>): GymPageItem<Board>[] {
   const items: GymPageItem<Board>[] = [{ kind: 'top', key: 'top' }];
   const claimItem: GymPageItem<Board> | null =
@@ -331,6 +347,9 @@ export function buildGymPageItems<Board extends { key: string }>({
   }
   if (model.startHere.length > 0) {
     items.push({ kind: 'start', key: 'start', rows: model.startHere });
+  }
+  if (showComps) {
+    items.push({ kind: 'comps', key: 'comps' });
   }
 
   const showRows = boards.length > 0;

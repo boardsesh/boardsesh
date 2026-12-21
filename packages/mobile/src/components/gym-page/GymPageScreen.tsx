@@ -53,7 +53,7 @@ import {
   gymWebsiteUrl,
   isGymPageExternalUrl,
   shouldLoadPendingClaim,
-  type GymBoardsState,
+  gymBoardsState,
   type GymInfoRow,
   type GymPageItem,
   type GymPageViewer,
@@ -61,6 +61,8 @@ import {
   type GymStartRow,
 } from './gym-page-view-model';
 import { GymBoardRow } from './GymBoardRow';
+import { GymCompsSection } from './GymCompsSection';
+import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
 import { GymPageHeaderActions } from './GymPageHeaderActions';
 import {
   GymBoardsEmpty,
@@ -84,16 +86,8 @@ type GymPageListItem = GymPageItem<DiscoveryBoardItem>;
 const keyExtractor = (item: GymPageListItem) => item.key;
 const getItemType = (item: GymPageListItem) => item.kind;
 
-const resolveMAPS_PLATFORM = (): 'ios' | 'android' | 'web' => {
-  if (Platform.OS === 'ios') {
-    return 'ios' as const;
-  }
-  if (Platform.OS === 'android') {
-    return 'android' as const;
-  }
-  return 'web' as const;
-};
-const MAPS_PLATFORM: 'ios' | 'android' | 'web' = resolveMAPS_PLATFORM();
+const MAPS_PLATFORM: 'ios' | 'android' | 'web' =
+  Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web';
 
 /**
  * A gym's page in the app: who runs it, its boards, its details, and a way to
@@ -255,17 +249,8 @@ function GymPageContent({
       }),
     [boards, gym.name, activeBoard?.uuid, viewerId, gymLabelOptions, model.staffRole],
   );
-  // Cached-roster placeholder rows are not the gym's list: the count waits for the server.
-  const resolveBoardsState = (): GymBoardsState => {
-    if (boardsQuery.isError) {
-      return 'error' as const;
-    }
-    if (boardsQuery.isPending || boardsQuery.isPlaceholderData) {
-      return 'loading' as const;
-    }
-    return 'ready' as const;
-  };
-  const boardsState: GymBoardsState = resolveBoardsState();
+  const boardsState = gymBoardsState(boardsQuery);
+  const compsEnabled = useGymCompsEnabled();
   const boardMenu = useGymBoardMenu({
     gymUuid: gym.uuid,
     gymName: gym.name,
@@ -283,8 +268,9 @@ function GymPageContent({
         boards: boardItems,
         boardsState,
         canReport: reportAction !== null,
+        showComps: compsEnabled,
       }),
-    [model, boardItems, boardsState, reportAction],
+    [model, boardItems, boardsState, reportAction, compsEnabled],
   );
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---
@@ -482,6 +468,8 @@ function GymPageContent({
           return <GymPageTopBlock gym={gym} model={model} canOpenAddress={canOpenAddress} actions={actions} />;
         case 'start':
           return <GymStartHereSection rows={item.rows} actions={actions} />;
+        case 'comps':
+          return <GymCompsSection gymUuid={gym.uuid} canCreate={model.staffRole !== null} />;
         case 'boardsHeader':
           return <GymBoardsHeader count={item.count} />;
         case 'board':
