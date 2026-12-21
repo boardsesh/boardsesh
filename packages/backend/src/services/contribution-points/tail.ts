@@ -30,6 +30,11 @@
  * would grant rows the rebuild then takes back. Closing a deleted account
  * still runs, because nothing may name it.
  *
+ * Outbox keys come in two kinds: group keys the planners read directly, and
+ * source keys (`tick:`, `climb-state:`, `beta:`) that name what a writer
+ * changed. Source keys are expanded into group keys here (source-keys.ts),
+ * against the facts as they stand when the page reads them.
+ *
  * READ COMMITTED, not the walker's REPEATABLE READ: rows below the horizon are
  * committed and stay visible to every later statement, and the outbox delete
  * must see a key a writer bumped mid-page (`seq` moved), which would be a
@@ -42,6 +47,7 @@
  */
 import { and, asc, eq, like, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
+import { parseContributionSourceKey } from '@boardsesh/db/queries';
 import { expandChange, parseGroupKey } from '@boardsesh/contribution-points';
 import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
@@ -66,6 +72,7 @@ import {
   type PagedEntry,
 } from './outbox-pages';
 import { isEmptyScopes, replanScopes, scopesForGroups } from './replan';
+import { expandSourceKeys } from './source-keys';
 import { syncTickFacts } from './tick-facts';
 
 export const CONTRIBUTION_CHANGE_PAGE_SIZE = 1000;
@@ -284,7 +291,10 @@ function sortOutbox(dirty: readonly DirtyEntry[], pagedKeys: number): OutboxPage
     if (paged) {
       page.otherKeys -= 1;
     }
-    if (parsed === null || parsed.type === 'referral' || parsed.type === 'referral_cohort') {
+    if (parseContributionSourceKey(entry.groupKey) !== null) {
+      page.planned.push(entry.groupKey);
+      page.handled.push(entry);
+    } else if (parsed === null || parsed.type === 'referral' || parsed.type === 'referral_cohort') {
       page.leftKeys.push(entry.groupKey);
     } else if (paged && 'climbUuid' in parsed && paged.length < pagedKeys) {
       paged.push({ ...entry, boardType: parsed.boardType, climbUuid: parsed.climbUuid });
@@ -374,10 +384,12 @@ export async function runContributionPage(
           keptCursors.push({ entry, cursor: climbStatePage.nextCursor });
         }
       }
+      // Source keys (`tick:`, `climb-state:`, `beta:`) become fact changes; other keys pass through.
+      const sources = await expandSourceKeys(transaction, outbox.planned);
       const replanned = await replanKeys(transaction, [
-        ...[...tickSync.changes, ...closed.changes].flatMap(expandChange),
+        ...[...tickSync.changes, ...closed.changes, ...sources.changes].flatMap(expandChange),
         ...tickSync.blockerGroupKeys,
-        ...outbox.planned,
+        ...sources.groupKeys,
       ]);
       counts = replanned.counts;
       groups = replanned.groups;

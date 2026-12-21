@@ -31,6 +31,7 @@ import {
 } from '@boardsesh/privacy';
 import { db } from '../db/client';
 import { isShutOutByBlock } from './block-checks';
+import { enqueueContentPrivacyReplan } from './contribution-points/enqueue';
 
 type ViewerId = string | null | undefined;
 export const privacyControlsEnabled = (): boolean => process.env.BOARDSESH_PRIVACY_ENABLED === '1';
@@ -48,16 +49,13 @@ export function effectiveBoardAudience(
   policyAudience: PrivacyResourceAudience | null | undefined,
   board: { isPublic: boolean; isUnlisted: boolean },
 ): PrivacyResourceAudience {
-  const resolveBoardVisibility = () => {
-    if (board.isUnlisted) {
-      return 'unlisted' as const;
-    }
-    if (board.isPublic) {
-      return 'public' as const;
-    }
-    return 'only_me' as const;
-  };
-  return policyAudience ?? resolveBoardVisibility();
+  if (policyAudience) {
+    return policyAudience;
+  }
+  if (board.isUnlisted) {
+    return 'unlisted';
+  }
+  return board.isPublic ? 'public' : 'only_me';
 }
 /**
  * Old full-form booleans may narrow, but cannot replace a newer restricted audience.
@@ -703,6 +701,8 @@ export async function setContentPrivacy(
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: settings,
     });
+  // A tick's or beta row's audience decides whether it earns contribution points.
+  await enqueueContentPrivacyReplan(executor, entityType, entityId);
 }
 export function betaPrivacyEntityId(boardType: string, climbUuid: string, link: string): string {
   return `${boardType}:${climbUuid}:${link}`;

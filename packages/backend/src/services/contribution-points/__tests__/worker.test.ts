@@ -11,7 +11,6 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import {
   betaLinkRemovals,
-  boardBetaLinks,
   contributionDirty,
   contributionState,
   contributionTickFacts,
@@ -22,7 +21,6 @@ import {
   climberClimbGroupKey,
   climberWeekGroupKey,
   isoWeek,
-  posterClimbGroupKey,
   raterClimbAngleGroupKey,
   setterClimbGroupKey,
 } from '@boardsesh/contribution-points';
@@ -42,6 +40,7 @@ import { db } from '../../../db/client';
 import { getWorkerDatabaseUrl, setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
 import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
+import { enqueueBetaReplan } from '../enqueue';
 import {
   ALL_USERS,
   ANGLE,
@@ -51,6 +50,7 @@ import {
   LAYOUT,
   ledgerRows,
   livePoints,
+  postUserBeta,
   resetLedger,
   saveThirdSetterSend,
   seedAccountsAndClimbs,
@@ -231,17 +231,18 @@ describe('contribution points worker', () => {
     await sendFirstTwoSetters();
     const tickUuid = await saveThirdSetterSend(null);
     await settleAndRun();
-    await db.insert(boardBetaLinks).values({
+    await postUserBeta({
       boardType: BOARD,
       climbUuid: CLIMBS[2],
       link: 'https://www.instagram.com/reel/CpFirstBeta1/',
+      tickUuid,
+      boardId: null,
+      angle: ANGLE,
       thumbnail: 'https://example.com/thumb.jpg',
+      foreignUsername: null,
       createdAt: new Date().toISOString(),
       createdByUserId: SENDER,
-      tickUuid,
     });
-    // Beta writers drop the climb's poster key in the outbox (#8409 PR 4); here the test does.
-    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
     await settleAndRun();
 
     const rows = await ledgerRows();
@@ -255,26 +256,21 @@ describe('contribution points worker', () => {
     await sendFirstTwoSetters();
     await saveThirdSetterSend(null);
     await settleAndRun();
-    const takenOffLink = 'https://www.instagram.com/reel/CpTakenOff1/';
-    await db.insert(boardBetaLinks).values([
-      {
+    const video = (link: string, createdByUserId: string, createdAt: Date) =>
+      postUserBeta({
         boardType: BOARD,
         climbUuid: CLIMBS[2],
-        link: takenOffLink,
-        thumbnail: 'https://example.com/thumb-a.jpg',
-        createdAt: new Date(Date.now() - 60_000).toISOString(),
-        createdByUserId: SENDER,
-      },
-      {
-        boardType: BOARD,
-        climbUuid: CLIMBS[2],
-        link: 'https://www.instagram.com/reel/CpRightOne1/',
-        thumbnail: 'https://example.com/thumb-b.jpg',
-        createdAt: new Date().toISOString(),
-        createdByUserId: SETTERS[0],
-      },
-    ]);
-    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
+        link,
+        tickUuid: null,
+        boardId: null,
+        angle: ANGLE,
+        thumbnail: 'https://example.com/thumb.jpg',
+        foreignUsername: null,
+        createdAt: createdAt.toISOString(),
+        createdByUserId,
+      });
+    await video('https://www.instagram.com/reel/CpTakenOff1/', SENDER, new Date(Date.now() - 60_000));
+    await video('https://www.instagram.com/reel/CpRightOne1/', SETTERS[0], new Date());
     await settleAndRun();
     const betaPoints = async () =>
       [...(await livePoints())]
@@ -286,13 +282,16 @@ describe('contribution points worker', () => {
     ]);
 
     // The row stays in board_beta_links; every reader hides it (`linkNotTakenOff`).
-    await db.insert(betaLinkRemovals).values({
-      videoIdentity: 'instagram:CpTakenOff1',
-      boardType: BOARD,
-      climbUuid: CLIMBS[2],
-      reason: 'NOT_THE_CLIMB',
+    // No take-off writer exists yet: the one that comes must queue the climb like this.
+    await db.transaction(async (transaction) => {
+      await transaction.insert(betaLinkRemovals).values({
+        videoIdentity: 'instagram:CpTakenOff1',
+        boardType: BOARD,
+        climbUuid: CLIMBS[2],
+        reason: 'NOT_THE_CLIMB',
+      });
+      await enqueueBetaReplan(transaction, [{ boardType: BOARD, climbUuid: CLIMBS[2] }]);
     });
-    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
     await settleAndRun();
 
     expect(await betaPoints()).toEqual([[`${SETTERS[0]}:help_beta_first`, 20]]);

@@ -25,6 +25,8 @@ import {
   users,
 } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { describeNewBetaLink } from '../../../graphql/resolvers/ticks/beta-link-insert';
+import { insertUserBetaLink, type UserBetaLink } from '../../../graphql/resolvers/ticks/insert-beta-link';
 import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
 import { userMutations } from '../../../graphql/resolvers/users/mutations';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
@@ -51,6 +53,21 @@ export const STRENGTH_TEST_GRADES = new Map([
 ]);
 
 let nextTick = 0;
+
+/** The parts of a climber's beta row a test picks; `describeNewBetaLink` adds the video's columns. */
+export type TestBetaLink = Omit<UserBetaLink, 'shortcode' | 'videoIdentity' | 'isListed'>;
+
+/**
+ * A climber's beta insert as `attachBetaLink` makes it, in its own transaction:
+ * the video's columns from `describeNewBetaLink`, then `insertUserBetaLink`.
+ * False when the row was already there.
+ */
+export async function postUserBeta({ link, thumbnail, foreignUsername, ...row }: TestBetaLink): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const video = await describeNewBetaLink(tx, { ...row, link }, { thumbnail, foreignUsername }, 'throw');
+    return insertUserBetaLink(tx, { ...row, ...video });
+  });
+}
 
 export async function seedAccountsAndClimbs(): Promise<void> {
   await db
@@ -89,7 +106,7 @@ export async function finishRebuild(): Promise<void> {
 }
 
 /**
- * Empty every contribution table and this file's ticks, then let the worker
+ * Empty every contribution table and this file's ticks and beta, then let the worker
  * start its cursor afresh, with the rebuild that asks for already done.
  */
 export async function resetLedger(): Promise<void> {
@@ -132,6 +149,7 @@ export async function insertPastSend(options: {
   kilterDetached?: boolean;
   reportingBoardId?: number;
   reportingGymId?: number;
+  userId?: string;
 }): Promise<string> {
   nextTick += 1;
   const uuid = `cp-tick-${process.pid}-${nextTick}`;
@@ -139,7 +157,7 @@ export async function insertPastSend(options: {
   const climbedAt = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${options.climbedDaysAgo ?? options.daysAgo})`;
   await db.insert(boardseshTicks).values({
     uuid,
-    userId: SENDER,
+    userId: options.userId ?? SENDER,
     boardType: BOARD,
     climbUuid: options.climbUuid,
     angle: ANGLE,
@@ -197,26 +215,36 @@ export async function saveThirdSetterSend(quality: number | null): Promise<strin
 }
 
 /**
- * Delete the sender's account through the real mutation. Production cascades
- * the ticks with the account, and that cascade is what deletion purges from
- * the change feed; the test schema leaves the foreign key out, so add it here.
+ * Delete an account through the real mutation. Production cascades the ticks
+ * with the account, and that cascade is what deletion purges from the change
+ * feed; it also clears the account from the beta rows it posted (0093). The
+ * test schema leaves both foreign keys out, so add them here.
  */
-export async function deleteSenderAccount(): Promise<void> {
+export async function deleteAccountOf(userId: string): Promise<void> {
   await db.execute(sql`
     ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  `);
+  await db.execute(sql`
+    ALTER TABLE board_beta_links ADD CONSTRAINT contribution_test_beta_user_fk
+      FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
   `);
   try {
     const context: ConnectionContext = {
       connectionId: 'contribution-account-deletion',
       transport: 'http',
       isAuthenticated: true,
-      userId: SENDER,
+      userId,
     };
     await userMutations.deleteAccount(undefined, { input: { removeSetterName: false } }, context);
   } finally {
     await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT contribution_test_tick_user_fk`);
+    await db.execute(sql`ALTER TABLE board_beta_links DROP CONSTRAINT contribution_test_beta_user_fk`);
   }
+}
+
+export async function deleteSenderAccount(): Promise<void> {
+  await deleteAccountOf(SENDER);
 }
 
 /** Wait until every committed write is below the feed horizon, then run the worker to the end. */
@@ -287,4 +315,15 @@ export async function livePoints(): Promise<Map<string, number>> {
     }
   }
   return points;
+}
+
+/** The outbox keys waiting for the worker, sorted. */
+export async function dirtyKeys(): Promise<string[]> {
+  const entries = await db.select({ groupKey: contributionDirty.groupKey }).from(contributionDirty);
+  return entries.map((entry) => entry.groupKey).sort();
+}
+
+/** `[earner, kind, revoked, reason]` per ledger row, for a compact comparison. */
+export async function rowStates() {
+  return (await ledgerRows()).map((row) => [row.userId, row.kind, row.revoked, row.revokeReason]);
 }

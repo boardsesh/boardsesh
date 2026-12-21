@@ -22,6 +22,8 @@ import type {
   SyncPutFields,
 } from '../api/sync-api-types';
 import { UNIFIED_TABLES } from '../db/table-select';
+import { processBatches } from './batches';
+import { upsertBetaLinks } from './beta-links-upsert';
 import { normalizeQualityTo5, isNoMatchClimb, CLIMB_CHARACTERISTICS } from '@boardsesh/shared-schema';
 import { convertLitUpHoldsStringToMap, isSentinelHoldState } from '@boardsesh/board-constants/hold-states';
 import {
@@ -87,19 +89,6 @@ const MAX_SYNC_ATTEMPTS = 100;
 // updating tens of thousands of rows in a single sync transaction. Exported
 // for tests.
 export const REQUIRED_SET_ID_DRAIN_LIMIT = 2000;
-
-// Chunk multi-row INSERTs to keep statement size bounded. Postgres has a hard
-// limit of 65535 parameters per statement; the widest table we write here is
-// `climbs` at 19 columns, so 1000 rows/statement = 19 000 params, well under
-// the ceiling. Aurora caps each shared-sync response at ~2000 records total,
-// so 1000 means ≤2 statements per batch per table even at the API page cap.
-const BATCH_SIZE = 1000;
-
-async function processBatches<T>(data: T[], processor: (batch: T[]) => Promise<void>): Promise<void> {
-  for (let i = 0; i < data.length; i += BATCH_SIZE) {
-    await processor(data.slice(i, i + BATCH_SIZE));
-  }
-}
 
 /**
  * Conflict policy for board_climbs.is_draft / is_listed on the Aurora shared
@@ -783,40 +772,6 @@ export function climbStatsConflictWhere(conflictSet: ReturnType<typeof climbStat
   const climbStatsSchema = UNIFIED_TABLES.climbStats;
   const entries = conflictSetEntries(climbStatsSchema, conflictSet);
   return sql`${conflictSetChangesRowSql(entries)} OR ${climbStatsSchema.upstreamSyncedAt} IS NULL`;
-}
-
-async function upsertBetaLinks(db: DrizzleDb, board: AuroraBoardName, data: BetaLink[]) {
-  const betaLinksSchema = UNIFIED_TABLES.betaLinks;
-  const betaLinkSet = {
-    foreignUsername: sql`excluded.foreign_username`,
-    angle: sql`excluded.angle`,
-    thumbnail: sql`excluded.thumbnail`,
-    isListed: sql`excluded.is_listed`,
-    createdAt: sql`excluded.created_at`,
-  } satisfies Partial<Record<keyof typeof betaLinksSchema.$inferInsert, SQL>>;
-  const betaLinkGuardEntries = conflictSetEntries(betaLinksSchema, betaLinkSet);
-  await processBatches(data, async (batch) => {
-    await db
-      .insert(betaLinksSchema)
-      .values(
-        batch.map((item) => ({
-          boardType: board,
-          climbUuid: item.climb_uuid,
-          link: item.link,
-          foreignUsername: item.foreign_username,
-          angle: item.angle,
-          thumbnail: item.thumbnail,
-          isListed: item.is_listed,
-          createdAt: item.created_at,
-        })),
-      )
-      .onConflictDoUpdate({
-        target: [betaLinksSchema.boardType, betaLinksSchema.climbUuid, betaLinksSchema.link],
-        set: betaLinkSet,
-        // Every SET value is excluded.*, so an identical re-send is skipped.
-        setWhere: conflictSetChangesRowSql(betaLinkGuardEntries),
-      });
-  });
 }
 
 async function upsertClimbs(db: DrizzleDb, board: AuroraBoardName, data: Climb[]): Promise<NewClimbInfo[]> {
