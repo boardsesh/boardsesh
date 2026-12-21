@@ -174,6 +174,17 @@ export async function claimReferral(userId: string, input: string | null, now = 
     if (credited) {
       return false;
     }
+    // Two new accounts crediting each other is the cheapest sybil pair. Both
+    // ends are locked above, so the second half of the pair always sees the first.
+    if (owner) {
+      const [reverse] = await tx
+        .select({ userId: referrals.userId })
+        .from(referrals)
+        .where(and(eq(referrals.userId, owner), eq(referrals.referrerId, userId)));
+      if (reverse) {
+        return false;
+      }
+    }
     const [account] = await tx.select({ created: users.createdAt }).from(users).where(eq(users.id, userId));
     if (!account || !inClaimWindow(account.created, now)) {
       return false;

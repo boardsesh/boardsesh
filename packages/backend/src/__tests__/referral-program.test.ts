@@ -117,6 +117,14 @@ describe('referral contract and invitation routing', () => {
     expect(await claimReferral(await person(), name, instant(day))).toBe(false);
     expect(await claimReferral(await person(instant(-2 * day)), name)).toBe(false);
   });
+  it('refuses a mutual referral between two new accounts', async () => {
+    const [first, second] = [await person(instant(-1000)), await person(instant(-1000))];
+    const firstName = await claimUsername(first, 'mutual' + first.slice(0, 8));
+    const secondName = await claimUsername(second, 'mutual' + second.slice(0, 8));
+    expect(await claimReferral(second, firstName)).toBe(true);
+    expect(await claimReferral(first, secondName)).toBe(false);
+    expect(await db.select().from(referrals).where(eq(referrals.userId, first))).toEqual([]);
+  });
   it('routes without analytics or arbitrary redirects', async () => {
     const { admin, terms, name } = await fixture();
     const page = randomUUID();
