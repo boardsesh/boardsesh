@@ -24,6 +24,7 @@ export function ShareBetaView({
   previewLoading,
   searchText,
   onSearchChange,
+  onManualInteraction,
   attachError,
   attaching,
   loading,
@@ -43,6 +44,7 @@ export function ShareBetaView({
   previewLoading: boolean;
   searchText: string;
   onSearchChange: (text: string) => void;
+  onManualInteraction?: () => void;
   attachError: string | null;
   attaching: boolean;
   loading: boolean;
@@ -83,7 +85,7 @@ export function ShareBetaView({
   }
 
   return (
-    <View style={containerStyle}>
+    <View style={containerStyle} onTouchStart={onManualInteraction}>
       <View style={styles.header}>
         <ChromeIconButton
           testID="share-beta-close"
@@ -114,21 +116,18 @@ export function ShareBetaView({
           <Text variant="subheadline" color={systemColors.label} numberOfLines={2}>
             {caption ?? link}
           </Text>
-          {previewLoading && (
-            <Text variant="caption2" color={systemColors.secondaryLabel}>
-              {t('mobile.betaVideos.shareReadingCaption')}
-            </Text>
-          )}
         </View>
       </View>
 
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.prompt}>
-        {t('mobile.betaVideos.shareTargetPrompt')}
+        {!attaching &&
+          (previewLoading ? t('mobile.betaVideos.shareReadingCaption') : t('mobile.betaVideos.shareTargetPrompt'))}
       </Text>
 
       <TextInput
         value={searchText}
         onChangeText={onSearchChange}
+        onFocus={onManualInteraction}
         placeholder={t('mobile.betaVideos.shareSearchPlaceholder')}
         placeholderTextColor={systemColors.tertiaryLabel}
         autoCapitalize="none"
@@ -163,6 +162,7 @@ export function ShareBetaView({
             getItemType={shareBetaListItemType}
             keyboardShouldPersistTaps="handled"
             onEndReached={handleEndReached}
+            onScrollBeginDrag={onManualInteraction}
             onEndReachedThreshold={0.5}
             contentContainerStyle={listContentStyle}
             ListFooterComponent={

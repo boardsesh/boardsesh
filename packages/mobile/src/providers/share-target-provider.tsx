@@ -8,6 +8,7 @@ import { reportHandledError } from '../lib/error-reporting';
 import { useShareIntent, type ShareIntent } from 'expo-share-intent';
 import { useTranslation } from 'react-i18next';
 import { isBetaVideoUrl } from '@boardsesh/shared-schema';
+import { beginBetaShare } from '../lib/share-beta-intent';
 import { useAuth } from './auth-provider';
 import { HighlightShareProvider } from './highlight-share-provider';
 import { useToast } from './toast-provider';
@@ -80,8 +81,9 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
   const isAuthenticatedRef = useRef(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
 
+  const receivedLiveShare = useRef(false);
   const navigateToShare = useCallback(
-    (link: string) => {
+    (link: string, source: 'native' | 'replay') => {
       if (deferConsentDestination(`/share-beta?link=${encodeURIComponent(link)}`)) {
         return;
       }
@@ -91,11 +93,12 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
       // router.navigate would stack a fresh /share-beta rather than reuse the
       // open one — that stacking is what made the app sluggish. share-beta.tsx
       // reacts to the updated `link` param.
+      const params = beginBetaShare(link, source);
       if (onShareBetaRef.current) {
-        router.setParams({ link });
+        router.setParams(params);
         return;
       }
-      router.navigate({ pathname: '/share-beta', params: { link } });
+      router.navigate({ pathname: '/share-beta', params });
     },
     [router],
   );
@@ -103,7 +106,8 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
   const handleLink = useCallback(
     async (link: string) => {
       if (isAuthenticatedRef.current && getConsentSnapshot().settled) {
-        navigateToShare(link);
+        receivedLiveShare.current = true;
+        navigateToShare(link, 'native');
         return;
       }
       // Signed out: stash it for replay after login. The auth gate is about to
@@ -140,6 +144,7 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
   // while signed out). Clears the stash on consume so it fires exactly once.
   useEffect(() => {
     if (!isAuthenticated || !consentSettled) {
+      receivedLiveShare.current = false;
       return;
     }
     let cancelled = false;
@@ -150,8 +155,10 @@ export function ShareTargetProvider({ children, recordedSession }: { children: R
           return;
         }
         await AsyncStorage.removeItem(PENDING_SHARE_KEY);
-        if (isBetaVideoUrl(pendingLink)) {
-          navigateToShare(pendingLink);
+        // A stored URL predates this login. Keep it manual, and never let it
+        // replace a newer share received while storage was being read.
+        if (!cancelled && !receivedLiveShare.current && isBetaVideoUrl(pendingLink)) {
+          navigateToShare(pendingLink, 'replay');
         }
       } catch (error) {
         if (__DEV__) {

@@ -71,6 +71,12 @@ With a Board or Text sticker, **Choose video for Instagram** comes before **Copy
 
 On Android or when you choose **None**, Boardsesh copies the caption when you open Instagram. After posting, share the reel to Boardsesh or paste its link at the top of the sheet.
 
+### Share a posted reel back to Boardsesh
+
+While signed in, choose **Boardsesh** in the Instagram share sheet. If the caption contains a single title like `"Texas Sun" @ 35° on the Kilter Board.` and exactly one suggested send or flash matches the name, angle and board, Boardsesh attaches the reel to that logbook entry. The confirmation names the climb.
+
+If the caption is missing or ambiguous, choose the climb yourself. Starting a search or touching the list keeps the choice manual. TikTok links, direct links to the picker and shares restored after sign-in also stay manual. If saving fails, the picker shows the error and waits for you to choose a climb.
+
 ## Full-screen cards
 
 Give each type of share its own portrait layout with the [dark violet Boardsesh palette](../design/ai-design-guidelines.md), large type and a prominent diagram or chart. Keep the visual sticker’s stats and add the details below.

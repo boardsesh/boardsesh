@@ -1,15 +1,16 @@
 import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { matchesInstagramCaptionTitle } from '@boardsesh/climb-actions';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { isInstagramUrl } from '@boardsesh/shared-schema';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { Text } from '../src/components/Text';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { ShareBetaAscentRow } from '../src/components/share-beta/ShareBetaAscentRow';
 import { ShareBetaView } from '../src/components/share-beta/ShareBetaView';
-import { useTypographyStyles, type TypographyScale } from '../src/hooks/use-typography-styles';
 import { track } from '../src/lib/analytics';
 import { extractGraphqlMessage } from '../src/lib/graphql/extract-error-message';
 import {
@@ -19,6 +20,7 @@ import {
   useProfile,
   useUserAscentsFeed,
 } from '../src/lib/graphql/hooks';
+import { claimBetaShare } from '../src/lib/share-beta-intent';
 import {
   buildShareBetaListItems,
   type ShareBetaAscentSource,
@@ -27,28 +29,27 @@ import {
 import { useAuth } from '../src/providers/auth-provider';
 import { useTheme } from '../src/providers/theme-provider';
 import { useToast } from '../src/providers/toast-provider';
-import { borderRadius, spacing } from '../src/theme/tokens';
+import { spacing } from '../src/theme/tokens';
 
 // Keep the ascents query from refiring on every keystroke; commit the search
 // term after a short pause.
 const SEARCH_DEBOUNCE_MS = 300;
 
-/**
- * Modal opened by the share target (ShareTargetProvider) after a beta video link
- * is shared into Boardsesh from Instagram / TikTok. Lists the user's recent
- * ascents (with a name search over their logged climbs) and attaches the shared
- * link to the climb they pick, via the existing attachBetaLink mutation. The link
- * arrives as a route param so this screen is decoupled from the native module.
- */
 function ShareBetaScreen() {
-  const styles = useTypographyStyles(createStyles);
-  const { link = '' } = useLocalSearchParams<{ link?: string }>();
+  const { link = '', shareId } = useLocalSearchParams<{ link?: string; shareId?: string }>();
+  // Warm shares reuse the modal via setParams. Give each its own search,
+  // one-shot match and mutation observer, even for another share of the same URL.
+  return <ShareBetaPicker key={`${shareId ?? ''}:${link}`} link={link} shareId={shareId} />;
+}
+
+function ShareBetaPicker({ link, shareId }: { link: string; shareId?: string }) {
+  const navigation = useNavigation();
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
-  const { data: profile } = useProfile();
+  const { data: profile, isError: profileError, isPaused: profilePaused } = useProfile();
   const attach = useAttachBetaLink();
 
   // Best-effort: fetch the reel's thumbnail + caption so we can preview the post
@@ -72,21 +73,19 @@ function ShareBetaScreen() {
   // modal, so a toast renders behind the sheet where the user never sees it.
   const [attachError, setAttachError] = useState<string | null>(null);
 
-  // A warm share reuses this already-open modal (the provider swaps the link via
-  // setParams instead of remounting), so reset the previous reel's search + inline
-  // error when the link changes — otherwise a stale search would suppress the new
-  // reel's suggestions, or an old attach error would linger for an unrelated link.
-  useEffect(() => {
-    setSearchText('');
-    setCommittedQuery('');
-    setAttachError(null);
-  }, [link]);
+  const currentShare = useRef<(() => boolean) | null>(null);
+  const manualOnly = useRef(false);
+  const submitting = useRef(false);
+  const chooseManually = useCallback(() => {
+    manualOnly.current = true;
+  }, []);
 
   useEffect(() => {
+    currentShare.current ??= claimBetaShare(link, shareId);
     if (!link) {
       router.back();
     }
-  }, [link, router]);
+  }, [link, router, shareId]);
 
   // statusMode 'both' so projects/attempts show too (people post beta of climbs
   // they're still working). climbName filters the user's *logged* climbs when
@@ -118,10 +117,12 @@ function ShareBetaScreen() {
   const hasCaption = caption != null;
 
   const handleAttach = useCallback(
-    (ascent: AscentFeedItem, source: ShareBetaAscentSource) => {
-      if (!link || attach.isPending) {
+    (ascent: AscentFeedItem, source: ShareBetaAscentSource | 'automatic') => {
+      if (!link || submitting.current || attach.isPending || !navigation.isFocused()) {
         return;
       }
+      manualOnly.current = true;
+      submitting.current = true;
       setAttachError(null);
       attach.mutate(
         {
@@ -133,22 +134,24 @@ function ShareBetaScreen() {
         },
         {
           onSuccess: () => {
-            // The picker had no product analytics at all, so "does anyone use
-            // this, and does the caption match actually pick the climb?" was
-            // only answerable by guessing. `source` splits caption-matched
-            // picks from browsed ones.
+            if (!navigation.isFocused() || (source === 'automatic' && !currentShare.current?.())) {
+              return;
+            }
             track(SHARED_EVENTS.BetaAttached, {
               source,
               boardType: ascent.boardType,
               viaSearch: isSearching,
               hasCaption,
             });
-            // Toast is fine on success (and it plays the success haptic) — router.back() dismisses the modal first,
-            // so it lands on the screen underneath where the toast is visible.
-            showToast(t('mobile.betaVideos.attachSuccess'), 'success');
+            const success = t('mobile.betaVideos.attachSuccess');
+            showToast(source === 'automatic' ? `${success} · ${ascent.climbName}` : success, 'success');
             router.back();
           },
           onError: (error: unknown) => {
+            submitting.current = false;
+            if (source === 'automatic' && !currentShare.current?.()) {
+              return;
+            }
             // Surface the backend message verbatim — it carries the useful
             // guidance ("post isn't available", "already attached to <climb>",
             // "temporarily blocking us"). Show it INLINE, not as a toast: the
@@ -160,8 +163,45 @@ function ShareBetaScreen() {
         },
       );
     },
-    [attach, attachLink, hasCaption, isSearching, link, router, showToast, t],
+    [attach, attachLink, hasCaption, isSearching, link, navigation, router, showToast, t],
   );
+
+  // A paused query may still expose a cached match. Once we fall back to
+  // manual selection, a reconnect or foreground refetch must never auto-save.
+  const lookupFailed =
+    profileError ||
+    profilePaused ||
+    preview.isPaused ||
+    preview.isError ||
+    (preview.isSuccess && !caption) ||
+    matches.isPaused ||
+    matches.isError;
+  const lookupReady =
+    profile?.id && !preview.isFetching && preview.isSuccess && !matches.isFetching && matches.isSuccess;
+
+  useEffect(() => {
+    if (manualOnly.current || !currentShare.current?.()) {
+      return;
+    }
+    if (lookupFailed || !isAuthenticated) {
+      manualOnly.current = true;
+      return;
+    }
+    if (!lookupReady) {
+      return;
+    }
+    manualOnly.current = true;
+    const [ascent] = suggestions;
+    if (
+      caption &&
+      isInstagramUrl(attachLink) &&
+      suggestions.length === 1 &&
+      (ascent.status === 'send' || ascent.status === 'flash') &&
+      matchesInstagramCaptionTitle(caption, ascent)
+    ) {
+      handleAttach(ascent, 'automatic');
+    }
+  }, [attachLink, caption, handleAttach, isAuthenticated, lookupFailed, lookupReady, suggestions]);
 
   const renderItem = useCallback(
     ({ item }: { item: ShareBetaListItem }) => {
@@ -195,13 +235,22 @@ function ShareBetaScreen() {
     <ShareBetaView
       isAuthenticated={isAuthenticated}
       onSignIn={() => router.replace('/auth/login')}
-      onClose={() => router.back()}
+      onClose={() => {
+        chooseManually();
+        router.back();
+      }}
+      onManualInteraction={chooseManually}
       thumbnail={thumbnail}
       caption={caption}
       link={link}
-      previewLoading={preview.isLoading}
+      previewLoading={
+        !searchText && !lookupFailed && (preview.isFetching || matches.isFetching || (!!caption && !profile?.id))
+      }
       searchText={searchText}
-      onSearchChange={setSearchText}
+      onSearchChange={(text) => {
+        chooseManually();
+        setSearchText(text);
+      }}
       attachError={attachError}
       attaching={attach.isPending}
       loading={!profile?.id || feed.isPending}
@@ -214,76 +263,13 @@ function ShareBetaScreen() {
   );
 }
 
-const createStyles = (textStyles: TypographyScale) =>
-  StyleSheet.create({
-    container: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing[4],
-      paddingVertical: spacing[3],
-    },
-    linkCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[3],
-      marginHorizontal: spacing[4],
-      padding: spacing[3],
-      borderRadius: borderRadius.md,
-    },
-    thumb: { width: 44, height: 44, borderRadius: borderRadius.sm },
-    thumbFallback: { alignItems: 'center', justifyContent: 'center' },
-    linkText: { flex: 1, gap: 2 },
-    sectionLabel: {
-      paddingHorizontal: spacing[4],
-      paddingTop: spacing[3],
-      paddingBottom: spacing[1],
-    },
-    prompt: { paddingHorizontal: spacing[4], marginTop: spacing[4], marginBottom: spacing[2] },
-    input: {
-      marginHorizontal: spacing[4],
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: borderRadius.md,
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[3],
-      fontSize: textStyles.callout.fontSize,
-      marginBottom: spacing[2],
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[2],
-      marginHorizontal: spacing[4],
-      marginBottom: spacing[2],
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[2],
-      borderRadius: borderRadius.md,
-    },
-    errorText: { flex: 1 },
-    listWrapper: { flex: 1 },
-    centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[6] },
-    centeredText: { textAlign: 'center' },
-    footer: { paddingVertical: spacing[5], alignItems: 'center' },
-    empty: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingTop: 96,
-      paddingHorizontal: spacing[8],
-      gap: spacing[3],
-    },
-    emptyText: { textAlign: 'center' },
-    overlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(0,0,0,0.15)',
-    },
-  });
+const styles = StyleSheet.create({
+  sectionLabel: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[1],
+  },
+});
 
 // iOS presents this route as a native modal, above the launch update
 // placeholder, and a URL can open it on a cold start. Held until launch is

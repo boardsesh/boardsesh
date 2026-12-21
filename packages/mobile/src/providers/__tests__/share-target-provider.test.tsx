@@ -57,6 +57,7 @@ vi.mock('../toast-provider', () => ({
   useToast: () => ({ showToast: showToastMock }),
 }));
 
+import { claimBetaShare } from '../../lib/share-beta-intent';
 import { ShareTargetProvider, extractSharedLink } from '../share-target-provider';
 
 const INSTAGRAM_LINK = 'https://instagram.com/reel/abc123';
@@ -194,8 +195,13 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith({ pathname: '/share-beta', params: { link: INSTAGRAM_LINK } });
+      expect(navigateMock).toHaveBeenCalledWith({
+        pathname: '/share-beta',
+        params: { link: INSTAGRAM_LINK, shareId: expect.any(String) },
+      });
     });
+    const { link, shareId } = navigateMock.mock.calls[0][0].params;
+    expect(claimBetaShare(link, shareId)()).toBe(true);
     expect(resetShareIntentMock).toHaveBeenCalled();
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
   });
@@ -208,7 +214,10 @@ describe('ShareTargetProvider', () => {
 
     renderProvider();
 
-    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/share-beta',
+      params: { link, shareId: expect.any(String) },
+    });
     expect(resetShareIntentMock).toHaveBeenCalledOnce();
   });
 
@@ -218,7 +227,10 @@ describe('ShareTargetProvider', () => {
 
     renderProvider();
 
-    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ pathname: '/share-beta', params: { link } });
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith({
+      pathname: '/share-beta',
+      params: { link, shareId: expect.any(String) },
+    });
   });
 
   it('explains plain text without a beta link and discards it', () => {
@@ -242,7 +254,7 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK });
+      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK, shareId: expect.any(String) });
     });
     // No second modal pushed — the open one is reused.
     expect(navigateMock).not.toHaveBeenCalled();
@@ -283,9 +295,22 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith({ pathname: '/share-beta', params: { link: INSTAGRAM_LINK } });
+      expect(navigateMock).toHaveBeenCalledWith({
+        pathname: '/share-beta',
+        params: { link: INSTAGRAM_LINK, shareId: expect.any(String) },
+      });
     });
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
+  });
+
+  it('keeps the live share when an older stored link is also available', async () => {
+    storage.set(PENDING_SHARE_KEY, 'https://instagram.com/reel/older');
+    shareState.hasShareIntent = true;
+    shareState.shareIntent = { webUrl: INSTAGRAM_LINK, text: null };
+    renderProvider();
+    await waitFor(() => expect(storage.has(PENDING_SHARE_KEY)).toBe(false));
+    expect(navigateMock).toHaveBeenCalledOnce();
+    expect(navigateMock.mock.calls[0][0].params.link).toBe(INSTAGRAM_LINK);
   });
 
   it('reuses the open modal (setParams) when a stashed link is replayed after login while share-beta is already open', async () => {
@@ -297,9 +322,11 @@ describe('ShareTargetProvider', () => {
     renderProvider();
 
     await waitFor(() => {
-      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK });
+      expect(setParamsMock).toHaveBeenCalledWith({ link: INSTAGRAM_LINK, shareId: expect.any(String) });
     });
     expect(navigateMock).not.toHaveBeenCalled();
+    const { link, shareId } = setParamsMock.mock.calls[0][0];
+    expect(claimBetaShare(link, shareId)()).toBe(false);
     expect(storage.has(PENDING_SHARE_KEY)).toBe(false);
   });
 });

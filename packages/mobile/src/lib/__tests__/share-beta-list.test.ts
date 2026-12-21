@@ -1,41 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { makeAscent } from './share-beta-fixture';
 import {
   buildShareBetaListItems,
   shareBetaListItemType,
   shareBetaListKey,
   type ShareBetaListItem,
 } from '../share-beta-list';
-
-function makeAscent(uuid: string, climbUuid: string): AscentFeedItem {
-  return {
-    uuid,
-    climbUuid,
-    climbName: `Climb ${climbUuid}`,
-    setterUsername: null,
-    boardType: 'kilter',
-    boardId: null,
-    boardDisplayName: null,
-    layoutId: 8,
-    angle: 40,
-    isMirror: false,
-    status: 'send',
-    attemptCount: 1,
-    quality: null,
-    difficulty: 21,
-    difficultyName: 'V5',
-    consensusDifficulty: null,
-    consensusDifficultyName: null,
-    boardseshDifficulty: null,
-    boardseshConfidence: null,
-    qualityAverage: null,
-    isBenchmark: false,
-    isNoMatch: false,
-    comment: '',
-    climbedAt: '2026-07-31T12:00:00.000Z',
-    frames: 'p1r1',
-  };
-}
 
 function ascentKeys(items: ShareBetaListItem[]): string[] {
   return items.filter((item) => item.kind === 'ascent').map((item) => item.key);

@@ -16,6 +16,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import { makeAscent } from '../../src/lib/__tests__/share-beta-fixture';
+import { beginBetaShare } from '../../src/lib/share-beta-intent';
 import type { ShareBetaAscentSource, ShareBetaListItem } from '../../src/lib/share-beta-list';
 
 type MutationCallbacks = {
@@ -35,6 +37,9 @@ const flashListState = vi.hoisted(() => ({
 
 const state = vi.hoisted(() => ({
   link: 'https://instagram.com/reel/abc',
+  shareId: undefined as string | undefined,
+  fetching: false,
+  matchError: false,
   authenticated: true,
   profileId: 'user-1' as string | undefined,
   caption: 'Purple People Eater on the garage wall' as string | null,
@@ -47,43 +52,14 @@ const state = vi.hoisted(() => ({
   attachPending: false,
 }));
 
-function makeAscent(uuid: string, climbUuid = `climb-${uuid}`): AscentFeedItem {
-  return {
-    uuid,
-    climbUuid,
-    climbName: `Climb ${uuid}`,
-    setterUsername: null,
-    boardType: 'kilter',
-    boardId: null,
-    boardDisplayName: null,
-    layoutId: 8,
-    angle: 40,
-    isMirror: false,
-    status: 'send',
-    attemptCount: 2,
-    quality: null,
-    difficulty: 20,
-    difficultyName: 'V4',
-    consensusDifficulty: 20,
-    consensusDifficultyName: 'V4',
-    boardseshDifficulty: null,
-    boardseshConfidence: null,
-    qualityAverage: null,
-    isBenchmark: false,
-    isNoMatch: false,
-    comment: '',
-    climbedAt: '2026-07-31T12:00:00.000Z',
-    frames: 'p1r1',
-  };
-}
-
 // The launch hold is covered by its own suite; here the screen renders as is.
 vi.mock('../../src/components/launch-update/hold-until-launch-ready', () => ({
   holdUntilLaunchReady: <Screen,>(Screen: Screen) => Screen,
 }));
 
 vi.mock('react-native', () => ({
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children, onTouchStart }: { children?: ReactNode; onTouchStart?: () => void }) =>
+    createElement('div', { onTouchStart }, children),
   TextInput: ({
     value,
     onChangeText,
@@ -115,7 +91,8 @@ vi.mock('react-native', () => ({
 }));
 
 vi.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ link: state.link }),
+  useLocalSearchParams: () => ({ link: state.link, shareId: state.shareId }),
+  useNavigation: () => ({ isFocused: () => true }),
   useRouter: () => router,
 }));
 
@@ -201,11 +178,17 @@ vi.mock('../../src/lib/graphql/hooks', () => ({
     isFetchingNextPage: state.fetchingNextPage,
     fetchNextPage,
   }),
-  useAscentCaptionMatches: () => ({ data: state.suggestions }),
+  useAscentCaptionMatches: () => ({
+    data: state.suggestions,
+    isSuccess: !state.matchError,
+    isFetching: state.fetching,
+    isError: state.matchError,
+  }),
   useAttachBetaLink: () => ({ isPending: state.attachPending, mutate }),
   useBetaLinkPreview: () => ({
     data: { link: state.previewLink, caption: state.caption, thumbnail: null },
     isLoading: false,
+    isSuccess: true,
   }),
 }));
 
@@ -278,6 +261,9 @@ import ShareBetaScreen from '../share-beta';
 beforeEach(() => {
   vi.clearAllMocks();
   state.link = 'https://instagram.com/reel/abc';
+  state.shareId = undefined;
+  state.fetching = false;
+  state.matchError = false;
   state.authenticated = true;
   state.profileId = 'user-1';
   state.caption = 'Purple People Eater on the garage wall';
@@ -402,6 +388,112 @@ describe('ShareBetaScreen — attaching', () => {
 
     expect(track).not.toHaveBeenCalled();
     expect(getByText('Already attached to Purple People Eater')).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe('Instagram share-back', () => {
+  beforeEach(() => {
+    state.link = 'https://www.instagram.com/share/BAc2efKhvK';
+    state.shareId = beginBetaShare(state.link, 'native').shareId;
+    state.previewLink = 'https://www.instagram.com/reel/Dg6Z-7hRH7c/';
+    state.caption = 'Finally! “Climb one” @ 40° on the Kilter Board. #boardsesh';
+    state.suggestions = [makeAscent('one')];
+  });
+
+  it('uses the resolved permalink and the matched tick once without a tap', () => {
+    state.fetching = true;
+    const { rerender } = render(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+    state.fetching = false;
+    rerender(<ShareBetaScreen />);
+    rerender(<ShareBetaScreen />);
+    expect(mutate).toHaveBeenCalledExactlyOnceWith(
+      { boardType: 'kilter', climbUuid: 'climb-one', link: state.previewLink, angle: 40, tickUuid: 'one' },
+      expect.any(Object),
+    );
+    (mutate.mock.calls[0][1] as MutationCallbacks).onSuccess();
+    expect(track).toHaveBeenCalledWith('Beta Attached', {
+      source: 'automatic',
+      boardType: 'kilter',
+      viaSearch: false,
+      hasCaption: true,
+    });
+    expect(showToast).toHaveBeenCalledWith('Beta attached · Climb one', 'success');
+    expect(router.back).toHaveBeenCalledOnce();
+  });
+
+  it('leaves an ambiguous match in the picker', () => {
+    state.suggestions.push({ ...makeAscent('two'), climbName: 'Climb one' });
+    const { getByRole } = render(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'attach-two' }));
+    expect(mutate.mock.calls[0][0].tickUuid).toBe('two');
+  });
+
+  it('keeps a direct link manual even with an exact match', () => {
+    state.shareId = undefined;
+    render(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the choice manual from the moment a climber touches a row', () => {
+    state.fetching = true;
+    state.ascents = [makeAscent('other')];
+    const { getByRole, getByText, rerender } = render(<ShareBetaScreen />);
+    expect(getByText('mobile.betaVideos.shareReadingCaption')).toBeTruthy();
+    fireEvent.touchStart(getByRole('button', { name: 'attach-other' }));
+    state.fetching = false;
+    rerender(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('lets a search win even before debounce and after clearing', () => {
+    state.fetching = true;
+    const { getByRole, rerender } = render(<ShareBetaScreen />);
+    fireEvent.change(getByRole('textbox'), { target: { value: 'q' } });
+    state.fetching = false;
+    rerender(<ShareBetaScreen />);
+    fireEvent.change(getByRole('textbox'), { target: { value: '' } });
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it.each(['empty caption', 'failed lookup'])('stays manual after a refetch following a %s', (reason) => {
+    const caption = state.caption;
+    if (reason === 'empty caption') {
+      state.caption = null;
+    } else {
+      state.matchError = true;
+    }
+    const { rerender } = render(<ShareBetaScreen />);
+    state.matchError = false;
+    state.caption = caption;
+    rerender(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a name-only suggestion manual', () => {
+    state.caption = 'Sent "Climb one" today!';
+    render(<ShareBetaScreen />);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed automatic save inline and allows a manual retry', () => {
+    const { getByText, getByRole } = render(<ShareBetaScreen />);
+    act(() => (mutate.mock.calls[0][1] as MutationCallbacks).onError(new Error('Already linked')));
+    expect(getByText('Already linked')).toBeTruthy();
+    expect(mutate).toHaveBeenCalledOnce();
+    expect(router.back).not.toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'attach-one' }));
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a second share its own decision and ignores late success', () => {
+    const { rerender } = render(<ShareBetaScreen />);
+    state.shareId = beginBetaShare(state.link, 'native').shareId;
+    rerender(<ShareBetaScreen />);
+    expect(mutate).toHaveBeenCalledTimes(2);
+    (mutate.mock.calls[0][1] as MutationCallbacks).onSuccess();
     expect(router.back).not.toHaveBeenCalled();
   });
 });
