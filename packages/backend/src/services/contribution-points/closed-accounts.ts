@@ -44,7 +44,10 @@ export async function enqueueClosedAccount(transaction: FeedTransaction, userId:
 }
 
 /** The candidates whose account no longer exists. A live account is never touched. */
-async function closedAccountIds(transaction: FeedTransaction, candidateIds: readonly string[]): Promise<string[]> {
+export async function closedAccountIds(
+  transaction: FeedTransaction,
+  candidateIds: readonly string[],
+): Promise<string[]> {
   const unique = [...new Set(candidateIds)];
   if (unique.length === 0) {
     return [];

@@ -117,7 +117,7 @@ export async function seedAccountsAndClimbs(): Promise<void> {
     .onConflictDoUpdate({ target: [boardClimbs.uuid], set: { isHidden: false, isListed: true, isDraft: false } });
 }
 
-/** Stand in for the rebuild job (#8409 PR 5): once it finishes, the worker replans again. */
+/** Clear the rebuild the worker's first run asks for, as if it had run over an empty history. */
 export async function finishRebuild(): Promise<void> {
   await db.update(contributionState).set({ rebuildCursor: null });
 }

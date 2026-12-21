@@ -1,9 +1,83 @@
 # Contribution points
 
 Contribution points (#8409) reward what other climbers do with your work:
-sends of your climbs, your beta and your ratings. This page covers the worker
-that writes the ledger. The rules, the rebuild and the API are added by later
-PRs in the #8409 stack.
+sends of your climbs, your beta and your ratings. This page is for
+maintainers: what earns, the guards, the tables, the worker that writes them,
+the rebuild and the kill switch. The API is added by a later PR in the #8409
+stack, and referral rows by #8934.
+
+## What earns
+
+Every row has a kind, a price and a source. The source names the group a row
+belongs to, and at most one live row exists per earner, kind and source.
+
+| Kind | Earner | Source | Points | When |
+| --- | --- | --- | --- | --- |
+| `setting_send` | the climb's Boardsesh setter | climb and sender | 2 | another climber's first counted send of the climb |
+| `setting_early` | the setter | climb and sender | 3 | that send is among the first 10 senders of the climb |
+| `setting_star` | the setter | climb and sender | 2 | the sender's latest counted send rates the climb 4 stars or more |
+| `help_rating` | the rater | climb and angle | 1 | the rater's earliest rated send at that climb and angle |
+| `help_rating_scarce` | the rater | climb and angle | 1 | fewer than 10 rated sends came before it there |
+| `help_first_beta` | the poster | climb | 10 | the climb's first visible verified video, on the poster's own send |
+| `community_referral` | the inviter | invitee | 10 | reserved for #8934 |
+
+Prices live in `CONTRIBUTION_PRICE_VERSIONS` (`packages/shared/contribution-points/src/values.ts`).
+A retune appends a version with a start date. A row keeps the price of the
+version in force at its `earned_at` and stores that version in
+`config_version`, so a retune never reprices old rows. `earned_at` is always
+server time, never the climber's `climbed_at`.
+
+The level, "Rung", is a ladder over lifetime points: 10, 40, 100, 250, 600,
+1,500, 3,500, 8,000 and 18,000, then each floor 2.25 times the last
+(`rung.ts`). The numbers are not public copy.
+
+## Guards
+
+The planners are pure functions over facts (`packages/shared/contribution-points/src/planners/`).
+A fact that fails a guard writes no row. Every planner runs the shared guards
+first:
+
+- **Account age:** the earner and the actor must both be at least 14 days old
+  at the fact's server time. A deleted account fails.
+- **Not yourself:** a setter never earns from their own send, a rater never
+  from rating their own climb.
+- **Climb filter:** no drafts, no unlisted or hidden climbs, no spray walls.
+- **Audience:** an `only_me` tick or video never earns.
+- **Native sends:** only flashes and sends logged in Boardsesh count. Imported
+  ticks and attempts do not.
+
+Setting rows add:
+
+- **Catch-up batch:** 8 or more sends within 120 s of server time, whose
+  climbed times also sit within 120 s (or carry a day only), are a logbook
+  catch-up and earn nothing.
+- **Sender diversity:** a sender counts once they have sent Boardsesh climbs
+  by 3 different setters. Their rows earn from the moment the third arrives.
+- **Pair caps:** one sender earns one setter at most 5 climbs a server month
+  and 20 for life.
+
+Rating rows add a daily cap of 10 rated sends per rater per server day, and a
+streak guard: a rated send earns nothing while the 20 rated sends before it
+all share one value. First beta adds a cap of 2 per poster per server day,
+and counts only verified videos: an Aurora video, or an Instagram video with a
+thumbnail or a username.
+
+Each group is planned whole from its facts, so the answer never depends on
+the order writes arrived in. That is what lets a rebuild reproduce the ledger
+exactly.
+
+## Tables
+
+All six are backend-only; the web login can neither read nor write them.
+
+| Table | Holds |
+| --- | --- |
+| `contribution_points` | the ledger. A row is never repriced or deleted: a change revokes it as `superseded` and inserts a new row. Rows go only when the earner's account does |
+| `contribution_totals` | each earner's live lifetime, setting, help and community points, written with the ledger rows |
+| `contribution_tick_facts` | every live native flash or send, copied narrow, with times as timestamptz. No foreign keys, so a deleted account's ticks can still be found |
+| `contribution_state` | one row: the feed cursor and `rebuild_cursor` |
+| `contribution_dirty` | the outbox writers drop keys in (below) |
+| `contribution_overrides` | admin vetoes (below) |
 
 ## The worker
 
@@ -43,8 +117,8 @@ Set `CONTRIBUTION_POINTS_WRITES=off` on the backend service and redeploy. Every
 run then stops before its first page and the cursor stays where it is. Remove
 the variable, or set any other value, to resume. The worker picks up from the
 first change it has not applied, so nothing is lost while the pause is shorter
-than the change feed's 90-day retention. A longer pause asks for a full rebuild
-(next section).
+than the change feed's 90-day retention. After a longer pause the worker
+starts a full rebuild by itself (next section).
 
 The switch stops writes only. Reads are gated separately by the
 `contribution-points` server flag.
@@ -52,30 +126,109 @@ The switch stops writes only. Reads are gated separately by the
 ## The cursor and `rebuild_cursor`
 
 `contribution_state` holds one row: the feed generation, the `(txid, seq)`
-position in `logbook_changes`, and `rebuild_cursor`.
+position in `logbook_changes`, and `rebuild_cursor`, the rebuild's position
+(`rebuild-cursor.ts`):
 
-The cursor never skips a change it has not read. On the first run, after the
-change feed's generation changes, or when the cursor falls behind the feed's
-90-day prune, the worker cannot tell which ticks changed. It then:
+| `rebuild_cursor` | Meaning |
+| --- | --- |
+| `NULL` | no rebuild |
+| `requested` | a rebuild waits for an operator to start it |
+| `facts:<tick uuid>` | backfilling facts, after that tick |
+| `plan:<user id>` | replanning every climber, after that one |
+| `totals:<user id>` | recomputing totals, after that earner |
 
-- moves the cursor to the feed horizon;
-- sets `rebuild_cursor = 'requested'`, replacing any rebuild position already
-  there, because the missed changes may sit behind it.
+The cursor never skips a change it has not read:
 
-While `rebuild_cursor` is set, runs keep the facts and the cursor current
-and close deleted accounts, but write no ledger rows. Rows planned from
-partial facts would later be taken back, and those rows show in history. Runs
-read and clear only `account:` keys in this mode. Every other outbox key waits
-for the first run after the rebuild, so a privacy, hide, draft or beta change
-to a group the rebuild has already passed is still replanned. Tick changes
-are not kept that way: the rebuild must end with a diff taken after its last
-read of the facts.
+- **First run.** The worker creates the cursor at the feed horizon and sets
+  `requested`. The launch backfill waits for an operator, who runs the dry run
+  first (runbook below).
+- **A gap.** When the feed generation changes, or the cursor falls behind the
+  feed's 90-day prune, the worker can't tell which ticks changed. It moves the
+  cursor to the horizon and starts a rebuild at once (`facts:`), replacing any
+  rebuild already in progress, because the missed changes may sit behind it.
 
-Until the rebuild job ships (#8409 PR 5), `'requested'` stays set and the
-ledger stays empty. That is expected during the shadow period: the worker logs
-"Cursor restarted at the feed horizon; a full rebuild is requested" once, when
-it sets the value. The rebuild job replaces `'requested'` with its own position
-and clears the column once the facts are backfilled and every group replanned.
+While `rebuild_cursor` is `requested` or in the facts phase, runs keep the
+facts and the cursor current and close deleted accounts, but write no ledger
+rows: rows planned from partial facts would later be taken back, and those
+rows show in history. Runs read and clear only `account:` keys then. Every
+other outbox key waits for the first run that replans again. Once the facts
+are complete (the plan and totals phases), runs replan as usual beside the
+rebuild.
+
+## The rebuild
+
+The rebuild runs inside the worker job, one page per transaction after each
+tail page, so the ledger keeps one writer (`rebuild.ts`):
+
+1. **facts:** walk native flashes and sends in `boardsesh_ticks` by uuid,
+   2,000 a page, upsert their facts, and delete every fact in the page's uuid
+   range whose tick is gone or no longer a native send.
+2. **plan:** walk every climber who could hold or cause a row, 200 a page, and
+   replan each whole with the same planners as the incremental path. Then
+   anonymise any row still naming a deleted account.
+3. **totals:** recompute `contribution_totals` from the live rows, 1,000
+   earners a page, and count the rows that had drifted.
+
+A rebuild never deletes a row. It revokes a row nothing wants, restores an
+exact revoked match and supersedes a changed one, as every worker page does.
+A rebuild over a correct ledger writes nothing. The equivalence tests
+(`__tests__/equivalence.*.test.ts`) hold the incremental path to that: they
+run scripted writes through the real resolvers with the worker after every
+step, then rebuild into emptied tables and compare every row and total, also
+with injected worker failures and under a non-UTC session TimeZone.
+
+## Rebuild runbook
+
+The commands live in `packages/backend/src/scripts/contribution-points-rebuild.ts`.
+
+1. **Dry run on the read-only standby.** Load
+   `BOARDSESH_READONLY_DATABASE_URL` and open the tunnel as the database
+   runbook says, then:
+
+   ```sh
+   DATABASE_URL="$BOARDSESH_READONLY_DATABASE_URL" \
+     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts dry-run
+   ```
+
+   It reads `boardsesh_ticks` directly in one `REPEATABLE READ READ ONLY`
+   transaction, writes nothing and prints counts, never an id. It refuses a
+   primary unless you add `--allow-primary`. A long run on the standby can be
+   cancelled by a recovery conflict; run it again when replay is quiet.
+2. **Read the report.** It holds the rows by kind; the Rung distribution of
+   the climbers who would earn; for setters with outside sends, how much of
+   each setter's points come from their top 3 senders, how many have 3 or
+   fewer senders and how many get 80% or more from those 3; the share of rows
+   placed at a gym and on a board; the insert, revoke, supersede and restore
+   counts against the current ledger, with the superseded rate; and an
+   adversarial profile: one farming account and 3 sock accounts over 90
+   days, scored by the real planners, against the target of staying below
+   Rung 4. Retune prices or guards before launch if the profile clears it.
+3. **Start the rebuild on the primary.**
+
+   ```sh
+   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start
+   ```
+
+   This only sets `rebuild_cursor = 'facts:'`. The worker does the work from
+   its next minute. After a planner or price change, add `--plan-only` to skip
+   the facts walk and start at the plan phase.
+4. **Watch it.**
+
+   ```sh
+   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts status
+   ```
+
+   It prints the phase and whether the rebuild is past its start, never the
+   position itself, which is a climber's id. The
+   worker logs one line per run with the pages, the phase, the rows written
+   and the totals it corrected. While a rebuild is `requested` and nobody has
+   started it, the worker warns at most once an hour.
+
+`start` on a rebuild already running starts it again from the beginning,
+which is safe but repeats the walk: check `status` first. Before the worker's
+first run there is no state row, and `start` says so and changes nothing.
+Turning writes off (above) pauses a rebuild too, and it resumes from its
+position.
 
 ## Outbox keys
 

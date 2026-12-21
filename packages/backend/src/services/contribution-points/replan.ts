@@ -101,9 +101,18 @@ async function planDesiredRows(transaction: FeedTransaction, reader: FactReader,
   return { desired, betas };
 }
 
-/** Plan the diff for every scoped bucket in one pass, inside the page's transaction. */
-export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<RowDiffPlan> {
-  const reader = createFactReader(transaction);
+export type ScopedPlan = { desired: DesiredRow[]; plan: RowDiffPlan };
+
+/**
+ * The rows the planners want for the scopes and the diff against the ledger.
+ * The dry run passes a reader over `boardsesh_ticks` and keeps both; the
+ * worker writes the diff.
+ */
+export async function planScopes(
+  transaction: FeedTransaction,
+  scopes: ReplanScopes,
+  reader: FactReader = createFactReader(transaction),
+): Promise<ScopedPlan> {
   const { desired, betas } = await planDesiredRows(transaction, reader, scopes);
   const ledgerScope: LedgerScope = scopes;
   const existing = await readLedgerRows(transaction, ledgerScope);
@@ -120,10 +129,17 @@ export async function replanScopes(transaction: FeedTransaction, scopes: ReplanS
     accountIds: await reader.liveAccountIds(live.flatMap((row) => (row.actorId ? [row.actorId] : []))),
     betas,
   };
-  return diffRows(
+  const plan = diffRows(
     desired,
     live,
     existing.filter((row) => row.revokedAt !== null),
     (row) => revokeReasonFor(row, context),
   );
+  return { desired, plan };
 }
+
+/** Plan the diff for every scoped bucket in one pass, inside the page's transaction. */
+export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<RowDiffPlan> {
+  return (await planScopes(transaction, scopes)).plan;
+}
+
