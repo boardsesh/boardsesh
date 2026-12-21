@@ -14,7 +14,7 @@ The confirmation is a dedicated `first-password` purpose. Its maximum five-minut
 
 Request is one transaction since B5c2: challenge issuance admits the session and checks current source, email/reservation ownership, selected password absence, the Google-or-Apple inventory and authority. Under the same `users` lock it applies a durable mail cap: an account with 5 challenges issued in the last hour, or 10 in the last 24 hours (counted from `issued_at`), is refused the way the per-process limit of 3 a minute is (503), with no row written and no mail plan. Superseding an active challenge scrubs its prepared bcrypt hash and preparation state.
 
-The request returns a **private mail plan** to an authenticated backend service caller. The backend does not invoke delivery. Its caller passes only the fixed backend recipient and confirmation token to the shared email transport (`sendFirstPasswordConfirmationEmail` in `packages/shared/email`). The confirmation URL points at `/auth/confirm-first-password` and carries its token and operation selector in a fragment, with no email or UID. Since B5e2 www serves that page and calls the template (see [Web layer](#web-layer)). GET requests perform no mutation; the private read command admits actual possession and returns only pending/prepared metadata and the deadline.
+The request returns a **private mail plan** to an authenticated backend service caller. The backend does not invoke delivery. Its caller passes only the fixed backend recipient and confirmation token to the shared email transport (`sendFirstPasswordConfirmationEmail` in `packages/shared/email`). The confirmation URL points at `/api/links/auth/confirm-first-password` and carries its token and operation selector in a fragment, with no email or UID. Since B5e2 www serves that page and calls the template (see [Web layer](#web-layer)). GET requests perform no mutation. The private read command admits actual possession and returns only pending/prepared metadata and the deadline.
 
 Preparation checks the actual actor and confirmation token before bcrypt work, hashes outside transactions, then locks and rechecks all eligibility and challenge bindings under a new authority receipt. It stores only the pending bcrypt hash and opaque hashes; the selected password remains absent and the challenge unconsumed. It predicts the existing email-verification timestamp, or the stored preparation clock for the confirmed current address, without changing the shared user yet. It mints no token: the presented session continues through finalize, and the prepared row records that token's hash as the credential that continues.
 
@@ -22,7 +22,10 @@ Preparation checks the actual actor and confirmation token before bcrypt work, h
 
 B5e2 rebuilt `/api/auth/first-password/*` (request, status, confirm, recover),
 `/settings/first-password` and `/auth/confirm-first-password` on the first-party
-session. The page and routes require `AUTH_BROWSER_SESSION_MODE=better-auth` and
+session. New mail opens the same page directly at
+`/api/links/auth/confirm-first-password` to stay in the browser on older iOS
+installs. The original path remains available for previous messages.
+The page and routes require `AUTH_BROWSER_SESSION_MODE=better-auth` and
 `CURRENT_STORE_FIRST_PASSWORD_MODE=backend-staging`; see
 [the browser-session contract](better-auth-browser-session.md#settings-and-first-password-on-www-b5e2)
 for exact responses and confirmation behavior. www calls
