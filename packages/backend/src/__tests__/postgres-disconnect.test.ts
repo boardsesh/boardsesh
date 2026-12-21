@@ -9,8 +9,20 @@ const fixturePath = fileURLToPath(new URL('./helpers/postgres-disconnect-process
 const startupFatalFixturePath = fileURLToPath(new URL('./helpers/startup-fatal-process.ts', import.meta.url));
 
 describe.each(['esm', 'cjs'])('postgres disconnect recovery (%s)', (entryPoint) => {
-  it.each(['clean', 'error', 'fatal', 'startup', 'delayed', 'live', 'row-error', 'row-disconnect'])(
-    'survives %s disconnects and reuses the pool without replaying statements',
+  it.each([
+    'clean',
+    'error',
+    'fatal',
+    'startup',
+    'delayed',
+    'live',
+    'row-error',
+    'row-disconnect',
+    'cancel-startup',
+    'cancel-types',
+    'cancel-end',
+  ])(
+    'survives %s without replaying statements or stranding the pool',
     async (scenario) => {
       const { stdout, stderr } = await executeFile(
         process.execPath,

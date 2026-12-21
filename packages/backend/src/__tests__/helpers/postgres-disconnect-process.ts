@@ -41,10 +41,13 @@ async function simulatedDisconnect(): Promise<void> {
   const failedStatementsSettled = deferred();
   const resumeTransaction = deferred();
   const delayedStatementSettled = deferred();
+  const startupPaused = deferred();
+  let resumeStartup!: () => void;
   let didDisconnect = false;
 
   class DatabaseSocket extends Duplex {
     readonly socketNumber = sockets.length + 1;
+    receivedTerminate = false;
     private started = false;
     private closing = false;
     private parsedStatement = '';
@@ -62,7 +65,16 @@ async function simulatedDisconnect(): Promise<void> {
 
     override _read(): void {}
 
-    private respond(frames: Buffer[]): void {
+    get readyState(): string {
+      return this.destroyed ? 'closed' : 'open';
+    }
+
+    private respond(frames: Buffer[], pause = false): void {
+      if (pause) {
+        resumeStartup = () => this.respond(frames);
+        startupPaused.resolve();
+        return;
+      }
       setImmediate(() => {
         if (!this.destroyed && !this.closing) {
           this.push(Buffer.concat(frames));
@@ -110,7 +122,7 @@ async function simulatedDisconnect(): Promise<void> {
     override _write(bytes: Buffer, _encoding: BufferEncoding, callback: (error?: Error | null) => void): void {
       if (!this.started) {
         this.started = true;
-        this.respond([this.ready()]);
+        this.respond([this.ready()], scenario === 'cancel-startup' || scenario === 'cancel-end');
         callback();
         return;
       }
@@ -136,13 +148,14 @@ async function simulatedDisconnect(): Promise<void> {
         } else if (type === 'S') {
           responses.push(this.ready());
         } else if (type === 'X') {
+          this.receivedTerminate = true;
           this.destroy();
         } else {
           assert.fail(`Unexpected protocol frame: ${type}`);
         }
       }
       if (responses.length) {
-        this.respond(responses);
+        this.respond(responses, scenario === 'cancel-types' && statements.length === 1);
       }
       callback();
     }
@@ -152,7 +165,7 @@ async function simulatedDisconnect(): Promise<void> {
   const poolOptions = {
     max: 1,
     max_pipeline: 1,
-    fetch_types: false,
+    fetch_types: scenario === 'cancel-types',
     prepare: false,
     idle_timeout: 0,
     max_lifetime: 0,
@@ -161,6 +174,39 @@ async function simulatedDisconnect(): Promise<void> {
   };
   const pool = postgres('postgres://test:test@localhost/test', poolOptions);
   try {
+    if (scenario.startsWith('cancel-')) {
+      // Cancel after the driver assigned the only socket but before it can
+      // send the caller's SQL. Hold the server response until work is queued.
+      const first = pool.unsafe('select cancelled').execute();
+      const rejected = assert.rejects(first, { code: '57014' });
+      await startupPaused.promise;
+      first.cancel();
+      await rejected;
+
+      if (scenario === 'cancel-end') {
+        const closing = pool.end();
+        resumeStartup();
+        await closing;
+        assert.equal(sockets.length, 1);
+        assert.equal(sockets[0].receivedTerminate, true);
+        assert.deepEqual(statements, []);
+        return;
+      }
+
+      const queued = pool.begin(async (sql) => {
+        await sql.unsafe('select queued');
+      });
+      resumeStartup();
+      await queued;
+      await pool.unsafe('select reused');
+      assert.equal(sockets.length, 1);
+      const executed = statements.map(({ statement }) => statement.trim());
+      if (scenario === 'cancel-types') {
+        assert.match(executed.shift() ?? '', /pg_catalog\.pg_type/);
+      }
+      assert.deepEqual(executed, ['begin', 'select queued', 'commit', 'select reused']);
+      return;
+    }
     if (scenario === 'row-error' || scenario === 'row-disconnect') {
       await assert.rejects(pool.unsafe('select partial_rows'), {
         code: scenario === 'row-error' ? '22012' : 'CONNECTION_CLOSED',
