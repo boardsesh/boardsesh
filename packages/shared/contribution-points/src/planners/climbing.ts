@@ -5,7 +5,9 @@
  * - `climb_first_send`: 5 for each first send, the first 30 a week;
  * - `climb_strength`: `min(grade_bonus, 5)` for the top 10 first sends of the
  *   week by grade, ranked among every first-send candidate, past the send cap
- *   too (`model.py:213-242`).
+ *   too (`model.py:213-242`). Strength is a premium on an eligible first send,
+ *   so vetoing the first send vetoes its strength too; a strength-only veto
+ *   leaves the first send paid.
  *
  * Facts a scoped run of `climber_week:<user>:<week>` needs: every tick of the
  * climber (a first send's blockers are their own earlier sends on the climb,
@@ -139,6 +141,7 @@ function weekRows(
     (candidate) =>
       candidate.gradeBonus > 0 &&
       (config.includeCatalogueFallback || !candidate.fromCatalogue) &&
+      !isOverridden(vetoes, userId, 'climb_first_send', candidate.sourceId) &&
       !isOverridden(vetoes, userId, 'climb_strength', candidate.sourceId),
   );
   const strengthCap = Math.min(config.strengthCap, config.sendCap);

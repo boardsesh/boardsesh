@@ -159,7 +159,9 @@ describe('climb_first_send', () => {
     expect(rows.map((row) => row.sourceId)).not.toContain('kilter:climb-1');
   });
 
-  it('a veto frees its cap slot but still blocks later sends of that climb', () => {
+  // Blocking later sends of the vetoed climb holds by construction: the veto's
+  // source id is the climb, so it covers every first send U makes there.
+  it('a veto frees its cap slot', () => {
     const ticks = climbs(31).map((sentClimb, index) =>
       tick({ climbUuid: sentClimb.climbUuid, createdAt: minutesAfter(NOON, index) }),
     );
@@ -198,7 +200,7 @@ describe('climb_strength', () => {
     expect(rowsOf(rows, 'climber', 'climb_strength')).toEqual([]);
   });
 
-  it('keeps the top 10 by bonus among all first sends, past the send cap too (test_model.py:64-70)', () => {
+  it('keeps the top 10 by bonus among all first sends (test_model.py:64-70)', () => {
     const bonuses = [...Array(8).fill(0), 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5];
     const ticks = bonuses.map((_, index) =>
       tick({ climbUuid: `climb-${index}`, createdAt: minutesAfter(NOON, index) }),
@@ -206,6 +208,60 @@ describe('climb_strength', () => {
     const grades = bonuses.map((gradeBonus, index) => grade({ climbUuid: `climb-${index}`, gradeBonus }));
     const rows = planClimbingRows({ climbs: climbs(20), ticks, grades });
     expect(pointsOf(rowsOf(rows, 'climber', 'climb_strength'))).toBe(2 * 5 + 3 * 4 + 3 * 3 + 2 * 2);
+  });
+
+  it('ranks strength past the send cap: bonus-5 sends at server positions 31-35 still earn it', () => {
+    const sent = climbs(35);
+    const ticks = sent.map((sentClimb, index) =>
+      tick({ climbUuid: sentClimb.climbUuid, createdAt: minutesAfter(NOON, index) }),
+    );
+    const grades = sent.map((sentClimb, index) =>
+      grade({ climbUuid: sentClimb.climbUuid, gradeBonus: index >= 30 ? 5 : 0 }),
+    );
+    const rows = planClimbingRows({ climbs: sent, ticks, grades });
+    const lateClimbs = sent.slice(30).map((sentClimb) => `kilter:${sentClimb.climbUuid}`);
+    expect(firstSends(rows)).toHaveLength(30);
+    for (const lateClimb of lateClimbs) {
+      expect(firstSends(rows).map((row) => row.sourceId)).not.toContain(lateClimb);
+    }
+    const strength = rowsOf(rows, 'climber', 'climb_strength');
+    expect(strength.map((row) => row.sourceId).sort()).toEqual([...lateClimbs].sort());
+    expect(pointsOf(strength)).toBe(25);
+  });
+
+  it('a strength veto frees a top-10 slot and leaves the first send paid', () => {
+    const sent = climbs(11);
+    const ticks = sent.map((sentClimb, index) =>
+      tick({ climbUuid: sentClimb.climbUuid, createdAt: minutesAfter(NOON, index) }),
+    );
+    // climb-0 has the top bonus; climb-10 is 11th and earns only once climb-0 is vetoed.
+    const bonuses = [5, ...Array(9).fill(3), 1];
+    const grades = sent.map((sentClimb, index) =>
+      grade({ climbUuid: sentClimb.climbUuid, gradeBonus: bonuses[index] }),
+    );
+    const vetoed = planClimbingRows({
+      climbs: sent,
+      ticks,
+      grades,
+      overrides: [{ userId: 'climber', kind: 'climb_strength', sourceId: 'kilter:climb-0' }],
+    });
+    const strengthIds = rowsOf(vetoed, 'climber', 'climb_strength').map((row) => row.sourceId);
+    expect(strengthIds).toHaveLength(10);
+    expect(strengthIds).toContain('kilter:climb-10');
+    expect(strengthIds).not.toContain('kilter:climb-0');
+    expect(firstSends(vetoed).map((row) => row.sourceId)).toContain('kilter:climb-0');
+  });
+
+  it('a first-send veto takes its strength with it (strength is a premium on the first send)', () => {
+    const rows = planClimbingRows({
+      climbs: [climb()],
+      ticks: [tick()],
+      grades: [grade({ gradeBonus: 5 })],
+      overrides: [{ userId: 'climber', kind: 'climb_first_send', sourceId: 'kilter:climb-a' }],
+    });
+    expect(firstSends(rows)).toEqual([]);
+    expect(rowsOf(rows, 'climber', 'climb_strength')).toEqual([]);
+    expect(rowsOf(rows, 'climber', 'climb_participation')).toHaveLength(1);
   });
 
   it('with the catalogue fallback off, fallback rows lose only their strength and the top 10 refills', () => {

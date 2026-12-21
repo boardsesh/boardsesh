@@ -279,6 +279,13 @@ describe('expansions', () => {
     expect(setterClimbExpansion(climb({ setterId: null }), ticks)).toEqual([]);
   });
 
+  it('setter_climb reaches the setter’s weeks on a hidden, draft or unlisted climb, so a hide revokes', () => {
+    const ticks = [tick({ userId: 'sender' })];
+    for (const offList of [climb({ isHidden: true }), climb({ isDraft: true }), climb({ isListed: false })]) {
+      expect(setterClimbExpansion(offList, ticks)).toEqual([setterWeekGroupKey('setter', NOON_WEEK)]);
+    }
+  });
+
   it('poster_climb covers every attributed, dated row, or one poster’s', () => {
     const betas = [
       beta(),
@@ -313,6 +320,12 @@ describe('expansions', () => {
       ]),
     );
     expect(keys).not.toContain(raterWeekGroupKey('climber', NOON_WEEK));
+  });
+
+  it('climb_state on a hidden or draft climb still reaches its setter climb', () => {
+    for (const offList of [climb({ isHidden: true }), climb({ isDraft: true })]) {
+      expect(climbStateExpansion(offList, [tick()])).toContain(setterClimbGroupKey('kilter', 'climb-a'));
+    }
   });
 
   it('referral reaches the inviter’s signup-month cohort', () => {

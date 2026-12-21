@@ -294,3 +294,18 @@ export function isOverridden(
 ): boolean {
   return vetoes.has(overrideKey(userId, kind, sourceId));
 }
+
+/**
+ * A veto on any kind of a mutually exclusive set vetoes the row whatever kind
+ * it is computed as now. Beta first/wanted/alternative and setting
+ * early/later can move as later facts arrive, so a veto stored under the old
+ * kind must still hold. The stored key stays (user_id, kind, source_id).
+ */
+export function isFamilyOverridden(
+  vetoes: ReadonlySet<string>,
+  userId: string,
+  exclusiveKinds: readonly ContributionKind[],
+  sourceId: string,
+): boolean {
+  return exclusiveKinds.some((kind) => isOverridden(vetoes, userId, kind, sourceId));
+}

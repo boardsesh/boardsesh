@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { diffRows } from '../diff';
+import { setterClimbExpansion } from '../group-expansions';
+import { bucketGroupScope, parseGroupKey } from '../groups';
+import { earnerBucketKey } from '../planners/facts';
 import { planSettingRows, rankedSenders } from '../planners/setting';
 import type { TickFact } from '../types';
 import { SCIENCE_REWARD_CONFIG } from '../values';
 import { climb, climbs, daysAfter, minutesAfter, NOON, NOON_WEEK, pointsOf, rowsOf, tick } from './fixtures';
+import { existing } from './ledger';
 
 /** `count` senders' first sends of `climbUuid`, one a minute from `start`. */
 function senders(count: number, climbUuid = 'climb-a', start = NOON, prefix = 'sender'): TickFact[] {
@@ -120,5 +125,35 @@ describe('weekly points cap', () => {
     expect(pointsOf(vetoed)).toBe(50);
     expect(vetoed.find((row) => row.sourceId === 'kilter:climb-0:sender-001')).toMatchObject({ kind: 'setting_early' });
     expect(vetoed.map((row) => row.sourceId)).not.toContain('kilter:climb-0:sender-000');
+  });
+
+  it('a veto on setting_early still holds when a backdated send moves the row to setting_later', () => {
+    const veto = { userId: 'setter', kind: 'setting_early' as const, sourceId: 'kilter:climb-a:sender-009' };
+    const before = planSettingRows({ climbs: [climb()], ticks: senders(10), overrides: [veto] });
+    expect(before.map((row) => row.actorId)).not.toContain('sender-009');
+    const backdated = tick({ userId: 'backdated', createdAt: daysAfter(NOON, 1), climbedAt: daysAfter(NOON, -1) });
+    const after = planSettingRows({ climbs: [climb()], ticks: [...senders(10), backdated], overrides: [veto] });
+    expect(after.map((row) => row.actorId)).not.toContain('sender-009');
+    expect(after.find((row) => row.actorId === 'sender-008')).toMatchObject({ kind: 'setting_early' });
+  });
+});
+
+describe('hiding a climb', () => {
+  it('revokes its setting rows: setter_climb reaches the weeks they sit in', () => {
+    const ticks = senders(3);
+    const before = planSettingRows({ climbs: [climb()], ticks });
+    expect(before).toHaveLength(3);
+    const hidden = climb({ isHidden: true });
+    const earnerBuckets = new Set(
+      setterClimbExpansion(hidden, ticks).flatMap((key) => {
+        const parsed = parseGroupKey(key);
+        const scope = parsed ? bucketGroupScope(parsed) : null;
+        return scope ? [earnerBucketKey(scope.userId, scope.bucket)] : [];
+      }),
+    );
+    const after = planSettingRows({ climbs: [hidden], ticks }, { earnerBuckets });
+    const ledger = before.map((row, index) => existing(index + 1, row));
+    const plan = diffRows(after, ledger, [], () => 'climb_hidden');
+    expect(plan.revoke).toEqual([1, 2, 3].map((id) => ({ id, reason: 'climb_hidden' })));
   });
 });

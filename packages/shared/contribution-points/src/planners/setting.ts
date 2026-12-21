@@ -16,15 +16,15 @@
 import {
   firstSendOf,
   isEligibleTick,
+  isFamilyOverridden,
   isNotSelf,
-  isOverridden,
   overrideSet,
   passesClimbFilter,
   SETTING_EARLY_RANKS,
   SETTING_LAST_RANK,
   withinPointsCap,
 } from '../guards';
-import { climbSenderSourceId, type LiveContributionKind } from '../kinds';
+import { climbSenderSourceId, CONTRIBUTION_KIND_FAMILIES, type LiveContributionKind } from '../kinds';
 import { comparePickOrder, compareServerOrder, isoWeek, isoWeekStart } from '../time';
 import { priceFor, versionAt } from '../values';
 import type { ClimbFact, DesiredRow, TickFact } from '../types';
@@ -46,25 +46,31 @@ import {
 export type RankedSender = { senderId: string; firstSend: TickFact; senderNumber: number };
 
 /**
- * The climb's ranked senders: each sender's first send, kept when native and
- * visible, numbered in pick order. A sender whose first send was imported or
- * `only_me` takes no rank (the window runs after the filter).
+ * Each sender's first send of the climb, kept when native and visible and
+ * not the setter's, numbered in pick order. A sender whose first send was
+ * imported or `only_me` takes no rank (the window runs after the filter).
+ * The climb's own state is not read here.
  */
-export function rankedSenders(climb: ClimbFact, climbTicks: readonly TickFact[]): RankedSender[] {
-  if (!climb.setterId || !passesClimbFilter(climb)) {
-    return [];
-  }
+export function sendersInPickOrder(setterId: string, climbTicks: readonly TickFact[]): RankedSender[] {
   const ticksBySender = groupBy(climbTicks, (tick) => tick.userId);
   const firstSends: TickFact[] = [];
   for (const senderId of sortedKeys(ticksBySender)) {
     const firstSend = firstSendOf(ticksBySender.get(senderId) ?? []);
-    if (firstSend && isEligibleTick(firstSend) && isNotSelf(senderId, climb.setterId)) {
+    if (firstSend && isEligibleTick(firstSend) && isNotSelf(senderId, setterId)) {
       firstSends.push(firstSend);
     }
   }
   return firstSends
     .sort(comparePickOrder)
     .map((firstSend, rank) => ({ senderId: firstSend.userId, firstSend, senderNumber: rank + 1 }));
+}
+
+/** The climb's ranked senders: none unless the climb has an author and passes the climb filter. */
+export function rankedSenders(climb: ClimbFact, climbTicks: readonly TickFact[]): RankedSender[] {
+  if (!climb.setterId || !passesClimbFilter(climb)) {
+    return [];
+  }
+  return sendersInPickOrder(climb.setterId, climbTicks);
 }
 
 type SettingCandidate = {
@@ -105,7 +111,8 @@ export function planSettingRows(facts: ContributionFacts, scope: ContributionPla
     return climb ? candidatesOnClimb(climb, index.ticksByClimb.get(climbKey) ?? [], facts) : [];
   });
   const unvetoed = candidates.filter(
-    (candidate) => !isOverridden(vetoes, candidate.setterId, candidate.kind, candidate.sourceId),
+    (candidate) =>
+      !isFamilyOverridden(vetoes, candidate.setterId, CONTRIBUTION_KIND_FAMILIES.setting, candidate.sourceId),
   );
   const rows: DesiredRow[] = [];
   for (const bucketCandidates of groupBy(unvetoed, (candidate) =>

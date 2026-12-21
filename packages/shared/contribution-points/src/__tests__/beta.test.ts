@@ -218,6 +218,28 @@ describe('dedup, cap and veto', () => {
     expect(rowsOf(rows, 'second', 'help_beta_alternative')).toHaveLength(1);
   });
 
+  it('a veto on help_beta_first still holds when an earlier row moves it to alternative', () => {
+    const overrides = [
+      { userId: 'poster', kind: 'help_beta_first' as const, sourceId: 'kilter:climb-a:instagram:AAA' },
+    ];
+    const earlierAurora = beta({
+      link: 'aurora',
+      videoIdentity: 'instagram:OLD',
+      createdByUserId: null,
+      createdAt: at(-5),
+    });
+    expect(rowsOf(plan([beta()], [], { overrides }), 'poster')).toEqual([]);
+    expect(rowsOf(plan([beta(), earlierAurora], [], { overrides }), 'poster')).toEqual([]);
+  });
+
+  it('a non-earning earliest copy of a video wins the dedup and blocks a later earning copy (strict reading)', () => {
+    const privateCopy = beta({ createdByUserId: 'first-copy', audience: 'only_me' });
+    const repost = beta({ link: 'b', createdByUserId: 'reposter', createdAt: at(5) });
+    const rows = plan([privateCopy, repost]);
+    expect(rowsOf(rows, 'first-copy')).toEqual([]);
+    expect(rowsOf(rows, 'reposter')).toEqual([]);
+  });
+
   it('takes place from the attached tick, else counts toward all boards only', () => {
     const attached = beta({
       attachedTick: { tickUuid: 'tick-x', layoutId: 2, boardId: 77, gymId: 88, audience: 'public' },

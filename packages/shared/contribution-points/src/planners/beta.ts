@@ -11,7 +11,7 @@
  *   climbers had a counted send there before it (server time, D7);
  * - `help_beta_alternative` (10) for every other earning row;
  * - one video identity earns once per canonical climb: the earliest listed
- *   row carrying it wins, and earns only if it is an earning row;
+ *   row carrying it wins, and earns only if it is an earning row (D12);
  * - 3 rows a week per poster, in beta order.
  *
  * Facts a scoped run of `poster_week:<user>:<week>` needs: every beta row on
@@ -24,15 +24,15 @@ import {
   isBetaVisible,
   isCompetingBeta,
   isCountedSend,
+  isFamilyOverridden,
   isNotSelf,
-  isOverridden,
   overrideSet,
   parseBetaTimestamp,
   passesClimbFilter,
   withinWeeklyCap,
   type BetaTimestamp,
 } from '../guards';
-import { betaSourceId, climbSourceId, type LiveContributionKind } from '../kinds';
+import { betaSourceId, climbSourceId, CONTRIBUTION_KIND_FAMILIES, type LiveContributionKind } from '../kinds';
 import { compareBetaOrder, isoWeek, isoWeekStart } from '../time';
 import { priceFor, versionAt } from '../values';
 import type { BetaFact, ClimbFact, DesiredRow, TickFact } from '../types';
@@ -178,7 +178,10 @@ export function planBetaRows(facts: BetaPlanFacts, scope: ContributionPlanScope 
       betasByClimb.get(climbKey) ?? [],
       index.climbsByKey.get(climbKey),
       index.ticksByClimb.get(climbKey) ?? [],
-    ).filter((candidate) => !isOverridden(vetoes, candidate.posterId, candidate.kind, candidate.sourceId)),
+    ).filter(
+      (candidate) =>
+        !isFamilyOverridden(vetoes, candidate.posterId, CONTRIBUTION_KIND_FAMILIES.beta, candidate.sourceId),
+    ),
   );
   const rows: DesiredRow[] = [];
   const candidatesByBucket = groupBy(candidates, (candidate) => earnerBucketKey(candidate.posterId, candidate.week));

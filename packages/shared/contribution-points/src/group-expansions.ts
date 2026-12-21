@@ -25,7 +25,7 @@ import {
   RATING_SCARCE_BELOW,
   SETTING_LAST_RANK,
 } from './guards';
-import { rankedSenders } from './planners/setting';
+import { sendersInPickOrder } from './planners/setting';
 import { compareKeys, compareServerOrder, isoWeek, utcMonth } from './time';
 import type { BetaFact, ClimbFact, ReferralFact, TickFact } from './types';
 
@@ -88,14 +88,19 @@ export function climbAngleExpansion(
   );
 }
 
-/** `setter_climb`: the setter's weeks of the climb's ranked first sends 1-51 (rank 51 can move to 50). */
+/**
+ * `setter_climb`: the setter's weeks of the climb's ranked first sends 1-51
+ * (rank 51 can move to 50). Ranked whatever the climb's listed, hidden or
+ * draft state: the worker sees only the climb as it is now, so a climb that
+ * was just hidden must still reach the weeks its rows sit in, to revoke them.
+ */
 export function setterClimbExpansion(climb: ClimbFact, climbTicks: readonly TickFact[]): string[] {
   const setterId = climb.setterId;
   if (!setterId) {
     return [];
   }
   return sortedUnique(
-    rankedSenders(climb, climbTicks)
+    sendersInPickOrder(setterId, climbTicks)
       .filter(({ senderNumber }) => senderNumber <= SETTING_LAST_RANK + 1)
       .map(({ firstSend }) => setterWeekGroupKey(setterId, isoWeek(firstSend.createdAt))),
   );
