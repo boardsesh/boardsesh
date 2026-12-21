@@ -86,25 +86,37 @@ describe('formatDistance', () => {
 
 describe('unitsFor', () => {
   it.each([
-    ['us', 'imperial'],
-    ['uk', 'imperial'],
-    ['metric', 'metric'],
-    ['US', 'imperial'],
-    ['GB', 'imperial'],
-    ['LR', 'imperial'],
-    ['MM', 'imperial'],
-    ['AU', 'metric'],
-    ['IE', 'metric'],
-    ['en-US', 'imperial'],
-    ['en_GB', 'imperial'],
-    ['en-AU', 'metric'],
-    ['zh-Hans-CN', 'metric'],
-    ['fr', 'metric'],
-    ['', 'metric'],
-    [null, 'metric'],
-    [undefined, 'metric'],
-  ] as const)('%s → %s', (input, expected) => {
-    expect(unitsFor(input)).toBe(expected);
+    [{ measurementSystem: 'us' }, 'imperial'],
+    [{ measurementSystem: 'uk' }, 'imperial'],
+    [{ measurementSystem: 'metric', regionCode: 'US' }, 'metric'],
+    [{ measurementSystem: null, regionCode: 'GB' }, 'imperial'],
+    [{ regionCode: 'US' }, 'imperial'],
+    [{ regionCode: 'lr' }, 'imperial'],
+    [{ regionCode: 'MM' }, 'imperial'],
+    [{ regionCode: 'AU' }, 'metric'],
+    [{ regionCode: 'IE' }, 'metric'],
+    [{ localeTag: 'en-US' }, 'imperial'],
+    [{ localeTag: 'en_GB' }, 'imperial'],
+    [{ localeTag: 'my-MM' }, 'imperial'],
+    [{ localeTag: 'en-AU' }, 'metric'],
+    [{ localeTag: 'zh-Hans-CN' }, 'metric'],
+    [{ localeTag: 'es-419' }, 'metric'],
+    // A bare language says nothing about units: Ukrainian is not the UK, Burmese is not Myanmar.
+    [{ localeTag: 'uk' }, 'metric'],
+    [{ localeTag: 'uk-UA' }, 'metric'],
+    [{ localeTag: 'my' }, 'metric'],
+    [{ localeTag: 'fr' }, 'metric'],
+    // The -u-ms- keyword beats the region.
+    [{ localeTag: 'en-US-u-ms-metric' }, 'metric'],
+    [{ localeTag: 'de-DE-u-ms-ussystem' }, 'imperial'],
+    [{ localeTag: 'fr-FR-u-ca-gregory-ms-uksystem' }, 'imperial'],
+    // A private-use subtag is not a region.
+    [{ localeTag: 'fr-x-us' }, 'metric'],
+    [{ measurementSystem: 'constructor' }, 'metric'],
+    [{ measurementSystem: '', regionCode: '', localeTag: '' }, 'metric'],
+    [{}, 'metric'],
+  ] as const)('%o → %s', (source, expected) => {
+    expect(unitsFor(source)).toBe(expected);
   });
 });
 

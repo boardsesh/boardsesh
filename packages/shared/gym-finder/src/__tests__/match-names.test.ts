@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { matchGymNames, normalizeSearchText } from '../match-names';
+import { buildGymNameIndex, matchGymNames as matchIndex, normalizeSearchText, type MatchableGym } from '../match-names';
+
+/** Index then match, for one-shot assertions. */
+const matchGymNames = <Gym extends MatchableGym>(
+  query: string,
+  gyms: readonly Gym[],
+  origin?: { lat: number; lng: number } | null,
+) => matchIndex(query, buildGymNameIndex(gyms), origin);
 
 const LONDON = { lat: 51.5074, lng: -0.1278 };
 
@@ -60,11 +67,50 @@ describe('matchGymNames', () => {
   it('does not count a match in the middle of a word', () => {
     expect(matchGymNames('wall', [EUSTON_WALL])).toEqual([]);
   });
+
+  it('needs two characters before a locality matches', () => {
+    // One letter ("l") would match every London gym by locality.
+    expect(matchGymNames('l', [EUSTON_WALL])).toEqual([]);
+    expect(matchGymNames('lo', [EUSTON_WALL])[0]).toMatchObject({ reason: 'locality', score: 40 });
+    // A one-letter name prefix still counts.
+    expect(matchGymNames('e', [EUSTON_WALL])[0]?.reason).toBe('name');
+  });
+
+  it('folds the letters NFKD leaves alone, and width', () => {
+    const cases: [query: string, name: string][] = [
+      ['strasse', 'Straße Boulder'],
+      ['lodz', 'Łódź Boulder'],
+      ['kayalik', 'Kayalık Tırmanış'],
+      ['oslo', 'Øslo Klatresenter'],
+      ['abc', 'ＡＢＣ Climbing'],
+      ['fiction', 'ﬁction Bloc'],
+    ];
+    for (const [query, name] of cases) {
+      expect(names(matchGymNames(query, [{ name }]))).toEqual([name]);
+    }
+  });
+
+  it('reads 12x12, 12 × 12 and 12×12 as one thing', () => {
+    const spaced = { name: 'Kilter 12 × 12 Club' };
+    const closed = { name: 'Kilter 12×12 Club' };
+    for (const query of ['12x12', '12 x 12', '12 × 12', '12×12']) {
+      expect(names(matchGymNames(query, [spaced, closed])).sort()).toEqual([closed.name, spaced.name].sort());
+    }
+  });
+
+  it('reuses one index across queries', () => {
+    const index = buildGymNameIndex([THE_FONT, EUSTON_WALL]);
+    expect(names(matchIndex('euston', index, LONDON))).toEqual([EUSTON_WALL.name]);
+    expect(names(matchIndex('font', index, LONDON))).toEqual([THE_FONT.name]);
+    expect(names(matchIndex('london', index, LONDON))).toEqual([EUSTON_WALL.name, THE_FONT.name]);
+  });
 });
 
 describe('normalizeSearchText', () => {
   it('folds case, accents, apostrophes and punctuation', () => {
     expect(normalizeSearchText("  Ben's Boulder-Barn (Zürich) ")).toBe('bens boulder barn zurich');
     expect(normalizeSearchText('Kilter 12×12')).toBe('kilter 12x12');
+    expect(normalizeSearchText('Kilter 12 × 12')).toBe('kilter 12x12');
+    expect(normalizeSearchText('Großstadt-Ｗall')).toBe('grossstadt wall');
   });
 });

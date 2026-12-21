@@ -5,8 +5,23 @@
  * One cached JSON file holds every pinned, public, listed gym, so the finder
  * can draw pins, rows, filter counts and gym-name matches without a query per
  * pan. The backend encodes it; web and app decode it. Both sides import these
- * types, so a change here is a wire change: add a v2 path, never edit v1 in
- * place.
+ * types, so a change here is a wire change.
+ *
+ * Evolving v1. Installed app bundles read this file for months, so a v1 reader
+ * tolerates what a newer encoder may add:
+ *
+ * - unknown top-level keys and unknown row keys are ignored;
+ * - unknown flag bits are ignored ({@link hasGymFlag} tests one bit);
+ * - a board tuple may grow: readers use only its first six entries;
+ * - an unknown `src` letter reads as `d`: unconfirmed, no layout or size;
+ * - an unknown `angleState` reads as UNKNOWN, with no angle;
+ * - a `typeIndex` outside `boardTypes`, or a board type the reader does not
+ *   know, skips that board and keeps the gym.
+ *
+ * {@link decodeSnapshotBoard} applies the board rules. So new keys, flag bits,
+ * `src` letters, angle states, board types and trailing tuple entries all stay
+ * in v1. Changing the meaning, type or position of a field that exists, or
+ * removing one, is a v2: a new path served beside v1 until old bundles age out.
  *
  * ```jsonc
  * {
@@ -119,7 +134,8 @@ export const AngleState = {
 export type AngleStateCode = (typeof AngleState)[keyof typeof AngleState];
 
 /**
- * One board: `[typeIndex, layoutId, sizeId, src, angleState, angle]`, always six entries.
+ * One board: `[typeIndex, layoutId, sizeId, src, angleState, angle]`. Today's encoder
+ * writes six entries; a later v1 encoder may append more, which readers skip.
  *
  * - `layoutId` / `sizeId` are real only for a confirmed setup (`src` k, a, o); otherwise 0.
  * - `angleState` / `angle` are real only for `src = 'a'`; otherwise 0. `angle` is the fixed
@@ -133,6 +149,7 @@ export type GymSnapshotBoard = readonly [
   src: BoardSetupSourceCode,
   angleState: AngleStateCode,
   angle: number,
+  ...later: unknown[],
 ];
 
 export function hasGymFlag(flags: number, flag: GymSnapshotFlagBit): boolean {
@@ -167,4 +184,66 @@ export function isGymSnapshotV1(value: unknown): value is GymSnapshotV1 {
     Array.isArray(envelope.boardTypes) &&
     Array.isArray(envelope.gyms)
   );
+}
+
+/** An unknown `src` letter reads as `d`: unconfirmed, so no layout or size is shown. */
+export function readSetupSource(value: unknown): BoardSetupSourceCode {
+  return isBoardSetupSourceCode(value) ? value : 'd';
+}
+
+/** An unknown angle state reads as UNKNOWN. */
+export function readAngleState(value: unknown): AngleStateCode {
+  return isAngleStateCode(value) ? value : AngleState.UNKNOWN;
+}
+
+/** One board as a reader may use it, after the v1 tolerance rules. */
+export interface DecodedSnapshotBoard {
+  /** A board type the reader knows (`BoardName`). */
+  boardType: string;
+  /** 0 unless the setup is confirmed (`src` k, a or o). */
+  layoutId: number;
+  /** 0 unless the setup is confirmed. */
+  sizeId: number;
+  src: BoardSetupSourceCode;
+  /** UNKNOWN unless an Aurora crawl (`src` a) read it. */
+  angleState: AngleStateCode;
+  /** The fixed angle; 0 unless `angleState` is FIXED. */
+  angle: number;
+}
+
+const wholeNumberOrZero = (value: unknown): number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+
+/**
+ * Reads one board entry under the v1 tolerance rules (file header). Returns
+ * null for a board the reader must skip: not a tuple of at least six entries,
+ * a `typeIndex` outside `boardTypes`, or a board type `isKnownBoardType`
+ * rejects. The gym itself stays. Never shows more than the source can know:
+ * layout and size only for a confirmed setup, an angle only for a crawled,
+ * fixed board.
+ */
+export function decodeSnapshotBoard(
+  entry: unknown,
+  boardTypes: readonly unknown[],
+  isKnownBoardType: (boardType: string) => boolean,
+): DecodedSnapshotBoard | null {
+  if (!Array.isArray(entry) || entry.length < 6) {
+    return null;
+  }
+  const [typeIndex, layoutId, sizeId, rawSrc, rawAngleState, angle] = entry as unknown[];
+  const boardType = typeof typeIndex === 'number' && Number.isInteger(typeIndex) ? boardTypes[typeIndex] : undefined;
+  if (typeof boardType !== 'string' || !isKnownBoardType(boardType)) {
+    return null;
+  }
+  const src = readSetupSource(rawSrc);
+  const confirmed = isConfirmedSetup(src);
+  const angleState = src === 'a' ? readAngleState(rawAngleState) : AngleState.UNKNOWN;
+  return {
+    boardType,
+    layoutId: confirmed ? wholeNumberOrZero(layoutId) : 0,
+    sizeId: confirmed ? wholeNumberOrZero(sizeId) : 0,
+    src,
+    angleState,
+    angle: angleState === AngleState.FIXED ? wholeNumberOrZero(angle) : 0,
+  };
 }
