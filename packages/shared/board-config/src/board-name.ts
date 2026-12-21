@@ -74,3 +74,9 @@ export function formatBoardDisplayName(boardType: string): string {
   }
   return boardType.charAt(0).toUpperCase() + boardType.slice(1);
 }
+
+/** Name the other app only on boards that support connected logbook sync. */
+export function logbookSyncBoardName(boardType: string | null | undefined): string | null {
+  const board = toAuroraBoardName(boardType);
+  return board && formatBoardDisplayName(board);
+}

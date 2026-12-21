@@ -674,7 +674,7 @@ class ClimbOverlayGPUView(context: Context, appContext: AppContext) :
         fun foregroundChanged(foreground: Boolean) {
             OverlayRenderer.foreground = foreground
             if (!foreground) OverlayRenderer.background()
-            views.toList().forEach {
+            OverlayLifecycle.snapshotViews(views).forEach {
                 it.refreshMotionPolicy()
                 it.applyProps()
             }

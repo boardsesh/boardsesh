@@ -210,7 +210,7 @@
       "unlink": "取消关联",
       "unlinkConfirm": {
         "title": "移除账户关联",
-        "description": "确定取消关联你的 {{boardName}} 账户吗？",
+        "description": "要取消关联你的 {{boardName}} 账户吗？重新关联后，你在 Boardsesh 中删除的攀爬记录和线路清单可能会再次出现。",
         "ok": "确认取消关联"
       },
       "syncNow": "立即同步"

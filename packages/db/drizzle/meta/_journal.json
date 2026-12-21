@@ -2644,8 +2644,15 @@
     {
       "idx": 377,
       "version": "7",
-      "when": 1797828756914,
-      "tag": "0377_gym_comps",
+      "when": 1797824387404,
+      "tag": "0377_user_deleted_upstream_ticks",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797832330872,
+      "tag": "0378_gym_comps",
       "breakpoints": true
     }
   ]

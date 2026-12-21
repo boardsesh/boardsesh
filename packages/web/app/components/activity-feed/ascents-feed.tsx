@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { useLogbookDeleteMessage } from '@/app/hooks/use-logbook-delete-message';
 import { useTranslation } from 'react-i18next';
 import MuiCard from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -125,6 +126,7 @@ const TickItemRow: React.FC<{
   isDeleting: boolean;
 }> = ({ item, onDelete, isDeleting }) => {
   const { t } = useTranslation('common');
+  const deleteMessage = useLogbookDeleteMessage(item.boardType, t('ascents.deleteDescription'));
   const timeAgo = formatTickRelativeTime(item.climbedAt);
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
@@ -143,7 +145,7 @@ const TickItemRow: React.FC<{
       </MuiTypography>
       <ConfirmPopover
         title={t('ascents.deleteTitle')}
-        description={t('ascents.deleteDescription')}
+        description={deleteMessage}
         onConfirm={() => onDelete(item.uuid)}
         okText={t('actions.delete')}
         cancelText={t('actions.cancel')}
