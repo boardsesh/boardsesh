@@ -1,9 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import i18next, { type TFunction } from 'i18next';
 import type { CompLeadUpStage } from '../../../lib/comps/comp-lead-up';
 import { compLeadUpCompactLines, compLeadUpLabel, formatCompTime, formatCompWeekday } from '../comp-climber-text';
+import { COMPS_LOCALES as LOCALES, compsT as tFor } from './comps-catalog-t';
 
 // The capsule's words in every locale (epic #8916, slice 7), against the
 // widths they were measured at in SF Pro (docs/product/gym-comps.md, "The
@@ -13,30 +11,10 @@ import { compLeadUpCompactLines, compLeadUpLabel, formatCompTime, formatCompWeek
 // leaves; "Comp today" (10) is 72 pt and "Sat 12:30 AM" (12) 70 pt, inside the
 // 76 pt a 96-point compact slot leaves.
 
-const LOCALES_DIR = fileURLToPath(new URL('../../../../../shared/i18n/locales', import.meta.url));
-const LOCALES = readdirSync(LOCALES_DIR).filter((entry) => !entry.startsWith('.'));
 const FULL_LINE_UNITS = 20;
 const COMPACT_TITLE_UNITS = 10;
 const COMPACT_WHEN_UNITS = 12;
 const STAGES: CompLeadUpStage[] = ['week', 'today', 'live'];
-
-const instance = i18next.createInstance();
-void instance.init({
-  resources: Object.fromEntries(
-    LOCALES.map((locale) => [
-      locale,
-      { comps: JSON.parse(readFileSync(`${LOCALES_DIR}/${locale}/comps.json`, 'utf8')) as object },
-    ]),
-  ),
-  ns: ['comps'],
-  defaultNS: 'comps',
-  interpolation: { escapeValue: false },
-  initAsync: false,
-});
-
-function tFor(locale: string): TFunction<'comps'> {
-  return instance.getFixedT(locale, 'comps') as unknown as TFunction<'comps'>;
-}
 
 /** Every character in these catalogs is one UTF-16 unit; a CJK one counts twice. */
 function units(text: string): number {

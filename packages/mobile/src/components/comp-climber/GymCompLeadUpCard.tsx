@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { CompSummary } from '@boardsesh/graphql/operations/comps';
 import type { CompLeadUp } from '../../lib/comps/comp-lead-up';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Card } from '../Card';
@@ -31,7 +32,8 @@ export const GymCompLeadUpCard = memo(function GymCompLeadUpCard({
 }: GymCompLeadUpCardProps) {
   const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const label = compLeadUpLabel(leadUp, t, i18n.language);
+  const timeZone = useCompTimeZone();
+  const label = compLeadUpLabel(leadUp, t, i18n.language, timeZone);
   const primary = useMemo(
     () => ({ title: t('climber.join.action'), onPress: () => onJoin(comp), testID: `gym-comp-join-${comp.uuid}` }),
     [t, onJoin, comp],

@@ -50,7 +50,7 @@ export const CompWatchView = memo(function CompWatchView({ model, board, you }: 
         case 'division':
           return <CompDivisionHeading name={item.name} stillIn={item.stillIn} joinsAtClimb={item.joinsAtClimb} />;
         case 'row':
-          return <CompStandingRow row={item.row} showLives={item.showLives} />;
+          return <CompStandingRow row={item.row} showLives={item.showLives} showPlace={item.showPlace} />;
         case 'podium':
           return <CompPodium categoryName={item.categoryName} division={item.division} />;
         case 'schedule':

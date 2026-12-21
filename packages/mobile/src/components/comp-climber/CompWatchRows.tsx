@@ -2,12 +2,14 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { CompViewerCategory, CompViewerDivision, CompViewerRow } from '../../lib/comps/comp-viewer-types';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { CompCategoryStatusPill } from '../comp-setup/CompStatusPill';
-import { CompLives } from './CompLives';
-import { entrantLabel, formatCompDay, placeA11y, placeLabel, reachedLabel } from './comp-climber-text';
+import { CompLives } from '../comp-setup/CompLives';
+import { entrantLabel, formatCompDay, placeA11y, placeLabel, reachedLabel, reachedParts } from './comp-climber-text';
+import { PODIUM_GAP, PODIUM_PADDING, PODIUM_PLACE_PADDING, PODIUM_RISE } from './comp-podium-metrics';
 
 // The Comp screen's list rows (epic #8916, slice 7). Each is memoised and
 // reads only its own item, so a new snapshot re-renders the rows that changed.
@@ -54,9 +56,12 @@ export const CompDivisionHeading = memo(function CompDivisionHeading({
 export const CompStandingRow = memo(function CompStandingRow({
   row,
   showLives,
+  showPlace,
 }: {
   row: CompViewerRow;
   showLives: boolean;
+  /** The rank column, once anyone in the standings has a place; names start at the gutter until then. */
+  showPlace: boolean;
 }) {
   const { t } = useTranslation('comps');
   const { systemColors, brandColors } = useTheme();
@@ -73,9 +78,16 @@ export const CompStandingRow = memo(function CompStandingRow({
       accessibilityLabel={spoken}
       testID={`comp-standing-${row.entrant.entrantUuid}`}
     >
-      <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.place}>
-        {place ?? ''}
-      </Text>
+      {showPlace ? (
+        <Text
+          variant="subheadline"
+          color={systemColors.secondaryLabel}
+          style={styles.place}
+          testID="comp-standing-place"
+        >
+          {place ?? ''}
+        </Text>
+      ) : null}
       <View style={styles.rowText}>
         <Text
           variant="body"
@@ -94,14 +106,52 @@ export const CompStandingRow = memo(function CompStandingRow({
   );
 });
 
-const PODIUM_HEIGHTS = { first: 96, second: 80, third: 68 } as const;
+type PodiumRank = keyof typeof PODIUM_RISE;
 
-function podiumHeight(row: CompViewerRow, first: CompViewerRow | undefined, second: CompViewerRow | undefined): number {
+function podiumRank(
+  row: CompViewerRow,
+  first: CompViewerRow | undefined,
+  second: CompViewerRow | undefined,
+): PodiumRank {
   if (row === first) {
-    return PODIUM_HEIGHTS.first;
+    return 'first';
   }
-  return row === second ? PODIUM_HEIGHTS.second : PODIUM_HEIGHTS.third;
+  return row === second ? 'second' : 'third';
 }
+
+/** "Reached V6" on a podium place: the words shrink or wrap, the grade never cuts. */
+const PodiumReached = memo(function PodiumReached({ row }: { row: CompViewerRow }) {
+  const { t } = useTranslation('comps');
+  const { systemColors } = useTheme();
+  const parts = reachedParts(row, t);
+  if (!parts) {
+    return null;
+  }
+  const words = (text: string) =>
+    text ? (
+      <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} adjustsFontSizeToFit>
+        {text}
+      </Text>
+    ) : null;
+  return (
+    <View style={styles.reached}>
+      {words(parts.before)}
+      {parts.grade ? (
+        // One line, shrunk only if the place is narrower than the grade itself: never "V…".
+        <Text
+          variant="caption1"
+          color={systemColors.secondaryLabel}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          testID="comp-podium-grade"
+        >
+          {parts.grade}
+        </Text>
+      ) : null}
+      {words(parts.after)}
+    </View>
+  );
+});
 
 /** A division's podium: up to three columns, first place in the middle and tallest. */
 export const CompPodium = memo(function CompPodium({
@@ -127,7 +177,10 @@ export const CompPodium = memo(function CompPodium({
             key={row.entrant.entrantUuid}
             style={[
               styles.podiumColumn,
-              { height: podiumHeight(row, first, second), backgroundColor: systemColors.secondaryBackground },
+              {
+                paddingTop: PODIUM_PLACE_PADDING + PODIUM_RISE[podiumRank(row, first, second)],
+                backgroundColor: systemColors.secondaryBackground,
+              },
             ]}
             accessible
             accessibilityLabel={[placeA11y(row, t), entrantLabel(row.entrant, t), reachedLabel(row, t)]
@@ -138,9 +191,7 @@ export const CompPodium = memo(function CompPodium({
             <Text variant="subheadline" numberOfLines={1} emphasized={row.isViewer}>
               {entrantLabel(row.entrant, t)}
             </Text>
-            <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
-              {reachedLabel(row, t) ?? ''}
-            </Text>
+            <PodiumReached row={row} />
           </View>
         ))}
       </View>
@@ -157,7 +208,8 @@ export const CompScheduleRow = memo(function CompScheduleRow({
 }) {
   const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const when = formatCompDay(category.startAt, i18n.language);
+  const timeZone = useCompTimeZone();
+  const when = formatCompDay(category.startAt, i18n.language, timeZone);
   return (
     <View style={styles.schedule}>
       <View style={styles.rowText}>
@@ -198,16 +250,24 @@ const styles = StyleSheet.create({
   },
   place: { width: 32, textAlign: 'center' },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
-  podiumBlock: { paddingHorizontal: spacing[4], paddingVertical: spacing[2], gap: spacing[2] },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
+  podiumBlock: { paddingHorizontal: PODIUM_PADDING, paddingVertical: spacing[2], gap: spacing[2] },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: PODIUM_GAP },
   podiumColumn: {
     flex: 1,
     minWidth: 0,
     borderRadius: borderRadius.md,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    padding: spacing[2],
+    paddingHorizontal: PODIUM_PLACE_PADDING,
+    paddingBottom: PODIUM_PLACE_PADDING,
     gap: 2,
+  },
+  reached: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    columnGap: spacing[1],
   },
   schedule: {
     flexDirection: 'row',

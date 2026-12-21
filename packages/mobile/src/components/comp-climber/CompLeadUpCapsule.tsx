@@ -3,6 +3,7 @@ import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent
 import { useReducedMotion } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { compLeadUpDismissKey, type CompLeadUp } from '../../lib/comps/comp-lead-up';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { NativeHeaderActionContext } from '../chrome/native-header-action-context';
@@ -62,9 +63,10 @@ export const CompLeadUpCapsule = memo(function CompLeadUpCapsule({ leadUp, onPre
     },
     [dismiss],
   );
-  const label = compLeadUpLabel(leadUp, t, i18n.language);
+  const timeZone = useCompTimeZone();
+  const label = compLeadUpLabel(leadUp, t, i18n.language, timeZone);
   const spoken = `${label}, ${leadUp.name}`;
-  const compactLines = compact.value ? compLeadUpCompactLines(leadUp, t, i18n.language) : null;
+  const compactLines = compact.value ? compLeadUpCompactLines(leadUp, t, i18n.language, timeZone) : null;
   const capsule = (
     <WallCapsuleSwipe swipe={swipe}>
       <HeaderStatusCapsule

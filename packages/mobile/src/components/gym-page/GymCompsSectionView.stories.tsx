@@ -1,7 +1,9 @@
 import { StoryPage } from '../../dev/stories/StoryPage';
 import type { StoryModule } from '../../dev/stories/types';
 import { STORY_GYM_COMPS } from '../../dev/fixtures/comps';
+import { STORY_COMP_TIME_ZONE } from '../../dev/fixtures/comp-live';
 import { compLeadUpOf } from '../../lib/comps/comp-lead-up';
+import { CompTimeZoneContext } from '../../lib/comps/comp-time-zone';
 import { orderGymComps } from '../../lib/comps/comp-summaries';
 import { GymCompsSectionView, type GymCompsSectionViewProps } from './GymCompsSectionView';
 
@@ -10,7 +12,9 @@ const noop = () => {};
 function Section(props: Pick<GymCompsSectionViewProps, 'comps' | 'state' | 'canCreate' | 'leadUp'>) {
   return (
     <StoryPage ground="grouped">
-      <GymCompsSectionView {...props} onOpenComp={noop} onNewComp={noop} onRetry={noop} />
+      <CompTimeZoneContext.Provider value={STORY_COMP_TIME_ZONE}>
+        <GymCompsSectionView {...props} onOpenComp={noop} onNewComp={noop} onRetry={noop} />
+      </CompTimeZoneContext.Provider>
     </StoryPage>
   );
 }

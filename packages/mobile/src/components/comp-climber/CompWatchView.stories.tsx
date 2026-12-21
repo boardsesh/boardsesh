@@ -8,11 +8,13 @@ import {
   STORY_COMP_LAST_LIFE,
   STORY_COMP_LIVE,
   STORY_COMP_UPCOMING,
+  STORY_COMP_TIME_ZONE,
   STORY_MY_ENTRY,
   STORY_SERVER_NOW_MS,
 } from '../../dev/fixtures/comp-live';
 import type { StoryModule } from '../../dev/stories/types';
 import { buildCompViewerModel } from '../../lib/comps/comp-viewer-model';
+import { CompTimeZoneContext } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import type { CompBoard } from '../comp-setup/use-comp-board';
 import type { CompYouActions } from './CompWatchHeader';
@@ -55,9 +57,11 @@ function Screen({ snapshot, entered, youKind }: { snapshot: CompLiveSnapshot; en
     return null;
   }
   return (
-    <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
-      <CompWatchView model={model} board={STORY_COMP_BOARD} you={you} />
-    </View>
+    <CompTimeZoneContext.Provider value={STORY_COMP_TIME_ZONE}>
+      <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
+        <CompWatchView model={model} board={STORY_COMP_BOARD} you={you} />
+      </View>
+    </CompTimeZoneContext.Provider>
   );
 }
 

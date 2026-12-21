@@ -8,12 +8,13 @@ import { ArtRow } from '../ArtRow';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 import { InsetGroupedList } from '../InsetGroupedList';
-import { ShelfSection } from '../ShelfHeader';
+import { SHELF_SECTION_GAP, ShelfSection } from '../ShelfHeader';
 import { TextAction } from '../TextAction';
 import { CompStatusPill } from '../comp-setup/CompStatusPill';
 import { formatCompStart } from '../comp-setup/comp-setup-format';
 import { GymCompLeadUpCard } from '../comp-climber/GymCompLeadUpCard';
 import type { CompLeadUp } from '../../lib/comps/comp-lead-up';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 
 export type GymCompsSectionState = 'loading' | 'ready' | 'error';
 
@@ -92,7 +93,8 @@ const GymCompRow = memo(function GymCompRow({
   const { systemColors } = useTheme();
   const handlePress = useCallback(() => onOpen(comp), [onOpen, comp]);
   const art = useMemo(() => <Icon name="flag" size={22} color={systemColors.secondaryLabel} />, [systemColors]);
-  const when = formatCompStart(comp.startsAt, i18n.language) ?? t('summary.noDate');
+  const timeZone = useCompTimeZone();
+  const when = formatCompStart(comp.startsAt, i18n.language, timeZone) ?? t('summary.noDate');
   const status = useMemo(() => <CompStatusPill status={comp.status} />, [comp.status]);
   return (
     <ArtRow
@@ -110,5 +112,6 @@ const GymCompRow = memo(function GymCompRow({
 });
 
 const styles = StyleSheet.create({
-  gutter: { paddingHorizontal: spacing[4] },
+  // The lead-up card and the list are two cards: the gym page's gap between cards.
+  gutter: { paddingHorizontal: spacing[4], gap: SHELF_SECTION_GAP },
 });

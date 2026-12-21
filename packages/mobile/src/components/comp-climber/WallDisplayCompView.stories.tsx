@@ -5,15 +5,19 @@ import {
   STORY_COMP_BREAK,
   STORY_COMP_FINISHED,
   STORY_COMP_LIVE,
+  STORY_COMP_TIME_ZONE,
   STORY_SERVER_NOW_MS,
 } from '../../dev/fixtures/comp-live';
 import type { StoryModule } from '../../dev/stories/types';
 import { buildCompViewerModel } from '../../lib/comps/comp-viewer-model';
+import { CompTimeZoneContext } from '../../lib/comps/comp-time-zone';
 import type { CompBoard } from '../comp-setup/use-comp-board';
 import { WallDisplayCompView } from './WallDisplayCompView';
 
 // The iPad wall display while its board runs a comp (epic #8916, slice 7),
-// read from across the gym. Open it on an iPad: the layout is full screen.
+// read from across the gym. Open it on an iPad: the layout is full screen. A
+// split as narrow as 320 pt stacks the columns; a phone is not a wall display.
+// Live names Sam on the mat and who is next; the break says so instead.
 
 const STORY_COMP_BOARD: CompBoard = {
   boardName: STORY_BOARD.boardName,
@@ -27,7 +31,11 @@ function Display({ snapshot }: { snapshot: CompLiveSnapshot }) {
     () => buildCompViewerModel({ comp: null, snapshot, myEntries: [], nowMs: STORY_SERVER_NOW_MS }),
     [snapshot],
   );
-  return model ? <WallDisplayCompView model={model} board={STORY_COMP_BOARD} /> : null;
+  return model ? (
+    <CompTimeZoneContext.Provider value={STORY_COMP_TIME_ZONE}>
+      <WallDisplayCompView model={model} board={STORY_COMP_BOARD} />
+    </CompTimeZoneContext.Provider>
+  ) : null;
 }
 
 const stories: StoryModule = {

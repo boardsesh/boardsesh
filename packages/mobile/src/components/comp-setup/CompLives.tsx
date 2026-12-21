@@ -8,23 +8,28 @@ type CompLivesProps = {
   lives: CompLivesValue;
   /** Disc diameter in points. */
   size?: number;
+  testID?: string;
 };
 
 /**
- * Lives as discs: a filled disc per life left, a hollow ring per life lost.
- * Filled against hollow carries it, so it reads without colour. One spoken
- * value ("2 of 3 lives left") instead of a disc each.
+ * A climber's lives on every comp screen (epic #8916): the Comp screen, the
+ * Comp sheet, the wall display and the judge pad. A filled disc per life
+ * left, a ring per life lost, all in the label colour, so the TV and the
+ * judge's phone read the same. Filled against hollow carries it, so it reads
+ * without colour. One spoken value ("2 of 3 lives left") instead of a disc
+ * each.
  */
-export const CompLives = memo(function CompLives({ lives, size = 10 }: CompLivesProps) {
+export const CompLives = memo(function CompLives({ lives, size = 10, testID }: CompLivesProps) {
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const discs = Array.from({ length: lives.total }, (_unused, index) => index < lives.left);
+  const discs = Array.from({ length: Math.max(lives.total, lives.left) }, (_unused, index) => index < lives.left);
   return (
     <View
       style={[styles.row, { gap: Math.round(size / 2.5) }]}
       accessible
       accessibilityRole="text"
       accessibilityLabel={t('climber.livesA11y', { left: lives.left, total: lives.total })}
+      testID={testID}
     >
       {discs.map((filled, index) => (
         <View

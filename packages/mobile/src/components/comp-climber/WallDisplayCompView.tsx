@@ -3,19 +3,19 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { CompViewerDivision, CompViewerModel } from '../../lib/comps/comp-viewer-types';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Text } from '../Text';
 import type { CompBoard } from '../comp-setup/use-comp-board';
-import { CompLives } from './CompLives';
+import { CompLives } from '../comp-setup/CompLives';
 import { CompPodium } from './CompWatchRows';
 import { entrantLabel, formatCompTime, placeLabel } from './comp-climber-text';
+import { WALL_COLUMN_GAP, WALL_PADDING, wallDisplayLayout } from './wall-display-layout';
 
 /** Rows per division column: the iPad is read from 3–5 m and never scrolls. */
 const ROWS_SHOWN = 8;
-/** Board art width over height, the Kilter and Tension portrait frame. */
-const ART_ASPECT = 0.8;
 /** The wall display's Exit and Settings sit in the top leading corner: the band above the content keeps them off the climb. */
 const CONTROLS_BAND = 64;
 
@@ -24,12 +24,24 @@ export type WallDisplayCompViewProps = {
   board: CompBoard | null;
 };
 
-const DivisionColumn = memo(function DivisionColumn({ division }: { division: CompViewerDivision }) {
+type DivisionColumnProps = {
+  division: CompViewerDivision;
+  width: number;
+  /** A climb is live: the climber on the mat is marked. Through a break nobody is. */
+  live: boolean;
+};
+
+const DivisionColumn = memo(function DivisionColumn({ division, width, live }: DivisionColumnProps) {
   const { t } = useTranslation('comps');
   const { systemColors, brandColors } = useTheme();
   const rows = division.rows.slice(0, ROWS_SHOWN);
+  // No rank column until someone has a place, so names start at the edge.
+  const showPlace = rows.some((row) => row.place != null);
   return (
-    <View style={[styles.column, { backgroundColor: systemColors.secondaryBackground }]}>
+    <View
+      style={[styles.column, { width, backgroundColor: systemColors.secondaryBackground }]}
+      testID={`wall-display-division-${division.divisionUuid}`}
+    >
       <Text variant="title3" accessibilityRole="header">
         {division.name}
       </Text>
@@ -40,14 +52,17 @@ const DivisionColumn = memo(function DivisionColumn({ division }: { division: Co
       </Text>
       {rows.map((row) => (
         <View key={row.entrant.entrantUuid} style={styles.columnRow}>
-          <Text variant="headline" color={systemColors.secondaryLabel} style={styles.place}>
-            {placeLabel(row, t) ?? ''}
-          </Text>
+          {showPlace ? (
+            <Text variant="headline" color={systemColors.secondaryLabel} style={styles.place}>
+              {placeLabel(row, t) ?? ''}
+            </Text>
+          ) : null}
           <Text
             variant="title3"
             numberOfLines={1}
             style={styles.flex}
-            color={row.onMat ? brandColors.primary : systemColors.label}
+            color={live && row.onMat ? brandColors.primary : systemColors.label}
+            testID={live && row.onMat ? 'wall-display-on-mat' : undefined}
           >
             {entrantLabel(row.entrant, t)}
           </Text>
@@ -76,11 +91,14 @@ export const WallDisplayCompView = memo(function WallDisplayCompView({ model, bo
   const { systemColors } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const artHeight = Math.round(height * 0.58);
-  const art = { width: Math.round(artHeight * ART_ASPECT), height: artHeight };
   const { climb, upNow, upNext, focus, call } = model;
-  const nextTime = model.nextCategory ? formatCompTime(model.nextCategory.startAt, i18n.language) : null;
   const over = model.stage === 'finished' || model.stage === 'between';
+  // The latest category's podiums once it is over; until then a column per division.
+  const results = over ? model.results[0] : undefined;
+  const podiums = results ? results.divisions.filter((division) => division.podium.length > 0) : [];
+  const { art, columnWidth } = wallDisplayLayout({ width, height }, over ? podiums.length : model.divisions.length);
+  const timeZone = useCompTimeZone();
+  const nextTime = model.nextCategory ? formatCompTime(model.nextCategory.startAt, i18n.language, timeZone) : null;
   return (
     <View
       style={[styles.root, { backgroundColor: systemColors.background, paddingTop: insets.top + CONTROLS_BAND }]}
@@ -148,29 +166,33 @@ export const WallDisplayCompView = memo(function WallDisplayCompView({ model, bo
       </View>
       <View style={styles.columns}>
         {over
-          ? model.results.slice(0, 1).flatMap((result) =>
-              result.divisions
-                .filter((division) => division.podium.length > 0)
-                .map((division) => (
-                  <View key={division.divisionUuid} style={styles.flex}>
-                    <CompPodium categoryName={result.category.name} division={division} />
-                  </View>
-                )),
-            )
-          : model.divisions.map((division) => <DivisionColumn key={division.divisionUuid} division={division} />)}
+          ? podiums.map((division) => (
+              <View key={division.divisionUuid} style={{ width: columnWidth }}>
+                <CompPodium categoryName={results?.category.name ?? ''} division={division} />
+              </View>
+            ))
+          : model.divisions.map((division) => (
+              <DivisionColumn
+                key={division.divisionUuid}
+                division={division}
+                width={columnWidth}
+                live={model.stage === 'live'}
+              />
+            ))}
       </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: spacing[6], gap: spacing[5] },
+  root: { flex: 1, padding: WALL_PADDING, gap: spacing[5] },
   top: { flexDirection: 'row', gap: spacing[6], alignItems: 'flex-start' },
   rail: { flex: 1, minWidth: 0, gap: spacing[3] },
   upNow: { gap: spacing[2], marginTop: spacing[3] },
   call: { borderWidth: 2, borderRadius: borderRadius.lg, padding: spacing[4], marginTop: spacing[3] },
-  columns: { flex: 1, flexDirection: 'row', gap: spacing[4] },
-  column: { flex: 1, minWidth: 0, borderRadius: borderRadius.lg, padding: spacing[4], gap: spacing[2] },
+  // As many columns or podiums to a row as fit; the rest wrap under them.
+  columns: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: WALL_COLUMN_GAP },
+  column: { borderRadius: borderRadius.lg, padding: spacing[4], gap: spacing[2] },
   columnRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   place: { width: 40 },
   flex: { flex: 1, minWidth: 0 },

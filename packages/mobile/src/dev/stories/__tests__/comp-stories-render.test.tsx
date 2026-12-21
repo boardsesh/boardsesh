@@ -111,7 +111,7 @@ vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnail: (
 vi.mock('../../../components/StatusPill', () => ({ StatusPill: () => null }));
 vi.mock('../../../components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../../../components/TextAction', () => ({ TextAction: () => null }));
-vi.mock('../../../components/ShelfHeader', () => ({ ShelfSection: passthrough }));
+vi.mock('../../../components/ShelfHeader', () => ({ SHELF_SECTION_GAP: 28, ShelfSection: passthrough }));
 // The console's rows and the lighting card's switch (slice 6).
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
 vi.mock('../../../components/InsetGroupedActionRow', () => ({ InsetGroupedActionRow: () => null }));

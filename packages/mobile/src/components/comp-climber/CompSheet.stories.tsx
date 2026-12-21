@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { CompLiveSnapshot } from '@boardsesh/graphql/operations';
-import { STORY_COMP_LIVE, STORY_SERVER_NOW_MS } from '../../dev/fixtures/comp-live';
+import { STORY_COMP_LIVE, STORY_COMP_TIME_ZONE, STORY_SERVER_NOW_MS } from '../../dev/fixtures/comp-live';
 import type { StoryModule } from '../../dev/stories/types';
 import { buildCompViewerModel } from '../../lib/comps/comp-viewer-model';
+import { CompTimeZoneContext } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { CompSheet } from './CompSheet';
 
@@ -22,9 +23,11 @@ function Sheet({ snapshot }: { snapshot: CompLiveSnapshot | null }) {
     [snapshot],
   );
   return (
-    <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
-      <CompSheet visible onClose={noop} model={model} onWatch={model ? noop : undefined} />
-    </View>
+    <CompTimeZoneContext.Provider value={STORY_COMP_TIME_ZONE}>
+      <View style={[styles.fill, { backgroundColor: systemColors.background }]}>
+        <CompSheet visible onClose={noop} model={model} onWatch={model ? noop : undefined} />
+      </View>
+    </CompTimeZoneContext.Provider>
   );
 }
 

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { CompViewerModel } from '../../lib/comps/comp-viewer-types';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Card } from '../Card';
@@ -9,7 +10,7 @@ import { CardActionRow, type CardAction } from '../CardActionRow';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Text } from '../Text';
 import type { CompBoard } from '../comp-setup/use-comp-board';
-import { CompLives } from './CompLives';
+import { CompLives } from '../comp-setup/CompLives';
 import { entrantLabel, formatCompDay, formatCompTime, youLine } from './comp-climber-text';
 
 /** Module-level so the thumbnail's memo can bail. */
@@ -38,11 +39,12 @@ function StageLine({ model }: { model: CompViewerModel }) {
   const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
   const next = model.nextCategory;
-  const nextTime = next ? formatCompTime(next.startAt, i18n.language) : null;
+  const timeZone = useCompTimeZone();
+  const nextTime = next ? formatCompTime(next.startAt, i18n.language, timeZone) : null;
   const lines: string[] = [];
   switch (model.stage) {
     case 'upcoming': {
-      const when = formatCompDay(model.focus?.startAt ?? model.startsAt, i18n.language);
+      const when = formatCompDay(model.focus?.startAt ?? model.startsAt, i18n.language, timeZone);
       lines.push(when ? t('climber.screen.upcoming', { when }) : t('climber.screen.noDate'));
       break;
     }

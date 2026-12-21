@@ -60,7 +60,7 @@ Slice 6 adds the console, the judge pad and the lighting follower (`packages/mob
 
 ### Judge pad
 
-- Shows one category: the one running, unless the pad was opened for a category; with none running, the next to start. On it: the live climb, who is up with their lives as discs (filled for lives left, hollow for lives lost, "Last life" on the last one), the next two, and this phone's taps, newest first.
+- Shows one category: the one running, unless the pad was opened for a category; with none running, the next to start. On it: the live climb, who is up with their lives as discs (`CompLives`, the same discs the Comp screen and the wall display draw: filled for lives left, a ring for lives lost, both in the label colour; "Last life" on the last one), the next two, and this phone's taps, newest first.
 - Close leads the top bar. A host also gets Next climb, trailing. It is held while this phone has taps waiting, because the server would refuse them once the climb moves on. Swipe-back is off, so a thumb at the screen edge never leaves the pad.
 - Fell and Sent sit in a `BottomActionBar`, allowlisted in `no-bottom-footers.test.ts`: a judge taps them for every go while watching the wall. Withdraw is in the up-now climber's ⋯ menu and asks first. Judges log every go; climbers never touch a phone.
 - After each tap, Undo shows for 5 seconds. It voids that tap only while the tap is still `lastUndoableEventId`; once a later tap, on this phone or another, moves past it, the Undo goes. Each counted or waiting go in the history has its own Undo while the category is live, paused or finished, the statuses the server takes a void in. A waiting tap the fold already refuses shows no Undo. An Undo is never offered on an Undo.
@@ -143,9 +143,9 @@ The gym page shows the same comp as a card above its Comps list, with "I'm in" a
 A pushed route, `/gyms/comps/watch?compUuid=…&boardUuid=…` (also in the board picker's stack). It reads the public `comp`, the board's `boardComp` snapshot when that board is running this comp, and the climber's own `myCompEntries`.
 
 - The category and its angle, the climb on the wall as board art with its words beside it (nothing drawn over it), who is on the mat with their lives and attempt, and the next two.
-- Standings per division, lives as discs (filled for left, hollow for lost, one spoken value), and "joins at climb N" for a division that starts higher up.
-- Podiums for every division once a category is over, then the schedule.
-- The climber's own card: their place in the rotation ("2 climbers go before you"), their lives, out with the climb and grade they reached, or their place. After their category ends it says "Your comp climbs are in your logbook" with a link to their logbook.
+- Standings per division, lives as discs (filled for left, a ring for lost, one spoken value), and "joins at climb N" for a division that starts higher up. The rank column appears once anyone has a place; before the start the names sit at the gutter.
+- Podiums for every division once a category is over, then the schedule. A place's "Reached V5" keeps the grade whole: the words shrink or wrap, and the grade wraps to its own line before it is ever cut (`reachedParts`).
+- The climber's own card: their place in the rotation ("2 climbers go before you"), their lives, out with the climb and grade they reached, or their place, said as the locale says it: "You placed 3rd in Open", "Tu es 1er en Open", "Platz 3" in German (i18next ordinal plurals, `climber.you.place_ordinal_*`). After their category ends it says "Your comp climbs are in your logbook" with a link to their logbook.
 - Names exactly as the server sends them. A climber who did not agree to show their name reads as "Climber 3", their running order.
 
 Results come from the board's snapshot, which the server sends for 12 hours after a comp ends. After that the screen shows the comp without places, and says so.
@@ -168,7 +168,11 @@ com.boardsesh.app://comps/claim?token=<claim code>&comp=<comp uuid>
 
 ### The iPad wall display
 
-While its board's snapshot is `live`, `break`, `between_categories` or `finished`, the wall display swaps its usual screen for a full-screen comp view (`WallDisplayCompGate`): the climb with nothing over it, who is up with their lives, the next two, a column per division (8 rows each, read from 3 to 5 m), and podiums once a category is over. It stays clear of the display's Exit and Settings in the top corner.
+While its board's snapshot is `live`, `break`, `between_categories` or `finished`, the wall display swaps its usual screen for a full-screen comp view (`WallDisplayCompGate`): the climb with nothing over it, who is up with their lives, the next two, a column per division (8 rows each, read from 3 to 5 m), and podiums once a category is over. It stays clear of the display's Exit and Settings in the top corner. In a break the rail says so instead of who is up, and nobody in the columns is marked as on the mat.
+
+Sizes come from the window (`wallDisplayLayout`): the climb takes 58% of the height but never more than half the width, so the rail stays on screen; columns and podiums are at least 264 points wide and wrap under each other when they don't fit side by side. At the narrowest iPad split (320 points) the two podiums stack and each place keeps 58 points, room for "V5+" on its own line up to the 22-point Dynamic Type size.
+
+The comp stories show times in UTC (`CompTimeZoneContext`, `STORY_COMP_TIME_ZONE`), so a shot reads "Sat 6 PM" on any machine; the app itself always uses the phone's zone.
 
 The web kiosk builds the same screens with `buildCompScreenModel` (slice 4, #8926). Until that is in this branch's base, the iPad view reads the climber model instead; a `SEAM(slice 4, #8926)` comment in `WallDisplayCompView.tsx` marks where to switch.
 

@@ -20,7 +20,14 @@ export type CompWatchItem =
       stillIn: number | null;
       joinsAtClimb: number | null;
     }
-  | { type: 'row'; key: string; row: CompViewerRow; showLives: boolean }
+  | {
+      type: 'row';
+      key: string;
+      row: CompViewerRow;
+      showLives: boolean;
+      /** False until someone in the standings has a place: no empty rank column. */
+      showPlace: boolean;
+    }
   | { type: 'podium'; key: string; categoryName: string; division: CompViewerDivision }
   | { type: 'schedule'; key: string; category: CompViewerCategory; isFocus: boolean }
   | { type: 'note'; key: string; note: 'nobodyYet' | 'noResults' };
@@ -36,6 +43,7 @@ function standingsItems(model: CompViewerModel): CompWatchItem[] {
     items.push({ type: 'note', key: 'note:nobodyYet', note: 'nobodyYet' });
     return items;
   }
+  const showPlace = model.divisions.some((division) => division.rows.some((row) => row.place != null));
   for (const division of model.divisions) {
     items.push({
       type: 'division',
@@ -45,7 +53,7 @@ function standingsItems(model: CompViewerModel): CompWatchItem[] {
       joinsAtClimb: division.joinsAtClimb,
     });
     for (const row of division.rows) {
-      items.push({ type: 'row', key: `row:${row.entrant.entrantUuid}`, row, showLives: climbing });
+      items.push({ type: 'row', key: `row:${row.entrant.entrantUuid}`, row, showLives: climbing, showPlace });
     }
   }
   return items;

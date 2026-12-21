@@ -31,6 +31,7 @@ describe('buildCompWatchItems', () => {
     const rows = items.filter((item) => item.type === 'row');
     expect(rows).toHaveLength(5);
     expect(rows.every((item) => item.showLives)).toBe(true);
+    expect(rows.every((item) => item.showPlace)).toBe(true);
     expect(types(items)).not.toContain('podium');
   });
 
@@ -53,6 +54,8 @@ describe('buildCompWatchItems', () => {
     const rows = items.filter((item) => item.type === 'row');
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((item) => !item.showLives)).toBe(true);
+    // Nobody has a place yet, so no row keeps an empty rank column.
+    expect(rows.every((item) => item.row.place === null && !item.showPlace)).toBe(true);
     expect(items.filter((item) => item.type === 'division').every((item) => item.stillIn === null)).toBe(true);
     expect(items.find((item) => item.type === 'heading' && item.heading === 'schedule')).toBeDefined();
     expect(items.find((item) => item.type === 'schedule')).toMatchObject({ isFocus: true });

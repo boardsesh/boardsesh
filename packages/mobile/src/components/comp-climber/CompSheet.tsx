@@ -2,13 +2,14 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { CompViewerModel } from '../../lib/comps/comp-viewer-types';
+import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { MEDIUM_SNAP_POINTS } from '../sheet-snap-points';
-import { CompLives } from './CompLives';
+import { CompLives } from '../comp-setup/CompLives';
 import { entrantLabel, formatCompTime } from './comp-climber-text';
 
 export type CompSheetProps = {
@@ -29,7 +30,8 @@ export type CompSheetProps = {
 export const CompSheet = memo(function CompSheet({ visible, onClose, model, onWatch }: CompSheetProps) {
   const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const nextTime = model?.nextCategory ? formatCompTime(model.nextCategory.startAt, i18n.language) : null;
+  const timeZone = useCompTimeZone();
+  const nextTime = model?.nextCategory ? formatCompTime(model.nextCategory.startAt, i18n.language, timeZone) : null;
   return (
     <ModalSheet
       visible={visible}

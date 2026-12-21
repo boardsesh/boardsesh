@@ -11,9 +11,10 @@ const START_OPTIONS: Intl.DateTimeFormatOptions = {
 /**
  * A comp or category start in the phone's time zone ("Sat 16 Jan, 19:00"), or
  * null when there is none. The API has no gym time zone yet, so setup screens
- * say which zone they show (`deviceTimeZone`).
+ * say which zone they show (`deviceTimeZone`). `timeZone` pins another zone
+ * (the comp stories, through `useCompTimeZone`).
  */
-export function formatCompStart(iso: string | null | undefined, locale: string): string | null {
+export function formatCompStart(iso: string | null | undefined, locale: string, timeZone?: string): string | null {
   if (!iso) {
     return null;
   }
@@ -21,7 +22,7 @@ export function formatCompStart(iso: string | null | undefined, locale: string):
   if (Number.isNaN(parsed.getTime())) {
     return null;
   }
-  return getCachedDateTimeFormat(locale, START_OPTIONS).format(parsed);
+  return getCachedDateTimeFormat(locale, timeZone ? { ...START_OPTIONS, timeZone } : START_OPTIONS).format(parsed);
 }
 
 /** The phone's IANA zone ("Europe/Amsterdam"), or null when the runtime doesn't say. */

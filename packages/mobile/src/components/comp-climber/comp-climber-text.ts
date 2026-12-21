@@ -24,58 +24,80 @@ function parse(iso: string | null | undefined): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** `options` in `timeZone`; undefined keeps the phone's own zone. */
+function inZone(options: Intl.DateTimeFormatOptions, timeZone: string | undefined): Intl.DateTimeFormatOptions {
+  return timeZone ? { ...options, timeZone } : options;
+}
+
+function minutesIn(date: Date, timeZone: string | undefined): number {
+  return timeZone
+    ? Number(getCachedDateTimeFormat('en-US', { minute: 'numeric', timeZone }).format(date))
+    : date.getMinutes();
+}
+
 /**
  * Minutes when the start isn't on the hour, and where the locale's hour alone
  * is a bare number: Spanish and Italian print 6 pm as "18", which reads as a
  * count, so they get "18:00". "6 PM", "18 Uhr" and "18 h" stay as they are.
  */
-function wantsMinutes(date: Date, locale: string): boolean {
-  return date.getMinutes() !== 0 || BARE_NUMBER.test(getCachedDateTimeFormat(locale, TIME).format(date).trim());
+function wantsMinutes(date: Date, locale: string, timeZone: string | undefined): boolean {
+  return (
+    minutesIn(date, timeZone) !== 0 ||
+    BARE_NUMBER.test(getCachedDateTimeFormat(locale, inZone(TIME, timeZone)).format(date).trim())
+  );
 }
 
-/** "Sat 12 Dec, 6 pm": minutes as {@link formatCompTime} has them. Phone's time zone. */
-export function formatCompDay(iso: string | null | undefined, locale: string): string | null {
+function format(
+  iso: string | null | undefined,
+  locale: string,
+  timeZone: string | undefined,
+  [onTheHour, withMinutes]: readonly [Intl.DateTimeFormatOptions, Intl.DateTimeFormatOptions],
+): string | null {
   const date = parse(iso);
   if (!date) {
     return null;
   }
-  const options = wantsMinutes(date, locale) ? DAY_AND_TIME_WITH_MINUTES : DAY_AND_TIME;
-  return getCachedDateTimeFormat(locale, options).format(date);
+  const options = wantsMinutes(date, locale, timeZone) ? withMinutes : onTheHour;
+  return getCachedDateTimeFormat(locale, inZone(options, timeZone)).format(date);
+}
+
+/**
+ * "Sat 12 Dec, 6 pm": minutes as {@link formatCompTime} has them. The phone's
+ * time zone unless `timeZone` names one (see `useCompTimeZone`).
+ */
+export function formatCompDay(iso: string | null | undefined, locale: string, timeZone?: string): string | null {
+  return format(iso, locale, timeZone, [DAY_AND_TIME, DAY_AND_TIME_WITH_MINUTES]);
 }
 
 /** "6 PM", "6:30 PM", "18 Uhr" or "18:00". */
-export function formatCompTime(iso: string | null | undefined, locale: string): string | null {
-  const date = parse(iso);
-  if (!date) {
-    return null;
-  }
-  return getCachedDateTimeFormat(locale, wantsMinutes(date, locale) ? TIME_WITH_MINUTES : TIME).format(date);
+export function formatCompTime(iso: string | null | undefined, locale: string, timeZone?: string): string | null {
+  return format(iso, locale, timeZone, [TIME, TIME_WITH_MINUTES]);
 }
 
 /**
  * "Sat 6 PM": the capsule's day and time. The lead-up shows a week stage only
  * for a start 1 to 6 days ahead, so the weekday alone names the day.
  */
-export function formatCompWeekday(iso: string | null | undefined, locale: string): string | null {
-  const date = parse(iso);
-  if (!date) {
-    return null;
-  }
-  const options = wantsMinutes(date, locale) ? WEEKDAY_AND_TIME_WITH_MINUTES : WEEKDAY_AND_TIME;
-  return getCachedDateTimeFormat(locale, options).format(date);
+export function formatCompWeekday(iso: string | null | undefined, locale: string, timeZone?: string): string | null {
+  return format(iso, locale, timeZone, [WEEKDAY_AND_TIME, WEEKDAY_AND_TIME_WITH_MINUTES]);
 }
 
 /** The capsule's line: "Comp Sat 6 PM", "Comp today 6 PM" or "Comp on now". */
-export function compLeadUpLabel(leadUp: Pick<CompLeadUp, 'stage' | 'startsAt'>, t: CompsT, locale: string): string {
+export function compLeadUpLabel(
+  leadUp: Pick<CompLeadUp, 'stage' | 'startsAt'>,
+  t: CompsT,
+  locale: string,
+  timeZone?: string,
+): string {
   switch (leadUp.stage) {
     case 'live':
       return t('climber.capsule.live');
     case 'today': {
-      const time = formatCompTime(leadUp.startsAt, locale);
+      const time = formatCompTime(leadUp.startsAt, locale, timeZone);
       return time ? t('climber.capsule.today', { time }) : t('climber.capsule.live');
     }
     case 'week':
-      return t('climber.capsule.week', { when: formatCompWeekday(leadUp.startsAt, locale) ?? '' });
+      return t('climber.capsule.week', { when: formatCompWeekday(leadUp.startsAt, locale, timeZone) ?? '' });
   }
 }
 
@@ -88,13 +110,14 @@ export function compLeadUpCompactLines(
   leadUp: Pick<CompLeadUp, 'stage' | 'startsAt'>,
   t: CompsT,
   locale: string,
+  timeZone?: string,
 ): { title: string; when: string } {
   const live = () => ({ title: t('climber.capsule.compact.live.title'), when: t('climber.capsule.compact.live.when') });
   switch (leadUp.stage) {
     case 'live':
       return live();
     case 'today': {
-      const time = formatCompTime(leadUp.startsAt, locale);
+      const time = formatCompTime(leadUp.startsAt, locale, timeZone);
       if (!time) {
         return live();
       }
@@ -106,7 +129,9 @@ export function compLeadUpCompactLines(
     case 'week':
       return {
         title: t('climber.capsule.compact.week.title'),
-        when: t('climber.capsule.compact.week.when', { when: formatCompWeekday(leadUp.startsAt, locale) ?? '' }),
+        when: t('climber.capsule.compact.week.when', {
+          when: formatCompWeekday(leadUp.startsAt, locale, timeZone) ?? '',
+        }),
       };
   }
 }
@@ -132,12 +157,51 @@ export function placeA11y(row: Pick<CompViewerRow, 'place' | 'sharedPlace'>, t: 
     : t('climber.placeA11y', { place: row.place });
 }
 
+/**
+ * A place as the locale says it in a sentence: "3rd" in English, "3e" in
+ * French, a bare "3" where the sentence already reads "Platz 3". The plural
+ * rules pick the form (i18next's ordinal plurals, CLDR's ordinal categories),
+ * so "21st" and "11th" come out right; Italian's "many" has a form too.
+ */
+export function ordinalPlace(place: number, t: CompsT): string {
+  // The orphan check counts `_one`/`_other` plurals but not ordinal ones:
+  // i18n-keep comps.climber.you.place_ordinal_one
+  // i18n-keep comps.climber.you.place_ordinal_two
+  // i18n-keep comps.climber.you.place_ordinal_few
+  // i18n-keep comps.climber.you.place_ordinal_many
+  // i18n-keep comps.climber.you.place_ordinal_other
+  return t('climber.you.place', { count: place, ordinal: true });
+}
+
 /** "Reached V6", else "Reached climb 4", else nothing. */
 export function reachedLabel(row: Pick<CompViewerRow, 'climbReached' | 'gradeReached'>, t: CompsT): string | null {
   if (row.gradeReached) {
     return t('climber.screen.reached', { grade: row.gradeReached });
   }
   return row.climbReached != null ? t('climber.screen.reachedClimb', { position: row.climbReached }) : null;
+}
+
+/** Stands in for the grade while the sentence is split around it. */
+const GRADE_SLOT = '\uE000';
+
+export type ReachedParts = { before: string; grade: string | null; after: string };
+
+/**
+ * "Reached V6" in pieces, for a podium place too narrow for the line: the
+ * words wrap or shrink, and the grade, on a line of its own if need be, is
+ * never cut. Each locale puts the grade where its sentence has it. "Reached
+ * climb 4" has no grade and comes whole in `before`.
+ */
+export function reachedParts(
+  row: Pick<CompViewerRow, 'climbReached' | 'gradeReached'>,
+  t: CompsT,
+): ReachedParts | null {
+  if (row.gradeReached) {
+    const [before = '', after = ''] = t('climber.screen.reached', { grade: GRADE_SLOT }).split(GRADE_SLOT);
+    return { before: before.trim(), grade: row.gradeReached, after: after.trim() };
+  }
+  const whole = reachedLabel(row, t);
+  return whole ? { before: whole, grade: null, after: '' } : null;
 }
 
 /** The "You" card's sentence. */
@@ -165,7 +229,7 @@ export function youLine(you: CompViewerYouBlock, t: CompsT): string {
         return t('climber.you.doneNoPlace', { category: you.categoryName });
       }
       return t(status.sharedPlace ? 'climber.you.doneShared' : 'climber.you.done', {
-        place: status.place,
+        place: ordinalPlace(status.place, t),
         division: status.divisionName,
       });
     case 'no_show':

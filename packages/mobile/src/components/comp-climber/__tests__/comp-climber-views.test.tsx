@@ -44,8 +44,10 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: new Proxy({}, { get: () => '#888' }) }),
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children, accessibilityRole }: Labelled) => createElement('span', { role: accessibilityRole }, children),
+  Text: ({ children, accessibilityRole, testID }: Labelled) =>
+    createElement('span', { role: accessibilityRole, 'data-testid': testID }, children),
 }));
+vi.mock('../../comp-setup/CompStatusPill', () => ({ CompCategoryStatusPill: () => null }));
 vi.mock('../../Card', () => ({ Card: ({ children }: Children) => createElement('section', null, children) }));
 type CardAction = { title: string; onPress: () => void };
 vi.mock('../../CardActionRow', () => ({
@@ -88,6 +90,7 @@ vi.mock('../../SheetTopBar', () => ({
 
 import { CompSheet } from '../CompSheet';
 import { CompWatchHeader } from '../CompWatchHeader';
+import { CompStandingRow } from '../CompWatchRows';
 
 const BOARD = { boardName: 'kilter' as const, layoutId: 1, sizeId: 10, setIds: '1,20' };
 
@@ -194,5 +197,16 @@ describe('CompWatchHeader', () => {
   it('draws no card for a spectator with nothing to do', () => {
     render(<CompWatchHeader model={model(STORY_COMP_LIVE)} board={BOARD} you={{}} />);
     expect(screen.queryByTestId('comp-watch-you')).toBeNull();
+  });
+});
+
+describe('CompStandingRow', () => {
+  it('starts the name at the gutter until someone has a place, then keeps a rank column', () => {
+    const [row] = model(STORY_COMP_UPCOMING).divisions[0].rows;
+    const { rerender } = render(<CompStandingRow row={row} showLives={false} showPlace={false} />);
+    expect(screen.queryByTestId('comp-standing-place')).toBeNull();
+    const [ranked] = model(STORY_COMP_LIVE).divisions[0].rows;
+    rerender(<CompStandingRow row={ranked} showLives showPlace />);
+    expect(screen.getByTestId('comp-standing-place').textContent).toBe('climber.place {"place":1}');
   });
 });

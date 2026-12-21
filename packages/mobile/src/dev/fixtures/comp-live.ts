@@ -5,7 +5,13 @@ import type {
   CompLiveSnapshot,
   MyCompEntry,
 } from '@boardsesh/graphql/operations';
-import { STORY_COMP_CATEGORY, STORY_COMP_ENTRANTS, STORY_COMP_GYM_UUID, STORY_COMP_SETUP } from './comps';
+import {
+  STORY_COMP_CATEGORY,
+  STORY_COMP_ENTRANTS,
+  STORY_COMP_GYM_UUID,
+  STORY_COMP_SETUP,
+  STORY_COMP_STARTS_AT,
+} from './comps';
 
 // What a climber or spectator sees of the story comp (epic #8916, slice 7):
 // the public comp and the public live snapshot at the moments the stories
@@ -13,6 +19,11 @@ import { STORY_COMP_CATEGORY, STORY_COMP_ENTRANTS, STORY_COMP_GYM_UUID, STORY_CO
 
 export const STORY_SERVER_NOW = '2027-01-16T19:05:00.000Z';
 export const STORY_SERVER_NOW_MS = Date.parse(STORY_SERVER_NOW);
+/**
+ * The zone the comp stories show times in (`CompTimeZoneContext`), so a shot
+ * reads "Sat 6 PM" for the 18:00 UTC start on every machine and in CI.
+ */
+export const STORY_COMP_TIME_ZONE = 'UTC';
 
 type CategoryStatus = Comp['categories'][number]['status'];
 
@@ -117,7 +128,7 @@ function liveCategory(
     })),
     hostPrompt: null,
     lastUndoableEventId: null,
-    estimatedStartAt: '2027-01-16T18:34:00.000Z',
+    estimatedStartAt: STORY_COMP_STARTS_AT,
   };
 }
 
@@ -223,15 +234,18 @@ export const STORY_MY_ENTRY: MyCompEntry = {
   status: 'checked_in',
 };
 
+/** Winter ladder on its board, or another comp there when `name` says so. */
 export function storyUpcomingComp(
   startsAt: string,
   status: BoardUpcomingComp['status'] = 'scheduled',
+  name: string = STORY_COMP_SETUP.name,
 ): BoardUpcomingComp {
   return {
-    uuid: STORY_COMP_SETUP.uuid,
+    uuid:
+      name === STORY_COMP_SETUP.name ? STORY_COMP_SETUP.uuid : `story-comp-${name.toLowerCase().replaceAll(' ', '-')}`,
     gymUuid: STORY_COMP_GYM_UUID,
     boardUuid: STORY_COMP_SETUP.boardUuid,
-    name: STORY_COMP_SETUP.name,
+    name,
     startsAt,
     status,
     registrationUrl: STORY_COMP_SETUP.registrationUrl,
