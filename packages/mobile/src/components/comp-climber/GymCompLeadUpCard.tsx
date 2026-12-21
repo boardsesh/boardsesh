@@ -20,7 +20,7 @@ export type GymCompLeadUpCardProps = {
 
 /**
  * The gym page's lead-up card (epic #8916, slice 7): the next comp a climber
- * can enter, from 7 days out, with "I'm in" at the card's trailing edge. The
+ * can enter, from 6 days out, with "I'm in" at the card's trailing edge. The
  * card opens the comp. Staff get their setup rows instead.
  */
 export const GymCompLeadUpCard = memo(function GymCompLeadUpCard({

@@ -329,21 +329,36 @@
       "winner": "{{name}} gana"
     },
     "capsule": {
-      "week": "Competición {{when}}",
-      "today": "Competición hoy, {{time}}",
-      "live": "Competición en marcha",
+      "week": "Competi {{when}}",
+      "today": "Competi hoy {{time}}",
+      "live": "Competi en marcha",
       "hint": "Abre la competición. Desliza a la izquierda para ocultarla.",
-      "hide": "Ocultar"
+      "hide": "Ocultar",
+      "compact": {
+        "week": {
+          "title": "Competi",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "Competi",
+          "when": "hoy {{time}}"
+        },
+        "live": {
+          "title": "Competi",
+          "when": "en marcha"
+        }
+      }
     },
     "sheet": {
-      "title": "Competición en este plafón",
+      "title": "Competición en marcha",
       "close": "Cerrar",
       "body": "{{comp}} está en marcha. Boardsesh no encenderá este plafón hasta que la competición haga una pausa.",
       "otherApps": "Por favor, no lo enciendas desde otra app mientras dure la competición.",
       "now": "Ahora: {{category}}, bloque {{position}}",
       "upNow": "En la colchoneta: {{name}}",
       "nextCategory": "Siguiente categoría: {{category}}, {{time}}",
-      "watch": "Ver la competición"
+      "watch": "Abrir la competición",
+      "open": "Abrir"
     },
     "screen": {
       "title": "Competición",

@@ -330,20 +330,35 @@
     },
     "capsule": {
       "week": "Wettkampf {{when}}",
-      "today": "Wettkampf heute, {{time}}",
+      "today": "Wettkampf ab {{time}}",
       "live": "Wettkampf läuft",
       "hint": "Öffnet den Wettkampf. Nach links wischen zum Ausblenden.",
-      "hide": "Ausblenden"
+      "hide": "Ausblenden",
+      "compact": {
+        "week": {
+          "title": "Wettkampf",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "Wettkampf",
+          "when": "ab {{time}}"
+        },
+        "live": {
+          "title": "Wettkampf",
+          "when": "läuft"
+        }
+      }
     },
     "sheet": {
-      "title": "Wettkampf an diesem Board",
+      "title": "Wettkampf läuft",
       "close": "Schließen",
       "body": "{{comp}} läuft. Boardsesh beleuchtet dieses Board erst wieder, wenn der Wettkampf Pause macht.",
       "otherApps": "Bitte beleuchte es währenddessen nicht aus einer anderen App.",
       "now": "Jetzt: {{category}}, Boulder {{position}}",
       "upNow": "An der Matte: {{name}}",
       "nextCategory": "Nächste Kategorie: {{category}}, {{time}}",
-      "watch": "Wettkampf ansehen"
+      "watch": "Wettkampf öffnen",
+      "open": "Öffnen"
     },
     "screen": {
       "title": "Wettkampf",

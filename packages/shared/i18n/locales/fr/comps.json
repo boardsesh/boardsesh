@@ -329,21 +329,36 @@
       "winner": "{{name}} gagne"
     },
     "capsule": {
-      "week": "Compétition {{when}}",
-      "today": "Compétition aujourd'hui, {{time}}",
-      "live": "Compétition en cours",
+      "week": "Compét {{when}}",
+      "today": "Compét à {{time}}",
+      "live": "Compét en cours",
       "hint": "Ouvre la compétition. Glisse vers la gauche pour la masquer.",
-      "hide": "Masquer"
+      "hide": "Masquer",
+      "compact": {
+        "week": {
+          "title": "Compét",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "Compét",
+          "when": "à {{time}}"
+        },
+        "live": {
+          "title": "Compét",
+          "when": "en cours"
+        }
+      }
     },
     "sheet": {
-      "title": "Compétition sur cette board",
+      "title": "Compétition en cours",
       "close": "Fermer",
       "body": "{{comp}} est en cours. Boardsesh n'allumera pas cette board avant la prochaine pause de la compétition.",
       "otherApps": "Merci de ne pas l'allumer depuis une autre app pendant la compétition.",
       "now": "En ce moment : {{category}}, bloc {{position}}",
       "upNow": "Sur le tapis : {{name}}",
       "nextCategory": "Catégorie suivante : {{category}}, {{time}}",
-      "watch": "Voir la compétition"
+      "watch": "Ouvrir la compétition",
+      "open": "Ouvrir"
     },
     "screen": {
       "title": "Compétition",

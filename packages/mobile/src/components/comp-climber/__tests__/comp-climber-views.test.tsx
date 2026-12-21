@@ -15,7 +15,14 @@ import type { CompViewerModel } from '../../../lib/comps/comp-viewer-types';
 
 type Children = { children?: ReactNode };
 type Labelled = Children & { testID?: string; accessibilityLabel?: string; accessibilityRole?: string };
-type BarAction = { label?: string; accessibilityLabel?: string; onPress: () => void; testID?: string };
+type BarAction = {
+  label?: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  testID?: string;
+  kind?: string;
+  prominent?: boolean;
+};
 
 vi.mock('react-native', () => ({
   View: ({ children, testID, accessibilityLabel }: Labelled) =>
@@ -66,7 +73,13 @@ vi.mock('../../SheetTopBar', () => ({
       trailing
         ? createElement(
             'button',
-            { type: 'button', onClick: trailing.onPress, 'data-testid': trailing.testID },
+            {
+              type: 'button',
+              onClick: trailing.onPress,
+              'data-testid': trailing.testID,
+              'aria-label': trailing.accessibilityLabel,
+              'data-look': `${trailing.kind ?? ''}${trailing.prominent ? ' prominent' : ''}`,
+            },
             trailing.label,
           )
         : null,
@@ -97,7 +110,13 @@ describe('CompSheet', () => {
     expect(screen.getByText('climber.sheet.otherApps')).toBeTruthy();
     expect(screen.getByText(/^climber\.sheet\.upNow.*Sam Okafor/)).toBeTruthy();
     expect(screen.getByLabelText(/climber\.livesA11y.*"left":2,"total":3/)).toBeTruthy();
-    fireEvent.click(screen.getByTestId('comp-sheet-watch'));
+    const open = screen.getByTestId('comp-sheet-watch');
+    // A top-bar button: the brand capsule, a short word that keeps the title
+    // centred, and a spoken name that starts with what it shows.
+    expect(open.getAttribute('data-look')).toBe('forward prominent');
+    expect(open.textContent).toBe('climber.sheet.open');
+    expect(open.getAttribute('aria-label')).toBe('climber.sheet.watch');
+    fireEvent.click(open);
     expect(onWatch).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('climber.sheet.close'));
     expect(onClose).toHaveBeenCalledTimes(1);

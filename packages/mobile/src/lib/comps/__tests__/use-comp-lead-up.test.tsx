@@ -59,8 +59,12 @@ describe('useActiveBoardCompLeadUp', () => {
     expect(result.current?.leadUp.stage).toBe('today');
   });
 
-  it('turns up 7 days out on the next minute check, without a reload', () => {
-    state.upcoming = storyUpcomingComp(new Date(STORY_SERVER_NOW_MS + 7 * DAY + 30_000).toISOString());
+  it('turns up at midnight 6 days out on the next minute check, without a reload', () => {
+    // Local times, so the calendar day flips in every time zone: 30 seconds to
+    // midnight the start is 7 days away (the same weekday, so hidden), and on
+    // the next check it is 6.
+    state.serverNowMs = new Date(2027, 0, 16, 23, 59, 30).getTime();
+    state.upcoming = storyUpcomingComp(new Date(2027, 0, 23, 9, 0).toISOString());
     const { result } = renderHook(() => useActiveBoardCompLeadUp());
     expect(result.current).toBeNull();
     act(() => {

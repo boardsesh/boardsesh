@@ -330,20 +330,35 @@
     },
     "capsule": {
       "week": "Comp {{when}}",
-      "today": "Comp today, {{time}}",
+      "today": "Comp today {{time}}",
       "live": "Comp on now",
       "hint": "Opens the comp. Swipe left to hide it.",
-      "hide": "Hide"
+      "hide": "Hide",
+      "compact": {
+        "week": {
+          "title": "Comp",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "Comp today",
+          "when": "{{time}}"
+        },
+        "live": {
+          "title": "Comp",
+          "when": "on now"
+        }
+      }
     },
     "sheet": {
-      "title": "Comp on this board",
+      "title": "Comp on now",
       "close": "Close",
       "body": "{{comp}} is on. Boardsesh won't light this board until the comp takes a break.",
       "otherApps": "Please don't light it from another app while the comp is on.",
       "now": "Now: {{category}}, climb {{position}}",
       "upNow": "On the mat: {{name}}",
       "nextCategory": "Next category: {{category}}, {{time}}",
-      "watch": "See the comp"
+      "watch": "Open the comp",
+      "open": "Open"
     },
     "screen": {
       "title": "Comp",

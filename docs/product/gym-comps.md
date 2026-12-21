@@ -115,7 +115,7 @@ Never held:
 - every flag-off phone;
 - the let-go actions (disconnect, release a wall, stop driving) and Switch board, which light nothing.
 
-A board the phone cannot answer for in 3 seconds is not held. The sheet says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
+A board the phone cannot answer for in 3 seconds is not held. The sheet, "Comp on now", has Open (to the Comp screen) as its top bar's brand capsule. It says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
 
 What the rule cannot stop:
 
@@ -128,13 +128,15 @@ There is no push. A climber whose active board has a comp coming sees a capsule 
 
 | Stage | When | Capsule |
 | --- | --- | --- |
-| `week` | Starts on a later day, at most 7 days out | "Comp Sat 16 Jan, 6 pm" |
-| `today` | Starts today, or its start passed earlier today, less than 12 hours ago, and nobody started it | "Comp today, 6 pm" |
+| `week` | Starts 1 to 6 days from today. The same weekday next week waits a day, so the weekday never reads as today | "Comp Sat 6 PM" |
+| `today` | Starts today, or its start passed earlier today, less than 12 hours ago, and nobody started it | "Comp today 6 PM" |
 | `live` | A category has started | "Comp on now" |
+
+The comp's name sits under that line. In a title slot under 100 points (a 320-point Display Zoom bar leaves 96) the capsule drops the name and splits the line in two: "Comp" over "Sat 6 PM", "Comp today" over "6 PM", "Comp" over "on now". Each locale has its own short words ("Competi", "Compét", "Wettkampf ab 18 Uhr"), chosen so the longest line fits a 375-point phone's 151-point slot and the compact lines fit 96 points at the default text size; larger text shrinks to fit rather than cut. A time in a locale that prints the hour as a bare number ("18" in Spanish and Italian) gets its minutes.
 
 "Today" is the calendar day in the phone's time zone (the API has no gym time zone yet), measured on the server's clock when the phone knows it. The stage is checked again every minute while the list shows. A left swipe, or the screen-reader action, hides one stage of one comp on this phone (`compLeadUpHidden.v1`, the newest 20 kept), so a climber sees each comp at most three times.
 
-The gym page shows the same comp as a card above its Comps list, with "I'm in" at the trailing edge: the first comp the climber does not staff that is live or within its 7 days. Staff get their setup rows instead. Every row of the list now opens: staff get the setup, everyone else the Comp screen.
+The gym page shows the same comp as a card above its Comps list, with "I'm in" at the trailing edge: the first comp the climber does not staff that is live or in its lead-up. Staff get their setup rows instead. Every row of the list now opens: staff get the setup, everyone else the Comp screen.
 
 ### The Comp screen
 
@@ -150,7 +152,7 @@ Results come from the board's snapshot, which the server sends for 12 hours afte
 
 ### Joining and leaving
 
-"I'm in" opens a sheet: the category (only `draft` or `ready` ones in a `scheduled` or `live` comp the climber has no entry in), the division, a screen name of at most 16 characters counted as Postgres counts them, "Show my name on the gym's screens" (on by default) and the consent line: "Judges log your climbs for this comp. They land in your logbook." The server also takes late entries while a division's first climb is unlit; the app leaves those to staff.
+"I'm in" opens a sheet at the large detent, so the whole form shows without scrolling on a 667-point iPhone SE: the category (only `draft` or `ready` ones in a `scheduled` or `live` comp the climber has no entry in), the division, a screen name of at most 16 characters counted as Postgres counts them, "Show my name on the gym's screens" (on by default) and the consent line: "Judges log your climbs for this comp. They land in your logbook." The server also takes late entries while a division's first climb is unlit; the app leaves those to staff.
 
 Leave sits on the climber's card until their category starts, behind a confirm. Errors are read from the GraphQL code, never the message (`comp-entry-errors.ts`): `CONFLICT` on a join is "already entered" when the climber's entries show it and "not taking entries" otherwise.
 

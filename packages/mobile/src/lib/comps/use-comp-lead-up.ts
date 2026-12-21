@@ -16,7 +16,7 @@ export type ActiveBoardCompLeadUp = {
 };
 
 /**
- * The Climbs header's comp capsule for the active board: from 7 days out, on
+ * The Climbs header's comp capsule for the active board: from 6 days out, on
  * the day, and while the comp is on (`resolveCompLeadUp`), until the climber
  * hides that stage. Null with the `gym-comps` flag off, with no comp, or once
  * hidden. Reads the cached `boardUpcomingComp`, and the server's clock from

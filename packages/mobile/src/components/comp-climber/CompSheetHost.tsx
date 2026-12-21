@@ -15,7 +15,7 @@ const NO_ENTRIES: never[] = [];
 type CompSheetHostProps = {
   dismissPlayerAndWait?: DismissSurfaceAndWait;
   /**
-   * Offer "See the comp". False in a modal route with no way to close itself
+   * Offer Open, to the Comp screen. False in a modal route with no way to close itself
    * first (New climb, the wall display): the Comp screen would land beneath it.
    */
   watchable?: boolean;
@@ -25,7 +25,7 @@ type CompSheetHostProps = {
  * Hosts the Comp sheet every lighting path opens when a comp holds the board
  * (`requestCompSheet`). Mounted at the root (over the tabs), in the iPad pane,
  * inside `/play`, New climb and the wall display, so the sheet presents over
- * whichever is on top. Inside the player, "See the comp" closes the player
+ * whichever is on top. Inside the player, Open closes the player
  * before pushing the Comp screen, or the card would land beneath the modal.
  */
 export function CompSheetHost({ dismissPlayerAndWait, watchable = true }: CompSheetHostProps) {

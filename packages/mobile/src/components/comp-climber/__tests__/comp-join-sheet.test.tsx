@@ -8,15 +8,20 @@ type Children = { children?: ReactNode };
 type BarAction = { label: string; onPress: () => void; disabled?: boolean; testID?: string };
 
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: Children & { testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  View: ({ children, testID, style }: Children & { testID?: string; style?: unknown }) =>
+    createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(style ?? null) }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../../theme/tokens', () => ({
-  spacing: new Proxy({}, { get: () => 8 }),
+  // spacing[n] is n × 4 points, as the real scale is up to spacing[6].
+  spacing: new Proxy({}, { get: (_target, key) => Number(String(key)) * 4 }),
   borderRadius: new Proxy({}, { get: () => 8 }),
 }));
-vi.mock('../../sheet-snap-points', () => ({ MEDIUM_SNAP_POINTS: ['50%'], MEDIUM_LARGE_SNAP_POINTS: ['75%'] }));
+vi.mock('../../sheet-snap-points', () => ({
+  MEDIUM_SNAP_POINTS: ['50%'],
+  MEDIUM_LARGE_SNAP_POINTS: ['50%', '90%'],
+  LARGE_SNAP_POINTS: ['90%'],
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
 }));
@@ -25,8 +30,15 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../hooks/use-typography-styles', () => ({ useTypographyStyles: () => ({ input: {} }) }));
 vi.mock('../../ModalSheet', () => ({
-  ModalSheet: ({ children, header, visible }: Children & { header: ReactNode; visible: boolean }) =>
-    visible ? createElement('div', null, header, children) : null,
+  ModalSheet: ({
+    children,
+    header,
+    visible,
+    snapPoints,
+  }: Children & { header: ReactNode; visible: boolean; snapPoints: string[] }) =>
+    visible
+      ? createElement('div', { 'data-testid': 'sheet', 'data-snap-points': snapPoints.join(',') }, header, children)
+      : null,
 }));
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({ leading, trailing, error }: { leading: BarAction; trailing: BarAction; error: string | null }) =>
@@ -110,6 +122,16 @@ function renderSheet(overrides: Partial<CompJoinSheetProps> = {}) {
 afterEach(cleanup);
 
 describe('CompJoinSheet', () => {
+  it('opens large, so the consent line and both name rows show without scrolling', () => {
+    renderSheet();
+    // 90% of a 667pt iPhone SE holds the whole form; medium cut the name-on-screens row.
+    expect(screen.getByTestId('sheet').getAttribute('data-snap-points')).toBe('90%');
+    // The first group starts the standard 16pt under the top bar's divider.
+    expect(JSON.parse(screen.getByTestId('comp-join-sheet').getAttribute('data-style') ?? '{}')).toMatchObject({
+      paddingTop: 16,
+    });
+  });
+
   it('says what joining means: judges log the climbs and they land in the logbook', () => {
     renderSheet();
     expect(screen.getByTestId('comp-join-consent').textContent).toBe('climber.join.consent');

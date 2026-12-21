@@ -330,20 +330,35 @@
     },
     "capsule": {
       "week": "比赛 {{when}}",
-      "today": "今天有比赛，{{time}}",
+      "today": "比赛 今天{{time}}",
       "live": "比赛进行中",
       "hint": "打开比赛。向左滑动可隐藏。",
-      "hide": "隐藏"
+      "hide": "隐藏",
+      "compact": {
+        "week": {
+          "title": "比赛",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "比赛",
+          "when": "今天{{time}}"
+        },
+        "live": {
+          "title": "比赛",
+          "when": "进行中"
+        }
+      }
     },
     "sheet": {
-      "title": "这块训练板上的比赛",
+      "title": "比赛进行中",
       "close": "关闭",
       "body": "{{comp}}正在进行。比赛休息之前，Boardsesh 不会点亮这块训练板。",
       "otherApps": "比赛期间，请不要用其他应用点亮它。",
       "now": "现在：{{category}}，第 {{position}} 条线路",
       "upNow": "在垫子上：{{name}}",
       "nextCategory": "下一个组别：{{category}}，{{time}}",
-      "watch": "查看比赛"
+      "watch": "打开比赛",
+      "open": "打开"
     },
     "screen": {
       "title": "比赛",

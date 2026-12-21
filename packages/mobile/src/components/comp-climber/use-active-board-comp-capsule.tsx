@@ -8,7 +8,7 @@ import { compWatchHref } from './comp-watch-route';
 
 /**
  * The Climbs header's comp capsule for the active board (epic #8916, slice 7):
- * the lead-up from 7 days out, on the day and while the comp is on, opening
+ * the lead-up from 6 days out, on the day and while the comp is on, opening
  * the Comp screen. Undefined with the `gym-comps` flag off, with no comp, or
  * once the climber hid that stage. Settled like the wall capsules, so it never
  * swaps the native title under the player's dismiss (#6619).

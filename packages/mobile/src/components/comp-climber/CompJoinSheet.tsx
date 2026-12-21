@@ -12,7 +12,7 @@ import { ModalSheet } from '../ModalSheet';
 import { SheetTopBar } from '../SheetTopBar';
 import { SwitchRow } from '../SwitchRow';
 import { Text } from '../Text';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { CompGroup, CompMenuRow } from '../comp-setup/CompFormParts';
 
 type CompCategory = Comp['categories'][number];
@@ -85,7 +85,9 @@ export const CompJoinSheet = memo(function CompJoinSheet({
       visible={visible}
       onClose={onClose}
       enablePanDownToClose={!joining}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // A form opens large: at medium the name-on-screens row and the consent
+      // line sat under the fold, and 90% fits the whole form on a 667pt iPhone SE.
+      snapPoints={LARGE_SNAP_POINTS}
       androidContentSized
       scrollable
       header={
@@ -191,7 +193,7 @@ export const CompJoinSheet = memo(function CompJoinSheet({
 });
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing[4], paddingBottom: spacing[6], gap: spacing[4] },
+  content: { paddingHorizontal: spacing[4], paddingTop: spacing[4], paddingBottom: spacing[6], gap: spacing[4] },
   field: { gap: spacing[1] },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between' },
 });

@@ -44,7 +44,9 @@ describe('resolveCompLeadUp', () => {
   it.each([
     ['8 days out', NOW + 8 * DAY, null],
     ['7 days and a minute out', NOW + 7 * DAY + 60_000, null],
-    ['exactly 7 days out', NOW + 7 * DAY, 'week'],
+    ['exactly 7 days out, the same weekday', NOW + 7 * DAY, null],
+    ['6 days and 23 hours out, the same weekday', NOW + 7 * DAY - HOUR, null],
+    ['6 days out', NOW + 6 * DAY, 'week'],
     ['2 days out', NOW + 2 * DAY, 'week'],
     ['tomorrow at 1 am', Date.parse('2027-01-17T01:00:00.000Z'), 'week'],
     ['later today', Date.parse('2027-01-16T23:30:00.000Z'), 'today'],

@@ -41,9 +41,18 @@ export const CompSheet = memo(function CompSheet({ visible, onClose, model, onWa
         <SheetTopBar
           title={t('climber.sheet.title')}
           leading={{ kind: 'close', onPress: onClose, accessibilityLabel: t('climber.sheet.close') }}
+          // The primary action, a brand capsule. "Open" is short enough to keep
+          // the title centred; the spoken name, "Open the comp", says where.
           trailing={
             model && onWatch
-              ? { kind: 'forward', label: t('climber.sheet.watch'), onPress: onWatch, testID: 'comp-sheet-watch' }
+              ? {
+                  kind: 'forward',
+                  prominent: true,
+                  label: t('climber.sheet.open'),
+                  accessibilityLabel: t('climber.sheet.watch'),
+                  onPress: onWatch,
+                  testID: 'comp-sheet-watch',
+                }
               : undefined
           }
         />
@@ -89,6 +98,6 @@ export const CompSheet = memo(function CompSheet({ visible, onClose, model, onWa
 });
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing[5], paddingBottom: spacing[6], gap: spacing[3] },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[4], paddingBottom: spacing[6], gap: spacing[3] },
   upNow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexWrap: 'wrap' },
 });

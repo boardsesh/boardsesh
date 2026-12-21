@@ -330,20 +330,35 @@
     },
     "capsule": {
       "week": "Gara {{when}}",
-      "today": "Gara oggi, {{time}}",
+      "today": "Gara oggi {{time}}",
       "live": "Gara in corso",
       "hint": "Apre la gara. Scorri a sinistra per nasconderla.",
-      "hide": "Nascondi"
+      "hide": "Nascondi",
+      "compact": {
+        "week": {
+          "title": "Gara",
+          "when": "{{when}}"
+        },
+        "today": {
+          "title": "Gara",
+          "when": "oggi {{time}}"
+        },
+        "live": {
+          "title": "Gara",
+          "when": "in corso"
+        }
+      }
     },
     "sheet": {
-      "title": "Gara su questo pannello",
+      "title": "Gara in corso",
       "close": "Chiudi",
       "body": "{{comp}} è in corso. Boardsesh non illuminerà questo pannello finché la gara non fa una pausa.",
       "otherApps": "Per favore, non illuminarlo da un'altra app mentre la gara è in corso.",
       "now": "Ora: {{category}}, blocco {{position}}",
       "upNow": "Sul materassino: {{name}}",
       "nextCategory": "Prossima categoria: {{category}}, {{time}}",
-      "watch": "Guarda la gara"
+      "watch": "Apri la gara",
+      "open": "Apri"
     },
     "screen": {
       "title": "Gara",
