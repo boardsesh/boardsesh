@@ -1,4 +1,5 @@
 import { setPasswordMode } from '@boardsesh/auth-protocol';
+import { accountEmailProofsEnabled } from '@boardsesh/db/queries/account-email';
 import { delegateSetPassword } from '@/app/lib/auth/set-password-command.server';
 import { AuthBackendUnavailableError } from '@/app/lib/auth/password-command-client.server';
 import { CredentialAuthorityUnavailable } from '@/app/lib/auth/credential-admission.server';
@@ -52,6 +53,15 @@ export async function POST(request: NextRequest) {
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // A session alone cannot create the password that authorizes an email
+    // change. Both local and delegated setup must go through inbox confirmation.
+    if (accountEmailProofsEnabled()) {
+      return NextResponse.json(
+        { error: 'email_confirmation_required' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store' } },
+      );
     }
 
     // Rate limiting - 5 requests per minute per IP

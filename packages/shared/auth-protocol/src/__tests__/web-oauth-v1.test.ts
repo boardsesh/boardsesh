@@ -86,6 +86,15 @@ describe('independent web OAuth identity v1 contract', () => {
     ).toBe(false);
   });
 
+  it('accepts staged callback proof only as a boolean, preserving old callers without the field', () => {
+    const withClaim = (emailVerified: unknown) =>
+      webOAuthResolveCommandSchema.safeParse({ ...resolve, payload: { ...resolve.payload, emailVerified } });
+    expect(webOAuthResolveCommandSchema.safeParse(resolve).success).toBe(true);
+    expect(withClaim(true).success).toBe(true);
+    expect(withClaim(false).success).toBe(true);
+    expect(withClaim('true').success).toBe(false);
+  });
+
   it('requires a verified-email assertion and credential proof on the identity-only family', () => {
     const callback = { ...resolve, credentialProofVersion: 1, payload: { ...resolve.payload, emailVerified: false } };
     const reply = {

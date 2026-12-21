@@ -8,6 +8,8 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS, loginProviderProperties } from '@boardsesh/analytics';
+import { requestSignInVerification, type VerificationDelivery } from '../../src/lib/sign-in-verification';
+import { EmailVerificationStep } from '../../src/components/auth/EmailVerificationStep';
 import { classifyNativeAuthFailureReason } from '../../src/lib/native-auth-analytics';
 import { formatDurationMinutes } from '../../src/lib/format-duration-minutes';
 import { EMAIL_REGEX } from '../../src/lib/auth-validation';
@@ -29,7 +31,7 @@ export default function LoginScreen() {
   const headerHeight = useHeaderHeight();
   const styles = useTypographyStyles(createStyles);
   const { signInWithCredentials } = useAuth();
-  const { t } = useTranslation('auth');
+  const { t, i18n } = useTranslation('auth');
   const { t: tSession } = useTranslation('session');
   const theme = useTheme();
   const router = useRouter();
@@ -46,6 +48,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [verification, setVerification] = useState<{ email: string; delivery: VerificationDelivery }>();
   // Apple and Google sit above the email form, so their errors get their own
   // region under the buttons. One shared region below Sign in would put an
   // Apple failure off screen on a small phone.
@@ -76,6 +79,21 @@ export default function LoginScreen() {
     try {
       const result = await signInWithCredentials(trimmedEmail, password);
       if (!result.success) {
+        if (
+          result.status === 403 &&
+          result.error === 'email_not_verified' &&
+          (Platform.OS === 'web' || result.emailSent !== undefined)
+        ) {
+          setPassword('');
+          // Native sends on the server. The browser credentials callback only
+          // redirects, so send once here, never on render or on refocus.
+          let delivery: VerificationDelivery = { status: result.emailSent ? 'sent' : 'unavailable' };
+          if (Platform.OS === 'web') {
+            delivery = await requestSignInVerification(trimmedEmail, i18n.language);
+          }
+          setVerification({ email: trimmedEmail, delivery });
+          return;
+        }
         const credentialsFailureReason = classifyNativeAuthFailureReason(result, 'credentials');
         track(SHARED_EVENTS.LoginFailed, {
           ...loginProviderProperties('credentials'),
@@ -133,6 +151,27 @@ export default function LoginScreen() {
   const oauthProviders = useOAuthProviders();
   const showSocialSignIn =
     oauthProviders.loading || oauthProviders.error || oauthProviders.apple || oauthProviders.google;
+
+  if (verification) {
+    return (
+      <KeyboardAvoidingView
+        keyboardVerticalOffset={headerHeight}
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <EmailVerificationStep
+            email={verification.email}
+            initialDelivery={verification.delivery}
+            onSignIn={(address) => {
+              setEmail(address);
+              setVerification(undefined);
+            }}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
 
   return (
     <KeyboardAvoidingView

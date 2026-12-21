@@ -1,3 +1,4 @@
+import { accountEmailProofsEnabled, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import type { DbInstance } from '@boardsesh/db/client';
 import {
   AUTH_PROTOCOL_VERSION,
@@ -161,6 +162,12 @@ export async function resendBeforeEnforcement(
 }
 
 async function verifyCurrentStoreUser(transaction: CurrentStoreTransaction, userId: string, verifiedAt: Date) {
+  if (accountEmailProofsEnabled()) {
+    const owner = await lockSubjectRow(transaction, userId);
+    if (owner) {
+      await recordAccountEmailProof(transaction, userId, owner.email, 'confirmation');
+    }
+  }
   await transaction
     .update(users)
     .set({ emailVerified: verifiedAt })

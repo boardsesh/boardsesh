@@ -3495,14 +3495,9 @@ describe('AuthProvider.checkAuth keychain read failure', () => {
   });
 });
 
-// The native half of W-06's "web only" claim. Every merge to `main` touching
-// `packages/mobile/**` auto-publishes a production OTA, and a JS-only diff keeps
-// the same `fingerprint` runtimeVersion — so this relaxation lands on every
-// installed binary whether or not it is meant for them. Byte-equality of this
-// file is impossible (it gained a condition), so the equivalent is asserted
-// here: under `Platform.OS = 'ios'` the gate emits exactly the redirect it
-// emitted before, for the entire route corpus, and never renders children to a
-// signed-out visitor.
+// The native half of W-06's "web only" claim. A JS-only change auto-publishes
+// to installed binaries. Native must keep gating the web read-only corpus
+// while allowing explicit handoffs such as workouts and password links.
 describe('native auth gate parity (this PR auto-OTAs to the store fleet)', () => {
   beforeEach(() => {
     platformState.OS = 'ios';
@@ -3522,9 +3517,13 @@ describe('native auth gate parity (this PR auto-OTAs to the store fleet)', () =>
     );
   }
 
-  it('lets a signed-out workout link reach its public fallback and route-owned sign-in', async () => {
-    getAuthTokenMock.mockResolvedValue(null);
-    routerState.segments = ['w', '[workoutId]'];
+  it.each([
+    { route: 'w/[workoutId]', token: null },
+    { route: 'auth/reset-password', token: 'jwt-token' },
+    { route: 'auth/reset-password', token: null },
+  ])('renders the $route handoff with token $token', async ({ route, token }) => {
+    getAuthTokenMock.mockResolvedValue(token);
+    routerState.segments = route.split('/');
     const { queryByTestId } = renderGate();
     await waitFor(() => expect(queryByTestId('child')).not.toBeNull());
     expect(redirectMock).not.toHaveBeenCalled();

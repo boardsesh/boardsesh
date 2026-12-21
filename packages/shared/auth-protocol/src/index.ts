@@ -1,9 +1,9 @@
 import { z } from 'zod';
+import { passwordEmailDecision } from './account-email-client';
 import { webCredentialProofSchema, WEB_CREDENTIAL_PROOF_VERSION } from './web-credential-proof';
 import { issuedWebSessionSchema, presentedWebSessionSchema, webSessionRequestSchema } from './web-session';
 export * from './web-credential-proof';
 export * from './legacy-email-link';
-
 export { AUTH_BACKEND_UNAVAILABLE, isAuthBackendUnavailable } from './client-errors';
 export * from './web-oauth-v1';
 export * from './provider-security-v1';
@@ -354,7 +354,7 @@ export const passwordReplySchema = z.union([
       user: z
         .object({ id: identityId, email: z.string().min(1), name: z.string().nullable(), image: z.string().nullable() })
         .strict(),
-      verification: z.object({ userId: identityId, required: z.boolean(), verified: z.boolean() }).strict(),
+      verification: passwordEmailDecision,
     })
     .strict()
     .refine(

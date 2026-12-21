@@ -248,6 +248,23 @@ and gym pages share that budget. Health, authentication, APIs, app traffic and
 static assets are exempt. Both the web container and Railway check `/api/health`.
 The crawler rules in `/robots.txt` depend on the public spray wall catalogue.
 
+Search and archive crawlers share up to **eight of the 16 renders** per web
+process, across IPs, agents, routes and locales. Other requests can use all 16
+when crawlers are idle. A crawler over its allowance gets `429` with
+`Retry-After: 10` and `no-store`. This happens before Next starts work.
+The shared capacity and heap checks take precedence and still return `503`.
+`WEB_PUBLIC_CRAWLER_MAX_CONCURRENCY` accepts 1–256, defaults to 8 and is
+capped at the process maximum. Setting it to the process maximum disables
+the separate allowance.
+
+The preload matches self-declared indexers in the User-Agent. This is a
+load control only. A browser disguise still counts against the shared limit.
+Share previews, user-triggered AI fetches and production probes use the
+ordinary budget. Check `activeCrawlers`, `peakCrawlers`, `crawlerMaximum` and
+the change in `crawlerRejected` on one replica in `[PublicPageLoadGuard]`.
+Compare that change with `capacity` and `pressureRejected` to distinguish
+crawler throttling from overload.
+
 A full budget answers `503`, `Retry-After: 5` and `no-store`, without entering
 Next or setting cookies. A render deadline does the same before headers; after
 streaming starts it closes the response, which reaches Next's cancellation hook.

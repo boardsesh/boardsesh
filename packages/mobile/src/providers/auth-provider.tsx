@@ -1178,9 +1178,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     [checkAuth, resolveSuccessfulAuth],
   );
 
-  // Native registration auto-logs-in. Web registration may instead create the
-  // account and require email verification, in which case there is deliberately
-  // no session for checkAuth to resolve yet.
+  // A registration awaiting email verification has no session for checkAuth.
   const register = useCallback(
     async (email: string, password: string, name?: string): Promise<RegistrationResult> => {
       const result = await authRegisterWithCredentials(email, password, name);
@@ -1501,7 +1499,8 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   }
 
   const inAuthGroup = segments[0] === 'auth';
-  const inSessionUnavailableRoute = segments.join('/') === 'auth/session-unavailable';
+  const route = segments.join('/');
+  const inSessionUnavailableRoute = route === 'auth/session-unavailable';
 
   if (isSessionUnavailable && !inSessionUnavailableRoute) {
     return <Redirect href="/auth/session-unavailable" />;
@@ -1529,7 +1528,8 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   ) {
     return <Redirect href="/auth/login" />;
   }
-  if (isAuthenticated && inAuthGroup) {
+  // First-password email links can return to an already signed-in provider account.
+  if (isAuthenticated && inAuthGroup && route !== 'auth/reset-password') {
     return <Redirect href={readPostLoginReturnHref() ?? getAppEntryHref()} />;
   }
 

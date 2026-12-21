@@ -461,7 +461,7 @@ describe('authOptions.callbacks.signIn', () => {
         account: { provider: 'credentials', type: 'credentials', providerAccountId: 'cred-123' },
       });
 
-      expect(result).toBe('/auth/verify-request?error=EmailNotVerified');
+      expect(result).toMatch(/^https?:\/\/[^/]+\/auth\/verify-request\?error=EmailNotVerified$/);
     });
 
     it('returns true when email verification enabled but user not found in DB', async () => {
