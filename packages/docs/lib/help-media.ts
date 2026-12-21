@@ -17,6 +17,12 @@ export const HELP_SCREENSHOTS = [
   'spray-editor-select',
   'spray-editor-draw',
   'spray-editor-corners',
+  'comp-setup-list',
+  'comp-roster',
+  'comp-join',
+  'comp-console',
+  'comp-judge-pad',
+  'comp-board-sheet',
 ] as const;
 export type HelpShot = (typeof HELP_SCREENSHOTS)[number];
 

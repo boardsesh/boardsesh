@@ -39,7 +39,7 @@ the Function only for `/`; documents, icons, search and chunks are static.
 Search downloads one index per language from `/api/search/<lang>`. The file has
 no extension, so `_headers` gives it `application/json` and Cloudflare
 compresses it; without that it went out as 1.1 MB of `application/octet-stream`.
-The export check budgets each index at 416 KiB gzipped (about 390 KiB in
+The export check budgets each index at 432 KiB gzipped (about 422 KiB in
 December 2026; each help page adds roughly 12 KiB per language) and 2 MiB uncompressed.
 
 The smoke check retries edge propagation and verifies the root's 302,
