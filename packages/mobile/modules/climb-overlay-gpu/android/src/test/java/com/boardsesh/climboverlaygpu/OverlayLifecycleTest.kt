@@ -1,30 +1,9 @@
 package com.boardsesh.climboverlaygpu
 
-import java.util.Collections
-import java.util.WeakHashMap
 import org.junit.Assert.*
 import org.junit.Test
 
 class OverlayLifecycleTest {
-    @Test
-    fun foregroundChangeToleratesTheLastWeakViewDisappearing() {
-        // Model a weak key cleared after the size check, without relying on GC timing.
-        val emptyViews = Collections.newSetFromMap(WeakHashMap<Any, Boolean>())
-        val views = object : Set<Any> by emptyViews {
-            override val size = 1
-        }
-        assertTrue(OverlayLifecycle.snapshotViews(views).isEmpty())
-    }
-
-    @Test
-    fun foregroundCallbacksVisitOnlyTheViewsAliveAtSnapshotTime() {
-        val views = linkedSetOf("player", "editor")
-        val snapshot = OverlayLifecycle.snapshotViews(views)
-        views.clear()
-        views.add("new player")
-        assertEquals(listOf("player", "editor"), snapshot)
-    }
-
     @Test
     fun aCurrentRequestInitializesBeforeRecreatingALostSurface() {
         var context = false

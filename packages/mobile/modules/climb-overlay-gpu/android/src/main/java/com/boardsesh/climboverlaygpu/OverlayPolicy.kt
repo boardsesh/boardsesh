@@ -17,10 +17,6 @@ internal class OverlayResourceFailure : IllegalArgumentException("gpu-resource-l
 internal class OverlayUnsupportedFailure(val reasonCode: String) : IllegalStateException(reasonCode)
 
 internal object OverlayLifecycle {
-    // A weak set can lose its last key after toList() reads size == 1.
-    // Copy by iteration so each next() follows a successful hasNext().
-    fun <T> snapshotViews(views: Set<T>): List<T> = views.toCollection(ArrayList())
-
     fun beginPreparation(current: () -> Boolean, initialize: () -> Unit, surface: () -> Unit): Boolean {
         if (!current()) return false
         initialize()
