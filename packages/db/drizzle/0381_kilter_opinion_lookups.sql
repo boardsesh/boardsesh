@@ -1,0 +1,3 @@
+ALTER TABLE "board_climb_ratings" ADD COLUMN "kilter_source_checked" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "board_climb_ratings_star_source_idx" ON "board_climb_ratings" USING btree ("rating_kilter_id") WHERE "board_climb_ratings"."rating_kilter_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "board_climb_ratings_grade_source_idx" ON "board_climb_ratings" USING btree ("difficulty_kilter_id") WHERE "board_climb_ratings"."difficulty_kilter_id" IS NOT NULL;

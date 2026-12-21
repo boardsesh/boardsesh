@@ -99,12 +99,61 @@ void test('Kilter uses only verifiable times and never re-dates a grade copied o
     assert.equal(vote.difficultyOrigin, 'kilter_pull');
     assert.equal(vote.difficultyUpdatedAt?.toISOString(), '2026-01-02T00:00:00.000Z');
     assert.equal(vote.kilterId, 'upstream');
+    assert.equal(vote.ratingKilterId, null);
+    assert.equal(vote.difficultyKilterId, 'upstream');
     assert.equal(vote.comment, 'memo');
     assert.equal(unknown.rating, 5);
     assert.equal(unknown.difficulty, 23);
     assert.equal(unknown.difficultyGradeId, 19);
     assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 0);
   }, true);
+});
+
+void test('unverified live metadata cannot borrow a legacy source date on a repeat migration', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`UPDATE board_climb_ratings SET difficulty_grade_id=NULL`);
+    await backfillClimbOpinions(tx, { apply: true });
+    await tx.execute(sql`UPDATE board_climb_ratings SET difficulty_grade_id=22,kilter_source_checked=true`);
+    const repeated = await backfillClimbOpinions(tx, { apply: true });
+    assert.equal(repeated.historicalGrades, 0);
+    assert.equal(repeated.changes, 0);
+    assert.equal((await tx.select().from(opinions))[0].difficulty, null);
+  }, true);
+});
+
+void test('future source times never block a verified opinion or change on retry', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`
+      INSERT INTO boardsesh_ticks (climbed_at, origin, quality, difficulty)
+      VALUES ('2025-06-01', 'native', 3, 19), ('2099-01-01','json_import',5,27)
+    `);
+    await tx.execute(sql`UPDATE board_climb_ratings SET created_at='2099-01-02', updated_at='2099-01-03'`);
+    const preview = await backfillClimbOpinions(tx, { apply: false });
+    assert.deepEqual(await backfillClimbOpinions(tx, { apply: true }), preview);
+    const [vote] = await tx.select().from(opinions);
+    assert.equal(vote.rating, 3);
+    assert.equal(vote.difficulty, 19);
+    assert.equal((await backfillClimbOpinions(tx, { apply: true })).changes, 0);
+  }, true);
+});
+
+void test('a claimed native MoonBoard tick retains its personal grade and exact time', local, async () => {
+  await withHistory(async (tx) => {
+    const native = 'c428774b-28e0-4927-841b-2276d9bd1746';
+    const csv = uuidv5('moonboard-import', uuidv5.URL);
+    await tx.execute(sql`INSERT INTO moonboard_logbook_entries VALUES
+      (${native}, 'climber','account','existing'),(${csv},'climber','account','other')`);
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (board_type,uuid,origin,quality,difficulty,climbed_at)
+      VALUES ('moonboard',${native},'moonboard_import',5,22,'2026-01-02 18:00'),
+             ('moonboard',${csv},'moonboard_import',NULL,28,'2026-01-03 12:00'),
+             ('moonboard','earlier','native',1,16,'2026-01-02 15:00')`);
+    await backfillClimbOpinions(tx, { apply: true });
+    const [vote] = await tx.select().from(opinions);
+    assert.equal(vote.rating, 5);
+    assert.equal(vote.difficulty, 22);
+    assert.equal(vote.difficultyOrigin, 'native');
+    assert.equal(vote.difficultyUpdatedAt?.toISOString(), '2026-01-02T18:00:00.000Z');
+  });
 });
 
 void test('MoonBoard day precision and personal grades exclude CSV catalogue grades', local, async () => {

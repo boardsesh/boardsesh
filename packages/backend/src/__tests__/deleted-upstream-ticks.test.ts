@@ -145,7 +145,8 @@ describe('logbook deletion across one-way sync', () => {
     }
     const detach = { ...log('moved'), op: 'REMOVE' as const, data: undefined };
     const replacement = log('moved', { angle: 45 });
-    await pullKilter(detach, replacement);
+    await pullKilter(detach);
+    await pullKilter(replacement);
     expect((await ticks()).find((entry) => entry.uuid === original.uuid)).toMatchObject({
       kilterDetachedId: null,
       kilterDetachedAt: expect.any(String),
