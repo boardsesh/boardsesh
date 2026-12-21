@@ -103,6 +103,7 @@ export function createFactReader(transaction: FeedTransaction) {
         status: facts.status,
         quality: facts.quality,
         difficulty: facts.difficulty,
+        opinionManaged: facts.opinionManaged,
         createdAt: facts.createdAt,
         climbedAt: facts.climbedAt,
         privacyOwnerId: tickPrivacy.ownerId,
@@ -218,6 +219,7 @@ export function createFactReader(transaction: FeedTransaction) {
       gymId: null,
       quality: null,
       difficulty: null,
+      opinionManaged: false,
       // Blockers never earn, so their audience is never read.
       audience: 'public',
     }));

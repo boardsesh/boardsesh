@@ -42,6 +42,7 @@ const FACT_COLUMNS = [
   'status',
   'quality',
   'difficulty',
+  'opinionManaged',
   'createdAt',
   'climbedAt',
   'timePrecision',

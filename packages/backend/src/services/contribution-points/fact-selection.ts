@@ -67,6 +67,7 @@ export function tickFactSelection() {
     status: ticks.status,
     quality: ticks.quality,
     difficulty: ticks.difficulty,
+    opinionManaged: ticks.opinionManaged,
     createdAt: tickInstant(ticks.createdAt).as('created_at'),
     climbedAt: tickInstant(ticks.climbedAt).as('climbed_at'),
     timePrecision: ticks.reportingTimePrecision,

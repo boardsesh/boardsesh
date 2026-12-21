@@ -211,6 +211,34 @@ describe('what earns: attempts and audiences', () => {
       await db.delete(contentPrivacy).where(eq(contentPrivacy.entityId, hidden));
     }
   });
+
+  it('pays no rating for a managed send’s prefilled opinion, and pays it once the opinion is its own', async () => {
+    const managed = await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 0 });
+    await db
+      .update(boardseshTicks)
+      .set({ quality: 4, difficulty: 20, opinionManaged: true })
+      .where(eq(boardseshTicks.uuid, managed));
+    await settleAndRun();
+
+    const [fact] = await db
+      .select({ opinionManaged: contributionTickFacts.opinionManaged, quality: contributionTickFacts.quality })
+      .from(contributionTickFacts)
+      .where(eq(contributionTickFacts.tickUuid, managed));
+    expect(fact).toEqual({ opinionManaged: true, quality: 4 });
+    const senderKinds = async () =>
+      (await ledgerRows()).filter((row) => !row.revoked && row.userId === SENDER).map((row) => row.kind);
+    // The send still earns; the prefilled fields earn nothing.
+    expect(await senderKinds()).toEqual(['climb_first_send', 'climb_participation']);
+
+    await db.update(boardseshTicks).set({ opinionManaged: false }).where(eq(boardseshTicks.uuid, managed));
+    await settleAndRun();
+    expect((await senderKinds()).filter((kind) => kind.startsWith('help_rating')).sort()).toEqual([
+      'help_rating_grade',
+      'help_rating_grade_scarce',
+      'help_rating_quality',
+      'help_rating_quality_scarce',
+    ]);
+  });
 });
 
 describe('climb state and catalogue changes', () => {
