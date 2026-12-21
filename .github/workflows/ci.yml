@@ -648,12 +648,13 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # The event's base SHA can lag GitHub's merge commit after main advances.
+      # Compare the exact tested merge against its own first parent.
       - name: Verify the PR merge and check out its base alongside it
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
           git worktree add --detach ../native-freeze-base HEAD^1
       - uses: voidzero-dev/setup-vp@v1

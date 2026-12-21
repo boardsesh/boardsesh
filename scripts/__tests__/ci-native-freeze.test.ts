@@ -80,15 +80,14 @@ describe('required native freeze check', () => {
     );
   });
 
-  it('checks the event merge parents and installs each tree before comparing both platforms', () => {
+  it('checks the event merge and PR head, then compares against the actual first parent', () => {
     const checkout = freeze.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
     expect(checkout?.with).toEqual({ 'fetch-depth': 2, 'persist-credentials': false });
     const prepare = freeze.steps.find((step) => step.run?.includes('git worktree add'));
     expect(prepare?.env).toEqual({
-      BASE_SHA: '${{ github.event.pull_request.base.sha }}',
       HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
     });
-    expect(prepare?.run).toContain('test "$(git rev-parse HEAD^1)" = "$BASE_SHA"');
+    expect(prepare?.run).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
     expect(prepare?.run).toContain('test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"');
     expect(prepare?.run).toContain('git worktree add --detach ../native-freeze-base HEAD^1');
     const compareIndex = freeze.steps.findIndex((step) => step.id === 'ota');
