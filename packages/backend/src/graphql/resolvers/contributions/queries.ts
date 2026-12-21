@@ -6,7 +6,7 @@ import { readContributionHistory } from './history';
 import { readContributionStanding } from './standing';
 
 /**
- * "Your points" (#8409, plan 5.7). Both reads serve the signed-in climber
+ * "Your points" (#8409; docs/product/contribution-points.md). Both reads serve the signed-in climber
  * only: there is no user argument, so nobody reads another climber's points
  * or history. Signed out, or while the `contribution-points` server flag is
  * off, both answer null.

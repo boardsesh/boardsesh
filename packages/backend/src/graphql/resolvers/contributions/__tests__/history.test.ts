@@ -1,6 +1,6 @@
 /**
  * `myContributionHistory` and `myContributionStanding` against the real test
- * Postgres (#8409, plan 5.7 and 7.3): the SQL grouping gives exactly what the
+ * Postgres (#8409): the SQL grouping gives exactly what the
  * shared history model gives for the same rows, pages without gaps or
  * repeats, names a climb only when the viewer may read it, hides referral
  * groups below the 5-signup floor (month-only above it), never reads another
@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
-import { buildHistoryGroups, utcMonth } from '@boardsesh/contribution-points';
+import { buildHistoryGroups, SETTING_SEND_KINDS, utcMonth } from '@boardsesh/contribution-points';
 import { boardClimbs, contributionTotals } from '@boardsesh/db/schema';
 import type { ContributionHistoryGroup, ContributionHistoryPage } from '@boardsesh/shared-schema/generated';
 
@@ -72,9 +72,29 @@ const VARIED_ROWS: SeedRow[] = [
     sourceId: 'kilter:cp-read-climb-b:45',
   },
   { kind: 'setting_send', climbUuid: null, earnedAt: OCT_30, sourceId: 'closed:1', revokeReason: 'send_removed' },
+  // A closed account's send, early and star rows share one anonymised source: one send.
+  ...SETTING_SEND_KINDS.map((kind): SeedRow => ({
+    kind,
+    climbUuid: CLIMB_A,
+    earnedAt: NOV_9,
+    sourceId: 'closed:900',
+    revokeReason: 'send_removed',
+  })),
+  // Every other shown reason: your own deleted send, the climb back in drafts, and corrections.
+  { kind: 'help_rating', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'send_deleted' },
+  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'climb_draft' },
+  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'corrected' },
+  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'video_removed' },
   // Invites: month groups, only above the signup floor.
   { kind: 'community_referral', climbUuid: null, earnedAt: NOV_3, sourceId: 'invitee-1', points: 10 },
   { kind: 'community_referral', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-2', points: 10 },
+  {
+    kind: 'community_referral',
+    climbUuid: null,
+    earnedAt: OCT_30,
+    sourceId: 'invitee-3',
+    revokeReason: 'invite_removed',
+  },
 ];
 
 const asPage = (page: ContributionHistoryPage | null): ContributionHistoryPage => {
@@ -144,6 +164,15 @@ describe('myContributionHistory grouping', () => {
     const groups = await readAllPages(EARNER, 50);
     expect(byJson(groups.map(asModelGroup))).toEqual(byJson(expected));
     expect(groups.some((group) => group.kind === 'referral')).toBe(floorMet);
+    const shownReasons = new Set(groups.map((group) => group.revokeReason).filter(Boolean));
+    const everyStaticReason = ['climbDraft', 'climbHidden', 'corrected', 'sendDeleted', 'sendPrivate', 'sendRemoved'];
+    expect(shownReasons).toEqual(
+      new Set([...everyStaticReason, 'videoRemoved', ...(floorMet ? ['inviteRemoved'] : [])]),
+    );
+    const closedSend = groups.find(
+      (group) => group.period === '2026-11-09' && group.climb?.uuid === CLIMB_A && group.revokeReason === 'sendRemoved',
+    );
+    expect(closedSend).toMatchObject({ kind: 'sends', count: 1, points: 6 });
   });
 
   it('pages two at a time without a gap or a repeat, newest month first', async () => {
@@ -194,10 +223,10 @@ describe('myContributionHistory grouping', () => {
     expect(theirs.groups).toHaveLength(1);
   });
 
-  it('refuses a cursor it did not write', async () => {
-    await expect(
-      contributionQueries.myContributionHistory(undefined, { after: 'not-a-cursor' }, contextFor(EARNER)),
-    ).rejects.toThrow('Invalid contribution history cursor');
+  it('refuses a cursor it did not write as bad input', async () => {
+    const read = contributionQueries.myContributionHistory(undefined, { after: 'not-a-cursor' }, contextFor(EARNER));
+    await expect(read).rejects.toThrow('Invalid contribution history cursor');
+    await expect(read).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
   });
 });
 

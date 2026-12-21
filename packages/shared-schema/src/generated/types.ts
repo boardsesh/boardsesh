@@ -3892,7 +3892,7 @@ export type ContributionHistoryGroup = {
   period: Scalars['String']['output'];
   points: Scalars['Int']['output'];
   /** Set exactly when revoked is true. */
-  revokeReason?: Maybe<ContributionRevokeReason>;
+  revokeReason?: Maybe<ContributionHistoryReason>;
   revoked: Scalars['Boolean']['output'];
   /** True when the group's one climb exists but you may not read it: show it as 'A climb'. */
   unreadableClimb: Scalars['Boolean']['output'];
@@ -3908,19 +3908,13 @@ export type ContributionHistoryPage = {
 };
 
 /**
- * What a history group counts, the same names as the app's history model
- * (@boardsesh/contribution-points): other climbers' sends of your climbs, your
- * first beta, your stars on climbs you sent, and climbers you invited.
- */
-export type ContributionKindGroup = 'firstBeta' | 'ratings' | 'referral' | 'sends';
-
-/**
- * Why points were taken back, as the earner may see it. A cause that is another
- * climber's choice (their send deleted, made private, or their account closed)
+ * Why points were taken back, as the earner may see it: the history model's
+ * HistoryReason. The stored revoke reason never leaves the server. A cause
+ * that is another climber's choice (their send deleted, made private, or their account closed)
  * always reads sendRemoved; the specific send reasons appear only on your own
  * sends. An invite that stops counting always reads inviteRemoved.
  */
-export type ContributionRevokeReason =
+export type ContributionHistoryReason =
   | 'climbDraft'
   | 'climbHidden'
   | 'corrected'
@@ -3929,6 +3923,13 @@ export type ContributionRevokeReason =
   | 'sendPrivate'
   | 'sendRemoved'
   | 'videoRemoved';
+
+/**
+ * What a history group counts, the same names as the app's history model
+ * (@boardsesh/contribution-points): other climbers' sends of your climbs, your
+ * first beta, your stars on climbs you sent, and climbers you invited.
+ */
+export type ContributionKindGroup = 'firstBeta' | 'ratings' | 'referral' | 'sends';
 
 /**
  * The signed-in climber's contribution points (#8409): points earned when other
@@ -3941,7 +3942,7 @@ export type ContributionStanding = {
   communityPoints: Scalars['Int']['output'];
   /** Points from your beta and your ratings (karma). */
   helpPoints: Scalars['Int']['output'];
-  /** Live points across every category: setting + help + community. */
+  /** Live setting + help points, plus community points once you have 5 counted signups. */
   lifetimePoints: Scalars['Int']['output'];
   /** Points at which the next rung starts. */
   nextRungAt: Scalars['Int']['output'];
@@ -19414,8 +19415,8 @@ export type ResolversTypes = ResolversObject<{
   ContributionClimbSummary: ResolverTypeWrapper<ContributionClimbSummary>;
   ContributionHistoryGroup: ResolverTypeWrapper<ContributionHistoryGroup>;
   ContributionHistoryPage: ResolverTypeWrapper<ContributionHistoryPage>;
+  ContributionHistoryReason: ContributionHistoryReason;
   ContributionKindGroup: ContributionKindGroup;
-  ContributionRevokeReason: ContributionRevokeReason;
   ContributionStanding: ResolverTypeWrapper<ContributionStanding>;
   ControllerBoard: ResolverTypeWrapper<ControllerBoard>;
   ControllerEvent: ResolverTypeWrapper<ResolversUnionTypes<ResolversTypes>['ControllerEvent']>;
@@ -23106,7 +23107,7 @@ export type ContributionHistoryGroupResolvers<
   kind?: Resolver<ResolversTypes['ContributionKindGroup'], ParentType, ContextType>;
   period?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   points?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  revokeReason?: Resolver<Maybe<ResolversTypes['ContributionRevokeReason']>, ParentType, ContextType>;
+  revokeReason?: Resolver<Maybe<ResolversTypes['ContributionHistoryReason']>, ParentType, ContextType>;
   revoked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   unreadableClimb?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

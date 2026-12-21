@@ -6,7 +6,7 @@ import { db } from '../../../db/client';
 import { meetsReferralSignupFloor } from './referral-floor';
 
 /**
- * The signed-in climber's standing (plan 5.7): the totals the worker keeps in
+ * The signed-in climber's standing (#8409): the totals the worker keeps in
  * `contribution_totals`, "points this month" as a range read over their live
  * rows, the rung from the shared ladder, and the day points start for an
  * account younger than 14 days. Community points count only above the

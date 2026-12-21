@@ -68,15 +68,24 @@ export function decodeHistoryCursor(encoded: string): HistoryCursor | null {
   return { monthKey, monthGroup, dayKey, kindOrder, climbKey, revokedKey, reasonKey };
 }
 
+/** One UTC month: `start` inclusive, `end` (the next month's start) exclusive. */
+export type MonthWindow = { start: Date; end: Date };
+
+/** The UTC month an instant falls in. */
+export function monthWindowOf(instant: Date): MonthWindow {
+  const year = instant.getUTCFullYear();
+  const month = instant.getUTCMonth();
+  return { start: new Date(Date.UTC(year, month, 1)), end: new Date(Date.UTC(year, month + 1, 1)) };
+}
+
 /**
- * The first instant after the cursor's month. Every later group is in that
- * month or an earlier one, so the reader bounds `earned_at` below it and the
- * `(user_id, earned_at)` index skips the newer rows.
+ * The UTC month of the cursor's group. Groups are ordered month first, so the
+ * next page starts in this month and the reader never looks at a newer row.
  */
-export function cursorMonthEnd(cursor: HistoryCursor): Date {
+export function cursorMonthWindow(cursor: HistoryCursor): MonthWindow {
   const monthIndex = -cursor.monthKey;
   const year = Math.floor((monthIndex - 1) / 12);
   const month = monthIndex - year * 12;
-  // `month` is 1-based, so as a 0-based Date.UTC month it is the next month.
-  return new Date(Date.UTC(year, month, 1));
+  // `month` is 1-based; Date.UTC takes a 0-based month.
+  return monthWindowOf(new Date(Date.UTC(year, month - 1, 1)));
 }

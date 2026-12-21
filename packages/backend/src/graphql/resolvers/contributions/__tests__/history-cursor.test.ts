@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { cursorMonthEnd, decodeHistoryCursor, encodeHistoryCursor, type HistoryCursor } from '../history-cursor';
+import {
+  cursorMonthWindow,
+  decodeHistoryCursor,
+  encodeHistoryCursor,
+  monthWindowOf,
+  type HistoryCursor,
+} from '../history-cursor';
 
 const DECEMBER_2026: HistoryCursor = {
   monthKey: -(2026 * 12 + 12),
@@ -25,10 +31,16 @@ describe('history cursor', () => {
     expect(decodeHistoryCursor(encoded)).toBeNull();
   });
 
-  it('bounds the next page below the first instant after the cursor month', () => {
-    expect(cursorMonthEnd(DECEMBER_2026).toISOString()).toBe('2027-01-01T00:00:00.000Z');
-    expect(cursorMonthEnd({ ...DECEMBER_2026, monthKey: -(2026 * 12 + 1) }).toISOString()).toBe(
+  it('starts the next page in the cursor month, and no later', () => {
+    const toIso = ({ start, end }: { start: Date; end: Date }) => [start.toISOString(), end.toISOString()];
+    expect(toIso(cursorMonthWindow(DECEMBER_2026))).toEqual(['2026-12-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z']);
+    expect(toIso(cursorMonthWindow({ ...DECEMBER_2026, monthKey: -(2026 * 12 + 1) }))).toEqual([
+      '2026-01-01T00:00:00.000Z',
       '2026-02-01T00:00:00.000Z',
-    );
+    ]);
+    expect(toIso(monthWindowOf(new Date('2026-11-30T23:59:59.999Z')))).toEqual([
+      '2026-11-01T00:00:00.000Z',
+      '2026-12-01T00:00:00.000Z',
+    ]);
   });
 });

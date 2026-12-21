@@ -79,6 +79,11 @@ describe('contribution points after an account deletion', () => {
       expect([row.revoked, row.revokeReason, row.actorId, row.tickUuid]).toEqual([true, 'send_removed', null, null]);
       expect(row.sourceId).toMatch(/^closed:\d+$/);
     }
+    // One climb per setter: the sender's send, early and star rows there share one source.
+    for (const setterId of SETTERS) {
+      const sources = new Set(rows.filter((row) => row.userId === setterId).map((row) => row.sourceId));
+      expect(sources.size).toBe(1);
+    }
     const totals = await totalsByUser();
     for (const setterId of SETTERS) {
       expect(totals.get(setterId)?.lifetime).toBe(0);

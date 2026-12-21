@@ -12,12 +12,13 @@ export const contributionsTypeDefs = /* GraphQL */ `
   }
 
   """
-  Why points were taken back, as the earner may see it. A cause that is another
-  climber's choice (their send deleted, made private, or their account closed)
+  Why points were taken back, as the earner may see it: the history model's
+  HistoryReason. The stored revoke reason never leaves the server. A cause
+  that is another climber's choice (their send deleted, made private, or their account closed)
   always reads sendRemoved; the specific send reasons appear only on your own
   sends. An invite that stops counting always reads inviteRemoved.
   """
-  enum ContributionRevokeReason {
+  enum ContributionHistoryReason {
     sendRemoved
     sendDeleted
     sendPrivate
@@ -34,7 +35,7 @@ export const contributionsTypeDefs = /* GraphQL */ `
   docs/product/contribution-points.md.
   """
   type ContributionStanding {
-    "Live points across every category: setting + help + community."
+    "Live setting + help points, plus community points once you have 5 counted signups."
     lifetimePoints: Int!
     "Points from other climbers' sends of your climbs."
     settingPoints: Int!
@@ -94,7 +95,7 @@ export const contributionsTypeDefs = /* GraphQL */ `
     points: Int!
     revoked: Boolean!
     "Set exactly when revoked is true."
-    revokeReason: ContributionRevokeReason
+    revokeReason: ContributionHistoryReason
   }
 
   "A page of the points history, newest period first."

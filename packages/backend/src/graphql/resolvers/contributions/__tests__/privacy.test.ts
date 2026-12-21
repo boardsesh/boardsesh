@@ -1,5 +1,5 @@
 /**
- * The privacy rules of the contribution reads (#8409, plan 5.6 and 7.3), end
+ * The privacy rules of the contribution reads (#8409), end
  * to end: sends saved through the real resolvers, the real worker writing the
  * ledger, and the two queries reading it back.
  *
