@@ -6,7 +6,7 @@ import { usePlaceSuggestions } from '../../lib/use-place-suggestions';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
-import type { GymSuggestion } from './use-gym-name-suggestions';
+import { GYM_SUGGESTION_LIMIT, PLACE_SUGGESTION_LIMIT, type GymSuggestion } from './use-gym-name-suggestions';
 
 /** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
 const NO_PLACES: readonly PlaceSuggestion[] = [];
@@ -51,7 +51,7 @@ export function GymSearchField({
   const options: SearchOption[] = inline
     ? []
     : [
-        ...(onSelectGym ? gymSuggestions : NO_GYMS).map((suggestion): SearchOption => {
+        ...(onSelectGym ? gymSuggestions.slice(0, GYM_SUGGESTION_LIMIT) : NO_GYMS).map((suggestion): SearchOption => {
           const { gym, detail } = suggestion;
           return {
             kind: 'gym',
@@ -60,7 +60,7 @@ export function GymSearchField({
             suggestion,
           };
         }),
-        ...suggestions.map((place): SearchOption => ({
+        ...suggestions.slice(0, PLACE_SUGGESTION_LIMIT).map((place): SearchOption => ({
           kind: 'place',
           id: String(place.id),
           label: placeSuggestionLabel(place),

@@ -20,6 +20,12 @@ export type GymSearchFieldProps = {
   gymSuggestions?: readonly GymSuggestion[];
   onSelectGym?: (gym: GymFinderGym) => void;
   onClear: () => void;
+  /**
+   * How far below the top of the field's parent the floating suggestions may
+   * reach: the panel's bottom, which ends at the keyboard. The suggestions
+   * scroll within it. Unset, they take the height of their rows.
+   */
+  suggestionsBottom?: number;
   /** The field gained or lost focus (a screen can raise its list while typing). */
   onFocusChange?: (focused: boolean) => void;
   /**

@@ -8,7 +8,7 @@ import { ChromeIconButton } from '../ChromeIconButton';
 import { spacing, shadows } from '../../theme/tokens';
 import { GymMap } from './GymMap';
 import { GymListPanel, type GymListPanelHandle } from './GymListPanel';
-import { panelBoxHeight, useKeyboardOverlap } from './panel-keyboard';
+import { gymPanelHeight, panelBoxHeight, useKeyboardOverlap } from './panel-keyboard';
 import { useGymFinder } from './use-gym-finder';
 import {
   GymFinderClaimSheet,
@@ -41,6 +41,7 @@ export function GymFinderMapScreen() {
   // screen for the keyboard).
   const { height: windowHeight } = useWindowDimensions();
   const keyboardOverlap = useKeyboardOverlap();
+  const panelBox = panelBoxHeight(windowHeight, keyboardOverlap);
   const panelRef = useRef<GymListPanelHandle>(null);
   // A pin tap nudges the panel up from the Low detent so its row is visible.
   const revealRow = useCallback((rowKey: string) => {
@@ -92,7 +93,7 @@ export function GymFinderMapScreen() {
         ref={panelRef}
         data={finder.rows}
         mapAvailable={mapAvailable && (Platform.OS !== 'web' || finder.center !== null)}
-        availableHeight={panelBoxHeight(windowHeight, keyboardOverlap)}
+        availableHeight={panelBox}
         onPressGym={finder.onPressGym}
         onActivateBoard={finder.activate}
         onEditGym={finder.onEditGym}
@@ -100,7 +101,15 @@ export function GymFinderMapScreen() {
         onClaimGym={finder.onClaimGym}
         onOpenGym={finder.onOpenGym}
         noBoardsLabel={t('mobile.gyms.noBoards')}
-        searchSlot={<GymFinderSearch finder={finder} onFocusChange={onSearchFocusChange} />}
+        searchSlot={
+          // Typing raises the panel to High, whose bottom is the keyboard's top,
+          // so the suggestions scroll above the keyboard rather than under it.
+          <GymFinderSearch
+            finder={finder}
+            onFocusChange={onSearchFocusChange}
+            suggestionsBottom={gymPanelHeight(panelBox)}
+          />
+        }
         placeCaption={<GymFinderStatus finder={finder} />}
         filterSlot={finder.filtersShown ? <GymFinderFilters finder={finder} /> : undefined}
         locationPrompt={finder.locationPromptShown ? <GymFinderLocationPrompt location={finder.location} /> : undefined}

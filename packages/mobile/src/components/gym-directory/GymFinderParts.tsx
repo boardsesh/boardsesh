@@ -24,9 +24,12 @@ import type { GymFinder } from './use-gym-finder';
 export function GymFinderSearch({
   finder,
   onFocusChange,
+  suggestionsBottom,
 }: {
   finder: GymFinder;
   onFocusChange?: (focused: boolean) => void;
+  /** See `GymSearchField`: where the floating suggestions must stop. */
+  suggestionsBottom?: number;
 }) {
   return (
     <GymSearchField
@@ -40,6 +43,7 @@ export function GymFinderSearch({
       onSelectGym={finder.onSelectGym}
       onClear={finder.clearSearch}
       onFocusChange={onFocusChange}
+      suggestionsBottom={suggestionsBottom}
     />
   );
 }

@@ -13,8 +13,13 @@ import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { useGymFinderNameMatches } from '../../lib/graphql/hooks/gym-finder';
 import type { Coords } from '../../lib/use-device-location';
 
-/** Gym rows shown at most, the same as the town rows under them. */
-export const GYM_SUGGESTION_LIMIT = 5;
+/**
+ * Gym rows shown at most, the same as the town rows under them, so gyms and
+ * towns together fit above the keyboard on a small phone.
+ */
+export const GYM_SUGGESTION_LIMIT = 3;
+/** Town rows shown at most under the gyms. */
+export const PLACE_SUGGESTION_LIMIT = 3;
 
 export type GymSuggestion = {
   gym: GymFinderGym;
