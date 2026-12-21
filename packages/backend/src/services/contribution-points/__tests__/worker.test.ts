@@ -371,8 +371,10 @@ describe('contribution points worker', () => {
     expect(await totalsByUser()).toEqual(new Map());
     const facts = await db.select().from(contributionTickFacts).where(eq(contributionTickFacts.userId, SENDER));
     expect(facts).toHaveLength(3);
-    // The rebuild replans every bucket from full facts, so the outbox key goes with the page.
-    expect(await db.select().from(contributionDirty)).toEqual([]);
+    // The outbox key waits out the rebuild, so a change it may have read past is replanned after it.
+    expect((await db.select().from(contributionDirty)).map((entry) => entry.groupKey)).toEqual([
+      climberClimbGroupKey(SENDER, BOARD, CLIMBS[0]),
+    ]);
 
     await finishRebuild();
     // Bucket keys replan one family: the sender's climbing weeks.

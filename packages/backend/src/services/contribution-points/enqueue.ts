@@ -65,14 +65,22 @@ export async function enqueueContributionReplan(
  * Hook 1: a tick's or a beta row's audience changed (`setContentPrivacy`). Every
  * other entity type earns nothing and is ignored. A beta privacy id is
  * `board:climb:link`; the link itself may hold colons.
+ *
+ * A tick created in the same transaction (`tickIsNew`) needs no key: it has no
+ * fact yet, the tail replans it from its `logbook_changes` row, and a video
+ * saved with it writes its own beta key. Skipping it keeps `saveTick`, the
+ * hottest write path, free of an outbox row and a worker nudge per send.
  */
 export async function enqueueContentPrivacyReplan(
   executor: ContributionDirtyExecutor,
   entityType: string,
   entityId: string,
+  tickIsNew = false,
 ): Promise<void> {
   if (entityType === 'tick') {
-    await enqueueContributionReplan(executor, contributionTickKey(entityId), 'tick_audience');
+    if (!tickIsNew) {
+      await enqueueContributionReplan(executor, contributionTickKey(entityId), 'tick_audience');
+    }
     return;
   }
   const [boardType, climbUuid] = entityId.split(':', 2);

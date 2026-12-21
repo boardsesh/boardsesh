@@ -661,7 +661,7 @@ export async function isAnonymousOnBoard(
 }
 
 export type PrivacyExecutor = Pick<typeof db, 'select' | 'insert'>;
-/** Call inside the writer's transaction before publishing any event. */
+/** Call inside the writer's transaction before publishing any event. `tickIsNew`: a tick it just created. */
 export async function setContentPrivacy(
   executor: PrivacyExecutor,
   userId: string,
@@ -669,6 +669,7 @@ export async function setContentPrivacy(
   entityId: string,
   audience: (typeof schema.contentPrivacy.$inferSelect)['audience'],
   privacyRevision: number,
+  tickIsNew = false,
 ): Promise<void> {
   // The flag hides controls; queued publications must still commit their exact
   // audience during rollback. Authorization and stale-public consent stay active.
@@ -701,8 +702,7 @@ export async function setContentPrivacy(
       target: [schema.contentPrivacy.entityType, schema.contentPrivacy.entityId],
       set: settings,
     });
-  // A tick's or beta row's audience decides whether it earns contribution points.
-  await enqueueContentPrivacyReplan(executor, entityType, entityId);
+  await enqueueContentPrivacyReplan(executor, entityType, entityId, tickIsNew);
 }
 export function betaPrivacyEntityId(boardType: string, climbUuid: string, link: string): string {
   return `${boardType}:${climbUuid}:${link}`;

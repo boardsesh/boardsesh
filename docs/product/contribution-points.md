@@ -12,7 +12,7 @@ One backend job writes every `contribution_*` table. Nothing else writes them.
 | | |
 | --- | --- |
 | Queue | `contribution-points`, `exclusive` policy: one job queued or running across every replica |
-| Schedule | every minute (`* * * * *`, UTC), registered by each backend replica at startup |
+| Schedule | every minute (`* * * * *`, UTC), registered by each backend replica at startup, plus a nudge 2 s after a writer drops an outbox key (below) |
 | Budget | a run stops starting pages after 25 minutes, under the queue's 30-minute expiry; one retry after 60 s |
 | Page | one transaction: up to 1,000 `logbook_changes` rows below the feed horizon, up to 500 `contribution_dirty` keys, and apart from those the oldest two `canon:` and two `climb_state:` keys |
 | Code | `packages/backend/src/services/contribution-points/` (`worker.ts`, `tail.ts`) |
@@ -62,10 +62,14 @@ change feed's generation changes, or when the cursor falls behind the feed's
 - sets `rebuild_cursor = 'requested'`, replacing any rebuild position already
   there, because the missed changes may sit behind it.
 
-While `rebuild_cursor` is set, runs keep the facts and the cursor current,
-clear the outbox and close deleted accounts, but write no ledger rows. Rows
-planned from partial facts would later be taken back, and those rows show in
-history.
+While `rebuild_cursor` is set, runs keep the facts and the cursor current
+and close deleted accounts, but write no ledger rows. Rows planned from
+partial facts would later be taken back, and those rows show in history. Runs
+read and clear only `account:` keys in this mode. Every other outbox key waits
+for the first run after the rebuild, so a privacy, hide, draft or beta change
+to a group the rebuild has already passed is still replanned. Tick changes
+are not kept that way: the rebuild must end with a diff taken after its last
+read of the facts.
 
 Until the rebuild job ships (#8409 PR 5), `'requested'` stays set and the
 ledger stays empty. That is expected during the shadow period: the worker logs
@@ -75,15 +79,51 @@ and clears the column once the facts are backfilled and every group replanned.
 
 ## Outbox keys
 
-Other writers drop a group key in `contribution_dirty` in their own
-transaction. The worker deletes a key only where its `seq` is still the value
-it read, so a write that lands during a replan keeps its key for the next run.
+Writers other than tick saves drop a key in `contribution_dirty` in their own
+transaction, so the key commits or rolls back with the change. The worker
+deletes a key only where its `seq` is still the value it read, so a write that
+lands during a replan keeps its key for the next run. It locks the keys in key
+order and skips any a writer holds, so a page never waits on a writer and
+can't deadlock with one that writes several keys.
+
+After writing a key, the writer asks pg-boss for a run 2 s later
+(`nudgeContributionPoints` in `enqueue.ts`), so points land in seconds rather
+than at the next minute. The queue's `exclusive` policy turns extra nudges
+into no-ops. Without a running job queue (tests, scripts) the cron covers it.
+
+There are two kinds of key. Group keys name what a planner reads directly.
+Source keys name what a writer changed, and the worker expands them into
+groups against the facts as they stand when the page reads them
+(`source-keys.ts`):
+
+| Key | Written by | The worker replans |
+| --- | --- | --- |
+| `tick:<uuid>` | `setContentPrivacy` on a tick that already existed (`updateTick`, `setContentAudience`). A tick created in the same transaction writes none: the tail replans it | the tick's fact, as a tick change, and first beta on the climb of any beta attached to it, even an attempt with no fact |
+| `climb-state:<board>:<climb>` | an approved or reverted hide proposal (`social/proposals/effects.ts`); `updateClimb` when a climb goes back to drafts or is republished | every sender and rated angle in the climb's facts, and its first beta |
+| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); the Aurora shared sync when a batch changes beta on a climb holding a climber's video | first beta on the climb, plus the daily first-beta cap of every poster with beta on it now or a live first-beta row on it before the change |
+| `sender:<user>` | account deletion, for every sender of the deleted setter's climbs (sender diversity) | that sender's setting rows |
+| `account:<user>` | `deleteAccount` (below) | closes the account |
+
+The Aurora shared sync runs as the restricted `routine-provider` login, which
+holds column grants on `contribution_dirty` for exactly that upsert
+(`packages/db/src/provider-sync-grants.ts`). No other worker role can touch
+the ledger, and the web login is fenced off it.
 
 - A key no planner in this version reads stays in the outbox with a warning
   ("Left outbox keys no planner here reads"). During a rolling deploy an older
-  replica may run the job; the newer one replans those keys.
+  replica may run the job. A replica from before source keys leaves `tick:`,
+  `climb-state:` and `beta:` keys in place with that warning; the newer one
+  replans them.
 - `referral:<user>` keys wait unread for the referral planner (#8934).
-- `account:<user>` is written by `deleteAccount` (below).
+
+## Admin vetoes
+
+`revokeContribution` (`revoke.ts`) writes a `contribution_overrides` row keyed
+by the earner, the kind and the row's `source_id`, and drops the keys that
+replan the vetoed row in the same transaction. The planners treat an override
+as "never earns", so the worker revokes the row as `corrected` and a rebuild
+keeps it revoked. A vetoed setting row also replans the sender's other climbs,
+because it frees a slot in their caps.
 
 ## Account deletion
 

@@ -218,18 +218,20 @@ export async function saveThirdSetterSend(quality: number | null): Promise<strin
  * Delete an account through the real mutation. Production cascades the ticks
  * with the account, and that cascade is what deletion purges from the change
  * feed; it also clears the account from the beta rows it posted (0093). The
- * test schema leaves both foreign keys out, so add them here.
+ * shared test schema leaves both foreign keys out, so add them for the call
+ * and always drop both, each on its own, so a failure can't strand one in the
+ * per-worker database.
  */
 export async function deleteAccountOf(userId: string): Promise<void> {
-  await db.execute(sql`
-    ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-  `);
-  await db.execute(sql`
-    ALTER TABLE board_beta_links ADD CONSTRAINT contribution_test_beta_user_fk
-      FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
-  `);
   try {
+    await db.execute(sql`
+      ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    `);
+    await db.execute(sql`
+      ALTER TABLE board_beta_links ADD CONSTRAINT contribution_test_beta_user_fk
+        FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+    `);
     const context: ConnectionContext = {
       connectionId: 'contribution-account-deletion',
       transport: 'http',
@@ -238,8 +240,11 @@ export async function deleteAccountOf(userId: string): Promise<void> {
     };
     await userMutations.deleteAccount(undefined, { input: { removeSetterName: false } }, context);
   } finally {
-    await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT contribution_test_tick_user_fk`);
-    await db.execute(sql`ALTER TABLE board_beta_links DROP CONSTRAINT contribution_test_beta_user_fk`);
+    try {
+      await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT IF EXISTS contribution_test_tick_user_fk`);
+    } finally {
+      await db.execute(sql`ALTER TABLE board_beta_links DROP CONSTRAINT IF EXISTS contribution_test_beta_user_fk`);
+    }
   }
 }
 

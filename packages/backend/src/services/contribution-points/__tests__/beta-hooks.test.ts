@@ -1,13 +1,14 @@
 /**
  * First beta and account deletion, replanned through the writers that change
  * them (#8409, plan 5.5 hooks 1, 4 and 5): a climber's beta insert, its
- * audience, the climb cleanup that deletes beta rows, the Aurora shared sync,
- * and account deletion (sender diversity and withdrawn beta). Real test
- * Postgres; each writer drops its key and the worker applies it.
+ * audience, the thumbnail and username enrichment, a tick delete that detaches
+ * beta, the climb cleanup that deletes beta rows, the Aurora shared sync, and
+ * account deletion (sender diversity and withdrawn beta). Real test Postgres;
+ * each writer drops its key and the worker applies it.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { and, eq, inArray, like } from 'drizzle-orm';
-import { boardClimbs, contentPrivacy, users } from '@boardsesh/db/schema';
+import { boardBetaLinks, boardClimbs, contentPrivacy, users } from '@boardsesh/db/schema';
 import { upsertBetaLinks } from '@boardsesh/aurora-sync/sync';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
@@ -23,7 +24,9 @@ vi.mock('../../../graphql/resolvers/board-presence/stats', () => ({ queueBoardSt
 
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
+import { persistEnrichedBetaLink } from '../../../graphql/resolvers/beta-videos/persist-enriched';
 import { deleteClimbDependentRows } from '../../../graphql/resolvers/climbs/climb-cleanup';
+import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
 import { betaPrivacyEntityId, setContentPrivacy } from '../../privacy';
 import {
   ALL_USERS,
@@ -39,6 +42,7 @@ import {
   saveThirdSetterSend,
   seedAccountsAndClimbs,
   SENDER,
+  senderContext,
   sendFirstTwoSetters,
   SETTERS,
   settleAndRun,
@@ -122,6 +126,54 @@ describe('first beta replanned by beta writers', () => {
     const restored = await settleAndRun();
     expect([restored.inserted, restored.restored]).toEqual([0, 1]);
     expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+  });
+
+  it('pays once enrichment verifies the video, and an enrichment that changes nothing writes no key', async () => {
+    const tickUuid = await earnSettingRows();
+    await postUserBeta(senderBeta(tickUuid, { thumbnail: null }));
+    await settleAndRun();
+    // An Instagram video with neither a thumbnail nor a username is not verified.
+    expect(await firstBetaRows()).toEqual([]);
+
+    const [stored] = await db.select().from(boardBetaLinks).where(eq(boardBetaLinks.link, LINK));
+    await persistEnrichedBetaLink(stored, 'https://bucket.example.com/beta/CpHookBeta1.jpg', null);
+    expect(await dirtyKeys()).toEqual([BETA_KEY]);
+    await settleAndRun();
+    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+
+    const [enriched] = await db.select().from(boardBetaLinks).where(eq(boardBetaLinks.link, LINK));
+    await persistEnrichedBetaLink(enriched, null, 'climber_handle');
+    expect(await dirtyKeys()).toEqual([]);
+  });
+
+  it('hands first beta back to an earlier video when deleting a private attempt reveals it', async () => {
+    const tickUuid = await earnSettingRows();
+    const earlierPoster = SETTERS[0];
+    const attemptUuid = await insertPastSend({
+      climbUuid: THIRD_CLIMB,
+      daysAgo: 1,
+      status: 'attempt',
+      userId: earlierPoster,
+    });
+    await db.transaction((tx) => setContentPrivacy(tx, earlierPoster, 'tick', attemptUuid, 'only_me', 0));
+    const earlierVideo = {
+      link: 'https://www.instagram.com/reel/CpHookBeta0/',
+      tickUuid: attemptUuid,
+      createdByUserId: earlierPoster,
+      createdAt: new Date(Date.now() - 120_000).toISOString(),
+    };
+    await postUserBeta(senderBeta(tickUuid, earlierVideo));
+    await postUserBeta(senderBeta(tickUuid));
+    await settleAndRun();
+    // The earlier video sits on a private attempt, so it is hidden and the sender's earns.
+    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+
+    // An attempt has no fact, so only the delete's beta key replans the climb.
+    await tickMutations.deleteTick(undefined, { uuid: attemptUuid }, { ...senderContext(), userId: earlierPoster });
+    expect(await dirtyKeys()).toEqual([BETA_KEY]);
+    await settleAndRun();
+    // The detached video is visible now and first, and its poster has no send to earn with.
+    expect(await firstBetaRows()).toEqual([[SENDER, 10, true, 'corrected']]);
   });
 
   it('takes first beta back when the climb cleanup deletes the beta rows', async () => {

@@ -1308,6 +1308,7 @@ export const tickMutations = {
             createdTick.uuid,
             validatedInput.privacy.audience,
             validatedInput.privacy.privacyRevision,
+            true,
           );
         }
 

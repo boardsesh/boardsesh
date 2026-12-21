@@ -66,7 +66,11 @@ vi.mock('../db/client', () => ({
 vi.mock('../events', () => ({ publishSocialEvent: vi.fn() }));
 // The contribution-points replan is covered against a real database in
 // services/contribution-points/__tests__/beta-hooks.test.ts.
-vi.mock('../services/contribution-points/enqueue', () => ({ enqueueBetaReplan: vi.fn(async () => {}) }));
+vi.mock('../services/contribution-points/enqueue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/contribution-points/enqueue')>()),
+  enqueueBetaReplan: vi.fn(async () => {}),
+  enqueueContentPrivacyReplan: vi.fn(async () => {}),
+}));
 vi.mock('../graphql/resolvers/sessions/debounced-stats-publisher', () => ({
   publishDebouncedSessionStats: vi.fn(),
 }));

@@ -25,10 +25,12 @@
  * behind its position, where it would never read them again.
  *
  * While `rebuild_cursor` is set, a page keeps the facts and the cursor up to
- * date and clears the outbox, but replans nothing: the facts are partial until
- * the rebuild (#8409 PR 5) backfills them, and planning from partial facts
- * would grant rows the rebuild then takes back. Closing a deleted account
- * still runs, because nothing may name it.
+ * date but replans nothing: the facts are partial until the rebuild (#8409
+ * PR 5) backfills them, and planning from partial facts would grant rows the
+ * rebuild then takes back. It reads and clears only `account:` keys, because
+ * closing a deleted account still runs (nothing may name it). Every other key
+ * stays for the first page after the rebuild: a privacy, hide, draft or beta
+ * change on a group the rebuild has already passed would otherwise be lost.
  *
  * Outbox keys come in two kinds: group keys the planners read directly, and
  * source keys (`tick:`, `climb-state:`, `beta:`) that name what a writer
@@ -45,7 +47,7 @@
  * `contribution_state` is locked for the page, so a second worker waits
  * instead of writing beside it.
  */
-import { and, asc, eq, like, notLike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, like, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
 import { parseContributionSourceKey } from '@boardsesh/db/queries';
 import { expandChange, parseGroupKey } from '@boardsesh/contribution-points';
@@ -59,7 +61,12 @@ import {
   type LogbookFeedState,
 } from '../logbook-feed';
 import { applyLedgerPlan, type AppliedCounts } from './apply';
-import { anonymiseClosedAccounts, removeClosedAccountFacts, splitClosedAccountKeys } from './closed-accounts';
+import {
+  anonymiseClosedAccounts,
+  closedAccountKey,
+  removeClosedAccountFacts,
+  splitClosedAccountKeys,
+} from './closed-accounts';
 import { createBetaReader } from './beta-reader';
 import { expandToBucketKeys } from './expansions';
 import { createFactReader, unique } from './fact-reader';
@@ -214,9 +221,21 @@ type DirtyEntry = Awaited<ReturnType<typeof readOutboxKeys>>[number];
  * Oldest keys first. Referral keys wait for the referral planner (#8934),
  * left unread so they never fill a page. Paged keys are read apart, one more
  * of each type than a page works, so a long queue of them can't hold back the
- * keys behind it and a page still knows when some are left.
+ * keys behind it and a page still knows when some are left. While a rebuild
+ * is pending, only the keys that close an account.
  */
-async function readDirtyPage(transaction: FeedTransaction, pagedKeys: number): Promise<DirtyEntry[]> {
+async function readDirtyPage(
+  transaction: FeedTransaction,
+  pagedKeys: number,
+  accountsOnly: boolean,
+): Promise<DirtyEntry[]> {
+  if (accountsOnly) {
+    return readOutboxKeys(
+      transaction,
+      like(contributionDirty.groupKey, `${closedAccountKey('')}%`),
+      CONTRIBUTION_DIRTY_PAGE_SIZE,
+    );
+  }
   const otherKeys = await readOutboxKeys(
     transaction,
     and(
@@ -232,20 +251,37 @@ async function readDirtyPage(transaction: FeedTransaction, pagedKeys: number): P
   return [...otherKeys, ...pagedEntries];
 }
 
-/** Delete each handled key only where `seq` is still what this page read; a writer that bumped it keeps its key. */
+/**
+ * Delete each handled key only where `seq` is still what this page read; a
+ * writer that bumped it keeps its key. The keys are locked first, in key order
+ * and skipping any a writer holds: that writer is about to bump `seq` (or roll
+ * back, leaving a key the next run replans again), and never waiting on it
+ * means the page can't deadlock with a writer that locks several keys.
+ */
 async function clearDirtyKeys(transaction: FeedTransaction, keys: readonly DirtyEntry[]) {
   if (keys.length === 0) {
     return;
   }
-  await transaction
-    .delete(contributionDirty)
+  const locked = await transaction
+    .select({ groupKey: contributionDirty.groupKey })
+    .from(contributionDirty)
     .where(
       or(
         ...keys.map(({ groupKey, seq }) =>
           and(eq(contributionDirty.groupKey, groupKey), eq(contributionDirty.seq, seq)),
         ),
       ),
+    )
+    .orderBy(asc(contributionDirty.groupKey))
+    .for('update', { skipLocked: true });
+  if (locked.length > 0) {
+    await transaction.delete(contributionDirty).where(
+      inArray(
+        contributionDirty.groupKey,
+        locked.map((row) => row.groupKey),
+      ),
     );
+  }
 }
 
 type OutboxPage = {
@@ -350,14 +386,14 @@ export async function runContributionPage(
       sql`select set_config('statement_timeout', '60s', true), set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '60s', true)`,
     );
     const { cursor, changes } = await readChanges(transaction);
-    const dirty = await readDirtyPage(transaction, pageSizes.pagedKeys);
+    const dirty = await readDirtyPage(transaction, pageSizes.pagedKeys, cursor.rebuildPending);
     const outbox = sortOutbox(dirty, pageSizes.pagedKeys);
     if (outbox.leftKeys.length > 0) {
       logger.warn('[ContributionPoints] Left outbox keys for a later page or version', {
         keys: outbox.leftKeys.slice(0, 20),
       });
     }
-    // An alias change re-syncs facts even during a rebuild, which reads the facts it leaves behind.
+    // An alias change re-syncs the facts of one page of the climb's ticks; the rest wait in the key.
     const keptCursors: { entry: DirtyEntry; cursor: string }[] = [];
     const canonTickUuids: string[] = [];
     for (const entry of outbox.canon) {

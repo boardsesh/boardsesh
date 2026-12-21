@@ -53,8 +53,12 @@ async function posterDaysByClimb(transaction: FeedTransaction, climbs: readonly 
     })
     .from(contributionPoints)
     .where(
+      // A first-beta row carries its poster's send's place, so board and climb let
+      // contribution_points_climb_idx serve this read; the source id trims the cross pairs.
       and(
         eq(contributionPoints.kind, 'help_first_beta'),
+        inArray(contributionPoints.boardType, [...new Set(climbs.map((climb) => climb.boardType))]),
+        inArray(contributionPoints.climbUuid, [...new Set(climbs.map((climb) => climb.climbUuid))]),
         inArray(contributionPoints.sourceId, climbs.map(climbKeyOf)),
         isNull(contributionPoints.revokedAt),
       ),
